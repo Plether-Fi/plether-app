@@ -121,8 +121,8 @@ configurationMatches cfg = Manifest.releaseIsDeployed && cfgPerpsChainId cfg == 
 
 claimMatches :: Config -> FundingClaim -> Bool
 claimMatches cfg claim = configurationMatches cfg && fcChain claim == cfgPerpsChainId cfg
-  && fcToken claim == T.toLower (cfgPerpsSettlementToken cfg)
-  && fcClearinghouse claim == T.toLower (cfgPerpsMarginClearinghouse cfg)
+  && T.toLower (fcToken claim) == T.toLower (cfgPerpsSettlementToken cfg)
+  && T.toLower (fcClearinghouse claim) == T.toLower (cfgPerpsMarginClearinghouse cfg)
   && fcRelease claim == Manifest.releaseVersion && fcAmount claim == Legacy.testnetFaucetAmount
 
 data FundingDestinationVerification

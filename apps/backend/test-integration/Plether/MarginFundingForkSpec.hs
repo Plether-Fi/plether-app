@@ -68,7 +68,7 @@ marginFundingForkSpec databaseUrl = do
             address = "0x" <> T.replicate 40 "2"
             signer = "0x" <> T.replicate 40 "5"
         Just claim <- withDb pool $ \conn -> reserveMarginFunding conn $
-          FundingClaim "" address address Manifest.settlementTokenAddress 421614 Manifest.marginClearinghouseAddress signer
+          FundingClaim "" address address (T.toLower Manifest.settlementTokenAddress) 421614 (T.toLower Manifest.marginClearinghouseAddress) signer
             Manifest.releaseVersion 100_000_000_000 "mint" "pending" Nothing Nothing Nothing
         manager <- HTTP.newManager HTTP.defaultManagerSettings
         app <- makeApiApplication True manager pool config "http://127.0.0.1:1"
