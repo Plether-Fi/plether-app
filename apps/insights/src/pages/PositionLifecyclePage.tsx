@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import {
   InsightsApiError,
   classifyLiquidationBuffer,
@@ -6,10 +6,8 @@ import {
   formatDurationCompact,
   formatLeverageX100,
   formatPlDxyQuantity,
-  transactionPath,
   useWalletPositionDetail,
 } from '../api'
-import { ArbiscanButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { OraclePriceLink } from '../components/OraclePriceLink'
@@ -18,10 +16,11 @@ import { OrderProtectionsInlineChecklist } from '../components/OrderProtectionsC
 import { PositionLifecycleChart } from '../components/PositionLifecycleChart'
 import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
+import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/ui'
 import { ExcursionMiniBar } from '../components/WalletExposureSection'
 import { useProtocolContext } from '../hooks/useProtocolContext'
-import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
+import { resolvePerpsChain } from '../utils/chain'
 import {
   formatAssets,
   formatCompactAssets,
@@ -517,13 +516,7 @@ export function PositionLifecyclePage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(() => {
-                        const seenTxKeys = new Set<string>()
-                        return data.events.map((ev) => {
-                          const txKey = arbiscanLinkKey('tx', ev.txHash, chainId)
-                          const showArbiscan = !seenTxKeys.has(txKey)
-                          if (showArbiscan) seenTxKeys.add(txKey)
-                          return (
+                      {data.events.map((ev) => (
                         <tr
                           key={ev.id}
                           className="border-b border-brand-border/15 last:border-0 hover:bg-app-bg/35"
@@ -591,23 +584,11 @@ export function PositionLifecyclePage() {
                               <span className="text-content-tertiary">—</span>
                             ) : null}
                           </td>
-                          <td className="whitespace-nowrap py-3 pl-3 pr-4 align-top text-right font-mono text-xs">
-                            <div className="flex items-center justify-end gap-2">
-                              <Link
-                                to={transactionPath(ev.txHash, ev.id)}
-                                className="text-brand-peach hover:underline"
-                              >
-                                Receipt
-                              </Link>
-                              {showArbiscan ? (
-                                <ArbiscanButton kind="tx" value={ev.txHash} chainId={chainId} />
-                              ) : null}
-                            </div>
+                          <td className="whitespace-nowrap py-3 pl-3 pr-4 align-top text-right">
+                            <TxHashLink txHash={ev.txHash} eventId={ev.id} />
                           </td>
                         </tr>
-                          )
-                        })
-                      })()}
+                      ))}
                     </tbody>
                   </table>
                 </div>

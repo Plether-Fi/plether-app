@@ -7,7 +7,6 @@ import {
   formatDurationCompact,
   formatPlDxyQuantity,
   formatVaultShares,
-  transactionPath,
   useMarketFadRisk,
   useWalletExposure,
   useWalletSummary,
@@ -35,6 +34,7 @@ import {
 } from '../utils/orderProtections'
 import { ShareCardModal, type ShareCardOption } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
+import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/ui'
 import { WalletBalanceChart } from '../components/WalletBalanceChart'
 import { WalletMetric as Metric } from '../components/WalletMetric'
@@ -42,7 +42,7 @@ import { CurrentBadge } from '../divisions/CurrentBadge'
 import { formatReturn } from '../divisions/engine'
 import { useDivisions, useLiveDivisions } from '../divisions/query'
 import { useProtocolContext } from '../hooks/useProtocolContext'
-import { arbiscanLinkKey, resolvePerpsChain, vaultsAppUrl } from '../utils/chain'
+import { resolvePerpsChain, vaultsAppUrl } from '../utils/chain'
 import {
   formatAssets,
   formatCompactAssets,
@@ -754,21 +754,21 @@ function TradingAccountInspector({ address }: { address: string }) {
                       <th scope="col" className="px-4 py-3.5">Realized PnL</th>
                       <th scope="col" className="px-4 py-3.5">VPI / Spread</th>
                       <th scope="col" className="px-4 py-3.5">Protections</th>
-                      <th scope="col" className="px-4 py-3.5">Receipt</th>
+                      <th scope="col" className="px-4 py-3.5">Share</th>
                       <th scope="col" className="px-4 py-3.5">Tx</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {(() => {
-                      const seenTradeTxKeys = new Set<string>()
-                      return filteredActivity.map((row) => {
-                        const hasReceipt =
-                          row.execution != null &&
-                          (row.activityType === 'Open' || row.activityType === 'Close')
-                        const txKey = arbiscanLinkKey('tx', row.txHash, chainId)
-                        const showArbiscan = !seenTradeTxKeys.has(txKey)
-                        if (showArbiscan) seenTradeTxKeys.add(txKey)
-                        return (
+                    {filteredActivity.map((row) => {
+                      const txState: TransactionRouteState = {
+                        trade: accountActivityToProtocolTrade(row, address),
+                        chainId,
+                        releaseVersion,
+                        traderLabel,
+                        from: `/wallets/${address}`,
+                        fromLabel: `Back to ${traderLabel}`,
+                      }
+                      return (
                         <tr key={row.id} className="border-b border-brand-border/15 last:border-0">
                           <td className="px-4 py-3.5 text-xs text-content-secondary">
                             {formatUtc(row.occurredAt)}
@@ -818,24 +818,6 @@ function TradingAccountInspector({ address }: { address: string }) {
                           </td>
                           <td className="px-4 py-3.5">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              {hasReceipt ? (
-                                <Link
-                                  to={transactionPath(row.txHash, row.id)}
-                                  state={
-                                    {
-                                      trade: accountActivityToProtocolTrade(row, address),
-                                      chainId,
-                                      releaseVersion,
-                                      traderLabel,
-                                      from: `/wallets/${address}`,
-                                      fromLabel: `Back to ${traderLabel}`,
-                                    } satisfies TransactionRouteState
-                                  }
-                                  className="inline-block border border-brand-border/40 px-2.5 py-1 text-xs font-semibold text-brand-peach transition-colors hover:bg-brand-peach/10"
-                                >
-                                  View breakdown
-                                </Link>
-                              ) : null}
                               {row.activityType === 'Close' && row.pnlAssets != null ? (
                                 <ShareCardModal
                                   compact
@@ -864,8 +846,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                                     },
                                   ]}
                                 />
-                              ) : null}
-                              {row.activityType === 'Open' ? (
+                              ) : row.activityType === 'Open' ? (
                                 <ShareCardModal
                                   compact
                                   cards={[
@@ -892,25 +873,17 @@ function TradingAccountInspector({ address }: { address: string }) {
                                     },
                                   ]}
                                 />
-                              ) : null}
-                              {!hasReceipt &&
-                              !(row.activityType === 'Close' && row.pnlAssets != null) &&
-                              row.activityType !== 'Open' ? (
+                              ) : (
                                 <span className="font-mono text-xs text-content-tertiary">—</span>
-                              ) : null}
+                              )}
                             </div>
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs">
-                            <div className="inline-flex items-center gap-1.5 text-content-secondary">
-                              <span title={row.txHash}>{shortAddress(row.txHash)}</span>
-                              {showArbiscan ? (
-                                <ArbiscanButton kind="tx" value={row.txHash} chainId={chainId} />
-                              ) : null}
-                            </div>
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <TxHashLink txHash={row.txHash} eventId={row.id} state={txState} />
                           </td>
                         </tr>
                       )
-                    })})()}
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1159,35 +1132,25 @@ function TradingAccountInspector({ address }: { address: string }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {(() => {
-                      const seenLpTxKeys = new Set<string>()
-                      return lpRequestEvents.map((ev) => {
-                        const txKey = arbiscanLinkKey('tx', ev.txHash, chainId)
-                        const showArbiscan = !seenLpTxKeys.has(txKey)
-                        if (showArbiscan) seenLpTxKeys.add(txKey)
-                        return (
-                          <tr
-                            key={`${ev.txHash}-${ev.requestId}-${ev.eventName}`}
-                            className="border-b border-brand-border/15 last:border-0"
-                          >
-                            <td className="px-4 py-3.5 text-xs text-content-secondary">
-                              {formatUtc(ev.occurredAt)}
-                            </td>
-                            <td className="px-4 py-3.5 font-semibold">{trancheLabel(ev.tranche)}</td>
-                            <td className="px-4 py-3.5 font-mono text-xs">{ev.eventName}</td>
-                            <td className="px-4 py-3.5 font-mono text-xs">#{ev.requestId}</td>
-                            <td className="px-4 py-3.5 font-mono text-xs">
-                              <div className="inline-flex items-center gap-1.5 text-content-secondary">
-                                <span title={ev.txHash}>{shortAddress(ev.txHash)}</span>
-                                {showArbiscan ? (
-                                  <ArbiscanButton kind="tx" value={ev.txHash} chainId={chainId} />
-                                ) : null}
-                              </div>
-                            </td>
-                          </tr>
-                        )
-                      })
-                    })()}
+                    {lpRequestEvents.map((ev) => (
+                      <tr
+                        key={`${ev.txHash}-${ev.requestId}-${ev.eventName}`}
+                        className="border-b border-brand-border/15 last:border-0"
+                      >
+                        <td className="px-4 py-3.5 text-xs text-content-secondary">
+                          {formatUtc(ev.occurredAt)}
+                        </td>
+                        <td className="px-4 py-3.5 font-semibold">{trancheLabel(ev.tranche)}</td>
+                        <td className="px-4 py-3.5 font-mono text-xs">{ev.eventName}</td>
+                        <td className="px-4 py-3.5 font-mono text-xs">#{ev.requestId}</td>
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <TxHashLink
+                            txHash={ev.txHash}
+                            state={{ from: `/wallets/${address}`, fromLabel: `Back to ${traderLabel}` }}
+                          />
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

@@ -168,7 +168,6 @@ export function TransactionPage() {
       : [{ label: 'Execution', to: '/execution' }]),
     { label: `Tx ${shortAddress(normalizedHash)}` },
   ]
-  const pageUrl = typeof window !== 'undefined' ? window.location.href : `/tx/${normalizedHash}`
   const claimedExternalKeys = new Set<string>([
     arbiscanLinkKey('tx', normalizedHash, chainId),
     ...(executorAddress ? [arbiscanLinkKey('address', executorAddress, chainId)] : []),
@@ -248,25 +247,15 @@ export function TransactionPage() {
         />
 
         <Panel className="space-y-4 p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
-              {kindLabel}
-            </p>
-            <div className="flex items-center gap-1.5">
-              <CopyButton
-                value={pageUrl}
-                hoverLabel="Copy link"
-                copiedLabel="Link copied"
-                ariaLabel="Copy link"
-              />
-              <ArbiscanButton kind="tx" value={normalizedHash} chainId={chainId} />
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+            {kindLabel}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="break-all font-mono text-base font-semibold text-content-primary sm:text-lg">
               {normalizedHash}
             </h1>
             <CopyButton value={normalizedHash} ariaLabel={`Copy ${normalizedHash}`} />
+            <ArbiscanButton kind="tx" value={normalizedHash} chainId={chainId} />
           </div>
           <div className="grid gap-4 border-t border-brand-border/20 pt-4 text-xs sm:grid-cols-3">
             <div>
@@ -453,12 +442,6 @@ export function TransactionPage() {
           </div>
           <div className="flex flex-col items-start gap-2 sm:items-end">
             <div className="flex items-center gap-2">
-              <CopyButton
-                value={pageUrl}
-                hoverLabel="Copy link"
-                copiedLabel="Link copied"
-                ariaLabel="Copy link"
-              />
               {isClose && selectedEvent.pnlAssets != null ? (
                 <ShareCardModal
                   cards={[

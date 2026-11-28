@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import {
   formatEthWei,
   formatRateBps,
@@ -11,9 +11,10 @@ import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { BreadcrumbActionLink, PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
+import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
-import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
+import { resolvePerpsChain } from '../utils/chain'
 import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
 
 const ROLE_LABELS: Record<string, string> = {
@@ -348,17 +349,11 @@ export function KeeperDetailPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(() => {
-                        const seenTxKeys = new Set<string>()
-                        return filteredActivity.map((item, index) => {
-                          const txKey = arbiscanLinkKey('tx', item.txHash, chainId)
-                          const showArbiscan = !seenTxKeys.has(txKey)
-                          if (showArbiscan) seenTxKeys.add(txKey)
-                          return (
-                            <tr
-                              key={`${item.txHash}-${item.role}-${String(index)}`}
-                              className="border-b border-brand-border/15 last:border-0"
-                            >
+                      {filteredActivity.map((item, index) => (
+                        <tr
+                          key={`${item.txHash}-${item.role}-${String(index)}`}
+                          className="border-b border-brand-border/15 last:border-0"
+                        >
                           <td className="px-4 py-3.5 text-xs text-content-secondary">
                             {formatUtc(item.occurredAt)}
                           </td>
@@ -376,27 +371,17 @@ export function KeeperDetailPage() {
                           <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
                             #{Number(item.blockNumber).toLocaleString('en-US')}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs">
-                            <div className="flex items-center gap-2">
-                              <Link
-                                to={`/tx/${item.txHash}`}
-                                state={{
-                                  from: `/keepers/${normalized}`,
-                                  fromLabel: `Back to Keeper ${shortAddress(normalized)}`,
-                                }}
-                                className="text-brand-peach hover:underline"
-                              >
-                                {shortAddress(item.txHash)}
-                              </Link>
-                              {showArbiscan ? (
-                                <ArbiscanButton kind="tx" value={item.txHash} chainId={chainId} />
-                              ) : null}
-                            </div>
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <TxHashLink
+                              txHash={item.txHash}
+                              state={{
+                                from: `/keepers/${normalized}`,
+                                fromLabel: `Back to Keeper ${shortAddress(normalized)}`,
+                              }}
+                            />
                           </td>
                         </tr>
-                          )
-                        })
-                      })()}
+                      ))}
                     </tbody>
                   </table>
                 </div>

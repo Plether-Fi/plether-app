@@ -1,12 +1,12 @@
 import { Link, useParams } from 'react-router-dom'
 import { InsightsApiError, isValidOracleUpdateId, useOracleUpdateDetail } from '../api'
-import { CopyButton } from '../components/ActionButtons'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
 import { OracleBasketPieChart } from '../components/OracleBasketPieChart'
 import { OraclePriceLink } from '../components/OraclePriceLink'
 import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
+import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
@@ -716,14 +716,8 @@ export function OracleUpdateDetailPage() {
                                   : '—'}
                               </div>
                             </td>
-                            <td className="px-4 py-3.5">
-                              <div className="flex items-center gap-2 font-mono text-xs text-content-tertiary">
-                                <span>{shortFeedId(comp.feedId)}</span>
-                                <CopyButton
-                                  value={comp.feedId}
-                                  ariaLabel={`Copy ${comp.symbol} Pyth feed ID`}
-                                />
-                              </div>
+                            <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-content-tertiary">
+                              <span title={comp.feedId}>{shortFeedId(comp.feedId)}</span>
                             </td>
                           </tr>
                         )
@@ -836,14 +830,9 @@ export function OracleUpdateDetailPage() {
                                 ? formatUtcWithSeconds(order.terminalTimestamp)
                                 : '—'}
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs">
+                            <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs">
                               {order.txHash ? (
-                                <Link
-                                  to={`/tx/${order.txHash}`}
-                                  className="text-brand-peach hover:underline"
-                                >
-                                  {shortAddress(order.txHash)} →
-                                </Link>
+                                <TxHashLink txHash={order.txHash} />
                               ) : (
                                 <span className="text-content-tertiary">—</span>
                               )}

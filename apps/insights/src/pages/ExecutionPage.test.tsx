@@ -183,11 +183,13 @@ describe('ExecutionPage (Stage 2)', () => {
     )
     expect(within(tape).getByText('Liquidated')).toBeInTheDocument()
 
-    // Trade with receipt links directly to the dedicated Transaction breakdown page and wallet exposure tab
-    const breakdownLink = within(tape).getByRole('link', { name: 'View breakdown' })
-    expect(breakdownLink).toHaveAttribute('href', `/tx/0x${'a'.repeat(64)}?log=0`)
-    const detailsLink = within(tape).getByRole('link', { name: 'View details' })
-    expect(detailsLink).toHaveAttribute('href', `/tx/0x${'b'.repeat(64)}?log=0`)
+    // Tx hashes link directly to the dedicated Transaction breakdown page alongside wallet exposure links
+    expect(within(tape).queryByRole('link', { name: 'View breakdown' })).not.toBeInTheDocument()
+    expect(within(tape).queryByRole('link', { name: 'View details' })).not.toBeInTheDocument()
+    const firstTxLink = within(tape).getByRole('link', { name: '0xaaaa…aaaa' })
+    expect(firstTxLink).toHaveAttribute('href', `/tx/0x${'a'.repeat(64)}?log=0`)
+    const secondTxLink = within(tape).getByRole('link', { name: '0xbbbb…bbbb' })
+    expect(secondTxLink).toHaveAttribute('href', `/tx/0x${'b'.repeat(64)}?log=0`)
     const exposureLinks = within(tape).getAllByRole('link', { name: 'Exposure →' })
     expect(exposureLinks).toHaveLength(2)
     expect(exposureLinks[0]).toHaveAttribute('href', `/wallets/0x${'1'.repeat(40)}?tab=exposure`)

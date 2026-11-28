@@ -288,11 +288,12 @@ describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
     expect(screen.queryByRole('tab', { name: 'Divisions Rank' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Close share card modal' }))
 
-    // Switch to Trades & Receipts tab and verify receipt breakdown page link
+    // Switch to Trades & Receipts tab and verify tx hash link navigates directly to receipt breakdown
     fireEvent.click(screen.getByRole('tab', { name: /Trades & Receipts/i }))
     const tradeTable = screen.getByRole('table', { name: /Trading Account activity/i })
-    const breakdownLink = within(tradeTable).getByRole('link', { name: 'View breakdown' })
-    expect(breakdownLink).toHaveAttribute('href', `/tx/0x${'1'.repeat(64)}?log=0`)
+    expect(within(tradeTable).queryByRole('link', { name: 'View breakdown' })).not.toBeInTheDocument()
+    const txLink = within(tradeTable).getByRole('link', { name: '0x1111…1111' })
+    expect(txLink).toHaveAttribute('href', `/tx/0x${'1'.repeat(64)}?log=0`)
 
     // Switch to TP/SL Protections tab
     fireEvent.click(screen.getByRole('tab', { name: /TP\/SL Protections/i }))
