@@ -1,16 +1,21 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   InsightsApiError,
   useLiquidityEfficiency,
+  useLiquidityEvents,
   useLiquidityForensics,
   useLiquiditySettlements,
   useLiquiditySolvency,
   type DecodedMask,
+  type LiquidityEventCategory,
+  type LiquidityEventTranche,
   type LpSettlementObservation,
   type SnapshotFreshnessWindow,
 } from '../api'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
+import { OnchainEventTrace } from '../components/OnchainEventTrace'
 import {
   ResidualAccuracyMeter,
   SettlementContinuityStrip,
@@ -178,12 +183,31 @@ function isEndpointNotDeployed(error: unknown): boolean {
   return error instanceof InsightsApiError && error.status === 404
 }
 
+const LIQUIDITY_EVENT_CATEGORY_TABS: readonly { id: LiquidityEventCategory; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'requests', label: 'Deposit / Redeem Requests' },
+  { id: 'transfers', label: 'Share Transfers' },
+]
+
+const LIQUIDITY_TRANCHE_OPTIONS: readonly { id: LiquidityEventTranche; label: string }[] = [
+  { id: 'all', label: 'Both Vaults' },
+  { id: 'senior', label: 'Senior' },
+  { id: 'junior', label: 'Junior' },
+]
+
 export function LiquidityOpsPage() {
   const protocol = useProtocolContext()
   const settlementsQuery = useLiquiditySettlements()
   const forensicsQuery = useLiquidityForensics()
   const efficiencyQuery = useLiquidityEfficiency()
   const solvencyQuery = useLiquiditySolvency()
+  const [vaultEventCategory, setVaultEventCategory] = useState<LiquidityEventCategory>('all')
+  const [vaultEventTranche, setVaultEventTranche] = useState<LiquidityEventTranche>('all')
+  const liquidityEventsQuery = useLiquidityEvents({
+    tranche: vaultEventTranche,
+    category: vaultEventCategory,
+    limit: 40,
+  })
 
   const settlements = settlementsQuery.data
   const forensics = forensicsQuery.data
@@ -831,6 +855,47 @@ export function LiquidityOpsPage() {
           </Panel>
         )}
       </section>
+
+      <OnchainEventTrace
+        title="Live LP vault events"
+        subtitle="Indexed Senior & Junior ERC-7540 async deposit/redeem requests and ERC-4626 share mints, burns, and transfers"
+        events={liquidityEventsQuery.data?.events ?? []}
+        isLoading={liquidityEventsQuery.isLoading}
+        isError={liquidityEventsQuery.isError}
+        awaitingDeploy={
+          liquidityEventsQuery.error instanceof InsightsApiError &&
+          liquidityEventsQuery.error.status === 404
+        }
+        errorMessage={liquidityEventsQuery.error?.message}
+        onRetry={() => void liquidityEventsQuery.refetch()}
+        filters={LIQUIDITY_EVENT_CATEGORY_TABS}
+        activeFilter={vaultEventCategory}
+        onFilterChange={setVaultEventCategory}
+        extraControls={
+          <div className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 font-mono text-[11px]" role="group" aria-label="Vault tranche filter">
+            {LIQUIDITY_TRANCHE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={vaultEventTranche === opt.id}
+                onClick={() => {
+                  setVaultEventTranche(opt.id)
+                }}
+                className={`cursor-pointer px-2 py-1 font-semibold transition-colors ${
+                  vaultEventTranche === opt.id
+                    ? 'bg-brand-orange/20 text-brand-peach'
+                    : 'text-content-secondary hover:text-content-primary'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        }
+        fromPath="/liquidity"
+        fromLabel="Back to Liquidity"
+        caption="Live Senior and Junior LP vault events"
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-brand-border/20 pt-4 text-sm font-semibold">
         <a href={vaultsAppUrl(chainId)} className="text-brand-peach hover:underline">

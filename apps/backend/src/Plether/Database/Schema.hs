@@ -4430,6 +4430,12 @@ ensurePerpsHistorySchema conn = do
     "CREATE INDEX IF NOT EXISTS idx_perps_events_order_id \
     \ON perps_events(chain_id, release_router, order_id)"
   _ <- execute_ conn
+    "CREATE INDEX IF NOT EXISTS idx_perps_events_release_recent \
+    \ON perps_events(chain_id, release_router, block_number DESC, log_index DESC)"
+  _ <- execute_ conn
+    "CREATE INDEX IF NOT EXISTS idx_perps_events_release_event_recent \
+    \ON perps_events(chain_id, release_router, event_name, block_number DESC, log_index DESC)"
+  _ <- execute_ conn
     "CREATE TABLE IF NOT EXISTS perps_orders (\
     \chain_id BIGINT NOT NULL,\
     \order_router TEXT,\

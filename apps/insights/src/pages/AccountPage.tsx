@@ -8,14 +8,17 @@ import {
   formatPlDxyQuantity,
   formatVaultShares,
   useMarketFadRisk,
+  useWalletEvents,
   useWalletExposure,
   useWalletSummary,
   type AccountActivityRecord,
   type TransactionRouteState,
+  type WalletEventSourceFilter,
 } from '../api'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
+import { OnchainEventTrace } from '../components/OnchainEventTrace'
 import {
   PageBreadcrumbBar,
   WalletPerspectiveSwitcher,
@@ -52,8 +55,15 @@ import {
   shortAddress,
 } from '../utils/format'
 
-type InspectorTab = 'overview' | 'exposure' | 'trades' | 'protections' | 'lp' | 'divisions'
+type InspectorTab = 'overview' | 'exposure' | 'trades' | 'protections' | 'lp' | 'events' | 'divisions'
 type ActivityFilter = 'all' | 'Open' | 'Close' | 'Liquidated' | 'other'
+
+const WALLET_EVENT_SOURCE_TABS: readonly { id: WalletEventSourceFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'perps', label: 'Perps' },
+  { id: 'protection', label: 'TP/SL Protections' },
+  { id: 'vault', label: 'LP Vaults' },
+]
 
 function isEndpointNotDeployed(error: unknown): boolean {
   return error instanceof InsightsApiError && error.status === 404
@@ -77,6 +87,7 @@ const VALID_TABS: readonly InspectorTab[] = [
   'trades',
   'protections',
   'lp',
+  'events',
   'divisions',
 ]
 
@@ -90,6 +101,8 @@ function TradingAccountInspector({ address }: { address: string }) {
   const summaryQuery = useWalletSummary(address, 50)
   const exposureQuery = useWalletExposure(address)
   const fadRiskQuery = useMarketFadRisk()
+  const [walletEventSource, setWalletEventSource] = useState<WalletEventSourceFilter>('all')
+  const walletEventsQuery = useWalletEvents(address, { source: walletEventSource, limit: 60 })
   const liveQuery = useLiveDivisions()
   const publicationQuery = useDivisions()
   const activeTab = parseTabParam(searchParams.get('tab'))
@@ -266,6 +279,11 @@ function TradingAccountInspector({ address }: { address: string }) {
       id: 'lp',
       label: 'LP Vault Activity',
       count: lpBalances.length + lpRequestStates.filter((r) => r.isActive).length,
+    },
+    {
+      id: 'events',
+      label: 'On-chain Events',
+      count: walletEventsQuery.data?.events.length,
     },
     { id: 'divisions', label: 'Divisions History', count: divisionsHistory.length || (awarded ? 1 : 0) },
   ]
@@ -1162,6 +1180,28 @@ function TradingAccountInspector({ address }: { address: string }) {
             )}
           </Panel>
         </section>
+      ) : null}
+
+      {activeTab === 'events' ? (
+        <OnchainEventTrace
+          title="On-chain event log"
+          subtitle="Raw indexed contract logs emitted for this Trading Account across Perps, PositionProtectionBook, and LP vaults"
+          events={walletEventsQuery.data?.events ?? []}
+          isLoading={walletEventsQuery.isLoading}
+          isError={walletEventsQuery.isError}
+          awaitingDeploy={isEndpointNotDeployed(walletEventsQuery.error)}
+          errorMessage={walletEventsQuery.error?.message}
+          onRetry={() => void walletEventsQuery.refetch()}
+          hideAccountColumn
+          filters={WALLET_EVENT_SOURCE_TABS}
+          activeFilter={walletEventSource}
+          onFilterChange={setWalletEventSource}
+          fromPath={`/wallets/${address}?tab=events`}
+          fromLabel={`Back to ${traderLabel}`}
+          emptyTitle="No on-chain events recorded"
+          emptyMessage="No indexed Perps, TP/SL protection, or LP vault logs match this filter for this Trading Account."
+          caption="Raw on-chain contract events for this Trading Account"
+        />
       ) : null}
 
       {activeTab === 'divisions' ? (

@@ -9,18 +9,33 @@ const protocolContext = vi.hoisted(() => vi.fn())
 const qualityQuery = vi.hoisted(() => vi.fn())
 const tradesQuery = vi.hoisted(() => vi.fn())
 const fadRiskQuery = vi.hoisted(() => vi.fn())
+const executionEventsQuery = vi.hoisted(() => vi.fn())
 
 vi.mock('../hooks/useProtocolContext', () => ({ useProtocolContext: protocolContext }))
 vi.mock('../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api')>()),
   useExecutionQuality: qualityQuery,
   useExecutionTrades: tradesQuery,
+  useExecutionEvents: executionEventsQuery,
   useMarketFadRisk: fadRiskQuery,
 }))
 
 beforeEach(() => {
   fadRiskQuery.mockReturnValue({
     data: undefined,
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  })
+  executionEventsQuery.mockReturnValue({
+    data: {
+      network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+      observedAt: '2026-11-26T12:00:00Z',
+      events: [],
+      hasMore: false,
+      nextCursor: null,
+    },
     isLoading: false,
     isError: false,
     error: null,
