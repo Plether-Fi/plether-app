@@ -151,11 +151,11 @@ export function OraclePage() {
             prices enter execution.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+        <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
           {oracleShareCards.length > 0 ? <ShareCardModal cards={oracleShareCards} /> : null}
           <Link
             to={`/oracle/updates/${data?.live.latestUpdateId ?? 'latest'}`}
-            className="border border-brand-peach/50 bg-brand-peach/15 px-3 py-1.5 font-mono leading-4 text-brand-peach transition-colors hover:bg-brand-peach/25"
+            className="border border-brand-peach/50 bg-brand-peach/15 px-3.5 py-2 font-mono leading-5 text-brand-peach transition-colors hover:bg-brand-peach/25"
           >
             Inspect latest update →
           </Link>

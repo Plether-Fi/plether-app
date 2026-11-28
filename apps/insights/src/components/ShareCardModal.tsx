@@ -133,12 +133,12 @@ export function ShareCardModal({
         type="button"
         aria-haspopup="dialog"
         onClick={openModal}
-        className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border border-brand-orange bg-brand-orange px-3 py-1.5 font-sans text-xs font-semibold leading-4 text-content-primary transition-colors hover:bg-brand-orange/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach"
+        className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border border-brand-orange bg-brand-orange px-3.5 py-2 font-sans text-sm font-semibold leading-5 text-content-primary transition-colors hover:bg-brand-orange/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach"
       >
         <svg
           aria-hidden="true"
           viewBox="0 0 12 12"
-          className="h-3 w-3 shrink-0"
+          className="h-3.5 w-3.5 shrink-0"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.5"

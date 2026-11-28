@@ -545,7 +545,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                 }
                 setSearchParams(next, { replace: true })
               }}
-              className={`shrink-0 whitespace-nowrap border px-3 py-2 text-xs font-semibold transition-colors ${
+              className={`shrink-0 whitespace-nowrap border px-4 py-2.5 text-sm font-semibold transition-colors ${
                 isSelected
                   ? 'border-brand-orange bg-brand-orange text-content-primary'
                   : 'border-brand-border/25 bg-surface-panel text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
@@ -553,7 +553,7 @@ function TradingAccountInspector({ address }: { address: string }) {
             >
               {tab.label}
               {tab.count !== undefined ? (
-                <span className="ml-1.5 font-mono text-[11px] opacity-80">({tab.count})</span>
+                <span className="ml-1.5 font-mono text-xs opacity-80">({tab.count})</span>
               ) : null}
             </button>
           )
