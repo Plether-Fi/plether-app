@@ -68,4 +68,42 @@ describe('ShareCardModal', () => {
     fireEvent.click(screen.getByRole('dialog', { name: 'Shareable social card' }))
     expect(screen.queryByRole('dialog', { name: 'Shareable social card' })).not.toBeInTheDocument()
   })
+
+  it('renders an Oracle Price snapshot share card with canonical /oracle/updates/:id link', () => {
+    const oracleCard: ShareCardOption = {
+      id: 'oracle-update-481920',
+      label: 'Oracle Update #481920',
+      data: {
+        kind: 'oracle_price',
+        networkName: 'Arbitrum Sepolia',
+        releaseVersion: 'v2.0.0',
+        market: 'plDXY',
+        basketPrice: '94740000',
+        updateId: '481920',
+        regime: 'Live',
+        statusTone: 'positive',
+        displayDeltaBps: 12,
+        maxConfidenceBps: 3.4,
+        spreadSeconds: 1,
+        vaaCount: 1,
+        observedAt: '2026-11-28T18:30:00Z',
+        components: [
+          { symbol: 'EUR/USD', weightBps: 5760, confidenceBps: 1.2, healthy: true },
+          { symbol: 'JPY/USD', weightBps: 1360, confidenceBps: 2.1, healthy: true },
+          { symbol: 'GBP/USD', weightBps: 1190, confidenceBps: 1.8, healthy: true },
+          { symbol: 'CAD/USD', weightBps: 910, confidenceBps: 2.4, healthy: true },
+          { symbol: 'SEK/USD', weightBps: 420, confidenceBps: 3.4, healthy: true },
+          { symbol: 'CHF/USD', weightBps: 360, confidenceBps: 1.9, healthy: true },
+        ],
+      },
+    }
+
+    render(<ShareCardModal cards={[oracleCard]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
+    expect(screen.getByAltText('Preview of Oracle Update #481920 share card')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
+      'href',
+      expect.stringContaining(encodeURIComponent('/oracle/updates/481920')),
+    )
+  })
 })

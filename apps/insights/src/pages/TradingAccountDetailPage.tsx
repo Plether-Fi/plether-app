@@ -12,7 +12,12 @@ import {
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
+import {
+  PageBreadcrumbBar,
+  WalletPerspectiveSwitcher,
+} from '../components/PageBreadcrumbBar'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
+import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
@@ -127,12 +132,13 @@ export function TradingAccountDetailPage() {
   if (!validAddress) {
     return (
       <div className="space-y-4">
-        <Link
-          to="/trading-accounts"
-          className="inline-flex items-center gap-1.5 font-mono text-xs text-brand-peach hover:underline"
-        >
-          ← Trading Accounts (Kernel v4)
-        </Link>
+        <PageBreadcrumbBar
+          items={[
+            { label: 'System', to: '/protocol' },
+            { label: 'Trading Accounts', to: '/trading-accounts' },
+            { label: 'Invalid address' },
+          ]}
+        />
         <Panel>
           <EmptyState
             title="Invalid smart account address"
@@ -173,6 +179,17 @@ export function TradingAccountDetailPage() {
 
   return (
     <div className="space-y-6">
+      <PageBreadcrumbBar
+        items={[
+          { label: 'System', to: '/protocol' },
+          { label: 'Trading Accounts', to: '/trading-accounts' },
+          { label: shortAddress(normalizedAddress) },
+        ]}
+        rightSlot={
+          <WalletPerspectiveSwitcher address={normalizedAddress} active="smart-account" />
+        }
+      />
+
       <DataFreshnessBanner
         networkName={chain.name}
         isTestnet={chain.isTestnet}
@@ -190,16 +207,6 @@ export function TradingAccountDetailPage() {
                 : 'Kernel v4 gateway unconfigured'
         }
       />
-
-      {/* Breadcrumb & Cross-Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
-        <Link to="/trading-accounts" className="text-brand-peach hover:underline">
-          ← Trading Accounts (Kernel v4)
-        </Link>
-        <Link to="/sponsored" className="text-content-secondary hover:text-content-primary">
-          Paymaster &amp; budgets →
-        </Link>
-      </div>
 
       {/* Header */}
       <header className="min-w-0 border border-brand-border/30 bg-surface-panel p-4 sm:p-6">
@@ -509,12 +516,9 @@ export function TradingAccountDetailPage() {
                       {data.pendingOperations.map((p) => (
                         <tr key={p.userOpHash} className="bg-brand-yellow/[0.03]">
                           <td className="whitespace-nowrap py-2.5 pl-4 pr-2.5">
-                            <div className="inline-flex items-center gap-1.5">
-                              <span title={p.userOpHash} className="text-content-primary">
-                                {shortAddress(p.userOpHash)}
-                              </span>
-                              <CopyButton value={p.userOpHash} />
-                            </div>
+                            <span title={p.userOpHash} className="text-content-primary">
+                              {shortAddress(p.userOpHash)}
+                            </span>
                           </td>
                           <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-content-primary">
                             {p.nonce}
@@ -731,16 +735,12 @@ export function TradingAccountDetailPage() {
                     <tbody className="divide-y divide-brand-border/15 font-mono text-xs">
                       {filteredOperations.map((op) => {
                         const badge = opStatusBadge(op)
-                        const showTxArb = op.txHash ? claimArbiscan('tx', op.txHash) : false
                         return (
                           <tr key={op.userOpHash} className="hover:bg-brand-peach/[0.03]">
                             <td className="whitespace-nowrap py-2.5 pl-4 pr-2.5">
-                              <div className="inline-flex items-center gap-1.5">
-                                <span title={op.userOpHash} className="text-content-primary">
-                                  {shortAddress(op.userOpHash)}
-                                </span>
-                                <CopyButton value={op.userOpHash} />
-                              </div>
+                              <span title={op.userOpHash} className="text-content-primary">
+                                {shortAddress(op.userOpHash)}
+                              </span>
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-content-secondary">
                               {op.nonce}
@@ -783,34 +783,22 @@ export function TradingAccountDetailPage() {
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5">
                               {op.txHash ? (
-                                <div className="inline-flex items-center gap-1.5">
-                                  <Link
-                                    to={`/tx/${op.txHash}`}
-                                    className="text-brand-peach hover:underline"
-                                    title={op.txHash}
-                                  >
-                                    {shortAddress(op.txHash)}
-                                  </Link>
-                                  {showTxArb ? (
-                                    <ArbiscanButton
-                                      kind="tx"
-                                      value={op.txHash}
-                                      chainId={chain.chainId}
-                                    />
-                                  ) : null}
-                                </div>
+                                <TxHashLink
+                                  txHash={op.txHash}
+                                  state={{
+                                    from: `/trading-accounts/${normalizedAddress}`,
+                                    fromLabel: `Back to ${shortAddress(normalizedAddress)}`,
+                                  }}
+                                />
                               ) : (
                                 <span className="text-content-tertiary">—</span>
                               )}
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5 text-content-tertiary">
                               {op.cancellationHash ? (
-                                <div className="inline-flex items-center gap-1.5">
-                                  <span title={op.cancellationHash} className="text-brand-yellow">
-                                    {shortAddress(op.cancellationHash)}
-                                  </span>
-                                  <CopyButton value={op.cancellationHash} />
-                                </div>
+                                <span title={op.cancellationHash} className="text-brand-yellow">
+                                  {shortAddress(op.cancellationHash)}
+                                </span>
                               ) : (
                                 '—'
                               )}
@@ -861,12 +849,9 @@ export function TradingAccountDetailPage() {
                         {data.cancellations.map((c) => (
                           <tr key={c.cancellationPreparationId} className="hover:bg-brand-peach/[0.03]">
                             <td className="whitespace-nowrap py-2.5 pl-4 pr-2">
-                              <div className="inline-flex items-center gap-1.5">
-                                <span title={c.originalHash} className="text-content-primary">
-                                  {shortAddress(c.originalHash)}
-                                </span>
-                                <CopyButton value={c.originalHash} />
-                              </div>
+                              <span title={c.originalHash} className="text-content-primary">
+                                {shortAddress(c.originalHash)}
+                              </span>
                             </td>
                             <td className="whitespace-nowrap px-2 py-2.5 text-right tabular-nums text-content-secondary">
                               {c.nonce}

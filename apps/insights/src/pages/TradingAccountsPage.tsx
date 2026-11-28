@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import {
   InsightsApiError,
   formatBpsPercent,
@@ -14,6 +13,7 @@ import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TraderIdentity } from '../components/TraderIdentity'
+import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
@@ -199,14 +199,6 @@ export function TradingAccountsPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-            <Link to="/sponsored" className="text-brand-peach hover:underline">
-              Paymaster &amp; budgets →
-            </Link>
-            <Link to="/infra" className="text-content-secondary hover:text-brand-peach hover:underline">
-              Alto &amp; infra →
-            </Link>
-          </div>
         </div>
 
         {controls && pipeline ? (
@@ -534,9 +526,7 @@ export function TradingAccountsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-brand-border/15">
-                      {filteredAccounts.map((acct) => {
-                        const showOwnerArb = claimArbiscan('address', acct.ownerAddress)
-                        return (
+                      {filteredAccounts.map((acct) => (
                           <tr key={acct.sender} className="hover:bg-brand-peach/[0.03]">
                             <td className="whitespace-nowrap px-4 py-3">
                               <TraderIdentity
@@ -544,23 +534,12 @@ export function TradingAccountsPage() {
                                 discordUsername={acct.discordUsername}
                                 to={`/trading-accounts/${acct.sender}`}
                                 avatarSize={18}
-                                showCopy
                               />
                             </td>
                             <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-content-secondary">
-                              <div className="inline-flex items-center gap-1.5">
-                                <span title={acct.ownerAddress}>
-                                  {shortAddress(acct.ownerAddress)}
-                                </span>
-                                <CopyButton value={acct.ownerAddress} />
-                                {showOwnerArb ? (
-                                  <ArbiscanButton
-                                    kind="address"
-                                    value={acct.ownerAddress}
-                                    chainId={chain.chainId}
-                                  />
-                                ) : null}
-                              </div>
+                              <span title={acct.ownerAddress}>
+                                {shortAddress(acct.ownerAddress)}
+                              </span>
                             </td>
                             <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
                               <span
@@ -594,8 +573,7 @@ export function TradingAccountsPage() {
                               {formatUtc(acct.lastActivityAt)}
                             </td>
                           </tr>
-                        )
-                      })}
+                      ))}
                     </tbody>
                   </table>
                 </div>
@@ -687,16 +665,12 @@ export function TradingAccountsPage() {
                     <tbody className="divide-y divide-brand-border/15 font-mono text-xs">
                       {filteredOperations.map((op) => {
                         const badge = opStatusBadge(op)
-                        const showTxArb = op.txHash ? claimArbiscan('tx', op.txHash) : false
                         return (
                           <tr key={op.userOpHash} className="hover:bg-brand-peach/[0.03]">
                             <td className="whitespace-nowrap py-2.5 pl-4 pr-2.5">
-                              <div className="inline-flex items-center gap-1.5">
-                                <span title={op.userOpHash} className="text-content-primary">
-                                  {shortAddress(op.userOpHash)}
-                                </span>
-                                <CopyButton value={op.userOpHash} />
-                              </div>
+                              <span title={op.userOpHash} className="text-content-primary">
+                                {shortAddress(op.userOpHash)}
+                              </span>
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5">
                               <TraderIdentity
@@ -739,22 +713,13 @@ export function TradingAccountsPage() {
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5">
                               {op.txHash ? (
-                                <div className="inline-flex items-center gap-1.5">
-                                  <Link
-                                    to={`/tx/${op.txHash}`}
-                                    className="text-brand-peach hover:underline"
-                                    title={op.txHash}
-                                  >
-                                    {shortAddress(op.txHash)}
-                                  </Link>
-                                  {showTxArb ? (
-                                    <ArbiscanButton
-                                      kind="tx"
-                                      value={op.txHash}
-                                      chainId={chain.chainId}
-                                    />
-                                  ) : null}
-                                </div>
+                                <TxHashLink
+                                  txHash={op.txHash}
+                                  state={{
+                                    from: '/trading-accounts',
+                                    fromLabel: 'Back to Trading Accounts',
+                                  }}
+                                />
                               ) : (
                                 <span className="text-content-tertiary">—</span>
                               )}

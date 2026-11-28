@@ -9,11 +9,13 @@ import {
 } from '../api'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
+import { PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
 import { ResidualAccuracyMeter } from '../components/LiquidityVisuals'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
+import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
-import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
+import { resolvePerpsChain } from '../utils/chain'
 import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
 
 const EXECUTION_PATH_LABELS: Record<LpSettlementObservation['executionPath'], string> = {
@@ -241,6 +243,36 @@ export function LiquidityEpochPage() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
+      <PageBreadcrumbBar
+        items={[
+          { label: 'Liquidity', to: '/liquidity' },
+          { label: 'LP Ops', to: '/liquidity' },
+          { label: `Epoch #${data ? data.epoch.toLocaleString('en-US') : (epoch ?? '')}` },
+        ]}
+        rightSlot={
+          data ? (
+            <div className="flex items-center gap-1.5 font-mono text-xs">
+              {data.previousEpoch != null ? (
+                <Link
+                  to={`/liquidity/epochs/${String(data.previousEpoch)}`}
+                  className="border border-brand-border/35 bg-surface-panel px-2.5 py-1 text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
+                >
+                  ← #{data.previousEpoch.toLocaleString('en-US')}
+                </Link>
+              ) : null}
+              {data.nextEpoch != null ? (
+                <Link
+                  to={`/liquidity/epochs/${String(data.nextEpoch)}`}
+                  className="border border-brand-border/35 bg-surface-panel px-2.5 py-1 text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
+                >
+                  #{data.nextEpoch.toLocaleString('en-US')} →
+                </Link>
+              ) : null}
+            </div>
+          ) : undefined
+        }
+      />
+
       <DataFreshnessBanner
         networkName={chain.name}
         isTestnet={chain.isTestnet}
@@ -251,36 +283,6 @@ export function LiquidityEpochPage() {
         statusLabel={bannerLabel}
         note={data ? `Hour boundary: ${formatUtc(data.epochUtc)}` : 'LP epoch forensic detail'}
       />
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          to="/liquidity"
-          className="text-sm font-semibold text-brand-peach hover:underline hover:underline-offset-4"
-        >
-          ← Back to LP Settlement Ops
-        </Link>
-
-        {data ? (
-          <div className="flex items-center gap-2 font-mono text-xs">
-            {data.previousEpoch != null ? (
-              <Link
-                to={`/liquidity/epochs/${String(data.previousEpoch)}`}
-                className="border border-brand-border/35 bg-surface-panel px-3 py-1.5 text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
-              >
-                ← #{data.previousEpoch.toLocaleString('en-US')}
-              </Link>
-            ) : null}
-            {data.nextEpoch != null ? (
-              <Link
-                to={`/liquidity/epochs/${String(data.nextEpoch)}`}
-                className="border border-brand-border/35 bg-surface-panel px-3 py-1.5 text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
-              >
-                #{data.nextEpoch.toLocaleString('en-US')} →
-              </Link>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
 
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
@@ -504,25 +506,15 @@ export function LiquidityEpochPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(() => {
-                        const seenTxKeys = new Set<string>()
-                        return data.settlements.map((row) => {
-                          const flags: string[] = []
-                          if (row.seniorBacklog) flags.push('Senior backlog')
-                          if (row.juniorBacklog) flags.push('Junior backlog')
-                          if (row.entriesDeferred) flags.push('Entries deferred')
-                          if (row.replacementCount > 0) {
-                            flags.push(`Replaced ×${String(row.replacementCount)}`)
-                          }
-                          let showArbiscan = false
-                          if (row.txHash) {
-                            const txKey = arbiscanLinkKey('tx', row.txHash, chainId)
-                            if (!seenTxKeys.has(txKey)) {
-                              seenTxKeys.add(txKey)
-                              showArbiscan = true
-                            }
-                          }
-                          return (
+                      {data.settlements.map((row) => {
+                        const flags: string[] = []
+                        if (row.seniorBacklog) flags.push('Senior backlog')
+                        if (row.juniorBacklog) flags.push('Junior backlog')
+                        if (row.entriesDeferred) flags.push('Entries deferred')
+                        if (row.replacementCount > 0) {
+                          flags.push(`Replaced ×${String(row.replacementCount)}`)
+                        }
+                        return (
                           <tr
                             key={`${String(row.epoch)}-${row.txHash ?? row.createdAt}`}
                             className="border-b border-brand-border/15 last:border-0"
@@ -552,26 +544,12 @@ export function LiquidityEpochPage() {
                             <td className="px-4 py-3.5 text-xs text-content-secondary">
                               {flags.length > 0 ? flags.join(' · ') : 'Clean'}
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs">
-                              {row.txHash ? (
-                                <div className="flex items-center gap-2">
-                                  <Link
-                                    to={`/tx/${row.txHash}`}
-                                    className="text-brand-peach hover:underline"
-                                  >
-                                    {shortAddress(row.txHash)}
-                                  </Link>
-                                  {showArbiscan ? (
-                                    <ArbiscanButton kind="tx" value={row.txHash} chainId={chainId} />
-                                  ) : null}
-                                </div>
-                              ) : (
-                                '—'
-                              )}
+                            <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs">
+                              {row.txHash ? <TxHashLink txHash={row.txHash} /> : '—'}
                             </td>
                           </tr>
                         )
-                      })})()}
+                      })}
                     </tbody>
                   </table>
                 </div>

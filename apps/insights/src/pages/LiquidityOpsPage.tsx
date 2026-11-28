@@ -18,9 +18,10 @@ import {
 import { PoolEfficiencySection } from '../components/PoolEfficiencySection'
 import { PoolSolvencySection } from '../components/PoolSolvencySection'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
+import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
-import { arbiscanLinkKey, resolvePerpsChain, vaultsAppUrl } from '../utils/chain'
+import { resolvePerpsChain, vaultsAppUrl } from '../utils/chain'
 import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
 
 const EXECUTION_PATH_LABELS: Record<LpSettlementObservation['executionPath'], string> = {
@@ -571,23 +572,13 @@ export function LiquidityOpsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(() => {
-                    const seenTxKeys = new Set<string>()
-                    return settlements.recentSettlements.map((row) => {
-                      const flags: string[] = []
-                      if (row.seniorBacklog) flags.push('Senior backlog')
-                      if (row.juniorBacklog) flags.push('Junior backlog')
-                      if (row.entriesDeferred) flags.push('Entries deferred')
-                      if (row.replacementCount > 0) flags.push(`Replaced ×${String(row.replacementCount)}`)
-                      let showArbiscan = false
-                      if (row.txHash) {
-                        const txKey = arbiscanLinkKey('tx', row.txHash, chainId)
-                        if (!seenTxKeys.has(txKey)) {
-                          seenTxKeys.add(txKey)
-                          showArbiscan = true
-                        }
-                      }
-                      return (
+                  {settlements.recentSettlements.map((row) => {
+                    const flags: string[] = []
+                    if (row.seniorBacklog) flags.push('Senior backlog')
+                    if (row.juniorBacklog) flags.push('Junior backlog')
+                    if (row.entriesDeferred) flags.push('Entries deferred')
+                    if (row.replacementCount > 0) flags.push(`Replaced ×${String(row.replacementCount)}`)
+                    return (
                       <tr
                         key={`${String(row.epoch)}-${row.txHash ?? row.createdAt}`}
                         className="border-b border-brand-border/15 last:border-0"
@@ -622,27 +613,12 @@ export function LiquidityOpsPage() {
                         <td className="px-4 py-3.5 text-xs text-content-secondary">
                           {flags.length > 0 ? flags.join(' · ') : 'Clean'}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs">
-                          {row.txHash ? (
-                            <div className="inline-flex items-center gap-1.5 text-content-secondary">
-                              <Link
-                                to={`/tx/${row.txHash}`}
-                                className="text-brand-peach hover:underline"
-                                title={row.txHash}
-                              >
-                                {shortAddress(row.txHash)}
-                              </Link>
-                              {showArbiscan ? (
-                                <ArbiscanButton kind="tx" value={row.txHash} chainId={chainId} />
-                              ) : null}
-                            </div>
-                          ) : (
-                            '—'
-                          )}
+                        <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs">
+                          {row.txHash ? <TxHashLink txHash={row.txHash} /> : '—'}
                         </td>
                       </tr>
                     )
-                  })})()}
+                  })}
                 </tbody>
               </table>
             </div>
@@ -860,14 +836,6 @@ export function LiquidityOpsPage() {
         <a href={vaultsAppUrl(chainId)} className="text-brand-peach hover:underline">
           Live TVL, share prices, return breakdown &amp; deposits on App ↗
         </a>
-        <div className="flex flex-wrap gap-4">
-          <Link to="/protocol" className="text-content-secondary hover:text-brand-peach">
-            Verify LP risk parameters →
-          </Link>
-          <Link to="/" className="text-content-secondary hover:text-brand-peach">
-            ← Back to Protocol Pulse
-          </Link>
-        </div>
       </div>
     </div>
   )

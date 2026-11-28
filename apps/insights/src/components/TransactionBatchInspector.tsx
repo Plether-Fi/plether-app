@@ -6,11 +6,10 @@ import type {
   TransactionBatchSummary,
   TxLpSettlementRecord,
 } from '../api'
-import { arbiscanLinkKey } from '../utils/chain'
 import { formatCompactAssets, formatPrice, formatUtc, shortAddress } from '../utils/format'
-import { ArbiscanButton } from './ActionButtons'
 import { OraclePriceLink } from './OraclePriceLink'
 import { StatusPill, type StatusTone } from './StatusPill'
+import { TxHashLink } from './TxHashLink'
 import { Panel } from './ui'
 
 function orderStatusTone(status: string): StatusTone {
@@ -44,21 +43,18 @@ function summarizePayload(data: Record<string, unknown>): string {
 export function BatchFinalizationPanel({
   batchSummary,
   finalizedOrders,
-  chainId,
   activeOrderId,
-  excludeExternalKeys,
   onInspectOrder,
 }: {
   batchSummary: TransactionBatchSummary | null | undefined
   finalizedOrders: FinalizedOrderRecord[]
-  chainId: number | null | undefined
+  chainId?: number | null | undefined
   activeOrderId: string | null
   excludeExternalKeys?: ReadonlySet<string>
   onInspectOrder?: (orderId: string) => void
 }) {
   if (finalizedOrders.length === 0) return null
 
-  const seenExternalKeys = new Set(excludeExternalKeys)
   const isBatch = finalizedOrders.length > 1
   const executed =
     batchSummary?.executedOrders ??
@@ -220,23 +216,10 @@ export function BatchFinalizationPanel({
                         : ''}
                     </div>
                     {order.commitTxHash ? (
-                      (() => {
-                        const key = arbiscanLinkKey('tx', order.commitTxHash, chainId)
-                        const showExternal = !seenExternalKeys.has(key)
-                        if (showExternal) seenExternalKeys.add(key)
-                        return (
-                          <div className="mt-1 flex items-center gap-1.5 text-[11px] text-content-tertiary">
-                            <span>Commit {shortAddress(order.commitTxHash)}</span>
-                            {showExternal ? (
-                              <ArbiscanButton
-                                kind="tx"
-                                value={order.commitTxHash}
-                                chainId={chainId}
-                              />
-                            ) : null}
-                          </div>
-                        )
-                      })()
+                      <div className="mt-1 flex items-center gap-1.5 text-[11px] text-content-tertiary">
+                        <span>Commit</span>
+                        <TxHashLink txHash={order.commitTxHash} className="text-[11px]" />
+                      </div>
                     ) : null}
                   </td>
                   <td className="px-4 py-3 font-mono tabular-nums">
@@ -353,17 +336,13 @@ export function TxLpSettlementPanel({ settlement }: { settlement: TxLpSettlement
 
 export function ProtocolEventTracePanel({
   protocolEvents,
-  chainId,
-  excludeExternalKeys,
 }: {
   protocolEvents: ProtocolEventRecord[]
-  chainId: number | null | undefined
+  chainId?: number | null | undefined
   excludeExternalKeys?: ReadonlySet<string>
 }) {
   const [expandedLog, setExpandedLog] = useState<number | null>(null)
   if (protocolEvents.length === 0) return null
-
-  const seenExternalKeys = new Set(excludeExternalKeys)
 
   return (
     <section aria-labelledby="tx-protocol-events-title" className="space-y-3">
@@ -396,24 +375,8 @@ export function ProtocolEventTracePanel({
                   <td className="px-4 py-3 font-mono font-semibold text-content-primary">
                     {ev.eventName}
                   </td>
-                  <td className="px-4 py-3 font-mono">
-                    {(() => {
-                      const key = arbiscanLinkKey('address', ev.contractAddress, chainId)
-                      const showExternal = !seenExternalKeys.has(key)
-                      if (showExternal) seenExternalKeys.add(key)
-                      return (
-                        <div className="inline-flex items-center gap-1.5 text-content-secondary">
-                          <span title={ev.contractAddress}>{shortAddress(ev.contractAddress)}</span>
-                          {showExternal ? (
-                            <ArbiscanButton
-                              kind="address"
-                              value={ev.contractAddress}
-                              chainId={chainId}
-                            />
-                          ) : null}
-                        </div>
-                      )
-                    })()}
+                  <td className="whitespace-nowrap px-4 py-3 font-mono text-content-secondary">
+                    <span title={ev.contractAddress}>{shortAddress(ev.contractAddress)}</span>
                   </td>
                   <td className="px-4 py-3 font-mono">
                     {ev.account ? (
