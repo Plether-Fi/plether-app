@@ -537,12 +537,12 @@ export function KeepersPage() {
                 <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                   <tr>
                     <th scope="col" className="px-4 py-3.5">Time (UTC)</th>
+                    <th scope="col" className="px-4 py-3.5">Tx</th>
                     <th scope="col" className="px-4 py-3.5">Role</th>
                     <th scope="col" className="px-4 py-3.5">Keeper</th>
                     <th scope="col" className="px-4 py-3.5">Latency</th>
                     <th scope="col" className="px-4 py-3.5">Bounty</th>
                     <th scope="col" className="px-4 py-3.5">Block</th>
-                    <th scope="col" className="px-4 py-3.5">Tx</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -553,6 +553,12 @@ export function KeepersPage() {
                     >
                       <td className="px-4 py-3.5 text-xs text-content-secondary">
                         {formatUtc(item.occurredAt)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        <TxHashLink
+                          txHash={item.txHash}
+                          state={{ from: '/keepers', fromLabel: 'Back to Keepers' }}
+                        />
                       </td>
                       <td className="px-4 py-3.5">
                         <span className="border border-brand-border/30 bg-app-bg px-2 py-0.5 text-xs font-semibold text-content-secondary">
@@ -577,12 +583,6 @@ export function KeepersPage() {
                       </td>
                       <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
                         {Number(item.blockNumber).toLocaleString('en-US')}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5">
-                        <TxHashLink
-                          txHash={item.txHash}
-                          state={{ from: '/keepers', fromLabel: 'Back to Keepers' }}
-                        />
                       </td>
                     </tr>
                   ))}

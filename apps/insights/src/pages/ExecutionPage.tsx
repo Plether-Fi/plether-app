@@ -400,6 +400,7 @@ export function ExecutionPage() {
                 <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                   <tr>
                     <th scope="col" className="px-4 py-3.5">Time (UTC)</th>
+                    <th scope="col" className="px-4 py-3.5">Tx</th>
                     <th scope="col" className="px-4 py-3.5">Type</th>
                     <th scope="col" className="px-4 py-3.5">Side</th>
                     <th scope="col" className="px-4 py-3.5">Trading Account</th>
@@ -409,7 +410,6 @@ export function ExecutionPage() {
                     <th scope="col" className="px-4 py-3.5">Protections</th>
                     <th scope="col" className="px-4 py-3.5">Latency</th>
                     <th scope="col" className="px-4 py-3.5">Exposure</th>
-                    <th scope="col" className="px-4 py-3.5">Tx</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -425,6 +425,9 @@ export function ExecutionPage() {
                       <tr key={trade.id} className="border-b border-brand-border/15 last:border-0">
                         <td className="px-4 py-3.5 text-xs text-content-secondary">
                           {formatUtc(trade.occurredAt)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <TxHashLink txHash={trade.txHash} eventId={trade.id} state={txState} />
                         </td>
                         <td className="px-4 py-3.5">
                           <StatusPill tone={tradeTone(trade.activityType)} label={trade.activityType} />
@@ -480,9 +483,6 @@ export function ExecutionPage() {
                           >
                             Exposure →
                           </Link>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3.5">
-                          <TxHashLink txHash={trade.txHash} eventId={trade.id} state={txState} />
                         </td>
                       </tr>
                     )

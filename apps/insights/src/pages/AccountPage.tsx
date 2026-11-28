@@ -747,6 +747,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                   <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                     <tr>
                       <th scope="col" className="px-4 py-3.5">Time (UTC)</th>
+                      <th scope="col" className="px-4 py-3.5">Tx</th>
                       <th scope="col" className="px-4 py-3.5">Type</th>
                       <th scope="col" className="px-4 py-3.5">Side</th>
                       <th scope="col" className="px-4 py-3.5">Price</th>
@@ -755,7 +756,6 @@ function TradingAccountInspector({ address }: { address: string }) {
                       <th scope="col" className="px-4 py-3.5">VPI / Spread</th>
                       <th scope="col" className="px-4 py-3.5">Protections</th>
                       <th scope="col" className="px-4 py-3.5">Share</th>
-                      <th scope="col" className="px-4 py-3.5">Tx</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -772,6 +772,9 @@ function TradingAccountInspector({ address }: { address: string }) {
                         <tr key={row.id} className="border-b border-brand-border/15 last:border-0">
                           <td className="px-4 py-3.5 text-xs text-content-secondary">
                             {formatUtc(row.occurredAt)}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <TxHashLink txHash={row.txHash} eventId={row.id} state={txState} />
                           </td>
                           <td className="px-4 py-3.5">
                             <StatusPill tone={activityTone(row.activityType)} label={row.activityType} />
@@ -877,9 +880,6 @@ function TradingAccountInspector({ address }: { address: string }) {
                                 <span className="font-mono text-xs text-content-tertiary">—</span>
                               )}
                             </div>
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3.5">
-                            <TxHashLink txHash={row.txHash} eventId={row.id} state={txState} />
                           </td>
                         </tr>
                       )
@@ -1125,10 +1125,10 @@ function TradingAccountInspector({ address }: { address: string }) {
                   <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                     <tr>
                       <th scope="col" className="px-4 py-3.5">Time (UTC)</th>
+                      <th scope="col" className="px-4 py-3.5">Tx</th>
                       <th scope="col" className="px-4 py-3.5">Tranche</th>
                       <th scope="col" className="px-4 py-3.5">Event</th>
                       <th scope="col" className="px-4 py-3.5">Request ID</th>
-                      <th scope="col" className="px-4 py-3.5">Tx</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1140,15 +1140,15 @@ function TradingAccountInspector({ address }: { address: string }) {
                         <td className="px-4 py-3.5 text-xs text-content-secondary">
                           {formatUtc(ev.occurredAt)}
                         </td>
-                        <td className="px-4 py-3.5 font-semibold">{trancheLabel(ev.tranche)}</td>
-                        <td className="px-4 py-3.5 font-mono text-xs">{ev.eventName}</td>
-                        <td className="px-4 py-3.5 font-mono text-xs">#{ev.requestId}</td>
                         <td className="whitespace-nowrap px-4 py-3.5">
                           <TxHashLink
                             txHash={ev.txHash}
                             state={{ from: `/wallets/${address}`, fromLabel: `Back to ${traderLabel}` }}
                           />
                         </td>
+                        <td className="px-4 py-3.5 font-semibold">{trancheLabel(ev.tranche)}</td>
+                        <td className="px-4 py-3.5 font-mono text-xs">{ev.eventName}</td>
+                        <td className="px-4 py-3.5 font-mono text-xs">#{ev.requestId}</td>
                       </tr>
                     ))}
                   </tbody>

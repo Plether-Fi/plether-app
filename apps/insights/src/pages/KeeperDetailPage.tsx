@@ -341,11 +341,11 @@ export function KeeperDetailPage() {
                     <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary">
                       <tr>
                         <th scope="col" className="px-4 py-3">Time (UTC)</th>
+                        <th scope="col" className="px-4 py-3">Tx</th>
                         <th scope="col" className="px-4 py-3">Role</th>
                         <th scope="col" className="px-4 py-3">Latency</th>
                         <th scope="col" className="px-4 py-3">Bounty</th>
                         <th scope="col" className="px-4 py-3">Block</th>
-                        <th scope="col" className="px-4 py-3">Transaction</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -356,6 +356,15 @@ export function KeeperDetailPage() {
                         >
                           <td className="px-4 py-3.5 text-xs text-content-secondary">
                             {formatUtc(item.occurredAt)}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <TxHashLink
+                              txHash={item.txHash}
+                              state={{
+                                from: `/keepers/${normalized}`,
+                                fromLabel: `Back to Keeper ${shortAddress(normalized)}`,
+                              }}
+                            />
                           </td>
                           <td className="px-4 py-3.5">
                             <span className="border border-brand-border/30 bg-app-bg px-2 py-0.5 text-xs font-semibold text-content-secondary">
@@ -370,15 +379,6 @@ export function KeeperDetailPage() {
                           </td>
                           <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
                             #{Number(item.blockNumber).toLocaleString('en-US')}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3.5">
-                            <TxHashLink
-                              txHash={item.txHash}
-                              state={{
-                                from: `/keepers/${normalized}`,
-                                fromLabel: `Back to Keeper ${shortAddress(normalized)}`,
-                              }}
-                            />
                           </td>
                         </tr>
                       ))}

@@ -823,8 +823,8 @@ export function SponsoredPage() {
                     <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary">
                       <tr>
                         <th scope="col" className="px-3.5 py-3">Time (UTC)</th>
+                        <th scope="col" className="px-3.5 py-3">Tx</th>
                         <th scope="col" className="px-3.5 py-3">Trading Account</th>
-                        <th scope="col" className="px-3.5 py-3">UserOp &amp; Tx</th>
                         <th scope="col" className="px-3.5 py-3">Outcome</th>
                         <th scope="col" className="px-3.5 py-3">Gas cost / Max</th>
                         <th scope="col" className="px-3.5 py-3 text-right">Latency</th>
@@ -839,15 +839,6 @@ export function SponsoredPage() {
                           <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs text-content-secondary">
                             {formatUtc(op.occurredAt)}
                           </td>
-                          <td className="whitespace-nowrap px-3.5 py-3">
-                            <Link
-                              to={`/wallets/${op.sender}`}
-                              className="inline-flex items-center gap-2 font-mono text-xs text-brand-peach hover:underline"
-                            >
-                              <AddressAvatar address={op.sender} size={16} />
-                              <span>{shortAddress(op.sender)}</span>
-                            </Link>
-                          </td>
                           <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs">
                             {op.txHash ? (
                               <TxHashLink
@@ -859,6 +850,15 @@ export function SponsoredPage() {
                                 {shortHash(op.userOpHash)}
                               </span>
                             )}
+                          </td>
+                          <td className="whitespace-nowrap px-3.5 py-3">
+                            <Link
+                              to={`/wallets/${op.sender}`}
+                              className="inline-flex items-center gap-2 font-mono text-xs text-brand-peach hover:underline"
+                            >
+                              <AddressAvatar address={op.sender} size={16} />
+                              <span>{shortAddress(op.sender)}</span>
+                            </Link>
                           </td>
                           <td className="whitespace-nowrap px-3.5 py-3">
                             <StatusPill

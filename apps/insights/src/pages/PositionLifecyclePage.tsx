@@ -505,14 +505,14 @@ export function PositionLifecyclePage() {
                     <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary">
                       <tr>
                         <th scope="col" className="whitespace-nowrap py-3 pl-4 pr-3">Time (UTC)</th>
+                        <th scope="col" className="whitespace-nowrap px-3 py-3">Tx</th>
                         <th scope="col" className="whitespace-nowrap px-3 py-3">Action</th>
                         <th scope="col" className="whitespace-nowrap px-3 py-3">Price</th>
                         <th scope="col" className="whitespace-nowrap px-3 py-3">Size Δ / Total</th>
                         <th scope="col" className="whitespace-nowrap px-3 py-3">Margin &amp; Lev</th>
                         <th scope="col" className="whitespace-nowrap px-3 py-3">Liq After</th>
                         <th scope="col" className="whitespace-nowrap px-3 py-3">Protections</th>
-                        <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">PnL / Fee</th>
-                        <th scope="col" className="whitespace-nowrap py-3 pl-3 pr-4 text-right">Tx</th>
+                        <th scope="col" className="whitespace-nowrap py-3 pl-3 pr-4 text-right">PnL / Fee</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -523,6 +523,9 @@ export function PositionLifecyclePage() {
                         >
                           <td className="whitespace-nowrap py-3 pl-4 pr-3 align-top font-mono text-xs text-content-secondary">
                             {formatUtc(ev.occurredAt)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3 align-top">
+                            <TxHashLink txHash={ev.txHash} eventId={ev.id} />
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 align-top">
                             <StatusPill tone={actionTone(ev.action)} label={ev.action} />
@@ -570,7 +573,7 @@ export function PositionLifecyclePage() {
                               <span className="font-mono text-xs text-content-tertiary">—</span>
                             )}
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3 align-top text-right font-mono text-xs tabular-nums">
+                          <td className="whitespace-nowrap py-3 pl-3 pr-4 align-top text-right font-mono text-xs tabular-nums">
                             {ev.pnlAssets != null ? (
                               <div>
                                 <Pnl value={ev.pnlAssets} />
@@ -583,9 +586,6 @@ export function PositionLifecyclePage() {
                             ) : ev.pnlAssets == null ? (
                               <span className="text-content-tertiary">—</span>
                             ) : null}
-                          </td>
-                          <td className="whitespace-nowrap py-3 pl-3 pr-4 align-top text-right">
-                            <TxHashLink txHash={ev.txHash} eventId={ev.id} />
                           </td>
                         </tr>
                       ))}
