@@ -422,7 +422,10 @@ function TraderDetails({ address }: { address: string }) {
           </div>
         </div>
 
-        <div className="flex flex-col items-start gap-2.5 sm:items-end">
+        <div className="flex flex-col items-start gap-3 sm:items-end">
+          {shareCards.length > 0 ? (
+            <ShareCardModal cards={shareCards} />
+          ) : null}
           <div className="space-y-1 sm:text-right">
             <p className="text-xs text-content-tertiary">Current badge</p>
             <CurrentBadge
@@ -431,9 +434,6 @@ function TraderDetails({ address }: { address: string }) {
               unavailable={publicationQuery.isError && !publication}
             />
           </div>
-          {shareCards.length > 0 ? (
-            <ShareCardModal cards={shareCards} />
-          ) : null}
         </div>
       </header>
 

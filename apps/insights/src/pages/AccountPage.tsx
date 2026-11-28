@@ -337,6 +337,9 @@ function TradingAccountInspector({ address }: { address: string }) {
           </div>
         </div>
         <div className="flex flex-col items-start gap-3 sm:items-end">
+          {shareCards.length > 0 ? (
+            <ShareCardModal cards={shareCards} />
+          ) : null}
           <div className="space-y-1 sm:text-right">
             <p className="text-xs text-content-tertiary">Current Divisions badge</p>
             <CurrentBadge
@@ -345,9 +348,6 @@ function TradingAccountInspector({ address }: { address: string }) {
               unavailable={publicationQuery.isError && !publication}
             />
           </div>
-          {shareCards.length > 0 ? (
-            <ShareCardModal cards={shareCards} triggerLabel="Share card" />
-          ) : null}
         </div>
       </header>
 
@@ -641,7 +641,6 @@ function TradingAccountInspector({ address }: { address: string }) {
                             label={position.liquidatable ? 'Liquidatable' : `${position.side.toUpperCase()} active`}
                           />
                           <ShareCardModal
-                            compact
                             cards={shareCards}
                             initialCardId="open-position"
                           />
@@ -841,7 +840,6 @@ function TradingAccountInspector({ address }: { address: string }) {
                             <div className="flex flex-wrap items-center gap-1.5">
                               {row.activityType === 'Close' && row.pnlAssets != null ? (
                                 <ShareCardModal
-                                  compact
                                   cards={[
                                     {
                                       id: `trade-${row.id}`,
@@ -869,7 +867,6 @@ function TradingAccountInspector({ address }: { address: string }) {
                                 />
                               ) : row.activityType === 'Open' ? (
                                 <ShareCardModal
-                                  compact
                                   cards={[
                                     {
                                       id: `open-${row.id}`,
