@@ -159,6 +159,10 @@ export function OracleUpdateDetailPage() {
               observedAt: data.update.maxPublishTime,
               components: data.components.map((comp) => ({
                 symbol: comp.symbol,
+                feedSymbol: comp.feedSymbol,
+                price: comp.price,
+                rawPrice: comp.rawPrice,
+                exponent: comp.exponent,
                 weightBps: comp.weightBps,
                 confidenceBps: comp.confidenceBps,
                 healthy: !comp.confidenceExceeded,

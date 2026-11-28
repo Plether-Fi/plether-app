@@ -114,6 +114,10 @@ export function OraclePage() {
               observedAt: data.live.latestPublishTime ?? data.observedAt,
               components: data.components.map((comp) => ({
                 symbol: comp.symbol,
+                feedSymbol: comp.feedSymbol,
+                price: comp.price,
+                rawPrice: comp.rawPrice,
+                exponent: comp.exponent,
                 weightBps: comp.weightBps,
                 confidenceBps: comp.confidenceBps,
                 healthy: !comp.confidenceExceeded,
