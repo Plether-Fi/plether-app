@@ -6,14 +6,11 @@ import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TreasuryRevenueChart } from '../components/TreasuryRevenueChart'
+import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
 import { formatAssets, formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
-
-function shortTx(hash: string): string {
-  return hash.length > 14 ? `${hash.slice(0, 8)}…${hash.slice(-6)}` : hash
-}
 
 function formatBpsRate(bps: number | null): string {
   if (bps === null) return 'Unavailable'
@@ -689,16 +686,7 @@ export function TreasuryPage() {
                             {formatAssets(row.executionFeeAssets)}
                           </td>
                           <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-xs">
-                            {row.txHash ? (
-                              <Link
-                                to={`/tx/${row.txHash}`}
-                                className="text-brand-peach hover:underline"
-                              >
-                                {shortTx(row.txHash)}
-                              </Link>
-                            ) : (
-                              '—'
-                            )}
+                            {row.txHash ? <TxHashLink txHash={row.txHash} /> : '—'}
                           </td>
                         </tr>
                       ))}
@@ -763,12 +751,7 @@ export function TreasuryPage() {
                               {formatUtc(mov.occurredAt)}
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-xs">
-                              <Link
-                                to={`/tx/${mov.txHash}`}
-                                className="text-brand-peach hover:underline"
-                              >
-                                {shortTx(mov.txHash)}
-                              </Link>
+                              <TxHashLink txHash={mov.txHash} />
                             </td>
                           </tr>
                         )

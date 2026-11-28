@@ -8,15 +8,24 @@ import { ExecutionPage } from './ExecutionPage'
 const protocolContext = vi.hoisted(() => vi.fn())
 const qualityQuery = vi.hoisted(() => vi.fn())
 const tradesQuery = vi.hoisted(() => vi.fn())
+const fadRiskQuery = vi.hoisted(() => vi.fn())
 
 vi.mock('../hooks/useProtocolContext', () => ({ useProtocolContext: protocolContext }))
 vi.mock('../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api')>()),
   useExecutionQuality: qualityQuery,
   useExecutionTrades: tradesQuery,
+  useMarketFadRisk: fadRiskQuery,
 }))
 
 beforeEach(() => {
+  fadRiskQuery.mockReturnValue({
+    data: undefined,
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  })
   protocolContext.mockReturnValue({
     chainId: 421614,
     chain: resolvePerpsChain(421614),
@@ -153,7 +162,7 @@ function show() {
 describe('ExecutionPage (Stage 2)', () => {
   it('renders canonical 1h/24h cohorts, latency stats, and filters the protocol trade tape', () => {
     show()
-    expect(screen.getByText('Execution pipeline healthy')).toBeInTheDocument()
+    expect(screen.queryByText('Execution pipeline healthy')).not.toBeInTheDocument()
     expect(screen.getAllByText('98.50%').length).toBeGreaterThanOrEqual(2)
     expect(
       screen.getByRole('img', {
@@ -174,11 +183,13 @@ describe('ExecutionPage (Stage 2)', () => {
     )
     expect(within(tape).getByText('Liquidated')).toBeInTheDocument()
 
-    // Trade with receipt links directly to the dedicated Transaction breakdown page and wallet exposure tab
-    const breakdownLink = within(tape).getByRole('link', { name: 'View breakdown' })
-    expect(breakdownLink).toHaveAttribute('href', `/tx/0x${'a'.repeat(64)}?log=0`)
-    const detailsLink = within(tape).getByRole('link', { name: 'View details' })
-    expect(detailsLink).toHaveAttribute('href', `/tx/0x${'b'.repeat(64)}?log=0`)
+    // Tx hashes link directly to the dedicated Transaction breakdown page alongside wallet exposure links
+    expect(within(tape).queryByRole('link', { name: 'View breakdown' })).not.toBeInTheDocument()
+    expect(within(tape).queryByRole('link', { name: 'View details' })).not.toBeInTheDocument()
+    const firstTxLink = within(tape).getByRole('link', { name: '0xaaaa…aaaa' })
+    expect(firstTxLink).toHaveAttribute('href', `/tx/0x${'a'.repeat(64)}?log=0`)
+    const secondTxLink = within(tape).getByRole('link', { name: '0xbbbb…bbbb' })
+    expect(secondTxLink).toHaveAttribute('href', `/tx/0x${'b'.repeat(64)}?log=0`)
     const exposureLinks = within(tape).getAllByRole('link', { name: 'Exposure →' })
     expect(exposureLinks).toHaveLength(2)
     expect(exposureLinks[0]).toHaveAttribute('href', `/wallets/0x${'1'.repeat(40)}?tab=exposure`)

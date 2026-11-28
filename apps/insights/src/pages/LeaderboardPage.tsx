@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { TierBadge } from '../divisions/Badge'
@@ -316,7 +315,6 @@ export function LeaderboardPage() {
                               >
                                 {shortAddress(row.address)}
                               </Link>
-                              <CopyButton value={row.address} />
                             </div>
                           </td>
                           <td className="px-4 py-3.5 text-xs">

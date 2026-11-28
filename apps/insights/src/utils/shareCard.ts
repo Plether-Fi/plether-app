@@ -137,6 +137,31 @@ export interface LiquidityEfficiencyShareCardData {
   observedAt?: string | null
 }
 
+export interface OracleShareComponent {
+  symbol: string
+  weightBps: number | null
+  confidenceBps?: number | null
+  healthy?: boolean
+}
+
+export interface OraclePriceShareCardData {
+  kind: 'oracle_price'
+  networkName: string
+  releaseVersion?: string | null
+  market: string
+  basketPrice: string
+  updateId?: string | null
+  regime: string
+  statusTone: 'positive' | 'negative' | 'warning' | 'neutral'
+  displayDeltaBps?: number | null
+  maxConfidenceBps?: number | null
+  spreadSeconds?: number | null
+  admissionRateBps?: number | null
+  vaaCount?: number | null
+  observedAt: string
+  components: OracleShareComponent[]
+}
+
 export type ShareCardData =
   | TradeShareCardData
   | OpenTradeShareCardData
@@ -145,6 +170,7 @@ export type ShareCardData =
   | DivisionShareCardData
   | AccountShareCardData
   | LiquidityEfficiencyShareCardData
+  | OraclePriceShareCardData
 
 const TIER_COLORS: Record<string, { primary: string; secondary: string; glow: string }> = {
   iron: { primary: '#FFAB96', secondary: '#F2CF71', glow: '#FFAB96' },
@@ -502,25 +528,91 @@ function renderLifetimeBalanceChart(
   return { svg, accent: stroke, startLabel: startDate }
 }
 
+const ORACLE_CURRENCY_COLORS: Record<string, string> = {
+  EUR: '#FFB78B',
+  JPY: '#7CC4FA',
+  GBP: '#6EE7B7',
+  CAD: '#FCD34D',
+  SEK: '#C4B5FD',
+  CHF: '#FB7185',
+}
+
+function renderOracleBasketVisual(components: OracleShareComponent[]): string {
+  const items = components.slice(0, 6)
+  if (items.length === 0) return ''
+
+  const x = 672
+  const y = 148
+  const w = 468
+  const totalWeight = items.reduce((acc, c) => acc + (c.weightBps ?? 0), 0) || items.length * 1000
+
+  let cursor = x
+  const barSegments = items
+    .map((comp, idx) => {
+      const code = comp.symbol.split('/')[0] ?? comp.symbol
+      const color = ORACLE_CURRENCY_COLORS[code] ?? '#ffab96'
+      const weight = comp.weightBps ?? Math.round(totalWeight / items.length)
+      const segW =
+        idx === items.length - 1
+          ? Math.max(8, x + w - cursor)
+          : Math.max(8, Math.round((weight / totalWeight) * w))
+      const segX = cursor
+      cursor += segW
+      return `<rect x="${String(segX)}" y="${String(y + 28)}" width="${String(Math.max(2, segW - 2))}" height="10" fill="${color}" />`
+    })
+    .join('')
+
+  const colW = 228
+  const rowH = 54
+  const rowsSvg = items
+    .map((comp, idx) => {
+      const col = idx % 2
+      const row = Math.floor(idx / 2)
+      const cx = x + col * (colW + 12)
+      const cy = y + 60 + row * rowH
+      const code = comp.symbol.split('/')[0] ?? comp.symbol
+      const color = ORACLE_CURRENCY_COLORS[code] ?? '#ffab96'
+      const weightLabel = comp.weightBps != null ? `${(comp.weightBps / 100).toFixed(1)}%` : '—'
+      const confLabel =
+        comp.confidenceBps != null ? `±${comp.confidenceBps.toFixed(1)} bps` : comp.healthy === false ? 'alert' : 'ok'
+      const confColor = comp.healthy === false ? '#ff572d' : '#aa98a0'
+      return `<g>
+        <line x1="${String(cx)}" y1="${String(cy + 42)}" x2="${String(cx + colW)}" y2="${String(cy + 42)}" stroke="#ffab96" stroke-opacity="0.14" stroke-width="1" />
+        <circle cx="${String(cx + 6)}" cy="${String(cy + 17)}" r="4.5" fill="${color}" />
+        <text x="${String(cx + 20)}" y="${String(cy + 22)}" fill="#fff5f9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="700">${escapeXml(code)}</text>
+        <text x="${String(cx + 76)}" y="${String(cy + 22)}" fill="#d8cbd0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">${escapeXml(weightLabel)}</text>
+        <text x="${String(cx + colW)}" y="${String(cy + 22)}" text-anchor="end" fill="${confColor}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">${escapeXml(confLabel)}</text>
+      </g>`
+    })
+    .join('')
+
+  return `<g>
+    <text x="${String(x)}" y="${String(y + 14)}" fill="#aa98a0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600" letter-spacing="1.3">6-FEED FX BASKET WEIGHTS</text>
+    <rect x="${String(x)}" y="${String(y + 28)}" width="${String(w)}" height="10" fill="#19040f" />
+    ${barSegments}
+    ${rowsSvg}
+  </g>`
+}
+
 function renderFrame(
   accentGlow: string,
   eyebrow: string,
   networkName: string,
   releaseVersion: string | null | undefined,
   traderLabel: string,
-  account: string,
+  account: string | null,
   footerRight: string,
   bodySvg: string,
-  protocolFooterSubtitle?: string,
+  footerSubLabel?: string,
 ): string {
   const networkTag = releaseVersion ? `${networkName} · ${releaseVersion}` : networkName
-  const footerLeftSvg = protocolFooterSubtitle
-    ? `${renderPletherLogo(60, 558, 0.12)}
-  <text x="96" y="576" fill="#fff5f9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="700">${escapeXml(traderLabel)}</text>
-  <text x="${String(96 + Math.min(400, traderLabel.length * 10.5 + 22))}" y="576" fill="#aa98a0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14">${escapeXml(protocolFooterSubtitle)}</text>`
-    : `<g transform="translate(60, 558)">${buildAddressAvatarInnerSvg(account)}</g>
+  const footerLeftSvg = account
+    ? `<g transform="translate(60, 558)">${buildAddressAvatarInnerSvg(account)}</g>
   <text x="96" y="576" fill="#fff5f9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="700">${escapeXml(traderLabel)}</text>
   <text x="${String(96 + Math.min(400, traderLabel.length * 11 + 24))}" y="576" fill="#aa98a0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15">${escapeXml(shortAddress(account))}</text>`
+    : `<circle cx="66" cy="570" r="5" fill="${accentGlow}" />
+  <text x="82" y="576" fill="#fff5f9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="700">${escapeXml(traderLabel)}</text>
+  ${footerSubLabel ? `<text x="${String(82 + Math.min(360, traderLabel.length * 10.5 + 22))}" y="576" fill="#aa98a0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15">${escapeXml(footerSubLabel)}</text>` : ''}`
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${String(SHARE_CARD_WIDTH)}" height="${String(SHARE_CARD_HEIGHT)}" viewBox="0 0 ${String(SHARE_CARD_WIDTH)} ${String(SHARE_CARD_HEIGHT)}">
   <defs>
     <linearGradient id="bg-grad" x1="0" y1="0" x2="1" y2="1">
@@ -894,10 +986,102 @@ export function buildShareCardSvg(data: ShareCardData): string {
       data.networkName,
       data.releaseVersion,
       'Plether LP House Pool',
-      '',
+      null,
       'insights.plether.com/liquidity',
       body,
       'Senior & Junior Vaults',
+    )
+  }
+
+  if (data.kind === 'oracle_price') {
+    const accent =
+      data.statusTone === 'positive'
+        ? '#00ff99'
+        : data.statusTone === 'negative'
+          ? '#ff572d'
+          : data.statusTone === 'warning'
+            ? '#f2cf71'
+            : '#ffab96'
+    const statusPillLabel = data.regime.toUpperCase()
+    const marketPillW = pillWidth(data.market)
+    const statusPillX = 60 + marketPillW + 12
+    const statusPillW = pillWidth(statusPillLabel)
+    const payloadPillSvg = data.updateId
+      ? renderPill(statusPillX + statusPillW + 12, 134, `UPDATE #${data.updateId}`, '#3b212d', '#ffab9644', '#d8cbd0')
+      : ''
+
+    const formattedPrice = formatPrice(data.basketPrice)
+    const deltaLabel =
+      data.displayDeltaBps != null && Number.isFinite(data.displayDeltaBps)
+        ? `${data.displayDeltaBps > 0 ? '+' : ''}${String(data.displayDeltaBps)} bps vs prev`
+        : null
+    const deltaColor =
+      data.displayDeltaBps != null && data.displayDeltaBps > 0
+        ? '#00ff99'
+        : data.displayDeltaBps != null && data.displayDeltaBps < 0
+          ? '#ff572d'
+          : '#d8cbd0'
+    const subLine = deltaLabel
+      ? `${deltaLabel} · Atomic 6-currency Pyth Hermes basket`
+      : 'Atomic 6-currency Pyth Hermes FX basket'
+
+    const stats: RibbonItem[] = [
+      {
+        label: 'Oracle regime',
+        value: data.regime,
+        accent,
+        dotColor: accent,
+      },
+      {
+        label: 'Max confidence',
+        value: data.maxConfidenceBps != null ? `±${data.maxConfidenceBps.toFixed(1)} bps` : '—',
+      },
+      data.admissionRateBps != null
+        ? {
+            label: '24h admission',
+            value: `${(data.admissionRateBps / 100).toFixed(2)}%`,
+            accent: data.admissionRateBps >= 9900 ? '#00ff99' : '#f2cf71',
+          }
+        : {
+            label: 'Publish spread',
+            value:
+              data.spreadSeconds != null
+                ? `${String(data.spreadSeconds)}s${data.vaaCount != null ? ` · ${String(data.vaaCount)} VAA` : ''}`
+                : '—',
+          },
+      {
+        label: 'Published (UTC)',
+        value: formatShareCardUtc(data.observedAt),
+      },
+    ]
+
+    const body = `
+      ${renderPill(60, 134, data.market, '#3b212d', '#ffab9666', '#fff5f9')}
+      ${renderPill(statusPillX, 134, statusPillLabel, `${accent}22`, `${accent}88`, accent)}
+      ${payloadPillSvg}
+      <text x="60" y="222" fill="#aa98a0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="600" letter-spacing="1.4">${escapeXml(data.market.toUpperCase())} DISPLAY MARK</text>
+      <text x="60" y="314" fill="${accent}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="82" font-weight="800">${escapeXml(formattedPrice)}</text>
+      <text x="60" y="362" fill="${deltaColor}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">${escapeXml(subLine)}</text>
+      ${renderOracleBasketVisual(data.components)}
+      ${renderMetricRibbon(stats, 412)}
+    `
+
+    const eyebrow = data.updateId
+      ? `Oracle Price Snapshot · #${data.updateId}`
+      : 'Pyth FX Basket Oracle Price'
+    const footerRight = data.updateId
+      ? `insights.plether.com/oracle/updates/${data.updateId}`
+      : 'insights.plether.com/oracle'
+    return renderFrame(
+      accent,
+      eyebrow,
+      data.networkName,
+      data.releaseVersion,
+      'PletherOracle',
+      null,
+      footerRight,
+      body,
+      'Pyth Hermes FX Basket',
     )
   }
 
@@ -941,6 +1125,10 @@ export function shareCardFilename(data: ShareCardData): string {
   if (data.kind === 'liquidity_efficiency') {
     return 'plether-liquidity-efficiency.png'
   }
+  if (data.kind === 'oracle_price') {
+    const suffix = data.updateId ? `update-${data.updateId.replace(/[^a-zA-Z0-9_-]/g, '')}` : 'live'
+    return `plether-oracle-${suffix}.png`
+  }
   const safeTrader = data.traderLabel.replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase() || shortAddress(data.account)
   return `plether-${data.kind}-${safeTrader}.png`
 }
@@ -981,6 +1169,13 @@ export function buildShareTweetUrl(data: ShareCardData, pageUrl: string): string
     const tierPart = data.tier ? `${data.tier} Division` : 'Plether Divisions'
     const rankPart = data.rank !== null ? `Rank #${String(data.rank)} ` : ''
     headline = `${rankPart}in ${tierPart} (${data.weeklyReturnLabel} weekly return) on Plether Insights.`
+  } else if (data.kind === 'oracle_price') {
+    const deltaPart =
+      data.displayDeltaBps != null && Number.isFinite(data.displayDeltaBps)
+        ? `, ${data.displayDeltaBps > 0 ? '+' : ''}${String(data.displayDeltaBps)} bps vs prev`
+        : ''
+    const updatePart = data.updateId ? ` (Update #${data.updateId})` : ''
+    headline = `${data.market} Oracle Mark on Plether: ${formatPrice(data.basketPrice)} (${data.regime}${deltaPart})${updatePart} — verified 6-currency Pyth FX basket.`
   } else {
     const pnl = data.realizedPnlAssets ? formatSignedUsdg(data.realizedPnlAssets).text : null
     headline = pnl

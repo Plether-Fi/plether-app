@@ -9,13 +9,13 @@ import {
   useKeepersStatus,
   type KeeperRoleId,
 } from '../api'
-import { ArbiscanButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
+import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
-import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
+import { resolvePerpsChain } from '../utils/chain'
 import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
 
 type KeeperRoleFilter = 'all' | KeeperRoleId
@@ -384,38 +384,24 @@ export function KeepersPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {(() => {
-                      const seenKeeperKeys = new Set<string>()
-                      return filteredKeepers.map((keeper) => {
-                        const lowEth = isLowEthBalance(keeper.ethBalanceWei)
-                        const sharePct =
-                          keeper.shareBps !== null ? Math.min(100, keeper.shareBps / 100) : 0
-                        const keeperKey = arbiscanLinkKey('address', keeper.address, chainId)
-                        const showArbiscan = !seenKeeperKeys.has(keeperKey)
-                        if (showArbiscan) seenKeeperKeys.add(keeperKey)
-                        return (
+                    {filteredKeepers.map((keeper) => {
+                      const lowEth = isLowEthBalance(keeper.ethBalanceWei)
+                      const sharePct =
+                        keeper.shareBps !== null ? Math.min(100, keeper.shareBps / 100) : 0
+                      return (
                         <tr
                           key={keeper.address}
                           className="border-b border-brand-border/15 last:border-0"
                         >
-                          <td className="px-4 py-3.5 font-mono text-xs">
-                            <div className="flex items-center gap-2">
-                              <Link
-                                to={`/keepers/${keeper.address.toLowerCase()}`}
-                                title={keeper.address}
-                                className="inline-flex items-center gap-2 text-brand-peach hover:underline"
-                              >
-                                <AddressAvatar address={keeper.address} size={18} />
-                                {shortAddress(keeper.address)}
-                              </Link>
-                              {showArbiscan ? (
-                                <ArbiscanButton
-                                  kind="address"
-                                  value={keeper.address}
-                                  chainId={chainId}
-                                />
-                              ) : null}
-                            </div>
+                          <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs">
+                            <Link
+                              to={`/keepers/${keeper.address.toLowerCase()}`}
+                              title={keeper.address}
+                              className="inline-flex items-center gap-2 text-brand-peach hover:underline"
+                            >
+                              <AddressAvatar address={keeper.address} size={18} />
+                              {shortAddress(keeper.address)}
+                            </Link>
                           </td>
                           <td className="px-4 py-3.5">
                             <div className="flex flex-wrap gap-1">
@@ -471,7 +457,7 @@ export function KeepersPage() {
                           </td>
                         </tr>
                       )
-                    })})()}
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -551,28 +537,28 @@ export function KeepersPage() {
                 <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                   <tr>
                     <th scope="col" className="px-4 py-3.5">Time (UTC)</th>
+                    <th scope="col" className="px-4 py-3.5">Tx</th>
                     <th scope="col" className="px-4 py-3.5">Role</th>
                     <th scope="col" className="px-4 py-3.5">Keeper</th>
                     <th scope="col" className="px-4 py-3.5">Latency</th>
                     <th scope="col" className="px-4 py-3.5">Bounty</th>
                     <th scope="col" className="px-4 py-3.5">Block</th>
-                    <th scope="col" className="px-4 py-3.5">Tx</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {(() => {
-                    const seenTxKeys = new Set<string>()
-                    return filteredActivity.map((item, index) => {
-                      const txKey = arbiscanLinkKey('tx', item.txHash, chainId)
-                      const showArbiscan = !seenTxKeys.has(txKey)
-                      if (showArbiscan) seenTxKeys.add(txKey)
-                      return (
-                        <tr
-                          key={`${item.txHash}-${item.role}-${String(index)}`}
-                          className="border-b border-brand-border/15 last:border-0"
-                        >
+                  {filteredActivity.map((item, index) => (
+                    <tr
+                      key={`${item.txHash}-${item.role}-${String(index)}`}
+                      className="border-b border-brand-border/15 last:border-0"
+                    >
                       <td className="px-4 py-3.5 text-xs text-content-secondary">
                         {formatUtc(item.occurredAt)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        <TxHashLink
+                          txHash={item.txHash}
+                          state={{ from: '/keepers', fromLabel: 'Back to Keepers' }}
+                        />
                       </td>
                       <td className="px-4 py-3.5">
                         <span className="border border-brand-border/30 bg-app-bg px-2 py-0.5 text-xs font-semibold text-content-secondary">
@@ -598,27 +584,8 @@ export function KeepersPage() {
                       <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
                         {Number(item.blockNumber).toLocaleString('en-US')}
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-xs">
-                        <div className="flex items-center gap-2">
-                          <Link
-                            to={`/tx/${item.txHash.toLowerCase()}`}
-                            state={{
-                              from: '/keepers',
-                              fromLabel: 'Back to Keepers',
-                            }}
-                            className="text-brand-peach hover:underline"
-                          >
-                            {shortAddress(item.txHash)}
-                          </Link>
-                          {showArbiscan ? (
-                            <ArbiscanButton kind="tx" value={item.txHash} chainId={chainId} />
-                          ) : null}
-                        </div>
-                      </td>
                     </tr>
-                      )
-                    })
-                  })()}
+                  ))}
                 </tbody>
               </table>
             </div>

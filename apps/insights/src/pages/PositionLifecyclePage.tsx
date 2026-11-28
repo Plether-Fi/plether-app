@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import {
   InsightsApiError,
   classifyLiquidationBuffer,
@@ -6,21 +6,21 @@ import {
   formatDurationCompact,
   formatLeverageX100,
   formatPlDxyQuantity,
-  transactionPath,
   useWalletPositionDetail,
 } from '../api'
-import { ArbiscanButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { OraclePriceLink } from '../components/OraclePriceLink'
+import { PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
 import { OrderProtectionsInlineChecklist } from '../components/OrderProtectionsChecklist'
 import { PositionLifecycleChart } from '../components/PositionLifecycleChart'
 import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
+import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/ui'
 import { ExcursionMiniBar } from '../components/WalletExposureSection'
 import { useProtocolContext } from '../hooks/useProtocolContext'
-import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
+import { resolvePerpsChain } from '../utils/chain'
 import {
   formatAssets,
   formatCompactAssets,
@@ -59,9 +59,12 @@ export function PositionLifecyclePage() {
   if (!validAddress) {
     return (
       <div className="space-y-4">
-        <Link to="/" className="text-sm text-brand-peach hover:underline">
-          ← Protocol Pulse
-        </Link>
+        <PageBreadcrumbBar
+          items={[
+            { label: 'Markets', to: '/execution' },
+            { label: 'Position Lifecycle' },
+          ]}
+        />
         <ErrorState
           title="Invalid Trading Account address"
           message="Expected a 42-character hexadecimal Arbitrum address."
@@ -84,7 +87,15 @@ export function PositionLifecyclePage() {
   )
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
+      <PageBreadcrumbBar
+        items={[
+          { label: 'Markets', to: '/execution' },
+          { label: traderLabel, to: `/wallets/${address.toLowerCase()}` },
+          { label: `Position ${positionId}` },
+        ]}
+      />
+
       <DataFreshnessBanner
         networkName={chain.name}
         isTestnet={chain.isTestnet}
@@ -102,7 +113,9 @@ export function PositionLifecyclePage() {
                 ? pos.liquidatable
                   ? 'degraded'
                   : 'live'
-                : 'unknown'
+                : pos
+                  ? 'ready'
+                  : 'unknown'
         }
         statusLabel={
           query.isLoading
@@ -119,15 +132,6 @@ export function PositionLifecyclePage() {
         }
         note="Position-level open-to-close forensics · MFE/MAE, leverage & liquidation proximity"
       />
-
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-        <Link to={`/wallets/${address.toLowerCase()}`} className="text-brand-peach hover:underline">
-          ← Back to {traderLabel}
-        </Link>
-        <Link to="/execution" className="text-content-secondary hover:text-brand-peach">
-          Execution tape →
-        </Link>
-      </div>
 
       {query.isLoading ? (
         <Panel>
@@ -185,8 +189,6 @@ export function PositionLifecyclePage() {
             <div className="flex flex-col items-start gap-2 font-mono text-xs sm:items-end">
               <div className="flex items-center gap-2">
                 <ShareCardModal
-                  compact
-                  triggerLabel="Share lifecycle"
                   cards={[
                     {
                       id: `lifecycle-${pos.positionId}`,
@@ -503,30 +505,27 @@ export function PositionLifecyclePage() {
                     <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary">
                       <tr>
                         <th scope="col" className="whitespace-nowrap py-3 pl-4 pr-3">Time (UTC)</th>
+                        <th scope="col" className="whitespace-nowrap px-3 py-3">Tx</th>
                         <th scope="col" className="whitespace-nowrap px-3 py-3">Action</th>
                         <th scope="col" className="whitespace-nowrap px-3 py-3">Price</th>
                         <th scope="col" className="whitespace-nowrap px-3 py-3">Size Δ / Total</th>
                         <th scope="col" className="whitespace-nowrap px-3 py-3">Margin &amp; Lev</th>
                         <th scope="col" className="whitespace-nowrap px-3 py-3">Liq After</th>
                         <th scope="col" className="whitespace-nowrap px-3 py-3">Protections</th>
-                        <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">PnL / Fee</th>
-                        <th scope="col" className="whitespace-nowrap py-3 pl-3 pr-4 text-right">Tx</th>
+                        <th scope="col" className="whitespace-nowrap py-3 pl-3 pr-4 text-right">PnL / Fee</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {(() => {
-                        const seenTxKeys = new Set<string>()
-                        return data.events.map((ev) => {
-                          const txKey = arbiscanLinkKey('tx', ev.txHash, chainId)
-                          const showArbiscan = !seenTxKeys.has(txKey)
-                          if (showArbiscan) seenTxKeys.add(txKey)
-                          return (
+                      {data.events.map((ev) => (
                         <tr
                           key={ev.id}
                           className="border-b border-brand-border/15 last:border-0 hover:bg-app-bg/35"
                         >
                           <td className="whitespace-nowrap py-3 pl-4 pr-3 align-top font-mono text-xs text-content-secondary">
                             {formatUtc(ev.occurredAt)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3 align-top">
+                            <TxHashLink txHash={ev.txHash} eventId={ev.id} />
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 align-top">
                             <StatusPill tone={actionTone(ev.action)} label={ev.action} />
@@ -574,7 +573,7 @@ export function PositionLifecyclePage() {
                               <span className="font-mono text-xs text-content-tertiary">—</span>
                             )}
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3 align-top text-right font-mono text-xs tabular-nums">
+                          <td className="whitespace-nowrap py-3 pl-3 pr-4 align-top text-right font-mono text-xs tabular-nums">
                             {ev.pnlAssets != null ? (
                               <div>
                                 <Pnl value={ev.pnlAssets} />
@@ -588,23 +587,8 @@ export function PositionLifecyclePage() {
                               <span className="text-content-tertiary">—</span>
                             ) : null}
                           </td>
-                          <td className="whitespace-nowrap py-3 pl-3 pr-4 align-top text-right font-mono text-xs">
-                            <div className="flex items-center justify-end gap-2">
-                              <Link
-                                to={transactionPath(ev.txHash, ev.id)}
-                                className="text-brand-peach hover:underline"
-                              >
-                                Receipt
-                              </Link>
-                              {showArbiscan ? (
-                                <ArbiscanButton kind="tx" value={ev.txHash} chainId={chainId} />
-                              ) : null}
-                            </div>
-                          </td>
                         </tr>
-                          )
-                        })
-                      })()}
+                      ))}
                     </tbody>
                   </table>
                 </div>

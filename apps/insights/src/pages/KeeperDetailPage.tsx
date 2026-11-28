@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import {
   formatEthWei,
   formatRateBps,
@@ -9,10 +9,12 @@ import {
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
+import { BreadcrumbActionLink, PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
+import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
-import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
+import { resolvePerpsChain } from '../utils/chain'
 import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
 
 const ROLE_LABELS: Record<string, string> = {
@@ -72,6 +74,21 @@ export function KeeperDetailPage() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
+      <PageBreadcrumbBar
+        items={[
+          { label: 'System', to: '/protocol' },
+          { label: 'Keepers', to: '/keepers' },
+          { label: validAddress ? shortAddress(normalized) : 'Invalid address' },
+        ]}
+        rightSlot={
+          validAddress ? (
+            <BreadcrumbActionLink to={`/wallets/${normalized}`}>
+              Wallet Ledger →
+            </BreadcrumbActionLink>
+          ) : undefined
+        }
+      />
+
       <DataFreshnessBanner
         networkName={chain.name}
         isTestnet={chain.isTestnet}
@@ -82,25 +99,6 @@ export function KeeperDetailPage() {
         statusLabel={bannerLabel}
         note="Permissionless on-chain tx.from attribution + live eth_getBalance"
       />
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          to="/keepers"
-          className="text-sm font-semibold text-brand-peach hover:underline hover:underline-offset-4"
-        >
-          ← Back to Permissionless Keepers
-        </Link>
-        {validAddress ? (
-          <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-            <Link
-              to={`/wallets/${normalized}`}
-              className="text-content-secondary hover:text-content-primary hover:underline"
-            >
-              Inspect as Trading Account →
-            </Link>
-          </div>
-        ) : null}
-      </div>
 
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-3.5">
@@ -343,27 +341,30 @@ export function KeeperDetailPage() {
                     <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary">
                       <tr>
                         <th scope="col" className="px-4 py-3">Time (UTC)</th>
+                        <th scope="col" className="px-4 py-3">Tx</th>
                         <th scope="col" className="px-4 py-3">Role</th>
                         <th scope="col" className="px-4 py-3">Latency</th>
                         <th scope="col" className="px-4 py-3">Bounty</th>
                         <th scope="col" className="px-4 py-3">Block</th>
-                        <th scope="col" className="px-4 py-3">Transaction</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {(() => {
-                        const seenTxKeys = new Set<string>()
-                        return filteredActivity.map((item, index) => {
-                          const txKey = arbiscanLinkKey('tx', item.txHash, chainId)
-                          const showArbiscan = !seenTxKeys.has(txKey)
-                          if (showArbiscan) seenTxKeys.add(txKey)
-                          return (
-                            <tr
-                              key={`${item.txHash}-${item.role}-${String(index)}`}
-                              className="border-b border-brand-border/15 last:border-0"
-                            >
+                      {filteredActivity.map((item, index) => (
+                        <tr
+                          key={`${item.txHash}-${item.role}-${String(index)}`}
+                          className="border-b border-brand-border/15 last:border-0"
+                        >
                           <td className="px-4 py-3.5 text-xs text-content-secondary">
                             {formatUtc(item.occurredAt)}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <TxHashLink
+                              txHash={item.txHash}
+                              state={{
+                                from: `/keepers/${normalized}`,
+                                fromLabel: `Back to Keeper ${shortAddress(normalized)}`,
+                              }}
+                            />
                           </td>
                           <td className="px-4 py-3.5">
                             <span className="border border-brand-border/30 bg-app-bg px-2 py-0.5 text-xs font-semibold text-content-secondary">
@@ -379,27 +380,8 @@ export function KeeperDetailPage() {
                           <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
                             #{Number(item.blockNumber).toLocaleString('en-US')}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs">
-                            <div className="flex items-center gap-2">
-                              <Link
-                                to={`/tx/${item.txHash}`}
-                                state={{
-                                  from: `/keepers/${normalized}`,
-                                  fromLabel: `Back to Keeper ${shortAddress(normalized)}`,
-                                }}
-                                className="text-brand-peach hover:underline"
-                              >
-                                {shortAddress(item.txHash)}
-                              </Link>
-                              {showArbiscan ? (
-                                <ArbiscanButton kind="tx" value={item.txHash} chainId={chainId} />
-                              ) : null}
-                            </div>
-                          </td>
                         </tr>
-                          )
-                        })
-                      })()}
+                      ))}
                     </tbody>
                   </table>
                 </div>

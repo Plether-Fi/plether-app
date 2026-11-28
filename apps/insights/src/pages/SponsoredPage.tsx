@@ -20,6 +20,7 @@ import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
+import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
@@ -822,32 +823,33 @@ export function SponsoredPage() {
                     <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary">
                       <tr>
                         <th scope="col" className="px-3.5 py-3">Time (UTC)</th>
+                        <th scope="col" className="px-3.5 py-3">Tx</th>
                         <th scope="col" className="px-3.5 py-3">Trading Account</th>
-                        <th scope="col" className="px-3.5 py-3">UserOp &amp; Tx</th>
                         <th scope="col" className="px-3.5 py-3">Outcome</th>
                         <th scope="col" className="px-3.5 py-3">Gas cost / Max</th>
                         <th scope="col" className="px-3.5 py-3 text-right">Latency</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {(() => {
-                        const seenTxKeys = new Set<string>()
-                        return operations.map((op) => {
-                          let showArbiscan = false
-                          if (op.txHash) {
-                            const txKey = arbiscanLinkKey('tx', op.txHash, chain.chainId)
-                            if (!seenTxKeys.has(txKey)) {
-                              seenTxKeys.add(txKey)
-                              showArbiscan = true
-                            }
-                          }
-                          return (
-                            <tr
-                              key={op.userOpHash}
-                              className="border-b border-brand-border/15 transition-colors last:border-0 hover:bg-app-bg/35"
-                            >
+                      {operations.map((op) => (
+                        <tr
+                          key={op.userOpHash}
+                          className="border-b border-brand-border/15 transition-colors last:border-0 hover:bg-app-bg/35"
+                        >
                           <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs text-content-secondary">
                             {formatUtc(op.occurredAt)}
+                          </td>
+                          <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs">
+                            {op.txHash ? (
+                              <TxHashLink
+                                txHash={op.txHash}
+                                state={{ from: '/sponsored', fromLabel: 'Back to Sponsored AA' }}
+                              />
+                            ) : (
+                              <span className="text-content-primary" title={op.userOpHash}>
+                                {shortHash(op.userOpHash)}
+                              </span>
+                            )}
                           </td>
                           <td className="whitespace-nowrap px-3.5 py-3">
                             <Link
@@ -857,20 +859,6 @@ export function SponsoredPage() {
                               <AddressAvatar address={op.sender} size={16} />
                               <span>{shortAddress(op.sender)}</span>
                             </Link>
-                          </td>
-                          <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs">
-                            <div className="inline-flex items-center gap-1.5">
-                              <span className="text-content-primary" title={op.userOpHash}>
-                                {shortHash(op.userOpHash)}
-                              </span>
-                              {op.txHash && showArbiscan ? (
-                                <ArbiscanButton
-                                  kind="tx"
-                                  value={op.txHash}
-                                  chainId={chain.chainId}
-                                />
-                              ) : null}
-                            </div>
                           </td>
                           <td className="whitespace-nowrap px-3.5 py-3">
                             <StatusPill
@@ -895,9 +883,7 @@ export function SponsoredPage() {
                               : '—'}
                           </td>
                         </tr>
-                          )
-                        })
-                      })()}
+                      ))}
                     </tbody>
                   </table>
                 </div>

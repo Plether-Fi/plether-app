@@ -4,6 +4,7 @@ import {
   useLiquidityEfficiency,
   useLiquidityForensics,
   useLiquiditySettlements,
+  useLiquiditySolvency,
   type DecodedMask,
   type LpSettlementObservation,
   type SnapshotFreshnessWindow,
@@ -15,11 +16,13 @@ import {
   SettlementContinuityStrip,
 } from '../components/LiquidityVisuals'
 import { PoolEfficiencySection } from '../components/PoolEfficiencySection'
+import { PoolSolvencySection } from '../components/PoolSolvencySection'
 import { ShareCardModal, type ShareCardOption } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
+import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
-import { arbiscanLinkKey, resolvePerpsChain, vaultsAppUrl } from '../utils/chain'
+import { resolvePerpsChain, vaultsAppUrl } from '../utils/chain'
 import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
 
 const EXECUTION_PATH_LABELS: Record<LpSettlementObservation['executionPath'], string> = {
@@ -97,15 +100,33 @@ function MaskCard({
         />
       </div>
       <p className="mt-1.5 text-xs leading-5 text-content-secondary">{description}</p>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-brand-border/15 pt-2.5 font-mono text-xs">
-        <span className="text-content-tertiary">Raw: {mask.raw}</span>
-        {active ? (
-          <span className="text-brand-peach">
-            Bits: {mask.activeBits.map((bit) => `#${String(bit)}`).join(', ')}
-          </span>
-        ) : (
-          <span className="text-positive">0 active bits</span>
-        )}
+      <div className="mt-3 space-y-2 border-t border-brand-border/15 pt-2.5 font-mono text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-content-tertiary">Raw: {mask.raw}</span>
+          {active ? (
+            <span className="text-brand-peach">
+              Bits: {mask.activeBits.map((bit) => `#${String(bit)}`).join(', ')}
+            </span>
+          ) : (
+            <span className="text-positive">0 active bits</span>
+          )}
+        </div>
+        {active && mask.labels && mask.labels.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {mask.labels.map((label) => (
+              <span
+                key={label}
+                className={`border px-1.5 py-0.5 text-[10px] font-semibold ${
+                  severity === 'warning'
+                    ? 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow'
+                    : 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
+                }`}
+              >
+                {label}
+              </span>
+            ))}
+          </div>
+        ) : null}
       </div>
     </div>
   )
@@ -163,6 +184,7 @@ export function LiquidityOpsPage() {
   const settlementsQuery = useLiquiditySettlements()
   const forensicsQuery = useLiquidityForensics()
   const efficiencyQuery = useLiquidityEfficiency()
+  const solvencyQuery = useLiquiditySolvency()
 
   const settlements = settlementsQuery.data
   const forensics = forensicsQuery.data
@@ -258,7 +280,7 @@ export function LiquidityOpsPage() {
         }
       />
 
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-3xl space-y-3">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
             LP Settlement Engine &amp; Risk Forensics
@@ -274,10 +296,7 @@ export function LiquidityOpsPage() {
         </div>
         {efficiencyShareCards.length > 0 ? (
           <div className="shrink-0">
-            <ShareCardModal
-              cards={efficiencyShareCards}
-              triggerLabel="Share pool card"
-            />
+            <ShareCardModal cards={efficiencyShareCards} />
           </div>
         ) : null}
       </header>
@@ -430,6 +449,14 @@ export function LiquidityOpsPage() {
         isError={efficiencyQuery.isError}
         error={efficiencyQuery.error}
         onRetry={() => void efficiencyQuery.refetch()}
+      />
+
+      <PoolSolvencySection
+        data={solvencyQuery.data}
+        isLoading={solvencyQuery.isLoading}
+        isError={solvencyQuery.isError}
+        error={solvencyQuery.error}
+        onRetry={() => void solvencyQuery.refetch()}
       />
 
       <section aria-labelledby="settlement-masks-title" className="space-y-4">
@@ -586,23 +613,13 @@ export function LiquidityOpsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(() => {
-                    const seenTxKeys = new Set<string>()
-                    return settlements.recentSettlements.map((row) => {
-                      const flags: string[] = []
-                      if (row.seniorBacklog) flags.push('Senior backlog')
-                      if (row.juniorBacklog) flags.push('Junior backlog')
-                      if (row.entriesDeferred) flags.push('Entries deferred')
-                      if (row.replacementCount > 0) flags.push(`Replaced ×${String(row.replacementCount)}`)
-                      let showArbiscan = false
-                      if (row.txHash) {
-                        const txKey = arbiscanLinkKey('tx', row.txHash, chainId)
-                        if (!seenTxKeys.has(txKey)) {
-                          seenTxKeys.add(txKey)
-                          showArbiscan = true
-                        }
-                      }
-                      return (
+                  {settlements.recentSettlements.map((row) => {
+                    const flags: string[] = []
+                    if (row.seniorBacklog) flags.push('Senior backlog')
+                    if (row.juniorBacklog) flags.push('Junior backlog')
+                    if (row.entriesDeferred) flags.push('Entries deferred')
+                    if (row.replacementCount > 0) flags.push(`Replaced ×${String(row.replacementCount)}`)
+                    return (
                       <tr
                         key={`${String(row.epoch)}-${row.txHash ?? row.createdAt}`}
                         className="border-b border-brand-border/15 last:border-0"
@@ -637,27 +654,12 @@ export function LiquidityOpsPage() {
                         <td className="px-4 py-3.5 text-xs text-content-secondary">
                           {flags.length > 0 ? flags.join(' · ') : 'Clean'}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs">
-                          {row.txHash ? (
-                            <div className="inline-flex items-center gap-1.5 text-content-secondary">
-                              <Link
-                                to={`/tx/${row.txHash}`}
-                                className="text-brand-peach hover:underline"
-                                title={row.txHash}
-                              >
-                                {shortAddress(row.txHash)}
-                              </Link>
-                              {showArbiscan ? (
-                                <ArbiscanButton kind="tx" value={row.txHash} chainId={chainId} />
-                              ) : null}
-                            </div>
-                          ) : (
-                            '—'
-                          )}
+                        <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs">
+                          {row.txHash ? <TxHashLink txHash={row.txHash} /> : '—'}
                         </td>
                       </tr>
                     )
-                  })})()}
+                  })}
                 </tbody>
               </table>
             </div>
@@ -875,14 +877,6 @@ export function LiquidityOpsPage() {
         <a href={vaultsAppUrl(chainId)} className="text-brand-peach hover:underline">
           Live TVL, share prices, return breakdown &amp; deposits on App ↗
         </a>
-        <div className="flex flex-wrap gap-4">
-          <Link to="/protocol" className="text-content-secondary hover:text-brand-peach">
-            Verify LP risk parameters →
-          </Link>
-          <Link to="/" className="text-content-secondary hover:text-brand-peach">
-            ← Back to Protocol Pulse
-          </Link>
-        </div>
       </div>
     </div>
   )
