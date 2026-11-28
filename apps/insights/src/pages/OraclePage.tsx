@@ -89,7 +89,7 @@ export function OraclePage() {
       )
     : null
   const oracleShareCards =
-    data && data.live.basketPrice
+    data?.live.basketPrice
       ? [
           {
             id: `oracle-${data.live.latestUpdateId ?? 'live'}`,

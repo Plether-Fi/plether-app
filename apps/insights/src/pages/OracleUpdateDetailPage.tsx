@@ -133,7 +133,7 @@ export function OracleUpdateDetailPage() {
       ? `${(data.thresholds.adverseConfidenceMultiplierBps / 10000).toFixed(2)}x adverse mult`
       : null
   const updateShareCards =
-    data && data.update.basketPrice
+    data?.update.basketPrice
       ? [
           {
             id: `oracle-update-${data.update.id}`,
