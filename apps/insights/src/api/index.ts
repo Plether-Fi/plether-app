@@ -1,4 +1,5 @@
 export * from './client'
+export * from './events'
 export * from './execution'
 export * from './infra'
 export * from './liquidity'

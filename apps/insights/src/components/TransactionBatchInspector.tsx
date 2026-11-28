@@ -7,6 +7,7 @@ import type {
   TxLpSettlementRecord,
 } from '../api'
 import { formatCompactAssets, formatPrice, formatUtc, shortAddress } from '../utils/format'
+import { eventBadgeClass, summarizeEventPayload } from '../utils/onchainEvents'
 import { OraclePriceLink } from './OraclePriceLink'
 import { StatusPill, type StatusTone } from './StatusPill'
 import { TxHashLink } from './TxHashLink'
@@ -18,26 +19,6 @@ function orderStatusTone(status: string): StatusTone {
   if (lower === 'expired' || lower === 'cancelled') return 'degraded'
   if (lower === 'failed' || lower === 'reverted') return 'blocked'
   return 'unknown'
-}
-
-function summarizePayload(data: Record<string, unknown>): string {
-  const entries = Object.entries(data).slice(0, 4)
-  if (entries.length === 0) return '—'
-  return entries
-    .map(([k, v]) => {
-      const rendered =
-        v == null
-          ? 'null'
-          : typeof v === 'string'
-            ? v.length > 18 && v.startsWith('0x')
-              ? shortAddress(v)
-              : v.slice(0, 28)
-            : typeof v === 'number' || typeof v === 'boolean'
-              ? String(v)
-              : '{…}'
-      return `${k}=${rendered}`
-    })
-    .join(' · ')
 }
 
 export function BatchFinalizationPanel({
@@ -372,8 +353,12 @@ export function ProtocolEventTracePanel({
               return (
                 <tr key={ev.logIndex} className="align-top hover:bg-app-bg/35">
                   <td className="px-4 py-3 font-mono text-content-tertiary">#{ev.logIndex}</td>
-                  <td className="px-4 py-3 font-mono font-semibold text-content-primary">
-                    {ev.eventName}
+                  <td className="whitespace-nowrap px-4 py-3">
+                    <span
+                      className={`inline-block border px-2 py-0.5 font-mono text-[11px] font-semibold ${eventBadgeClass(ev.eventName)}`}
+                    >
+                      {ev.eventName}
+                    </span>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 font-mono text-content-secondary">
                     <span title={ev.contractAddress}>{shortAddress(ev.contractAddress)}</span>
@@ -395,7 +380,7 @@ export function ProtocolEventTracePanel({
                   </td>
                   <td className="px-4 py-3 font-mono text-[11px] text-content-secondary">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="break-all">{summarizePayload(ev.data)}</span>
+                      <span className="break-all">{summarizeEventPayload(ev.data)}</span>
                       <button
                         type="button"
                         onClick={() => {

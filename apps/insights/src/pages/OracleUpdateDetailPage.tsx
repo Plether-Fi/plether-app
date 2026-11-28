@@ -159,6 +159,10 @@ export function OracleUpdateDetailPage() {
               observedAt: data.update.maxPublishTime,
               components: data.components.map((comp) => ({
                 symbol: comp.symbol,
+                feedSymbol: comp.feedSymbol,
+                price: comp.price,
+                rawPrice: comp.rawPrice,
+                exponent: comp.exponent,
                 weightBps: comp.weightBps,
                 confidenceBps: comp.confidenceBps,
                 healthy: !comp.confidenceExceeded,
@@ -269,21 +273,21 @@ export function OracleUpdateDetailPage() {
         />
       ) : data ? (
         <>
-          <header className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-brand-peach">
-                Oracle Price Update · Payload #{data.update.id}
-              </p>
-              <StatusPill
-                tone={statusTone(data.update.status)}
-                label={statusLabel(data.update.status)}
-              />
-              <span className="border border-brand-border/30 bg-surface-panel px-2 py-0.5 font-mono text-[11px] text-content-secondary">
-                {sourceLabel(data.update.source)}
-              </span>
-            </div>
+          <header className="flex flex-col items-start justify-between gap-4 sm:flex-row">
+            <div className="min-w-0 space-y-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-brand-peach">
+                  Oracle Price Update · Payload #{data.update.id}
+                </p>
+                <StatusPill
+                  tone={statusTone(data.update.status)}
+                  label={statusLabel(data.update.status)}
+                />
+                <span className="border border-brand-border/30 bg-surface-panel px-2 py-0.5 font-mono text-[11px] text-content-secondary">
+                  {sourceLabel(data.update.source)}
+                </span>
+              </div>
 
-            <div className="flex flex-wrap items-baseline justify-between gap-4">
               <div className="flex flex-wrap items-baseline gap-3">
                 <h1 className="font-mono text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">
                   {data.update.basketPrice ? `${formatPrice(data.update.basketPrice)} plDXY` : 'plDXY —'}
@@ -303,33 +307,35 @@ export function OracleUpdateDetailPage() {
                 ) : null}
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs text-content-tertiary">
-                <span>
+              <p className="max-w-3xl text-sm text-content-secondary">
+                Atomic 6-currency Pyth Hermes basket payload admitted into the Plether oracle ledger
+                (publish window{' '}
+                <span className="font-mono text-xs text-content-primary">
+                  {formatTimeSecondsUtc(data.update.minPublishTime)} →{' '}
+                  {formatTimeSecondsUtc(data.update.maxPublishTime)} UTC
+                </span>
+                , {String(data.update.vaaCount)} signed VAA payload
+                {data.update.vaaCount === 1 ? '' : 's'}).
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-col items-start gap-2.5 sm:items-end">
+              {updateShareCards.length > 0 ? <ShareCardModal cards={updateShareCards} /> : null}
+              <div className="space-y-1 font-mono text-xs text-content-tertiary sm:text-right">
+                <p>
                   Published:{' '}
                   <strong className="font-medium text-content-secondary">
                     {formatUtcWithSeconds(data.update.maxPublishTime)}
                   </strong>
-                </span>
-                <span>
+                </p>
+                <p>
                   Ingested:{' '}
                   <strong className="font-medium text-content-secondary">
                     {formatUtcWithSeconds(data.update.fetchedAt)}
                   </strong>
-                </span>
-                {updateShareCards.length > 0 ? <ShareCardModal cards={updateShareCards} /> : null}
+                </p>
               </div>
             </div>
-
-            <p className="max-w-3xl text-sm text-content-secondary">
-              Atomic 6-currency Pyth Hermes basket payload admitted into the Plether oracle ledger
-              (publish window{' '}
-              <span className="font-mono text-xs text-content-primary">
-                {formatTimeSecondsUtc(data.update.minPublishTime)} →{' '}
-                {formatTimeSecondsUtc(data.update.maxPublishTime)} UTC
-              </span>
-              , {String(data.update.vaaCount)} signed VAA payload
-              {data.update.vaaCount === 1 ? '' : 's'}).
-            </p>
           </header>
 
           {/* Unified Oracle Update Hero Panel */}

@@ -10,6 +10,7 @@ const settlementsQuery = vi.hoisted(() => vi.fn())
 const forensicsQuery = vi.hoisted(() => vi.fn())
 const efficiencyQuery = vi.hoisted(() => vi.fn())
 const solvencyQuery = vi.hoisted(() => vi.fn())
+const liquidityEventsQuery = vi.hoisted(() => vi.fn())
 
 vi.mock('../hooks/useProtocolContext', () => ({ useProtocolContext: protocolContext }))
 vi.mock('../api', async (importOriginal) => ({
@@ -18,11 +19,25 @@ vi.mock('../api', async (importOriginal) => ({
   useLiquidityForensics: forensicsQuery,
   useLiquidityEfficiency: efficiencyQuery,
   useLiquiditySolvency: solvencyQuery,
+  useLiquidityEvents: liquidityEventsQuery,
 }))
 
 beforeEach(() => {
   solvencyQuery.mockReturnValue({
     data: undefined,
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  })
+  liquidityEventsQuery.mockReturnValue({
+    data: {
+      network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+      observedAt: '2026-11-26T12:00:00Z',
+      events: [],
+      hasMore: false,
+      nextCursor: null,
+    },
     isLoading: false,
     isError: false,
     error: null,

@@ -144,6 +144,7 @@ import Plether.Handlers.InsightsLiquidity
   , getLiquiditySettlementsResponse
   , getLiquiditySolvencyResponse
   )
+import Plether.Handlers.InsightsEvents
 import Plether.Handlers.InsightsFadRisk
   ( getMarketFadRiskResponse
   )
@@ -802,6 +803,72 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
         liftIO (getMarketFadRiskResponse pool perpsClient cfg)
           >>= handleResult
       Nothing -> insightsUnavailable
+
+  get "/api/insights/v1/protocol/events" $ do
+    mCategory <- queryParamMaybe "category"
+    mEvent <- queryParamMaybe "event"
+    mContract <- queryParamMaybe "contract"
+    mBeforeBlock <- queryParamMaybe "beforeBlock"
+    mBeforeLog <- queryParamMaybe "beforeLog"
+    mLimit <- queryParamMaybe "limit"
+    case (traverse parseNonNegativeInt mLimit, traverse parseNonNegativeInteger mBeforeBlock, traverse parseNonNegativeInteger mBeforeLog) of
+      (Just parsedLimit, Just parsedBeforeBlock, Just parsedBeforeLog) ->
+        case mPool of
+          Just pool ->
+            liftIO
+              ( getProtocolEventsResponse
+                  pool
+                  cfg
+                  mCategory
+                  mEvent
+                  mContract
+                  parsedBeforeBlock
+                  parsedBeforeLog
+                  (maybe 50 id parsedLimit)
+              )
+              >>= handleResult
+          Nothing -> insightsUnavailable
+      _ -> handleError $ E.invalidAmount "limit, beforeBlock, and beforeLog must be non-negative integers"
+
+  get "/api/insights/v1/liquidity/events" $ do
+    mTranche <- queryParamMaybe "tranche"
+    mCategory <- queryParamMaybe "category"
+    mLimit <- queryParamMaybe "limit"
+    case traverse parseNonNegativeInt mLimit of
+      Nothing -> handleError $ E.invalidAmount "limit must be a non-negative integer"
+      Just parsedLimit ->
+        case mPool of
+          Just pool ->
+            liftIO (getLiquidityEventsResponse pool cfg mTranche mCategory (maybe 50 id parsedLimit))
+              >>= handleResult
+          Nothing -> insightsUnavailable
+
+  get "/api/insights/v1/execution/events" $ do
+    mCategory <- queryParamMaybe "category"
+    mLimit <- queryParamMaybe "limit"
+    case traverse parseNonNegativeInt mLimit of
+      Nothing -> handleError $ E.invalidAmount "limit must be a non-negative integer"
+      Just parsedLimit ->
+        case mPool of
+          Just pool ->
+            liftIO (getExecutionEventsResponse pool cfg mCategory (maybe 50 id parsedLimit))
+              >>= handleResult
+          Nothing -> insightsUnavailable
+
+  get "/api/insights/v1/wallets/:address/events" $ do
+    addr <- pathParam "address"
+    mSource <- queryParamMaybe "source"
+    mLimit <- queryParamMaybe "limit"
+    if not (isValidAddress addr)
+      then handleError $ E.invalidAddress addr
+      else case traverse parseNonNegativeInt mLimit of
+        Nothing -> handleError $ E.invalidAmount "limit must be a non-negative integer"
+        Just parsedLimit ->
+          case mPool of
+            Just pool ->
+              liftIO (getWalletEventsResponse pool cfg addr mSource (maybe 60 id parsedLimit))
+                >>= handleResult
+            Nothing -> insightsUnavailable
 
   get "/api/insights/v1/wallets/:address/exposure" $ do
     addr <- pathParam "address"
@@ -1534,6 +1601,9 @@ parseNonNegativeInt txt = do
   if value <= fromIntegral (maxBound :: Int)
     then Just $ fromInteger value
     else Nothing
+
+parseNonNegativeInteger :: Text -> Maybe Integer
+parseNonNegativeInteger = parseAmount
 
 insightsUnavailable :: ActionM ()
 insightsUnavailable =

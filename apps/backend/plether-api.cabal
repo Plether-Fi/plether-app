@@ -179,6 +179,7 @@ library
         Plether.Handlers.TestnetFaucetGuard
         Plether.Handlers.Insights
         Plether.Handlers.InsightsExecution
+        Plether.Handlers.InsightsEvents
         Plether.Handlers.InsightsFadRisk
         Plether.Handlers.InsightsInfra
         Plether.Handlers.InsightsLiquidity
@@ -483,6 +484,7 @@ test-suite plether-api-test
         Plether.Indexer.EventsSpec
         Plether.Handlers.InsightsRegistrationSpec
         Plether.Handlers.InsightsExecutionSpec
+        Plether.Handlers.InsightsEventsSpec
         Plether.Handlers.InsightsFadRiskSpec
         Plether.Handlers.InsightsInfraSpec
         Plether.Handlers.InsightsLiquiditySpec

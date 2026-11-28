@@ -8,14 +8,17 @@ import {
   formatPlDxyQuantity,
   formatVaultShares,
   useMarketFadRisk,
+  useWalletEvents,
   useWalletExposure,
   useWalletSummary,
   type AccountActivityRecord,
   type TransactionRouteState,
+  type WalletEventSourceFilter,
 } from '../api'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
+import { OnchainEventTrace } from '../components/OnchainEventTrace'
 import {
   PageBreadcrumbBar,
   WalletPerspectiveSwitcher,
@@ -52,8 +55,15 @@ import {
   shortAddress,
 } from '../utils/format'
 
-type InspectorTab = 'overview' | 'exposure' | 'trades' | 'protections' | 'lp' | 'divisions'
+type InspectorTab = 'overview' | 'exposure' | 'trades' | 'protections' | 'lp' | 'events' | 'divisions'
 type ActivityFilter = 'all' | 'Open' | 'Close' | 'Liquidated' | 'other'
+
+const WALLET_EVENT_SOURCE_TABS: readonly { id: WalletEventSourceFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'perps', label: 'Perps' },
+  { id: 'protection', label: 'TP/SL Protections' },
+  { id: 'vault', label: 'LP Vaults' },
+]
 
 function isEndpointNotDeployed(error: unknown): boolean {
   return error instanceof InsightsApiError && error.status === 404
@@ -77,6 +87,7 @@ const VALID_TABS: readonly InspectorTab[] = [
   'trades',
   'protections',
   'lp',
+  'events',
   'divisions',
 ]
 
@@ -90,6 +101,8 @@ function TradingAccountInspector({ address }: { address: string }) {
   const summaryQuery = useWalletSummary(address, 50)
   const exposureQuery = useWalletExposure(address)
   const fadRiskQuery = useMarketFadRisk()
+  const [walletEventSource, setWalletEventSource] = useState<WalletEventSourceFilter>('all')
+  const walletEventsQuery = useWalletEvents(address, { source: walletEventSource, limit: 60 })
   const liveQuery = useLiveDivisions()
   const publicationQuery = useDivisions()
   const activeTab = parseTabParam(searchParams.get('tab'))
@@ -254,20 +267,25 @@ function TradingAccountInspector({ address }: { address: string }) {
         : 'Loading Trading Account'
 
   const tabs: { id: InspectorTab; label: string; count?: number }[] = [
-    { id: 'overview', label: 'Overview & Margin' },
+    { id: 'overview', label: 'Overview' },
     {
       id: 'exposure',
-      label: 'Market Exposure',
+      label: 'Exposure',
       count: exposure?.summary.totalPositions,
     },
-    { id: 'trades', label: 'Trades & Receipts', count: summary?.activity.length },
-    { id: 'protections', label: 'TP/SL Protections', count: protections.length },
+    { id: 'trades', label: 'Trades', count: summary?.activity.length },
+    { id: 'protections', label: 'Protections', count: protections.length },
     {
       id: 'lp',
-      label: 'LP Vault Activity',
+      label: 'LP Vaults',
       count: lpBalances.length + lpRequestStates.filter((r) => r.isActive).length,
     },
-    { id: 'divisions', label: 'Divisions History', count: divisionsHistory.length || (awarded ? 1 : 0) },
+    {
+      id: 'events',
+      label: 'Events',
+      count: walletEventsQuery.data?.events.length,
+    },
+    { id: 'divisions', label: 'Divisions', count: divisionsHistory.length || (awarded ? 1 : 0) },
   ]
 
   return (
@@ -319,6 +337,9 @@ function TradingAccountInspector({ address }: { address: string }) {
           </div>
         </div>
         <div className="flex flex-col items-start gap-3 sm:items-end">
+          {shareCards.length > 0 ? (
+            <ShareCardModal cards={shareCards} />
+          ) : null}
           <div className="space-y-1 sm:text-right">
             <p className="text-xs text-content-tertiary">Current Divisions badge</p>
             <CurrentBadge
@@ -327,9 +348,6 @@ function TradingAccountInspector({ address }: { address: string }) {
               unavailable={publicationQuery.isError && !publication}
             />
           </div>
-          {shareCards.length > 0 ? (
-            <ShareCardModal cards={shareCards} triggerLabel="Share card" />
-          ) : null}
         </div>
       </header>
 
@@ -508,7 +526,7 @@ function TradingAccountInspector({ address }: { address: string }) {
       <div
         role="tablist"
         aria-label="Trading Account sections"
-        className="flex flex-wrap gap-1 border-b border-brand-border/25 pb-2"
+        className="flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-brand-border/25 pb-2"
       >
         {tabs.map((tab) => {
           const isSelected = activeTab === tab.id
@@ -527,7 +545,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                 }
                 setSearchParams(next, { replace: true })
               }}
-              className={`border px-3.5 py-2 text-xs font-semibold transition-colors ${
+              className={`shrink-0 whitespace-nowrap border px-4 py-2.5 text-sm font-semibold transition-colors ${
                 isSelected
                   ? 'border-brand-orange bg-brand-orange text-content-primary'
                   : 'border-brand-border/25 bg-surface-panel text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
@@ -535,7 +553,7 @@ function TradingAccountInspector({ address }: { address: string }) {
             >
               {tab.label}
               {tab.count !== undefined ? (
-                <span className="ml-1.5 font-mono text-[11px] opacity-80">({tab.count})</span>
+                <span className="ml-1.5 font-mono text-xs opacity-80">({tab.count})</span>
               ) : null}
             </button>
           )
@@ -623,7 +641,6 @@ function TradingAccountInspector({ address }: { address: string }) {
                             label={position.liquidatable ? 'Liquidatable' : `${position.side.toUpperCase()} active`}
                           />
                           <ShareCardModal
-                            compact
                             cards={shareCards}
                             initialCardId="open-position"
                           />
@@ -742,7 +759,7 @@ function TradingAccountInspector({ address }: { address: string }) {
               <LoadingState rows={4} />
             ) : filteredActivity.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[880px] text-left text-sm">
+                <table className="w-full min-w-[800px] text-left text-sm">
                   <caption className="sr-only">Trading Account activity and receipts</caption>
                   <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                     <tr>
@@ -755,7 +772,6 @@ function TradingAccountInspector({ address }: { address: string }) {
                       <th scope="col" className="px-4 py-3.5">Realized PnL</th>
                       <th scope="col" className="px-4 py-3.5">VPI / Spread</th>
                       <th scope="col" className="px-4 py-3.5">Protections</th>
-                      <th scope="col" className="px-4 py-3.5">Share</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -818,68 +834,6 @@ function TradingAccountInspector({ address }: { address: string }) {
                             ) : (
                               <span className="font-mono text-xs text-content-tertiary">—</span>
                             )}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {row.activityType === 'Close' && row.pnlAssets != null ? (
-                                <ShareCardModal
-                                  compact
-                                  cards={[
-                                    {
-                                      id: `trade-${row.id}`,
-                                      label: 'Closed Position PnL',
-                                      data: {
-                                        kind: 'trade',
-                                        traderLabel,
-                                        account: address,
-                                        networkName: chain.name,
-                                        releaseVersion,
-                                        market: 'plDXY-PERP',
-                                        side:
-                                          row.side === 'long' || row.side === 'short'
-                                            ? row.side
-                                            : null,
-                                        realizedPnlAssets: row.pnlAssets,
-                                        price: row.price,
-                                        sizeDelta: row.sizeDelta,
-                                        notionalAssets: row.amountAssets,
-                                        occurredAt: row.occurredAt,
-                                        txHash: row.txHash,
-                                      },
-                                    },
-                                  ]}
-                                />
-                              ) : row.activityType === 'Open' ? (
-                                <ShareCardModal
-                                  compact
-                                  cards={[
-                                    {
-                                      id: `open-${row.id}`,
-                                      label: 'Opened Position Receipt',
-                                      data: {
-                                        kind: 'open_trade',
-                                        traderLabel,
-                                        account: address,
-                                        networkName: chain.name,
-                                        releaseVersion,
-                                        market: 'plDXY-PERP',
-                                        side:
-                                          row.side === 'long' || row.side === 'short'
-                                            ? row.side
-                                            : null,
-                                        price: row.price,
-                                        sizeDelta: row.sizeDelta,
-                                        notionalAssets: row.amountAssets,
-                                        occurredAt: row.occurredAt,
-                                        txHash: row.txHash,
-                                      },
-                                    },
-                                  ]}
-                                />
-                              ) : (
-                                <span className="font-mono text-xs text-content-tertiary">—</span>
-                              )}
-                            </div>
                           </td>
                         </tr>
                       )
@@ -1162,6 +1116,28 @@ function TradingAccountInspector({ address }: { address: string }) {
             )}
           </Panel>
         </section>
+      ) : null}
+
+      {activeTab === 'events' ? (
+        <OnchainEventTrace
+          title="On-chain event log"
+          subtitle="Raw indexed contract logs emitted for this Trading Account across Perps, PositionProtectionBook, and LP vaults"
+          events={walletEventsQuery.data?.events ?? []}
+          isLoading={walletEventsQuery.isLoading}
+          isError={walletEventsQuery.isError}
+          awaitingDeploy={isEndpointNotDeployed(walletEventsQuery.error)}
+          errorMessage={walletEventsQuery.error?.message}
+          onRetry={() => void walletEventsQuery.refetch()}
+          hideAccountColumn
+          filters={WALLET_EVENT_SOURCE_TABS}
+          activeFilter={walletEventSource}
+          onFilterChange={setWalletEventSource}
+          fromPath={`/wallets/${address}?tab=events`}
+          fromLabel={`Back to ${traderLabel}`}
+          emptyTitle="No on-chain events recorded"
+          emptyMessage="No indexed Perps, TP/SL protection, or LP vault logs match this filter for this Trading Account."
+          caption="Raw on-chain contract events for this Trading Account"
+        />
       ) : null}
 
       {activeTab === 'divisions' ? (

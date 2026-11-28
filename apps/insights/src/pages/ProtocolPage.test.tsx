@@ -8,12 +8,14 @@ import { ProtocolPage } from './ProtocolPage'
 const protocolContext = vi.hoisted(() => vi.fn())
 const manifestQuery = vi.hoisted(() => vi.fn())
 const solvencyQuery = vi.hoisted(() => vi.fn())
+const protocolEventsQuery = vi.hoisted(() => vi.fn())
 
 vi.mock('../hooks/useProtocolContext', () => ({ useProtocolContext: protocolContext }))
 vi.mock('../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api')>()),
   useProtocolManifest: manifestQuery,
   useLiquiditySolvency: solvencyQuery,
+  useProtocolEvents: protocolEventsQuery,
 }))
 
 const sampleManifest: ProtocolManifestResponse = {
@@ -251,6 +253,20 @@ beforeEach(() => {
   solvencyQuery.mockReturnValue({
     data: undefined,
     isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  })
+  protocolEventsQuery.mockReturnValue({
+    data: {
+      network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+      observedAt: '2026-11-26T18:00:00Z',
+      events: [],
+      hasMore: false,
+      nextCursor: null,
+    },
+    isLoading: false,
+    isFetching: false,
     isError: false,
     error: null,
     refetch: vi.fn(),

@@ -186,7 +186,7 @@ export function PositionLifecyclePage() {
               </p>
             </div>
 
-            <div className="flex flex-col items-start gap-2 font-mono text-xs sm:items-end">
+            <div className="flex flex-col items-start gap-2 sm:items-end">
               <div className="flex items-center gap-2">
                 <ShareCardModal
                   cards={[
@@ -219,23 +219,25 @@ export function PositionLifecyclePage() {
                   ]}
                 />
               </div>
-              <span className="text-content-tertiary">Weighted Entry → Exit / Mark</span>
-              <span className="text-base font-semibold text-content-primary">
-                {formatPrice(pos.entryPrice)} →{' '}
-                {pos.exitPrice ? (
-                  formatPrice(pos.exitPrice)
-                ) : data.currentMarkPrice ? (
-                  <OraclePriceLink>{formatPrice(data.currentMarkPrice)} mark</OraclePriceLink>
-                ) : (
-                  'Open'
-                )}
-              </span>
-              <span className="text-content-tertiary">
-                {String(pos.fillCount)} fill{pos.fillCount === 1 ? '' : 's'}
-                {pos.scaleInCount > 0 ? ` · ${String(pos.scaleInCount)} scale-in` : ''}
-                {pos.marginAddCount > 0 ? ` · ${String(pos.marginAddCount)} margin add` : ''}
-                {pos.partialCloseCount > 0 ? ` · ${String(pos.partialCloseCount)} partial close` : ''}
-              </span>
+              <div className="flex flex-col items-start gap-1 font-mono text-xs sm:items-end">
+                <span className="text-content-tertiary">Weighted Entry → Exit / Mark</span>
+                <span className="text-base font-semibold text-content-primary">
+                  {formatPrice(pos.entryPrice)} →{' '}
+                  {pos.exitPrice ? (
+                    formatPrice(pos.exitPrice)
+                  ) : data.currentMarkPrice ? (
+                    <OraclePriceLink>{formatPrice(data.currentMarkPrice)} mark</OraclePriceLink>
+                  ) : (
+                    'Open'
+                  )}
+                </span>
+                <span className="text-content-tertiary">
+                  {String(pos.fillCount)} fill{pos.fillCount === 1 ? '' : 's'}
+                  {pos.scaleInCount > 0 ? ` · ${String(pos.scaleInCount)} scale-in` : ''}
+                  {pos.marginAddCount > 0 ? ` · ${String(pos.marginAddCount)} margin add` : ''}
+                  {pos.partialCloseCount > 0 ? ` · ${String(pos.partialCloseCount)} partial close` : ''}
+                </span>
+              </div>
             </div>
           </header>
 
