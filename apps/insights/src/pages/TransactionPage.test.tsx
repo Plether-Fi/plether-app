@@ -200,8 +200,11 @@ describe('TransactionPage', () => {
       `/keepers/${sampleKeeper}`,
     )
     expect(
-      screen.getByRole('link', { name: `View ${sampleKeeper} on Arbiscan` }),
-    ).toHaveAttribute('href', `https://sepolia.arbiscan.io/address/${sampleKeeper}`)
+      screen.queryByRole('link', { name: `View ${sampleKeeper} on Arbiscan` }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: `Copy ${sampleAccount}` }),
+    ).not.toBeInTheDocument()
 
     // Direct links to the matched position lifecycle
     const expectedPositionPath = `/wallets/${sampleAccount}/positions/${encodeURIComponent(`pos-${sampleTxHash}:8`)}`
@@ -214,13 +217,12 @@ describe('TransactionPage', () => {
       expectedPositionPath,
     )
 
-    // Verify no duplicate external Arbiscan URLs are rendered on the page
+    // Verify only the primary tx Arbiscan link is rendered (no duplicate or metadata-row Arbiscan buttons)
     const arbiscanHrefs = screen
       .getAllByRole('link')
       .map((el) => el.getAttribute('href') ?? '')
       .filter((href) => href.includes('arbiscan.io'))
-    expect(arbiscanHrefs.length).toBeGreaterThanOrEqual(2)
-    expect(new Set(arbiscanHrefs.map((u) => u.toLowerCase())).size).toBe(arbiscanHrefs.length)
+    expect(arbiscanHrefs).toEqual([`https://sepolia.arbiscan.io/tx/${sampleTxHash}`])
 
     // Switch to the first event (#1 Open · log 8)
     fireEvent.click(screen.getByRole('button', { name: /#1 Open/i }))
