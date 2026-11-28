@@ -20,39 +20,6 @@ function pillarLinkClass(isActive: boolean): string {
   ].join(' ')
 }
 
-function HeaderTelemetryPill() {
-  const statusQuery = useInsightsStatus()
-  const live = useLiveDivisionsSummary()
-  const chain = resolvePerpsChain(statusQuery.data?.chainId)
-  const snapshot = live.data?.status === 'ready' ? live.data : null
-  const blockNumber = snapshot?.snapshotBlock ?? statusQuery.data?.latestIndexedBlock ?? null
-  const observedAt = snapshot?.snapshotAt ?? statusQuery.data?.latestIndexedAt ?? null
-  const healthy = snapshot !== null || statusQuery.data?.healthy === true
-  const checking = live.isLoading && statusQuery.isLoading
-
-  const dotClass = healthy ? 'bg-positive' : checking ? 'bg-brand-yellow' : 'bg-brand-orange'
-  const tooltip = [
-    chain.name,
-    blockNumber != null ? `Block #${Number(blockNumber).toLocaleString('en-US')}` : null,
-    observedAt ? `Observed ${formatUtc(observedAt)}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-
-  const shortNetwork = chain.isTestnet ? 'Sepolia' : 'Arbitrum'
-
-  return (
-    <Link
-      to="/infra"
-      title={tooltip || 'Protocol telemetry status'}
-      className="hidden shrink-0 items-center gap-2 whitespace-nowrap border border-brand-border/35 bg-app-bg px-3 py-2 font-mono text-xs leading-5 text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary xl:inline-flex"
-    >
-      <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} />
-      <span className="text-content-primary">{shortNetwork}</span>
-    </Link>
-  )
-}
-
 function SectionSubNav() {
   const location = useLocation()
   const { pillar, activeTab, show } = resolveSectionSubNav(location.pathname)
@@ -146,7 +113,6 @@ function Header() {
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5 sm:flex-none">
           <GlobalSearch className="w-full max-w-[230px] sm:w-56 xl:w-64" />
-          <HeaderTelemetryPill />
           <button
             type="button"
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
