@@ -759,7 +759,7 @@ function TradingAccountInspector({ address }: { address: string }) {
               <LoadingState rows={4} />
             ) : filteredActivity.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[880px] text-left text-sm">
+                <table className="w-full min-w-[800px] text-left text-sm">
                   <caption className="sr-only">Trading Account activity and receipts</caption>
                   <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                     <tr>
@@ -772,7 +772,6 @@ function TradingAccountInspector({ address }: { address: string }) {
                       <th scope="col" className="px-4 py-3.5">Realized PnL</th>
                       <th scope="col" className="px-4 py-3.5">VPI / Spread</th>
                       <th scope="col" className="px-4 py-3.5">Protections</th>
-                      <th scope="col" className="px-4 py-3.5">Share</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -835,66 +834,6 @@ function TradingAccountInspector({ address }: { address: string }) {
                             ) : (
                               <span className="font-mono text-xs text-content-tertiary">—</span>
                             )}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {row.activityType === 'Close' && row.pnlAssets != null ? (
-                                <ShareCardModal
-                                  cards={[
-                                    {
-                                      id: `trade-${row.id}`,
-                                      label: 'Closed Position PnL',
-                                      data: {
-                                        kind: 'trade',
-                                        traderLabel,
-                                        account: address,
-                                        networkName: chain.name,
-                                        releaseVersion,
-                                        market: 'plDXY-PERP',
-                                        side:
-                                          row.side === 'long' || row.side === 'short'
-                                            ? row.side
-                                            : null,
-                                        realizedPnlAssets: row.pnlAssets,
-                                        price: row.price,
-                                        sizeDelta: row.sizeDelta,
-                                        notionalAssets: row.amountAssets,
-                                        occurredAt: row.occurredAt,
-                                        txHash: row.txHash,
-                                      },
-                                    },
-                                  ]}
-                                />
-                              ) : row.activityType === 'Open' ? (
-                                <ShareCardModal
-                                  cards={[
-                                    {
-                                      id: `open-${row.id}`,
-                                      label: 'Opened Position Receipt',
-                                      data: {
-                                        kind: 'open_trade',
-                                        traderLabel,
-                                        account: address,
-                                        networkName: chain.name,
-                                        releaseVersion,
-                                        market: 'plDXY-PERP',
-                                        side:
-                                          row.side === 'long' || row.side === 'short'
-                                            ? row.side
-                                            : null,
-                                        price: row.price,
-                                        sizeDelta: row.sizeDelta,
-                                        notionalAssets: row.amountAssets,
-                                        occurredAt: row.occurredAt,
-                                        txHash: row.txHash,
-                                      },
-                                    },
-                                  ]}
-                                />
-                              ) : (
-                                <span className="font-mono text-xs text-content-tertiary">—</span>
-                              )}
-                            </div>
                           </td>
                         </tr>
                       )
