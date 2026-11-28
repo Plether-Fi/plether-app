@@ -240,6 +240,30 @@ function entryFor(
   }
 }
 
+const ORACLE_PRICE_LIVE: ShareCardData = {
+  kind: 'oracle_price',
+  networkName: 'Arbitrum Sepolia',
+  releaseVersion: 'v2.0.0',
+  market: 'plDXY',
+  basketPrice: '94740000',
+  updateId: '481920',
+  regime: 'Live',
+  statusTone: 'positive',
+  displayDeltaBps: 12,
+  maxConfidenceBps: 3.4,
+  spreadSeconds: 1,
+  admissionRateBps: 9992,
+  observedAt: '2026-11-28T18:30:00Z',
+  components: [
+    { symbol: 'EUR/USD', weightBps: 5760, confidenceBps: 1.2, healthy: true },
+    { symbol: 'JPY/USD', weightBps: 1360, confidenceBps: 2.1, healthy: true },
+    { symbol: 'GBP/USD', weightBps: 1190, confidenceBps: 1.8, healthy: true },
+    { symbol: 'CAD/USD', weightBps: 910, confidenceBps: 2.4, healthy: true },
+    { symbol: 'SEK/USD', weightBps: 420, confidenceBps: 3.4, healthy: true },
+    { symbol: 'CHF/USD', weightBps: 360, confidenceBps: 1.9, healthy: true },
+  ],
+}
+
 const ALL_ENTRIES: GalleryEntry[] = [
   entryFor(
     'division-live-iron',
@@ -324,6 +348,13 @@ const ALL_ENTRIES: GalleryEntry[] = [
     'Position Lifecycle Audit — Liquidated Short',
     'High-drawdown excursion micro-bar and 0.00% (Liq) buffer treatment',
     LIFECYCLE_LIQUIDATED,
+  ),
+  entryFor(
+    'oracle-price-live',
+    'Oracle',
+    'Oracle Price Snapshot — Live 6-Feed Pyth FX Basket',
+    'Displays plDXY mark, delta vs previous update, 6-currency weight bar, confidence, and 24h admission rate',
+    ORACLE_PRICE_LIVE,
   ),
   {
     id: 'og-default',
@@ -454,6 +485,14 @@ export const PositionsAndLifecycles: Story = {
     entries: ALL_ENTRIES.filter((e) => e.category === 'Positions & Lifecycles'),
     columns: 2,
     showModalTrigger: false,
+  },
+}
+
+export const OraclePriceCard: Story = {
+  args: {
+    entries: ALL_ENTRIES.filter((e) => e.category === 'Oracle'),
+    columns: 1,
+    showModalTrigger: true,
   },
 }
 

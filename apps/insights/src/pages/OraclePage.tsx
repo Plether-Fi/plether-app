@@ -9,6 +9,7 @@ import {
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { OracleHealthBlocks } from '../components/OracleHealthBlocks'
 import { OraclePriceLink } from '../components/OraclePriceLink'
+import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
@@ -80,6 +81,47 @@ export function OraclePage() {
         : 'Loading oracle telemetry'
 
   const maxConfLimit = data?.thresholds.maxConfidenceRatioBps ?? 50
+  const maxObservedConfidenceBps = data
+    ? data.components.reduce<number | null>(
+        (acc, comp) =>
+          comp.confidenceBps != null ? Math.max(acc ?? 0, comp.confidenceBps) : acc,
+        null,
+      )
+    : null
+  const oracleShareCards =
+    data && data.live.basketPrice
+      ? [
+          {
+            id: `oracle-${data.live.latestUpdateId ?? 'live'}`,
+            label: 'plDXY Oracle Mark',
+            data: {
+              kind: 'oracle_price' as const,
+              networkName: chain.name,
+              releaseVersion,
+              market: 'plDXY',
+              basketPrice: data.live.basketPrice,
+              updateId: data.live.latestUpdateId ?? null,
+              regime: data.regime,
+              statusTone:
+                data.regime === 'Live'
+                  ? ('positive' as const)
+                  : data.regime === 'Frozen'
+                    ? ('negative' as const)
+                    : ('warning' as const),
+              maxConfidenceBps: maxObservedConfidenceBps,
+              spreadSeconds: data.live.spreadSeconds,
+              admissionRateBps: data.summary24h.admissionRateBps,
+              observedAt: data.live.latestPublishTime ?? data.observedAt,
+              components: data.components.map((comp) => ({
+                symbol: comp.symbol,
+                weightBps: comp.weightBps,
+                confidenceBps: comp.confidenceBps,
+                healthy: !comp.confidenceExceeded,
+              })),
+            },
+          },
+        ]
+      : []
 
   return (
     <div className="space-y-8">
@@ -110,9 +152,10 @@ export function OraclePage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+          {oracleShareCards.length > 0 ? <ShareCardModal cards={oracleShareCards} /> : null}
           <Link
             to={`/oracle/updates/${data?.live.latestUpdateId ?? 'latest'}`}
-            className="border border-brand-peach/50 bg-brand-peach/15 px-3 py-1.5 font-mono text-brand-peach transition-colors hover:bg-brand-peach/25"
+            className="border border-brand-peach/50 bg-brand-peach/15 px-3 py-2 font-mono text-brand-peach transition-colors hover:bg-brand-peach/25"
           >
             Inspect latest update →
           </Link>

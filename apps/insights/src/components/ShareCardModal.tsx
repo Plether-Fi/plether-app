@@ -60,6 +60,11 @@ export function ShareCardModal({
       ? window.location.origin
       : 'https://insights.plether.com'
   const canonicalCardUrl = (() => {
+    if (activeCard.data.kind === 'oracle_price') {
+      return activeCard.data.updateId
+        ? `${pageOrigin}/oracle/updates/${encodeURIComponent(activeCard.data.updateId)}`
+        : `${pageOrigin}/oracle`
+    }
     const account = activeCard.data.account.toLowerCase()
     if (activeCard.data.kind === 'trade' && activeCard.id.startsWith('trade-')) {
       const tradeId = activeCard.id.slice('trade-'.length)

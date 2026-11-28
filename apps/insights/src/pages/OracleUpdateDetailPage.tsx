@@ -5,6 +5,7 @@ import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
 import { OracleBasketPieChart } from '../components/OracleBasketPieChart'
 import { OraclePriceLink } from '../components/OraclePriceLink'
+import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
@@ -131,6 +132,41 @@ export function OracleUpdateDetailPage() {
     data?.thresholds.adverseConfidenceMultiplierBps != null
       ? `${(data.thresholds.adverseConfidenceMultiplierBps / 10000).toFixed(2)}x adverse mult`
       : null
+  const updateShareCards =
+    data && data.update.basketPrice
+      ? [
+          {
+            id: `oracle-update-${data.update.id}`,
+            label: `Oracle Update #${data.update.id}`,
+            data: {
+              kind: 'oracle_price' as const,
+              networkName: chain.name,
+              releaseVersion,
+              market: 'plDXY',
+              basketPrice: data.update.basketPrice,
+              updateId: data.update.id,
+              regime: statusLabel(data.update.status),
+              statusTone:
+                data.update.status === 'admitted'
+                  ? ('positive' as const)
+                  : data.update.status === 'degraded'
+                    ? ('negative' as const)
+                    : ('warning' as const),
+              displayDeltaBps: data.update.displayDeltaBps,
+              maxConfidenceBps: data.update.maxComponentConfidenceBps,
+              spreadSeconds: data.update.spreadSeconds,
+              vaaCount: data.update.vaaCount,
+              observedAt: data.update.maxPublishTime,
+              components: data.components.map((comp) => ({
+                symbol: comp.symbol,
+                weightBps: comp.weightBps,
+                confidenceBps: comp.confidenceBps,
+                healthy: !comp.confidenceExceeded,
+              })),
+            },
+          },
+        ]
+      : []
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -267,7 +303,7 @@ export function OracleUpdateDetailPage() {
                 ) : null}
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-content-tertiary">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs text-content-tertiary">
                 <span>
                   Published:{' '}
                   <strong className="font-medium text-content-secondary">
@@ -280,6 +316,7 @@ export function OracleUpdateDetailPage() {
                     {formatUtcWithSeconds(data.update.fetchedAt)}
                   </strong>
                 </span>
+                {updateShareCards.length > 0 ? <ShareCardModal cards={updateShareCards} /> : null}
               </div>
             </div>
 
