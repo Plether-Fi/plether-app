@@ -8,7 +8,6 @@ import { entryPoint09Address } from 'viem/account-abstraction'
 import {
   KERNEL_DEPLOYMENT_PATTERN,
   KERNEL_MANIFEST_VERSION_PREFIX,
-  PERPS_AA_MANIFEST_SUPPORTED_PATTERN,
   type PerpsEntryPointVersion,
   type PerpsSmartAccountMode,
 } from './manifest'
@@ -141,12 +140,18 @@ function parseUnsignedDecimal(value: unknown, field: string): string {
 }
 
 function parseAccountMode(value: unknown): PerpsAccountMode {
-  if (value !== 'simple' && value !== 'kernel') {
+  if (value !== 'kernel') {
     throw new PerpsIdentityValidationError(
       'Persisted Perps identity has an unsupported account mode'
     )
   }
   return value
+}
+
+function kernelIdentityDeployment(version: string): string | undefined {
+  if (!version.startsWith(KERNEL_MANIFEST_VERSION_PREFIX)) return undefined
+  const deployment = version.slice(KERNEL_MANIFEST_VERSION_PREFIX.length)
+  return KERNEL_DEPLOYMENT_PATTERN.test(deployment) ? deployment : undefined
 }
 
 export function parsePersistedPerpsIdentity(
@@ -178,7 +183,7 @@ export function parsePersistedPerpsIdentity(
   const accountAddress = parseAddress(value.accountAddress, 'accountAddress')
   const accountMode = parseAccountMode(value.accountMode)
   const entryPoint = parseAddress(value.entryPoint, 'entryPoint')
-  const entryPointVersion = accountMode === 'kernel' ? '0.9' : '0.8'
+  const entryPointVersion: PerpsEntryPointVersion = '0.9'
   if (value.entryPointVersion !== entryPointVersion) {
     throw new PerpsIdentityValidationError(
       'Persisted Perps identity EntryPoint version does not match the account mode'
@@ -202,15 +207,14 @@ export function parsePersistedPerpsIdentity(
   )
   const isSameAddress = isAddressEqual(ownerAddress, accountAddress)
 
-  if (accountMode === 'kernel') {
-    if (!kernelIdentityDeployment(manifestVersion) || !isAddressEqual(entryPoint, entryPoint09Address) ||
-        value.chainId !== 421614 || accountVersion !== 'kernel-v4-uups' || accountIndex !== '0') {
-      throw new PerpsIdentityValidationError('Invalid Kernel Trading Account profile')
-    }
-  } else if (!PERPS_AA_MANIFEST_SUPPORTED_PATTERN.test(manifestVersion)) {
-    throw new PerpsIdentityValidationError(
-      'Sponsored identity manifestVersion is unsupported'
-    )
+  if (
+    !kernelIdentityDeployment(manifestVersion) ||
+    !isAddressEqual(entryPoint, entryPoint09Address) ||
+    value.chainId !== 421614 ||
+    accountVersion !== 'kernel-v4-uups' ||
+    accountIndex !== '0'
+  ) {
+    throw new PerpsIdentityValidationError('Invalid Kernel Trading Account profile')
   }
   if (isSameAddress) {
     throw new PerpsIdentityValidationError(
@@ -245,31 +249,24 @@ export function createPersistedPerpsIdentity(
 export function perpsIdentityStorageKey(
   chainId: number,
   ownerAddress: Address,
-  kernelDeployment?: string,
+  kernelDeployment: string,
 ): string {
   if (!Number.isSafeInteger(chainId) || chainId <= 0) {
     throw new PerpsIdentityValidationError(
       'Perps identity storage key requires a positive chainId'
     )
   }
-  if (kernelDeployment !== undefined && !KERNEL_DEPLOYMENT_PATTERN.test(kernelDeployment)) {
+  if (!KERNEL_DEPLOYMENT_PATTERN.test(kernelDeployment)) {
     throw new PerpsIdentityValidationError('Invalid Kernel Trading Account deployment')
   }
-  const prefix = kernelDeployment === undefined ? PERPS_IDENTITY_STORAGE_PREFIX : `${PERPS_IDENTITY_STORAGE_PREFIX}:kernel:${kernelDeployment}`
-  return `${prefix}:${String(chainId)}:${getAddress(ownerAddress).toLowerCase()}`
-}
-
-function kernelIdentityDeployment(version: string): string | undefined {
-  if (!version.startsWith(KERNEL_MANIFEST_VERSION_PREFIX)) return undefined
-  const deployment = version.slice(KERNEL_MANIFEST_VERSION_PREFIX.length)
-  return KERNEL_DEPLOYMENT_PATTERN.test(deployment) ? deployment : undefined
+  return `${PERPS_IDENTITY_STORAGE_PREFIX}:kernel:${kernelDeployment}:${String(chainId)}:${getAddress(ownerAddress).toLowerCase()}`
 }
 
 export function readPersistedPerpsIdentity(
   storage: PerpsIdentityStorage,
   chainId: number,
   ownerAddress: Address,
-  kernelDeployment?: string,
+  kernelDeployment: string,
 ): ReadPersistedPerpsIdentityResult {
   let serialized: string | null
   try {
@@ -294,7 +291,7 @@ export function readPersistedPerpsIdentity(
     )
     if (
       identity.chainId !== chainId ||
-      (identity.accountMode === 'kernel' ? kernelIdentityDeployment(identity.manifestVersion) : undefined) !== kernelDeployment ||
+      kernelIdentityDeployment(identity.manifestVersion) !== kernelDeployment ||
       !isAddressEqual(identity.ownerAddress, ownerAddress)
     ) {
       throw new PerpsIdentityValidationError(
@@ -321,9 +318,12 @@ export function writePersistedPerpsIdentity(
   let parsedIdentity: PersistedPerpsIdentity
   try {
     parsedIdentity = parsePersistedPerpsIdentity(identity)
+    const deployment = kernelIdentityDeployment(parsedIdentity.manifestVersion)
+    if (!deployment) {
+      throw new PerpsIdentityValidationError('Invalid Kernel Trading Account deployment')
+    }
     storage.setItem(
-      perpsIdentityStorageKey(parsedIdentity.chainId, parsedIdentity.ownerAddress,
-        parsedIdentity.accountMode === 'kernel' ? kernelIdentityDeployment(parsedIdentity.manifestVersion) : undefined),
+      perpsIdentityStorageKey(parsedIdentity.chainId, parsedIdentity.ownerAddress, deployment),
       JSON.stringify(parsedIdentity)
     )
     return { ok: true }
@@ -342,10 +342,11 @@ export function writePersistedPerpsIdentity(
 export function removePersistedPerpsIdentity(
   storage: PerpsIdentityStorage,
   chainId: number,
-  ownerAddress: Address
+  ownerAddress: Address,
+  kernelDeployment: string,
 ): WritePersistedPerpsIdentityResult {
   try {
-    storage.removeItem(perpsIdentityStorageKey(chainId, ownerAddress))
+    storage.removeItem(perpsIdentityStorageKey(chainId, ownerAddress, kernelDeployment))
     return { ok: true }
   } catch (error) {
     return {

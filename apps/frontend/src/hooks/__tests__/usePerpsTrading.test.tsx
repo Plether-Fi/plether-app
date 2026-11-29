@@ -16,8 +16,9 @@ import * as orderV2 from '../../contracts/perpsOrderV3'
 import * as orderPreparation from '../../contracts/preparePerpsOrderV3'
 import * as deploymentBindings from '../../contracts/verifyPerpsV3Bindings'
 import { PERPS_POSITION_PROTECTION_BOOK_ABI } from '../../contracts/abis'
-import { useSponsoredOperationStore } from '../../perps-aa'
+import { observeDeadlineResponse } from '../../perps-aa/deadlineClock'
 import { SponsorRequestError } from '../../perps-aa/errors'
+import type { KernelActionQuote } from '../../perps-aa/kernelRuntime'
 
 const OWNER = '0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B' as Address
 const ACCOUNT = '0x9314586D4068C73B23a64d7406Ca8FfEeCc2cBFc' as Address
@@ -42,6 +43,7 @@ const mocks = vi.hoisted(() => ({
   writeContractAsync: vi.fn(),
   signTypedDataAsync: vi.fn(),
   executeSponsoredPerpsAction: vi.fn(),
+  quoteAction: vi.fn(),
   invalidateQueries: vi.fn(),
   parseEventLogs: vi.fn(),
 }))
@@ -80,32 +82,37 @@ vi.mock('wagmi', () => ({
 vi.mock('../../perps-aa', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../perps-aa')>()
   const manifest = {
-    version: 'perps-aa-arbitrum-sepolia-v2',
+    version: 'perps-aa-kernel-v1:kernel-sepolia-direct-v1',
     orderInterfaceVersion: 3,
     chainId: 421614,
-    entryPoint: '0x3333333333333333333333333333333333333333',
-    entryPointVersion: '0.8' as const,
-    pimlicoRpcUrl: '/api/perps/v1/aa/pimlico',
-    smartAccountMode: 'simple' as const,
-    smartAccountVersion: 'permissionless-simple-v0.8' as const,
+    entryPoint: '0x433709009b8330fda32311df1c2afa402ed8d009' as Address,
+    entryPointVersion: '0.9' as const,
+    smartAccountMode: 'kernel' as const,
+    smartAccountVersion: 'kernel-v4-uups' as const,
     smartAccountIndex: '0',
-    smartAccountFactory: '0x4444444444444444444444444444444444444444',
-    settlementToken: '0x0000000000000000000000000000000000000001',
+    smartAccountFactory: '0x4444444444444444444444444444444444444444' as Address,
+    settlementToken: '0x0000000000000000000000000000000000000001' as Address,
     settlementTokenSupportsEip3009: false,
     settlementTokenEip712Name: null,
     settlementTokenEip712Version: null,
-    marginClearinghouse: '0x0000000000000000000000000000000000000002',
-    cfdEngine: '0x0000000000000000000000000000000000000003',
-    orderRouter: '0x0000000000000000000000000000000000000017',
-    orderLifecycleBook: '0x1111111111111111111111111111111111111111',
-    positionProtectionBook: '0x0000000000000000000000000000000000000019',
-    policyEvaluator: '0x2222222222222222222222222222222222222222',
+    marginClearinghouse: '0x0000000000000000000000000000000000000002' as Address,
+    cfdEngine: '0x0000000000000000000000000000000000000003' as Address,
+    orderRouter: '0x0000000000000000000000000000000000000017' as Address,
+    orderLifecycleBook: '0x1111111111111111111111111111111111111111' as Address,
+    positionProtectionBook: '0x0000000000000000000000000000000000000019' as Address,
+    policyEvaluator: '0x2222222222222222222222222222222222222222' as Address,
     userOperationExplorerUrlTemplate:
       'https://example.com/user-operation/{userOperationHash}',
     transactionExplorerUrlTemplate:
       'https://example.com/transaction/{transactionHash}',
     testnetFaucet: null,
     sponsorshipEnabled: true,
+    kernel: {
+      deployment: 'kernel-sepolia-direct-v1',
+      perpsRelease: 'v2.1.0',
+      rpcUrl: '/api/perps/v1/aa/kernel/rpc',
+      protectionCommitsEnabled: true,
+    },
   }
 
   return {
@@ -116,11 +123,31 @@ vi.mock('../../perps-aa', async (importOriginal) => {
           chainId: 421614,
           ownerAddress: OWNER,
           factoryAddress: '0x4444444444444444444444444444444444444444',
-          accountVersion: 'permissionless-simple-v0.8',
+          accountVersion: 'kernel-v4-uups',
           accountIndex: '0',
+          manifestVersion: manifest.version,
           smartAccount: {
             accountAddress: ACCOUNT,
-            entryPoint: '0x3333333333333333333333333333333333333333',
+            entryPoint: '0x433709009b8330fda32311df1c2afa402ed8d009',
+          },
+          gasPayment: {
+            scope: {
+              chainId: 421614,
+              deployment: 'kernel-sepolia-direct-v1',
+              ownerAddress: OWNER,
+              sender: ACCOUNT,
+            },
+            readiness: { sponsored: true, eth: true },
+            paysEthFromWallet: true,
+          },
+          kernel: {
+            scope: {
+              chainId: 421614,
+              deployment: 'kernel-sepolia-direct-v1',
+              sender: ACCOUNT,
+              entryPoint: '0x433709009b8330fda32311df1c2afa402ed8d009',
+            },
+            quoteAction: mocks.quoteAction,
           },
         }
       : undefined,
@@ -198,6 +225,20 @@ function sponsoredResult() {
   }
 }
 
+function freshKernelQuote(action: KernelActionQuote['action'] = 'place-order'): KernelActionQuote {
+  return {
+    action,
+    mode: 'sponsored',
+    payer: 'sponsor',
+    maxNetworkGasWei: 1_000_000_000_000n,
+    expiresAt: Math.floor(Date.now() / 1_000) + 300,
+    prepared: {
+      userOperationHash: USER_OPERATION_HASH,
+      mode: 'sponsored',
+    } as KernelActionQuote['prepared'],
+  }
+}
+
 function preparedOrder(): PreparedPerpsOrderV3 {
   const request = {
     clientOrderId: CLIENT_ORDER_ID,
@@ -223,7 +264,7 @@ function preparedOrder(): PreparedPerpsOrderV3 {
   } as const
   return {
     account: ACCOUNT,
-    manifestVersion: 'perps-aa-arbitrum-sepolia-v2',
+    manifestVersion: 'perps-aa-kernel-v1:kernel-sepolia-direct-v1',
     orderRouter: PERPS_ARBITRUM_SEPOLIA.orderRouter,
     orderLifecycleBook: ORDER_LIFECYCLE_BOOK,
     request,
@@ -236,6 +277,7 @@ function preparedOrder(): PreparedPerpsOrderV3 {
       executionMode: 1,
       executionBountyAssets: request.bounds.maxExecutionBountyAssets,
     },
+    kernelQuote: freshKernelQuote('place-order'),
   }
 }
 
@@ -256,12 +298,14 @@ function commitInput() {
 describe('usePerpsTrading', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    observeDeadlineResponse(new Response(null, { headers: { Date: new Date(Date.now()).toUTCString() } }), performance.now())
     mocks.identityReady = false
     mocks.intentResolution = 0
     mocks.resolvedOrderId = 0n
     mocks.protectionParent = 42n
     mocks.getBlock.mockResolvedValue({ number: 123n, timestamp: 1_700_000_000n })
     mocks.simulateContract.mockResolvedValue({})
+    mocks.quoteAction.mockImplementation(async (action: { kind: KernelActionQuote['action'] }) => freshKernelQuote(action.kind))
     mocks.executeSponsoredPerpsAction.mockResolvedValue(sponsoredResult())
     mocks.parseEventLogs.mockImplementation(({ eventName }: { eventName: string }) =>
       eventName === 'IntentRegistered'
@@ -333,6 +377,7 @@ describe('usePerpsTrading', () => {
         protectionId: action === 'create' ? undefined : 7n,
         params: action === 'cancel' ? undefined : params,
         onStatus,
+        reviewGas: async () => {},
       })).resolves.toEqual({ protectionId: 7n, hash: TRANSACTION_HASH })
 
       expect(mocks.simulateContract).toHaveBeenCalledExactlyOnceWith({
@@ -400,7 +445,7 @@ describe('usePerpsTrading', () => {
       mocks.executeSponsoredPerpsAction.mockRejectedValueOnce(failure)
       const { result } = renderHook(() => usePerpsTrading(), { wrapper })
 
-      await expect(result.current.managePositionProtection({ action: 'create', params })).rejects.toMatchObject({
+      await expect(result.current.managePositionProtection({ action: 'create', params, reviewGas: async () => {} })).rejects.toMatchObject({
         message: expect.stringContaining('Plether gas sponsorship is temporarily paused.\n\nSupport reference: '),
         cause: failure,
       })
@@ -413,7 +458,7 @@ describe('usePerpsTrading', () => {
       mocks.parseEventLogs.mockReturnValue([event])
       const { result } = renderHook(() => usePerpsTrading(), { wrapper })
 
-      return expect(result.current.managePositionProtection({ action: 'replace', protectionId: 7n, params }))
+      return expect(result.current.managePositionProtection({ action: 'replace', protectionId: 7n, params, reviewGas: async () => {} }))
         .rejects.toThrow('operation was included but its protection event could not be reconciled')
     })
   })
@@ -495,67 +540,6 @@ describe('usePerpsTrading', () => {
       expect(mocks.executeSponsoredPerpsAction).not.toHaveBeenCalled()
     } finally {
       prepare.mockRestore()
-    }
-  })
-
-  it('blocks stale reviews while a failed submission is unresolved, then prepares a fresh order', async () => {
-    mocks.identityReady = true
-    const fresh = preparedOrder()
-    const prepare = vi.spyOn(orderPreparation, 'preparePerpsOrderV3').mockResolvedValue(fresh)
-    const store = useSponsoredOperationStore.getState()
-    globalThis.localStorage.clear()
-    useSponsoredOperationStore.setState({ operations: [], activeLanes: {} })
-    try {
-      store.beginOperation({
-        id: 'expired-order', ownerAddress: OWNER, accountAddress: ACCOUNT,
-        chainId: 421614, accountMode: 'simple', manifestVersion: 'v2',
-        action: 'place-order',
-        orderRequestV3: orderV2.persistPerpsOrderRequestV3(ACCOUNT, {
-          ...fresh.request, bounds: { ...fresh.request.bounds, submitBy: 1n },
-        }),
-      })
-      store.recordUserOperationHash('expired-order', USER_OPERATION_HASH)
-      store.recordObservedInclusion('expired-order', {
-        transactionHash: TRANSACTION_HASH, success: false,
-      })
-      const { result } = renderHook(() => usePerpsTrading(), { wrapper })
-      await expect(result.current.prepareOrder(commitInput()))
-        .rejects.toThrow('Waiting for safe confirmation before reviewing a fresh order')
-      expect(prepare).not.toHaveBeenCalled()
-      store.recordTransactionHash('expired-order', TRANSACTION_HASH)
-      store.failOperation({ id: 'expired-order', status: 'execution-reverted', retryable: false })
-      await expect(result.current.prepareOrder(commitInput())).resolves.toBe(fresh)
-      expect(prepare).toHaveBeenCalledOnce()
-    } finally {
-      prepare.mockRestore()
-      globalThis.localStorage.clear()
-      useSponsoredOperationStore.setState({ operations: [], activeLanes: {} })
-    }
-  })
-
-  it('does not restore an expired review while another pre-submission action is active', async () => {
-    mocks.identityReady = true
-    const store = useSponsoredOperationStore.getState()
-    globalThis.localStorage.clear()
-    useSponsoredOperationStore.setState({ operations: [], activeLanes: {} })
-    try {
-      const original = preparedOrder()
-      store.beginOperation({
-        id: 'unsigned-order', ownerAddress: OWNER, accountAddress: ACCOUNT,
-        chainId: 421614, accountMode: 'simple', manifestVersion: 'v2', action: 'place-order',
-        orderRequestV3: orderV2.persistPerpsOrderRequestV3(ACCOUNT, {
-          ...original.request, bounds: { ...original.request.bounds, submitBy: 1n },
-        }),
-      })
-      const { result } = renderHook(() => usePerpsTrading(), { wrapper })
-      await expect(result.current.prepareOrder(commitInput()))
-        .rejects.toThrow('Finish or cancel it in account activity before reviewing a fresh order')
-      expect(mocks.simulateContract).not.toHaveBeenCalled()
-      expect(mocks.executeSponsoredPerpsAction).not.toHaveBeenCalled()
-      expect(store.getActiveOperation(ACCOUNT)?.id).toBe('unsigned-order')
-    } finally {
-      globalThis.localStorage.clear()
-      useSponsoredOperationStore.setState({ operations: [], activeLanes: {} })
     }
   })
 
@@ -855,32 +839,6 @@ describe('usePerpsTrading', () => {
     expect(mocks.executeSponsoredPerpsAction).not.toHaveBeenCalled()
   })
 
-  it.each([false, true])('never renews an existing recorded attempt (submitted=%s)', async submitted => {
-    mocks.identityReady = true
-    globalThis.localStorage.clear()
-    useSponsoredOperationStore.setState({ operations: [], activeLanes: {} })
-    const input = commitInput()
-    const persisted = orderV2.persistPerpsOrderRequestV3(ACCOUNT, input.preparedOrder.request)
-    const store = useSponsoredOperationStore.getState()
-    try {
-      store.beginOperation({
-        id: 'recorded-confirmation', ownerAddress: OWNER, accountAddress: ACCOUNT,
-        chainId: 421614, accountMode: 'simple', manifestVersion: 'v2', action: 'place-order',
-        orderRequestV3: persisted,
-      })
-      if (submitted) store.recordUserOperationHash('recorded-confirmation', USER_OPERATION_HASH)
-      const { result } = renderHook(() => usePerpsTrading(), { wrapper })
-      await expect(result.current.commitOrder(input)).rejects.toThrow('recorded attempt')
-      expect(mocks.getBlock).not.toHaveBeenCalled()
-      expect(mocks.simulateContract).not.toHaveBeenCalled()
-      expect(mocks.executeSponsoredPerpsAction).not.toHaveBeenCalled()
-      expect(useSponsoredOperationStore.getState().operations.find(operation => operation.id === 'recorded-confirmation')?.orderRequestV3).toEqual(persisted)
-    } finally {
-      globalThis.localStorage.clear()
-      useSponsoredOperationStore.setState({ operations: [], activeLanes: {} })
-    }
-  })
-
   it('returns an exact replay without creating another UserOperation', async () => {
     mocks.identityReady = true
     mocks.intentResolution = 1
@@ -970,7 +928,7 @@ describe('usePerpsTrading', () => {
 
     const { result } = renderHook(() => usePerpsTrading(), { wrapper })
 
-    await expect(result.current.addPositionMargin(250_000_000n))
+    await expect(result.current.addPositionMargin(250_000_000n, async () => {}))
       .resolves.toBe(TRANSACTION_HASH)
 
     expect(mocks.executeSponsoredPerpsAction).toHaveBeenCalledWith(

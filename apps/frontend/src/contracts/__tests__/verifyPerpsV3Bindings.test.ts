@@ -2,11 +2,11 @@ vi.mock('../perpsAddresses', async () => (await import('../../test/perpsReleaseF
 import { describe, expect, it, vi } from 'vitest'
 import type { Address, Hex, PublicClient } from 'viem'
 import rawManifest from './fixtures/perps-canonical-aa.json'
-import { parsePerpsAaManifest } from '../../perps-aa/manifest'
+import type { PerpsAaDeploymentManifest } from '../../perps-aa/manifest'
 import { PERPS_ARBITRUM_SEPOLIA } from '../perpsAddresses'
 import { ORDER_V3_INTENT_TYPEHASH, verifyPerpsV3DeploymentBindings } from '../verifyPerpsV3Bindings'
 
-const manifest = parsePerpsAaManifest({ ...rawManifest, orderInterfaceVersion: 3 })
+const manifest = { ...rawManifest, orderInterfaceVersion: 3 } as unknown as PerpsAaDeploymentManifest
 const block = {
   number: 302_300_000n,
   timestamp: 2_000_000_000n,

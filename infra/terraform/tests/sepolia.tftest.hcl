@@ -52,6 +52,7 @@ mock_provider "aws" {
     values          = { repository_url = "932542905614.dkr.ecr.ap-southeast-1.amazonaws.com/plether-otel-log-router-sepolia" }
   }
 }
+
 variables {
   api_image_digest                       = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
   log_router_image_digest                = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
@@ -70,12 +71,7 @@ variables {
   alb_certificate_arn                    = "arn:aws:acm:ap-southeast-1:932542905614:certificate/11111111-1111-1111-1111-111111111111"
   api_hostname                           = "api.sepolia.example.com"
   aa_proxy_origin_token                  = "0000000000000000000000000000000000000000000000000000000000000001"
-  aa_paymaster_address                   = "0x9761091045616A388f5fE1433721B272c78fe31b"
-  aa_paymaster_signer_address            = "0x1111111111111111111111111111111111111111"
-  aa_paymaster_code_hash                 = "0xb8ae276b01850fdbb8d9d7fd32ec7b9b1c7ab7af20f5d62179a76f6b4912c528"
-  aa_reconciler_start_block              = "307684600"
-  aa_reconciler_start_block_hash         = "0x64210ad75de20ddd2ccf494e7c4d042447f4ea48119419945637f17c271904fe"
-  alto_entrypoint_simulation_contract_v8 = "0x9c3c25a084AE8B1df3B2e82bb07Dac4E115C9Ae1"
+  alto_entrypoint_simulation_contract_v9 = "0x9c3c25a084AE8B1df3B2e82bb07Dac4E115C9Ae1"
   alto_pimlico_simulation_contract       = "0x95CC02A7B69dD46c6DD6Bd56132A24a235D58948"
 }
 
@@ -95,46 +91,13 @@ run "running_services_reject_unqualified_bootstrap_images" {
   }
   expect_failures = [terraform_data.runtime_image_guard]
 }
-run "commitment_wakeups_are_off_by_default" {
-  command = plan
-  assert {
-    condition = contains(local.keeper_environment, {
-      name = "PERPS_COMMITMENT_WAKEUPS_MODE", value = "off"
-    })
-    error_message = "Existing deployments must retain polling until commitment wakeups are explicitly enabled."
-  }
-}
-run "sepolia_commitment_wakeups_preserve_keeper_execution_policy" {
-  command = plan
-  variables {
-    perps_commitment_wakeups_mode = "active"
-  }
-  assert {
-    condition = alltrue([
-      contains(local.keeper_environment, { name = "PERPS_COMMITMENT_WAKEUPS_MODE", value = "active" }),
-      contains(local.keeper_environment, { name = "KEEPER_CONFIRMATIONS", value = var.keeper_confirmations }),
-      contains(local.keeper_environment, { name = "KEEPER_MAX_BATCH_SIZE", value = var.keeper_max_batch_size }),
-      contains(local.keeper_environment, { name = "KEEPER_GAS_BUFFER_BPS", value = var.keeper_gas_buffer_bps }),
-      contains(local.keeper_environment, { name = "KEEPER_FEE_BUFFER_BPS", value = var.keeper_fee_buffer_bps }),
-    ])
-    error_message = "Advisory wakeups must preserve the normal confirmation, batching and gas/fee policy."
-  }
-}
-run "reject_unknown_commitment_wakeup_mode" {
-  command = plan
-  variables {
-    perps_commitment_wakeups_mode = "immediate"
-  }
-  expect_failures = [var.perps_commitment_wakeups_mode]
-}
+
 run "application_rpc_preserves_the_existing_alchemy_parameter_and_alto" {
   command = plan
   variables {
     application_rpc_url_ssm_parameter_name             = "/plether/sepolia/app-rpc-url"
     perps_rpc_auth_token_ssm_parameter_name            = "/plether/sepolia/rpc-gateway-token"
-    aa_rpc_mode                                        = "single-provider-sepolia"
-    aa_native_canary_owners                            = "0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B"
-    aa_reconciler_secondary_rpc_url_ssm_parameter_name = "/plether/sepolia/app-rpc-url"
+    aa_reconciler_secondary_rpc_url_ssm_parameter_name = "/plether/sepolia/aa-reconciler-secondary-rpc-url"
     alto_rpc_url_ssm_parameter_name                    = "/plether/sepolia/perps-rpc-url"
   }
   assert {
@@ -147,77 +110,7 @@ run "application_rpc_preserves_the_existing_alchemy_parameter_and_alto" {
     error_message = "Application consumers must move to their own parameter without overwriting the original Alchemy value or redirecting Alto."
   }
 }
-run "alto_rpc_auth_is_off_without_explicit_image_and_token" {
-  command = plan
-  assert {
-    condition = (
-      !local.alto_rpc_auth_enabled &&
-      local.alto_rpc_auth_token_parameter_arn == null &&
-      jsonencode(local.alto_entrypoint) == jsonencode(["node", "/app/src/esm/cli/alto.js"]) &&
-      !contains([for secret in local.alto_optional_secrets : secret.name], "PLETHER_ALTO_RPC_AUTH_TOKEN")
-    )
-    error_message = "Existing Alto configuration must not install the authentication preload or obtain its token by default."
-  }
-}
-run "authenticated_alto_uses_exact_gateway_credentials_and_qualified_image" {
-  command = plan
-  variables {
-    alto_rpc_url_ssm_parameter_name        = "/plether/sepolia/app-rpc-url"
-    alto_rpc_auth_token_ssm_parameter_name = "/plether/sepolia/rpc-gateway-token"
-    alto_rpc_auth_image                    = "932542905614.dkr.ecr.ap-southeast-1.amazonaws.com/plether-alto-sepolia@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    alto_max_gas_per_user_operation        = "31000000"
-    alto_max_gas_per_bundle                = "125000000"
-  }
-  assert {
-    condition = (
-      jsonencode(local.alto_entrypoint) == jsonencode(["node", "--import", "/app/plether-rpc-auth.mjs", "/app/src/esm/cli/alto.js"]) &&
-      local.alto_image == var.alto_rpc_auth_image &&
-      jsonencode(local.alto_optional_secrets) == jsonencode([{
-        name      = "PLETHER_ALTO_RPC_AUTH_TOKEN"
-        valueFrom = "arn:aws:ssm:ap-southeast-1:932542905614:parameter/plether/sepolia/rpc-gateway-token"
-      }]) &&
-      jsonencode(local.alto_gas_environment) == jsonencode([
-        { name = "ALTO_MAX_GAS_PER_USER_OP", value = "31000000" },
-        { name = "ALTO_MAX_GAS_PER_BUNDLE", value = "125000000" },
-      ])
-    )
-    error_message = "Alto RPC authentication must select its reviewed preload/image and exact credential while retaining supplied gas limits."
-  }
-  assert {
-    condition = (
-      contains(jsondecode(aws_iam_role_policy.alto_execution_secrets[0].policy).Statement[0].Resource, "arn:aws:ssm:ap-southeast-1:932542905614:parameter/plether/sepolia/app-rpc-url") &&
-      contains(jsondecode(aws_iam_role_policy.alto_execution_secrets[0].policy).Statement[0].Resource, "arn:aws:ssm:ap-southeast-1:932542905614:parameter/plether/sepolia/rpc-gateway-token") &&
-      contains(jsondecode(aws_iam_role_policy.alto_execution_secrets[0].policy).Statement[0].Resource, "arn:aws:ssm:ap-southeast-1:932542905614:parameter/plether/sepolia/perps-rpc-url") &&
-      !contains(jsondecode(aws_iam_role_policy.alto_execution_secrets[0].policy).Statement[0].Resource, "*")
-    )
-    error_message = "The Alto execution role must obtain only the exact configured gateway URL/token parameters."
-  }
-}
-run "reject_authenticated_alto_without_qualified_image" {
-  command = plan
-  variables {
-    alto_rpc_url_ssm_parameter_name        = "/plether/sepolia/app-rpc-url"
-    alto_rpc_auth_token_ssm_parameter_name = "/plether/sepolia/rpc-gateway-token"
-  }
-  expect_failures = [terraform_data.self_hosted_aa_guard]
-}
-run "reject_authenticated_alto_with_provider_bypass" {
-  command = plan
-  variables {
-    alto_rpc_url_ssm_parameter_name                  = "/plether/sepolia/app-rpc-url"
-    alto_rpc_auth_token_ssm_parameter_name           = "/plether/sepolia/rpc-gateway-token"
-    alto_rpc_auth_image                              = "932542905614.dkr.ecr.ap-southeast-1.amazonaws.com/plether-alto-sepolia@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    alto_send_transaction_rpc_url_ssm_parameter_name = "/plether/sepolia/perps-rpc-url"
-  }
-  expect_failures = [terraform_data.self_hosted_aa_guard]
-}
-run "reject_preload_image_without_auth_configuration" {
-  command = plan
-  variables {
-    alto_rpc_auth_image = "932542905614.dkr.ecr.ap-southeast-1.amazonaws.com/plether-alto-sepolia@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-  }
-  expect_failures = [terraform_data.self_hosted_aa_guard]
-}
+
 run "reject_application_rpc_from_another_environment" {
   command = plan
   variables {
@@ -225,6 +118,7 @@ run "reject_application_rpc_from_another_environment" {
   }
   expect_failures = [var.application_rpc_url_ssm_parameter_name]
 }
+
 run "reject_insights_without_release_bindings" {
   command         = plan
   expect_failures = [terraform_data.deployment_target_guard, aws_ecs_task_definition.api]
@@ -233,12 +127,13 @@ run "reject_insights_without_release_bindings" {
     insights_competition_release_id  = "testnet-trading-2026-09"
   }
   assert {
-    condition = !local.native_aa_backend_configured && contains(local.insights_competition_environment, {
+    condition = !local.kernel_aa_backend_configured && contains(local.insights_competition_environment, {
       name = "INSIGHTS_COMPETITION_RELEASE_ID", value = "testnet-trading-2026-09"
     })
-    error_message = "The API, indexer, and snapshot worker must share the September release binding without requiring native AA."
+    error_message = "The API, indexer, and snapshot worker must share the September release binding without requiring Kernel AA."
   }
 }
+
 run "reject_historical_lifecycle_without_release_bindings" {
   command = plan
   variables {
@@ -246,11 +141,16 @@ run "reject_historical_lifecycle_without_release_bindings" {
   }
   expect_failures = [terraform_data.deployment_target_guard, terraform_data.perps_candle_rollout_guard, terraform_data.lp_settlement_keeper_guard]
 }
+
 run "preserve_singapore_identity" {
   command = plan
   assert {
-    condition     = local.alto_safe_mode
-    error_message = "Safe mode must remain the default without the explicit Sepolia exception."
+    condition     = !local.alto_safe_mode && local.alto_ecr_image_tag == "v1.2.8-arm64-b37c5697bc53"
+    error_message = "Arbitrum Sepolia Kernel v4 Alto must pin v1.2.8 with safe mode disabled for direct-factory validation."
+  }
+  assert {
+    condition     = jsonencode(local.alto_entrypoint) == jsonencode(["node", "/app/src/esm/cli/alto.js"])
+    error_message = "Alto must run the upstream CLI entrypoint directly without any preload wrapper."
   }
   assert {
     condition     = aws_ecs_service.api.platform_version == "1.4.0"
@@ -261,143 +161,117 @@ run "preserve_singapore_identity" {
     error_message = "Existing Singapore identities, public API and shared OIDC provider must be preserved."
   }
   assert {
-    condition     = !local.native_aa_backend_configured && aws_ecs_service.alto[0].desired_count == 0 && aws_ecs_service.aa_reconciler[0].desired_count == 0
-    error_message = "Preparation must not start services or enable issuance."
+    condition     = !local.kernel_aa_backend_configured && !local.aa_gateway_enabled && aws_ecs_service.alto[0].desired_count == 0 && aws_ecs_service.aa_reconciler[0].desired_count == 0
+    error_message = "Preparation must not start services or enable Kernel AA execution."
   }
 }
-run "accept_explicit_kernel_alto_profile" {
+
+run "accept_active_kernel_v4_alto_v128" {
   command = plan
   variables {
-    aa_rpc_mode                                        = "dual-independent"
     aa_reconciler_secondary_rpc_url_ssm_parameter_name = "/plether/sepolia/secondary-rpc-url"
-    alto_entrypoint_version                            = "0.9"
-    alto_entrypoint_address                            = "0x433709009B8330FDa32311DF1C2AFA402eD8D009"
-    alto_entrypoint_simulation_contract_v8             = ""
-    alto_entrypoint_simulation_contract_v9             = "0x1111111111111111111111111111111111111111"
-  }
-  assert {
-    condition = local.alto_safe_mode && local.alto_entrypoint_simulation_environment == {
-      name  = "ALTO_ENTRYPOINT_SIMULATION_CONTRACT_V9"
-      value = "0x1111111111111111111111111111111111111111"
-    }
-    error_message = "Kernel Alto must use safe mode and the single v0.9 simulator binding."
-  }
-  assert {
-    condition     = !local.native_aa_backend_configured && !local.kernel_aa_backend_configured && !local.aa_gateway_enabled
-    error_message = "Selecting the v0.9 bundler by itself must not configure, expose, or fund execution."
-  }
-}
-run "reject_starting_kernel_alto_in_the_legacy_stack" {
-  command = plan
-  variables {
-    aa_rpc_mode                                        = "dual-independent"
-    aa_reconciler_secondary_rpc_url_ssm_parameter_name = "/plether/sepolia/secondary-rpc-url"
-    alto_entrypoint_version                            = "0.9"
-    alto_entrypoint_address                            = "0x433709009B8330FDa32311DF1C2AFA402eD8D009"
-    alto_entrypoint_simulation_contract_v8             = ""
     alto_entrypoint_simulation_contract_v9             = "0x1111111111111111111111111111111111111111"
     alto_desired_count                                 = 1
   }
-  expect_failures = [terraform_data.self_hosted_aa_guard]
+  assert {
+    condition = (
+      !local.alto_safe_mode &&
+      local.alto_ecr_image_tag == "v1.2.8-arm64-b37c5697bc53" &&
+      contains(local.alto_log_router_container.environment, { name = "SERVICE_VERSION", value = "alto-v1.2.8" }) &&
+      jsonencode(local.alto_gas_environment) == jsonencode([
+        { name = "ALTO_MAX_GAS_PER_USER_OP", value = "17000000" },
+        { name = "ALTO_MAX_GAS_PER_BUNDLE", value = "20000000" },
+      ]) &&
+      contains(jsondecode(aws_ecs_task_definition.alto[0].container_definitions)[0].environment, {
+        name  = "ALTO_ENTRYPOINT_SIMULATION_CONTRACT_V9"
+        value = "0x1111111111111111111111111111111111111111"
+      }) &&
+      contains(jsondecode(aws_ecs_task_definition.alto[0].container_definitions)[0].environment, {
+        name  = "ALTO_ENTRYPOINTS"
+        value = "0x433709009b8330fda32311df1c2afa402ed8d009"
+      })
+    )
+    error_message = "Active Kernel v4 Alto must run v1.2.8 on EntryPoint v0.9 with the v0.9 simulator and 17M/20M gas caps."
+  }
+  assert {
+    condition     = !local.kernel_aa_backend_configured && !local.aa_gateway_enabled
+    error_message = "Starting Alto without a Kernel profile must not expose or fund API execution."
+  }
 }
+
+run "kernel_v4_reconciler_alarms_use_kernel_events" {
+  command = plan
+  variables {
+    operations_alarm_sns_topic_arn = "arn:aws:sns:ap-southeast-1:932542905614:synthetic-operations"
+  }
+  assert {
+    condition = (
+      aws_cloudwatch_log_metric_filter.aa_reconciler_heartbeat[0].pattern == "{ $.container_name = \"plether-aa-reconciler\" && $.event = \"kernel_aa_reconciliation_caught_up\" }" &&
+      aws_cloudwatch_log_metric_filter.aa_reconciler_paymaster_low_deposit[0].pattern == "{ $.container_name = \"plether-aa-reconciler\" && $.level = \"WARN\" && $.event = \"kernel_aa_paymaster_unavailable\" }" &&
+      aws_cloudwatch_log_metric_filter.aa_reconciler_rpc_unavailable[0].pattern == "{ $.container_name = \"plether-aa-reconciler\" && $.level = \"WARN\" && $.event = \"kernel_aa_reconciliation_unavailable\" }" &&
+      contains(local.aa_reconciler_fatal_events, "kernel_aa_reconciliation_paused") &&
+      contains(local.aa_reconciler_fatal_events, "kernel_aa_reconciler_crashed") &&
+      contains(local.aa_reconciler_fatal_events, "kernel_aa_reconciler_schema_invalid")
+    )
+    error_message = "Reconciler CloudWatch log metric filters must match Kernel v4 structured event names and severities."
+  }
+}
+
 run "reject_stopped_core_kernel_reconciler_with_oversized_batch" {
   command = plan
   variables {
-    aa_rpc_mode                                        = "dual-independent"
     aa_reconciler_secondary_rpc_url_ssm_parameter_name = "/plether/sepolia/secondary-rpc-url"
-    alto_entrypoint_version                            = "0.9"
-    alto_entrypoint_address                            = "0x433709009B8330FDa32311DF1C2AFA402eD8D009"
-    alto_entrypoint_simulation_contract_v8             = ""
     aa_reconciler_batch_blocks                         = "2001"
   }
   expect_failures = [terraform_data.rpc_log_range_policy_guard]
 }
+
 run "reject_kernel_alto_with_v8_entrypoint" {
   command = plan
   variables {
-    alto_entrypoint_version                = "0.9"
-    alto_entrypoint_simulation_contract_v8 = ""
+    alto_entrypoint_address = "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108"
   }
   expect_failures = [terraform_data.self_hosted_aa_guard]
 }
+
 run "reject_kernel_without_simulator" {
   command = plan
   variables {
-    alto_entrypoint_version                = "0.9"
-    alto_entrypoint_address                = "0x433709009B8330FDa32311DF1C2AFA402eD8D009"
-    alto_entrypoint_simulation_contract_v8 = ""
+    alto_entrypoint_simulation_contract_v9 = ""
     alto_desired_count                     = 1
   }
   expect_failures = [terraform_data.self_hosted_aa_guard]
 }
-run "reject_kernel_with_safe_mode_exception" {
+
+run "reject_shared_secondary_rpc_parameter" {
   command = plan
   variables {
-    alto_entrypoint_version                = "0.9"
-    alto_entrypoint_address                = "0x433709009B8330FDa32311DF1C2AFA402eD8D009"
-    alto_entrypoint_simulation_contract_v8 = ""
-    alto_sepolia_safe_mode_exception       = true
+    aa_reconciler_secondary_rpc_url_ssm_parameter_name = "/plether/sepolia/perps-rpc-url"
   }
   expect_failures = [terraform_data.self_hosted_aa_guard]
 }
+
 run "reject_kernel_protection_without_payment_mode" {
   command = plan
   variables {
-    alto_entrypoint_version                = "0.9"
-    alto_entrypoint_address                = "0x433709009B8330FDa32311DF1C2AFA402eD8D009"
-    alto_entrypoint_simulation_contract_v8 = ""
-    enable_kernel_aa_protection_commits    = true
+    enable_kernel_aa_protection_commits = true
+    protection_worker_desired_count     = 1
+    protection_worker_execution_enabled = true
+    protection_worker_private_key       = "0x5555555555555555555555555555555555555555555555555555555555555555"
   }
   expect_failures = [terraform_data.self_hosted_aa_guard]
 }
+
+run "reject_kernel_protection_without_running_worker" {
+  command = plan
+  variables {
+    enable_kernel_aa_protection_commits = true
+  }
+  expect_failures = [terraform_data.self_hosted_aa_guard, aws_ecs_task_definition.protection_worker]
+}
+
 run "deployment_metadata_permissions" {
   command = plan
-  assert {
-    condition = (
-      one([for statement in jsondecode(aws_iam_role_policy.github_deploy_self_hosted_aa[0].policy).Statement : statement if statement.Sid == "PauseAltoRpcAdmission"]) == {
-        Sid      = "PauseAltoRpcAdmission"
-        Effect   = "Allow"
-        Action   = "elasticloadbalancing:CreateRule"
-        Resource = "arn:aws:elasticloadbalancing:ap-southeast-1:932542905614:listener/app/plether-sepolia-alto/1111111111111111/2222222222222222"
-        Condition = {
-          StringEquals = { "aws:RequestTag/Capability" = "alto-rpc-admission" }
-          StringLike = {
-            "aws:RequestTag/WorkflowOwner" = "alto-rpc-*"
-            "aws:RequestTag/Source"        = "????????????????????????????????????????"
-          }
-          "ForAllValues:StringEquals" = { "aws:TagKeys" = ["Capability", "WorkflowOwner", "Source"] }
-        }
-      } &&
-      one([for statement in jsondecode(aws_iam_role_policy.github_deploy_self_hosted_aa[0].policy).Statement : statement if statement.Sid == "RestoreAltoRpcAdmission"]) == {
-        Sid      = "RestoreAltoRpcAdmission"
-        Effect   = "Allow"
-        Action   = "elasticloadbalancing:DeleteRule"
-        Resource = "arn:aws:elasticloadbalancing:ap-southeast-1:932542905614:listener-rule/app/plether-sepolia-alto/1111111111111111/2222222222222222/*"
-        Condition = {
-          StringEquals = { "aws:ResourceTag/Capability" = "alto-rpc-admission" }
-          StringLike = {
-            "aws:ResourceTag/WorkflowOwner" = "alto-rpc-*"
-            "aws:ResourceTag/Source"        = "????????????????????????????????????????"
-          }
-        }
-      }
-    )
-    error_message = "The admission barrier may create rules on only Alto's exact listener and delete rules from only that listener's rule family."
-  }
-  assert {
-    condition = (
-      one([for statement in jsondecode(aws_iam_role_policy.github_deploy_self_hosted_aa[0].policy).Statement : statement if statement.Sid == "TagAltoRpcAdmissionOnCreate"]).Resource == "arn:aws:elasticloadbalancing:ap-southeast-1:932542905614:listener-rule/app/plether-sepolia-alto/1111111111111111/2222222222222222/*" &&
-      one([for statement in jsondecode(aws_iam_role_policy.github_deploy_self_hosted_aa[0].policy).Statement : statement if statement.Sid == "TagAltoRpcAdmissionOnCreate"]).Condition.StringEquals["elasticloadbalancing:CreateAction"] == "CreateRule" &&
-      one([for statement in jsondecode(aws_iam_role_policy.github_deploy_self_hosted_aa[0].policy).Statement : statement if statement.Sid == "InspectAltoRpcAdmissionTags"]) == {
-        Sid       = "InspectAltoRpcAdmissionTags"
-        Effect    = "Allow"
-        Action    = "elasticloadbalancing:DescribeTags"
-        Resource  = "*"
-        Condition = { StringEquals = { "aws:RequestedRegion" = "ap-southeast-1" } }
-      }
-    )
-    error_message = "Admission rule tagging must be create-only and ARN-bound; unavoidable tag inspection must remain read-only and region-bound."
-  }
   assert {
     condition = one([
       for s in jsondecode(aws_iam_role_policy.github_deploy_self_hosted_aa[0].policy).Statement : s
@@ -438,36 +312,18 @@ run "deployment_metadata_permissions" {
     }
     error_message = "Consumer-policy inspection must be limited to the API/reconciler roles."
   }
-}
-run "approved_sepolia_alto_exception" {
-  command = plan
-  variables {
-    alto_sepolia_safe_mode_exception = true
-  }
   assert {
-    condition = (!local.alto_safe_mode &&
-      contains(local.alto_validation_exception_environment, { name = "PLETHER_ALTO_NETWORK_CHAIN_ID", value = "421614" }) &&
-    contains(local.alto_validation_exception_environment, { name = "PLETHER_ALTO_VALIDATION_POLICY", value = "sepolia-testnet-exception-v1" }))
-    error_message = "The Sepolia exception must retain normal validation and exact chain/policy metadata."
+    condition = one([
+      for s in jsondecode(aws_iam_role_policy.github_deploy_self_hosted_aa[0].policy).Statement : s
+      if s.Sid == "TagAaTasksOnCreate"
+    ]).Condition.StringEquals["aws:RequestTag/Capability"] == "simulation-bootstrap"
+    error_message = "One-off AA task tagging must remain scoped to Alto simulation bootstrap."
   }
 }
-run "reject_alto_exception_other_chain" {
-  command = plan
-  variables {
-    alto_sepolia_safe_mode_exception   = true
-    perps_chain_id                     = "42161"
-    aa_reconciler_max_safe_lag_seconds = "600"
-  }
-  assert {
-    condition     = local.alto_safe_mode
-    error_message = "An invalid exception must not disable safe mode."
-  }
-  expect_failures = [terraform_data.self_hosted_aa_guard]
-}
+
 run "deployment_customer_key_metadata_permissions" {
   command = plan
   variables {
-    aa_rpc_mode                                        = "dual-independent"
     aa_reconciler_secondary_rpc_url_ssm_parameter_name = "/plether/sepolia/secondary-rpc-url"
     aa_reconciler_secondary_rpc_url_kms_key_arn        = "arn:aws:kms:ap-southeast-1:932542905614:key/33333333-3333-3333-3333-333333333333"
   }
@@ -487,111 +343,7 @@ run "deployment_customer_key_metadata_permissions" {
     error_message = "Customer-key metadata inspection must name only the configured key and SSM default key."
   }
 }
-run "reject_public_sepolia_without_release_bindings" {
-  command         = plan
-  expect_failures = [terraform_data.deployment_target_guard]
-  variables {
-    configure_native_aa_backend      = true
-    alto_sepolia_safe_mode_exception = true
-    alto_desired_count               = 1
-    aa_reconciler_desired_count      = 1
-    aa_native_global_rollout_enabled = true
-    aa_native_canary_owners          = ""
-    enable_native_aa_sponsorship     = true
-    enable_native_aa_submission      = true
-    aa_funding_monitor_image         = "932542905614.dkr.ecr.ap-southeast-1.amazonaws.com/plether-api-sepolia@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    aa_funding_monitors = [
-      { component = "alto", address = "0x1111111111111111111111111111111111111111", gasLimit = "30000000", valueWei = "0", feeBufferBps = "2500" },
-      { component = "keeper", address = "0x2222222222222222222222222222222222222222", gasLimit = "30000000", valueWei = "0", feeBufferBps = "2500" },
-      { component = "oracle", address = "0x3333333333333333333333333333333333333333", gasLimit = "30000000", valueWei = "0", feeBufferBps = "2500" },
-      { component = "liquidation", address = "0x4444444444444444444444444444444444444444", gasLimit = "30000000", valueWei = "0", feeBufferBps = "2500" },
-      { component = "protection", address = "0x5555555555555555555555555555555555555555", gasLimit = "30000000", valueWei = "0", feeBufferBps = "2500" },
-      { component = "lp_settlement", address = "0x6666666666666666666666666666666666666666", gasLimit = "30000000", valueWei = "0", feeBufferBps = "2500" },
-    ]
-  }
-  assert {
-    condition     = !local.alto_safe_mode && local.native_aa_sponsorship_enabled && var.aa_native_global_rollout_enabled && var.aa_native_canary_owners == ""
-    error_message = "Public Sepolia can use the explicit approved exception without changing issuance or cohort requirements."
-  }
-  assert {
-    condition     = length(local.aa_funding_containers) == 1 && local.aa_funding_containers[0].essential == false && length(local.aa_funding_components) == 6 && !contains([for s in local.aa_funding_containers[0].secrets : s.name], "PRIVATE_KEY")
-    error_message = "Public funding observer must be nonessential, complete and without signing authority."
-  }
-  assert {
-    condition = (
-      aws_cloudwatch_log_metric_filter.aa_execution_out_of_gas[0].pattern == "{ $.event = \"aa_execution_diagnosed\" && $.reason_code = \"USER_OPERATION_OUT_OF_GAS\" }" &&
-      aws_cloudwatch_metric_alarm.aa_execution_out_of_gas[0].threshold == 1 &&
-      aws_cloudwatch_metric_alarm.aa_execution_out_of_gas[0].treat_missing_data == "notBreaching"
-    )
-    error_message = "Only verified historical execution OOG must trigger the new alarm; missing traces are not OOG evidence."
-  }
-}
-run "reject_public_without_funding" {
-  command = plan
-  variables {
-    configure_native_aa_backend      = true
-    alto_desired_count               = 1
-    aa_reconciler_desired_count      = 1
-    aa_native_global_rollout_enabled = true
-    aa_native_canary_owners          = ""
-  }
-  expect_failures = [terraform_data.self_hosted_aa_guard, terraform_data.deployment_target_guard]
-}
-run "native_aa_api_alarm_priorities" {
-  command = plan
-  variables {
-    operations_alarm_sns_topic_arn = "arn:aws:sns:ap-southeast-1:932542905614:synthetic-operations"
-  }
-  assert {
-    condition = (
-      length(aws_cloudwatch_log_metric_filter.aa_native_api_fault) == 7 &&
-      alltrue([
-        for key, filter in aws_cloudwatch_log_metric_filter.aa_native_api_fault :
-        filter.metric_transformation[0].name == (
-          contains(["reconciler_stale", "security_attestation_header_read"], key)
-          ? "AaNativeApiDependencyFault-sepolia"
-          : "AaNativeApiFault-sepolia"
-        )
-      ])
-    )
-    error_message = "Only stale reconciliation and security provider header read failures use the dependency metric."
-  }
-  assert {
-    condition = (
-      aws_cloudwatch_metric_alarm.aa_native_api_fault[0].period == 60 &&
-      aws_cloudwatch_metric_alarm.aa_native_api_fault[0].threshold == 1 &&
-      aws_cloudwatch_metric_alarm.aa_native_api_fault[0].evaluation_periods == 1 &&
-      contains(aws_cloudwatch_metric_alarm.aa_native_api_fault[0].alarm_actions, var.operations_alarm_sns_topic_arn)
-    )
-    error_message = "A single urgent native AA API fault must reach the existing operations destination."
-  }
-  assert {
-    condition = (
-      aws_cloudwatch_metric_alarm.aa_native_api_dependency_fault[0].period == 300 &&
-      aws_cloudwatch_metric_alarm.aa_native_api_dependency_fault[0].threshold == 1 &&
-      aws_cloudwatch_metric_alarm.aa_native_api_dependency_fault[0].evaluation_periods == 3 &&
-      aws_cloudwatch_metric_alarm.aa_native_api_dependency_fault[0].datapoints_to_alarm == 2 &&
-      aws_cloudwatch_metric_alarm.aa_native_api_dependency_fault[0].treat_missing_data == "notBreaching" &&
-      contains(aws_cloudwatch_metric_alarm.aa_native_api_dependency_fault[0].alarm_actions, var.operations_alarm_sns_topic_arn)
-    )
-    error_message = "Repeated native AA dependency failures must reach operations after two of three five-minute periods."
-  }
-}
 
-run "reject_public_unconfigured" {
-  command = plan
-  variables { aa_native_global_rollout_enabled = true }
-  expect_failures = [terraform_data.self_hosted_aa_guard]
-}
-run "reject_public_mainnet_chain" {
-  command = plan
-  variables {
-    aa_native_global_rollout_enabled   = true
-    perps_chain_id                     = "42161"
-    aa_reconciler_max_safe_lag_seconds = "600"
-  }
-  expect_failures = [terraform_data.self_hosted_aa_guard]
-}
 run "accept_sepolia_safe_lag" {
   command = plan
   variables { aa_reconciler_max_safe_lag_seconds = "1800" }
@@ -600,6 +352,7 @@ run "accept_sepolia_safe_lag" {
     error_message = "Sepolia must accept the bounded parent-chain finality allowance."
   }
 }
+
 run "reject_excessive_safe_lag" {
   command = plan
   variables {
@@ -607,6 +360,7 @@ run "reject_excessive_safe_lag" {
   }
   expect_failures = [var.aa_reconciler_max_safe_lag_seconds]
 }
+
 run "reject_safe_lag_below_kernel_minimum" {
   command = plan
   variables {
@@ -614,6 +368,7 @@ run "reject_safe_lag_below_kernel_minimum" {
   }
   expect_failures = [var.aa_reconciler_max_safe_lag_seconds]
 }
+
 run "reject_mainnet_extended_safe_lag" {
   command = plan
   variables {
@@ -622,6 +377,7 @@ run "reject_mainnet_extended_safe_lag" {
   }
   expect_failures = [var.aa_reconciler_max_safe_lag_seconds]
 }
+
 run "reject_incomplete_funding" {
   command = plan
   variables {
@@ -629,6 +385,7 @@ run "reject_incomplete_funding" {
   }
   expect_failures = [terraform_data.aa_funding_inventory_guard]
 }
+
 run "reject_unconfigured_readiness_enforcement" {
   command = plan
   variables { enable_aa_readiness_enforcement = true }
@@ -678,6 +435,7 @@ run "accept_dedicated_faucet_key" {
     faucet_proxy_origin_token = "faucet-synthetic-token-not-shared-00000000"
   }
 }
+
 run "reject_faucet_lp_settlement_key" {
   command = plan
   variables {

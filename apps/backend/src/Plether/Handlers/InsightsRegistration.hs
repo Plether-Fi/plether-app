@@ -18,7 +18,6 @@ module Plether.Handlers.InsightsRegistration
   , xFollowFailureDisposition
   , TradingAccountProof (..)
   , TradingAccountVerifier
-  , verifyOwnedTradingAccount
   , verifyOwnedTradingAccountForDeployment
   , registrationHeaders
   , respondError
@@ -43,7 +42,6 @@ import Data.Aeson
   , toJSON
   , withObject
   )
-import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy as LBS
 import qualified Data.Map.Strict as Map
@@ -64,10 +62,7 @@ import Network.HTTP.Client (Manager)
 import Network.HTTP.Types.Status (status303)
 import qualified Network.Wai as Wai
 import Plether.AA.KernelGateway (KernelGatewayConfig, KernelTradingAccountProof (..), resolveOwnedKernelTradingAccount)
-import Plether.AA.Pimlico
-  ( OwnedTradingAccountFailure (..)
-  , resolveOwnedTradingAccountAtBlock
-  )
+import Plether.AA.Policy (OwnedTradingAccountFailure (..))
 import Plether.Config (Config (..))
 import Plether.Database (DbPool, withDb)
 import qualified Plether.Database.Insights.Registration as Db
@@ -1040,61 +1035,13 @@ ownedAccountError OwnerWalletIsContract = invalidWalletError
 ownedAccountError OwnedTradingAccountProofUnavailable = providerUnavailableError
 
 verifyOwnedTradingAccountForDeployment :: Maybe KernelGatewayConfig -> Config -> EthClient -> TradingAccountVerifier
-verifyOwnedTradingAccountForDeployment Nothing _ client = verifyOwnedTradingAccount client
+verifyOwnedTradingAccountForDeployment Nothing _ _ = \_ -> pure $ Left providerUnavailableError
 verifyOwnedTradingAccountForDeployment (Just kernel) config client = \owner ->
   if not (isCanonicalOwner owner) then pure $ Left invalidWalletError else do
     verified <- resolveOwnedKernelTradingAccount kernel config client owner
     pure $ case verified of
       Left failure -> Left $ ownedAccountError failure
       Right proof -> Right $ TradingAccountProof (ktapAddress proof) (ktapBlockNumber proof) (ktapBlockHash proof)
-
-verifyOwnedTradingAccount
-  :: EthClient
-  -> Text
-  -> IO (Either RegistrationError TradingAccountProof)
-verifyOwnedTradingAccount client owner
-  | not $ isCanonicalOwner owner = pure $ Left invalidWalletError
-  | otherwise = do
-      headResponse <- rpcCall client "eth_blockNumber" $ toJSON ([] :: [Value])
-      let chainHead = case headResponse of
-            Right value -> firstProviderError $ parseCanonicalRpcQuantity value
-            Left _ -> Left providerUnavailableError
-      case chainHead of
-        Left _ -> pure $ Left providerUnavailableError
-        Right verificationBlock -> do
-          initialHeadHash <- canonicalBlockHash client verificationBlock
-          derivedResult <- resolveOwnedTradingAccountAtBlock client owner verificationBlock
-          finalHeadHash <- canonicalBlockHash client verificationBlock
-          pure $ do
-            verificationHash <- initialHeadHash
-            rawDerived <- ownedAccountDecision derivedResult
-            stableHeadHash <- finalHeadHash
-            unless (stableHeadHash == verificationHash) $ Left providerUnavailableError
-            let derived = T.toLower $ T.strip rawDerived
-            unless (isCanonicalOwner derived) $ Left providerUnavailableError
-            Right $
-              TradingAccountProof
-                { tapTradingAccount = derived
-                , tapBlockNumber = verificationBlock
-                , tapBlockHash = verificationHash
-                }
-
-canonicalBlockHash :: EthClient -> Integer -> IO (Either RegistrationError Text)
-canonicalBlockHash client blockNumber = do
-  response <-
-    rpcCall client "eth_getBlockByNumber" $ canonicalBlockLookupParams blockNumber
-  pure $ case response of
-    Right (Object blockObject) ->
-      case KM.lookup "hash" blockObject of
-        Just (String blockHash)
-          | isCanonicalHash blockHash -> Right blockHash
-        _ -> Left providerUnavailableError
-    _ -> Left providerUnavailableError
-  where
-    isCanonicalHash value =
-      T.length value == 66
-        && T.take 2 value == "0x"
-        && T.all (\character -> character `elem` ['0' .. '9'] || character `elem` ['a' .. 'f']) (T.drop 2 value)
 
 canonicalBlockLookupParams :: Integer -> Value
 canonicalBlockLookupParams blockNumber =
@@ -1115,9 +1062,6 @@ parseCanonicalRpcQuantity (String value)
     isLowerHex character =
       character `elem` ['0' .. '9'] || character `elem` ['a' .. 'f']
 parseCanonicalRpcQuantity _ = Left "JSON-RPC quantity is not canonical"
-
-firstProviderError :: Either Text a -> Either RegistrationError a
-firstProviderError = either (const $ Left providerUnavailableError) Right
 
 loadSessionView
   :: DbPool

@@ -81,7 +81,6 @@ variables {
   aa_proxy_origin_token_ssm_parameter_name             = "/plether/mainnet/aa-proxy-origin-token"
   consolidate_workers                                  = true
   provision_self_hosted_aa                             = true
-  aa_rpc_mode                                          = "dual-independent"
   alto_rpc_url_ssm_parameter_name                      = "/plether/mainnet/alto-rpc-url"
   alto_executor_private_keys_ssm_parameter_name        = "/plether/mainnet/alto-executor-private-keys"
   alto_utility_private_key_ssm_parameter_name          = "/plether/mainnet/alto-utility-private-key"
@@ -156,13 +155,15 @@ run "mainnet_baseline_enforces_security_observability_and_full_parity" {
     condition = (
       length(aws_ecs_service.alto) == 1 &&
       length(aws_ecs_service.aa_reconciler) == 1 &&
+      local.alto_safe_mode == true &&
+      local.alto_ecr_image_tag == "v1.2.8-arm64-b37c5697bc53" &&
       length(aws_ecs_service.protection_worker) == 1 &&
       length(aws_cloudwatch_metric_alarm.vault_indexer_heartbeat_missing) == 1 &&
       aws_cloudwatch_metric_alarm.alb_unhealthy_hosts.alarm_name == "plether-mainnet-api-alb-unhealthy-hosts" &&
       contains(aws_cloudwatch_metric_alarm.alb_5xx.ok_actions, var.operations_alarm_sns_topic_arn) &&
       aws_cloudwatch_metric_alarm.rpc_request_rate_warning.threshold == 225000
     )
-    error_message = "Mainnet must provision AA/Alto, protection worker, vault-indexer alarms, ALB unhealthy-host alarm, calibrated RPC alarms, and OK email recovery actions."
+    error_message = "Mainnet must provision Kernel v4 AA/Alto v1.2.8 in safe mode, protection worker, vault-indexer alarms, ALB unhealthy-host alarm, calibrated RPC alarms, and OK email recovery actions."
   }
 }
 
@@ -219,18 +220,18 @@ run "mainnet_rejects_testnet_faucet_and_margin_funding" {
   expect_failures = [terraform_data.secrets_boundary_guard]
 }
 
-run "mainnet_rejects_single_provider_aa_mode" {
+run "mainnet_rejects_v8_entrypoint" {
   command = plan
   variables {
-    aa_rpc_mode = "single-provider-sepolia"
+    alto_entrypoint_address = "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108"
   }
   expect_failures = [terraform_data.self_hosted_aa_guard]
 }
 
-run "mainnet_rejects_alto_safe_mode_exception" {
+run "mainnet_rejects_shared_secondary_rpc" {
   command = plan
   variables {
-    alto_sepolia_safe_mode_exception = true
+    aa_reconciler_secondary_rpc_url_ssm_parameter_name = "/plether/mainnet/perps-rpc-url"
   }
   expect_failures = [terraform_data.self_hosted_aa_guard]
 }

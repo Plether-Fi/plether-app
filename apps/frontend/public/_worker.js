@@ -4,9 +4,6 @@ const ROUTES = {
 };
 const AA_PROXY_PATHS = new Set([
   '/api/perps/v1/readiness',
-  '/api/perps/v1/aa/diagnostics',
-  '/api/perps/v1/aa/pimlico',
-  '/api/perps/v1/aa/rpc',
   '/api/perps/v1/rpc',
   '/api/perps/v1/aa/kernel/rpc',
 ]);
@@ -19,7 +16,6 @@ function isFaucetProxyPath(pathname) {
     /^\/api\/perps\/v1\/testnet\/margin-funding\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(pathname);
 }
 const FAUCET_PROXY_AUTH_HEADER = 'X-Plether-Faucet-Proxy-Token';
-const PERPS_AA_MANIFEST_PATH = '/perps-aa-manifest.json';
 const BASKET_HISTORY_PATH = '/api/perps/basket/history';
 const PUBLIC_BASKET_HISTORY_PATH = '/api/perps/v1/perps/basket/history';
 const BASKET_LATEST_PATH = '/api/perps/v1/perps/basket/latest';
@@ -1051,7 +1047,7 @@ const requestHandler = {
         }
         if (AA_PROXY_PATHS.has(url.pathname)) {
           const originToken = url.pathname === KERNEL_AA_PROXY_PATH
-            ? env.KERNEL_CANARY_AA_PROXY_ORIGIN_TOKEN
+            ? (env.AA_PROXY_ORIGIN_TOKEN ?? env.KERNEL_CANARY_AA_PROXY_ORIGIN_TOKEN)
             : env.AA_PROXY_ORIGIN_TOKEN;
           if (!originToken) {
             return new Response('AA proxy authentication not configured', {
@@ -1194,9 +1190,6 @@ const requestHandler = {
     }
 
     const response = await env.ASSETS.fetch(request);
-    if (url.pathname === PERPS_AA_MANIFEST_PATH) {
-      return noStoreResponse(response);
-    }
     if (response.status === 404 && !url.pathname.includes('.')) {
       return env.ASSETS.fetch(new URL('/', request.url));
     }

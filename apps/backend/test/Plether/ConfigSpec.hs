@@ -1,20 +1,14 @@
 module Plether.ConfigSpec (spec) where
 
 import Control.Exception (bracket)
-import Data.Aeson (encode)
-import qualified Data.ByteString.Lazy.Char8 as LBS
 import qualified Data.Text as T
-import Plether.AA.KernelDeploymentFixture (fixtureProfile, loadKernelDeploymentFixture)
 import Plether.Config
   ( Config (..)
   , FaucetGuardConfig (..)
   , LpSettlementMode (..)
-  , NativeAaSafetyInput (..)
-  , AaRpcMode (..)
-  , resolveAaSecurityRpc
+  , loadConfig
   , loadKernelSecurityRpc
   , resolveKernelSecurityRpc
-  , validateAaSafeLag
   , PerpsCandleReadMode (..)
   , PerpsCandleWriteMode (..)
   , parseLpSettlementLimits
@@ -23,18 +17,13 @@ import Plether.Config
   , parsePerpsCandleReadMode
   , parsePerpsCandleWriteMode
   , perpsCandleRollupReadEnabled
-  , loadConfig
   , normalizeExternalSecurityRpcUrl
   , resolveLpSettlementMode
-  , validAaDeploymentAddresses
-  , validAaOriginSecret
   , validateFaucetGuardConfig
   , validateInsightsCompetitionActivation
   , validateKeeperPollSeconds
   , validateLpSettlementChainId
   , validateLpSettlementPrivateKeyConfig
-  , validateNativeAaPresence
-  , validateNativeAaSafety
   , validatePerpsCandleModeCombination
   )
 import Plether.Insights.Competition
@@ -82,14 +71,6 @@ spec = do
       withEnvironmentVariables
         [ ("RPC_URL", Just "http://127.0.0.1:1")
         , ("CHAIN_ID", Just "11155111")
-        , ("AA_PROXY_ORIGIN_TOKEN", Just "retained-origin")
-        , ("PIMLICO_API_KEY", Just "retained-key")
-        , ("PIMLICO_SPONSORSHIP_POLICY_ID", Just "retained-policy")
-        , ("AA_SPONSORSHIP_ENABLED", Just "false")
-        , ("AA_PAYMASTER_ADDRESS", Just "retained-address")
-        , ("AA_PAYMASTER_KMS_KEY_ID", Just "retained-key")
-        , ("AA_NATIVE_SPONSORSHIP_ENABLED", Just "false")
-        , ("AA_NATIVE_SUBMISSION_ENABLED", Just "false")
         , ("INSIGHTS_REGISTRATION_PROVISIONED", Just "true")
         , ("INSIGHTS_DIVISIONS_REGISTRATION_ENABLED", Just "true")
         , ("LP_SETTLEMENT_MODE", Just "execute")
@@ -98,8 +79,8 @@ spec = do
         ] $ do
           result <- loadConfig
           case result of
-            Left failure -> failure `shouldBe` "AA_PROXY_ORIGIN_TOKEN must be a generated 64-character lowercase hex secret"
-            Right _ -> expectationFailure "Deployed consumers must validate retained AA configuration"
+            Left failure -> failure `shouldBe` "LP_SETTLEMENT_MAX_TX_COST_WEI must be positive in execute mode"
+            Right _ -> expectationFailure "Deployed consumers must validate retained perps configuration"
   describe "keeper polling configuration" $ do
     it "accepts an idle cadence at least as long as the active cadence" $ do
       validateKeeperPollSeconds "1" "5" `shouldBe` Right (1, 5)
@@ -485,145 +466,7 @@ spec = do
       validateFaucetGuardConfig Nothing (Just faucetToken) "201" "200"
         `shouldSatisfy` isLeft
 
-  describe "native AA configuration safety" $ do
-    it "accepts only generated-looking 64-character lowercase hex origin tokens" $ do
-      validAaOriginSecret validOriginToken `shouldBe` True
-      validAaOriginSecret (T.toUpper validOriginToken) `shouldBe` False
-      validAaOriginSecret (T.take 63 validOriginToken) `shouldBe` False
-      validAaOriginSecret (validOriginToken <> "0") `shouldBe` False
-
-    it "rejects known origin-token placeholders" $ do
-      mapM_ (\candidate -> validAaOriginSecret candidate `shouldBe` False)
-        [ T.replicate 64 "0"
-        , T.replicate 64 "f"
-        , T.concat $ replicate 4 "0123456789abcdef"
-        , T.concat $ replicate 8 "deadbeef"
-        ]
-
-    it "rejects an invalid origin token even when both AA providers are disabled" $ do
-      validateNativeAaPresence False False False (Just $ replicate 64 '0') (replicate 8 Nothing)
-        `shouldSatisfy` isLeft
-      validateNativeAaPresence False False False (Just "short") (replicate 8 Nothing)
-        `shouldSatisfy` isLeft
-      validateNativeAaPresence False False False (Just $ T.unpack validOriginToken) (replicate 8 Nothing)
-        `shouldBe` Right False
-
-    it "distinguishes an absent native configuration from any partial configuration" $ do
-      let completeNativeFields = replicate 8 $ Just "configured"
-      validateNativeAaPresence False False False Nothing (replicate 8 Nothing)
-        `shouldBe` Right False
-      validateNativeAaPresence False False False (Just $ T.unpack validOriginToken) (replicate 8 Nothing)
-        `shouldBe` Right False
-      validateNativeAaPresence False False False Nothing completeNativeFields
-        `shouldSatisfy` isLeft
-      mapM_
-        (\missingIndex ->
-          validateNativeAaPresence
-            False
-            False
-            False
-            (Just $ T.unpack validOriginToken)
-            ( take missingIndex completeNativeFields
-                <> [Nothing]
-                <> drop (missingIndex + 1) completeNativeFields
-            )
-            `shouldSatisfy` isLeft
-        )
-        [0 .. 7]
-      validateNativeAaPresence True True False (Just $ T.unpack validOriginToken) (replicate 8 Nothing)
-        `shouldSatisfy` isLeft
-      validateNativeAaPresence False True False (Just $ T.unpack validOriginToken) (replicate 8 Nothing)
-        `shouldSatisfy` isLeft
-      validateNativeAaPresence False False False (Just $ T.unpack validOriginToken) completeNativeFields
-        `shouldBe` Right True
-
-    it "requires complete public configuration or an allowlisted issuance cohort" $ do
-      validateNativeAaPresence False False True Nothing (replicate 8 Nothing)
-        `shouldSatisfy` isLeft
-      validateNativeAaPresence True True True (Just $ T.unpack validOriginToken) (replicate 8 (Just "configured"))
-        `shouldBe` Right True
-      validateNativeAaSafety
-        (validNativeSafety {nasiGlobalRolloutEnabled = True, nasiCanaryOwners = []})
-        `shouldBe` Right ()
-      validateNativeAaSafety
-        (validNativeSafety {nasiCanaryOwners = []})
-        `shouldSatisfy` isLeft
-      validateNativeAaSafety validNativeSafety `shouldBe` Right ()
-
-    it "caps paymaster authorization validity at 570 seconds" $ do
-      validateNativeAaSafety
-        (validNativeSafety {nasiValiditySeconds = 570})
-        `shouldBe` Right ()
-      validateNativeAaSafety
-        (validNativeSafety {nasiValiditySeconds = 571})
-        `shouldSatisfy` isLeft
-      validateNativeAaSafety
-        (validNativeSafety {nasiValiditySeconds = 0})
-        `shouldSatisfy` isLeft
-
-    it "pins the reviewed policy and account runtime and rejects a zero paymaster runtime hash" $ do
-      validateNativeAaSafety validNativeSafety `shouldBe` Right ()
-      validateNativeAaSafety
-        (validNativeSafety {nasiPolicyId = "0x" <> T.replicate 64 "1"})
-        `shouldSatisfy` isLeft
-      validateNativeAaSafety
-        (validNativeSafety {nasiAccountCodeHash = "0x" <> T.replicate 64 "2"})
-        `shouldSatisfy` isLeft
-      validateNativeAaSafety
-        (validNativeSafety {nasiPaymasterCodeHash = "0x" <> T.replicate 64 "0"})
-        `shouldSatisfy` isLeft
-
-    it "requires per-operation cost to fit both account and client caps before the global cap" $ do
-      validateNativeAaSafety
-        (validNativeSafety {nasiMaxCostWei = 21})
-        `shouldSatisfy` isLeft
-      validateNativeAaSafety
-        (validNativeSafety {nasiClientOutstandingWei = 9})
-        `shouldSatisfy` isLeft
-      validateNativeAaSafety
-        (validNativeSafety {nasiAccountOutstandingWei = 101})
-        `shouldSatisfy` isLeft
-      validateNativeAaSafety
-        (validNativeSafety {nasiClientOutstandingWei = 101})
-        `shouldSatisfy` isLeft
-      validateNativeAaSafety validNativeSafety `shouldBe` Right ()
-
-    it "orders account-hourly, global-hourly, and global-daily spend budgets" $ do
-      validateNativeAaSafety
-        (validNativeSafety {nasiAccountHourlyWei = 201})
-        `shouldSatisfy` isLeft
-      validateNativeAaSafety
-        (validNativeSafety {nasiGlobalDailyWei = 199})
-        `shouldSatisfy` isLeft
-      validateNativeAaSafety validNativeSafety `shouldBe` Right ()
-
-    it "requires submission whenever sponsorship is enabled" $ do
-      validateNativeAaSafety
-        (validNativeSafety {nasiSubmissionEnabled = False})
-        `shouldSatisfy` isLeft
-      validateNativeAaSafety
-        ( validNativeSafety
-            { nasiSponsorshipEnabled = False
-            , nasiSubmissionEnabled = False
-            , nasiCanaryOwners = []
-            }
-        )
-        `shouldBe` Right ()
-
-    it "rejects archived native action targets for the selected release" $ do
-      validAaDeploymentAddresses
-        "0x4b44312d1f94d3d79a36a875691d768dd6c0575f"
-        "0x9b9ddc783780a14e4930dbbcd94d6356a82725e8"
-        "0x55e5d20ebc41234584fe0ba3c6ddcf71b3cbb2cb"
-        "0xe91f82bd0e1a3ebc78ee0d7c9c745029c2d324c7"
-        `shouldBe` False
-      validAaDeploymentAddresses
-        "0x1111111111111111111111111111111111111111"
-        "0x9b9ddc783780a14e4930dbbcd94d6356a82725e8"
-        "0x55e5d20ebc41234584fe0ba3c6ddcf71b3cbb2cb"
-        "0xe91f82bd0e1a3ebc78ee0d7c9c745029c2d324c7"
-        `shouldBe` False
-
+  describe "security RPC URL normalization" $ do
     it "normalizes only HTTPS/default-443 external security RPC endpoints" $ do
       normalizeExternalSecurityRpcUrl "https://RPC.Example.com/tenant"
         `shouldBe` Just "https://rpc.example.com/tenant"
@@ -635,55 +478,6 @@ spec = do
       normalizeExternalSecurityRpcUrl "https://user@rpc.example.com" `shouldBe` Nothing
       normalizeExternalSecurityRpcUrl "https://rpc.example.com:8443" `shouldBe` Nothing
       normalizeExternalSecurityRpcUrl "https://rpc.example.com/?token=x" `shouldBe` Nothing
-
-  describe "AA safe-head lag allowance" $ do
-    let owners = ["0x5a71a4094ec81165ada48aa4c27da48ec27e0d6b"]
-    it "keeps the default usable without a canary exception" $ do
-      validateAaSafeLag 42161 True [] 600 `shouldBe` Right ()
-    it "allows bounded Sepolia finality lag independently of cohort" $ do
-      mapM_ (\global -> mapM_ (\cohort -> do
-        mapM_ (\lag -> validateAaSafeLag 421614 global cohort lag `shouldBe` Right ()) [60, 600, 601, 620, 656, 1800]
-        mapM_ (\lag -> validateAaSafeLag 421614 global cohort lag `shouldSatisfy` isLeft) [59, 1801, 3600]
-        ) [owners, []]) [False, True]
-    it "retains the ten-minute ceiling on every other chain" $ do
-      mapM_ (\chain -> do
-        validateAaSafeLag chain True [] 600 `shouldBe` Right ()
-        mapM_ (\lag -> validateAaSafeLag chain False owners lag `shouldSatisfy` isLeft) [601, 1800]
-        ) [1, 42161, 11155111]
-
-  describe "AA RPC verification modes" $ do
-    let primary = "https://primary.example/rpc"
-        secondary = "https://secondary.example/rpc"
-        owner = "0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B"
-        resolve mode chain global owners = resolveAaSecurityRpc mode chain global owners primary
-    it "preserves dual-provider mode and rejects aliases of the same URL" $ do
-      resolve "dual-independent" 421614 "false" "" secondary
-        `shouldBe` Right (DualIndependent, secondary)
-      resolve "dual-independent" 421614 "false" owner primary `shouldSatisfy` isLeft
-      resolve "dual-independent" 421614 "false" owner "https://PRIMARY.example:443/rpc"
-        `shouldSatisfy` isLeft
-    it "allows explicitly selected single-provider Sepolia with a nonempty cohort" $ do
-      resolve "single-provider-sepolia" 421614 "false" owner primary
-        `shouldBe` Right (SingleProviderSepolia, primary)
-      resolve "single-provider-sepolia" 421614 "false" owner "https://PRIMARY.example:443/rpc"
-        `shouldBe` Right (SingleProviderSepolia, primary)
-    it "rejects unknown modes and never infers a fallback" $ do
-      mapM_ (\mode -> resolve mode 421614 "false" owner primary `shouldSatisfy` isLeft)
-        ["", "single", " single-provider-sepolia", "SINGLE-PROVIDER-SEPOLIA"]
-      resolve "single-provider-sepolia" 421614 "false" owner secondary `shouldSatisfy` isLeft
-    it "accepts explicit public Sepolia but rejects mainnet and malformed policy" $ do
-      resolve "single-provider-sepolia" 421614 "true" "" primary
-        `shouldBe` Right (SingleProviderSepolia, primary)
-      resolve "single-provider-sepolia" 42161 "true" "" primary `shouldSatisfy` isLeft
-      mapM_ (\chain -> resolve "single-provider-sepolia" chain "false" owner primary `shouldSatisfy` isLeft)
-        [1, 42161, 11155111]
-      mapM_ (\global -> resolve "single-provider-sepolia" 421614 global owner primary `shouldSatisfy` isLeft)
-        ["invalid"]
-      mapM_ (\owners -> resolve "single-provider-sepolia" 421614 "false" owners primary `shouldSatisfy` isLeft)
-        ["", "0x0000000000000000000000000000000000000000", "invalid", owner <> "," <> owner]
-    it "retains HTTPS and URL hygiene in single-provider mode" $ do
-      mapM_ (\url -> resolveAaSecurityRpc "single-provider-sepolia" 421614 "false" owner url url `shouldSatisfy` isLeft)
-        ["http://rpc.example", "https://user@rpc.example", "https://rpc.example:8443", "https://rpc.example/?key=secret"]
 
   describe "Kernel security RPC configuration" $ do
     let primary = "https://primary.example/rpc"
@@ -701,34 +495,6 @@ spec = do
       resolve (Just preferred) (Just "invalid legacy URL") `shouldBe` Right (primary, preferred)
       resolve Nothing Nothing `shouldSatisfy` isLeft
       mapM_ (\raw -> resolve (Just raw) (Just legacy) `shouldSatisfy` isLeft) ["", " ", "\t"]
-    it "lets the Kernel API use the legacy alias without activating native AA" $ do
-      profileJson <- LBS.unpack . encode . fixtureProfile <$> loadKernelDeploymentFixture
-      withEnvironmentVariables
-        [ ("RPC_URL", Just "http://127.0.0.1:1")
-        , ("PERPS_RPC_URL", Just "https://primary.example/rpc")
-        , ("LP_SETTLEMENT_MODE", Just "off")
-        , ("AA_KERNEL_PROFILE_JSON", Just profileJson)
-        , ("AA_SECURITY_RPC_URL", Nothing)
-        , ("AA_RECONCILER_SECONDARY_RPC_URL", Just "https://legacy.example/rpc")
-        ] $ do
-        configuration <- loadConfig
-        case configuration of
-          Left failure -> expectationFailure failure
-          Right cfg -> fmap (const ()) (cfgNativeAaConfig cfg) `shouldBe` Nothing
-        loadKernelSecurityRpc `shouldReturn` Right (primary, legacy)
-    it "rejects a stray native secondary when the Kernel profile is empty" $
-      withEnvironmentVariables
-        [ ("RPC_URL", Just "http://127.0.0.1:1")
-        , ("PERPS_RPC_URL", Just "https://primary.example/rpc")
-        , ("LP_SETTLEMENT_MODE", Just "off")
-        , ("AA_KERNEL_PROFILE_JSON", Just "")
-        , ("AA_SECURITY_RPC_URL", Nothing)
-        , ("AA_RECONCILER_SECONDARY_RPC_URL", Just "https://legacy.example/rpc")
-        ] $ do
-          configuration <- loadConfig
-          case configuration of
-            Left failure -> T.pack failure `shouldSatisfy` T.isPrefixOf "Native AA configuration is partial"
-            Right _ -> expectationFailure "an empty Kernel profile masked partial native AA configuration"
     it "rejects aliases of the primary host even with different paths" $ do
       let alias = "https://PRIMARY.Example:443/different-tenant/"
       resolve (Just alias) (Just legacy) `shouldSatisfy` isLeft
@@ -765,28 +531,3 @@ withEnvironmentVariables ((name, configuredValue) : rest) action =
       case value of
         Just configured -> setEnv name configured
         Nothing -> unsetEnv name
-
-validOriginToken :: T.Text
-validOriginToken = T.replicate 63 "a" <> "b"
-
-
-validNativeSafety :: NativeAaSafetyInput
-validNativeSafety =
-  NativeAaSafetyInput
-    { nasiOriginToken = validOriginToken
-    , nasiSponsorshipEnabled = True
-    , nasiSubmissionEnabled = True
-    , nasiGlobalRolloutEnabled = False
-    , nasiCanaryOwners = ["0x1111111111111111111111111111111111111111"]
-    , nasiValiditySeconds = 570
-    , nasiPaymasterCodeHash = "0x" <> T.replicate 64 "3"
-    , nasiPolicyId = "0x8dd77324b94da492342191f762a32cdf99e828a7f24d77c8ed5ace90cf4f5ae3"
-    , nasiAccountCodeHash = "0x41ee894da413cc99e8dec0a1784470eceb736845ad1591e06ff0ecdf0aca26c9"
-    , nasiMaxCostWei = 10
-    , nasiAccountOutstandingWei = 20
-    , nasiClientOutstandingWei = 20
-    , nasiGlobalOutstandingWei = 100
-    , nasiAccountHourlyWei = 30
-    , nasiGlobalHourlyWei = 200
-    , nasiGlobalDailyWei = 250
-    }

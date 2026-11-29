@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { createPublicClient, createWalletClient, http, getContractAddress, keccak256, parseEther, toHex, zeroAddress, type Abi, type Address, type Hex } from 'viem'
+import { createPublicClient, createWalletClient, http, getContractAddress, keccak256, parseEther, toHex, zeroAddress, concatHex, type Abi, type Address, type Hex } from 'viem'
 import { mnemonicToAccount } from 'viem/accounts'
 import { arbitrumSepolia } from 'viem/chains'
-import { entryPoint08Address } from 'viem/account-abstraction'
+import { entryPoint09Address } from 'viem/account-abstraction'
 
 function requiredEnv(name: string): string {
   const value = process.env[name]
@@ -23,7 +23,12 @@ export const keeper = mnemonicToAccount(mnemonic, { addressIndex: 3 })
 const wallet = createWalletClient({ chain: arbitrumSepolia, account: admin, transport: http(rpcUrl) })
 export const rpc = (method: string, params: unknown[] = []) => client.request({ method, params } as never)
 export const core = requiredEnv('PLETHER_CORE_PATH')
+const kernelOut = requiredEnv('PLETHER_LOCAL_KERNEL_OUT')
 export function artifact(name: string, pkg = 'perps'): { abi: Abi; bytecode: Hex } {
+  if (pkg === 'local-kernel') {
+    const raw = JSON.parse(readFileSync(path.join(kernelOut, 'LocalKernelAccount.sol', `${name}.json`), 'utf8')) as { abi: Abi; bytecode: { object: Hex } }
+    return { abi: raw.abi, bytecode: raw.bytecode.object }
+  }
   const raw = JSON.parse(readFileSync(path.join(core, 'packages', pkg, 'out', name === 'MockUSDG' ? 'DeployPerpsArbitrumSepolia.s.sol' : `${name}.sol`, `${name}.json`), 'utf8')) as { abi: Abi; bytecode: { object: Hex } }
   return { abi: raw.abi, bytecode: raw.bytecode.object }
 }
@@ -109,31 +114,29 @@ export async function createStack() {
   await write(pool, 'initializeSeedPosition', [false, 1_000_000_000_000n, admin.address])
   await write(pool, 'initializeSeedPosition', [true, 1000_000_000n, admin.address]); await write(pool, 'activateTrading')
 
-  // Copy the initialized reference runtime to the canonical local address. Its
-  // genuine SenderCreator remains present; the account is created before trading.
+  // Copy the initialized EntryPoint v0.9 reference runtime to its canonical local address.
   const ep = await deploy('EntryPoint', [], 'aa')
-  await rpc('anvil_setCode', [entryPoint08Address, await client.getCode({ address: ep.address })])
-  const entryPoint: Contract = { address: entryPoint08Address, abi: ep.abi }
-  const factory = await deploy('SimpleAccountFactory', [entryPoint.address], 'aa')
-  const implementation = await read(factory, 'accountImplementation') as Address
-  const account: Contract = { address: await read(factory, 'getAddress', [owner.address, 0n]) as Address, abi: aaArtifact('SimpleAccount').abi }
-  // Local setup only: the reference factory restricts creation to SenderCreator.
-  const creator = await read(entryPoint, 'senderCreator') as Address
-  await rpc('anvil_impersonateAccount', [creator])
-  await rpc('anvil_setBalance', [creator, toHex(parseEther('1'))])
-  const creationHash = await wallet.writeContract({ ...factory, functionName: 'createAccount', args: [owner.address, 0n], account: creator })
-  assert.equal((await client.waitForTransactionReceipt({ hash: creationHash })).status, 'success')
-  await rpc('anvil_stopImpersonatingAccount', [creator])
+  await rpc('anvil_setCode', [entryPoint09Address, await client.getCode({ address: ep.address })])
+  const entryPoint: Contract = { address: entryPoint09Address, abi: ep.abi }
+  const validator = await deploy('LocalKernelValidator', [], 'local-kernel')
+  const account = await deploy('LocalKernelAccount', [entryPoint.address, owner.address], 'local-kernel')
+  const factory = await deploy('LocalKernelFactory', [account.address], 'local-kernel')
   const accountCode = await client.getCode({ address: account.address })
   assert.ok(accountCode)
   const accountHash = keccak256(accountCode)
   const policyId = '0x8dd77324b94da492342191f762a32cdf99e828a7f24d77c8ed5ace90cf4f5ae3'
-  const paymaster = await deploy('PletherVerifyingPaymaster', [entryPoint.address, admin.address, sponsor.address, parseEther('1'), policyId, accountHash, factory.address, implementation], 'perps-aa')
+  const paymaster = await deploy(
+    'PletherKernelVerifyingPaymaster',
+    [entryPoint.address, admin.address, sponsor.address, parseEther('1'), policyId, accountHash, factory.address, account.address, validator.address],
+    'perps-aa',
+  )
   await write(paymaster, 'unpause'); await write(paymaster, 'deposit', [], admin, parseEther('10'))
   await write(token, 'mint', [account.address, 100_000_000_000n])
   const { encodeFunctionData } = await import('viem')
-  await write(account, 'execute', [token.address, 0n, encodeFunctionData({ abi: token.abi, functionName: 'approve', args: [clearinghouse.address, 100_000_000_000n] })], owner)
-  await write(account, 'execute', [clearinghouse.address, 0n, encodeFunctionData({ abi: clearinghouse.abi, functionName: 'depositMargin', args: [100_000_000_000n] })], owner)
+  const singleMode = toHex(0n, { size: 32 })
+  const encodeSingle = (to: Address, data: Hex) => concatHex([to, toHex(0n, { size: 32 }), data])
+  await write(account, 'execute', [singleMode, encodeSingle(token.address, encodeFunctionData({ abi: token.abi, functionName: 'approve', args: [clearinghouse.address, 100_000_000_000n] }))], owner)
+  await write(account, 'execute', [singleMode, encodeSingle(clearinghouse.address, encodeFunctionData({ abi: clearinghouse.abi, functionName: 'depositMargin', args: [100_000_000_000n] }))], owner)
   async function execute(orderId: bigint, publishTime: bigint, executionTimestamp?: bigint) {
     // The signed payload supplies both historical evidence and fresh stored feeds.
     // Keep the mock's separate stores coherent for the atomic synchronization path.

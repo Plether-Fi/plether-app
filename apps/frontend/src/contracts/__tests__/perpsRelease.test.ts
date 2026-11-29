@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import publicManifest from '../../../public/perps-aa-manifest.json'
 import release from '../../../../../config/perps/arbitrum-sepolia-v2.1.0.json'
+import { kernelSepoliaCanaryPaymaster, kernelSepoliaCanaryProfile } from '../../perps-aa/kernelDeploymentPins'
 import { PERPS_ARBITRUM_SEPOLIA, PERPS_ARBITRUM_SEPOLIA_DEPLOYMENT_BLOCK, PERPS_RELEASE, PERPS_RELEASE_IS_DEPLOYED } from '../perpsAddresses'
 
 const root = path.resolve(process.cwd(), '../..')
@@ -19,13 +19,12 @@ describe('v2.1.0 canonical release', () => {
       expect(PERPS_RELEASE.contracts[key]).toMatchObject({ address: pin.address, runtimeCodeHash: pin.runtimeCodeHash })
     }
   })
-  it('binds AA to the new market with the reviewed paymaster', () => {
-    expect(publicManifest.settlementToken).toBe(release.contracts.settlementToken.address)
-    expect(publicManifest.orderRouter).toBe(release.contracts.orderRouter.address)
-    expect(publicManifest.version).toBe(release.integration.aaManifestVersion)
-    expect(publicManifest.sponsorshipEnabled).toBe(true)
-    expect(publicManifest.paymasterAddress).toBe('0x9761091045616A388f5fE1433721B272c78fe31b')
-    expect(publicManifest.settlementTokenSupportsEip3009).toBe(false)
+  it('pins the reviewed Kernel v4 EntryPoint v0.9 deployment and paymaster', () => {
+    expect(kernelSepoliaCanaryProfile.deployment).toBe('kernel-sepolia-direct-v1')
+    expect(kernelSepoliaCanaryProfile.chainId).toBe(421614)
+    expect(kernelSepoliaCanaryProfile.entryPointVersion).toBe('0.9')
+    expect(kernelSepoliaCanaryProfile.accountVersion).toBe('kernel-v4-uups')
+    expect(kernelSepoliaCanaryPaymaster?.address).toBe('0x9ff288e30489c4e29b13d6ba960612b5d6db8d50')
   })
   it('retains historical deployment artifacts without selecting them', () => {
     const historical = JSON.parse(readFileSync(path.join(root, 'config/perps/arbitrum-sepolia-v3.json'), 'utf8')) as { release: { version: string; sourceCommit: string } }

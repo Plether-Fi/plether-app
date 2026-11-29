@@ -1,5 +1,4 @@
 import { usePerpsHistory } from '../hooks/usePerpsHistory'
-import type { SponsoredOperation } from '../perps-aa/operationStore'
 import type { Address, Hex } from 'viem'
 import { Button } from './ui/Button'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -7,25 +6,23 @@ import { usePerpsTrading } from '../hooks/usePerpsTrading'
 import { PERPS_LIFECYCLE_STATUS } from '../contracts/perpsOrderV3'
 
 /** Submission confirmation never stands in for trade execution. */
-export function RecoveredOrderStatus(props: { operation: SponsoredOperation } | {
+export function RecoveredOrderStatus(props: {
   accountAddress: Address
   transactionHash: Hex
   clientOrderId?: Hex | undefined
   liveOrderId?: bigint | undefined
 }) {
   const history = usePerpsHistory()
-  const account = ('operation' in props ? props.operation.accountAddress : props.accountAddress).toLowerCase()
-  const clientOrderId = ('operation' in props ? props.operation.orderRequestV3?.clientOrderId : props.clientOrderId)?.toLowerCase()
-  const transactionHash = 'operation' in props
-    ? props.operation.transactionHashVerified === true ? props.operation.transactionHash?.toLowerCase() : undefined
-    : props.transactionHash.toLowerCase()
+  const account = props.accountAddress.toLowerCase()
+  const clientOrderId = props.clientOrderId?.toLowerCase()
+  const transactionHash = props.transactionHash.toLowerCase()
   const matches = history.orderHistory.filter(order =>
     order.account.toLowerCase() === account
     && (clientOrderId !== undefined
       ? order.clientOrderId.toLowerCase() === clientOrderId
-      : transactionHash !== undefined && order.commitTxHash?.toLowerCase() === transactionHash))
+      : order.commitTxHash?.toLowerCase() === transactionHash))
   const order = matches.length === 1 ? matches[0] : undefined
-  const liveOrderId = 'operation' in props ? undefined : props.liveOrderId
+  const liveOrderId = props.liveOrderId
   const showLiveOutcome = liveOrderId !== undefined && clientOrderId !== undefined && (!order || order.status === 'Committed')
   return <div className="space-y-2 border border-positive/30 bg-positive/5 p-3 text-sm">
     <p className="font-semibold text-content-primary">Order submitted</p>

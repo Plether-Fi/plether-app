@@ -64,8 +64,6 @@ import Plether.Handlers.InsightsWallets
   , fetchDiscordHandle
   , fetchProtectionIndexedBlock
   )
-import Plether.Database.AaSponsorship (ensureAaSponsorshipSchema)
-import Plether.Database.CloseAssistance
 import Plether.Database (DbPool, newDbPool, withDb, destroyDbPool)
 import Plether.Database.Insights
   ( AccountSnapshotInput (..)
@@ -218,7 +216,7 @@ insightsDatabaseSpec databaseUrl =
           loadDivisionsFunding client pool scope (block-1) block `shouldReturn` Nothing
           -- Cached receipt evidence cannot substitute for missing indexed history.
           readIORef calls `shouldReturn` 3
-    it "keeps ordinary Divisions deposits, withdrawals and verified assisted-close exclusions" $
+    it "keeps ordinary Divisions deposits and withdrawals" $
       withInsightsDatabase databaseUrl $ \pool -> do
         withDb pool $ \conn -> do
           ensureDivisionsFundingSchema conn
@@ -231,22 +229,10 @@ insightsDatabaseSpec databaseUrl =
           -- Use the same canonical identity for the custody transfer and credit.
           void $ execute conn "UPDATE perps_asset_transfers SET tx_hash=?,block_hash=? WHERE chain_id=? AND release_router=? AND block_number=106"
             (hashText "divisions-withdraw-tx",hashText "divisions-withdraw-block",fixtureChain,fixtureRouter)
-          insertDeposit conn walletA 107 5 (Just fixtureClearinghouse) (Just fixtureAssets) 198000 "divisions-assisted"
-          let digest = "0x" <> T.replicate 64 "d"
-              grant = CloseAssistanceReservation fixtureRouter walletA ("0x" <> T.replicate 64 "b") ("0x" <> T.replicate 64 "c") fixtureLens 198000
-          void $ execute conn
-            "INSERT INTO aa_sponsorship_authorizations(request_key,digest,sender,owner,nonce,valid_after,valid_until,max_cost_wei,client_key,operation,state) VALUES(?,?,?,?,0,1,2,1,?,'{}','settled') ON CONFLICT DO NOTHING"
-            (digest,digest,walletA,walletA,digest)
-          insertCloseAssistanceReservation conn digest grant
-          confirmCloseAssistance conn digest (hashText "txdivisions-assisted") 107 (hashText "bldivisions-assisted") 5 1 `shouldReturn` True
         client <- newClient "http://127.0.0.1:1"
         let scope = FundingScope fixtureChain fixtureRouter fixtureAssets fixtureClearinghouse
         loadDivisionsFunding client pool scope 104 107 `shouldReturn`
-          Just [(walletA,"Deposit",100,False),(walletA,"Withdraw",20,False),(walletA,"Deposit",198000,True)]
-        withDb pool $ \conn -> do
-          let digest = "0x" <> T.replicate 64 "d" :: Text
-          void $ execute conn "DELETE FROM aa_close_assistance WHERE digest=?" (Only digest)
-          void $ execute conn "DELETE FROM aa_sponsorship_authorizations WHERE digest=?" (Only digest)
+          Just [(walletA,"Deposit",100,False),(walletA,"Withdraw",20,False)]
     benchmark <- runIO $ lookupEnv "INSIGHTS_INTEGRITY_BENCHMARK"
     when (benchmark == Just "1") $ it "benchmarks isolated integrity at twice the incident activity volume" $ runIntegrityBenchmark databaseUrl
     it "keeps registration unblocked during indexed snapshot writes and rejects a changed roster atomically" $
@@ -995,38 +981,6 @@ insightsDatabaseSpec databaseUrl =
         ilrFundingIntegrityClear (requireWalletUnsafe walletA afterSubstitution) `shouldBe` False
 
 
-    it "subtracts verified assistance from PnL without treating it as extra bankroll, including late registration" $
-      withInsightsDatabase databaseUrl $ \pool -> withDb pool $ \conn -> do
-        seedOfficialAllocation conn walletA 80 90 "prefund-a"
-        insertDeposit conn walletA 105 4 (Just fixtureClearinghouse) (Just fixtureAssets) 198000 "assisted"
-        let digest = "0x" <> T.replicate 64 "a"
-            grant = CloseAssistanceReservation fixtureRouter walletA ("0x" <> T.replicate 64 "b") ("0x" <> T.replicate 64 "c") fixtureLens 198000
-        void $ execute conn
-          "INSERT INTO aa_sponsorship_authorizations(request_key,digest,sender,owner,nonce,valid_after,valid_until,max_cost_wei,client_key,operation,state) VALUES(?,?,?,?,0,1,2,1,?,'{}','settled') ON CONFLICT DO NOTHING"
-          (digest,digest,walletA,walletA,digest)
-        insertCloseAssistanceReservation conn digest grant
-        -- Registration follows assistance: provenance is attached to the account and exact event.
-        insertParticipant conn walletA "assisted-trader"
-        setCompetitionBoundaryBlocks conn competitionSlug (Just (startBlock,startHash,baselineHash)) Nothing
-        publishAccountSnapshotBatch conn [snapshot walletA SnapshotStart baselineBlock baselineHash baselineTimestamp bankroll]
-        publishAccountSnapshotBatch conn [snapshot walletA SnapshotLive liveBlock liveHash liveTimestamp (bankroll + gain + 198000)]
-        refreshAndCompareIntegrity conn competitionSlug
-        unverified <- getCompetitionLeaderboard conn competitionSlug Nothing 20 0
-        ilrFundingIntegrityClear (requireWalletUnsafe walletA unverified) `shouldBe` False
-        confirmCloseAssistance conn digest (hashText "txassisted") 105 (hashText "blassisted") 4 1 `shouldReturn` True
-        refreshAndCompareIntegrity conn competitionSlug
-        verified <- getCompetitionLeaderboard conn competitionSlug Nothing 20 0
-        let row = requireWalletUnsafe walletA verified
-        ilrFundingIntegrityClear row `shouldBe` True
-        ilrDepositsAssets row `shouldBe` 198000
-        ilrFinalPnlAssets row `shouldBe` Just gain
-        insertDeposit conn walletA 106 4 (Just fixtureClearinghouse) (Just fixtureAssets) 1 "unrelated"
-        refreshAndCompareIntegrity conn competitionSlug
-        unrelated <- getCompetitionLeaderboard conn competitionSlug Nothing 20 0
-        ilrFundingIntegrityClear (requireWalletUnsafe walletA unrelated) `shouldBe` False
-        void $ execute conn "DELETE FROM aa_close_assistance WHERE digest=?" (Only digest)
-        void $ execute conn "DELETE FROM aa_sponsorship_authorizations WHERE digest=?" (Only digest)
-
     it "executes Insights v1 execution, wallet, keeper, and liquidity SQL queries against schema.sql" $
       withIsolatedStaticSchema databaseUrl $ \schema conn -> do
         let engine = crmCfdEngine fixtureManifest
@@ -1245,7 +1199,6 @@ assertDedicatedDatabase pool = withDb pool $ \conn -> do
 
 prepareDatabase :: DbPool -> IO ()
 prepareDatabase pool = withDb pool $ \conn -> do
-  ensureAaSponsorshipSchema conn
   ensureTestnetFaucetSchema conn
   ensurePerpsHistorySchema conn
   -- Install all tables using the historical rule first, then add the new
@@ -1268,7 +1221,6 @@ cleanupDatabase pool = withDb pool cleanupRows
 
 cleanupRows :: Connection -> IO ()
 cleanupRows conn = do
-  void $ execute conn "DELETE FROM aa_close_assistance WHERE chain_id=? AND router=?" (fixtureChain,fixtureRouter)
   void $ execute conn "DELETE FROM perps_events WHERE chain_id = ? AND release_router = ?" (fixtureChain, fixtureRouter)
   void $ execute conn "DELETE FROM perps_orders WHERE chain_id = ? AND order_router = ?" (fixtureChain, fixtureRouter)
   void $ execute conn

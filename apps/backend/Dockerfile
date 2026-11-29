@@ -43,10 +43,9 @@ RUN --mount=type=cache,id=plether-backend-dist-newstyle,target=/build/dist-newst
     if [ ! -d /build/dist-newstyle/build ] && [ -d /tmp/distcache-in/dist-newstyle ]; then \
       cp -a /tmp/distcache-in/dist-newstyle/. /build/dist-newstyle/; \
     fi && \
-    cabal build exe:plether-api exe:plether-aa-reconciler exe:plether-aa-admin exe:plether-basket-worker exe:plether-keeper exe:plether-liquidation-worker exe:plether-perps-indexer exe:plether-provider-preflight exe:plether-insights-worker exe:plether-insights-admin exe:plether-candle-admin && \
+    cabal build exe:plether-api exe:plether-aa-reconciler exe:plether-basket-worker exe:plether-keeper exe:plether-liquidation-worker exe:plether-perps-indexer exe:plether-provider-preflight exe:plether-insights-worker exe:plether-insights-admin exe:plether-candle-admin && \
     cp "$(cabal list-bin plether-api)" /build/plether-api-bin && \
     cp "$(cabal list-bin plether-aa-reconciler)" /build/plether-aa-reconciler-bin && \
-    cp "$(cabal list-bin plether-aa-admin)" /build/plether-aa-admin-bin && \
     cp "$(cabal list-bin plether-basket-worker)" /build/plether-basket-worker-bin && \
     cp "$(cabal list-bin plether-keeper)" /build/plether-keeper-bin && \
     cp "$(cabal list-bin plether-liquidation-worker)" /build/plether-liquidation-worker-bin && \
@@ -96,7 +95,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY --from=builder /build/plether-api-bin /usr/local/bin/plether-api
 COPY --from=builder /build/plether-aa-reconciler-bin /usr/local/bin/plether-aa-reconciler
-COPY --from=builder /build/plether-aa-admin-bin /usr/local/bin/plether-aa-admin
 COPY --from=builder /build/plether-basket-worker-bin /usr/local/bin/plether-basket-worker
 COPY --from=builder /build/plether-keeper-bin /usr/local/bin/plether-keeper
 COPY --from=builder /build/plether-liquidation-worker-bin /usr/local/bin/plether-liquidation-worker
@@ -115,7 +113,7 @@ COPY apps/frontend/src/contracts/addresses.sepolia.json /app/config/addresses.se
 COPY apps/frontend/src/contracts/addresses.arbitrum-sepolia.json /app/config/addresses.arbitrum-sepolia.json
 COPY apps/frontend/src/contracts/addresses.mainnet.json /app/config/addresses.mainnet.json
 COPY apps/backend/schema.sql /app/schema.sql
-COPY apps/backend/config/migrations/aa-attempt-failure-v1.sql /app/config/migrations/aa-attempt-failure-v1.sql
+COPY apps/backend/config/migrations/drop-simple-account-aa-v1.sql /app/config/migrations/drop-simple-account-aa-v1.sql
 COPY apps/backend/config/migrations/insights-integrity-epoch-v2.sql /app/config/migrations/insights-integrity-epoch-v2.sql
 COPY apps/backend/config/migrations/insights-snapshot-deferred-fk-v1.sql /app/config/migrations/insights-snapshot-deferred-fk-v1.sql
 COPY apps/backend/config/migrations/insights-integrity-indexes-v2.sql /app/config/migrations/insights-integrity-indexes-v2.sql

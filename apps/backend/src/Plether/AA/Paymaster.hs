@@ -3,11 +3,8 @@ module Plether.AA.Paymaster
   , SponsorshipEnvelope (..)
   , parsePackedUserOperation
   , applyPaymasterEnvelope
-  , makeSponsorshipEnvelope
   , decodeSponsorshipEnvelope
-  , sponsorshipDigest
   , sponsorshipDigestFor
-  , userOperationHash
   , userOperationHashFor
   , maximumUserOperationCost
   , paymasterAndData
@@ -28,16 +25,8 @@ import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
-import Plether.Config (NativeAaConfig (..))
 import Plether.Ethereum.Abi (encodeAddress, encodeUint256, keccak256)
-import qualified Plether.Perps.Manifest as Manifest
 import Numeric (showHex)
-
-entryPointAddress :: Text
-entryPointAddress = "0x4337084d9e255ff0702461cf8895ce9e3b5ff108"
-
-chainId :: Integer
-chainId = Manifest.releaseChainId
 
 data PackedUserOperation = PackedUserOperation
   { puoObject :: KM.KeyMap Value
@@ -158,40 +147,25 @@ parsePackedUserOperation operation = do
       Left "complete UserOperation paymaster fields are required when paymaster is present"
     pure (paymaster, verification, postOp, paymasterData)
 
-makeSponsorshipEnvelope
-  :: NativeAaConfig
-  -> Integer
-  -> Integer
-  -> Integer
-  -> ByteString
-  -> SponsorshipEnvelope
-makeSponsorshipEnvelope cfg validAfter validUntil maxCost signature =
-  SponsorshipEnvelope
-    { sePaymaster = naaPaymasterAddress cfg
-    , seVerificationGasLimit = naaVerificationGasLimit cfg
-    , sePostOpGasLimit = naaPostOpGasLimit cfg
-    , seValidUntil = validUntil
-    , seValidAfter = validAfter
-    , seMaxCost = maxCost
-    , sePolicyId = decodeFixed 32 $ naaPolicyId cfg
-    , seAccountCodeHash = decodeFixed 32 $ naaAccountCodeHash cfg
-    , seSignature = signature
-    }
-
 decodeSponsorshipEnvelope
-  :: NativeAaConfig
+  :: Text
+  -> Integer
+  -> Integer
+  -> Integer
+  -> Text
+  -> Text
   -> PackedUserOperation
   -> Either Text SponsorshipEnvelope
-decodeSponsorshipEnvelope cfg operation = do
+decodeSponsorshipEnvelope expectedPaymaster expectedVerificationGas expectedPostOpGas maxCostLimit expectedPolicyId expectedAccountCodeHash operation = do
   paymaster <- maybe (Left "paymaster is required") Right $ puoPaymaster operation
   verification <- maybe (Left "paymasterVerificationGasLimit is required") Right $
     puoPaymasterVerificationGasLimit operation
   postOp <- maybe (Left "paymasterPostOpGasLimit is required") Right $
     puoPaymasterPostOpGasLimit operation
   bytes <- maybe (Left "paymasterData is required") Right $ puoPaymasterData operation
-  unless (T.toLower paymaster == T.toLower (naaPaymasterAddress cfg)) $
+  unless (T.toLower paymaster == T.toLower expectedPaymaster) $
     Left "UserOperation uses an unapproved paymaster"
-  unless (verification == naaVerificationGasLimit cfg && postOp == naaPostOpGasLimit cfg) $
+  unless (verification == expectedVerificationGas && postOp == expectedPostOpGas) $
     Left "UserOperation paymaster gas limits do not match policy"
   unless (BS.length bytes == 157) $
     Left "Plether paymasterData must be exactly 157 bytes"
@@ -205,11 +179,11 @@ decodeSponsorshipEnvelope cfg operation = do
     Left "Plether paymaster validity window is invalid"
   unless (validUntil - validAfter <= 600) $
     Left "Plether paymaster validity window exceeds policy"
-  unless (maxCost > 0 && maxCost <= naaMaxCostWei cfg) $
+  unless (maxCost > 0 && maxCost <= maxCostLimit) $
     Left "Plether paymaster maximum cost exceeds policy"
-  unless (policyId == decodeFixed 32 (naaPolicyId cfg)) $
+  unless (policyId == decodeFixed 32 expectedPolicyId) $
     Left "Plether paymaster policy id does not match"
-  unless (accountCodeHash == decodeFixed 32 (naaAccountCodeHash cfg)) $
+  unless (accountCodeHash == decodeFixed 32 expectedAccountCodeHash) $
     Left "Plether paymaster account code hash does not match"
   pure $
     SponsorshipEnvelope
@@ -244,9 +218,6 @@ maximumUserOperationCost operation envelope =
   )
     * puoMaxFeePerGas operation
 
-sponsorshipDigest :: PackedUserOperation -> SponsorshipEnvelope -> ByteString
-sponsorshipDigest = sponsorshipDigestFor chainId entryPointAddress
-
 sponsorshipDigestFor :: Integer -> Text -> PackedUserOperation -> SponsorshipEnvelope -> ByteString
 sponsorshipDigestFor operationChain entryPoint operation envelope =
   keccak256 $ BS.pack [0x19, 0x01] <> domainSeparator operationChain envelope <> structHash
@@ -269,9 +240,6 @@ sponsorshipDigestFor operationChain entryPoint operation envelope =
         <> sePolicyId envelope
         <> seAccountCodeHash envelope
         <> encodeAddress entryPoint
-
-userOperationHash :: PackedUserOperation -> ByteString
-userOperationHash = userOperationHashFor chainId entryPointAddress
 
 -- Applies to the ordinary packed envelope. The caller must reject delegation
 -- and EntryPoint 0.9's optional paymaster signature suffix before calling.

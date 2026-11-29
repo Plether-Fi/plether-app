@@ -37,7 +37,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import qualified Plether.AA.Paymaster as Paymaster
-import Plether.AA.Pimlico (OwnedTradingAccountFailure (..), ProxyFailure, SmartCall (..), invalidParams, policyDenied, unavailable)
+import Plether.AA.Policy (OwnedTradingAccountFailure (..), ProxyFailure, SmartCall (..), invalidParams, policyDenied, unavailable)
 import Plether.Ethereum.Abi (decodeAddress, decodeUint256, encodeAddress, encodeCall, encodeUint256, keccak256, selector)
 import Plether.Ethereum.Client (EthClient, RpcError, rpcCall)
 import Plether.Ethereum.Transaction (recoverSignerAddress)

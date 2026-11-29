@@ -84,11 +84,7 @@ locals {
     { name = "PERPS_CANDLE_FINALIZATION_GRACE_SECONDS", value = tostring(var.perps_candle_finalization_grace_seconds) },
   ]
 
-  commitment_wakeup_environment = [
-    { name = "PERPS_COMMITMENT_WAKEUPS_MODE", value = var.perps_commitment_wakeups_mode },
-  ]
-
-  keeper_environment = concat(local.commitment_wakeup_environment, [
+  keeper_environment = [
     { name = "PERPS_CHAIN_ID", value = var.perps_chain_id },
     { name = "PERPS_SETTLEMENT_TOKEN", value = var.perps_settlement_token },
     { name = "PERPS_ORDER_ROUTER", value = var.perps_order_router },
@@ -112,7 +108,7 @@ locals {
     { name = "LP_SETTLEMENT_PENDING_REPLACEMENT_SECONDS", value = tostring(var.lp_settlement_pending_replacement_seconds) },
     { name = "LP_SETTLEMENT_MAX_REPLACEMENTS", value = tostring(var.lp_settlement_max_replacements) },
     { name = "LP_SETTLEMENT_MAX_TX_COST_WEI", value = var.lp_settlement_max_tx_cost_wei },
-  ])
+  ]
 
   pyth_api_key_secret = local.effective_pyth_api_key_parameter_arn != null ? [
     {
@@ -162,17 +158,6 @@ locals {
     {
       name      = "AA_PROXY_ORIGIN_TOKEN"
       valueFrom = local.aa_proxy_origin_token_parameter_arn
-    }
-  ] : []
-
-  pimlico_proxy_secrets = var.provision_aa_proxy ? [
-    {
-      name      = "PIMLICO_API_KEY"
-      valueFrom = aws_ssm_parameter.pimlico_api_key[0].arn
-    },
-    {
-      name      = "PIMLICO_SPONSORSHIP_POLICY_ID"
-      valueFrom = aws_ssm_parameter.pimlico_sponsorship_policy_id[0].arn
     }
   ] : []
 
@@ -252,7 +237,7 @@ locals {
   )
 
   insights_infra_environment = concat(
-    !local.native_aa_backend_configured && !local.kernel_aa_backend_configured ? [
+    !local.kernel_aa_backend_configured ? [
       { name = "AWS_REGION", value = var.aws_region },
     ] : [],
     [
@@ -288,13 +273,6 @@ locals {
     ] : []
   )
 
-  native_aa_secrets = local.native_aa_backend_configured ? [
-    {
-      name      = "AA_RECONCILER_SECONDARY_RPC_URL"
-      valueFrom = local.aa_reconciler_secondary_rpc_url_parameter_arn
-    }
-  ] : []
-
   kernel_aa_secrets = local.kernel_aa_backend_configured ? [
     {
       name      = "AA_SECURITY_RPC_URL"
@@ -304,8 +282,6 @@ locals {
 
   aa_proxy_secrets = concat(
     local.aa_gateway_origin_secret,
-    local.pimlico_proxy_secrets,
-    local.native_aa_secrets,
     local.kernel_aa_secrets,
   )
 
@@ -318,7 +294,9 @@ locals {
       { name = "AA_KERNEL_MAX_SAFE_LAG_SECONDS", value = var.aa_reconciler_max_safe_lag_seconds },
       { name = "AA_KERNEL_ALTO_RPC_URL", value = "http://${aws_lb.alto[0].dns_name}" },
       { name = "AA_KERNEL_PUBLIC_ADMISSION", value = tostring(var.aa_kernel_public_admission) },
-      { name = "AA_RPC_MODE", value = var.aa_rpc_mode },
+      { name = "AA_READINESS_ENFORCEMENT_ENABLED", value = tostring(var.enable_aa_readiness_enforcement) },
+      { name = "AA_FUNDING_COMPONENTS", value = join(",", local.aa_funding_components) },
+      { name = "AA_FUNDING_INVENTORY_ID", value = sha256(jsonencode(var.aa_funding_monitors)) },
       { name = "AWS_REGION", value = var.aws_region },
     ] : [],
     local.kernel_aa_backend_configured && !var.aa_kernel_public_admission ? [
@@ -331,45 +309,6 @@ locals {
       { name = "AA_KERNEL_PAYMASTER_KMS_KEY_ID", value = aws_kms_key.aa_paymaster_signer[0].arn },
     ] : [],
   )
-
-  native_aa_environment = local.native_aa_backend_configured ? [
-    { name = "PERPS_CLOSE_ASSISTANCE_ENABLED", value = tostring(var.perps_close_assistance_enabled) },
-    { name = "PERPS_CLOSE_ASSISTANCE_GLOBAL_ENABLED", value = tostring(var.perps_close_assistance_global_enabled) },
-    { name = "PERPS_CLOSE_ASSISTANCE_LENS", value = var.perps_close_assistance_lens },
-    { name = "PERPS_CLOSE_ASSISTANCE_LENS_CODE_HASH", value = var.perps_close_assistance_lens_code_hash },
-    { name = "AA_RPC_MODE", value = var.aa_rpc_mode },
-    { name = "AWS_REGION", value = var.aws_region },
-    { name = "AA_NATIVE_SPONSORSHIP_ENABLED", value = tostring(var.enable_native_aa_sponsorship) },
-    { name = "AA_NATIVE_PREPARATION_ENABLED", value = tostring(var.enable_native_aa_preparation) },
-    { name = "PERPS_AA_RECOVERY_ORIGIN", value = var.aa_preparation_recovery_origin },
-    { name = "PERPS_AA_RECOVERY_EXTRA_ORIGINS", value = join(",", var.aa_preparation_recovery_extra_origins) },
-    { name = "PERPS_AA_RECOVERY_RETIREMENT_ENABLED", value = tostring(var.aa_preparation_retirement_enabled) },
-    { name = "AA_READINESS_ENFORCEMENT_ENABLED", value = tostring(var.enable_aa_readiness_enforcement) },
-    { name = "AA_FUNDING_COMPONENTS", value = join(",", local.aa_funding_components) },
-    { name = "AA_FUNDING_INVENTORY_ID", value = sha256(jsonencode(var.aa_funding_monitors)) },
-    { name = "AA_NATIVE_SUBMISSION_ENABLED", value = tostring(var.enable_native_aa_submission) },
-    { name = "AA_NATIVE_CANARY_OWNERS", value = var.aa_native_canary_owners },
-    { name = "AA_NATIVE_GLOBAL_ROLLOUT_ENABLED", value = tostring(var.aa_native_global_rollout_enabled) },
-    { name = "AA_ALTO_RPC_URL", value = "http://${aws_lb.alto[0].dns_name}" },
-    { name = "AA_PAYMASTER_ADDRESS", value = var.aa_paymaster_address },
-    { name = "AA_PAYMASTER_POLICY_ID", value = var.aa_paymaster_policy_id },
-    { name = "AA_PAYMASTER_SIGNER_ADDRESS", value = var.aa_paymaster_signer_address },
-    { name = "AA_PAYMASTER_KMS_KEY_ID", value = aws_kms_key.aa_paymaster_signer[0].arn },
-    { name = "AA_PAYMASTER_ACCOUNT_CODE_HASH", value = var.aa_paymaster_account_code_hash },
-    { name = "AA_PAYMASTER_CODE_HASH", value = var.aa_paymaster_code_hash },
-    { name = "AA_PAYMASTER_VALIDITY_SECONDS", value = var.aa_paymaster_validity_seconds },
-    { name = "AA_RECONCILER_MAX_SAFE_LAG_SECONDS", value = var.aa_reconciler_max_safe_lag_seconds },
-    { name = "AA_PAYMASTER_VERIFICATION_GAS_LIMIT", value = var.aa_paymaster_verification_gas_limit },
-    { name = "AA_PAYMASTER_POST_OP_GAS_LIMIT", value = var.aa_paymaster_post_op_gas_limit },
-    { name = "AA_PAYMASTER_MAX_COST_WEI", value = var.aa_paymaster_max_cost_wei },
-    { name = "AA_PAYMASTER_ACCOUNT_OUTSTANDING_WEI", value = var.aa_paymaster_account_outstanding_wei },
-    { name = "AA_PAYMASTER_CLIENT_OUTSTANDING_WEI", value = var.aa_paymaster_client_outstanding_wei },
-    { name = "AA_PAYMASTER_GLOBAL_OUTSTANDING_WEI", value = var.aa_paymaster_global_outstanding_wei },
-    { name = "AA_PAYMASTER_ACCOUNT_HOURLY_WEI", value = var.aa_paymaster_account_hourly_wei },
-    { name = "AA_PAYMASTER_GLOBAL_HOURLY_WEI", value = var.aa_paymaster_global_hourly_wei },
-    { name = "AA_PAYMASTER_GLOBAL_DAILY_WEI", value = var.aa_paymaster_global_daily_wei },
-    { name = "AA_PAYMASTER_FINAL_RATE_LIMIT_PER_MINUTE", value = var.aa_paymaster_final_rate_limit_per_minute },
-  ] : []
   posthog_log_configuration = {
     logDriver = "awsfirelens"
     options = {
@@ -550,18 +489,15 @@ resource "aws_ecs_task_definition" "api" {
       { name = "PERPS_ACCOUNT_LENS", value = var.perps_account_lens },
       { name = "PERPS_INDEXER_START_BLOCK", value = var.perps_indexer_start_block },
       { name = "PERPS_INDEXER_CONFIRMATIONS", value = var.perps_indexer_confirmations },
-      { name = "AA_SPONSORSHIP_ENABLED", value = tostring(var.enable_aa_sponsorship) },
-      { name = "AA_SPONSOR_PROTECTION_COMMITS_ENABLED", value = tostring(var.aa_protection_commits_enabled) },
       { name = "AA_IP_RATE_LIMIT_PER_MINUTE", value = var.aa_ip_rate_limit_per_minute },
       { name = "AA_ACCOUNT_RATE_LIMIT_PER_MINUTE", value = var.aa_account_rate_limit_per_minute },
       { name = "AA_MAX_REQUEST_BYTES", value = var.aa_max_request_bytes },
-      { name = "AA_SPONSORED_GAS_ALERT_WEI_PER_HOUR", value = var.aa_sponsored_gas_alert_wei_per_hour },
       { name = "FAUCET_CLIENT_REQUESTS_PER_HOUR", value = tostring(var.faucet_client_requests_per_hour) },
       { name = "TESTNET_MARGIN_FUNDING_ENABLED", value = tostring(var.testnet_margin_funding_enabled) },
       { name = "FAUCET_GLOBAL_REQUESTS_PER_HOUR", value = tostring(var.faucet_global_requests_per_hour) },
       { name = "CORS_ORIGINS", value = var.cors_origins },
       { name = "INDEXER_START_BLOCK", value = var.indexer_start_block },
-    ], local.pyth_environment, local.perps_candle_environment, local.native_aa_environment, local.kernel_aa_environment, local.insights_registration_environment, local.divisions_registration_environment, local.insights_competition_environment, local.insights_infra_environment, local.commitment_wakeup_environment)
+    ], local.pyth_environment, local.perps_candle_environment, local.kernel_aa_environment, local.insights_registration_environment, local.divisions_registration_environment, local.insights_competition_environment, local.insights_infra_environment)
   }, merge(local.otel_log_router_container, { image = local.aa_observability_log_router_image })])
 
   lifecycle {
@@ -594,31 +530,6 @@ resource "aws_ecs_task_definition" "api" {
         )
       )
       error_message = "AA gateways require a generated origin credential and a certificate-backed HTTPS endpoint."
-    }
-
-    precondition {
-      condition = !var.provision_aa_proxy || (
-        trimspace(var.pimlico_api_key) != ""
-        && trimspace(var.pimlico_sponsorship_policy_id) != ""
-      )
-      error_message = "Provisioning the legacy Pimlico AA proxy requires its API key and sponsorship policy ID."
-    }
-
-    precondition {
-      condition     = !var.enable_aa_sponsorship || local.aa_gateway_enabled
-      error_message = "AA sponsorship cannot be enabled unless a legacy or self-hosted AA gateway is provisioned."
-    }
-
-    precondition {
-      condition = var.environment != "sepolia" || !var.provision_aa_proxy || (
-        lower(var.perps_order_router) == "0x9b9ddc783780a14e4930dbbcd94d6356a82725e8"
-        && lower(var.perps_order_lifecycle_book) == "0x519f57a34fb440c42bfd2d8328d2f80349af3872"
-        && lower(var.perps_cfd_engine) == "0x55e5d20ebc41234584fe0ba3c6ddcf71b3cbb2cb"
-        && lower(var.perps_margin_clearinghouse) == "0xe91f82bd0e1a3ebc78ee0d7c9c745029c2d324c7"
-        && lower(var.perps_house_pool) == "0x587c9863bb46fd5282a4ca2ea99589e3e8543962"
-        && var.perps_indexer_start_block == "318398363"
-      )
-      error_message = "The Sepolia AA proxy must use the pinned bounded-V2 release and deployment block."
     }
 
     precondition {
@@ -957,7 +868,7 @@ resource "aws_ecs_task_definition" "basket_worker" {
       { name = "PERPS_CHAIN_ID", value = var.perps_chain_id },
       { name = "PERPS_ORDER_ROUTER", value = var.perps_order_router },
       { name = "PERPS_PLETHER_ORACLE", value = var.perps_plether_oracle },
-    ], local.pyth_environment, local.perps_candle_environment, local.commitment_wakeup_environment)
+    ], local.pyth_environment, local.perps_candle_environment)
   }, local.otel_log_router_container])
 
   lifecycle {
@@ -1270,7 +1181,7 @@ resource "aws_ecs_task_definition" "workers" {
         { name = "PERPS_CHAIN_ID", value = var.perps_chain_id },
         { name = "PERPS_ORDER_ROUTER", value = var.perps_order_router },
         { name = "PERPS_PLETHER_ORACLE", value = var.perps_plether_oracle },
-      ], local.pyth_environment, local.perps_candle_environment, local.commitment_wakeup_environment)
+      ], local.pyth_environment, local.perps_candle_environment)
     },
     {
       name             = "plether-oracle-worker"

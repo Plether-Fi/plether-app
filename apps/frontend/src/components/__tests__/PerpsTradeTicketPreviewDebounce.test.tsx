@@ -45,9 +45,6 @@ vi.mock('../../perps-aa', () => {
       confirmIdentityAfterContinuityCheck: () => false,
       reloadIdentity: () => undefined,
     }),
-    useSponsoredOperationStore: (selector: (state: { operations: readonly unknown[]; getActiveOperation: () => undefined }) => unknown) => (
-      selector({ operations: [], getActiveOperation: () => undefined })
-    ),
   }
 })
 

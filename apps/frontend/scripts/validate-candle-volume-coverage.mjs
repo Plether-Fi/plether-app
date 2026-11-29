@@ -166,6 +166,13 @@ async function fetchInterval({
 
 export const SUPPORTED_CHAIN_IDS = Object.freeze([421_614, 42_161])
 
+function normalizeManifest(manifest) {
+  if (!manifest || typeof manifest !== 'object') return null
+  const chainId = manifest.network?.chainId ?? manifest.chainId
+  const orderRouter = manifest.contracts?.orderRouter?.address ?? manifest.orderRouter
+  return { chainId, orderRouter }
+}
+
 export async function validateDeploymentCoverage({
   backendUrl,
   manifest,
@@ -183,11 +190,12 @@ export async function validateDeploymentCoverage({
   if (!['http:', 'https:'].includes(parsedBackendUrl.protocol)) {
     throw new Error('The backend URL must use HTTP or HTTPS')
   }
+  const normalizedManifest = normalizeManifest(manifest)
   if (
-    !manifest ||
-    !SUPPORTED_CHAIN_IDS.includes(manifest.chainId) ||
-    typeof manifest.orderRouter !== 'string' ||
-    !/^0x[0-9a-fA-F]{40}$/.test(manifest.orderRouter)
+    !normalizedManifest ||
+    !SUPPORTED_CHAIN_IDS.includes(normalizedManifest.chainId) ||
+    typeof normalizedManifest.orderRouter !== 'string' ||
+    !/^0x[0-9a-fA-F]{40}$/.test(normalizedManifest.orderRouter)
   ) {
     throw new Error('The checked-in manifest has an invalid chain or order router')
   }
@@ -200,7 +208,7 @@ export async function validateDeploymentCoverage({
     backendUrl: parsedBackendUrl,
     fetchImpl,
     intervalSeconds,
-    manifest,
+    manifest: normalizedManifest,
     maxAttempts,
     originSecret,
     retryDelayMs,

@@ -19,22 +19,6 @@ variable "environment" {
   default = "sepolia"
 }
 
-variable "perps_commitment_wakeups_mode" {
-  type        = string
-  default     = "off"
-  description = "Advisory commitment preparation: off, observe, or active. Sepolia only; execution confirmations, queue order and gas policy are unchanged."
-
-  validation {
-    condition     = contains(["off", "observe", "active"], var.perps_commitment_wakeups_mode)
-    error_message = "perps_commitment_wakeups_mode must be off, observe, or active."
-  }
-
-  validation {
-    condition     = var.perps_commitment_wakeups_mode == "off" || (var.environment == "sepolia" && var.perps_chain_id == "421614") || (var.environment == "mainnet" && var.perps_chain_id == "42161")
-    error_message = "Commitment wakeups require Arbitrum Sepolia (421614) on sepolia or Arbitrum One (42161) on mainnet."
-  }
-}
-
 variable "posthog_project_token" {
   type        = string
   default     = ""
@@ -351,30 +335,6 @@ variable "faucet_global_requests_per_hour" {
   }
 }
 
-variable "provision_aa_proxy" {
-  type        = bool
-  default     = false
-  description = "Provision managed Pimlico proxy credentials on the API task, including while issuance is disabled for recovery."
-}
-
-variable "enable_aa_sponsorship" {
-  type        = bool
-  default     = false
-  description = "Authoritative managed sponsorship issuance/submission kill switch; disable explicitly only when sponsorship must be paused."
-}
-
-variable "pimlico_api_key" {
-  type      = string
-  default   = ""
-  sensitive = true
-}
-
-variable "pimlico_sponsorship_policy_id" {
-  type      = string
-  default   = ""
-  sensitive = true
-}
-
 variable "aa_proxy_origin_token_ssm_parameter_name" {
   type        = string
   default     = ""
@@ -685,21 +645,10 @@ variable "aa_max_request_bytes" {
   default = "262144"
 }
 
-variable "aa_sponsored_gas_alert_wei_per_hour" {
-  type    = string
-  default = "0"
-}
-
 variable "provision_self_hosted_aa" {
   type        = bool
   default     = false
-  description = "Provision the dormant Sepolia-only Alto, native verifying-paymaster signer, and reconciler resources. API wiring is activated separately."
-}
-
-variable "configure_native_aa_backend" {
-  type        = bool
-  default     = false
-  description = "Inject the complete native-AA recovery/submission configuration into the API. Keep false during Alto and paymaster bootstrap."
+  description = "Provision the self-hosted Kernel v4 Alto, verifying-paymaster signer, and reconciler resources."
 }
 
 variable "aa_kernel_profile_json" {
@@ -773,53 +722,6 @@ variable "enable_aa_readiness_enforcement" {
   default     = false
 }
 
-variable "enable_native_aa_preparation" {
-  description = "Enable versioned native preparation only after its additive migration and canary approval."
-  type        = bool
-  default     = false
-}
-
-variable "enable_native_aa_sponsorship" {
-  type        = bool
-  default     = false
-  description = "Enable native Plether paymaster issuance. Keep false until Alto, the paymaster contract, KMS signer address, and durable database state are verified."
-}
-
-variable "enable_native_aa_submission" {
-  type        = bool
-  default     = false
-  description = "Allow already-signed native UserOperations to reach Alto after explicit activation. Keep true during an issuance pause so signed operations can drain."
-}
-
-variable "aa_native_canary_owners" {
-  type        = string
-  default     = ""
-  description = "Optional comma-separated smart-account owner allowlist for native-AA canary rollout. Required when issuance is enabled unless public Sepolia rollout is explicitly enabled."
-
-  validation {
-    condition = var.aa_native_canary_owners == "" || (
-      can(regex("^0x[0-9A-Fa-f]{40}(,0x[0-9A-Fa-f]{40})*$", var.aa_native_canary_owners))
-      && alltrue([
-        for owner in split(",", var.aa_native_canary_owners) :
-        lower(owner) != "0x0000000000000000000000000000000000000000"
-      ])
-    )
-    error_message = "aa_native_canary_owners must be empty or an exact, whitespace-free comma-separated list of nonzero 20-byte addresses."
-  }
-}
-
-variable "aa_native_global_rollout_enabled" {
-  type        = bool
-  default     = false
-  description = "Explicit public native sponsorship on Arbitrum Sepolia only. False retains the owner allowlist. Does not enable issuance or authorize a deployment."
-}
-
-variable "alto_sepolia_safe_mode_exception" {
-  description = "Owner-approved Arbitrum Sepolia-only exception for RPCs without custom JS tracing. Normal operation validation, private ingress and gateway controls remain mandatory."
-  type        = bool
-  default     = false
-}
-
 variable "alto_desired_count" {
   type        = number
   default     = 0
@@ -833,19 +735,19 @@ variable "alto_desired_count" {
 
 variable "alto_upstream_image" {
   type        = string
-  default     = "ghcr.io/pimlicolabs/alto:v1.2.7@sha256:28cee87ea6b58ba10a37273e58602b50321516c36a81d0c35d50526d1f06995d"
-  description = "Bootstrap Alto image. It is deliberately locked to the reviewed v1.2.7 linux/arm64 digest; deploy-alto.yml mirrors and deploys the same image from immutable ECR."
+  default     = "ghcr.io/pimlicolabs/alto:v1.2.8@sha256:b37c5697bc5331391cb8bc5ac6e828d15019fc786c58a33a8650ff3c434ac2aa"
+  description = "Bootstrap Alto image. It is deliberately locked to the reviewed v1.2.8 linux/arm64 digest; deploy-alto.yml mirrors and deploys the same image from immutable ECR."
 
   validation {
-    condition     = var.alto_upstream_image == "ghcr.io/pimlicolabs/alto:v1.2.7@sha256:28cee87ea6b58ba10a37273e58602b50321516c36a81d0c35d50526d1f06995d"
-    error_message = "alto_upstream_image must remain pinned to the reviewed Alto v1.2.7 linux/arm64 digest; update the Terraform guard and deploy workflow together after qualification."
+    condition     = var.alto_upstream_image == "ghcr.io/pimlicolabs/alto:v1.2.8@sha256:b37c5697bc5331391cb8bc5ac6e828d15019fc786c58a33a8650ff3c434ac2aa"
+    error_message = "alto_upstream_image must remain pinned to the reviewed Alto v1.2.8 linux/arm64 digest; update the Terraform guard and deploy workflow together after qualification."
   }
 }
 
 variable "alto_rpc_url_ssm_parameter_name" {
   type        = string
   default     = "/plether/sepolia/alto-rpc-url"
-  description = "Existing SecureString containing Alto's dedicated, write-capable HTTPS Arbitrum Sepolia RPC URL on port 443. v1.2.7 uses this URL for simulation deployment and utility-wallet refills even when a separate send-transaction URL is configured. Terraform references the parameter without reading its value into state."
+  description = "Existing SecureString containing Alto's dedicated, write-capable HTTPS Arbitrum Sepolia RPC URL on port 443. v1.2.8 uses this URL for simulation deployment and utility-wallet refills even when a separate send-transaction URL is configured. Terraform references the parameter without reading its value into state."
 
   validation {
     condition = (
@@ -855,39 +757,6 @@ variable "alto_rpc_url_ssm_parameter_name" {
       && !strcontains(trimspace(var.alto_rpc_url_ssm_parameter_name), "//")
     )
     error_message = "alto_rpc_url_ssm_parameter_name must be an absolute SSM parameter name without whitespace, wildcards, or empty path segments."
-  }
-}
-
-variable "alto_rpc_auth_token_ssm_parameter_name" {
-  type        = string
-  default     = ""
-  description = "Optional existing SecureString for the reviewed Alto RPC authentication preload. Empty retains the original direct-provider configuration."
-
-  validation {
-    condition     = contains(["", "/plether/sepolia/rpc-gateway-token", "/plether/mainnet/rpc-gateway-token"], var.alto_rpc_auth_token_ssm_parameter_name)
-    error_message = "Alto RPC authentication must be disabled or reference /plether/<environment>/rpc-gateway-token."
-  }
-}
-
-variable "alto_rpc_gateway_url" {
-  type        = string
-  default     = ""
-  description = "Optional private RPC gateway URL for authenticated Alto preload. Defaults to https://rpc-internal.<environment>.plether.com/."
-
-  validation {
-    condition     = var.alto_rpc_gateway_url == "" || can(regex("^https://[a-z0-9][a-z0-9.-]+[a-z0-9]/$", var.alto_rpc_gateway_url))
-    error_message = "alto_rpc_gateway_url must be empty or a canonical HTTPS origin ending with /."
-  }
-}
-
-variable "alto_rpc_auth_image" {
-  type        = string
-  default     = ""
-  description = "Reviewed immutable Alto v1.2.7 image containing the scoped RPC authentication preload. Required only when alto_rpc_auth_token_ssm_parameter_name is enabled; publish and qualify the candidate before selecting its digest."
-
-  validation {
-    condition     = var.alto_rpc_auth_image == "" || can(regex("^[0-9]{12}\\.dkr\\.ecr\\.ap-southeast-1\\.amazonaws\\.com/plether-alto-(sepolia|mainnet)@sha256:[0-9a-f]{64}$", var.alto_rpc_auth_image))
-    error_message = "Select an exact immutable digest in the approved Singapore Alto ECR repository."
   }
 }
 
@@ -953,33 +822,16 @@ variable "alto_secrets_kms_key_arn" {
   }
 }
 
-variable "alto_entrypoint_version" {
-  type        = string
-  default     = "0.8"
-  description = "EntryPoint version for the private Alto service. Select 0.9 explicitly for a fresh Kernel AA deployment."
-
-  validation {
-    condition     = contains(["0.8", "0.9"], var.alto_entrypoint_version)
-    error_message = "alto_entrypoint_version must be 0.8 or 0.9."
-  }
-}
-
 variable "alto_entrypoint_address" {
   type        = string
-  default     = "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108"
-  description = "Canonical EntryPoint address for alto_entrypoint_version. EntryPoint v0.9 is 0x433709009B8330FDa32311DF1C2AFA402eD8D009."
-}
-
-variable "alto_entrypoint_simulation_contract_v8" {
-  type        = string
-  default     = ""
-  description = "Pinned Alto EntryPoint v0.8 simulation contract. Required before a v0.8 service is scaled above zero."
+  default     = "0x433709009b8330fda32311df1c2afa402ed8d009"
+  description = "Canonical EntryPoint v0.9 address."
 }
 
 variable "alto_entrypoint_simulation_contract_v9" {
   type        = string
   default     = ""
-  description = "Pinned Alto EntryPoint v0.9 simulation contract. Required before a v0.9 service is scaled above zero."
+  description = "Pinned Alto EntryPoint v0.9 simulation contract. Required before Alto is scaled above zero."
 }
 
 variable "alto_pimlico_simulation_contract" {
@@ -996,7 +848,7 @@ variable "alto_min_executor_balance_wei" {
 
 variable "alto_max_gas_per_user_operation" {
   type        = string
-  default     = "5000000"
+  default     = "17000000"
   description = "Maximum gas admitted by Alto for one UserOperation."
 }
 
@@ -1021,7 +873,7 @@ variable "alto_container_memory" {
 variable "aa_reconciler_desired_count" {
   type        = number
   default     = 0
-  description = "Desired count for the single-active native-AA reconciler. Only 0 (bootstrap/paused) or 1 is permitted."
+  description = "Desired count for the single-active Kernel-AA reconciler. Only 0 (bootstrap/paused) or 1 is permitted."
 
   validation {
     condition     = floor(var.aa_reconciler_desired_count) == var.aa_reconciler_desired_count && contains([0, 1], var.aa_reconciler_desired_count)
@@ -1029,34 +881,10 @@ variable "aa_reconciler_desired_count" {
   }
 }
 
-variable "aa_reconciler_start_block" {
-  type        = string
-  default     = ""
-  description = "Arbitrum Sepolia block that deployed the Plether paymaster. Required before the reconciler is scaled above zero."
-}
-
-variable "aa_reconciler_start_block_hash" {
-  type        = string
-  default     = ""
-  description = "Canonical Arbitrum Sepolia hash of aa_reconciler_start_block. Required before the reconciler is scaled above zero."
-
-  validation {
-    condition = (
-      var.aa_reconciler_start_block_hash == ""
-      || (
-        var.aa_reconciler_start_block_hash == trimspace(var.aa_reconciler_start_block_hash)
-        && can(regex("^0x[0-9a-f]{64}$", var.aa_reconciler_start_block_hash))
-        && var.aa_reconciler_start_block_hash != "0x0000000000000000000000000000000000000000000000000000000000000000"
-      )
-    )
-    error_message = "aa_reconciler_start_block_hash must be empty or a canonical lowercase nonzero 32-byte hash."
-  }
-}
-
 variable "aa_reconciler_poll_seconds" {
   type        = string
   default     = "5"
-  description = "Delay between native-AA reconciler scans."
+  description = "Delay between Kernel-AA reconciler scans."
 }
 
 variable "aa_reconciler_batch_blocks" {
@@ -1078,17 +906,6 @@ variable "aa_reconciler_max_safe_lag_seconds" {
       false
     )
     error_message = "aa_reconciler_max_safe_lag_seconds must be a canonical decimal integer from 60 through 1800 for Arbitrum Sepolia, or through 600 for other targets."
-  }
-}
-
-variable "aa_rpc_mode" {
-  type        = string
-  default     = "dual-independent"
-  description = "RPC verification mode. single-provider-sepolia is an explicit Sepolia-only policy, not independent verification or automatic failover."
-
-  validation {
-    condition     = contains(["dual-independent", "single-provider-sepolia"], var.aa_rpc_mode)
-    error_message = "aa_rpc_mode must be dual-independent or single-provider-sepolia."
   }
 }
 
@@ -1127,132 +944,16 @@ variable "aa_reconciler_secondary_rpc_url_kms_key_arn" {
   }
 }
 
-variable "aa_paymaster_min_deposit_wei" {
-  type        = string
-  default     = "150000000000000000"
-  description = "Minimum EntryPoint deposit required by the AA reconciler before native sponsorship issuance remains unpaused. The default covers the global outstanding-liability cap plus a 0.05 ETH operating buffer."
-}
-
 variable "aa_reconciler_container_cpu" {
   type        = number
   default     = 256
-  description = "CPU units reserved for the native-AA reconciler Fargate task."
+  description = "CPU units reserved for the Kernel-AA reconciler Fargate task."
 }
 
 variable "aa_reconciler_container_memory" {
   type        = number
   default     = 512
-  description = "Memory in MiB reserved for the native-AA reconciler Fargate task, including its FireLens sidecar."
-}
-
-variable "aa_paymaster_address" {
-  type        = string
-  default     = ""
-  description = "Deployed Plether verifying-paymaster address. Required when native sponsorship is enabled."
-}
-
-variable "aa_paymaster_policy_id" {
-  type        = string
-  default     = "0x8dd77324b94da492342191f762a32cdf99e828a7f24d77c8ed5ace90cf4f5ae3"
-  description = "Reviewed bytes32 policy identifier included in every native sponsorship authorization. The rollout guard pins this value."
-}
-
-variable "aa_paymaster_signer_address" {
-  type        = string
-  default     = ""
-  description = "Ethereum address derived from the Terraform-managed secp256k1 KMS public key. Required when native sponsorship is enabled."
-}
-
-variable "aa_paymaster_account_code_hash" {
-  type        = string
-  default     = "0x41ee894da413cc99e8dec0a1784470eceb736845ad1591e06ff0ecdf0aca26c9"
-  description = "Reviewed permissionless.js SimpleAccount proxy runtime-code hash accepted by the native sponsorship policy. The rollout guard pins this value."
-}
-
-variable "aa_paymaster_code_hash" {
-  type        = string
-  default     = ""
-  description = "Deployment-specific runtime-code hash of the reviewed verifying paymaster. Required before native AA backend configuration is enabled."
-
-  validation {
-    condition = (
-      var.aa_paymaster_code_hash == ""
-      || (
-        var.aa_paymaster_code_hash == trimspace(var.aa_paymaster_code_hash)
-        && can(regex("^0x[0-9a-f]{64}$", var.aa_paymaster_code_hash))
-        && var.aa_paymaster_code_hash != "0x0000000000000000000000000000000000000000000000000000000000000000"
-      )
-    )
-    error_message = "aa_paymaster_code_hash must be empty or a canonical lowercase nonzero 32-byte runtime hash."
-  }
-}
-
-variable "aa_paymaster_validity_seconds" {
-  type        = string
-  default     = "300"
-  description = "Requested paymaster-signature lifetime. Must be at most 570 seconds because the backend backdates validAfter by 30 seconds within the paymaster's 600-second onchain window."
-
-  validation {
-    condition = try(
-      can(regex("^[1-9][0-9]*$", var.aa_paymaster_validity_seconds))
-      && tonumber(var.aa_paymaster_validity_seconds) >= 1
-      && tonumber(var.aa_paymaster_validity_seconds) <= 570,
-      false
-    )
-    error_message = "aa_paymaster_validity_seconds must be a canonical decimal integer from 1 through 570."
-  }
-}
-
-variable "aa_paymaster_verification_gas_limit" {
-  type    = string
-  default = "100000"
-}
-
-variable "aa_paymaster_post_op_gas_limit" {
-  type    = string
-  default = "0"
-}
-
-variable "aa_paymaster_max_cost_wei" {
-  type    = string
-  default = "10000000000000000"
-}
-
-variable "aa_paymaster_account_outstanding_wei" {
-  type    = string
-  default = "20000000000000000"
-}
-
-variable "aa_paymaster_client_outstanding_wei" {
-  type        = string
-  default     = "20000000000000000"
-  description = "Maximum total outstanding native sponsorship liability for one pseudonymous client key."
-}
-
-variable "aa_paymaster_global_outstanding_wei" {
-  type    = string
-  default = "100000000000000000"
-}
-
-variable "aa_paymaster_account_hourly_wei" {
-  type    = string
-  default = "30000000000000000"
-}
-
-variable "aa_paymaster_global_hourly_wei" {
-  type    = string
-  default = "100000000000000000"
-}
-
-variable "aa_paymaster_global_daily_wei" {
-  type    = string
-  default = "250000000000000000"
-}
-
-variable "aa_paymaster_final_rate_limit_per_minute" {
-  type        = string
-  default     = "6"
-  description = "Durable per-client rate limit for final paymaster-data issuance, evaluated before reservation and KMS signing."
+  description = "Memory in MiB reserved for the Kernel-AA reconciler Fargate task, including its FireLens sidecar."
 }
 
 variable "alb_allowed_cidrs" {
@@ -2187,63 +1888,6 @@ variable "rds_database_connections_alarm_threshold" {
       && var.rds_database_connections_alarm_threshold > 0
     )
     error_message = "rds_database_connections_alarm_threshold must be a positive whole number."
-  }
-}
-
-variable "perps_close_assistance_enabled" {
-  type        = bool
-  default     = false
-  description = "Issue exact close-bounty shortfalls on Arbitrum Sepolia. Manual kill switch; no automatic expiry. Keep lens bindings when disabling so existing operations recover."
-}
-variable "perps_close_assistance_global_enabled" {
-  type        = bool
-  default     = false
-  description = "Allow sponsored close assistance beyond the existing operator canary cohort."
-}
-variable "perps_close_assistance_lens" {
-  type        = string
-  default     = ""
-  description = "Verified CfdClosePreview deployment supporting the exact five-call sponsored close batch."
-}
-variable "perps_close_assistance_lens_code_hash" {
-  type        = string
-  default     = ""
-  description = "Keccak256 of the reviewed deployed close-assistance lens runtime."
-}
-
-variable "aa_preparation_recovery_origin" {
-  type        = string
-  default     = ""
-  description = "Exact HTTPS frontend origin for wallet recovery; empty disables recovery until migration and fenced backend rollout."
-  validation {
-    condition     = var.aa_preparation_recovery_origin == "" || can(regex("^https://[a-zA-Z0-9.-]+(:[0-9]+)?$", var.aa_preparation_recovery_origin))
-    error_message = "Recovery origin must be an exact HTTPS origin without a path."
-  }
-}
-
-variable "aa_preparation_recovery_extra_origins" {
-  type        = list(string)
-  default     = []
-  description = "Additional exact recovery origins. HTTP loopback origins are restricted to Arbitrum Sepolia; the canonical hosted origin remains HTTPS."
-  validation {
-    condition = (
-      length(var.aa_preparation_recovery_extra_origins) <= 8
-      && length(distinct(var.aa_preparation_recovery_extra_origins)) == length(var.aa_preparation_recovery_extra_origins)
-      && alltrue([for origin in var.aa_preparation_recovery_extra_origins :
-        can(regex("^(https://[a-z0-9.-]+|http://(127\\.0\\.0\\.1|localhost|\\[::1\\]))(:[0-9]+)?$", origin))
-      ])
-    )
-    error_message = "Recovery requires a canonical HTTPS origin and at most eight distinct exact extra origins. HTTP loopback is supported only on Arbitrum Sepolia."
-  }
-}
-
-variable "aa_preparation_retirement_enabled" {
-  type        = bool
-  default     = false
-  description = "Enable only after every API instance enforces the preparation registry fence. Retain fences or disable issuance on rollback."
-  validation {
-    condition     = !var.aa_preparation_retirement_enabled || var.aa_preparation_recovery_origin != ""
-    error_message = "Preparation retirement requires a configured recovery origin."
   }
 }
 

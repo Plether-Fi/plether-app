@@ -1,6 +1,6 @@
 module Plether.BackendUnitRepairSpec (backendUnitRepairSpec) where
 
-import Control.Exception (SomeException, bracket, displayException, finally, try)
+import Control.Exception (SomeException, bracket, finally, try)
 import Control.Monad (forM_, void)
 import Data.Aeson (Value, object, (.=))
 import qualified Data.ByteString.Char8 as BS8
@@ -13,7 +13,7 @@ import GHC.Clock (getMonotonicTimeNSec)
 import Database.PostgreSQL.Simple
   ( Connection, Only (..), close, connectPostgreSQL, execute, execute_, query, query_ )
 import Database.PostgreSQL.Simple.Types (Query (..))
-import Plether.Database.AaSponsorship (ensureAaSponsorshipSchema)
+import Plether.Database.AaRateLimit (ensureAaRateLimitSchema)
 import Plether.Database.Schema
   ( PerpsOrderRow (..), TestnetFaucetClaimRow (..)
   , ensurePerpsHistorySchema, getPerpsOrdersByAccount
@@ -33,59 +33,16 @@ import Test.Hspec
 -- No public/shared tables are truncated or changed.
 backendUnitRepairSpec :: Text -> Spec
 backendUnitRepairSpec databaseUrl = describe "backend unit audit PostgreSQL behavior" $ do
-  describe "native AA startup schema verification" $ do
+  describe "Kernel AA rate-limit startup schema verification" $ do
     it "accepts the actual runtime bootstrap and an idempotent second startup" $
       withSchema databaseUrl $ \conn -> do
-        ensureAaSponsorshipSchema conn
-        ensureAaSponsorshipSchema conn
-        rows <- query_ conn "SELECT issuance_paused FROM aa_sponsorship_control" :: IO [Only Bool]
-        rows `shouldBe` [Only True]
+        ensureAaRateLimitSchema conn
+        ensureAaRateLimitSchema conn
 
-    it "accepts the static bootstrap before running the actual startup verifier" $
+    it "accepts the static bootstrap before running the rate-limit bootstrap" $
       withSchema databaseUrl $ \conn -> do
         installStaticSchema conn
-        ensureAaSponsorshipSchema conn
-
-    it "bootstraps the complete preparation migrations and retains diagnostic metadata on retry" $
-      withSchema databaseUrl $ \conn -> do
-        installStaticSchema conn
-        actual <- preparationSchemaFingerprint conn
-        expected <- withSchema databaseUrl $ \migrated -> do
-          ensureAaSponsorshipSchema migrated
-          installPreparationMigrations migrated
-          preparationSchemaFingerprint migrated
-        actual `shouldBe` expected
-        void $ execute conn
-          "INSERT INTO aa_preparations(client_key,sender,preparation_id,intent_hash,diagnostic_attempt_id,diagnostic_chain_id,diagnostic_deployment,recovery_paymaster) VALUES('bootstrap',?,?,?,'00000000-0000-0000-0000-000000000001',421614,'bootstrap-release',?)"
-          (account,hash "b",hash "c",address "6")
-        installStaticSchema conn
-        ensureAaSponsorshipSchema conn
-        (query_ conn "SELECT diagnostic_attempt_id::TEXT,diagnostic_chain_id,diagnostic_deployment,recovery_paymaster FROM aa_preparations WHERE client_key='bootstrap'" :: IO [(Text,Integer,Text,Text)])
-          `shouldReturn` [("00000000-0000-0000-0000-000000000001",421614,"bootstrap-release",address "6")]
-
-    it "accepts valid startup when an unrelated schema has a same-named index" $
-      withSchema databaseUrl $ \conn -> do
-        ensureAaSponsorshipSchema conn
-        withSchema databaseUrl $ \other -> do
-          void $ execute_ other "CREATE TABLE unrelated (request_key VARCHAR(66),state VARCHAR(16))"
-          void $ execute_ other "CREATE UNIQUE INDEX idx_aa_sponsorship_active_request_key ON unrelated(request_key) WHERE state IN ('reserved','signed','submitted')"
-          ensureAaSponsorshipSchema conn
-
-    it "binds expected fingerprints to its own temporary table during concurrent connections" $
-      withSchema databaseUrl $ \conn -> do
-        ensureAaSponsorshipSchema conn
-        withSchema databaseUrl $ \other -> do
-          ensureAaSponsorshipSchema other
-          void $ execute_ other "CREATE TEMP TABLE aa_expected_check_fingerprint (LIKE aa_sponsorship_authorizations INCLUDING CONSTRAINTS)"
-          void $ execute_ other "CREATE UNIQUE INDEX aa_expected_active_request_key ON aa_expected_check_fingerprint(request_key) WHERE state IN ('reserved','signed','submitted')"
-          ensureAaSponsorshipSchema conn
-
-    forM_ aaDrifts $ \(name, mutation, message) ->
-      it ("fails actual startup after isolated " <> name <> " drift") $
-        withSchema databaseUrl $ \conn -> do
-          ensureAaSponsorshipSchema conn
-          void $ execute_ conn mutation
-          expectFailureContaining message $ ensureAaSponsorshipSchema conn
+        ensureAaRateLimitSchema conn
 
   describe "standalone bootstrap history initialization" $ do
     it "installs working history invalidation on actual startup despite a foreign epoch marker" $
@@ -379,38 +336,6 @@ installStaticSchema conn = do
   let sql = BS8.unlines $ filter (not . BS8.isPrefixOf "\\") $ BS8.lines schema
   void $ execute_ conn $ Query sql
 
-installPreparationMigrations :: Connection -> IO ()
-installPreparationMigrations conn =
-  forM_
-    [ "aa-preparation-v1.sql", "aa-preparation-recovery-v1.sql"
-    , "aa-observability-v1.sql", "aa-observability-v2.sql"
-    , "aa-attempt-events-v1.sql", "aa-attempt-failure-v1.sql"
-    ] $ \name -> do
-      sql <- BS8.readFile $ "config/migrations/" <> name
-      void $ execute_ conn $ Query sql
-
--- Compare PostgreSQL's parsed objects after each real installation path, so
--- missing columns, defaults, constraints and index definitions cannot be hidden
--- by the bootstrap merely containing migration text.
-preparationSchemaFingerprint :: Connection -> IO [(Text,Text,Text)]
-preparationSchemaFingerprint conn = query_ conn
-  "WITH tables AS (SELECT c.oid,c.relname FROM pg_class c \
-  \JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=current_schema() \
-  \AND c.relname IN ('aa_preparations','aa_preparation_registry','aa_preparation_authorizations',\
-  \'aa_preparation_recovery_challenges','aa_preparation_recovery_sessions',\
-  \'aa_worker_readiness','aa_attempt_diagnostics','aa_attempt_events')) \
-  \SELECT 'column'::TEXT,t.relname||'.'||a.attname,\
-  \format_type(a.atttypid,a.atttypmod)||':'||a.attnotnull::TEXT||':'||COALESCE(pg_get_expr(d.adbin,d.adrelid),'') \
-  \FROM tables t JOIN pg_attribute a ON a.attrelid=t.oid \
-  \LEFT JOIN pg_attrdef d ON d.adrelid=t.oid AND d.adnum=a.attnum \
-  \WHERE a.attnum>0 AND NOT a.attisdropped \
-  \UNION ALL SELECT 'constraint',t.relname||'.'||c.conname,pg_get_constraintdef(c.oid,true) \
-  \FROM tables t JOIN pg_constraint c ON c.conrelid=t.oid \
-  \UNION ALL SELECT 'index',t.relname||'.'||c.relname,\
-  \replace(pg_get_indexdef(i.indexrelid),quote_ident(current_schema())||'.','') \
-  \FROM tables t JOIN pg_index i ON i.indrelid=t.oid JOIN pg_class c ON c.oid=i.indexrelid \
-  \ORDER BY 1,2,3"
-
 historyEpochTriggers :: Connection -> IO [(Text,Text)]
 historyEpochTriggers conn = query_ conn
   "SELECT c.relname::TEXT,t.tgname::TEXT FROM pg_trigger t \
@@ -418,25 +343,6 @@ historyEpochTriggers conn = query_ conn
   \WHERE n.nspname=current_schema() \
   \AND t.tgname IN ('insights_integrity_history_epoch','insights_integrity_cursor_epoch') \
   \ORDER BY 1,2"
-
-expectFailureContaining :: String -> IO () -> Expectation
-expectFailureContaining message action = do
-  outcome <- try action :: IO (Either SomeException ())
-  case outcome of
-    Left err -> displayException err `shouldContain` message
-    Right () -> expectationFailure $ "Startup accepted drift; expected " <> message
-
-aaDrifts :: [(String, Query, String)]
-aaDrifts =
-  [ ("row security", "ALTER TABLE aa_reconciler_cursor ENABLE ROW LEVEL SECURITY", "table durability/row-security fingerprint mismatch")
-  , ("column type", "ALTER TABLE aa_sponsorship_authorizations ALTER COLUMN sender TYPE VARCHAR(41)", "schema column fingerprint mismatch")
-  , ("foreign key action", "ALTER TABLE aa_sponsorship_ledger DROP CONSTRAINT aa_sponsorship_ledger_digest_fkey; ALTER TABLE aa_sponsorship_ledger ADD CONSTRAINT aa_sponsorship_ledger_digest_fkey FOREIGN KEY (digest) REFERENCES aa_sponsorship_authorizations(digest) ON DELETE CASCADE", "schema key/foreign-key fingerprint mismatch")
-  , ("same-name check", "ALTER TABLE aa_sponsorship_ledger DROP CONSTRAINT aa_ledger_invariants_ck; ALTER TABLE aa_sponsorship_ledger ADD CONSTRAINT aa_ledger_invariants_ck CHECK (entry_type IN ('reserve','release','actual_charge') AND amount_wei >= -1)", "schema check-constraint fingerprint mismatch")
-  , ("same-name index", "DROP INDEX idx_aa_sponsorship_sender_state; CREATE INDEX idx_aa_sponsorship_sender_state ON aa_sponsorship_authorizations(owner,state)", "schema index fingerprint mismatch")
-  , ("active request predicate", "DROP INDEX idx_aa_sponsorship_active_request_key; CREATE UNIQUE INDEX idx_aa_sponsorship_active_request_key ON aa_sponsorship_authorizations(request_key) WHERE state IN ('reserved','signed','submitted','settled')", "active request-key index predicate mismatch")
-  , ("default", "ALTER TABLE aa_sponsorship_authorizations ALTER COLUMN created_at DROP DEFAULT", "schema default fingerprint mismatch")
-  , ("null-distinct uniqueness", "ALTER TABLE aa_sponsorship_ledger DROP CONSTRAINT aa_sponsorship_ledger_digest_entry_type_key; ALTER TABLE aa_sponsorship_ledger ADD CONSTRAINT aa_sponsorship_ledger_digest_entry_type_key UNIQUE NULLS NOT DISTINCT(digest,entry_type)", "schema key/foreign-key fingerprint mismatch")
-  ]
 
 vaultRow :: Integer -> VaultPerformanceSnapshotRow
 vaultRow index = VaultPerformanceSnapshotRow

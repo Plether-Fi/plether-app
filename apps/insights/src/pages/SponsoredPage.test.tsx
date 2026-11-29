@@ -21,13 +21,13 @@ vi.mock('../api', async (importOriginal) => ({
 }))
 
 const sampleStatus: SponsoredStatusResponse = {
-  network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+  network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
   observedAt: '2026-11-26T18:30:00Z',
   configured: true,
-  stack: 'native',
-  entryPointVersion: '0.8',
-  entryPointAddress: '0x4337084d9e255ff0702461cf8895ce9e3b5ff108',
-  paymasterAddress: '0x1111111111111111111111111111111111111111',
+  stack: 'kernel',
+  entryPointVersion: '0.9',
+  entryPointAddress: '0x433709009b8330fda32311df1c2afa402ed8d009',
+  paymasterAddress: '0x9ff288e30489c4e29b13d6ba960612b5d6db8d50',
   gate: {
     status: 'issuing',
     sponsorshipEnabled: true,
@@ -90,10 +90,10 @@ const sampleStatus: SponsoredStatusResponse = {
 }
 
 const sampleOps: SponsoredOperationsResponse = {
-  network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+  network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
   observedAt: '2026-11-26T18:30:00Z',
   configured: true,
-  stack: 'native',
+  stack: 'kernel',
   operations: [
     {
       userOpHash: `0x${'a'.repeat(64)}`,
@@ -162,14 +162,13 @@ function show(initialEntry = '/sponsored') {
 }
 
 describe('SponsoredPage (Stage 5 Sponsored Transactions & Paymaster Health)', () => {
-  it('renders live gate status, EntryPoint deposit runway, budget gauges, reconciler, close assistance, ops tape, and audit trail', () => {
+  it('renders live gate status, EntryPoint deposit runway, budget gauges, reconciler, ops tape, and audit trail', () => {
     show()
 
     expect(screen.getAllByText('0.2500 ETH').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('Alto OK')).toBeInTheDocument()
     expect(screen.getByText(/^Reconciler \d+s lag$/)).toBeInTheDocument()
-    expect(screen.getByText('EntryPoint v0.8 Ready')).toBeInTheDocument()
-    expect(screen.getByText('3.80 USDG')).toBeInTheDocument()
+    expect(screen.getByText('EntryPoint v0.9 Ready')).toBeInTheDocument()
     expect(screen.getByText('Sponsorship issuance resumed')).toBeInTheDocument()
 
     const opsTable = screen.getByRole('table', { name: /Finalized sponsored UserOperations/i })

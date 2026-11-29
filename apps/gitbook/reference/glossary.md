@@ -79,8 +79,8 @@ A–Z reference for terms used across Plether Perps DEX and LP Vaults.
 
 ### P
 
-* **Paymaster:** Smart contract (`PletherVerifyingPaymaster`) that pays Arbitrum Sepolia network gas for allowlisted Trading Account UserOperations.
-* **Plether Trading Account:** Deterministic smart-account address (`SimpleAccount` v0.8 on testnet) derived from your owner wallet that owns your Perps positions, orders, Margin Account, TP/SL records, and trader claims.
+* **Paymaster:** Smart contract (`PletherKernelVerifyingPaymaster`) that pays Arbitrum Sepolia network gas for allowlisted Trading Account UserOperations on EntryPoint v0.9.
+* **Plether Trading Account:** Deterministic smart-account address (`Kernel v4` / ERC-7579 on EntryPoint v0.9) derived from your owner wallet that owns your Perps positions, orders, Margin Account, TP/SL records, and trader claims.
 * **PnL (Profit and loss):** Directional financial gain or loss from index price movement, before fees, VPI, carry, and spreads.
 * **Position equity:** `position margin after accrued carry + same-account trader claim + exact unrealized price PnL`. Used to determine price-liquidation eligibility. Excludes free USDG, pending-order funds, and dedicated reserves.
 * **Position margin (PnL pledge):** USDG explicitly assigned to back an open position's price losses and increase liquidation headroom.

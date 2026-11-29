@@ -18,7 +18,7 @@ import qualified Data.ByteString.Base16 as B16
 import Database.PostgreSQL.Simple (Connection, Only (..), query, query_)
 import Plether.AA.Kernel (KernelProfile (..))
 import Plether.AA.KernelGateway (KernelGatewayConfig (..), KernelTradingAccountProof (..), resolveOwnedKernelTradingAccount)
-import Plether.AA.Pimlico (OwnedTradingAccountFailure (..), resolveOwnedTradingAccountAtBlock)
+import Plether.AA.Policy (OwnedTradingAccountFailure (..))
 import Plether.Config (Config (..))
 import Plether.Database (DbPool)
 import Plether.Database.Schema (TestnetFaucetClaimRow (..))
@@ -42,53 +42,39 @@ validFundingId identifier =
 claimMarginFunding :: DbPool -> EthClient -> Config -> Maybe KernelGatewayConfig -> Text -> Text -> IO (Either ApiError (ApiResponse Value))
 claimMarginFunding pool client cfg kernel owner beneficiary
   | not (configurationMatches cfg) = pure $ Left $ E.forbidden "Direct margin funding is unavailable for this deployment."
-  | otherwise = do
-      canonical <- case kernel of
-        Just gateway -> fmap ktapAddress <$> resolveOwnedKernelTradingAccount gateway cfg client owner
-        Nothing -> do
-          block <- ethBlockNumber client
-          either (const $ pure $ Left OwnedTradingAccountProofUnavailable)
-            (resolveOwnedTradingAccountAtBlock client owner) block
-      case canonical of
-        Right address | T.toLower address == T.toLower beneficiary -> do
-          signer <- maybe (pure $ Left "Faucet signer is unavailable.") deriveAddress $ cfgFaucetPrivateKey cfg
-          case signer of
-            Left _ -> pure $ Left $ E.networkError "The test funding service is unavailable."
-            Right payer -> do
-              result <- Legacy.withFaucetSignerLock pool $ \conn -> do
-                -- Activation controls new reservations. Already reserved work
-                -- and legacy allocations remain readable during rollback.
-                existing <- query conn "SELECT status FROM testnet_faucet_claims WHERE address=? AND token_address=?"
-                  (T.toLower beneficiary,T.toLower $ cfgPerpsSettlementToken cfg) :: IO [Only Text]
-                if null existing && not (cfgTestnetMarginFundingEnabled cfg)
-                  then pure $ Left $ E.networkError "Direct margin funding is temporarily unavailable."
-                  else reserve conn payer
-              pure $ either Left id result
-        Left OwnerWalletIsContract | isJust kernel -> pure $ Left $ E.forbidden "Connect the owner wallet for the Trading Account."
-        Left _ -> pure $ Left $ E.networkError "Trading Account verification is temporarily unavailable."
-        Right _ -> pure $ Left $ E.forbidden "The beneficiary does not match the canonical Trading Account."
+  | otherwise = case kernel of
+      Nothing -> pure $ Left $ E.forbidden "Direct margin funding requires Kernel AA."
+      Just gateway -> do
+        canonical <- fmap ktapAddress <$> resolveOwnedKernelTradingAccount gateway cfg client owner
+        case canonical of
+          Right address | T.toLower address == T.toLower beneficiary -> do
+            signer <- maybe (pure $ Left "Faucet signer is unavailable.") deriveAddress $ cfgFaucetPrivateKey cfg
+            case signer of
+              Left _ -> pure $ Left $ E.networkError "The test funding service is unavailable."
+              Right payer -> do
+                result <- Legacy.withFaucetSignerLock pool $ \conn -> do
+                  -- Activation controls new reservations. Already reserved work
+                  -- remains readable.
+                  existing <- query conn "SELECT status FROM testnet_faucet_claims WHERE address=? AND token_address=?"
+                    (T.toLower beneficiary,T.toLower $ cfgPerpsSettlementToken cfg) :: IO [Only Text]
+                  if null existing && not (cfgTestnetMarginFundingEnabled cfg)
+                    then pure $ Left $ E.networkError "Direct margin funding is temporarily unavailable."
+                    else reserve conn (kpDeployment $ kgcProfile gateway) payer
+                pure $ either Left id result
+          Left OwnerWalletIsContract -> pure $ Left $ E.forbidden "Connect the owner wallet for the Trading Account."
+          Left _ -> pure $ Left $ E.networkError "Trading Account verification is temporarily unavailable."
+          Right _ -> pure $ Left $ E.forbidden "The beneficiary does not match the canonical Trading Account."
  where
-  reserve conn payer = do
+  reserve conn program payer = do
     let request = FundingClaim "" (T.toLower owner) (T.toLower beneficiary)
           (T.toLower $ cfgPerpsSettlementToken cfg) (cfgPerpsChainId cfg)
           (T.toLower $ cfgPerpsMarginClearinghouse cfg) (T.toLower payer) Manifest.releaseVersion
           Legacy.testnetFaucetAmount "mint" "pending" Nothing Nothing Nothing
-    case kernelProgram kernel of
-      Just program -> do
-        result <- reserveKernelMarginFunding conn program request
-        pure $ case result of
-          Left KernelFundingAllocationExists -> Left $ E.forbidden "Welcome funding has already been allocated for this program."
-          Left KernelFundingBindingChanged -> Left $ E.forbidden "The saved welcome funding allocation uses a different Trading Account or deployment binding."
-          Right claim -> Right $ fundingResponse claim
-      Nothing -> do
-        claim <- reserveMarginFunding conn request
-        pure $ Right $ case claim of
-          Just value -> fundingResponse value
-          Nothing -> mkResponse 0 (cfgPerpsChainId cfg) $ object
-            [ "version" .= (1 :: Int), "destination" .= ("wallet" :: Text)
-            , "status" .= ("legacy_wallet" :: Text), "address" .= T.toLower beneficiary
-            , "token" .= cfgPerpsSettlementToken cfg
-            ]
+    result <- reserveKernelMarginFunding conn program request
+    pure $ case result of
+      Left KernelFundingAllocationExists -> Left $ E.forbidden "Welcome funding has already been allocated for this program."
+      Left KernelFundingBindingChanged -> Left $ E.forbidden "The saved welcome funding allocation uses a different Trading Account or deployment binding."
+      Right claim -> Right $ fundingResponse claim
 
 marginFundingStatus :: DbPool -> Config -> Maybe KernelGatewayConfig -> Text -> IO (Either ApiError (ApiResponse Value))
 marginFundingStatus pool cfg kernel identifier

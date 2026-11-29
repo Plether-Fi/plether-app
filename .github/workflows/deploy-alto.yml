@@ -12,12 +12,12 @@ on:
           - sepolia
           - mainnet
       entrypoint_version:
-        description: Reviewed legacy EntryPoint profile from the Terraform task definition
+        description: Reviewed Kernel v4 EntryPoint profile from the Terraform task definition
         required: true
-        default: '0.8'
+        default: '0.9'
         type: choice
         options:
-          - '0.8'
+          - '0.9'
       action:
         description: Deploy Alto, bootstrap its simulation contracts while dark, or roll back to a reviewed revision
         required: true
@@ -58,7 +58,7 @@ env:
   DOCKER_CLI_EXPERIMENTAL: enabled
   TARGET_ENV: ${{ inputs.environment }}
   ALTO_ACTION: ${{ inputs.action }}
-  ALTO_ENTRYPOINT_VERSION: ${{ inputs.entrypoint_version || '0.8' }}
+  ALTO_ENTRYPOINT_VERSION: ${{ inputs.entrypoint_version || '0.9' }}
   ECS_CLUSTER: plether-${{ inputs.environment }}
   ECS_SERVICE: plether-alto
   TASK_FAMILY: plether-${{ inputs.environment }}-alto
@@ -69,10 +69,10 @@ env:
   ALTO_TMP_INIT_CONTAINER: alto-tmp-init
   LOG_ROUTER_CONTAINER: otel-log-router
   ALTO_UPSTREAM_REPOSITORY: ghcr.io/pimlicolabs/alto
-  ALTO_UPSTREAM_IMAGE: ghcr.io/pimlicolabs/alto:v1.2.7@sha256:28cee87ea6b58ba10a37273e58602b50321516c36a81d0c35d50526d1f06995d
-  ALTO_UPSTREAM_DIGEST: sha256:28cee87ea6b58ba10a37273e58602b50321516c36a81d0c35d50526d1f06995d
-  ALTO_MIRROR_TAG: v1.2.7-arm64-28cee87ea6b5
-  ALTO_ENTRYPOINT_V8: '0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108'
+  ALTO_UPSTREAM_IMAGE: ghcr.io/pimlicolabs/alto:v1.2.8@sha256:b37c5697bc5331391cb8bc5ac6e828d15019fc786c58a33a8650ff3c434ac2aa
+  ALTO_UPSTREAM_DIGEST: sha256:b37c5697bc5331391cb8bc5ac6e828d15019fc786c58a33a8650ff3c434ac2aa
+  ALTO_MIRROR_TAG: v1.2.8-arm64-b37c5697bc53
+  ALTO_ENTRYPOINT_V9: '0x433709009b8330fda32311df1c2afa402ed8d009'
   ALTO_DETERMINISTIC_DEPLOYER: '0x4e59b44847b379578588920cA78FbF26c0B4956C'
   ALTO_RPC_METHODS: eth_supportedEntryPoints,eth_estimateUserOperationGas,eth_sendUserOperation,eth_getUserOperationByHash,eth_getUserOperationReceipt,pimlico_getUserOperationGasPrice,pimlico_getUserOperationStatus
   ALTO_HEALTH_COMMAND: >-
@@ -96,8 +96,8 @@ jobs:
           set -euo pipefail
           umask 077
 
-          if [ "$ALTO_ENTRYPOINT_VERSION" != "0.8" ]; then
-            echo "::error title=Unsupported EntryPoint profile::This workflow only administers legacy EntryPoint v0.8. Use the isolated Kernel canary with its reviewed patched Alto image for v0.9."
+          if [ "$ALTO_ENTRYPOINT_VERSION" != "0.9" ]; then
+            echo "::error title=Unsupported EntryPoint profile::This workflow only administers Kernel v4 EntryPoint v0.9."
             exit 1
           fi
 
@@ -175,7 +175,7 @@ jobs:
     env:
       EXPECTED_AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
     outputs:
-      entrypoint_simulation_contract_v8: ${{ steps.bootstrap_simulations.outputs.entrypoint_simulation_contract_v8 }}
+      entrypoint_simulation_contract_v9: ${{ steps.bootstrap_simulations.outputs.entrypoint_simulation_contract_v9 }}
       pimlico_simulation_contract: ${{ steps.bootstrap_simulations.outputs.pimlico_simulation_contract }}
 
     steps:
@@ -251,10 +251,10 @@ jobs:
             exit 1
           fi
           case "$ALTO_ENTRYPOINT_VERSION" in
-            0.8)
-              expected_entrypoint=$ALTO_ENTRYPOINT_V8
-              simulation_name=ALTO_ENTRYPOINT_SIMULATION_CONTRACT_V8
-              smoke_path=/api/aa/rpc
+            0.9)
+              expected_entrypoint=$ALTO_ENTRYPOINT_V9
+              simulation_name=ALTO_ENTRYPOINT_SIMULATION_CONTRACT_V9
+              smoke_path=/api/aa/kernel/rpc
               ;;
             *)
               echo "::error::Unsupported Alto EntryPoint version."
@@ -430,9 +430,7 @@ jobs:
               def secret_names($definition):
                 ($definition.secrets // []) | map(.name);
               def reviewed_environment_names:
-                (if environment(container($alto)[0]).ALTO_SAFE_MODE == "false"
-                 then ["PLETHER_ALTO_NETWORK_CHAIN_ID", "PLETHER_ALTO_VALIDATION_POLICY"]
-                 else [] end) + [
+                [
                   "ALTO_ENTRYPOINTS",
                   "ALTO_DETERMINISTIC_DEPLOYER_ADDRESS",
                   $simulation_name,
@@ -973,7 +971,7 @@ jobs:
 
           digest_length=${#ALTO_UPSTREAM_DIGEST}
           if [ "$digest_length" -ne 71 ] \
-              || [ "$ALTO_UPSTREAM_IMAGE" != "$ALTO_UPSTREAM_REPOSITORY:v1.2.7@$ALTO_UPSTREAM_DIGEST" ]; then
+              || [ "$ALTO_UPSTREAM_IMAGE" != "$ALTO_UPSTREAM_REPOSITORY:v1.2.8@$ALTO_UPSTREAM_DIGEST" ]; then
             echo "::error::The approved Alto SHA-256 image digest is malformed."
             exit 1
           fi
@@ -1275,19 +1273,24 @@ jobs:
 
                 const contracts = [
                   {
-                    label: "EntryPoint",
-                    address: "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108",
-                    expectedHash: "0xe3f30f78ae55058acdefea00952c8e44f2263215cf720fe1b27b6f148add0278",
+                    label: "EntryPoint v0.9",
+                    address: "0x433709009B8330FDa32311DF1C2AFA402eD8D009",
+                    expectedHash: "0x66104e61203e3b9cf29303ececd9367b6329f6caa2bb063361ea75b7b92a7678",
                   },
                   {
-                    label: "account factory",
-                    address: "0x13E9ed32155810FDbd067D4522C492D6f68E5944",
-                    expectedHash: "0xa2e635152a61e180383c7afc045620b7461ef6f43ba27d592262513106b991b7",
+                    label: "KernelFactory",
+                    address: "0xa299a4efee7bbfb2ea5668b30218c45fff78356c",
+                    expectedHash: "0x0813fbfc2432a3ea3f7c06a1ac6a7a118faba748ab602aa711f567f212958426",
                   },
                   {
-                    label: "account implementation",
-                    address: "0x28426d752372d68d34340bd94390950dce3c9ec3",
-                    expectedHash: "0x689a90eff03926a12aedad2fc6d4fdbcbdd9ffac86e7d0d70ce6355961305c74",
+                    label: "KernelUUPS",
+                    address: "0xc842fe2ac44046ae3cef033a16c67a9bc287cbd2",
+                    expectedHash: "0x0cf809e8e95a40ca07da3762911609871facd76a6d717e5a95b813ba03e6e5c0",
+                  },
+                  {
+                    label: "ECDSA validator",
+                    address: "0x439CDE78158d8D5249395E40467B44182D57e4ec",
+                    expectedHash: "0x9ceb47b953e8d105f632c46394c66b9a4498cbea889fd45feab855feed4608fe",
                   },
                 ];
 
@@ -2248,7 +2251,7 @@ jobs:
             --output text \
             --no-cli-pager)
           if [ "$candidate_alto_image" != "$ECR_REGISTRY/$ECR_REPOSITORY@$approved_alto_digest" ]; then
-            echo "::error title=Unsafe Alto rollback refused::The candidate Alto image is not the approved immutable v1.2.7 mirror."
+            echo "::error title=Unsafe Alto rollback refused::The candidate Alto image is not the approved immutable v1.2.8 mirror."
             exit 1
           fi
           if [ "$candidate_tmp_init_image" != "$candidate_alto_image" ]; then

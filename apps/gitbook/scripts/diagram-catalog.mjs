@@ -141,7 +141,7 @@ export const diagrams = [
         step('02 · New revenue', 'Restores impaired Senior to its high-water mark before residual flows to Junior.', 'success'),
         step('03 · Target coupon', 'Junior transfers target return to Senior, capped by available Junior principal.', 'accent')),
       note('A target coupon is not guaranteed yield. Both tranches can lose value.')], ['waterfall']),
-  sponsor('quickstart-sponsored-operation-lifecycle', 'trader-quickstart.md', 'From preparation to confirmation', 'First-time Trading Account deployment waits for an Arbitrum Sepolia safe block (up to 30 min). Subsequent sponsored operations confirm normally.'),
+  sponsor('quickstart-sponsored-operation-lifecycle', 'trader-quickstart.md', 'From preparation to confirmation', 'First-time operations deploy your Kernel v4 Trading Account automatically. You can switch between Sponsored gas and Pay with ETH at any time.'),
   spec('trader-claim-lifecycle', trade('check-and-settle-a-trader-claim'), 'From unpaid payout to funded claim', 'TRADER CLAIMS',
     'An unfunded residual price payout becomes a claim. Claim settlement is all-or-nothing once aggregate cash coverage returns, and the credit bucket depends on whether a position remains open.', [
       flow(step('A price payout cannot be funded', 'Record the full residual payout as a trader claim.', 'warning'), step('Aggregate coverage returns', 'Contract verifies pool cash covers all outstanding claims.'), step('Authorize Settle Claim', 'The owning Trading Account submits the sponsored action.', 'accent')),
@@ -155,9 +155,9 @@ export const diagrams = [
       { type: 'group', title: 'Protocol state owned by that account', items: ['Positions and TP/SL', 'Orders and execution bounds', 'Margin balances and reserves', 'Trader claims'] },
       note('The owner wallet and Trading Account are different addresses. Verify the correct address before sending funds.')], ['aa', 'accounts']),
   spec('authorization-and-gas-sponsorship', trade('gas-sponsored-trading-and-your-plether-trading-account'), 'Sponsorship before the signature', 'AUTHORIZATION',
-    'Prepare the action, request native paymaster data and gas estimates before the owner signs. Then submit the signed operation and verify the result.', [
-      flow(step('Review the action', 'Check the account, amounts and execution bounds.'), step('Prepare sponsorship', 'Request native paymaster data and gas estimate before signing.'), step('Sign in your wallet', 'Authorize the exact prepared Trading Account operation.', 'accent'), step('Submit and verify', 'The paymaster covers eligible network gas. Verify onchain receipt.', 'success')),
-      note('First-time Trading Account deployment waits for an Arbitrum Sepolia safe block (up to 30 min). Closes have zero keeper execution reward.')], ['aa', 'currentCloseReward']),
+    'Prepare the Kernel v4 action, request paymaster data (or an ETH gas quote) before the owner signs. Then submit the signed operation and verify the result.', [
+      flow(step('Review the action', 'Check the account, amounts and execution bounds.'), step('Prepare sponsorship', 'Request Kernel paymaster data (or an EntryPoint v0.9 ETH quote) before signing.'), step('Sign in your wallet', 'Authorize the exact prepared Kernel v4 Trading Account operation.', 'accent'), step('Submit and verify', 'The paymaster (or ETH mode) covers network gas. Verify onchain receipt.', 'success')),
+      note('You can switch between Sponsored by Plether and Pay with ETH while keeping the same Trading Account. Closes have zero keeper execution reward.')], ['aa', 'currentCloseReward']),
   spec('sponsored-withdrawal-flow', trade('gas-sponsored-trading-and-your-plether-trading-account'), 'Withdraw to your owner wallet', 'MARGIN WITHDRAWAL',
     'Review the free amount and verified owner recipient, prepare sponsorship, sign and confirm. Withdrawal remains subject to onchain account-health and balance checks.', [
       flow(step('Choose an eligible amount', 'Use Withdrawable, not total collateral or unrealized profit.'), step('Verify the recipient', 'Check the Trading Account and displayed owner wallet.'), step('Prepare and sign', 'Authorize the sponsored withdrawal.', 'accent'), step('Confirm receipt', 'After successful execution, check owner-wallet USDG.', 'success')),
@@ -173,7 +173,7 @@ export const diagrams = [
     'A successful sponsored commitment creates a pending order. Only a successful order execution applies the requested position change.', [
       flow(step('Commitment confirmed', 'The sponsored operation succeeded onchain.', 'accent'), step('Order pending', 'Wait for queue, oracle and policy eligibility.', 'warning')),
       lanes(lane('Execution succeeds', 'success', step('Position changes', 'Verify the executed order and resulting position.')), lane('Execution does not succeed', 'warning', step('Check the outcome', 'It may remain pending or end in terminal failure.')))], ['orders', 'aa']),
-  sponsor('troubleshooting-sponsored-submission', trade('trader-troubleshooting'), 'Check the submission stage', 'If a session drops mid-flight, open Trading Account activity and run Wallet-Verified Recovery before retrying.'),
+  sponsor('troubleshooting-sponsored-submission', trade('trader-troubleshooting'), 'Check the submission stage', 'If a session drops mid-flight, open Trading Account activity and click Check status (or Resend / Cancel with ETH / Discard) before retrying.'),
   spec('sponsorship-vs-order-failure-lifecycles', trade('why-is-my-order-pending-or-failed'), 'Two lifecycles, different failures', 'ORDER TROUBLESHOOTING',
     'Sponsored transaction success and order execution are different lifecycles. Transient oracle, gas, engine or receipt failures can remain pending; only terminal reasons fail the order.', [
       section('01 · Sponsored transaction'), flow(step('Prepare → sign → submit', 'An inclusion receipt must confirm successful execution.', 'accent')),
@@ -207,5 +207,5 @@ export const evidence = {
   risk: ['packages/perps/src/libraries/PositionRiskAccountingLib.sol:computeCurrentCarryIndex,computeIndexedCarryAssets,buildExactPriceRiskState'],
   waterfall: ['packages/perps/src/libraries/HousePoolWaterfallAccountingLib.sol:absorbLoss,distributeRevenue,paySeniorCoupon'],
   accounts: ['packages/perps/src/MarginClearinghouse.sol', 'packages/perps/src/CfdEngineSettlementSidecar.sol:validateWithdraw', 'https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/actions.ts'],
-  aa: ['https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/orchestrator.ts', 'apps/frontend/src/utils/sponsoredOperation.ts:sponsoredOperationStatusLabel', 'apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx'],
+  aa: ['apps/frontend/src/perps-aa/kernelRuntime.ts', 'apps/frontend/src/perps-aa/kernelOperationJournal.ts', 'apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx'],
 }

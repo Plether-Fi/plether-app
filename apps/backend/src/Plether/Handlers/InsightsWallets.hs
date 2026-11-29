@@ -1245,13 +1245,7 @@ fetchWeekActivityStats conn chainId router account baselineBlock cutoffBlock = d
       \  COUNT(*) FILTER (WHERE a.activity_type = 'Liquidated'), \
       \  COALESCE(SUM(CASE WHEN a.activity_type IN ('Open', 'Close', 'Liquidated') THEN ABS(COALESCE(a.amount_assets, 0)) ELSE 0 END), 0)::TEXT, \
       \  COALESCE(SUM(COALESCE(a.pnl_assets, 0)), 0)::TEXT, \
-      \  COALESCE(SUM(CASE WHEN a.activity_type = 'Deposit' AND NOT EXISTS (\
-      \    SELECT 1 FROM aa_close_assistance g WHERE g.verified \
-      \      AND g.chain_id = a.chain_id AND g.router = a.release_router \
-      \      AND g.account = a.account AND g.transaction_hash = a.tx_hash \
-      \      AND g.block_number = a.block_number AND g.block_hash = a.block_hash \
-      \      AND g.deposit_log_index = a.log_index AND g.amount_assets = a.amount_assets\
-      \  ) THEN ABS(COALESCE(a.amount_assets, 0)) ELSE 0 END), 0)::BIGINT, \
+      \  COALESCE(SUM(CASE WHEN a.activity_type = 'Deposit' THEN ABS(COALESCE(a.amount_assets, 0)) ELSE 0 END), 0)::BIGINT, \
       \  COALESCE(SUM(CASE WHEN a.activity_type = 'Withdraw' THEN ABS(COALESCE(a.amount_assets, 0)) ELSE 0 END), 0)::BIGINT, \
       \  COALESCE(BOOL_OR(a.activity_type IN ('Open', 'Close') AND COALESCE(a.size_delta, 0) <> 0 AND EXTRACT(DOW FROM to_timestamp(a.timestamp + 10800) AT TIME ZONE 'UTC') = 1), FALSE), \
       \  COALESCE(BOOL_OR(a.activity_type IN ('Open', 'Close') AND COALESCE(a.size_delta, 0) <> 0 AND EXTRACT(DOW FROM to_timestamp(a.timestamp + 10800) AT TIME ZONE 'UTC') = 2), FALSE), \

@@ -44,14 +44,13 @@ node scripts/prepare-perps-release.mjs \
   /tmp/perps-v210-app-candidate
 ```
 
-Candidate generation keeps sponsorship disabled even after the reviewed public
-manifest activation. The candidate's `arbitrum-sepolia-v2.1.0.json`, `perps-aa-manifest.json`,
+The candidate's `arbitrum-sepolia-v2.1.0.json`,
 `perps-core.tfvars.json` and `perps-backend.env.json` match the selected release,
-frontend public AA manifest (apart from its reviewed sponsorship activation),
 `infra/terraform/sepolia-core-v2.1.0.tfvars.json`
 and evidence `backend.env.json`, respectively. The tool rejects existing output
-directories and does not activate infrastructure. The profile's fresh AA identity
-is `perps-aa-arbitrum-sepolia-usdg-210-v2`.
+directories and does not activate infrastructure. Account abstraction is
+configured independently through the Kernel v4 profile (`kernel-sepolia-direct-v1`),
+EntryPoint v0.9 Alto, and `PletherKernelVerifyingPaymaster`.
 
 ## Application rollout
 
@@ -66,8 +65,9 @@ overlays.
 Before deploying the backend:
 
 1. Review and apply `apps/backend/config/migrations/perps-settlement-assets-v1.sql`
+   and `apps/backend/config/migrations/drop-simple-account-aa-v1.sql`
    against a backed-up database, or provision a fresh database using the current
-   schema. Backend startup rejects legacy perps column names. The migration has
+   schema. Backend startup rejects legacy perps column names. The migrations have
    not been run by this source change.
 2. Use the new router and deployment block for history and vault indexing. Existing
    cursors are router-scoped. Do not bind a previous competition to this market;
@@ -76,17 +76,12 @@ Before deploying the backend:
    published release recorded `authenticatedPythDryRun.passed = true` at
    `2026-11-27T16:15:49Z` and included initial liquidity transactions; confirm
    current settled liquidity and live oracle health before testing orders.
-4. Verify AA infrastructure and matching backend policy before enabling
-   preparation, submission, sponsorship or readiness enforcement. The public AA
-   manifest selects the existing reviewed paymaster with sponsorship enabled.
-   `aa-activation.json` records its verified runtime, EntryPoint/account policy,
-   active signer, unpaused state, deposit and stake. Its implementation is
-   unchanged across the protocol upgrade (pragma bump only) and it binds signed
-   calldata rather than a specific market. Confirm the backend KMS signer and
-   runtime configuration match that evidence. Core's release itself does not
-   supply AA infrastructure.
-5. Keep close-assistance issuance disabled until its separate policy rollout.
-   Protection workers default to observe-only. Verify worker policies and signers
+4. Verify Kernel v4 AA infrastructure (EntryPoint v0.9 Alto, `kernel-sepolia-direct-v1`
+   profile, `PletherKernelVerifyingPaymaster`, and `plether-aa-reconciler`) before
+   enabling public admission and sponsorship. Confirm the backend KMS signer,
+   dual-independent RPC configuration, and paymaster deposit/unpaused state match
+   evidence. Core's release itself does not supply AA infrastructure.
+5. Protection workers default to observe-only. Verify worker policies and signers
    before enabling execution. The integrated v2.1.0 close-preview pin is selected.
 
 Deploy the backend first, then frontend, following `AGENTS.md`. Complete public
@@ -133,7 +128,7 @@ evidence is joined to the canonical event and receipt hash, including terminal b
 node scripts/generate-perps-consumer-abis.mjs \
   --artifacts-dir /path/to/pinned-core/packages/perps/out \
   --source-root /path/to/pinned-core/packages/perps --check
-node --test scripts/prepare-perps-release.test.mjs scripts/perps-v2-release.test.mjs scripts/perps-aa-rollout.test.mjs scripts/aa-sepolia.test.mjs
+node --test scripts/prepare-perps-release.test.mjs scripts/perps-v2-release.test.mjs scripts/aa-deployment-approval.test.mjs
 ```
 
 To update ABIs, omit `--check`, review generated changes and refresh the evidence

@@ -2,9 +2,6 @@ import { buildProtectedOpenV3Action } from '../perps-aa/orderActionV3'
 import { reportedTransactionError } from '../analytics/transactionErrors'
 import { currentReadiness, readinessBlocker, readinessMessage, refreshReadiness } from '../perps-aa/readiness'
 import { KernelObservedPendingError, SponsorRequestError } from '../perps-aa/errors'
-import type { SavedOrderDraft } from '../perps-aa/orderDraft'
-import { loadCloseAssistanceConfig, closeAssistanceManifest, buildSponsoredCloseAction, SIMPLE_ACCOUNT_BATCH_ABI } from '../perps-aa/sponsoredClose'
-import { createManagedAaRuntime } from '../perps-aa/managedPimlicoRuntime'
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import type { PerpsKeeperExecutionProgress } from './usePerpsHistory'
 import { KeeperExecutionReorgedError } from '../utils/keeperExecutionCanonicality'
@@ -58,13 +55,9 @@ import {
   sponsorReasonMessage,
   findSponsorRequestError,
   SponsoredPreflightError,
-  trackSponsoredOperationPreflightFailure,
   type ExecuteSponsoredPerpsActionResult,
   usePerpsAaRuntime,
   usePerpsIdentity,
-  useSponsoredOperationStore,
-  restoreSponsoredOperationLane,
-  DEFAULT_SPONSORED_OPERATION_LANE,
 } from '../perps-aa'
 import {
   directionToPerpsSide,
@@ -102,7 +95,6 @@ interface PrepareOrderInput {
 }
 
 interface CommitOrderInput extends PrepareOrderInput {
-  orderDraft?: SavedOrderDraft
   preparedOrder: PreparedPerpsOrderV3
   onStatus?: (status: SponsoredExecutionStatus) => void
   onIncluded?: (result: CommitOrderResult) => void
@@ -528,7 +520,7 @@ export function usePerpsTrading() {
   const requireCurrentKernelRuntime = useCallback((runtime: KernelPerpsAaSmartAccountRuntime) => {
     const { runtime: current, identity: liveIdentity } = liveAccount.current
     const expected = runtime.kernel.scope
-    if (!current?.kernel || liveIdentity.status !== 'ready' ||
+    if (!current || liveIdentity.status !== 'ready' ||
         !liveIdentity.accountAddress || !isAddressEqual(liveIdentity.accountAddress, expected.sender) ||
         !liveIdentity.ownerAddress || !isAddressEqual(liveIdentity.ownerAddress, runtime.ownerAddress) ||
         current.kernel.scope.chainId !== expected.chainId ||
@@ -542,7 +534,6 @@ export function usePerpsTrading() {
   }, [])
 
   const requireCurrentKernelQuote = useCallback((runtime: PerpsAaSmartAccountRuntime, quote?: KernelActionQuote) => {
-    if (!runtime.kernel) return
     const current = requireCurrentKernelRuntime(runtime)
     if (!quote || !kernelQuoteIsFresh(quote)) {
       throw new Error('Review a current network gas quote before approving this Trading Account action.')
@@ -559,7 +550,6 @@ export function usePerpsTrading() {
   }, [requireCurrentKernelRuntime])
 
   const approveKernelAction = useCallback(async (runtime: PerpsAaSmartAccountRuntime, action: PerpsActionPlan, reviewGas?: ReviewKernelGas) => {
-    if (!runtime.kernel) return undefined
     if (!reviewGas) throw new Error('Review the network gas before approving this Trading Account action.')
     const quote = await runtime.kernel.quoteAction(action)
     requireCurrentKernelQuote(runtime, quote)
@@ -616,13 +606,6 @@ export function usePerpsTrading() {
           'The gas-sponsorship manifest does not match this frontend deployment. Your action was not sent.',
       })
     }
-    if (identity.manifest.smartAccountMode !== 'kernel' && !identity.sponsorshipEnabled) {
-      throw new SponsoredPreflightError({
-        reason: 'SPONSORSHIP_DISABLED',
-        message:
-          'Plether gas sponsorship is temporarily unavailable. Your action was kept under the Trading Account and was not sent.',
-      })
-    }
     if (!aaRuntime) {
       throw new SponsoredPreflightError({
         reason: 'RUNTIME_UNAVAILABLE',
@@ -630,15 +613,10 @@ export function usePerpsTrading() {
           'The reviewed smart-account wallet adapter is unavailable. Your action was not sent.',
       })
     }
-    if (identity.manifest.smartAccountMode === 'kernel') {
-      if (!aaRuntime.kernel) {
-        throw new Error('The Kernel Trading Account is unavailable.')
-      }
-      if (forWrite) {
-        const { mode } = readGasPaymentPreference(aaRuntime.gasPayment.scope)
-        if (!aaRuntime.gasPayment.readiness[mode]) {
-          throw new Error(mode === 'sponsored' ? 'Gas sponsorship is currently unavailable.' : 'Paying gas with ETH is currently unavailable.')
-        }
+    if (forWrite) {
+      const { mode } = readGasPaymentPreference(aaRuntime.gasPayment.scope)
+      if (!aaRuntime.gasPayment.readiness[mode]) {
+        throw new Error(mode === 'sponsored' ? 'Gas sponsorship is currently unavailable.' : 'Paying gas with ETH is currently unavailable.')
       }
     }
 
@@ -664,10 +642,10 @@ export function usePerpsTrading() {
 
       const sponsored = requireTradingExecution()
       await refreshReadiness()
-      const blocker = readinessBlocker(currentReadiness(), 'deposit', undefined, sponsored.runtime.kernel !== undefined)
+      const blocker = readinessBlocker(currentReadiness(), 'deposit', undefined, true)
       if (blocker) throw new SponsorRequestError({ reason: blocker.reason, message: readinessMessage(blocker.reason), retryable: true })
       const client = requireClient(publicClient)
-      const ownerFees = sponsored.runtime.kernel ? await estimateKernelOwnerTransactionFees(client) : undefined
+      const ownerFees = await estimateKernelOwnerTransactionFees(client)
       const hash = await writeContractAsync({
         account: sponsored.ownerAddress,
         chainId: PERPS_ARBITRUM_SEPOLIA_CHAIN_ID,
@@ -701,7 +679,7 @@ export function usePerpsTrading() {
     }
     try {
       const { runtime } = requireTradingExecution()
-      if (!runtime.kernel || !runtime.gasPayment.paysEthFromWallet || !walletClient) {
+      if (!runtime.gasPayment.paysEthFromWallet || !walletClient) {
         throw new Error('Connect an eligible Owner Wallet to deposit margin directly.')
       }
       const { revision } = readGasPaymentPreference(runtime.gasPayment.scope)
@@ -741,7 +719,6 @@ export function usePerpsTrading() {
     source?: 'owner' | 'account',
     reviewGas?: ReviewKernelGas,
   ) => {
-    let executionStarted = false
     try {
       if (!address) {
         throw new SponsoredPreflightError({
@@ -758,7 +735,7 @@ export function usePerpsTrading() {
 
       const sponsored = requireTradingExecution()
       await refreshReadiness()
-      const blocker = readinessBlocker(currentReadiness(), 'deposit', undefined, sponsored.runtime.kernel !== undefined)
+      const blocker = readinessBlocker(currentReadiness(), 'deposit', undefined, true)
       if (blocker) throw new SponsorRequestError({ reason: blocker.reason, message: readinessMessage(blocker.reason), retryable: true })
       const useOwnerAuthorization = source === 'owner' || (
         source === undefined &&
@@ -830,7 +807,6 @@ export function usePerpsTrading() {
         }
       }
       const kernelQuote = await approveKernelAction(sponsored.runtime, action, reviewGas)
-      executionStarted = true
       const result = await executeSponsoredPerpsAction({
         manifest: sponsored.manifest,
         ownerAddress: sponsored.ownerAddress,
@@ -847,24 +823,13 @@ export function usePerpsTrading() {
       return hash
     } catch (error) {
       if (error instanceof KernelGasReviewCancelled || error instanceof KernelObservedPendingError) throw error
-      if (!executionStarted) {
-        trackSponsoredOperationPreflightFailure({
-          action: 'deposit',
-          manifestVersion: identity.manifest?.version,
-          accountMode: identity.manifest?.smartAccountMode,
-          walletFamily: aaRuntime?.walletFamily,
-          walletVersion: aaRuntime?.walletVersion,
-        }, error)
-      }
       const sponsorError = findSponsorRequestError(error)
       if (sponsorError) throw reportedTransactionError(error, sponsorReasonMessage(sponsorError), { surface: 'perps', action: 'deposit' })
       throw reportedTransactionError(error, getPerpsErrorMessage(error, 'deposit'), { surface: 'perps', action: 'deposit' })
     }
   }, [
-    aaRuntime,
     address,
     approveKernelAction,
-    identity.manifest,
     invalidatePerpsReads,
     requireTradingExecution,
     signTypedDataAsync,
@@ -973,32 +938,16 @@ export function usePerpsTrading() {
       }
       const sizeDelta = requestedSizeDelta
       const sponsored = requireTradingExecution()
-      if (sponsored.runtime.kernel) {
-        await refreshReadiness()
-        const blocker = readinessBlocker(currentReadiness(), isClose ? 'close' : 'open', undefined, true)
-        if (blocker) throw new SponsorRequestError({ reason: blocker.reason, message: readinessMessage(blocker.reason), retryable: true })
-      }
-      const activeOperation = useSponsoredOperationStore
-        .getState()
-        .getActiveOperation(sponsored.accountAddress)
-      if (activeOperation?.userOperationHash) {
-        throw new Error(activeOperation.includedSuccess === false
-          ? 'The previous order failed onchain. Waiting for safe confirmation before reviewing a fresh order.'
-          : 'A Trading Account action is awaiting confirmation. Check account activity before reviewing a fresh order.')
-      }
-      if (activeOperation?.protectionIntent) throw new Error('A protection operation is awaiting recovery. Resolve it in account activity before reviewing another order.')
+      await refreshReadiness()
+      const blocker = readinessBlocker(currentReadiness(), isClose ? 'close' : 'open', undefined, true)
+      if (blocker) throw new SponsorRequestError({ reason: blocker.reason, message: readinessMessage(blocker.reason), retryable: true })
       if (positionProtection && !PROTECTION_RELEASE_ENABLED) throw new Error('TP/SL is not enabled for this release yet')
-      if (positionProtection && sponsored.manifest.smartAccountMode === 'kernel' && !sponsored.manifest.kernel.protectionCommitsEnabled) {
+      if (positionProtection && !sponsored.manifest.kernel.protectionCommitsEnabled) {
         throw new Error('New TP/SL protections are currently unavailable for this Trading Account.')
       }
-      if (activeOperation) {
-        throw new Error('A Trading Account action is still in progress. Finish or cancel it in account activity before reviewing a fresh order.')
-      }
       const client = requireClient(publicClient)
-      const closeAssistance = undefined
       const side = directionToPerpsSide(direction)
       const canReuseExistingPrepared = Boolean(
-        sponsored.runtime.kernel &&
         reviewGas &&
         existingPrepared &&
         isAddressEqual(existingPrepared.account, sponsored.accountAddress) &&
@@ -1013,7 +962,6 @@ export function usePerpsTrading() {
       const prepared: PreparedPerpsOrderV3 = canReuseExistingPrepared && existingPrepared
         ? { ...existingPrepared, kernelQuote: undefined }
         : await preparePerpsOrderV3(client, sponsored.manifest, {
-            closeAssistance,
             account: sponsored.accountAddress,
             direction,
             side,
@@ -1026,7 +974,7 @@ export function usePerpsTrading() {
             maxSize,
             signal,
           })
-      if (sponsored.runtime.kernel && reviewGas) {
+      if (reviewGas) {
         // Freshly prepared orders already verified latest block.timestamp and
         // maxExecutionWindowSeconds; only refresh deadline when reusing a warm
         // background preparation.
@@ -1060,7 +1008,6 @@ export function usePerpsTrading() {
     oraclePrice,
     isClose,
     preparedOrder,
-    orderDraft,
     onStatus,
     onIncluded,
   }: CommitOrderInput): Promise<CommitOrderResult> => {
@@ -1165,13 +1112,6 @@ export function usePerpsTrading() {
         throw new Error('Order integrity error: unknown client-intent resolution')
       }
 
-      // Consult durable activity before assigning a new deadline. Recorded
-      // attempts go through recovery; this path never rewrites a signed request.
-      restoreSponsoredOperationLane({ chainId: sponsored.manifest.chainId, accountAddress: address, lane: DEFAULT_SPONSORED_OPERATION_LANE })
-      const recorded = useSponsoredOperationStore.getState().operations.some(operation =>
-        operation.chainId === sponsored.manifest.chainId && isAddressEqual(operation.accountAddress, address) &&
-        operation.orderRequestV3?.clientOrderId === request.clientOrderId)
-      if (recorded) throw new Error('This order already has a recorded attempt. Check its activity before reviewing a new order.')
       request = await finalizeOrderDeadline(client, preparedOrder)
       const args = [request] as const
       diagnosticArgs = args
@@ -1189,25 +1129,11 @@ export function usePerpsTrading() {
         isClose,
       })
 
-      const assisted = preparedOrder.sponsoredClose
-      if (sponsored.runtime.kernel && assisted) throw new Error('Review a current network gas quote before committing this order.')
       requireCurrentKernelQuote(sponsored.runtime, preparedOrder.kernelQuote)
-      const action = assisted ? buildSponsoredCloseAction(sponsored.manifest, address, request, assisted)
-        : protection ? buildProtectedOpenV3Action({ account: address, book: protection.book, request, params: protection.params })
+      const action = protection
+        ? buildProtectedOpenV3Action({ account: address, book: protection.book, request, params: protection.params })
         : buildPlaceOrderV3Action({ account: address, orderRouter: sponsored.manifest.orderRouter, request })
-      let executionManifest = sponsored.manifest
-      let executionRuntime = sponsored.runtime
-      if (assisted) {
-        const live = await loadCloseAssistanceConfig(sponsored.ownerAddress)
-        if (!live || !isAddressEqual(live.lens, assisted.config.lens) || live.lensCodeHash !== assisted.config.lensCodeHash
-          || !isAddressEqual(live.paymasterAddress, assisted.config.paymasterAddress)) throw new Error('Close assistance changed. Review again.')
-        if (!walletClient) throw new Error('Connect the owner wallet before signing the sponsored close')
-        await client.simulateContract({ account: sponsored.ownerAddress, address,
-          abi: SIMPLE_ACCOUNT_BATCH_ABI, functionName: 'executeBatch',
-          args: [action.calls.map(call => ({ target: call.to, value: call.value, data: call.data }))] })
-        executionManifest = closeAssistanceManifest(sponsored.manifest, live)
-        executionRuntime = await createManagedAaRuntime({ manifest: executionManifest, ownerAddress: sponsored.ownerAddress, walletClient, publicClient: client })
-      } else if (protection) {
+      if (protection) {
         if (!isAddressEqual(protection.book, sponsored.manifest.positionProtectionBook)) throw new Error('The reviewed protection deployment changed')
         await client.simulateContract({ account: address, address: protection.book, abi: PERPS_POSITION_PROTECTION_BOOK_ABI, functionName: 'commitOpenOrderWithProtection', args: [request, protection.params] })
       } else await client.simulateContract({
@@ -1225,17 +1151,14 @@ export function usePerpsTrading() {
         clientOrderId: request.clientOrderId,
         positionProtectionBook: protection?.book,
       }
-      requireCurrentKernelQuote(executionRuntime, preparedOrder.kernelQuote)
+      requireCurrentKernelQuote(sponsored.runtime, preparedOrder.kernelQuote)
       const result = await executeSponsoredPerpsAction({
-        manifest: executionManifest,
+        manifest: sponsored.manifest,
         ownerAddress: sponsored.ownerAddress,
         action,
-        runtime: executionRuntime,
+        runtime: sponsored.runtime,
         kernelQuote: preparedOrder.kernelQuote,
-        orderDraft,
-        orderRequestV3: { ...persistPerpsOrderRequestV3(address, request),
-          closeAssistance: assisted ? { amountAssets: assisted.amountAssets.toString(), lens: assisted.config.lens,
-            lensCodeHash: assisted.config.lensCodeHash, paymasterAddress: assisted.config.paymasterAddress } : undefined },
+        orderRequestV3: persistPerpsOrderRequestV3(address, request),
         protectionIntent: protection ? persistProtectionIntent(protection.book, protection.params) : undefined,
         onStatus,
         onIncluded: (includedResult) => {
@@ -1293,7 +1216,7 @@ export function usePerpsTrading() {
 
       throw reportedTransactionError(error, message, { surface: 'perps', action: 'commit' })
     }
-  }, [address, invalidatePerpsReads, publicClient, requireCurrentKernelQuote, requireTradingExecution, walletClient])
+  }, [address, invalidatePerpsReads, publicClient, requireCurrentKernelQuote, requireTradingExecution])
 
   const executeOrder = useCallback(async (_orderId: bigint): Promise<ExecuteOrderResult> => {
     throw new Error(
@@ -1307,7 +1230,7 @@ export function usePerpsTrading() {
   ): Promise<PerpsLifecycleOutcomeSnapshot | undefined> => {
     const client = requireClient(publicClient)
     const sponsored = requireTradingExecution(false)
-    const confirmOnInclusion = sponsored.runtime.kernel?.readBundledInclusion !== undefined
+    const confirmOnInclusion = sponsored.runtime.kernel.readBundledInclusion !== undefined
     if (candidate) {
       if (candidate.orderId !== orderId || !isAddressEqual(candidate.account, sponsored.accountAddress)
         || !isAddressEqual(candidate.orderRouter, sponsored.manifest.orderRouter)
@@ -1487,8 +1410,6 @@ export function usePerpsTrading() {
     ) {
       return
     }
-    const active = useSponsoredOperationStore.getState().getActiveOperation(identity.accountAddress)
-    if (active?.nativePreparation) return
     clearDepositAuthorization({
       chainId: identity.manifest.chainId,
       ownerAddress: identity.ownerAddress,
@@ -1508,7 +1429,7 @@ export function usePerpsTrading() {
       const sponsored = requireTradingExecution()
       const client = requireClient(publicClient)
       if (input.action !== 'cancel' && !PROTECTION_RELEASE_ENABLED) throw new Error('TP/SL is not enabled for this release yet')
-      if (input.action !== 'cancel' && sponsored.manifest.smartAccountMode === 'kernel' && !sponsored.manifest.kernel.protectionCommitsEnabled) {
+      if (input.action !== 'cancel' && !sponsored.manifest.kernel.protectionCommitsEnabled) {
         throw new Error('New TP/SL protections are currently unavailable for this Trading Account.')
       }
       await verifyPerpsV3DeploymentBindings(client, sponsored.manifest)

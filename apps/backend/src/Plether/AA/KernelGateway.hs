@@ -27,8 +27,10 @@ module Plether.AA.KernelGateway
   , kernelNonceScanRange
   , kernelOperationDeadline
   , parseOwnerAdmission
+  , validateKernelSponsorshipAdmission
   , kernelOwnerAdmitted
   , kernelOwnerMaySubmit
+  , kernelSponsorOwnerEligible
   , kernelCanaryAllowsSponsoredFollowUp
   ) where
 
@@ -45,7 +47,7 @@ import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Base16 as B16
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -58,19 +60,18 @@ import Database.PostgreSQL.Simple (Connection)
 import Network.HTTP.Client (Manager)
 import Network.HTTP.Types.Status (status200, status400, status403, status413)
 import Network.URI (URI (..), URIAuth (..), parseURI)
+import qualified Plether.AA.ChainProof as Chain
 import qualified Plether.AA.ClientKey as ClientKey
-import qualified Plether.AA.Gateway as Native
 import qualified Plether.AA.Kernel as Kernel
 import qualified Plether.AA.KernelReconciler as Reconciler
 import qualified Plether.AA.Kms as Kms
 import qualified Plether.AA.Paymaster as Paymaster
-import qualified Plether.AA.Pimlico as Legacy
-import qualified Plether.AA.Preparation as Preparation
+import qualified Plether.AA.Policy as Policy
 import qualified Plether.AA.RecoveryCapability as Recovery
-import qualified Plether.AA.Reconciler as Chain
-import Plether.Config (AaRpcMode (..), Config (..), loadKernelSecurityRpc)
+import qualified Plether.AA.SecurityRpc as SecurityRpc
+import Plether.Config (Config (..), loadKernelSecurityRpc)
 import Plether.Database (DbPool, withDb)
-import Plether.Database.AaSponsorship (consumeAaRateLimit)
+import Plether.Database.AaRateLimit (consumeAaRateLimit)
 import qualified Plether.Database.KernelOperation as Db
 import Plether.Ethereum.Abi (decodeAddress, decodeUint256, encodeAddress, encodeCall, encodeUint256, keccak256, selector)
 import Plether.Ethereum.Client
@@ -118,7 +119,7 @@ data KernelTradingAccountProof = KernelTradingAccountProof
   }
   deriving stock (Eq, Show)
 
-type Gateway = ExceptT Legacy.ProxyFailure IO
+type Gateway = ExceptT Policy.ProxyFailure IO
 
 data KernelRequest = KernelRequest
   { krId :: Value
@@ -152,8 +153,8 @@ loadKernelPublicConfig = runExceptT $ do
       profile <- ExceptT $ pure $ decodeEnvironment "AA_KERNEL_PROFILE_JSON" profileJson
       maxLag <- maybe (pure 600) (ExceptT . pure . parseKernelMaxSafeLag) lag
       sponsor <- traverse (ExceptT . pure . parseSponsorship sponsorEnabled) mSponsor
-      when (sponsorEnabled && maybe True (null . kscCanaryOwners) sponsor) $
-        throwE "Enabled Kernel sponsorship requires a nonempty canary owner allowlist"
+      when (sponsorEnabled && isNothing sponsor) $
+        throwE "Enabled Kernel sponsorship requires AA_KERNEL_SPONSORSHIP_JSON"
       pure $ Just (profile, sponsor, maxLag)
 
 parseKernelMaxSafeLag :: String -> Either Text Integer
@@ -173,6 +174,7 @@ loadKernelGatewayConfig = runExceptT $ do
       when ethEnabled $ throwE "Kernel ETH payment requires AA_KERNEL_PROFILE_JSON"
       pure Nothing
     Just (profile, sponsor, maxLag) -> do
+      ExceptT $ pure $ validateKernelSponsorshipAdmission publicAdmission sponsor
       allowedOwners <- ExceptT $ pure $ parseOwnerAdmission
         (ethEnabled || maybe False kscEnabled sponsor) publicAdmission ownerList
       origin <- requiredEnv "AA_PROXY_ORIGIN_TOKEN"
@@ -211,6 +213,12 @@ parseOwnerAdmission modesEnabled publicAdmission rawOwners =
         Left "AA_KERNEL_CANARY_OWNERS_JSON contains duplicate owners"
       Right $ Just owners
 
+validateKernelSponsorshipAdmission :: Bool -> Maybe KernelSponsorshipConfig -> Either Text ()
+validateKernelSponsorshipAdmission publicAdmission (Just s)
+  | kscEnabled s && not publicAdmission && null (kscCanaryOwners s) =
+      Left "Enabled Kernel sponsorship requires a nonempty canary owner allowlist or AA_KERNEL_PUBLIC_ADMISSION=true"
+validateKernelSponsorshipAdmission _ _ = Right ()
+
 kernelOwnerAdmitted :: Maybe [Text] -> Text -> Bool
 kernelOwnerAdmitted Nothing _ = True
 kernelOwnerAdmitted (Just owners) owner = owner `elem` owners
@@ -219,7 +227,13 @@ kernelOwnerMaySubmit :: Bool -> Maybe [Text] -> Text -> Bool
 kernelOwnerMaySubmit alreadyAccepted owners owner =
   alreadyAccepted || kernelOwnerAdmitted owners owner
 
+kernelSponsorOwnerEligible :: Maybe [Text] -> [Text] -> Text -> Bool
+kernelSponsorOwnerEligible Nothing [] _ = True
+kernelSponsorOwnerEligible _ canaryOwners owner = owner `elem` canaryOwners
+
 kernelCanaryAllowsSponsoredFollowUp :: Kernel.KernelProfile -> Maybe [Text] -> [Text] -> Bool
+kernelCanaryAllowsSponsoredFollowUp profile Nothing _ =
+  Kernel.kpChainId profile == 421614 && Kernel.kpDeployment profile == "kernel-sepolia-direct-v1"
 kernelCanaryAllowsSponsoredFollowUp profile (Just owners@[_, _]) sponsors@[_, _] =
   Kernel.kpChainId profile == 421614 && Kernel.kpDeployment profile == "kernel-sepolia-direct-v1" &&
   Set.size (Set.fromList owners) == 2 && Set.fromList owners == Set.fromList sponsors
@@ -301,57 +315,57 @@ handleKernelAaRpc :: KernelGatewayConfig -> Config -> Maybe DbPool -> EthClient 
 handleKernelAaRpc gateway cfg pool ordinaryPrimary manager = do
   suppliedToken <- header "X-Plether-AA-Proxy-Token"
   ip <- header "CF-Connecting-IP"
-  case (pool, (TL.toStrict <$> ip) >>= Legacy.validateClientIp) of
-    _ | not (maybe False (Legacy.constantTimeTextEq $ kgcOriginToken gateway) (TL.toStrict <$> suppliedToken)) ->
-      Legacy.respondFailure Null $ forbidden "PROXY_AUTH_FAILED" "Forbidden"
-    (Nothing, _) -> Legacy.respondFailure Null databaseUnavailable
-    (_, Nothing) -> Legacy.respondFailure Null $ Legacy.invalidRequest "A trusted CF-Connecting-IP header is required"
+  case (pool, (TL.toStrict <$> ip) >>= Policy.validateClientIp) of
+    _ | not (maybe False (Policy.constantTimeTextEq $ kgcOriginToken gateway) (TL.toStrict <$> suppliedToken)) ->
+      Policy.respondFailure Null $ forbidden "PROXY_AUTH_FAILED" "Forbidden"
+    (Nothing, _) -> Policy.respondFailure Null databaseUnavailable
+    (_, Nothing) -> Policy.respondFailure Null $ Policy.invalidRequest "A trusted CF-Connecting-IP header is required"
     (Just db, Just trustedIp) -> do
       let client = ClientKey.pseudonymousClientKey (kgcOriginToken gateway) trustedIp
       admitted <- liftIO $ runExceptT $ rateLimit gateway db "prebody" client "prebody" 120
       case admitted of
-        Left failure -> Legacy.respondFailure Null failure
+        Left failure -> Policy.respondFailure Null failure
         Right () -> do
           wai <- request
-          bounded <- liftIO $ Legacy.readBoundedRequestBody 65_536 wai
+          bounded <- liftIO $ Policy.readBoundedRequestBody 65_536 wai
           case bounded of
-            Left () -> Legacy.respondFailure Null $
-              Legacy.ProxyFailure status413 (-32600) "Request body is too large" "INVALID_REQUEST" False
+            Left () -> Policy.respondFailure Null $
+              Policy.ProxyFailure status413 (-32600) "Request body is too large" "INVALID_REQUEST" False
             Right bytes -> case eitherDecode bytes of
-              Left _ -> Legacy.respondFailure Null $
-                Legacy.ProxyFailure status400 (-32700) "Invalid JSON" "INVALID_REQUEST" False
+              Left _ -> Policy.respondFailure Null $
+                Policy.ProxyFailure status400 (-32700) "Invalid JSON" "INVALID_REQUEST" False
               Right value -> case parseRequest value of
-                Left failure -> Legacy.respondFailure Null failure
+                Left failure -> Policy.respondFailure Null failure
                 Right rpc -> do
                   result <- liftIO $ runExceptT $ do
                     rateLimit gateway db "rpc" client "rpc" 90
                     unless (matchesPerpsRelease (kgcProfile gateway) cfg) $
-                      throwE $ Legacy.unavailable "RELEASE_UNAVAILABLE" "Kernel trading is unavailable for this Perps release"
+                      throwE $ Policy.unavailable "RELEASE_UNAVAILABLE" "Kernel trading is unavailable for this Perps release"
                     dispatch gateway cfg db (withoutRpcFallback ordinaryPrimary)
                       (withoutRpcFallback $ kgcSecondaryClient gateway) manager client rpc
                   case result of
-                    Left failure -> Legacy.respondFailure (krId rpc) failure
+                    Left failure -> Policy.respondFailure (krId rpc) failure
                     Right (KernelFundingRequired advice) -> respondFundingAdvice (krId rpc) advice
                     Right (KernelResult value') -> do
                       setHeader "Cache-Control" "no-store"
                       status status200
                       json $ object ["jsonrpc" .= ("2.0" :: Text), "id" .= krId rpc, "result" .= value']
 
-parseRequest :: Value -> Either Legacy.ProxyFailure KernelRequest
+parseRequest :: Value -> Either Policy.ProxyFailure KernelRequest
 parseRequest (Object fields) = do
   unless (all (`elem` ["jsonrpc","id","method","params"]) (KM.keys fields) && KM.lookup "jsonrpc" fields == Just (String "2.0")) $
-    Left $ Legacy.invalidRequest "Invalid JSON-RPC request"
+    Left $ Policy.invalidRequest "Invalid JSON-RPC request"
   ident <- case KM.lookup "id" fields of
     Just value@(Number _) -> Right value
     Just value@(String t) | T.length t <= 100 -> Right value
-    _ -> Left $ Legacy.invalidRequest "A JSON-RPC ID is required"
+    _ -> Left $ Policy.invalidRequest "A JSON-RPC ID is required"
   method <- readText fields "method"
   params <- case KM.lookup "params" fields of
     Nothing -> pure []
     Just (Array items) -> pure $ V.toList items
-    _ -> Left $ Legacy.invalidParams "params must be an array"
+    _ -> Left $ Policy.invalidParams "params must be an array"
   pure $ KernelRequest ident method params
-parseRequest _ = Left $ Legacy.invalidRequest "JSON-RPC request must be an object"
+parseRequest _ = Left $ Policy.invalidRequest "JSON-RPC request must be an object"
 
 dispatch :: KernelGatewayConfig -> Config -> DbPool -> EthClient -> EthClient -> Manager -> Text -> KernelRequest -> Gateway KernelRpcResult
 dispatch gateway cfg db primary secondary manager client rpc =
@@ -371,8 +385,8 @@ dispatch gateway cfg db primary secondary manager client rpc =
     (method, _) | method `elem` ["eth_supportedEntryPoints", "pimlico_getUserOperationGasPrice",
         "plether_getKernelManifest","plether_prepareUserOperation", "plether_sendUserOperation","plether_getUserOperationStatus",
         "plether_prepareUserOperationCancellation", "plether_sendUserOperationCancellation"] ->
-      throwE $ Legacy.invalidParams "Invalid Kernel request parameters"
-    _ -> throwE $ Legacy.ProxyFailure status200 (-32601) "Method not found" "METHOD_NOT_ALLOWED" False
+      throwE $ Policy.invalidParams "Invalid Kernel request parameters"
+    _ -> throwE $ Policy.ProxyFailure status200 (-32601) "Method not found" "METHOD_NOT_ALLOWED" False
  where
   profile = kgcProfile gateway
   bundlerEntryPoint = do
@@ -380,7 +394,7 @@ dispatch gateway cfg db primary secondary manager client rpc =
     case entries of
       Array xs | String (Kernel.kpEntryPoint profile) `elem` fmap normalizeString xs ->
         pure $ toJSON [Kernel.kpEntryPoint profile]
-      _ -> throwE $ Legacy.unavailable "ENTRY_POINT_UNAVAILABLE" "Alto does not support the pinned EntryPoint"
+      _ -> throwE $ Policy.unavailable "ENTRY_POINT_UNAVAILABLE" "Alto does not support the pinned EntryPoint"
   manifest = do
     readiness <- liftIO $ runExceptT $ do
       _ <- bundlerEntryPoint
@@ -413,35 +427,35 @@ dispatch gateway cfg db primary secondary manager client rpc =
           ]
       ]
 
-parseKernelPrepareIntent :: Kernel.KernelProfile -> KM.KeyMap Value -> Either Legacy.ProxyFailure PrepareIntent
+parseKernelPrepareIntent :: Kernel.KernelProfile -> KM.KeyMap Value -> Either Policy.ProxyFailure PrepareIntent
 parseKernelPrepareIntent profile fields = do
   exactVersionedFields fields ["preparationId","mode","sender","callData"] ["factory","factoryData"]
   requirePinnedFactory profile fields
   ident <- readHash fields "preparationId"
   mode <- readMode fields
-  sender <- readText fields "sender" >>= maybe (Left $ Legacy.invalidParams "Invalid sender") Right . address
+  sender <- readText fields "sender" >>= maybe (Left $ Policy.invalidParams "Invalid sender") Right . address
   callData <- requireBytes fields "callData" 16_384
   factoryData <- case (KM.member "factory" fields, KM.member "factoryData" fields) of
     (False, False) -> pure Nothing
     (True, True) -> do
-      _ <- readText fields "factory" >>= maybe (Left $ Legacy.invalidParams "Invalid factory") Right . address
+      _ <- readText fields "factory" >>= maybe (Left $ Policy.invalidParams "Invalid factory") Right . address
       Just <$> requireBytes fields "factoryData" 2048
-    _ -> Left $ Legacy.invalidParams "Factory fields must be paired"
+    _ -> Left $ Policy.invalidParams "Factory fields must be paired"
   pure $ PrepareIntent ident mode sender callData factoryData
 
 -- The factory comes from the reviewed profile. A client that supplies it must
 -- agree with the pin, even though its value is never relayed directly.
-requirePinnedFactory :: Kernel.KernelProfile -> KM.KeyMap Value -> Either Legacy.ProxyFailure ()
+requirePinnedFactory :: Kernel.KernelProfile -> KM.KeyMap Value -> Either Policy.ProxyFailure ()
 requirePinnedFactory profile fields =
   when (KM.member "factory" fields) $ do
     supplied <- readText fields "factory"
     unless (T.toLower supplied == Kernel.kpFactory profile) $
-      Left $ Legacy.policyDenied "Transaction uses an unapproved Kernel factory"
+      Left $ Policy.policyDenied "Transaction uses an unapproved Kernel factory"
 
 prepare :: KernelGatewayConfig -> Config -> DbPool -> EthClient -> EthClient -> Manager -> Text -> PrepareIntent -> Gateway KernelRpcResult
 prepare gateway cfg db primary secondary manager client intent = do
   sponsor <- requireMode gateway (piMode intent)
-  callData <- maybe (throwE $ Legacy.invalidParams "Invalid Kernel callData") pure $ hexBytes $ piCallData intent
+  callData <- maybe (throwE $ Policy.invalidParams "Invalid Kernel callData") pure $ hexBytes $ piCallData intent
   (calls, factoryOwner) <- except $
     Kernel.parseKernelCallIntent profile (piSender intent) callData
       (Kernel.kpFactory profile <$ piFactoryData intent) (piFactoryData intent)
@@ -455,7 +469,7 @@ prepare gateway cfg db primary secondary manager client intent = do
     throwE $ forbidden "KERNEL_CANARY_INELIGIBLE" "This Trading Account is not in the Kernel canary"
   except $ validateKernelActions gateway cfg (piMode intent) (piSender intent) owner calls
   forMOptional sponsor $ \s -> do
-    unless (owner `elem` kscCanaryOwners s) $
+    unless (kernelSponsorOwnerEligible (kgcAllowedOwners gateway) (kscCanaryOwners s) owner) $
       throwE $ forbidden "SPONSORSHIP_INELIGIBLE" "This Trading Account is not eligible for sponsorship"
     verifySponsorAvailability gateway db primary secondary snapshot s
   now <- seconds
@@ -476,7 +490,7 @@ prepare gateway cfg db primary secondary manager client intent = do
         result <- liftIO $ runExceptT $ quoteKernelOperation gateway manager snapshot intent nonce fees Nothing expiry
         let adviceFor operation
               | max 0 (deposit - maxPrefund operation) >= kernelDepositWithdrawal profile owner calls =
-                  kernelFundingAdvice (maxPrefund operation) balance deposit (sum $ map Legacy.smartCallValue calls)
+                  kernelFundingAdvice (maxPrefund operation) balance deposit (sum $ map Policy.smartCallValue calls)
               | otherwise = Nothing
         case result of
           Left failure | failure == insufficientGasEth -> do
@@ -492,7 +506,7 @@ prepare gateway cfg db primary secondary manager client intent = do
               revalidateSnapshot gateway primary secondary snapshot
               pure $ KernelFundingRequired advice
             Nothing -> do
-              requireKernelFunds (maxPrefund operation) deposit balance (sum $ map Legacy.smartCallValue calls)
+              requireKernelFunds (maxPrefund operation) deposit balance (sum $ map Policy.smartCallValue calls)
                 (kernelDepositWithdrawal profile owner calls)
               persistPreparation snapshot owner now expiry operation
       Just s -> do
@@ -511,7 +525,7 @@ prepare gateway cfg db primary secondary manager client intent = do
                   (Paymaster.puoNonce packed) (maxPrefund packed)
                   (max 0 (now - 30)) expiry (Object $ Paymaster.puoObject packed)
             result <- dbAction db $ \conn -> Db.reserveKernelSponsorship conn (kscBudget s) draft
-            either (const $ throwE $ Legacy.unavailable "SPONSORSHIP_BUDGET_UNAVAILABLE" "Sponsorship capacity is unavailable") pure result
+            either (const $ throwE $ Policy.unavailable "SPONSORSHIP_BUDGET_UNAVAILABLE" "Sponsorship capacity is unavailable") pure result
         let reservedNonce = Db.ksdNonce (Db.kspDraft authorization)
         liveNonce <- attestBoth gateway primary secondary snapshot $ \rpc block ->
           readNonce profile rpc block (piSender intent)
@@ -534,12 +548,12 @@ prepare gateway cfg db primary secondary manager client intent = do
   persistPreparation snapshot owner now expiresAt operation = do
     anchor <- case piMode intent of
       Db.PayWithEth -> do
-        historical <- liftIO $ Native.readAgreedRecoveryAnchor primary secondary snapshot
+        historical <- liftIO $ SecurityRpc.readAgreedRecoveryAnchor primary secondary snapshot
         maybe (throwE profileUnavailable) (pure . Just) historical
       Db.Sponsored -> do
-        safeAnchor <- liftIO $ timeout 600_000 $ Native.readAgreedRecoveryAnchor primary secondary snapshot
+        safeAnchor <- liftIO $ timeout 600_000 $ SecurityRpc.readAgreedRecoveryAnchor primary secondary snapshot
         pure $ case safeAnchor of
-          Just (Just safe) | safe <= Native.sbhNumber snapshot -> Just safe
+          Just (Just safe) | safe <= SecurityRpc.sbhNumber snapshot -> Just safe
           _ -> Nothing
     revalidateSnapshot gateway primary secondary snapshot
     persistedAt <- seconds
@@ -552,16 +566,16 @@ prepare gateway cfg db primary secondary manager client intent = do
       Db.PreparationConflict -> throwE preparationMismatch
       _ -> pure $ KernelResult $ preparationResponse gateway now prepared operation
 
-quoteKernelOperation :: KernelGatewayConfig -> Manager -> Native.SecurityBlockHeader -> PrepareIntent
+quoteKernelOperation :: KernelGatewayConfig -> Manager -> SecurityRpc.SecurityBlockHeader -> PrepareIntent
   -> Integer -> (Integer, Integer) -> Maybe KernelSponsorshipConfig -> Integer -> Gateway Paymaster.PackedUserOperation
 quoteKernelOperation gateway manager snapshot intent nonce fees maybeSponsor expiry =
   quoteKernelOperationWithBalance gateway manager snapshot intent nonce fees maybeSponsor expiry Nothing
 
-quoteKernelOperationWithBalance :: KernelGatewayConfig -> Manager -> Native.SecurityBlockHeader -> PrepareIntent
+quoteKernelOperationWithBalance :: KernelGatewayConfig -> Manager -> SecurityRpc.SecurityBlockHeader -> PrepareIntent
   -> Integer -> (Integer, Integer) -> Maybe KernelSponsorshipConfig -> Integer -> Maybe Integer -> Gateway Paymaster.PackedUserOperation
 quoteKernelOperationWithBalance gateway manager snapshot intent nonce (maxFee, priority) maybeSponsor expiry advisoryBalance = do
-    unless (maxFee <= Native.nativeMaxFeeAllowance (Native.sbhBaseFeePerGas snapshot)) $
-      throwE $ Legacy.policyDenied "Gas price exceeds the current reviewed allowance"
+    unless (maxFee <= SecurityRpc.nativeMaxFeeAllowance (SecurityRpc.sbhBaseFeePerGas snapshot)) $
+      throwE $ Policy.policyDenied "Gas price exceeds the current reviewed allowance"
     let fields = baseFields profile intent nonce maxFee priority
     estimateFields <- case maybeSponsor of
       Nothing -> pure fields
@@ -578,18 +592,17 @@ quoteKernelOperationWithBalance gateway manager snapshot intent nonce (maxFee, p
         balanceOverride = case (maybeSponsor, advisoryBalance) of
           (Nothing, Just balance) -> [object [Key.fromText (piSender intent) .= object ["balance" .= Paymaster.canonicalQuantity balance]]]
           _ -> []
-    request' <- except $ Preparation.internalRequest estimateMethod $
+    (reply, _) <- ExceptT $ SecurityRpc.forwardAlto manager (kgcAltoRpcUrl gateway) estimateMethod $
       [Object estimateFields, String (Kernel.kpEntryPoint profile)] <> balanceOverride
-    (reply, _) <- ExceptT $ Native.forwardAlto manager (kgcAltoRpcUrl gateway) request'
     estimateResult <- except $ classifyKernelEstimate (piMode intent) reply
     estimates <- case estimateResult of
       Object values -> pure values
-      _ -> throwE $ Legacy.unavailable "BUNDLER_UNAVAILABLE" "Alto did not return gas estimates"
+      _ -> throwE $ Policy.unavailable "BUNDLER_UNAVAILABLE" "Alto did not return gas estimates"
     estimatedCallGas <- quoteQuantity estimates "callGasLimit"
     verificationGas <- quoteQuantity estimates "verificationGasLimit"
     preVerificationGas <- quoteQuantity estimates "preVerificationGas"
     callGas <- case maybeSponsor of
-      Just _ -> except $ mapParseFailure $ Preparation.executionGasWithHeadroom estimatedCallGas
+      Just _ -> except $ mapParseFailure $ Policy.executionGasWithHeadroom estimatedCallGas
       Nothing -> pure $ estimatedCallGas + max 5_000 (estimatedCallGas `div` 10)
     let quotedUnsigned = KM.delete "signature" $ foldr (uncurry KM.insert) fields
           [("callGasLimit", String $ Paymaster.canonicalQuantity callGas),
@@ -607,20 +620,20 @@ quoteKernelOperationWithBalance gateway manager snapshot intent nonce (maxFee, p
     except $ mapParseFailure $ validateKernelEconomicCaps actualQuote
     forMOptional maybeSponsor $ \s ->
       unless (maxPrefund actualQuote <= Db.ksbMaxCostWei (kscBudget s)) $
-        throwE $ Legacy.policyDenied "Estimated gas exceeds the reviewed sponsorship budget"
+        throwE $ Policy.policyDenied "Estimated gas exceeds the reviewed sponsorship budget"
     pure actualQuote
  where profile = kgcProfile gateway
 
 -- Only the exact pinned Alto prefund error can trigger an ETH advisory retry.
 -- Preserve unrelated simulation/transport failures and all sponsored errors.
-classifyKernelEstimate :: Db.PaymentMode -> Value -> Either Legacy.ProxyFailure Value
+classifyKernelEstimate :: Db.PaymentMode -> Value -> Either Policy.ProxyFailure Value
 classifyKernelEstimate Db.PayWithEth (Object response)
   | not (KM.member "result" response)
   , Just (Object failure) <- KM.lookup "error" response
   , KM.lookup "code" failure == Just (Number (-32500))
   , KM.lookup "message" failure == Just (String "UserOperation reverted during simulation with reason: AA21 didn't pay prefund") =
       Left insufficientGasEth
-classifyKernelEstimate _ response = Native.classifyAltoResult "eth_estimateUserOperationGas" response
+classifyKernelEstimate _ response = SecurityRpc.classifyAltoResult "eth_estimateUserOperationGas" response
 
 baseFields :: Kernel.KernelProfile -> PrepareIntent -> Integer -> Integer -> Integer -> KM.KeyMap Value
 baseFields profile intent nonce maxFee priority = KM.fromList $
@@ -628,7 +641,7 @@ baseFields profile intent nonce maxFee priority = KM.fromList $
    ("nonce", String $ Paymaster.canonicalQuantity nonce),
    ("maxFeePerGas", String $ Paymaster.canonicalQuantity maxFee),
    ("maxPriorityFeePerGas", String $ Paymaster.canonicalQuantity priority),
-   ("signature", String Legacy.dummySignature)] <>
+   ("signature", String Policy.dummySignature)] <>
   maybe [] (\factoryData -> [("factory", String $ Kernel.kpFactory profile), ("factoryData", String factoryData)]) (piFactoryData intent)
 
 gasKeys :: [Key.Key]
@@ -682,7 +695,7 @@ signSponsorship gateway cfg db manager sponsor owner intent authorization = do
  where
   profile = kgcProfile gateway
   scope = kernelScope profile
-  unavailableSigner = Legacy.unavailable "SPONSOR_SIGNER_UNAVAILABLE" "The sponsorship signer is unavailable"
+  unavailableSigner = Policy.unavailable "SPONSOR_SIGNER_UNAVAILABLE" "The sponsorship signer is unavailable"
   signedSponsorshipSignature record
     | Db.kspStatus record == "signed" = Db.kspSignature record >>= fixedHex 65
     | otherwise = Nothing
@@ -712,7 +725,7 @@ maxPrefund op = Paymaster.puoMaxFeePerGas op *
 -- sponsorship budget (checked by the sponsor path), and the live fee checks.
 validateKernelEconomicCaps :: Paymaster.PackedUserOperation -> Either Text ()
 validateKernelEconomicCaps operation = do
-  bounded "callGasLimit" 1 Preparation.sepoliaExecutionGasCap callGas
+  bounded "callGasLimit" 1 Policy.sepoliaExecutionGasCap callGas
   bounded "verificationGasLimit" 1 1_000_000 verificationGas
   bounded "preVerificationGas" 1 12_000_000 preVerificationGas
   bounded "paymasterVerificationGasLimit" 0 1_000_000 sponsorVerificationGas
@@ -764,7 +777,7 @@ submit gateway cfg db primary secondary manager client fields = do
   mode <- except $ readMode fields
   raw <- case KM.lookup "operation" fields of
     Just (Object values) -> pure values
-    _ -> throwE $ Legacy.invalidParams "A signed UserOperation is required"
+    _ -> throwE $ Policy.invalidParams "A signed UserOperation is required"
   parsed <- except $ Kernel.parseKernelOperation profile (toKernelMode mode) Kernel.KernelSubmit raw
   let operation = Kernel.koPacked parsed
       sender = Paymaster.puoSender operation
@@ -820,8 +833,8 @@ submit gateway cfg db primary secondary manager client fields = do
     except $ validateKernelActions gateway cfg mode sender owner calls
     _ <- except $ kernelOperationDeadline now calls
     except $ mapParseFailure $ validateKernelEconomicCaps operation
-    unless (Paymaster.puoMaxFeePerGas operation <= Native.nativeMaxFeeAllowance (Native.sbhBaseFeePerGas snapshot)) $
-      throwE $ Legacy.policyDenied "Gas price exceeds the current reviewed allowance"
+    unless (Paymaster.puoMaxFeePerGas operation <= SecurityRpc.nativeMaxFeeAllowance (SecurityRpc.sbhBaseFeePerGas snapshot)) $
+      throwE $ Policy.policyDenied "Gas price exceeds the current reviewed allowance"
     unless alreadyAccepted $
       checkFunding gateway primary secondary snapshot mode owner calls operation
     case mode of
@@ -863,7 +876,7 @@ relayKernelOperation gateway manager expectedHash raw = do
     [Object raw, String (Kernel.kpEntryPoint $ kgcProfile gateway)]
   case forwarded of
     String actual | T.toLower actual == expectedHash -> pure $ String expectedHash
-    _ -> throwE $ Legacy.unavailable "BUNDLER_HASH_MISMATCH" "Alto returned an unexpected UserOperation hash"
+    _ -> throwE $ Policy.unavailable "BUNDLER_HASH_MISMATCH" "Alto returned an unexpected UserOperation hash"
 
 -- Only this dedicated route can quote a no-op. The original stays pending
 -- even when a replacement is durably accepted or acknowledged by Alto.
@@ -879,7 +892,7 @@ prepareCancellation gateway db primary secondary manager client fields = do
       sender = Db.kpSender prepared
       owner = Db.kpOwner prepared
       nonce = Db.kpNonce prepared
-      calls = [Legacy.SmartCall sender 0 BS.empty]
+      calls = [Policy.SmartCall sender 0 BS.empty]
   unless (Db.koState original == "pending") $ throwE cancellationUnavailable
   rateLimitAccount gateway db "account-cancellation-prepare" sender 6
   now <- seconds
@@ -926,7 +939,7 @@ submitCancellation gateway db primary secondary manager client fields = do
   rateLimitAccount gateway db "account-cancellation-submit" sender 10
   raw <- case KM.lookup "operation" fields of
     Just (Object values) -> pure values
-    _ -> throwE $ Legacy.invalidParams "A signed cancellation UserOperation is required"
+    _ -> throwE $ Policy.invalidParams "A signed cancellation UserOperation is required"
   parsed <- except $ Kernel.parseKernelOperation profile Kernel.KernelEthPaid Kernel.KernelSubmit raw
   let operation = Kernel.koPacked parsed
   saved <- dbAction db (\conn -> Db.getKernelCancellation conn original preparationId)
@@ -951,8 +964,8 @@ submitCancellation gateway db primary secondary manager client fields = do
       unless ((toHex <$> Paymaster.puoFactoryData operation) == factoryData) $ throwE preparationMismatch
       ExceptT $ Kernel.verifyKernelSignature profile owner operation
       except $ mapParseFailure $ validateKernelEconomicCaps operation
-      unless (Paymaster.puoMaxFeePerGas operation <= Native.nativeMaxFeeAllowance (Native.sbhBaseFeePerGas snapshot)) $
-        throwE $ Legacy.policyDenied "Gas price exceeds the current reviewed allowance"
+      unless (Paymaster.puoMaxFeePerGas operation <= SecurityRpc.nativeMaxFeeAllowance (SecurityRpc.sbhBaseFeePerGas snapshot)) $
+        throwE $ Policy.policyDenied "Gas price exceeds the current reviewed allowance"
       checkFunding gateway primary secondary snapshot Db.PayWithEth owner (Kernel.koCalls parsed) operation
       revalidateSnapshot gateway primary secondary snapshot
       accepted <- dbAction db $ \conn -> Db.acceptKernelCancellation conn original preparationId expectedHash (Object raw)
@@ -985,7 +998,7 @@ cancellationAnchor gateway db client fields missing = do
   unless (Db.kpMode (Db.koPreparation original) == Db.PayWithEth) $ throwE cancellationUnavailable
   pure (original, preparationId)
 
-cancellationOnly :: Legacy.ProxyFailure
+cancellationOnly :: Policy.ProxyFailure
 cancellationOnly = forbidden "CANCELLATION_PENDING" "The original UserOperation is locked for cancellation"
 
 -- A recovery token locates a preparation. Only the owner's exact original
@@ -1024,7 +1037,7 @@ createCancellationAnchor gateway db primary secondary fields ident operationHash
   scope = kernelScope profile
 
 parseKernelCancellationOriginal :: Kernel.KernelProfile -> Db.KernelPreparation -> Text -> KM.KeyMap Value
-  -> Either Legacy.ProxyFailure Paymaster.PackedUserOperation
+  -> Either Policy.ProxyFailure Paymaster.PackedUserOperation
 parseKernelCancellationOriginal profile prepared operationHash raw = do
   operation <- Kernel.koPacked <$> Kernel.parseKernelOperation profile Kernel.KernelEthPaid Kernel.KernelSubmit raw
   unless (Db.kpMode prepared == Db.PayWithEth && Db.kpScope prepared == kernelScope profile &&
@@ -1035,7 +1048,7 @@ parseKernelCancellationOriginal profile prepared operationHash raw = do
   unless (operationHash == expected) $ Left preparationMismatch
   pure operation
 
-cancellationAccount :: KernelGatewayConfig -> EthClient -> EthClient -> Native.SecurityBlockHeader
+cancellationAccount :: KernelGatewayConfig -> EthClient -> EthClient -> SecurityRpc.SecurityBlockHeader
   -> Db.KernelPreparation -> Gateway (Maybe Text)
 cancellationAccount gateway primary secondary snapshot prepared =
   attestBoth gateway primary secondary snapshot $ \rpc block -> runExceptT $ do
@@ -1072,7 +1085,7 @@ findAuthorizedKernelOperation gateway db client ident operationHash fields = do
     Just original | Db.kpId (Db.koPreparation original) /= ident -> throwE operationNotAuthorized
     _ -> pure saved
 
-operationNotAuthorized :: Legacy.ProxyFailure
+operationNotAuthorized :: Policy.ProxyFailure
 operationNotAuthorized = forbidden "RECOVERY_NOT_AUTHORIZED" "This UserOperation is unavailable"
 
 kernelRecoveryClient :: KernelGatewayConfig -> Integer -> Text -> Text -> KM.KeyMap Value -> Text
@@ -1085,7 +1098,7 @@ kernelRecoverySubject gateway now ident fields = case KM.lookup "recoveryToken" 
     Recovery.verify (kgcOriginToken gateway) (recoveryDomain $ kgcProfile gateway) now ident proof
   _ -> Nothing
 
-cancellationUnavailable :: Legacy.ProxyFailure
+cancellationUnavailable :: Policy.ProxyFailure
 cancellationUnavailable = forbidden "CANCELLATION_UNAVAILABLE" "This UserOperation cannot be cancelled"
 
 operationStatus :: KernelGatewayConfig -> DbPool -> EthClient -> EthClient -> Manager -> Text -> KM.KeyMap Value -> Gateway Value
@@ -1171,7 +1184,7 @@ acceptedOperationStatus gateway db primary secondary manager saved = do
                                 revalidateSafeSnapshot gateway primary secondary snapshot
                                 retired <- dbAction db $ \conn -> Db.retireKernelOperation conn scope operationHash $
                                   Db.KernelNonceConsumed (Db.kpSender preparation) (Db.kpNonce preparation)
-                                    observedNonce (Native.sbhNumber snapshot) (Native.sbhHash snapshot)
+                                    observedNonce (SecurityRpc.sbhNumber snapshot) (SecurityRpc.sbhHash snapshot)
                                 pure $ if retired then consumed else pending
                   _ -> pure pending
           if Db.koState saved == "pending"
@@ -1268,9 +1281,9 @@ observePendingKernelReceipt gateway primary secondary prepared paymaster hash lo
             Reconciler.agreeKernelReceiptEvidence (Db.ksEntryPoint $ Db.kpScope prepared)
               (Db.kpSender prepared) (Db.kpNonce prepared) paymaster hash transactionHash first second
           _ -> Left profileUnavailable
-        unless (Chain.uoeBlockNumber event <= Native.sbhNumber snapshot) $ throwE profileUnavailable
-        block <- liftIO $ Native.readAgreedSecurityHeaderAt DualIndependent primary secondary (Chain.uoeBlockNumber event)
-        unless (fmap Native.sbhHash block == Right (Chain.uoeBlockHash event)) $ throwE profileUnavailable
+        unless (Chain.uoeBlockNumber event <= SecurityRpc.sbhNumber snapshot) $ throwE profileUnavailable
+        block <- liftIO $ SecurityRpc.readAgreedSecurityHeaderAt primary secondary (Chain.uoeBlockNumber event)
+        unless (fmap SecurityRpc.sbhHash block == Right (Chain.uoeBlockHash event)) $ throwE profileUnavailable
         revalidateSnapshot gateway primary secondary snapshot
         pure $ kernelStatus "observed" (Just receipt)
       pure $ either (const pending) id observation
@@ -1281,7 +1294,7 @@ observePendingKernelReceipt gateway primary secondary prepared paymaster hash lo
 -- one-block log query even when the event has aged out of Alto's lookback.
 -- An advanced nonce with no matching event is not evidence of replacement.
 findCanonicalNonceEvent :: KernelGatewayConfig -> DbPool -> EthClient -> EthClient -> Db.KernelPreparation
-  -> Gateway (Maybe (Native.SecurityBlockHeader, Integer, Chain.UserOperationEvent, Text))
+  -> Gateway (Maybe (SecurityRpc.SecurityBlockHeader, Integer, Chain.UserOperationEvent, Text))
 findCanonicalNonceEvent gateway db primary secondary prepared = do
   snapshot <- agreedSafeSnapshot gateway primary secondary
   observed <- attestBothAt SafeSnapshot gateway primary secondary snapshot $ \client block ->
@@ -1312,14 +1325,14 @@ findCanonicalNonceEvent gateway db primary secondary prepared = do
     Nothing -> attestBothAt SafeSnapshot gateway primary secondary snapshot $ \client upper ->
       runExceptT $ readEventRange client (max 0 $ upper - 1_999) upper
     Just anchor -> do
-      let upper = Native.sbhNumber snapshot
+      let upper = SecurityRpc.sbhNumber snapshot
       cursor <- dbAction db $ \conn -> Db.getKernelNonceScanCursor conn prepared
       resumed <- case cursor of
         Just (covered, hash) | covered >= anchor && covered <= upper -> do
           coverage <- readCoverageHeader covered
-          pure $ if Native.sbhHash coverage == hash then Just coverage else Nothing
+          pure $ if SecurityRpc.sbhHash coverage == hash then Just coverage else Nothing
         _ -> pure Nothing
-      case kernelNonceScanRange anchor (Native.sbhNumber <$> resumed) upper of
+      case kernelNonceScanRange anchor (SecurityRpc.sbhNumber <$> resumed) upper of
         Nothing -> pure Nothing
         Just (lower, end) -> do
           endHeader <- readCoverageHeader end
@@ -1330,14 +1343,14 @@ findCanonicalNonceEvent gateway db primary secondary prepared = do
           revalidateSafeSnapshot gateway primary secondary snapshot
           when (found == Nothing) $ do
             _ <- dbAction db $ \conn -> Db.storeKernelNonceScanCursor conn prepared cursor
-              (end, Native.sbhHash endHeader)
+              (end, SecurityRpc.sbhHash endHeader)
             pure ()
           pure found
   readCoverageHeader block = do
-    coverage <- liftIO $ Native.readAgreedSecurityHeaderAt DualIndependent primary secondary block
+    coverage <- liftIO $ SecurityRpc.readAgreedSecurityHeaderAt primary secondary block
     either (const $ throwE profileUnavailable) pure coverage
   requireSameHeader coverage = do
-    current <- readCoverageHeader (Native.sbhNumber coverage)
+    current <- readCoverageHeader (SecurityRpc.sbhNumber coverage)
     unless (current == coverage) $ throwE profileUnavailable
 
   readEventRange client lower upper = do
@@ -1402,14 +1415,14 @@ locateKernelNonceTransition nonceAt preparationBlock upper nonce = do
         current <- nonceAt middle
         if current > nonce then findTransition lower middle else findTransition middle changed
 
-verifySponsorAvailability :: KernelGatewayConfig -> DbPool -> EthClient -> EthClient -> Native.SecurityBlockHeader -> KernelSponsorshipConfig -> Gateway ()
+verifySponsorAvailability :: KernelGatewayConfig -> DbPool -> EthClient -> EthClient -> SecurityRpc.SecurityBlockHeader -> KernelSponsorshipConfig -> Gateway ()
 verifySponsorAvailability gateway db primary secondary snapshot sponsor = do
   ready <- dbAction db $ \conn ->
     Db.kernelSponsorshipReady conn (kernelScope $ kgcProfile gateway) (kscPaymaster sponsor) 120
-  unless ready $ throwE $ Legacy.unavailable "SPONSORSHIP_RECONCILIATION_UNAVAILABLE" "Sponsorship settlement is unavailable"
+  unless ready $ throwE $ Policy.unavailable "SPONSORSHIP_RECONCILIATION_UNAVAILABLE" "Sponsorship settlement is unavailable"
   attestBoth gateway primary secondary snapshot (attestSponsorAt (kgcProfile gateway) sponsor)
 
-attestSponsorAt :: Kernel.KernelProfile -> KernelSponsorshipConfig -> EthClient -> Integer -> IO (Either Legacy.ProxyFailure ())
+attestSponsorAt :: Kernel.KernelProfile -> KernelSponsorshipConfig -> EthClient -> Integer -> IO (Either Policy.ProxyFailure ())
 attestSponsorAt profile sponsor client block = runExceptT $ do
   rpcCode <- liftIO $ rpcCall client "eth_getCode" $ toJSON
     [String (kscPaymaster sponsor), String (Paymaster.canonicalQuantity block)]
@@ -1423,14 +1436,14 @@ attestSponsorAt profile sponsor client block = runExceptT $ do
     (runExceptT $ mapM_ (readExpected (fmap toHex . readConstant)) hashPins)
   except $ addresses >> hashes
   paused <- decodeUint256 <$> readConstant "paused()"
-  unless (paused == 0) $ throwE $ Legacy.unavailable "PAYMASTER_PAUSED" "Sponsorship is paused"
+  unless (paused == 0) $ throwE $ Policy.unavailable "PAYMASTER_PAUSED" "Sponsorship is paused"
   maxCost <- decodeUint256 <$> readConstant "maxSponsoredCost()"
   maxValidity <- decodeUint256 <$> readConstant "MAX_VALIDITY_WINDOW()"
   unless (maxCost >= Db.ksbMaxCostWei (kscBudget sponsor) && maxValidity >= kscValiditySeconds sponsor + 30) $
     throwE profileUnavailable
   deposit <- ExceptT $ readAccountDeposit profile client block (kscPaymaster sponsor)
   unless (deposit >= max (kscMinDepositWei sponsor) (Db.ksbGlobalOutstandingWei $ kscBudget sponsor)) $
-    throwE $ Legacy.unavailable "PAYMASTER_UNDERFUNDED" "The sponsor does not have enough ETH"
+    throwE $ Policy.unavailable "PAYMASTER_UNDERFUNDED" "The sponsor does not have enough ETH"
  where
   addressPins =
     [ ("entryPoint()", Kernel.kpEntryPoint profile)
@@ -1456,18 +1469,18 @@ attestSponsorAt profile sponsor client block = runExceptT $ do
     unless (BS.take 12 word == BS.replicate 12 0) $ throwE profileUnavailable
     pure $ T.toLower $ decodeAddress word
 
-checkFunding :: KernelGatewayConfig -> EthClient -> EthClient -> Native.SecurityBlockHeader -> Db.PaymentMode
-  -> Text -> [Legacy.SmartCall] -> Paymaster.PackedUserOperation -> Gateway ()
+checkFunding :: KernelGatewayConfig -> EthClient -> EthClient -> SecurityRpc.SecurityBlockHeader -> Db.PaymentMode
+  -> Text -> [Policy.SmartCall] -> Paymaster.PackedUserOperation -> Gateway ()
 checkFunding gateway primary secondary snapshot mode owner calls operation = do
   let sender = Paymaster.puoSender operation
       requiredPrefund = if mode == Db.PayWithEth then maxPrefund operation else 0
-      value = sum $ map Legacy.smartCallValue calls
+      value = sum $ map Policy.smartCallValue calls
       depositWithdrawal = kernelDepositWithdrawal (kgcProfile gateway) owner calls
   when (requiredPrefund > 0 || value > 0 || depositWithdrawal > 0) $ do
     (deposit, balance) <- readKernelFunds gateway primary secondary snapshot sender
     requireKernelFunds requiredPrefund deposit balance value depositWithdrawal
 
-readKernelFunds :: KernelGatewayConfig -> EthClient -> EthClient -> Native.SecurityBlockHeader -> Text
+readKernelFunds :: KernelGatewayConfig -> EthClient -> EthClient -> SecurityRpc.SecurityBlockHeader -> Text
   -> Gateway (Integer, Integer)
 readKernelFunds gateway primary secondary snapshot sender =
   attestBoth gateway primary secondary snapshot $ \client block -> runExceptT $ do
@@ -1477,13 +1490,13 @@ readKernelFunds gateway primary secondary snapshot sender =
       Right (String quantity) | Just amount <- parseQuantity quantity -> pure (deposit, amount)
       _ -> throwE profileUnavailable
 
-kernelDepositWithdrawal :: Kernel.KernelProfile -> Text -> [Legacy.SmartCall] -> Integer
+kernelDepositWithdrawal :: Kernel.KernelProfile -> Text -> [Policy.SmartCall] -> Integer
 kernelDepositWithdrawal profile owner [call] = fromMaybe 0 $ readDepositWithdrawal profile owner call
 kernelDepositWithdrawal _ _ _ = 0
 
 requireKernelFunds :: Integer -> Integer -> Integer -> Integer -> Integer -> Gateway ()
 requireKernelFunds prefund deposit liquid value withdrawal = do
-  unless (max 0 (deposit - prefund) >= withdrawal) $ throwE $ Legacy.ProxyFailure status400 (-32001)
+  unless (max 0 (deposit - prefund) >= withdrawal) $ throwE $ Policy.ProxyFailure status400 (-32001)
     "The EntryPoint deposit cannot cover this withdrawal after reserving network gas. Review a smaller amount." "INSUFFICIENT_ENTRYPOINT_DEPOSIT" False
   unless (kernelCanFund prefund liquid deposit value withdrawal) $ throwE insufficientGasEth
 
@@ -1504,57 +1517,57 @@ kernelFundingAdvice prefund liquid deposit value
   | otherwise = Nothing
  where shortfall = max 0 (prefund - deposit) + value - liquid
 
-insufficientGasEth :: Legacy.ProxyFailure
-insufficientGasEth = Legacy.ProxyFailure status400 (-32001)
+insufficientGasEth :: Policy.ProxyFailure
+insufficientGasEth = Policy.ProxyFailure status400 (-32001)
   "The Trading Account does not have enough native ETH for this operation" "INSUFFICIENT_GAS_ETH" False
 
 respondFundingAdvice :: Value -> Value -> ActionM ()
 respondFundingAdvice ident advice = do
   setHeader "Cache-Control" "no-store"
-  status $ Legacy.pfStatus insufficientGasEth
+  status $ Policy.pfStatus insufficientGasEth
   json $ object
     [ "jsonrpc" .= ("2.0" :: Text), "id" .= ident
     , "error" .= object
-        [ "code" .= Legacy.pfCode insufficientGasEth
-        , "message" .= Legacy.pfMessage insufficientGasEth
-        , "data" .= object ["reason" .= Legacy.pfReason insufficientGasEth, "retryable" .= False, "funding" .= advice]
+        [ "code" .= Policy.pfCode insufficientGasEth
+        , "message" .= Policy.pfMessage insufficientGasEth
+        , "data" .= object ["reason" .= Policy.pfReason insufficientGasEth, "retryable" .= False, "funding" .= advice]
         ]
     ]
 
-validateKernelActions :: KernelGatewayConfig -> Config -> Db.PaymentMode -> Text -> Text -> [Legacy.SmartCall]
-  -> Either Legacy.ProxyFailure ()
+validateKernelActions :: KernelGatewayConfig -> Config -> Db.PaymentMode -> Text -> Text -> [Policy.SmartCall]
+  -> Either Policy.ProxyFailure ()
 validateKernelActions gateway cfg mode sender owner calls = do
   ownerWithdrawal <- validateKernelWithdrawalMode (kgcProfile gateway) mode owner calls
   unless ownerWithdrawal $
-    Legacy.validateActionSequenceWithProtection (kgcProtectionCommitsEnabled gateway) cfg sender owner calls
+    Policy.validateActionSequenceWithProtection (kgcProtectionCommitsEnabled gateway) cfg sender owner calls
 
 -- Sending native ETH can execute owner code. An agreed recent EOA check is
 -- necessary but cannot stop a delegation made after sponsorship is signed.
 -- Only permit these owner-directed withdrawals when the account pays gas.
-validateKernelWithdrawalMode :: Kernel.KernelProfile -> Db.PaymentMode -> Text -> [Legacy.SmartCall]
-  -> Either Legacy.ProxyFailure Bool
+validateKernelWithdrawalMode :: Kernel.KernelProfile -> Db.PaymentMode -> Text -> [Policy.SmartCall]
+  -> Either Policy.ProxyFailure Bool
 validateKernelWithdrawalMode profile mode owner calls = do
   when (mode == Db.Sponsored && any ownerWithdrawal calls) $
-    Left $ Legacy.policyDenied "Native ETH withdrawals require ETH-paid gas"
+    Left $ Policy.policyDenied "Native ETH withdrawals require ETH-paid gas"
   pure $ case calls of
     [call] -> ownerWithdrawal call
     _ -> False
  where
   ownerWithdrawal call =
-    (Legacy.smartCallTarget call == owner && Legacy.smartCallValue call > 0 && BS.null (Legacy.smartCallData call))
+    (Policy.smartCallTarget call == owner && Policy.smartCallValue call > 0 && BS.null (Policy.smartCallData call))
       || maybe False (> 0) (readDepositWithdrawal profile owner call)
 
-readDepositWithdrawal :: Kernel.KernelProfile -> Text -> Legacy.SmartCall -> Maybe Integer
+readDepositWithdrawal :: Kernel.KernelProfile -> Text -> Policy.SmartCall -> Maybe Integer
 readDepositWithdrawal profile owner call
-  | Legacy.smartCallTarget call == Kernel.kpEntryPoint profile
-  , Legacy.smartCallValue call == 0
+  | Policy.smartCallTarget call == Kernel.kpEntryPoint profile
+  , Policy.smartCallValue call == 0
   , BS.length bytes == 68
   , BS.take 36 bytes == selector "withdrawTo(address,uint256)" <> encodeAddress owner =
       Just $ decodeUint256 (BS.drop 36 bytes)
   | otherwise = Nothing
- where bytes = Legacy.smartCallData call
+ where bytes = Policy.smartCallData call
 
-readNonce :: Kernel.KernelProfile -> EthClient -> Integer -> Text -> IO (Either Legacy.ProxyFailure Integer)
+readNonce :: Kernel.KernelProfile -> EthClient -> Integer -> Text -> IO (Either Policy.ProxyFailure Integer)
 readNonce profile client block sender = runExceptT $ do
   word <- ExceptT $ readWord client block (Kernel.kpEntryPoint profile) "getNonce(address,uint192)"
     [encodeAddress sender, encodeUint256 0]
@@ -1562,12 +1575,12 @@ readNonce profile client block sender = runExceptT $ do
   unless (nonce < 2^(64::Int)) $ throwE profileUnavailable
   pure nonce
 
-readAccountDeposit :: Kernel.KernelProfile -> EthClient -> Integer -> Text -> IO (Either Legacy.ProxyFailure Integer)
+readAccountDeposit :: Kernel.KernelProfile -> EthClient -> Integer -> Text -> IO (Either Policy.ProxyFailure Integer)
 readAccountDeposit profile client block sender = runExceptT $ do
   word <- ExceptT $ readWord client block (Kernel.kpEntryPoint profile) "balanceOf(address)" [encodeAddress sender]
   either (const $ throwE profileUnavailable) pure $ Kernel.decodeKernelEntryPointDeposit word
 
-readWord :: EthClient -> Integer -> Text -> Text -> [ByteString] -> IO (Either Legacy.ProxyFailure ByteString)
+readWord :: EthClient -> Integer -> Text -> Text -> [ByteString] -> IO (Either Policy.ProxyFailure ByteString)
 readWord client block target function args = do
   result <- ethCallAtBlock client (CallParams target (encodeCall function args)) block
   pure $ case result of
@@ -1587,11 +1600,11 @@ matchesPerpsRelease profile cfg =
        ]
 
 verifyPerpsAccountAtBlock :: Kernel.KernelProfile -> Text -> Maybe Text -> EthClient -> Integer
-  -> IO (Either Legacy.ProxyFailure Text)
+  -> IO (Either Policy.ProxyFailure Text)
 verifyPerpsAccountAtBlock = verifyPerpsAccountForReplayAtBlock False
 
 verifyPerpsAccountForReplayAtBlock :: Bool -> Kernel.KernelProfile -> Text -> Maybe Text -> EthClient -> Integer
-  -> IO (Either Legacy.ProxyFailure Text)
+  -> IO (Either Policy.ProxyFailure Text)
 verifyPerpsAccountForReplayAtBlock allowDeployedFactory profile sender factoryOwner client block = do
   let verifyAccount = if allowDeployedFactory
         then Kernel.verifyKernelAccountForReplayAtBlock
@@ -1601,7 +1614,7 @@ verifyPerpsAccountForReplayAtBlock allowDeployedFactory profile sender factoryOw
     (verifyAccount profile client block sender factoryOwner)
   pure (targets >> account)
 
-verifyPerpsTargetsAtBlock :: EthClient -> Integer -> IO (Either Legacy.ProxyFailure ())
+verifyPerpsTargetsAtBlock :: EthClient -> Integer -> IO (Either Policy.ProxyFailure ())
 verifyPerpsTargetsAtBlock client block = do
   verified <- mapConcurrently verify
     [ (Manifest.settlementTokenAddress, Manifest.settlementTokenCodeHash)
@@ -1625,20 +1638,20 @@ requireMode gateway mode = case mode of
   Db.Sponsored | Just sponsor <- kgcSponsorship gateway, kscEnabled sponsor -> pure $ Just sponsor
   _ -> throwE modeDisabled
 
-kernelOperationDeadline :: Integer -> [Legacy.SmartCall] -> Either Legacy.ProxyFailure (Maybe Integer)
+kernelOperationDeadline :: Integer -> [Policy.SmartCall] -> Either Policy.ProxyFailure (Maybe Integer)
 kernelOperationDeadline now calls = do
-  deadline <- Legacy.orderSubmissionDeadlineForCalls calls
+  deadline <- Policy.orderSubmissionDeadlineForCalls calls
   when (maybe False (<= now+30) deadline) $
-    Left $ Legacy.ProxyFailure status400 (-32001) "The order deadline is too close. Review a fresh quote." "DEADLINE_TOO_CLOSE" False
+    Left $ Policy.ProxyFailure status400 (-32001) "The order deadline is too close. Review a fresh quote." "DEADLINE_TOO_CLOSE" False
   pure deadline
 
 data SnapshotBoundary = LatestSnapshot | SafeSnapshot
 
-agreedSnapshot, agreedSafeSnapshot :: KernelGatewayConfig -> EthClient -> EthClient -> Gateway Native.SecurityBlockHeader
+agreedSnapshot, agreedSafeSnapshot :: KernelGatewayConfig -> EthClient -> EthClient -> Gateway SecurityRpc.SecurityBlockHeader
 agreedSnapshot = agreedSnapshotAt LatestSnapshot
 agreedSafeSnapshot = agreedSnapshotAt SafeSnapshot
 
-agreedSnapshotAt :: SnapshotBoundary -> KernelGatewayConfig -> EthClient -> EthClient -> Gateway Native.SecurityBlockHeader
+agreedSnapshotAt :: SnapshotBoundary -> KernelGatewayConfig -> EthClient -> EthClient -> Gateway SecurityRpc.SecurityBlockHeader
 agreedSnapshotAt boundary gateway primary secondary = do
   let expected = Paymaster.canonicalQuantity (Kernel.kpChainId $ kgcProfile gateway)
       chain client = rpcCall client "eth_chainId" $ toJSON ([] :: [Value])
@@ -1648,35 +1661,35 @@ agreedSnapshotAt boundary gateway primary secondary = do
       , normalizeString (String second) == String expected -> pure ()
     _ -> throwE profileUnavailable
   result <- liftIO $ case boundary of
-    LatestSnapshot -> Native.readAgreedLatestSecurityBlock primary secondary
-    SafeSnapshot -> Native.readAgreedSecurityBlock DualIndependent (kgcMaxSafeLagSeconds gateway) primary secondary
+    LatestSnapshot -> SecurityRpc.readAgreedLatestSecurityBlock primary secondary
+    SafeSnapshot -> SecurityRpc.readAgreedSecurityBlock (kgcMaxSafeLagSeconds gateway) primary secondary
   either (const $ throwE profileUnavailable) pure result
 
 -- Shared onboarding consumers can fund an account or bind an identity, so
 -- their ownership proof remains safe even when execution uses live state.
 resolveOwnedKernelTradingAccount :: KernelGatewayConfig -> Config -> EthClient -> Text
-  -> IO (Either Legacy.OwnedTradingAccountFailure KernelTradingAccountProof)
+  -> IO (Either Policy.OwnedTradingAccountFailure KernelTradingAccountProof)
 resolveOwnedKernelTradingAccount gateway cfg ordinaryPrimary owner = do
   verified <- runExceptT $ do
     unless (matchesPerpsRelease profile cfg) $ throwE profileUnavailable
     snapshot <- agreedSafeSnapshot gateway primary secondary
     evidence <- attestBothAt SafeSnapshot gateway primary secondary snapshot $ \client block ->
       Right <$> Kernel.resolveOwnedKernelAccountAtBlock profile client block owner
-    pure $ (\sender -> KernelTradingAccountProof sender (Native.sbhNumber snapshot) (Native.sbhHash snapshot)) <$> evidence
-  pure $ either (const $ Left Legacy.OwnedTradingAccountProofUnavailable) id verified
+    pure $ (\sender -> KernelTradingAccountProof sender (SecurityRpc.sbhNumber snapshot) (SecurityRpc.sbhHash snapshot)) <$> evidence
+  pure $ either (const $ Left Policy.OwnedTradingAccountProofUnavailable) id verified
  where
   profile = kgcProfile gateway
   primary = withoutRpcFallback ordinaryPrimary
   secondary = withoutRpcFallback $ kgcSecondaryClient gateway
 
-attestBoth :: Eq a => KernelGatewayConfig -> EthClient -> EthClient -> Native.SecurityBlockHeader
-  -> (EthClient -> Integer -> IO (Either Legacy.ProxyFailure a)) -> Gateway a
+attestBoth :: Eq a => KernelGatewayConfig -> EthClient -> EthClient -> SecurityRpc.SecurityBlockHeader
+  -> (EthClient -> Integer -> IO (Either Policy.ProxyFailure a)) -> Gateway a
 attestBoth = attestBothAt LatestSnapshot
 
-attestBothAt :: Eq a => SnapshotBoundary -> KernelGatewayConfig -> EthClient -> EthClient -> Native.SecurityBlockHeader
-  -> (EthClient -> Integer -> IO (Either Legacy.ProxyFailure a)) -> Gateway a
+attestBothAt :: Eq a => SnapshotBoundary -> KernelGatewayConfig -> EthClient -> EthClient -> SecurityRpc.SecurityBlockHeader
+  -> (EthClient -> Integer -> IO (Either Policy.ProxyFailure a)) -> Gateway a
 attestBothAt boundary gateway primary secondary snapshot readAt = do
-  let block = Native.sbhNumber snapshot
+  let block = SecurityRpc.sbhNumber snapshot
   (first, second) <- liftIO $ concurrently (readAt primary block) (readAt secondary block)
   revalidateSnapshotAt boundary gateway primary secondary snapshot
   case (first, second) of
@@ -1684,22 +1697,21 @@ attestBothAt boundary gateway primary secondary snapshot readAt = do
     (Left a, Left b) | a == b -> throwE a
     _ -> throwE profileUnavailable
 
-revalidateSnapshot, revalidateSafeSnapshot :: KernelGatewayConfig -> EthClient -> EthClient -> Native.SecurityBlockHeader -> Gateway ()
+revalidateSnapshot, revalidateSafeSnapshot :: KernelGatewayConfig -> EthClient -> EthClient -> SecurityRpc.SecurityBlockHeader -> Gateway ()
 revalidateSnapshot = revalidateSnapshotAt LatestSnapshot
 revalidateSafeSnapshot = revalidateSnapshotAt SafeSnapshot
 
-revalidateSnapshotAt :: SnapshotBoundary -> KernelGatewayConfig -> EthClient -> EthClient -> Native.SecurityBlockHeader -> Gateway ()
+revalidateSnapshotAt :: SnapshotBoundary -> KernelGatewayConfig -> EthClient -> EthClient -> SecurityRpc.SecurityBlockHeader -> Gateway ()
 revalidateSnapshotAt boundary gateway primary secondary snapshot = do
   result <- liftIO $ case boundary of
-    LatestSnapshot -> Native.revalidateLatestSecuritySnapshot primary secondary snapshot
-    SafeSnapshot -> Native.revalidateSecuritySnapshot DualIndependent (kgcMaxSafeLagSeconds gateway) primary secondary snapshot
+    LatestSnapshot -> SecurityRpc.revalidateLatestSecuritySnapshot primary secondary snapshot
+    SafeSnapshot -> SecurityRpc.revalidateSecuritySnapshot (kgcMaxSafeLagSeconds gateway) primary secondary snapshot
   unless (result == Right ()) $ throwE profileUnavailable
 
 alto :: KernelGatewayConfig -> Manager -> Text -> [Value] -> Gateway Value
 alto gateway manager method params = do
-  request' <- except $ Preparation.internalRequest method params
-  (response, _) <- ExceptT $ Native.forwardAlto manager (kgcAltoRpcUrl gateway) request'
-  except $ Native.classifyAltoResult method response
+  (response, _) <- ExceptT $ SecurityRpc.forwardAlto manager (kgcAltoRpcUrl gateway) method params
+  except $ SecurityRpc.classifyAltoResult method response
 
 gasPrice :: KernelGatewayConfig -> Manager -> Gateway Value
 gasPrice gateway manager = do
@@ -1743,8 +1755,8 @@ parseMode "sponsored" = Just Db.Sponsored
 parseMode "eth" = Just Db.PayWithEth
 parseMode _ = Nothing
 
-readMode :: KM.KeyMap Value -> Either Legacy.ProxyFailure Db.PaymentMode
-readMode fields = readText fields "mode" >>= maybe (Left $ Legacy.invalidParams "Unknown gas payment mode") Right . parseMode
+readMode :: KM.KeyMap Value -> Either Policy.ProxyFailure Db.PaymentMode
+readMode fields = readText fields "mode" >>= maybe (Left $ Policy.invalidParams "Unknown gas payment mode") Right . parseMode
 
 renderMode :: Db.PaymentMode -> Text
 renderMode Db.Sponsored = "sponsored"
@@ -1754,29 +1766,29 @@ toKernelMode :: Db.PaymentMode -> Kernel.KernelGasMode
 toKernelMode Db.Sponsored = Kernel.KernelSponsored
 toKernelMode Db.PayWithEth = Kernel.KernelEthPaid
 
-exactVersionedFields :: KM.KeyMap Value -> [Key.Key] -> [Key.Key] -> Either Legacy.ProxyFailure ()
+exactVersionedFields :: KM.KeyMap Value -> [Key.Key] -> [Key.Key] -> Either Policy.ProxyFailure ()
 exactVersionedFields fields required optional =
   unless (KM.lookup "version" fields == Just (Number 1) && all (`KM.member` fields) required
     && all (`elem` ("version" : required <> optional)) (KM.keys fields)) $
-    Left $ Legacy.invalidParams "Invalid Kernel request version or fields"
+    Left $ Policy.invalidParams "Invalid Kernel request version or fields"
 
-readText :: KM.KeyMap Value -> Key.Key -> Either Legacy.ProxyFailure Text
+readText :: KM.KeyMap Value -> Key.Key -> Either Policy.ProxyFailure Text
 readText fields name = case KM.lookup name fields of
   Just (String value) -> Right value
-  _ -> Left $ Legacy.invalidParams $ Key.toText name <> " must be a string"
+  _ -> Left $ Policy.invalidParams $ Key.toText name <> " must be a string"
 
-readHash :: KM.KeyMap Value -> Key.Key -> Either Legacy.ProxyFailure Text
+readHash :: KM.KeyMap Value -> Key.Key -> Either Policy.ProxyFailure Text
 readHash fields name = do
   raw <- readText fields name
-  maybe (Left $ Legacy.invalidParams "Invalid operation or preparation identifier") (Right . toHex) $ fixedHex 32 raw
+  maybe (Left $ Policy.invalidParams "Invalid operation or preparation identifier") (Right . toHex) $ fixedHex 32 raw
 
-requireBytes :: KM.KeyMap Value -> Key.Key -> Int -> Either Legacy.ProxyFailure Text
+requireBytes :: KM.KeyMap Value -> Key.Key -> Int -> Either Policy.ProxyFailure Text
 requireBytes fields name maxSize = do
   raw <- readText fields name
-  unless (T.length raw <= 2 + 2 * maxSize) $ Left $ Legacy.invalidParams "Kernel data exceeds the permitted length"
+  unless (T.length raw <= 2 + 2 * maxSize) $ Left $ Policy.invalidParams "Kernel data exceeds the permitted length"
   case hexBytes raw of
     Just bytes | not (BS.null bytes) -> pure $ toHex bytes
-    _ -> Left $ Legacy.invalidParams "Invalid Kernel transaction data"
+    _ -> Left $ Policy.invalidParams "Invalid Kernel transaction data"
 
 address :: Text -> Maybe Text
 address raw = do
@@ -1820,15 +1832,15 @@ fromUtc = floor . utcTimeToPOSIXSeconds
 forMOptional :: Monad m => Maybe a -> (a -> m ()) -> m ()
 forMOptional = flip (maybe (pure ()))
 
-except :: Either Legacy.ProxyFailure a -> Gateway a
+except :: Either Policy.ProxyFailure a -> Gateway a
 except = ExceptT . pure
 
-unpackStoredOperation :: Value -> Either Legacy.ProxyFailure Paymaster.PackedUserOperation
+unpackStoredOperation :: Value -> Either Policy.ProxyFailure Paymaster.PackedUserOperation
 unpackStoredOperation (Object value) = mapParseFailure $ Paymaster.parsePackedUserOperation value
 unpackStoredOperation _ = Left databaseUnavailable
 
-mapParseFailure :: Either Text a -> Either Legacy.ProxyFailure a
-mapParseFailure = either (Left . Legacy.invalidParams) Right
+mapParseFailure :: Either Text a -> Either Policy.ProxyFailure a
+mapParseFailure = either (Left . Policy.invalidParams) Right
 
 recoveryDomain :: Kernel.KernelProfile -> Text
 recoveryDomain profile = "kernel:" <> Kernel.kpDeployment profile <> ":" <> Kernel.kpEntryPoint profile
@@ -1838,11 +1850,11 @@ rateLimit gateway pool rateScope client account cap = do
   let scopedAccount = Kernel.kpDeployment (kgcProfile gateway) <> ":" <> account
       accountKey = ClientKey.pseudonymousAccountKey (kgcOriginToken gateway) scopedAccount
   allowed <- dbAction pool $ \conn -> consumeAaRateLimit conn ("kernel-" <> rateScope) client accountKey cap
-  unless allowed $ throwE Legacy.rateLimited
+  unless allowed $ throwE Policy.rateLimited
 
 rateLimitAccount :: KernelGatewayConfig -> DbPool -> Text -> Text -> Int -> Gateway ()
 rateLimitAccount gateway pool rateScope =
-  rateLimit gateway pool rateScope Native.nativeAccountRateClientKey
+  rateLimit gateway pool rateScope SecurityRpc.nativeAccountRateClientKey
 
 dbAction :: DbPool -> (Connection -> IO a) -> Gateway a
 dbAction pool action = do
@@ -1851,18 +1863,18 @@ dbAction pool action = do
     Left (_ :: SomeException) -> throwE databaseUnavailable
     Right v -> pure v
 
-databaseUnavailable, profileUnavailable, gasQuoteUnavailable, modeDisabled, preparationMismatch, preparationExpired :: Legacy.ProxyFailure
-databaseUnavailable = Legacy.unavailable "DATABASE_UNAVAILABLE" "The Kernel operation journal is unavailable"
-profileUnavailable = Legacy.unavailable "KERNEL_EVIDENCE_UNAVAILABLE" "Kernel deployment evidence is unavailable"
-gasQuoteUnavailable = Legacy.unavailable "BUNDLER_UNAVAILABLE" "Alto did not return a valid gas quote"
-modeDisabled = Legacy.unavailable "PAYMENT_MODE_UNAVAILABLE" "The selected gas payment mode is unavailable"
-preparationMismatch = Legacy.invalidParams "UserOperation does not match its reviewed preparation"
-preparationExpired = Legacy.ProxyFailure status400 (-32001) "The preparation has expired. Review a fresh quote." "PREPARATION_EXPIRED" False
+databaseUnavailable, profileUnavailable, gasQuoteUnavailable, modeDisabled, preparationMismatch, preparationExpired :: Policy.ProxyFailure
+databaseUnavailable = Policy.unavailable "DATABASE_UNAVAILABLE" "The Kernel operation journal is unavailable"
+profileUnavailable = Policy.unavailable "KERNEL_EVIDENCE_UNAVAILABLE" "Kernel deployment evidence is unavailable"
+gasQuoteUnavailable = Policy.unavailable "BUNDLER_UNAVAILABLE" "Alto did not return a valid gas quote"
+modeDisabled = Policy.unavailable "PAYMENT_MODE_UNAVAILABLE" "The selected gas payment mode is unavailable"
+preparationMismatch = Policy.invalidParams "UserOperation does not match its reviewed preparation"
+preparationExpired = Policy.ProxyFailure status400 (-32001) "The preparation has expired. Review a fresh quote." "PREPARATION_EXPIRED" False
 
-kernelNonceChanged, sponsorshipNotAuthorized :: Legacy.ProxyFailure
+kernelNonceChanged, sponsorshipNotAuthorized :: Policy.ProxyFailure
 kernelNonceChanged = forbidden "NONCE_CHANGED" "The Trading Account nonce changed. Review a fresh quote."
 sponsorshipNotAuthorized =
   forbidden "SPONSORSHIP_NOT_AUTHORIZED" "The signed UserOperation does not have a matching live sponsorship"
 
-forbidden :: Text -> Text -> Legacy.ProxyFailure
-forbidden reason message = Legacy.ProxyFailure status403 (-32001) message reason False
+forbidden :: Text -> Text -> Policy.ProxyFailure
+forbidden reason message = Policy.ProxyFailure status403 (-32001) message reason False

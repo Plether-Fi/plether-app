@@ -8,22 +8,22 @@ import Data.Maybe (isJust)
 import qualified Data.Text as T
 import Network.HTTP.Client (newManager)
 import Network.HTTP.Client.TLS (tlsManagerSettings)
-import Plether.AA.Gateway (nativeGatewayIssuanceError, newNativeGatewayState, initializeGatewayObservability)
 import Plether.AA.KernelGateway (KernelGatewayConfig (kgcPrimaryRpcUrl), loadKernelGatewayConfig)
 import Plether.AA.KernelReconciler (ensureKernelReconcilerSchema)
-import Plether.AA.Pimlico (newPimlicoProxyState)
+import Plether.AA.Policy (newRateLimiter)
+import Plether.AA.Readiness (newReadiness)
 import Plether.Api (appWithKernelAa)
 import Plether.Api.BackgroundWorkers (StartupPolicy (..), resolveStartupPolicy)
 import Plether.Cache (newAppCache)
 import Plether.Config (Config (..), loadConfig)
 import Plether.Database (newDbPool, withDb)
+import Plether.Database.AaRateLimit (ensureAaRateLimitSchema)
 import Plether.Database.Diagnostics (startDbDiagnostics)
-import Plether.Database.AaSponsorship (ensureAaSponsorshipSchema)
 import Plether.Database.KernelOperation (ensureKernelOperationSchema)
 import Plether.Database.Insights (ensureInsightsSchema)
 import Plether.Insights.DivisionsLive (ensureDivisionsLiveSchema)
 import Plether.Database.Protection (ensureProtectionSchema)
-import Plether.Database.Schema (ensureBasketSnapshotSchema, ensurePerpsHistorySchema, ensureTestnetFaucetSchema,ensurePerpsExecutionProgressSchema)
+import Plether.Database.Schema (ensureBasketSnapshotSchema, ensurePerpsHistorySchema, ensureTestnetFaucetSchema, ensurePerpsExecutionProgressSchema)
 import Plether.Database.VaultActivity (ensureVaultActivitySchema)
 import Plether.Database.VaultPerformance (ensureVaultPerformanceSchema)
 import Plether.Ethereum.Client (RpcClientOptions (..), newClientWithOptions)
@@ -31,7 +31,7 @@ import Plether.Handlers.InsightsExecution (ensureTxSenderCacheTable)
 import Plether.Handlers.InsightsRegistration (initializeInsightsRegistration)
 import Plether.Handlers.DivisionsRegistration (ensureDivisionsSchema, loadDiscordConfig)
 import Plether.Handlers.TestnetFaucetGuard (newFaucetGuardState)
-import Plether.Database.TestnetFunding (ensureMarginFundingSchema, requireKernelMarginFundingSchema)
+import Plether.Database.TestnetFunding (ensureMarginFundingSchema)
 import qualified Plether.Passkeys.Names as PasskeyNames
 import Plether.Handlers.TestnetMarginFunding (startMarginFundingProcessor)
 import Plether.Indexer (IndexerConfig (..), startIndexer)
@@ -70,24 +70,15 @@ main = do
         >> exitFailure
     Right cfg -> do
       kernelAa <- loadKernelGatewayConfig >>= either (ioError . userError . T.unpack) pure
-      canaryMode <- lookupEnv "KERNEL_CANARY_API_MODE"
       workersFlag <- lookupEnv "API_BACKGROUND_WORKERS_ENABLED"
       startupPolicy <- either (ioError . userError) pure $
-        resolveStartupPolicy (isJust kernelAa) canaryMode workersFlag
-      let canaryApiMode = spCanaryApiMode startupPolicy
-          backgroundWorkersEnabled = spBackgroundWorkersEnabled startupPolicy
-          genericSchemaEnabled = spGenericSchemaEnabled startupPolicy
-      when (canaryApiMode && isJust (cfgRegistrationConfig cfg)) $
-        ioError $ userError "Kernel canary API cannot initialize Insights registration against the shared database"
-      when (canaryApiMode && cfgTestnetMarginFundingEnabled cfg) $
-        ioError $ userError "Kernel canary API cannot enable testnet margin funding without its background processor"
+        resolveStartupPolicy workersFlag
+      let backgroundWorkersEnabled = spBackgroundWorkersEnabled startupPolicy
       for_ kernelAa $ \_ -> do
         unless (Manifest.releaseIsDeployed && cfgPerpsChainId cfg == 421614) $
           ioError $ userError "Kernel AA requires verified Arbitrum Sepolia Perps release bindings"
         unless (isJust (cfgDatabaseUrl cfg)) $
           ioError $ userError "Kernel AA requires DATABASE_URL"
-        when (isJust (cfgNativeAaConfig cfg) || isJust (cfgAaConfig cfg)) $
-          ioError $ userError "Kernel AA requires a dedicated deployment without SimpleAccount AA"
       manager <- newManager tlsManagerSettings
       let perpsRpcUrl = maybe (cfgPerpsRpcUrl cfg) kgcPrimaryRpcUrl kernelAa
       perpsClient <-
@@ -122,40 +113,37 @@ main = do
         Just dbUrl -> do
           pool <- newDbPool dbUrl
           when Manifest.releaseIsDeployed $ do
-            when genericSchemaEnabled $ do
-              withDb pool ensureBasketSnapshotSchema
-              withDb pool ensurePerpsHistorySchema
-              progressSchema <- try $ timeout 2_000_000 $ withDb pool ensurePerpsExecutionProgressSchema
-              case progressSchema of
-                Right (Just ()) -> pure ()
-                Left (err :: SomeException) | Just cancellation <- (fromException err :: Maybe SomeAsyncException) -> throwIO cancellation
-                _ -> logWarn "execution_progress_schema_unavailable" "Optional execution progress schema unavailable; canonical history continues" []
-              withDb pool ensureDivisionsLiveSchema
-              withDb pool ensureProtectionSchema
-              withDb pool ensureTestnetFaucetSchema
-              withDb pool ensureMarginFundingSchema
-              withDb pool PasskeyNames.ensureSchema
-              withDb pool ensureVaultPerformanceSchema
-              withDb pool ensureVaultActivitySchema
-              withDb pool ensureAaSponsorshipSchema
-              withDb pool ensureTxSenderCacheTable
+            withDb pool ensureBasketSnapshotSchema
+            withDb pool ensurePerpsHistorySchema
+            progressSchema <- try $ timeout 2_000_000 $ withDb pool ensurePerpsExecutionProgressSchema
+            case progressSchema of
+              Right (Just ()) -> pure ()
+              Left (err :: SomeException) | Just cancellation <- (fromException err :: Maybe SomeAsyncException) -> throwIO cancellation
+              _ -> logWarn "execution_progress_schema_unavailable" "Optional execution progress schema unavailable; canonical history continues" []
+            withDb pool ensureDivisionsLiveSchema
+            withDb pool ensureProtectionSchema
+            withDb pool ensureTestnetFaucetSchema
+            withDb pool ensureMarginFundingSchema
+            withDb pool PasskeyNames.ensureSchema
+            withDb pool ensureVaultPerformanceSchema
+            withDb pool ensureVaultActivitySchema
+            withDb pool ensureAaRateLimitSchema
+            withDb pool ensureTxSenderCacheTable
             for_ kernelAa $ \_ -> withDb pool $ \conn -> do
-              when canaryApiMode $ requireKernelMarginFundingSchema conn
               ensureKernelOperationSchema conn
               ensureKernelReconcilerSchema conn
-            when genericSchemaEnabled $ do
-              withDb pool $ \conn ->
-                ensureInsightsSchema
-                  conn
-                  (cfgInsightsCompetitionRules cfg)
-                  (cfgPerpsChainId cfg)
-                  (cfgPerpsOrderRouter cfg)
-                  (cfgPerpsSettlementToken cfg)
-                  (cfgPerpsMarginClearinghouse cfg)
-                  (cfgPerpsAccountLens cfg)
-                  (cfgInsightsCompetitionReleaseManifest cfg)
-              registrationInitialization <- initializeInsightsRegistration pool perpsClient cfg
-              either (ioError . userError) pure registrationInitialization
+            withDb pool $ \conn ->
+              ensureInsightsSchema
+                conn
+                (cfgInsightsCompetitionRules cfg)
+                (cfgPerpsChainId cfg)
+                (cfgPerpsOrderRouter cfg)
+                (cfgPerpsSettlementToken cfg)
+                (cfgPerpsMarginClearinghouse cfg)
+                (cfgPerpsAccountLens cfg)
+                (cfgInsightsCompetitionReleaseManifest cfg)
+            registrationInitialization <- initializeInsightsRegistration pool perpsClient cfg
+            either (ioError . userError) pure registrationInitialization
           _ <- startDbDiagnostics pool dbUrl
           when (Manifest.releaseIsDeployed && backgroundWorkersEnabled) $ do
             case cfgRegistrationConfig cfg of
@@ -167,7 +155,6 @@ main = do
             "api_database_ready"
             "Database schemas are ready"
             [ field "history_enabled" True
-            , field "generic_schema_initialized" genericSchemaEnabled
             ]
           when backgroundWorkersEnabled $ do
             let indexerCfg = IndexerConfig
@@ -253,18 +240,9 @@ main = do
         newClientWithOptions $
           RpcClientOptions (cfgRpcUrl cfg) (cfgRpcAuthToken cfg) "api-core"
       cache <- newAppCache
-      pimlicoProxyState <- newPimlicoProxyState
+      rpcLimiter <- newRateLimiter
       faucetGuardState <- newFaucetGuardState
-      nativeGatewayState <- newNativeGatewayState manager cfg perpsClient
-      when Manifest.releaseIsDeployed $
-        initializeGatewayObservability nativeGatewayState cfg mPool perpsClient
-      case nativeGatewayIssuanceError nativeGatewayState of
-        Just _ ->
-          logWarn
-            "aa_native_issuance_unavailable"
-            "Native AA startup attestation failed; affected methods remain fail-closed"
-            [field "failure_class" ("startup-attestation" :: String)]
-        Nothing -> pure ()
+      getReadiness <- newReadiness cfg kernelAa mPool perpsClient
       concurrencyLimit <-
         newConcurrencyLimitMiddleware
           maxConcurrentForegroundRequests
@@ -277,10 +255,10 @@ main = do
         , field "chain_id" $ cfgChainId cfg
         , field "perps_chain_id" $ cfgPerpsChainId cfg
         , field "history_enabled" $ maybe False (const True) mPool
-        , field "kernel_canary_api_mode" canaryApiMode
+        , field "kernel_aa_enabled" $ isJust kernelAa
         , field "background_workers_enabled" backgroundWorkersEnabled
         ]
-      discordConfig <- if not Manifest.releaseIsDeployed || canaryApiMode then pure Nothing else case cfgRegistrationConfig cfg of
+      discordConfig <- if not Manifest.releaseIsDeployed then pure Nothing else case cfgRegistrationConfig cfg of
         Nothing -> do
           divisionsEnabled <- lookupEnv "INSIGHTS_DIVISIONS_REGISTRATION_ENABLED"
           when (divisionsEnabled == Just "true") $
@@ -289,11 +267,11 @@ main = do
         Just registrationConfig -> do
           configured <- loadDiscordConfig registrationConfig
           either (ioError . userError) pure configured
-      case (if Manifest.releaseIsDeployed && genericSchemaEnabled then mPool else Nothing, discordConfig) of
+      case (if Manifest.releaseIsDeployed then mPool else Nothing, discordConfig) of
         (Just pool, _) -> withDb pool ensureDivisionsSchema
         (Nothing, Just _) -> ioError $ userError "Divisions registration requires DATABASE_URL"
         _ -> pure ()
       scottyOpts (apiServerOptions $ cfgPort cfg) $ do
         middleware concurrencyLimit
         middleware requestLogging
-        appWithKernelAa kernelAa cache client perpsClient cfg mPool manager pimlicoProxyState faucetGuardState nativeGatewayState discordConfig
+        appWithKernelAa kernelAa cache client perpsClient cfg mPool manager rpcLimiter faucetGuardState getReadiness discordConfig

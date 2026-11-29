@@ -317,7 +317,7 @@ function LiveTestnetWelcomeModal() {
       isSubmitting={isSubmitting}
       fundingPhase={phase}
       isTradingAccountRecipient={perpsIdentity.isAaManifestConfigured}
-      isKernelAccount={perpsIdentity.manifest?.smartAccountMode === 'kernel'}
+      isKernelAccount={perpsIdentity.manifest !== null}
       onWalletAddressChange={(nextAddress) => {
         if (perpsIdentity.isAaManifestConfigured) return
         setWalletAddress(nextAddress)

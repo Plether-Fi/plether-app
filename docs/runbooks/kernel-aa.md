@@ -1,18 +1,23 @@
 # Self-hosted Kernel account abstraction on Arbitrum Sepolia
 
-Use these bindings for a fresh Kernel v4 deployment. The API accepts owner-signed operations using the index-zero account, EntryPoint 0.9 and a single Plether paymaster. The same account can pay its own gas in ETH. Configure the deployment independently of the SimpleAccount stack.
+Kernel v4 is the sole account-abstraction stack for Plether Perps. The API accepts owner-signed operations using the index-zero Kernel v4 UUPS account, EntryPoint 0.9 and a single Plether verifying paymaster (`PletherKernelVerifyingPaymaster`). The same account supports gas sponsorship, self-paid ETH via Alto, and direct Pay-from-wallet EntryPoint submission. SimpleAccount (EntryPoint v0.8) support and the temporary `kernel-canary` stack have been retired; all Kernel v4 infrastructure is managed directly in `infra/terraform/`.
 
 ## Qualification and deployment evidence
 
 Run the pinned [local qualification harness](../../scripts/kernel-qualification/run.mjs) with the exact upstream Alto image and direct-factory Core paymaster artifact. It installs the pinned EntryPoint, Kernel factory, implementation and ECDSA validator on an isolated Anvil chain and exercises sponsored and ETH-paid operations. Independently attest the deployed runtime hashes, simulator, paymaster deployment block and hash on two RPC providers at a common safe block. [Source and artifact pins](../../scripts/kernel-qualification/pins.json)
 
-The private Alto v0.9 service uses a managed Arbitrum Sepolia HTTPS RPC from SSM, with separate executor and utility keys from the SimpleAccount deployment. Set `ALTO_SAFE_MODE=false` and `ALTO_DANGEROUS_SKIP_USER_OPERATION_VALIDATION=false`. Alto performs normal account and paymaster simulation. The private gateway applies the exact action, owner, fee and runtime policy, and the API and reconciler retain independent RPC checks. Trace-based ERC-7562 opcode, storage, role and reputation checks are outside this Sepolia configuration. [Sepolia AA decision](../adr/0002-self-hosted-account-abstraction.md#kernel-v09-validation-on-sepolia)
+The private Alto v0.9 service (`plether-alto` in `infra/terraform/alto.tf`) uses a managed Arbitrum Sepolia HTTPS RPC from SSM and the pinned upstream `ghcr.io/pimlicolabs/alto:v1.2.8` ARM64 image. Set `ALTO_SAFE_MODE=false` and `ALTO_DANGEROUS_SKIP_USER_OPERATION_VALIDATION=false`. Alto performs normal account and paymaster simulation. The private gateway applies the exact action, owner, fee and runtime policy, and the API and reconciler retain independent RPC checks. Trace-based ERC-7562 opcode, storage, role and reputation checks are outside this Sepolia configuration. [Sepolia AA decision](../adr/0002-self-hosted-account-abstraction.md#kernel-v09-validation-on-sepolia)
 
-Mirror the unmodified upstream ARM64 Alto image and build the API with the protected [Alto](../../.github/workflows/build-kernel-alto.yml) and [API](../../.github/workflows/build-kernel-api.yml) workflows for the exact reviewed PR head. Set `KERNEL_CANARY_BUILD_ROLE_ARN` in those environments to `arn:aws:iam::932542905614:role/plether-sepolia-kernel-canary-image-build`. Record the exact ECR digests and require a complete scan with zero critical findings for the Alto digest. The normal Alto workflow continues to administer EntryPoint v0.8.
+Deploy Alto with `.github/workflows/deploy-alto.yml` (`entrypoint_version: '0.9'`), deploy the API and `plether-aa-reconciler` with `.github/workflows/deploy-backend.yml`, and deploy the web app with `.github/workflows/deploy-frontend.yml`.
 
-1. Start the services privately with both payment flags and the public Kernel route off. Keep the new paymaster paused. Probe the API and Alto from the VPC.
-2. On the exact reviewed Alto image and task, obtain live funded and unfunded estimates, reject an invalid owner signature, and include a funded ETH-paid first deployment directly through KernelFactory. Record provider, chain, EntryPoint, simulator, configuration, operation hash, canonical receipt and payer debit. Confirm both independent security readers agree. Set `kernel_canary_managed_alto_qualified=true` and `kernel_canary_managed_alto_qualified_image` to the exact qualified ECR image URI before opening the owner-allowlisted route.
-3. Verify the external and Privy EOA flows using reviewed wallet prompts in both gas modes on the same candidate. Verify a subsequent payer change, correct actual gas and payer debits, independent canonical recovery, and ETH readiness during a sponsor pause. Enable sponsored admission only for the bounded test after the direct-factory paymaster and new reconciler are attested. Wider Sepolia rollout requires these results and separate approval.
+### Legacy SimpleAccount retirement and database migration
+
+Before or during the production cutover from SimpleAccount to Kernel v4:
+
+1. Apply `infra/terraform/` with the reviewed Kernel v4 profile (`kernel-sepolia-direct-v1`), EntryPoint v0.9 Alto configuration, and `AA_KERNEL_PUBLIC_ADMISSION=true` (preserving the existing `PletherKernelVerifyingPaymaster` KMS key).
+2. Run `apps/backend/config/migrations/drop-simple-account-aa-v1.sql` against a backed-up database to drop retired SimpleAccount, close-assistance, and commitment-hint tables (`aa_worker_readiness` and all `aa_kernel_*` tables are retained).
+3. Deploy Alto (`deploy-alto.yml`), then backend (`deploy-backend.yml`), then frontend (`deploy-frontend.yml`) and Insights (`deploy-insights.yml`), and verify `/api/aa/status`, `/api/readiness`, and `/api/perps/v1/aa/kernel/rpc`.
+4. Decommission any remaining legacy `kernel-canary` ECS services/ALBs once traffic is served exclusively by core `plether-api`, `plether-alto`, and `plether-aa-reconciler`.
 
 ### Prior Nitro SafeMode evidence
 

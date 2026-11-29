@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SponsoredOperation } from '../../perps-aa/operationStore'
+import type { Address, Hex } from 'viem'
 import type { PerpsOrderHistoryRow } from '../../hooks/usePerpsHistory'
 import { RecoveredOrderStatus } from '../RecoveredOrderStatus'
 import { PERPS_LIFECYCLE_STATUS } from '../../contracts/perpsOrderV3'
@@ -10,24 +10,22 @@ const history = vi.hoisted(() => ({ orderHistory: [] as PerpsOrderHistoryRow[], 
 const readOrderLifecycleOutcome = vi.hoisted(() => vi.fn())
 vi.mock('../../hooks/usePerpsHistory', () => ({ usePerpsHistory: () => history }))
 vi.mock('../../hooks/usePerpsTrading', () => ({ usePerpsTrading: () => ({ readOrderLifecycleOutcome }) }))
-const operation = {
-  accountAddress: '0x1111111111111111111111111111111111111111',
-  transactionHash: `0x${'a'.repeat(64)}`, transactionHashVerified: true,
-} as SponsoredOperation
-const row = { account: operation.accountAddress, commitTxHash: operation.transactionHash,
-  clientOrderId: `0x${'b'.repeat(64)}`, orderId: 12n, side: 'Long', size: '$100', status: 'Committed',
+const accountAddress = '0x1111111111111111111111111111111111111111' as Address
+const transactionHash = `0x${'a'.repeat(64)}` as Hex
+const row = { account: accountAddress, commitTxHash: transactionHash,
+  clientOrderId: `0x${'b'.repeat(64)}` as Hex, orderId: 12n, side: 'Long', size: '$100', status: 'Committed',
 } as PerpsOrderHistoryRow
 
 describe('recovered order execution', () => {
   beforeEach(() => { history.orderHistory = [] })
   it('shows pending execution instead of treating a confirmed commit as a filled trade', () => {
     history.orderHistory = [row]
-    render(<RecoveredOrderStatus operation={operation} />)
+    render(<RecoveredOrderStatus accountAddress={accountAddress} transactionHash={transactionHash} />)
     expect(screen.getByText('Awaiting execution')).toBeVisible()
   })
   it('shows the matching terminal outcome directly', () => {
     history.orderHistory = [{ ...row, status: 'Failed: Slippage' }]
-    render(<RecoveredOrderStatus operation={operation} />)
+    render(<RecoveredOrderStatus accountAddress={accountAddress} transactionHash={transactionHash} />)
     expect(screen.getByText('Failed: Slippage')).toBeVisible()
   })
   it('shows a matching live fill while indexed history still says the order is committed', async () => {
@@ -37,7 +35,7 @@ describe('recovered order execution', () => {
       account: row.account, clientOrderId: row.clientOrderId, status: PERPS_LIFECYCLE_STATUS.EXECUTED,
     })
     render(<QueryClientProvider client={client}>
-      <RecoveredOrderStatus accountAddress={row.account} transactionHash={operation.transactionHash!}
+      <RecoveredOrderStatus accountAddress={row.account} transactionHash={transactionHash}
         clientOrderId={row.clientOrderId} liveOrderId={row.orderId} />
     </QueryClientProvider>)
     expect(await screen.findByText('Executed')).toBeVisible()
@@ -49,10 +47,10 @@ describe('recovered order execution', () => {
   })
   it('does not assign another account’s order or an ambiguous batch outcome to this attempt', () => {
     history.orderHistory = [{ ...row, account: '0x2222222222222222222222222222222222222222' }]
-    const view = render(<RecoveredOrderStatus operation={operation} />)
+    const view = render(<RecoveredOrderStatus accountAddress={accountAddress} transactionHash={transactionHash} />)
     expect(screen.getByText(/Execution status is not available yet/)).toBeVisible()
     history.orderHistory = [row, { ...row, orderId: 13n }]
-    view.rerender(<RecoveredOrderStatus operation={operation} />)
+    view.rerender(<RecoveredOrderStatus accountAddress={accountAddress} transactionHash={transactionHash} />)
     expect(screen.getByText(/Execution status is not available yet/)).toBeVisible()
   })
 })

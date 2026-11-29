@@ -28,129 +28,77 @@ function memoryStorage(): PerpsIdentityStorage {
   }
 }
 
-function sponsoredIdentity(version = 'permissionless-simple-v0.8') {
+function kernelIdentity(deployment = 'kernel-sepolia-direct-v1', account = accountAddress) {
   return createPersistedPerpsIdentity({
     chainId: 421614,
     ownerAddress,
-    accountAddress,
-    accountMode: 'simple',
-    entryPoint:
-      '0x3333333333333333333333333333333333333333',
-    entryPointVersion: '0.8',
-    factoryAddress:
-      '0x4444444444444444444444444444444444444444',
-    accountVersion: version,
+    accountAddress: account,
+    accountMode: 'kernel',
+    entryPoint: entryPoint09Address,
+    entryPointVersion: '0.9',
+    factoryAddress: '0xa299a4efee7bbfb2ea5668b30218c45fff78356c',
+    accountVersion: 'kernel-v4-uups',
     accountIndex: '0',
-    manifestVersion: 'perps-aa-arbitrum-sepolia-v2',
+    manifestVersion: `perps-aa-kernel-v1:${deployment}`,
   })
 }
 
 describe('Perps identity persistence', () => {
-  it('round-trips the complete deterministic Trading Account tuple', () => {
+  it('round-trips the complete deterministic Kernel Trading Account tuple', () => {
     const storage = memoryStorage()
-    const identity = sponsoredIdentity()
+    const identity = kernelIdentity()
 
     expect(writePersistedPerpsIdentity(storage, identity)).toEqual({ ok: true })
     expect(
-      readPersistedPerpsIdentity(storage, identity.chainId, ownerAddress)
+      readPersistedPerpsIdentity(storage, identity.chainId, ownerAddress, 'kernel-sepolia-direct-v1')
     ).toEqual({ status: 'found', identity })
   })
 
-  it('round-trips an identity created from a supported v2 manifest', () => {
+  it('keeps Kernel continuity isolated across deployments of the same owner', () => {
     const storage = memoryStorage()
-    const identity = {
-      ...sponsoredIdentity(),
-      manifestVersion: 'perps-aa-arbitrum-sepolia-v2',
-    }
-
-    expect(writePersistedPerpsIdentity(storage, identity)).toEqual({ ok: true })
-    expect(
-      readPersistedPerpsIdentity(storage, identity.chainId, ownerAddress)
-    ).toEqual({ status: 'found', identity })
+    const first = kernelIdentity('fresh.sepolia')
+    const second = kernelIdentity('next.sepolia', '0x3333333333333333333333333333333333333333')
+    expect(writePersistedPerpsIdentity(storage, first)).toEqual({ ok: true })
+    expect(writePersistedPerpsIdentity(storage, second)).toEqual({ ok: true })
+    expect(readPersistedPerpsIdentity(storage, 421614, ownerAddress, 'fresh.sepolia')).toEqual({ status: 'found', identity: first })
+    expect(readPersistedPerpsIdentity(storage, 421614, ownerAddress, 'next.sepolia')).toEqual({ status: 'found', identity: second })
+    expect(readPersistedPerpsIdentity(storage, 421614, ownerAddress, 'other.sepolia')).toEqual({ status: 'missing' })
   })
 
-  it('keeps Kernel continuity isolated from other deployments of the same owner', () => {
-    const storage = memoryStorage()
-    const simple = sponsoredIdentity()
-    const kernel = createPersistedPerpsIdentity({
-      ...simple,
-      accountMode: 'kernel',
-      entryPoint: entryPoint09Address,
-      entryPointVersion: '0.9',
-      accountVersion: 'kernel-v4-uups',
-      manifestVersion: 'perps-aa-kernel-v1:fresh.sepolia',
-    })
-    expect(writePersistedPerpsIdentity(storage, simple)).toEqual({ ok: true })
-    expect(writePersistedPerpsIdentity(storage, kernel)).toEqual({ ok: true })
-    expect(readPersistedPerpsIdentity(storage, 421614, ownerAddress)).toEqual({ status: 'found', identity: simple })
-    expect(readPersistedPerpsIdentity(storage, 421614, ownerAddress, 'fresh.sepolia')).toEqual({ status: 'found', identity: kernel })
-    expect(readPersistedPerpsIdentity(storage, 421614, ownerAddress, 'next.sepolia')).toEqual({ status: 'missing' })
-  })
-
-  it('rejects identities from unsupported future manifest versions', () => {
-    const identity = { ...sponsoredIdentity() }
+  it('rejects non-Kernel account modes and unsupported manifest versions', () => {
+    const identity = { ...kernelIdentity() }
     delete (identity as Partial<typeof identity>).schemaVersion
     expect(() => createPersistedPerpsIdentity({
       ...identity,
-      manifestVersion: 'perps-aa-arbitrum-sepolia-v3',
-    } as Omit<typeof identity, 'schemaVersion'>)).toThrow(
-      /manifestVersion is unsupported/
-    )
+      accountMode: 'simple' as 'kernel',
+    } as Omit<typeof identity, 'schemaVersion'>)).toThrow(/unsupported account mode/)
+    expect(() => createPersistedPerpsIdentity({
+      ...identity,
+      manifestVersion: 'perps-aa-arbitrum-sepolia-v2',
+    } as Omit<typeof identity, 'schemaVersion'>)).toThrow(/Invalid Kernel Trading Account profile/)
   })
 
   it('fails closed on malformed stored identity JSON', () => {
     const storage = memoryStorage()
     storage.setItem(
-      perpsIdentityStorageKey(421614, ownerAddress),
+      perpsIdentityStorageKey(421614, ownerAddress, 'kernel-sepolia-direct-v1'),
       '{"schemaVersion":1}'
     )
 
     expect(
-      readPersistedPerpsIdentity(storage, 421614, ownerAddress)
+      readPersistedPerpsIdentity(storage, 421614, ownerAddress, 'kernel-sepolia-direct-v1')
     ).toMatchObject({ status: 'invalid' })
   })
 
-  it('reads a structurally valid V1 identity for V2 continuity migration', () => {
-    const storage = memoryStorage()
-    const identity = {
-      ...sponsoredIdentity(),
-      manifestVersion: 'perps-aa-arbitrum-sepolia-20260826-v1',
-    }
-    storage.setItem(
-      perpsIdentityStorageKey(identity.chainId, ownerAddress),
-      JSON.stringify(identity)
-    )
-
-    expect(
-      readPersistedPerpsIdentity(storage, identity.chainId, ownerAddress)
-    ).toEqual({ status: 'found', identity })
-  })
-
-  it('still rejects an identity from an unrecognized manifest generation', () => {
-    const storage = memoryStorage()
-    const identity = {
-      ...sponsoredIdentity(),
-      manifestVersion: 'perps-aa-arbitrum-sepolia-20260826-v3',
-    }
-    storage.setItem(
-      perpsIdentityStorageKey(identity.chainId, ownerAddress),
-      JSON.stringify(identity)
-    )
-
-    expect(
-      readPersistedPerpsIdentity(storage, identity.chainId, ownerAddress)
-    ).toMatchObject({ status: 'invalid' })
-  })
-
-  it('detects account-version continuity changes', () => {
+  it('detects account address continuity changes', () => {
     const comparison = comparePerpsIdentities(
-      sponsoredIdentity('account-v1'),
-      sponsoredIdentity('account-v2')
+      kernelIdentity('kernel-sepolia-direct-v1', accountAddress),
+      kernelIdentity('kernel-sepolia-direct-v1', '0x3333333333333333333333333333333333333333')
     )
 
     expect(comparison).toEqual({
       matches: false,
-      changedFields: ['accountVersion'],
+      changedFields: ['accountAddress'],
     })
   })
 })

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="854" viewBox="0 0 640 854" role="img" aria-labelledby="authorization-and-gas-sponsorship-title authorization-and-gas-sponsorship-desc" focusable="false">
 <title id="authorization-and-gas-sponsorship-title">Sponsorship before the signature</title>
-<desc id="authorization-and-gas-sponsorship-desc">Prepare the action, request native paymaster data and gas estimates before the owner signs. Then submit the signed operation and verify the result. First-time Trading Account deployment waits for an Arbitrum Sepolia safe block (up to 30 min). Closes have zero keeper execution reward.</desc>
+<desc id="authorization-and-gas-sponsorship-desc">Prepare the Kernel v4 action, request paymaster data (or an ETH gas quote) before the owner signs. Then submit the signed operation and verify the result. You can switch between Sponsored by Plether and Pay with ETH while keeping the same Trading Account. Closes have zero keeper execution reward.</desc>
 <style>text{font-family:'Uncut Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif}</style>
 <rect width="640" height="854" rx="16" fill="#250917" stroke="#3B212D" stroke-width="2"/>
 <text x="32" y="54" font-size="22" font-weight="700" fill="#FFAB96" data-max-width="576">PLETHER · AUTHORIZATION</text>
@@ -17,24 +17,24 @@
 <circle cx="47" cy="340" r="13" fill="#3B212D" stroke="#9A8890" stroke-width="2.5"/>
 <circle cx="47" cy="340" r="5" fill="#9A8890"/>
 <text x="78" y="349" font-size="24" font-weight="700" fill="#FFF5F9" data-max-width="530">Prepare sponsorship</text>
-<text x="78" y="382" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">Request native paymaster data and gas</text>
-<text x="78" y="412" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">estimate before signing.</text>
+<text x="78" y="382" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">Request Kernel paymaster data (or an</text>
+<text x="78" y="412" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">EntryPoint v0.9 ETH quote) before signing.</text>
 <path d="M47 359 V436 m-6 -6 6 6 6 -6" stroke="#9A8890" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
 <circle cx="47" cy="459" r="13" fill="#3B212D" stroke="#FFAB96" stroke-width="2.5"/>
 <circle cx="47" cy="459" r="5" fill="#FFAB96"/>
 <text x="78" y="468" font-size="24" font-weight="700" fill="#FFAB96" data-max-width="530">Sign in your wallet</text>
-<text x="78" y="501" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">Authorize the exact prepared Trading Account</text>
-<text x="78" y="531" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">operation.</text>
+<text x="78" y="501" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">Authorize the exact prepared Kernel v4</text>
+<text x="78" y="531" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">Trading Account operation.</text>
 <path d="M47 478 V555 m-6 -6 6 6 6 -6" stroke="#9A8890" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
 <circle cx="47" cy="578" r="13" fill="#3B212D" stroke="#00FF99" stroke-width="2.5"/>
 <circle cx="47" cy="578" r="5" fill="#00FF99"/>
 <text x="78" y="587" font-size="24" font-weight="700" fill="#00FF99" data-max-width="530">Submit and verify</text>
-<text x="78" y="620" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">The paymaster covers eligible network gas.</text>
-<text x="78" y="650" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">Verify onchain receipt.</text>
+<text x="78" y="620" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">The paymaster (or ETH mode) covers network</text>
+<text x="78" y="650" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">gas. Verify onchain receipt.</text>
 <rect x="32" y="674" width="576" height="148" rx="10" fill="#3B212D" stroke="#9A8890" stroke-width="1"/>
 <rect x="36" y="684" width="5" height="128" rx="3" fill="#FF512F" stroke="none"/>
-<text x="56" y="708" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">First-time Trading Account deployment waits</text>
-<text x="56" y="738" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">for an Arbitrum Sepolia safe block (up to 30</text>
-<text x="56" y="768" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">min). Closes have zero keeper execution</text>
-<text x="56" y="798" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">reward.</text>
+<text x="56" y="708" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">You can switch between Sponsored by Plether</text>
+<text x="56" y="738" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">and Pay with ETH while keeping the same</text>
+<text x="56" y="768" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">Trading Account. Closes have zero keeper</text>
+<text x="56" y="798" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">execution reward.</text>
 </svg>

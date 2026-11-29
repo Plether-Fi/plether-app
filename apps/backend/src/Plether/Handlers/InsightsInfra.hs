@@ -34,7 +34,7 @@ import Plether.AA.KernelGateway (KernelGatewayConfig (..), KernelSponsorshipConf
 import Plether.AA.OracleReadiness (oracleReadiness)
 import Plether.AA.Readiness (Check (..), aggregateFunding)
 import Plether.Cache (SingleFlightCache, newRefreshingSingleFlightCache, runSingleFlightCache)
-import Plether.Config (Config (..), NativeAaConfig (..))
+import Plether.Config (Config (..))
 import Plether.Database (DbPool, withDb)
 import Plether.Database.KernelOperation (KernelScope (..))
 import Plether.Ethereum.Client
@@ -102,9 +102,6 @@ withTtlCache cacheVar ttlNsec compute = do
                 pure (Just (doneNs, fresh), Right fresh)
               Left err ->
                 pure (current, Left err)
-
-nativeEntryPoint :: Text
-nativeEntryPoint = "0x4337084d9e255ff0702461cf8895ce9e3b5ff108"
 
 data DbHealthProbe = DbHealthProbe
   { dhpReachable :: Bool
@@ -503,15 +500,11 @@ probeAltoBundler manager cfg mKernel =
           AltoHealthProbe True False Nothing (Just epVer) False
 
 activeAltoTarget :: Config -> Maybe KernelGatewayConfig -> Maybe (Text, Text, Text)
-activeAltoTarget cfg mKernel =
+activeAltoTarget _ mKernel =
   case mKernel of
     Just kgc | not (T.null (T.strip (kgcAltoRpcUrl kgc))) ->
       Just (kgcAltoRpcUrl kgc, T.toLower (kpEntryPoint (kgcProfile kgc)), "0.9")
-    _ ->
-      case cfgNativeAaConfig cfg of
-        Just native | not (T.null (T.strip (naaAltoRpcUrl native))) ->
-          Just (naaAltoRpcUrl native, nativeEntryPoint, "0.8")
-        _ -> Nothing
+    _ -> Nothing
 
 fetchFundingMap :: DbPool -> Config -> IO (Map.Map Text (Text, Text))
 fetchFundingMap pool cfg = do
@@ -640,7 +633,7 @@ pickFresherHeartbeat left@(_, mTsLeft) right@(_, mTsRight) =
     (Nothing, Nothing) -> left
 
 queryReconcilerHbConn :: Connection -> Config -> Maybe KernelGatewayConfig -> IO (Maybe Integer, Maybe UTCTime)
-queryReconcilerHbConn conn cfg mKernel =
+queryReconcilerHbConn conn _ mKernel =
   case mKernel of
     Just kgc
       | Just ksc <- kgcSponsorship kgc ->
@@ -649,14 +642,7 @@ queryReconcilerHbConn conn cfg mKernel =
                 conn
                 "SELECT safe_block, last_success_at FROM aa_kernel_reconciler_state WHERE deployment = ? AND chain_id = ? AND entry_point = ? AND paymaster = ? LIMIT 1"
                 (ksDeployment, ksChainId, ksEntryPoint, T.toLower (kscPaymaster ksc))
-    _ ->
-      case cfgNativeAaConfig cfg of
-        Just native ->
-          querySingleHbConn
-            conn
-            "SELECT safe_block, last_success_at FROM aa_reconciler_health WHERE chain_id = ? AND paymaster = ? LIMIT 1"
-            (cfgPerpsChainId cfg, T.toLower (naaPaymasterAddress native))
-        Nothing -> pure (Nothing, Nothing)
+    _ -> pure (Nothing, Nothing)
 
 querySingleHbConn :: (ToRow q) => Connection -> Query -> q -> IO (Maybe Integer, Maybe UTCTime)
 querySingleHbConn conn sql params = do
@@ -759,7 +745,7 @@ fetchOverviewLiquidity pool cfg = do
       ]
 
 fetchOverviewSponsored :: DbPool -> Config -> Maybe KernelGatewayConfig -> IO Value
-fetchOverviewSponsored pool cfg mKernel =
+fetchOverviewSponsored pool _ mKernel =
   case mKernel of
     Just kgc | Just ksc <- kgcSponsorship kgc -> do
       let KernelScope {..} = kernelScope (kgcProfile kgc)
@@ -774,25 +760,14 @@ fetchOverviewSponsored pool cfg mKernel =
           :: IO [(Int, Int)]
       pure $ sponsorSummaryJson True "kernel" (kscEnabled ksc) mRow
     _ ->
-      case cfgNativeAaConfig cfg of
-        Just native -> do
-          mRow <- observeIo $ withDb pool $ \conn ->
-            query_
-              conn
-              "SELECT COUNT(*)::INT, COUNT(*) FILTER (WHERE success)::INT \
-              \FROM aa_user_operation_events \
-              \WHERE finalized_at >= NOW() - interval '24 hours'"
-              :: IO [(Int, Int)]
-          pure $ sponsorSummaryJson True "native" (naaSponsorshipEnabled native) mRow
-        Nothing ->
-          pure $
-            object
-              [ "configured" .= False
-              , "stack" .= ("none" :: Text)
-              , "enabled" .= False
-              , "ops24h" .= (0 :: Int)
-              , "successRate24hBps" .= (Nothing :: Maybe Int)
-              ]
+      pure $
+        object
+          [ "configured" .= False
+          , "stack" .= ("none" :: Text)
+          , "enabled" .= False
+          , "ops24h" .= (0 :: Int)
+          , "successRate24hBps" .= (Nothing :: Maybe Int)
+          ]
 
 sponsorSummaryJson :: Bool -> Text -> Bool -> Maybe [(Int, Int)] -> Value
 sponsorSummaryJson configured stackName enabled mRow =

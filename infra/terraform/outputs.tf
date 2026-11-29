@@ -79,14 +79,6 @@ output "aa_reconciler_max_safe_lag_seconds" {
   value = local.self_hosted_aa_resource_count == 1 ? var.aa_reconciler_max_safe_lag_seconds : null
 }
 
-output "aa_admin_kms_attest_task_definition_family" {
-  value = local.self_hosted_aa_resource_count == 1 ? aws_ecs_task_definition.aa_admin_kms_attest[0].family : null
-}
-
-output "aa_admin_resume_issuance_task_definition_family" {
-  value = local.self_hosted_aa_resource_count == 1 ? aws_ecs_task_definition.aa_admin_resume_issuance[0].family : null
-}
-
 output "rds_endpoint" {
   value = aws_db_instance.postgres.endpoint
 }

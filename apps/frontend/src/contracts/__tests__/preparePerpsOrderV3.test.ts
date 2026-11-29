@@ -2,7 +2,7 @@ vi.mock('../perpsAddresses', async () => (await import('../../test/perpsReleaseF
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type Address, type Hex, type PublicClient } from 'viem'
 import rawManifest from './fixtures/perps-canonical-aa.json'
-import { parsePerpsAaManifest } from '../../perps-aa/manifest'
+import type { PerpsAaDeploymentManifest } from '../../perps-aa/manifest'
 import type { PerpsClosePreview, PerpsExecutionAssessment } from '../perpsOrderV3'
 import { PerpsOrderReviewError, preparePerpsOrderV3, reviewPerpsOrderV3 } from '../preparePerpsOrderV3'
 import { verifyClosePreviewDeployment, verifyPerpsV3DeploymentBindings } from '../verifyPerpsV3Bindings'
@@ -16,7 +16,7 @@ vi.mock('../verifyPerpsV3Bindings', () => ({
   verifyProtectionDeployment: vi.fn(),
 }))
 
-const manifest = parsePerpsAaManifest({ ...rawManifest, orderInterfaceVersion: 3 })
+const manifest = { ...rawManifest, orderInterfaceVersion: 3 } as unknown as PerpsAaDeploymentManifest
 const account = '0x00000000000000000000000000000000000000A1' as Address
 const configHash = `0x${'11'.repeat(32)}` as Hex
 const block = {
@@ -422,7 +422,6 @@ describe('reviewed leverage validation', () => {
     const original = readContract.getMockImplementation()!
     readContract.mockImplementation(async call => call.functionName === 'getFreeBuyingPowerAssets' ? 0n : original(call))
     const prepared = await preparePerpsOrderV3(client, manifest, input)
-    expect(prepared.sponsoredClose).toBeUndefined()
     expect(prepared.reviewSummary.requiredFundingAssets).toBe(0n)
     expect(simulateContract).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ functionName: 'commitOrder', args: [prepared.request] }))
   })

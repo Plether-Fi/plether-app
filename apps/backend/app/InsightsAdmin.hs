@@ -5,7 +5,8 @@ import qualified Plether.Perps.Manifest as Manifest
 import Data.Aeson (encode)
 import qualified Data.ByteString.Lazy.Char8 as LBS8
 import qualified Data.Text as T
-import Plether.AA.Pimlico (resolveTradingAccountAddress)
+import Plether.AA.KernelGateway (KernelTradingAccountProof (..), loadKernelGatewayConfig, resolveOwnedKernelTradingAccount)
+import Plether.AA.Policy (OwnedTradingAccountFailure (..))
 import Plether.Config (Config (..), loadConfig)
 import Plether.Database (DbPool, newDbPool, withDb)
 import Plether.Database.Insights
@@ -68,10 +69,10 @@ main = do
           case cfgRegistrationConfig cfg of
             Just _ -> withDb pool RegistrationDb.ensureRegistrationSchema
             Nothing -> pure ()
-          runCommand pool perpsClient (cfgRegistrationConfig cfg) args
+          runCommand pool perpsClient cfg (cfgRegistrationConfig cfg) args
 
-runCommand :: DbPool -> EthClient -> Maybe RegistrationConfig -> [String] -> IO ()
-runCommand pool perpsClient registrationConfig = \case
+runCommand :: DbPool -> EthClient -> Config -> Maybe RegistrationConfig -> [String] -> IO ()
+runCommand pool perpsClient cfg registrationConfig = \case
   ["register", rawSlug, rawTraderReference, rawWallet] ->
     withCompetitionSlug rawSlug $ \slug -> register pool slug rawTraderReference rawWallet Nothing
   ["register", rawSlug, rawTraderReference, rawWallet, rawAlias] ->
@@ -79,7 +80,7 @@ runCommand pool perpsClient registrationConfig = \case
   ["stage-wallet-remap", rawSlug, rawTraderReference, rawOldWallet, rawNewWallet] ->
     withCompetitionSlug rawSlug $ \slug -> stageWalletRemap pool slug rawTraderReference rawOldWallet rawNewWallet
   ["stage-trading-account-remap", rawSlug, rawTraderReference, rawOldWallet] ->
-    withCompetitionSlug rawSlug $ \slug -> stageTradingAccountRemap pool perpsClient slug rawTraderReference rawOldWallet
+    withCompetitionSlug rawSlug $ \slug -> stageTradingAccountRemap pool perpsClient cfg slug rawTraderReference rawOldWallet
   ["apply-wallet-remaps", rawSlug, rawExpectedCount, rawAppliedBy] ->
     withCompetitionSlug rawSlug $ \slug -> applyWalletRemaps pool slug rawExpectedCount rawAppliedBy
   ["review", rawSlug, rawWallet, rawStatus, rawReviewer] ->
@@ -192,8 +193,8 @@ stageWalletRemap pool slug rawTraderReference rawOldWallet rawNewWallet = do
             Left err -> failWith $ T.unpack err
             Right () -> putStrLn "Staged participant wallet remap"
 
-stageTradingAccountRemap :: DbPool -> EthClient -> T.Text -> String -> String -> IO ()
-stageTradingAccountRemap pool perpsClient slug rawTraderReference rawOldWallet = do
+stageTradingAccountRemap :: DbPool -> EthClient -> Config -> T.Text -> String -> String -> IO ()
+stageTradingAccountRemap pool perpsClient cfg slug rawTraderReference rawOldWallet = do
   let traderReference = T.strip $ T.pack rawTraderReference
       oldWallet = T.pack rawOldWallet
   if T.null traderReference
@@ -201,10 +202,17 @@ stageTradingAccountRemap pool perpsClient slug rawTraderReference rawOldWallet =
     else if not $ isValidAddress oldWallet
       then failWith "OLD_WALLET must be a valid Ethereum address"
       else do
-        resolved <- resolveTradingAccountAddress perpsClient oldWallet
+        kernelResult <- loadKernelGatewayConfig
+        gateway <- case kernelResult of
+          Left err -> failWith $ "Kernel AA configuration error: " <> T.unpack err
+          Right Nothing -> failWith "Kernel AA configuration is required for stage-trading-account-remap"
+          Right (Just gw) -> pure gw
+        resolved <- resolveOwnedKernelTradingAccount gateway cfg perpsClient oldWallet
         case resolved of
-          Left err -> failWith $ "Trading Account resolution failed: " <> T.unpack err
-          Right newWallet -> do
+          Left OwnerWalletIsContract -> failWith "Trading Account resolution failed: owner wallet is a contract"
+          Left OwnedTradingAccountProofUnavailable -> failWith "Trading Account resolution failed: proof unavailable"
+          Right proof -> do
+            let newWallet = ktapAddress proof
             result <- withDb pool $ \conn ->
               stageCompetitionParticipantWalletRemap
                 conn
