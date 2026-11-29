@@ -368,9 +368,10 @@ function TxLink({ hash }: { hash?: string }) {
       href={getExplorerTxUrl(PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, hash)}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex h-5 w-5 items-center justify-center text-content-secondary transition-colors hover:text-[#FFAB96]"
+      className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-content-secondary transition-colors hover:text-[#FFAB96] hover:underline hover:underline-offset-4"
     >
-      <span className="material-symbols-outlined !text-[16px] !leading-none">open_in_new</span>
+      <span>Insights</span>
+      <span aria-hidden="true" className="material-symbols-outlined !text-[15px] !leading-none">open_in_new</span>
     </a>
   )
 }
