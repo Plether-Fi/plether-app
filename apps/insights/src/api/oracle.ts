@@ -103,6 +103,10 @@ export interface OracleUpdateDetailResponse {
     reconstructionDiffRaw: number | null
     previousBasketPrice: string | null
     displayDeltaBps: number | null
+    reference24hId?: string | null
+    reference24hBasketPrice?: string | null
+    reference24hMaxPublishTime?: string | null
+    displayChange24hBps?: number | null
     maxComponentConfidenceBps: number | null
     totalTargetWeightBps: number
     totalEffectiveShareBps: number
@@ -154,6 +158,8 @@ export interface OracleHealthResponse {
   live: {
     latestUpdateId?: string | null
     basketPrice: string | null
+    reference24hBasketPrice?: string | null
+    displayChange24hBps?: number | null
     onChainMarkPrice: string | null
     onChainMarkTime: string | null
     latestPublishTime: string | null

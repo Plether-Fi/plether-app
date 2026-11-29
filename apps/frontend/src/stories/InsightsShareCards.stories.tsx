@@ -277,6 +277,7 @@ const ORACLE_PRICE_LIVE: ShareCardData = {
   regime: 'Live',
   statusTone: 'positive',
   displayDeltaBps: 12,
+  change24hBps: 42,
   maxConfidenceBps: 3.4,
   spreadSeconds: 1,
   admissionRateBps: 9992,
@@ -289,6 +290,15 @@ const ORACLE_PRICE_LIVE: ShareCardData = {
     { symbol: 'SEK/USD', feedSymbol: 'USD/SEK', rawPrice: '1092100000', exponent: -8, weightBps: 420, confidenceBps: 3.4, healthy: true },
     { symbol: 'CHF/USD', feedSymbol: 'USD/CHF', rawPrice: '88420000', exponent: -8, weightBps: 360, confidenceBps: 1.9, healthy: true },
   ],
+}
+
+const ORACLE_PRICE_DOWN: ShareCardData = {
+  ...ORACLE_PRICE_LIVE,
+  basketPrice: '95140000',
+  updateId: '481921',
+  regime: 'Admitted',
+  displayDeltaBps: -9,
+  change24hBps: -38,
 }
 
 const ALL_ENTRIES: GalleryEntry[] = [
@@ -386,9 +396,16 @@ const ALL_ENTRIES: GalleryEntry[] = [
   entryFor(
     'oracle-price-live',
     'Oracle',
-    'Oracle Price Snapshot — Live 6-Feed Pyth FX Basket',
-    'Displays plDXY mark, delta vs previous update, 6-currency weight bar, confidence, and 24h admission rate',
+    'Oracle Price Snapshot — 24h Up (Green Glow)',
+    'Displays plDXY mark, +0.42% 24h pill with green ambient glow, 6-currency FX prices, and confidence',
     ORACLE_PRICE_LIVE,
+  ),
+  entryFor(
+    'oracle-price-down',
+    'Oracle',
+    'Oracle Price Snapshot — 24h Down (Plether Orange Glow)',
+    'Displays plDXY mark, -0.38% 24h pill with Plether orange ambient glow, 6-currency FX prices, and confidence',
+    ORACLE_PRICE_DOWN,
   ),
   {
     id: 'og-liquidity',

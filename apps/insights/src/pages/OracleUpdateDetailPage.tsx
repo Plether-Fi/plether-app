@@ -153,6 +153,7 @@ export function OracleUpdateDetailPage() {
                     ? ('negative' as const)
                     : ('warning' as const),
               displayDeltaBps: data.update.displayDeltaBps,
+              change24hBps: data.update.displayChange24hBps ?? null,
               maxConfidenceBps: data.update.maxComponentConfidenceBps,
               spreadSeconds: data.update.spreadSeconds,
               vaaCount: data.update.vaaCount,
@@ -292,6 +293,24 @@ export function OracleUpdateDetailPage() {
                 <h1 className="font-mono text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">
                   {data.update.basketPrice ? `${formatPrice(data.update.basketPrice)} plDXY` : 'plDXY —'}
                 </h1>
+                {data.update.displayChange24hBps != null ? (
+                  <span
+                    className={`border px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${
+                      data.update.displayChange24hBps > 0
+                        ? 'border-positive/40 bg-positive/10 text-positive'
+                        : data.update.displayChange24hBps < 0
+                          ? 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
+                          : 'border-brand-border/30 bg-surface-panel text-content-secondary'
+                    }`}
+                  >
+                    {data.update.displayChange24hBps > 0
+                      ? '▲ '
+                      : data.update.displayChange24hBps < 0
+                        ? '▼ '
+                        : ''}
+                    {formatSignedPercentFromBps(data.update.displayChange24hBps)} (24h)
+                  </span>
+                ) : null}
                 {data.update.displayDeltaBps != null ? (
                   <span
                     className={`border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
@@ -345,21 +364,47 @@ export function OracleUpdateDetailPage() {
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
                   plDXY Display Mark
                 </p>
-                <p
-                  className={`mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
-                    data.update.displayDeltaBps != null && data.update.displayDeltaBps > 0
-                      ? 'text-positive'
-                      : data.update.displayDeltaBps != null && data.update.displayDeltaBps < 0
-                        ? 'text-brand-orange'
-                        : 'text-content-primary'
-                  }`}
-                >
-                  {data.update.basketPrice ? formatPrice(data.update.basketPrice) : 'Unavailable'}
-                </p>
+                <div className="mt-1 flex flex-wrap items-baseline gap-3">
+                  <p
+                    className={`font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
+                      (data.update.displayChange24hBps ?? data.update.displayDeltaBps ?? 0) > 0
+                        ? 'text-positive'
+                        : (data.update.displayChange24hBps ?? data.update.displayDeltaBps ?? 0) < 0
+                          ? 'text-brand-orange'
+                          : 'text-content-primary'
+                    }`}
+                  >
+                    {data.update.basketPrice ? formatPrice(data.update.basketPrice) : 'Unavailable'}
+                  </p>
+                  {data.update.displayChange24hBps != null ? (
+                    <span
+                      className={`border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
+                        data.update.displayChange24hBps > 0
+                          ? 'border-positive/40 bg-positive/10 text-positive'
+                          : data.update.displayChange24hBps < 0
+                            ? 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
+                            : 'border-brand-border/30 bg-surface-panel text-content-secondary'
+                      }`}
+                    >
+                      {formatSignedPercentFromBps(data.update.displayChange24hBps)} 24h
+                    </span>
+                  ) : null}
+                </div>
                 <p className="mt-1 font-mono text-xs text-content-tertiary">
                   {data.update.basketPrice
                     ? `Raw basket ${formatEightDec(data.update.basketPrice)} · Cap ${formatEightDec(data.update.displayPriceCap, 2)}`
                     : 'Raw basket unavailable'}
+                  {data.update.reference24hBasketPrice && data.update.reference24hId ? (
+                    <>
+                      {' · 24h ref '}
+                      <Link
+                        to={`/oracle/updates/${data.update.reference24hId}`}
+                        className="text-brand-peach hover:underline"
+                      >
+                        {formatPrice(data.update.reference24hBasketPrice)} (#{data.update.reference24hId})
+                      </Link>
+                    </>
+                  ) : null}
                 </p>
               </div>
 

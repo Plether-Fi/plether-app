@@ -16,6 +16,7 @@ module Plether.Handlers.InsightsOracle
   , fetchRecentAdmittedUpdates
   , fetchPayloadDetailRow
   , fetchNeighborPayload
+  , fetchReferencePayload24h
   , fetchOrdersSettledWithUpdate
   , fetchAdmittedBucketsPair
   , fetchRejectionBucketsPair
@@ -242,6 +243,10 @@ computeOracleHealthResponse pool client cfg = do
         <*> Concurrently
           ( withDb pool $ \conn -> do
               latestPayload <- fetchLatestPayload conn
+              ref24h <-
+                case latestPayload of
+                  Just (_, _, mx, _, _, _, _) -> fetchReferencePayload24h conn mx
+                  Nothing -> pure Nothing
               recentUpdates <- fetchRecentAdmittedUpdates conn chainId router
               (admitted1h, admitted24h) <-
                 fetchAdmittedBucketsPair conn start1h end1h bucket1hSec start24h end24h bucket24hSec
@@ -249,10 +254,10 @@ computeOracleHealthResponse pool client cfg = do
                 fetchRejectionBucketsPair conn start1h end1h bucket1hSec start24h end24h bucket24hSec
               breakdown <- fetchRejectionBreakdown conn since24h
               recentRejections <- fetchRecentRejectionEvents conn since24h
-              pure (latestPayload, recentUpdates, admitted1h, admitted24h, rejected1h, rejected24h, breakdown, recentRejections)
+              pure (latestPayload, ref24h, recentUpdates, admitted1h, admitted24h, rejected1h, rejected24h, breakdown, recentRejections)
           )
 
-  let (mLatest, recentUpdates, admitted1h, admitted24h, rejected1h, rejected24h, breakdown, recentRejections) = dbRes
+  let (mLatest, mRef24h, recentUpdates, admitted1h, admitted24h, rejected1h, rejected24h, breakdown, recentRejections) = dbRes
       buckets1h = buildOracleHealthBuckets start1h bucket1hSec bucket1hCount admitted1h rejected1h
       buckets24h = buildOracleHealthBuckets start24h bucket24hSec bucket24hCount admitted24h rejected24h
       (mLatestId, mMinPub, mMaxPub, mFetchedAt, mSource, mBasketPrice, components) =
@@ -260,6 +265,12 @@ computeOracleHealthResponse pool client cfg = do
           Just (pid, mn, mx, ft, src, bp, compsVal) ->
             (Just pid, Just mn, Just mx, Just ft, Just src, bp, maybe [] parseComponentList compsVal)
           Nothing -> (Nothing, Nothing, Nothing, Nothing, Nothing, Nothing, [])
+      mEffectiveBasketPrice = mBasketPrice <|> looLastMarkPrice onChain
+      mRef24hBasketPrice = mRef24h >>= \(_, bp, _) -> bp
+      mLiveChange24hBps =
+        case (mEffectiveBasketPrice, mRef24hBasketPrice) of
+          (Just currBp, Just refBp) -> computeDisplayDeltaBps currBp refBp
+          _ -> Nothing
       mCurrentSpread = (\mx mn -> max 0 (mx - mn)) <$> mMaxPub <*> mMinPub
       mCurrentAge = (\mx -> max 0 (nowSec - mx)) <$> mMaxPub
       mMaxConfBps =
@@ -323,7 +334,9 @@ computeOracleHealthResponse pool client cfg = do
           , "live"
               .= object
                 [ "latestUpdateId" .= (showT <$> mLatestId)
-                , "basketPrice" .= (showT <$> (mBasketPrice <|> looLastMarkPrice onChain))
+                , "basketPrice" .= (showT <$> mEffectiveBasketPrice)
+                , "reference24hBasketPrice" .= (showT <$> mRef24hBasketPrice)
+                , "displayChange24hBps" .= mLiveChange24hBps
                 , "onChainMarkPrice" .= (showT <$> looLastMarkPrice onChain)
                 , "onChainMarkTime" .= (isoTimestamp <$> looLastMarkTime onChain)
                 , "latestPublishTime" .= (isoTimestamp <$> mMaxPub)
@@ -426,6 +439,7 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
                 Just row -> do
                   mPrev <- fetchNeighborPayload conn True (pdrMaxPublishTime row) (pdrId row)
                   mNext <- fetchNeighborPayload conn False (pdrMaxPublishTime row) (pdrId row)
+                  mRef24h <- fetchReferencePayload24h conn (pdrMaxPublishTime row)
                   orders <-
                     fetchOrdersSettledWithUpdate
                       conn
@@ -433,13 +447,13 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
                       router
                       (pdrMinPublishTime row)
                       (pdrMaxPublishTime row)
-                  pure (Just (row, mPrev, mNext, orders))
+                  pure (Just (row, mPrev, mNext, mRef24h, orders))
           )
 
   case mDetailBundle of
     Nothing ->
       pure $ Left $ E.notFound "Oracle price update not found"
-    Just (row, mPrev, mNext, settledOrders) -> do
+    Just (row, mPrev, mNext, mRef24h, settledOrders) -> do
       let components = maybe [] parseComponentList (pdrComponentPrices row)
           spreadSec = max 0 (pdrMaxPublishTime row - pdrMinPublishTime row)
           lagSec = max 0 (pdrFetchedAt row - pdrMinPublishTime row)
@@ -469,6 +483,11 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
           mDisplayDeltaBps =
             case (pdrBasketPrice row, mPrevBasketPrice) of
               (Just currBp, Just prevBp) -> computeDisplayDeltaBps currBp prevBp
+              _ -> Nothing
+          mRef24hBasketPrice = mRef24h >>= \(_, bp, _) -> bp
+          mDisplayChange24hBps =
+            case (pdrBasketPrice row, mRef24hBasketPrice) of
+              (Just currBp, Just refBp) -> computeDisplayDeltaBps currBp refBp
               _ -> Nothing
           updateStatus :: Text
           updateStatus
@@ -515,6 +534,10 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
                     , "reconstructionDiffRaw" .= mReconDiff
                     , "previousBasketPrice" .= (showT <$> mPrevBasketPrice)
                     , "displayDeltaBps" .= mDisplayDeltaBps
+                    , "reference24hId" .= ((\(rid, _, _) -> showT rid) <$> mRef24h)
+                    , "reference24hBasketPrice" .= (showT <$> mRef24hBasketPrice)
+                    , "reference24hMaxPublishTime" .= ((\(_, _, ts) -> isoTimestamp ts) <$> mRef24h)
+                    , "displayChange24hBps" .= mDisplayChange24hBps
                     , "maxComponentConfidenceBps" .= mMaxConfBps
                     , "totalTargetWeightBps" .= totalTargetWeightBps
                     , "totalEffectiveShareBps" .= totalEffectiveShareBps
@@ -1031,6 +1054,23 @@ fetchNeighborPayload conn isPrev maxPub pid = do
   mRows <-
     observeIo $
       query conn sql (maxPub, pid)
+        :: IO (Maybe [(Integer, Maybe Integer, Integer)])
+  pure (mRows >>= listToMaybe)
+
+fetchReferencePayload24h :: Connection -> Integer -> IO (Maybe (Integer, Maybe Integer, Integer))
+fetchReferencePayload24h conn maxPub = do
+  let targetTime = maxPub - 86400
+  mRows <-
+    observeIo $
+      query
+        conn
+        "SELECT id, basket_price, max_publish_time \
+        \FROM perps_pyth_update_payloads \
+        \WHERE basket_price IS NOT NULL \
+        \  AND max_publish_time <= ? \
+        \ORDER BY max_publish_time DESC, id DESC \
+        \LIMIT 1"
+        (Only targetTime)
         :: IO (Maybe [(Integer, Maybe Integer, Integer)])
   pure (mRows >>= listToMaybe)
 

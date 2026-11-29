@@ -28,6 +28,10 @@ const MOCK_DETAIL: OracleUpdateDetailResponse = {
     reconstructionDiffRaw: 0,
     previousBasketPrice: '94631000',
     displayDeltaBps: 4,
+    reference24hId: '48120',
+    reference24hBasketPrice: '95032000',
+    reference24hMaxPublishTime: '2026-11-26T21:14:00Z',
+    displayChange24hBps: 42,
     maxComponentConfidenceBps: 5,
     totalTargetWeightBps: 10000,
     totalEffectiveShareBps: 10000,
@@ -111,6 +115,11 @@ describe('OracleUpdateDetailPage', () => {
     )
 
     expect(screen.getByRole('heading', { name: '1.05411 plDXY' })).toBeInTheDocument()
+    expect(screen.getByText('▲ +0.42% (24h)')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '1.04968 (#48120)' })).toHaveAttribute(
+      'href',
+      '/oracle/updates/48120',
+    )
     expect(screen.getByText('DXY Currency Basket Composition')).toBeInTheDocument()
     expect(screen.getByText('Exact sum match')).toBeInTheDocument()
     expect(screen.getByText('#9042')).toBeInTheDocument()

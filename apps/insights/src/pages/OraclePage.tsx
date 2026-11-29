@@ -109,6 +109,7 @@ export function OraclePage() {
                     ? ('negative' as const)
                     : ('warning' as const),
               maxConfidenceBps: maxObservedConfidenceBps,
+              change24hBps: data.live.displayChange24hBps ?? null,
               spreadSeconds: data.live.spreadSeconds,
               admissionRateBps: data.summary24h.admissionRateBps,
               observedAt: data.live.latestPublishTime ?? data.observedAt,

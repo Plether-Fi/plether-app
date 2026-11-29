@@ -265,6 +265,36 @@ describe('shareCard SVG & social helpers', () => {
     expect(svg).not.toContain('57.6%')
   })
 
+  it('uses green ambient glow when 24h oracle change is up and Plether orange when down', () => {
+    const base = {
+      kind: 'oracle_price' as const,
+      networkName: 'Arbitrum Sepolia',
+      releaseVersion: 'v2.0.0',
+      market: 'plDXY',
+      basketPrice: '94740000',
+      updateId: '481920',
+      regime: 'Admitted',
+      statusTone: 'positive' as const,
+      displayDeltaBps: 4,
+      maxConfidenceBps: 2.1,
+      spreadSeconds: 1,
+      vaaCount: 6,
+      observedAt: '2026-11-28T18:30:00Z',
+      components: [
+        { symbol: 'EUR/USD', feedSymbol: 'EUR/USD', rawPrice: '108620000', exponent: -8, weightBps: 5760, confidenceBps: 1.2, healthy: true },
+      ],
+    }
+
+    const upSvg = buildShareCardSvg({ ...base, change24hBps: 42 })
+    expect(upSvg).toContain('▲ +0.42% 24H')
+    expect(upSvg).toContain('<stop offset="0%" stop-color="#00ff99" stop-opacity="0.26" />')
+
+    const downSvg = buildShareCardSvg({ ...base, change24hBps: -38 })
+    expect(downSvg).toContain('▼ -0.38% 24H')
+    expect(downSvg).toContain('<stop offset="0%" stop-color="#ff572d" stop-opacity="0.26" />')
+    expect(downSvg).not.toContain('<stop offset="0%" stop-color="#00ff99" stop-opacity="0.26" />')
+  })
+
   it('renders LP Pool Capital Efficiency share card, server OG card, and /og/liquidity.png route meta', () => {
     const effData = {
       kind: 'liquidity_efficiency' as const,

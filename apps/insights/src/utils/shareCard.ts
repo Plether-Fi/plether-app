@@ -158,6 +158,7 @@ export interface OraclePriceShareCardData {
   regime: string
   statusTone: 'positive' | 'negative' | 'warning' | 'neutral'
   displayDeltaBps?: number | null
+  change24hBps?: number | null
   maxConfidenceBps?: number | null
   spreadSeconds?: number | null
   admissionRateBps?: number | null
@@ -1017,7 +1018,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
   }
 
   if (data.kind === 'oracle_price') {
-    const accent =
+    const statusAccent =
       data.statusTone === 'positive'
         ? '#00ff99'
         : data.statusTone === 'negative'
@@ -1025,6 +1026,14 @@ export function buildShareCardSvg(data: ShareCardData): string {
           : data.statusTone === 'warning'
             ? '#f2cf71'
             : '#ffab96'
+    const change24hBps =
+      data.change24hBps != null && Number.isFinite(data.change24hBps)
+        ? data.change24hBps
+        : null
+    const has24hChange = change24hBps != null
+    const isDown24h = change24hBps != null && change24hBps < 0
+    // Card glow & primary hero accent follow 24h direction: green when up/flat, Plether orange when down
+    const accent = has24hChange ? (isDown24h ? '#ff572d' : '#00ff99') : statusAccent
     const statusPillLabel = data.regime.toUpperCase()
     const marketPillW = pillWidth(data.market)
     const statusPillX = 60 + marketPillW + 12
@@ -1034,26 +1043,40 @@ export function buildShareCardSvg(data: ShareCardData): string {
       : ''
 
     const formattedPrice = formatPrice(data.basketPrice)
+    const change24hPctLabel =
+      change24hBps != null
+        ? `${change24hBps > 0 ? '+' : ''}${(change24hBps / 100).toFixed(2)}%`
+        : null
+    const change24hPillLabel =
+      change24hBps != null && change24hPctLabel
+        ? `${change24hBps > 0 ? '▲ ' : change24hBps < 0 ? '▼ ' : ''}${change24hPctLabel} 24H`
+        : null
+    const change24hPillX = Math.min(480, 60 + Math.round(formattedPrice.length * 50) + 18)
+    const change24hPillSvg = change24hPillLabel
+      ? renderPill(change24hPillX, 270, change24hPillLabel, `${accent}22`, `${accent}88`, accent)
+      : ''
+
     const deltaLabel =
       data.displayDeltaBps != null && Number.isFinite(data.displayDeltaBps)
         ? `${data.displayDeltaBps > 0 ? '+' : ''}${String(data.displayDeltaBps)} bps vs prev`
         : null
-    const deltaColor =
-      data.displayDeltaBps != null && data.displayDeltaBps > 0
+    const deltaColor = has24hChange
+      ? accent
+      : data.displayDeltaBps != null && data.displayDeltaBps > 0
         ? '#00ff99'
         : data.displayDeltaBps != null && data.displayDeltaBps < 0
           ? '#ff572d'
           : '#d8cbd0'
     const subLine = deltaLabel
-      ? `${deltaLabel} · Atomic 6-currency Pyth Hermes basket`
+      ? `${deltaLabel} · 6-currency Pyth Hermes basket`
       : 'Atomic 6-currency Pyth Hermes FX basket'
 
     const stats: RibbonItem[] = [
       {
         label: 'Oracle regime',
         value: data.regime,
-        accent,
-        dotColor: accent,
+        accent: statusAccent,
+        dotColor: statusAccent,
       },
       {
         label: 'Max confidence',
@@ -1080,10 +1103,11 @@ export function buildShareCardSvg(data: ShareCardData): string {
 
     const body = `
       ${renderPill(60, 134, data.market, '#3b212d', '#ffab9666', '#fff5f9')}
-      ${renderPill(statusPillX, 134, statusPillLabel, `${accent}22`, `${accent}88`, accent)}
+      ${renderPill(statusPillX, 134, statusPillLabel, `${statusAccent}22`, `${statusAccent}88`, statusAccent)}
       ${payloadPillSvg}
       <text x="60" y="222" fill="#aa98a0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="600" letter-spacing="1.4">${escapeXml(data.market.toUpperCase())} DISPLAY MARK</text>
       <text x="60" y="314" fill="${accent}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="82" font-weight="800">${escapeXml(formattedPrice)}</text>
+      ${change24hPillSvg}
       <text x="60" y="362" fill="${deltaColor}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">${escapeXml(subLine)}</text>
       ${renderOracleBasketVisual(data.components)}
       ${renderMetricRibbon(stats, 412)}
@@ -1193,12 +1217,16 @@ export function buildShareTweetUrl(data: ShareCardData, pageUrl: string): string
     const rankPart = data.rank !== null ? `Rank #${String(data.rank)} ` : ''
     headline = `${rankPart}in ${tierPart} (${data.weeklyReturnLabel} weekly return) on Plether Insights.`
   } else if (data.kind === 'oracle_price') {
+    const change24hPart =
+      data.change24hBps != null && Number.isFinite(data.change24hBps)
+        ? `, ${data.change24hBps > 0 ? '+' : ''}${(data.change24hBps / 100).toFixed(2)}% 24h`
+        : ''
     const deltaPart =
-      data.displayDeltaBps != null && Number.isFinite(data.displayDeltaBps)
+      !change24hPart && data.displayDeltaBps != null && Number.isFinite(data.displayDeltaBps)
         ? `, ${data.displayDeltaBps > 0 ? '+' : ''}${String(data.displayDeltaBps)} bps vs prev`
         : ''
     const updatePart = data.updateId ? ` (Update #${data.updateId})` : ''
-    headline = `${data.market} Oracle Mark on Plether: ${formatPrice(data.basketPrice)} (${data.regime}${deltaPart})${updatePart} — verified 6-currency Pyth FX basket.`
+    headline = `${data.market} Oracle Mark on Plether: ${formatPrice(data.basketPrice)} (${data.regime}${change24hPart}${deltaPart})${updatePart} — verified 6-currency Pyth FX basket.`
   } else {
     const pnl = data.realizedPnlAssets ? formatSignedUsdg(data.realizedPnlAssets).text : null
     headline = pnl
