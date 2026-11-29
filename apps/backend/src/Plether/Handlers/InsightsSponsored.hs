@@ -28,7 +28,7 @@ import Data.Aeson (Value (..), object, toJSON, (.=))
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Base16 as B16
-import Data.Char (isAlphaNum, isAscii)
+import Data.Char (isAlphaNum, isAscii, isHexDigit)
 import Data.Either (isRight)
 import Data.IORef (newIORef)
 import Data.List (sort)
@@ -245,16 +245,22 @@ getSponsoredOperationsResponse
   -> Maybe KernelGatewayConfig
   -> Int
   -> Maybe Text
+  -> Maybe Text
   -> IO (Either ApiError (ApiResponse Value))
-getSponsoredOperationsResponse pool cfg mKernel rawLimit mStatusFilter =
+getSponsoredOperationsResponse pool cfg mKernel rawLimit mStatusFilter mOpFilter =
   let limitCount = max 1 (min 100 rawLimit)
       statusFilter = normalizeStatusFilter mStatusFilter
-   in snd
-        <$> runSingleFlightCache
-          sponsoredOperationsCache
-          (limitCount, statusFilter)
-          isRight
-          (computeSponsoredOperationsResponse pool cfg mKernel limitCount statusFilter)
+      opFilter = normalizeOpHashFilter mOpFilter
+   in case opFilter of
+        Just opHash ->
+          computeSponsoredOperationsResponse pool cfg mKernel limitCount statusFilter (Just opHash)
+        Nothing ->
+          snd
+            <$> runSingleFlightCache
+              sponsoredOperationsCache
+              (limitCount, statusFilter)
+              isRight
+              (computeSponsoredOperationsResponse pool cfg mKernel limitCount statusFilter Nothing)
 
 computeSponsoredOperationsResponse
   :: DbPool
@@ -262,8 +268,9 @@ computeSponsoredOperationsResponse
   -> Maybe KernelGatewayConfig
   -> Int
   -> Maybe Bool
+  -> Maybe Text
   -> IO (Either ApiError (ApiResponse Value))
-computeSponsoredOperationsResponse pool cfg mKernel limitCount statusFilter = do
+computeSponsoredOperationsResponse pool cfg mKernel limitCount statusFilter mOpFilter = do
   nowPosix <- getPOSIXTime
   let nowSec = floor nowPosix :: Integer
       chainId = cfgPerpsChainId cfg
@@ -285,7 +292,7 @@ computeSponsoredOperationsResponse pool cfg mKernel limitCount statusFilter = do
       (mOps, mEvents) <-
         runConcurrently $
           (,)
-            <$> Concurrently (observeIo $ withDb pool $ \conn -> fetchNativeOperations conn chainId limitCount statusFilter)
+            <$> Concurrently (observeIo $ withDb pool $ \conn -> fetchNativeOperations conn chainId limitCount statusFilter mOpFilter)
             <*> Concurrently (observeIo $ withDb pool $ \conn -> fetchNativeControlEvents conn 20)
       let ops = fromMaybe [] mOps
           events = fromMaybe [] mEvents
@@ -303,7 +310,7 @@ computeSponsoredOperationsResponse pool cfg mKernel limitCount statusFilter = do
     StackKernel kgc ksc -> do
       let scope = kernelScope (kgcProfile kgc)
           paymaster = T.toLower (kscPaymaster ksc)
-      mOps <- observeIo $ withDb pool $ \conn -> fetchKernelOperations conn scope paymaster limitCount statusFilter
+      mOps <- observeIo $ withDb pool $ \conn -> fetchKernelOperations conn scope paymaster limitCount statusFilter mOpFilter
       let ops = fromMaybe [] mOps
       pure $
         Right $
@@ -1035,8 +1042,8 @@ instance FromRow NativeOpQueryRow where
       <*> field
       <*> field
 
-fetchNativeOperations :: Connection -> Integer -> Int -> Maybe Bool -> IO [SponsoredOpRow]
-fetchNativeOperations conn chainId limitCount mSuccessFilter = do
+fetchNativeOperations :: Connection -> Integer -> Int -> Maybe Bool -> Maybe Text -> IO [SponsoredOpRow]
+fetchNativeOperations conn chainId limitCount mSuccessFilter mOpFilter = do
   rows <-
     query
       conn
@@ -1056,9 +1063,10 @@ fetchNativeOperations conn chainId limitCount mSuccessFilter = do
       \FROM aa_user_operation_events e \
       \JOIN aa_sponsorship_authorizations a USING (digest) \
       \WHERE (?::BOOLEAN IS NULL OR e.success = ?) \
+      \  AND (?::TEXT IS NULL OR LOWER(e.user_operation_hash) = ?) \
       \ORDER BY e.finalized_at DESC, e.block_number DESC \
       \LIMIT ?"
-      (chainId, mSuccessFilter, mSuccessFilter, limitCount)
+      (chainId, mSuccessFilter, mSuccessFilter, mOpFilter, mOpFilter, limitCount)
       :: IO [NativeOpQueryRow]
   pure
     [ let mIncEpoch = resolveInclusionEpoch noqrEventBlockTsHex noqrPerpsEventTs
@@ -1079,8 +1087,8 @@ fetchNativeOperations conn chainId limitCount mSuccessFilter = do
     | NativeOpQueryRow {..} <- rows
     ]
 
-fetchKernelOperations :: Connection -> KernelScope -> Text -> Int -> Maybe Bool -> IO [SponsoredOpRow]
-fetchKernelOperations conn KernelScope {..} paymasterAddr limitCount mSuccessFilter =
+fetchKernelOperations :: Connection -> KernelScope -> Text -> Int -> Maybe Bool -> Maybe Text -> IO [SponsoredOpRow]
+fetchKernelOperations conn KernelScope {..} paymasterAddr limitCount mSuccessFilter mOpFilter =
   query
     conn
     "SELECT \
@@ -1098,9 +1106,10 @@ fetchKernelOperations conn KernelScope {..} paymasterAddr limitCount mSuccessFil
     \WHERE deployment = ? AND chain_id = ? AND entry_point = ? AND paymaster = ? \
     \  AND status = 'settled' \
     \  AND (?::BOOLEAN IS NULL OR COALESCE((terminal_evidence->>'executionSuccess')::BOOLEAN, FALSE) = ?) \
+    \  AND (?::TEXT IS NULL OR LOWER(COALESCE(user_operation_hash, '')) = ?) \
     \ORDER BY settled_at DESC \
     \LIMIT ?"
-    (ksDeployment, ksChainId, ksEntryPoint, paymasterAddr, mSuccessFilter, mSuccessFilter, limitCount)
+    (ksDeployment, ksChainId, ksEntryPoint, paymasterAddr, mSuccessFilter, mSuccessFilter, mOpFilter, mOpFilter, limitCount)
 
 fetchNativeControlEvents :: Connection -> Int -> IO [ControlEventRow]
 fetchNativeControlEvents conn limitCount = do
@@ -1342,6 +1351,14 @@ normalizeStatusFilter (Just raw) = case T.toLower (T.strip raw) of
   "reverted" -> Just False
   _ -> Nothing
 normalizeStatusFilter Nothing = Nothing
+
+normalizeOpHashFilter :: Maybe Text -> Maybe Text
+normalizeOpHashFilter (Just raw) =
+  let cleaned = T.toLower (T.strip raw)
+   in case T.stripPrefix "0x" cleaned of
+        Just hex | T.length hex == 64 && T.all isHexDigit hex -> Just cleaned
+        _ -> Nothing
+normalizeOpHashFilter Nothing = Nothing
 
 parseIntegerOrZero :: Text -> Integer
 parseIntegerOrZero = fromMaybe 0 . readMaybe . T.unpack . T.strip

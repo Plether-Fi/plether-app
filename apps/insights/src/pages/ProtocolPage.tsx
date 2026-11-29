@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   InsightsApiError,
   PROTOCOL_CORE_GITHUB_REPO,
@@ -389,10 +389,22 @@ export function ProtocolPage() {
   const solvencyQuery = useLiquiditySolvency()
   const solvency = solvencyQuery.data
 
+  const [searchParams] = useSearchParams()
+  const contractQueryParam = searchParams.get('contract')?.trim() ?? ''
   const [paramFilter, setParamFilter] = useState<ParamFilter>('all')
   const [driftOnly, setDriftOnly] = useState(false)
   const [contractFilter, setContractFilter] = useState<ContractFilter>('all')
-  const [contractSearch, setContractSearch] = useState('')
+  const [contractSearchDraft, setContractSearchDraft] = useState<{
+    queryParam: string
+    value: string
+  } | null>(null)
+  const contractSearch =
+    contractSearchDraft?.queryParam === contractQueryParam
+      ? contractSearchDraft.value
+      : contractQueryParam
+  const setContractSearch = (value: string) => {
+    setContractSearchDraft({ queryParam: contractQueryParam, value })
+  }
   const [eventFilter, setEventFilter] = useState<ProtocolEventCategory>('all')
   const [eventLimit, setEventLimit] = useState(40)
   const protocolEventsQuery = useProtocolEvents({ category: eventFilter, limit: eventLimit })
@@ -1347,7 +1359,7 @@ export function ProtocolPage() {
             </Panel>
           </section>
 
-          <section aria-labelledby="contracts-title" className="space-y-3">
+          <section id="contracts" aria-labelledby="contracts-title" className="space-y-3 scroll-mt-24">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="contracts-title" className="text-lg font-semibold">
