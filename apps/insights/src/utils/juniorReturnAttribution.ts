@@ -4,10 +4,13 @@ import type {
   LiquidityAttributionResponse,
 } from '../api/liquidity'
 
+export type JuniorReturnCategory = 'Protocol Income' | 'Trading & Terminal NAV' | 'Deductions'
+
 export const JUNIOR_RETURN_COMPONENTS = [
   {
     id: 'netVpi',
     label: 'Net VPI',
+    category: 'Protocol Income',
     lines: ['Net VPI'],
     color: '#5095ee',
     description: 'VPI charges collected minus rebates paid.',
@@ -15,6 +18,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
   {
     id: 'liquidationFees',
     label: 'Liquidation fees',
+    category: 'Protocol Income',
     lines: ['Liquidation', 'fees'],
     color: '#00ff99',
     description: 'The junior pool’s portion of collected liquidation fees.',
@@ -22,6 +26,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
   {
     id: 'realizedCarry',
     label: 'Realized carry',
+    category: 'Protocol Income',
     lines: ['Realized', 'carry'],
     color: '#ad83e0',
     description: 'Carry actually collected by the pool, excluding uncollected accruals.',
@@ -29,6 +34,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
   {
     id: 'oracleSpread',
     label: 'Oracle spread',
+    category: 'Protocol Income',
     lines: ['Oracle', 'spread'],
     color: '#f2cf71',
     description:
@@ -37,6 +43,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
   {
     id: 'settledTraderPnl',
     label: 'Settled trader PnL',
+    category: 'Trading & Terminal NAV',
     lines: ['Settled trader', 'PnL'],
     color: '#ffab96',
     description:
@@ -45,6 +52,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
   {
     id: 'openPositionValuation',
     label: 'Open-position valuation',
+    category: 'Trading & Terminal NAV',
     lines: ['Open-position', 'valuation'],
     color: '#7793a6',
     description:
@@ -53,6 +61,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
   {
     id: 'seniorCoupon',
     label: 'Senior coupon',
+    category: 'Deductions',
     lines: ['Senior', 'coupon'],
     color: '#bfc9d7',
     description: 'Coupon allocated to the senior tranche, deducted from junior returns.',
@@ -60,6 +69,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
   {
     id: 'maintenanceDilution',
     label: 'Maintenance dilution',
+    category: 'Deductions',
     lines: ['Maintenance', 'dilution'],
     color: '#ff572d',
     description:
@@ -68,6 +78,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
 ] as const satisfies readonly {
   id: JuniorReturnComponent
   label: string
+  category: JuniorReturnCategory
   lines: readonly string[]
   color: string
   description: string
@@ -83,6 +94,7 @@ export interface JuniorReturnPeriod {
 export interface ReturnBar {
   id: string
   label: string
+  category?: JuniorReturnCategory
   lines: readonly string[]
   color: string
   description: string
@@ -100,6 +112,13 @@ export interface JuniorReturnBreakdownResult {
   returnPp: number
   elapsedSeconds: number
   apyPercent: number | null
+  grossPreDeductionPp: number | null
+  grossPreDeductionUsdg: string | null
+  totalDeductionsPp: number | null
+  totalDeductionsUsdg: string | null
+  netReturnUsdg: string | null
+  sourceCommit: string | null
+  sourceBlockCount: number | null
   bars: ReturnBar[] | null
   residualPp: number | null
   notes: string[]
@@ -220,6 +239,13 @@ export function buildJuniorReturnBreakdown(
   }
   const unavailable = (reason: string): JuniorReturnBreakdownResult => ({
     ...summary,
+    grossPreDeductionPp: null,
+    grossPreDeductionUsdg: null,
+    totalDeductionsPp: null,
+    totalDeductionsUsdg: null,
+    netReturnUsdg: null,
+    sourceCommit: null,
+    sourceBlockCount: null,
     bars: null,
     residualPp: null,
     notes: [],
@@ -227,7 +253,7 @@ export function buildJuniorReturnBreakdown(
   })
   if (!attribution) {
     return unavailable(
-      'Component attribution is not available for this 7-day window yet. Period return is calculated from diluted share prices; dollar income totals cannot determine the breakdown when liquidity changes.',
+      'Component attribution is not available for this window yet. Period return is calculated from diluted share prices; dollar income totals cannot determine the breakdown when liquidity changes.',
     )
   }
   if (!validAttribution(attribution)) {
@@ -291,8 +317,34 @@ export function buildJuniorReturnBreakdown(
     start: 0,
     end: returnPp,
   })
+  let grossPreDeductionPp = 0
+  let grossPreDeductionUsdg = 0n
+  let totalDeductionsPp = 0
+  let totalDeductionsUsdg = 0n
+  for (const component of JUNIOR_RETURN_COMPONENTS) {
+    const item = attribution.components[component.id]
+    if (component.category === 'Deductions') {
+      totalDeductionsPp += item.contributionPp
+      totalDeductionsUsdg += BigInt(item.amountUsdg)
+    } else {
+      grossPreDeductionPp += item.contributionPp
+      grossPreDeductionUsdg += BigInt(item.amountUsdg)
+    }
+  }
+
   return {
     ...summary,
+    grossPreDeductionPp,
+    grossPreDeductionUsdg: grossPreDeductionUsdg.toString(),
+    totalDeductionsPp,
+    totalDeductionsUsdg: totalDeductionsUsdg.toString(),
+    netReturnUsdg: attribution.netReturnUsdg,
+    sourceCommit: typeof attribution.sourceCommit === 'string' ? attribution.sourceCommit : null,
+    sourceBlockCount:
+      typeof attribution.sourceBlockCount === 'number' &&
+      Number.isFinite(attribution.sourceBlockCount)
+        ? attribution.sourceBlockCount
+        : null,
     bars,
     residualPp: hasResidual ? residualPp : null,
     notes: attribution.notes ?? [],

@@ -131,6 +131,8 @@ describe('Cloudflare Pages Worker', () => {
     ['/api/insights/v1/liquidity/efficiency', 30],
     ['/api/insights/v1/liquidity/solvency', 30],
     ['/api/insights/v1/liquidity/attribution', 30],
+    ['/api/insights/v1/liquidity/attribution?range=30d', 30],
+    ['/api/insights/v1/liquidity/attribution?range=90d', 30],
     ['/api/insights/v1/liquidity/events?limit=50', 15],
     ['/api/insights/v1/liquidity/epochs/498776', 30],
     ['/api/insights/v1/protocol/manifest', 60],

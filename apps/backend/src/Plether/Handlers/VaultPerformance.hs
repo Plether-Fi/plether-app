@@ -1,5 +1,7 @@
 module Plether.Handlers.VaultPerformance
   ( getVaultPerformanceHistory
+  , getInsightsVaultAttributionHistory
+  , insightsAttributionPointCount
   , buildVaultPerformanceHistoryAt
   , buildVaultAssetHistoryAt
   , carryForwardStaleSnapshots
@@ -9,6 +11,7 @@ module Plether.Handlers.VaultPerformance
   , vaultPerformancePublicationGraceSeconds
   ) where
 
+import Data.Aeson (Value, object, (.=))
 import Data.List (sortOn)
 import Data.Maybe (isJust)
 import Data.Ratio ((%))
@@ -71,6 +74,86 @@ getVaultPerformanceHistory pool deployment@VaultPerformanceDeployment {..} reque
     _ -> pure Nothing
   let published = history {vphJunior = (vphJunior history) {vptReturnAttribution = attribution}}
   pure $ Right $ mkResponse responseBlock vpdChainId published
+
+insightsAttributionPointCount :: Text -> Maybe Int
+insightsAttributionPointCount = \case
+  "7d" -> Just 169
+  "30d" -> Just 721
+  "90d" -> Just 2161
+  _ -> Nothing
+
+getInsightsVaultAttributionHistory
+  :: DbPool
+  -> VaultPerformanceDeployment
+  -> Text
+  -> IO (Either ApiError (ApiResponse Value))
+getInsightsVaultAttributionHistory pool deployment@VaultPerformanceDeployment {..} requestedRange = do
+  let pointCount = maybe vaultPerformancePointCount id (insightsAttributionPointCount requestedRange)
+      rangeLabel = if isJust (insightsAttributionPointCount requestedRange) then requestedRange else vaultPerformanceRange
+  rows <- withDb pool $ \conn ->
+    getVaultPerformanceSnapshots
+      conn
+      vpdChainId
+      vpdHousePool
+      vpdSeniorVault
+      vpdJuniorVault
+      (pointCount * 2)
+  now <- floor <$> getPOSIXTime
+  let selectedRows =
+        keepLatest pointCount
+          . carryForwardStaleSnapshots
+          . sortOn vpsEpochTimestamp
+          . filter ((<= latestEligibleVaultPerformanceEpoch now) . vpsEpochTimestamp)
+          . filter (matchesDeployment deployment)
+          $ rows
+      structuralCoverage = hasCompleteWindowCoverageAt pointCount now deployment selectedRows
+      seniorMetrics = metricsFor structuralCoverage vpsSeniorSharePriceWad selectedRows
+      juniorMetrics = metricsFor structuralCoverage vpsJuniorSharePriceWad selectedRows
+      coverageComplete = structuralCoverage && isJust seniorMetrics && isJust juniorMetrics
+      responseBlock = maybe 0 vpsBlockNumber (lastMaybe selectedRows)
+      freshHours = length $ filter ((== Just True) . vpsMarkFresh) selectedRows
+  attribution <- case (coverageComplete, selectedRows) of
+    (True, start : rest) | Just end <- lastMaybe rest ->
+      withDb pool $ \conn -> getVaultReturnAttribution conn start end
+    _ -> pure Nothing
+  let seniorTranche =
+        VaultPerformanceTranche
+          { vptApy7d = snd <$> (if coverageComplete then seniorMetrics else Nothing)
+          , vptReturn7d = fst <$> (if coverageComplete then seniorMetrics else Nothing)
+          , vptReturnAttribution = Nothing
+          , vptPoints = map seniorPoint selectedRows
+          }
+      juniorTranche =
+        VaultPerformanceTranche
+          { vptApy7d = snd <$> (if coverageComplete then juniorMetrics else Nothing)
+          , vptReturn7d = fst <$> (if coverageComplete then juniorMetrics else Nothing)
+          , vptReturnAttribution = attribution
+          , vptPoints = map juniorPoint selectedRows
+          }
+      coverage =
+        VaultPerformanceCoverage
+          { vpcStart = vpsBlockTimestamp <$> firstMaybe selectedRows
+          , vpcEnd = vpsBlockTimestamp <$> lastMaybe selectedRows
+          , vpcComplete = coverageComplete
+          }
+      payload =
+        object
+          [ "range" .= rangeLabel
+          , "intervalSeconds" .= vaultPerformanceIntervalSeconds
+          , "deployment" .= deployment
+          , "coverage" .= coverage
+          , "window"
+              .= object
+                [ "expectedHours" .= pointCount
+                , "observedHours" .= length selectedRows
+                , "freshHours" .= freshHours
+                , "startBlockNumber" .= (show . vpsBlockNumber <$> firstMaybe selectedRows)
+                , "endBlockNumber" .= (show . vpsBlockNumber <$> lastMaybe selectedRows)
+                ]
+          , "senior" .= seniorTranche
+          , "junior" .= juniorTranche
+          ]
+  pure $ Right $ mkResponse responseBlock vpdChainId payload
 
 -- Asset history has its own thirty-day coverage; APY retains its seven-day meaning.
 buildVaultAssetHistoryAt
@@ -201,8 +284,16 @@ hasCompleteVaultPerformanceCoverageAt
   -> VaultPerformanceDeployment
   -> [VaultPerformanceSnapshotRow]
   -> Bool
-hasCompleteVaultPerformanceCoverageAt now deployment rows =
-  length rows == vaultPerformancePointCount
+hasCompleteVaultPerformanceCoverageAt = hasCompleteWindowCoverageAt vaultPerformancePointCount
+
+hasCompleteWindowCoverageAt
+  :: Int
+  -> Integer
+  -> VaultPerformanceDeployment
+  -> [VaultPerformanceSnapshotRow]
+  -> Bool
+hasCompleteWindowCoverageAt expectedPoints now deployment rows =
+  length rows == expectedPoints
     && all (matchesDeployment deployment) rows
     && all validSnapshot rows
     && all consecutive (zip rows $ drop 1 rows)

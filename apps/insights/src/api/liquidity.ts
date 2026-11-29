@@ -485,6 +485,8 @@ export type JuniorReturnComponent =
   | 'seniorCoupon'
   | 'maintenanceDilution'
 
+export type LiquidityAttributionRange = '7d' | '30d' | '90d'
+
 export interface JuniorReturnAttribution {
   method: 'diluted-share-price-v1'
   startTimestamp: number
@@ -499,6 +501,8 @@ export interface JuniorReturnAttribution {
     }
   >
   netReturnUsdg: string
+  sourceCommit?: string
+  sourceBlockCount?: number
   notes?: string[]
 }
 
@@ -519,8 +523,16 @@ export interface VaultHistoryTranche {
   points: VaultHistoryPoint[]
 }
 
+export interface LiquidityAttributionWindowMeta {
+  expectedHours: number
+  observedHours: number
+  freshHours: number
+  startBlockNumber: string | null
+  endBlockNumber: string | null
+}
+
 export interface LiquidityAttributionResponse {
-  range: '7d' | '30d'
+  range: LiquidityAttributionRange
   intervalSeconds: number
   deployment: {
     chainId: number
@@ -533,6 +545,7 @@ export interface LiquidityAttributionResponse {
     end: number | null
     complete: boolean
   }
+  window?: LiquidityAttributionWindowMeta
   senior: VaultHistoryTranche
   junior: VaultHistoryTranche
 }
@@ -542,9 +555,13 @@ export function getLiquiditySolvency(signal?: AbortSignal): Promise<LiquiditySol
 }
 
 export function getLiquidityAttribution(
+  range: LiquidityAttributionRange = '7d',
   signal?: AbortSignal,
 ): Promise<LiquidityAttributionResponse> {
-  return fetchInsightsJson<LiquidityAttributionResponse>('/liquidity/attribution', signal)
+  return fetchInsightsJson<LiquidityAttributionResponse>(
+    `/liquidity/attribution?range=${encodeURIComponent(range)}`,
+    signal,
+  )
 }
 
 export const liquidityKeys = {
@@ -552,17 +569,19 @@ export const liquidityKeys = {
   forensics: ['insights', 'liquidity', 'forensics'] as const,
   efficiency: ['insights', 'liquidity', 'efficiency'] as const,
   solvency: ['insights', 'liquidity', 'solvency'] as const,
-  attribution: ['insights', 'liquidity', 'attribution'] as const,
+  attribution: (range: LiquidityAttributionRange = '7d') =>
+    ['insights', 'liquidity', 'attribution', range] as const,
   epoch: (epoch: string | number) => ['insights', 'liquidity', 'epoch', String(epoch)] as const,
 }
 
-export function useLiquidityAttribution() {
+export function useLiquidityAttribution(range: LiquidityAttributionRange = '7d') {
   const queryClient = useQueryClient()
   const staticPreview = queryClient.getDefaultOptions().queries?.refetchInterval === false
-  const hasSeededData = queryClient.getQueryData(liquidityKeys.attribution) !== undefined
+  const queryKey = liquidityKeys.attribution(range)
+  const hasSeededData = queryClient.getQueryData(queryKey) !== undefined
   return useQuery({
-    queryKey: liquidityKeys.attribution,
-    queryFn: ({ signal }) => getLiquidityAttribution(signal),
+    queryKey,
+    queryFn: ({ signal }) => getLiquidityAttribution(range, signal),
     enabled: !staticPreview || hasSeededData,
     staleTime: staticPreview ? Infinity : 30_000,
     refetchInterval: staticPreview ? false : 30_000,

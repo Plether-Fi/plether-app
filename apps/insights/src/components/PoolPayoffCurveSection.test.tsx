@@ -164,10 +164,13 @@ describe('PoolPayoffCurveSection', () => {
     expect(screen.getByText('LP Payoff & Solvency Curve')).toBeInTheDocument()
     expect(screen.getByText('1L / 0S')).toBeInTheDocument()
     expect(screen.getByText('Live mark')).toBeInTheDocument()
+    expect(screen.getByText('Liq / Cap Kink')).toBeInTheDocument()
+    expect(screen.getByText(/LP PROFIT \(\+USDG\)/i)).toBeInTheDocument()
 
     // Click +5% shock preset (long profits -> LP loses 5k)
     fireEvent.click(screen.getByRole('button', { name: '+5%' }))
-    expect(screen.getByText('+5.00%')).toBeInTheDocument()
+    expect(screen.getAllByText('+5.00%').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText(/traders profit net and the LP pool owes/i)).toBeInTheDocument()
 
     // Switch to Full Cap range
     fireEvent.click(screen.getByRole('button', { name: 'Full Cap' }))

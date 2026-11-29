@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { LiquidityAttributionResponse } from '../api/liquidity'
 import { JuniorReturnAttributionSection } from './JuniorReturnAttributionSection'
 
@@ -58,31 +58,58 @@ function buildMockAttribution(): LiquidityAttributionResponse {
 }
 
 describe('JuniorReturnAttributionSection', () => {
-  it('renders 7d waterfall bars, summary pills, and interactive bar details', () => {
+  it('renders waterfall, range selector, provenance strip, and component accounting ledger', () => {
+    const onRangeChange = vi.fn()
     render(
       <JuniorReturnAttributionSection
         data={buildMockAttribution()}
+        range="7d"
+        onRangeChange={onRangeChange}
         isLoading={false}
         isError={false}
       />,
     )
 
-    expect(screen.getByText('Seven-Day Junior Return Breakdown')).toBeInTheDocument()
+    expect(screen.getByText('Junior Vault Return Breakdown')).toBeInTheDocument()
     expect(screen.getByText('7d +0.300%')).toBeInTheDocument()
+    expect(screen.getByText('Component Accounting Ledger')).toBeInTheDocument()
+    expect(screen.getByText(/1\.000000/)).toBeInTheDocument()
+    expect(screen.getByText(/1\.003000/)).toBeInTheDocument()
 
     const vpiBar = screen.getByRole('button', { name: /Net VPI/i })
     fireEvent.click(vpiBar)
-    expect(screen.getByText(/\+420\.00 USDG/i)).toBeInTheDocument()
+    expect(screen.getAllByText(/\+420\.00 USDG/i).length).toBeGreaterThanOrEqual(1)
+
+    fireEvent.click(screen.getByRole('button', { name: '30d' }))
+    expect(onRangeChange).toHaveBeenCalledWith('30d')
   })
 
-  it('shows unavailable notice when attribution report is absent', () => {
-    const missing = buildMockAttribution()
-    missing.junior.returnAttribution = null
+  it('shows unavailable notice and coverage progress bar when 90d history is still accumulating', () => {
+    const partial90d: LiquidityAttributionResponse = {
+      ...buildMockAttribution(),
+      range: '90d',
+      coverage: { start: 1791000000, end: 1795800000, complete: false },
+      window: {
+        expectedHours: 2161,
+        observedHours: 1009,
+        freshHours: 1004,
+        startBlockNumber: '324960000',
+        endBlockNumber: '325968000',
+      },
+      junior: { apy7d: null, return7d: null, points: [], returnAttribution: null },
+    }
 
     render(
-      <JuniorReturnAttributionSection data={missing} isLoading={false} isError={false} />,
+      <JuniorReturnAttributionSection
+        data={partial90d}
+        range="90d"
+        onRangeChange={vi.fn()}
+        isLoading={false}
+        isError={false}
+      />,
     )
 
-    expect(screen.getByText(/Component attribution is not available/i)).toBeInTheDocument()
+    expect(screen.getByText(/Complete 90d diluted share-price history/i)).toBeInTheDocument()
+    expect(screen.getByText(/42\.0 \/ 90 days indexed/i)).toBeInTheDocument()
   })
 })

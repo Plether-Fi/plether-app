@@ -10,6 +10,7 @@ import {
   useLiquiditySolvency,
   useMarketFadRisk,
   type DecodedMask,
+  type LiquidityAttributionRange,
   type LiquidityEventCategory,
   type LiquidityEventTranche,
   type LpSettlementObservation,
@@ -206,8 +207,9 @@ export function LiquidityOpsPage() {
   const forensicsQuery = useLiquidityForensics()
   const efficiencyQuery = useLiquidityEfficiency()
   const solvencyQuery = useLiquiditySolvency()
+  const [attributionRange, setAttributionRange] = useState<LiquidityAttributionRange>('7d')
   const fadRiskQuery = useMarketFadRisk()
-  const attributionQuery = useLiquidityAttribution()
+  const attributionQuery = useLiquidityAttribution(attributionRange)
   const [vaultEventCategory, setVaultEventCategory] = useState<LiquidityEventCategory>('all')
   const [vaultEventTranche, setVaultEventTranche] = useState<LiquidityEventTranche>('all')
   const liquidityEventsQuery = useLiquidityEvents({
@@ -500,6 +502,8 @@ export function LiquidityOpsPage() {
 
       <JuniorReturnAttributionSection
         data={attributionQuery.data}
+        range={attributionRange}
+        onRangeChange={setAttributionRange}
         isLoading={attributionQuery.isLoading}
         isError={attributionQuery.isError}
         error={attributionQuery.error}

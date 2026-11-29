@@ -116,11 +116,11 @@ export function PoolPayoffCurveSection({
 
   // SVG chart geometry
   const width = 920
-  const height = 280
-  const padLeft = 80
+  const height = 312
+  const padLeft = 88
   const padRight = 24
-  const padTop = 24
-  const padBottom = 42
+  const padTop = 28
+  const padBottom = 56
   const innerW = width - padLeft - padRight
   const innerH = height - padTop - padBottom
 
@@ -330,6 +330,88 @@ export function PoolPayoffCurveSection({
             </div>
           </div>
 
+          {/* Plain-English Scenario Takeaway + Legend */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-border/15 bg-app-bg/25 px-5 py-2.5 text-xs">
+            <p className="text-content-secondary">
+              {activePoint.isLiveMark ? (
+                <>
+                  At live mark{' '}
+                  <strong className="font-mono text-content-primary">
+                    {formatDisplayMark(activePoint.displayPrice)}
+                  </strong>
+                  , open positions ({String(curve.longCount)}L / {String(curve.shortCount)}S) put
+                  the LP pool at{' '}
+                  <strong
+                    className={`font-mono ${
+                      activePoint.lpDeltaAssets >= 0 ? 'text-positive' : 'text-brand-orange'
+                    }`}
+                  >
+                    {formatSignedAssets(String(Math.round(activePoint.lpDeltaAssets)))}
+                  </strong>{' '}
+                  unrealized delta.
+                </>
+              ) : (
+                <>
+                  If <code className="font-mono text-[11px]">plDXY</code>{' '}
+                  {activePoint.shockPct > 0 ? 'rises' : 'drops'}{' '}
+                  <strong className="font-mono text-content-primary">
+                    {formatShockPct(activePoint.shockPct)}
+                  </strong>{' '}
+                  to{' '}
+                  <strong className="font-mono text-content-primary">
+                    {formatDisplayMark(activePoint.displayPrice)}
+                  </strong>
+                  ,{' '}
+                  {activePoint.lpDeltaAssets >= 0 ? (
+                    <>
+                      traders lose net and the LP pool gains{' '}
+                      <strong className="font-mono text-positive">
+                        {formatSignedAssets(String(Math.round(activePoint.lpDeltaAssets)))}
+                      </strong>
+                    </>
+                  ) : (
+                    <>
+                      traders profit net and the LP pool owes{' '}
+                      <strong className="font-mono text-brand-orange">
+                        {formatCompactAssets(String(Math.round(activePoint.netLiabilityAssets)))}
+                      </strong>
+                    </>
+                  )}{' '}
+                  ({String(activePoint.liquidatedCount)} of {String(curve.positionCount)} positions
+                  liquidated ·{' '}
+                  <strong className="font-mono text-content-primary">
+                    {formatMultiple(activePoint.solvencyMultiple)}
+                  </strong>{' '}
+                  solvency).
+                </>
+              )}
+            </p>
+            <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-content-tertiary">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-0.5 w-3 bg-positive" aria-hidden="true" />
+                LP Profit
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-0.5 w-3 bg-brand-orange" aria-hidden="true" />
+                LP Loss
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="inline-block h-2 w-2 rounded-full bg-brand-yellow"
+                  aria-hidden="true"
+                />
+                Liq / Cap Kink
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="inline-block h-3 w-0 border-l border-dashed border-brand-peach"
+                  aria-hidden="true"
+                />
+                Live Mark
+              </span>
+            </div>
+          </div>
+
           {/* Interactive SVG Payoff Chart */}
           <div className="px-4 pb-3 pt-4 sm:px-5">
             <svg
@@ -494,6 +576,30 @@ export function PoolPayoffCurveSection({
                 strokeWidth="2"
               />
 
+              {/* Y-axis semantic region labels */}
+              <text
+                x={padLeft + 8}
+                y={padTop + 12}
+                fill="#00ff99"
+                fillOpacity="0.85"
+                fontSize="10"
+                fontWeight="600"
+                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+              >
+                ▲ LP PROFIT (+USDG)
+              </text>
+              <text
+                x={padLeft + 8}
+                y={padTop + innerH - 6}
+                fill="#ff572d"
+                fillOpacity="0.85"
+                fontSize="10"
+                fontWeight="600"
+                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+              >
+                ▼ LP LOSS (−USDG)
+              </text>
+
               {/* X-axis tick labels */}
               {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
                 const d = minDisplay + displaySpan * frac
@@ -502,7 +608,7 @@ export function PoolPayoffCurveSection({
                   <text
                     key={`x-${String(frac)}`}
                     x={x}
-                    y={height - 12}
+                    y={height - 26}
                     textAnchor={frac === 0 ? 'start' : frac === 1 ? 'end' : 'middle'}
                     fill="#9a8690"
                     fontSize="11"
@@ -512,6 +618,16 @@ export function PoolPayoffCurveSection({
                   </text>
                 )
               })}
+              <text
+                x={padLeft + innerW / 2}
+                y={height - 8}
+                textAnchor="middle"
+                fill="#9a8690"
+                fontSize="10"
+                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+              >
+                ← plDXY drops · Hypothetical plDXY Mark · plDXY rises →
+              </text>
             </svg>
           </div>
 
