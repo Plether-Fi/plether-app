@@ -228,6 +228,43 @@ describe('shareCard SVG & social helpers', () => {
     expect(url).toContain('7.4x+max+lev')
   })
 
+  it('renders an Oracle Price Snapshot share card with 6-feed FX prices instead of weights', () => {
+    const svg = buildShareCardSvg({
+      kind: 'oracle_price',
+      networkName: 'Arbitrum Sepolia',
+      releaseVersion: 'v2.0.0',
+      market: 'plDXY',
+      basketPrice: '105010000',
+      updateId: '1843991',
+      regime: 'Admitted',
+      statusTone: 'positive',
+      displayDeltaBps: 0,
+      maxConfidenceBps: 1.0,
+      spreadSeconds: 0,
+      vaaCount: 1,
+      observedAt: '2026-11-16T12:50:00Z',
+      components: [
+        { symbol: 'EUR/USD', feedSymbol: 'EUR/USD', rawPrice: '108620000', exponent: -8, weightBps: 5760, confidenceBps: 0, healthy: true },
+        { symbol: 'JPY/USD', feedSymbol: 'USD/JPY', rawPrice: '15300000000', exponent: -8, weightBps: 1360, confidenceBps: 0, healthy: true },
+        { symbol: 'GBP/USD', feedSymbol: 'GBP/USD', rawPrice: '126400000', exponent: -8, weightBps: 1190, confidenceBps: 0, healthy: true },
+        { symbol: 'CAD/USD', feedSymbol: 'USD/CAD', rawPrice: '139450000', exponent: -8, weightBps: 910, confidenceBps: 0, healthy: true },
+        { symbol: 'SEK/USD', feedSymbol: 'USD/SEK', rawPrice: '1092100000', exponent: -8, weightBps: 420, confidenceBps: 1, healthy: true },
+        { symbol: 'CHF/USD', feedSymbol: 'USD/CHF', rawPrice: '88420000', exponent: -8, weightBps: 360, confidenceBps: 0, healthy: true },
+      ],
+    })
+    expect(svg).toContain('6-FEED FX BASKET PRICES')
+    expect(svg).not.toContain('6-FEED FX BASKET WEIGHTS')
+    expect(svg).toContain('EUR/USD')
+    expect(svg).toContain('1.0862')
+    expect(svg).toContain('USD/JPY')
+    expect(svg).toContain('153.00')
+    expect(svg).toContain('USD/SEK')
+    expect(svg).toContain('10.921')
+    expect(svg).toContain('USD/CHF')
+    expect(svg).toContain('0.8842')
+    expect(svg).not.toContain('57.6%')
+  })
+
   it('renders LP Pool Capital Efficiency share card, server OG card, and /og/liquidity.png route meta', () => {
     const effData = {
       kind: 'liquidity_efficiency' as const,

@@ -139,6 +139,10 @@ export interface LiquidityEfficiencyShareCardData {
 
 export interface OracleShareComponent {
   symbol: string
+  feedSymbol?: string | null
+  price?: string | null
+  rawPrice?: string | null
+  exponent?: number | null
   weightBps: number | null
   confidenceBps?: number | null
   healthy?: boolean
@@ -537,6 +541,26 @@ const ORACLE_CURRENCY_COLORS: Record<string, string> = {
   CHF: '#FB7185',
 }
 
+function formatOracleComponentPrice(comp: OracleShareComponent): string {
+  if (comp.rawPrice && /^-?\d+$/.test(comp.rawPrice) && comp.exponent != null) {
+    const num = Number(comp.rawPrice) * 10 ** comp.exponent
+    if (Number.isFinite(num) && num > 0) {
+      if (num >= 100) return num.toFixed(2)
+      if (num >= 10) return num.toFixed(3)
+      return num.toFixed(4)
+    }
+  }
+  if (comp.price && /^\d+$/.test(comp.price)) {
+    const num = Number(comp.price) / 1e8
+    if (Number.isFinite(num) && num > 0) {
+      if (num >= 100) return num.toFixed(2)
+      if (num >= 10) return num.toFixed(3)
+      return num.toFixed(4)
+    }
+  }
+  return '—'
+}
+
 function renderOracleBasketVisual(components: OracleShareComponent[]): string {
   const items = components.slice(0, 6)
   if (items.length === 0) return ''
@@ -562,32 +586,31 @@ function renderOracleBasketVisual(components: OracleShareComponent[]): string {
     })
     .join('')
 
-  const colW = 228
+  const colW = 216
+  const colGap = 36
   const rowH = 54
   const rowsSvg = items
     .map((comp, idx) => {
       const col = idx % 2
       const row = Math.floor(idx / 2)
-      const cx = x + col * (colW + 12)
+      const cx = x + col * (colW + colGap)
       const cy = y + 60 + row * rowH
       const code = comp.symbol.split('/')[0] ?? comp.symbol
+      const pairLabel = comp.feedSymbol ?? comp.symbol
       const color = ORACLE_CURRENCY_COLORS[code] ?? '#ffab96'
-      const weightLabel = comp.weightBps != null ? `${(comp.weightBps / 100).toFixed(1)}%` : '—'
-      const confLabel =
-        comp.confidenceBps != null ? `±${comp.confidenceBps.toFixed(1)} bps` : comp.healthy === false ? 'alert' : 'ok'
-      const confColor = comp.healthy === false ? '#ff572d' : '#aa98a0'
+      const priceLabel = formatOracleComponentPrice(comp)
+      const priceColor = comp.healthy === false ? '#ff572d' : '#fff5f9'
       return `<g>
         <line x1="${String(cx)}" y1="${String(cy + 42)}" x2="${String(cx + colW)}" y2="${String(cy + 42)}" stroke="#ffab96" stroke-opacity="0.14" stroke-width="1" />
         <circle cx="${String(cx + 6)}" cy="${String(cy + 17)}" r="4.5" fill="${color}" />
-        <text x="${String(cx + 20)}" y="${String(cy + 22)}" fill="#fff5f9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="700">${escapeXml(code)}</text>
-        <text x="${String(cx + 76)}" y="${String(cy + 22)}" fill="#d8cbd0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">${escapeXml(weightLabel)}</text>
-        <text x="${String(cx + colW)}" y="${String(cy + 22)}" text-anchor="end" fill="${confColor}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">${escapeXml(confLabel)}</text>
+        <text x="${String(cx + 18)}" y="${String(cy + 22)}" fill="#d8cbd0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700">${escapeXml(pairLabel)}</text>
+        <text x="${String(cx + colW)}" y="${String(cy + 22)}" text-anchor="end" fill="${priceColor}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="17" font-weight="700">${escapeXml(priceLabel)}</text>
       </g>`
     })
     .join('')
 
   return `<g>
-    <text x="${String(x)}" y="${String(y + 14)}" fill="#aa98a0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600" letter-spacing="1.3">6-FEED FX BASKET WEIGHTS</text>
+    <text x="${String(x)}" y="${String(y + 14)}" fill="#aa98a0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600" letter-spacing="1.3">6-FEED FX BASKET PRICES</text>
     <rect x="${String(x)}" y="${String(y + 28)}" width="${String(w)}" height="10" fill="#19040f" />
     ${barSegments}
     ${rowsSvg}

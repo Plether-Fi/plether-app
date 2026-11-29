@@ -8,6 +8,7 @@ import { AccountPage } from './AccountPage'
 const protocolContext = vi.hoisted(() => vi.fn())
 const walletSummaryQuery = vi.hoisted(() => vi.fn())
 const walletExposureQuery = vi.hoisted(() => vi.fn())
+const walletEventsQuery = vi.hoisted(() => vi.fn())
 const fadRiskQuery = vi.hoisted(() => vi.fn())
 const liveDivisionsQuery = vi.hoisted(() => vi.fn())
 const divisionsQuery = vi.hoisted(() => vi.fn())
@@ -17,6 +18,7 @@ vi.mock('../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api')>()),
   useWalletSummary: walletSummaryQuery,
   useWalletExposure: walletExposureQuery,
+  useWalletEvents: walletEventsQuery,
   useMarketFadRisk: fadRiskQuery,
 }))
 vi.mock('../divisions/query', () => ({
@@ -29,6 +31,19 @@ const testAccount = `0x${'a'.repeat(40)}`
 beforeEach(() => {
   fadRiskQuery.mockReturnValue({
     data: undefined,
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  })
+  walletEventsQuery.mockReturnValue({
+    data: {
+      network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+      observedAt: '2026-11-26T12:10:00Z',
+      events: [],
+      hasMore: false,
+      nextCursor: null,
+    },
     isLoading: false,
     isError: false,
     error: null,
@@ -288,34 +303,34 @@ describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
     expect(screen.queryByRole('tab', { name: 'Divisions Rank' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Close share card modal' }))
 
-    // Switch to Trades & Receipts tab and verify tx hash link navigates directly to receipt breakdown
-    fireEvent.click(screen.getByRole('tab', { name: /Trades & Receipts/i }))
+    // Switch to Trades tab and verify tx hash link navigates directly to receipt breakdown
+    fireEvent.click(screen.getByRole('tab', { name: /^Trades\b/i }))
     const tradeTable = screen.getByRole('table', { name: /Trading Account activity/i })
     expect(within(tradeTable).queryByRole('link', { name: 'View breakdown' })).not.toBeInTheDocument()
     const txLink = within(tradeTable).getByRole('link', { name: '0x1111…1111' })
     expect(txLink).toHaveAttribute('href', `/tx/0x${'1'.repeat(64)}?log=0`)
 
-    // Switch to TP/SL Protections tab
-    fireEvent.click(screen.getByRole('tab', { name: /TP\/SL Protections/i }))
+    // Switch to Protections tab
+    fireEvent.click(screen.getByRole('tab', { name: /^Protections\b/i }))
     expect(screen.getByText('#77')).toBeInTheDocument()
     expect(screen.getByText('TakeProfit')).toBeInTheDocument()
 
-    // Switch to LP Vault Activity tab
-    fireEvent.click(screen.getByRole('tab', { name: /LP Vault Activity/i }))
+    // Switch to LP Vaults tab
+    fireEvent.click(screen.getByRole('tab', { name: /^LP Vaults\b/i }))
     expect(screen.getAllByText('Junior Vault').length).toBeGreaterThanOrEqual(2)
     expect(screen.getAllByText('1,250.50 shares').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText('#14')).toBeInTheDocument()
 
-    // Switch to Divisions History tab
-    fireEvent.click(screen.getByRole('tab', { name: /Divisions History/i }))
+    // Switch to Divisions tab
+    fireEvent.click(screen.getByRole('tab', { name: /^Divisions\b/i }))
     expect(screen.getByText('#2')).toBeInTheDocument()
     expect(screen.getByText('promoted')).toBeInTheDocument()
   })
 
-  it('selects the Market Exposure tab directly when navigated with ?tab=exposure', () => {
+  it('selects the Exposure tab directly when navigated with ?tab=exposure', () => {
     renderAt(`/wallets/${testAccount}?tab=exposure`)
-    expect(screen.getByRole('tab', { name: /Market Exposure/i })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: /Overview & Margin/i })).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('tab', { name: /^Exposure\b/i })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: /^Overview$/i })).toHaveAttribute('aria-selected', 'false')
   })
 
   it('rejects invalid addresses cleanly without calling the inspector', () => {

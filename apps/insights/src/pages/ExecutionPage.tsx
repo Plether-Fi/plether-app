@@ -3,14 +3,17 @@ import { Link } from 'react-router-dom'
 import {
   InsightsApiError,
   formatRateBps,
+  useExecutionEvents,
   useExecutionQuality,
   useExecutionTrades,
   useMarketFadRisk,
+  type ExecutionEventCategory,
   type ProtocolTradeRecord,
   type TransactionRouteState,
 } from '../api'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { FadLiquidationWatchlistSection } from '../components/FadLiquidationWatchlistSection'
+import { OnchainEventTrace } from '../components/OnchainEventTrace'
 import { TraderIdentity } from '../components/TraderIdentity'
 import {
   ExecutionLatencyWhisker,
@@ -43,12 +46,21 @@ function tradeTone(activityType: ProtocolTradeRecord['activityType']): StatusTon
   return 'unknown'
 }
 
+const EXECUTION_EVENT_TABS: readonly { id: ExecutionEventCategory; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'protections', label: 'TP/SL Protections' },
+  { id: 'failures', label: 'Order Failures' },
+  { id: 'frozen', label: 'Frozen Spreads' },
+]
+
 export function ExecutionPage() {
   const protocol = useProtocolContext()
   const qualityQuery = useExecutionQuality()
   const tradesQuery = useExecutionTrades(30)
   const fadRiskQuery = useMarketFadRisk()
   const [tradeFilter, setTradeFilter] = useState<TradeTypeFilter>('all')
+  const [eventCategory, setEventCategory] = useState<ExecutionEventCategory>('all')
+  const executionEventsQuery = useExecutionEvents({ category: eventCategory, limit: 40 })
 
   const quality = qualityQuery.data
   const tradesData = tradesQuery.data
@@ -502,6 +514,25 @@ export function ExecutionPage() {
           )}
         </Panel>
       </section>
+
+      <OnchainEventTrace
+        title="Protections & order failure events"
+        subtitle="Protocol-wide TP/SL protection lifecycle logs, expired/failed order finalizations, and frozen-close spread settlements"
+        events={executionEventsQuery.data?.events ?? []}
+        isLoading={executionEventsQuery.isLoading}
+        isError={executionEventsQuery.isError}
+        awaitingDeploy={isEndpointNotDeployed(executionEventsQuery.error)}
+        errorMessage={executionEventsQuery.error?.message}
+        onRetry={() => void executionEventsQuery.refetch()}
+        filters={EXECUTION_EVENT_TABS}
+        activeFilter={eventCategory}
+        onFilterChange={setEventCategory}
+        fromPath="/execution"
+        fromLabel="Back to Execution"
+        emptyTitle="No protection or failure events recorded"
+        emptyMessage="TP/SL triggers, failed order finalizations, and frozen-close spreads will stream here automatically."
+        caption="Protocol-wide TP/SL protection and order failure events"
+      />
     </div>
   )
 }

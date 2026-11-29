@@ -114,6 +114,10 @@ export function OraclePage() {
               observedAt: data.live.latestPublishTime ?? data.observedAt,
               components: data.components.map((comp) => ({
                 symbol: comp.symbol,
+                feedSymbol: comp.feedSymbol,
+                price: comp.price,
+                rawPrice: comp.rawPrice,
+                exponent: comp.exponent,
                 weightBps: comp.weightBps,
                 confidenceBps: comp.confidenceBps,
                 healthy: !comp.confidenceExceeded,
@@ -136,7 +140,7 @@ export function OraclePage() {
         note="PletherOracle 6-feed Pyth FX basket admission & value rejection monitors"
       />
 
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-peach">
             Oracle Admission &amp; Rejection Health
@@ -151,11 +155,11 @@ export function OraclePage() {
             prices enter execution.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+        <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
           {oracleShareCards.length > 0 ? <ShareCardModal cards={oracleShareCards} /> : null}
           <Link
             to={`/oracle/updates/${data?.live.latestUpdateId ?? 'latest'}`}
-            className="border border-brand-peach/50 bg-brand-peach/15 px-3 py-2 font-mono text-brand-peach transition-colors hover:bg-brand-peach/25"
+            className="border border-brand-peach/50 bg-brand-peach/15 px-3.5 py-2 font-mono leading-5 text-brand-peach transition-colors hover:bg-brand-peach/25"
           >
             Inspect latest update →
           </Link>

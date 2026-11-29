@@ -77,7 +77,6 @@ export function PositionBreakdown({
         <div className="flex items-center gap-2">
           {isClose && item.pnl && shareContext ? (
             <ShareCardModal
-              compact
               cards={[
                 {
                   id: `trade-${item.id}`,

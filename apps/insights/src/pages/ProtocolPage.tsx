@@ -15,9 +15,11 @@ import {
   resolveParameterRange,
   shortHash,
   useLiquiditySolvency,
+  useProtocolEvents,
   useProtocolManifest,
   type ProtocolContractCategory,
   type ProtocolContractRecord,
+  type ProtocolEventCategory,
   type ProtocolParameterCategory,
   type ProtocolParameterRecord,
   type ProtocolParameterStatus,
@@ -25,6 +27,7 @@ import {
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
+import { OnchainEventTrace } from '../components/OnchainEventTrace'
 import { OraclePriceLink } from '../components/OraclePriceLink'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
@@ -372,6 +375,14 @@ function ContractRow({
   )
 }
 
+const PROTOCOL_EVENT_TABS: readonly { id: ProtocolEventCategory; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'orders', label: 'Orders' },
+  { id: 'positions', label: 'Positions' },
+  { id: 'settlement', label: 'Settlement' },
+  { id: 'failures', label: 'Failures' },
+]
+
 export function ProtocolPage() {
   const ctx = useProtocolContext()
   const manifestQuery = useProtocolManifest()
@@ -382,6 +393,9 @@ export function ProtocolPage() {
   const [driftOnly, setDriftOnly] = useState(false)
   const [contractFilter, setContractFilter] = useState<ContractFilter>('all')
   const [contractSearch, setContractSearch] = useState('')
+  const [eventFilter, setEventFilter] = useState<ProtocolEventCategory>('all')
+  const [eventLimit, setEventLimit] = useState(40)
+  const protocolEventsQuery = useProtocolEvents({ category: eventFilter, limit: eventLimit })
 
   const data = manifestQuery.data
   const chain = resolvePerpsChain(data?.network.chainId ?? ctx.chain.chainId)
@@ -1606,6 +1620,34 @@ export function ProtocolPage() {
               </Panel>
             </div>
           </section>
+
+          <OnchainEventTrace
+            title="Live on-chain protocol events"
+            subtitle="Canonical contract logs across OrderRouter, CfdEngine, MarginClearinghouse, and OrderLifecycleBook"
+            events={protocolEventsQuery.data?.events ?? []}
+            isLoading={protocolEventsQuery.isLoading}
+            isError={protocolEventsQuery.isError}
+            awaitingDeploy={
+              protocolEventsQuery.error instanceof InsightsApiError &&
+              protocolEventsQuery.error.status === 404
+            }
+            errorMessage={protocolEventsQuery.error?.message}
+            onRetry={() => void protocolEventsQuery.refetch()}
+            filters={PROTOCOL_EVENT_TABS}
+            activeFilter={eventFilter}
+            onFilterChange={(next) => {
+              setEventFilter(next)
+              setEventLimit(40)
+            }}
+            hasMore={Boolean(protocolEventsQuery.data?.hasMore) && eventLimit < 150}
+            loadingMore={protocolEventsQuery.isFetching && !protocolEventsQuery.isLoading}
+            onLoadMore={() => {
+              setEventLimit((prev) => Math.min(150, prev + 40))
+            }}
+            fromPath="/protocol"
+            fromLabel="Back to Protocol"
+            caption="Live on-chain protocol contract events"
+          />
         </>
       )}
     </div>

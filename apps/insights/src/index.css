@@ -70,11 +70,6 @@ input[type='search'] {
   cursor: pointer;
 }
 
-button,
-input {
-  font: inherit;
-}
-
 ::selection {
   color: #250917;
   background: #ffab96;

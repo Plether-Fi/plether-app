@@ -282,12 +282,12 @@ const ORACLE_PRICE_LIVE: ShareCardData = {
   admissionRateBps: 9992,
   observedAt: '2026-11-28T18:30:00Z',
   components: [
-    { symbol: 'EUR/USD', weightBps: 5760, confidenceBps: 1.2, healthy: true },
-    { symbol: 'JPY/USD', weightBps: 1360, confidenceBps: 2.1, healthy: true },
-    { symbol: 'GBP/USD', weightBps: 1190, confidenceBps: 1.8, healthy: true },
-    { symbol: 'CAD/USD', weightBps: 910, confidenceBps: 2.4, healthy: true },
-    { symbol: 'SEK/USD', weightBps: 420, confidenceBps: 3.4, healthy: true },
-    { symbol: 'CHF/USD', weightBps: 360, confidenceBps: 1.9, healthy: true },
+    { symbol: 'EUR/USD', feedSymbol: 'EUR/USD', rawPrice: '108620000', exponent: -8, weightBps: 5760, confidenceBps: 1.2, healthy: true },
+    { symbol: 'JPY/USD', feedSymbol: 'USD/JPY', rawPrice: '15300000000', exponent: -8, weightBps: 1360, confidenceBps: 2.1, healthy: true },
+    { symbol: 'GBP/USD', feedSymbol: 'GBP/USD', rawPrice: '126400000', exponent: -8, weightBps: 1190, confidenceBps: 1.8, healthy: true },
+    { symbol: 'CAD/USD', feedSymbol: 'USD/CAD', rawPrice: '139450000', exponent: -8, weightBps: 910, confidenceBps: 2.4, healthy: true },
+    { symbol: 'SEK/USD', feedSymbol: 'USD/SEK', rawPrice: '1092100000', exponent: -8, weightBps: 420, confidenceBps: 3.4, healthy: true },
+    { symbol: 'CHF/USD', feedSymbol: 'USD/CHF', rawPrice: '88420000', exponent: -8, weightBps: 360, confidenceBps: 1.9, healthy: true },
   ],
 }
 

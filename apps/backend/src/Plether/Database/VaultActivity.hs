@@ -369,6 +369,9 @@ ensureVaultActivitySchema conn = do
     "CREATE INDEX IF NOT EXISTS idx_vault_share_transfers_holder \
     \ON vault_share_transfers(chain_id, house_pool_address, deployment_block, vault_address, from_address, to_address)"
   _ <- execute_ conn
+    "CREATE INDEX IF NOT EXISTS idx_vault_share_transfers_recent \
+    \ON vault_share_transfers(chain_id, house_pool_address, deployment_block, vault_address, block_number DESC, tx_index DESC, log_index DESC)"
+  _ <- execute_ conn
     "CREATE TABLE IF NOT EXISTS vault_holder_balances (\
     \chain_id NUMERIC(78,0) NOT NULL,\
     \house_pool_address VARCHAR(42) NOT NULL,\

@@ -19,7 +19,6 @@ interface ShareCardModalProps {
   cards: ShareCardOption[]
   initialCardId?: string
   triggerLabel?: string
-  compact?: boolean
   shareUrl?: string
 }
 
@@ -27,7 +26,6 @@ export function ShareCardModal({
   cards,
   initialCardId,
   triggerLabel = 'Share card',
-  compact = false,
   shareUrl,
 }: ShareCardModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -138,15 +136,12 @@ export function ShareCardModal({
         type="button"
         aria-haspopup="dialog"
         onClick={openModal}
-        className={[
-          'inline-flex cursor-pointer items-center whitespace-nowrap border border-brand-orange bg-brand-orange text-xs font-semibold text-content-primary transition-colors hover:bg-brand-orange/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach',
-          compact ? 'gap-1.5 px-2.5 py-1' : 'gap-2 px-3.5 py-2',
-        ].join(' ')}
+        className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border border-brand-orange bg-brand-orange px-3.5 py-2 font-sans text-sm font-semibold leading-5 text-content-primary transition-colors hover:bg-brand-orange/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach"
       >
         <svg
           aria-hidden="true"
           viewBox="0 0 12 12"
-          className="h-3 w-3 shrink-0"
+          className="h-3.5 w-3.5 shrink-0"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.5"
