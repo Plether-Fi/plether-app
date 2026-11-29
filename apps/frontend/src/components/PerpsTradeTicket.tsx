@@ -4928,7 +4928,7 @@ export function PerpsTradeTicket({
             {gasReview ? <PerpsGasReview gas={gasReview} /> : null}
           </div>
         )}
-        {enableLiveTrading && kernelOperationPending && gasReview ? (
+        {enableLiveTrading && kernelOperationPending && !isMarginActionPending && lifecycleState === 'preview' && gasReview ? (
           <div className="space-y-2 border border-brand-border/25 p-3 text-sm text-content-secondary">
             <p role="status">{kernelPendingMessage}</p>
             <button type="button" className="font-semibold text-brand-peach underline underline-offset-4" onClick={gasReview.openActivity}>Check activity</button>
@@ -5927,7 +5927,7 @@ export function PerpsTradeTicket({
               {sponsorshipPauseMessage}
             </p>
           )}
-          {kernelOperationPending && (
+          {kernelOperationPending && !isMarginActionPending && (
             <p role="status" className="border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">
               {kernelPendingMessage} Check Trading Account activity before submitting another action.
             </p>
