@@ -365,6 +365,61 @@ describe('OverviewPage (Executive Protocol Command Center)', () => {
     expect(screen.getAllByText(/Arbitrum One/).length).toBeGreaterThanOrEqual(1)
   })
 
+  it('shows FX Closed during weekend oracle freeze and resolves Close trade notional from receipt', () => {
+    oracleQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+        observedAt: '2026-11-29T08:00:00Z',
+        overallStatus: 'frozen',
+        regime: 'Frozen',
+        live: { basketPrice: '94499000', onChainMarkPrice: '94499000', spreadSeconds: 0 },
+        summary24h: {
+          admittedUpdates: 0,
+          admissionRateBps: 0,
+          staleMarketClosedPolls: 3012,
+        },
+        components: [{ symbol: 'EUR/USD', feedId: 'eur', confidenceExceeded: false }],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    const txHash = `0x${'d'.repeat(64)}`
+    tradesQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+        trades: [
+          {
+            id: `${txHash}:9`,
+            activityType: 'Close',
+            account: account(1).address,
+            side: 'short',
+            amountAssets: null,
+            pnlAssets: '-112470000',
+            execution: {
+              orderId: '68074',
+              protocolVersion: 'v2.0.0',
+              status: 'complete',
+              receipt: { executionNotionalAssets: '49801190000' },
+              settlements: [],
+            },
+            txHash,
+            blockNumber: '333510952',
+            occurredAt: '2026-11-29T07:28:00Z',
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    show()
+    expect(screen.getByText('FX Closed')).toBeInTheDocument()
+    expect(screen.getByText(/3,012 market-closed polls/)).toBeInTheDocument()
+    expect(screen.queryByText('0.00%')).not.toBeInTheDocument()
+    expect(screen.getByText('49.80K USDG')).toBeInTheDocument()
+  })
+
   it('shows explicit unavailable states instead of fake zeros when telemetry fails', () => {
     statusQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
     liveQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })

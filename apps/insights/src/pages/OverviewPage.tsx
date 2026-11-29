@@ -19,7 +19,6 @@ import {
   type ProtocolTradeRecord,
   type TransactionRouteState,
 } from '../api'
-import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TraderIdentity } from '../components/TraderIdentity'
 import { TxHashLink } from '../components/TxHashLink'
@@ -67,6 +66,26 @@ function formatCoverageMultiple(bps: number | null | undefined): string {
   const mult = bps / 10_000
   if (mult >= 100) return `${mult.toFixed(0)}×`
   return `${mult.toFixed(2)}×`
+}
+
+function resolveTradeNotionalAssets(row: ProtocolTradeRecord): string | null {
+  if (row.amountAssets && /^\d+$/.test(row.amountAssets) && row.amountAssets !== '0') {
+    return row.amountAssets
+  }
+  const receiptNotional = row.execution?.receipt.executionNotionalAssets
+  if (receiptNotional && /^\d+$/.test(receiptNotional) && receiptNotional !== '0') {
+    return receiptNotional
+  }
+  if (row.sizeDelta && row.price && /^-?\d+$/.test(row.sizeDelta) && /^\d+$/.test(row.price)) {
+    try {
+      const absSize = BigInt(row.sizeDelta) < 0n ? -BigInt(row.sizeDelta) : BigInt(row.sizeDelta)
+      const notional = (absSize * BigInt(row.price)) / 100_000_000_000_000_000_000n
+      if (notional > 0n) return notional.toString()
+    } catch {
+      return null
+    }
+  }
+  return row.amountAssets ?? null
 }
 
 export function OverviewPage() {
@@ -123,32 +142,6 @@ export function OverviewPage() {
     overview?.network.settlementAssetSymbol ??
     live?.scoringRelease?.assetSymbol ??
     chain.defaultAssetSymbol
-
-  const pulseTone: StatusTone =
-    overview?.infra.overallStatus === 'down'
-      ? 'blocked'
-      : overview?.infra.overallStatus === 'degraded'
-        ? 'stale'
-        : statusQuery.isError && liveQuery.isError && !overview
-          ? 'blocked'
-          : overview?.infra.overallStatus === 'healthy' || statusQuery.data?.healthy || live
-            ? 'live'
-            : statusQuery.isLoading || liveQuery.isLoading
-              ? 'unknown'
-              : 'stale'
-
-  const pulseLabel =
-    overview?.infra.overallStatus === 'down'
-      ? 'Core infrastructure degraded'
-      : overview?.infra.overallStatus === 'degraded'
-        ? 'Protocol telemetry degraded'
-        : pulseTone === 'live'
-          ? 'Protocol telemetry live'
-          : pulseTone === 'blocked'
-            ? 'Telemetry unavailable'
-            : pulseTone === 'stale'
-              ? 'Syncing snapshots'
-              : 'Checking status'
 
   // Band 1: Live mark, FAD countdown, System health
   const liveMarkRaw =
@@ -232,19 +225,30 @@ export function OverviewPage() {
   const recentTrades: ProtocolTradeRecord[] = (tradesQuery.data?.trades ?? []).slice(0, 5)
   const topStandings = live?.topStandings?.slice(0, 5) ?? []
 
+  const isOracleFrozen =
+    (oracle?.regime ?? '').toLowerCase().includes('frozen') ||
+    (oracle?.overallStatus ?? '').toLowerCase() === 'frozen'
+  const isOracleWeekendClosed =
+    isOracleFrozen &&
+    ((oracle?.summary24h.admittedUpdates ?? 0) === 0 || (oracle?.summary24h.admissionRateBps ?? 0) === 0)
+
+  const systemHealthTone: StatusTone = overview
+    ? infraHealthTone(overview.infra.overallStatus)
+    : statusQuery.isError && liveQuery.isError
+      ? 'blocked'
+      : statusQuery.data?.healthy
+        ? 'live'
+        : 'unknown'
+  const systemHealthLabel = overview
+    ? infraHealthLabel(overview.infra.overallStatus)
+    : statusQuery.isError && liveQuery.isError
+      ? 'Telemetry unavailable'
+      : statusQuery.data?.healthy
+        ? 'Healthy'
+        : 'Checking'
+
   return (
     <div className="space-y-6">
-      <DataFreshnessBanner
-        networkName={chain.name}
-        isTestnet={chain.isTestnet}
-        releaseVersion={releaseVersion}
-        blockNumber={blockNumber}
-        observedAt={observedAt}
-        tone={pulseTone}
-        statusLabel={pulseLabel}
-        note={`Settlement asset: ${assetSymbol}`}
-      />
-
       <h1 className="sr-only">Plether Insights — Protocol Command Center</h1>
 
       {/* Band 1: Compact Live Ticker Strip */}
@@ -302,8 +306,12 @@ export function OverviewPage() {
                     <span className="text-xs font-semibold text-positive">{releaseVersion}</span>
                   ) : null}
                 </div>
-                <span className="mt-0.5 text-[11px] text-content-tertiary">
+                <span
+                  className="mt-0.5 text-[11px] text-content-tertiary"
+                  title={observedAt ? formatUtc(observedAt) : undefined}
+                >
                   {chain.name} · {assetSymbol}
+                  {observedAt ? ` · ${formatTimeAgo(observedAt)}` : ''}
                 </span>
               </Link>
 
@@ -331,7 +339,7 @@ export function OverviewPage() {
                 </div>
                 <span className="mt-0.5 text-[11px] text-content-tertiary">
                   {fadSummary != null
-                    ? `${String(fadSummary.totalOpenPositions)} open positions monitored`
+                    ? `${fadSummary.totalOpenPositions.toLocaleString('en-US')} open positions monitored`
                     : 'Pre-freeze leverage guard'}
                 </span>
               </Link>
@@ -344,12 +352,7 @@ export function OverviewPage() {
                   <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-content-tertiary">
                     System Health
                   </span>
-                  {overview ? (
-                    <StatusPill
-                      tone={infraHealthTone(overview.infra.overallStatus)}
-                      label={infraHealthLabel(overview.infra.overallStatus)}
-                    />
-                  ) : null}
+                  <StatusPill tone={systemHealthTone} label={systemHealthLabel} />
                 </div>
                 <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary group-hover:text-brand-peach">
                   {overviewQuery.isLoading && !overview ? (
@@ -705,27 +708,41 @@ export function OverviewPage() {
                   ) : null}
                 </div>
                 <p className="mt-2 font-mono text-xl font-bold tabular-nums text-content-primary">
-                  {oracle?.summary24h.admissionRateBps != null
-                    ? formatBpsRate(oracle.summary24h.admissionRateBps)
-                    : '—'}
+                  {isOracleWeekendClosed
+                    ? 'FX Closed'
+                    : oracle?.summary24h.admissionRateBps != null
+                      ? formatBpsRate(oracle.summary24h.admissionRateBps)
+                      : '—'}
                 </p>
                 <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
-                  24h admission rate
-                  {oracle?.summary24h.admittedUpdates != null
-                    ? ` · ${oracle.summary24h.admittedUpdates.toLocaleString('en-US')} ok`
-                    : ''}
+                  {isOracleWeekendClosed
+                    ? oracle?.summary24h.staleMarketClosedPolls != null &&
+                      oracle.summary24h.staleMarketClosedPolls > 0
+                      ? `${oracle.summary24h.staleMarketClosedPolls.toLocaleString('en-US')} market-closed polls · mark cached`
+                      : 'Weekend FX freeze · last mark cached'
+                    : (
+                      <>
+                        24h admission rate
+                        {oracle?.summary24h.admittedUpdates != null
+                          ? ` · ${oracle.summary24h.admittedUpdates.toLocaleString('en-US')} ok`
+                          : ''}
+                      </>
+                    )}
                 </p>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px]">
                 {(oracle?.components ?? []).slice(0, 6).length > 0 ? (
                   (oracle?.components ?? []).slice(0, 6).map((comp) => {
                     const code = comp.symbol.split('/')[0] ?? comp.symbol
+                    const dotClass = comp.confidenceExceeded
+                      ? 'bg-brand-orange'
+                      : isOracleFrozen
+                        ? 'bg-content-tertiary'
+                        : 'bg-positive'
                     return (
                       <span key={comp.feedId} className="inline-flex items-center gap-1 text-content-secondary">
                         <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            comp.confidenceExceeded ? 'bg-brand-orange' : 'bg-positive'
-                          }`}
+                          className={`h-1.5 w-1.5 rounded-full ${dotClass}`}
                           aria-hidden="true"
                         />
                         {code}
@@ -930,11 +947,10 @@ export function OverviewPage() {
                             <TraderIdentity address={row.account} avatarSize={16} />
                           </td>
                           <td className="whitespace-nowrap px-2.5 py-3 text-right font-mono tabular-nums text-content-primary">
-                            {(row.amountAssets ?? row.execution?.receipt.executionNotionalAssets) != null
-                              ? formatCompactAssets(
-                                  row.amountAssets ?? row.execution?.receipt.executionNotionalAssets ?? '0',
-                                )
-                              : '—'}
+                            {(() => {
+                              const notional = resolveTradeNotionalAssets(row)
+                              return notional != null ? formatCompactAssets(notional) : '—'
+                            })()}
                           </td>
                           <td className="whitespace-nowrap px-2.5 py-3 text-right font-mono tabular-nums">
                             {row.pnlAssets != null ? <Pnl value={row.pnlAssets} /> : '—'}
