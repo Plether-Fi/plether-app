@@ -8,6 +8,7 @@ import {
   formatPlDxyQuantity,
   formatVaultShares,
   useMarketFadRisk,
+  useEventCursorPagination,
   useWalletEvents,
   useWalletExposure,
   useWalletSummary,
@@ -102,7 +103,15 @@ function TradingAccountInspector({ address }: { address: string }) {
   const exposureQuery = useWalletExposure(address)
   const fadRiskQuery = useMarketFadRisk()
   const [walletEventSource, setWalletEventSource] = useState<WalletEventSourceFilter>('all')
-  const walletEventsQuery = useWalletEvents(address, { source: walletEventSource, limit: 60 })
+  const walletEventPagination = useEventCursorPagination(
+    `${address.toLowerCase()}:${walletEventSource}`,
+  )
+  const walletEventsQuery = useWalletEvents(address, {
+    source: walletEventSource,
+    beforeBlock: walletEventPagination.beforeBlock,
+    beforeLog: walletEventPagination.beforeLog,
+    limit: walletEventPagination.pageSize,
+  })
   const liveQuery = useLiveDivisions()
   const publicationQuery = useDivisions()
   const activeTab = parseTabParam(searchParams.get('tab'))
@@ -1132,6 +1141,17 @@ function TradingAccountInspector({ address }: { address: string }) {
           filters={WALLET_EVENT_SOURCE_TABS}
           activeFilter={walletEventSource}
           onFilterChange={setWalletEventSource}
+          pageSize={walletEventPagination.pageSize}
+          page={walletEventPagination.page}
+          hasMore={Boolean(
+            walletEventsQuery.data?.hasMore && walletEventsQuery.data.nextCursor,
+          )}
+          isFetchingPage={walletEventsQuery.isFetching && !walletEventsQuery.isLoading}
+          onPrevPage={walletEventPagination.goPrev}
+          onNextPage={() => {
+            walletEventPagination.goNext(walletEventsQuery.data?.nextCursor)
+          }}
+          onFirstPage={walletEventPagination.goFirst}
           fromPath={`/wallets/${address}?tab=events`}
           fromLabel={`Back to ${traderLabel}`}
           emptyTitle="No on-chain events recorded"

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import {
   InsightsApiError,
   formatRateBps,
+  useEventCursorPagination,
   useExecutionEvents,
   useExecutionQuality,
   useExecutionTrades,
@@ -60,7 +61,13 @@ export function ExecutionPage() {
   const fadRiskQuery = useMarketFadRisk()
   const [tradeFilter, setTradeFilter] = useState<TradeTypeFilter>('all')
   const [eventCategory, setEventCategory] = useState<ExecutionEventCategory>('all')
-  const executionEventsQuery = useExecutionEvents({ category: eventCategory, limit: 40 })
+  const executionEventPagination = useEventCursorPagination(eventCategory)
+  const executionEventsQuery = useExecutionEvents({
+    category: eventCategory,
+    beforeBlock: executionEventPagination.beforeBlock,
+    beforeLog: executionEventPagination.beforeLog,
+    limit: executionEventPagination.pageSize,
+  })
 
   const quality = qualityQuery.data
   const tradesData = tradesQuery.data
@@ -527,6 +534,17 @@ export function ExecutionPage() {
         filters={EXECUTION_EVENT_TABS}
         activeFilter={eventCategory}
         onFilterChange={setEventCategory}
+        pageSize={executionEventPagination.pageSize}
+        page={executionEventPagination.page}
+        hasMore={Boolean(
+          executionEventsQuery.data?.hasMore && executionEventsQuery.data.nextCursor,
+        )}
+        isFetchingPage={executionEventsQuery.isFetching && !executionEventsQuery.isLoading}
+        onPrevPage={executionEventPagination.goPrev}
+        onNextPage={() => {
+          executionEventPagination.goNext(executionEventsQuery.data?.nextCursor)
+        }}
+        onFirstPage={executionEventPagination.goFirst}
         fromPath="/execution"
         fromLabel="Back to Execution"
         emptyTitle="No protection or failure events recorded"

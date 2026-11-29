@@ -194,8 +194,10 @@ function ProtocolStory() {
             ]}
             activeFilter={filter}
             onFilterChange={setFilter}
+            page={1}
             hasMore
-            onLoadMore={() => undefined}
+            onNextPage={() => undefined}
+            onPrevPage={() => undefined}
             initialExpandedId={PROTOCOL_EVENTS[0].id}
           />
         </div>
@@ -251,6 +253,35 @@ export const WalletEventsTrace: StoryObj = {
             events={[PROTOCOL_EVENTS[0], PROTECTION_EVENTS[0], PROTOCOL_EVENTS[1]]}
             hideAccountColumn
             initialExpandedId={PROTECTION_EVENTS[0].id}
+          />
+        </div>
+      </div>
+    </MemoryRouter>
+  ),
+}
+
+const MANY_EVENTS: OnchainEventItem[] = Array.from({ length: 26 }, (_, idx) => {
+  const base = PROTOCOL_EVENTS[idx % PROTOCOL_EVENTS.length]
+  const blockNum = 333463000 - idx * 14
+  return {
+    ...base,
+    id: `paginated:${String(idx)}`,
+    blockNumber: String(blockNum),
+    logIndex: idx % 7,
+    orderId: String(67100 - idx),
+    txHash: `0x${idx.toString(16).padStart(4, '0')}${'ab'.repeat(30)}`,
+  }
+})
+
+export const PaginatedEventsDefault10: StoryObj = {
+  render: () => (
+    <MemoryRouter>
+      <div className="min-h-screen bg-app-bg p-6 text-content-primary sm:p-8">
+        <div className="mx-auto max-w-7xl">
+          <OnchainEventTrace
+            title="Protections & order failure events"
+            subtitle="Default 10 latest events per page with Prev / Next / Latest pagination"
+            events={MANY_EVENTS}
           />
         </div>
       </div>

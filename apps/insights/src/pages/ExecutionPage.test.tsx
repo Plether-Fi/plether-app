@@ -223,4 +223,52 @@ describe('ExecutionPage (Stage 2)', () => {
     expect(screen.getByText(/Connected backend does not serve Stage 2 Execution endpoints yet/i)).toBeInTheDocument()
     expect(screen.getAllByText('Unavailable').length).toBeGreaterThanOrEqual(2)
   })
+
+  it('fetches 10 execution events per page by default and advances cursor on Next', () => {
+    executionEventsQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+        observedAt: '2026-11-26T12:00:00Z',
+        events: Array.from({ length: 10 }, (_, idx) => ({
+          id: `exec-${String(idx)}`,
+          source: 'perps' as const,
+          eventName: 'OrderFinalized',
+          contractAddress: `0x${'3'.repeat(40)}`,
+          contractLabel: 'OrderLifecycleBook',
+          txHash: `0x${idx.toString(16).padStart(2, '0')}${'c'.repeat(62)}`,
+          blockNumber: String(333422888 - idx),
+          logIndex: idx,
+          occurredAt: '2026-11-28T13:39:00Z',
+          account: `0x${'4'.repeat(40)}`,
+          orderId: String(67051 - idx),
+          data: { status: 'Expired' },
+        })),
+        hasMore: true,
+        nextCursor: { beforeBlock: '333422879', beforeLog: 9 },
+      },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    })
+
+    show()
+
+    expect(executionEventsQuery).toHaveBeenCalledWith({
+      category: 'all',
+      beforeBlock: undefined,
+      beforeLog: undefined,
+      limit: 10,
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+
+    expect(executionEventsQuery).toHaveBeenLastCalledWith({
+      category: 'all',
+      beforeBlock: '333422879',
+      beforeLog: 9,
+      limit: 10,
+    })
+  })
 })

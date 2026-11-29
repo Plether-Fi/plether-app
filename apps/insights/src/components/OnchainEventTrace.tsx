@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import type { OnchainEventItem } from '../api/events'
+import { DEFAULT_EVENTS_PAGE_SIZE, type OnchainEventItem } from '../api/events'
 import { formatUtc, shortAddress } from '../utils/format'
 import { eventBadgeClass, summarizeEventPayload } from '../utils/onchainEvents'
 import { TxHashLink } from './TxHashLink'
@@ -28,10 +28,15 @@ export interface OnchainEventTraceProps<TFilter extends string = string> {
   onFilterChange?: (next: TFilter) => void
   /** Optional secondary control slot (e.g. tranche toggle). */
   extraControls?: ReactNode
-  /** Optional pagination callback when more events are available. */
+  /** Page size (defaults to 10 latest events per page). */
+  pageSize?: number
+  /** Server-side cursor pagination props (1-indexed page). When omitted, slices `events` client-side by `pageSize`. */
+  page?: number
   hasMore?: boolean
-  loadingMore?: boolean
-  onLoadMore?: () => void
+  isFetchingPage?: boolean
+  onPrevPage?: () => void
+  onNextPage?: () => void
+  onFirstPage?: () => void
   /** Route back-link metadata passed to TxHashLink. */
   fromPath?: string
   fromLabel?: string
@@ -61,9 +66,13 @@ export function OnchainEventTrace<TFilter extends string = string>({
   activeFilter,
   onFilterChange,
   extraControls,
+  pageSize = DEFAULT_EVENTS_PAGE_SIZE,
+  page,
   hasMore = false,
-  loadingMore = false,
-  onLoadMore,
+  isFetchingPage = false,
+  onPrevPage,
+  onNextPage,
+  onFirstPage,
   fromPath,
   fromLabel,
   emptyTitle = 'No on-chain events recorded',
@@ -72,6 +81,60 @@ export function OnchainEventTrace<TFilter extends string = string>({
   caption,
 }: OnchainEventTraceProps<TFilter>) {
   const [expandedId, setExpandedId] = useState<string | null>(initialExpandedId)
+  const filterKey = activeFilter ?? ''
+  const [clientPageState, setClientPageState] = useState<{ key: string; page: number }>({
+    key: filterKey,
+    page: 1,
+  })
+
+  const isServerPaginated =
+    page != null && (onNextPage !== undefined || onPrevPage !== undefined)
+
+  const rawClientPage = clientPageState.key === filterKey ? clientPageState.page : 1
+  const totalClientPages = Math.max(1, Math.ceil(events.length / pageSize))
+  const currentClientPage = Math.min(rawClientPage, totalClientPages)
+
+  const currentPage = isServerPaginated ? page : currentClientPage
+  const visibleEvents = isServerPaginated
+    ? events
+    : events.slice((currentClientPage - 1) * pageSize, currentClientPage * pageSize)
+
+  const canGoPrev = isServerPaginated ? currentPage > 1 : currentClientPage > 1
+  const canGoNext = isServerPaginated ? hasMore : currentClientPage < totalClientPages
+  const showPagination = canGoPrev || canGoNext
+
+  const rangeStart = (currentPage - 1) * pageSize + 1
+  const rangeEnd = rangeStart + visibleEvents.length - 1
+
+  const handlePrev = () => {
+    setExpandedId(null)
+    if (isServerPaginated) {
+      onPrevPage?.()
+    } else {
+      setClientPageState({ key: filterKey, page: Math.max(1, currentClientPage - 1) })
+    }
+  }
+
+  const handleNext = () => {
+    setExpandedId(null)
+    if (isServerPaginated) {
+      onNextPage?.()
+    } else {
+      setClientPageState({
+        key: filterKey,
+        page: Math.min(totalClientPages, currentClientPage + 1),
+      })
+    }
+  }
+
+  const handleFirst = () => {
+    setExpandedId(null)
+    if (isServerPaginated) {
+      onFirstPage?.()
+    } else {
+      setClientPageState({ key: filterKey, page: 1 })
+    }
+  }
 
   return (
     <section className="space-y-3">
@@ -79,10 +142,13 @@ export function OnchainEventTrace<TFilter extends string = string>({
         <div>
           <h2 className="text-lg font-semibold text-content-primary">
             {title}
-            {!isLoading && events.length > 0 ? (
+            {!isLoading && visibleEvents.length > 0 ? (
               <span className="ml-2 font-mono text-xs font-normal text-content-tertiary">
-                ({String(events.length)}
-                {hasMore ? '+' : ''})
+                {isServerPaginated
+                  ? `(${String(rangeStart)}–${String(rangeEnd)}${hasMore ? '+' : ''})`
+                  : totalClientPages > 1
+                    ? `(${String(rangeStart)}–${String(rangeEnd)} of ${String(events.length)})`
+                    : `(${String(events.length)}${hasMore ? '+' : ''})`}
               </span>
             ) : null}
           </h2>
@@ -101,6 +167,7 @@ export function OnchainEventTrace<TFilter extends string = string>({
                     type="button"
                     aria-pressed={active}
                     onClick={() => {
+                      setExpandedId(null)
                       onFilterChange(f.id)
                     }}
                     className={`cursor-pointer border px-3 py-1.5 text-xs font-semibold transition-colors ${
@@ -134,7 +201,7 @@ export function OnchainEventTrace<TFilter extends string = string>({
             message={errorMessage ?? 'Unexpected API error'}
             onRetry={onRetry}
           />
-        ) : events.length > 0 ? (
+        ) : visibleEvents.length > 0 ? (
           <>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[780px] text-left text-xs">
@@ -151,8 +218,12 @@ export function OnchainEventTrace<TFilter extends string = string>({
                     <th scope="col" className="px-4 py-3">Decoded data</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-brand-border/15">
-                  {events.map((ev) => {
+                <tbody
+                  className={`divide-y divide-brand-border/15 transition-opacity ${
+                    isFetchingPage ? 'opacity-65' : 'opacity-100'
+                  }`}
+                >
+                  {visibleEvents.map((ev) => {
                     const isExpanded = expandedId === ev.id
                     const eventIdForTx =
                       ev.source === 'perps' ? `${ev.txHash}:${String(ev.logIndex)}` : undefined
@@ -242,17 +313,48 @@ export function OnchainEventTrace<TFilter extends string = string>({
                 </tbody>
               </table>
             </div>
-            {hasMore && onLoadMore ? (
-              <div className="flex justify-center border-t border-brand-border/20 p-3">
-                <button
-                  type="button"
-                  disabled={loadingMore}
-                  onClick={onLoadMore}
-                  className="cursor-pointer border border-brand-border/40 bg-app-bg px-4 py-1.5 font-mono text-xs font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/10 disabled:opacity-50"
-                >
-                  {loadingMore ? 'Loading older events…' : 'Load older events'}
-                </button>
-              </div>
+            {showPagination ? (
+              <nav
+                aria-label={`${title} pagination`}
+                className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-border/20 bg-app-bg/30 px-4 py-2.5 font-mono text-xs"
+              >
+                <span className="text-content-tertiary tabular-nums">
+                  Showing {String(rangeStart)}–{String(rangeEnd)}
+                  {!isServerPaginated ? ` of ${String(events.length)}` : ''} · Page{' '}
+                  <strong className="text-content-primary">{String(currentPage)}</strong>
+                  {!isServerPaginated ? ` of ${String(totalClientPages)}` : ''}
+                  {isFetchingPage ? ' · Loading…' : ''}
+                </span>
+
+                <div className="flex items-center gap-1.5">
+                  {currentPage > 2 && (!isServerPaginated || onFirstPage) ? (
+                    <button
+                      type="button"
+                      disabled={isFetchingPage}
+                      onClick={handleFirst}
+                      className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Latest
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    disabled={!canGoPrev || isFetchingPage}
+                    onClick={handlePrev}
+                    className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    ← Prev
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canGoNext || isFetchingPage}
+                    onClick={handleNext}
+                    className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Next →
+                  </button>
+                </div>
+              </nav>
             ) : null}
           </>
         ) : (

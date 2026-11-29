@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   InsightsApiError,
+  useEventCursorPagination,
   useLiquidityAttribution,
   useLiquidityEfficiency,
   useLiquidityEvents,
@@ -212,10 +213,15 @@ export function LiquidityOpsPage() {
   const attributionQuery = useLiquidityAttribution(attributionRange)
   const [vaultEventCategory, setVaultEventCategory] = useState<LiquidityEventCategory>('all')
   const [vaultEventTranche, setVaultEventTranche] = useState<LiquidityEventTranche>('all')
+  const liquidityEventPagination = useEventCursorPagination(
+    `${vaultEventTranche}:${vaultEventCategory}`,
+  )
   const liquidityEventsQuery = useLiquidityEvents({
     tranche: vaultEventTranche,
     category: vaultEventCategory,
-    limit: 40,
+    beforeBlock: liquidityEventPagination.beforeBlock,
+    beforeLog: liquidityEventPagination.beforeLog,
+    limit: liquidityEventPagination.pageSize,
   })
 
   const settlements = settlementsQuery.data
@@ -939,6 +945,17 @@ export function LiquidityOpsPage() {
         filters={LIQUIDITY_EVENT_CATEGORY_TABS}
         activeFilter={vaultEventCategory}
         onFilterChange={setVaultEventCategory}
+        pageSize={liquidityEventPagination.pageSize}
+        page={liquidityEventPagination.page}
+        hasMore={Boolean(
+          liquidityEventsQuery.data?.hasMore && liquidityEventsQuery.data.nextCursor,
+        )}
+        isFetchingPage={liquidityEventsQuery.isFetching && !liquidityEventsQuery.isLoading}
+        onPrevPage={liquidityEventPagination.goPrev}
+        onNextPage={() => {
+          liquidityEventPagination.goNext(liquidityEventsQuery.data?.nextCursor)
+        }}
+        onFirstPage={liquidityEventPagination.goFirst}
         extraControls={
           <div className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 font-mono text-[11px]" role="group" aria-label="Vault tranche filter">
             {LIQUIDITY_TRANCHE_OPTIONS.map((opt) => (
