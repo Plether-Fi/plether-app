@@ -1,18 +1,9 @@
 module Plether.Config
   ( Config (..)
-  , AaConfig (..)
   , FaucetGuardConfig (..)
   , LpSettlementMode (..)
-  , NativeAaConfig (..)
-  , AaRpcMode (..)
-  , aaRpcModeText
-  , resolveAaSecurityRpc
   , loadKernelSecurityRpc
   , resolveKernelSecurityRpc
-  , validateAaSafeLag
-  , aaSafeLagCeiling
-  , parseCanonicalAddressList
-  , NativeAaSafetyInput (..)
   , PerpsCandleReadMode (..)
   , PerpsCandleWriteMode (..)
   , Addresses (..)
@@ -38,10 +29,6 @@ module Plether.Config
   , validatePerpsCandleModeCombination
   , validateInsightsCompetitionActivation
   , validateFaucetGuardConfig
-  , validateNativeAaPresence
-  , validateNativeAaSafety
-  , validAaOriginSecret
-  , validAaDeploymentAddresses
   , normalizeExternalSecurityRpcUrl
   ) where
 
@@ -52,7 +39,6 @@ import Data.Char (isHexDigit)
 import Data.List (intercalate, nub, sortBy)
 import Data.Maybe (fromMaybe, isJust)
 import Data.Ord (Down (..), comparing)
-import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
 import GHC.Generics (Generic)
@@ -69,7 +55,6 @@ import Plether.Insights.Registration.Config
   , loadRegistrationConfig
   )
 import Plether.Types.Perps (canonicalBasketCandleIntervals)
-import Plether.Perps.Release (validatePerpsV2ReleaseConfig)
 import System.Environment (lookupEnv)
 import Text.Read (readMaybe)
 
@@ -120,9 +105,7 @@ data Config = Config
   , cfgInsightsCompetitionRules :: CompetitionRules
   , cfgInsightsCompetitionReleaseManifest :: CompetitionReleaseManifest
   , cfgRegistrationConfig :: Maybe RegistrationConfig
-  , cfgAaConfig :: Maybe AaConfig
   , cfgFaucetGuardConfig :: Maybe FaucetGuardConfig
-  , cfgNativeAaConfig :: Maybe NativeAaConfig
   , cfgTestnetMarginFundingEnabled :: Bool
   , cfgFaucetPrivateKey :: Maybe Text
   , cfgKeeperPrivateKey :: Maybe Text
@@ -214,33 +197,6 @@ data PerpsCandleReadMode
   | PerpsCandleReadsRollup
   deriving stock (Eq, Show)
 
-data AaConfig = AaConfig
-  { aaProxyOriginToken :: Text
-  , aaPimlicoApiKey :: Text
-  , aaSponsorshipPolicyId :: Text
-  , aaSponsorshipEnabled :: Bool
-  , aaProtectionCommitsEnabled :: Bool
-  , aaIpRateLimitPerMinute :: Int
-  , aaAccountRateLimitPerMinute :: Int
-  , aaMaxRequestBytes :: Int
-  , aaSponsoredGasAlertWeiPerHour :: Integer
-  }
-
-instance Show AaConfig where
-  show cfg =
-    "AaConfig {aaProxyOriginToken = <redacted>, aaPimlicoApiKey = <redacted>, "
-      <> "aaSponsorshipPolicyId = <redacted>, aaSponsorshipEnabled = "
-      <> show (aaSponsorshipEnabled cfg)
-      <> ", aaIpRateLimitPerMinute = "
-      <> show (aaIpRateLimitPerMinute cfg)
-      <> ", aaAccountRateLimitPerMinute = "
-      <> show (aaAccountRateLimitPerMinute cfg)
-      <> ", aaMaxRequestBytes = "
-      <> show (aaMaxRequestBytes cfg)
-      <> ", aaSponsoredGasAlertWeiPerHour = "
-      <> show (aaSponsoredGasAlertWeiPerHour cfg)
-      <> "}"
-
 data FaucetGuardConfig = FaucetGuardConfig
   { fgcProxyOriginToken :: Text
   , fgcClientRequestsPerHour :: Int
@@ -254,93 +210,6 @@ instance Show FaucetGuardConfig where
       <> show (fgcClientRequestsPerHour cfg)
       <> ", fgcGlobalRequestsPerHour = "
       <> show (fgcGlobalRequestsPerHour cfg)
-      <> "}"
-
--- | Configuration for the self-hosted ERC-4337 bundler and Plether
--- verifying-paymaster policy service.  This deliberately remains separate
--- from 'AaConfig' so the legacy Pimlico recovery route can be kept online
--- during a native sponsorship rollout without coupling either provider's
--- availability or credentials to the other.
-data NativeAaConfig = NativeAaConfig
-  { naaProxyOriginToken :: Text
-  , naaAltoRpcUrl :: Text
-  , naaSecurityRpcUrl :: Text
-  , naaRpcMode :: AaRpcMode
-  , naaPaymasterAddress :: Text
-  , naaPaymasterCodeHash :: Text
-  , naaPolicyId :: Text
-  , naaSignerAddress :: Text
-  , naaKmsKeyId :: Text
-  , naaAccountCodeHash :: Text
-  , naaSponsorshipEnabled :: Bool
-  , naaPreparationEnabled :: Bool
-  , naaSubmissionEnabled :: Bool
-  , naaIpRateLimitPerMinute :: Int
-  , naaFinalRateLimitPerMinute :: Int
-  , naaAccountRateLimitPerMinute :: Int
-  , naaMaxRequestBytes :: Int
-  , naaValiditySeconds :: Integer
-  , naaVerificationGasLimit :: Integer
-  , naaPostOpGasLimit :: Integer
-  , naaMaxCostWei :: Integer
-  , naaAccountOutstandingWei :: Integer
-  , naaClientOutstandingWei :: Integer
-  , naaGlobalOutstandingWei :: Integer
-  , naaAccountHourlyWei :: Integer
-  , naaGlobalHourlyWei :: Integer
-  , naaGlobalDailyWei :: Integer
-  , naaCanaryOwners :: [Text]
-  , naaGlobalRolloutEnabled :: Bool
-  , naaMaxSafeLagSeconds :: Integer
-  }
-
--- | Security-sensitive values whose relationships must be validated as one
--- unit before native sponsorship can be enabled.  Keeping this validator pure
--- makes the environment loader and its regression tests share the exact same
--- fail-closed boundary.
-data NativeAaSafetyInput = NativeAaSafetyInput
-  { nasiOriginToken :: Text
-  , nasiSponsorshipEnabled :: Bool
-  , nasiSubmissionEnabled :: Bool
-  , nasiGlobalRolloutEnabled :: Bool
-  , nasiCanaryOwners :: [Text]
-  , nasiValiditySeconds :: Integer
-  , nasiPaymasterCodeHash :: Text
-  , nasiPolicyId :: Text
-  , nasiAccountCodeHash :: Text
-  , nasiMaxCostWei :: Integer
-  , nasiAccountOutstandingWei :: Integer
-  , nasiClientOutstandingWei :: Integer
-  , nasiGlobalOutstandingWei :: Integer
-  , nasiAccountHourlyWei :: Integer
-  , nasiGlobalHourlyWei :: Integer
-  , nasiGlobalDailyWei :: Integer
-  }
-
-instance Show NativeAaConfig where
-  show cfg =
-    "NativeAaConfig {naaProxyOriginToken = <redacted>, naaAltoRpcUrl = "
-      <> show (naaAltoRpcUrl cfg)
-      <> ", naaSecurityRpcUrl = <redacted>"
-      <> ", naaRpcMode = " <> show (naaRpcMode cfg)
-      <> ", naaPaymasterAddress = "
-      <> show (naaPaymasterAddress cfg)
-      <> ", naaPaymasterCodeHash = "
-      <> show (naaPaymasterCodeHash cfg)
-      <> ", naaPolicyId = "
-      <> show (naaPolicyId cfg)
-      <> ", naaSignerAddress = "
-      <> show (naaSignerAddress cfg)
-      <> ", naaKmsKeyId = <redacted>, naaAccountCodeHash = "
-      <> show (naaAccountCodeHash cfg)
-      <> ", naaSponsorshipEnabled = "
-      <> show (naaSponsorshipEnabled cfg)
-      <> ", naaSubmissionEnabled = "
-      <> show (naaSubmissionEnabled cfg)
-      <> ", naaCanaryOwners = "
-      <> show (naaCanaryOwners cfg)
-      <> ", naaGlobalRolloutEnabled = "
-      <> show (naaGlobalRolloutEnabled cfg)
       <> "}"
 
 data Addresses = Addresses
@@ -656,42 +525,6 @@ loadConfig = do
       vaultHistoryConfirmationsStr <- fromMaybe "12" <$> lookupEnv "VAULT_HISTORY_CONFIRMATIONS"
       mInsightsCompetitionSlug <- lookupEnv "INSIGHTS_ACTIVE_COMPETITION_SLUG"
       mInsightsCompetitionReleaseId <- lookupEnv "INSIGHTS_COMPETITION_RELEASE_ID"
-      mAaProxyOriginToken <- firstEnv ["AA_PROXY_ORIGIN_TOKEN"]
-      mPimlicoApiKey <- firstEnv ["PIMLICO_API_KEY"]
-      mPimlicoPolicyId <- firstEnv ["PIMLICO_SPONSORSHIP_POLICY_ID"]
-      aaSponsorshipEnabledStr <- fromMaybe "false" <$> lookupEnv "AA_SPONSORSHIP_ENABLED"
-      aaProtectionCommitsEnabledStr <- fromMaybe "false" <$> lookupEnv "AA_SPONSOR_PROTECTION_COMMITS_ENABLED"
-      aaIpRateLimitStr <- fromMaybe "120" <$> lookupEnv "AA_IP_RATE_LIMIT_PER_MINUTE"
-      aaAccountRateLimitStr <- fromMaybe "30" <$> lookupEnv "AA_ACCOUNT_RATE_LIMIT_PER_MINUTE"
-      aaMaxRequestBytesStr <- fromMaybe "262144" <$> lookupEnv "AA_MAX_REQUEST_BYTES"
-      aaSponsoredGasAlertWeiStr <- fromMaybe "0" <$> lookupEnv "AA_SPONSORED_GAS_ALERT_WEI_PER_HOUR"
-      nativeAaEnabledStr <- fromMaybe "false" <$> lookupEnv "AA_NATIVE_SPONSORSHIP_ENABLED"
-      nativeAaPreparationEnabledStr <- fromMaybe "false" <$> lookupEnv "AA_NATIVE_PREPARATION_ENABLED"
-      nativeAaSafeLagStr <- fromMaybe "600" <$> lookupEnv "AA_RECONCILER_MAX_SAFE_LAG_SECONDS"
-      nativeAaSubmissionEnabledStr <- fromMaybe "false" <$> lookupEnv "AA_NATIVE_SUBMISSION_ENABLED"
-      nativeAaFinalRateLimitStr <- fromMaybe "6" <$> lookupEnv "AA_PAYMASTER_FINAL_RATE_LIMIT_PER_MINUTE"
-      mAltoRpcUrl <- firstEnv ["AA_ALTO_RPC_URL"]
-      mNativeSecurityRpcUrl <- firstEnv ["AA_RECONCILER_SECONDARY_RPC_URL"]
-      mKernelProfile <- firstEnv ["AA_KERNEL_PROFILE_JSON"]
-      aaRpcModeStr <- fromMaybe "dual-independent" <$> lookupEnv "AA_RPC_MODE"
-      mPaymasterAddress <- firstEnv ["AA_PAYMASTER_ADDRESS"]
-      mPaymasterCodeHash <- firstEnv ["AA_PAYMASTER_CODE_HASH"]
-      mNativePolicyId <- firstEnv ["AA_PAYMASTER_POLICY_ID"]
-      mPaymasterSignerAddress <- firstEnv ["AA_PAYMASTER_SIGNER_ADDRESS"]
-      mPaymasterKmsKeyId <- firstEnv ["AA_PAYMASTER_KMS_KEY_ID"]
-      mPaymasterAccountCodeHash <- firstEnv ["AA_PAYMASTER_ACCOUNT_CODE_HASH"]
-      paymasterValiditySecondsStr <- fromMaybe "300" <$> lookupEnv "AA_PAYMASTER_VALIDITY_SECONDS"
-      paymasterVerificationGasLimitStr <- fromMaybe "100000" <$> lookupEnv "AA_PAYMASTER_VERIFICATION_GAS_LIMIT"
-      paymasterPostOpGasLimitStr <- fromMaybe "0" <$> lookupEnv "AA_PAYMASTER_POST_OP_GAS_LIMIT"
-      paymasterMaxCostWeiStr <- fromMaybe "10000000000000000" <$> lookupEnv "AA_PAYMASTER_MAX_COST_WEI"
-      paymasterAccountOutstandingWeiStr <- fromMaybe "20000000000000000" <$> lookupEnv "AA_PAYMASTER_ACCOUNT_OUTSTANDING_WEI"
-      paymasterClientOutstandingWeiStr <- fromMaybe "20000000000000000" <$> lookupEnv "AA_PAYMASTER_CLIENT_OUTSTANDING_WEI"
-      paymasterGlobalOutstandingWeiStr <- fromMaybe "100000000000000000" <$> lookupEnv "AA_PAYMASTER_GLOBAL_OUTSTANDING_WEI"
-      paymasterAccountHourlyWeiStr <- fromMaybe "30000000000000000" <$> lookupEnv "AA_PAYMASTER_ACCOUNT_HOURLY_WEI"
-      paymasterGlobalHourlyWeiStr <- fromMaybe "100000000000000000" <$> lookupEnv "AA_PAYMASTER_GLOBAL_HOURLY_WEI"
-      paymasterGlobalDailyWeiStr <- fromMaybe "250000000000000000" <$> lookupEnv "AA_PAYMASTER_GLOBAL_DAILY_WEI"
-      nativeCanaryOwnersStr <- fromMaybe "" <$> lookupEnv "AA_NATIVE_CANARY_OWNERS"
-      nativeGlobalRolloutEnabledStr <- fromMaybe "false" <$> lookupEnv "AA_NATIVE_GLOBAL_ROLLOUT_ENABLED"
       marginFundingEnabledStr <- fromMaybe "false" <$> lookupEnv "TESTNET_MARGIN_FUNDING_ENABLED"
       mFaucetPrivateKey <- lookupEnv "FAUCET_PRIVATE_KEY"
       mFaucetProxyOriginToken <- lookupEnv "FAUCET_PROXY_ORIGIN_TOKEN"
@@ -746,10 +579,6 @@ loadConfig = do
               Just configured | not (T.null configured) -> configured
               _ -> defaultCompetitionSlug
           perpsIndexerStartBlock = fromMaybe 0 (readMaybe perpsIndexerStartBlockStr)
-          aaIpRateLimit = fromMaybe 120 (readMaybe aaIpRateLimitStr)
-          aaAccountRateLimit = fromMaybe 30 (readMaybe aaAccountRateLimitStr)
-          aaMaxRequestBytes = fromMaybe 262144 (readMaybe aaMaxRequestBytesStr)
-          aaSponsoredGasAlertWei = fromMaybe 0 (readMaybe aaSponsoredGasAlertWeiStr)
           keeperMaxBatchSize = fromMaybe 20 (readMaybe keeperMaxBatchSizeStr)
           keeperConfirmations = fromMaybe 1 (readMaybe keeperConfirmationsStr)
           keeperGasBufferBps = fromMaybe 2000 (readMaybe keeperGasBufferBpsStr)
@@ -760,64 +589,6 @@ loadConfig = do
             421614 -> "config/addresses.arbitrum-sepolia.json"
             31337 -> "config/addresses.local.json"
             _ -> "config/addresses.sepolia.json"
-          aaConfig = if not Manifest.releaseIsDeployed then Right Nothing else
-            case
-              ( parseBoolStrict aaSponsorshipEnabledStr
-              , mAaProxyOriginToken
-              , mPimlicoApiKey
-              , mPimlicoPolicyId
-              )
-            of
-              (Nothing, _, _, _) ->
-                Left
-                  "AA_SPONSORSHIP_ENABLED must be one of true, false, 1, 0, yes, no, on, or off"
-              (Just _, _, Nothing, Nothing) -> Right Nothing
-              (Just aaSponsorshipEnabled, Just originToken, Just apiKey, Just policyId)
-                | Nothing <- parseBoolStrict aaProtectionCommitsEnabledStr ->
-                    Left "AA_SPONSOR_PROTECTION_COMMITS_ENABLED must be a boolean"
-                | not (validAaOriginSecret $ T.pack originToken) ->
-                    Left "AA_PROXY_ORIGIN_TOKEN must be a generated 64-character lowercase hex secret"
-                | not $
-                    validAaDeploymentAddresses
-                      perpsSettlementToken
-                      perpsOrderRouter
-                      perpsCfdEngine
-                      perpsMarginClearinghouse
-                      || septemberAaReleaseAccepted ->
-                    Left
-                      "Managed AA sponsorship requires the reviewed Arbitrum Sepolia \
-                      \PERPS_SETTLEMENT_TOKEN, PERPS_ORDER_ROUTER, PERPS_CFD_ENGINE, and \
-                      \PERPS_MARGIN_CLEARINGHOUSE deployment addresses"
-                | perpsChainId /= 421614 ->
-                    Left "Managed AA sponsorship is supported only on PERPS_CHAIN_ID=421614"
-                | Left releaseFailure <-
-                    validatePerpsV2ReleaseConfig
-                      perpsChainId
-                      (T.pack perpsOrderRouter)
-                      mPerpsOrderLifecycleBook
-                      (T.pack perpsCfdEngine)
-                      (T.pack perpsMarginClearinghouse)
-                      (T.pack perpsHousePool)
-                      perpsIndexerStartBlock ->
-                    Left $ T.unpack releaseFailure
-                | otherwise ->
-                    Right $
-                      Just $
-                        AaConfig
-                          { aaProxyOriginToken = T.pack originToken
-                          , aaPimlicoApiKey = T.pack apiKey
-                          , aaSponsorshipPolicyId = T.pack policyId
-                          , aaSponsorshipEnabled = aaSponsorshipEnabled
-                          , aaProtectionCommitsEnabled = parseBoolStrict aaProtectionCommitsEnabledStr == Just True
-                          , aaIpRateLimitPerMinute = max 1 aaIpRateLimit
-                          , aaAccountRateLimitPerMinute = max 1 aaAccountRateLimit
-                          , aaMaxRequestBytes = max 1024 aaMaxRequestBytes
-                          , aaSponsoredGasAlertWeiPerHour = max 0 aaSponsoredGasAlertWei
-                          }
-              _ ->
-                Left
-                  "AA proxy configuration is partial; set all of AA_PROXY_ORIGIN_TOKEN, \
-                  \PIMLICO_API_KEY, and PIMLICO_SPONSORSHIP_POLICY_ID"
 
           faucetGuardConfig = if not Manifest.releaseIsDeployed then Right Nothing else do
             enabled <- maybe (Left "TESTNET_MARGIN_FUNDING_ENABLED must be a boolean") Right (parseBoolStrict marginFundingEnabledStr)
@@ -828,171 +599,6 @@ loadConfig = do
               mFaucetProxyOriginToken
               faucetClientRequestsPerHourStr
               faucetGlobalRequestsPerHourStr
-
-          nativeAaConfig = if not Manifest.releaseIsDeployed then Right Nothing else do
-            unlessEither (aaRpcModeStr `elem` ["dual-independent", "single-provider-sepolia"])
-              "AA_RPC_MODE must be dual-independent or single-provider-sepolia"
-            enabled <-
-              maybe
-                (Left "AA_NATIVE_SPONSORSHIP_ENABLED must be a boolean")
-                Right
-                (parseBoolStrict nativeAaEnabledStr)
-            submissionEnabled <-
-              maybe
-                (Left "AA_NATIVE_SUBMISSION_ENABLED must be a boolean")
-                Right
-                (parseBoolStrict nativeAaSubmissionEnabledStr)
-            preparationEnabled <- maybe (Left "AA_NATIVE_PREPARATION_ENABLED must be a boolean") Right
-              (parseBoolStrict nativeAaPreparationEnabledStr)
-            globalRolloutEnabled <-
-              maybe
-                (Left "AA_NATIVE_GLOBAL_ROLLOUT_ENABLED must be a boolean")
-                Right
-                (parseBoolStrict nativeGlobalRolloutEnabledStr)
-            let nativePins =
-                  [ mAltoRpcUrl
-                  , mPaymasterAddress
-                  , mPaymasterCodeHash
-                  , mNativePolicyId
-                  , mPaymasterSignerAddress
-                  , mPaymasterKmsKeyId
-                  , mPaymasterAccountCodeHash
-                  ]
-                -- Kernel can use this legacy variable as its only secondary
-                -- input. Other native settings still undergo native validation.
-                nativeSecondary
-                  | isJust mKernelProfile && all (== Nothing) nativePins = Nothing
-                  | otherwise = mNativeSecurityRpcUrl
-                nativeSpecific = nativeSecondary : nativePins
-            nativeConfigured <-
-              validateNativeAaPresence
-                enabled
-                submissionEnabled
-                globalRolloutEnabled
-                mAaProxyOriginToken
-                nativeSpecific
-            if not nativeConfigured
-              then do
-                unlessEither (aaRpcModeStr == "dual-independent")
-                  "single-provider-sepolia requires complete native AA configuration"
-                Right Nothing
-              else case (mAaProxyOriginToken, nativeSpecific) of
-                ( Just originToken
-                  , [ Just securityRpcUrl
-                  , Just altoRpcUrl
-                  , Just paymasterAddress
-                  , Just paymasterCodeHash
-                  , Just policyId
-                  , Just signerAddress
-                  , Just kmsKeyId
-                  , Just accountCodeHash
-                  ]) -> do
-                    validitySeconds <- parseDecimalBetween "AA_PAYMASTER_VALIDITY_SECONDS" 1 570 paymasterValiditySecondsStr
-                    finalRateLimit <- parseDecimalBetween "AA_PAYMASTER_FINAL_RATE_LIMIT_PER_MINUTE" 1 60 nativeAaFinalRateLimitStr
-                    verificationGasLimit <- parseDecimalBetween "AA_PAYMASTER_VERIFICATION_GAS_LIMIT" 1 (2 ^ (128 :: Integer) - 1) paymasterVerificationGasLimitStr
-                    postOpGasLimit <- parseDecimalBetween "AA_PAYMASTER_POST_OP_GAS_LIMIT" 0 (2 ^ (128 :: Integer) - 1) paymasterPostOpGasLimitStr
-                    maxCostWei <- parsePositiveDecimal "AA_PAYMASTER_MAX_COST_WEI" paymasterMaxCostWeiStr
-                    accountOutstandingWei <- parsePositiveDecimal "AA_PAYMASTER_ACCOUNT_OUTSTANDING_WEI" paymasterAccountOutstandingWeiStr
-                    clientOutstandingWei <- parsePositiveDecimal "AA_PAYMASTER_CLIENT_OUTSTANDING_WEI" paymasterClientOutstandingWeiStr
-                    globalOutstandingWei <- parsePositiveDecimal "AA_PAYMASTER_GLOBAL_OUTSTANDING_WEI" paymasterGlobalOutstandingWeiStr
-                    accountHourlyWei <- parsePositiveDecimal "AA_PAYMASTER_ACCOUNT_HOURLY_WEI" paymasterAccountHourlyWeiStr
-                    globalHourlyWei <- parsePositiveDecimal "AA_PAYMASTER_GLOBAL_HOURLY_WEI" paymasterGlobalHourlyWeiStr
-                    globalDailyWei <- parsePositiveDecimal "AA_PAYMASTER_GLOBAL_DAILY_WEI" paymasterGlobalDailyWeiStr
-                    canaryOwners <- parseCanonicalAddressList "AA_NATIVE_CANARY_OWNERS" nativeCanaryOwnersStr
-                    maxSafeLag <- parseDecimalBetween "AA_RECONCILER_MAX_SAFE_LAG_SECONDS" 60 (aaSafeLagCeiling perpsChainId) nativeAaSafeLagStr
-                    validateAaSafeLag perpsChainId globalRolloutEnabled canaryOwners maxSafeLag
-                    unlessEither
-                      (perpsChainId == Manifest.releaseChainId && perpsChainId `elem` [421614, 42161])
-                      "Native AA sponsorship requires PERPS_CHAIN_ID to match the embedded Arbitrum Sepolia (421614) or Arbitrum One (42161) release manifest"
-                    unlessEither
-                      ( validAaDeploymentAddresses
-                          perpsSettlementToken
-                          perpsOrderRouter
-                          perpsCfdEngine
-                          perpsMarginClearinghouse
-                      )
-                      "Native AA sponsorship requires the reviewed Arbitrum Sepolia PERPS_SETTLEMENT_TOKEN, PERPS_ORDER_ROUTER, PERPS_CFD_ENGINE, and PERPS_MARGIN_CLEARINGHOUSE deployment addresses"
-                    unlessEither
-                      (isJust mDatabaseUrl)
-                      "DATABASE_URL is required whenever native AA is configured"
-                    validateNativeAaSafety
-                      NativeAaSafetyInput
-                        { nasiOriginToken = T.pack originToken
-                        , nasiSponsorshipEnabled = enabled
-                        , nasiSubmissionEnabled = submissionEnabled
-                        , nasiGlobalRolloutEnabled = globalRolloutEnabled
-                        , nasiCanaryOwners = canaryOwners
-                        , nasiValiditySeconds = validitySeconds
-                        , nasiPaymasterCodeHash = T.pack paymasterCodeHash
-                        , nasiPolicyId = T.pack policyId
-                        , nasiAccountCodeHash = T.pack accountCodeHash
-                        , nasiMaxCostWei = maxCostWei
-                        , nasiAccountOutstandingWei = accountOutstandingWei
-                        , nasiClientOutstandingWei = clientOutstandingWei
-                        , nasiGlobalOutstandingWei = globalOutstandingWei
-                        , nasiAccountHourlyWei = accountHourlyWei
-                        , nasiGlobalHourlyWei = globalHourlyWei
-                        , nasiGlobalDailyWei = globalDailyWei
-                        }
-                    unlessEither
-                      (postOpGasLimit == 0)
-                      "AA_PAYMASTER_POST_OP_GAS_LIMIT must be zero for the reviewed paymaster"
-                    unlessEither
-                      (validInternalRpcUrl $ T.pack altoRpcUrl)
-                      "AA_ALTO_RPC_URL must be an http(s) URL without credentials or query parameters"
-                    (rpcMode, secondarySecurityRpc) <- resolveAaSecurityRpc
-                      aaRpcModeStr perpsChainId nativeGlobalRolloutEnabledStr nativeCanaryOwnersStr
-                      (T.pack perpsRpcUrl) (T.pack securityRpcUrl)
-                    unlessEither (rpcMode /= SingleProviderSepolia || perpsChainIdStr == "421614")
-                      "single-provider-sepolia requires explicit canonical PERPS_CHAIN_ID=421614"
-                    unlessEither
-                      (validNonzeroAddress $ T.pack paymasterAddress)
-                      "AA_PAYMASTER_ADDRESS must be a nonzero 20-byte address"
-                    unlessEither
-                      (validNonzeroAddress $ T.pack signerAddress)
-                      "AA_PAYMASTER_SIGNER_ADDRESS must be a nonzero 20-byte address"
-                    unlessEither
-                      (not $ T.null $ T.strip $ T.pack kmsKeyId)
-                      "AA_PAYMASTER_KMS_KEY_ID must not be blank"
-                    Right $
-                      Just $
-                        NativeAaConfig
-                          { naaProxyOriginToken = T.pack originToken
-                          , naaAltoRpcUrl = T.strip $ T.pack altoRpcUrl
-                          , naaSecurityRpcUrl = secondarySecurityRpc
-                          , naaRpcMode = rpcMode
-                          , naaPaymasterAddress = T.toLower $ T.strip $ T.pack paymasterAddress
-                          , naaPaymasterCodeHash = T.toLower $ T.strip $ T.pack paymasterCodeHash
-                          , naaPolicyId = T.toLower $ T.strip $ T.pack policyId
-                          , naaSignerAddress = T.toLower $ T.strip $ T.pack signerAddress
-                          , naaKmsKeyId = T.strip $ T.pack kmsKeyId
-                          , naaAccountCodeHash = T.toLower $ T.strip $ T.pack accountCodeHash
-                          , naaSponsorshipEnabled = enabled
-                          , naaPreparationEnabled = preparationEnabled
-                          , naaSubmissionEnabled = submissionEnabled
-                          , naaIpRateLimitPerMinute = max 1 aaIpRateLimit
-                          , naaFinalRateLimitPerMinute = fromInteger finalRateLimit
-                          , naaAccountRateLimitPerMinute = max 1 aaAccountRateLimit
-                          , naaMaxRequestBytes = max 1024 aaMaxRequestBytes
-                          , naaValiditySeconds = validitySeconds
-                          , naaVerificationGasLimit = verificationGasLimit
-                          , naaPostOpGasLimit = postOpGasLimit
-                          , naaMaxCostWei = maxCostWei
-                          , naaAccountOutstandingWei = accountOutstandingWei
-                          , naaClientOutstandingWei = clientOutstandingWei
-                          , naaGlobalOutstandingWei = globalOutstandingWei
-                          , naaAccountHourlyWei = accountHourlyWei
-                          , naaGlobalHourlyWei = globalHourlyWei
-                          , naaGlobalDailyWei = globalDailyWei
-                          , naaCanaryOwners = canaryOwners
-                          , naaGlobalRolloutEnabled = globalRolloutEnabled
-                          , naaMaxSafeLagSeconds = maxSafeLag
-                          }
-                _ ->
-                  Left
-                    "Native AA configuration is partial; set AA_PROXY_ORIGIN_TOKEN, AA_ALTO_RPC_URL, AA_RECONCILER_SECONDARY_RPC_URL, \
-                    \AA_PAYMASTER_ADDRESS, AA_PAYMASTER_CODE_HASH, AA_PAYMASTER_POLICY_ID, AA_PAYMASTER_SIGNER_ADDRESS, \
-                    \AA_PAYMASTER_KMS_KEY_ID, and AA_PAYMASTER_ACCOUNT_CODE_HASH"
 
           candleConfig = do
             writeMode <- parsePerpsCandleWriteMode candleWriteModeStr
@@ -1174,19 +780,8 @@ loadConfig = do
                     (Just _, Nothing) ->
                       Left "INSIGHTS_REGISTRATION_PROVISIONED=true requires DATABASE_URL"
                     _ -> Right validated
-          septemberAaReleaseAccepted =
-            case competitionConfig of
-              Right (rules, _) ->
-                crSlug rules == september2026CompetitionSlug
-                  && maybe False (not . T.null . T.strip . T.pack) mInsightsCompetitionReleaseId
-                  && all (isValidAddress . T.pack)
-                    [perpsSettlementToken, perpsOrderRouter, perpsCfdEngine, perpsMarginClearinghouse]
-              Left _ -> False
-
       case
           ( validatePythLatestMaxAgeSeconds pythLatestMaxAgeStr
-          , aaConfig
-          , nativeAaConfig
           , candleConfig
           , vaultHistoryConfig
           , lpSettlementConfig
@@ -1195,18 +790,14 @@ loadConfig = do
           , faucetGuardConfig
           )
         of
-        (Left err, _, _, _, _, _, _, _, _) -> pure $ Left err
-        (_, Left err, _, _, _, _, _, _, _) -> pure $ Left err
-        (_, _, Left err, _, _, _, _, _, _) -> pure $ Left err
-        (_, _, _, Left err, _, _, _, _, _) -> pure $ Left err
-        (_, _, _, _, Left err, _, _, _, _) -> pure $ Left err
-        (_, _, _, _, _, Left err, _, _, _) -> pure $ Left err
-        (_, _, _, _, _, _, Left err, _, _) -> pure $ Left err
-        (_, _, _, _, _, _, _, Left err, _) -> pure $ Left err
-        (_, _, _, _, _, _, _, _, Left err) -> pure $ Left err
+        (Left err, _, _, _, _, _, _) -> pure $ Left err
+        (_, Left err, _, _, _, _, _) -> pure $ Left err
+        (_, _, Left err, _, _, _, _) -> pure $ Left err
+        (_, _, _, Left err, _, _, _) -> pure $ Left err
+        (_, _, _, _, Left err, _, _) -> pure $ Left err
+        (_, _, _, _, _, Left err, _) -> pure $ Left err
+        (_, _, _, _, _, _, Left err) -> pure $ Left err
         ( Right pythLatestMaxAgeSeconds
-          , Right resolvedAaConfig
-          , Right resolvedNativeAaConfig
           , Right
               ( candleWriteMode
                 , candleReadMode
@@ -1295,9 +886,7 @@ loadConfig = do
                       , crmIndexerStartBlock = perpsIndexerStartBlock
                       }
                 , cfgRegistrationConfig = resolvedRegistrationConfig
-                , cfgAaConfig = resolvedAaConfig
                 , cfgFaucetGuardConfig = resolvedFaucetGuardConfig
-                , cfgNativeAaConfig = resolvedNativeAaConfig
                 , cfgTestnetMarginFundingEnabled = Manifest.releaseIsDeployed && parseBoolStrict marginFundingEnabledStr == Just True
                 , cfgFaucetPrivateKey = if Manifest.releaseIsDeployed then nonBlankText mFaucetPrivateKey else Nothing
                 , cfgKeeperPrivateKey = if Manifest.releaseIsDeployed then fmap T.pack mKeeperPrivateKey else Nothing
@@ -1406,117 +995,9 @@ validateLpSettlementChainId mode rawChainId
             "LP_SETTLEMENT_MODE observe and execute are supported only on \
             \PERPS_CHAIN_ID=421614 or PERPS_CHAIN_ID=42161"
 
-parsePositiveDecimal :: String -> String -> Either String Integer
-parsePositiveDecimal name = parseDecimalBetween name 1 (2 ^ (128 :: Integer) - 1)
-
-parseDecimalBetween :: String -> Integer -> Integer -> String -> Either String Integer
-parseDecimalBetween name minimum maximum raw =
-  let normalized = T.unpack $ T.strip $ T.pack raw
-   in case readMaybe normalized of
-        Just value
-          | show value == normalized
-          , value >= minimum
-          , value <= maximum -> Right value
-        _ ->
-          Left $
-            name
-              <> " must be a canonical decimal integer between "
-              <> show minimum
-              <> " and "
-              <> show maximum
-
 unlessEither :: Bool -> String -> Either String ()
 unlessEither condition message =
   if condition then Right () else Left message
-
-validFixedHexBytes :: Int -> Text -> Bool
-validFixedHexBytes bytes raw =
-  let value = T.toLower $ T.strip raw
-      body = T.drop 2 value
-   in T.isPrefixOf "0x" value
-        && T.length body == bytes * 2
-        && T.all isHexCharacter body
-
-validNonzeroAddress :: Text -> Bool
-validNonzeroAddress raw =
-  validFixedHexBytes 20 raw
-    && T.toLower (T.strip raw) /= "0x0000000000000000000000000000000000000000"
-
-validInternalRpcUrl :: Text -> Bool
-validInternalRpcUrl raw =
-  let value = raw
-      authority
-        | "http://" `T.isPrefixOf` value = T.takeWhile (/= '/') $ T.drop 7 value
-        | "https://" `T.isPrefixOf` value = T.takeWhile (/= '/') $ T.drop 8 value
-        | otherwise = ""
-      validAuthorityChar char =
-        isHexCharacter char
-          || (char >= 'g' && char <= 'z')
-          || (char >= 'G' && char <= 'Z')
-          || char `elem` (".-:[]" :: String)
-   in raw == T.strip raw
-        && not (T.any (`elem` [' ', '\t', '\r', '\n', '\0']) value)
-        && not (T.null authority)
-        && T.length authority <= 255
-        && T.all validAuthorityChar authority
-        && T.head authority /= '.'
-        && T.last authority /= '.'
-        && not ("@" `T.isInfixOf` value)
-        && not ("?" `T.isInfixOf` value)
-        && not ("#" `T.isInfixOf` value)
-
--- | Canonicalize the two security-critical external providers.  Requiring the
--- default HTTPS port removes spelling aliases that could accidentally defeat
--- the distinct-provider guard. DNS/provider independence remains an explicit
--- rollout attestation because it cannot be proven from a URL alone.
--- | Single-provider mode retains repeated consistency reads but cannot detect
--- correlated bad provider data. Never infer it from equal URLs or an outage.
-data AaRpcMode = DualIndependent | SingleProviderSepolia
-  deriving stock (Eq, Show)
-
-aaRpcModeText :: AaRpcMode -> Text
-aaRpcModeText DualIndependent = "dual-independent"
-aaRpcModeText SingleProviderSepolia = "single-provider-sepolia"
-
--- Arbitrum Sepolia's safe head inherits parent-chain batch confirmation timing;
--- it can be older than ten minutes while latest is current. This is a bounded
--- chain policy, not a cohort/provider exception or a replacement for safe reads.
-aaSafeLagCeiling :: Integer -> Integer
-aaSafeLagCeiling 421614 = 1800
-aaSafeLagCeiling _ = 600
-
--- Cohort and provider mode do not change the chain's finality cadence.
-validateAaSafeLag :: Integer -> Bool -> [Text] -> Integer -> Either String ()
-validateAaSafeLag chain _ _ lag =
-  unlessEither (lag >= 60 && lag <= aaSafeLagCeiling chain)
-    ("AA_RECONCILER_MAX_SAFE_LAG_SECONDS must be between 60 and " <> show (aaSafeLagCeiling chain))
-
--- Shared by API and reconciler startup, before any signing or ledger mutation.
--- The legacy SECONDARY env slot explicitly reuses primary only in single mode.
-resolveAaSecurityRpc
-  :: String -> Integer -> String -> String -> Text -> Text
-  -> Either String (AaRpcMode, Text)
-resolveAaSecurityRpc rawMode chainId rawGlobal rawOwners primaryRaw secondaryRaw = do
-  mode <- case rawMode of
-    "dual-independent" -> Right DualIndependent
-    "single-provider-sepolia" -> Right SingleProviderSepolia
-    _ -> Left "AA_RPC_MODE must be dual-independent or single-provider-sepolia"
-  primary <- maybe (Left "PERPS_RPC_URL must be normalized HTTPS/default-443") Right
-    (normalizeExternalSecurityRpcUrl primaryRaw)
-  secondary <- maybe (Left "AA_RECONCILER_SECONDARY_RPC_URL must be normalized HTTPS/default-443") Right
-    (normalizeExternalSecurityRpcUrl secondaryRaw)
-  case mode of
-    DualIndependent -> unlessEither (primary /= secondary)
-      "AA_RECONCILER_SECONDARY_RPC_URL must be independent from PERPS_RPC_URL"
-    SingleProviderSepolia -> do
-      global <- maybe (Left "AA_NATIVE_GLOBAL_ROLLOUT_ENABLED must be a boolean") Right
-        (parseBoolStrict rawGlobal)
-      owners <- parseCanonicalAddressList "AA_NATIVE_CANARY_OWNERS" rawOwners
-      unlessEither (chainId == 421614 && (global || not (null owners)))
-        "single-provider-sepolia requires chain 421614, an owner allowlist or explicit public rollout"
-      unlessEither (primary == secondary)
-        "single-provider-sepolia must explicitly reuse PERPS_RPC_URL in the verification RPC slot"
-  pure (mode, secondary)
 
 loadKernelSecurityRpc :: IO (Either Text (Text, Text))
 loadKernelSecurityRpc = resolveKernelSecurityRpc
@@ -1574,115 +1055,6 @@ normalizeSecurityRpcUrl normalizePath raw = do
           || (":" `T.isInfixOf` authority && not (":443" `T.isSuffixOf` authority))
         then Nothing
         else Just $ prefix <> T.toLower host <> normalizePath path
-
-reviewedNativePolicyId :: Text
-reviewedNativePolicyId =
-  "0x8dd77324b94da492342191f762a32cdf99e828a7f24d77c8ed5ace90cf4f5ae3"
-
-reviewedNativeAccountCodeHash :: Text
-reviewedNativeAccountCodeHash =
-  "0x41ee894da413cc99e8dec0a1784470eceb736845ad1591e06ff0ecdf0aca26c9"
-
-zeroNativeHash :: Text
-zeroNativeHash = "0x" <> T.replicate 64 "0"
-
--- | Require complete configuration before chain/deployment safety validation.
-validateNativeAaPresence
-  :: Bool
-  -> Bool
-  -> Bool
-  -> Maybe String
-  -> [Maybe String]
-  -> Either String Bool
-validateNativeAaPresence enabled submissionEnabled globalRolloutEnabled originToken nativeSpecific
-  | maybe False (not . validAaOriginSecret . T.pack) originToken =
-      Left "AA_PROXY_ORIGIN_TOKEN must be a generated 64-character lowercase hex secret"
-  | all (== Nothing) nativeSpecific
-      && not enabled
-      && not submissionEnabled && not globalRolloutEnabled =
-      Right False
-  | isJust originToken && all isJust nativeSpecific = Right True
-  | otherwise =
-      Left
-        "Native AA configuration is partial; set AA_PROXY_ORIGIN_TOKEN, AA_ALTO_RPC_URL, AA_RECONCILER_SECONDARY_RPC_URL, \
-        \AA_PAYMASTER_ADDRESS, AA_PAYMASTER_CODE_HASH, AA_PAYMASTER_POLICY_ID, AA_PAYMASTER_SIGNER_ADDRESS, \
-        \AA_PAYMASTER_KMS_KEY_ID, and AA_PAYMASTER_ACCOUNT_CODE_HASH"
-
--- | Validate the security relationships between individually parsed native AA
--- settings.  Callers must run this before constructing 'NativeAaConfig'.
-validateNativeAaSafety :: NativeAaSafetyInput -> Either String ()
-validateNativeAaSafety NativeAaSafetyInput{..} = do
-  unlessEither
-    (validAaOriginSecret nasiOriginToken)
-    "AA_PROXY_ORIGIN_TOKEN must be a generated 64-character lowercase hex secret"
-  unlessEither
-    (not nasiSponsorshipEnabled || nasiSubmissionEnabled)
-    "AA_NATIVE_SPONSORSHIP_ENABLED=true requires AA_NATIVE_SUBMISSION_ENABLED=true"
-  unlessEither
-    (not nasiSponsorshipEnabled || nasiGlobalRolloutEnabled || not (null nasiCanaryOwners))
-    "Native sponsorship requires an owner allowlist or explicit public Sepolia rollout"
-  unlessEither
-    (nasiValiditySeconds >= 1 && nasiValiditySeconds <= 570)
-    "AA_PAYMASTER_VALIDITY_SECONDS must be between 1 and 570"
-  unlessEither
-    ( validFixedHexBytes 32 nasiPaymasterCodeHash
-        && T.toLower (T.strip nasiPaymasterCodeHash) /= zeroNativeHash
-    )
-    "AA_PAYMASTER_CODE_HASH must be a nonzero 32-byte runtime hash"
-  unlessEither
-    (T.toLower (T.strip nasiPolicyId) == reviewedNativePolicyId)
-    "AA_PAYMASTER_POLICY_ID does not match the reviewed Plether paymaster policy"
-  unlessEither
-    (T.toLower (T.strip nasiAccountCodeHash) == reviewedNativeAccountCodeHash)
-    "AA_PAYMASTER_ACCOUNT_CODE_HASH does not match the reviewed SimpleAccount proxy runtime"
-  unlessEither
-    ( nasiMaxCostWei <= nasiAccountOutstandingWei
-        && nasiMaxCostWei <= nasiClientOutstandingWei
-        && nasiAccountOutstandingWei <= nasiGlobalOutstandingWei
-        && nasiClientOutstandingWei <= nasiGlobalOutstandingWei
-    )
-    "AA paymaster outstanding budgets must satisfy per-operation <= account/client <= global"
-  unlessEither
-    (nasiAccountHourlyWei <= nasiGlobalHourlyWei && nasiGlobalHourlyWei <= nasiGlobalDailyWei)
-    "AA paymaster spend budgets must satisfy account-hourly <= global-hourly <= global-daily"
-
-validAaOriginSecret :: Text -> Bool
-validAaOriginSecret raw =
-  T.length raw == 64
-    && raw == T.strip raw
-    && T.all (\char -> (char >= '0' && char <= '9') || (char >= 'a' && char <= 'f')) raw
-    && raw `notElem` knownAaOriginPlaceholders
-
-knownAaOriginPlaceholders :: [Text]
-knownAaOriginPlaceholders =
-  [ T.replicate 64 "0"
-  , T.replicate 64 "f"
-  , T.concat $ replicate 4 "0123456789abcdef"
-  , T.concat $ replicate 8 "deadbeef"
-  ]
-
-isHexCharacter :: Char -> Bool
-isHexCharacter char =
-  (char >= '0' && char <= '9')
-    || (char >= 'a' && char <= 'f')
-    || (char >= 'A' && char <= 'F')
-
-parseCanonicalAddressList :: String -> String -> Either String [Text]
-parseCanonicalAddressList name raw = do
-  let tokens =
-        filter (not . T.null) $
-          concatMap T.words $
-            T.splitOn "," $
-              T.strip $
-                T.pack raw
-      normalized = map T.toLower tokens
-  unlessEither
-    (all validNonzeroAddress normalized)
-    (name <> " may contain only nonzero 20-byte addresses separated by spaces or commas")
-  unlessEither
-    (Set.size (Set.fromList normalized) == length normalized)
-    (name <> " must not contain duplicate addresses")
-  Right normalized
 
 parsePerpsCandleWriteMode :: String -> Either String PerpsCandleWriteMode
 parsePerpsCandleWriteMode raw =
@@ -1858,16 +1230,3 @@ isValidPrivateKeyShape value =
     && T.any (/= '0') normalized
   where
     normalized = normalizePrivateKeyText value
-
-validAaDeploymentAddresses :: String -> String -> String -> String -> Bool
-validAaDeploymentAddresses settlementToken router engine clearinghouse =
-  Manifest.releaseIsDeployed && and
-    [ reviewed settlementToken (T.toLower Manifest.settlementTokenAddress)
-    , reviewed router (T.toLower Manifest.orderRouterAddress)
-    , reviewed engine (T.toLower Manifest.cfdEngineAddress)
-    , reviewed clearinghouse (T.toLower Manifest.marginClearinghouseAddress)
-    ]
-  where
-    reviewed raw expected =
-      let value = T.toLower $ T.strip $ T.pack raw
-       in isValidAddress value && value == expected

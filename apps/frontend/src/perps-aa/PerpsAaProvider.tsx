@@ -1,7 +1,4 @@
-import { withCloseAssistanceRecovery } from './closeAssistanceRecovery'
 import { lazyWithRetry as lazy } from '../utils/lazyWithRetry'
-import { useSponsoredOperationStore } from './operationStore'
-import { closeAssistanceManifest } from './sponsoredClose'
 import {
   Suspense,
   useCallback,
@@ -19,73 +16,58 @@ import {
   PERPS_RELEASE_IS_DEPLOYED,
 } from '../contracts/perpsAddresses'
 import { isSepoliaDeployment } from '../utils/deployment'
+import { kernelSepoliaCanaryProfile } from './kernelDeploymentPins'
 import {
   WagmiPerpsIdentityProvider,
   type PerpsAccountAddressResolver,
 } from './PerpsIdentityProvider'
-import { resolvePerpsAaManifestUrl } from './manifestUrl'
-import { selectedKernelTestOwner } from './kernelTestOptIn'
-import {
-  bundlerRpcUrlForManifest,
-  isPerpsAaManifestV2 as isNativePaymasterManifest,
-  paymasterRpcUrlForManifest,
-} from './manifest'
-import {
-  PerpsAaRuntimeProvider,
-} from './runtime'
+import { PerpsAaRuntimeProvider } from './runtime'
 import type { PerpsAaSmartAccountRuntime } from './runtimeContext'
 import { usePerpsIdentity } from './usePerpsIdentity'
 
-const SponsoredOperationRecovery = lazy(async () => {
-  const module = await import('./SponsoredOperationRecovery')
-  return { default: module.SponsoredOperationRecovery }
-})
 const KernelOperationRecovery = lazy(async () => {
   const module = await import('./useKernelAttempts')
   return { default: module.KernelOperationRecovery }
 })
 
-function configuredManifestUrl(): string | null {
-  if (!PERPS_RELEASE_IS_DEPLOYED) return null
-  const value: unknown = import.meta.env.VITE_PERPS_AA_MANIFEST_URL
-  return resolvePerpsAaManifestUrl(value, isSepoliaDeployment())
-}
-
-function configuredKernelDeployment(owner: string | undefined, entry: URL | undefined): string | undefined {
-  if (!isSepoliaDeployment()) return undefined
+function configuredKernelDeployment(): string | undefined {
+  if (!PERPS_RELEASE_IS_DEPLOYED || !isSepoliaDeployment()) return undefined
   const value: unknown = import.meta.env.VITE_PERPS_KERNEL_AA_DEPLOYMENT
-  if (typeof value !== 'string' || value === '') return undefined
-  if (import.meta.env.VITE_PERPS_KERNEL_HOMEPAGE_OPT_IN === 'true' &&
-      !selectedKernelTestOwner(owner, import.meta.env.VITE_PERPS_KERNEL_TEST_OWNERS, entry)) {
-    return undefined
-  }
-  return value
+  if (typeof value === 'string' && value.trim() !== '') return value.trim()
+  return kernelSepoliaCanaryProfile.deployment
 }
 
 function ConnectedPerpsAaRuntime({
-  runtime, kernelDeployment, children,
+  runtime,
+  children,
 }: {
   runtime: PerpsAaSmartAccountRuntime | undefined
-  kernelDeployment: string | undefined
   children: ReactNode
 }) {
   const identity = usePerpsIdentity()
-  const effectiveRuntime = runtime?.kernel && (
-    identity.status !== 'ready' || identity.chainId !== runtime.chainId ||
+  const effectiveRuntime = runtime && (
+    identity.status !== 'ready' ||
+    identity.chainId !== runtime.chainId ||
     identity.manifest?.smartAccountMode !== 'kernel' ||
     identity.manifest.version !== runtime.manifestVersion ||
     identity.manifest.kernel.profile.deployment !== runtime.kernel.scope.deployment ||
-    !identity.ownerAddress || !isAddressEqual(identity.ownerAddress, runtime.ownerAddress) ||
-    !identity.accountAddress || !isAddressEqual(identity.accountAddress, runtime.smartAccount.accountAddress)
+    !identity.ownerAddress ||
+    !isAddressEqual(identity.ownerAddress, runtime.ownerAddress) ||
+    !identity.accountAddress ||
+    !isAddressEqual(identity.accountAddress, runtime.smartAccount.accountAddress)
   ) ? undefined : runtime
 
   return (
     <PerpsAaRuntimeProvider runtime={effectiveRuntime}>
       <Suspense fallback={null}>
-        {PERPS_RELEASE_IS_DEPLOYED && (effectiveRuntime?.kernel
-          ? <KernelOperationRecovery scope={effectiveRuntime.kernel.scope} isObservationReorged={effectiveRuntime.kernel.isObservationReorged}
-              readWalletOutcome={effectiveRuntime.kernel.readWalletOutcome} readBundledInclusion={effectiveRuntime.kernel.readBundledInclusion} />
-          : kernelDeployment === undefined && <SponsoredOperationRecovery />)}
+        {PERPS_RELEASE_IS_DEPLOYED && effectiveRuntime ? (
+          <KernelOperationRecovery
+            scope={effectiveRuntime.kernel.scope}
+            isObservationReorged={effectiveRuntime.kernel.isObservationReorged}
+            readWalletOutcome={effectiveRuntime.kernel.readWalletOutcome}
+            readBundledInclusion={effectiveRuntime.kernel.readBundledInclusion}
+          />
+        ) : null}
       </Suspense>
       {children}
     </PerpsAaRuntimeProvider>
@@ -94,12 +76,10 @@ function ConnectedPerpsAaRuntime({
 
 export function PerpsAaProvider({
   children,
-  manifestUrl = configuredManifestUrl(),
   kernelDeployment: kernelDeploymentOverride,
   runtime,
 }: {
   children: ReactNode
-  manifestUrl?: string | null
   kernelDeployment?: string
   runtime?: PerpsAaSmartAccountRuntime
 }) {
@@ -107,10 +87,8 @@ export function PerpsAaProvider({
   const { data: connectedWalletClient } = useWalletClient()
   const wallet = useWalletActions()
   const walletClient = wallet.configured && !wallet.signerReady ? undefined : connectedWalletClient
-  const [entry] = useState(() => typeof window === 'undefined' ? undefined : new URL(window.location.href))
-  const kernelDeployment = kernelDeploymentOverride ?? configuredKernelDeployment(walletClient?.account.address, entry)
-  const payEthFromWallet = import.meta.env.VITE_PERPS_KERNEL_HOMEPAGE_OPT_IN === 'true' &&
-    isSepoliaDeployment() && selectedKernelTestOwner(walletClient?.account.address, import.meta.env.VITE_PERPS_KERNEL_TEST_OWNERS, entry)
+  const kernelDeployment = kernelDeploymentOverride ?? configuredKernelDeployment()
+  const payEthFromWallet = true
   const [resolvedRuntime, setResolvedRuntime] = useState<{
     connectionKey: string
     runtime: PerpsAaSmartAccountRuntime
@@ -119,14 +97,14 @@ export function PerpsAaProvider({
     key: string
     promise: Promise<PerpsAaSmartAccountRuntime>
   } | undefined>(undefined)
-  const connectionKey = walletClient
+  const connectionKey = walletClient && kernelDeployment
     ? [
         publicClient.uid,
         walletClient.uid,
         publicClient.chain.id,
         walletClient.chain.id,
         walletClient.account.address.toLowerCase(),
-        kernelDeployment ?? 'simple',
+        kernelDeployment,
       ].join(':')
     : 'wallet-unavailable'
 
@@ -142,39 +120,25 @@ export function PerpsAaProvider({
         throw new Error('The connected wallet client is unavailable')
       }
 
-      const key = manifest.smartAccountMode === 'kernel' ? [
-        chainId, ownerAddress.toLowerCase(), publicClient.uid, walletClient.uid,
-        JSON.stringify(manifest.kernel), payEthFromWallet,
-      ].join(':') : [
+      const key = [
         chainId,
         ownerAddress.toLowerCase(),
         publicClient.uid,
         walletClient.uid,
-        manifest.version,
-        manifest.entryPoint.toLowerCase(),
-        manifest.entryPointVersion,
-        manifest.smartAccountFactory.toLowerCase(),
-        manifest.smartAccountVersion,
-        manifest.smartAccountIndex,
-        bundlerRpcUrlForManifest(manifest),
-        paymasterRpcUrlForManifest(manifest),
-        isNativePaymasterManifest(manifest)
-          ? manifest.paymasterAddress.toLowerCase()
-          : 'pimlico-singleton-v8',
-        isNativePaymasterManifest(manifest)
-          ? manifest.paymasterVersion
-          : 'pimlico-rpc-shape',
+        JSON.stringify(manifest.kernel),
+        payEthFromWallet,
       ].join(':')
       let cacheEntry = runtimeCache.current
       if (cacheEntry?.key !== key) {
-        const promise = manifest.smartAccountMode === 'kernel'
-          ? import('./kernelRuntime').then(({ createKernelRuntime }) => createKernelRuntime({ manifest, ownerAddress, walletClient, publicClient, payEthFromWallet }))
-          : import('./managedPimlicoRuntime').then(async ({ createManagedAaRuntime }) => withCloseAssistanceRecovery(
-              await createManagedAaRuntime({ manifest, ownerAddress, walletClient, publicClient }),
-              () => useSponsoredOperationStore.getState().operations,
-              config => createManagedAaRuntime({ manifest: closeAssistanceManifest(manifest, config), ownerAddress, walletClient, publicClient }),
-              preparedManifest => createManagedAaRuntime({ manifest: preparedManifest, ownerAddress, walletClient, publicClient }),
-            ))
+        const promise = import('./kernelRuntime').then(({ createKernelRuntime }) =>
+          createKernelRuntime({
+            manifest,
+            ownerAddress,
+            walletClient,
+            publicClient,
+            payEthFromWallet,
+          })
+        )
         cacheEntry = {
           key,
           promise,
@@ -215,7 +179,6 @@ export function PerpsAaProvider({
         signal,
       })
       if (
-        Boolean(nextRuntime.kernel) !== (manifest.smartAccountMode === 'kernel') ||
         nextRuntime.chainId !== chainId ||
         nextRuntime.chainId !== manifest.chainId ||
         manifest.chainId !== PERPS_ARBITRUM_SEPOLIA_CHAIN_ID ||
@@ -266,12 +229,11 @@ export function PerpsAaProvider({
 
   return (
     <WagmiPerpsIdentityProvider
-      manifestUrl={manifestUrl}
       loadManifest={loadManifest}
       kernelDeployment={kernelDeployment}
       accountAddressResolver={accountAddressResolver}
     >
-      <ConnectedPerpsAaRuntime runtime={effectiveRuntime} kernelDeployment={kernelDeployment}>
+      <ConnectedPerpsAaRuntime runtime={effectiveRuntime}>
         {children}
       </ConnectedPerpsAaRuntime>
     </WagmiPerpsIdentityProvider>

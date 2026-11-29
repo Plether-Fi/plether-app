@@ -1,17 +1,53 @@
 import { describe, expect, it } from 'vitest'
 import { createPublicClient, http, isAddress, type Address } from 'viem'
 import { arbitrumSepolia } from 'viem/chains'
-import rawManifest from '../../public/perps-aa-manifest.json'
-import { parsePerpsAaManifest } from '../perps-aa/manifest'
+import { kernelSepoliaCanaryPaymaster, kernelSepoliaCanaryProfile } from '../perps-aa/kernelDeploymentPins'
+import type { PerpsAaDeploymentManifest } from '../perps-aa/manifest'
 import { preparePerpsOrderV3 } from './preparePerpsOrderV3'
 import { verifyClosePreviewDeployment } from './verifyPerpsV3Bindings'
-import { PERPS_RELEASE_IS_DEPLOYED, PERPS_CLOSE_PREVIEW_ADDRESS } from './perpsAddresses'
+import { PERPS_ARBITRUM_SEPOLIA, PERPS_RELEASE_IS_DEPLOYED, PERPS_CLOSE_PREVIEW_ADDRESS } from './perpsAddresses'
 import { integrationPrerequisitesAvailable } from '../test/integrationPrerequisites'
 
 const url = process.env.ARB_SEPOLIA_RPC_URL ?? process.env.ARBITRUM_SEPOLIA_RPC_URL
 const account = process.env.PERPS_INTEGRATION_ACCOUNT as Address | undefined
 const size = process.env.PERPS_INTEGRATION_CLOSE_SIZE
-const manifest = PERPS_RELEASE_IS_DEPLOYED ? parsePerpsAaManifest(rawManifest) : undefined
+const manifest: PerpsAaDeploymentManifest | undefined = PERPS_RELEASE_IS_DEPLOYED ? {
+  version: `perps-aa-kernel-v1:${kernelSepoliaCanaryProfile.deployment}`,
+  kernel: {
+    version: 1,
+    profile: kernelSepoliaCanaryProfile,
+    readiness: { sponsored: true, eth: true },
+    paymaster: kernelSepoliaCanaryPaymaster?.address ?? null,
+    protectionCommitsEnabled: true,
+    settlementToken: PERPS_ARBITRUM_SEPOLIA.settlementToken,
+    marginClearinghouse: PERPS_ARBITRUM_SEPOLIA.marginClearinghouse,
+    cfdEngine: PERPS_ARBITRUM_SEPOLIA.cfdEngine,
+    orderRouter: PERPS_ARBITRUM_SEPOLIA.orderRouter,
+    positionProtectionBook: PERPS_ARBITRUM_SEPOLIA.positionProtectionBook,
+  },
+  orderInterfaceVersion: 3,
+  chainId: 421614,
+  entryPoint: kernelSepoliaCanaryProfile.entryPoint,
+  entryPointVersion: '0.9',
+  smartAccountMode: 'kernel',
+  smartAccountVersion: 'kernel-v4-uups',
+  smartAccountIndex: '0',
+  smartAccountFactory: kernelSepoliaCanaryProfile.factory,
+  settlementToken: PERPS_ARBITRUM_SEPOLIA.settlementToken,
+  settlementTokenSupportsEip3009: false,
+  settlementTokenEip712Name: null,
+  settlementTokenEip712Version: null,
+  marginClearinghouse: PERPS_ARBITRUM_SEPOLIA.marginClearinghouse,
+  cfdEngine: PERPS_ARBITRUM_SEPOLIA.cfdEngine,
+  orderRouter: PERPS_ARBITRUM_SEPOLIA.orderRouter,
+  orderLifecycleBook: PERPS_ARBITRUM_SEPOLIA.orderLifecycleBook,
+  positionProtectionBook: PERPS_ARBITRUM_SEPOLIA.positionProtectionBook,
+  policyEvaluator: PERPS_ARBITRUM_SEPOLIA.policyEvaluator,
+  userOperationExplorerUrlTemplate: 'https://sepolia.arbiscan.io/op/{userOperationHash}',
+  transactionExplorerUrlTemplate: 'https://sepolia.arbiscan.io/tx/{transactionHash}',
+  testnetFaucet: null,
+  sponsorshipEnabled: true,
+} : undefined
 const configured = integrationPrerequisitesAvailable('PERPS_FORK_REQUIRED', 'Close-preview fork integration', [
   { available: Boolean(url), requirement: 'ARB_SEPOLIA_RPC_URL or ARBITRUM_SEPOLIA_RPC_URL' },
   { available: Boolean(manifest), requirement: 'the current deployed canonical release and matching manifest' },

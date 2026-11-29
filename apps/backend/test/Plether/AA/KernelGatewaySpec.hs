@@ -11,19 +11,20 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
-import qualified Plether.AA.Gateway as Native
 import Plether.AA.Kernel (KernelProfile (..), decodeKernelCalls, kernelEntryPoint, kernelFactoryArgs, kernelUserOperationHash)
 import Plether.AA.KernelDeploymentFixture
   ( KernelDeploymentFixture (..), KernelGasFixture (..), loadKernelDeploymentFixture )
 import Plether.AA.KernelGateway
-  ( PrepareIntent (..), classifyKernelEstimate, kernelCanFund, kernelCancellationCallData, kernelFundingAdvice, kernelScope, maxPrefund
-  , kernelCanaryAllowsSponsoredFollowUp, kernelOwnerAdmitted, kernelOwnerMaySubmit, minimumKernelReplacementFee, parseKernelCancellationOriginal, parseKernelPrepareIntent
-  , kernelNonceScanRange, kernelOperationDeadline, locateKernelNonceTransition, parseKernelMaxSafeLag, parseOwnerAdmission
-  , validateKernelEconomicCaps, validateKernelWithdrawalMode
+  ( KernelSponsorshipConfig (..), PrepareIntent (..), classifyKernelEstimate, kernelCanFund, kernelCancellationCallData
+  , kernelFundingAdvice, kernelScope, maxPrefund, kernelCanaryAllowsSponsoredFollowUp, kernelOwnerAdmitted
+  , kernelOwnerMaySubmit, kernelSponsorOwnerEligible, minimumKernelReplacementFee, parseKernelCancellationOriginal
+  , parseKernelPrepareIntent, kernelNonceScanRange, kernelOperationDeadline, locateKernelNonceTransition
+  , parseKernelMaxSafeLag, parseOwnerAdmission, validateKernelEconomicCaps, validateKernelSponsorshipAdmission
+  , validateKernelWithdrawalMode
   )
 import qualified Plether.AA.Paymaster as Paymaster
-import Plether.AA.Pimlico (SmartCall (..))
-import qualified Plether.AA.Pimlico as Legacy
+import Plether.AA.Policy (SmartCall (..))
+import qualified Plether.AA.Policy as Policy
 import qualified Plether.Database.KernelOperation as Db
 import Plether.Ethereum.Abi (encodeAddress, encodeCall, encodeUint256)
 import Test.Hspec
@@ -81,14 +82,13 @@ spec = do
     it "includes paymaster verification gas only for a prepared sponsored operation" $ do
       checkQuote ethQuote 360000
       checkQuote sponsoredQuote 485000
-    it "admits the recorded Nitro preverification gas on Kernel while preserving the legacy ceiling" $ do
+    it "admits the recorded Nitro preverification gas on Kernel" $ do
       gas <- fixtureGas <$> loadKernelDeploymentFixture
       let quote = KM.insert "preVerificationGas" (quantity $ fixtureNitroPreVerificationGas gas) ethQuote
       case Paymaster.parsePackedUserOperation quote of
         Left reason -> expectationFailure $ T.unpack reason
-        Right operation -> do
+        Right operation ->
           validateKernelEconomicCaps operation `shouldBe` Right ()
-          Native.validateHardEconomicCaps operation `shouldSatisfy` isLeft
     it "enforces every reviewed Kernel gas and fee boundary" $ do
       gas <- fixtureGas <$> loadKernelDeploymentFixture
       let units =
@@ -122,7 +122,7 @@ spec = do
     it "classifies only the pinned ETH estimate prefund failure as insufficient gas" $ do
       let response code message = object ["error" .= object ["code" .= Number code, "message" .= String message]]
           pinned = "UserOperation reverted during simulation with reason: AA21 didn't pay prefund"
-          reason mode = either Legacy.pfReason (const "success") . classifyKernelEstimate mode
+          reason mode = either Policy.pfReason (const "success") . classifyKernelEstimate mode
       reason Db.PayWithEth (response (-32500) pinned) `shouldBe` "INSUFFICIENT_GAS_ETH"
       reason Db.Sponsored (response (-32500) pinned) `shouldBe` "SIMULATION_FAILED"
       reason Db.PayWithEth (response (-32521) pinned) `shouldBe` "SIMULATION_FAILED"
@@ -155,7 +155,7 @@ spec = do
             "commitOrder((bytes32,uint8,uint256,uint256,uint256,bool,(uint64,uint32,uint8,bytes32,uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint32)))"
             (replicate 6 (encodeUint256 0) <> [encodeUint256 130] <> replicate 12 (encodeUint256 0))
       kernelOperationDeadline 99 [order] `shouldBe` Right (Just 130)
-      either Legacy.pfReason (const "accepted") (kernelOperationDeadline 100 [order]) `shouldBe` "DEADLINE_TOO_CLOSE"
+      either Policy.pfReason (const "accepted") (kernelOperationDeadline 100 [order]) `shouldBe` "DEADLINE_TOO_CLOSE"
       kernelOperationDeadline 100 [] `shouldBe` Right Nothing
 
   describe "Kernel nonce recovery" $ do
@@ -174,16 +174,36 @@ spec = do
       kernelNonceScanRange 100 (Just 4_099) 5_000 `shouldBe` Just (4_100, 5_000)
       kernelNonceScanRange 100 (Just 5_000) 5_000 `shouldBe` Nothing
 
-  describe "Kernel canary owner admission" $ do
-    it "opens sponsored follow-ups only for the matching two-wallet Arbitrum Sepolia canary" $ do
+  describe "Kernel owner and public sponsorship admission" $ do
+    it "opens sponsored follow-ups for public Arbitrum Sepolia admission and the two-wallet canary" $ do
       let owners = [owner, address '7']
+      kernelCanaryAllowsSponsoredFollowUp profile Nothing [] `shouldBe` True
+      kernelCanaryAllowsSponsoredFollowUp profile Nothing owners `shouldBe` True
+      kernelCanaryAllowsSponsoredFollowUp profile { kpDeployment = "another-deployment" } Nothing [] `shouldBe` False
+      kernelCanaryAllowsSponsoredFollowUp profile { kpChainId = 42161 } Nothing [] `shouldBe` False
       kernelCanaryAllowsSponsoredFollowUp profile (Just owners) (reverse owners) `shouldBe` True
-      kernelCanaryAllowsSponsoredFollowUp profile Nothing owners `shouldBe` False
       kernelCanaryAllowsSponsoredFollowUp profile (Just [owner]) [owner] `shouldBe` False
       kernelCanaryAllowsSponsoredFollowUp profile (Just owners) [owner, address '8'] `shouldBe` False
       kernelCanaryAllowsSponsoredFollowUp profile (Just [owner, owner]) [owner, owner] `shouldBe` False
       kernelCanaryAllowsSponsoredFollowUp profile { kpDeployment = "another-deployment" } (Just owners) owners `shouldBe` False
       kernelCanaryAllowsSponsoredFollowUp profile { kpChainId = 42161 } (Just owners) owners `shouldBe` False
+    it "admits public sponsorship with empty canaryOwners while preserving canary scoping" $ do
+      let baseBudget = Db.KernelSponsorBudget 1 2 2 10 3 10 25
+          mkSponsor enabled owners =
+            KernelSponsorshipConfig
+              (address '9') (hash '1') (hash '2') (address '3') "" 1 (hash '4')
+              100 100_000 300 baseBudget owners enabled
+      validateKernelSponsorshipAdmission True (Just $ mkSponsor True []) `shouldBe` Right ()
+      validateKernelSponsorshipAdmission True (Just $ mkSponsor True [owner]) `shouldBe` Right ()
+      validateKernelSponsorshipAdmission False (Just $ mkSponsor True [owner]) `shouldBe` Right ()
+      validateKernelSponsorshipAdmission False (Just $ mkSponsor True []) `shouldSatisfy` isLeft
+      validateKernelSponsorshipAdmission False (Just $ mkSponsor False []) `shouldBe` Right ()
+      kernelSponsorOwnerEligible Nothing [] owner `shouldBe` True
+      kernelSponsorOwnerEligible Nothing [] (address '7') `shouldBe` True
+      kernelSponsorOwnerEligible Nothing [owner] owner `shouldBe` True
+      kernelSponsorOwnerEligible Nothing [owner] (address '7') `shouldBe` False
+      kernelSponsorOwnerEligible (Just [owner]) [owner] owner `shouldBe` True
+      kernelSponsorOwnerEligible (Just [owner]) [] owner `shouldBe` False
     it "requires a nonempty explicit owner list before enabling either payment mode" $ do
       parseOwnerAdmission True False Nothing `shouldSatisfy` isLeft
       parseOwnerAdmission True False (Just "[]") `shouldSatisfy` isLeft

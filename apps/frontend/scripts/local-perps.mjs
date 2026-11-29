@@ -18,10 +18,21 @@ const wallet = createWalletClient({ chain: arbitrumSepolia, transport: http(rpcU
 const rpc = (method, params = []) => client.request({ method, params })
 if (!(await rpc('web3_clientVersion')).toLowerCase().includes('anvil') || await client.getChainId() !== 421614) throw new Error('Expected isolated Anvil fork on port 18545')
 const release = JSON.parse(fs.readFileSync(process.env.PERPS_RELEASE_MANIFEST ?? '../../config/perps/arbitrum-sepolia-v2.1.0.json', 'utf8'))
-const manifest = JSON.parse(fs.readFileSync('public/perps-aa-manifest.json', 'utf8'))
 const token = settlementContract(release)
 const addresses = Object.fromEntries(Object.entries(release.contracts).map(([k, v]) => [k, v.address]))
 addresses.settlementToken = token.address
+const manifest = {
+  version: 'perps-aa-kernel-v1:kernel-sepolia-direct-v1',
+  orderInterfaceVersion: 3,
+  chainId: 421614,
+  settlementToken: addresses.settlementToken,
+  marginClearinghouse: addresses.marginClearinghouse,
+  cfdEngine: addresses.cfdEngine,
+  orderRouter: addresses.orderRouter,
+  orderLifecycleBook: addresses.orderLifecycleBook,
+  positionProtectionBook: addresses.positionProtectionBook,
+  policyEvaluator: addresses.policyEvaluator,
+}
 const owner = release.release.owner
 const trader = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266'
 const keeper = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8'

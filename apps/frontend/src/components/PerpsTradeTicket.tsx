@@ -1,15 +1,11 @@
 import { getPerpsErrorMessage } from '../utils/perpsErrors'
 import { reportedTransactionError } from '../analytics/transactionErrors'
-import { useSavedOperationConfirmation } from '../perps-aa/useSavedOperationRuntime'
 import { useDepositOnConnect } from '../hooks/useDepositOnConnect'
 import { readinessBlocker, readinessMessage, useTradingReadiness } from '../perps-aa/readiness'
-import { restoredOrderDraft } from '../perps-aa/orderDraft'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { SponsoredExecutionStatus } from '@plether-fi/perps-aa-client'
 import { useChainId, useReadContracts } from 'wagmi'
 import { formatUnits, zeroAddress, type Hex } from 'viem'
-import { useAccountDeploymentConfirmation } from '../perps-aa/useAccountDeploymentConfirmation'
-import { findSponsorRequestError } from '../perps-aa/errors'
 import { useWalletActions } from '../wallet/useWalletActions'
 import { PERPS_CFD_ENGINE_LENS_ABI } from '../contracts/abis'
 import { PERPS_DECIMALS } from '../contracts/perpsConstants'
@@ -28,8 +24,6 @@ import { usePerpsOpenMargin } from '../hooks/usePerpsOpenMargin'
 import { openPreviewLeverageBps } from '../contracts/perpsOpenMargin'
 import { perpsMaxOpenMarginBudget } from '../contracts/perpsMaxOpen'
 import { PREPARATION_REUSE_MS, usePerpsOrderPreparation, orderPreparationKey } from '../hooks/usePerpsOrderPreparation'
-import { AccountOperationNotice } from './AccountOperationNotice'
-import { accountOperationGuidance } from '../utils/accountOperationGuidance'
 import { PerpsReviewFooter } from './PerpsReviewFooter'
 import { PerpsGasReview } from './PerpsGasReview'
 import { KernelGasReviewCancelled, kernelQuoteIsFresh, useKernelGasApproval, usePerpsGasReview } from '../hooks/usePerpsGasReview'
@@ -58,7 +52,6 @@ import { isSepoliaDeployment } from '../utils/deployment'
 import {
   findBundlerRequestError,
   usePerpsIdentity,
-  useSponsoredOperationStore,
 } from '../perps-aa'
 import {
   directionToPerpsSide,
@@ -118,7 +111,6 @@ type Direction = PerpsDirection
 export type TradeLifecycleState =
   | 'preview'
   | 'commitPreparing'
-  | 'accountConfirmation'
   | 'commitPending'
   | 'commitConfirmed'
   | 'revealPending'
@@ -1220,7 +1212,7 @@ function PreviewRows({
 
 function lifecycleStep(state: TradeLifecycleState): OrderLifecycleStep {
   if (state === 'preview') return 'preview'
-  if (state === 'commitPreparing' || state === 'accountConfirmation' || state === 'commitPending' || state === 'commitConfirmed' || state === 'failed') return 'commit'
+  if (state === 'commitPreparing' || state === 'commitPending' || state === 'commitConfirmed' || state === 'failed') return 'commit'
   return 'reveal'
 }
 
@@ -1813,8 +1805,6 @@ export function PerpsTradeTicket({
 }: PerpsTradeTicketProps) {
   const { connect, ready: walletReady, configured: walletConfigured, modalOpen: walletModalOpen, connectionError: walletConnectionError } = useWalletActions()
   const openSepoliaWelcome = useSettingsStore(state => state.openSepoliaWelcome)
-  const deploymentConfirmation = useAccountDeploymentConfirmation()
-  const isAwaitingAccountConfirmation = enableLiveTrading && (deploymentConfirmation === 'waiting' || deploymentConfirmation === 'check-unavailable')
   const identity = usePerpsIdentity()
   const address = identity.accountAddress
   const isConnected = identity.ownerAddress !== undefined
@@ -1824,19 +1814,16 @@ export function PerpsTradeTicket({
   const pendingKernelOperation = kernelAttempts.find(attempt => kernelAttemptBlocksFollowUp(attempt, { mode: gasReview?.preference.mode }))
   const kernelOperationPending = pendingKernelOperation !== undefined
   const kernelInclusionObserved = pendingKernelOperation?.observedReceipt
-  const showKernelInclusion = import.meta.env.VITE_PERPS_KERNEL_HOMEPAGE_OPT_IN === 'true'
   const kernelPendingMessage = kernelInclusionObserved
     ? !kernelInclusionObserved.success
       ? 'The Trading Account action reverted and is awaiting confirmation.'
-      : showKernelInclusion
-      ? 'The last Trading Account action was included. Settlement is still in progress.'
-      : 'The Trading Account transaction was included and is awaiting confirmation.'
+      : 'The last Trading Account action was included. Settlement is still in progress.'
     : 'A Trading Account action is pending.'
   const kernelPaymentMode = gasReview?.preference.mode
   const payingFromWallet = kernelPaymentMode === 'eth' && gasReview?.paysEthFromWallet
   const tradingReadiness = useTradingReadiness(enableLiveTrading && isSponsoredAccountConfigured)
   const sponsorshipBlocker = enableLiveTrading && isSponsoredAccountConfigured
-    ? readinessBlocker(tradingReadiness, 'deposit', undefined, gasReview !== undefined)
+    ? readinessBlocker(tradingReadiness, 'deposit', undefined, kernelPaymentMode === 'eth')
     : undefined
   const sponsorshipPauseMessage = sponsorshipBlocker ? readinessMessage(sponsorshipBlocker.reason)
     : gasReview && !gasReview.available
@@ -1860,12 +1847,6 @@ export function PerpsTradeTicket({
     executeOrder,
     cleanupExpiredOrder,
   } = usePerpsTrading()
-  const sponsoredOperations = useSponsoredOperationStore((state) => state.operations)
-  const activeAccountOperation = useSponsoredOperationStore((state) => address ? state.getActiveOperation(address) : undefined)
-  const savedConfirmation = useSavedOperationConfirmation(activeAccountOperation)
-  const orderReviewRequest = usePerpsUiStore(state => state.orderReviewRequest)
-  const [reviewGeneration, setReviewGeneration] = useState(0)
-  const [restoredDraftNotice, setRestoredDraftNotice] = useState<string>()
   const marginActionRequest = usePerpsUiStore((s) => s.marginActionRequest)
   const clearMarginActionRequest = usePerpsUiStore((s) => s.clearMarginActionRequest)
   const [direction, setDirection] = useState<Direction>(initialDirection)
@@ -2019,16 +2000,11 @@ export function PerpsTradeTicket({
   const maxLeverage = effectiveMarginCallSimulatorEnabled ? simulatorMaxLeverage : DEFAULT_MAX_LEVERAGE
   const activeLeverage = isReviewOpen && reviewSnapshot ? reviewSnapshot.selectedMaxLeverageBps / 10_000 : Math.min(leverage, maxLeverage)
   const leverageInputValue = leverageInputDraft?.base === activeLeverage ? leverageInputDraft.text : activeLeverage.toString()
-  const normalizedAccountAddress = address?.toLowerCase()
-  const latestSponsoredOperation = useMemo(
-    () => sponsoredOperations
-      .filter((operation) =>
-        operation.accountAddress.toLowerCase() === normalizedAccountAddress &&
-        operation.action === 'place-order'
-      )
-      .sort((a, b) => b.updatedAt - a.updatedAt)
-      .at(0),
-    [normalizedAccountAddress, sponsoredOperations]
+  const latestKernelOrderAttempt = useMemo(
+    () => kernelAttempts.find((attempt) =>
+      attempt.action === 'place-order' || attempt.action === 'place-protected-order'
+    ),
+    [kernelAttempts]
   )
   const commitPendingTitle =
     commitExecutionStatus === 'journaling'
@@ -2039,7 +2015,7 @@ export function PerpsTradeTicket({
           ? kernelInclusionObserved
             ? !kernelInclusionObserved.success
               ? 'Execution reverted, awaiting confirmation'
-              : showKernelInclusion ? 'Transaction included' : 'Included, awaiting confirmation'
+              : 'Transaction included'
             : 'Waiting for on-chain confirmation'
           : commitExecutionStatus === 'confirmed'
             ? 'Transaction confirmed'
@@ -2065,7 +2041,7 @@ export function PerpsTradeTicket({
   }, [onAccountRefresh])
 
   useEffect(() => {
-    if (firstPendingOrderExpiryTime === undefined && oraclePublishTime === undefined && !activeAccountOperation &&
+    if (firstPendingOrderExpiryTime === undefined && oraclePublishTime === undefined &&
       (!isReviewOpen || kernelPaymentMode === undefined)) return undefined
     const interval = window.setInterval(() => {
       setNowSeconds(Math.floor(Date.now() / 1000))
@@ -2074,7 +2050,7 @@ export function PerpsTradeTicket({
     return () => {
       window.clearInterval(interval)
     }
-  }, [firstPendingOrderExpiryTime, oraclePublishTime, activeAccountOperation, isReviewOpen, kernelPaymentMode])
+  }, [firstPendingOrderExpiryTime, oraclePublishTime, isReviewOpen, kernelPaymentMode])
 
   useEffect(() => {
     if ((!enableLiveTrading && !showFinalizationProgress) || lifecycleState !== 'revealPending') return
@@ -3172,7 +3148,7 @@ export function PerpsTradeTicket({
     firstPendingOrderId !== undefined &&
     oldestPendingOrderSecondsToExpiry !== undefined &&
     oldestPendingOrderSecondsToExpiry <= 0
-  const protectionCommitsEnabled = identity.manifest?.smartAccountMode !== 'kernel' || identity.manifest.kernel.protectionCommitsEnabled
+  const protectionCommitsEnabled = identity.manifest === null || identity.manifest.kernel.protectionCommitsEnabled
   const canAttachProtection = protectionCommitsEnabled && !isReduceOnly && !currentPosition?.exists && !isReducingCurrentPosition && activePositionProtectionId === 0n
   const protectionPriceContext = {
     direction: effectiveOrderDirection,
@@ -3361,15 +3337,15 @@ export function PerpsTradeTicket({
     pendingOrderCount, activePositionProtectionId, protectionConfiguration, oracleFrozen, marketPhase,
   ])
   const draftPreparationKey = orderPreparationKey([
-    preparationIdentityKey, reviewGeneration, draftSnapshot, availableToTradeRaw,
+    preparationIdentityKey, draftSnapshot, availableToTradeRaw,
     currentPosition, pendingOrders, pendingOrderCount, activePositionProtectionId,
-    protectionConfiguration, marketPhase, activeAccountOperation?.id,
+    protectionConfiguration, marketPhase,
   ])
   // Market/position polling must invalidate stale terms without scheduling a
   // complete three-price review every two seconds. Warm only after a trade
   // edit; the full candidate/context keys still govern reuse on opening Review.
   const backgroundPreparationKey = orderPreparationKey([
-    preparationIdentityKey, reviewGeneration, effectiveOrderDirection,
+    preparationIdentityKey, effectiveOrderDirection,
     isReducingCurrentPosition, isReduceOnly,
     isMaxOpenIntent ? 'max' : isFullCloseIntent ? 'full-close' : orderSizeDelta,
     activeLeverage, slippageNumber, isProtectionEnabled, protectionDraft,
@@ -3395,14 +3371,14 @@ export function PerpsTradeTicket({
   } | undefined>(undefined)
   const candidateKey = orderPreparationKey([frozenPreparationKey, slippageNumber, gasReview?.preference.revision, gasReview ? isReviewOpen : undefined])
   const canPrepare = enableLiveTrading && (!isReviewOpen || !reviewSnapshot?.identityKey || reviewSnapshot.identityKey === preparationIdentityKey) && lifecycleState === 'preview' && isConnected && isCorrectChain &&
-    (!isSponsoredAccountConfigured || identity.status === 'ready') && !activeAccountOperation && !kernelOperationPending && !sponsorshipPauseMessage &&
+    (!isSponsoredAccountConfigured || identity.status === 'ready') && !kernelOperationPending && !sponsorshipPauseMessage &&
     typeof prepareOrder === 'function'
   const preparation = usePerpsOrderPreparation({
     candidate: { key: candidateKey, input: candidateSnapshot },
     identityKey: preparationIdentityKey,
     backgroundKey: backgroundPreparationKey,
     contextKey: preparationAccountContextKey,
-    reviewValid: !liveValidationError && !activeAccountOperation,
+    reviewValid: !liveValidationError,
     mode: !canPrepare ? 'inactive' : isReviewOpen ? 'review'
       : !liveValidationError && !isTradePreviewPending && currentTradePreview?.valid ? 'background' : 'inactive',
     prepare: (input, signal) => {
@@ -3494,23 +3470,8 @@ export function PerpsTradeTicket({
   const canConfirmGasReview = !gasReview || (gasReview.available && reviewedGasQuote !== undefined && !gasQuoteExpired)
   const reviewFooterError = executionProtectionsError ?? sponsorshipPauseMessage ?? (gasQuoteExpired
     ? 'The network gas quote expired. Retry review before confirming.' : undefined)
-  const pendingOperationGuidance = enableLiveTrading && isConnected && isCorrectChain && activeAccountOperation
-    ? accountOperationGuidance(activeAccountOperation, nowSeconds * 1000, savedConfirmation) : undefined
-  const accountBlockReason = pendingOperationGuidance
-    ? pendingOperationGuidance.attention ? 'account_action_recovery' : 'account_action_pending'
-    : undefined
-  const openRecoveryActivity = () => {
-    if (!activeAccountOperation) return
-    if (isReviewOpen) closeReviewModal()
-    usePerpsUiStore.getState().requestActivity({
-      chainId: activeAccountOperation.chainId,
-      accountAddress: activeAccountOperation.accountAddress,
-      ownerAddress: activeAccountOperation.ownerAddress,
-      operationId: activeAccountOperation.id,
-    })
-  }
   const reviewValidationError = enableLiveTrading
-    ? pendingOperationGuidance?.title ?? fundingShortfallMessage ?? executionProtectionsError ?? liveValidationError
+    ? fundingShortfallMessage ?? executionProtectionsError ?? liveValidationError
     : orderQuantityValidationError
   const reviewBodyValidationError = !isExecutionProtectionsLoading && reviewValidationError === reviewFooterError
     ? undefined : reviewValidationError
@@ -3834,7 +3795,7 @@ export function PerpsTradeTicket({
   const displayCommitTxValue = displayCommitTx ? <TxHashActions hash={displayCommitTx} /> : '--'
   const displayExecuteTxValue = displayExecuteTx ? <TxHashActions hash={displayExecuteTx} /> : '--'
   const displayUserOperationHash =
-    initialUserOperationHash ?? latestSponsoredOperation?.userOperationHash
+    initialUserOperationHash ?? latestKernelOrderAttempt?.prepared.userOperationHash
   const displayUserOperationHashValue = displayUserOperationHash
     ? <UserOperationHashActions hash={displayUserOperationHash} />
     : '--'
@@ -3949,20 +3910,19 @@ export function PerpsTradeTicket({
       : direction === 'long' ? 'Review Long' : 'Review Short'
   const isConnectWalletCta = enableLiveTrading && !isConnected
   const isSwitchNetworkCta = enableLiveTrading && isConnected && !isCorrectChain
-  const isReviewButtonDisabled = (isConnectWalletCta && (!walletReady || !walletConfigured)) || isAwaitingAccountConfirmation || (
+  const isReviewButtonDisabled = (isConnectWalletCta && (!walletReady || !walletConfigured)) || (
     enableLiveTrading &&
     isConnected &&
     isCorrectChain &&
-    (Boolean(activeAccountOperation) || Boolean(liveValidationError) || isTradePreviewPending)
+    (Boolean(liveValidationError) || isTradePreviewPending)
   ) || (!enableLiveTrading && Boolean(displayedValidationError))
   const marginActionAmountRaw = parsePerpsAssets(marginActionAmount)
   const marginActionLabel = marginAction === 'withdraw' ? 'Withdraw' : 'Deposit'
   const ownerWalletBalance = ownerWalletAssetsRaw ?? walletAssetsRaw
   const usesOwnerDepositAuthorization = isSponsoredAccountConfigured &&
-    (identity.manifest?.smartAccountMode === 'simple' || identity.manifest?.smartAccountMode === 'kernel') &&
-    identity.manifest.settlementTokenSupportsEip3009
+    identity.manifest?.settlementTokenSupportsEip3009 === true
   const usesTradingAccountDepositBalance = isSponsoredAccountConfigured &&
-    (identity.manifest?.smartAccountMode === 'simple' || identity.manifest?.smartAccountMode === 'kernel') &&
+    identity.manifest !== null &&
     !identity.manifest.settlementTokenSupportsEip3009
   const offersDirectDeposit = marginAction === 'deposit' && usesTradingAccountDepositBalance && payingFromWallet
   const depositsFromOwnerWallet = offersDirectDeposit && marginDepositSource === 'owner'
@@ -4026,7 +3986,7 @@ export function PerpsTradeTicket({
     : undefined
   const shouldShowMarginActionPositionContext = currentPosition?.exists && marginActionCurrentCollateral !== undefined
   const areMarginActionsDisabled = enableLiveTrading && !isConnected
-  const isMarginActionSubmitDisabled = isAwaitingAccountConfirmation || isMarginActionPending || kernelOperationPending
+  const isMarginActionSubmitDisabled = isMarginActionPending || kernelOperationPending
     || (enableLiveTrading && !isConnected && (!walletReady || !walletConfigured))
     || Boolean(sponsorshipPauseMessage)
     || (enableLiveTrading && isConnected && isCorrectChain && isMarginActionInvalid)
@@ -4050,11 +4010,10 @@ export function PerpsTradeTicket({
   ])
 
   useEffect(() => {
-    if (!accountBlockReason && (!liveValidationError || isZeroSize)) return
+    if (!liveValidationError || isZeroSize) return
 
-    trackPerpsValidationBlocked(accountBlockReason ?? validationReasonCategory(liveValidationError ?? ''), commonAnalyticsProperties)
+    trackPerpsValidationBlocked(validationReasonCategory(liveValidationError), commonAnalyticsProperties)
   }, [
-    accountBlockReason,
     commonAnalyticsProperties,
     isZeroSize,
     liveValidationError,
@@ -4090,7 +4049,7 @@ export function PerpsTradeTicket({
     balance: settlementBalanceAssetsRaw,
     depositOpen: marginAction === 'deposit',
     canOpen: !walletModalOpen && marginAction === null && !isReviewOpen
-      && !activeAccountOperation && !isAwaitingAccountConfirmation,
+      && !kernelOperationPending,
     onOpen: openDeposit,
   })
 
@@ -4245,7 +4204,7 @@ export function PerpsTradeTicket({
       debugPerpsCommit('ticket:blocked-by-validation', {
         reviewValidationError,
       })
-      trackPerpsValidationBlocked(accountBlockReason ?? validationReasonCategory(reviewValidationError), commonAnalyticsProperties)
+      trackPerpsValidationBlocked(validationReasonCategory(reviewValidationError), commonAnalyticsProperties)
       setFlowError(reviewValidationError)
       return
     }
@@ -4361,9 +4320,6 @@ export function PerpsTradeTicket({
         isClose: isReducingCurrentPosition,
         selectedMaxLeverageBps: Math.round(activeLeverage * 10_000),
         preparedOrder,
-        orderDraft: { version: 1, direction, orderQuantity, leverage: activeLeverage, slippage,
-          reduceOnly: isReduceOnly, fullClose: isFullCloseIntent, maxOpen: isMaxOpenIntent,
-          protectionEnabled: isProtectionEnabled, protection: { ...protectionDraft } },
         onIncluded: (includedResult) => {
           debugPerpsCommit('ticket:commit-included', {
             hash: includedResult.hash,
@@ -4400,11 +4356,6 @@ export function PerpsTradeTicket({
       if (error instanceof KernelObservedPendingError) {
         closeReviewModal()
         gasReview?.openActivity()
-        return
-      }
-      if (!inclusionWasReported() && findSponsorRequestError(error)?.reason === 'ACCOUNT_DEPLOYMENT_PENDING') {
-        setFlowError(undefined)
-        setLifecycleState('accountConfirmation')
         return
       }
       const includedIdentity = readMutableRef(includedCommitIdentityRef)
@@ -4559,35 +4510,6 @@ export function PerpsTradeTicket({
     setKeeperRevealDeadlineMs(undefined)
     setKeeperRevealNowMs(Date.now())
   }, [])
-
-  useEffect(() => {
-    if (!orderReviewRequest) return
-    const { operation } = orderReviewRequest
-    if (operation.chainId !== identity.chainId || operation.ownerAddress.toLowerCase() !== identity.ownerAddress?.toLowerCase()
-      || operation.accountAddress.toLowerCase() !== address?.toLowerCase()) return
-    // The handoff must refer to the durable, retired record, never an unresolved attempt.
-    const retired = useSponsoredOperationStore.getState().operations.find(item => item.id === operation.id)
-    if (retired?.status !== 'cancelled' || !retired.preparationResolved) return
-    const { draft, incomplete } = restoredOrderDraft(retired)
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- consume one-shot cancelled-order draft handoff from usePerpsUiStore
-    resetReviewLifecycle()
-    setIsReviewOpen(false)
-    setReviewGeneration(value => value + 1)
-    setDirection(draft.direction ?? 'long')
-    setOrderQuantity(draft.orderQuantity ?? '')
-    setIsReduceOnly(draft.reduceOnly ?? false)
-    setIsFullCloseIntent(draft.fullClose ?? false)
-    setIsMaxOpenIntent(draft.maxOpen ?? false)
-    setLeverage(draft.leverage ?? initialLeverage)
-    setLeverageInputDraft(undefined)
-    setSlippage(draft.slippage ?? (oracleFrozen ? DEFAULT_ORACLE_FROZEN_SLIPPAGE : DEFAULT_LIVE_SLIPPAGE))
-    setIsProtectionEnabled(draft.protectionEnabled ?? false)
-    setProtectionDraft(draft.protection ?? EMPTY_PROTECTION_DRAFT)
-    setRestoredDraftNotice(incomplete
-      ? 'Saved size and direction restored where available. Review leverage, slippage and TP/SL before reviewing this order again.'
-      : undefined)
-    usePerpsUiStore.getState().clearOrderReviewRequest(orderReviewRequest.id)
-  }, [orderReviewRequest, identity.chainId, identity.ownerAddress, address, resetReviewLifecycle, initialLeverage, oracleFrozen])
 
   function retryExecutionProtections() {
     preparation.retry()
@@ -5000,16 +4922,13 @@ export function PerpsTradeTicket({
           </button>
         </div>
 
-        {restoredDraftNotice && <p role="status" className="mb-3 text-sm text-content-secondary">{restoredDraftNotice}</p>}
         {sponsorshipPauseMessage && (
           <div className="space-y-2 border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">
             <p role="status">{sponsorshipPauseMessage}</p>
             {gasReview ? <PerpsGasReview gas={gasReview} /> : null}
           </div>
         )}
-        {enableLiveTrading && activeAccountOperation && isConnected && isCorrectChain ? (
-          <AccountOperationNotice confirmation={savedConfirmation} operation={activeAccountOperation} now={nowSeconds * 1000} onOpen={openRecoveryActivity} />
-        ) : enableLiveTrading && kernelOperationPending && gasReview ? (
+        {enableLiveTrading && kernelOperationPending && gasReview ? (
           <div className="space-y-2 border border-brand-border/25 p-3 text-sm text-content-secondary">
             <p role="status">{kernelPendingMessage}</p>
             <button type="button" className="font-semibold text-brand-peach underline underline-offset-4" onClick={gasReview.openActivity}>Check activity</button>
@@ -5045,7 +4964,7 @@ export function PerpsTradeTicket({
               return
             }
             if (displayedValidationError) {
-              trackPerpsValidationBlocked(accountBlockReason ?? validationReasonCategory(displayedValidationError), commonAnalyticsProperties)
+              trackPerpsValidationBlocked(validationReasonCategory(displayedValidationError), commonAnalyticsProperties)
               setFlowError(displayedValidationError)
               return
             }
@@ -5142,8 +5061,6 @@ export function PerpsTradeTicket({
         footer={
           lifecycleState === 'preview' ? (
             <PerpsReviewFooter
-              sponsoredCloseAssets={displayedExecutionProtections?.sponsoredClose ? formatPerpsAssets(displayedExecutionProtections.sponsoredClose.amountAssets, 6) : undefined}
-              depositCarryAssets={displayedExecutionProtections?.sponsoredClose ? formatPerpsAssets(displayedExecutionProtections.sponsoredClose.depositCarryAssets, 6) : undefined}
               preparing={isExecutionProtectionsLoading}
               recoveringOracle={preparation.recoveringOracle}
               refreshing={preparation.refreshing}
@@ -5151,7 +5068,7 @@ export function PerpsTradeTicket({
               error={reviewFooterError}
               changes={reviewChanges}
               direction={direction}
-              canConfirm={!isAwaitingAccountConfirmation && !reviewValidationError && (!enableLiveTrading || preparation.ready) &&
+              canConfirm={!reviewValidationError && (!enableLiveTrading || preparation.ready) &&
                 canConfirmGasReview}
               gasReview={gasReview ? (
                 <PerpsGasReview gas={gasReview} quote={reviewedGasQuote} error={preparationError} onOpenSettings={() => {
@@ -5325,23 +5242,6 @@ export function PerpsTradeTicket({
             >
               Done
             </Button>
-          ) : lifecycleState === 'accountConfirmation' ? (
-            <div className="flex gap-3">
-              <Button
-                className={`flex-1 ${DARK_CANCEL_BUTTON_CLASS}`}
-                variant="secondary"
-                onClick={closeReviewModal}
-              >
-                Close
-              </Button>
-              <Button
-                className={`flex-1 ${LIGHT_ORANGE_ACTION_BUTTON_CLASS}`}
-                disabled={!activeAccountOperation && deploymentConfirmation !== 'ready'}
-                onClick={activeAccountOperation ? openRecoveryActivity : resetReviewLifecycle}
-              >
-                {activeAccountOperation ? 'View account activity' : 'Review again'}
-              </Button>
-            </div>
           ) : lifecycleState === 'failed' ? (
             <div className="flex gap-3">
               <Button
@@ -5448,10 +5348,7 @@ export function PerpsTradeTicket({
                 </p>
               ) : null}
 
-              {restoredDraftNotice && <p role="status" className="mb-3 text-sm text-content-secondary">{restoredDraftNotice}</p>}
-              {enableLiveTrading && activeAccountOperation && isConnected && isCorrectChain ? (
-                <AccountOperationNotice confirmation={savedConfirmation} operation={activeAccountOperation} now={nowSeconds * 1000} onOpen={openRecoveryActivity} />
-              ) : reviewValidationError && (reviewBodyValidationError || !isCorrectChain || canCleanupOldestPendingOrder || cleanupError) ? (
+              {reviewValidationError && (reviewBodyValidationError || !isCorrectChain || canCleanupOldestPendingOrder || cleanupError) ? (
                 <div className="border border-brand-orange/30 bg-brand-orange/10 p-4 text-sm text-brand-orange">
                   {reviewBodyValidationError}
                   {!isCorrectChain ? (
@@ -5504,24 +5401,6 @@ export function PerpsTradeTicket({
               ) : null}
 
             </>
-          ) : null}
-
-          {lifecycleState === 'accountConfirmation' ? (
-            deploymentConfirmation === 'ready' ? (
-              <SuccessStateCard
-                title="Trading Account confirmed"
-                description={activeAccountOperation
-                  ? 'Open account activity to resolve your saved attempt before reviewing the trade again. No trade has been sent.'
-                  : 'You can now review your trade again. No trade has been sent.'}
-              />
-            ) : (
-              <PendingStateCard
-                title="Waiting for Trading Account confirmation"
-                description={deploymentConfirmation === 'check-unavailable'
-                  ? 'We cannot check network confirmation right now. We’ll keep checking automatically. No trade has been sent.'
-                  : 'Your account has been deployed. Arbitrum Sepolia needs to confirm it before you can trade. This can take several minutes. We’re checking automatically; no trade will be sent automatically.'}
-              />
-            )
           ) : null}
 
           {lifecycleState === 'commitPreparing' ? (
@@ -6204,7 +6083,7 @@ export function PerpsTradeTicket({
           {marginActionError ? (
             <div className="border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">
               <p className="whitespace-pre-line [overflow-wrap:anywhere]">{marginActionError.message}</p>
-              {marginAction === 'deposit' && usesOwnerDepositAuthorization && !activeAccountOperation?.nativePreparation ? (
+              {marginAction === 'deposit' && usesOwnerDepositAuthorization ? (
                 <button
                   type="button"
                   className="mt-2 font-semibold underline underline-offset-2"

@@ -14,13 +14,13 @@ function baseSponsoredStatus(
   overrides: Partial<SponsoredStatusResponse> = {},
 ): SponsoredStatusResponse {
   return {
-    network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+    network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
     observedAt: '2026-11-26T18:30:00Z',
     configured: true,
-    stack: 'native',
-    entryPointVersion: '0.8',
-    entryPointAddress: '0x4337084d9e255ff0702461cf8895ce9e3b5ff108',
-    paymasterAddress: '0x1111111111111111111111111111111111111111',
+    stack: 'kernel',
+    entryPointVersion: '0.9',
+    entryPointAddress: '0x433709009b8330fda32311df1c2afa402ed8d009',
+    paymasterAddress: '0x9ff288e30489c4e29b13d6ba960612b5d6db8d50',
     gate: {
       status: 'issuing',
       sponsorshipEnabled: true,

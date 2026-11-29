@@ -26,7 +26,6 @@ locals {
       "repo:Plether-Fi/plether-app:environment:insights-admin-mainnet",
     ],
     local.self_hosted_aa_resource_count == 1 ? [
-      "repo:Plether-Fi/plether-app:environment:aa-admin-mainnet",
       "repo:Plether-Fi/plether-app:environment:alto-admin-mainnet",
     ] : []
     ) : concat(
@@ -38,7 +37,6 @@ locals {
       "repo:Plether-Fi/plether-app:environment:insights-sepolia-admin",
     ],
     local.self_hosted_aa_resource_count == 1 ? [
-      "repo:Plether-Fi/plether-app:environment:aa-admin-sepolia",
       "repo:Plether-Fi/plether-app:environment:alto-admin-sepolia",
     ] : []
   )
@@ -85,23 +83,12 @@ locals {
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/plether-${local.deployment_name}-api-task",
     ],
     local.self_hosted_aa_resource_count == 1 ? [
-      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/plether-${local.deployment_name}-aa-admin-kms-attest-execution",
-      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/plether-${local.deployment_name}-aa-admin-kms-attest-task",
-      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/plether-${local.deployment_name}-aa-admin-resume-issuance-execution",
-      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/plether-${local.deployment_name}-aa-admin-resume-issuance-task",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/plether-${local.deployment_name}-aa-reconciler-execution",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/plether-${local.deployment_name}-aa-reconciler-task",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/plether-${local.deployment_name}-alto-execution",
       "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/plether-${local.deployment_name}-alto-task",
     ] : []
   )
-
-  github_deploy_aa_admin_role_arns = local.self_hosted_aa_resource_count == 1 ? [
-    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/plether-${local.deployment_name}-aa-admin-kms-attest-execution",
-    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/plether-${local.deployment_name}-aa-admin-kms-attest-task",
-    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/plether-${local.deployment_name}-aa-admin-resume-issuance-execution",
-    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/plether-${local.deployment_name}-aa-admin-resume-issuance-task",
-  ] : []
 }
 
 resource "aws_iam_openid_connect_provider" "github_actions" {
@@ -334,17 +321,6 @@ resource "aws_iam_role_policy" "github_deploy_self_hosted_aa" {
         ]
       },
       {
-        Sid    = "InspectAaAdminRoles"
-        Effect = "Allow"
-        Action = [
-          "iam:GetRole",
-          "iam:GetRolePolicy",
-          "iam:ListAttachedRolePolicies",
-          "iam:ListRolePolicies",
-        ]
-        Resource = local.github_deploy_aa_admin_role_arns
-      },
-      {
         Sid    = "DescribeAaNetworkTopology"
         Effect = "Allow"
         Action = [
@@ -359,66 +335,6 @@ resource "aws_iam_role_policy" "github_deploy_self_hosted_aa" {
           "elasticloadbalancing:DescribeTargetHealth",
         ]
         Resource = "*"
-      },
-      {
-        Sid      = "PauseAltoRpcAdmission"
-        Effect   = "Allow"
-        Action   = "elasticloadbalancing:CreateRule"
-        Resource = aws_lb_listener.alto[0].arn
-        Condition = {
-          StringEquals = {
-            "aws:RequestTag/Capability" = "alto-rpc-admission"
-          }
-          StringLike = {
-            "aws:RequestTag/WorkflowOwner" = "alto-rpc-*"
-            "aws:RequestTag/Source"        = "????????????????????????????????????????"
-          }
-          "ForAllValues:StringEquals" = {
-            "aws:TagKeys" = ["Capability", "WorkflowOwner", "Source"]
-          }
-        }
-      },
-      {
-        Sid      = "RestoreAltoRpcAdmission"
-        Effect   = "Allow"
-        Action   = "elasticloadbalancing:DeleteRule"
-        Resource = "${replace(aws_lb_listener.alto[0].arn, ":listener/", ":listener-rule/")}/*"
-        Condition = {
-          StringEquals = { "aws:ResourceTag/Capability" = "alto-rpc-admission" }
-          StringLike = {
-            "aws:ResourceTag/WorkflowOwner" = "alto-rpc-*"
-            "aws:ResourceTag/Source"        = "????????????????????????????????????????"
-          }
-        }
-      },
-      {
-        Sid      = "TagAltoRpcAdmissionOnCreate"
-        Effect   = "Allow"
-        Action   = "elasticloadbalancing:AddTags"
-        Resource = "${replace(aws_lb_listener.alto[0].arn, ":listener/", ":listener-rule/")}/*"
-        Condition = {
-          StringEquals = {
-            "elasticloadbalancing:CreateAction" = "CreateRule"
-            "aws:RequestTag/Capability"         = "alto-rpc-admission"
-          }
-          StringLike = {
-            "aws:RequestTag/WorkflowOwner" = "alto-rpc-*"
-            "aws:RequestTag/Source"        = "????????????????????????????????????????"
-          }
-          "ForAllValues:StringEquals" = {
-            "aws:TagKeys" = ["Capability", "WorkflowOwner", "Source"]
-          }
-        }
-      },
-      {
-        Sid    = "InspectAltoRpcAdmissionTags"
-        Effect = "Allow"
-        Action = "elasticloadbalancing:DescribeTags"
-        # ELB's DescribeTags API has no resource-level authorization support.
-        Resource = "*"
-        Condition = {
-          StringEquals = { "aws:RequestedRegion" = var.aws_region }
-        }
       },
       {
         Sid    = "InspectAltoWriterNetworkInterfaces"
@@ -458,20 +374,11 @@ resource "aws_iam_role_policy" "github_deploy_self_hosted_aa" {
         Resource = "arn:aws:ecs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:task/plether-${local.deployment_name}/*"
         Condition = {
           StringEquals = {
-            "ecs:CreateAction" = "RunTask"
-            "aws:RequestTag/Capability" = [
-              "fixed-digest-kms-attestation",
-              "resume-aa-issuance",
-              "simulation-bootstrap",
-              "alto-rpc-qualification",
-            ]
+            "ecs:CreateAction"          = "RunTask"
+            "aws:RequestTag/Capability" = "simulation-bootstrap"
           }
           StringLike = {
-            "aws:RequestTag/WorkflowOwner" = [
-              "aa-admin-*",
-              "alto-b-*",
-              "alto-rpc-*",
-            ]
+            "aws:RequestTag/WorkflowOwner" = "alto-b-*"
           }
           "ForAllValues:StringEquals" = {
             "aws:TagKeys" = [
@@ -694,7 +601,7 @@ resource "aws_iam_role_policy" "api_execution_ssm" {
 }
 
 resource "aws_iam_role_policy" "api_execution_aa_reconciler_secondary_rpc_kms" {
-  count = (local.native_aa_backend_configured || local.kernel_aa_backend_configured) && var.aa_reconciler_secondary_rpc_url_kms_key_arn != "" ? 1 : 0
+  count = local.kernel_aa_backend_configured && var.aa_reconciler_secondary_rpc_url_kms_key_arn != "" ? 1 : 0
 
   name = "aa-reconciler-secondary-rpc-kms-decrypt"
   role = aws_iam_role.api_execution.id
@@ -740,7 +647,7 @@ resource "aws_iam_role_policy" "api_task_firelens_cloudwatch" {
 }
 
 resource "aws_iam_role_policy" "api_paymaster_kms_key_metadata" {
-  count = local.native_aa_sponsorship_enabled || local.kernel_aa_sponsorship_enabled ? 1 : 0
+  count = local.kernel_aa_sponsorship_enabled ? 1 : 0
 
   name = "aa-paymaster-kms-key-metadata"
   role = aws_iam_role.api_task.id
@@ -757,7 +664,7 @@ resource "aws_iam_role_policy" "api_paymaster_kms_key_metadata" {
 }
 
 resource "aws_iam_role_policy" "api_paymaster_kms_signer" {
-  count = local.native_aa_sponsorship_enabled || local.kernel_aa_sponsorship_enabled ? 1 : 0
+  count = local.kernel_aa_sponsorship_enabled ? 1 : 0
 
   name = "aa-paymaster-kms-signer"
   role = aws_iam_role.api_task.id
@@ -848,8 +755,6 @@ resource "aws_iam_role_policy" "alto_execution_secrets" {
         ]
         Resource = compact([
           local.alto_rpc_url_parameter_arn,
-          local.alto_rpc_auth_token_parameter_arn,
-          local.alto_rollback_rpc_url_parameter_arn,
           local.alto_send_transaction_rpc_url_parameter_arn,
           local.alto_executor_keys_parameter_arn,
           local.alto_utility_key_parameter_arn,

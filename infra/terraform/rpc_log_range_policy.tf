@@ -34,7 +34,7 @@ resource "terraform_data" "rpc_log_range_policy_guard" {
     }
 
     precondition {
-      condition = var.alto_entrypoint_version != "0.9" || try(
+      condition = try(
         tonumber(var.aa_reconciler_batch_blocks) <= 2000,
         false
       )

@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const guard = join(root, 'scripts/check-no-blockscout-runtime.sh')
 const fixturePath = 'apps/frontend/src/contracts/__tests__/fixtures/perps-canonical-aa.json'
-const manifestPath = 'apps/frontend/public/perps-aa-manifest.json'
 const binary = name => {
   for (const directory of process.env.PATH.split(delimiter)) {
     const path = join(directory, name)
@@ -76,7 +75,7 @@ for (const path of ['apps/backend/src/Unsafe.hs', 'apps/frontend/src/unsafeRpc.t
   })
 }
 
-for (const path of [fixturePath, manifestPath]) {
+for (const path of [fixturePath]) {
   test(`only explorer fields are allowed in ${path}`, t => {
     const manifest = JSON.parse(readFileSync(join(root, path), 'utf8'))
     const script = repository(t, { [path]: JSON.stringify(manifest, null, 2) + '\n' })

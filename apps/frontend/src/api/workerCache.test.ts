@@ -207,7 +207,7 @@ describe('Perps public edge-cache allowlist', () => {
     expect(getPublicPerpsCachePolicy(new Request(
       'https://app.example/api/perps/v1/perps/orders/1/reveal-payload'
     ))).toBeUndefined()
-    for (const path of ['/aa/pimlico', '/aa/rpc']) {
+    for (const path of ['/aa/kernel/rpc']) {
       expect(getPublicPerpsCachePolicy(new Request(
         `https://app.example/api/perps/v1${path}`
       ))).toBeUndefined()
@@ -1012,8 +1012,7 @@ describe('Perps public edge caching', () => {
   })
 
   it.each([
-    ['/api/perps/v1/aa/pimlico', '/api/aa/pimlico'],
-    ['/api/perps/v1/aa/rpc', '/api/aa/rpc'],
+    ['/api/perps/v1/aa/kernel/rpc', '/api/aa/kernel/rpc'],
   ])('authenticates only exact AA route %s', async (path, backendPath) => {
     const fetchMock = vi.fn(async () => jsonResponse())
     vi.stubGlobal('fetch', fetchMock)
@@ -1038,8 +1037,7 @@ describe('Perps public edge caching', () => {
   })
 
   it.each([
-    '/api/perps/v1/aa/pimlico',
-    '/api/perps/v1/aa/rpc',
+    '/api/perps/v1/aa/kernel/rpc',
   ])('never follows an authenticated origin redirect for %s', async (path) => {
     const fetchMock = vi.fn(async () => new Response(null, {
       status: 302,
@@ -1066,8 +1064,7 @@ describe('Perps public edge caching', () => {
   })
 
   it.each([
-    '/api/perps/v1/aa/pimlico',
-    '/api/perps/v1/aa/rpc',
+    '/api/perps/v1/aa/kernel/rpc',
   ])('fails closed without origin authentication for %s', async (path) => {
     const fetchMock = vi.fn(async () => jsonResponse())
     vi.stubGlobal('fetch', fetchMock)
@@ -1099,32 +1096,11 @@ describe('Perps public edge caching', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await worker.fetch(new Request(
-      'https://app.example/api/perps/v1/aa/rpc/extra',
+      'https://app.example/api/perps/v1/aa/kernel/rpc/extra',
       { headers: { 'X-Plether-AA-Proxy-Token': 'browser-spoof' } }
     ), workerEnv({ AA_PROXY_ORIGIN_TOKEN: 'trusted-origin-token' }), executionContext())
 
     const forwardedHeaders = fetchMock.mock.calls[0]?.[1]?.headers as Headers
     expect(forwardedHeaders.has('X-Plether-AA-Proxy-Token')).toBe(false)
-  })
-
-  it('forces the deployment manifest asset to no-store', async () => {
-    const assetFetch = vi.fn(async () => new Response('{}', {
-      headers: {
-        'Cache-Control': 'public, max-age=3600',
-        'X-Plether-Edge-Cache': 'HIT',
-        'X-Plether-Edge-Cached-At': '123',
-      },
-    }))
-
-    const response = await worker.fetch(
-      new Request('https://app.example/perps-aa-manifest.json'),
-      workerEnv({ ASSETS: { fetch: assetFetch } }),
-      executionContext()
-    )
-
-    expect(response.headers.get('Cache-Control')).toBe('no-store')
-    expect(response.headers.has('X-Plether-Edge-Cache')).toBe(false)
-    expect(response.headers.has('X-Plether-Edge-Cached-At')).toBe(false)
-    expect(assetFetch).toHaveBeenCalledOnce()
   })
 })

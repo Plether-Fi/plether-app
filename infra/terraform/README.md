@@ -56,12 +56,14 @@ terraform plan -var-file=terraform.tfvars.sepolia -out=sepolia.tfplan
 terraform show sepolia.tfplan
 ```
 
-## Fresh Kernel AA deployment
+## Kernel v4 AA deployment
 
-The isolated Sepolia Kernel canary uses its own Terraform state and variables.
-See [kernel-canary/README.md](kernel-canary/README.md) for the gated image,
-signing key, ECS, and route sequence. This live core state continues to own the
-EntryPoint v0.8 services.
+Core Terraform manages the self-hosted Kernel v4 Account Abstraction stack
+(EntryPoint v0.9, Alto v1.2.8, AWS KMS verifying-paymaster signer, and the
+dual-provider Kernel reconciler). Public sponsorship and ETH-paid fallback are
+configured directly through `aa_kernel_profile_json`,
+`aa_kernel_sponsorship_json`, `aa_kernel_public_admission`,
+`enable_kernel_aa_sponsorship`, and `enable_kernel_aa_eth`.
 
 ## Retained runtime images
 

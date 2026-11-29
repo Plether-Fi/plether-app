@@ -27,8 +27,6 @@ export function perpsReviewChanges(before?: PreparedPerpsOrderV3, after?: Prepar
   add('Execution fee', before.reviewSummary?.currentAssessment.executionFeeAssets, after.reviewSummary?.currentAssessment.executionFeeAssets, assets)
   add('VPI', before.reviewSummary?.currentAssessment.vpiAssets, after.reviewSummary?.currentAssessment.vpiAssets, assets)
   add('Frozen spread', before.reviewSummary?.currentAssessment.frozenSpreadAssets, after.reviewSummary?.currentAssessment.frozenSpreadAssets, assets)
-  add(`Sponsored ${PERPS_SETTLEMENT_TOKEN_LABEL}`, before.sponsoredClose?.amountAssets ?? 0n, after.sponsoredClose?.amountAssets ?? 0n, assets)
-  add('Deposit carry', before.sponsoredClose?.depositCarryAssets ?? 0n, after.sponsoredClose?.depositCarryAssets ?? 0n, assets)
   add('Carry', before.reviewSummary?.currentAssessment.carryAssets, after.reviewSummary?.currentAssessment.carryAssets, assets)
   add('Commitment carry', before.reviewSummary?.commitmentCarryAssets, after.reviewSummary?.commitmentCarryAssets, assets)
   add('Explicit fees', before.reviewSummary?.currentAssessment.explicitFeesAssets, after.reviewSummary?.currentAssessment.explicitFeesAssets, assets)

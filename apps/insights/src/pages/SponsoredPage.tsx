@@ -24,7 +24,7 @@ import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
-import { formatAssets, formatUtc, shortAddress } from '../utils/format'
+import { formatUtc, shortAddress } from '../utils/format'
 
 const OP_FILTER_TABS: { id: SponsoredOpStatusFilter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -247,7 +247,7 @@ export function SponsoredPage() {
               </span>
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-4">
-              <span className="text-content-tertiary">EntryPoint v{data.entryPointVersion ?? '0.8'}</span>
+              <span className="text-content-tertiary">EntryPoint v{data.entryPointVersion ?? '0.9'}</span>
               <span className="inline-flex items-center gap-1.5 font-mono text-content-secondary">
                 <span title={data.entryPointAddress}>{shortAddress(data.entryPointAddress)}</span>
                 <CopyButton value={data.entryPointAddress} />
@@ -417,9 +417,8 @@ export function SponsoredPage() {
         <Panel className="p-6">
           <h2 className="text-lg font-semibold">Sponsorship backend not configured</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-content-secondary">
-            This backend deployment currently has neither Native AA (EntryPoint v0.8) nor Kernel AA
-            (EntryPoint v0.9) paymaster sponsorship configured. Telemetry fails closed without
-            synthetic placeholders.
+            This backend deployment does not currently have Kernel v4 (EntryPoint v0.9) paymaster
+            sponsorship configured. Telemetry fails closed without synthetic placeholders.
           </p>
           <Link to="/protocol" className="mt-4 inline-block text-sm font-semibold text-brand-peach hover:underline">
             Inspect verified protocol contracts →
@@ -606,7 +605,7 @@ export function SponsoredPage() {
                       }
                       label={
                         data.bundler.reachable && data.bundler.entryPointSupported
-                          ? `EntryPoint v${data.entryPointVersion ?? '0.8'} Ready`
+                          ? `EntryPoint v${data.entryPointVersion ?? '0.9'} Ready`
                           : data.bundler.reachable
                             ? 'Unsupported EntryPoint'
                             : 'Unreachable'
@@ -617,69 +616,6 @@ export function SponsoredPage() {
                     Live <code className="font-mono text-[11px]">eth_supportedEntryPoints</code>{' '}
                     probe against private bundler RPC.
                   </p>
-                </div>
-
-                <div className="border border-brand-border/20 bg-app-bg p-3.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-xs font-semibold text-content-primary">
-                      Emergency Close Assistance
-                    </p>
-                    <StatusPill
-                      tone={
-                        !data.closeAssistance.available
-                          ? 'unknown'
-                          : data.closeAssistance.pendingUnverifiedCount > 0
-                            ? 'degraded'
-                            : 'live'
-                      }
-                      label={
-                        !data.closeAssistance.available
-                          ? 'Unavailable'
-                          : data.closeAssistance.pendingUnverifiedCount > 0
-                            ? `${String(data.closeAssistance.pendingUnverifiedCount)} pending`
-                            : 'Clear'
-                      }
-                    />
-                  </div>
-                  {data.closeAssistance.available ? (
-                    <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-xs">
-                      <div>
-                        <span className="text-content-tertiary">Verified (24h / 7d): </span>
-                        <span className="text-content-primary">
-                          {data.closeAssistance.verifiedCount24h} /{' '}
-                          {data.closeAssistance.verifiedCount7d}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-content-tertiary">Assisted (7d): </span>
-                        <span className="text-content-primary">
-                          {formatAssets(data.closeAssistance.totalAssisted7dAssets)}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-content-tertiary">Pending unverified: </span>
-                        <span
-                          className={
-                            data.closeAssistance.pendingUnverifiedCount > 0
-                              ? 'font-semibold text-brand-yellow'
-                              : 'text-content-primary'
-                          }
-                        >
-                          {data.closeAssistance.pendingUnverifiedCount}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-content-tertiary">Verification rate: </span>
-                        <span className="text-content-primary">
-                          {formatBpsPercent(data.closeAssistance.verificationRateBps)}
-                        </span>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="mt-1.5 text-xs text-content-tertiary">
-                      Close-assistance telemetry table unavailable on this deployment.
-                    </p>
-                  )}
                 </div>
               </div>
             </Panel>

@@ -6,9 +6,9 @@ Plether actions can pause or fail at different stages — account deployment, ga
 
 1. Confirm your connected **owner wallet**, derived **Trading Account** and **Arbitrum Sepolia** network.
 2. Open **Trading Account activity** (round button beside your wallet) to check:
-   * Whether the **"Trading Account awaiting confirmation"** banner is active (first-time deployment waits for an Arbitrum Sepolia **`safe`** block — up to ~30 minutes).
+   * Your **Gas payment** mode (**Sponsored by Plether** vs **Pay with ETH** / owner-wallet fallback) and Trading Account ETH balance if paying gas yourself.
    * The collapsible **Trading status** monitor (**Bundler executors**, **Trade keeper**, **Oracle updater**, **Liquidation worker**, **Protection worker** and **LP settlement**).
-   * Any saved in-flight transaction needing **Wallet-Verified Recovery** (`1. Verify wallet to recover` via gasless `personal_sign` → `2. Check transaction outcome` / `Resume` / `Discard`).
+   * Any saved in-flight Kernel v4 operation with recovery controls (**Check status**, **Resend signed operation**, **Cancel with ETH** for ETH-mode gateway ops, or **Discard**).
 3. Check the market state (**Open**, **FAD close-only**[^fad], **Oracle frozen**, **Degraded** or **Paused**) and oracle[^oracle] timestamp.
 4. Check **Open Orders** (live onchain queue), **Order History** (indexed outcomes) and the **TP/SL** tab.
 
@@ -18,14 +18,13 @@ Plether actions can pause or fail at different stages — account deployment, ga
 
 | What you see | Onchain state | Next step |
 | --- | --- | --- |
-| **Trading Account awaiting confirmation** | Trading Account deployed; waiting for `safe` block | Wait for `safe` finality (up to ~30 min on Arbitrum Sepolia); one-time only |
 | **Wallet-signature rejected** | Nothing submitted | Review the request and sign again only if it matches your intent |
-| **Sponsor unavailable / rate-limited** | Nothing submitted | Check **Trading status**, wait briefly, then request a fresh operation |
-| **Bundler rejected / Dropped by bundler** | Usually nothing onchain | Check for a transaction hash or run **Wallet-Verified Recovery** before retrying |
-| **Pending onchain** / **Inclusion timeout** | Inclusion uncertain | Check the UserOperation[^useroperation] hash and **Open Orders** before retrying |
+| **Sponsor unavailable / rate-limited** | Nothing submitted | Check **Trading status**, wait briefly, or switch **Gas payment** to **Pay with ETH** |
+| **Bundler rejected / Dropped** | Usually nothing onchain | Open **Trading Account activity** and click **Check status** before retrying |
+| **Pending onchain** / **Inclusion timeout** | Inclusion uncertain | Check the UserOperation[^useroperation] hash (**Check status**) and **Open Orders** before retrying |
 | **Failed onchain (commit)** | Reverted; no order created | Read the contract error, adjust the ticket and submit a fresh commit |
 | **Order in Open Orders** | Pending in global FIFO | Wait for post-commit Pyth tick and keeper execution (no manual finalize needed) |
-| **Keeper execution attempt reverted** | Order usually stays Pending | Continue monitoring; keeper retries automatically until execution or `60s` expiry |
+| **Keeper execution attempt reverted** | Order usually stays Pending | Continue monitoring; keeper retries automatically until execution or `30s` expiry |
 | **Expired** under **Open Orders** | Awaiting keeper cleanup | Wait for **Keeper cleanup in progress** to finish; do not duplicate yet |
 | **Failed** in **Order History** | Terminal; will never execute | Review the failure reason, refresh balances and create a new order if needed |
 | **Executed** | Position updated | Refresh account and position panels |
@@ -36,8 +35,8 @@ Plether actions can pause or fail at different stages — account deployment, ga
 
 ![Preparation and sponsorship precede the wallet signature. Successful operation confirmation is separate from delayed-order execution.](../.gitbook/assets/diagrams/troubleshooting-sponsored-submission.svg)
 
-* **Sponsor unavailable or rate-limited:** No order was created. Because Plether's web app is sponsorship-only (to prevent acting on the wrong Margin Account), wait for service recovery or rate-limit reset rather than switching wallets. Existing positions, carry[^carry], pending orders and liquidation rules remain active during outages.
-* **Bundler rejected, dropped or app refreshed mid-flight:** Open **Trading Account activity** and use **Wallet-Verified Recovery** to check the onchain receipt before requesting a new signature, nonce and paymaster approval.
+* **Sponsor unavailable or rate-limited:** No order was created. You can wait for service recovery or switch **Gas payment** in **Trading Account activity** to **Pay with ETH** (using Trading Account ETH or direct owner-wallet `EntryPoint.handleOps`) while keeping the same Kernel v4 Trading Account. Existing positions, carry[^carry], pending orders and liquidation rules remain active during outages.
+* **Bundler rejected, dropped or app refreshed mid-flight:** Open **Trading Account activity** and use **Check status** (or **Resend** / **Cancel with ETH** / **Discard** once verified) before requesting a new signature, nonce and paymaster approval.
 
 ## Cannot open or increase a position
 
@@ -62,7 +61,7 @@ Reductions and full closes have **zero USDG execution reward** and remain availa
 See [Why is my order pending or failed?](why-is-my-order-pending-or-failed.md) for the full breakdown. Key points:
 
 * **Why it stays Pending:** Earlier global FIFO orders, waiting for the first post-commit Pyth tick (`block > commitBlock`, `publishTime > commitTime`), transient Hermes/oracle validation errors (confidence above `0.10%` or timestamp spread above `5s`), an unexpected engine/receipt rollback (which **stays Pending** rather than automatically becoming terminal) or a close-only block on an opening order.
-* **Terminal failures:** **Expiry** (`> 60s`), **Slippage exceeded**, **Engine rejected** or **Account liquidated**.
+* **Terminal failures:** **Expiry** (`> 30s`), **Slippage exceeded**, **Engine rejected** or **Account liquidated**.
 * **Execution rewards:** Opening orders pay their reserved `0.01–0.25 USDG` reward to the keeper on execution, terminal failure or expiry cleanup (or forfeit it to the protocol treasury on liquidation). Reductions and closes reserve and pay **zero** execution reward.
 * **Confirmed operation, unchanged position:** Check *which* step confirmed — a confirmed commit only creates a Pending order; only `OrderExecuted` changes the position.
 

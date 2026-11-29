@@ -87,34 +87,29 @@ describe('Trading readiness and diagnostics proxy authentication', () => {
       'CF-Connecting-IP': '192.0.2.1',
     };
     const response = await worker.fetch(new Request(url, { method: 'POST', body: '{}', headers }), {
-      ...workerEnv(), AA_PROXY_ORIGIN_TOKEN: 'legacy-only',
-      KERNEL_CANARY_AA_PROXY_ORIGIN_TOKEN: 'kernel-only',
+      ...workerEnv(), AA_PROXY_ORIGIN_TOKEN: 'unified-aa-token',
+      KERNEL_CANARY_AA_PROXY_ORIGIN_TOKEN: 'fallback-canary-token',
     });
     const [origin, options] = fetchMock.mock.calls[0].arguments;
     assert.equal(String(origin), 'https://sepolia-api.plether.test/api/aa/kernel/rpc');
     assert.equal(options.method, 'POST');
-    assert.equal(options.headers.get('X-Plether-AA-Proxy-Token'), 'kernel-only');
+    assert.equal(options.headers.get('X-Plether-AA-Proxy-Token'), 'unified-aa-token');
     assert.equal(options.headers.get('X-Plether-AA-Recovery'), 'kernel-recovery');
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
 
-    const unavailable = await worker.fetch(new Request(url, { method: 'POST', body: '{}', headers }), {
-      ...workerEnv(), AA_PROXY_ORIGIN_TOKEN: 'legacy-only',
+    const fallback = await worker.fetch(new Request(url, { method: 'POST', body: '{}', headers }), {
+      ...workerEnv(), KERNEL_CANARY_AA_PROXY_ORIGIN_TOKEN: 'fallback-canary-token',
     });
-    assert.equal(unavailable.status, 502);
-    assert.equal(fetchMock.mock.callCount(), 1);
+    assert.equal(fallback.status, 200);
+    assert.equal(fetchMock.mock.calls[1].arguments[1].headers.get('X-Plether-AA-Proxy-Token'), 'fallback-canary-token');
 
-    const legacy = await worker.fetch(new Request('https://app.plether.com/api/perps/v1/aa/rpc', {
-      method: 'POST', body: '{}', headers,
-    }), {
-      ...workerEnv(), AA_PROXY_ORIGIN_TOKEN: 'legacy-only',
-      KERNEL_CANARY_AA_PROXY_ORIGIN_TOKEN: 'kernel-only',
-    });
-    assert.equal(legacy.status, 200);
-    assert.equal(fetchMock.mock.calls[1].arguments[1].headers.get('X-Plether-AA-Proxy-Token'), 'legacy-only');
+    const unavailable = await worker.fetch(new Request(url, { method: 'POST', body: '{}', headers }), workerEnv());
+    assert.equal(unavailable.status, 502);
+    assert.equal(fetchMock.mock.callCount(), 2);
   });
   it('passes recovery credentials only to AA and preserves the uncached response credential', async () => {
     const fetchMock = mockOriginFetch(new Response('{}', { headers: { 'Cache-Control': 'no-store', 'X-Plether-AA-Recovery': 'scoped-response' } }), 1);
-    const response = await worker.fetch(new Request('https://app.plether.com/api/perps/v1/aa/rpc', {
+    const response = await worker.fetch(new Request('https://app.plether.com/api/perps/v1/aa/kernel/rpc', {
       method: 'POST', body: '{}', headers: { 'X-Plether-AA-Recovery': 'scoped-request', 'X-Plether-AA-Preparation-Recovery': 'preparation-session' },
     }), { ...workerEnv(), AA_PROXY_ORIGIN_TOKEN: 'trusted' });
     assert.equal(fetchMock.mock.calls[0].arguments[1].headers.get('X-Plether-AA-Recovery'), 'scoped-request');
@@ -127,19 +122,7 @@ describe('Trading readiness and diagnostics proxy authentication', () => {
     assert.equal(fetchMock.mock.calls[1].arguments[1].headers.has('X-Plether-AA-Recovery'), false);
     assert.equal(fetchMock.mock.calls[1].arguments[1].headers.has('X-Plether-AA-Preparation-Recovery'), false);
   });
-  it('forwards bounded diagnostic POSTs through the authenticated, uncached proxy', async () => {
-    const fetchMock = mockOriginFetch(new Response('{}', { headers: { 'Cache-Control': 'no-store' } }), 1);
-    const body = JSON.stringify({ attemptId: '12345678-1234-4123-8123-123456789abc', stage: 'wallet_approved' });
-    const response = await worker.fetch(new Request('https://app.plether.com/api/perps/v1/aa/diagnostics', {
-      method: 'POST', body, headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.1' },
-    }), { ...workerEnv(), AA_PROXY_ORIGIN_TOKEN: 'trusted' });
-    const options = fetchMock.mock.calls[0].arguments[1];
-    assert.equal(options.method, 'POST');
-    assert.equal(options.headers.get('X-Plether-AA-Proxy-Token'), 'trusted');
-    assert.equal(response.headers.get('Cache-Control'), 'no-store');
-    assert.equal(options.cf, undefined);
-  });
-  for (const path of ['readiness', 'aa/diagnostics?attemptId=12345678-1234-4123-8123-123456789abc']) {
+  for (const path of ['readiness']) {
     it(`authenticates and never edge-caches ${path}`, async () => {
       const fetchMock = mockOriginFetch(new Response('{}', { headers: { 'Cache-Control': 'no-store' } }), 1);
       const response = await worker.fetch(new Request(`https://app.plether.com/api/perps/v1/${path}`, {
@@ -866,7 +849,7 @@ describe('Cloudflare API proxy origin timeout and retry resilience', () => {
       { ...workerEnv(), FAUCET_PROXY_ORIGIN_TOKEN: 'trusted-faucet-origin-token' },
     );
     const aaResponse = await worker.fetch(
-      new Request('https://app.plether.com/api/perps/v1/aa/rpc', {
+      new Request('https://app.plether.com/api/perps/v1/aa/kernel/rpc', {
         method: 'POST',
         body: '{}',
       }),

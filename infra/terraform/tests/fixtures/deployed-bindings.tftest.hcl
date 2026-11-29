@@ -52,12 +52,7 @@ variables {
   alb_certificate_arn                    = "arn:aws:acm:ap-southeast-1:932542905614:certificate/11111111-1111-1111-1111-111111111111"
   api_hostname                           = "api.sepolia.example.com"
   aa_proxy_origin_token                  = "0000000000000000000000000000000000000000000000000000000000000001"
-  aa_paymaster_address                   = "0x9761091045616A388f5fE1433721B272c78fe31b"
-  aa_paymaster_signer_address            = "0x1111111111111111111111111111111111111111"
-  aa_paymaster_code_hash                 = "0xb8ae276b01850fdbb8d9d7fd32ec7b9b1c7ab7af20f5d62179a76f6b4912c528"
-  aa_reconciler_start_block              = "307684600"
-  aa_reconciler_start_block_hash         = "0x64210ad75de20ddd2ccf494e7c4d042447f4ea48119419945637f17c271904fe"
-  alto_entrypoint_simulation_contract_v8 = "0x9c3c25a084AE8B1df3B2e82bb07Dac4E115C9Ae1"
+  alto_entrypoint_simulation_contract_v9 = "0x0000000000000000000000000000000000000022"
   alto_pimlico_simulation_contract       = "0x95CC02A7B69dD46c6DD6Bd56132A24a235D58948"
   perps_settlement_token                 = "0x0000000000000000000000000000000000000001"
   perps_order_router                     = "0x0000000000000000000000000000000000000017"
@@ -183,14 +178,10 @@ run "prepare_dormant_kernel_bindings_for_api_and_reconciler" {
   command = plan
 
   variables {
-    alto_entrypoint_version                = "0.9"
-    alto_entrypoint_address                = "0x433709009B8330FDa32311DF1C2AFA402eD8D009"
-    alto_entrypoint_simulation_contract_v8 = ""
-    alto_entrypoint_simulation_contract_v9 = "0x0000000000000000000000000000000000000022"
-    aa_kernel_canary_owners                = [format("0x%040d", 36)]
-    aa_reconciler_max_safe_lag_seconds     = tostring(jsondecode(file("../../apps/backend/test/fixtures/kernel-deployment.json")).safeHeadLagSeconds.maximum)
-    aa_reconciler_batch_blocks             = "2000"
-    aa_kernel_profile_json                 = jsonencode(jsondecode(file("../../apps/backend/test/fixtures/kernel-deployment.json")).profile)
+    aa_kernel_canary_owners            = [format("0x%040d", 36)]
+    aa_reconciler_max_safe_lag_seconds = tostring(jsondecode(file("../../apps/backend/test/fixtures/kernel-deployment.json")).safeHeadLagSeconds.maximum)
+    aa_reconciler_batch_blocks         = "2000"
+    aa_kernel_profile_json             = jsonencode(jsondecode(file("../../apps/backend/test/fixtures/kernel-deployment.json")).profile)
     aa_kernel_sponsorship_json = jsonencode({
       paymaster            = format("0x%040d", 34)
       paymasterCodeHash    = format("0x%064d", 6)
@@ -215,8 +206,8 @@ run "prepare_dormant_kernel_bindings_for_api_and_reconciler" {
   }
 
   assert {
-    condition     = local.kernel_aa_backend_configured && local.kernel_aa_sponsorship_configured && !local.kernel_aa_sponsorship_enabled && length(local.native_aa_environment) == 0
-    error_message = "The dormant Kernel gateway must accept the execution and sponsorship profiles without enabling sponsorship or native v0.8."
+    condition     = local.kernel_aa_backend_configured && local.kernel_aa_sponsorship_configured && !local.kernel_aa_sponsorship_enabled
+    error_message = "The dormant Kernel gateway must accept the execution and sponsorship profiles without enabling sponsorship."
   }
   assert {
     condition = contains([for entry in local.kernel_aa_environment : entry.name], "AA_KERNEL_ALTO_RPC_URL") && (
@@ -224,16 +215,17 @@ run "prepare_dormant_kernel_bindings_for_api_and_reconciler" {
       && length(aws_iam_role_policy.api_paymaster_kms_signer) == 0
       && contains(local.kernel_aa_environment, { name = "AA_KERNEL_CANARY_OWNERS_JSON", value = jsonencode(var.aa_kernel_canary_owners) })
       && contains(local.kernel_aa_environment, { name = "AA_KERNEL_PUBLIC_ADMISSION", value = "false" })
-      && contains(local.kernel_aa_environment, { name = "AA_RPC_MODE", value = "dual-independent" })
+      && contains(local.kernel_aa_environment, { name = "AA_READINESS_ENFORCEMENT_ENABLED", value = "false" })
+      && contains([for entry in local.kernel_aa_environment : entry.name], "AA_FUNDING_COMPONENTS")
+      && contains([for entry in local.kernel_aa_environment : entry.name], "AA_FUNDING_INVENTORY_ID")
       && contains(local.kernel_aa_environment, { name = "AA_KERNEL_MAX_SAFE_LAG_SECONDS", value = var.aa_reconciler_max_safe_lag_seconds })
     )
-    error_message = "The Kernel API must use explicit canary admission and independent RPCs without access to the paymaster signer."
+    error_message = "The Kernel API must use explicit canary admission, readiness/funding env vars, and independent RPCs without access to the paymaster signer."
   }
   assert {
     condition = contains([for entry in local.kernel_aa_reconciler_environment : entry.name], "AA_KERNEL_SPONSORSHIP_JSON") && (
       !contains([for entry in local.kernel_aa_reconciler_environment : entry.name], "AA_KERNEL_PAYMASTER_KMS_KEY_ID")
       && local.kernel_aa_secrets[0].name == "AA_SECURITY_RPC_URL"
-      && contains(local.kernel_aa_reconciler_environment, { name = "AA_RPC_MODE", value = "dual-independent" })
       && contains(local.kernel_aa_reconciler_environment, { name = "AA_KERNEL_MAX_SAFE_LAG_SECONDS", value = var.aa_reconciler_max_safe_lag_seconds })
       && contains(local.kernel_aa_reconciler_environment, { name = "AA_KERNEL_RECONCILER_BATCH_BLOCKS", value = "2000" })
     )
@@ -241,15 +233,66 @@ run "prepare_dormant_kernel_bindings_for_api_and_reconciler" {
   }
 }
 
+run "activate_public_kernel_v4_sponsorship_and_eth_fallback" {
+  command = plan
+
+  variables {
+    alto_desired_count                 = 1
+    aa_reconciler_desired_count        = 1
+    aa_kernel_public_admission         = true
+    aa_kernel_canary_owners            = []
+    enable_kernel_aa_eth               = true
+    enable_kernel_aa_sponsorship       = true
+    aa_reconciler_max_safe_lag_seconds = tostring(jsondecode(file("../../apps/backend/test/fixtures/kernel-deployment.json")).safeHeadLagSeconds.maximum)
+    aa_reconciler_batch_blocks         = "2000"
+    aa_kernel_profile_json             = jsonencode(jsondecode(file("../../apps/backend/test/fixtures/kernel-deployment.json")).profile)
+    aa_kernel_sponsorship_json = jsonencode({
+      paymaster            = format("0x%040d", 34)
+      paymasterCodeHash    = format("0x%064d", 6)
+      policyId             = format("0x%064d", 7)
+      signerAddress        = format("0x%040d", 35)
+      deploymentBlock      = 123
+      deploymentBlockHash  = format("0x%064d", 8)
+      minDepositWei        = 1000
+      verificationGasLimit = 150000
+      validitySeconds      = 300
+      canaryOwners         = []
+      budget = {
+        maxCostWei            = 10
+        accountOutstandingWei = 100
+        clientOutstandingWei  = 100
+        globalOutstandingWei  = 1000
+        accountHourlyWei      = 100
+        globalHourlyWei       = 1000
+        globalDailyWei        = 10000
+      }
+    })
+  }
+
+  assert {
+    condition = (
+      local.kernel_aa_backend_configured
+      && local.kernel_aa_sponsorship_configured
+      && local.kernel_aa_sponsorship_enabled
+      && contains(local.kernel_aa_environment, { name = "AA_KERNEL_PUBLIC_ADMISSION", value = "true" })
+      && contains(local.kernel_aa_environment, { name = "AA_KERNEL_ETH_ENABLED", value = "true" })
+      && contains(local.kernel_aa_environment, { name = "AA_KERNEL_SPONSORSHIP_ENABLED", value = "true" })
+      && !contains([for entry in local.kernel_aa_environment : entry.name], "AA_KERNEL_CANARY_OWNERS_JSON")
+      && contains([for entry in local.kernel_aa_environment : entry.name], "AA_KERNEL_PAYMASTER_KMS_KEY_ID")
+      && length(aws_iam_role_policy.api_paymaster_kms_signer) == 1
+      && length(aws_iam_role_policy.api_paymaster_kms_key_metadata) == 1
+      && length(aws_cloudwatch_metric_alarm.keeper_task_missing) == 1
+    )
+    error_message = "Active Kernel v4 public sponsorship + ETH fallback must enable KMS signing, omit canary owners, and monitor keeper liveness."
+  }
+}
+
 run "accept_kernel_profile_at_minimum_safe_lag" {
   command = plan
 
   variables {
-    alto_entrypoint_version                = "0.9"
-    alto_entrypoint_address                = "0x433709009B8330FDa32311DF1C2AFA402eD8D009"
-    alto_entrypoint_simulation_contract_v8 = ""
-    aa_kernel_profile_json                 = jsonencode(jsondecode(file("../../apps/backend/test/fixtures/kernel-deployment.json")).profile)
-    aa_reconciler_max_safe_lag_seconds     = tostring(jsondecode(file("../../apps/backend/test/fixtures/kernel-deployment.json")).safeHeadLagSeconds.minimum)
+    aa_kernel_profile_json             = jsonencode(jsondecode(file("../../apps/backend/test/fixtures/kernel-deployment.json")).profile)
+    aa_reconciler_max_safe_lag_seconds = tostring(jsondecode(file("../../apps/backend/test/fixtures/kernel-deployment.json")).safeHeadLagSeconds.minimum)
   }
 }
 
@@ -257,9 +300,6 @@ run "reject_kernel_staker_profile" {
   command = plan
 
   variables {
-    alto_entrypoint_version                = "0.9"
-    alto_entrypoint_address                = "0x433709009B8330FDa32311DF1C2AFA402eD8D009"
-    alto_entrypoint_simulation_contract_v8 = ""
     aa_kernel_profile_json = jsonencode(merge(
       jsondecode(file("../../apps/backend/test/fixtures/kernel-deployment.json")).profile,
       {

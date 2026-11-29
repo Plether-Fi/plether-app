@@ -4388,7 +4388,7 @@ getPerpsReplayHistorySnapshot conn chainId releaseRouter fromBlock toBlock order
 ensurePerpsHistorySchema :: Connection -> IO ()
 ensurePerpsHistorySchema conn = do
   legacyColumns <- query_ conn
-    "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name IN ('perps_orders','perps_account_activity','insights_competitions','insights_account_snapshots','insights_manual_adjustments','insights_finalized_standings','aa_close_assistance') AND (column_name ~ '_usdc$' OR column_name = 'usdc_address')) OR to_regclass('perps_usdc_transfers') IS NOT NULL"
+    "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name IN ('perps_orders','perps_account_activity','insights_competitions','insights_account_snapshots','insights_manual_adjustments','insights_finalized_standings') AND (column_name ~ '_usdc$' OR column_name = 'usdc_address')) OR to_regclass('perps_usdc_transfers') IS NOT NULL"
       :: IO [Only Bool]
   unless (legacyColumns == [Only False]) $
     fail "Legacy perps database identifiers require the explicit perps-settlement-assets-v1.sql migration before startup"

@@ -258,6 +258,17 @@ export function findBundlerRequestError(error: unknown): BundlerRequestError | u
   )
 }
 
+export function isExplicitSignatureRejection(error: unknown): boolean {
+  const seen = new Set<unknown>()
+  for (let current = error; current && typeof current === 'object' && !seen.has(current);) {
+    seen.add(current)
+    const value = current as { code?: unknown; cause?: unknown }
+    if (value.code === 4001) return true
+    current = value.cause
+  }
+  return false
+}
+
 export function sponsorReasonMessage(error: SponsorRequestError): string {
   switch (error.reason) {
     case 'CLOSE_ASSISTANCE_UNRESOLVED_OR_ALREADY_COMMITTED':

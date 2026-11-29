@@ -39,7 +39,7 @@ import qualified Data.Text.Encoding as TE
 import Data.Time (defaultTimeLocale, formatTime)
 import Data.Time.Clock.POSIX (getPOSIXTime, posixSecondsToUTCTime)
 import Data.Word (Word64)
-import Database.PostgreSQL.Simple (Connection, Only (..), query, query_)
+import Database.PostgreSQL.Simple (Connection, query)
 import Database.PostgreSQL.Simple.FromRow (FromRow (..), field)
 import Database.PostgreSQL.Simple.Transaction
   ( IsolationLevel (RepeatableRead)
@@ -729,49 +729,8 @@ fetchCloseAssistanceTelemetry
   -> Text
   -> Integer
   -> IO (((Int, Integer), (Int, Integer), (Int, Integer), (Int, Integer)), Map.Map Integer Integer)
-fetchCloseAssistanceTelemetry pool chainId router seriesStart = do
-  mRes <- observeIo $ withDb pool $ \conn -> do
-    winRows <-
-      query
-        conn
-        "SELECT \
-        \  COUNT(*) FILTER (WHERE g.verified AND a.settled_at >= NOW() - interval '24 hours')::INT, \
-        \  COALESCE(SUM(g.amount_assets) FILTER (WHERE g.verified AND a.settled_at >= NOW() - interval '24 hours'), 0)::TEXT, \
-        \  COUNT(*) FILTER (WHERE g.verified AND a.settled_at >= NOW() - interval '7 days')::INT, \
-        \  COALESCE(SUM(g.amount_assets) FILTER (WHERE g.verified AND a.settled_at >= NOW() - interval '7 days'), 0)::TEXT, \
-        \  COUNT(*) FILTER (WHERE g.verified AND a.settled_at >= NOW() - interval '30 days')::INT, \
-        \  COALESCE(SUM(g.amount_assets) FILTER (WHERE g.verified AND a.settled_at >= NOW() - interval '30 days'), 0)::TEXT, \
-        \  COUNT(*) FILTER (WHERE g.verified)::INT, \
-        \  COALESCE(SUM(g.amount_assets) FILTER (WHERE g.verified), 0)::TEXT \
-        \FROM aa_close_assistance g \
-        \JOIN aa_sponsorship_authorizations a USING (digest) \
-        \WHERE g.chain_id = ? AND g.router = ?"
-        (chainId, router)
-        :: IO [(Int, Text, Int, Text, Int, Text, Int, Text)]
-    dayRows <-
-      query
-        conn
-        "SELECT \
-        \  ((FLOOR(EXTRACT(EPOCH FROM a.settled_at))::BIGINT / 86400) * 86400)::BIGINT AS day_unix, \
-        \  COALESCE(SUM(g.amount_assets), 0)::TEXT \
-        \FROM aa_close_assistance g \
-        \JOIN aa_sponsorship_authorizations a USING (digest) \
-        \WHERE g.chain_id = ? AND g.router = ? AND g.verified \
-        \  AND a.settled_at IS NOT NULL AND a.settled_at >= to_timestamp(?) \
-        \GROUP BY day_unix"
-        (chainId, router, seriesStart)
-        :: IO [(Integer, Text)]
-    pure (winRows, dayRows)
-  pure $ case mRes of
-    Just ([(c24, a24, c7, a7, c30, a30, cAll, aAll)], dayRows) ->
-      ( ( (c24, parseIntegerOrZero a24)
-        , (c7, parseIntegerOrZero a7)
-        , (c30, parseIntegerOrZero a30)
-        , (cAll, parseIntegerOrZero aAll)
-        )
-      , Map.fromList [(d, parseIntegerOrZero amt) | (d, amt) <- dayRows]
-      )
-    _ -> (((0, 0), (0, 0), (0, 0), (0, 0)), Map.empty)
+fetchCloseAssistanceTelemetry _ _ _ _ =
+  pure (((0, 0), (0, 0), (0, 0), (0, 0)), Map.empty)
 
 fetchSponsoredGasTelemetry
   :: DbPool
@@ -814,35 +773,7 @@ fetchSponsoredGasTelemetry pool mKernel seriesStart =
             :: IO [(Integer, Text)]
         pure (winRows, dayRows)
       pure (parseGasResult mRes)
-    _ -> do
-      mRes <- observeIo $ withDb pool $ \conn -> do
-        winRows <-
-          query_
-            conn
-            "SELECT \
-            \  COUNT(*) FILTER (WHERE finalized_at >= NOW() - interval '24 hours')::INT, \
-            \  COALESCE(SUM(actual_gas_cost_wei) FILTER (WHERE finalized_at >= NOW() - interval '24 hours'), 0)::TEXT, \
-            \  COUNT(*) FILTER (WHERE finalized_at >= NOW() - interval '7 days')::INT, \
-            \  COALESCE(SUM(actual_gas_cost_wei) FILTER (WHERE finalized_at >= NOW() - interval '7 days'), 0)::TEXT, \
-            \  COUNT(*) FILTER (WHERE finalized_at >= NOW() - interval '30 days')::INT, \
-            \  COALESCE(SUM(actual_gas_cost_wei) FILTER (WHERE finalized_at >= NOW() - interval '30 days'), 0)::TEXT, \
-            \  COUNT(*)::INT, \
-            \  COALESCE(SUM(actual_gas_cost_wei), 0)::TEXT \
-            \FROM aa_user_operation_events"
-            :: IO [(Int, Text, Int, Text, Int, Text, Int, Text)]
-        dayRows <-
-          query
-            conn
-            "SELECT \
-            \  ((FLOOR(EXTRACT(EPOCH FROM finalized_at))::BIGINT / 86400) * 86400)::BIGINT AS day_unix, \
-            \  COALESCE(SUM(actual_gas_cost_wei), 0)::TEXT \
-            \FROM aa_user_operation_events \
-            \WHERE finalized_at >= to_timestamp(?) \
-            \GROUP BY day_unix"
-            (Only seriesStart)
-            :: IO [(Integer, Text)]
-        pure (winRows, dayRows)
-      pure (parseGasResult mRes)
+    _ -> pure (((0, 0), (0, 0), (0, 0), (0, 0)), Map.empty)
   where
     parseGasResult = \case
       Just ([(c24, w24, c7, w7, c30, w30, cAll, wAll)], dayRows) ->

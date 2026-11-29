@@ -58,26 +58,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Test close assistance deployment controls
+      - name: Test Privy deployment controls
         working-directory: .
-        run: |
-          python3 .github/scripts/test-configure-close-assistance.py
-          python3 .github/scripts/test-configure-privy-app.py
+        run: python3 .github/scripts/test-configure-privy-app.py
 
       - name: Test candle administration task identity
         working-directory: .
         run: node --test scripts/candle-admin-task-identity.test.mjs
 
-      - name: Set up Node for Alto RPC authentication tests
+      - name: Set up Node for backend policy tests
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 25.2.1
-
-      - name: Test Alto RPC cutover and scoped authentication
-        working-directory: .
-        run: |
-          python3 -m unittest discover -s infra/rpc/ops -p 'test_alto_rpc_cutover.py'
-          node --test infra/alto/rpc-auth.test.mjs infra/alto/qualify-rpc.test.mjs infra/alto/qualify-drain.test.mjs
 
       - name: Test Sepolia workers-only deployment scope
         run: node --test scripts/backend-workers-scope.test.mjs
@@ -103,16 +95,10 @@ jobs:
           terraform -chdir=infra/terraform validate
           terraform -chdir=infra/terraform test -filter=tests/sepolia.tftest.hcl -filter=tests/mainnet.tftest.hcl -filter=tests/alto_ingress.tftest.hcl -filter=tests/rpc.tftest.hcl -no-color
 
-      - name: Test mocked Kernel canary deployment guards
-        working-directory: infra/terraform/kernel-canary
-        run: |
-          terraform init -backend=false -input=false -lockfile=readonly
-          terraform test -no-color
-
       - name: Test retained artifacts, immutable releases and protected recovery
         working-directory: .
         run: |
-          node --test scripts/runtime-repository-policy.test.mjs scripts/runtime-release.test.mjs scripts/runtime-image-audit.test.mjs scripts/recover-backend.test.mjs scripts/aa-resume-guards.test.mjs
+          node --test scripts/runtime-repository-policy.test.mjs scripts/runtime-release.test.mjs scripts/runtime-image-audit.test.mjs scripts/recover-backend.test.mjs
 
       - name: Test sanitized incident evidence and service monitoring
         working-directory: .
@@ -121,12 +107,6 @@ jobs:
         run: |
           python3 -m unittest discover -s infra/incident-observer -p 'test_*.py'
           node scripts/test-incident-observer-terraform.mjs
-
-      - name: Test AA RPC mode and recovery origin guards
-        env:
-          AA_TERRAFORM_TEST_REQUIRED: '1'
-        working-directory: .
-        run: node --test scripts/aa-rpc-mode.test.mjs scripts/aa-recovery-origins.test.mjs
 
       - name: Test deployed release bindings with independent positive controls
         working-directory: .

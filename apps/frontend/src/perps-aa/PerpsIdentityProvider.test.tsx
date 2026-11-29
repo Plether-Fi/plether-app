@@ -3,14 +3,13 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Address } from 'viem'
+import { entryPoint09Address } from 'viem/account-abstraction'
 import {
   PerpsIdentityProvider,
   type PerpsAccountAddressResolver,
 } from './PerpsIdentityProvider'
-import {
-  PERMISSIONLESS_SIMPLE_ACCOUNT_V08_FACTORY,
-  PERPS_ENTRY_POINT_V08,
-} from './manifest'
+import { kernelSepoliaCanaryPaymaster, kernelSepoliaCanaryProfile } from './kernelDeploymentPins'
+import type { PerpsAaDeploymentManifest } from './manifest'
 import {
   createPersistedPerpsIdentity,
   readPersistedPerpsIdentity,
@@ -24,18 +23,31 @@ const ownerAddress =
 const accountAddress =
   '0x2222222222222222222222222222222222222222' as Address
 
-function validManifest(): Record<string, unknown> {
+function validManifest(deployment = kernelSepoliaCanaryProfile.deployment): PerpsAaDeploymentManifest {
+  const profile = { ...kernelSepoliaCanaryProfile, deployment }
   return {
-    version: 'perps-aa-arbitrum-sepolia-v2',
+    version: `perps-aa-kernel-v1:${deployment}`,
+    kernel: {
+      version: 1,
+      perpsRelease: 'v2.1.0',
+      profile,
+      readiness: { sponsored: true, eth: true },
+      paymaster: kernelSepoliaCanaryPaymaster?.address ?? null,
+      protectionCommitsEnabled: true,
+      settlementToken: '0x0000000000000000000000000000000000000001',
+      marginClearinghouse: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      cfdEngine: '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      orderRouter: '0xcccccccccccccccccccccccccccccccccccccccc',
+      positionProtectionBook: '0x0000000000000000000000000000000000000019',
+    },
     orderInterfaceVersion: 3,
     chainId: 421614,
-    entryPoint: PERPS_ENTRY_POINT_V08,
-    entryPointVersion: '0.8',
-    pimlicoRpcUrl: '/api/perps/v1/aa/pimlico',
-    smartAccountMode: 'simple',
-    smartAccountVersion: 'permissionless-simple-v0.8',
+    entryPoint: entryPoint09Address,
+    entryPointVersion: '0.9',
+    smartAccountMode: 'kernel',
+    smartAccountVersion: 'kernel-v4-uups',
     smartAccountIndex: '0',
-    smartAccountFactory: PERMISSIONLESS_SIMPLE_ACCOUNT_V08_FACTORY,
+    smartAccountFactory: kernelSepoliaCanaryProfile.factory,
     settlementToken: '0x0000000000000000000000000000000000000001',
     settlementTokenSupportsEip3009: false,
     settlementTokenEip712Name: null,
@@ -55,6 +67,17 @@ function validManifest(): Record<string, unknown> {
   }
 }
 
+function kernelResolver(resolvedAddress = accountAddress): PerpsAccountAddressResolver {
+  return vi.fn(async () => ({
+    accountAddress: resolvedAddress,
+    accountVersion: 'kernel-v4-uups',
+    accountIndex: '0',
+    entryPoint: entryPoint09Address,
+    entryPointVersion: '0.9',
+    factoryAddress: kernelSepoliaCanaryProfile.factory,
+  }))
+}
+
 describe('PerpsIdentityProvider', () => {
   beforeEach(() => {
     globalThis.localStorage.clear()
@@ -65,7 +88,7 @@ describe('PerpsIdentityProvider', () => {
     vi.restoreAllMocks()
   })
 
-  it('blocks perps when the sponsorship manifest is not configured', () => {
+  it('blocks perps when no Kernel manifest loader is configured', () => {
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <PerpsIdentityProvider
@@ -89,13 +112,14 @@ describe('PerpsIdentityProvider', () => {
     })
   })
 
-  it('fails closed when a manifest URL lacks a concrete account resolver', () => {
+  it('fails closed when a manifest loader lacks a concrete account resolver', () => {
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <PerpsIdentityProvider
           ownerAddress={ownerAddress}
           chainId={421614}
-          manifestUrl="/perps-aa-manifest.json"
+          kernelDeployment={kernelSepoliaCanaryProfile.deployment}
+          loadManifest={async () => validManifest()}
         >
           {children}
         </PerpsIdentityProvider>
@@ -142,13 +166,13 @@ describe('PerpsIdentityProvider', () => {
       chainId: 421614,
       ownerAddress,
       accountAddress,
-      accountMode: 'simple',
-      accountVersion: 'permissionless-simple-v0.8',
+      accountMode: 'kernel',
+      accountVersion: 'kernel-v4-uups',
       accountIndex: '0',
-      entryPoint: PERPS_ENTRY_POINT_V08,
-      entryPointVersion: '0.8',
-      factoryAddress: PERMISSIONLESS_SIMPLE_ACCOUNT_V08_FACTORY,
-      manifestVersion: String(validManifest().version),
+      entryPoint: entryPoint09Address,
+      entryPointVersion: '0.9',
+      factoryAddress: kernelSepoliaCanaryProfile.factory,
+      manifestVersion: validManifest().version,
     })
     writePersistedPerpsIdentity(localStorage, previousIdentity)
     const before = { ...localStorage }
@@ -157,8 +181,8 @@ describe('PerpsIdentityProvider', () => {
       return <PerpsIdentityProvider
         ownerAddress={ownerAddress}
         chainId={421614}
-        manifestUrl="/perps-aa-manifest.json"
-        fetch={async () => new Response(JSON.stringify(validManifest()))}
+        kernelDeployment={kernelSepoliaCanaryProfile.deployment}
+        loadManifest={async () => validManifest()}
         accountAddressResolver={async () => { throw new UnsupportedEmbeddedOwnerError() }}
       >{children}</PerpsIdentityProvider>
     }
@@ -173,33 +197,18 @@ describe('PerpsIdentityProvider', () => {
     expect({ ...localStorage }).toEqual(before)
   })
 
-  it('automatically persists a newly derived account', async () => {
-    const fetchManifest = vi.fn(async () => new Response(
-      JSON.stringify(validManifest()),
-      {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }
-    ))
-    const accountAddressResolver: PerpsAccountAddressResolver = vi.fn(
-      async () => ({
-        accountAddress,
-        accountVersion: 'permissionless-simple-v0.8',
-        accountIndex: '0',
-        entryPoint: PERPS_ENTRY_POINT_V08,
-        entryPointVersion: '0.8',
-        factoryAddress: PERMISSIONLESS_SIMPLE_ACCOUNT_V08_FACTORY,
-      })
-    )
+  it('automatically persists a newly derived Kernel account', async () => {
+    const loadManifest = vi.fn(async () => validManifest())
+    const accountAddressResolver = kernelResolver()
 
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <PerpsIdentityProvider
           ownerAddress={ownerAddress}
           chainId={421614}
-          manifestUrl="/perps-aa-manifest.json"
+          kernelDeployment={kernelSepoliaCanaryProfile.deployment}
+          loadManifest={loadManifest}
           accountAddressResolver={accountAddressResolver}
-          fetch={fetchManifest}
         >
           {children}
         </PerpsIdentityProvider>
@@ -221,56 +230,38 @@ describe('PerpsIdentityProvider', () => {
       readPersistedPerpsIdentity(
         globalThis.localStorage,
         421614,
-        ownerAddress
+        ownerAddress,
+        kernelSepoliaCanaryProfile.deployment
       ).status
     ).toBe('found')
   })
 
-  it('automatically replaces a valid identity from an earlier testnet deployment', async () => {
+  it('blocks trading when a persisted Kernel deployment binding changes unexpectedly', async () => {
     const previousIdentity = createPersistedPerpsIdentity({
       chainId: 421614,
       ownerAddress,
       accountAddress,
-      accountMode: 'simple',
-      entryPoint: PERPS_ENTRY_POINT_V08,
-      entryPointVersion: '0.8',
-      factoryAddress: PERMISSIONLESS_SIMPLE_ACCOUNT_V08_FACTORY,
-      accountVersion: 'permissionless-simple-v0.8',
+      accountMode: 'kernel',
+      entryPoint: entryPoint09Address,
+      entryPointVersion: '0.9',
+      factoryAddress: kernelSepoliaCanaryProfile.factory,
+      accountVersion: 'kernel-v4-uups',
       accountIndex: '0',
-      manifestVersion: 'perps-aa-arbitrum-sepolia-20260826-v2',
+      manifestVersion: validManifest().version,
     })
     expect(
       writePersistedPerpsIdentity(globalThis.localStorage, previousIdentity).ok
     ).toBe(true)
 
-    const nextManifest = validManifest()
-    nextManifest.version = 'perps-aa-arbitrum-sepolia-20261012-v131-v2'
-    const fetchManifest = vi.fn(async () => new Response(
-      JSON.stringify(nextManifest),
-      {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }
-    ))
-    const accountAddressResolver: PerpsAccountAddressResolver = vi.fn(
-      async () => ({
-        accountAddress,
-        accountVersion: 'permissionless-simple-v0.8',
-        accountIndex: '0',
-        entryPoint: PERPS_ENTRY_POINT_V08,
-        entryPointVersion: '0.8',
-        factoryAddress: PERMISSIONLESS_SIMPLE_ACCOUNT_V08_FACTORY,
-      })
-    )
-
+    const changedAccount = '0x3333333333333333333333333333333333333333' as Address
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <PerpsIdentityProvider
           ownerAddress={ownerAddress}
           chainId={421614}
-          manifestUrl="/perps-aa-manifest.json"
-          accountAddressResolver={accountAddressResolver}
-          fetch={fetchManifest}
+          kernelDeployment={kernelSepoliaCanaryProfile.deployment}
+          loadManifest={async () => validManifest()}
+          accountAddressResolver={kernelResolver(changedAccount)}
         >
           {children}
         </PerpsIdentityProvider>
@@ -280,123 +271,32 @@ describe('PerpsIdentityProvider', () => {
     const { result } = renderHook(() => usePerpsIdentity(), { wrapper })
 
     await waitFor(() => {
-      expect(result.current.status).toBe('ready')
+      expect(result.current.status).toBe('blocked')
     })
-    expect(result.current.identity?.manifestVersion).toBe(
-      'perps-aa-arbitrum-sepolia-20261012-v131-v2'
-    )
-  })
-
-  it('migrates the previous V1 identity record to the reviewed V2 manifest', async () => {
-    const previousIdentity = {
-      schemaVersion: 2,
-      chainId: 421614,
-      ownerAddress,
-      accountAddress,
-      accountMode: 'simple',
-      entryPoint: PERPS_ENTRY_POINT_V08,
-      entryPointVersion: '0.8',
-      factoryAddress: PERMISSIONLESS_SIMPLE_ACCOUNT_V08_FACTORY,
-      accountVersion: 'permissionless-simple-v0.8',
-      accountIndex: '0',
-      manifestVersion: 'perps-aa-arbitrum-sepolia-20260826-v1',
-    }
-    globalThis.localStorage.setItem(
-      `plether_perps_identity_v2:421614:${ownerAddress.toLowerCase()}`,
-      JSON.stringify(previousIdentity)
-    )
-    const fetchManifest = vi.fn(async () => new Response(
-      JSON.stringify(validManifest()),
-      {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }
-    ))
-    const accountAddressResolver: PerpsAccountAddressResolver = vi.fn(
-      async () => ({
-        accountAddress,
-        accountVersion: 'permissionless-simple-v0.8',
-        accountIndex: '0',
-        entryPoint: PERPS_ENTRY_POINT_V08,
-        entryPointVersion: '0.8',
-        factoryAddress: PERMISSIONLESS_SIMPLE_ACCOUNT_V08_FACTORY,
-      })
-    )
-
-    function wrapper({ children }: { children: ReactNode }) {
-      return (
-        <PerpsIdentityProvider
-          ownerAddress={ownerAddress}
-          chainId={421614}
-          manifestUrl="/perps-aa-manifest.json"
-          accountAddressResolver={accountAddressResolver}
-          fetch={fetchManifest}
-        >
-          {children}
-        </PerpsIdentityProvider>
-      )
-    }
-
-    const { result } = renderHook(() => usePerpsIdentity(), { wrapper })
-
-    await waitFor(() => {
-      expect(result.current.status).toBe('ready')
-    })
-    expect(result.current).toMatchObject({
-      accountAddress,
-      sponsorshipEnabled: true,
-      identity: {
-        manifestVersion: 'perps-aa-arbitrum-sepolia-v2',
-      },
-    })
-    expect(
-      readPersistedPerpsIdentity(
-        globalThis.localStorage,
-        421614,
-        ownerAddress
-      )
-    ).toMatchObject({
-      status: 'found',
-      identity: {
-        manifestVersion: 'perps-aa-arbitrum-sepolia-v2',
-      },
+    expect(result.current.error).toMatchObject({
+      code: 'ACCOUNT_RESOLUTION_FAILED',
+      message: expect.stringContaining('Trading Account binding changed'),
     })
   })
 
   it('retains the verified identity while a background refresh is in flight', async () => {
-    let resolveRefresh: ((response: Response) => void) | undefined
-    const refreshResponse = new Promise<Response>((resolve) => {
+    let resolveRefresh: ((manifest: PerpsAaDeploymentManifest) => void) | undefined
+    const refreshManifest = new Promise<PerpsAaDeploymentManifest>((resolve) => {
       resolveRefresh = resolve
     })
-    const manifestResponse = () => new Response(
-      JSON.stringify(validManifest()),
-      {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }
-    )
-    const fetchManifest = vi.fn()
-      .mockResolvedValueOnce(manifestResponse())
-      .mockImplementationOnce(() => refreshResponse)
-    const accountAddressResolver: PerpsAccountAddressResolver = vi.fn(
-      async () => ({
-        accountAddress,
-        accountVersion: 'permissionless-simple-v0.8',
-        accountIndex: '0',
-        entryPoint: PERPS_ENTRY_POINT_V08,
-        entryPointVersion: '0.8',
-        factoryAddress: PERMISSIONLESS_SIMPLE_ACCOUNT_V08_FACTORY,
-      })
-    )
+    const loadManifest = vi.fn()
+      .mockResolvedValueOnce(validManifest())
+      .mockImplementationOnce(() => refreshManifest)
+    const accountAddressResolver = kernelResolver()
 
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <PerpsIdentityProvider
           ownerAddress={ownerAddress}
           chainId={421614}
-          manifestUrl="/perps-aa-manifest.json"
+          kernelDeployment={kernelSepoliaCanaryProfile.deployment}
+          loadManifest={loadManifest}
           accountAddressResolver={accountAddressResolver}
-          fetch={fetchManifest}
           refreshIntervalMs={false}
         >
           {children}
@@ -414,7 +314,7 @@ describe('PerpsIdentityProvider', () => {
       result.current.reloadIdentity()
     })
     await waitFor(() => {
-      expect(fetchManifest).toHaveBeenCalledTimes(2)
+      expect(loadManifest).toHaveBeenCalledTimes(2)
     })
 
     expect(result.current).toMatchObject({
@@ -425,7 +325,7 @@ describe('PerpsIdentityProvider', () => {
     })
 
     act(() => {
-      resolveRefresh?.(manifestResponse())
+      resolveRefresh?.(validManifest())
     })
     await waitFor(() => {
       expect(result.current.status).toBe('ready')
@@ -439,32 +339,17 @@ describe('PerpsIdentityProvider', () => {
       () => visibilityState
     )
 
-    const fetchManifest = vi.fn(async () => new Response(
-      JSON.stringify(validManifest()),
-      {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }
-    ))
-    const accountAddressResolver: PerpsAccountAddressResolver = vi.fn(
-      async () => ({
-        accountAddress,
-        accountVersion: 'permissionless-simple-v0.8',
-        accountIndex: '0',
-        entryPoint: PERPS_ENTRY_POINT_V08,
-        entryPointVersion: '0.8',
-        factoryAddress: PERMISSIONLESS_SIMPLE_ACCOUNT_V08_FACTORY,
-      })
-    )
+    const loadManifest = vi.fn(async () => validManifest())
+    const accountAddressResolver = kernelResolver()
 
     function wrapper({ children }: { children: ReactNode }) {
       return (
         <PerpsIdentityProvider
           ownerAddress={ownerAddress}
           chainId={421614}
-          manifestUrl="/perps-aa-manifest.json"
+          kernelDeployment={kernelSepoliaCanaryProfile.deployment}
+          loadManifest={loadManifest}
           accountAddressResolver={accountAddressResolver}
-          fetch={fetchManifest}
         >
           {children}
         </PerpsIdentityProvider>
@@ -476,12 +361,12 @@ describe('PerpsIdentityProvider', () => {
       await vi.advanceTimersByTimeAsync(0)
     })
     expect(result.current.status).toBe('ready')
-    expect(fetchManifest).toHaveBeenCalledTimes(1)
+    expect(loadManifest).toHaveBeenCalledTimes(1)
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000)
     })
-    expect(fetchManifest).toHaveBeenCalledTimes(2)
+    expect(loadManifest).toHaveBeenCalledTimes(2)
 
     visibilityState = 'hidden'
     act(() => {
@@ -490,23 +375,23 @@ describe('PerpsIdentityProvider', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(120_000)
     })
-    expect(fetchManifest).toHaveBeenCalledTimes(2)
+    expect(loadManifest).toHaveBeenCalledTimes(2)
 
     visibilityState = 'visible'
     await act(async () => {
       document.dispatchEvent(new Event('visibilitychange'))
       await vi.advanceTimersByTimeAsync(0)
     })
-    expect(fetchManifest).toHaveBeenCalledTimes(3)
+    expect(loadManifest).toHaveBeenCalledTimes(3)
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(29_999)
     })
-    expect(fetchManifest).toHaveBeenCalledTimes(3)
+    expect(loadManifest).toHaveBeenCalledTimes(3)
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1)
     })
-    expect(fetchManifest).toHaveBeenCalledTimes(4)
+    expect(loadManifest).toHaveBeenCalledTimes(4)
   })
 })

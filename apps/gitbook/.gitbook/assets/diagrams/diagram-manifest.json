@@ -85,9 +85,9 @@
       "asset": ".gitbook/assets/diagrams/order-sponsored-submission-lifecycle.svg",
       "alt": "Preparation and sponsorship precede the wallet signature. Successful operation confirmation is separate from delayed-order execution.",
       "evidence": [
-        "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/orchestrator.ts",
-        "apps/frontend/src/utils/sponsoredOperation.ts:sponsoredOperationStatusLabel",
-        "apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx"
+        "apps/frontend/src/perps-aa/kernelRuntime.ts",
+        "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
+        "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx"
       ]
     },
     {
@@ -242,9 +242,9 @@
       "asset": ".gitbook/assets/diagrams/quickstart-sponsored-operation-lifecycle.svg",
       "alt": "Preparation and sponsorship precede the wallet signature. Successful operation confirmation is separate from delayed-order execution.",
       "evidence": [
-        "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/orchestrator.ts",
-        "apps/frontend/src/utils/sponsoredOperation.ts:sponsoredOperationStatusLabel",
-        "apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx"
+        "apps/frontend/src/perps-aa/kernelRuntime.ts",
+        "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
+        "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx"
       ]
     },
     {
@@ -254,9 +254,9 @@
       "alt": "An unfunded residual price payout becomes a claim. Claim settlement is all-or-nothing once aggregate cash coverage returns, and the credit bucket depends on whether a position remains open.",
       "evidence": [
         "packages/perps/src/CfdEngine.sol:settleTraderClaim,_settleTraderClaimBalance,_payOrRecordTraderClaim,_availableCashForFreshPoolPayouts",
-        "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/orchestrator.ts",
-        "apps/frontend/src/utils/sponsoredOperation.ts:sponsoredOperationStatusLabel",
-        "apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx"
+        "apps/frontend/src/perps-aa/kernelRuntime.ts",
+        "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
+        "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx"
       ]
     },
     {
@@ -274,9 +274,9 @@
       "asset": ".gitbook/assets/diagrams/wallet-trading-account-ownership.svg",
       "alt": "The owner wallet signs for the distinct Trading Account. Protocol positions, orders, protection, margin and claims are keyed to that Trading Account.",
       "evidence": [
-        "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/orchestrator.ts",
-        "apps/frontend/src/utils/sponsoredOperation.ts:sponsoredOperationStatusLabel",
-        "apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx",
+        "apps/frontend/src/perps-aa/kernelRuntime.ts",
+        "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
+        "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx",
         "packages/perps/src/MarginClearinghouse.sol",
         "packages/perps/src/CfdEngineSettlementSidecar.sol:validateWithdraw",
         "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/actions.ts"
@@ -286,11 +286,11 @@
       "title": "Sponsorship before the signature",
       "source": "trading-on-plether-perps/gas-sponsored-trading-and-your-plether-trading-account.md",
       "asset": ".gitbook/assets/diagrams/authorization-and-gas-sponsorship.svg",
-      "alt": "Prepare the action, request native paymaster data and gas estimates before the owner signs. Then submit the signed operation and verify the result.",
+      "alt": "Prepare the Kernel v4 action, request paymaster data (or an ETH gas quote) before the owner signs. Then submit the signed operation and verify the result.",
       "evidence": [
-        "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/orchestrator.ts",
-        "apps/frontend/src/utils/sponsoredOperation.ts:sponsoredOperationStatusLabel",
-        "apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx",
+        "apps/frontend/src/perps-aa/kernelRuntime.ts",
+        "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
+        "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx",
         "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/CfdEngine.sol",
         "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/PositionProtectionBook.sol",
         "apps/frontend/src/contracts/preparePerpsOrderV3.ts:closeBounty"
@@ -305,9 +305,9 @@
         "packages/perps/src/MarginClearinghouse.sol",
         "packages/perps/src/CfdEngineSettlementSidecar.sol:validateWithdraw",
         "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/actions.ts",
-        "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/orchestrator.ts",
-        "apps/frontend/src/utils/sponsoredOperation.ts:sponsoredOperationStatusLabel",
-        "apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx"
+        "apps/frontend/src/perps-aa/kernelRuntime.ts",
+        "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
+        "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx"
       ]
     },
     {
@@ -319,9 +319,9 @@
         "packages/perps/src/OrderV3Types.sol:TerminalReason,PendingReason,ExecutionBounds",
         "packages/perps/src/OrderRouterExecutionSidecar.sol:executeOrder,executeOrderBatch",
         "packages/perps/src/libraries/OrderOraclePolicyLib.sol:getOracleExecutionPolicy",
-        "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/orchestrator.ts",
-        "apps/frontend/src/utils/sponsoredOperation.ts:sponsoredOperationStatusLabel",
-        "apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx"
+        "apps/frontend/src/perps-aa/kernelRuntime.ts",
+        "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
+        "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx"
       ]
     },
     {
@@ -330,9 +330,9 @@
       "asset": ".gitbook/assets/diagrams/open-increase-sponsored-submission.svg",
       "alt": "Preparation and sponsorship precede the wallet signature. Successful operation confirmation is separate from delayed-order execution.",
       "evidence": [
-        "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/orchestrator.ts",
-        "apps/frontend/src/utils/sponsoredOperation.ts:sponsoredOperationStatusLabel",
-        "apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx"
+        "apps/frontend/src/perps-aa/kernelRuntime.ts",
+        "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
+        "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx"
       ]
     },
     {
@@ -358,9 +358,9 @@
         "packages/perps/src/OrderV3Types.sol:TerminalReason,PendingReason,ExecutionBounds",
         "packages/perps/src/OrderRouterExecutionSidecar.sol:executeOrder,executeOrderBatch",
         "packages/perps/src/libraries/OrderOraclePolicyLib.sol:getOracleExecutionPolicy",
-        "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/orchestrator.ts",
-        "apps/frontend/src/utils/sponsoredOperation.ts:sponsoredOperationStatusLabel",
-        "apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx"
+        "apps/frontend/src/perps-aa/kernelRuntime.ts",
+        "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
+        "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx"
       ]
     },
     {
@@ -369,9 +369,9 @@
       "asset": ".gitbook/assets/diagrams/reduce-close-sponsored-submission.svg",
       "alt": "Preparation and sponsorship precede the wallet signature. Successful operation confirmation is separate from delayed-order execution.",
       "evidence": [
-        "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/orchestrator.ts",
-        "apps/frontend/src/utils/sponsoredOperation.ts:sponsoredOperationStatusLabel",
-        "apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx"
+        "apps/frontend/src/perps-aa/kernelRuntime.ts",
+        "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
+        "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx"
       ]
     },
     {
@@ -383,9 +383,9 @@
         "packages/perps/src/OrderV3Types.sol:TerminalReason,PendingReason,ExecutionBounds",
         "packages/perps/src/OrderRouterExecutionSidecar.sol:executeOrder,executeOrderBatch",
         "packages/perps/src/libraries/OrderOraclePolicyLib.sol:getOracleExecutionPolicy",
-        "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/orchestrator.ts",
-        "apps/frontend/src/utils/sponsoredOperation.ts:sponsoredOperationStatusLabel",
-        "apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx"
+        "apps/frontend/src/perps-aa/kernelRuntime.ts",
+        "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
+        "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx"
       ]
     },
     {
@@ -394,9 +394,9 @@
       "asset": ".gitbook/assets/diagrams/troubleshooting-sponsored-submission.svg",
       "alt": "Preparation and sponsorship precede the wallet signature. Successful operation confirmation is separate from delayed-order execution.",
       "evidence": [
-        "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/orchestrator.ts",
-        "apps/frontend/src/utils/sponsoredOperation.ts:sponsoredOperationStatusLabel",
-        "apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx"
+        "apps/frontend/src/perps-aa/kernelRuntime.ts",
+        "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
+        "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx"
       ]
     },
     {
@@ -408,9 +408,9 @@
         "packages/perps/src/OrderV3Types.sol:TerminalReason,PendingReason,ExecutionBounds",
         "packages/perps/src/OrderRouterExecutionSidecar.sol:executeOrder,executeOrderBatch",
         "packages/perps/src/libraries/OrderOraclePolicyLib.sol:getOracleExecutionPolicy",
-        "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/orchestrator.ts",
-        "apps/frontend/src/utils/sponsoredOperation.ts:sponsoredOperationStatusLabel",
-        "apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx"
+        "apps/frontend/src/perps-aa/kernelRuntime.ts",
+        "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
+        "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx"
       ]
     },
     {
@@ -437,9 +437,9 @@
         "packages/perps/src/MarginClearinghouse.sol",
         "packages/perps/src/CfdEngineSettlementSidecar.sol:validateWithdraw",
         "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/actions.ts",
-        "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/orchestrator.ts",
-        "apps/frontend/src/utils/sponsoredOperation.ts:sponsoredOperationStatusLabel",
-        "apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx"
+        "apps/frontend/src/perps-aa/kernelRuntime.ts",
+        "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
+        "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx"
       ]
     }
   ]

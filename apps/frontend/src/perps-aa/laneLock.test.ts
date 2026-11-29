@@ -4,7 +4,7 @@ import {
   acquireSponsoredOperationBrowserLane,
   SponsoredOperationCoordinationError,
 } from './laneLock'
-import { SponsoredOperationLockedError } from './operationStore'
+import { SponsoredOperationLockedError } from './operationLockError'
 
 const ACCOUNT = '0x2222222222222222222222222222222222222222' as Address
 

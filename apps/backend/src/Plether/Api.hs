@@ -7,7 +7,6 @@ module Plether.Api
   ) where
 
 import Control.Exception (evaluate)
-import Control.Applicative ((<|>))
 import Control.Monad (when)
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson (FromJSON (..), ToJSON, withObject, (.:), (.:?), (.=))
@@ -46,14 +45,10 @@ import Plether.Cache
   ( AppCache (cacheBasketLatest, cachePerpsMarketStats, cachePrivyVerifier)
   , runSingleFlightCache
   )
-import Plether.AA.Pimlico (PimlicoProxyState, handlePimlicoProxy)
-import Plether.AA.Gateway (NativeGatewayState, handleNativeAaRpc, gatewayReadiness, closeAssistanceStatus)
-import Plether.AA.KernelGateway (KernelGatewayConfig (kgcOriginToken), handleKernelAaRpc)
-import qualified Plether.AA.Pimlico as AaProxy
-import qualified Plether.AA.Diagnostics as AaDiagnostics
-import Plether.AA.ClientKey (pseudonymousClientKey)
-import Plether.Config (NativeAaConfig(..))
-import Plether.Config (AaConfig (..), Config (..), perpsCandleRollupReadEnabled)
+import Plether.AA.Kernel (KernelProfile (kpDeployment, kpEntryPoint))
+import Plether.AA.KernelGateway (KernelGatewayConfig (..), KernelSponsorshipConfig (kscEnabled), handleKernelAaRpc)
+import Plether.AA.Policy (RateLimiter, constantTimeTextEq)
+import Plether.Config (Config (..), perpsCandleRollupReadEnabled)
 import Plether.Insights.Registration.Config (RegistrationConfig (..))
 import Plether.Ethereum.Client (EthClient)
 import Plether.Ethereum.PublicRpc (handlePublicRpc)
@@ -275,57 +270,29 @@ instance FromJSON TestnetFaucetRequest where
         acceptsAsync = confirmationMode == Just (Aeson.String "async")
     pure $ TestnetFaucetRequest address acceptsAsync
 
-app :: AppCache -> EthClient -> EthClient -> Config -> Maybe DbPool -> Manager -> PimlicoProxyState -> FaucetGuardState -> NativeGatewayState -> Maybe DiscordConfig -> ScottyM ()
+app :: AppCache -> EthClient -> EthClient -> Config -> Maybe DbPool -> Manager -> RateLimiter -> FaucetGuardState -> IO Aeson.Value -> Maybe DiscordConfig -> ScottyM ()
 app = appWithReleaseState Manifest.releaseIsDeployed
 
 -- Deployment state is fixed by the production manifest. Historical scripted
 -- deployments can exercise the same routes with their own explicit state.
-appWithReleaseState :: Bool -> AppCache -> EthClient -> EthClient -> Config -> Maybe DbPool -> Manager -> PimlicoProxyState -> FaucetGuardState -> NativeGatewayState -> Maybe DiscordConfig -> ScottyM ()
+appWithReleaseState :: Bool -> AppCache -> EthClient -> EthClient -> Config -> Maybe DbPool -> Manager -> RateLimiter -> FaucetGuardState -> IO Aeson.Value -> Maybe DiscordConfig -> ScottyM ()
 appWithReleaseState deployed = appWithReleaseAndKernelAa deployed Nothing
 
-appWithKernelAa :: Maybe KernelGatewayConfig -> AppCache -> EthClient -> EthClient -> Config -> Maybe DbPool -> Manager -> PimlicoProxyState -> FaucetGuardState -> NativeGatewayState -> Maybe DiscordConfig -> ScottyM ()
+appWithKernelAa :: Maybe KernelGatewayConfig -> AppCache -> EthClient -> EthClient -> Config -> Maybe DbPool -> Manager -> RateLimiter -> FaucetGuardState -> IO Aeson.Value -> Maybe DiscordConfig -> ScottyM ()
 appWithKernelAa = appWithReleaseAndKernelAa Manifest.releaseIsDeployed
 
-appWithReleaseAndKernelAa :: Bool -> Maybe KernelGatewayConfig -> AppCache -> EthClient -> EthClient -> Config -> Maybe DbPool -> Manager -> PimlicoProxyState -> FaucetGuardState -> NativeGatewayState -> Maybe DiscordConfig -> ScottyM ()
-appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool manager pimlicoProxyState faucetGuardState nativeGatewayState discordConfig = do
+appWithReleaseAndKernelAa :: Bool -> Maybe KernelGatewayConfig -> AppCache -> EthClient -> EthClient -> Config -> Maybe DbPool -> Manager -> RateLimiter -> FaucetGuardState -> IO Aeson.Value -> Maybe DiscordConfig -> ScottyM ()
+appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool manager rpcLimiter faucetGuardState getReadiness discordConfig = do
   middleware $ perpsReleaseMiddleware deployed
   post "/api/rpc" $ handlePublicRpc (cfgPerpsChainId cfg)
-    ((naaProxyOriginToken <$> cfgNativeAaConfig cfg) <|> (aaProxyOriginToken <$> cfgAaConfig cfg) <|> (kgcOriginToken <$> kernelAa))
-    perpsClient pimlicoProxyState
+    (kgcOriginToken <$> kernelAa)
+    perpsClient rpcLimiter
   get "/api/readiness" $ do
     supplied <- fmap LT.toStrict <$> header "X-Plether-AA-Proxy-Token"
     setHeader "Cache-Control" "no-store"
-    case cfgNativeAaConfig cfg of
-      Just native | maybe False (AaProxy.constantTimeTextEq $ naaProxyOriginToken native) supplied ->
-        liftIO (gatewayReadiness nativeGatewayState cfg mPool perpsClient) >>= json
-      _ -> status status403 >> json (Aeson.object ["error" .= ("Forbidden" :: Text)])
-  get "/api/aa/diagnostics" $ do
-    supplied <- fmap LT.toStrict <$> header "X-Plether-AA-Proxy-Token"
-    clientIp <- fmap LT.toStrict <$> header "CF-Connecting-IP"
-    attempt <- queryParamMaybe "attemptId"
-    setHeader "Cache-Control" "no-store"
-    case (cfgNativeAaConfig cfg, mPool, clientIp >>= AaProxy.validateClientIp, attempt) of
-      (Just native, Just pool, Just ip, Just identifier)
-        | maybe False (AaProxy.constantTimeTextEq $ naaProxyOriginToken native) supplied
-        , AaDiagnostics.validAttemptId identifier -> do
-            result <- liftIO $ AaDiagnostics.readDiagnostic pool (pseudonymousClientKey (naaProxyOriginToken native) ip) identifier
-            json result
-      _ -> status status403 >> json (Aeson.object ["error" .= ("Forbidden" :: Text)])
-  post "/api/aa/diagnostics" $ do
-    supplied <- fmap LT.toStrict <$> header "X-Plether-AA-Proxy-Token"
-    clientIp <- fmap LT.toStrict <$> header "CF-Connecting-IP"
-    setHeader "Cache-Control" "no-store"
-    case (cfgNativeAaConfig cfg, mPool, clientIp >>= AaProxy.validateClientIp) of
-      (Just native, Just pool, Just ip)
-        | maybe False (AaProxy.constantTimeTextEq $ naaProxyOriginToken native) supplied -> do
-            req <- request
-            bounded <- liftIO $ AaProxy.readBoundedRequestBody 512 req
-            case either (const Nothing) (either (const Nothing) Just . Aeson.eitherDecode) bounded of
-              Just value | Just (attempt, stage, details) <- AaDiagnostics.parseBrowserStage value -> do
-                liftIO $ AaDiagnostics.recordBrowserStage pool (pseudonymousClientKey (naaProxyOriginToken native) ip) attempt stage details
-                -- Never disclose whether an attempt belongs to this client.
-                json $ Aeson.object ["accepted" .= True]
-              _ -> status status400 >> json (Aeson.object ["error" .= ("Invalid diagnostic" :: Text)])
+    case kernelAa of
+      Just kernel | maybe False (constantTimeTextEq $ kgcOriginToken kernel) supplied ->
+        liftIO getReadiness >>= json
       _ -> status status403 >> json (Aeson.object ["error" .= ("Forbidden" :: Text)])
   middleware $ corsMiddleware cfg
   middleware $ gzip defaultGzipSettings {gzipFiles = GzipCompress}
@@ -342,10 +309,6 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
     status status200
     json ("{\"status\":\"ok\"}" :: Text)
 
-  get "/api/aa/close-assistance" $ do
-    setHeader "Cache-Control" "no-store"
-    json $ closeAssistanceStatus nativeGatewayState cfg
-
   get "/api/aa/status" $ do
     let releaseConfigured =
           isRight $
@@ -357,7 +320,10 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
               (cfgPerpsMarginClearinghouse cfg)
               (cfgPerpsHousePool cfg)
               (cfgPerpsIndexerStartBlock cfg)
-        sponsorshipEnabled = maybe False aaSponsorshipEnabled $ cfgAaConfig cfg
+        sponsorshipEnabled = maybe False (maybe False kscEnabled . kgcSponsorship) kernelAa
+        ethGasEnabled = maybe False kgcEthModeEnabled kernelAa
+        kernelDeployment = fmap (kpDeployment . kgcProfile) kernelAa
+        entryPoint = fmap (kpEntryPoint . kgcProfile) kernelAa
     status status200
     json $
       Aeson.object
@@ -380,6 +346,9 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
         -- graph and runtime-code verification before the server can listen.
         , "bindingsVerified" .= releaseConfigured
         , "sponsorshipEnabled" .= sponsorshipEnabled
+        , "ethGasEnabled" .= ethGasEnabled
+        , "kernelDeployment" .= kernelDeployment
+        , "entryPoint" .= entryPoint
         ]
 
   post "/api/testnet/margin-funding" $ do
@@ -442,12 +411,6 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
                             E.internalError "DATABASE_URL is not configured; testnet faucet is unavailable"
                 Just addr -> handleError $ E.invalidAddress addr
                 Nothing -> handleError $ E.invalidAddress "address is required"
-
-  post "/api/aa/pimlico" $
-    handlePimlicoProxy pimlicoProxyState cfg perpsClient manager mPool
-
-  post "/api/aa/rpc" $
-    handleNativeAaRpc nativeGatewayState cfg mPool perpsClient manager
 
   post "/api/aa/kernel/rpc" $ do
     setHeader "Cache-Control" "no-store"

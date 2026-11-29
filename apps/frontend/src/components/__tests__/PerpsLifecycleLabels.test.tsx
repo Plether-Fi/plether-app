@@ -31,7 +31,6 @@ const deploymentMocks = vi.hoisted(() => ({ sepolia: true }))
 vi.mock('../../utils/deployment', () => ({ isSepoliaDeployment: () => deploymentMocks.sepolia }))
 
 vi.mock('../../perps-aa', async () => {
-  const { useSponsoredOperationStore } = await import('../../perps-aa/operationStore')
   const {
     BundlerRequestError,
     findBundlerRequestError,
@@ -40,7 +39,6 @@ vi.mock('../../perps-aa', async () => {
   return {
     BundlerRequestError,
     findBundlerRequestError,
-    useSponsoredOperationStore,
     usePerpsIdentity: () => ({
       status: 'ready',
       ownerAddress: address,
@@ -50,8 +48,8 @@ vi.mock('../../perps-aa', async () => {
       sponsorshipEnabled: identityMocks.isAaManifestConfigured,
       manifest: identityMocks.isAaManifestConfigured
         ? {
-            smartAccountMode: identityMocks.paysEthFromWallet ? 'kernel' : 'simple',
-            kernel: { protectionCommitsEnabled: false },
+            smartAccountMode: 'kernel',
+            kernel: { protectionCommitsEnabled: !identityMocks.paysEthFromWallet },
             settlementTokenSupportsEip3009: identityMocks.settlementTokenSupportsEip3009,
             userOperationExplorerUrlTemplate:
               'https://arbitrum-sepolia.blockscout.com/op/{userOperationHash}',
@@ -75,24 +73,13 @@ vi.mock('../../hooks/usePerpsGasReview', async importOriginal => ({
 import { OpenOrderStatus, PerpsAccountPanel } from '../PerpsAccountPanel'
 import { replaceTextNodes } from '../../test/replaceTextNodes'
 import { PerpsTradeTicket } from '../PerpsTradeTicket'
-import {
-  BundlerRequestError,
-  useSponsoredOperationStore,
-} from '../../perps-aa'
+import { BundlerRequestError } from '../../perps-aa'
 import { PerpsOrderFundingShortfallError, PerpsOrderReviewError } from '../../contracts/preparePerpsOrderV3'
 import type { PerpsExecutionAssessment, PreparedPerpsOrderV3 } from '../../contracts/perpsOrderV3'
 import type { PerpsOrderHistoryRow, PerpsOrderReceiptEconomics } from '../../hooks/usePerpsHistory'
 import { PERPS_ARBITRUM_SEPOLIA } from '../../contracts/perpsAddresses'
 import { KeeperExecutionReorgedError } from '../../utils/keeperExecutionCanonicality'
-import { SponsorRequestError } from '../../perps-aa/errors'
-import { usePerpsUiStore } from '../../stores/perpsUiStore'
 import { useSettingsStore } from '../../stores/settingsStore'
-
-const confirmationMocks = vi.hoisted(() => ({ status: 'idle' }))
-vi.mock('../../perps-aa/useAccountDeploymentConfirmation', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../perps-aa/useAccountDeploymentConfirmation')>(),
-  useAccountDeploymentConfirmation: () => confirmationMocks.status,
-}))
 
 const V2_ACCOUNT = '0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B' as const
 
@@ -213,7 +200,6 @@ vi.mock('../../hooks', () => ({
 
 describe('perps lifecycle labels', () => {
   beforeEach(() => {
-    confirmationMocks.status = 'idle'
     walletMocks.modalOpen = false
     deploymentMocks.sepolia = true
     maxQuoteMocks.value = {
@@ -228,10 +214,6 @@ describe('perps lifecycle labels', () => {
     identityMocks.paysEthFromWallet = false
     identityMocks.accountAddress = V2_ACCOUNT
     wagmiMocks.readContractsData = undefined
-    useSponsoredOperationStore.setState({
-      operations: [],
-      activeLanes: {},
-    })
     vi.useRealTimers()
     Object.values(perpsTradingMocks).forEach((mock) => {
       mock.mockReset()
@@ -368,60 +350,6 @@ describe('perps lifecycle labels', () => {
       })
     }
   )
-
-  it.each([false, true])('waits without failing or retrying automatically (saved attempt: %s)', async (savedAttempt) => {
-    mockIsConnected = true
-    identityMocks.isAaManifestConfigured = true
-    wagmiMocks.readContractsData = [{ status: 'success', result: { valid: true } }]
-    perpsTradingMocks.commitOrder.mockImplementationOnce(async () => {
-      confirmationMocks.status = 'waiting'
-      if (savedAttempt) {
-        const store = useSponsoredOperationStore.getState()
-        store.beginOperation({ id: 'account-confirmation', ownerAddress: V2_ACCOUNT,
-          accountAddress: V2_ACCOUNT, chainId: 421614, accountMode: 'simple',
-          manifestVersion: 'perps-aa-arbitrum-sepolia-v2', action: 'place-order' })
-        store.failOperation({ id: 'account-confirmation', status: 'preparation-pending',
-          reason: 'ACCOUNT_DEPLOYMENT_PENDING', retryable: true })
-      }
-      throw new Error('Account awaiting confirmation', { cause: new SponsorRequestError({
-        reason: 'ACCOUNT_DEPLOYMENT_PENDING', retryable: true, message: 'pending',
-      }) })
-    })
-    const props = {
-      enableLiveTrading: true, initialReviewOpen: true, initialOrderQuantity: '100',
-      oraclePriceRaw: 100_000_000n, oraclePublishTime: Math.floor(Date.now() / 1_000),
-      availableToTradeRaw: 1_000_000_000n,
-    }
-    const view = render(<PerpsTradeTicket {...props} />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled())
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
-    await screen.findByText('Waiting for Trading Account confirmation')
-    expect(screen.queryByText('Commit transaction failed')).not.toBeInTheDocument()
-    if (!savedAttempt) expect(screen.getByRole('button', { name: 'Review again' })).toBeDisabled()
-
-    confirmationMocks.status = 'check-unavailable'
-    view.rerender(<PerpsTradeTicket {...props} />)
-    expect(await screen.findByText(/We cannot check network confirmation right now/, {}, { timeout: 3_000 })).toBeInTheDocument()
-    if (!savedAttempt) expect(screen.getByRole('button', { name: 'Review again' })).toBeDisabled()
-
-    confirmationMocks.status = 'ready'
-    view.rerender(<PerpsTradeTicket {...props} />)
-    expect(screen.getByText('Trading Account confirmed')).toBeInTheDocument()
-    if (savedAttempt) {
-      expect(screen.queryByRole('button', { name: 'Review again' })).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'View account activity' }))
-      expect(usePerpsUiStore.getState().activityRequest?.operationId).toBe('account-confirmation')
-      expect(perpsTradingMocks.commitOrder).toHaveBeenCalledOnce()
-      expect(useSponsoredOperationStore.getState().getActiveOperation(V2_ACCOUNT)?.id).toBe('account-confirmation')
-      return
-    }
-    expect(screen.getByRole('button', { name: 'Review again' })).toBeEnabled()
-    expect(perpsTradingMocks.commitOrder).toHaveBeenCalledOnce()
-    fireEvent.click(screen.getByRole('button', { name: 'Review again' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled())
-    expect(perpsTradingMocks.commitOrder).toHaveBeenCalledOnce()
-    expect(perpsTradingMocks.prepareOrder).toHaveBeenCalledTimes(2)
-  })
 
   it('allows confirmation after the provisional review deadline passes', async () => {
     mockIsConnected = true
@@ -2934,29 +2862,6 @@ describe('perps lifecycle labels', () => {
       '0x13a03bd38e5603cf4be51d9adf9c5fc25b4ba529c60da857615b36b8393cc92b'
     const commitTxHash =
       '0xd7f7a49e3fc3e9286b84b8fbcb02763f00b7ab7867338ceec6f5f4bce44e1507'
-    const now = Date.now()
-
-    useSponsoredOperationStore.setState({
-      operations: [{
-        id: 'settlement-layout',
-        ownerAddress: '0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B',
-        accountAddress: '0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B',
-        chainId: 421614,
-        accountMode: 'simple',
-        manifestVersion: 'perps-aa-arbitrum-sepolia-v2',
-        action: 'place-order',
-        lane: 'default',
-        status: 'confirmed',
-        sponsorshipAccepted: true,
-        userOperationHash,
-        transactionHash: commitTxHash,
-        retryCount: 0,
-        createdAt: now,
-        updatedAt: now,
-        statusTimestamps: { confirmed: now },
-      }],
-      activeLanes: {},
-    })
 
     render(
       <PerpsTradeTicket
@@ -2965,6 +2870,7 @@ describe('perps lifecycle labels', () => {
         initialReviewOpen
         initialOrderId={52n}
         initialCommitTxHash={commitTxHash}
+        initialUserOperationHash={userOperationHash}
       />
     )
 

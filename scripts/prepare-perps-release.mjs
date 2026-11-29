@@ -79,8 +79,8 @@ export function validateCoreRelease(manifest) {
   return contracts
 }
 
-// The profile deliberately supplies AA infrastructure independently of Core.
-// Never copy paymaster/factory addresses or rollout flags from the old release.
+// Core release preparation stays independent of Kernel v4 AA infrastructure.
+// Never copy paymaster/factory addresses or rollout flags from an old release.
 export function prepareRelease(manifest, profile, sourceManifestSha256) {
   const contracts = validateCoreRelease(manifest)
   requireValue(manifest.orderInterfaceVersion === 3, 'Core manifest must declare orderInterfaceVersion 3')
@@ -91,37 +91,10 @@ export function prepareRelease(manifest, profile, sourceManifestSha256) {
   requireValue(Number.isSafeInteger(profile.integration.volumeHistoryStartTimestamp) && profile.integration.volumeHistoryStartTimestamp > 0 && profile.integration.volumeHistoryStartTimestamp % 60 === 0,
     'Set the first whole minute after deployment as volumeHistoryStartTimestamp')
   requireValue(/^[a-f0-9]{64}$/i.test(profile.bundleSha256 ?? ''), 'Set the reviewed release bundle SHA-256')
-  const aaProfile = profile.aa
-  requireValue(aaProfile && typeof aaProfile === 'object', 'Missing AA integration profile')
-  for (const key of ['entryPoint', 'smartAccountFactory']) requireAddress(aaProfile[key], `aa.${key}`)
-  // Core does not deploy AA infrastructure. An explicitly disabled profile may
-  // leave the paymaster unset; never borrow one from a previous market.
-  if (aaProfile.paymasterAddress !== null || aaProfile.sponsorshipEnabled !== false) requireAddress(aaProfile.paymasterAddress, 'aa.paymasterAddress')
-  requireValue(aaProfile.entryPoint.toLowerCase() === '0x4337084d9e255ff0702461cf8895ce9e3b5ff108' &&
-    aaProfile.smartAccountFactory.toLowerCase() === '0x13e9ed32155810fdbd067d4522c492d6f68e5944', 'Unsupported EntryPoint or Trading Account factory')
-  requireValue(aaProfile.entryPointVersion === '0.8' && aaProfile.smartAccountMode === 'simple' && aaProfile.smartAccountVersion === 'permissionless-simple-v0.8' && aaProfile.smartAccountIndex === '0', 'Unsupported Trading Account profile')
-  requireValue(aaProfile.paymasterVersion === 'plether-verifying-v1' && aaProfile.preparationRpcVersion === 1, 'Unsupported paymaster profile')
-  requireValue(aaProfile.bundlerRpcUrl === '/api/perps/v1/aa/rpc' && aaProfile.paymasterRpcUrl === aaProfile.bundlerRpcUrl, 'AA RPC must use the backend gateway')
   const appRelease = structuredClone(manifest)
   appRelease.integration = { ...profile.integration }
   appRelease.release.manifestSha256 = sourceManifestSha256
   appRelease.release.bundleSha256 = profile.bundleSha256
-  const aaManifest = {
-    version: profile.integration.aaManifestVersion,
-    orderInterfaceVersion: profile.integration.orderInterfaceVersion,
-    chainId: manifest.network.chainId,
-    ...Object.fromEntries(['entryPoint', 'entryPointVersion', 'bundlerRpcUrl', 'paymasterRpcUrl', 'paymasterAddress', 'paymasterVersion',
-      'preparationRpcVersion', 'smartAccountMode', 'smartAccountVersion', 'smartAccountIndex', 'smartAccountFactory']
-      .map(key => [key, aaProfile[key]])),
-    ...Object.fromEntries(Object.entries(aaBindings).map(([key, name]) => [key, contracts[name].address])),
-    settlementTokenSupportsEip3009: false,
-    settlementTokenEip712Name: null,
-    settlementTokenEip712Version: null,
-    userOperationExplorerUrlTemplate: 'https://arbitrum-sepolia.blockscout.com/op/{userOperationHash}',
-    transactionExplorerUrlTemplate: 'https://arbitrum-sepolia.blockscout.com/tx/{transactionHash}',
-    testnetFaucet: null,
-    sponsorshipEnabled: false,
-  }
   const terraform = {
     perps_chain_id: String(manifest.network.chainId),
     ...Object.fromEntries(Object.entries(terraformBindings).map(([key, name]) => [key, contracts[name].address])),
@@ -131,7 +104,6 @@ export function prepareRelease(manifest, profile, sourceManifestSha256) {
   const backendEnv = Object.fromEntries(Object.entries(terraform).map(([key, value]) => [key.toUpperCase(), value]))
   return {
     'arbitrum-sepolia-v2.1.0.json': appRelease,
-    'perps-aa-manifest.json': aaManifest,
     'perps-core.tfvars.json': terraform,
     'perps-backend.env.json': backendEnv,
     'activation-review.json': {
@@ -141,8 +113,7 @@ export function prepareRelease(manifest, profile, sourceManifestSha256) {
       requiredFollowups: [
         'Review and publish the complete new Core deployment and ABI bundle; regenerate protection-worker ABI from that bundle.',
         'Review backend/frontend deployment workflow pins and Terraform deployment_target.tf together with the candidate; activate only after the new release pins and evidence have been reviewed.',
-        'Review the integrated cfdClosePreview contract and close-assistance bindings against the new release; do not reuse old deployment bindings.',
-        'Configure native AA safety inputs, sponsor/paymaster policy, RPC and worker signers for the new deployment. Sponsorship stays disabled in this candidate.',
+        'Configure Kernel v4 AA profile, EntryPoint v0.9 Alto, paymaster policy, RPC and worker signers for the new deployment.',
         'Use a fresh indexer deployment boundary and verify history/competition release isolation before activation.',
         'Keep MockUSDG rewards not applicable. Mint to the Trading Account and use approve plus deposit; do not enable EIP-3009 or bridge funding.',
       ],

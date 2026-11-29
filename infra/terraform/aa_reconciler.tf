@@ -5,7 +5,6 @@ locals {
     { name = "HOME", value = "/tmp" },
     { name = "TMPDIR", value = "/tmp" },
     { name = "PERPS_CHAIN_ID", value = var.perps_chain_id },
-    { name = "AA_RPC_MODE", value = var.aa_rpc_mode },
     { name = "AA_KERNEL_PROFILE_JSON", value = var.aa_kernel_profile_json },
     { name = "AA_KERNEL_SPONSORSHIP_JSON", value = var.aa_kernel_sponsorship_json },
     { name = "AA_KERNEL_MAX_SAFE_LAG_SECONDS", value = var.aa_reconciler_max_safe_lag_seconds },
@@ -233,27 +232,12 @@ resource "aws_ecs_task_definition" "aa_reconciler" {
           valueFrom = local.application_rpc_url_parameter_arn
         },
         {
-          name      = var.alto_entrypoint_version == "0.9" ? "AA_SECURITY_RPC_URL" : "AA_RECONCILER_SECONDARY_RPC_URL"
+          name      = "AA_SECURITY_RPC_URL"
           valueFrom = local.aa_reconciler_secondary_rpc_url_parameter_arn
         },
       ], local.perps_rpc_auth_token_secret)
 
-      environment = var.alto_entrypoint_version == "0.9" ? local.kernel_aa_reconciler_environment : [
-        { name = "AA_RPC_MODE", value = var.aa_rpc_mode },
-        { name = "AA_NATIVE_CANARY_OWNERS", value = var.aa_native_canary_owners },
-        { name = "AA_NATIVE_GLOBAL_ROLLOUT_ENABLED", value = tostring(var.aa_native_global_rollout_enabled) },
-        { name = "HOME", value = "/tmp" },
-        { name = "TMPDIR", value = "/tmp" },
-        { name = "PERPS_CHAIN_ID", value = var.perps_chain_id },
-        { name = "AA_PAYMASTER_ADDRESS", value = var.aa_paymaster_address },
-        { name = "AA_PAYMASTER_CODE_HASH", value = var.aa_paymaster_code_hash },
-        { name = "AA_RECONCILER_START_BLOCK", value = var.aa_reconciler_start_block },
-        { name = "AA_RECONCILER_START_BLOCK_HASH", value = var.aa_reconciler_start_block_hash },
-        { name = "AA_RECONCILER_POLL_SECONDS", value = var.aa_reconciler_poll_seconds },
-        { name = "AA_RECONCILER_BATCH_BLOCKS", value = var.aa_reconciler_batch_blocks },
-        { name = "AA_RECONCILER_MAX_SAFE_LAG_SECONDS", value = var.aa_reconciler_max_safe_lag_seconds },
-        { name = "AA_PAYMASTER_MIN_DEPOSIT_WEI", value = var.aa_paymaster_min_deposit_wei },
-      ]
+      environment = local.kernel_aa_reconciler_environment
     },
     {
       name                   = "aa-reconciler-tmp-init"

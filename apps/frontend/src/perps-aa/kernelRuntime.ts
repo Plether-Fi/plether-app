@@ -3,7 +3,7 @@ import { bytesToHex, isAddressEqual, keccak256, type Address, type Hex, type Pub
 import { arbitrumSepolia } from 'viem/chains'
 import { trackPerpsKernelOutcome } from '../analytics/perps'
 import { deadlineNow, refreshDeadlineClock } from './deadlineClock'
-import { BundlerRequestError, KernelObservedPendingError, SponsorRequestError } from './errors'
+import { BundlerRequestError, isExplicitSignatureRejection, SponsorRequestError } from './errors'
 import type { ExecuteSponsoredPerpsActionInput, ExecuteSponsoredPerpsActionResult } from './execution'
 import { readGasPaymentPreference, type GasPaymentMode } from './gasPaymentPreference'
 import { createKernelTradingAccount, encodeKernelCalls, verifyKernelTradingAccountAtBlock, type VerifiedKernelTradingAccount } from './kernelAccount'
@@ -19,7 +19,6 @@ import { currentReadiness, readinessBlocker, readinessMessage, refreshReadiness 
 import { readReviewedActionState } from './reviewedActionState'
 import type { KernelPerpsAaSmartAccountRuntime } from './runtimeContext'
 import { hasKernelOrderSubmissionTime } from './kernelOrderDeadline'
-import { isExplicitSignatureRejection } from './preparedOperation'
 import { readKernelBundledInclusion, type KernelBundledInclusionReader } from './kernelBundledInclusion'
 import { hasPendingKernelOwnerDeposit } from './kernelMarginFunding'
 import { isTransactionFeeCapRejected } from '../utils/transactionFailure'
@@ -66,22 +65,21 @@ function requireFresh(prepared: KernelActionPreparation, now = deadlineNow()) {
   if (prepared.expiresAt * 1_000 <= now) throw new Error('The gas quote expired. Review a fresh quote to continue.')
 }
 
-async function waitForAttemptOutcome(attempt: KernelOperationAttempt, isObservationReorged: KernelObservationReorgCheck, readWalletOutcome: KernelWalletOutcomeReader, readBundledInclusion?: KernelBundledInclusionReader) {
+async function waitForAttemptOutcome(attempt: KernelOperationAttempt, isObservationReorged: KernelObservationReorgCheck, readWalletOutcome: KernelWalletOutcomeReader, readBundledInclusion: KernelBundledInclusionReader) {
   const timeout = performance.now() + 75_000
   while (performance.now() < timeout) {
     let resolved: KernelOperationAttempt | undefined
     try {
       const saved = await getKernelAttempt(attempt.scope, attempt.prepared.userOperationHash, attempt.prepared.preparationId)
-      if (saved) resolved = saved.observedReceipt && readBundledInclusion && !await isObservationReorged(saved.observedReceipt)
+      if (saved) resolved = saved.observedReceipt && !await isObservationReorged(saved.observedReceipt)
         ? saved : await refreshKernelAttempt(saved, isObservationReorged, readWalletOutcome, readBundledInclusion)
     } catch {
       // Loss of status connectivity leaves the signed operation unresolved.
     }
     if (resolved) {
       if (!['sending', 'submitted'].includes(resolved.phase)) return resolved
-      if (resolved.observedReceipt) {
-        if (!readBundledInclusion) return resolved
-        if (!await isObservationReorged(resolved.observedReceipt).catch(() => true)) return resolved
+      if (resolved.observedReceipt && !await isObservationReorged(resolved.observedReceipt).catch(() => true)) {
+        return resolved
       }
     }
     await new Promise<void>(resolve => globalThis.setTimeout(resolve, 2_000))
@@ -177,8 +175,7 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
     return account.signUserOperation(prepared.operation)
   }
   const readWalletOutcome = (attempt: KernelOperationAttempt) => readKernelWalletOutcome(publicClient, attempt)
-  const readBundledInclusion = import.meta.env.VITE_PERPS_KERNEL_HOMEPAGE_OPT_IN === 'true'
-    ? (attempt: KernelOperationAttempt) => readKernelBundledInclusion(publicClient, attempt) : undefined
+  const readBundledInclusion = (attempt: KernelOperationAttempt) => readKernelBundledInclusion(publicClient, attempt)
 
   const kernel: KernelRuntime = {
     scope,
@@ -355,7 +352,6 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
             message: 'The operation was included. Plether could not verify the Trading Account deployment. Check Activity before another action.' })
         }
       }
-      if (settled.observedReceipt && !readBundledInclusion) throw new KernelObservedPendingError()
       const receipt = settled.phase === 'included' ? settled.receipt : settled.observedReceipt
       if (!receipt?.success || receipt.receipt.status !== 'success') {
         const reverted = settled.phase === 'included' || settled.phase === 'wallet_failed' || settled.observedReceipt !== undefined

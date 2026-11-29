@@ -17,9 +17,9 @@ const BASE_STATUS: SponsoredStatusResponse = {
   },
   observedAt: '2026-11-26T21:15:00Z',
   configured: true,
-  stack: 'native',
-  entryPointVersion: '0.8',
-  entryPointAddress: '0x4337084d9e255ff0702461cf8895ce9e3b5ff108',
+  stack: 'kernel',
+  entryPointVersion: '0.9',
+  entryPointAddress: '0x433709009b8330fda32311df1c2afa402ed8d009',
   paymasterAddress: '0x7a4f9d31c8b2e5a9014c22f68e910b3a4f8c1d02',
   gate: {
     status: 'issuing',
@@ -130,7 +130,7 @@ const BASE_OPS: SponsoredOperationsResponse = {
   },
   observedAt: '2026-11-26T21:15:00Z',
   configured: true,
-  stack: 'native',
+  stack: 'kernel',
   operations: [
     {
       userOpHash: '0x9a8f12c4e6b701d9f4a2e8c13b7d504a6c2e9f1b8d3401c7e5a9f2b4d6018e3a',
@@ -326,7 +326,10 @@ export const KernelAaCanaryHighUtilization: Story = {
         oldestUnfinalizedAgeSeconds: 420,
       },
       closeAssistance: {
-        ...BASE_STATUS.closeAssistance,
+        available: true,
+        verifiedCount24h: 4,
+        verifiedCount7d: 19,
+        totalAssisted7dAssets: '3800000',
         pendingUnverifiedCount: 2,
         verificationRateBps: 9048,
       },

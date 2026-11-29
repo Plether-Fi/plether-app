@@ -6,7 +6,7 @@ import type { ApiErrorBody } from './types'
 const API_ROOT = '/api/insights/v1'
 const WEI_PER_ETH = 1_000_000_000_000_000_000n
 
-export type SponsoredStack = 'native' | 'kernel' | 'none'
+export type SponsoredStack = 'kernel' | 'none'
 export type SponsoredGateStatus = 'issuing' | 'paused' | 'disabled' | 'degraded'
 export type SponsoredRolloutMode = 'global' | 'canary' | 'disabled'
 export type SponsoredOpStatusFilter = 'all' | 'succeeded' | 'reverted'
@@ -121,7 +121,7 @@ export interface SponsoredStatusResponse {
   reconciler: SponsoredReconcilerState
   bundler: SponsoredBundlerState
   execution: SponsoredExecutionSummary
-  closeAssistance: SponsoredCloseAssistance
+  closeAssistance?: SponsoredCloseAssistance | null
 }
 
 export interface SponsoredOperationRecord {
@@ -307,14 +307,11 @@ export function deriveSponsoredBanner(data: SponsoredStatusResponse): {
     return {
       tone: 'unknown',
       label: 'Sponsorship not configured',
-      note: 'No native or Kernel paymaster sponsorship backend is active on this deployment',
+      note: 'No Kernel v4 paymaster sponsorship backend is active on this deployment',
     }
   }
 
-  const stackLabel =
-    data.stack === 'kernel'
-      ? `Kernel AA · EntryPoint v${data.entryPointVersion ?? '0.9'}`
-      : `Native AA · EntryPoint v${data.entryPointVersion ?? '0.8'}`
+  const stackLabel = `Kernel AA · EntryPoint v${data.entryPointVersion ?? '0.9'}`
 
   if (data.gate.status === 'disabled') {
     return {

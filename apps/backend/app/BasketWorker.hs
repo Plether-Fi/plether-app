@@ -82,8 +82,6 @@ import Plether.Pyth.History
   , runBasketBackfill
   , startBasketHistoryIngestor
   )
-import Plether.Keeper.CommitmentHints (loadProvisionalRevealCandidates)
-import Plether.Keeper.Wakeup (WakeupMode (..), readWakeupMode, newWakeup, withWakeupListener, notifyCommitmentWakeup)
 import Plether.Pyth.Prefetch (runPriorityPrefetchWithPriorities, PrefetchPriority (..), retryAfterSeconds, ProviderGate, newProviderGate, withProviderGate)
 import Plether.Pyth.RevealPayload
   ( PythPayloadAdmission (..)
@@ -512,53 +510,25 @@ verifyLatestRecoveryPayload ethClient cfg update
 
 -- Independent of latest prices and chart ingestion. Shared ticks are fetched once.
 revealLoop :: ProviderGate -> Manager -> EthClient -> DbPool -> Config -> IO ()
-revealLoop providerGate manager ethClient pool cfg = do
-  mode <- readWakeupMode cfg
-  case (mode, cfgDatabaseUrl cfg) of
-    (WakeupsActive, Just databaseUrl) -> do
-      wakeup <- newWakeup
-      withWakeupListener databaseUrl (cfgPerpsOrderRouter cfg) wakeup $
-        runPriorityPrefetchWithPriorities (Just wakeup) (loadCandidates True)
-    _ -> runPriorityPrefetchWithPriorities Nothing (loadCandidates False)
+revealLoop providerGate manager ethClient pool cfg =
+  runPriorityPrefetchWithPriorities Nothing loadCandidates
  where
-  loadCandidates active = do
+  loadCandidates = do
     pending <- withDb pool $ \conn -> getPendingPerpsKeeperOrders conn (cfgPerpsOrderRouter cfg) 20
-    provisional <- if active then loadHints else pure []
-    -- Canonical queue work keeps priority. Provisional receipt evidence only
-    -- warms signed prices; it never creates keeper rows or authorizes execution.
-    let candidates = nubBy ((==) `on` (\(commitTime, _, _) -> commitTime)) $
+    let candidates = nubBy ((==) `on` (\(commitTime, _, _) -> commitTime))
           [(pkorCommitTime order, pkorOrderId order, CanonicalPrefetch) | order <- pending]
-            <> [(commitTime, orderId, ProvisionalPrefetch) | (commitTime, orderId) <- take 20 provisional]
     if null candidates then pure [] else do
       delayResult <- minOrderSettlementDelay ethClient $ cfgPerpsPletherOracle cfg
       settlement <- orderSettlementWindow ethClient $ cfgPerpsPletherOracle cfg
       case (delayResult, settlement) of
         (Right minDelay, Right window) | minDelay > 0 && minDelay <= window -> pure
-          [ ((commitTime + minDelay, window), priority, fetchReveal active commitTime orderId minDelay window)
+          [ ((commitTime + minDelay, window), priority, fetchReveal commitTime orderId minDelay window)
           | (commitTime, orderId, priority) <- candidates ]
         _ -> do
           logWarnEvery 30 "reveal_queue_load_failed" "Could not verify the historical-price settlement window" []
           pure []
 
-  loadHints = do
-    result <- try @SomeException $ timeout 250_000 $
-      withDb pool $ \conn -> loadProvisionalRevealCandidates conn (cfgPerpsOrderRouter cfg)
-    case result of
-      Right (Just candidates) -> pure candidates
-      Left err | Just (_ :: SomeAsyncException) <- fromException err -> throwIO err
-      _ -> do
-        logWarnEvery 30 "reveal_hint_load_failed" "Optional commitment hints unavailable; canonical price preparation continues" []
-        pure []
-
-  notifyPayloadReady = do
-    result <- try @SomeException $ timeout 250_000 $
-      withDb pool $ \conn -> notifyCommitmentWakeup conn (cfgPerpsOrderRouter cfg)
-    case result of
-      Left err | Just (_ :: SomeAsyncException) <- fromException err -> throwIO err
-      Right (Just ()) -> pure ()
-      _ -> logWarnEvery 30 "reveal_payload_wakeup_failed" "Price payload is cached; keeper polling will discover it" []
-
-  fetchReveal active commitTime orderId minDelay window = do
+  fetchReveal commitTime orderId minDelay window = do
     let firstTick = commitTime + minDelay
         lastTick = commitTime + window
     cached <- withDb pool $ \conn -> getPythUpdatePayloadForWindow conn firstTick lastTick
@@ -589,7 +559,6 @@ revealLoop providerGate manager ethClient pool cfg = do
                      field "commit_to_price_available_ms" (max 0 (availableAt - commitTime * 1000) :: Integer)]
                   logInfo "reveal_payload_backfilled" "First reveal payload was backfilled for an order"
                     [field "order_id" orderId, field "publish_time" firstTick]
-                  when active notifyPayloadReady
                   pure $ Right ()
 
 cacheBasketUpdate
