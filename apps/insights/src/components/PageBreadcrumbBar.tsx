@@ -98,7 +98,8 @@ export function WalletPerspectiveSwitcher({
   showDivisions?: boolean
 }) {
   const normalized = address.trim().toLowerCase()
-  const kernelAddress = (smartAccountAddress?.trim() || normalized).toLowerCase()
+  const trimmedSmart = smartAccountAddress?.trim()
+  const kernelAddress = (trimmedSmart && trimmedSmart.length > 0 ? trimmedSmart : normalized).toLowerCase()
   const items: { id: WalletPerspective; label: string; to: string }[] = [
     { id: 'wallet', label: 'Wallet Ledger', to: `/wallets/${normalized}` },
     { id: 'smart-account', label: 'Kernel v4', to: `/trading-accounts/${kernelAddress}` },
