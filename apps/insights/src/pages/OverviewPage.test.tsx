@@ -8,12 +8,15 @@ import { publishWeek } from '../divisions/engine'
 
 const statusQuery = vi.hoisted(() => vi.fn())
 const overviewQuery = vi.hoisted(() => vi.fn())
+const oracleQuery = vi.hoisted(() => vi.fn())
 const marketExposureQuery = vi.hoisted(() => vi.fn())
-const efficiencyQuery = vi.hoisted(() => vi.fn())
 const fadRiskQuery = vi.hoisted(() => vi.fn())
+const efficiencyQuery = vi.hoisted(() => vi.fn())
+const solvencyQuery = vi.hoisted(() => vi.fn())
+const treasuryQuery = vi.hoisted(() => vi.fn())
+const tradesQuery = vi.hoisted(() => vi.fn())
 const liveQuery = vi.hoisted(() => vi.fn())
 const publicationQuery = vi.hoisted(() => vi.fn())
-const statsQuery = vi.hoisted(() => vi.fn())
 
 vi.mock('../api', async () => {
   const actual = await vi.importActual<typeof import('../api')>('../api')
@@ -21,16 +24,21 @@ vi.mock('../api', async () => {
     ...actual,
     useInsightsStatus: statusQuery,
     useOverview: overviewQuery,
+    useOracleHealth: oracleQuery,
     useMarketExposure: marketExposureQuery,
-    useLiquidityEfficiency: efficiencyQuery,
     useMarketFadRisk: fadRiskQuery,
+    useLiquidityEfficiency: efficiencyQuery,
+    useLiquiditySolvency: solvencyQuery,
+    useTreasuryOverview: treasuryQuery,
+    useExecutionTrades: tradesQuery,
   }
 })
 vi.mock('../divisions/query', () => ({
   useLiveDivisionsSummary: liveQuery,
   useDivisions: publicationQuery,
-  useDivisionsStats: statsQuery,
 }))
+
+const idleEmpty = { data: undefined, isLoading: false, isError: false, error: null }
 
 beforeEach(() => {
   statusQuery.mockReturnValue({
@@ -43,30 +51,19 @@ beforeEach(() => {
     isLoading: false,
     isError: false,
   })
-  overviewQuery.mockReturnValue({
-    data: undefined,
+  overviewQuery.mockReturnValue(idleEmpty)
+  oracleQuery.mockReturnValue(idleEmpty)
+  marketExposureQuery.mockReturnValue(idleEmpty)
+  fadRiskQuery.mockReturnValue(idleEmpty)
+  efficiencyQuery.mockReturnValue(idleEmpty)
+  solvencyQuery.mockReturnValue(idleEmpty)
+  treasuryQuery.mockReturnValue(idleEmpty)
+  tradesQuery.mockReturnValue(idleEmpty)
+  publicationQuery.mockReturnValue({
+    data: publishWeek(input(0, [account(1)]), null),
     isLoading: false,
     isError: false,
   })
-  marketExposureQuery.mockReturnValue({
-    data: undefined,
-    isLoading: false,
-    isError: false,
-  })
-  efficiencyQuery.mockReturnValue({
-    data: undefined,
-    isLoading: false,
-    isError: false,
-    error: null,
-  })
-  fadRiskQuery.mockReturnValue({
-    data: undefined,
-    isLoading: false,
-    isError: false,
-    error: null,
-  })
-  statsQuery.mockReturnValue({ data: { registeredWallets: 88 }, isLoading: false, isError: false })
-  publicationQuery.mockReturnValue({ data: publishWeek(input(0, [account(1)]), null), isLoading: false, isError: false })
   liveQuery.mockReturnValue({
     data: {
       status: 'ready',
@@ -93,24 +90,24 @@ function show() {
   )
 }
 
-describe('OverviewPage (Protocol Pulse)', () => {
-  it('renders live telemetry, perspective hubs, and links Divisions leaders to Trading Account pages', () => {
+describe('OverviewPage (Executive Protocol Command Center)', () => {
+  it('renders live command bar, deep links, and Divisions leaders without row copy buttons', () => {
     show()
-    expect(screen.getByRole('heading', { name: 'Plether Insights' })).toBeInTheDocument()
-    expect(screen.getByText('325,000,042')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Plether Insights/i })).toBeInTheDocument()
+    expect(screen.getByText('#325,000,042')).toBeInTheDocument()
     expect(screen.getByText('v2.0.0')).toBeInTheDocument()
-    expect(screen.getByText('88')).toBeInTheDocument()
 
     const table = screen.getByRole('table', { name: /Top live weekly Divisions traders/ })
     expect(within(table).getByText('@alice')).toBeInTheDocument()
     expect(within(table).getByText('+14.50%')).toBeInTheDocument()
-    expect(within(table).getByRole('link', { name: '0x0000…0001' })).toHaveAttribute(
+    expect(within(table).getByRole('link', { name: '@alice' })).toHaveAttribute(
       'href',
       `/wallets/${account(1).address}`,
     )
+    expect(within(table).queryByRole('button', { name: /Copy/i })).not.toBeInTheDocument()
   })
 
-  it('hydrates cross-pillar metrics when /api/insights/v1/overview is available', () => {
+  it('hydrates all 4 command-center bands when protocol, oracle, solvency, treasury, and trade endpoints respond', () => {
     overviewQuery.mockReturnValue({
       data: {
         network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
@@ -155,41 +152,37 @@ describe('OverviewPage (Protocol Pulse)', () => {
       isError: false,
     })
 
-    show()
-    expect(screen.getByText('332,945,120')).toBeInTheDocument()
-    expect(screen.getByText('99.76%')).toBeInTheDocument()
-    expect(screen.getByText(/Epoch #148/)).toBeInTheDocument()
-    expect(screen.getByText('24')).toBeInTheDocument()
-    expect(screen.getByText(/9\/9 workers healthy · DB 4 ms/)).toBeInTheDocument()
-    expect(screen.getByText(/842 UserOps \(24h\) · 99.52% success/)).toBeInTheDocument()
-    expect(screen.getByText('30 contracts')).toBeInTheDocument()
-  })
-
-  it('adapts network labels and app URLs automatically for Arbitrum One', () => {
-    statusQuery.mockReturnValue({
+    oracleQuery.mockReturnValue({
       data: {
-        healthy: true,
-        latestIndexedBlock: 400000000,
-        latestIndexedAt: '2026-11-26T10:00:00Z',
-        chainId: ARBITRUM_ONE_CHAIN_ID,
+        network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+        observedAt: '2026-11-26T22:00:00Z',
+        overallStatus: 'healthy',
+        regime: 'Live',
+        live: {
+          latestUpdateId: '1843991',
+          basketPrice: '94740000',
+          onChainMarkPrice: '94740000',
+          spreadSeconds: 1,
+        },
+        summary24h: {
+          admittedUpdates: 4210,
+          admissionRateBps: 9992,
+        },
+        components: [
+          { symbol: 'EUR/USD', feedId: 'eur', confidenceExceeded: false },
+          { symbol: 'JPY/USD', feedId: 'jpy', confidenceExceeded: false },
+          { symbol: 'GBP/USD', feedId: 'gbp', confidenceExceeded: false },
+        ],
       },
       isLoading: false,
       isError: false,
     })
-    show()
-    expect(screen.getByText(/Arbitrum One/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Vaults on App ↗' })).toHaveAttribute(
-      'href',
-      'https://app.plether.com/vaults',
-    )
-  })
 
-  it('renders global market exposure skew and top active positions with lifecycle links', () => {
     marketExposureQuery.mockReturnValue({
       data: {
         network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
         observedAt: '2026-11-26T22:00:00Z',
-        currentMarkPrice: '95500000',
+        currentMarkPrice: '94740000',
         markObservedAt: '2026-11-26T21:59:55Z',
         summary: {
           longOpenInterestAssets: '75000000000',
@@ -203,24 +196,113 @@ describe('OverviewPage (Protocol Pulse)', () => {
           shortCount: 1,
           avgLeverageX100: 750,
         },
-        positions: [
+        positions: [],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    fadRiskQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+        observedAt: '2026-11-26T22:00:00Z',
+        observedBlock: '332945120',
+        markPrice: '94740000',
+        calendar: {
+          regime: 'live',
+          fadWindow: false,
+          oracleFrozen: false,
+          secondsUntilNextFad: 51720,
+        },
+        summary: {
+          totalOpenPositions: 3,
+          liquidatableNowCount: 0,
+          wouldLiquidateCount: 0,
+          criticalCount: 0,
+          atRiskCount: 0,
+          safeCount: 3,
+          endangeredCount: 0,
+          totalEndangeredNotionalAssets: '0',
+        },
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    efficiencyQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+        observedAt: '2026-11-26T22:00:00Z',
+        summary: {
+          poolTvlAssets: '266610000000000',
+          seniorTvlAssets: '40000000000000',
+          juniorTvlAssets: '226610000000000',
+          volume24hAssets: '176320000000000',
+          volume7dAssets: '1968240000000000',
+          fees24hAssets: '88160000000',
+          turnover24hX100: 66,
+          annualizedFeeYield7dBps: 5344,
+        },
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    solvencyQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+        observedAt: '2026-11-26T22:00:00Z',
+        observedBlock: '332945120',
+        solvency: {
+          poolTotalAssets: '266610000000000',
+          solvencyCoverageBps: 24500,
+          freeLiquidityShareBps: 8420,
+        },
+        waterfall: {
+          seniorPrincipalAssets: '40000000000000',
+          juniorPrincipalAssets: '226610000000000',
+        },
+        custodyAudit: {
+          custodyBalanced: true,
+        },
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    treasuryQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+        observedAt: '2026-11-26T22:00:00Z',
+        holdings: { totalUsdgAssets: '1250000000000' },
+        profitOverview: {
+          window24h: {
+            volumeAssets: '176320000000000',
+            executionFeeAssessedAssets: '88160000000',
+            effectiveFeeBps: 5,
+          },
+          window7d: { volumeAssets: '1968240000000000' },
+        },
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    const txHash = `0x${'c'.repeat(64)}`
+    tradesQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+        trades: [
           {
+            id: `${txHash}:14`,
+            activityType: 'Close',
             account: account(1).address,
-            discordUsername: 'alice',
-            positionId: 'pos-0xabc:0',
-            market: 'plDXY-PERP',
             side: 'long',
-            size: '50000000000000000000000',
-            notionalAssets: '50000000000',
-            marginAssets: '6000000000',
-            entryPrice: '96200000',
-            markPrice: '95500000',
-            liquidationPrice: '105000000',
-            distanceToLiquidationBps: 900,
-            effectiveLeverageX100: 833,
-            unrealizedPnlAssets: '950000000',
-            openedAt: '2026-11-26T18:00:00Z',
-            durationSeconds: 14400,
+            amountAssets: '50000000000',
+            pnlAssets: '1250000000',
+            txHash,
+            blockNumber: '332945110',
+            occurredAt: '2026-11-26T21:58:00Z',
           },
         ],
       },
@@ -229,30 +311,123 @@ describe('OverviewPage (Protocol Pulse)', () => {
     })
 
     show()
-    expect(screen.getByText('Live market exposure & top active positions')).toBeInTheDocument()
+    // Band 1: Live mark, block, FAD countdown, workers
+    expect(screen.getByText('1.0526')).toBeInTheDocument()
+    expect(screen.getByText('#332,945,120')).toBeInTheDocument()
+    expect(screen.getByText('in 14h 22m')).toBeInTheDocument()
+    expect(screen.getByText('9/9 workers')).toBeInTheDocument()
+    expect(screen.getByText(/RPC 11 ms · DB 4 ms/)).toBeInTheDocument()
+
+    // Band 2: Markets & Solvency
+    expect(screen.getByText('176.32M USDG')).toBeInTheDocument()
+    expect(screen.getByText('100.00K USDG')).toBeInTheDocument()
     expect(screen.getByText(/Long 75\.0%/)).toBeInTheDocument()
     expect(screen.getByText(/Short 25\.0%/)).toBeInTheDocument()
-    const posTable = screen.getByRole('table', {
-      name: /Largest active plDXY-PERP open positions by notional exposure/i,
+    expect(screen.getByText('99.76%')).toBeInTheDocument()
+    expect(screen.getByText('266.61M USDG')).toBeInTheDocument()
+    expect(screen.getByText('2.45×')).toBeInTheDocument()
+    expect(screen.getByText('✓ Custody balanced')).toBeInTheDocument()
+    expect(screen.getByText('88.16K USDG')).toBeInTheDocument()
+    expect(screen.getByText('1.25M USDG')).toBeInTheDocument()
+
+    // Band 3: Operational health strip
+    expect(screen.getByText('99.92%')).toBeInTheDocument()
+    expect(screen.getByText('EUR')).toBeInTheDocument()
+    expect(screen.getByText('Epoch #148')).toBeInTheDocument()
+    expect(screen.getByText('30 pinned')).toBeInTheDocument()
+    expect(screen.getByText('842 ops')).toBeInTheDocument()
+
+    // Band 4: Latest executed trades with Age -> Tx in columns #1-#2 and zero copy icons
+    const tradeTable = screen.getByRole('table', { name: /Latest executed plDXY-PERP trades/i })
+    const headers = within(tradeTable)
+      .getAllByRole('columnheader')
+      .map((el) => el.textContent)
+    expect(headers.slice(0, 2)).toEqual(['Age', 'Tx'])
+    expect(within(tradeTable).getByRole('link', { name: '0xcccc…cccc' })).toHaveAttribute(
+      'href',
+      `/tx/${txHash}?log=14`,
+    )
+    expect(within(tradeTable).queryByRole('button', { name: /Copy/i })).not.toBeInTheDocument()
+  })
+
+  it('adapts network labels automatically for Arbitrum One', () => {
+    statusQuery.mockReturnValue({
+      data: {
+        healthy: true,
+        latestIndexedBlock: 400000000,
+        latestIndexedAt: '2026-11-26T10:00:00Z',
+        chainId: ARBITRUM_ONE_CHAIN_ID,
+      },
+      isLoading: false,
+      isError: false,
     })
-    expect(within(posTable).getByText('@alice')).toBeInTheDocument()
-    expect(within(posTable).getByRole('link', { name: 'Lifecycle →' })).toHaveAttribute(
-      'href',
-      `/wallets/${account(1).address}/positions/pos-0xabc%3A0`,
-    )
-    expect(within(posTable).getByRole('link', { name: '@alice' })).toHaveAttribute(
-      'href',
-      `/wallets/${account(1).address}?tab=exposure`,
-    )
+    show()
+    expect(screen.getAllByText(/Arbitrum One/).length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('shows FX Closed during weekend oracle freeze and resolves Close trade notional from receipt', () => {
+    oracleQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+        observedAt: '2026-11-29T08:00:00Z',
+        overallStatus: 'frozen',
+        regime: 'Frozen',
+        live: { basketPrice: '94499000', onChainMarkPrice: '94499000', spreadSeconds: 0 },
+        summary24h: {
+          admittedUpdates: 0,
+          admissionRateBps: 0,
+          staleMarketClosedPolls: 3012,
+        },
+        components: [{ symbol: 'EUR/USD', feedId: 'eur', confidenceExceeded: false }],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    const txHash = `0x${'d'.repeat(64)}`
+    tradesQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+        trades: [
+          {
+            id: `${txHash}:9`,
+            activityType: 'Close',
+            account: account(1).address,
+            side: 'short',
+            amountAssets: null,
+            pnlAssets: '-112470000',
+            execution: {
+              orderId: '68074',
+              protocolVersion: 'v2.0.0',
+              status: 'complete',
+              receipt: { executionNotionalAssets: '49801190000' },
+              settlements: [],
+            },
+            txHash,
+            blockNumber: '333510952',
+            occurredAt: '2026-11-29T07:28:00Z',
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    show()
+    expect(screen.getByText('FX Closed')).toBeInTheDocument()
+    expect(screen.getByText(/3,012 market-closed polls/)).toBeInTheDocument()
+    expect(screen.queryByText('0.00%')).not.toBeInTheDocument()
+    expect(screen.getByText('49.80K USDG')).toBeInTheDocument()
   })
 
   it('shows explicit unavailable states instead of fake zeros when telemetry fails', () => {
     statusQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
     liveQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
-    statsQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
     publicationQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
+    tradesQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
     show()
     expect(screen.getByText('Telemetry unavailable')).toBeInTheDocument()
     expect(screen.getAllByText('Unavailable').length).toBeGreaterThanOrEqual(4)
+    expect(screen.getByText('Trade tape unavailable')).toBeInTheDocument()
   })
 })
