@@ -3,24 +3,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { prepareRelease, terraformBindings, validateCoreRelease } from './prepare-perps-release.mjs'
+import { terraformBindings, validateCoreRelease } from './prepare-perps-release.mjs'
 
 const sameAddress = (actual, expected, label) => assert.equal(actual?.toLowerCase(), expected?.toLowerCase(), label)
-
-export function validateAaDeployment(core, aa, reviewedAa = aa) {
-  assert.deepEqual(aa, reviewedAa, 'Built AA manifest differs from the reviewed source')
-  validateCoreRelease(core)
-  const candidates = prepareRelease(core, {
-    integration: core.integration,
-    bundleSha256: core.release.bundleSha256,
-    aa,
-  }, core.release.manifestSha256)
-  const expected = candidates['perps-aa-manifest.json']
-  assert.deepEqual(Object.keys(aa).sort(), Object.keys(expected).sort(), 'Unexpected AA manifest fields')
-  assert.equal(typeof aa.sponsorshipEnabled, 'boolean')
-  if (aa.sponsorshipEnabled) assert.ok(aa.paymasterAddress, 'Sponsorship requires a reviewed paymaster')
-  assert.deepEqual({ ...aa, sponsorshipEnabled: false }, expected, 'AA manifest does not match the canonical release')
-}
 
 function environment(container) {
   const entries = container.environment ?? []
@@ -70,9 +55,8 @@ export function validateBackendDeployment(core, task, canonicalTask) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const [mode, corePath, artifactPath, canonicalPath, ...extra] = process.argv.slice(2)
-  assert.ok(corePath && artifactPath && extra.length === 0, 'Usage: validate-perps-deployment.mjs aa|backend core.json artifact.json reviewed-aa.json|canonical-task.json')
+  assert.ok(corePath && artifactPath && canonicalPath && extra.length === 0, 'Usage: validate-perps-deployment.mjs backend core.json artifact.json canonical-task.json')
   const read = filename => JSON.parse(fs.readFileSync(filename, 'utf8'))
-  if (mode === 'aa' && canonicalPath) validateAaDeployment(read(corePath), read(artifactPath), read(canonicalPath))
-  else if (mode === 'backend' && canonicalPath) validateBackendDeployment(read(corePath), read(artifactPath), read(canonicalPath))
+  if (mode === 'backend') validateBackendDeployment(read(corePath), read(artifactPath), read(canonicalPath))
   else throw Error('Unknown deployment validation mode')
 }

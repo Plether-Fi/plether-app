@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { PerpsTradeTicket } from '../components/PerpsTradeTicket'
 import type { PerpsOrderHistoryRow, PerpsPosition } from '../hooks'
+import { kernelSepoliaCanaryPaymaster, kernelSepoliaCanaryProfile } from '../perps-aa/kernelDeploymentPins'
 import {
   PerpsIdentityContext,
   type PerpsAaDeploymentManifest,
@@ -14,16 +15,28 @@ const USER_OPERATION_HASH =
   '0x677700000000000000000000000000000000000000000000000000000000e12f'
 
 const STORY_MANIFEST: PerpsAaDeploymentManifest = {
-  version: 'perps-aa-arbitrum-sepolia-v2',
-    orderInterfaceVersion: 3,
+  version: `perps-aa-kernel-v1:${kernelSepoliaCanaryProfile.deployment}`,
+  kernel: {
+    version: 1,
+    perpsRelease: 'v2.1.0',
+    profile: kernelSepoliaCanaryProfile,
+    readiness: { sponsored: true, eth: true },
+    paymaster: kernelSepoliaCanaryPaymaster?.address ?? null,
+    protectionCommitsEnabled: true,
+    settlementToken: '0x4b44312d1f94d3d79a36a875691d768dd6c0575f',
+    marginClearinghouse: '0xe91f82bd0e1a3ebc78ee0d7c9c745029c2d324c7',
+    cfdEngine: '0x55e5d20ebc41234584fe0ba3c6ddcf71b3cbb2cb',
+    orderRouter: '0x9b9ddc783780a14e4930dbbcd94d6356a82725e8',
+    positionProtectionBook: '0xa7e2132ff262ac97cdeaeeb158f0ee5c8c30e312',
+  },
+  orderInterfaceVersion: 3,
   chainId: 421614,
-  entryPoint: '0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108',
-  entryPointVersion: '0.8',
-  pimlicoRpcUrl: '/api/perps/v1/aa/pimlico',
-  smartAccountMode: 'simple',
-  smartAccountVersion: 'permissionless-simple-v0.8',
+  entryPoint: kernelSepoliaCanaryProfile.entryPoint,
+  entryPointVersion: '0.9',
+  smartAccountMode: 'kernel',
+  smartAccountVersion: 'kernel-v4-uups',
   smartAccountIndex: '0',
-  smartAccountFactory: '0x13E9ed32155810FDbd067D4522C492D6f68E5944',
+  smartAccountFactory: kernelSepoliaCanaryProfile.factory,
   settlementToken: '0x4b44312d1f94d3d79a36a875691d768dd6c0575f',
   settlementTokenSupportsEip3009: false,
   settlementTokenEip712Name: null,

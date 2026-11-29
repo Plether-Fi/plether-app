@@ -1,68 +1,5 @@
-resource "aws_cloudwatch_log_metric_filter" "aa_execution_out_of_gas" {
-  count          = local.native_aa_backend_configured ? 1 : 0
-  name           = "plether-${local.deployment_name}-aa-execution-out-of-gas"
-  log_group_name = aws_cloudwatch_log_group.ecs.name
-  pattern        = "{ $.event = \"aa_execution_diagnosed\" && $.reason_code = \"USER_OPERATION_OUT_OF_GAS\" }"
-  metric_transformation {
-    name      = "AaExecutionOutOfGas-${local.deployment_name}"
-    namespace = "Plether/Operations"
-    value     = "1"
-  }
-}
-
-resource "aws_cloudwatch_metric_alarm" "aa_execution_out_of_gas" {
-  count               = local.native_aa_backend_configured ? 1 : 0
-  alarm_name          = "plether-${local.deployment_name}-aa-execution-out-of-gas"
-  alarm_description   = "A safely reconciled sponsored operation has a verified execution out-of-gas trace."
-  comparison_operator = "GreaterThanOrEqualToThreshold"
-  evaluation_periods  = 1
-  metric_name         = aws_cloudwatch_log_metric_filter.aa_execution_out_of_gas[0].metric_transformation[0].name
-  namespace           = "Plether/Operations"
-  period              = 60
-  statistic           = "Sum"
-  threshold           = 1
-  treat_missing_data  = "notBreaching"
-  alarm_actions       = compact([var.operations_alarm_sns_topic_arn])
-  ok_actions          = local.operations_alarm_recovery_actions
-}
-
-resource "aws_cloudwatch_log_metric_filter" "aa_sponsored_gas_alert" {
-  count = local.aa_gateway_enabled ? 1 : 0
-
-  depends_on = [terraform_data.perps_candle_rollout_guard]
-
-  name           = "plether-${local.deployment_name}-aa-sponsored-gas-alert"
-  pattern        = "\"AA sponsored gas alert\""
-  log_group_name = aws_cloudwatch_log_group.ecs.name
-
-  metric_transformation {
-    name      = "AaSponsoredGasThresholdReached"
-    namespace = "Plether/Operations"
-    value     = "1"
-  }
-}
-
-resource "aws_cloudwatch_metric_alarm" "aa_sponsored_gas_alert" {
-  count = local.aa_gateway_enabled ? 1 : 0
-
-  depends_on = [terraform_data.perps_candle_rollout_guard]
-
-  alarm_name          = "plether-${local.deployment_name}-aa-sponsored-gas-alert"
-  alarm_description   = "The backend observed sponsored UserOperation receipts above the configured hourly gas-cost threshold."
-  comparison_operator = "GreaterThanOrEqualToThreshold"
-  evaluation_periods  = 1
-  metric_name         = aws_cloudwatch_log_metric_filter.aa_sponsored_gas_alert[0].metric_transformation[0].name
-  namespace           = aws_cloudwatch_log_metric_filter.aa_sponsored_gas_alert[0].metric_transformation[0].namespace
-  period              = 60
-  statistic           = "Sum"
-  threshold           = 1
-  treat_missing_data  = "notBreaching"
-  alarm_actions       = compact([var.operations_alarm_sns_topic_arn])
-  ok_actions          = local.operations_alarm_recovery_actions
-}
-
 resource "aws_cloudwatch_metric_alarm" "keeper_task_missing" {
-  count = (var.provision_aa_proxy || var.lp_settlement_mode != "off") ? 1 : 0
+  count = (local.kernel_aa_backend_configured || var.lp_settlement_mode != "off") ? 1 : 0
 
   depends_on = [terraform_data.perps_candle_rollout_guard]
 
@@ -1194,83 +1131,11 @@ locals {
 
   aa_reconciler_fatal_events = local.self_hosted_aa_resource_count == 1 ? toset([
     "aa_reconciler_configuration_invalid",
-    "aa_reconciler_schema_invalid",
-    "aa_reconciler_unknown_operation",
-    "aa_reconciler_cursor_discontinuity",
-    "aa_reconciler_cost_exceeds_reservation",
-    "aa_reconciler_chain_mismatch",
-    "aa_reconciler_provider_disagreement",
-    "aa_reconciler_timestamp_invalid",
-    "aa_reconciler_failure_threshold_exceeded",
+    "kernel_aa_reconciler_schema_invalid",
+    "kernel_aa_reconciliation_paused",
+    "kernel_aa_reconciler_crashed",
     "aa_reconciler_crashed",
   ]) : toset([])
-
-  aa_native_api_fault_patterns = local.self_hosted_aa_resource_count == 1 ? {
-    issuance_unavailable             = "{ $.container_name = \"plether-api\" && $.level = \"WARN\" && $.event = \"aa_native_issuance_unavailable\" }"
-    reconciler_stale                 = "{ $.container_name = \"plether-api\" && $.level = \"ERROR\" && $.event = \"aa_native_reconciler_stale\" }"
-    signer_failure                   = "{ $.container_name = \"plether-api\" && $.level = \"ERROR\" && $.event = \"aa_native_signer_failure\" }"
-    bundler_hash_mismatch            = "{ $.container_name = \"plether-api\" && $.level = \"ERROR\" && $.event = \"aa_native_bundler_hash_mismatch\" }"
-    sponsorship_db_failure           = "{ $.container_name = \"plether-api\" && $.level = \"ERROR\" && $.event = \"aa_native_sponsorship_database_failure\" }"
-    security_attestation             = "{ $.container_name = \"plether-api\" && $.level = \"ERROR\" && $.event = \"aa_native_security_attestation_failure\" && (($.reason_code != \"PRIMARY_HEADER_READ_FAILED\" && $.reason_code != \"SECONDARY_HEADER_READ_FAILED\") || $.reason_code NOT EXISTS || $.reason_code IS NULL) }"
-    security_attestation_header_read = "{ $.container_name = \"plether-api\" && $.level = \"ERROR\" && $.event = \"aa_native_security_attestation_failure\" && ($.reason_code = \"PRIMARY_HEADER_READ_FAILED\" || $.reason_code = \"SECONDARY_HEADER_READ_FAILED\") }"
-  } : {}
-
-  aa_native_api_dependency_fault_keys        = toset(["reconciler_stale", "security_attestation_header_read"])
-  aa_native_api_dependency_fault_metric_name = "AaNativeApiDependencyFault-${local.deployment_name}"
-}
-
-resource "aws_cloudwatch_log_metric_filter" "aa_native_api_fault" {
-  for_each = local.aa_native_api_fault_patterns
-
-  name           = "plether-${local.deployment_name}-aa-native-${replace(each.key, "_", "-")}"
-  pattern        = each.value
-  log_group_name = aws_cloudwatch_log_group.ecs.name
-
-  metric_transformation {
-    name          = contains(local.aa_native_api_dependency_fault_keys, each.key) ? local.aa_native_api_dependency_fault_metric_name : "AaNativeApiFault-${local.deployment_name}"
-    namespace     = "Plether/Operations"
-    value         = "1"
-    default_value = contains(local.aa_native_api_dependency_fault_keys, each.key) ? 0 : null
-  }
-}
-
-resource "aws_cloudwatch_metric_alarm" "aa_native_api_fault" {
-  count = local.self_hosted_aa_resource_count
-
-  depends_on = [aws_cloudwatch_log_metric_filter.aa_native_api_fault]
-
-  alarm_name          = "plether-${local.deployment_name}-aa-native-api-fault"
-  alarm_description   = "Native AA startup issuance, signer, bundler hash, durable sponsorship state, or security attestation failed closed."
-  comparison_operator = "GreaterThanOrEqualToThreshold"
-  evaluation_periods  = 1
-  metric_name         = "AaNativeApiFault-${local.deployment_name}"
-  namespace           = "Plether/Operations"
-  period              = 60
-  statistic           = "Sum"
-  threshold           = 1
-  treat_missing_data  = "notBreaching"
-  alarm_actions       = compact([var.operations_alarm_sns_topic_arn])
-  ok_actions          = local.operations_alarm_recovery_actions
-}
-
-resource "aws_cloudwatch_metric_alarm" "aa_native_api_dependency_fault" {
-  count = local.self_hosted_aa_resource_count
-
-  depends_on = [aws_cloudwatch_log_metric_filter.aa_native_api_fault]
-
-  alarm_name          = "plether-${local.deployment_name}-aa-native-api-dependency-fault"
-  alarm_description   = "Native AA requests failed because of stale reconciliation or security RPC header reads in two of three five-minute periods."
-  comparison_operator = "GreaterThanOrEqualToThreshold"
-  evaluation_periods  = 3
-  datapoints_to_alarm = 2
-  metric_name         = local.aa_native_api_dependency_fault_metric_name
-  namespace           = "Plether/Operations"
-  period              = 300
-  statistic           = "Sum"
-  threshold           = 1
-  treat_missing_data  = "notBreaching"
-  alarm_actions       = compact([var.operations_alarm_sns_topic_arn])
-  ok_actions          = local.operations_alarm_recovery_actions
 }
 
 resource "aws_cloudwatch_log_metric_filter" "alto_wallet_fault" {
@@ -1424,7 +1289,7 @@ resource "aws_cloudwatch_log_metric_filter" "aa_reconciler_heartbeat" {
   count = local.self_hosted_aa_resource_count
 
   name           = "plether-${local.deployment_name}-aa-reconciler-heartbeat"
-  pattern        = "{ $.container_name = \"plether-aa-reconciler\" && $.event = \"aa_reconciler_heartbeat\" }"
+  pattern        = "{ $.container_name = \"plether-aa-reconciler\" && $.event = \"kernel_aa_reconciliation_caught_up\" }"
   log_group_name = aws_cloudwatch_log_group.ecs.name
 
   metric_transformation {
@@ -1438,7 +1303,7 @@ resource "aws_cloudwatch_metric_alarm" "aa_reconciler_heartbeat_missing" {
   count = local.self_hosted_aa_resource_count == 1 && var.aa_reconciler_desired_count == 1 ? 1 : 0
 
   alarm_name          = "plether-${local.deployment_name}-aa-reconciler-heartbeat-missing"
-  alarm_description   = "No AA reconciler heartbeat was observed for two consecutive five-minute windows."
+  alarm_description   = "No Kernel AA reconciler heartbeat was observed for two consecutive five-minute windows."
   comparison_operator = "LessThanThreshold"
   evaluation_periods  = 2
   datapoints_to_alarm = 2
@@ -1456,7 +1321,7 @@ resource "aws_cloudwatch_log_metric_filter" "aa_reconciler_paymaster_low_deposit
   count = local.self_hosted_aa_resource_count
 
   name           = "plether-${local.deployment_name}-aa-reconciler-paymaster-low-deposit"
-  pattern        = "{ $.container_name = \"plether-aa-reconciler\" && $.level = \"ERROR\" && $.event = \"aa_reconciler_paymaster_low_deposit\" }"
+  pattern        = "{ $.container_name = \"plether-aa-reconciler\" && $.level = \"WARN\" && $.event = \"kernel_aa_paymaster_unavailable\" }"
   log_group_name = aws_cloudwatch_log_group.ecs.name
 
   metric_transformation {
@@ -1470,7 +1335,7 @@ resource "aws_cloudwatch_metric_alarm" "aa_reconciler_paymaster_low_deposit" {
   count = local.self_hosted_aa_resource_count
 
   alarm_name          = "plether-${local.deployment_name}-aa-paymaster-low-deposit"
-  alarm_description   = "The paymaster EntryPoint deposit fell below the reconciler threshold; native issuance was paused in durable state."
+  alarm_description   = "The Kernel paymaster is paused or its EntryPoint deposit fell below the reconciler threshold."
   comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = 1
   metric_name         = aws_cloudwatch_log_metric_filter.aa_reconciler_paymaster_low_deposit[0].metric_transformation[0].name
@@ -1483,42 +1348,11 @@ resource "aws_cloudwatch_metric_alarm" "aa_reconciler_paymaster_low_deposit" {
   ok_actions          = local.operations_alarm_recovery_actions
 }
 
-resource "aws_cloudwatch_log_metric_filter" "aa_reconciler_paymaster_unstaked" {
-  count = local.self_hosted_aa_resource_count
-
-  name           = "plether-${local.deployment_name}-aa-reconciler-paymaster-unstaked"
-  pattern        = "{ $.container_name = \"plether-aa-reconciler\" && $.level = \"WARN\" && $.event = \"aa_reconciler_paymaster_unstaked\" }"
-  log_group_name = aws_cloudwatch_log_group.ecs.name
-
-  metric_transformation {
-    name      = "AaReconcilerPaymasterUnstaked-${local.deployment_name}"
-    namespace = "Plether/Operations"
-    value     = "1"
-  }
-}
-
-resource "aws_cloudwatch_metric_alarm" "aa_reconciler_paymaster_unstaked" {
-  count = local.self_hosted_aa_resource_count
-
-  alarm_name          = "plether-${local.deployment_name}-aa-paymaster-unstaked"
-  alarm_description   = "The paymaster is not staked in EntryPoint."
-  comparison_operator = "GreaterThanOrEqualToThreshold"
-  evaluation_periods  = 1
-  metric_name         = aws_cloudwatch_log_metric_filter.aa_reconciler_paymaster_unstaked[0].metric_transformation[0].name
-  namespace           = aws_cloudwatch_log_metric_filter.aa_reconciler_paymaster_unstaked[0].metric_transformation[0].namespace
-  period              = 300
-  statistic           = "Sum"
-  threshold           = 1
-  treat_missing_data  = "notBreaching"
-  alarm_actions       = compact([var.operations_alarm_sns_topic_arn])
-  ok_actions          = local.operations_alarm_recovery_actions
-}
-
 resource "aws_cloudwatch_log_metric_filter" "aa_reconciler_rpc_unavailable" {
   count = local.self_hosted_aa_resource_count
 
   name           = "plether-${local.deployment_name}-aa-reconciler-rpc-unavailable"
-  pattern        = "{ $.container_name = \"plether-aa-reconciler\" && $.level = \"WARN\" && $.event = \"aa_reconciler_rpc_unavailable\" }"
+  pattern        = "{ $.container_name = \"plether-aa-reconciler\" && $.level = \"WARN\" && $.event = \"kernel_aa_reconciliation_unavailable\" }"
   log_group_name = aws_cloudwatch_log_group.ecs.name
 
   metric_transformation {
@@ -1532,7 +1366,7 @@ resource "aws_cloudwatch_metric_alarm" "aa_reconciler_rpc_unavailable" {
   count = local.self_hosted_aa_resource_count
 
   alarm_name          = "plether-${local.deployment_name}-aa-reconciler-rpc-unavailable"
-  alarm_description   = "The AA reconciler repeatedly could not read safe-chain or paymaster state from its RPC."
+  alarm_description   = "The Kernel AA reconciler repeatedly could not verify chain evidence from its RPC providers."
   comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = 1
   metric_name         = aws_cloudwatch_log_metric_filter.aa_reconciler_rpc_unavailable[0].metric_transformation[0].name

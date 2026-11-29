@@ -31,6 +31,8 @@ run(process.execPath, ['scripts/verify-vendored-perps-aa-client.mjs'], root)
 // directory for the local harness; compiling does not execute the deployment script.
 run('forge', ['build', '--root', 'packages/perps', '--skip', 'test', '--', path.join(core, 'script/DeployPerpsArbitrumSepolia.s.sol'), path.join(core, 'packages/shared/test-support/MockPyth.sol')], core)
 run('forge', ['build', '--root', 'packages/perps-aa', '--skip', 'test', '--skip', 'script'], core)
+const kernelOut = path.join(work, 'kernel-out')
+run('forge', ['build', '--root', path.join(frontend, 'test/local-order-v3'), '--out', kernelOut, '--cache-path', path.join(work, 'kernel-cache')], root)
 run('cabal', ['build', 'lib:plether-api'], backend)
 const policy = path.join(work, 'order-v3-policy')
 run('cabal', ['exec', '--', 'ghc', '-package', 'plether-api', 'test-local/OrderV3Policy.hs', '-outputdir', work, '-o', policy], backend)
@@ -55,7 +57,7 @@ try {
     await new Promise(resolve => setTimeout(resolve, 50))
   }
   execFileSync(path.join(frontend, 'node_modules/.bin/vitest'), ['run', '--config', 'test/local-order-v3/vitest.config.ts'], {
-    cwd: frontend, stdio: 'inherit', env: { ...env, PLETHER_LOCAL_RPC: rpc, PLETHER_CORE_PATH: core, PLETHER_LOCAL_POLICY_BIN: policy },
+    cwd: frontend, stdio: 'inherit', env: { ...env, PLETHER_LOCAL_RPC: rpc, PLETHER_CORE_PATH: core, PLETHER_LOCAL_POLICY_BIN: policy, PLETHER_LOCAL_KERNEL_OUT: kernelOut },
   })
 } finally {
   if (child.exitCode === null) { const stopped = once(child, 'exit'); child.kill(); await stopped }

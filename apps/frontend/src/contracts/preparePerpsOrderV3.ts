@@ -1,6 +1,5 @@
 import { refreshDeadlineClock } from '../perps-aa/deadlineClock'
-import { parseAbi, type Address, type Hex, type PublicClient } from 'viem'
-import { buildSponsoredCloseAction, verifyCloseAssistanceLens, SIMPLE_ACCOUNT_BATCH_ABI, type CloseAssistanceConfig, type SponsoredCloseFunding } from '../perps-aa/sponsoredClose'
+import type { Address, Hex, PublicClient } from 'viem'
 import {
   PERPS_CFD_CLOSE_PREVIEW_ABI,
   PERPS_CFD_ENGINE_ABI,
@@ -41,7 +40,6 @@ const POSITION_SIZE_TO_ASSETS_SCALE = 10n ** 20n
 const ZERO_HASH = `0x${'0'.repeat(64)}`
 
 export interface PreparePerpsOrderV3Input {
-  closeAssistance?: CloseAssistanceConfig
   account: Address
   direction: PerpsDirection
   side: number
@@ -321,9 +319,7 @@ async function loadPerpsOrderReviewContext(
         }))
       : Promise.resolve(undefined),
     input.isClose
-      ? input.closeAssistance
-        ? verifyCloseAssistanceLens(client, input.closeAssistance, blockNumber).then(() => input.closeAssistance?.lens)
-        : withPreparationStep('deployment_verification', undefined, () => verifyClosePreviewDeployment(client, manifest, blockNumber))
+      ? withPreparationStep('deployment_verification', undefined, () => verifyClosePreviewDeployment(client, manifest, blockNumber))
       : Promise.resolve(undefined),
     input.positionProtection
       ? withPreparationStep('deployment_verification', undefined, () => verifyProtectionDeployment(client, manifest, blockNumber))
@@ -438,7 +434,6 @@ async function reviewPerpsOrderWithContext(
     isClose: input.isClose,
   }
   const clientOrderId = input.clientOrderId ?? generatePerpsClientOrderId()
-  let sponsoredClose: SponsoredCloseFunding | undefined
   const prices = assessmentPrices(context.currentPrice, targetPrice)
   let commitmentCarryAssets: bigint | undefined
   const assessAtReviewedPrices = async (bounds = permissiveBounds) => {
@@ -447,23 +442,20 @@ async function reviewPerpsOrderWithContext(
       const closePreviewAddress = context.closePreviewAddress
       if (!closePreviewAddress) throw new Error('Close review is unavailable: preview deployment is not verified.')
       const previews = await Promise.all(prices.map(async price => {
-          const preview = asClosePreview(await withPreparationStep('order_assessment', 'previewClose', () => client.readContract({
-            address: closePreviewAddress, abi: PERPS_CFD_CLOSE_PREVIEW_ABI, functionName: 'previewClose',
-            args: [manifest.cfdEngine, input.account,
-              { clientOrderId, side: input.side, sizeDelta: input.sizeDelta, marginDelta: 0n, targetPrice, isClose: true, bounds },
-              manifest.orderRouter, price], blockNumber,
-          }), { chainId: manifest.chainId, address: closePreviewAddress, account: input.account, blockNumber, blockHash, samplePrice: price,
-            assessmentPoint: price === context.currentPrice ? 'current' : price === targetPrice ? 'limit' : 'midpoint' }))
-          return { ...preview, funding: undefined as SponsoredCloseFunding | undefined }
+        return asClosePreview(await withPreparationStep('order_assessment', 'previewClose', () => client.readContract({
+          address: closePreviewAddress, abi: PERPS_CFD_CLOSE_PREVIEW_ABI, functionName: 'previewClose',
+          args: [manifest.cfdEngine, input.account,
+            { clientOrderId, side: input.side, sizeDelta: input.sizeDelta, marginDelta: 0n, targetPrice, isClose: true, bounds },
+            manifest.orderRouter, price], blockNumber,
+        }), { chainId: manifest.chainId, address: closePreviewAddress, account: input.account, blockNumber, blockHash, samplePrice: price,
+          assessmentPoint: price === context.currentPrice ? 'current' : price === targetPrice ? 'limit' : 'midpoint' }))
       }))
       input.signal?.throwIfAborted()
       const current = previews[0]
-      if (previews.some(preview => preview.commitmentCarryAssets !== current.commitmentCarryAssets ||
-        preview.funding?.amountAssets !== current.funding?.amountAssets || preview.funding?.depositCarryAssets !== current.funding?.depositCarryAssets) ||
+      if (previews.some(preview => preview.commitmentCarryAssets !== current.commitmentCarryAssets) ||
         (commitmentCarryAssets !== undefined && commitmentCarryAssets !== current.commitmentCarryAssets)) {
         throw preparationFailure(new Error('Close review changed at the reviewed block. Refresh and try again.'), 'order_assessment', 'previewClose')
       }
-      sponsoredClose = current.funding
       executionBountyAssets = 0n
       commitmentCarryAssets = current.commitmentCarryAssets
       return previews.map(preview => preview.assessment)
@@ -527,7 +519,6 @@ async function reviewPerpsOrderWithContext(
 
   const finalAssessments = await assessAtReviewedPrices(bounds)
   const reviewSummary: PerpsOrderReviewSummary = {
-    sponsoredClose,
     ...(input.isClose ? { commitmentCarryAssets } : {}),
     requiredMarginAssets: reviewedMarginDelta,
     executionBountyAssets,
@@ -563,7 +554,6 @@ async function reviewPerpsOrderWithContext(
     ), 'leverage')
   }
   const preparedOrder: PreparedPerpsOrderV3 = {
-    sponsoredClose,
     account: input.account,
     manifestVersion: manifest.version,
     orderRouter: manifest.orderRouter,
@@ -699,21 +689,7 @@ export async function reviewPerpsOrderV3(
 export async function simulateReviewedPerpsOrderV3(
   client: PublicClient,
   reviewedOrder: ReviewedPerpsOrderV3,
-  manifest?: PerpsAaDeploymentManifest
 ): Promise<void> {
-  const funding = reviewedOrder.preparedOrder.sponsoredClose
-  if (funding) {
-    if (!manifest) throw new Error('Sponsored close deployment is unavailable')
-    const account = reviewedOrder.preparedOrder.account
-    const blockNumber = reviewedOrder.reviewSummary.reviewedBlockNumber
-    const owner = await client.readContract({ address: account, abi: parseAbi(['function owner() view returns (address)']), functionName: 'owner', blockNumber })
-    const action = buildSponsoredCloseAction(manifest, account, reviewedOrder.preparedOrder.request, funding)
-    await withPreparationStep('commit_simulation', 'executeBatch', () => client.simulateContract({
-      account: owner, address: account, abi: SIMPLE_ACCOUNT_BATCH_ABI, functionName: 'executeBatch',
-      args: [action.calls.map(call => ({ target: call.to, value: call.value, data: call.data }))], blockNumber,
-    }))
-    return
-  }
   const protection = reviewedOrder.preparedOrder.positionProtection
   if (protection) {
     await withPreparationStep('commit_simulation', 'commitOpenOrderWithProtection', () => client.simulateContract({
@@ -754,6 +730,6 @@ export async function preparePerpsOrderV3(
     ), 'funding_check')
   }
   input.signal?.throwIfAborted()
-  await simulateReviewedPerpsOrderV3(client, reviewedOrder, manifest)
+  await simulateReviewedPerpsOrderV3(client, reviewedOrder)
   return reviewedOrder.preparedOrder
 }

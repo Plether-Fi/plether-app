@@ -1,8 +1,8 @@
 # Gas-sponsored trading and your Plether Trading Account
 
-Plether Perps uses a dedicated ERC-4337 smart account for trading — your **Plether Trading Account** — powered by EntryPoint v0.8 and Plether's self-hosted verifying paymaster and bundler[^bundler]. Your connected wallet (or Privy embedded sign-in wallet) is the owner and signature surface; the derived Trading Account is the onchain address that submits trading operations and holds all positions, orders, margin and claims.
+Plether Perps uses a dedicated ERC-4337 smart account for trading — your **Plether Trading Account** — built on **Kernel v4** (ERC-7579) and **EntryPoint v0.9**, paired with Plether's self-hosted verifying paymaster (`PletherKernelVerifyingPaymaster`) and bundler[^bundler]. Your connected wallet (or Privy embedded sign-in wallet) is the owner and signature surface; the derived Trading Account is the onchain address that submits trading operations and holds all positions, orders, margin and claims.
 
-Plether sponsors network gas for eligible Trading Account operations, subject to availability and policy limits. There is no direct owner-wallet trading route or self-funded Trading Account fallback in the web application.
+Plether sponsors network gas for eligible Trading Account operations by default, subject to availability and policy limits. If sponsorship is unavailable or you prefer to self-fund gas, you can switch the **Gas payment** toggle in **Trading Account activity** to **Pay with ETH** — either from ETH held on your Trading Account or directly from your owner wallet via `EntryPoint.handleOps`.
 
 > Gas sponsorship covers **network gas only**. Protocol execution fees (`0.04%`), VPI[^vpi], carry[^carry], opening-order execution rewards (`0.01–0.25 USDG`), TP/SL trigger reserves (`0.25 USDG`) and the `50 bps`[^bps] frozen-close spread remain USDG[^usdg] costs. **Vault LP actions** are separate: they execute directly from your owner wallet and require Arbitrum Sepolia ETH for gas.
 
@@ -25,13 +25,9 @@ Protocol state belongs strictly to the Trading Account address. Connecting a dif
 
 ![The owner wallet signs for the distinct Trading Account. Protocol positions, orders, protection, margin and claims are keyed to that Trading Account.](../.gitbook/assets/diagrams/wallet-trading-account-ownership.svg)
 
-## First-time Trading Account deployment (`safe` confirmation wait)
+## First-time Trading Account deployment
 
-Your Trading Account is deployed automatically on its first sponsored operation. After that deployment transaction lands on Arbitrum Sepolia, Plether waits for the deployment block to reach **`safe`** confirmation before allowing additional Trading Account actions.
-
-* During this one-time wait, the app displays the **"Trading Account awaiting confirmation"** banner.
-* On Arbitrum Sepolia, `safe` confirmation can take up to **30 minutes**.
-* Once confirmed as `safe`, all subsequent Trading Account actions proceed immediately without waiting for `safe` finality.
+Your Kernel v4 Trading Account is deployed automatically on its first Trading Account operation. After inclusion, the app verifies the deployed proxy implementation, root ECDSA validator, and owner binding onchain before continuing.
 
 ## Which actions Plether sponsors
 
@@ -64,7 +60,7 @@ For each eligible action, the app prepares the UserOperation[^useroperation], ob
 
 Signing is offchain and costs no gas. The paymaster and bundler can relay your signed operation, but they cannot forge your signature or alter the call data.
 
-![Prepare the action, request native paymaster data and gas estimates before the owner signs. Then submit the signed operation and verify the result.](../.gitbook/assets/diagrams/authorization-and-gas-sponsorship.svg)
+![Prepare the Kernel v4 action, request paymaster data (or an ETH gas quote) before the owner signs. Then submit the signed operation and verify the result.](../.gitbook/assets/diagrams/authorization-and-gas-sponsorship.svg)
 
 ## Funding, deposits and withdrawals
 
@@ -74,39 +70,39 @@ Signing is offchain and costs no gas. The paymaster and bundler can relay your s
 
 ![Review the free amount and verified owner recipient, prepare sponsorship, sign and confirm. Withdrawal remains subject to onchain account-health and balance checks.](../.gitbook/assets/diagrams/sponsored-withdrawal-flow.svg)
 
-## Trading Account activity, Trading status and Wallet-Verified Recovery
+## Trading Account activity, Gas payment and operation recovery
 
 Open **Trading Account activity** from the round activity button beside your connected wallet to inspect:
 
-1. **Account addresses and operation history:** View both your Owner wallet and Trading Account addresses, UserOperation hashes, transaction hashes and live statuses:
+1. **Account addresses, Gas payment and ETH balance:** View both your Owner wallet and Trading Account addresses, switch between **Sponsored by Plether** and **Pay with ETH** (from your Trading Account or directly from your owner wallet), and top up or withdraw Trading Account ETH / EntryPoint deposit when paying gas yourself.
+2. **Operation history and live statuses:** Inspect UserOperation hashes, transaction hashes and live statuses:
 
 | Activity label | Meaning |
 | --- | --- |
-| **Preparing sponsored transaction** | Building the operation, estimating gas and requesting paymaster data |
+| **Preparing** | Building the Kernel v4 operation, estimating gas and requesting paymaster or fee quote |
 | **Confirm in wallet** | Waiting for your owner-wallet signature |
-| **Submitting** | Relaying the signed UserOperation to the bundler |
+| **Submitting** | Relaying the signed UserOperation to the bundler (or submitting directly via your owner wallet) |
 | **Pending onchain** | Waiting for an inclusion receipt (separate from delayed order execution) |
-| **Confirmed** | The sponsored operation succeeded onchain |
+| **Confirmed** | The Trading Account operation succeeded onchain |
 | **Failed onchain** | The included smart-account execution reverted |
-| **Dropped by bundler** | The bundler stopped tracking the operation before inclusion |
-| **Replaced** | A replacement UserOperation superseded this attempt |
-| **Expired** | The prepared or submitted operation passed its validity window |
-| **Inclusion timeout** | No receipt arrived within the app's waiting window |
-| **Cancelled locally** | The app stopped tracking the attempt locally |
+| **Dropped / Expired** | The operation expired or was not included within its validity window |
+| **Cancelled** | A replacement ETH-paid cancellation superseded the pending operation |
 | **Failed** | Preparation, sponsorship or submission did not complete |
 
-2. **Trading status (collapsible live monitor):** Check the health of Plether's offchain execution services directly inside the modal — **Bundler executors**, **Trade keeper**, **Oracle updater**, **Liquidation worker**, **Protection worker** and **LP settlement**.
-3. **Wallet-Verified Recovery:** If your browser refreshes, disconnects or loses state while a sponsored operation is in flight, **Trading Account activity** guides you through a two-step recovery flow:
-   * **Step 1 — Verify wallet to recover:** Sign a gasless `personal_sign` challenge proving ownership of the Trading Account.
-   * **Step 2 — Resolve saved transaction:** Check the onchain transaction outcome, **Resume** tracking an in-flight operation or **Discard** a stale local draft so you never submit an accidental duplicate.
+3. **Trading status (collapsible live monitor):** Check the health of Plether's offchain execution services directly inside the modal — **Bundler executors**, **Trade keeper**, **Oracle updater**, **Liquidation worker**, **Protection worker** and **LP settlement**.
+4. **Local operation recovery:** Pending Kernel v4 operations are persisted in your browser journal. If your session refreshes or a submission outcome is unclear, **Trading Account activity** provides explicit recovery actions:
+   * **Check status:** Re-query bundler and onchain EntryPoint v0.9 inclusion state before submitting anything new.
+   * **Resend signed operation:** Re-relay an already signed operation while its quote and order deadline remain valid.
+   * **Cancel with ETH (ETH-mode gateway ops):** Sign a replacement no-op self-call with a fee bump to clear a stuck nonce.
+   * **Discard:** Clear an expired unsent local attempt once verified not submitted.
 
-## Sponsorship limits, outages and safe retries
+## Sponsorship limits, ETH fallback and safe retries
 
 Sponsorship can be unavailable due to an unsupported network, non-allowlisted call, per-account or per-IP rate limits, gas-budget caps, failed simulation, invalid nonce/signature or temporary bundler/RPC[^rpc] downtime.
 
-* **No owner-wallet fallback:** Submitting a Perps call directly from your owner wallet would target a different Margin Account. If sponsorship is temporarily unavailable, the app preserves your Trading Account context instead of switching callers.
+* **ETH fallback preserves your Trading Account:** Switching to **Pay with ETH** (or paying gas directly from your owner wallet) still executes through your Kernel v4 Trading Account, so your Margin Account, positions and orders stay unified.
 * **Positions stay live during outages:** Carry continues accruing, pending orders remain in FIFO and liquidation rules still apply while sponsorship is paused or rate-limited.
-* **Retry safely:** If an operation fails before submission, no onchain state changed. If an operation was already submitted and its outcome is unclear, inspect **Trading Account activity** (or run Wallet-Verified Recovery) and check **Open Orders** before requesting a fresh operation.
+* **Retry safely:** If an operation fails before submission, no onchain state changed. If an operation was already submitted and its outcome is unclear, inspect **Trading Account activity** (**Check status**) and **Open Orders** before requesting a fresh operation.
 
 ## Frequently asked questions
 

@@ -14,8 +14,8 @@ Plether separates immutable core market logic from testnet account-abstraction p
 
 | Component | Upgradeable? | Practical Implication |
 | --- | --- | --- |
-| **Core Perps & Vault contracts** (`CfdEngine`, `OrderRouter`, `HousePool`, `TrancheVault`, `MarginClearinghouse`, `PositionProtectionBook`, `PletherOracle`, `PletherVerifyingPaymaster`) | **No** (non-upgradeable) | The protocol owner cannot hot-patch deployed logic; a material fix requires deploying a new stack and migrating. The `0.00–2.00` index settlement cap is an immutable constant. |
-| **Testnet Plether Trading Account (`SimpleAccount` v0.8)** | **Yes** (ERC-1967 / UUPS proxy) | Explicitly **testnet-only** on Arbitrum Sepolia. Production requires an immutable or upgrade-locked account implementation, which derives different addresses with no automatic state migration. |
+| **Core Perps & Vault contracts** (`CfdEngine`, `OrderRouter`, `HousePool`, `TrancheVault`, `MarginClearinghouse`, `PositionProtectionBook`, `PletherOracle`, `PletherKernelVerifyingPaymaster`) | **No** (non-upgradeable) | The protocol owner cannot hot-patch deployed logic; a material fix requires deploying a new stack and migrating. The `0.00–2.00` index settlement cap is an immutable constant. |
+| **Testnet Plether Trading Account (`Kernel v4` UUPS)** | **Yes** (ERC-1967 / UUPS proxy) | Explicitly **testnet-only** on Arbitrum Sepolia (`kernel-sepolia-direct-v1`, EntryPoint v0.9). Production requires an immutable or upgrade-locked account implementation, which derives different addresses with no automatic state migration. |
 
 ### Governance powers and 72-hour timelocks
 
@@ -38,7 +38,7 @@ Emergency pauses through `EmergencyPauseCoordinator` take effect **immediately**
 ### Self-custody and sponsorship boundaries
 
 * Your connected owner wallet (or Privy embedded EOA) controls your Trading Account through its signature rules.
-* Plether's self-hosted paymaster (`PletherVerifyingPaymaster`) and bundler (Alto) can refuse gas sponsorship or go offline, **but they cannot forge your signature, alter signed calldata, or withdraw funds without your authorization**.
+* Plether's self-hosted paymaster (`PletherKernelVerifyingPaymaster`) and bundler (Alto) can refuse gas sponsorship or go offline, **but they cannot forge your signature, alter signed calldata, or withdraw funds without your authorization**. You can also switch to **Pay with ETH** (paying gas from your Trading Account or owner wallet) at any time.
 * Never share your seed phrase, private key, or passkey credentials. Official Plether support will never ask for them.
 
 ### Reporting issues

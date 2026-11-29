@@ -1,7 +1,6 @@
 import type { OrderRequestV3, OrderReceiptV5, closePreviewV3Abi } from '@plether-fi/perps-aa-client'
 import { bytesToHex, type Address, type Hex, type ContractFunctionReturnType } from 'viem'
 import type { PositionProtectionParams } from './positionProtection'
-import type { SponsoredCloseFunding } from '../perps-aa/sponsoredClose'
 import type { KernelActionQuote } from '../perps-aa/kernelRuntime'
 
 export const PERPS_CLIENT_ORDER_ID_RESERVED_PREFIX =
@@ -125,7 +124,6 @@ export interface PerpsExecutionProtectionSummary {
 }
 
 export interface PerpsOrderReviewSummary {
-  sponsoredClose?: SponsoredCloseFunding
   /** Close commitment debit, separate from execution economics. Absent in older summaries. */
   commitmentCarryAssets?: bigint
   requiredMarginAssets: bigint
@@ -159,7 +157,6 @@ export interface PerpsLifecycleOutcomeSnapshot {
 }
 
 export interface PreparedPerpsOrderV3 {
-  sponsoredClose?: SponsoredCloseFunding
   kernelQuote?: KernelActionQuote
   account: Address
   manifestVersion: string
@@ -178,7 +175,6 @@ export interface PreparedPerpsOrderV3 {
 
 /** JSON-safe immutable request persisted before any UserOperation signature. */
 export interface PersistedPerpsOrderRequestV3 {
-  closeAssistance?: { amountAssets: string; lens: Address; lensCodeHash: Hex; paymasterAddress: Address }
   version: 3
   account: Address
   clientOrderId: Hex

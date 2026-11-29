@@ -13,7 +13,7 @@ import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Plether.AA.Kernel
 import Plether.AA.KernelDeploymentFixture (fixtureProfile, loadKernelDeploymentFixture)
-import Plether.AA.Pimlico (OwnedTradingAccountFailure (..), SmartCall (..))
+import Plether.AA.Policy (OwnedTradingAccountFailure (..), SmartCall (..))
 import Plether.Ethereum.Abi (encodeAddress, encodeCall, encodeUint256, keccak256, selector)
 import Plether.Ethereum.Client (RpcError)
 import Test.Hspec

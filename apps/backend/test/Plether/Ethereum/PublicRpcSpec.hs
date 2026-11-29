@@ -8,7 +8,7 @@ import Data.IORef (newIORef, modifyIORef', readIORef)
 import qualified Data.Text as T
 import Plether.Ethereum.PublicRpc
 import Plether.Ethereum.Client (newClient)
-import Plether.AA.Pimlico (newPimlicoProxyState)
+import Plether.AA.Policy (newRateLimiter)
 import qualified Network.HTTP.Client as HTTP
 import Network.HTTP.Types (status200, statusCode)
 import Network.Wai (responseLBS, strictRequestBody)
@@ -33,7 +33,7 @@ spec = describe "bounded browser execution RPC" $ do
             ["jsonrpc" .= ("2.0" :: T.Text), "id" .= KM.lookup "id" fields, "result" .= ("0x66eee" :: T.Text)]
     testWithApplication (pure upstream) $ \upstreamPort -> do
       client <- newClient $ "http://127.0.0.1:" <> T.pack (show upstreamPort)
-      limits <- newPimlicoProxyState
+      limits <- newRateLimiter
       app <- scottyApp $ post "/rpc" $ handlePublicRpc 421614 (Just "private-origin-token") client limits
       manager <- HTTP.newManager HTTP.defaultManagerSettings
       testWithApplication (pure app) $ \port -> do

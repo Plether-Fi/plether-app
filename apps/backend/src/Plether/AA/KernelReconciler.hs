@@ -30,7 +30,7 @@ import Database.PostgreSQL.Simple (Connection, Only (..), execute, execute_, que
 import Numeric (readHex)
 import qualified Plether.AA.Kernel as Kernel
 import Plether.AA.Paymaster (canonicalQuantity)
-import Plether.AA.Reconciler
+import Plether.AA.ChainProof
   ( BlockHeader (..), ProviderResult (..), UserOperationEvent (..)
   , boundariesRemainCanonical, parseUserOperationEventAt, readAgreedBlock
   , readAgreedRuntimeCode, readAgreedSafeBoundary, readAgreedUserOperationLogsAt
@@ -38,7 +38,7 @@ import Plether.AA.Reconciler
   , validateSafeHeadFreshness, validateTargetTimestamp, verifyEventBlockHeaders
   )
 import Plether.Database (DbPool, withDb, withDbAdvisoryLock)
-import Plether.Database.AaSponsorship (pruneAaRateWindows)
+import Plether.Database.AaRateLimit (pruneAaRateWindows)
 import Plether.Database.KernelOperation
   ( KernelInclusion (..), KernelScope (..), expireKernelSponsorshipsThrough
   , kernelSponsorshipStateIsEmpty, lockKernelSponsorScope, settleKernelSponsorship

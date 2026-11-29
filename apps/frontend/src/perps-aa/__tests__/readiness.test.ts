@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { currentReadiness, refreshReadiness, parseReadiness, readinessBlocker, readinessChecks, readinessWorkers, readinessMessage, type ReadinessSnapshot } from '../readiness'
-import { requireDeadlineHeadroom } from '../deadline'
 import { sanitizeAnalyticsProperties, sanitizeFrontendLogAttributes } from '../../analytics/client'
 
 const sample = (): ReadinessSnapshot => ({ version: 1, observedAt: 100_000, expiresAt: 115_000, enforcementEnabled: true,
@@ -100,27 +99,6 @@ describe('trading readiness', () => {
     expect(readinessBlocker(parsed,'close',110_000)).toBeUndefined()
     expect(() => parseReadiness({...v,workers:[...v.workers,...v.workers]},110_000)).toThrow()
     expect(() => parseReadiness({...v,workers:[{component:'address',status:'blocked',reason:'SECRET'}]},110_000)).toThrow()
-  })
-})
-describe('deadline safety', () => {
-  it('rounds fractional seconds conservatively and uses the earlier deadline', () => {
-    expect(() => requireDeadlineHeadroom(120n, '200', 'signing', 100_001)).toThrow()
-    expect(() => requireDeadlineHeadroom(200n, '120', 'signing', 100_001)).toThrow()
-    expect(() => requireDeadlineHeadroom(110n, '200', 'submission', 100_001)).toThrow()
-    expect(() => requireDeadlineHeadroom(200n, '110', 'submission', 100_001)).toThrow()
-  })
-  it('requires 45 seconds before signing and 30 before submission', () => {
-    expect(() => requireDeadlineHeadroom(150n, '145', 'signing', 100_000)).not.toThrow()
-    expect(() => requireDeadlineHeadroom(150n, '144', 'signing', 100_000)).toThrow()
-    expect(() => requireDeadlineHeadroom(130n, '150', 'submission', 100_000)).not.toThrow()
-    expect(() => requireDeadlineHeadroom(129n, '150', 'submission', 100_000)).toThrow()
-  })
-  it('retains recovery for signed operations rather than declaring safe expiry', () => {
-    try { requireDeadlineHeadroom(109n, undefined, 'submission', 100_000) } catch (error) {
-      expect(error).toMatchObject({ reason: 'DEADLINE_TOO_CLOSE', terminalStatus: 'signed-not-submitted', retryable: false })
-      return
-    }
-    throw new Error('Expected deadline rejection')
   })
 })
 describe('opaque diagnostic references', () => {

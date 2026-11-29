@@ -7,7 +7,6 @@ import { PERPS_ARBITRUM_SEPOLIA } from '../../contracts/perpsAddresses'
 import type { PersistedPerpsOrderRequestV3 } from '../../contracts/perpsOrderV3'
 import { writeGasPaymentPreference } from '../gasPaymentPreference'
 import { createKernelRuntime } from '../kernelRuntime'
-import { KernelObservedPendingError } from '../errors'
 import type { KernelPreparedOperation } from '../kernelRpc'
 import type { KernelPerpsAaDeploymentManifest } from '../manifest'
 
@@ -82,6 +81,7 @@ const createRuntime = () => createKernelRuntime({ manifest, ownerAddress: owner,
 beforeEach(() => {
   localStorage.clear()
   vi.clearAllMocks()
+  refresh.mockReset()
   serverNow.mockReturnValue(1_000_000)
   getBlock.mockImplementation(async ({ blockNumber }: { blockNumber?: bigint }) => ({ number: blockNumber ?? 100n, hash, timestamp: 1_000n }))
   getNonce.mockResolvedValue(0n)
@@ -172,8 +172,7 @@ describe('Kernel review execution', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
-  it('hands an observed operation off immediately without reporting safe inclusion or confirmation', async () => {
-    vi.stubEnv('VITE_PERPS_KERNEL_HOMEPAGE_OPT_IN', 'false')
+  it('verifies deployment on observed receipt and confirms a live receipt while journal reconciliation continues', async () => {
     const runtime = await createRuntime()
     writeGasPaymentPreference(runtime.gasPayment.scope, 'eth')
     const quote = await runtime.kernel.quoteAction(action)
@@ -182,25 +181,25 @@ describe('Kernel review execution', () => {
     sign.mockResolvedValue('0x01')
     save.mockImplementation(async stored => stored)
     getAttempt.mockResolvedValue({ phase: 'submitted' })
-    const observedReceipt = { success: true, receipt: { blockNumber: 104n, blockHash: hash } }
+    const observedReceipt = { success: true, receipt: { blockNumber: 104n, blockHash: hash, status: 'success', transactionHash: hash } }
     refresh.mockResolvedValueOnce({ phase: 'submitted', observedReceipt })
     await expect(runtime.kernel.execute({ runtime, manifest, ownerAddress: owner, action, kernelQuote: quote, onIncluded, onStatus }))
-      .rejects.toBeInstanceOf(KernelObservedPendingError)
+      .resolves.toMatchObject({ transactionHash: hash, receipt: observedReceipt })
     expect(refresh).toHaveBeenCalledOnce()
     expect(submit).toHaveBeenCalledOnce()
     expect(verifyAccountAtBlock).toHaveBeenLastCalledWith(publicClient, profile, owner, 104n, sender)
-    expect(onIncluded).not.toHaveBeenCalled()
-    expect(onStatus).not.toHaveBeenCalledWith('confirmed')
+    expect(onIncluded).toHaveBeenCalledOnce()
+    expect(onStatus).toHaveBeenCalledWith('confirmed')
 
-    refresh.mockResolvedValueOnce({ phase: 'submitted', observedReceipt: { ...observedReceipt,
-      receipt: { ...observedReceipt.receipt, blockHash: codeHash } } })
+    onIncluded.mockClear()
+    refresh.mockResolvedValueOnce({ phase: 'submitted', observedReceipt })
+    verifyAccountAtBlock.mockResolvedValueOnce({ address: sender, ownerAddress: owner, deployed: false, blockNumber: 104n })
     await expect(runtime.kernel.execute({ runtime, manifest, ownerAddress: owner, action, kernelQuote: quote, onIncluded, onStatus }))
       .rejects.toMatchObject({ reason: 'ACCOUNT_NOT_TRUSTED' })
     expect(onIncluded).not.toHaveBeenCalled()
   })
 
   it('confirms a sponsored Sepolia action from its live receipt while journal reconciliation continues', async () => {
-    vi.stubEnv('VITE_PERPS_KERNEL_HOMEPAGE_OPT_IN', 'true')
     const runtime = await createRuntime()
     const quote = await runtime.kernel.quoteAction(action)
     const onIncluded = vi.fn()

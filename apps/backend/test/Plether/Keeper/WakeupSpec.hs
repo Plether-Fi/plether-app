@@ -4,23 +4,12 @@ import Control.Concurrent.Async (async, cancel, mapConcurrently_, wait, waitCatc
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (SomeAsyncException, fromException)
 import Control.Monad (replicateM_)
-import Plether.Keeper.Wakeup
+import Plether.Keeper.Wakeup (newWakeup, signalWakeup, waitWakeup)
 import System.Timeout (timeout)
 import Test.Hspec
 
 spec :: Spec
-spec = describe "commitment wakeups" $ do
-  it "defaults off and enables only reviewed Sepolia modes" $ do
-    parseWakeupMode 421614 Nothing `shouldBe` WakeupsOff
-    parseWakeupMode 421614 (Just "off") `shouldBe` WakeupsOff
-    parseWakeupMode 421614 (Just "observe") `shouldBe` WakeupsObserve
-    parseWakeupMode 421614 (Just "active") `shouldBe` WakeupsActive
-    parseWakeupMode 421614 (Just " ACTIVE ") `shouldBe` WakeupsActive
-    parseWakeupMode 421614 (Just "invalid") `shouldBe` WakeupsOff
-    parseWakeupMode 421614 (Just "") `shouldBe` WakeupsOff
-    parseWakeupMode 42161 (Just "active") `shouldBe` WakeupsOff
-    parseWakeupMode 1 (Just "observe") `shouldBe` WakeupsOff
-
+spec = describe "in-memory wakeups" $ do
   it "coalesces repeated signals into one bounded pending wakeup" $ do
     wakeup <- newWakeup
     replicateM_ 1000 $ signalWakeup wakeup
@@ -61,10 +50,3 @@ spec = describe "commitment wakeups" $ do
       Right _ -> expectationFailure "Idle cancellation was swallowed"
     signalWakeup wakeup
     waitWakeup wakeup 0 `shouldReturn` True
-
-  it "does not block the main action on an unavailable listener database" $ do
-    wakeup <- newWakeup
-    timeout 1_000_000 (withWakeupListener
-      "host=127.0.0.1 port=1 dbname=wakeup-test connect_timeout=1"
-      "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" wakeup (pure (42 :: Int)))
-      `shouldReturn` Just 42

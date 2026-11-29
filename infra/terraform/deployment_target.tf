@@ -25,7 +25,7 @@ locals {
 resource "terraform_data" "deployment_target_guard" {
   lifecycle {
     precondition {
-      condition = !(local.native_aa_backend_configured || local.kernel_aa_backend_configured || anytrue([
+      condition = !(local.kernel_aa_backend_configured || anytrue([
         var.perps_settlement_token != "", var.perps_order_router != "",
         var.perps_cfd_engine != "", var.perps_margin_clearinghouse != "",
         var.perps_house_pool != "", var.perps_plether_oracle != "",
@@ -65,11 +65,11 @@ resource "terraform_data" "deployment_target_guard" {
           lower(var.vault_history_junior_vault_address) == try(lower(local.active_core.contracts.juniorVault.address), ""),
         ])
       )
-      error_message = "Configured perps consumers, native AA and the bound Insights competition require the complete verified canonical Core deployment bindings, matching chain ID, non-mock mainnet token, and indexing anchor."
+      error_message = "Configured perps consumers, Kernel AA and the bound Insights competition require the complete verified canonical Core deployment bindings, matching chain ID, non-mock mainnet token, and indexing anchor."
     }
     precondition {
-      condition     = !var.enable_aa_readiness_enforcement || (contains(["sepolia", "mainnet"], var.environment) && var.aws_region == "ap-southeast-1" && local.native_aa_backend_configured)
-      error_message = "Readiness enforcement requires a configured Singapore native-AA deployment."
+      condition     = !var.enable_aa_readiness_enforcement || (contains(["sepolia", "mainnet"], var.environment) && var.aws_region == "ap-southeast-1" && local.kernel_aa_backend_configured)
+      error_message = "Readiness enforcement requires a configured Singapore Kernel-AA deployment."
     }
   }
 }

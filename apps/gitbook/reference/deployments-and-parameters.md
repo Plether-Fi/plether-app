@@ -18,7 +18,7 @@ The active Plether Perps DEX release is **Core v2.1.0** on **Arbitrum Sepolia**.
 | **Release date** | `2026-11-27` (`phase: active`) |
 | **Deployment block** | `333192048` (`2026-11-27 16:25:29 UTC`) |
 | **Core source commit** | `d5ef9725f72f5e131272da27004266d8a3d51e50` |
-| **AA manifest version** | `perps-aa-arbitrum-sepolia-usdg-210-v2` |
+| **AA profile** | `kernel-sepolia-direct-v1` (Kernel v4 / EntryPoint v0.9) |
 | **Settlement token** | Mock USDG (`USDG`, 6 decimals, mock test token; no EIP-3009) |
 
 You can also inspect the active contracts and your connected Owner Wallet / Trading Account addresses at any time via the **Build** link in the application footer.
@@ -42,14 +42,15 @@ You can also inspect the active contracts and your connected Owner Wallet / Trad
 | **EmergencyPauseCoordinator** | Coordinated emergency pause control | `0x59bb4dd58F9dd146F61A4aF8F7311ab2f4793056` |
 | **Pyth** | External Pyth Network contract on Arbitrum Sepolia | `0x0B73614636C855Bf23F342F307FB981A3e47f42B` |
 
-### Account Abstraction (gas-sponsorship) infrastructure
+### Account Abstraction (Kernel v4) infrastructure
 
 | Component | Version / Policy | Address |
 | --- | --- | --- |
-| **EntryPoint** | ERC-4337 v0.8 | `0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108` |
-| **SimpleAccount Factory** | `permissionless-simple-v0.8` (index `0`, testnet-only) | `0x13E9ed32155810FDbd067D4522C492D6f68E5944` |
-| **SimpleAccount Implementation** | UUPS proxy implementation (testnet-only) | `0x28426d752372D68d34340bd94390950DcE3C9ec3` |
-| **PletherVerifyingPaymaster** | `plether-verifying-v1` (non-upgradeable) | `0x9761091045616A388f5fE1433721B272c78fe31b` |
+| **EntryPoint** | ERC-4337 v0.9 | `0x433709009b8330fda32311df1c2afa402ed8d009` |
+| **KernelFactory** | `kernel-v4-uups` (index `0`, `kernel-sepolia-direct-v1`) | `0xa299a4efee7bbfb2ea5668b30218c45fff78356c` |
+| **KernelUUPS Implementation** | ERC-7579 / UUPS proxy implementation (testnet-only) | `0xc842fe2ac44046ae3cef033a16c67a9bc287cbd2` |
+| **ECDSA Validator** | Kernel v4 root ECDSA validator | `0x439cde78158d8d5249395e40467b44182d57e4ec` |
+| **PletherKernelVerifyingPaymaster** | Verifying paymaster (non-upgradeable, EntryPoint v0.9) | `0x9ff288e30489c4e29b13d6ba960612b5d6db8d50` |
 
 ### Plether Dollar Index Pyth feeds & reference rates
 

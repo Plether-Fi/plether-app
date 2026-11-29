@@ -14,12 +14,14 @@ import qualified Data.Text as T
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import GHC.Clock (getMonotonicTimeNSec)
 import Database.PostgreSQL.Simple (query)
-import Plether.Config (Config(..), NativeAaConfig(..))
+import Plether.AA.Kernel (KernelProfile (..), kernelEntryPoint)
+import Plether.AA.KernelGateway (KernelGatewayConfig (..), KernelSponsorshipConfig (..), kernelScope)
+import Plether.AA.OracleReadiness (oracleReadiness)
+import Plether.Config (Config(..))
 import Plether.Database (DbPool, withDb)
-import Plether.Database.AaSponsorship (getAaIssuancePause, aaReconcilerIsFresh)
+import Plether.Database.KernelOperation (KernelScope (..))
 import Plether.Ethereum.Client (EthClient, CallParams(..), newClient, rpcCall, ethCall)
 import Plether.Ethereum.Abi (encodeCall, decodeUint256)
-import Plether.AA.OracleReadiness (oracleReadiness)
 import System.Environment (lookupEnv)
 import System.Timeout (timeout)
 
@@ -77,25 +79,25 @@ observe action = do
       Just _ -> throwIO err
       Nothing -> pure Nothing
 
-newReadiness :: Config -> Maybe DbPool -> EthClient -> Bool -> IO (IO Value)
-newReadiness cfg mPool client startupAvailable = do
+newReadiness :: Config -> Maybe KernelGatewayConfig -> Maybe DbPool -> EthClient -> IO (IO Value)
+newReadiness cfg mKernel mPool client = do
   enforced <- (== Just "true") <$> lookupEnv "AA_READINESS_ENFORCEMENT_ENABLED"
   -- Public categorical configuration only; no signer secrets enter the API.
   inventory <- maybe [] (filter (`elem` ["alto","keeper","oracle","liquidation","protection","lp_settlement"]) . T.splitOn "," . T.pack) <$> lookupEnv "AA_FUNDING_COMPONENTS"
   inventoryId <- maybe "" T.pack <$> lookupEnv "AA_FUNDING_INVENTORY_ID"
   initial <- floor . (*1000) <$> getPOSIXTime
   cache <- newMVar $ snapshotValue initial False [Check "readiness" "unknown" "READINESS_UNAVAILABLE"] [] []
-  case (cfgNativeAaConfig cfg, mPool) of
-    (Just native, Just pool) -> do
-      alto <- newClient $ naaAltoRpcUrl native
+  case (mKernel, mPool) of
+    (Just kernel, Just pool) -> do
+      alto <- newClient $ kgcAltoRpcUrl kernel
       void $ forkIO $ forever $ do
         tick <- getMonotonicTimeNSec
         started <- floor . (*1000) <$> getPOSIXTime
         observed <- timeout 5_000_000 $ observe $ do
           (((sponsor, worker), (bundler, oracle)), workers) <- concurrently
             (concurrently
-            (concurrently (sponsorCheck native pool) (workerCheck ("keeper" `elem` inventory) pool))
-            (concurrently (bundlerCheck alto) (oracleReadiness cfg pool client)))
+              (concurrently (sponsorCheck kernel pool) (workerCheck ("keeper" `elem` inventory) pool))
+              (concurrently (bundlerCheck (kpEntryPoint $ kgcProfile kernel) alto) (oracleReadiness cfg pool client)))
             (fundingChecks inventory inventoryId pool)
           let ((os,orr),(cs,cr),(ps,pr)) = oracle
           pure $ snapshotWithWorkers started enforced (bundler : sponsor) worker (Check "oracle" os orr, Check "oracle" cs cr, Check "oracle" ps pr) workers
@@ -108,24 +110,31 @@ newReadiness cfg mPool client startupAvailable = do
       pure $ readMVar cache
     _ -> pure $ readMVar cache
  where
-  sponsorCheck native pool = do
-    (result, onchain) <- concurrently
-      (observe $ withDb pool $ \conn -> do
-        pause <- getAaIssuancePause conn
-        fresh <- aaReconcilerIsFresh conn native
-        pure (pause, fresh))
-      (ethCall client $ CallParams (naaPaymasterAddress native) (encodeCall "paused()" []))
-    let enabled = naaSponsorshipEnabled native && naaSubmissionEnabled native && startupAvailable
-        paused = case onchain of
-          Right bytes | BS.length bytes == 32 && decodeUint256 bytes == 1 -> Check "paymaster" "blocked" "PAYMASTER_PAUSED"
-          Right bytes | BS.length bytes == 32 && decodeUint256 bytes == 0 -> Check "paymaster" "ready" "READY"
-          _ -> Check "paymaster" "unknown" "READINESS_UNAVAILABLE"
-    pure $ [paused, Check "sponsorship" (if enabled then "ready" else "blocked") (if enabled then "READY" else "SPONSORSHIP_DISABLED")]
-      ++ case result of
-        Just (Just _, _) -> [Check "sponsorship" "blocked" "PAYMASTER_PAUSED"]
-        Just (Nothing, False) -> [Check "reconciliation" "blocked" "RECONCILIATION_STALE"]
-        Just (Nothing, True) -> [Check "reconciliation" "ready" "READY"]
-        Nothing -> [Check "reconciliation" "unknown" "READINESS_UNAVAILABLE"]
+  sponsorCheck kernel pool =
+    case kgcSponsorship kernel of
+      Nothing ->
+        pure [Check "sponsorship" "blocked" "SPONSORSHIP_DISABLED"]
+      Just sponsor -> do
+        let scope = kernelScope (kgcProfile kernel)
+            paymaster = T.toLower (kscPaymaster sponsor)
+        (result, onchain) <- concurrently
+          (observe $ withDb pool $ \conn -> query conn
+            "SELECT paused_reason, (last_success_at IS NOT NULL AND last_success_at > clock_timestamp() - interval '120 seconds') \
+            \FROM aa_kernel_reconciler_state \
+            \WHERE deployment = ? AND chain_id = ? AND entry_point = ? AND paymaster = ? LIMIT 1"
+            (ksDeployment scope, ksChainId scope, ksEntryPoint scope, paymaster) :: IO [(Maybe Text, Bool)])
+          (ethCall client $ CallParams paymaster (encodeCall "paused()" []))
+        let enabled = kscEnabled sponsor
+            paused = case onchain of
+              Right bytes | BS.length bytes == 32 && decodeUint256 bytes == 1 -> Check "paymaster" "blocked" "PAYMASTER_PAUSED"
+              Right bytes | BS.length bytes == 32 && decodeUint256 bytes == 0 -> Check "paymaster" "ready" "READY"
+              _ -> Check "paymaster" "unknown" "READINESS_UNAVAILABLE"
+        pure $ [paused, Check "sponsorship" (if enabled then "ready" else "blocked") (if enabled then "READY" else "SPONSORSHIP_DISABLED")]
+          ++ case result of
+            Just [(Just _, _)] -> [Check "sponsorship" "blocked" "PAYMASTER_PAUSED"]
+            Just [(Nothing, True)] -> [Check "reconciliation" "ready" "READY"]
+            Just _ -> [Check "reconciliation" "blocked" "RECONCILIATION_STALE"]
+            Nothing -> [Check "reconciliation" "unknown" "READINESS_UNAVAILABLE"]
   workerCheck fundingMonitored pool = do
     result <- observe (withDb pool $ \conn -> query conn
       "SELECT state,reason FROM aa_worker_readiness WHERE chain_id=? AND deployment=? AND component='keeper' AND observed_at > clock_timestamp()-interval '15 seconds'"
@@ -136,10 +145,11 @@ newReadiness cfg mPool client startupAvailable = do
         -- funding once configured and understands journal/pending liabilities.
         if fundingMonitored then Check "keeper" "ready" "READY" else Check "keeper" state reason
       _ -> Check "keeper" "unknown" "WORKER_HEARTBEAT_STALE"
-  bundlerCheck alto = do
+  bundlerCheck expectedEntryPoint alto = do
     result <- rpcCall alto "eth_supportedEntryPoints" (toJSON ([] :: [Text]))
+    let target = T.toLower $ if T.null expectedEntryPoint then kernelEntryPoint else expectedEntryPoint
     pure $ case result of
-      Right (Array entries) | String "0x4337084d9e255ff0702461cf8895ce9e3b5ff108" `elem` fmap lowerValue (V.toList entries) -> Check "bundler" "ready" "READY"
+      Right (Array entries) | String target `elem` fmap lowerValue (V.toList entries) -> Check "bundler" "ready" "READY"
       _ -> Check "bundler" "unknown" "BUNDLER_UNAVAILABLE"
   lowerValue (String x) = String $ T.toLower x
   lowerValue x = x

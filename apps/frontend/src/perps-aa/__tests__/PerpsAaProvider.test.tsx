@@ -57,7 +57,7 @@ function RuntimeConsumer() {
 describe('Kernel runtime publication', () => {
   it('requires a ready identity bound to the current runtime for consumers and recovery', async () => {
     const ui = () => (
-      <PerpsAaProvider manifestUrl={null} kernelDeployment={profile.deployment} runtime={runtime}>
+      <PerpsAaProvider kernelDeployment={profile.deployment} runtime={runtime}>
         <RuntimeConsumer />
       </PerpsAaProvider>
     )

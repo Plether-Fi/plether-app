@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const root = new URL('../', import.meta.url)
-const workflows = ['deploy-backend', 'deploy-alto', 'aa-admin']
+const workflows = ['deploy-backend', 'deploy-alto']
 
 test('Alto recovery only accepts an unavailable single completed deployment', () => {
   const source = readFileSync(new URL('.github/workflows/deploy-alto.yml', root), 'utf8')
@@ -64,30 +64,31 @@ test('Alto checks out the exact reviewed policy before invoking repository files
   assert.match(step, /sparse-checkout: \.github\/scripts/)
 })
 
-test('legacy Alto refuses v0.9 deploy, bootstrap and rollback before credentials', () => {
+test('Kernel Alto administers EntryPoint v0.9 and refuses v0.8 before credentials', () => {
   const source = readFileSync(new URL('.github/workflows/deploy-alto.yml', root), 'utf8')
   const selection = source.match(/^\s+case "\$ALTO_ENTRYPOINT_VERSION" in\n[\s\S]*?^\s+esac$/m)?.[0]
-  const refusal = source.match(/^([ \t]+)if \[ "\$ALTO_ENTRYPOINT_VERSION" != "0.8" \]; then\n[\s\S]*?^\1fi$/m)?.[0]
+  const refusal = source.match(/^([ \t]+)if \[ "\$ALTO_ENTRYPOINT_VERSION" != "0.9" \]; then\n[\s\S]*?^\1fi$/m)?.[0]
   assert.ok(selection, 'execute the actual workflow profile selection')
   assert.ok(refusal, 'execute the actual early workflow refusal')
   assert.ok(source.indexOf(refusal) < source.indexOf('gh api'))
   assert.ok(source.indexOf(refusal) < source.indexOf('- name: Configure AWS credentials'))
-  assert.doesNotMatch(source.split('      action:')[0], /^\s+- '0.9'$/m)
-  const entrypointV8 = '0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108'
-  const legacySelection = [entrypointV8, 'ALTO_ENTRYPOINT_SIMULATION_CONTRACT_V8', '/api/aa/rpc']
+  assert.doesNotMatch(source.split('      action:')[0], /^\s+- '0.8'$/m)
+  const entrypointV9 = '0x433709009b8330fda32311df1c2afa402ed8d009'
+  const kernelSelection = [entrypointV9, 'ALTO_ENTRYPOINT_SIMULATION_CONTRACT_V9', '/api/aa/kernel/rpc']
   const cases = [
-    ['0.8', 'deploy', legacySelection],
-    ['0.8', 'rollback', legacySelection],
-    ['0.9', 'deploy', null],
-    ['0.9', 'bootstrap-simulations', null],
-    ['0.9', 'rollback', null],
+    ['0.9', 'deploy', kernelSelection],
+    ['0.9', 'bootstrap-simulations', kernelSelection],
+    ['0.9', 'rollback', kernelSelection],
+    ['0.8', 'deploy', null],
+    ['0.8', 'bootstrap-simulations', null],
+    ['0.8', 'rollback', null],
     ['0.7', 'deploy', null],
   ]
   for (const [version, action, expected] of cases) {
     const script = [refusal, selection, 'printf "%s\\n" "$expected_entrypoint" "$simulation_name" "$smoke_path"'].join('\n')
     const result = spawnSync('bash', ['-euc', script], {
       encoding: 'utf8',
-      env: {...process.env, ALTO_ENTRYPOINT_VERSION: version, ALTO_ACTION: action, ALTO_ENTRYPOINT_V8: entrypointV8},
+      env: {...process.env, ALTO_ENTRYPOINT_VERSION: version, ALTO_ACTION: action, ALTO_ENTRYPOINT_V9: entrypointV9},
     })
     assert.ifError(result.error)
     assert.equal(result.status === 0, expected !== null, result.stderr + result.stdout)
@@ -120,7 +121,7 @@ test('Alto smoke rejects ambiguous supported EntryPoint responses', () => {
   }
 })
 
-test('legacy Alto refuses the authenticated profile before loading any secrets', () => {
+test('Alto refuses the authenticated profile before loading any secrets', () => {
   const source = readFileSync(new URL('.github/workflows/deploy-alto.yml', root), 'utf8')
   const preflight = source.split('      - name: Validate infrastructure and Alto runtime configuration')[1]
   const refusal = preflight.match(/^([ \t]+)if jq -e --arg alto "\$ALTO_CONTAINER" '\n\s+any\(\.containerDefinitions[\s\S]*?^\1fi$/m)?.[0]
@@ -147,11 +148,44 @@ test('legacy Alto refuses the authenticated profile before loading any secrets',
   }
 })
 
-test('backend public AA gate loads policy without cleaning generated task files', () => {
+test('public Kernel Alto policy validates EntryPoint v0.9 and ordinary validation settings', () => {
+  const filter = readFileSync(new URL('.github/scripts/validate-aa-public-alto.jq', root), 'utf8')
+  const base = () => ({
+    family: 'plether-sepolia-alto',
+    taskDefinitionArn: 'arn:aws:ecs:ap-southeast-1:932542905614:task-definition/plether-sepolia-alto:42',
+    containerDefinitions: [{
+      name: 'plether-alto',
+      environment: [
+        {name: 'ALTO_SAFE_MODE', value: 'false'},
+        {name: 'ALTO_CHAIN_TYPE', value: 'arbitrum'},
+        {name: 'ALTO_ENTRYPOINTS', value: '0x433709009B8330FDa32311DF1C2AFA402eD8D009'},
+        {name: 'ALTO_DANGEROUS_SKIP_USER_OPERATION_VALIDATION', value: 'false'},
+        {name: 'ALTO_ENABLE_DEBUG_ENDPOINTS', value: 'false'},
+      ],
+    }],
+  })
+  const cases = [
+    ['sepolia kernel v0.9 managed RPC profile', () => {}, true],
+    ['safe mode enabled', t => {t.containerDefinitions[0].environment[0].value = 'true'}, true],
+    ['legacy v0.8 entrypoint rejected when safe mode false', t => {t.containerDefinitions[0].environment[2].value = '0x4337084d9e255ff0702461cf8895ce9e3b5ff108'}, false],
+    ['skip validation rejected', t => {t.containerDefinitions[0].environment[3].value = 'true'}, false],
+    ['debug endpoints rejected', t => {t.containerDefinitions[0].environment[4].value = 'true'}, false],
+    ['mainnet unsafe mode rejected', t => {t.family = 'plether-mainnet-alto'}, false],
+  ]
+  for (const [label, mutate, expected] of cases) {
+    const task = base()
+    mutate(task)
+    const result = spawnSync('jq', ['-e', filter], {input: JSON.stringify(task), encoding: 'utf8'})
+    assert.ifError(result.error)
+    assert.equal(result.status === 0, expected, `${label}: ${result.stderr}`)
+  }
+})
+
+test('backend public Kernel AA gate loads policy without cleaning generated task files', () => {
   const source = readFileSync(new URL('.github/workflows/deploy-backend.yml', root), 'utf8')
   const deploy = source.split('\n  deploy:\n')[1]
   const checkout = deploy.indexOf('- name: Check out reviewed public AA deployment policy')
-  const gate = deploy.indexOf('- name: Require active Alto with reviewed validation policy for public native API')
+  const gate = deploy.indexOf('- name: Require active Kernel v4 Alto service for public Kernel API')
   assert.ok(checkout > 0 && gate > checkout)
   const step = deploy.slice(checkout, gate)
   assert.match(step, /uses: actions\/checkout@[0-9a-f]{40}/)
@@ -159,8 +193,8 @@ test('backend public AA gate loads policy without cleaning generated task files'
   assert.match(step, /persist-credentials: false/)
   assert.match(step, /sparse-checkout: \|\n\s+\.github\/scripts\n\s+apps\/backend\/deployments/)
   assert.match(step, /path: deployment-policy/)
-  assert.match(step, /matrix.environment == 'sepolia' && matrix.task_suffix == '' && steps.task-definition-status.outputs.exists == 'true'/)
-  assert.match(deploy.slice(gate), /jq -e -f deployment-policy\/\.github\/scripts\/validate-aa-public-alto\.jq public-alto-task.json/)
+  assert.match(deploy.slice(gate), /AA_KERNEL_PUBLIC_ADMISSION/)
+  assert.match(deploy.slice(gate), /jq -e -f deployment-policy\/\.github\/scripts\/validate-aa-public-alto\.jq public-alto-task\.json/)
 })
 
 test('backend consumer preflight requires the independent RPC reference for Kernel API tasks', () => {
@@ -225,7 +259,7 @@ test('backend reconciler topology enforces the attested Kernel profile and runti
   ]) {
     const fixture = {
       environment: Object.entries({
-        HOME: '/tmp', TMPDIR: '/tmp', PERPS_CHAIN_ID: '421614', AA_RPC_MODE: 'dual-independent',
+        HOME: '/tmp', TMPDIR: '/tmp', PERPS_CHAIN_ID: '421614',
         AA_KERNEL_PROFILE_JSON: JSON.stringify({...profile, ...profileOverrides}), AA_KERNEL_SPONSORSHIP_JSON: '',
         AA_KERNEL_MAX_SAFE_LAG_SECONDS: String(lag), AA_KERNEL_RECONCILER_POLL_SECONDS: '10',
         AA_KERNEL_RECONCILER_BATCH_BLOCKS: batch, AA_KERNEL_RECONCILER_FAILURE_PAUSE_SECONDS: '60',
@@ -236,63 +270,6 @@ test('backend reconciler topology enforces the attested Kernel profile and runti
       policy + ' kernel_configuration(.; envmap(.))'], {input: JSON.stringify(fixture), encoding: 'utf8'})
     assert.ifError(result.error)
     assert.equal(result.status === 0, accepted, JSON.stringify([batch, lag, policyMax, profileOverrides, result.stderr]))
-  }
-})
-
-test('Kernel Alto mirrors the pinned upstream ARM64 image and scans the exact ECR digest', () => {
-  const source = readFileSync(new URL('.github/workflows/build-kernel-alto.yml', root), 'utf8')
-  const {alto} = JSON.parse(readFileSync(new URL('scripts/kernel-qualification/pins.json', root), 'utf8'))
-  assert.equal(source.match(/^  UPSTREAM_ALTO_IMAGE: (.+)$/m)?.[1], alto.image)
-  assert.equal(source.match(/^  UPSTREAM_COMMIT: (.+)$/m)?.[1], alto.commit)
-  assert.match(alto.image, /^ghcr\.io\/pimlicolabs\/alto:v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/u)
-  assert.match(source, /skopeo manifest-digest/)
-  assert.match(source, /skopeo copy --preserve-digests/)
-  assert.match(source, /\[ "\$digest" = "\$expected_digest" \]/)
-  const scan = source.split('name: Require a complete scan without critical findings')[1]
-  const filter = scan?.match(/'(\.repositoryName[\s\S]*?)' \\\n\s+"\$RUNNER_TEMP\/alto-image-scan\.json"/)?.[1]
-  assert.ok(filter, 'execute the exact mirrored-image scan policy')
-  const repository = 'plether-kernel-alto-sepolia'
-  const account = '932542905614'
-  const digest = 'sha256:' + 'a'.repeat(64)
-  const findings = {repositoryName: repository, registryId: account, imageId: {imageDigest: digest},
-    imageScanStatus: {status: 'COMPLETE'}, imageScanFindings: {findingSeverityCounts: {CRITICAL: 0}}}
-  for (const [overrides, expected] of [
-    [{}, true],
-    [{imageScanFindings: {findingSeverityCounts: {CRITICAL: 1}}}, false],
-    [{imageScanFindings: null}, false],
-    [{imageScanStatus: {status: 'IN_PROGRESS'}}, false],
-    [{imageId: {imageDigest: 'sha256:' + 'b'.repeat(64)}}, false],
-    [{registryId: '111111111111'}, false],
-  ]) {
-    const result = spawnSync('jq', ['-e', '--arg', 'digest', digest, '--arg', 'repository', repository,
-      '--arg', 'account', account, filter], {input: JSON.stringify({...findings, ...overrides}), encoding: 'utf8'})
-    assert.ifError(result.error)
-    assert.equal(result.status === 0, expected, result.stderr)
-  }
-})
-
-test('active Kernel Pages requires the direct deployment, ETH readiness and the pinned homepage sponsor', () => {
-  const source = readFileSync(new URL('.github/workflows/deploy-kernel-canary-frontend.yml', root), 'utf8')
-  const filter = source.match(/KERNEL_ACTIVE_MANIFEST_FILTER: >-\n((?: {8}[^\n]+\n)+)/)?.[1]
-  assert.ok(filter, 'execute the shared pre- and post-publication manifest check')
-  const {profile} = JSON.parse(readFileSync(new URL('apps/backend/test/fixtures/kernel-deployment.json', root), 'utf8'))
-  const manifest = {version: 1, profile, readiness: {eth: true, sponsored: false}}
-  const sponsored = {...manifest, readiness: {eth: true, sponsored: true}}
-  const paymaster = '0x9ff288e30489c4e29b13d6ba960612b5d6db8d50'
-  for (const [result, expected] of [
-    [manifest, true],
-    [{...sponsored, paymaster}, true],
-    [sponsored, false],
-    [{...sponsored, paymaster: profile.factory}, false],
-    [{...manifest, profile: {...profile, deployment: 'kernel-sepolia-canary-20261121'}}, false],
-    [{...manifest, profile: {...profile, staker: profile.factory, stakerCodeHash: profile.factoryCodeHash}}, false],
-    [{...manifest, readiness: {eth: false, sponsored: false}}, false],
-  ]) {
-    const outcome = spawnSync('jq', ['-e', '--arg', 'deployment', profile.deployment, '--arg', 'phase', 'sepolia_homepage', filter], {
-      input: JSON.stringify({jsonrpc: '2.0', id: 1, result}), encoding: 'utf8',
-    })
-    assert.ifError(outcome.error)
-    assert.equal(outcome.status === 0, expected, outcome.stderr)
   }
 })
 
@@ -370,13 +347,13 @@ test('Alto verifies raw registry bytes against the pinned root and child digests
       ['OCI image', '{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json"}', null, 0, true],
       ['OCI index', '{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json"}\n', null, 0, true],
       ['altered registry bytes', '{"schemaVersion":2}', 'sha256:' + '0'.repeat(64), 0, false],
-      ['mutable tag without digest', '{}', 'v1.2.7', 0, false],
+      ['mutable tag without digest', '{}', 'v1.2.8', 0, false],
       ['malformed digest', '{}', 'sha256:bad', 0, false],
       ['registry command failed after output', '{}', null, 1, false],
     ]
     for (const [label, body, digest, exitCode, expected] of cases) {
       const pinned = digest ?? 'sha256:' + createHash('sha256').update(body).digest('hex')
-      const reference = pinned === 'v1.2.7' ? 'ghcr.io/pimlicolabs/alto:v1.2.7' : 'ghcr.io/pimlicolabs/alto@' + pinned
+      const reference = pinned === 'v1.2.8' ? 'ghcr.io/pimlicolabs/alto:v1.2.8' : 'ghcr.io/pimlicolabs/alto@' + pinned
       const result = spawnSync('bash', ['-c', `
         set -euo pipefail
         docker() {
@@ -395,212 +372,6 @@ test('Alto verifies raw registry bytes against the pinned root and child digests
   } finally {
     rmSync(directory, {recursive: true, force: true})
   }
-})
-
-const adminSource = readFileSync(new URL('.github/workflows/aa-admin.yml', root), 'utf8')
-const taskFilters = [...adminSource.matchAll(/'([^']*)'\s+\\\n\s+"\$(run_result|status_file)"/g)]
-test('AA admin validates overrides at both task startup and terminal readback', () => {
-  assert.deepEqual(taskFilters.map(match => match[2]), ['run_result', 'status_file'])
-  const helpers = taskFilters.map(match => match[1].match(/def no_effective_overrides:[\s\S]*?end end;/)?.[0])
-  assert.ok(helpers[0])
-  assert.equal(helpers[0], helpers[1])
-  const startStep = adminSource.split('- name: Start exact one-off task without overrides')[1].split('- name: Wait for terminal state')[0]
-  assert.doesNotMatch(startStep, /^\s+--overrides\b/m)
-  assert.doesNotMatch(startStep, /^\s+--enable-execute-command\b/m)
-})
-for (const [, filter, name] of taskFilters) {
-  test(`AA admin ${name}: permits only empty ECS override placeholders`, () => {
-    const args = {
-      definition: 'arn:aws:ecs:ap-southeast-1:123456789012:task-definition/plether-sepolia-aa-admin-kms-attest:1',
-      arn: 'arn:aws:ecs:ap-southeast-1:123456789012:task/plether-sepolia/fixture',
-      owner: 'aa-admin-fixture', capability: 'fixed-digest-kms-attestation',
-      app: 'plether-aa-admin', init: 'aa-admin-tmp-init',
-    }
-    const fixture = () => ({failures: [], tasks: [{
-      taskArn: args.arn, taskDefinitionArn: args.definition, startedBy: args.owner,
-      launchType: 'FARGATE', platformVersion: '1.4.0', desiredStatus: 'STOPPED', lastStatus: 'STOPPED',
-      tags: [{key: 'Capability', value: args.capability}, {key: 'WorkflowOwner', value: args.owner}],
-      containers: [args.app, 'otel-log-router', args.init].map(name => ({name, lastStatus: 'STOPPED', exitCode: 0})),
-      // Exact non-mutating shape observed from ECS despite omitting --overrides.
-      overrides: {containerOverrides: [args.app, 'otel-log-router', args.init].map(name => ({name})), inferenceAcceleratorOverrides: []},
-    }]})
-    const cases = [
-      ['ECS name-only placeholders', () => {}, true],
-      ['absent overrides', t => {delete t.overrides}, true],
-      ['empty overrides object', t => {t.overrides = {}}, true],
-      ['empty container overrides', t => {t.overrides.containerOverrides = []}, true],
-      ['subset of name-only placeholders', t => {t.overrides.containerOverrides = [{name: args.app}]}, true],
-      ...[null, [], 'invalid', true].map(value => ['malformed overrides', t => {t.overrides = value}, false]),
-      ...[null, {}, 'invalid', true].map(value => ['malformed container overrides', t => {t.overrides.containerOverrides = value}, false]),
-      ['null container', t => {t.overrides.containerOverrides = [null]}, false],
-      ['missing container name', t => {t.overrides.containerOverrides = [{}]}, false],
-      ['unknown container', t => {t.overrides.containerOverrides.push({name: 'unknown'})}, false],
-      ['duplicate container', t => {t.overrides.containerOverrides.push({name: args.app})}, false],
-      ...Object.entries({command: ['sh'], environment: [{name: 'UNREVIEWED', value: 'yes'}], environmentFiles: [], cpu: 512, memory: 1024, memoryReservation: 128, resourceRequirements: [], unknown: true}).map(([key, value]) => [
-        `container ${key} override`, t => {t.overrides.containerOverrides[0][key] = value}, false,
-      ]),
-      ['null command still rejected', t => {t.overrides.containerOverrides[0].command = null}, false],
-      ...Object.entries({taskRoleArn: 'other-role', executionRoleArn: 'other-role', cpu: '512', memory: '1024', ephemeralStorage: {sizeInGiB: 50}, unknown: true}).map(([key, value]) => [
-        `task ${key} override`, t => {t.overrides[key] = value}, false,
-      ]),
-      ['nonempty inference override', t => {t.overrides.inferenceAcceleratorOverrides = [{}]}, false],
-      ['null inference override', t => {t.overrides.inferenceAcceleratorOverrides = null}, false],
-      ['wrong immutable definition', t => {t.taskDefinitionArn += '-other'}, false],
-      ['wrong platform', t => {t.platformVersion = 'LATEST'}, false],
-    ]
-    if (name === 'status_file') cases.push(
-      ['failed main container', t => {t.containers[0].exitCode = 1}, false],
-      ['failed init container', t => {t.containers[2].exitCode = 1}, false],
-      ['wrong owner tag', t => {t.tags[1].value = 'other'}, false],
-      ['not terminal', t => {t.lastStatus = 'RUNNING'}, false],
-    )
-    for (const [label, mutate, expected] of cases) {
-      const value = fixture(); mutate(value.tasks[0])
-      const result = spawnSync('jq', ['--exit-status', ...Object.entries(args).flatMap(([key, value]) => ['--arg', key, value]), filter], {input: JSON.stringify(value), encoding: 'utf8'})
-      assert.ifError(result.error)
-      assert.equal(result.status === 0, expected, `${name}, ${label}: ${result.stderr}`)
-    }
-  })
-}
-
-test('AA admin KMS policy gate preserves document checks alongside statement bindings', () => {
-  const source = readFileSync(new URL('.github/workflows/aa-admin.yml', root), 'utf8')
-  const filter = source.match(/'(\s+def array:[^\n]*\n\s+def statement\(\$sid\):[\s\S]*?)' "\$task_policy_file"/)?.[1]
-  assert.ok(filter, 'execute the actual KMS role policy gate')
-  const kms = 'arn:aws:kms:ap-southeast-1:123456789012:key/test'
-  const logs = 'arn:aws:logs:ap-southeast-1:123456789012:log-group:/ecs/plether-sepolia:log-stream:*'
-  const fixture = {PolicyDocument: {Version: '2012-10-17', Statement: [
-    {Sid: 'ReadPaymasterSignerPublicKey', Effect: 'Allow', Action: ['kms:DescribeKey', 'kms:GetPublicKey'], Resource: kms},
-    {Sid: 'SignFixedAttestationDigest', Effect: 'Allow', Action: 'kms:Sign', Resource: kms, Condition: {StringEquals: {'kms:SigningAlgorithm': 'ECDSA_SHA_256'}}},
-    {Sid: 'WriteFireLensCloudWatchCopy', Effect: 'Allow', Action: ['logs:CreateLogStream', 'logs:DescribeLogStreams', 'logs:PutLogEvents'], Resource: logs},
-  ]}}
-  for (const [label, mutate, expected] of [
-    ['reviewed policy', () => {}, true],
-    ['wrong version', v => {v.PolicyDocument.Version = 'wrong'}, false],
-    ['extra statement', v => {v.PolicyDocument.Statement.push({Effect: 'Allow', Action: '*', Resource: '*'})}, false],
-    ['unrestricted key', v => {v.PolicyDocument.Statement[1].Resource = '*'}, false],
-    ['missing signing condition', v => {delete v.PolicyDocument.Statement[1].Condition}, false],
-  ]) {
-    const value = structuredClone(fixture); mutate(value)
-    const result = spawnSync('jq', ['--exit-status', '--arg', 'kms', kms, '--arg', 'logs', logs, filter], {input: JSON.stringify(value), encoding: 'utf8'})
-    assert.ifError(result.error)
-    assert.equal(result.status === 0, expected, `${label}: ${result.stderr}`)
-  }
-})
-
-for (const action of ['attest-kms', 'resume-issuance']) {
-  test(`AA admin ${action} topology accepts ECS omitted-disabled fault injection and rejects unsafe drift`, () => {
-    const source = readFileSync(new URL('.github/workflows/aa-admin.yml', root), 'utf8')
-    const filter = source.match(/'\n(\s+def containers\(\$name\):[\s\S]*?)'\s+\\\n\s+"\$source_file"/)?.[1]
-    assert.ok(filter, 'execute the complete actual capability topology gate')
-    const fixture = JSON.parse(readFileSync(new URL('scripts/fixtures/aa-admin-kms-topology.json', root), 'utf8'))
-    const args = {
-      action, family: fixture.taskDefinition.family,
-      execution_role: fixture.taskDefinition.executionRoleArn,
-      task_role: fixture.taskDefinition.taskRoleArn,
-      capability: 'fixed-digest-kms-attestation', app: 'plether-aa-admin',
-      tmp: 'aa-admin-tmp-init', router: 'otel-log-router',
-      kms: 'arn:aws:kms:ap-southeast-1:123456789012:key/00000000-0000-4000-8000-000000000001',
-      database: 'arn:aws:ssm:ap-southeast-1:123456789012:parameter/plether/sepolia/database-url',
-      log_parameter: 'arn:aws:ssm:ap-southeast-1:123456789012:parameter/plether/sepolia/posthog-otlp-authorization-header',
-    }
-    if (action === 'resume-issuance') {
-      args.family = fixture.taskDefinition.family = 'plether-sepolia-aa-admin-resume-issuance'
-      args.capability = 'issuance-control'
-      fixture.tags.find(tag => tag.key === 'Capability').value = args.capability
-      const main = fixture.taskDefinition.containerDefinitions.find(container => container.name === args.app)
-      main.command = ['/usr/local/bin/plether-aa-admin', 'resume-issuance', '--expected-pause-event-id', '__WORKFLOW_REQUIRED__', '--paymaster', '__WORKFLOW_REQUIRED__', '--expected-reason', '__WORKFLOW_REQUIRED__', '--operator-note', '__WORKFLOW_REQUIRED__']
-      main.environment = [{name: 'HOME', value: '/tmp'}, {name: 'TMPDIR', value: '/tmp'}]
-      main.secrets = [{name: 'DATABASE_URL', valueFrom: args.database}]
-    }
-    const cases = [
-      ['omitted disabled field', () => {}, true],
-      ['explicit false', value => { value.taskDefinition.enableFaultInjection = false }, true],
-      ...[true, null, 'false', 0, {}, []].map(field => [
-        `invalid fault injection ${JSON.stringify(field)}`,
-        value => { value.taskDefinition.enableFaultInjection = field }, false,
-      ]),
-      ['wrong role', value => { value.taskDefinition.taskRoleArn += '-other' }, false],
-      ['wrong family', value => { value.taskDefinition.family += '-other' }, false],
-      ['unexpected tag', value => { value.tags.push({key: 'Other', value: 'yes'}) }, false],
-      ['root main process', value => { value.taskDefinition.containerDefinitions[0].user = '0' }, false],
-      ['extra secret', value => { value.taskDefinition.containerDefinitions[0].secrets.push({name: 'EXTRA_SECRET', valueFrom: args.database}) }, false],
-      ['extra container', value => { value.taskDefinition.containerDefinitions.push({name: 'unexpected'}) }, false],
-      ...(action === 'attest-kms' ? [
-        ['wrong signer', value => { value.taskDefinition.containerDefinitions[0].environment.find(item => item.name === 'AA_PAYMASTER_SIGNER_ADDRESS').value = '0x' + '0'.repeat(40) }, false],
-      ] : [
-        ['missing database secret', value => { value.taskDefinition.containerDefinitions[0].secrets = [] }, false],
-        ['unexpected command', value => { value.taskDefinition.containerDefinitions[0].command = ['/bin/sh'] }, false],
-      ]),
-    ]
-    for (const [label, mutate, expected] of cases) {
-      const value = structuredClone(fixture)
-      mutate(value)
-      const result = spawnSync('jq', ['--exit-status', ...Object.entries(args).flatMap(([key, value]) => ['--arg', key, value]), filter], {
-        input: JSON.stringify(value), encoding: 'utf8', env: {...process.env, AWS_REGION: 'ap-southeast-1'},
-      })
-      assert.ifError(result.error)
-      assert.equal(result.status === 0, expected, `${label}: ${result.stderr}`)
-    }
-  })
-}
-
-test('AA admin audit filters retain exact task scope and fixed-digest evidence', () => {
-  const scope = adminSource.match(/'(\[\.events\[\]\?[\s\S]*?)' \\\n\s+"\$log_events_file"/)?.[1]
-  const signature = adminSource.match(/'(any\(\.\[\];\n\s+\(\.signer_address[\s\S]*?)' \\\n\s+"\$evidence_file"/)?.[1]
-  assert.ok(scope && signature, 'execute actual CloudWatch scope and attestation matchers')
-  const args = {task: 'exact-task', container: 'plether-aa-admin', event: 'aa_admin_kms_attested', signer: '0x' + 'a'.repeat(40)}
-  const jq = (filter, value) => spawnSync('jq', ['-ce', ...Object.entries(args).flatMap(([k,v]) => ['--arg', k, v]), filter], {input: JSON.stringify(value), encoding: 'utf8'})
-  const record = {ecs_task_arn: args.task, container_name: args.container, event: args.event, log_schema_version: 1, level: 'INFO', signer_address: args.signer, signature_length: 65, recovery_parity: 0}
-  assert.equal(JSON.parse(jq(scope, {events: [{message: JSON.stringify(record)}]}).stdout).length, 1)
-  assert.equal(jq(signature, [record]).status, 0)
-  for (const [field, value] of Object.entries({signer_address: 'other', signature_length: 64, recovery_parity: 2})) {
-    assert.notEqual(jq(signature, [{...record, [field]: value}]).status, 0, field)
-  }
-})
-
-test('AA admin registration changes only command lifecycle while preserving the essential collector', () => {
-  const render = adminSource.match(/'(\.taskDefinition\n\s+\| del\([\s\S]*?)'\s+\\\n\s+"\$source_file" > "\$registration_file"/)?.[1]
-  const normalize = adminSource.match(/normalization_filter='([^']*)'/)?.[1]
-  const guard = adminSource.match(/'(\.family == \$family[\s\S]*?)'\s+\\\n\s+"\$registration_file"/)?.[1]
-  const readback = adminSource.match(/'(\.taskDefinition.taskDefinitionArn == \$arn[\s\S]*?)'\s+\\\n\s+"\$registered_file"/)?.[1]
-  assert.ok(render && normalize && guard && readback, 'execute actual registration and readback guards')
-  const fixture = JSON.parse(readFileSync(new URL('scripts/fixtures/aa-admin-kms-topology.json', root), 'utf8'))
-  const args = {
-    family: fixture.taskDefinition.family, app: 'plether-aa-admin', tmp: 'aa-admin-tmp-init', router: 'otel-log-router',
-    app_image: 'example/app@sha256:' + 'a'.repeat(64), router_image: 'example/router@sha256:' + 'b'.repeat(64),
-    owner: 'aa-admin-12345-1', capability: 'fixed-digest-kms-attestation',
-    arn: fixture.taskDefinition.taskDefinitionArn + '1', source: fixture.taskDefinition.taskDefinitionArn,
-  }
-  const command = ['/usr/local/bin/plether-aa-admin', 'attest-kms']
-  const jq = (filter, value) => {
-    const result = spawnSync('jq', ['-ce', ...Object.entries(args).flatMap(([k, v]) => ['--arg', k, v]), '--argjson', 'command', JSON.stringify(command), filter], {input: JSON.stringify(value), encoding: 'utf8'})
-    assert.ifError(result.error)
-    return result
-  }
-  const rendered = jq(render, fixture)
-  assert.equal(rendered.status, 0, rendered.stderr)
-  const registration = JSON.parse(rendered.stdout)
-  assert.equal(registration.containerDefinitions.find(v => v.name === args.app).essential, false)
-  assert.equal(registration.containerDefinitions.find(v => v.name === args.router).essential, true)
-  assert.equal(fixture.taskDefinition.containerDefinitions.find(v => v.name === args.app).essential, true)
-  assert.equal(jq(guard, registration).status, 0)
-  const normalizedSource = jq('.taskDefinition | ' + normalize, fixture).stdout
-  assert.deepEqual(JSON.parse(jq(normalize, registration).stdout), JSON.parse(normalizedSource))
-  for (const [label, mutate] of [
-    ['main made essential again', v => {v.containerDefinitions.find(c => c.name === args.app).essential = true}],
-    ['router made nonessential', v => {v.containerDefinitions.find(c => c.name === args.router).essential = false}],
-    ['unexpected task role', v => {v.taskRoleArn += '-other'}],
-    ['altered command', v => {v.containerDefinitions.find(c => c.name === args.app).command = ['sh']}],
-  ]) {
-    const value = structuredClone(registration); mutate(value)
-    const equivalent = JSON.stringify(JSON.parse(jq(normalize, value).stdout)) === JSON.stringify(JSON.parse(normalizedSource))
-    assert.equal(jq(guard, value).status === 0 && equivalent, false, label)
-  }
-  const registered = {tags: registration.tags, taskDefinition: {...registration, taskDefinitionArn: args.arn, status: 'ACTIVE'}}
-  assert.equal(jq(readback, registered).status, 0)
-  registered.taskDefinition.containerDefinitions.find(c => c.name === args.app).essential = true
-  assert.notEqual(jq(readback, registered).status, 0, 'ECS must preserve nonessential command lifecycle')
 })
 
 test('frontend health gate supports the exact legacy wrapper without accepting unhealthy bodies', () => {

@@ -185,7 +185,7 @@ jobs:
       - name: Check AA package migration tooling
         if: matrix.shard == 1
         working-directory: .
-        run: node --test scripts/migrate-perps-aa-client.test.mjs scripts/perps-aa-rollout.test.mjs scripts/aa-preparation-benchmark.test.mjs scripts/prepare-perps-release.test.mjs scripts/perps-v2-release.test.mjs scripts/install-foundry-ci.test.mjs
+        run: node --test scripts/migrate-perps-aa-client.test.mjs scripts/prepare-perps-release.test.mjs scripts/perps-v2-release.test.mjs scripts/install-foundry-ci.test.mjs
 
       - name: Check Kernel qualification against the shared deployment fixture
         if: matrix.shard == 1
@@ -210,71 +210,8 @@ jobs:
           npm run test:deploy-validator
           npm run test:diagnostics
 
-  aa-execution-regressions:
-    name: AA execution regressions
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      packages: read
-    defaults:
-      run:
-        working-directory: apps/frontend
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: apps/frontend/package-lock.json
-          registry-url: https://npm.pkg.github.com
-          scope: '@plether-fi'
-
-      - name: Pin npm to the frontend deployment version
-        run: npm install -g npm@11.6.2
-
-      - name: Install dependencies
-        run: npm ci --no-audit --no-fund
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Install pinned local EVM for AA execution regressions
-        id: foundry
-        continue-on-error: true
-        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
-        with:
-          version: v1.5.1
-
-      - name: Install verified pinned Foundry through the GitHub API if release downloads fail
-        if: steps.foundry.outcome == 'failure'
-        working-directory: .
-        run: node scripts/install-foundry-ci.mjs
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-      - name: Cache GHC 9.4.8 toolchain
-        uses: actions/cache@v6
-        with:
-          path: /usr/local/.ghcup/ghc/9.4.8
-          key: ubuntu-24.04-ghc-9.4.8-toolchain-v1
-
-      - name: Install the compiler for the production gas-policy adapter
-        uses: haskell-actions/setup@v2
-        with:
-          ghc-version: '9.4.8'
-          cabal-version: 'latest'
-          cabal-update: false
-
-      - name: Require real-contract AA execution regressions (offline)
-        working-directory: .
-        run: node --test scripts/aa-execution-regression.test.mjs
-
   aa-core-regressions:
-    name: AA Core ABI, quoter and lifecycle regressions
+    name: Core ABI and quoter regressions
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -341,15 +278,9 @@ jobs:
         working-directory: .
         run: node scripts/generate-perps-consumer-abis.mjs --artifacts-dir .ci-core/packages/perps/out --source-root .ci-core/packages/perps --check
 
-      - name: Require AA lifecycle, bounty drift and keeper gas regressions (offline)
-        working-directory: .
-        env:
-          PLETHER_AA_LIFECYCLE_CACHE_DIR: ${{ github.workspace }}/.ci-aa-lifecycle-cache
-        run: node scripts/aa-lifecycle-regression.mjs .ci-core
-
   test:
     name: Frontend unit and build
-    needs: [frontend-lint-build, frontend-unit-tests, aa-execution-regressions, aa-core-regressions]
+    needs: [frontend-lint-build, frontend-unit-tests, aa-core-regressions]
     runs-on: ubuntu-latest
     steps:
       - run: echo "All frontend unit, build, and AA regression checks passed."

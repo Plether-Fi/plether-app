@@ -11,8 +11,8 @@ def values($container; $name):
       values($containers[0]; "ALTO_SAFE_MODE") == ["false"]
       and .family == "plether-sepolia-alto"
       and (.taskDefinitionArn | test("^arn:aws:ecs:ap-southeast-1:932542905614:task-definition/plether-sepolia-alto:[1-9][0-9]*$"))
-      and values($containers[0]; "PLETHER_ALTO_NETWORK_CHAIN_ID") == ["421614"]
-      and values($containers[0]; "PLETHER_ALTO_VALIDATION_POLICY") == ["sepolia-testnet-exception-v1"]
+      and values($containers[0]; "ALTO_CHAIN_TYPE") == ["arbitrum"]
+      and (values($containers[0]; "ALTO_ENTRYPOINTS") | map(ascii_downcase)) == ["0x433709009b8330fda32311df1c2afa402ed8d009"]
     )
   )
   and ([$containers[0].environment[] | select(.name == "ALTO_DANGEROUS_SKIP_USER_OPERATION_VALIDATION") | .value] == ["false"])

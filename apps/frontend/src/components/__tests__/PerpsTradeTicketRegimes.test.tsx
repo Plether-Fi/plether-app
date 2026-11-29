@@ -2,10 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { entryPoint09Address } from 'viem/account-abstraction'
 import { PerpsTradeTicket } from '../PerpsTradeTicket'
-import { SponsoredOperationHistoryButton } from '../SponsoredOperationActivity'
-import { useSponsoredOperationStore, type SponsoredOperationStatus } from '../../perps-aa'
 import { usePerpsUiStore } from '../../stores/perpsUiStore'
-import * as perpsAnalytics from '../../analytics/perps'
 import { DOCS_LINKS } from '../../config/docs'
 import type { PerpsOrderReceiptEconomics } from '../../hooks'
 import { closeOrder14Receipt } from '../../utils/__fixtures__/closeOrder14'
@@ -411,8 +408,7 @@ describe('perps ticket oracle regime matrix', () => {
   beforeEach(() => {
     readinessFixture.snapshot = undefined
     identityFixture.isAaManifestConfigured = false
-    useSponsoredOperationStore.setState({ operations: [], activeLanes: {} })
-    usePerpsUiStore.setState({ activityRequest: null, orderReviewRequest: null })
+    usePerpsUiStore.setState({ activityRequest: null })
     mockReadContractsData = [{
       status: 'success',
       result: closePreviewTuple(),
@@ -575,126 +571,6 @@ describe('perps ticket oracle regime matrix', () => {
     await waitFor(() => expect(continueToWallet).toHaveBeenCalledExactlyOnceWith(1_000_000n))
     expect(dialog.queryByRole('button', { name: 'Continue to wallet' })).not.toBeInTheDocument()
     act(() => { writeGasPaymentPreference(runtime.gasPayment.scope, 'sponsored') })
-  })
-
-  function seedActiveOperation(status: SponsoredOperationStatus) {
-    identityFixture.isAaManifestConfigured = true
-    const address = '0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B'
-    useSponsoredOperationStore.setState({
-      operations: [{
-        id: 'saved-trade', ownerAddress: address, accountAddress: address, chainId: 421614,
-        accountMode: 'simple', manifestVersion: 'perps-aa-arbitrum-sepolia-v2',
-        action: 'place-order', lane: 'default', status, sponsorshipAccepted: true,
-        retryCount: 0, createdAt: Date.now(), updatedAt: Date.now(), statusTimestamps: { [status]: Date.now() },
-      }],
-      activeLanes: { [`${address.toLowerCase()}:default`]: 'saved-trade' },
-    })
-  }
-
-  it('restores retired trade inputs once, closes Activity, and requires another review', async () => {
-    seedActiveOperation('sponsorship-refused')
-    const saved = useSponsoredOperationStore.getState().operations[0]
-    const retired = { ...saved, status: 'cancelled' as const, preparationResolved: true as const,
-      orderDraft: { version: 1 as const, direction: 'short' as const, orderQuantity: '125', leverage: 3, slippage: 0.5,
-        reduceOnly: false, fullClose: false, maxOpen: false, protectionEnabled: false,
-        protection: { mode: 'price' as const, takeProfit: '', stopLoss: '' } } }
-    render(<><SponsoredOperationHistoryButton /><PerpsTradeTicket enableLiveTrading /></>)
-    fireEvent.click(screen.getByRole('button', { name: 'Review saved transaction' }))
-    expect(await screen.findByRole('dialog', { name: 'Trading Account activity' })).toBeVisible()
-    await act(async () => {
-      useSponsoredOperationStore.setState({ operations: [retired], activeLanes: {} })
-      usePerpsUiStore.getState().requestOrderReview(retired)
-    })
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Order quantity')).toHaveValue('125')
-    expect(screen.getByRole('button', { name: 'Review Short' })).toBeInTheDocument()
-    expect(usePerpsUiStore.getState().orderReviewRequest).toBeNull()
-    fireEvent.change(screen.getByLabelText('Order quantity'), { target: { value: '130' } })
-    await act(async () => { useSponsoredOperationStore.setState({ operations: [retired] }) })
-    expect(screen.getByLabelText('Order quantity')).toHaveValue('130')
-  })
-
-  it('does not restore a draft before retirement or into a different account', async () => {
-    seedActiveOperation('sponsorship-refused')
-    const saved = useSponsoredOperationStore.getState().operations[0]
-    render(<PerpsTradeTicket enableLiveTrading />)
-    const initial = (screen.getByLabelText('Order quantity') as HTMLInputElement).value
-    await act(async () => { usePerpsUiStore.getState().requestOrderReview(saved) })
-    expect(screen.getByLabelText('Order quantity')).toHaveValue(initial)
-    await act(async () => { usePerpsUiStore.getState().requestOrderReview({ ...saved, chainId: 1 }) })
-    expect(screen.getByLabelText('Order quantity')).toHaveValue(initial)
-  })
-
-  it.each(['signature-declined', 'preparation-pending', 'sponsorship-refused'] as const)(
-    'offers recovery instead of passive waiting for %s, even before entering an amount', async status => {
-      seedActiveOperation(status)
-      render(<><SponsoredOperationHistoryButton /><PerpsTradeTicket enableLiveTrading /></>)
-      expect(screen.getByText(/A saved transaction needs attention/)).toBeVisible()
-      expect(screen.queryByText('A Trading Account action is in progress. Wait for it to finish.')).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Review saved transaction' }))
-      const dialog = await screen.findByRole('dialog', { name: 'Trading Account activity' })
-      expect(within(dialog).getByRole('heading', { name: 'Commit order' })).toBeVisible()
-      expect(useSponsoredOperationStore.getState().activeLanes).toHaveProperty(
-        '0x5a71a4094ec81165ada48aa4c27da48ec27e0d6b:default', 'saved-trade'
-      )
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }))
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-      expect(usePerpsUiStore.getState().activityRequest).toBeNull()
-    }
-  )
-
-  it('closes the order review when opening recovery activity', async () => {
-    seedActiveOperation('signature-declined')
-    render(<><SponsoredOperationHistoryButton />{closeTicket({ marketPhase: 'open', oracleFrozen: false })}</>)
-    const review = screen.getByRole('dialog')
-    fireEvent.click(within(review).getByRole('button', { name: 'Review saved transaction' }))
-    expect(await screen.findByRole('dialog', { name: 'Trading Account activity' })).toBeVisible()
-    expect(screen.getAllByRole('dialog')).toHaveLength(1)
-  })
-
-  it.each([
-    ['confirming', 'Waiting for transaction confirmation', 'View transaction progress'],
-    ['awaiting-signature', 'Finish the request in your wallet', 'View pending transaction'],
-    ['receipt-timeout', 'Check your previous transaction', 'Check transaction status'],
-    ['outcome-unknown', 'Check your previous transaction', 'Check transaction status'],
-  ] as const)('makes %s actionable even with an empty trade amount', async (status, title, action) => {
-    seedActiveOperation(status)
-    render(<><SponsoredOperationHistoryButton /><PerpsTradeTicket enableLiveTrading /></>)
-    const notice = screen.getByRole('region', { name: 'Pending Trading Account action' })
-    expect(within(notice).getByText(title)).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Review Long' })).toBeDisabled()
-    expect(within(notice).getByText('Started just now')).toBeVisible()
-    fireEvent.click(within(notice).getByRole('button', { name: action }))
-    expect(await screen.findByRole('dialog', { name: 'Trading Account activity' })).toBeVisible()
-    expect(usePerpsUiStore.getState().activityRequest?.operationId).toBe('saved-trade')
-    expect(useSponsoredOperationStore.getState().activeLanes).toHaveProperty(
-      '0x5a71a4094ec81165ada48aa4c27da48ec27e0d6b:default', 'saved-trade'
-    )
-  })
-
-  it('records recovery as the blocker and removes its notice after resolution', () => {
-    const trackBlocked = vi.spyOn(perpsAnalytics, 'trackPerpsValidationBlocked')
-    seedActiveOperation('outcome-unknown')
-    render(<PerpsTradeTicket enableLiveTrading />)
-    expect(trackBlocked).toHaveBeenLastCalledWith('account_action_recovery', expect.any(Object))
-    act(() => useSponsoredOperationStore.setState({ operations: [], activeLanes: {} }))
-    expect(screen.queryByRole('region', { name: 'Pending Trading Account action' })).not.toBeInTheDocument()
-    trackBlocked.mockRestore()
-  })
-
-  it('directs an old submitted transaction to a status check instead of indefinite waiting', () => {
-    seedActiveOperation('confirming')
-    useSponsoredOperationStore.setState(state => ({
-      operations: state.operations.map(operation => ({ ...operation,
-        userOperationHash: `0x${'ab'.repeat(32)}` as `0x${string}`,
-        createdAt: Math.floor(Date.now() / 1000) * 1000 - 4 * 60 * 60_000,
-        statusTimestamps: { confirming: Math.floor(Date.now() / 1000) * 1000 - 4 * 60 * 60_000 },
-      })),
-    }))
-    render(<PerpsTradeTicket enableLiveTrading />)
-    expect(screen.getByText('Started 4h ago')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Check transaction status' })).toBeVisible()
-    expect(screen.queryByText('Waiting for transaction confirmation')).not.toBeInTheDocument()
   })
 
   it('shows order quantity instead of contract notional in the commit preview', () => {

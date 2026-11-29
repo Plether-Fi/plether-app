@@ -36,8 +36,7 @@ import Network.Wai.Test
   , runSession
   , setPath
   )
-import Plether.AA.Gateway (newNativeGatewayState)
-import Plether.AA.Pimlico (newPimlicoProxyState)
+import Plether.AA.Policy (newRateLimiter)
 import Plether.Api (appWithReleaseState)
 import Plether.Cache (newAppCache)
 import Plether.Config
@@ -218,7 +217,7 @@ makeApiApplication
   -> IO Application
 makeApiApplication deployed manager pool config rpcUrl = do
   cache <- newAppCache
-  proxyState <- newPimlicoProxyState
+  rateLimiter <- newRateLimiter
   faucetGuardState <- newFaucetGuardState
   mainRequestId <- newIORef 1
   perpsRequestId <- newIORef 1
@@ -232,9 +231,8 @@ makeApiApplication deployed manager pool config rpcUrl = do
       manager
       perpsRequestId
       (RpcClientOptions rpcUrl Nothing "integration-api-perps")
-  nativeGatewayState <- newNativeGatewayState manager config perpsClient
   scottyApp $
-    appWithReleaseState deployed cache client perpsClient config (Just pool) manager proxyState faucetGuardState nativeGatewayState Nothing
+    appWithReleaseState deployed cache client perpsClient config (Just pool) manager rateLimiter faucetGuardState (pure (Aeson.object [])) Nothing
 
 withCriticalPathDatabase :: Text -> (DbPool -> IO a) -> IO a
 withCriticalPathDatabase databaseUrl action =
@@ -508,9 +506,7 @@ testConfig databaseUrl rpcUrl =
     , cfgInsightsCompetitionRules = july2026Competition
     , cfgInsightsCompetitionReleaseManifest = testCompetitionReleaseManifest
     , cfgRegistrationConfig = Nothing
-    , cfgAaConfig = Nothing
     , cfgFaucetGuardConfig = Nothing
-    , cfgNativeAaConfig = Nothing
     , cfgFaucetPrivateKey = Nothing
     , cfgTestnetMarginFundingEnabled = False
     , cfgKeeperPrivateKey = Nothing

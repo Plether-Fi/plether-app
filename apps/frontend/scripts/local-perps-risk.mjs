@@ -96,7 +96,18 @@ try {
   }
 
   const { preparePerpsOrderV3 } = await vite.ssrLoadModule('/src/contracts/preparePerpsOrderV3.ts')
-  const manifest = JSON.parse(fs.readFileSync('public/perps-aa-manifest.json', 'utf8'))
+  const manifest = {
+    version: 'perps-aa-kernel-v1:kernel-sepolia-direct-v1',
+    orderInterfaceVersion: 3,
+    chainId: 421614,
+    settlementToken: releaseContracts.settlementToken.address,
+    marginClearinghouse: releaseContracts.marginClearinghouse.address,
+    cfdEngine: releaseContracts.cfdEngine.address,
+    orderRouter: releaseContracts.orderRouter.address,
+    orderLifecycleBook: releaseContracts.orderLifecycleBook.address,
+    positionProtectionBook: releaseContracts.positionProtectionBook.address,
+    policyEvaluator: releaseContracts.policyEvaluator.address,
+  }
   for (const direction of ['long', 'short']) {
     await action('reset', {})
     await action('auto', { enabled: false })

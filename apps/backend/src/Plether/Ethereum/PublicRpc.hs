@@ -19,7 +19,7 @@ import qualified Data.Text.Lazy as TL
 import Data.Time.Clock (getCurrentTime)
 import qualified Data.Vector as V
 import Network.HTTP.Types.Status (status400, status403, status413, status429, status503)
-import qualified Plether.AA.Pimlico as Proxy
+import qualified Plether.AA.Policy as Policy
 import Plether.AA.ClientKey (pseudonymousClientKey)
 import Plether.Ethereum.Client (EthClient, RpcError (..), rpcCall)
 import Plether.Utils.Hex (hexToInteger)
@@ -125,21 +125,21 @@ boundParams method params
       pure params
   | otherwise = pure params
 
-handlePublicRpc :: Integer -> Maybe Text -> EthClient -> Proxy.PimlicoProxyState -> ActionM ()
+handlePublicRpc :: Integer -> Maybe Text -> EthClient -> Policy.RateLimiter -> ActionM ()
 handlePublicRpc chainId expected client limits = do
   setHeader "Cache-Control" "no-store"
   supplied <- fmap TL.toStrict <$> header "X-Plether-AA-Proxy-Token"
   ip <- fmap TL.toStrict <$> header "CF-Connecting-IP"
-  let authenticated = maybe False (\secret -> maybe False (Proxy.constantTimeTextEq secret) supplied) expected
+  let authenticated = maybe False (\secret -> maybe False (Policy.constantTimeTextEq secret) supplied) expected
   if chainId /= 421614 || not authenticated
     then status status403 >> json (rpcFailure Null (-32001) "Forbidden")
-    else case (expected, ip >>= Proxy.validateClientIp) of
+    else case (expected, ip >>= Policy.validateClientIp) of
       (Just secret, Just trustedIp) -> do
         now <- liftIO getCurrentTime
-        admitted <- liftIO $ Proxy.checkRateLimit limits now ("public-rpc-body:" <> pseudonymousClientKey secret trustedIp) 1200
+        admitted <- liftIO $ Policy.checkRateLimit limits now ("public-rpc-body:" <> pseudonymousClientKey secret trustedIp) 1200
         if not admitted then limited else do
           req <- request
-          body <- liftIO $ Proxy.readBoundedRequestBody 65536 req
+          body <- liftIO $ Policy.readBoundedRequestBody 65536 req
           case body of
             Left _ -> status status413 >> json (rpcFailure Null (-32600) "Request too large")
             Right bytes -> case eitherDecode bytes of
@@ -147,8 +147,8 @@ handlePublicRpc chainId expected client limits = do
               Right value -> case parsePublicRpc value of
                 Left _ -> invalid
                 Right calls -> do
-                  allowed <- liftIO $ and <$> replicateM (publicRpcCost calls) (Proxy.checkRateLimit limits now ("public-rpc-call:" <> pseudonymousClientKey secret trustedIp) 600)
-                  global <- liftIO $ and <$> replicateM (publicRpcCost calls) (Proxy.checkRateLimit limits now "public-rpc-global" 12000)
+                  allowed <- liftIO $ and <$> replicateM (publicRpcCost calls) (Policy.checkRateLimit limits now ("public-rpc-call:" <> pseudonymousClientKey secret trustedIp) 600)
+                  global <- liftIO $ and <$> replicateM (publicRpcCost calls) (Policy.checkRateLimit limits now "public-rpc-global" 12000)
                   if not (allowed && global) then limited else do
                     result <- liftIO $ timeout 15000000 $ traverse relay calls
                     case result of

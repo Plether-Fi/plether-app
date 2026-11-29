@@ -573,14 +573,15 @@ Local URLs:
 | `FAUCET_PROXY_ORIGIN_TOKEN` | With faucet signer | - | Dedicated secret required from the exact trusted Pages/Vite faucet proxy path |
 | `FAUCET_CLIENT_REQUESTS_PER_HOUR` | No | `20` | Rolling-hour accepted request limit per pseudonymous trusted client IP |
 | `FAUCET_GLOBAL_REQUESTS_PER_HOUR` | No | `200` | Rolling-hour accepted request limit across the single API process |
-| `AA_PROXY_ORIGIN_TOKEN` | With managed sponsorship | - | Shared secret required from the trusted Pages/Vite proxy |
-| `PIMLICO_API_KEY` | With managed sponsorship | - | Server-only Pimlico API key |
-| `PIMLICO_SPONSORSHIP_POLICY_ID` | With managed sponsorship | - | Server-injected Pimlico policy ID; browser context is replaced |
-| `AA_SPONSORSHIP_ENABLED` | No | `false` | Authoritative issuance/submission kill switch; enable only after `/api/aa/status` verifies the bounded-V3 release |
-| `AA_IP_RATE_LIMIT_PER_MINUTE` | No | `120` | Per-IP issuance limit; recovery reads receive four times this budget |
-| `AA_ACCOUNT_RATE_LIMIT_PER_MINUTE` | No | `30` | Per-Trading-Account-and-IP issuance limit; Pimlico policy budgets remain the global account control |
-| `AA_MAX_REQUEST_BYTES` | No | `262144` | Maximum JSON-RPC request body size |
-| `AA_SPONSORED_GAS_ALERT_WEI_PER_HOUR` | No | `0` | Actual sponsored gas-cost threshold logged once per hour; `0` disables it |
+| `AA_PROXY_ORIGIN_TOKEN` | With Kernel AA | - | 64-character lowercase hex shared secret required from the trusted Pages/Vite proxy |
+| `AA_KERNEL_PROFILE_JSON` | With Kernel AA | - | Pinned Kernel v4 (EntryPoint v0.9) deployment profile JSON |
+| `AA_KERNEL_ALTO_RPC_URL` | With Kernel AA | - | Private Alto bundler JSON-RPC URL |
+| `AA_SECURITY_RPC_URL` | With Kernel AA | - | Independent secondary HTTPS RPC URL on a distinct host from `PERPS_RPC_URL` |
+| `AA_KERNEL_SPONSORSHIP_JSON` | With sponsorship | - | Kernel verifying-paymaster deployment profile and budget JSON |
+| `AA_KERNEL_SPONSORSHIP_ENABLED` | No | `false` | Authoritative Kernel sponsorship kill switch |
+| `AA_KERNEL_ETH_ENABLED` | No | `false` | Enables ETH-paid Kernel v4 UserOperations and fallback |
+| `AA_KERNEL_PUBLIC_ADMISSION` | No | `false` | Admits all Trading Account owners (mutually exclusive with `AA_KERNEL_CANARY_OWNERS_JSON`) |
+| `AA_KERNEL_PAYMASTER_KMS_KEY_ID` | With sponsorship | - | AWS KMS key ID for Kernel verifying-paymaster signatures |
 | `KEEPER_POLL_SECONDS` | No | `1` | Keeper polling interval while pending orders exist |
 | `KEEPER_IDLE_POLL_SECONDS` | No | `5` | Keeper polling interval while its durable pending queue is empty; must be at least `KEEPER_POLL_SECONDS` |
 | `KEEPER_MAX_BATCH_SIZE` | No | `20` | Maximum queued orders evaluated per iteration |
@@ -707,9 +708,7 @@ managed resource already owns the same SSM name, migrate or detach its state
 without destroying the SecureString first; `prevent_destroy` intentionally
 blocks accidental key deletion.
 
-For the Sepolia managed proxy, keep `provision_aa_proxy = true` even when
-`enable_aa_sponsorship = false`; this preserves Pimlico receipt/status access
-while the issuance kill switch is active. The public API origin must use the
+For the Sepolia Kernel AA gateway, the public API origin must use the
 certificate-backed `https://` hostname configured by `api_hostname` and
 `alb_certificate_arn`.
 
@@ -725,9 +724,7 @@ After changing the Terraform AA variables:
 
 Set `operations_alarm_sns_topic_arn` to route all Terraform-managed service,
 database, candle, sponsored-gas, and keeper alarms to an operations channel;
-it is required for `mainnet`. Keep Pimlico's
-policy-level budget alerts enabled as the authoritative view of sponsored gas;
-the backend alert is a receipt-based secondary signal.
+it is required for `mainnet`.
 
 ## API Endpoints
 
@@ -735,9 +732,8 @@ the backend alert is a receipt-based secondary signal.
 
 | Endpoint | Description |
 |----------|-------------|
-| `GET /api/aa/status` | Public bounded-V3 release fingerprint, startup binding verification state, and sponsorship kill-switch state |
-| `POST /api/aa/pimlico` | Authenticated, fail-closed Pimlico JSON-RPC proxy for the approved Arbitrum Sepolia SimpleAccount and Plether action surface |
-| `POST /api/aa/rpc` | Authenticated native JSON-RPC gateway for the private Alto bundler and Plether verifying paymaster; disabled until the reviewed Sepolia canary is configured |
+| `GET /api/aa/status` | Public bounded-V3 release fingerprint, startup binding verification state, and Kernel v4 sponsorship/ETH gas status |
+| `POST /api/aa/kernel/rpc` | Authenticated Kernel v4 (EntryPoint v0.9) JSON-RPC gateway for the private Alto bundler and Plether verifying paymaster (public sponsorship + ETH-paid fallback) |
 
 ### Protocol
 

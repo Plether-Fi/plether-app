@@ -49,7 +49,7 @@ const STATE_CHANGED = 'Your account, position, or TP/SL changed. Go back and rev
 export function PerpsProtectionPanel(props: ProtectionPanelProps) {
   const { managePositionProtection } = usePerpsTrading()
   const { accountAddress, manifest } = usePerpsIdentity()
-  const configuration = manifest?.smartAccountMode === 'kernel' && !manifest.kernel.protectionCommitsEnabled
+  const configuration = manifest && !manifest.kernel.protectionCommitsEnabled
     ? { ...props.configuration, enabled: false }
     : props.configuration
   const execution = useProtectionExecution(props.protection?.protectionId, [2, 8].includes(props.protection?.status ?? 0))

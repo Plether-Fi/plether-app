@@ -7,6 +7,7 @@ import { decodeFunctionData, type Address, type Hex } from 'viem'
 import { arbitrumSepolia } from 'viem/chains'
 import { ERC20_ABI, PERPS_MARGIN_CLEARINGHOUSE_ABI } from '../../contracts/abis'
 import { writeGasPaymentPreference } from '../../perps-aa/gasPaymentPreference'
+import { kernelSepoliaCanaryPaymaster, kernelSepoliaCanaryProfile } from '../../perps-aa/kernelDeploymentPins'
 import { KernelGasReviewCancelled } from '../usePerpsGasReview'
 
 const OWNER = '0x1111111111111111111111111111111111111111' as Address
@@ -19,14 +20,13 @@ const kernelScope = { deployment: 'test-kernel', chainId: 421614, sender: ACCOUN
 
 const mocks = vi.hoisted(() => ({
   executeSponsoredPerpsAction: vi.fn(),
-  trackSponsoredOperationPreflightFailure: vi.fn(),
   writeContractAsync: vi.fn(),
   estimateFeesPerGas: vi.fn(),
   waitForTransactionReceipt: vi.fn(),
   invalidateQueries: vi.fn(),
   readinessBlocker: vi.fn(),
   quoteAction: vi.fn(),
-  useKernel: false,
+  sponsorshipReady: true,
 }))
 
 vi.mock('../../perps-aa/deadlineClock', () => ({ deadlineNow: () => Date.now() }))
@@ -55,27 +55,41 @@ vi.mock('wagmi', () => ({
 
 vi.mock('../../perps-aa', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../perps-aa')>()
+  const settlementToken = '0x0000000000000000000000000000000000000001' as Address
+  const clearinghouse = '0x0000000000000000000000000000000000000002' as Address
   const manifest = {
-    version: 'perps-aa-arbitrum-sepolia-v2',
-    orderInterfaceVersion: 3,
+    version: `perps-aa-kernel-v1:${kernelSepoliaCanaryProfile.deployment}` as const,
+    kernel: {
+      version: 1 as const,
+      perpsRelease: 'v2.1.0',
+      profile: kernelSepoliaCanaryProfile,
+      readiness: { sponsored: true, eth: true },
+      paymaster: kernelSepoliaCanaryPaymaster?.address ?? null,
+      protectionCommitsEnabled: true,
+      settlementToken,
+      marginClearinghouse: clearinghouse,
+      cfdEngine: '0x0000000000000000000000000000000000000003' as Address,
+      orderRouter: '0x0000000000000000000000000000000000000017' as Address,
+      positionProtectionBook: '0x0000000000000000000000000000000000000019' as Address,
+    },
+    orderInterfaceVersion: 3 as const,
     chainId: 421614,
-    entryPoint: '0x3333333333333333333333333333333333333333',
-    entryPointVersion: '0.8' as const,
-    pimlicoRpcUrl: '/api/perps/v1/aa/pimlico',
-    smartAccountMode: 'simple' as const,
-    smartAccountVersion: 'permissionless-simple-v0.8' as const,
+    entryPoint: kernelSepoliaCanaryProfile.entryPoint,
+    entryPointVersion: '0.9' as const,
+    smartAccountMode: 'kernel' as const,
+    smartAccountVersion: 'kernel-v4-uups' as const,
     smartAccountIndex: '0',
-    smartAccountFactory: '0x4444444444444444444444444444444444444444',
-    settlementToken: '0x0000000000000000000000000000000000000001',
+    smartAccountFactory: kernelSepoliaCanaryProfile.factory,
+    settlementToken,
     settlementTokenSupportsEip3009: false,
     settlementTokenEip712Name: null,
     settlementTokenEip712Version: null,
-    marginClearinghouse: '0x0000000000000000000000000000000000000002',
-    cfdEngine: '0x0000000000000000000000000000000000000003',
-    orderRouter: '0x0000000000000000000000000000000000000017',
-    orderLifecycleBook: '0x519f57a34fb440c42bfd2d8328d2f80349af3872',
-    policyEvaluator: '0xf550cada6b7d477b23069c8b4f254d19088f28c8',
-    positionProtectionBook: '0x0000000000000000000000000000000000000019',
+    marginClearinghouse: clearinghouse,
+    cfdEngine: '0x0000000000000000000000000000000000000003' as Address,
+    orderRouter: '0x0000000000000000000000000000000000000017' as Address,
+    orderLifecycleBook: '0x519f57a34fb440c42bfd2d8328d2f80349af3872' as Address,
+    policyEvaluator: '0xf550cada6b7d477b23069c8b4f254d19088f28c8' as Address,
+    positionProtectionBook: '0x0000000000000000000000000000000000000019' as Address,
     userOperationExplorerUrlTemplate:
       'https://example.com/user-operation/{userOperationHash}',
     transactionExplorerUrlTemplate:
@@ -86,16 +100,14 @@ vi.mock('../../perps-aa', async (importOriginal) => {
   return {
     ...actual,
     executeSponsoredPerpsAction: mocks.executeSponsoredPerpsAction,
-    trackSponsoredOperationPreflightFailure:
-      mocks.trackSponsoredOperationPreflightFailure,
     usePerpsIdentity: () => ({
       status: 'ready',
-      ownerAddress: '0x1111111111111111111111111111111111111111',
-      accountAddress: '0x2222222222222222222222222222222222222222',
+      ownerAddress: OWNER,
+      accountAddress: ACCOUNT,
       chainId: 421614,
       isAaManifestConfigured: true,
-      sponsorshipEnabled: !mocks.useKernel,
-      manifest: mocks.useKernel ? { ...manifest, smartAccountMode: 'kernel' } : manifest,
+      sponsorshipEnabled: mocks.sponsorshipReady,
+      manifest,
       identity: null,
       proposedIdentity: null,
       changedIdentityFields: [],
@@ -106,17 +118,22 @@ vi.mock('../../perps-aa', async (importOriginal) => {
     usePerpsAaRuntime: () => ({
       chainId: 421614,
       ownerAddress: OWNER,
-      factoryAddress: '0x4444444444444444444444444444444444444444',
-      accountVersion: 'permissionless-simple-v0.8',
+      factoryAddress: kernelSepoliaCanaryProfile.factory,
+      accountVersion: 'kernel-v4-uups',
       accountIndex: '0',
+      manifestVersion: manifest.version,
       smartAccount: {
-        accountAddress: '0x2222222222222222222222222222222222222222',
-        entryPoint: '0x3333333333333333333333333333333333333333',
+        accountAddress: ACCOUNT,
+        entryPoint: kernelSepoliaCanaryProfile.entryPoint,
       },
-      ...(mocks.useKernel ? {
-        kernel: { scope: { ...kernelScope, entryPoint: manifest.entryPoint }, quoteAction: mocks.quoteAction },
-        gasPayment: { scope: kernelScope, readiness: { eth: true, sponsored: false } },
-      } : {}),
+      kernel: {
+        scope: { ...kernelScope, entryPoint: kernelSepoliaCanaryProfile.entryPoint },
+        quoteAction: mocks.quoteAction,
+      },
+      gasPayment: {
+        scope: { ...kernelScope, ownerAddress: OWNER },
+        readiness: { eth: true, sponsored: mocks.sponsorshipReady },
+      },
     }),
   }
 })
@@ -136,17 +153,25 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 describe('usePerpsTrading sponsorship route', () => {
+  const freshQuote = (mode: 'sponsored' | 'eth' = 'sponsored') => ({
+    mode,
+    maxNetworkGasWei: mode === 'sponsored' ? 0n : 470_000_000n,
+    expiresAt: Math.floor(Date.now() / 1_000) + 60,
+  })
+  const autoApprove = async () => {}
+
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.readinessBlocker.mockReset()
-    mocks.useKernel = false
+    mocks.sponsorshipReady = true
     localStorage.clear()
+    mocks.quoteAction.mockImplementation(async () => freshQuote('sponsored'))
     mocks.executeSponsoredPerpsAction.mockResolvedValue({
       userOperationHash: USER_OPERATION_HASH,
       transactionHash: TRANSACTION_HASH,
     })
     mocks.writeContractAsync.mockResolvedValue(TRANSACTION_HASH)
-    mocks.estimateFeesPerGas.mockReset()
+    mocks.estimateFeesPerGas.mockResolvedValue({ maxFeePerGas: 24_048_000n, maxPriorityFeePerGas: 0n })
     mocks.waitForTransactionReceipt.mockResolvedValue({
       status: 'success',
       transactionHash: TRANSACTION_HASH,
@@ -154,7 +179,7 @@ describe('usePerpsTrading sponsorship route', () => {
   })
 
   it.each(['fundTradingAccount', 'depositMargin'] as const)('blocks %s before a transfer or sponsorship when paused', async method => {
-    mocks.readinessBlocker.mockReturnValue({ component: 'sponsorship', status: 'blocked', reason: 'PAYMASTER_PAUSED' })
+    mocks.readinessBlocker.mockReturnValue({ component: 'reconciliation', status: 'blocked', reason: 'RECONCILIATION_STALE' })
     const { result } = renderHook(() => usePerpsTrading(), { wrapper })
     await expect(result.current[method](25_000_000n)).rejects.toThrow()
     expect(mocks.writeContractAsync).not.toHaveBeenCalled()
@@ -179,16 +204,15 @@ describe('usePerpsTrading sponsorship route', () => {
     expect(mocks.waitForTransactionReceipt).toHaveBeenCalledWith({
       hash: TRANSACTION_HASH,
     })
-    expect(mocks.estimateFeesPerGas).not.toHaveBeenCalled()
     expect(mocks.executeSponsoredPerpsAction).not.toHaveBeenCalled()
   })
 
   it('quotes a fresh owner wallet fee for each Kernel USDG funding attempt', async () => {
-    mocks.useKernel = true
-    writeGasPaymentPreference(kernelScope, 'eth')
+    mocks.sponsorshipReady = false
+    writeGasPaymentPreference({ ...kernelScope, ownerAddress: OWNER }, 'eth')
     const initialFees = { maxFeePerGas: 24_048_000n, maxPriorityFeePerGas: 0n }
     const refreshedFees = { maxFeePerGas: 24_129_600n, maxPriorityFeePerGas: 0n }
-    mocks.estimateFeesPerGas.mockResolvedValueOnce(initialFees).mockResolvedValueOnce(refreshedFees)
+    mocks.estimateFeesPerGas.mockReset().mockResolvedValueOnce(initialFees).mockResolvedValueOnce(refreshedFees)
     mocks.writeContractAsync.mockRejectedValueOnce(new Error('max fee per gas less than block base fee'))
     const { result } = renderHook(() => usePerpsTrading(), { wrapper })
 
@@ -211,7 +235,7 @@ describe('usePerpsTrading sponsorship route', () => {
   it('builds an atomic Trading Account balance deposit without a direct EOA write', async () => {
     const { result } = renderHook(() => usePerpsTrading(), { wrapper })
 
-    await expect(result.current.depositMargin(25_000_000n, 0n))
+    await expect(result.current.depositMargin(25_000_000n, 0n, 'account', autoApprove))
       .resolves.toBe(TRANSACTION_HASH)
 
     expect(mocks.executeSponsoredPerpsAction).toHaveBeenCalledTimes(1)
@@ -232,27 +256,21 @@ describe('usePerpsTrading sponsorship route', () => {
     expect(mocks.writeContractAsync).not.toHaveBeenCalled()
   })
 
-  it('tracks invalid deposits as explicit preflight failures', async () => {
+  it('rejects invalid deposits as explicit preflight failures', async () => {
     const { result } = renderHook(() => usePerpsTrading(), { wrapper })
 
-    await expect(result.current.depositMargin(0n)).rejects.toMatchObject({
+    await expect(result.current.depositMargin(0n, 0n, 'account', autoApprove)).rejects.toMatchObject({
       message: expect.stringContaining('Enter an amount greater than zero and within the available balance.'),
       cause: expect.objectContaining({ reason: 'INVALID_AMOUNT' }),
     })
 
     expect(mocks.executeSponsoredPerpsAction).not.toHaveBeenCalled()
-    expect(
-      mocks.trackSponsoredOperationPreflightFailure
-    ).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'deposit' }),
-      expect.objectContaining({ reason: 'INVALID_AMOUNT' })
-    )
   })
 
-  it('withdraws from the Simple Trading Account to its verified Owner Wallet', async () => {
+  it('withdraws from the Kernel Trading Account to its verified Owner Wallet', async () => {
     const { result } = renderHook(() => usePerpsTrading(), { wrapper })
 
-    await expect(result.current.withdrawMargin(10_000_000n))
+    await expect(result.current.withdrawMargin(10_000_000n, autoApprove))
       .resolves.toBe(TRANSACTION_HASH)
 
     expect(mocks.executeSponsoredPerpsAction).toHaveBeenCalledTimes(1)
@@ -274,9 +292,9 @@ describe('usePerpsTrading sponsorship route', () => {
   })
 
   it('holds an ETH-paid Kernel withdrawal for approval of the exact quote even during a sponsorship outage', async () => {
-    mocks.useKernel = true
-    writeGasPaymentPreference(kernelScope, 'eth')
-    const quote = { mode: 'eth' as const, maxNetworkGasWei: 470_000_000n, expiresAt: Math.floor(Date.now() / 1_000) + 60 }
+    mocks.sponsorshipReady = false
+    writeGasPaymentPreference({ ...kernelScope, ownerAddress: OWNER }, 'eth')
+    const quote = freshQuote('eth')
     mocks.quoteAction.mockResolvedValueOnce(quote)
     const approval = Promise.withResolvers<void>()
     const review = vi.fn(() => approval.promise)
@@ -295,9 +313,9 @@ describe('usePerpsTrading sponsorship route', () => {
   })
 
   it('rechecks the saved gas mode after approving a Kernel withdrawal quote', async () => {
-    mocks.useKernel = true
-    writeGasPaymentPreference(kernelScope, 'eth')
-    const quote = { mode: 'eth' as const, maxNetworkGasWei: 470_000_000n, expiresAt: Math.floor(Date.now() / 1_000) + 60 }
+    mocks.sponsorshipReady = false
+    writeGasPaymentPreference({ ...kernelScope, ownerAddress: OWNER }, 'eth')
+    const quote = freshQuote('eth')
     mocks.quoteAction.mockResolvedValueOnce(quote)
     const approval = Promise.withResolvers<void>()
     const review = vi.fn(() => approval.promise)
@@ -306,7 +324,7 @@ describe('usePerpsTrading sponsorship route', () => {
     const withdrawing = result.current.withdrawMargin(10_000_000n, review)
     const rejected = withdrawing.catch((cause: unknown) => cause)
     await waitFor(() => { expect(review).toHaveBeenCalledExactlyOnceWith(quote) })
-    writeGasPaymentPreference(kernelScope, 'sponsored')
+    writeGasPaymentPreference({ ...kernelScope, ownerAddress: OWNER }, 'sponsored')
     approval.resolve()
 
     await expect(rejected).resolves.toMatchObject({ cause: { message: 'The gas setting changed. Review a fresh quote to continue.' } })
@@ -314,9 +332,9 @@ describe('usePerpsTrading sponsorship route', () => {
   })
 
   it('returns gas review cancellation without recording a failed deposit', async () => {
-    mocks.useKernel = true
-    writeGasPaymentPreference(kernelScope, 'eth')
-    const quote = { mode: 'eth' as const, maxNetworkGasWei: 470_000_000n, expiresAt: Math.floor(Date.now() / 1_000) + 60 }
+    mocks.sponsorshipReady = false
+    writeGasPaymentPreference({ ...kernelScope, ownerAddress: OWNER }, 'eth')
+    const quote = freshQuote('eth')
     mocks.quoteAction.mockResolvedValueOnce(quote)
     const cause = new KernelGasReviewCancelled()
     const review = vi.fn().mockRejectedValue(cause)
@@ -324,7 +342,6 @@ describe('usePerpsTrading sponsorship route', () => {
 
     await expect(result.current.depositMargin(10_000_000n, 0n, 'account', review)).rejects.toBe(cause)
     expect(review).toHaveBeenCalledExactlyOnceWith(quote)
-    expect(mocks.trackSponsoredOperationPreflightFailure).not.toHaveBeenCalled()
     expect(mocks.executeSponsoredPerpsAction).not.toHaveBeenCalled()
   })
 

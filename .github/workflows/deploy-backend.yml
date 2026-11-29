@@ -16,14 +16,6 @@ on:
         required: false
         default: false
         type: boolean
-      close_assistance_mode:
-        description: Sepolia close assistance state (canonical MockUSDG supports disabled only)
-        required: false
-        default: disabled
-        type: choice
-        options:
-          - preserve
-          - disabled
       deployment_scope:
         description: Deploy all backend services, only the API, or only Sepolia consolidated workers
         required: false
@@ -1417,13 +1409,11 @@ jobs:
                       "AA_KERNEL_RECONCILER_POLL_SECONDS",
                       "AA_KERNEL_RECONCILER_BATCH_BLOCKS",
                       "AA_KERNEL_RECONCILER_FAILURE_PAUSE_SECONDS",
-                      "AA_RPC_MODE",
                       "HOME", "PERPS_CHAIN_ID", "TMPDIR"
                     ] | sort)
                 and $environment.HOME == "/tmp"
                 and $environment.TMPDIR == "/tmp"
                 and $environment.PERPS_CHAIN_ID == "421614"
-                and $environment.AA_RPC_MODE == "dual-independent"
                 and ($environment.AA_KERNEL_RECONCILER_POLL_SECONDS | canonical_positive_decimal and (tonumber <= 60))
                 and ($environment.AA_KERNEL_RECONCILER_BATCH_BLOCKS | canonical_positive_decimal and (tonumber <= ([2000, $max_log_range] | min)))
                 and ($environment.AA_KERNEL_MAX_SAFE_LAG_SECONDS | canonical_positive_decimal and (tonumber >= 60) and (tonumber <= 1800))
@@ -1479,61 +1469,7 @@ jobs:
                   and all(($main.secrets // [])[]; ((.valueFrom // "") | length) > 0)
                   and (
                     (envmap($main)) as $profile_environment
-                    | if $profile_environment | has("AA_KERNEL_PROFILE_JSON") then
-                      kernel_configuration($main; $profile_environment)
-                    else
-                      (($main.secrets // []) | map(select(.name != "PERPS_RPC_AUTH_TOKEN") | .name) | sort)
-                      == (["AA_RECONCILER_SECONDARY_RPC_URL", "DATABASE_URL", "PERPS_RPC_URL"] | sort)
-                  and ([($main.secrets // [])[] | select(.name == "PERPS_RPC_AUTH_TOKEN")] | length) <= 1
-                  and (($main.environment // []) | map(.name) | sort)
-                      == ([
-                            "AA_PAYMASTER_ADDRESS",
-                            "AA_RPC_MODE",
-                            "AA_NATIVE_CANARY_OWNERS",
-                            "AA_NATIVE_GLOBAL_ROLLOUT_ENABLED",
-                            "AA_PAYMASTER_CODE_HASH",
-                            "AA_PAYMASTER_MIN_DEPOSIT_WEI",
-                            "AA_RECONCILER_BATCH_BLOCKS",
-                            "AA_RECONCILER_MAX_SAFE_LAG_SECONDS",
-                            "AA_RECONCILER_POLL_SECONDS",
-                            "AA_RECONCILER_START_BLOCK",
-                            "AA_RECONCILER_START_BLOCK_HASH",
-                            "HOME",
-                            "PERPS_CHAIN_ID",
-                            "TMPDIR"
-                          ] | sort)
-                  and (
-                    envmap($main) as $environment
-                    | $environment.HOME == "/tmp"
-                      and $environment.TMPDIR == "/tmp"
-                      and $environment.PERPS_CHAIN_ID == $expected_chain_id
-                      and (
-                        if $desired_count == "1" then
-                          ($environment.AA_PAYMASTER_ADDRESS | canonical_nonzero_address)
-                          and ($environment.AA_PAYMASTER_CODE_HASH | canonical_nonzero_hash)
-                          and ($environment.AA_RECONCILER_START_BLOCK | canonical_positive_decimal)
-                          and ($environment.AA_RECONCILER_START_BLOCK_HASH | canonical_nonzero_hash)
-                        elif $desired_count == "0" then
-                          (([
-                              $environment.AA_PAYMASTER_ADDRESS,
-                              $environment.AA_PAYMASTER_CODE_HASH,
-                              $environment.AA_RECONCILER_START_BLOCK,
-                              $environment.AA_RECONCILER_START_BLOCK_HASH
-                            ] | all(. == ""))
-                           or
-                           (($environment.AA_PAYMASTER_ADDRESS | canonical_nonzero_address)
-                            and ($environment.AA_PAYMASTER_CODE_HASH | canonical_nonzero_hash)
-                            and ($environment.AA_RECONCILER_START_BLOCK | canonical_positive_decimal)
-                            and ($environment.AA_RECONCILER_START_BLOCK_HASH | canonical_nonzero_hash)))
-                        else false
-                        end
-                      )
-                      and ($environment.AA_RECONCILER_POLL_SECONDS | canonical_positive_decimal and (tonumber <= 60))
-                      and ($environment.AA_RECONCILER_BATCH_BLOCKS | canonical_positive_decimal and (tonumber <= $max_log_range))
-                      and ($environment.AA_RECONCILER_MAX_SAFE_LAG_SECONDS | canonical_positive_decimal and (tonumber >= 60) and (tonumber <= 1800))
-                      and ($environment.AA_PAYMASTER_MIN_DEPOSIT_WEI | canonical_positive_decimal)
-                  )
-                    end
+                    | kernel_configuration($main; $profile_environment)
                   )
                   and $tmp.essential == false
                   and $tmp.readonlyRootFilesystem == true
@@ -1578,13 +1514,6 @@ jobs:
               )] | length) == 1
             ' task-def.json > /dev/null
 
-
-      - name: Configure exact close assistance release
-        if: matrix.task_suffix == '' && steps.task-definition-status.outputs.exists == 'true' && inputs.close_assistance_mode != 'preserve'
-        env:
-          CLOSE_ASSISTANCE_MODE: ${{ inputs.close_assistance_mode }}
-          RELEASE_MANIFEST: ${{ matrix.environment == 'mainnet' && (vars.MAINNET_PERPS_CORE_MANIFEST || 'config/perps/arbitrum-one-v1.json') || 'config/perps/arbitrum-sepolia-v2.1.0.json' }}
-        run: python3 deployment-policy/.github/scripts/configure-close-assistance.py task-def.json "deployment-policy/$RELEASE_MANIFEST" "$CLOSE_ASSISTANCE_MODE"
 
       - name: Configure liquidation worker reliability controls
         if: matrix.task_suffix == '-liquidation-worker' && steps.task-definition-status.outputs.exists == 'true'
@@ -1633,21 +1562,21 @@ jobs:
             "deployment-policy/$RELEASE_MANIFEST" \
             task-def.json canonical-api-task-def.json
 
-      - name: Require active Alto with reviewed validation policy for public native API
+      - name: Require active Kernel v4 Alto service for public Kernel API
         if: matrix.task_suffix == '' && steps.task-definition-status.outputs.exists == 'true'
         env:
           ECS_CLUSTER: plether-${{ matrix.environment }}
         run: |
           set -euo pipefail
           if jq -e '[.containerDefinitions[] | select(.name == "plether-api")
-              | .environment[] | select(.name == "AA_NATIVE_GLOBAL_ROLLOUT_ENABLED")
+              | .environment[] | select(.name == "AA_KERNEL_PUBLIC_ADMISSION")
               | .value] == ["true"]' task-def.json >/dev/null; then
             aws ecs describe-services --cluster "$ECS_CLUSTER" --services plether-alto > public-alto-service.json
-            jq -e '.failures == [] and (.services | length) == 1
+            alto_task_def=$(jq -er 'select(.failures == [] and (.services | length) == 1
               and .services[0].desiredCount == 1 and .services[0].runningCount == 1
-              and .services[0].pendingCount == 0 and (.services[0].deployments | length) == 1' public-alto-service.json >/dev/null
-            alto_revision=$(jq -er '.services[0].taskDefinition' public-alto-service.json)
-            aws ecs describe-task-definition --task-definition "$alto_revision" --query taskDefinition > public-alto-task.json
+              and .services[0].pendingCount == 0 and (.services[0].deployments | length) == 1)
+              | .services[0].taskDefinition' public-alto-service.json)
+            aws ecs describe-task-definition --task-definition "$alto_task_def" --query taskDefinition > public-alto-task.json
             jq -e -f deployment-policy/.github/scripts/validate-aa-public-alto.jq public-alto-task.json >/dev/null
           fi
 

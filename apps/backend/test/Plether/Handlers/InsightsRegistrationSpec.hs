@@ -9,7 +9,7 @@ import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Network.HTTP.Types.Header (RequestHeaders)
 import qualified Network.Wai as Wai
-import Plether.AA.Pimlico (OwnedTradingAccountFailure (..))
+import Plether.AA.Policy (OwnedTradingAccountFailure (..))
 import qualified Plether.Database.Insights.Registration as Db
 import Plether.Handlers.InsightsRegistration
   ( XFollowFailureDisposition (..)

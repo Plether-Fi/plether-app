@@ -60,10 +60,10 @@ resource "terraform_data" "aa_funding_inventory_guard" {
   lifecycle {
     precondition {
       condition = length(var.aa_funding_monitors) == 0 || (
-        contains(["sepolia", "mainnet"], var.environment) && var.aws_region == "ap-southeast-1" && var.consolidate_workers && local.native_aa_backend_configured &&
+        contains(["sepolia", "mainnet"], var.environment) && var.aws_region == "ap-southeast-1" && var.consolidate_workers && local.kernel_aa_backend_configured &&
         var.aa_funding_monitor_image != "" && length(local.aa_funding_components) == 6
       )
-      error_message = "Funding monitoring requires the complete six-role inventory, a tested image, and a consolidated Singapore native-AA deployment."
+      error_message = "Funding monitoring requires the complete six-role inventory, a tested image, and a consolidated Singapore Kernel-AA deployment."
     }
   }
 }

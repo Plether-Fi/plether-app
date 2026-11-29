@@ -8,7 +8,7 @@ import { isTransactionFeeCapRejected } from '../utils/transactionFailure'
 import { estimateKernelOwnerTransactionFees } from './kernelEthFunding'
 import { kernelAttemptScopeKey, withKernelOperationLane, type KernelAttemptScope } from './kernelOperationJournal'
 import { findKernelOwnerTransaction, type KernelWalletSubmission } from './kernelWalletPayment'
-import { isExplicitSignatureRejection } from './preparedOperation'
+import { isExplicitSignatureRejection } from './errors'
 import type { KernelPerpsAaSmartAccountRuntime } from './runtimeContext'
 
 const journal = createStore('plether-perps-owner-deposits', 'pending')

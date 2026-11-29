@@ -20,7 +20,6 @@ extra-source-files: schema.sql
                     test/fixtures/token-neutral-close-waiver.json
                     test/fixtures/token-neutral-close-rebate.json
                     test/fixtures/candle-admin-deployed-release.json
-                    test/fixtures/commitment-hint-sdk-v040.json
                     test/fixtures/kernel-deployment.json
 
 common warnings
@@ -31,15 +30,14 @@ common warnings
 library
     import:           warnings
     exposed-modules:
-        Plether.AA.CloseAssistanceEvidence
-        Plether.AA.Pimlico
+        Plether.AA.ChainProof
         Plether.AA.ClientKey
-        Plether.AA.Gateway
         Plether.AA.Kernel
         Plether.AA.KernelGateway
         Plether.AA.KernelReconciler
+        Plether.AA.Policy
         Plether.AA.RecoveryCapability
-        Plether.AA.Timing
+        Plether.AA.SecurityRpc
         Plether.AA.Readiness
         Plether.AA.OracleReadiness
         Plether.Keeper.Broadcast
@@ -49,19 +47,10 @@ library
         Plether.Keeper.Reliability
         Plether.Keeper.Deferrals
         Plether.Keeper.Wakeup
-        Plether.Keeper.CommitmentHints
-        Plether.Database.CommitmentHints
         Plether.Database.ExecutionProgress
-        Plether.AA.Diagnostics
-        Plether.AA.ExecutionDiagnostics
-        Plether.AA.RecoveryReceipt
         Plether.AA.OrderDiagnostics
-        Plether.AA.Preparation
-        Plether.AA.PreparationGas
-        Plether.AA.EvidenceCache
         Plether.AA.Kms
         Plether.AA.Paymaster
-        Plether.AA.Reconciler
         Plether.Api
         Plether.Api.BackgroundWorkers
         Plether.Passkeys.Auth
@@ -117,12 +106,8 @@ library
         Plether.Database.Diagnostics
         Plether.Database.VaultPerformance
         Plether.Database.VaultActivity
-        Plether.Database.CloseAssistance
-        Plether.Database.AaSponsorship
-        Plether.Database.AaPreparation
-        Plether.Database.AaPreparationRecovery
+        Plether.Database.AaRateLimit
         Plether.Database.KernelOperation
-        Plether.AA.PreparationRecovery
         Plether.Database.CandleHistory
         Plether.Database.Candles
         Plether.Database.Schema
@@ -275,23 +260,6 @@ executable plether-aa-reconciler
         TypeApplications
     ghc-options: -threaded -rtsopts -with-rtsopts=-N
 
-executable plether-aa-admin
-    import:           warnings
-    main-is:          AaAdmin.hs
-    build-depends:
-        base >= 4.17 && < 5,
-        plether-api,
-        bytestring >= 0.11,
-        text >= 2.0,
-        http-client >= 0.7,
-        http-client-tls >= 0.3
-    hs-source-dirs:   app
-    default-language: GHC2021
-    default-extensions:
-        OverloadedStrings
-        TypeApplications
-    ghc-options: -threaded -rtsopts
-
 executable plether-basket-worker
     import:           warnings
     main-is:          BasketWorker.hs
@@ -441,30 +409,20 @@ test-suite plether-api-test
         Plether.Passkeys.AuthSpec
         Plether.Handlers.PasskeyNamesSpec
         Plether.Handlers.InsightsSqlSmokeSpec
-        Plether.AA.PimlicoSpec
-        Plether.AA.CloseAssistanceEvidenceSpec
-        Plether.AA.GatewaySpec
         Plether.AA.KernelSpec
         Plether.AA.KernelGatewaySpec
         Plether.AA.KernelDeploymentFixture
         Plether.AA.RecoveryCapabilitySpec
         Plether.AA.PaymasterSpec
         Plether.AA.KmsSpec
-        Plether.AA.PreparationSpec
-        Plether.AA.PreparationRecoverySpec
         Plether.AA.ReadinessSpec
         Plether.AA.OracleReadinessSpec
         Plether.Keeper.FundingSpec
         Plether.Keeper.SubmissionSpec
         Plether.Keeper.WakeupSpec
         Plether.Keeper.OracleWakeupSpec
-        Plether.Keeper.CommitmentHintsSpec
         Plether.Database.ExecutionProgressSpec
         Plether.AA.OrderDiagnosticsSpec
-        Plether.AA.DiagnosticsSpec
-        Plether.AA.ExecutionDiagnosticsSpec
-        Plether.AA.ReconcilerSpec
-        Plether.AA.RecoveryReceiptSpec
         Plether.CacheSpec
         Plether.Api.BackgroundWorkersSpec
         Plether.ConfigSpec
@@ -509,7 +467,6 @@ test-suite plether-api-test
         Plether.LoggingSpec
         Plether.RequestLoggingSpec
         Plether.ServerSpec
-        Plether.AA.TimingSpec
         Plether.LiquidationWorkerSpec
         Plether.Pyth.PrefetchSpec
         Plether.Pyth.HermesSpec
@@ -528,7 +485,6 @@ test-suite plether-api-test
         Plether.Database.CandleHistorySpec
         Plether.Database.ObservationSpec
         Plether.Database.VaultPerformanceSpec
-        Plether.Database.AaSponsorshipSpec
         Plether.Database.InsightsSpec
         Plether.Insights.CompetitionSpec
         Plether.Insights.Registration.ConfigSpec
@@ -584,9 +540,6 @@ test-suite plether-api-integration-test
     main-is:          Spec.hs
     other-modules:
         Plether.Keeper.BroadcastSpec
-        Plether.Keeper.WakeupDatabaseSpec
-        Plether.Keeper.CommitmentHintsDatabaseSpec
-        Plether.Keeper.CommitmentHintsWatcherSpec
         Plether.Keeper.ReliabilitySpec
         Plether.DatabaseDiagnosticsSpec
         Plether.BackendUnitRepairSpec

@@ -592,7 +592,7 @@ snapshotBatchAccessIndexSql =
 ensureInsightsSchema :: Connection -> CompetitionRules -> Integer -> Text -> Text -> Text -> Text -> CompetitionReleaseManifest -> IO ()
 ensureInsightsSchema conn rules chainId releaseRouter settlementTokenAddress marginClearinghouseAddress accountLensAddress releaseManifest = do
   legacyColumns <- query_ conn
-    "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name IN ('perps_orders','perps_account_activity','insights_competitions','insights_account_snapshots','insights_manual_adjustments','insights_finalized_standings','aa_close_assistance') AND (column_name ~ '_usdc$' OR column_name = 'usdc_address')) OR to_regclass('perps_usdc_transfers') IS NOT NULL"
+    "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name IN ('perps_orders','perps_account_activity','insights_competitions','insights_account_snapshots','insights_manual_adjustments','insights_finalized_standings') AND (column_name ~ '_usdc$' OR column_name = 'usdc_address')) OR to_regclass('perps_usdc_transfers') IS NOT NULL"
       :: IO [Only Bool]
   unless (legacyColumns == [Only False]) $
     fail "Legacy perps database identifiers require the explicit perps-settlement-assets-v1.sql migration before startup"
@@ -2694,19 +2694,13 @@ fundingIntegrityCtes =
   \ FROM perps_account_activity a JOIN target t ON a.chain_id=t.chain_id AND a.release_router=t.release_router\
   \ WHERE a.activity_type IN ('Deposit','Withdraw') AND a.block_number>=t.configured_start_block\
   \ AND a.timestamp<t.score_cutoff_timestamp\
-  \ ), close_assistance AS MATERIALIZED (\
-  \ SELECT DISTINCT g.account,g.transaction_hash,g.block_number,g.block_hash,g.deposit_log_index,g.amount_assets\
-  \ FROM aa_close_assistance g JOIN target t ON g.chain_id=t.chain_id AND g.router=t.release_router WHERE g.verified\
   \ ), flow_rows AS (\
-  \ SELECT p.wallet, a.activity_type, a.amount_assets, a.tx_hash, a.block_number, a.block_hash, (assistance.account IS NOT NULL) AS close_assistance,\
+  \ SELECT p.wallet, a.activity_type, a.amount_assets, a.tx_hash, a.block_number, a.block_hash,\
   \ a.tx_index, a.log_index, matches.transfer_log_index, p.starting_balance_assets, mc.mint_count, mc.first_event[1] AS mint_block, mc.first_event[2] AS mint_tx, mc.first_event[3] AS mint_log, baseline.baseline_block,\
   \ (a.canonical_emitter\
   \  AND COALESCE(matches.transfer_count, 0) = 1\
-  \  AND COALESCE(peers.peer_count, 0) = 1 OR (assistance.account IS NOT NULL)) AS verified\
+  \  AND COALESCE(peers.peer_count, 0) = 1) AS verified\
   \ FROM roster p JOIN funding_activity a ON a.account = p.wallet\
-  \ LEFT JOIN close_assistance assistance ON assistance.account=a.account AND assistance.transaction_hash=LOWER(a.tx_hash)\
-  \ AND assistance.block_number=a.block_number AND assistance.block_hash=LOWER(a.block_hash)\
-  \ AND assistance.deposit_log_index=a.log_index AND assistance.amount_assets=a.amount_assets AND a.activity_type='Deposit'\
   \ LEFT JOIN mint_counts mc ON mc.wallet=p.wallet\
   \ LEFT JOIN baseline ON baseline.wallet=p.wallet\
   \ LEFT JOIN transfer_matches matches ON matches.tx_hash=LOWER(a.tx_hash)\
@@ -2716,18 +2710,18 @@ fundingIntegrityCtes =
   \ LEFT JOIN flow_peers peers ON peers.account=p.wallet AND peers.activity_type=a.activity_type AND peers.tx_hash=a.tx_hash\
   \ AND peers.block_number=a.block_number AND peers.block_hash=a.block_hash AND peers.amount_assets=a.amount_assets\
   \ ), running_funding AS (\
-  \ SELECT wallet,block_number,tx_index,log_index,activity_type,amount_assets,close_assistance,verified,\
+  \ SELECT wallet,block_number,tx_index,log_index,activity_type,amount_assets,verified,\
   \ starting_balance_assets,mint_count,mint_block,mint_tx,mint_log,baseline_block,\
-  \ SUM(CASE WHEN NOT verified OR close_assistance THEN 0\
+  \ SUM(CASE WHEN NOT verified THEN 0\
   \ WHEN activity_type='Deposit' THEN amount_assets ELSE -amount_assets END)\
   \ OVER (PARTITION BY wallet COLLATE \"C\" ORDER BY block_number,tx_index,log_index) AS running_net\
   \ FROM flow_rows f\
   \ ), flow_summary AS (\
   \ SELECT f.wallet COLLATE \"C\" AS wallet,\
   \ COUNT(*) FILTER (WHERE f.block_number <= f.baseline_block) AS baseline_flow_count,\
-  \ COUNT(*) FILTER (WHERE f.activity_type = 'Deposit' AND NOT f.close_assistance) AS deposit_count,\
-  \ COUNT(*) FILTER (WHERE f.activity_type = 'Deposit' AND NOT f.close_assistance AND f.block_number <= f.baseline_block) AS baseline_deposit_count,\
-  \ COALESCE(SUM(CASE WHEN f.close_assistance THEN 0 WHEN f.activity_type = 'Deposit' THEN f.amount_assets ELSE -f.amount_assets END)\
+  \ COUNT(*) FILTER (WHERE f.activity_type = 'Deposit') AS deposit_count,\
+  \ COUNT(*) FILTER (WHERE f.activity_type = 'Deposit' AND f.block_number <= f.baseline_block) AS baseline_deposit_count,\
+  \ COALESCE(SUM(CASE WHEN f.activity_type = 'Deposit' THEN f.amount_assets ELSE -f.amount_assets END)\
   \  FILTER (WHERE f.verified AND f.block_number <= f.baseline_block), 0) AS baseline_flow_net,\
   \ COUNT(*) FILTER (WHERE NOT f.verified) AS unverified_flow_count,\
   \ COUNT(*) FILTER (WHERE f.verified AND f.activity_type = 'Deposit' AND f.amount_assets = f.starting_balance_assets\
@@ -2736,7 +2730,7 @@ fundingIntegrityCtes =
   \ COUNT(*) FILTER (WHERE f.verified AND f.activity_type = 'Deposit' AND f.amount_assets = f.starting_balance_assets\
   \  AND f.mint_count = 1 AND ROW(f.block_number,f.tx_index,f.log_index) > ROW(f.mint_block,f.mint_tx,f.mint_log)\
   \  AND f.block_number > f.baseline_block) AS post_official_count,\
-  \ COUNT(*) FILTER (WHERE f.activity_type = 'Deposit' AND NOT f.close_assistance AND f.mint_count = 1\
+  \ COUNT(*) FILTER (WHERE f.activity_type = 'Deposit' AND f.mint_count = 1\
   \  AND ROW(f.block_number,f.tx_index,f.log_index) <= ROW(f.mint_block,f.mint_tx,f.mint_log)) AS pre_mint_deposit_count,\
   \ COALESCE(MAX(f.running_net) FILTER (WHERE f.verified),0) AS max_net_amount\
   \ FROM running_funding f GROUP BY f.wallet COLLATE \"C\"\
@@ -2854,12 +2848,12 @@ fundingIntegrityRefreshSqlLegacy =
   \       WHERE LOWER(fc.address) = LOWER(p.wallet) AND LOWER(fc.token_address) = LOWER(t.settlement_token_address)\
   \       AND fc.status = 'success' AND fc.amount = t.starting_balance_assets AND fc.tx_hash IS NOT NULL\
   \       AND fc.mint_block_number IS NOT NULL AND fc.mint_block_number < a.block_number)), 0) AS official_amount,\
-  \   COUNT(*) FILTER (WHERE a.activity_type = 'Deposit' AND NOT EXISTS (SELECT 1 FROM aa_close_assistance g WHERE g.verified AND g.chain_id=a.chain_id AND g.router=a.release_router AND g.account=a.account AND g.transaction_hash=LOWER(a.tx_hash) AND g.block_number=a.block_number AND g.block_hash=LOWER(a.block_hash) AND g.deposit_log_index=a.log_index AND g.amount_assets=a.amount_assets AND a.activity_type='Deposit') AND NOT (a.amount_assets = t.starting_balance_assets\
+  \   COUNT(*) FILTER (WHERE a.activity_type = 'Deposit' AND NOT (a.amount_assets = t.starting_balance_assets\
   \     AND EXISTS (SELECT 1 FROM testnet_faucet_claims fc\
   \       WHERE LOWER(fc.address) = LOWER(p.wallet) AND LOWER(fc.token_address) = LOWER(t.settlement_token_address)\
   \       AND fc.status = 'success' AND fc.amount = t.starting_balance_assets AND fc.tx_hash IS NOT NULL\
   \       AND fc.mint_block_number IS NOT NULL AND fc.mint_block_number < a.block_number))) AS unverified_count,\
-  \   COALESCE(SUM(CASE WHEN EXISTS (SELECT 1 FROM aa_close_assistance g WHERE g.verified AND g.chain_id=a.chain_id AND g.router=a.release_router AND g.account=a.account AND g.transaction_hash=LOWER(a.tx_hash) AND g.block_number=a.block_number AND g.block_hash=LOWER(a.block_hash) AND g.deposit_log_index=a.log_index AND g.amount_assets=a.amount_assets AND a.activity_type='Deposit') THEN 0 WHEN a.activity_type = 'Deposit' THEN a.amount_assets ELSE -a.amount_assets END), 0) AS net_amount\
+  \   COALESCE(SUM(CASE WHEN a.activity_type = 'Deposit' THEN a.amount_assets ELSE -a.amount_assets END), 0) AS net_amount\
   \   FROM perps_account_activity a WHERE a.chain_id = t.chain_id AND a.release_router = t.release_router\
   \   AND a.account = p.wallet AND a.activity_type IN ('Deposit', 'Withdraw')\
   \   AND LOWER(COALESCE(a.contract_address, '')) = LOWER(t.margin_clearinghouse_address)\
@@ -2877,7 +2871,7 @@ fundingIntegrityRefreshSqlLegacy =
   \       WHERE LOWER(fc.address) = LOWER(p.wallet) AND LOWER(fc.token_address) = LOWER(t.settlement_token_address)\
   \       AND fc.status = 'success' AND fc.amount = t.starting_balance_assets AND fc.tx_hash IS NOT NULL\
   \       AND fc.mint_block_number IS NOT NULL AND fc.mint_block_number < a.block_number)), 0) AS official_amount,\
-  \   COUNT(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM aa_close_assistance g WHERE g.verified AND g.chain_id=a.chain_id AND g.router=a.release_router AND g.account=a.account AND g.transaction_hash=LOWER(a.tx_hash) AND g.block_number=a.block_number AND g.block_hash=LOWER(a.block_hash) AND g.deposit_log_index=a.log_index AND g.amount_assets=a.amount_assets AND a.activity_type='Deposit') AND NOT (a.amount_assets = t.starting_balance_assets\
+  \   COUNT(*) FILTER (WHERE NOT (a.amount_assets = t.starting_balance_assets\
   \     AND EXISTS (SELECT 1 FROM testnet_faucet_claims fc\
   \       WHERE LOWER(fc.address) = LOWER(p.wallet) AND LOWER(fc.token_address) = LOWER(t.settlement_token_address)\
   \       AND fc.status = 'success' AND fc.amount = t.starting_balance_assets AND fc.tx_hash IS NOT NULL\
@@ -2907,7 +2901,7 @@ fundingIntegrityRefreshSqlLegacy =
   \   SELECT COUNT(*) AS unverified_count FROM perps_account_activity a\
   \   WHERE a.chain_id = t.chain_id AND a.release_router = t.release_router AND a.account = p.wallet\
   \   AND a.activity_type = 'Deposit' AND a.timestamp < t.score_cutoff_timestamp\
-  \   AND NOT EXISTS (SELECT 1 FROM aa_close_assistance g WHERE g.verified AND g.chain_id=a.chain_id AND g.router=a.release_router AND g.account=a.account AND g.transaction_hash=LOWER(a.tx_hash) AND g.block_number=a.block_number AND g.block_hash=LOWER(a.block_hash) AND g.deposit_log_index=a.log_index AND g.amount_assets=a.amount_assets AND a.activity_type='Deposit') AND NOT COALESCE((LOWER(COALESCE(a.contract_address, '')) = LOWER(t.margin_clearinghouse_address)\
+  \   AND NOT COALESCE((LOWER(COALESCE(a.contract_address, '')) = LOWER(t.margin_clearinghouse_address)\
   \     AND jsonb_exists(a.data, 'asset') AND LOWER(a.data->>'asset') = LOWER(t.settlement_token_address)\
   \     AND a.amount_assets = t.starting_balance_assets\
   \     AND EXISTS (SELECT 1 FROM testnet_faucet_claims fc WHERE LOWER(fc.address) = LOWER(p.wallet)\
@@ -2924,7 +2918,7 @@ fundingIntegrityRefreshSqlLegacy =
   \ ) tr ON TRUE\
   \ LEFT JOIN LATERAL (\
   \   SELECT COALESCE(MAX(running_net), 0) AS max_net_amount FROM (\
-  \     SELECT SUM(CASE WHEN EXISTS (SELECT 1 FROM aa_close_assistance g WHERE g.verified AND g.chain_id=a.chain_id AND g.router=a.release_router AND g.account=a.account AND g.transaction_hash=LOWER(a.tx_hash) AND g.block_number=a.block_number AND g.block_hash=LOWER(a.block_hash) AND g.deposit_log_index=a.log_index AND g.amount_assets=a.amount_assets AND a.activity_type='Deposit') THEN 0 WHEN a.activity_type = 'Deposit' THEN a.amount_assets ELSE -a.amount_assets END)\
+  \     SELECT SUM(CASE WHEN a.activity_type = 'Deposit' THEN a.amount_assets ELSE -a.amount_assets END)\
   \       OVER (ORDER BY a.block_number, a.tx_index, a.log_index) AS running_net\
   \     FROM perps_account_activity a WHERE a.chain_id = t.chain_id AND a.release_router = t.release_router\
   \     AND a.account = p.wallet AND a.activity_type IN ('Deposit', 'Withdraw')\

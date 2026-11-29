@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { keccak256, type Address, type PublicClient } from 'viem'
 import sourceAbis from './fixtures/perps-canonical-source-abis.json'
 import rawManifest from './fixtures/perps-canonical-aa.json'
-import { parsePerpsAaManifest } from '../../perps-aa/manifest'
+import type { PerpsAaDeploymentManifest } from '../../perps-aa/manifest'
 import { PERPS_CFD_CLOSE_PREVIEW_ABI } from '../abis'
 import { PERPS_RELEASE } from '../perpsAddresses'
 import { verifyClosePreviewDeployment } from '../verifyPerpsV3Bindings'
@@ -27,7 +27,7 @@ vi.mock('../perpsAddresses', async importOriginal => {
   }
 })
 
-const manifest = parsePerpsAaManifest(rawManifest)
+const manifest = rawManifest as unknown as PerpsAaDeploymentManifest
 const pin = PERPS_RELEASE.contracts.cfdClosePreview
 const originalPin = structuredClone(pin)
 const code = '0x6001600055' as const

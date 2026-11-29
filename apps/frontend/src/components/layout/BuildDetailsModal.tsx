@@ -9,7 +9,7 @@ import {
 } from '../../api'
 import { BUILD_COMMIT, DEV_API_PROXY_TARGET } from '../../config/buildInfo'
 import { PERPS_ARBITRUM_SEPOLIA, PERPS_ARBITRUM_SEPOLIA_CHAIN_ID } from '../../contracts/perpsAddresses'
-import { isPerpsAaManifestV2, usePerpsIdentity } from '../../perps-aa'
+import { usePerpsIdentity } from '../../perps-aa'
 import { Modal } from '../ui/Modal'
 
 interface BuildDetailsModalProps {
@@ -171,27 +171,13 @@ export function BuildDetailsModal({ isOpen, onClose }: BuildDetailsModalProps) {
               'Trading Account': perpsIdentity.accountAddress,
               EntryPoint: perpsIdentity.manifest?.entryPoint,
               Factory: perpsIdentity.manifest?.smartAccountFactory,
-              ...(perpsIdentity.manifest?.smartAccountMode === 'kernel'
+              ...(perpsIdentity.manifest
                 ? {
                     'ETH payments enabled': perpsIdentity.manifest.kernel.readiness.eth,
                     'Gas sponsorship enabled': perpsIdentity.manifest.kernel.readiness.sponsored,
                     Paymaster: perpsIdentity.manifest.kernel.paymaster,
                   }
-                : perpsIdentity.manifest &&
-                isPerpsAaManifestV2(perpsIdentity.manifest)
-                ? {
-                    'Bundler proxy':
-                      perpsIdentity.manifest.bundlerRpcUrl,
-                    'Paymaster proxy':
-                      perpsIdentity.manifest.paymasterRpcUrl,
-                    Paymaster: perpsIdentity.manifest.paymasterAddress,
-                    'Paymaster version':
-                      perpsIdentity.manifest.paymasterVersion,
-                  }
-                : {
-                    'Pimlico proxy':
-                      perpsIdentity.manifest?.pimlicoRpcUrl,
-                  }),
+                : {}),
               Error: perpsIdentity.error?.message,
             }}
           />

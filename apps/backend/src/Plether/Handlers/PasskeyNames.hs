@@ -10,7 +10,7 @@ import qualified Data.Text.Encoding as TE
 import qualified Data.Text.Lazy as LT
 import Network.HTTP.Client (Manager)
 import Network.HTTP.Types.Status (Status, status400, status401, status429, status503)
-import Plether.AA.Pimlico (readBoundedRequestBody)
+import Plether.AA.Policy (readBoundedRequestBody)
 import Plether.Database (DbPool, withDb)
 import Plether.Passkeys.Auth (AuthFailure (..), VerifierCache, verifyWithCache)
 import qualified Plether.Passkeys.Names as Names

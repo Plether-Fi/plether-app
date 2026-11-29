@@ -327,22 +327,6 @@ resource "aws_ssm_parameter" "faucet_proxy_origin_token" {
   value = var.faucet_proxy_origin_token
 }
 
-resource "aws_ssm_parameter" "pimlico_api_key" {
-  count = var.provision_aa_proxy ? 1 : 0
-
-  name  = "/plether/${local.deployment_name}/pimlico-api-key"
-  type  = "SecureString"
-  value = var.pimlico_api_key
-}
-
-resource "aws_ssm_parameter" "pimlico_sponsorship_policy_id" {
-  count = var.provision_aa_proxy ? 1 : 0
-
-  name  = "/plether/${local.deployment_name}/pimlico-sponsorship-policy-id"
-  type  = "SecureString"
-  value = var.pimlico_sponsorship_policy_id
-}
-
 resource "aws_ssm_parameter" "aa_proxy_origin_token" {
   count = local.aa_gateway_enabled && !local.aa_proxy_origin_token_external ? 1 : 0
 

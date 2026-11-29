@@ -86,11 +86,7 @@ fundingFlowsQuery =
   \AND LOWER(x.from_address)=CASE WHEN a.activity_type='Deposit' THEN COALESCE(p.payer,LOWER(a.account)) ELSE LOWER(?) END \
   \AND LOWER(x.to_address)=CASE WHEN a.activity_type='Deposit' THEN LOWER(?) ELSE LOWER(a.account) END \
   \AND (p.payer IS NULL OR x.log_index=p.transfer_log_index)), \
-  \EXISTS (SELECT 1 FROM aa_close_assistance g WHERE g.verified \
-  \AND g.chain_id=a.chain_id AND g.router=a.release_router AND g.account=a.account \
-  \AND g.transaction_hash=a.tx_hash AND g.block_number=a.block_number \
-  \AND g.block_hash=a.block_hash AND g.deposit_log_index=a.log_index \
-  \AND g.amount_assets=a.amount_assets), p.payer IS NOT NULL \
+  \FALSE, p.payer IS NOT NULL \
   \FROM perps_account_activity a LEFT JOIN divisions_deposit_payers p \
   \ON a.activity_type='Deposit' AND p.chain_id=a.chain_id AND p.release_router=a.release_router \
   \AND p.tx_hash=a.tx_hash AND p.block_number=a.block_number AND p.block_hash=a.block_hash \

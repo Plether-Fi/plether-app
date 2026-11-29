@@ -32,14 +32,14 @@ import Data.Char (isAlphaNum, isAscii, isHexDigit)
 import Data.Either (isRight)
 import Data.IORef (newIORef)
 import Data.List (sort)
-import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Time (UTCTime, defaultTimeLocale, diffUTCTime, formatTime)
 import Data.Time.Clock.POSIX (getPOSIXTime, posixSecondsToUTCTime)
 import qualified Data.Vector as V
-import Database.PostgreSQL.Simple (Connection, Only (..), (:.) (..), query, query_)
+import Database.PostgreSQL.Simple (Connection, Only (..), (:.) (..), query)
 import Database.PostgreSQL.Simple.FromRow (FromRow (..), field)
 import Network.HTTP.Client (Manager)
 import Numeric (readHex)
@@ -52,7 +52,7 @@ import Plether.Cache
   , newRefreshingSingleFlightCache
   , runSingleFlightCache
   )
-import Plether.Config (Config (..), NativeAaConfig (..))
+import Plether.Config (Config (..))
 import Plether.Database (DbPool, withDb)
 import Plether.Database.KernelOperation (KernelScope (..), KernelSponsorBudget (..))
 import Plether.Ethereum.Abi (decodeUint256, encodeAddress, encodeCall, encodeUint256, keccak256)
@@ -72,15 +72,8 @@ import System.IO.Unsafe (unsafePerformIO)
 import System.Timeout (timeout)
 import Text.Read (readMaybe)
 
-nativeEntryPoint :: Text
-nativeEntryPoint = "0x4337084d9e255ff0702461cf8895ce9e3b5ff108"
-
-defaultMinDepositWei :: Integer
-defaultMinDepositWei = 50000000000000000 -- 0.05 ETH
-
 data ActiveStack
   = StackKernel KernelGatewayConfig KernelSponsorshipConfig
-  | StackNative NativeAaConfig Integer
   | StackNone
 
 data WindowMetrics = WindowMetrics
@@ -114,12 +107,6 @@ data FunnelCounts = FunnelCounts
 
 emptyFunnelCounts :: FunnelCounts
 emptyFunnelCounts = FunnelCounts 0 0 0 0 0 0
-
-data ControlState = ControlState
-  { csIssuancePaused :: Bool
-  , csPausedReason :: Maybe Text
-  , csUpdatedAt :: Maybe UTCTime
-  }
 
 data ReconcilerRow = ReconcilerRow
   { rrSafeBlock :: Integer
@@ -165,31 +152,10 @@ instance FromRow SponsoredOpRow where
       <*> field
       <*> field
 
-data ControlEventRow = ControlEventRow
-  { cerId :: Integer
-  , cerAction :: Text
-  , cerReason :: Text
-  , cerCreatedAt :: UTCTime
-  }
-
-resolveActiveStack :: Config -> Maybe KernelGatewayConfig -> IO ActiveStack
-resolveActiveStack cfg mKernel =
-  case mKernel of
-    Just kgc
-      | Just ksc <- kgcSponsorship kgc -> pure (StackKernel kgc ksc)
-    _ ->
-      case cfgNativeAaConfig cfg of
-        Just native -> do
-          minDep <- readMinDepositWei
-          pure (StackNative native minDep)
-        Nothing -> pure StackNone
-
-readMinDepositWei :: IO Integer
-readMinDepositWei = do
-  mRaw <- lookupEnv "AA_PAYMASTER_MIN_DEPOSIT_WEI"
-  pure $ case mRaw >>= readMaybe of
-    Just n | n > 0 -> n
-    _ -> defaultMinDepositWei
+resolveActiveStack :: Maybe KernelGatewayConfig -> ActiveStack
+resolveActiveStack = \case
+  Just kgc | Just ksc <- kgcSponsorship kgc -> StackKernel kgc ksc
+  _ -> StackNone
 
 {-# NOINLINE sponsoredStatusCache #-}
 sponsoredStatusCache :: SingleFlightCache () (Either ApiError (ApiResponse Value))
@@ -228,14 +194,11 @@ computeSponsoredStatusResponse pool client manager cfg mKernel = do
   let nowSec = floor nowPosix :: Integer
       nowUtc = posixSecondsToUTCTime (fromIntegral nowSec)
       chainId = cfgPerpsChainId cfg
-  stack <- resolveActiveStack cfg mKernel
-  case stack of
+  case resolveActiveStack mKernel of
     StackNone -> do
       blockRes <- ethBlockNumber client
       let headBlock = either (const Manifest.releaseDeploymentBlock) id blockRes
       pure $ Right $ mkResponse headBlock chainId $ unconfiguredStatusJson chainId nowSec
-    StackNative native minDepositWei ->
-      buildNativeStatusResponse pool client manager cfg native minDepositWei nowSec nowUtc
     StackKernel kgc ksc ->
       buildKernelStatusResponse pool client manager cfg kgc ksc nowSec nowUtc
 
@@ -274,8 +237,7 @@ computeSponsoredOperationsResponse pool cfg mKernel limitCount statusFilter mOpF
   nowPosix <- getPOSIXTime
   let nowSec = floor nowPosix :: Integer
       chainId = cfgPerpsChainId cfg
-  stack <- resolveActiveStack cfg mKernel
-  case stack of
+  case resolveActiveStack mKernel of
     StackNone ->
       pure $
         Right $
@@ -287,25 +249,6 @@ computeSponsoredOperationsResponse pool cfg mKernel limitCount statusFilter mOpF
               , "stack" .= ("none" :: Text)
               , "operations" .= ([] :: [Value])
               , "controlEvents" .= ([] :: [Value])
-              ]
-    StackNative _ _ -> do
-      (mOps, mEvents) <-
-        runConcurrently $
-          (,)
-            <$> Concurrently (observeIo $ withDb pool $ \conn -> fetchNativeOperations conn chainId limitCount statusFilter mOpFilter)
-            <*> Concurrently (observeIo $ withDb pool $ \conn -> fetchNativeControlEvents conn 20)
-      let ops = fromMaybe [] mOps
-          events = fromMaybe [] mEvents
-      pure $
-        Right $
-          mkResponse Manifest.releaseDeploymentBlock chainId $
-            object
-              [ "network" .= networkJson chainId
-              , "observedAt" .= isoTimestamp nowSec
-              , "configured" .= True
-              , "stack" .= ("native" :: Text)
-              , "operations" .= map opRowToJson ops
-              , "controlEvents" .= map controlEventToJson events
               ]
     StackKernel kgc ksc -> do
       let scope = kernelScope (kgcProfile kgc)
@@ -323,130 +266,6 @@ computeSponsoredOperationsResponse pool cfg mKernel limitCount statusFilter mOpF
               , "operations" .= map opRowToJson ops
               , "controlEvents" .= ([] :: [Value])
               ]
-
-buildNativeStatusResponse
-  :: DbPool
-  -> EthClient
-  -> Manager
-  -> Config
-  -> NativeAaConfig
-  -> Integer
-  -> Integer
-  -> UTCTime
-  -> IO (Either ApiError (ApiResponse Value))
-buildNativeStatusResponse pool client manager cfg native minDepositWei nowSec nowUtc = do
-  let chainId = cfgPerpsChainId cfg
-      paymasterAddr = T.toLower (naaPaymasterAddress native)
-
-  (chainReads, bundlerRes, dbReads, altoFunding, closeAssist) <-
-    runConcurrently $
-      (,,,,)
-        <$> Concurrently (fetchPaymasterOnchainMulticall client nativeEntryPoint paymasterAddr)
-        <*> Concurrently (probeBundler manager (naaAltoRpcUrl native) nativeEntryPoint)
-        <*> Concurrently (fetchNativeDbTelemetry pool chainId paymasterAddr)
-        <*> Concurrently (fetchAltoFundingObservation pool cfg)
-        <*> Concurrently (fetchCloseAssistanceSummary pool cfg)
-
-  let (mHeadBlock, mDepositWei, mOnchainPaused) = chainReads
-      respBlock = fromMaybe Manifest.releaseDeploymentBlock mHeadBlock
-      (mControl, mReconciler, budgetUsed, win1h, win24h, win7d, latencyPair, funnel24h, activeInfo) = dbReads
-      (usedOutWei, used1hWei, used24hWei) = budgetUsed
-      (mLatP50, mLatP95) = latencyPair
-      (activeCount, mOldestAgeSec) = activeInfo
-      maxLag = naaMaxSafeLagSeconds native
-      (reconcilerFresh, mLagSec, mBlocksBehind) =
-        evaluateReconcilerFreshness mReconciler mHeadBlock nowUtc maxLag
-      (bundlerReachable, bundlerEpOk, bundlerStatus) = bundlerRes
-      issuancePaused = csIssuancePaused <$> mControl
-      pausedReason = sanitizePublicReason <$> (mControl >>= csPausedReason)
-      rolloutMode :: Text
-      rolloutMode
-        | not (naaSponsorshipEnabled native) = "disabled"
-        | naaGlobalRolloutEnabled native = "global"
-        | otherwise = "canary"
-      gateStatus =
-        classifySponsorshipGate
-          (naaSponsorshipEnabled native)
-          (naaSubmissionEnabled native)
-          issuancePaused
-          mOnchainPaused
-          reconcilerFresh
-          (Just bundlerReachable)
-      freeHeadroom = (\dep -> max 0 (dep - usedOutWei)) <$> mDepositWei
-      depositHealthy = (\dep -> dep >= minDepositWei && dep >= usedOutWei) <$> mDepositWei
-      runwayHours = mDepositWei >>= \dep -> computeRunwayHours dep (wmGasSpentWei win24h)
-      (altoState, altoReason) = altoFunding
-
-  pure $
-    Right $
-      mkResponse respBlock chainId $
-        object
-          [ "network" .= networkJson chainId
-          , "observedAt" .= isoTimestamp nowSec
-          , "configured" .= True
-          , "stack" .= ("native" :: Text)
-          , "entryPointVersion" .= ("0.8" :: Text)
-          , "entryPointAddress" .= nativeEntryPoint
-          , "paymasterAddress" .= paymasterAddr
-          , "gate"
-              .= object
-                [ "status" .= gateStatus
-                , "sponsorshipEnabled" .= naaSponsorshipEnabled native
-                , "submissionEnabled" .= naaSubmissionEnabled native
-                , "rolloutMode" .= rolloutMode
-                , "issuancePaused" .= issuancePaused
-                , "pausedReason" .= pausedReason
-                , "paymasterOnchainPaused" .= mOnchainPaused
-                , "updatedAt" .= (formatUtcIso <$> (mControl >>= csUpdatedAt))
-                ]
-          , "paymaster"
-              .= object
-                [ "entryPointDepositWei" .= (T.pack . show <$> mDepositWei)
-                , "minDepositWei" .= T.pack (show minDepositWei)
-                , "freeHeadroomWei" .= (T.pack . show <$> freeHeadroom)
-                , "depositHealthy" .= depositHealthy
-                , "burn24hWei" .= T.pack (show (wmGasSpentWei win24h))
-                , "estimatedRunwayHours" .= runwayHours
-                , "altoFundingState" .= altoState
-                , "altoFundingReason" .= altoReason
-                ]
-          , "budgets"
-              .= object
-                [ "maxCostPerOpWei" .= T.pack (show (naaMaxCostWei native))
-                , "accountHourlyCapWei" .= T.pack (show (naaAccountHourlyWei native))
-                , "globalOutstanding" .= budgetGaugeJson usedOutWei (naaGlobalOutstandingWei native)
-                , "globalHourly" .= budgetGaugeJson used1hWei (naaGlobalHourlyWei native)
-                , "globalDaily" .= budgetGaugeJson used24hWei (naaGlobalDailyWei native)
-                ]
-          , "reconciler"
-              .= object
-                [ "safeBlock" .= (T.pack . show . rrSafeBlock <$> mReconciler)
-                , "headBlock" .= (T.pack . show <$> mHeadBlock)
-                , "blocksBehind" .= mBlocksBehind
-                , "lastSuccessAt" .= (formatUtcIso . rrLastSuccessAt <$> mReconciler)
-                , "lagSeconds" .= mLagSec
-                , "maxSafeLagSeconds" .= maxLag
-                , "fresh" .= reconcilerFresh
-                ]
-          , "bundler"
-              .= object
-                [ "reachable" .= bundlerReachable
-                , "entryPointSupported" .= bundlerEpOk
-                , "status" .= bundlerStatus
-                ]
-          , "execution"
-              .= object
-                [ "window1h" .= windowMetricsJson win1h
-                , "window24h" .= windowMetricsJson win24h
-                , "window7d" .= windowMetricsJson win7d
-                , "latencyP50Seconds" .= mLatP50
-                , "latencyP95Seconds" .= mLatP95
-                , "funnel24h" .= funnelJson funnel24h
-                , "activeUnfinalizedCount" .= activeCount
-                , "oldestUnfinalizedAgeSeconds" .= mOldestAgeSec
-                ]
-          , "closeAssistance" .= closeAssistanceJson closeAssist
-          ]
 
 buildKernelStatusResponse
   :: DbPool
@@ -466,14 +285,14 @@ buildKernelStatusResponse pool client manager cfg kgc ksc nowSec nowUtc = do
       budget = kscBudget ksc
       minDepositWei = kscMinDepositWei ksc
 
-  (chainReads, bundlerRes, dbReads, altoFunding, closeAssist) <-
+  (chainReads, bundlerRes, dbReads, altoFunding) <-
     runConcurrently $
-      (,,,,)
+      (,,,)
         <$> Concurrently (fetchPaymasterOnchainMulticall client entryPointAddr paymasterAddr)
         <*> Concurrently (probeBundler manager (kgcAltoRpcUrl kgc) entryPointAddr)
         <*> Concurrently (fetchKernelDbTelemetry pool scope paymasterAddr)
         <*> Concurrently (fetchAltoFundingObservation pool cfg)
-        <*> Concurrently (fetchCloseAssistanceSummary pool cfg)
+  let closeAssist = unavailableCloseAssistance
 
   let (mHeadBlock, mDepositWei, mOnchainPaused) = chainReads
       respBlock = fromMaybe Manifest.releaseDeploymentBlock mHeadBlock
@@ -706,171 +525,6 @@ fetchAltoFundingObservation pool cfg = do
            in (state, reason)
         Nothing -> ("unknown", "FUNDING_UNVERIFIED")
 
-fetchCloseAssistanceSummary :: DbPool -> Config -> IO CloseAssistanceSummary
-fetchCloseAssistanceSummary pool cfg = do
-  mRow <- observeIo $ withDb pool $ \conn ->
-    query
-      conn
-      "SELECT \
-      \  COUNT(*) FILTER (WHERE g.verified AND a.settled_at >= NOW() - interval '24 hours')::INT, \
-      \  COUNT(*) FILTER (WHERE g.verified AND a.settled_at >= NOW() - interval '7 days')::INT, \
-      \  COALESCE(SUM(g.amount_assets) FILTER (WHERE g.verified AND a.settled_at >= NOW() - interval '7 days'), 0)::TEXT, \
-      \  COUNT(*) FILTER (WHERE a.state IN ('reserved','signed','submitted') OR (COALESCE(e.success, FALSE) AND NOT g.verified))::INT, \
-      \  COUNT(*) FILTER (WHERE a.created_at >= NOW() - interval '7 days')::INT \
-      \FROM aa_close_assistance g \
-      \JOIN aa_sponsorship_authorizations a USING (digest) \
-      \LEFT JOIN aa_user_operation_events e USING (digest) \
-      \WHERE g.chain_id = ? AND g.router = ?"
-      (cfgPerpsChainId cfg, T.toLower (cfgPerpsOrderRouter cfg))
-      :: IO [(Int, Int, Text, Int, Int)]
-  pure $ case mRow of
-    Just [(v24, v7d, totalTxt, pend, attempts7d)] ->
-      CloseAssistanceSummary True v24 v7d (parseIntegerOrZero totalTxt) pend attempts7d
-    _ -> unavailableCloseAssistance
-
-fetchNativeDbTelemetry
-  :: DbPool
-  -> Integer
-  -> Text
-  -> IO
-      ( Maybe ControlState
-      , Maybe ReconcilerRow
-      , (Integer, Integer, Integer)
-      , WindowMetrics
-      , WindowMetrics
-      , WindowMetrics
-      , (Maybe Int, Maybe Int)
-      , FunnelCounts
-      , (Int, Maybe Int)
-      )
-fetchNativeDbTelemetry pool chainId paymasterAddr = do
-  mRes <- observeIo $ withDb pool $ \conn -> do
-    controlRows <-
-      query_
-        conn
-        "SELECT issuance_paused, paused_reason, updated_at FROM aa_sponsorship_control WHERE singleton = TRUE LIMIT 1"
-        :: IO [(Bool, Maybe Text, UTCTime)]
-    let mControl = case controlRows of
-          [(paused, reason, ts)] -> Just (ControlState paused reason (Just ts))
-          _ -> Nothing
-
-    recRows <-
-      query
-        conn
-        "SELECT safe_block, last_success_at FROM aa_reconciler_health WHERE chain_id = ? AND LOWER(paymaster) = ? LIMIT 1"
-        (chainId, paymasterAddr)
-        :: IO [(Integer, UTCTime)]
-    let mReconciler = case recRows of
-          [(sb, ts)] -> Just (ReconcilerRow sb ts)
-          _ -> Nothing
-
-    budgetRows <-
-      query_
-        conn
-        "SELECT \
-        \  COALESCE((SELECT SUM(max_cost_wei) FROM aa_sponsorship_authorizations WHERE state IN ('reserved','signed','submitted')), 0)::TEXT, \
-        \  COALESCE((SELECT SUM(actual_gas_cost_wei) FROM aa_user_operation_events WHERE finalized_at >= NOW() - interval '1 hour'), 0)::TEXT, \
-        \  COALESCE((SELECT SUM(actual_gas_cost_wei) FROM aa_user_operation_events WHERE finalized_at >= NOW() - interval '24 hours'), 0)::TEXT"
-        :: IO [(Text, Text, Text)]
-    let budgetUsed = case budgetRows of
-          [(o, h, d)] -> (parseIntegerOrZero o, parseIntegerOrZero h, parseIntegerOrZero d)
-          _ -> (0, 0, 0)
-
-    winRows <-
-      query_
-        conn
-        "SELECT \
-        \  COUNT(*) FILTER (WHERE e.finalized_at >= NOW() - interval '1 hour')::INT, \
-        \  COUNT(*) FILTER (WHERE e.finalized_at >= NOW() - interval '1 hour' AND e.success)::INT, \
-        \  COUNT(*) FILTER (WHERE e.finalized_at >= NOW() - interval '1 hour' AND NOT e.success)::INT, \
-        \  COALESCE(SUM(e.actual_gas_cost_wei) FILTER (WHERE e.finalized_at >= NOW() - interval '1 hour'), 0)::TEXT, \
-        \  COALESCE(SUM(a.max_cost_wei) FILTER (WHERE e.finalized_at >= NOW() - interval '1 hour'), 0)::TEXT, \
-        \  COUNT(*) FILTER (WHERE e.finalized_at >= NOW() - interval '24 hours')::INT, \
-        \  COUNT(*) FILTER (WHERE e.finalized_at >= NOW() - interval '24 hours' AND e.success)::INT, \
-        \  COUNT(*) FILTER (WHERE e.finalized_at >= NOW() - interval '24 hours' AND NOT e.success)::INT, \
-        \  COALESCE(SUM(e.actual_gas_cost_wei) FILTER (WHERE e.finalized_at >= NOW() - interval '24 hours'), 0)::TEXT, \
-        \  COALESCE(SUM(a.max_cost_wei) FILTER (WHERE e.finalized_at >= NOW() - interval '24 hours'), 0)::TEXT, \
-        \  COUNT(*) FILTER (WHERE e.finalized_at >= NOW() - interval '7 days')::INT, \
-        \  COUNT(*) FILTER (WHERE e.finalized_at >= NOW() - interval '7 days' AND e.success)::INT, \
-        \  COUNT(*) FILTER (WHERE e.finalized_at >= NOW() - interval '7 days' AND NOT e.success)::INT, \
-        \  COALESCE(SUM(e.actual_gas_cost_wei) FILTER (WHERE e.finalized_at >= NOW() - interval '7 days'), 0)::TEXT, \
-        \  COALESCE(SUM(a.max_cost_wei) FILTER (WHERE e.finalized_at >= NOW() - interval '7 days'), 0)::TEXT \
-        \FROM aa_user_operation_events e \
-        \JOIN aa_sponsorship_authorizations a USING (digest) \
-        \WHERE e.finalized_at >= NOW() - interval '7 days'"
-        :: IO [WindowTripleRow]
-    let (w1, w24, w7) = case winRows of
-          [WindowTripleRow m1 m24 m7] -> (m1, m24, m7)
-          _ -> (emptyWindowMetrics, emptyWindowMetrics, emptyWindowMetrics)
-
-    latRows <-
-      query
-        conn
-        "SELECT \
-        \  e.event_json->>'blockTimestamp', \
-        \  CASE WHEN e.event_json->>'blockTimestamp' IS NULL THEN (SELECT pe.timestamp FROM perps_events pe WHERE pe.chain_id = ? AND pe.tx_hash = e.transaction_hash LIMIT 1) ELSE NULL END, \
-        \  FLOOR(EXTRACT(EPOCH FROM COALESCE(a.submitted_at, a.signed_at, a.created_at)))::BIGINT \
-        \FROM aa_user_operation_events e \
-        \JOIN aa_sponsorship_authorizations a USING (digest) \
-        \WHERE e.finalized_at >= NOW() - interval '24 hours' \
-        \ORDER BY e.finalized_at DESC \
-        \LIMIT 2000"
-        (Only chainId)
-        :: IO [(Maybe Text, Maybe Integer, Integer)]
-    let inclusionSamples =
-          mapMaybe
-            ( \(hexTs, peTs, submitTs) ->
-                computeInclusionLatencySeconds (resolveInclusionEpoch hexTs peTs) submitTs
-            )
-            latRows
-        latencyPair = computeIntLatencyPercentiles inclusionSamples
-
-    funnelRows <-
-      query_
-        conn
-        "SELECT \
-        \  COUNT(*) FILTER (WHERE state = 'reserved')::INT, \
-        \  COUNT(*) FILTER (WHERE state = 'signed')::INT, \
-        \  COUNT(*) FILTER (WHERE state = 'submitted')::INT, \
-        \  COUNT(*) FILTER (WHERE state = 'settled')::INT, \
-        \  COUNT(*) FILTER (WHERE state = 'expired')::INT, \
-        \  COUNT(*) FILTER (WHERE state = 'cancelled')::INT \
-        \FROM aa_sponsorship_authorizations \
-        \WHERE created_at >= NOW() - interval '24 hours'"
-        :: IO [(Int, Int, Int, Int, Int, Int)]
-    let funnel = case funnelRows of
-          [(res, sig, sub, set, expC, can)] -> FunnelCounts res sig sub set expC can
-          _ -> emptyFunnelCounts
-
-    activeRows <-
-      query_
-        conn
-        "SELECT \
-        \  COUNT(*)::INT, \
-        \  MAX(GREATEST(0, EXTRACT(EPOCH FROM (NOW() - created_at))))::DOUBLE PRECISION \
-        \FROM aa_sponsorship_authorizations \
-        \WHERE state IN ('reserved','signed','submitted')"
-        :: IO [(Int, Maybe Double)]
-    let activeInfo = case activeRows of
-          [(cnt, mAge)] -> (cnt, round <$> mAge)
-          _ -> (0, Nothing)
-
-    pure (mControl, mReconciler, budgetUsed, w1, w24, w7, latencyPair, funnel, activeInfo)
-
-  pure $
-    fromMaybe
-      ( Nothing
-      , Nothing
-      , (0, 0, 0)
-      , emptyWindowMetrics
-      , emptyWindowMetrics
-      , emptyWindowMetrics
-      , (Nothing, Nothing)
-      , emptyFunnelCounts
-      , (0, Nothing)
-      )
-      mRes
-
 fetchKernelDbTelemetry
   :: DbPool
   -> KernelScope
@@ -1011,82 +665,6 @@ fetchKernelDbTelemetry pool KernelScope {..} paymasterAddr = do
       )
       mRes
 
-data NativeOpQueryRow = NativeOpQueryRow
-  { noqrUserOpHash :: Text
-  , noqrTxHash :: Text
-  , noqrSender :: Text
-  , noqrBlockNumber :: Text
-  , noqrSuccess :: Bool
-  , noqrActualGasCost :: Text
-  , noqrMaxCost :: Text
-  , noqrEventBlockTsHex :: Maybe Text
-  , noqrPerpsEventTs :: Maybe Integer
-  , noqrSubmitEpoch :: Integer
-  , noqrObservedAt :: UTCTime
-  , noqrFinalizedAt :: UTCTime
-  }
-
-instance FromRow NativeOpQueryRow where
-  fromRow =
-    NativeOpQueryRow
-      <$> field
-      <*> field
-      <*> field
-      <*> field
-      <*> field
-      <*> field
-      <*> field
-      <*> field
-      <*> field
-      <*> field
-      <*> field
-      <*> field
-
-fetchNativeOperations :: Connection -> Integer -> Int -> Maybe Bool -> Maybe Text -> IO [SponsoredOpRow]
-fetchNativeOperations conn chainId limitCount mSuccessFilter mOpFilter = do
-  rows <-
-    query
-      conn
-      "SELECT \
-      \  e.user_operation_hash, \
-      \  e.transaction_hash, \
-      \  a.sender, \
-      \  e.block_number::TEXT, \
-      \  e.success, \
-      \  e.actual_gas_cost_wei::TEXT, \
-      \  a.max_cost_wei::TEXT, \
-      \  e.event_json->>'blockTimestamp', \
-      \  CASE WHEN e.event_json->>'blockTimestamp' IS NULL THEN (SELECT pe.timestamp FROM perps_events pe WHERE pe.chain_id = ? AND pe.tx_hash = e.transaction_hash LIMIT 1) ELSE NULL END, \
-      \  FLOOR(EXTRACT(EPOCH FROM COALESCE(a.submitted_at, a.signed_at, a.created_at)))::BIGINT, \
-      \  e.observed_at, \
-      \  e.finalized_at \
-      \FROM aa_user_operation_events e \
-      \JOIN aa_sponsorship_authorizations a USING (digest) \
-      \WHERE (?::BOOLEAN IS NULL OR e.success = ?) \
-      \  AND (?::TEXT IS NULL OR LOWER(e.user_operation_hash) = ?) \
-      \ORDER BY e.finalized_at DESC, e.block_number DESC \
-      \LIMIT ?"
-      (chainId, mSuccessFilter, mSuccessFilter, mOpFilter, mOpFilter, limitCount)
-      :: IO [NativeOpQueryRow]
-  pure
-    [ let mIncEpoch = resolveInclusionEpoch noqrEventBlockTsHex noqrPerpsEventTs
-          occurredAt = maybe noqrObservedAt (posixSecondsToUTCTime . fromIntegral) mIncEpoch
-          latSec = computeInclusionLatencySeconds mIncEpoch noqrSubmitEpoch
-       in SponsoredOpRow
-            { sorUserOpHash = noqrUserOpHash
-            , sorTxHash = noqrTxHash
-            , sorSender = noqrSender
-            , sorBlockNumber = noqrBlockNumber
-            , sorSuccess = noqrSuccess
-            , sorActualGasCostWei = parseIntegerOrZero noqrActualGasCost
-            , sorMaxCostWei = parseIntegerOrZero noqrMaxCost
-            , sorLatencySeconds = latSec
-            , sorOccurredAt = occurredAt
-            , sorFinalizedAt = noqrFinalizedAt
-            }
-    | NativeOpQueryRow {..} <- rows
-    ]
-
 fetchKernelOperations :: Connection -> KernelScope -> Text -> Int -> Maybe Bool -> Maybe Text -> IO [SponsoredOpRow]
 fetchKernelOperations conn KernelScope {..} paymasterAddr limitCount mSuccessFilter mOpFilter =
   query
@@ -1110,22 +688,6 @@ fetchKernelOperations conn KernelScope {..} paymasterAddr limitCount mSuccessFil
     \ORDER BY settled_at DESC \
     \LIMIT ?"
     (ksDeployment, ksChainId, ksEntryPoint, paymasterAddr, mSuccessFilter, mSuccessFilter, mOpFilter, mOpFilter, limitCount)
-
-fetchNativeControlEvents :: Connection -> Int -> IO [ControlEventRow]
-fetchNativeControlEvents conn limitCount = do
-  rows <-
-    query
-      conn
-      "SELECT id, action, reason, created_at \
-      \FROM aa_sponsorship_control_events \
-      \ORDER BY created_at DESC, id DESC \
-      \LIMIT ?"
-      (Only limitCount)
-      :: IO [(Integer, Text, Text, UTCTime)]
-  pure
-    [ ControlEventRow eid action (sanitizeControlEventReason action reason) ts
-    | (eid, action, reason, ts) <- rows
-    ]
 
 evaluateReconcilerFreshness
   :: Maybe ReconcilerRow
@@ -1334,15 +896,6 @@ opRowToJson SponsoredOpRow {..} =
     , "latencySeconds" .= sorLatencySeconds
     , "occurredAt" .= formatUtcIso sorOccurredAt
     , "finalizedAt" .= formatUtcIso sorFinalizedAt
-    ]
-
-controlEventToJson :: ControlEventRow -> Value
-controlEventToJson ControlEventRow {..} =
-  object
-    [ "id" .= cerId
-    , "action" .= cerAction
-    , "reason" .= cerReason
-    , "createdAt" .= formatUtcIso cerCreatedAt
     ]
 
 normalizeStatusFilter :: Maybe Text -> Maybe Bool

@@ -22,10 +22,8 @@ import {
   type PersistedPerpsIdentity,
 } from './identityPersistence'
 import {
-  fetchPerpsAaManifest,
   KERNEL_DEPLOYMENT_PATTERN,
   type PerpsAaDeploymentManifest,
-  type PerpsAaManifestFetch,
   type PerpsEntryPointVersion,
 } from './manifest'
 import {
@@ -56,7 +54,7 @@ export type PerpsDeploymentVerifier = (input: {
   signal: AbortSignal
 }) => void | Promise<void>
 
-type PerpsManifestLoader = (signal: AbortSignal) => Promise<PerpsAaDeploymentManifest>
+export type PerpsManifestLoader = (signal: AbortSignal) => Promise<PerpsAaDeploymentManifest>
 
 interface AsyncIdentityResolution {
   status:
@@ -75,12 +73,10 @@ interface PerpsIdentityProviderProps {
   children: ReactNode
   ownerAddress?: Address
   chainId?: number
-  manifestUrl?: string | null
   accountAddressResolver?: PerpsAccountAddressResolver
   deploymentVerifier?: PerpsDeploymentVerifier
   refreshIntervalMs?: number | false
   storage?: PerpsIdentityStorage | null
-  fetch?: PerpsAaManifestFetch
   loadManifest?: PerpsManifestLoader
   kernelDeployment?: string
 }
@@ -133,21 +129,17 @@ function getBrowserStorage(
 }
 
 async function resolveConfiguredIdentity(input: {
-  manifestUrl: string
-  loadManifest?: PerpsManifestLoader
+  loadManifest: PerpsManifestLoader
   ownerAddress: Address
   chainId: number
   accountAddressResolver: PerpsAccountAddressResolver
   deploymentVerifier?: PerpsDeploymentVerifier
   storage: PerpsIdentityStorage | null
-  fetch?: PerpsAaManifestFetch
   signal: AbortSignal
 }): Promise<AsyncIdentityResolution> {
   let manifest: PerpsAaDeploymentManifest
   try {
-    manifest = input.loadManifest
-      ? await input.loadManifest(input.signal)
-      : await fetchPerpsAaManifest(input.manifestUrl, { fetch: input.fetch, signal: input.signal })
+    manifest = await input.loadManifest(input.signal)
   } catch {
     return blockedResolution(
       'MANIFEST_LOAD_FAILED',
@@ -252,7 +244,7 @@ async function resolveConfiguredIdentity(input: {
     input.storage,
     input.chainId,
     input.ownerAddress,
-    manifest.smartAccountMode === 'kernel' ? manifest.kernel.profile.deployment : undefined,
+    manifest.kernel.profile.deployment,
   )
   if (persisted.status === 'unavailable') {
     return blockedResolution(
@@ -295,32 +287,11 @@ async function resolveConfiguredIdentity(input: {
     proposedIdentity
   )
   if (!continuity.matches) {
-    if (manifest.smartAccountMode === 'kernel') {
-      return blockedResolution(
-        'ACCOUNT_RESOLUTION_FAILED',
-        'The Trading Account binding changed for this Kernel deployment. Trading is paused until the deployment is verified.',
-        manifest,
-      )
-    }
-    const writeResult = writePersistedPerpsIdentity(
-      input.storage,
-      proposedIdentity
-    )
-    if (!writeResult.ok) {
-      return blockedResolution(
-        'IDENTITY_PERSIST_FAILED',
-        'The updated trading account identity could not be saved.',
-        manifest
-      )
-    }
-    return {
-      status: 'ready',
+    return blockedResolution(
+      'ACCOUNT_RESOLUTION_FAILED',
+      'The Trading Account binding changed for this Kernel deployment. Trading is paused until the deployment is verified.',
       manifest,
-      identity: proposedIdentity,
-      proposedIdentity: null,
-      changedIdentityFields: [],
-      error: null,
-    }
+    )
   }
 
   return {
@@ -337,27 +308,23 @@ export function PerpsIdentityProvider({
   children,
   ownerAddress,
   chainId,
-  manifestUrl,
   accountAddressResolver,
   deploymentVerifier,
   refreshIntervalMs = 30_000,
   storage: configuredStorage,
-  fetch,
   loadManifest,
   kernelDeployment,
 }: PerpsIdentityProviderProps) {
-  const normalizedManifestUrl = manifestUrl?.trim() ?? ''
-  const isAaManifestConfigured = loadManifest !== undefined || normalizedManifestUrl !== ''
+  const isAaManifestConfigured = loadManifest !== undefined
   const storage = getBrowserStorage(configuredStorage)
   const [reloadCount, setReloadCount] = useState(0)
   const identityKey = [
-    normalizedManifestUrl,
+    kernelDeployment ?? 'no-deployment',
     chainId ?? 'no-chain',
     ownerAddress?.toLowerCase() ?? 'no-owner',
     asyncInputIdentity(accountAddressResolver),
     asyncInputIdentity(deploymentVerifier),
     asyncInputIdentity(storage),
-    asyncInputIdentity(fetch),
     asyncInputIdentity(loadManifest),
   ].join(':')
   const requestKey = `${identityKey}:${reloadCount.toString()}`
@@ -369,7 +336,7 @@ export function PerpsIdentityProvider({
 
   useEffect(() => {
     if (
-      !isAaManifestConfigured ||
+      loadManifest === undefined ||
       accountAddressResolver === undefined ||
       ownerAddress === undefined ||
       chainId === undefined
@@ -379,13 +346,11 @@ export function PerpsIdentityProvider({
 
     const abortController = new AbortController()
     void resolveConfiguredIdentity({
-      manifestUrl: normalizedManifestUrl,
       ownerAddress,
       chainId,
       accountAddressResolver,
       deploymentVerifier,
       storage,
-      fetch,
       loadManifest,
       signal: abortController.signal,
     }).then((value) => {
@@ -401,11 +366,8 @@ export function PerpsIdentityProvider({
     accountAddressResolver,
     deploymentVerifier,
     chainId,
-    fetch,
     identityKey,
-    isAaManifestConfigured,
     loadManifest,
-    normalizedManifestUrl,
     ownerAddress,
     requestKey,
     storage,
@@ -448,9 +410,6 @@ export function PerpsIdentityProvider({
         return
       }
 
-      // A deployment or sponsorship kill-switch may have changed while this
-      // tab was suspended. Revalidate immediately, then keep the usual cadence
-      // for as long as the document remains visible.
       reloadIdentity()
       startInterval()
     }
@@ -557,7 +516,7 @@ export function PerpsIdentityProvider({
         changedIdentityFields: [],
         error: {
           code: 'SPONSORSHIP_MANIFEST_REQUIRED',
-          message: 'Perps is sponsorship-only on testnet. A reviewed gas-sponsorship manifest is required before any Trading Account action can be used.',
+          message: 'Perps requires a reviewed Kernel Trading Account deployment before any Trading Account action can be used.',
         },
         ...settings,
       }

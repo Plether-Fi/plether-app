@@ -23,11 +23,6 @@ variable "protection_worker_execution_enabled" {
   default = false
 }
 
-variable "aa_protection_commits_enabled" {
-  type    = bool
-  default = false
-}
-
 variable "protection_worker_private_key" {
   type      = string
   sensitive = true
@@ -84,8 +79,8 @@ resource "aws_ecs_task_definition" "protection_worker" {
       error_message = "Execution requires a dedicated protection signer."
     }
     precondition {
-      condition     = !var.aa_protection_commits_enabled || (var.protection_worker_execution_enabled && var.protection_worker_desired_count == 1)
-      error_message = "Protection sponsorship requires an enabled running protection worker."
+      condition     = !var.enable_kernel_aa_protection_commits || (var.protection_worker_execution_enabled && var.protection_worker_desired_count == 1)
+      error_message = "Kernel protection commits require an enabled running protection worker."
     }
   }
   container_definitions = jsonencode([{

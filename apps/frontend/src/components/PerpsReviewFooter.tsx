@@ -5,8 +5,6 @@ import { Button } from './ui'
 import type { ReactNode } from 'react'
 
 interface PerpsReviewFooterProps {
-  sponsoredCloseAssets?: string
-  depositCarryAssets?: string
   commitmentCarryAssets?: string
   recoveringOracle?: boolean
   preparing: boolean
@@ -23,7 +21,7 @@ interface PerpsReviewFooterProps {
   analyticsProperties?: PerpsAnalyticsProperties
 }
 
-export function PerpsReviewFooter({ sponsoredCloseAssets, depositCarryAssets, commitmentCarryAssets, recoveringOracle = false, preparing, refreshing, slow, error, changes, canConfirm, direction,
+export function PerpsReviewFooter({ commitmentCarryAssets, recoveringOracle = false, preparing, refreshing, slow, error, changes, canConfirm, direction,
   onConfirm, onCancel, onRetry, gasReview, analyticsProperties }: PerpsReviewFooterProps) {
   return (
     <div className="space-y-3">
@@ -42,8 +40,6 @@ export function PerpsReviewFooter({ sponsoredCloseAssets, depositCarryAssets, co
         ) : null}
       </div>
       {gasReview}
-      {sponsoredCloseAssets && <p className="text-sm text-content-secondary">Plether covers {sponsoredCloseAssets} {PERPS_SETTLEMENT_TOKEN_LABEL} of your keeper bounty and transaction gas. The bounty remains a trading cost in competition PnL.</p>}
-      {depositCarryAssets && <p className="text-sm text-content-secondary">Carry collected with assistance funding: {depositCarryAssets} {PERPS_SETTLEMENT_TOKEN_LABEL}.</p>}
       {commitmentCarryAssets && <p className="text-sm text-content-secondary">Carry collected when the order is committed: {commitmentCarryAssets} {PERPS_SETTLEMENT_TOKEN_LABEL}.</p>}
       {!preparing && error && onRetry ? <Button size="sm" variant="secondary" onClick={onRetry}>Retry review</Button> : null}
       <div className="flex gap-3">
@@ -52,7 +48,7 @@ export function PerpsReviewFooter({ sponsoredCloseAssets, depositCarryAssets, co
         <Button className="flex-1" variant={direction === 'short' ? 'danger' : 'primary'}
           isLoading={preparing} aria-busy={preparing} disabled={!canConfirm || !!error}
           analyticsId="confirm_commit" analyticsProperties={analyticsProperties} onClick={onConfirm}>
-          {preparing ? recoveringOracle ? 'Updating market price…' : refreshing ? 'Updating review…' : 'Checking order…' : changes.length > 0 ? 'Confirm updated order' : sponsoredCloseAssets ? 'Close — sponsored' : 'Confirm Commit'}
+          {preparing ? recoveringOracle ? 'Updating market price…' : refreshing ? 'Updating review…' : 'Checking order…' : changes.length > 0 ? 'Confirm updated order' : 'Confirm Commit'}
         </Button>
       </div>
     </div>

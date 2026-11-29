@@ -20,7 +20,7 @@ The links below assume Storybook is available at `http://localhost:6006`.
 
 ## Current-state exclusions
 
-- The current deployment uses a separate SimpleAccount v0.8 Trading Account. Obsolete same-address, EIP-7702 and owner-wallet transfer-authorization captures are not mapped.
+- The current deployment uses a separate Kernel v4 (EntryPoint v0.9) Trading Account. Obsolete SimpleAccount v0.8, same-address, EIP-7702 and owner-wallet transfer-authorization captures are not mapped.
 - The current sponsored trader interface relies on keepers for order finalization and expired-order cleanup. Manual **Finalize Trade** and **Clean Up** captures are not mapped.
 
 ## Story sources
