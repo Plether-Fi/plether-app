@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '26'
       - run: node --test infra/rpc/gateway/server.test.mjs
       - run: node --test scripts/rpc-log-range-policy.test.mjs
       - run: python3 -m unittest discover -s infra/rpc/node -p 'test_*.py'
