@@ -1,41 +1,107 @@
 import { Link } from 'react-router-dom'
 import {
+  formatDurationCompact,
   formatLatencyMs,
+  formatLeverageX100,
+  formatPoolBpsPercent,
+  formatTurnoverX100,
   infraHealthLabel,
   infraHealthTone,
+  useExecutionTrades,
   useInsightsStatus,
   useLiquidityEfficiency,
+  useLiquiditySolvency,
   useMarketExposure,
   useMarketFadRisk,
+  useOracleHealth,
   useOverview,
+  useTreasuryOverview,
+  type ProtocolTradeRecord,
+  type TransactionRouteState,
 } from '../api'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
-import { MarketExposurePulsePanel } from '../components/MarketExposurePulsePanel'
-import { StatusPill } from '../components/StatusPill'
+import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TraderIdentity } from '../components/TraderIdentity'
-import { EmptyState, Panel } from '../components/ui'
+import { TxHashLink } from '../components/TxHashLink'
+import { EmptyState, Panel, Pnl } from '../components/ui'
 import { CurrentBadge } from '../divisions/CurrentBadge'
-import { useDivisions, useDivisionsStats, useLiveDivisionsSummary } from '../divisions/query'
-import { resolvePerpsChain, vaultsAppUrl } from '../utils/chain'
-import { formatRoi } from '../utils/format'
+import { useDivisions, useLiveDivisionsSummary } from '../divisions/query'
+import { resolvePerpsChain } from '../utils/chain'
+import { formatCompactAssets, formatPrice, formatRoi, formatUtc } from '../utils/format'
 
-function formatBpsRate(bps: number | null | undefined): string {
+function formatBpsRate(bps: number | null | undefined, digits = 2): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
-  return `${(bps / 100).toFixed(2)}%`
+  return `${(bps / 100).toFixed(digits)}%`
+}
+
+function parseUsdgUnits(raw: string | null | undefined): number {
+  if (!raw || !/^-?\d+$/.test(raw)) return 0
+  const n = Number(raw) / 1_000_000
+  return Number.isFinite(n) ? Math.max(0, n) : 0
+}
+
+function oracleTone(regime: string | null | undefined, overallStatus: string | null | undefined): StatusTone {
+  const r = (regime ?? '').toLowerCase()
+  const s = (overallStatus ?? '').toLowerCase()
+  if (r.includes('frozen') || s === 'frozen' || s === 'down') return 'blocked'
+  if (r.includes('fad') || r.includes('degraded') || s === 'degraded' || s === 'stale') return 'degraded'
+  if (r.includes('live') || s === 'healthy') return 'live'
+  return 'unknown'
+}
+
+function tradeTypeTone(activityType: string): StatusTone {
+  if (activityType === 'Open') return 'live'
+  if (activityType === 'Close') return 'ready'
+  if (activityType === 'Liquidated') return 'blocked'
+  return 'unknown'
+}
+
+function formatCoverageMultiple(bps: number | null | undefined): string {
+  if (bps == null || !Number.isFinite(bps)) return '—'
+  const mult = bps / 10_000
+  if (mult >= 100) return `${mult.toFixed(0)}×`
+  return `${mult.toFixed(2)}×`
+}
+
+function formatCompactUtc(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'UTC',
+  }).format(date)
 }
 
 export function OverviewPage() {
   const statusQuery = useInsightsStatus()
   const overviewQuery = useOverview()
+  const oracleQuery = useOracleHealth()
   const marketExposureQuery = useMarketExposure()
-  const efficiencyQuery = useLiquidityEfficiency()
   const fadRiskQuery = useMarketFadRisk()
+  const efficiencyQuery = useLiquidityEfficiency()
+  const solvencyQuery = useLiquiditySolvency()
+  const treasuryQuery = useTreasuryOverview()
+  const tradesQuery = useExecutionTrades(5)
   const liveQuery = useLiveDivisionsSummary()
   const publicationQuery = useDivisions()
-  const statsQuery = useDivisionsStats()
 
   const overview = overviewQuery.data
-  const chain = resolvePerpsChain(overview?.network.chainId ?? statusQuery.data?.chainId)
+  const oracle = oracleQuery.data
+  const exposure = marketExposureQuery.data
+  const fadRisk = fadRiskQuery.data
+  const efficiency = efficiencyQuery.data
+  const solvency = solvencyQuery.data
+  const treasury = treasuryQuery.data
+
+  const chainId =
+    overview?.network.chainId ??
+    oracle?.network.chainId ??
+    statusQuery.data?.chainId
+  const chain = resolvePerpsChain(chainId)
   const live = liveQuery.data?.status === 'ready' ? liveQuery.data : null
   const publication = publicationQuery.data
   const earnedTiers = new Map(
@@ -44,13 +110,19 @@ export function OverviewPage() {
 
   const blockNumber =
     (overview?.headBlock ? Number(overview.headBlock) : null) ??
+    (solvency?.observedBlock ? Number(solvency.observedBlock) : null) ??
     live?.snapshotBlock ??
     statusQuery.data?.latestIndexedBlock ??
     null
   const observedAt =
-    overview?.observedAt ?? live?.snapshotAt ?? statusQuery.data?.latestIndexedAt ?? null
+    overview?.observedAt ??
+    oracle?.observedAt ??
+    live?.snapshotAt ??
+    statusQuery.data?.latestIndexedAt ??
+    null
   const releaseVersion =
     overview?.network.releaseVersion ??
+    oracle?.network.releaseVersion ??
     live?.scoringRelease?.version ??
     publication?.scoringRelease?.version ??
     null
@@ -59,7 +131,7 @@ export function OverviewPage() {
     live?.scoringRelease?.assetSymbol ??
     chain.defaultAssetSymbol
 
-  const pulseTone =
+  const pulseTone: StatusTone =
     overview?.infra.overallStatus === 'down'
       ? 'blocked'
       : overview?.infra.overallStatus === 'degraded'
@@ -85,10 +157,90 @@ export function OverviewPage() {
               ? 'Syncing snapshots'
               : 'Checking status'
 
+  // Band 1: Live mark, FAD countdown, System health
+  const liveMarkRaw =
+    oracle?.live.basketPrice ??
+    oracle?.live.onChainMarkPrice ??
+    exposure?.currentMarkPrice ??
+    fadRisk?.markPrice ??
+    null
+  const oracleRegimeLabel = oracle?.regime ?? (fadRisk?.calendar.oracleFrozen ? 'Frozen' : null)
+  const oraclePillTone = oracleTone(oracleRegimeLabel, oracle?.overallStatus)
+
+  const fadCalendar = fadRisk?.calendar ?? null
+  const fadSummary = fadRisk?.summary ?? null
+  const fadCountdownText = fadCalendar?.oracleFrozen
+    ? 'Market frozen'
+    : fadCalendar?.fadWindow
+      ? 'FAD active'
+      : fadCalendar?.secondsUntilNextFad != null
+        ? `in ${formatDurationCompact(fadCalendar.secondsUntilNextFad)}`
+        : '—'
+  const endangeredCount = fadSummary?.endangeredCount ?? null
+  const fadRiskTone: StatusTone =
+    endangeredCount == null
+      ? 'unknown'
+      : (fadSummary?.liquidatableNowCount ?? 0) > 0 || (fadSummary?.wouldLiquidateCount ?? 0) > 0
+        ? 'blocked'
+        : endangeredCount > 0
+          ? 'degraded'
+          : 'live'
+
+  // Band 2 Left: Markets & Exposure
+  const volume24hAssets = efficiency?.summary.volume24hAssets ?? treasury?.profitOverview.window24h.volumeAssets ?? null
+  const volume7dAssets = efficiency?.summary.volume7dAssets ?? treasury?.profitOverview.window7d.volumeAssets ?? null
+  const longOiAssets = exposure?.summary.longOpenInterestAssets ?? efficiency?.summary.currentLongOiAssets ?? null
+  const shortOiAssets = exposure?.summary.shortOpenInterestAssets ?? efficiency?.summary.currentShortOiAssets ?? null
+  const totalOiAssets = exposure?.summary.totalOpenInterestAssets ?? efficiency?.summary.currentGrossOiAssets ?? null
+
+  const longOiNum = parseUsdgUnits(longOiAssets)
+  const shortOiNum = parseUsdgUnits(shortOiAssets)
+  const oiSum = longOiNum + shortOiNum
+  const longPct =
+    exposure?.summary.longShareBps != null
+      ? exposure.summary.longShareBps / 100
+      : oiSum > 0
+        ? (longOiNum / oiSum) * 100
+        : 50
+  const shortPct =
+    exposure?.summary.shortShareBps != null
+      ? exposure.summary.shortShareBps / 100
+      : oiSum > 0
+        ? (shortOiNum / oiSum) * 100
+        : 50
+
+  // Band 2 Right: Pool Solvency & Treasury
+  const poolTvlAssets = solvency?.solvency.poolTotalAssets ?? efficiency?.summary.poolTvlAssets ?? null
+  const seniorAssets = solvency?.waterfall.seniorPrincipalAssets ?? efficiency?.summary.seniorTvlAssets ?? null
+  const juniorAssets = solvency?.waterfall.juniorPrincipalAssets ?? efficiency?.summary.juniorTvlAssets ?? null
+  const seniorNum = parseUsdgUnits(seniorAssets)
+  const juniorNum = parseUsdgUnits(juniorAssets)
+  const trancheSum = seniorNum + juniorNum
+  const seniorPct = trancheSum > 0 ? (seniorNum / trancheSum) * 100 : 50
+  const juniorPct = trancheSum > 0 ? (juniorNum / trancheSum) * 100 : 50
+
+  const coverageBps = solvency?.solvency.solvencyCoverageBps ?? null
+  const coverageColorClass =
+    coverageBps == null
+      ? 'text-content-primary'
+      : coverageBps >= 15_000
+        ? 'text-positive'
+        : coverageBps >= 10_000
+          ? 'text-brand-yellow'
+          : 'text-brand-orange'
+  const custodyBalanced = solvency?.custodyAudit?.custodyBalanced ?? null
+  const fees24hAssets =
+    treasury?.profitOverview.window24h.executionFeeAssessedAssets ??
+    efficiency?.summary.fees24hAssets ??
+    null
+  const treasuryHoldingsAssets = treasury?.holdings.totalUsdgAssets ?? null
+
+  // Band 4: Latest trades & Top 5 Divisions
+  const recentTrades: ProtocolTradeRecord[] = (tradesQuery.data?.trades ?? []).slice(0, 5)
   const topStandings = live?.topStandings?.slice(0, 5) ?? []
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-6">
       <DataFreshnessBanner
         networkName={chain.name}
         isTestnet={chain.isTestnet}
@@ -100,153 +252,437 @@ export function OverviewPage() {
         note={`Settlement asset: ${assetSymbol}`}
       />
 
-      <section className="min-w-0 border border-brand-border/30 bg-surface-panel p-5 sm:p-7">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0 max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
-              {chain.name} · Perps Analytics
-            </p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-              Plether Insights
-            </h1>
-            <p className="mt-2.5 text-sm leading-6 text-content-secondary">
-              Verifiable execution quality, LP solvency &amp; settlement forensics, oracle health,
-              permissionless keepers, sponsored AA, and public Trading Account audits.
-            </p>
-          </div>
+      <h1 className="sr-only">Plether Insights — Protocol Command Center</h1>
 
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <Link
-              to="/execution"
-              className="border border-brand-orange bg-brand-orange px-3.5 py-2 text-xs font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg sm:text-sm"
-            >
-              Execution &amp; FAD
-            </Link>
-            <Link
-              to="/liquidity"
-              className="border border-brand-border/40 px-3.5 py-2 text-xs font-semibold text-content-primary transition-colors hover:border-brand-peach hover:bg-brand-peach/10 sm:text-sm"
-            >
-              Solvency &amp; LP Ops
-            </Link>
+      {/* Band 1: Compact Live Ticker Strip */}
+      <section aria-label="Live protocol command bar">
+        <Panel className="overflow-hidden">
+          <div className="grid grid-cols-1 divide-y divide-brand-border/20 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
             <Link
               to="/oracle"
-              className="border border-brand-border/40 px-3.5 py-2 text-xs font-semibold text-content-primary transition-colors hover:border-brand-peach hover:bg-brand-peach/10 sm:text-sm"
+              className="group flex items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-app-bg/35 sm:px-5 lg:col-span-4"
             >
-              Oracle &amp; FX
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                    plDXY Live Mark
+                  </span>
+                  {oracleRegimeLabel ? (
+                    <StatusPill tone={oraclePillTone} label={oracleRegimeLabel} />
+                  ) : null}
+                </div>
+                <div className="mt-1 flex items-baseline gap-2.5">
+                  <span className="font-mono text-2xl font-bold tabular-nums text-content-primary group-hover:text-brand-peach sm:text-[26px]">
+                    {oracleQuery.isLoading && !liveMarkRaw ? (
+                      <span className="skeleton inline-block h-7 w-24 align-middle" />
+                    ) : liveMarkRaw ? (
+                      formatPrice(liveMarkRaw)
+                    ) : (
+                      <span className="text-sm font-normal text-content-tertiary">Unavailable</span>
+                    )}
+                  </span>
+                  {oracle?.live.spreadSeconds != null ? (
+                    <span className="font-mono text-xs text-content-tertiary">
+                      {oracle.live.spreadSeconds}s spread
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              <span className="shrink-0 font-mono text-xs font-semibold text-brand-peach group-hover:underline">
+                Oracle →
+              </span>
             </Link>
+
+            <div className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:col-span-8">
+              <Link
+                to="/protocol"
+                className="group flex flex-col justify-center px-4 py-3 transition-colors hover:bg-app-bg/35 sm:px-5"
+              >
+                <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-content-tertiary">
+                  Block &amp; Release
+                </span>
+                <div className="mt-1 flex flex-wrap items-baseline gap-2 font-mono">
+                  <span className="text-sm font-semibold tabular-nums text-content-primary group-hover:text-brand-peach">
+                    {blockNumber !== null ? `#${Number(blockNumber).toLocaleString('en-US')}` : '—'}
+                  </span>
+                  {releaseVersion ? (
+                    <span className="text-xs font-semibold text-positive">{releaseVersion}</span>
+                  ) : null}
+                </div>
+                <span className="mt-0.5 text-[11px] text-content-tertiary">
+                  {chain.name} · {assetSymbol}
+                </span>
+              </Link>
+
+              <Link
+                to="/execution#fad-watchlist"
+                className="group flex flex-col justify-center px-4 py-3 transition-colors hover:bg-app-bg/35 sm:px-5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-content-tertiary">
+                    Next FAD
+                  </span>
+                  {endangeredCount != null ? (
+                    <StatusPill
+                      tone={fadRiskTone}
+                      label={`${String(endangeredCount)} at risk`}
+                    />
+                  ) : null}
+                </div>
+                <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary group-hover:text-brand-peach">
+                  {fadRiskQuery.isLoading && !fadCalendar ? (
+                    <span className="skeleton inline-block h-4 w-20 align-middle" />
+                  ) : (
+                    fadCountdownText
+                  )}
+                </div>
+                <span className="mt-0.5 text-[11px] text-content-tertiary">
+                  {fadSummary != null
+                    ? `${String(fadSummary.totalOpenPositions)} open positions monitored`
+                    : 'Pre-freeze leverage guard'}
+                </span>
+              </Link>
+
+              <Link
+                to="/infra"
+                className="group flex flex-col justify-center px-4 py-3 transition-colors hover:bg-app-bg/35 sm:px-5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-content-tertiary">
+                    System Health
+                  </span>
+                  {overview ? (
+                    <StatusPill
+                      tone={infraHealthTone(overview.infra.overallStatus)}
+                      label={infraHealthLabel(overview.infra.overallStatus)}
+                    />
+                  ) : null}
+                </div>
+                <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary group-hover:text-brand-peach">
+                  {overviewQuery.isLoading && !overview ? (
+                    <span className="skeleton inline-block h-4 w-24 align-middle" />
+                  ) : overview ? (
+                    `${String(overview.infra.healthyServices)}/${String(overview.infra.totalServices)} workers`
+                  ) : statusQuery.data?.healthy ? (
+                    'Indexer synced'
+                  ) : (
+                    <span className="font-normal text-content-tertiary">Unavailable</span>
+                  )}
+                </div>
+                <span className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                  {overview?.infra.rpcReachable
+                    ? `RPC ${formatLatencyMs(overview.infra.rpcLatencyMs)}${
+                        overview.infra.dbPingLatencyMs != null
+                          ? ` · DB ${formatLatencyMs(overview.infra.dbPingLatencyMs)}`
+                          : ''
+                      }`
+                    : 'ECS, Nitro RPC & RDS'}
+                </span>
+              </Link>
+            </div>
           </div>
-        </div>
+        </Panel>
       </section>
 
-      <section aria-labelledby="pulse-metrics-title">
-        <h2 id="pulse-metrics-title" className="sr-only">
-          Protocol snapshot
-        </h2>
-        <Panel className="overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border/20 bg-app-bg/50 px-4 py-2.5 font-mono text-xs text-content-secondary sm:px-5">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>
-                Block{' '}
-                <strong className="text-content-primary tabular-nums">
-                  {blockNumber !== null ? Number(blockNumber).toLocaleString('en-US') : '—'}
-                </strong>
-              </span>
-              {releaseVersion ? (
-                <span>
-                  Core{' '}
-                  <strong className="text-positive">{releaseVersion}</strong>
-                </span>
-              ) : null}
-              <span className="text-content-tertiary">
-                {overview?.infra.rpcReachable
-                  ? `Nitro RPC ${formatLatencyMs(overview.infra.rpcLatencyMs)}`
-                  : statusQuery.data?.healthy
-                    ? 'Indexer synced'
-                    : live?.snapshotBlock
-                      ? 'Divisions snapshot synced'
-                      : 'Checking heartbeat'}
-              </span>
+      {/* Band 2: Primary Asymmetric 12-Col Split — Markets & Exposure (7) vs Pool Solvency & Treasury (5) */}
+      <section aria-label="Markets and Solvency overview" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left (7 cols): Markets & Exposure */}
+        <Panel className="flex flex-col justify-between overflow-hidden lg:col-span-7">
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-brand-border/20 px-5 py-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                  Markets &amp; Exposure
+                </p>
+                <h2 className="mt-0.5 text-lg font-semibold text-content-primary">
+                  Volume, Open Interest &amp; Execution
+                </h2>
+              </div>
+              <Link
+                to="/execution"
+                className="font-mono text-xs font-semibold text-brand-peach hover:underline"
+              >
+                Execution &amp; FAD →
+              </Link>
             </div>
-            <Link to="/protocol" className="font-semibold text-brand-peach hover:underline">
-              Verify {assetSymbol} contracts →
-            </Link>
+
+            <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+              <div className="px-5 py-4">
+                <dt className="text-xs text-content-tertiary">24h Trading Volume</dt>
+                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-content-primary">
+                  {efficiencyQuery.isLoading && !volume24hAssets ? (
+                    <span className="skeleton inline-block h-7 w-32 align-middle" />
+                  ) : volume24hAssets != null ? (
+                    formatCompactAssets(volume24hAssets)
+                  ) : (
+                    <span className="text-sm font-normal text-content-tertiary">Unavailable</span>
+                  )}
+                </dd>
+                <p className="mt-1 font-mono text-xs text-content-tertiary">
+                  {volume7dAssets != null
+                    ? `7d ${formatCompactAssets(volume7dAssets)}`
+                    : 'Canonical perps volume'}
+                  {efficiency?.summary.turnover24hX100 != null
+                    ? ` · ${formatTurnoverX100(efficiency.summary.turnover24hX100)} Vol/Pool`
+                    : ''}
+                </p>
+              </div>
+
+              <div className="px-5 py-4">
+                <dt className="text-xs text-content-tertiary">Gross Open Interest</dt>
+                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-content-primary">
+                  {marketExposureQuery.isLoading && !totalOiAssets ? (
+                    <span className="skeleton inline-block h-7 w-32 align-middle" />
+                  ) : totalOiAssets != null ? (
+                    formatCompactAssets(totalOiAssets)
+                  ) : (
+                    <span className="text-sm font-normal text-content-tertiary">Unavailable</span>
+                  )}
+                </dd>
+                <p className="mt-1 font-mono text-xs text-content-tertiary">
+                  {exposure
+                    ? `${exposure.summary.openPositionCount.toLocaleString('en-US')} open position${exposure.summary.openPositionCount === 1 ? '' : 's'}${
+                        exposure.summary.avgLeverageX100 != null
+                          ? ` · avg ${formatLeverageX100(exposure.summary.avgLeverageX100)} lev`
+                          : ''
+                      }`
+                    : efficiency?.summary.grossOiToPoolBps != null
+                      ? `${formatPoolBpsPercent(efficiency.summary.grossOiToPoolBps)} of pool TVL`
+                      : 'Active plDXY-PERP book'}
+                </p>
+              </div>
+            </dl>
+
+            {/* Long / Short proportional skew bar */}
+            <div className="border-t border-brand-border/15 px-5 py-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs">
+                <span className="font-semibold text-positive">
+                  Long {oiSum > 0 ? `${longPct.toFixed(1)}%` : '—'}
+                  {longOiAssets != null ? ` · ${formatCompactAssets(longOiAssets)}` : ''}
+                </span>
+                <span className="font-semibold text-brand-orange">
+                  {shortOiAssets != null ? `${formatCompactAssets(shortOiAssets)} · ` : ''}
+                  Short {oiSum > 0 ? `${shortPct.toFixed(1)}%` : '—'}
+                </span>
+              </div>
+              <div
+                className="mt-2 flex h-2.5 w-full overflow-hidden bg-app-bg"
+                role="img"
+                aria-label={`Open interest split: Long ${longPct.toFixed(1)}%, Short ${shortPct.toFixed(1)}%`}
+              >
+                {oiSum > 0 ? (
+                  <>
+                    <div className="h-full bg-positive" style={{ width: `${longPct.toFixed(2)}%` }} />
+                    <div className="h-full bg-brand-orange" style={{ width: `${shortPct.toFixed(2)}%` }} />
+                  </>
+                ) : (
+                  <div className="h-full w-full bg-brand-border/20" />
+                )}
+              </div>
+            </div>
           </div>
 
-          <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-            <div className="p-4 sm:p-5">
-              <dt className="text-xs font-medium text-content-tertiary">Active traders (week)</dt>
-              <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-brand-peach">
-                {liveQuery.isLoading ? (
-                  <span className="skeleton inline-block h-7 w-20 align-middle" />
-                ) : live?.walletCount != null ? (
-                  live.walletCount.toLocaleString('en-US')
-                ) : (
-                  <span className="text-sm font-normal text-content-tertiary">Unavailable</span>
-                )}
-              </dd>
-              <p className="mt-1 text-xs text-content-tertiary">Current scoring week accounts</p>
-            </div>
-
-            <div className="border-brand-border/15 p-4 sm:border-l sm:p-5 lg:border-l-0">
-              <dt className="text-xs font-medium text-content-tertiary">24h order fill rate</dt>
+          {/* Hairline bottom telemetry strip */}
+          <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="px-5 py-3.5">
+              <dt className="text-[11px] text-content-tertiary">24h Fill Rate</dt>
               <dd
-                className={`mt-1.5 font-mono text-2xl font-bold tabular-nums ${
+                className={`mt-1 font-mono text-base font-bold tabular-nums ${
                   overview?.execution.fillRate24hBps != null && overview.execution.fillRate24hBps >= 9800
                     ? 'text-positive'
                     : 'text-content-primary'
                 }`}
               >
                 {overviewQuery.isLoading ? (
-                  <span className="skeleton inline-block h-7 w-20 align-middle" />
+                  <span className="skeleton inline-block h-5 w-16 align-middle" />
                 ) : overview?.execution.fillRate24hBps != null ? (
                   formatBpsRate(overview.execution.fillRate24hBps)
                 ) : (
-                  <span className="text-sm font-normal text-content-tertiary">Unavailable</span>
+                  <span className="text-xs font-normal text-content-tertiary">Unavailable</span>
                 )}
               </dd>
-              <p className="mt-1 font-mono text-xs text-content-tertiary">
+              <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
                 {overview?.execution.orders24h != null
-                  ? `${overview.execution.orders24h.toLocaleString('en-US')} orders${
-                      overview.execution.latencyP50Seconds != null
-                        ? ` · p50 ${String(overview.execution.latencyP50Seconds)}s`
-                        : ''
-                    }`
-                  : 'Canonical 24h keeper cohort'}
+                  ? `${overview.execution.orders24h.toLocaleString('en-US')} orders`
+                  : '24h cohort'}
               </p>
             </div>
 
-            <div className="border-brand-border/15 p-4 sm:border-t sm:p-5 lg:border-t-0">
-              <dt className="text-xs font-medium text-content-tertiary">LP settlements (24h)</dt>
-              <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-content-primary">
-                {overviewQuery.isLoading ? (
-                  <span className="skeleton inline-block h-7 w-20 align-middle" />
-                ) : overview?.liquidity.confirmedSettlements24h != null ? (
-                  overview.liquidity.confirmedSettlements24h.toLocaleString('en-US')
-                ) : (
-                  <span className="text-sm font-normal text-content-tertiary">Unavailable</span>
-                )}
+            <div className="px-5 py-3.5">
+              <dt className="text-[11px] text-content-tertiary">Commit → Fill Latency</dt>
+              <dd className="mt-1 font-mono text-base font-bold tabular-nums text-content-primary">
+                {overview?.execution.latencyP50Seconds != null
+                  ? `p50 ${String(overview.execution.latencyP50Seconds)}s`
+                  : '—'}
+                {overview?.execution.latencyP95Seconds != null ? (
+                  <span className="ml-1.5 text-xs font-medium text-content-secondary">
+                    · p95 {String(overview.execution.latencyP95Seconds)}s
+                  </span>
+                ) : null}
               </dd>
-              <p className="mt-1 font-mono text-xs text-content-tertiary">
-                {overview?.liquidity.latestEpoch != null
-                  ? `Epoch #${overview.liquidity.latestEpoch.toLocaleString('en-US')}`
-                  : 'Hourly HousePool epochs'}
+              <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                Keeper batch settlement
               </p>
             </div>
 
-            <div className="border-brand-border/15 p-4 sm:border-l sm:border-t sm:p-5 lg:border-l-0 lg:border-t-0">
-              <dt className="text-xs font-medium text-content-tertiary">Discord-linked wallets</dt>
-              <dd className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-content-primary">
-                {statsQuery.isLoading ? (
-                  <span className="skeleton inline-block h-7 w-20 align-middle" />
-                ) : statsQuery.data ? (
-                  statsQuery.data.registeredWallets.toLocaleString('en-US')
+            <div className="px-5 py-3.5">
+              <dt className="text-[11px] text-content-tertiary">FAD Rollover Risk</dt>
+              <dd className="mt-1 font-mono text-base font-bold tabular-nums">
+                {fadSummary != null ? (
+                  <Link
+                    to="/execution#fad-watchlist"
+                    className={
+                      fadSummary.endangeredCount > 0
+                        ? 'text-brand-orange hover:underline'
+                        : 'text-positive hover:underline'
+                    }
+                  >
+                    {fadSummary.endangeredCount === 0
+                      ? '0 at risk'
+                      : `${String(fadSummary.endangeredCount)} endangered`}
+                  </Link>
                 ) : (
-                  <span className="text-sm font-normal text-content-tertiary">Unavailable</span>
+                  <span className="text-xs font-normal text-content-tertiary">Unavailable</span>
                 )}
               </dd>
-              <p className="mt-1 text-xs">
-                <Link to="/register" className="text-brand-peach hover:underline">
-                  Link Discord for Divisions →
+              <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                {fadSummary && fadSummary.endangeredCount > 0
+                  ? `${formatCompactAssets(fadSummary.totalEndangeredNotionalAssets)} notional`
+                  : 'All open positions safe'}
+              </p>
+            </div>
+          </dl>
+        </Panel>
+
+        {/* Right (5 cols): Pool Solvency & Treasury */}
+        <Panel className="flex flex-col justify-between overflow-hidden lg:col-span-5">
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-brand-border/20 px-5 py-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                  Pool Solvency &amp; Treasury
+                </p>
+                <h2 className="mt-0.5 text-lg font-semibold text-content-primary">
+                  HousePool TVL &amp; Coverage
+                </h2>
+              </div>
+              <div className="flex items-center gap-3 font-mono text-xs font-semibold">
+                <Link to="/liquidity" className="text-brand-peach hover:underline">
+                  Liquidity →
+                </Link>
+                <Link to="/treasury" className="text-content-secondary hover:text-content-primary hover:underline">
+                  Treasury →
+                </Link>
+              </div>
+            </div>
+
+            <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+              <div className="px-5 py-4">
+                <dt className="text-xs text-content-tertiary">HousePool TVL</dt>
+                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-content-primary">
+                  {solvencyQuery.isLoading && efficiencyQuery.isLoading && !poolTvlAssets ? (
+                    <span className="skeleton inline-block h-7 w-28 align-middle" />
+                  ) : poolTvlAssets != null ? (
+                    formatCompactAssets(poolTvlAssets)
+                  ) : (
+                    <span className="text-sm font-normal text-content-tertiary">Unavailable</span>
+                  )}
+                </dd>
+                <p className="mt-1 font-mono text-xs text-content-tertiary">
+                  {efficiency?.summary.annualizedFeeYield7dBps != null
+                    ? `7d fee APR ${formatBpsRate(efficiency.summary.annualizedFeeYield7dBps)}`
+                    : 'Senior + Junior vaults'}
+                </p>
+              </div>
+
+              <div className="px-5 py-4">
+                <dt className="text-xs text-content-tertiary">Solvency Coverage</dt>
+                <dd className={`mt-1 font-mono text-2xl font-bold tabular-nums ${coverageColorClass}`}>
+                  {solvencyQuery.isLoading && !solvency ? (
+                    <span className="skeleton inline-block h-7 w-20 align-middle" />
+                  ) : coverageBps != null ? (
+                    formatCoverageMultiple(coverageBps)
+                  ) : solvency ? (
+                    'Unencumbered'
+                  ) : (
+                    <span className="text-sm font-normal text-content-tertiary">Unavailable</span>
+                  )}
+                </dd>
+                <p className="mt-1 font-mono text-xs">
+                  {custodyBalanced === true ? (
+                    <span className="text-positive">✓ Custody balanced</span>
+                  ) : custodyBalanced === false ? (
+                    <span className="text-brand-orange">! Custody mismatch</span>
+                  ) : (
+                    <span className="text-content-tertiary">On-chain solvency lens</span>
+                  )}
+                </p>
+              </div>
+            </dl>
+
+            {/* Senior / Junior Tranche Allocation Bar */}
+            <div className="border-t border-brand-border/15 px-5 py-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs">
+                <span className="font-semibold text-brand-yellow">
+                  Senior {trancheSum > 0 ? `${seniorPct.toFixed(1)}%` : '—'}
+                  {seniorAssets != null ? ` · ${formatCompactAssets(seniorAssets)}` : ''}
+                </span>
+                <span className="font-semibold text-brand-peach">
+                  {juniorAssets != null ? `${formatCompactAssets(juniorAssets)} · ` : ''}
+                  Junior {trancheSum > 0 ? `${juniorPct.toFixed(1)}%` : '—'}
+                </span>
+              </div>
+              <div
+                className="mt-2 flex h-2.5 w-full overflow-hidden bg-app-bg"
+                role="img"
+                aria-label={`Vault tranche split: Senior ${seniorPct.toFixed(1)}%, Junior ${juniorPct.toFixed(1)}%`}
+              >
+                {trancheSum > 0 ? (
+                  <>
+                    <div className="h-full bg-brand-yellow" style={{ width: `${seniorPct.toFixed(2)}%` }} />
+                    <div className="h-full bg-brand-peach" style={{ width: `${juniorPct.toFixed(2)}%` }} />
+                  </>
+                ) : (
+                  <div className="h-full w-full bg-brand-border/20" />
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Hairline bottom Treasury & Fees strip */}
+          <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+            <div className="px-5 py-3.5">
+              <dt className="text-[11px] text-content-tertiary">24h Protocol Fees</dt>
+              <dd className="mt-1 font-mono text-base font-bold tabular-nums text-positive">
+                {treasuryQuery.isLoading && efficiencyQuery.isLoading && !fees24hAssets ? (
+                  <span className="skeleton inline-block h-5 w-20 align-middle" />
+                ) : fees24hAssets != null ? (
+                  formatCompactAssets(fees24hAssets)
+                ) : (
+                  <span className="text-xs font-normal text-content-tertiary">Unavailable</span>
+                )}
+              </dd>
+              <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                {treasury?.profitOverview.window24h.effectiveFeeBps != null
+                  ? `Eff. ${formatBpsRate(treasury.profitOverview.window24h.effectiveFeeBps)}`
+                  : 'Execution fees assessed'}
+              </p>
+            </div>
+
+            <div className="px-5 py-3.5">
+              <dt className="text-[11px] text-content-tertiary">Treasury Holdings</dt>
+              <dd className="mt-1 font-mono text-base font-bold tabular-nums text-content-primary">
+                {treasuryQuery.isLoading && !treasuryHoldingsAssets ? (
+                  <span className="skeleton inline-block h-5 w-20 align-middle" />
+                ) : treasuryHoldingsAssets != null ? (
+                  formatCompactAssets(treasuryHoldingsAssets)
+                ) : (
+                  <span className="text-xs font-normal text-content-tertiary">Unavailable</span>
+                )}
+              </dd>
+              <p className="mt-0.5 text-[11px]">
+                <Link to="/treasury" className="font-mono text-brand-peach hover:underline">
+                  Audit reserves →
                 </Link>
               </p>
             </div>
@@ -254,278 +690,365 @@ export function OverviewPage() {
         </Panel>
       </section>
 
-      <section aria-labelledby="pillars-title" className="space-y-3">
-        <h2 id="pillars-title" className="text-lg font-semibold">
-          Explore analytics
+      {/* Band 3: Operational Health Strip — Single 4-column hairline-divided ledger */}
+      <section aria-labelledby="ops-health-title">
+        <h2 id="ops-health-title" className="sr-only">
+          Operational health across protocol subsystems
         </h2>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <Panel className="flex flex-col justify-between p-5 transition-colors hover:border-brand-peach/50 sm:p-6">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach">
-                  Traders
+        <Panel className="overflow-hidden">
+          <div className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+            {/* 1. Oracle */}
+            <div className="flex flex-col justify-between p-4 sm:p-5">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    to="/oracle"
+                    className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach hover:underline"
+                  >
+                    Oracle →
+                  </Link>
+                  {oracleRegimeLabel ? (
+                    <StatusPill tone={oraclePillTone} label={oracleRegimeLabel} />
+                  ) : null}
+                </div>
+                <p className="mt-2 font-mono text-xl font-bold tabular-nums text-content-primary">
+                  {oracle?.summary24h.admissionRateBps != null
+                    ? formatBpsRate(oracle.summary24h.admissionRateBps)
+                    : '—'}
                 </p>
-                {overview?.execution.latencyP95Seconds != null && (
-                  <StatusPill
-                    tone="live"
-                    label={`p95 ${String(overview.execution.latencyP95Seconds)}s`}
-                  />
-                )}
-              </div>
-              <h3 className="mt-2 text-lg font-semibold">Execution Quality &amp; Trade Tape</h3>
-              <p className="mt-2 text-sm leading-6 text-content-secondary">
-                1h and 24h fill rates, commit-to-execution latency percentiles, TP/SL protection
-                triggers, and verifiable settlement receipts.
-              </p>
-            </div>
-            <div className="mt-5 flex flex-wrap gap-4 text-sm font-semibold">
-              <Link to="/execution" className="text-brand-peach hover:underline hover:underline-offset-4">
-                Open Execution →
-              </Link>
-              <Link to="/divisions" className="text-content-secondary hover:text-content-primary hover:underline hover:underline-offset-4">
-                Weekly Divisions →
-              </Link>
-            </div>
-          </Panel>
-
-          <Panel className="flex flex-col justify-between p-5 transition-colors hover:border-brand-peach/50 sm:p-6">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach">
-                  Liquidity Providers
-                </p>
-                {overview?.liquidity.readiness && (
-                  <StatusPill
-                    tone={infraHealthTone(overview.liquidity.readiness)}
-                    label={infraHealthLabel(overview.liquidity.readiness)}
-                  />
-                )}
-              </div>
-              <h3 className="mt-2 text-lg font-semibold">LP Settlement Ops &amp; Forensics</h3>
-              <p className="mt-2 text-sm leading-6 text-content-secondary">
-                Hourly LP epoch settlement readiness, decoded blocker and warning masks, snapshot
-                freshness, and Junior vault attribution residuals.
-              </p>
-            </div>
-            <div className="mt-5 flex flex-wrap gap-4 text-sm font-semibold">
-              <Link to="/liquidity" className="text-brand-peach hover:underline hover:underline-offset-4">
-                Open LP Ops →
-              </Link>
-              <a
-                href={vaultsAppUrl(overview?.network.chainId ?? statusQuery.data?.chainId)}
-                className="text-content-secondary hover:text-content-primary hover:underline hover:underline-offset-4"
-              >
-                Vaults on App ↗
-              </a>
-            </div>
-          </Panel>
-
-          <Panel className="flex flex-col justify-between p-5 transition-colors hover:border-brand-peach/50 sm:p-6">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach">
-                  Infrastructure
-                </p>
-                {overview && (
-                  <StatusPill
-                    tone={infraHealthTone(overview.infra.overallStatus)}
-                    label={infraHealthLabel(overview.infra.overallStatus)}
-                  />
-                )}
-              </div>
-              <h3 className="mt-2 text-lg font-semibold">AWS Stack, Keepers, DB &amp; RPC</h3>
-              <p className="mt-2 text-sm leading-6 text-content-secondary">
-                Live AWS ECS task health, PostgreSQL RDS pool, Arbitrum Nitro EC2 node, Alto
-                bundler, Pyth oracle feeds, and user action readiness.
-              </p>
-              {overview && (
-                <p className="mt-3 font-mono text-xs text-content-tertiary">
-                  {overview.infra.healthyServices}/{overview.infra.totalServices} workers healthy
-                  {overview.infra.dbPingLatencyMs != null
-                    ? ` · DB ${formatLatencyMs(overview.infra.dbPingLatencyMs)}`
+                <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                  24h admission rate
+                  {oracle?.summary24h.admittedUpdates != null
+                    ? ` · ${oracle.summary24h.admittedUpdates.toLocaleString('en-US')} ok`
                     : ''}
                 </p>
-              )}
-            </div>
-            <div className="mt-5 text-sm font-semibold">
-              <Link to="/infra" className="text-brand-peach hover:underline hover:underline-offset-4">
-                Open AWS Infra →
-              </Link>
-            </div>
-          </Panel>
-
-          <Panel className="flex flex-col justify-between p-5 transition-colors hover:border-brand-peach/50 sm:p-6">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach">
-                  Gasless AA
-                </p>
-                {overview?.sponsored.configured && (
-                  <StatusPill
-                    tone={overview.sponsored.enabled ? 'live' : 'stale'}
-                    label={overview.sponsored.enabled ? 'Issuing' : 'Paused'}
-                  />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px]">
+                {(oracle?.components ?? []).slice(0, 6).length > 0 ? (
+                  (oracle?.components ?? []).slice(0, 6).map((comp) => {
+                    const code = comp.symbol.split('/')[0] ?? comp.symbol
+                    return (
+                      <span key={comp.feedId} className="inline-flex items-center gap-1 text-content-secondary">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            comp.confidenceExceeded ? 'bg-brand-orange' : 'bg-positive'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        {code}
+                      </span>
+                    )
+                  })
+                ) : (
+                  <span className="text-content-tertiary">6-currency Pyth FX basket</span>
                 )}
               </div>
-              <h3 className="mt-2 text-lg font-semibold">Sponsored Transactions &amp; Paymaster</h3>
-              <p className="mt-2 text-sm leading-6 text-content-secondary">
-                ERC-4337 Paymaster EntryPoint deposit runway, hourly and daily gas budgets, AA
-                reconciler lag, and live UserOperation receipts.
-              </p>
-              {overview?.sponsored.configured && (
-                <p className="mt-3 font-mono text-xs text-content-tertiary">
-                  {overview.sponsored.ops24h.toLocaleString('en-US')} UserOps (24h)
-                  {overview.sponsored.successRate24hBps != null
-                    ? ` · ${formatBpsRate(overview.sponsored.successRate24hBps)} success`
-                    : ''}
-                </p>
-              )}
             </div>
-            <div className="mt-5 text-sm font-semibold">
-              <Link to="/sponsored" className="text-brand-peach hover:underline hover:underline-offset-4">
-                Open Sponsored →
-              </Link>
-            </div>
-          </Panel>
 
-          <Panel className="flex flex-col justify-between p-5 transition-colors hover:border-brand-peach/50 sm:p-6">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach">
-                Keepers
-              </p>
-              <h3 className="mt-2 text-lg font-semibold">Permissionless Keeper Activity</h3>
-              <p className="mt-2 text-sm leading-6 text-content-secondary">
-                Every active keeper discovered directly from on-chain fills, liquidations,
-                protections, and LP settlements — with latency, bounties, and ETH balances.
-              </p>
-            </div>
-            <div className="mt-5 text-sm font-semibold">
-              <Link to="/keepers" className="text-brand-peach hover:underline hover:underline-offset-4">
-                View Keepers →
-              </Link>
-            </div>
-          </Panel>
-
-          <Panel className="flex flex-col justify-between p-5 transition-colors hover:border-brand-peach/50 sm:p-6">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach">
-                  Protocol
+            {/* 2. LP Settlement */}
+            <div className="flex flex-col justify-between border-brand-border/15 p-4 sm:border-l sm:p-5 lg:border-l-0">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    to="/liquidity"
+                    className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach hover:underline"
+                  >
+                    LP Settlement →
+                  </Link>
+                  {overview?.liquidity.readiness ? (
+                    <StatusPill
+                      tone={infraHealthTone(overview.liquidity.readiness)}
+                      label={infraHealthLabel(overview.liquidity.readiness)}
+                    />
+                  ) : null}
+                </div>
+                <p className="mt-2 font-mono text-xl font-bold tabular-nums text-content-primary">
+                  {overview?.liquidity.latestEpoch != null
+                    ? `Epoch #${overview.liquidity.latestEpoch.toLocaleString('en-US')}`
+                    : '—'}
                 </p>
-                {overview && (
-                  <StatusPill
-                    tone="live"
-                    label={`${String(overview.protocol.pinnedContracts)} contracts`}
-                  />
-                )}
+                <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                  {overview?.liquidity.confirmedSettlements24h != null
+                    ? `${overview.liquidity.confirmedSettlements24h.toLocaleString('en-US')} settled (24h)`
+                    : 'Hourly epoch settlement'}
+                </p>
               </div>
-              <h3 className="mt-2 text-lg font-semibold">Contracts, Bytecode &amp; Risk Params</h3>
-              <p className="mt-2 text-sm leading-6 text-content-secondary">
-                Live on-chain bytecode verification, 25 economic risk parameters vs. release
-                defaults, and emergency pause coordinator controls.
+              <p className="mt-3 font-mono text-[11px] text-content-secondary">
+                {solvency?.solvency.freeLiquidityShareBps != null
+                  ? `Free liquidity ${formatBpsRate(solvency.solvency.freeLiquidityShareBps, 1)}`
+                  : 'Senior & Junior epoch queue'}
               </p>
             </div>
-            <div className="mt-5 flex flex-wrap gap-4 text-sm font-semibold">
-              <Link to="/protocol" className="text-brand-peach hover:underline hover:underline-offset-4">
-                Verify Protocol →
-              </Link>
-              <Link to="/divisions" className="text-content-secondary hover:text-content-primary hover:underline hover:underline-offset-4">
-                Open Divisions →
-              </Link>
+
+            {/* 3. Keepers & Contracts */}
+            <div className="flex flex-col justify-between border-brand-border/15 p-4 sm:border-t sm:p-5 lg:border-t-0">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    to="/protocol"
+                    className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach hover:underline"
+                  >
+                    Contracts →
+                  </Link>
+                  {overview ? (
+                    <StatusPill tone="live" label="Verified" />
+                  ) : null}
+                </div>
+                <p className="mt-2 font-mono text-xl font-bold tabular-nums text-content-primary">
+                  {overview?.protocol.pinnedContracts != null
+                    ? `${String(overview.protocol.pinnedContracts)} pinned`
+                    : '—'}
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                  {overview?.protocol.releaseVersion
+                    ? `Release ${overview.protocol.releaseVersion}`
+                    : 'Bytecode & risk parameters'}
+                </p>
+              </div>
+              <div className="mt-3 flex items-center gap-3 font-mono text-[11px] font-semibold">
+                <Link to="/keepers" className="text-brand-peach hover:underline">
+                  Keepers →
+                </Link>
+                <Link to="/protocol" className="text-content-secondary hover:text-content-primary hover:underline">
+                  Audit registry →
+                </Link>
+              </div>
             </div>
-          </Panel>
-        </div>
+
+            {/* 4. Sponsored AA */}
+            <div className="flex flex-col justify-between border-brand-border/15 p-4 sm:border-l sm:border-t sm:p-5 lg:border-l-0 lg:border-t-0">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    to="/sponsored"
+                    className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach hover:underline"
+                  >
+                    Sponsored AA →
+                  </Link>
+                  {overview?.sponsored.configured ? (
+                    <StatusPill
+                      tone={overview.sponsored.enabled ? 'live' : 'stale'}
+                      label={overview.sponsored.enabled ? 'Issuing' : 'Paused'}
+                    />
+                  ) : null}
+                </div>
+                <p className="mt-2 font-mono text-xl font-bold tabular-nums text-content-primary">
+                  {overview?.sponsored.configured
+                    ? `${overview.sponsored.ops24h.toLocaleString('en-US')} ops`
+                    : '—'}
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                  {overview?.sponsored.configured
+                    ? overview.sponsored.successRate24hBps != null
+                      ? `24h UserOps · ${formatBpsRate(overview.sponsored.successRate24hBps)} success`
+                      : '24h sponsored UserOps'
+                    : 'ERC-4337 Paymaster'}
+                </p>
+              </div>
+              <p className="mt-3 font-mono text-[11px] text-content-secondary">
+                {overview?.sponsored.stack ? `${overview.sponsored.stack} AA stack` : 'Gasless execution runway'}
+              </p>
+            </div>
+          </div>
+        </Panel>
       </section>
 
-      <MarketExposurePulsePanel
-        data={marketExposureQuery.data}
-        efficiencySummary={efficiencyQuery.data?.summary ?? null}
-        fadRiskSummary={fadRiskQuery.data?.summary ?? null}
-        isLoading={marketExposureQuery.isLoading}
-        isError={marketExposureQuery.isError}
-      />
-
-      <section aria-labelledby="pulse-divisions-title" className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <div>
-            <h2 id="pulse-divisions-title" className="text-lg font-semibold">
-              Live Divisions leaders
-            </h2>
-            <p className="mt-1 text-xs text-content-tertiary">
-              Provisional weekly return on cash-flow-adjusted equity
-            </p>
-          </div>
-          <Link to="/divisions" className="text-sm font-semibold text-brand-peach hover:underline hover:underline-offset-4">
-            Full leaderboard →
-          </Link>
-        </div>
-        <Panel>
-          {topStandings.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-sm">
-                <caption className="sr-only">Top live weekly Divisions traders</caption>
-                <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary">
-                  <tr>
-                    <th scope="col" className="px-4 py-3">Rank</th>
-                    <th scope="col" className="px-4 py-3">Current badge</th>
-                    <th scope="col" className="px-4 py-3">Trading Account</th>
-                    <th scope="col" className="px-4 py-3">Discord</th>
-                    <th scope="col" className="px-4 py-3">Weekly return</th>
-                    <th scope="col" className="px-4 py-3">Active days</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {topStandings.map((row) => (
-                    <tr
-                      key={row.address}
-                      className="border-b border-brand-border/15 transition-colors last:border-0 hover:bg-app-bg/35"
-                    >
-                      <td className="px-4 py-3.5 font-mono text-content-secondary">#{row.rank ?? '—'}</td>
-                      <td className="px-4 py-3.5">
-                        <CurrentBadge
-                          tier={earnedTiers.get(row.address.toLowerCase())}
-                          loading={publicationQuery.isLoading}
-                          unavailable={publicationQuery.isError && !publication}
-                        />
-                      </td>
-                      <td className="px-4 py-3.5 font-mono">
-                        <TraderIdentity address={row.address} avatarSize={18} showCopy />
-                      </td>
-                      <td className="px-4 py-3.5">
-                        {row.discordUsername ? (
-                          <span className="font-medium text-content-primary">@{row.discordUsername}</span>
-                        ) : (
-                          <span className="text-content-tertiary">—</span>
-                        )}
-                      </td>
-                      <td
-                        className={`px-4 py-3.5 font-mono font-semibold tabular-nums ${
-                          row.weeklyReturnBps != null && row.weeklyReturnBps > 0
-                            ? 'text-positive'
-                            : row.weeklyReturnBps != null && row.weeklyReturnBps < 0
-                              ? 'text-brand-orange'
-                              : 'text-content-primary'
-                        }`}
-                      >
-                        {formatRoi(row.weeklyReturnBps)}
-                      </td>
-                      <td className="px-4 py-3.5 font-mono tabular-nums text-content-secondary">{row.activeDays}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      {/* Band 4: Live Activity Split — Latest Executed Trades (7) + Live Divisions Leaders (5) */}
+      <section aria-label="Live protocol activity and leaders" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left (7 cols): Latest Executed Trades */}
+        <div className="flex flex-col gap-3 lg:col-span-7">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold text-content-primary">Latest executed trades</h2>
+              <p className="mt-0.5 text-xs text-content-tertiary">
+                Most recent canonical plDXY-PERP fills and liquidations
+              </p>
             </div>
-          ) : (
-            <EmptyState
-              title={liveQuery.isError ? 'Live rankings unavailable' : 'Awaiting live rankings'}
-              message={
-                liveQuery.isError
-                  ? 'Could not reach the live Divisions feed. Check back shortly.'
-                  : 'Current-week rankings will appear here as soon as the snapshot worker publishes them.'
-              }
-            />
-          )}
-        </Panel>
+            <Link
+              to="/execution"
+              className="text-sm font-semibold text-brand-peach hover:underline hover:underline-offset-4"
+            >
+              Full tape →
+            </Link>
+          </div>
+          <Panel className="flex-1">
+            {tradesQuery.isLoading ? (
+              <div className="space-y-2.5 p-5">
+                {Array.from({ length: 5 }, (_, idx) => (
+                  <div key={idx} className="skeleton h-9 w-full" />
+                ))}
+              </div>
+            ) : recentTrades.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[580px] text-left text-xs">
+                  <caption className="sr-only">Latest executed plDXY-PERP trades</caption>
+                  <thead className="border-b border-brand-border/25 bg-app-bg/40 text-[11px] font-medium text-content-secondary">
+                    <tr>
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-3">Time (UTC)</th>
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-3">Tx</th>
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-3">Action</th>
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-3">Account</th>
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-right">Amount</th>
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-3 text-right">PnL</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentTrades.map((row) => {
+                      const txState: TransactionRouteState = {
+                        trade: row,
+                        chainId,
+                        releaseVersion,
+                        from: '/',
+                        fromLabel: 'Back to Overview',
+                      }
+                      return (
+                        <tr
+                          key={row.id}
+                          className="border-b border-brand-border/15 transition-colors last:border-0 hover:bg-app-bg/35"
+                        >
+                          <td
+                            className="whitespace-nowrap px-2.5 py-3 font-mono text-content-secondary"
+                            title={formatUtc(row.occurredAt)}
+                          >
+                            {formatCompactUtc(row.occurredAt)}
+                          </td>
+                          <td className="whitespace-nowrap px-2.5 py-3">
+                            <TxHashLink txHash={row.txHash} eventId={row.id} state={txState} />
+                          </td>
+                          <td className="whitespace-nowrap px-2.5 py-3">
+                            <div className="inline-flex items-center gap-1.5">
+                              <StatusPill tone={tradeTypeTone(row.activityType)} label={row.activityType} />
+                              {row.side ? (
+                                <span
+                                  className={`font-mono text-[11px] font-semibold uppercase ${
+                                    row.side === 'long'
+                                      ? 'text-positive'
+                                      : row.side === 'short'
+                                        ? 'text-brand-orange'
+                                        : 'text-content-tertiary'
+                                  }`}
+                                >
+                                  {row.side}
+                                </span>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-2.5 py-3">
+                            <TraderIdentity address={row.account} avatarSize={16} />
+                          </td>
+                          <td className="whitespace-nowrap px-2.5 py-3 text-right font-mono tabular-nums text-content-primary">
+                            {(row.amountAssets ?? row.execution?.receipt.executionNotionalAssets) != null
+                              ? formatCompactAssets(
+                                  row.amountAssets ?? row.execution?.receipt.executionNotionalAssets ?? '0',
+                                )
+                              : '—'}
+                          </td>
+                          <td className="whitespace-nowrap px-2.5 py-3 text-right font-mono tabular-nums">
+                            {row.pnlAssets != null ? <Pnl value={row.pnlAssets} /> : '—'}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <EmptyState
+                title={tradesQuery.isError ? 'Trade tape unavailable' : 'No executed fills yet'}
+                message={
+                  tradesQuery.isError
+                    ? 'Could not load recent protocol fills. Check the Execution page for details.'
+                    : 'Executed plDXY-PERP trades will stream here as soon as orders settle.'
+                }
+              />
+            )}
+          </Panel>
+        </div>
+
+        {/* Right (5 cols): Live Divisions Leaders */}
+        <div className="flex flex-col gap-3 lg:col-span-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold text-content-primary">Live Divisions leaders</h2>
+              <p className="mt-0.5 text-xs text-content-tertiary">
+                Top 5 provisional weekly return on adjusted equity
+              </p>
+            </div>
+            <Link
+              to="/divisions"
+              className="text-sm font-semibold text-brand-peach hover:underline hover:underline-offset-4"
+            >
+              Full leaderboard →
+            </Link>
+          </div>
+          <Panel className="flex-1">
+            {topStandings.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[380px] text-left text-xs">
+                  <caption className="sr-only">Top live weekly Divisions traders</caption>
+                  <thead className="border-b border-brand-border/25 bg-app-bg/40 text-[11px] font-medium text-content-secondary">
+                    <tr>
+                      <th scope="col" className="px-3 py-3">#</th>
+                      <th scope="col" className="px-3 py-3">Trader</th>
+                      <th scope="col" className="px-3 py-3">Badge</th>
+                      <th scope="col" className="px-3 py-3 text-right">Return</th>
+                      <th scope="col" className="px-3 py-3 text-right">Days</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {topStandings.map((row) => (
+                      <tr
+                        key={row.address}
+                        className="border-b border-brand-border/15 transition-colors last:border-0 hover:bg-app-bg/35"
+                      >
+                        <td className="whitespace-nowrap px-3 py-3 font-mono text-content-secondary">
+                          #{row.rank ?? '—'}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3">
+                          <TraderIdentity
+                            address={row.address}
+                            discordUsername={row.discordUsername}
+                            avatarSize={18}
+                          />
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3">
+                          <CurrentBadge
+                            tier={earnedTiers.get(row.address.toLowerCase())}
+                            loading={publicationQuery.isLoading}
+                            unavailable={publicationQuery.isError && !publication}
+                          />
+                        </td>
+                        <td
+                          className={`whitespace-nowrap px-3 py-3 text-right font-mono font-semibold tabular-nums ${
+                            row.weeklyReturnBps != null && row.weeklyReturnBps > 0
+                              ? 'text-positive'
+                              : row.weeklyReturnBps != null && row.weeklyReturnBps < 0
+                                ? 'text-brand-orange'
+                                : 'text-content-primary'
+                          }`}
+                        >
+                          {formatRoi(row.weeklyReturnBps)}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 text-right font-mono tabular-nums text-content-secondary">
+                          {row.activeDays}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <EmptyState
+                title={liveQuery.isError ? 'Live rankings unavailable' : 'Awaiting live rankings'}
+                message={
+                  liveQuery.isError
+                    ? 'Could not reach the live Divisions feed. Check back shortly.'
+                    : 'Current-week rankings will appear here as soon as the snapshot worker publishes them.'
+                }
+              />
+            )}
+          </Panel>
+        </div>
       </section>
     </div>
   )
