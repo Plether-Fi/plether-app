@@ -182,11 +182,11 @@ run "accept_active_kernel_v4_alto_v128" {
         { name = "ALTO_MAX_GAS_PER_USER_OP", value = "17000000" },
         { name = "ALTO_MAX_GAS_PER_BUNDLE", value = "20000000" },
       ]) &&
-      contains(jsondecode(aws_ecs_task_definition.alto[0].container_definitions)[0].environment, {
+      contains(local.alto_environment, {
         name  = "ALTO_ENTRYPOINT_SIMULATION_CONTRACT_V9"
         value = "0x1111111111111111111111111111111111111111"
       }) &&
-      contains(jsondecode(aws_ecs_task_definition.alto[0].container_definitions)[0].environment, {
+      contains(local.alto_environment, {
         name  = "ALTO_ENTRYPOINTS"
         value = "0x433709009b8330fda32311df1c2afa402ed8d009"
       })

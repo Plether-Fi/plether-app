@@ -204,7 +204,7 @@ describe('local V3 signed approval → sponsorship → commitment → execution'
     const request = await review()
     const action = buildProtectedOpenAction({ account: stack.account.address, book: stack.protection.address, request,
       params: { takeProfitTriggerPrice: 90_000_000n, stopLossTriggerPrice: 110_000_000n, closeLimits: relaxedProtectionCloseLimits() } })
-    await submitLocalUserOperation(request, action)
+    await submitLocalUserOperation(request, action, { delay: 75n })
     const committed = await timing()
     expect(committed.executionDeadline - committed.commitTimestamp).toBe(60n)
     await warp(request.bounds.submitBy + 1n)
