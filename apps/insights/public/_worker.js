@@ -74,6 +74,7 @@ function resolvePublicApiCacheTtl(method, pathname) {
     apiPath === '/overview' ||
     apiPath === '/execution/quality' ||
     apiPath === '/execution/trades' ||
+    apiPath === '/execution/events' ||
     apiPath === '/keepers/status' ||
     apiPath === '/keepers/activity' ||
     /^\/keepers\/0x[0-9a-fA-F]{40}$/.test(apiPath) ||
@@ -86,6 +87,8 @@ function resolvePublicApiCacheTtl(method, pathname) {
     apiPath === '/trading-accounts/overview' ||
     /^\/trading-accounts\/0x[0-9a-fA-F]{40}$/.test(apiPath) ||
     apiPath === '/treasury/overview' ||
+    apiPath === '/liquidity/events' ||
+    apiPath === '/protocol/events' ||
     apiPath === '/infra/status'
   ) {
     return API_CACHE_TTLS.pulse;
@@ -108,6 +111,7 @@ function resolvePublicApiCacheTtl(method, pathname) {
   if (
     /^\/wallets\/0x[0-9a-fA-F]{40}\/summary$/.test(apiPath) ||
     /^\/wallets\/0x[0-9a-fA-F]{40}\/exposure$/.test(apiPath) ||
+    /^\/wallets\/0x[0-9a-fA-F]{40}\/events$/.test(apiPath) ||
     /^\/wallets\/0x[0-9a-fA-F]{40}\/positions\/[a-zA-Z0-9_:%-]{1,100}$/.test(apiPath) ||
     /^\/divisions\/wallets\/0x[0-9a-fA-F]{40}$/.test(apiPath)
   ) {
