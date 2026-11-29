@@ -120,6 +120,7 @@ describe('Cloudflare Pages Worker', () => {
     ['/api/insights/v1/market/fad-risk', 15],
     ['/api/insights/v1/execution/quality', 15],
     ['/api/insights/v1/execution/trades?limit=25', 15],
+    ['/api/insights/v1/execution/events?limit=50', 15],
     ['/api/insights/v1/keepers/status', 15],
     ['/api/insights/v1/keepers/activity?limit=25', 15],
     [`/api/insights/v1/keepers/0x${'b'.repeat(40)}`, 15],
@@ -129,10 +130,13 @@ describe('Cloudflare Pages Worker', () => {
     ['/api/insights/v1/liquidity/forensics', 30],
     ['/api/insights/v1/liquidity/efficiency', 30],
     ['/api/insights/v1/liquidity/solvency', 30],
+    ['/api/insights/v1/liquidity/events?limit=50', 15],
     ['/api/insights/v1/liquidity/epochs/498776', 30],
     ['/api/insights/v1/protocol/manifest', 60],
+    ['/api/insights/v1/protocol/events?limit=50', 15],
     ['/api/insights/v1/infra/status', 15],
     [`/api/insights/v1/wallets/0x${'a'.repeat(40)}/summary`, 15],
+    [`/api/insights/v1/wallets/0x${'a'.repeat(40)}/events?limit=60`, 15],
     [`/api/insights/v1/divisions/wallets/0x${'a'.repeat(40)}`, 15],
     ['/api/insights/v1/divisions/stats', 15],
     ['/api/insights/v1/divisions/traders', 15],
@@ -196,7 +200,9 @@ describe('Cloudflare Pages Worker', () => {
   it.each([
     ['POST', '/api/insights/v1/status'],
     ['POST', '/api/insights/v1/overview'],
+    ['POST', '/api/insights/v1/protocol/events'],
     ['GET', '/api/insights/v1/wallets/not-an-address/summary'],
+    ['GET', '/api/insights/v1/wallets/not-an-address/events'],
     ['GET', '/api/insights/v1/competitions/summer-2026/activity'],
   ])('does not enable edge caching for %s %s', async (method, path) => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ ok: true }))
