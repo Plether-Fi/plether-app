@@ -24,6 +24,7 @@ module Plether.Handlers.InsightsExecution
   , fetchOracleUpdateIdsForOrders
   , isValidTxHash
   , classifyTxKind
+  , classifyTransactionKind
   , computeLatencyPercentiles
   , computeLatencyPercentileRank
   , buildLatencyBenchmark
@@ -38,7 +39,7 @@ module Plether.Handlers.InsightsExecution
 
 import Control.Applicative ((<|>))
 import Control.Concurrent.Async (Concurrently (..), mapConcurrently, runConcurrently)
-import Control.Exception (catch, throwIO)
+import Control.Exception (SomeAsyncException, SomeException, catch, fromException, throwIO, try)
 import Control.Monad (forM, unless)
 import Data.Aeson (Value (..), object, toJSON, (.=))
 import qualified Data.Aeson.Key as Key
@@ -519,7 +520,16 @@ computeTransactionResponse pool client cfg txHash = do
           bundle <- fetchOrderProtectionsBundle conn chainId router protBook txOrderIds
           oracleIds <- fetchOracleUpdateIdsForOrders conn orders
           pure (txRows, orders, protoEvs, lpRow, Map.lookup txHash senders, bundle, oracleIds)
-      if null rows && null finalizedOrders && null protocolEvents && maybe True (const False) mLpSettlement
+      (vaultReqEvents, vaultXferEvents, protEvents, mSponsoredOp) <-
+        runConcurrently $
+          (,,,)
+            <$> Concurrently (safeTxRead [] $ withDb pool (\conn -> fetchTransactionVaultRequestEvents conn chainId txHash))
+            <*> Concurrently (safeTxRead [] $ withDb pool (\conn -> fetchTransactionVaultTransferEvents conn chainId txHash))
+            <*> Concurrently (safeTxRead [] $ withDb pool (\conn -> fetchTransactionProtectionEvents conn chainId protBook txHash))
+            <*> Concurrently (safeTxRead Nothing $ withDb pool (\conn -> fetchTransactionSponsoredOp conn chainId txHash))
+      let vaultEvents = vaultReqEvents <> vaultXferEvents
+          allProtocolEvents = sortOn perLogIndex (protocolEvents <> vaultEvents <> protEvents)
+      if null rows && null finalizedOrders && null allProtocolEvents && maybe True (const False) mLpSettlement && maybe True (const False) mSponsoredOp
         then
           pure $ Left $ E.notFound ("No indexed Plether Perps activity found for transaction " <> txHash)
         else do
@@ -548,15 +558,24 @@ computeTransactionResponse pool client cfg txHash = do
                 fromMaybe 0 $
                   (rtrBlockNumber <$> listToMaybe rows)
                     <|> (listToMaybe finalizedOrders >>= forTerminalBlock)
-                    <|> (perBlockNumber <$> listToMaybe protocolEvents)
+                    <|> (perBlockNumber <$> listToMaybe allProtocolEvents)
                     <|> (mLpSettlement >>= tlsReceiptBlock)
+                    <|> (tsoBlockNumber <$> mSponsoredOp)
               occurredTs =
                 fromMaybe 0 $
                   (rtrTimestamp <$> listToMaybe rows)
                     <|> (listToMaybe finalizedOrders >>= forTerminalTimestamp)
-                    <|> (perTimestamp <$> listToMaybe protocolEvents)
+                    <|> (perTimestamp <$> listToMaybe (filter (\e -> perTimestamp e > 0) allProtocolEvents))
                     <|> ((\lp -> floor (utcTimeToPOSIXSeconds (fromMaybe (tlsCreatedAt lp) (tlsConfirmedAt lp)))) <$> mLpSettlement)
-              txKind = classifyTxKind (length finalizedOrders) (maybe False (const True) mLpSettlement) (any (\r -> rtrActivityType r == "Liquidated") rows)
+                    <|> ((\sp -> floor (utcTimeToPOSIXSeconds (tsoOccurredAt sp))) <$> mSponsoredOp)
+              txKind =
+                classifyTransactionKind
+                  (length finalizedOrders)
+                  (maybe False (const True) mLpSettlement)
+                  (any (\r -> rtrActivityType r == "Liquidated") rows)
+                  (not (null vaultEvents))
+                  (not (null protEvents))
+                  (maybe False (const True) mSponsoredOp)
               mBatchSummary =
                 if null finalizedOrders
                   then Nothing
@@ -574,17 +593,25 @@ computeTransactionResponse pool client cfg txHash = do
                   , "batchSummary" .= mBatchSummary
                   , "latencyBenchmark" .= (protocolLatencyBenchmarkToJson <$> mLatencyBenchmark)
                   , "finalizedOrders" .= map (finalizedOrderToJson oracleUpdateMap protBundle mLatencyBenchmark) finalizedOrders
-                  , "protocolEvents" .= map protocolEventToJson protocolEvents
+                  , "protocolEvents" .= map protocolEventToJson allProtocolEvents
                   , "lpSettlement" .= (txLpSettlementToJson <$> mLpSettlement)
+                  , "sponsoredOperation" .= (txSponsoredOpToJson <$> mSponsoredOp)
                   , "events" .= map (recentTradeToJson protBundle) rows
                   ]
 
 classifyTxKind :: Int -> Bool -> Bool -> Text
-classifyTxKind finalizedCount hasLpSettlement hasLiquidation
+classifyTxKind finalizedCount hasLpSettlement hasLiquidation =
+  classifyTransactionKind finalizedCount hasLpSettlement hasLiquidation False False False
+
+classifyTransactionKind :: Int -> Bool -> Bool -> Bool -> Bool -> Bool -> Text
+classifyTransactionKind finalizedCount hasLpSettlement hasLiquidation hasVaultEvents hasProtectionEvents hasSponsoredOp
   | finalizedCount > 1 = "batch_finalization"
   | finalizedCount == 1 = "order_finalization"
   | hasLpSettlement = "lp_settlement"
   | hasLiquidation = "liquidation"
+  | hasVaultEvents = "lp_vault_tx"
+  | hasProtectionEvents = "protection_tx"
+  | hasSponsoredOp = "sponsored_tx"
   | otherwise = "protocol_tx"
 
 {-# NOINLINE keepersStatusCache #-}
@@ -1804,6 +1831,194 @@ fetchTransactionLpSettlement conn chainId txHash = do
       \ORDER BY id DESC LIMIT 1"
       (chainId, txHash)
   pure (listToMaybe rows)
+
+data TxSponsoredOpRow = TxSponsoredOpRow
+  { tsoUserOpHash :: Text
+  , tsoSender :: Text
+  , tsoBlockNumber :: Integer
+  , tsoSuccess :: Bool
+  , tsoActualGasCostWei :: Text
+  , tsoMaxCostWei :: Text
+  , tsoOccurredAt :: UTCTime
+  }
+  deriving stock (Eq, Show)
+
+txSponsoredOpToJson :: TxSponsoredOpRow -> Value
+txSponsoredOpToJson TxSponsoredOpRow {..} =
+  object
+    [ "userOpHash" .= tsoUserOpHash
+    , "sender" .= tsoSender
+    , "blockNumber" .= show tsoBlockNumber
+    , "success" .= tsoSuccess
+    , "actualGasCostWei" .= tsoActualGasCostWei
+    , "maxCostWei" .= tsoMaxCostWei
+    , "occurredAt" .= formatUtcTime tsoOccurredAt
+    ]
+
+safeTxRead :: a -> IO a -> IO a
+safeTxRead fallback action = do
+  res <- try action
+  case res of
+    Right val -> pure val
+    Left (err :: SomeException) ->
+      case fromException err :: Maybe SomeAsyncException of
+        Just asyncEx -> throwIO asyncEx
+        Nothing -> pure fallback
+
+fetchTransactionVaultRequestEvents :: Connection -> Integer -> Text -> IO [ProtocolEventRow]
+fetchTransactionVaultRequestEvents conn chainId txHash = do
+  rows <-
+    query
+      conn
+      "SELECT vault_address, event_name, controller_address, owner_address, \
+      \  request_id::text, raw_amount::text, block_number::bigint, log_index::bigint, block_timestamp \
+      \FROM vault_request_events \
+      \WHERE chain_id = ? AND LOWER(tx_hash) = ? \
+      \ORDER BY log_index ASC \
+      \LIMIT 100"
+      (chainId, txHash)
+      :: IO [(Text, Text, Text, Text, Text, Text, Integer, Integer, Integer)]
+  pure
+    [ ProtocolEventRow
+        { perLogIndex = logIdx
+        , perBlockNumber = blockNum
+        , perTimestamp = ts
+        , perContractAddress = T.toLower vaultAddr
+        , perEventName = evName
+        , perAccount = Just (T.toLower owner)
+        , perOrderId = Nothing
+        , perSide = Nothing
+        , perData =
+            object
+              [ "requestId" .= reqId
+              , "rawAmount" .= rawAmt
+              , "owner" .= T.toLower owner
+              , "controller" .= T.toLower controller
+              ]
+        }
+    | (vaultAddr, evName, controller, owner, reqId, rawAmt, blockNum, logIdx, ts) <- rows
+    ]
+
+fetchTransactionVaultTransferEvents :: Connection -> Integer -> Text -> IO [ProtocolEventRow]
+fetchTransactionVaultTransferEvents conn chainId txHash = do
+  rows <-
+    query
+      conn
+      "SELECT vault_address, from_address, to_address, amount::text, \
+      \  block_number::bigint, log_index::bigint, block_timestamp \
+      \FROM vault_share_transfers \
+      \WHERE chain_id = ? AND LOWER(tx_hash) = ? \
+      \ORDER BY log_index ASC \
+      \LIMIT 100"
+      (chainId, txHash)
+      :: IO [(Text, Text, Text, Text, Integer, Integer, Integer)]
+  let zeroAddr = "0x0000000000000000000000000000000000000000" :: Text
+  pure
+    [ let normFrom = T.toLower fromAddr
+          normTo = T.toLower toAddr
+          evName
+            | normFrom == zeroAddr = "SharesMinted"
+            | normTo == zeroAddr = "SharesBurned"
+            | otherwise = "ShareTransfer"
+          primaryAccount
+            | normFrom == zeroAddr = Just normTo
+            | normTo == zeroAddr = Just normFrom
+            | otherwise = Just normTo
+       in ProtocolEventRow
+            { perLogIndex = logIdx
+            , perBlockNumber = blockNum
+            , perTimestamp = ts
+            , perContractAddress = T.toLower vaultAddr
+            , perEventName = evName
+            , perAccount = primaryAccount
+            , perOrderId = Nothing
+            , perSide = Nothing
+            , perData =
+                object
+                  [ "from" .= normFrom
+                  , "to" .= normTo
+                  , "shares" .= amt
+                  ]
+            }
+    | (vaultAddr, fromAddr, toAddr, amt, blockNum, logIdx, ts) <- rows
+    ]
+
+fetchTransactionProtectionEvents :: Connection -> Integer -> Text -> Text -> IO [ProtocolEventRow]
+fetchTransactionProtectionEvents conn chainId bookAddr txHash = do
+  rows <-
+    query
+      conn
+      "SELECT p.protection_id::text, p.account, p.block_number, p.log_index, \
+      \  p.event_name, p.event_data, p.snapshot, \
+      \  (SELECT pe.timestamp FROM perps_events pe WHERE pe.chain_id = p.chain_id AND pe.tx_hash = p.transaction_hash LIMIT 1) \
+      \FROM perps_protection_events p \
+      \WHERE p.chain_id = ? AND LOWER(p.book) = ? AND LOWER(p.transaction_hash) = ? \
+      \ORDER BY p.log_index ASC \
+      \LIMIT 100"
+      (chainId, bookAddr, txHash)
+      :: IO [(Text, Text, Integer, Integer, Text, Value, Value, Maybe Integer)]
+  pure
+    [ let mergedData = case evData of
+            Object km ->
+              Object $
+                KM.insert "protectionId" (String protId) $
+                  case snap of
+                    Object skm ->
+                      let withOrder = maybe id (KM.insert "parentOrderId") (KM.lookup "parentOrderId" skm)
+                          withStatus = maybe id (KM.insert "status") (KM.lookup "statusName" skm)
+                       in withOrder (withStatus km)
+                    _ -> km
+            other -> object ["protectionId" .= protId, "eventData" .= other]
+       in ProtocolEventRow
+            { perLogIndex = logIdx
+            , perBlockNumber = blockNum
+            , perTimestamp = fromMaybe 0 mTs
+            , perContractAddress = T.toLower bookAddr
+            , perEventName = evName
+            , perAccount = Just (T.toLower acct)
+            , perOrderId = Nothing
+            , perSide = Nothing
+            , perData = mergedData
+            }
+    | (protId, acct, blockNum, logIdx, evName, evData, snap, mTs) <- rows
+    ]
+
+fetchTransactionSponsoredOp :: Connection -> Integer -> Text -> IO (Maybe TxSponsoredOpRow)
+fetchTransactionSponsoredOp conn chainId txHash = do
+  nativeRows <-
+    safeTxRead [] $
+      query
+        conn
+        "SELECT e.user_operation_hash, a.sender, e.block_number, e.success, \
+        \  e.actual_gas_cost_wei::TEXT, a.max_cost_wei::TEXT, e.finalized_at \
+        \FROM aa_user_operation_events e \
+        \JOIN aa_sponsorship_authorizations a USING (digest) \
+        \WHERE LOWER(e.transaction_hash) = ? \
+        \ORDER BY e.finalized_at DESC LIMIT 1"
+        (Only txHash)
+        :: IO [(Text, Text, Integer, Bool, Text, Text, UTCTime)]
+  case nativeRows of
+    ((uop, sender, blk, ok, gas, maxGas, ts) : _) ->
+      pure $ Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts)
+    [] -> do
+      kernelRows <-
+        safeTxRead [] $
+          query
+            conn
+            "SELECT COALESCE(user_operation_hash, ''), sender, \
+            \  COALESCE((terminal_evidence->>'blockNumber')::BIGINT, 0), \
+            \  COALESCE((terminal_evidence->>'executionSuccess')::BOOLEAN, FALSE), \
+            \  COALESCE(actual_gas_cost, 0)::TEXT, max_cost_wei::TEXT, settled_at \
+            \FROM aa_kernel_sponsorships \
+            \WHERE chain_id = ? AND status = 'settled' \
+            \  AND LOWER(COALESCE(terminal_evidence->>'transactionHash', '')) = ? \
+            \ORDER BY settled_at DESC LIMIT 1"
+            (chainId, txHash)
+            :: IO [(Text, Text, Integer, Bool, Text, Text, UTCTime)]
+      pure $ case kernelRows of
+        ((uop, sender, blk, ok, gas, maxGas, ts) : _) ->
+          Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts)
+        [] -> Nothing
 
 fetchOracleUpdateIdsForOrders :: Connection -> [FinalizedOrderRow] -> IO (Map.Map (Integer, Integer) Integer)
 fetchOracleUpdateIdsForOrders conn orders = do

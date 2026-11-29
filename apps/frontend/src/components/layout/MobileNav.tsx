@@ -1,12 +1,13 @@
 import { Link, useLocation } from 'react-router-dom'
 import { isPrimaryAppDeployment } from '../../utils/deployment'
+import { INSIGHTS_BASE_URL } from '../../utils/insights'
 
 const navLinks = [
   { path: '/', label: 'Perps', icon: 'trending_up', color: 'positive' },
   { path: '/vaults', label: 'Vaults', icon: 'account_balance', color: 'brand-peach' },
 ]
 
-const leaderboardUrl = 'https://insights.plether.com'
+const leaderboardUrl = INSIGHTS_BASE_URL
 
 const colorStyles: Record<string, { active: string; hover: string }> = {
   'brand-peach': {

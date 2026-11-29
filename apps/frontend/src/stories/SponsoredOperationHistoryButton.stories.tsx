@@ -372,7 +372,7 @@ export const IncludedAwaitingSafeConfirmation: Story = {
       .not.toBeInTheDocument()
     await userEvent.click(within(dialog).getByText('Technical details', { exact: true }))
     expect(within(dialog).getByRole('link', {
-      name: 'View included transaction on Blockscout',
+      name: 'View included transaction on Plether Insights',
     })).toBeVisible()
   },
 }

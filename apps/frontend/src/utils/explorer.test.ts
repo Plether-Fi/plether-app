@@ -1,21 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { arbitrumSepolia, mainnet } from 'wagmi/chains'
+import { arbitrum, arbitrumSepolia, mainnet } from 'wagmi/chains'
 import { getExplorerTxUrl, getExplorerUserOperationUrl } from './explorer'
+import { INSIGHTS_BASE_URL } from './insights'
 
 describe('explorer links', () => {
-  it('uses the reviewed chain explorer for both transaction and UserOperation templates', () => {
+  it('routes Arbitrum Perps transaction and UserOperation links to Plether Insights', () => {
     const txHash = '{transactionHash}'
     const operationHash = '{userOperationHash}'
-    const transaction = getExplorerTxUrl(arbitrumSepolia.id, txHash)
-    const operation = getExplorerUserOperationUrl(arbitrumSepolia.id, operationHash)
 
-    expect(transaction.endsWith(`/tx/${txHash}`)).toBe(true)
-    expect(operation.endsWith(`/op/${operationHash}`)).toBe(true)
-    expect(new URL(operation).origin).toBe(new URL(transaction).origin)
-    expect(new URL(operation).hostname).toMatch(/^arbitrum-sepolia\./)
+    for (const chainId of [arbitrumSepolia.id, arbitrum.id]) {
+      const transaction = getExplorerTxUrl(chainId, txHash)
+      const operation = getExplorerUserOperationUrl(chainId, operationHash)
+
+      expect(transaction).toBe(`${INSIGHTS_BASE_URL}/tx/${txHash}`)
+      expect(operation).toBe(`${INSIGHTS_BASE_URL}/sponsored?op=${operationHash}`)
+      expect(new URL(operation).origin).toBe(new URL(transaction).origin)
+    }
   })
 
-  it('retains mainnet transaction links', () => {
+  it('retains Ethereum L1 mainnet transaction links on Etherscan', () => {
     expect(getExplorerTxUrl(mainnet.id, '0xabc')).toBe('https://etherscan.io/tx/0xabc')
   })
 })
