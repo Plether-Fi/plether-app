@@ -14,6 +14,7 @@ import Plether.Handlers.InsightsExecution
   , buildLatencyBenchmark
   , buildTimelineBuckets
   , classifyTxKind
+  , classifyTransactionKind
   , computeLatencyPercentileRank
   , computeLatencyPercentiles
   , extractTxFrom
@@ -112,12 +113,15 @@ spec = describe "Plether.Handlers.InsightsExecution" $ do
                  , OrderReliabilityBucket 1700002400 1700003600 5 3 1 1 0
                  ]
 
-  it "classifies single finalization, batch finalization, LP settlement, and liquidation transactions" $ do
+  it "classifies single finalization, batch finalization, LP settlement, liquidation, vault, protection, and sponsored transactions" $ do
     classifyTxKind 3 False False `shouldBe` "batch_finalization"
     classifyTxKind 1 False False `shouldBe` "order_finalization"
     classifyTxKind 0 True False `shouldBe` "lp_settlement"
     classifyTxKind 0 False True `shouldBe` "liquidation"
     classifyTxKind 0 False False `shouldBe` "protocol_tx"
+    classifyTransactionKind 0 False False True False False `shouldBe` "lp_vault_tx"
+    classifyTransactionKind 0 False False False True False `shouldBe` "protection_tx"
+    classifyTransactionKind 0 False False False False True `shouldBe` "sponsored_tx"
 
   it "merges full-24h SQL order aggregates with liquidations, protections, and LP settlements without truncating roles" $ do
     let keeperA = "0x1111111111111111111111111111111111111111"

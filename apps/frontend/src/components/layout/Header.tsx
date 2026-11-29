@@ -2,13 +2,14 @@ import { Link, useLocation } from 'react-router-dom'
 import { ConnectButton } from '../wallet/ConnectButton'
 import { PendingTxBadge } from '../PendingTxBadge'
 import { isPrimaryAppDeployment } from '../../utils/deployment'
+import { INSIGHTS_BASE_URL } from '../../utils/insights'
 
 const navLinks = [
   { path: '/', label: 'Perps', perpsSurface: true },
   { path: '/vaults', label: 'Vaults', perpsSurface: true },
 ]
 
-const leaderboardUrl = 'https://insights.plether.com'
+const leaderboardUrl = INSIGHTS_BASE_URL
 
 export function Header() {
   const location = useLocation()

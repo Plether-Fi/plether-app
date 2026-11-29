@@ -1123,7 +1123,7 @@ describe('Vaults page', () => {
     expect(within(accruedFeeShares!).getByText('pjLP')).toHaveClass('border', 'font-mono')
     expect(screen.getByRole('link', { name: /0x0000.*0004/i })).toHaveAttribute(
       'href',
-      'https://sepolia.arbiscan.io/address/0x0000000000000000000000000000000000000004',
+      'https://insights.plether.com/wallets/0x0000000000000000000000000000000000000004?tab=lp',
     )
     expect(screen.queryByText('How the Junior maintenance fee works')).not.toBeInTheDocument()
     expect(screen.queryByText(/paid by minting shares/i)).not.toBeInTheDocument()

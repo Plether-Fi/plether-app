@@ -153,9 +153,9 @@ beforeEach(() => {
   })
 })
 
-function show() {
+function show(initialEntry = '/sponsored') {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <SponsoredPage />
     </MemoryRouter>,
   )
@@ -180,7 +180,18 @@ describe('SponsoredPage (Stage 5 Sponsored Transactions & Paymaster Health)', ()
 
     // Switching status filter updates hook parameter
     fireEvent.click(screen.getByRole('tab', { name: 'Reverted' }))
-    expect(opsQuery).toHaveBeenLastCalledWith('reverted', 50)
+    expect(opsQuery).toHaveBeenLastCalledWith('reverted', 50, undefined)
+  })
+
+  it('deep-links to a specific UserOperation via ?op= query param and allows clearing the filter', () => {
+    const targetOp = `0x${'c'.repeat(64)}`
+    show(`/sponsored?op=${targetOp}`)
+
+    expect(opsQuery).toHaveBeenLastCalledWith('all', 50, targetOp)
+    expect(screen.getByText('Filtered UserOperation')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }))
+    expect(opsQuery).toHaveBeenLastCalledWith('all', 50, undefined)
   })
 
   it('fails closed cleanly when Stage 5 backend endpoints return 404', () => {

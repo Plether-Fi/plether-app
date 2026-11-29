@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   InsightsApiError,
   altoFundingPill,
@@ -110,10 +110,13 @@ function CohortRow({ label, metrics }: { label: string; metrics: SponsoredWindow
 
 export function SponsoredPage() {
   const ctx = useProtocolContext()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const rawOpParam = searchParams.get('op')?.trim() ?? ''
+  const activeOpHash = /^0x[0-9a-fA-F]{64}$/.test(rawOpParam) ? rawOpParam.toLowerCase() : undefined
   const [opFilter, setOpFilter] = useState<SponsoredOpStatusFilter>('all')
 
   const statusQuery = useSponsoredStatus()
-  const opsQuery = useSponsoredOperations(opFilter, 50)
+  const opsQuery = useSponsoredOperations(opFilter, 50, activeOpHash)
 
   const data = statusQuery.data
   const chain = resolvePerpsChain(data?.network.chainId ?? ctx.chain.chainId)
@@ -780,7 +783,29 @@ export function SponsoredPage() {
             </Panel>
           </section>
 
-          <section aria-labelledby="sponsored-ops-title" className="space-y-3">
+          <section id="operations" aria-labelledby="sponsored-ops-title" className="space-y-3 scroll-mt-24">
+            {activeOpHash ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 border border-brand-peach/35 bg-brand-peach/10 px-4 py-3 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-brand-peach">Filtered UserOperation</span>
+                  <span className="font-mono text-content-primary" title={activeOpHash}>
+                    {shortHash(activeOpHash)}
+                  </span>
+                  <CopyButton value={activeOpHash} ariaLabel={`Copy ${activeOpHash}`} />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = new URLSearchParams(searchParams)
+                    next.delete('op')
+                    setSearchParams(next)
+                  }}
+                  className="border border-brand-border/40 bg-surface-panel px-2.5 py-1 font-semibold text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
+                >
+                  Clear filter
+                </button>
+              </div>
+            ) : null}
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="sponsored-ops-title" className="text-lg font-semibold">
@@ -889,11 +914,17 @@ export function SponsoredPage() {
                 </div>
               ) : (
                 <EmptyState
-                  title="No sponsored UserOperations found"
+                  title={
+                    activeOpHash
+                      ? 'Sponsored UserOperation not settled yet'
+                      : 'No sponsored UserOperations found'
+                  }
                   message={
-                    opFilter === 'all'
-                      ? 'Finalized sponsored transactions will appear here as soon as they settle on-chain.'
-                      : `No ${opFilter} sponsored UserOperations recorded in the current history window.`
+                    activeOpHash
+                      ? `UserOperation ${shortHash(activeOpHash)} has not been finalized in the AA reconciler history yet. Refresh once it confirms on-chain.`
+                      : opFilter === 'all'
+                        ? 'Finalized sponsored transactions will appear here as soon as they settle on-chain.'
+                        : `No ${opFilter} sponsored UserOperations recorded in the current history window.`
                   }
                 />
               )}
