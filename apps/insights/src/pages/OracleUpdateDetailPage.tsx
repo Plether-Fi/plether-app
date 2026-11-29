@@ -82,6 +82,11 @@ function formatSignedBps(bps: number | null | undefined): string {
   return `${sign}${String(bps)} bps`
 }
 
+function formatAbsPercentFromBps(bps: number | null | undefined): string {
+  if (bps == null || !Number.isFinite(bps)) return '—'
+  return `${(Math.abs(bps) / 100).toFixed(2)}%`
+}
+
 function formatSignedPercentFromBps(bps: number | null | undefined): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
   const sign = bps > 0 ? '+' : ''
@@ -308,7 +313,7 @@ export function OracleUpdateDetailPage() {
                       : data.update.displayChange24hBps < 0
                         ? '▼ '
                         : ''}
-                    {formatSignedPercentFromBps(data.update.displayChange24hBps)} (24h)
+                    {formatAbsPercentFromBps(data.update.displayChange24hBps)} (24h)
                   </span>
                 ) : null}
                 {data.update.displayDeltaBps != null ? (
@@ -386,7 +391,12 @@ export function OracleUpdateDetailPage() {
                             : 'border-brand-border/30 bg-surface-panel text-content-secondary'
                       }`}
                     >
-                      {formatSignedPercentFromBps(data.update.displayChange24hBps)} 24h
+                      {data.update.displayChange24hBps > 0
+                        ? '▲ '
+                        : data.update.displayChange24hBps < 0
+                          ? '▼ '
+                          : ''}
+                      {formatAbsPercentFromBps(data.update.displayChange24hBps)} 24h
                     </span>
                   ) : null}
                 </div>

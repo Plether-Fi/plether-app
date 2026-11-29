@@ -1043,13 +1043,11 @@ export function buildShareCardSvg(data: ShareCardData): string {
       : ''
 
     const formattedPrice = formatPrice(data.basketPrice)
-    const change24hPctLabel =
-      change24hBps != null
-        ? `${change24hBps > 0 ? '+' : ''}${(change24hBps / 100).toFixed(2)}%`
-        : null
+    const change24hAbsPctLabel =
+      change24hBps != null ? `${(Math.abs(change24hBps) / 100).toFixed(2)}%` : null
     const change24hPillLabel =
-      change24hBps != null && change24hPctLabel
-        ? `${change24hBps > 0 ? '▲ ' : change24hBps < 0 ? '▼ ' : ''}${change24hPctLabel} 24H`
+      change24hBps != null && change24hAbsPctLabel
+        ? `${change24hBps > 0 ? '▲ ' : change24hBps < 0 ? '▼ ' : ''}${change24hAbsPctLabel} 24H`
         : null
     const change24hPillX = Math.min(480, 60 + Math.round(formattedPrice.length * 50) + 18)
     const change24hPillSvg = change24hPillLabel

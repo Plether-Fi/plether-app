@@ -115,7 +115,7 @@ describe('OracleUpdateDetailPage', () => {
     )
 
     expect(screen.getByRole('heading', { name: '1.05411 plDXY' })).toBeInTheDocument()
-    expect(screen.getByText('▲ +0.42% (24h)')).toBeInTheDocument()
+    expect(screen.getByText('▲ 0.42% (24h)')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '1.04968 (#48120)' })).toHaveAttribute(
       'href',
       '/oracle/updates/48120',
