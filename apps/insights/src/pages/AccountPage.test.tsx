@@ -350,4 +350,34 @@ describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
     expect(screen.getByRole('heading', { name: '@alice_fx' })).toBeInTheDocument()
     expect(screen.getAllByText('Unavailable').length).toBeGreaterThanOrEqual(4)
   })
+
+  it('shows linked Smart Wallet address, Kernel v4 switcher link, and external wallet USDG balance for an owner EOA', () => {
+    const smartWallet = `0x${'c'.repeat(40)}`
+    const base = walletSummaryQuery.mock.results[0]?.value ?? walletSummaryQuery()
+    walletSummaryQuery.mockReturnValue({
+      ...base,
+      data: {
+        ...base.data,
+        identity: {
+          ...base.data.identity,
+          smartWalletAddress: smartWallet,
+          ownerAddress: testAccount,
+        },
+        walletSettlementBalanceAssets: '100000000',
+      },
+    })
+    renderAt(`/wallets/${testAccount}`)
+    const switcher = screen.getByRole('navigation', { name: 'Account views' })
+    expect(within(switcher).getByRole('link', { name: 'Kernel v4' })).toHaveAttribute(
+      'href',
+      `/trading-accounts/${smartWallet}`,
+    )
+    expect(screen.getByText('Smart Wallet (Kernel v4):')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Margin ledger' })).toHaveAttribute(
+      'href',
+      `/wallets/${smartWallet}`,
+    )
+    expect(screen.getByText(/Wallet balance \(outside Perps\):/i)).toBeInTheDocument()
+    expect(screen.getByText('100.00 USDG')).toBeInTheDocument()
+  })
 })

@@ -1564,6 +1564,7 @@ computeTradingAccountDetailResponse pool client cfg mKernel sender = do
               , "configured" .= False
               , "sender" .= sender
               , "found" .= False
+              , "linkedSmartWalletAddress" .= Null
               , "ownerAddress" .= Null
               , "discordUsername" .= Null
               , "firstSeenAt" .= Null
@@ -1604,7 +1605,11 @@ computeTradingAccountDetailResponse pool client cfg mKernel sender = do
             fromMaybe (emptyAccountKernelSummaryRow, (0, 0, 0), [], [], [], []) dbRes
           (usedHourlyWei, usedOutWei, activeReservedCnt) = sponsorUsage
           found = aksTotalPreps summary > 0 || aksTotalOps summary > 0
-          mDbHighestNonce = aksHighestNonce summary
+      mLinkedSmartWallet <-
+        if found
+          then pure Nothing
+          else fetchLinkedSmartWalletForOwner pool scope sender
+      let mDbHighestNonce = aksHighestNonce summary
           mNonceSynced = case mEpNonce of
             Nothing -> Nothing
             Just epN ->
@@ -1641,6 +1646,7 @@ computeTradingAccountDetailResponse pool client cfg mKernel sender = do
               , "configured" .= True
               , "sender" .= sender
               , "found" .= found
+              , "linkedSmartWalletAddress" .= mLinkedSmartWallet
               , "ownerAddress" .= (T.toLower <$> aksOwner summary)
               , "discordUsername" .= aksDiscordUsername summary
               , "firstSeenAt" .= (formatUtcIso <$> aksFirstSeenAt summary)
@@ -1672,6 +1678,24 @@ computeTradingAccountDetailResponse pool client cfg mKernel sender = do
               , "cancellations" .= map accountCancelToJson cancels
               , "unsubmittedPreparations" .= map accountUnsubmittedPrepToJson unsubPreps
               ]
+
+fetchLinkedSmartWalletForOwner :: DbPool -> KernelScope -> Text -> IO (Maybe Text)
+fetchLinkedSmartWalletForOwner pool scope ownerAddr = do
+  res <- observeIo $ withDb pool $ \conn -> do
+    rows <-
+      query
+        conn
+        "SELECT LOWER(sender) \
+        \FROM aa_kernel_preparations \
+        \WHERE deployment = ? AND chain_id = ? AND entry_point = ? AND LOWER(owner_address) = ? \
+        \ORDER BY created_at DESC LIMIT 1"
+        (ksDeployment scope, ksChainId scope, ksEntryPoint scope, ownerAddr) :: IO [Only Text]
+    pure $ case rows of
+      (Only s : _) -> Just s
+      [] -> Nothing
+  pure $ case res of
+    Just m -> m
+    Nothing -> Nothing
 
 fetchAccountOnchainState
   :: EthClient

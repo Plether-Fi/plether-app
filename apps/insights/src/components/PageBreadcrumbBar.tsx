@@ -88,19 +88,22 @@ export function BreadcrumbActionLink({
  */
 export function WalletPerspectiveSwitcher({
   address,
+  smartAccountAddress,
   active,
   showDivisions = true,
 }: {
   address: string
+  smartAccountAddress?: string | null
   active: WalletPerspective
   showDivisions?: boolean
 }) {
   const normalized = address.trim().toLowerCase()
+  const kernelAddress = (smartAccountAddress?.trim() || normalized).toLowerCase()
   const items: { id: WalletPerspective; label: string; to: string }[] = [
     { id: 'wallet', label: 'Wallet Ledger', to: `/wallets/${normalized}` },
-    { id: 'smart-account', label: 'Kernel v4', to: `/trading-accounts/${normalized}` },
+    { id: 'smart-account', label: 'Kernel v4', to: `/trading-accounts/${kernelAddress}` },
     ...(showDivisions
-      ? [{ id: 'divisions' as const, label: 'Divisions', to: `/divisions/wallets/${normalized}` }]
+      ? [{ id: 'divisions' as const, label: 'Divisions', to: `/divisions/wallets/${kernelAddress}` }]
       : []),
   ]
 

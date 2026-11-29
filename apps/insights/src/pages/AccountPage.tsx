@@ -297,6 +297,18 @@ function TradingAccountInspector({ address }: { address: string }) {
     { id: 'divisions', label: 'Divisions', count: divisionsHistory.length || (awarded ? 1 : 0) },
   ]
 
+  const linkedSmartWallet =
+    summary?.identity.smartWalletAddress &&
+    summary.identity.smartWalletAddress.toLowerCase() !== address.toLowerCase()
+      ? summary.identity.smartWalletAddress.toLowerCase()
+      : null
+  const linkedOwner =
+    summary?.identity.ownerAddress &&
+    summary.identity.ownerAddress.toLowerCase() !== address.toLowerCase()
+      ? summary.identity.ownerAddress.toLowerCase()
+      : null
+  const walletTokenBalance = summary?.walletSettlementBalanceAssets ?? null
+
   return (
     <div className="space-y-6 sm:space-y-8">
       <PageBreadcrumbBar
@@ -304,7 +316,13 @@ function TradingAccountInspector({ address }: { address: string }) {
           { label: 'Markets', to: '/execution' },
           { label: traderLabel },
         ]}
-        rightSlot={<WalletPerspectiveSwitcher address={address} active="wallet" />}
+        rightSlot={
+          <WalletPerspectiveSwitcher
+            address={address}
+            smartAccountAddress={summary?.identity.smartWalletAddress}
+            active="wallet"
+          />
+        }
       />
 
       <DataFreshnessBanner
@@ -344,6 +362,42 @@ function TradingAccountInspector({ address }: { address: string }) {
             <CopyButton value={address} />
             <ArbiscanButton kind="address" value={address} chainId={chainId} />
           </div>
+          {linkedSmartWallet ? (
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 border border-brand-border/25 bg-app-bg/60 px-3 py-2 font-mono text-xs">
+              <span className="text-content-tertiary">Smart Wallet (Kernel v4):</span>
+              <Link
+                to={`/wallets/${linkedSmartWallet}`}
+                className="break-all text-brand-peach hover:underline"
+              >
+                {shortAddress(linkedSmartWallet)}
+              </Link>
+              <CopyButton value={linkedSmartWallet} />
+              <Link
+                to={`/wallets/${linkedSmartWallet}`}
+                className="border border-brand-border/30 px-2 py-0.5 text-[11px] text-content-secondary hover:border-brand-peach/50 hover:text-brand-peach"
+              >
+                Margin ledger
+              </Link>
+              <Link
+                to={`/trading-accounts/${linkedSmartWallet}`}
+                className="border border-brand-border/30 px-2 py-0.5 text-[11px] text-content-secondary hover:border-brand-peach/50 hover:text-brand-peach"
+              >
+                Kernel v4 ops
+              </Link>
+            </div>
+          ) : null}
+          {linkedOwner ? (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-xs text-content-tertiary">
+              <span>Owner Wallet:</span>
+              <Link
+                to={`/wallets/${linkedOwner}`}
+                className="text-content-secondary hover:text-brand-peach hover:underline"
+              >
+                {shortAddress(linkedOwner)}
+              </Link>
+              <CopyButton value={linkedOwner} />
+            </div>
+          ) : null}
         </div>
         <div className="flex flex-col items-start gap-3 sm:items-end">
           {shareCards.length > 0 ? (
@@ -401,6 +455,14 @@ function TradingAccountInspector({ address }: { address: string }) {
                       ? `Free collateral ${formatCompactAssets(ledger.freeSettlementAssets)} · Pending orders: ${String(ledger.pendingOrderCount)}`
                       : 'Live CfdEngineAccountLens read'}
                   </p>
+                  {walletTokenBalance !== null ? (
+                    <p className="mt-1 font-mono text-xs text-content-secondary">
+                      Wallet balance (outside Perps):{' '}
+                      <span className="font-semibold text-content-primary">
+                        {formatAssets(walletTokenBalance)}
+                      </span>
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="text-left font-mono sm:text-right">

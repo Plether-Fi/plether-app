@@ -253,6 +253,7 @@ export interface TradingAccountDetailResponse {
   configured: boolean
   sender: string
   found: boolean
+  linkedSmartWalletAddress?: string | null
   ownerAddress: string | null
   discordUsername: string | null
   firstSeenAt: string | null

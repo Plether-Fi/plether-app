@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import {
   InsightsApiError,
   formatBpsPercent,
@@ -128,6 +128,15 @@ export function TradingAccountDetailPage() {
       return true
     })
   }, [data?.operations, modeFilter, statusFilter])
+
+  if (
+    data &&
+    !data.found &&
+    data.linkedSmartWalletAddress &&
+    data.linkedSmartWalletAddress.toLowerCase() !== normalizedAddress
+  ) {
+    return <Navigate to={`/trading-accounts/${data.linkedSmartWalletAddress.toLowerCase()}`} replace />
+  }
 
   if (!validAddress) {
     return (

@@ -46,4 +46,24 @@ describe('PageBreadcrumbBar', () => {
       `/divisions/wallets/${addr}`,
     )
   })
+
+  it('links Kernel v4 and Divisions to the resolved smartAccountAddress when viewing an owner EOA', () => {
+    const owner = '0x3f7f587a990f049eae243d3b42409d8a96d13642'
+    const smart = '0xc0234eb75d698b63a4a104ba5ab44a4a7f791ba6'
+    render(
+      <MemoryRouter>
+        <WalletPerspectiveSwitcher address={owner} smartAccountAddress={smart} active="wallet" />
+      </MemoryRouter>,
+    )
+
+    const switcher = screen.getByRole('navigation', { name: 'Account views' })
+    expect(within(switcher).getByRole('link', { name: 'Kernel v4' })).toHaveAttribute(
+      'href',
+      `/trading-accounts/${smart}`,
+    )
+    expect(within(switcher).getByRole('link', { name: 'Divisions' })).toHaveAttribute(
+      'href',
+      `/divisions/wallets/${smart}`,
+    )
+  })
 })
