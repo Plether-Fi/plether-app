@@ -24,7 +24,7 @@ import { TokenInput } from '../components/TokenInput'
 import { PerpsPoolLiquidityDetails } from '../components/PerpsPoolLiquidityDetails'
 import { JuniorMarketExposure } from '../components/JuniorMarketExposure'
 import { TrancheMark } from '../components/TrancheMark'
-import { Alert, Badge, Button, DocsLink, InfoTooltip, Modal, Spinner, SuccessIcon, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from '../components/ui'
+import { Alert, Badge, Button, DocsLink, InfoTooltip, InsightsLinkButton, Modal, Spinner, SuccessIcon, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from '../components/ui'
 import { DOCS_LINKS } from '../config/docs'
 import {
   getInsightsProtocolContractUrl,
@@ -2138,15 +2138,13 @@ function VaultActivitySection({
                           </a>
                         </td>
                         <td className="panel-padding-x py-4">
-                          <a
+                          <InsightsLinkButton
                             href={getInsightsTxUrl(item.transactionHash)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-content-primary hover:text-brand-peach hover:underline hover:underline-offset-4"
+                            size="sm"
+                            className="font-mono"
                           >
                             {item.transactionHash.slice(0, 6)}…{item.transactionHash.slice(-4)}
-                            <span className="material-symbols-outlined text-base">open_in_new</span>
-                          </a>
+                          </InsightsLinkButton>
                         </td>
                       </tr>
                     ))}
@@ -2166,15 +2164,12 @@ function VaultActivitySection({
                     </div>
                     <div className="flex items-center justify-between gap-4 border-t border-brand-border/20 pt-3 text-xs">
                       <span className="text-content-secondary">{formatActivityDate(item.timestamp)}</span>
-                      <a
+                      <InsightsLinkButton
                         href={getInsightsTxUrl(item.transactionHash)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-content-primary hover:text-brand-peach hover:underline hover:underline-offset-4"
+                        size="sm"
                       >
                         View transaction
-                        <span className="material-symbols-outlined text-base">open_in_new</span>
-                      </a>
+                      </InsightsLinkButton>
                     </div>
                   </li>
                 ))}
@@ -2632,17 +2627,13 @@ export function OverviewTab({
                   value={liveData.maintenanceFeeRecipient === undefined
                     ? 'Unavailable'
                     : (
-                      <a
+                      <InsightsLinkButton
                         href={getInsightsWalletUrl(liveData.maintenanceFeeRecipient, 'lp')}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="group inline-flex items-center gap-1 text-brand-peach"
+                        size="xs"
+                        className="font-mono"
                       >
-                        <span className="group-hover:underline">
-                          {formatAddress(liveData.maintenanceFeeRecipient)}
-                        </span>
-                        <span className="material-symbols-outlined text-sm">open_in_new</span>
-                      </a>
+                        {formatAddress(liveData.maintenanceFeeRecipient)}
+                      </InsightsLinkButton>
                     )}
                 />
               </>
@@ -2676,15 +2667,13 @@ export function OverviewTab({
             <DetailRow
               label="Vault address"
               value={(
-                <a
+                <InsightsLinkButton
                   href={getInsightsProtocolContractUrl(tranche.address)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="group inline-flex items-center gap-1 text-brand-peach"
+                  size="xs"
+                  className="font-mono"
                 >
-                  <span className="group-hover:underline">{formatAddress(tranche.address)}</span>
-                  <span className="material-symbols-outlined text-sm">open_in_new</span>
-                </a>
+                  {formatAddress(tranche.address)}
+                </InsightsLinkButton>
               )}
             />
           </dl>
@@ -4000,15 +3989,9 @@ export function VaultRequestQueuedState({
         </p>
       </div>
       {transactionHash ? (
-        <a
-          href={getInsightsTxUrl(transactionHash)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group inline-flex items-center gap-2 text-sm font-semibold text-brand-peach"
-        >
-          <span className="group-hover:underline group-hover:underline-offset-4">View transaction</span>
-          <span className="material-symbols-outlined text-lg">open_in_new</span>
-        </a>
+        <InsightsLinkButton href={getInsightsTxUrl(transactionHash)} size="md">
+          View transaction
+        </InsightsLinkButton>
       ) : null}
       {showActions ? <VaultRequestQueuedActions onClose={onClose} onViewRequest={onViewRequest} /> : null}
     </div>
@@ -4317,15 +4300,9 @@ function VaultRequestActionModal({
             <p className="mt-2 text-sm leading-6 text-content-secondary">{copy.successDescription}</p>
           </div>
           {transactionHash ? (
-            <a
-              href={getInsightsTxUrl(transactionHash)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group inline-flex items-center gap-2 text-sm font-semibold text-brand-peach"
-            >
-              <span className="group-hover:underline group-hover:underline-offset-4">View transaction</span>
-              <span className="material-symbols-outlined text-lg">open_in_new</span>
-            </a>
+            <InsightsLinkButton href={getInsightsTxUrl(transactionHash)} size="md">
+              View transaction
+            </InsightsLinkButton>
           ) : null}
         </div>
       ) : null}
@@ -5285,15 +5262,13 @@ export function VaultDetailView({
                 {tranche.description}
               </p>
               <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-content-secondary">
-                <a
+                <InsightsLinkButton
                   href={getInsightsProtocolContractUrl(tranche.address)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="group inline-flex items-center gap-1.5 border border-brand-border/30 bg-app-bg px-2 py-1 text-brand-peach hover:border-brand-peach"
+                  size="sm"
+                  className="font-mono"
                 >
-                  <span className="group-hover:underline">{formatAddress(tranche.address)}</span>
-                  <span className="material-symbols-outlined text-sm">open_in_new</span>
-                </a>
+                  {formatAddress(tranche.address)}
+                </InsightsLinkButton>
               </div>
             </div>
           </div>

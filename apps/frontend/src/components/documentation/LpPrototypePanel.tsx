@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react'
 import { PERPS_SETTLEMENT_TOKEN_LABEL, PERPS_ARBITRUM_SEPOLIA } from '../../contracts/perpsAddresses'
 import { getInsightsProtocolContractUrl } from '../../utils/insights'
-import { Badge, Button, TokenAmount } from '../ui'
+import { Badge, Button, InsightsLinkButton, TokenAmount } from '../ui'
 
 export type LpPrototypeView = 'overview' | 'deposit' | 'pending' | 'position' | 'withdraw'
 
@@ -235,15 +235,13 @@ function VaultVerification() {
         </div>
         <Badge variant="success">Official deployment</Badge>
       </div>
-      <a
-        className="mt-2 inline-flex items-center gap-1 break-all font-mono text-xs text-content-primary underline decoration-brand-peach/50 underline-offset-4"
+      <InsightsLinkButton
         href={getInsightsProtocolContractUrl(address)}
-        target="_blank"
-        rel="noreferrer"
+        size="xs"
+        className="mt-2 font-mono"
       >
         {address}
-        <span className="material-symbols-outlined !text-[14px]">open_in_new</span>
-      </a>
+      </InsightsLinkButton>
       <div className="mt-2 text-xs leading-5 text-content-secondary">
         Approval spender: Senior Tranche Vault, not the HousePool or Margin Account.
       </div>

@@ -17,7 +17,7 @@ import type { KernelPerpsAaDeploymentManifest } from '../perps-aa/manifest'
 import type { KernelPerpsAaSmartAccountRuntime } from '../perps-aa/runtimeContext'
 import { getExplorerTxUrl } from '../utils/explorer'
 import { errorField, transactionErrorRecords, transactionFailureCode } from '../utils/transactionFailure'
-import { Button, Input } from './ui'
+import { Button, InsightsLinkButton, Input } from './ui'
 
 type FundingAction = 'topup' | KernelEthWithdrawalSource
 
@@ -221,7 +221,11 @@ export function KernelEthFunding({ runtime, manifest }: {
         : 'Verifying the Trading Account funding address…'}</p>}
       {busy && <p role="status" className="text-sm text-content-secondary">Check your wallet if approval is requested.</p>}
       {notice && <p role={notice.error ? 'alert' : 'status'} className={`text-sm ${notice.error ? 'text-warning' : 'text-content-secondary'}`}>{notice.message}</p>}
-      {topUpHash && <a href={getExplorerTxUrl(scope.chainId, topUpHash)} target="_blank" rel="noopener noreferrer" className="text-sm text-brand-peach underline">View ETH transfer</a>}
+      {topUpHash && (
+        <InsightsLinkButton href={getExplorerTxUrl(scope.chainId, topUpHash)} size="sm">
+          View ETH transfer
+        </InsightsLinkButton>
+      )}
     </section>
   )
 }

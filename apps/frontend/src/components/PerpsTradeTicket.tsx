@@ -111,7 +111,7 @@ import { PerpsCloseReconciliationDisclosure } from './PerpsCloseReconciliationDe
 import { ProtectionInputs, ProtectionPriceSummary } from './ProtectionInputs'
 import { EMPTY_PROTECTION_DRAFT, protectionParamsFromInputs, validateProtectionParams, type PositionProtectionParams } from '../contracts/positionProtection'
 import type { ProtectionConfiguration } from '../hooks/useProtectionConfiguration'
-import { Button, INFO_TOOLTIP_PANEL_CLASS_NAME, InfoTooltip, Input, Modal, SuccessIcon, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from './ui'
+import { Button, INFO_TOOLTIP_PANEL_CLASS_NAME, InfoTooltip, InsightsLinkButton, Input, Modal, SuccessIcon, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from './ui'
 import { PRESET_BUTTON_CLASS, PRESET_BUTTON_SELECTED_CLASS, PRESET_BUTTON_UNSELECTED_CLASS } from './ui/presetButtonStyles'
 
 type Direction = PerpsDirection
@@ -1084,16 +1084,11 @@ function TxHashActions({ hash }: { hash: string }) {
       >
         <span className="material-symbols-outlined !text-[14px] !leading-none">content_copy</span>
       </button>
-      <a
-        aria-label="Open tx on Plether Insights"
-        title="Open on Plether Insights"
+      <InsightsLinkButton
         href={getExplorerTxUrl(PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, hash)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex h-4 w-4 items-center justify-center text-content-secondary/70 transition-colors hover:text-[#FFAB96]"
-      >
-        <span className="material-symbols-outlined !text-[14px] !leading-none">open_in_new</span>
-      </a>
+        size="xs"
+        ariaLabel="Open tx on Plether Insights"
+      />
     </span>
   )
 }
@@ -1144,16 +1139,11 @@ function UserOperationHashActions({
       >
         <span className="material-symbols-outlined !text-[14px] !leading-none">content_copy</span>
       </button>
-      <a
-        aria-label="Open UserOperation on Plether Insights"
-        title="Open UserOperation on Plether Insights"
+      <InsightsLinkButton
         href={explorerUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-content-secondary/70 transition-colors hover:text-[#FFAB96]"
-      >
-        <span className="material-symbols-outlined !text-[14px] !leading-none">open_in_new</span>
-      </a>
+        size="xs"
+        ariaLabel="Open UserOperation on Plether Insights"
+      />
     </span>
   )
 }

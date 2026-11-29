@@ -9,7 +9,7 @@ import { PERPS_SETTLEMENT_TOKEN_LABEL, PERPS_ARBITRUM_SEPOLIA_CHAIN_ID } from '.
 import { getExplorerTxUrl } from '../utils/explorer'
 import { formatDisplayDxyPrice, formatPerpsNumber, formatPerpsPositionSize, formatPerpsSummaryAssets, formatPerpsAssets, formatSignedPerpsSummaryAssets, parsePerpsAssets, perpsSideLabel } from '../utils/perps'
 import { DOCS_LINKS } from '../config/docs'
-import { Button, INFO_TOOLTIP_PANEL_CLASS_NAME, Input, Modal, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from './ui'
+import { Button, INFO_TOOLTIP_PANEL_CLASS_NAME, InsightsLinkButton, Input, Modal, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from './ui'
 import type { PositionProtection } from '../contracts/positionProtection'
 import { formatLiquidationPrice, projectCarry, liquidationDisplayPrice, type LiquidationThreshold } from '../utils/perpsRisk'
 import { protectionPrice, protectionStatusLabel } from '../utils/positionProtection'
@@ -362,17 +362,11 @@ function TxLink({ hash }: { hash?: string }) {
   if (!hash) return <span className="text-content-secondary">--</span>
 
   return (
-    <a
-      aria-label="Open transaction on Plether Insights"
-      title="Open on Plether Insights"
+    <InsightsLinkButton
       href={getExplorerTxUrl(PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, hash)}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-content-secondary transition-colors hover:text-[#FFAB96] hover:underline hover:underline-offset-4"
-    >
-      <span>Insights</span>
-      <span aria-hidden="true" className="material-symbols-outlined !text-[15px] !leading-none">open_in_new</span>
-    </a>
+      size="sm"
+      ariaLabel="Open transaction on Plether Insights"
+    />
   )
 }
 

@@ -45,7 +45,7 @@ import {
   sponsoredOperationDisplayStatus,
   sponsoredOperationStatusLabel,
 } from '../utils/sponsoredOperation'
-import { Badge, Button, Modal } from './ui'
+import { Badge, Button, InsightsLinkButton, Modal } from './ui'
 
 const SUCCESS_FEEDBACK_DURATION_MS = 5_000
 const SUCCESS_EXIT_ANIMATION_MS = 240
@@ -293,18 +293,11 @@ function HashActions({
           </span>
         </button>
         {explorerUrl ? (
-          <a
-            aria-label={`Open ${label} on Plether Insights`}
-            title={`Open ${label} on Plether Insights`}
+          <InsightsLinkButton
             href={explorerUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-5 w-5 shrink-0 items-center justify-center text-content-secondary transition-colors hover:text-[#FFAB96]"
-          >
-            <span className="material-symbols-outlined !text-[14px] !leading-none">
-              open_in_new
-            </span>
-          </a>
+            size="xs"
+            ariaLabel={`Open ${label} on Plether Insights`}
+          />
         ) : null}
       </span>
     </div>
@@ -341,18 +334,11 @@ function AddressRow({
           </span>
         </button>
         {explorerUrl ? (
-          <a
-            aria-label={`View ${label} on Plether Insights`}
-            title={`View ${label} on Plether Insights`}
+          <InsightsLinkButton
             href={explorerUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-5 w-5 shrink-0 items-center justify-center text-content-secondary transition-colors hover:text-[#FFAB96]"
-          >
-            <span className="material-symbols-outlined !text-[14px] !leading-none">
-              open_in_new
-            </span>
-          </a>
+            size="xs"
+            ariaLabel={`View ${label} on Plether Insights`}
+          />
         ) : null}
       </span>
     </div>
@@ -613,17 +599,9 @@ function OperationHistoryItem({
             {manifest && isPerpsAaManifestV2(manifest) && <OperationDiagnostic attemptId={operation.id} />}
             {submissionUncertain && sponsorshipSummary && <p className="text-xs">{sponsorshipSummary}</p>}
           {primaryExplorerUrl ? (
-            <a
-              href={primaryExplorerUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#FFAB96] hover:underline hover:underline-offset-4"
-            >
+            <InsightsLinkButton href={primaryExplorerUrl} size="sm">
               {primaryExplorerLabel}
-              <span aria-hidden="true" className="material-symbols-outlined !text-[14px] !leading-none">
-                open_in_new
-              </span>
-            </a>
+            </InsightsLinkButton>
           ) : null}
 
             {operation.userOperationHash ? (
