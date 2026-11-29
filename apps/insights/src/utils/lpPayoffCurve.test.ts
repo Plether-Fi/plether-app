@@ -99,4 +99,43 @@ describe('lpPayoffCurve', () => {
     expect(leftEdge.lpDeltaAssets).toBeLessThan(0)
     expect(rightEdge.lpDeltaAssets).toBeLessThan(0)
   })
+
+  it('computes a flatter post-FAD curve after sweeping positions that liquidate at FAD', () => {
+    const sweptLong = makePosition({
+      account: '0x1111111111111111111111111111111111111111',
+      side: 'long',
+      size: '200000000000000000000000',
+      marginAssets: '2000000000',
+      currentEquityAssets: '2000000000',
+      projectedEquityAtFadAssets: '1900000000',
+      dangerStatus: 'would_liquidate_at_fad',
+    })
+    const safeLong = makePosition({
+      account: '0x2222222222222222222222222222222222222222',
+      side: 'long',
+      size: '50000000000000000000000',
+      marginAssets: '10000000000',
+      currentEquityAssets: '10000000000',
+      projectedEquityAtFadAssets: '9950000000',
+      dangerStatus: 'safe',
+    })
+
+    const curve = buildLpPayoffCurve({
+      positions: [sweptLong, safeLong],
+      liveMarkRaw: '100000000',
+      poolTotalAssets: '500000000000',
+      range: '5pct',
+    })
+
+    expect(curve).not.toBeNull()
+    if (!curve) return
+
+    expect(curve.sweptAtFadCount).toBe(1)
+    expect(curve.survivingFadCount).toBe(1)
+    expect(curve.postFadPoints).toHaveLength(curve.points.length)
+    // Post-FAD worst-case loss is strictly smaller in magnitude than live intraday worst-case loss
+    expect(Math.abs(curve.postFadWorstCasePoint.lpDeltaAssets)).toBeLessThan(
+      Math.abs(curve.worstCasePoint.lpDeltaAssets),
+    )
+  })
 })

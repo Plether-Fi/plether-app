@@ -45,11 +45,14 @@ export interface PayoffCurvePoint {
 
 export interface PayoffCurveResult {
   points: PayoffCurvePoint[]
+  postFadPoints: PayoffCurvePoint[]
   liveMarkDisplay: number
   liveMarkRaw: number
   capDisplay: number
   livePoint: PayoffCurvePoint
+  postFadLivePoint: PayoffCurvePoint
   worstCasePoint: PayoffCurvePoint
+  postFadWorstCasePoint: PayoffCurvePoint
   bestCasePoint: PayoffCurvePoint
   minLpDeltaAssets: number
   maxLpDeltaAssets: number
@@ -57,6 +60,8 @@ export interface PayoffCurveResult {
   positionCount: number
   longCount: number
   shortCount: number
+  sweptAtFadCount: number
+  survivingFadCount: number
 }
 
 function parseBigIntSafe(raw: string | null | undefined, fallback = 0n): bigint {
@@ -88,16 +93,25 @@ function computeRawTraderPnl(
 export function normalizePayoffPositions(
   positions: readonly FadPositionRiskRecord[],
   capRawBig: bigint = DEFAULT_CAP_RAW,
+  options?: { postFad?: boolean },
 ): NormalizedPayoffPosition[] {
+  const postFad = options?.postFad === true
   const result: NormalizedPayoffPosition[] = []
   for (const pos of positions) {
+    if (
+      postFad &&
+      (pos.dangerStatus === 'liquidatable_now' || pos.dangerStatus === 'would_liquidate_at_fad')
+    ) {
+      continue
+    }
     const size = parseBigIntSafe(pos.size)
     const entryRaw = parseBigIntSafe(pos.entryPrice)
     const markRaw = parseBigIntSafe(pos.markPrice)
     if (size <= 0n || entryRaw <= 0n || markRaw <= 0n) continue
 
     const entryCostAssets = computeNotionalAssets(size, entryRaw, capRawBig)
-    const currentEquity = parseBigIntSafe(pos.currentEquityAssets)
+    const equityRawStr = postFad ? pos.projectedEquityAtFadAssets : pos.currentEquityAssets
+    const currentEquity = parseBigIntSafe(equityRawStr)
     const pnlAtMark = computeRawTraderPnl(pos.side, size, entryCostAssets, markRaw, capRawBig)
     const collateralAssets = currentEquity > pnlAtMark ? currentEquity - pnlAtMark : 0n
 
@@ -141,10 +155,9 @@ export function normalizePayoffPositions(
       profitCapRaw = targetRaw < 1n ? 1n : targetRaw > capRawBig ? capRawBig : targetRaw
     }
 
+    const liqSource = postFad ? pos.fadLiquidationPrice : pos.normalLiquidationPrice
     const normalLiquidationRaw =
-      pos.normalLiquidationPrice != null && /^\d+$/.test(pos.normalLiquidationPrice)
-        ? BigInt(pos.normalLiquidationPrice)
-        : null
+      liqSource != null && /^\d+$/.test(liqSource) ? BigInt(liqSource) : null
 
     result.push({
       account: pos.account,
@@ -269,8 +282,11 @@ export function buildLpPayoffCurve({
   if (!Number.isFinite(livePoolAssetsNum) || livePoolAssetsNum < 0) return null
 
   const normalized = normalizePayoffPositions(positions, capRawBig)
+  const postFadNormalized = normalizePayoffPositions(positions, capRawBig, { postFad: true })
   const longCount = normalized.filter((p) => p.side === 'long').length
   const shortCount = normalized.length - longCount
+  const sweptAtFadCount = Math.max(0, normalized.length - postFadNormalized.length)
+  const survivingFadCount = postFadNormalized.length
 
   // Anchor poolBaseAssets so at liveMarkRaw projectedPoolAssets === livePoolAssetsNum
   const initialLiveEval = evaluatePayoffAtRawPrice(
@@ -284,6 +300,18 @@ export function buildLpPayoffCurve({
     true,
   )
   const poolBaseAssets = livePoolAssetsNum - initialLiveEval.lpDeltaAssets
+
+  const initialPostFadLiveEval = evaluatePayoffAtRawPrice(
+    postFadNormalized,
+    liveRawBig,
+    capRawBig,
+    liveMarkDisplay,
+    livePoolAssetsNum,
+    livePoolAssetsNum,
+    false,
+    true,
+  )
+  const postFadPoolBaseAssets = livePoolAssetsNum - initialPostFadLiveEval.lpDeltaAssets
 
   // Determine visible display price bounds
   const minDisplayBound = 0.01
@@ -309,20 +337,20 @@ export function buildLpPayoffCurve({
     Math.max(1, Math.round(capNum - maxDisplay * PRICE_SCALE)),
   )
 
-  // Collect exact sample grid + exact kinks (zero-equity, normal liq, profit cap) + live mark
-  const rawSamples = new Map<number, { isKink: boolean; isLiveMark: boolean }>()
+  // Collect exact sample grid + exact kinks (zero-equity, normal liq, FAD liq, profit cap) + live mark
+  const rawSamples = new Map<number, { isKink: boolean; isPostFadKink: boolean; isLiveMark: boolean }>()
   const steps = Math.max(24, sampleCount)
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps
     const d = minDisplay + (maxDisplay - minDisplay) * t
     const r = Math.min(capNum - 1, Math.max(1, Math.round(capNum - d * PRICE_SCALE)))
-    rawSamples.set(r, { isKink: false, isLiveMark: false })
+    rawSamples.set(r, { isKink: false, isPostFadKink: false, isLiveMark: false })
   }
 
   // Always inject live mark
-  rawSamples.set(liveRawNum, { isKink: false, isLiveMark: true })
+  rawSamples.set(liveRawNum, { isKink: false, isPostFadKink: false, isLiveMark: true })
 
-  // Inject exact kinks inside visible range
+  // Inject exact live kinks inside visible range
   const kinkDisplayPrices: number[] = []
   for (const pos of normalized) {
     const candidates = [pos.zeroEquityRaw, pos.normalLiquidationRaw, pos.profitCapRaw]
@@ -333,9 +361,27 @@ export function buildLpPayoffCurve({
         const existing = rawSamples.get(cNum)
         rawSamples.set(cNum, {
           isKink: true,
+          isPostFadKink: existing?.isPostFadKink ?? false,
           isLiveMark: existing?.isLiveMark ?? false,
         })
         kinkDisplayPrices.push((capNum - cNum) / PRICE_SCALE)
+      }
+    }
+  }
+
+  // Also inject post-FAD kinks on the shared x-grid so hovering aligns 1-to-1
+  for (const pos of postFadNormalized) {
+    const candidates = [pos.zeroEquityRaw, pos.normalLiquidationRaw, pos.profitCapRaw]
+    for (const c of candidates) {
+      if (c == null) continue
+      const cNum = Number(c)
+      if (cNum >= minRawVisible && cNum <= maxRawVisible) {
+        const existing = rawSamples.get(cNum)
+        rawSamples.set(cNum, {
+          isKink: existing?.isKink ?? false,
+          isPostFadKink: true,
+          isLiveMark: existing?.isLiveMark ?? false,
+        })
       }
     }
   }
@@ -354,6 +400,18 @@ export function buildLpPayoffCurve({
       meta.isLiveMark,
     ),
   )
+  const postFadPoints = sortedEntries.map(([r, meta]) =>
+    evaluatePayoffAtRawPrice(
+      postFadNormalized,
+      BigInt(r),
+      capRawBig,
+      liveMarkDisplay,
+      postFadPoolBaseAssets,
+      livePoolAssetsNum,
+      meta.isPostFadKink,
+      meta.isLiveMark,
+    ),
+  )
 
   const livePoint =
     points.find((p) => p.isLiveMark) ??
@@ -368,11 +426,29 @@ export function buildLpPayoffCurve({
       true,
     )
 
+  const postFadLivePoint =
+    postFadPoints.find((p) => p.isLiveMark) ??
+    evaluatePayoffAtRawPrice(
+      postFadNormalized,
+      liveRawBig,
+      capRawBig,
+      liveMarkDisplay,
+      postFadPoolBaseAssets,
+      livePoolAssetsNum,
+      false,
+      true,
+    )
+
   let worstCasePoint = points[0]
   let bestCasePoint = points[0]
   for (const pt of points) {
     if (pt.lpDeltaAssets < worstCasePoint.lpDeltaAssets) worstCasePoint = pt
     if (pt.lpDeltaAssets > bestCasePoint.lpDeltaAssets) bestCasePoint = pt
+  }
+
+  let postFadWorstCasePoint = postFadPoints[0]
+  for (const pt of postFadPoints) {
+    if (pt.lpDeltaAssets < postFadWorstCasePoint.lpDeltaAssets) postFadWorstCasePoint = pt
   }
 
   // Deduplicate nearby kink display prices for subtle markers
@@ -382,11 +458,14 @@ export function buildLpPayoffCurve({
 
   return {
     points,
+    postFadPoints,
     liveMarkDisplay,
     liveMarkRaw: liveRawNum,
     capDisplay,
     livePoint,
+    postFadLivePoint,
     worstCasePoint,
+    postFadWorstCasePoint,
     bestCasePoint,
     minLpDeltaAssets: worstCasePoint.lpDeltaAssets,
     maxLpDeltaAssets: bestCasePoint.lpDeltaAssets,
@@ -394,5 +473,7 @@ export function buildLpPayoffCurve({
     positionCount: normalized.length,
     longCount,
     shortCount,
+    sweptAtFadCount,
+    survivingFadCount,
   }
 }

@@ -89,6 +89,7 @@ export function PoolPayoffCurveSection({
   const headingId = useId()
   const [range, setRange] = useState<PayoffRangeId>('5pct')
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
+  const [showPostFad, setShowPostFad] = useState(false)
 
   const awaitingDeploy = error instanceof InsightsApiError && error.status === 404
 
@@ -114,6 +115,12 @@ export function PoolPayoffCurveSection({
       : curve.livePoint
     : null
 
+  const activePostFadPoint: PayoffCurvePoint | null = curve
+    ? selectedIndex != null && selectedIndex >= 0 && selectedIndex < curve.postFadPoints.length
+      ? curve.postFadPoints[selectedIndex]
+      : curve.postFadLivePoint
+    : null
+
   // SVG chart geometry
   const width = 920
   const height = 312
@@ -128,8 +135,16 @@ export function PoolPayoffCurveSection({
   const maxDisplay = curve ? curve.points[curve.points.length - 1].displayPrice : 2
   const displaySpan = Math.max(maxDisplay - minDisplay, 1e-6)
 
-  const rawMinY = curve ? Math.min(0, curve.minLpDeltaAssets) : -1
-  const rawMaxY = curve ? Math.max(0, curve.maxLpDeltaAssets) : 1
+  const postFadMinY =
+    showPostFad && curve
+      ? Math.min(0, ...curve.postFadPoints.map((pt) => pt.lpDeltaAssets))
+      : 0
+  const postFadMaxY =
+    showPostFad && curve
+      ? Math.max(0, ...curve.postFadPoints.map((pt) => pt.lpDeltaAssets))
+      : 0
+  const rawMinY = curve ? Math.min(0, curve.minLpDeltaAssets, postFadMinY) : -1
+  const rawMaxY = curve ? Math.max(0, curve.maxLpDeltaAssets, postFadMaxY) : 1
   const ySpan = Math.max(rawMaxY - rawMinY, 1_000_000) // at least 1 USDG span
   const yMin = rawMinY - ySpan * 0.14
   const yMax = rawMaxY + ySpan * 0.14
@@ -143,6 +158,16 @@ export function PoolPayoffCurveSection({
         .map((pt, i) => `${i === 0 ? 'M' : 'L'}${xForDisplay(pt.displayPrice).toFixed(1)},${yForAssets(pt.lpDeltaAssets).toFixed(1)}`)
         .join(' ')
     : ''
+
+  const postFadLinePath =
+    showPostFad && curve
+      ? curve.postFadPoints
+          .map(
+            (pt, i) =>
+              `${i === 0 ? 'M' : 'L'}${xForDisplay(pt.displayPrice).toFixed(1)},${yForAssets(pt.lpDeltaAssets).toFixed(1)}`,
+          )
+          .join(' ')
+      : ''
 
   const areaPath =
     curve && curve.points.length > 1
@@ -201,6 +226,32 @@ export function PoolPayoffCurveSection({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {curve && curve.positionCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setShowPostFad((prev) => !prev)
+              }}
+              aria-pressed={showPostFad}
+              className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 font-mono text-xs transition-colors ${
+                showPostFad
+                  ? 'border-[#c4b5fd]/60 bg-[#c4b5fd]/15 font-semibold text-[#c4b5fd]'
+                  : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-[#c4b5fd]/40 hover:text-content-primary'
+              }`}
+            >
+              <span
+                className="inline-block h-0.5 w-3 border-t-2 border-dashed border-[#c4b5fd]"
+                aria-hidden="true"
+              />
+              Post-FAD overlay
+              {curve.sweptAtFadCount > 0 ? (
+                <span className="text-[10px] opacity-80">
+                  ({String(curve.sweptAtFadCount)} swept)
+                </span>
+              ) : null}
+            </button>
+          ) : null}
+
           <div
             className="inline-flex border border-brand-border/30 bg-surface-panel p-0.5 font-mono text-xs"
             role="group"
@@ -293,6 +344,11 @@ export function PoolPayoffCurveSection({
               >
                 {formatSignedAssets(String(Math.round(activePoint.lpDeltaAssets)))}
               </p>
+              {showPostFad && activePostFadPoint ? (
+                <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[#c4b5fd]">
+                  Post-FAD: {formatSignedAssets(String(Math.round(activePostFadPoint.lpDeltaAssets)))}
+                </p>
+              ) : null}
             </div>
 
             <div>
@@ -313,6 +369,12 @@ export function PoolPayoffCurveSection({
                   {formatCompactAssets(String(Math.round(activePoint.projectedPoolAssets)))} pool
                 </span>
               </div>
+              {showPostFad && activePostFadPoint ? (
+                <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[#c4b5fd]">
+                  Post-FAD: {formatMultiple(activePostFadPoint.solvencyMultiple)} ·{' '}
+                  {String(curve.survivingFadCount)} surviving
+                </p>
+              ) : null}
             </div>
 
             <div>
@@ -385,6 +447,16 @@ export function PoolPayoffCurveSection({
                   solvency).
                 </>
               )}
+              {showPostFad && activePostFadPoint ? (
+                <span className="ml-1.5 text-[#c4b5fd]">
+                  After FAD sweep ({String(curve.sweptAtFadCount)} swept), remaining{' '}
+                  {String(curve.survivingFadCount)} positions put LP delta at{' '}
+                  <strong className="font-mono">
+                    {formatSignedAssets(String(Math.round(activePostFadPoint.lpDeltaAssets)))}
+                  </strong>{' '}
+                  ({formatMultiple(activePostFadPoint.solvencyMultiple)} solvency).
+                </span>
+              ) : null}
             </p>
             <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-content-tertiary">
               <span className="inline-flex items-center gap-1.5">
@@ -395,6 +467,15 @@ export function PoolPayoffCurveSection({
                 <span className="inline-block h-0.5 w-3 bg-brand-orange" aria-hidden="true" />
                 LP Loss
               </span>
+              {showPostFad ? (
+                <span className="inline-flex items-center gap-1.5 text-[#c4b5fd]">
+                  <span
+                    className="inline-block h-0.5 w-3 border-t-2 border-dashed border-[#c4b5fd]"
+                    aria-hidden="true"
+                  />
+                  Post-FAD ({String(curve.survivingFadCount)} open)
+                </span>
+              ) : null}
               <span className="inline-flex items-center gap-1.5">
                 <span
                   className="inline-block h-2 w-2 rounded-full bg-brand-yellow"
@@ -519,6 +600,18 @@ export function PoolPayoffCurveSection({
                 clipPath={`url(#${headingId}-neg)`}
               />
 
+              {/* Optional Post-FAD overlay dashed curve */}
+              {showPostFad && postFadLinePath ? (
+                <path
+                  d={postFadLinePath}
+                  fill="none"
+                  stroke="#c4b5fd"
+                  strokeWidth="2.2"
+                  strokeDasharray="6 4"
+                  data-testid="post-fad-curve-path"
+                />
+              ) : null}
+
               {/* Live oracle mark vertical guide */}
               <line
                 x1={xForDisplay(curve.liveMarkDisplay)}
@@ -575,6 +668,16 @@ export function PoolPayoffCurveSection({
                 stroke="#1c0d14"
                 strokeWidth="2"
               />
+              {showPostFad && activePostFadPoint ? (
+                <circle
+                  cx={xForDisplay(activePostFadPoint.displayPrice)}
+                  cy={yForAssets(activePostFadPoint.lpDeltaAssets)}
+                  r="4.5"
+                  fill="#c4b5fd"
+                  stroke="#1c0d14"
+                  strokeWidth="2"
+                />
+              ) : null}
 
               {/* Y-axis semantic region labels */}
               <text

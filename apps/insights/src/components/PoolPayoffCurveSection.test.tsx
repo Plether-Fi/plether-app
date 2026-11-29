@@ -172,6 +172,14 @@ describe('PoolPayoffCurveSection', () => {
     expect(screen.getAllByText('+5.00%').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText(/traders profit net and the LP pool owes/i)).toBeInTheDocument()
 
+    // Toggle Post-FAD overlay on and verify dashed overlay path + legend
+    expect(screen.queryByTestId('post-fad-curve-path')).not.toBeInTheDocument()
+    const postFadBtn = screen.getByRole('button', { name: /Post-FAD overlay/i })
+    fireEvent.click(postFadBtn)
+    expect(postFadBtn).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('post-fad-curve-path')).toBeInTheDocument()
+    expect(screen.getByText(/After FAD sweep/i)).toBeInTheDocument()
+
     // Switch to Full Cap range
     fireEvent.click(screen.getByRole('button', { name: 'Full Cap' }))
     expect(screen.getByRole('button', { name: 'Full Cap' })).toHaveAttribute('aria-pressed', 'true')
