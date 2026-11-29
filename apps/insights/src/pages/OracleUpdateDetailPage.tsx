@@ -79,7 +79,12 @@ function formatRawPythPrice(raw: string, exponent: number | null): string {
 function formatSignedBps(bps: number | null | undefined): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
   const sign = bps > 0 ? '+' : ''
-  return `${sign}${String(bps)} bps`
+  return `${sign}${bps.toFixed(1)} bps`
+}
+
+function formatAbsPercentFromBps(bps: number | null | undefined): string {
+  if (bps == null || !Number.isFinite(bps)) return '—'
+  return `${(Math.abs(bps) / 100).toFixed(2)}%`
 }
 
 function formatSignedPercentFromBps(bps: number | null | undefined): string {
@@ -153,6 +158,7 @@ export function OracleUpdateDetailPage() {
                     ? ('negative' as const)
                     : ('warning' as const),
               displayDeltaBps: data.update.displayDeltaBps,
+              change24hBps: data.update.displayChange24hBps ?? null,
               maxConfidenceBps: data.update.maxComponentConfidenceBps,
               spreadSeconds: data.update.spreadSeconds,
               vaaCount: data.update.vaaCount,
@@ -345,21 +351,57 @@ export function OracleUpdateDetailPage() {
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
                   plDXY Display Mark
                 </p>
-                <p
-                  className={`mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
-                    data.update.displayDeltaBps != null && data.update.displayDeltaBps > 0
-                      ? 'text-positive'
-                      : data.update.displayDeltaBps != null && data.update.displayDeltaBps < 0
-                        ? 'text-brand-orange'
-                        : 'text-content-primary'
-                  }`}
-                >
-                  {data.update.basketPrice ? formatPrice(data.update.basketPrice) : 'Unavailable'}
-                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-3">
+                  <p
+                    className={`font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
+                      (data.update.displayChange24hBps ?? data.update.displayDeltaBps ?? 0) > 0
+                        ? 'text-positive'
+                        : (data.update.displayChange24hBps ?? data.update.displayDeltaBps ?? 0) < 0
+                          ? 'text-brand-orange'
+                          : 'text-content-primary'
+                    }`}
+                  >
+                    {data.update.basketPrice ? formatPrice(data.update.basketPrice) : 'Unavailable'}
+                  </p>
+                  {data.update.displayChange24hBps != null ? (
+                    <span
+                      title={
+                        data.update.reference24hBasketPrice
+                          ? `24h change (ref ${formatPrice(data.update.reference24hBasketPrice)})`
+                          : '24h change'
+                      }
+                      className={`border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
+                        data.update.displayChange24hBps > 0
+                          ? 'border-positive/40 bg-positive/10 text-positive'
+                          : data.update.displayChange24hBps < 0
+                            ? 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
+                            : 'border-brand-border/30 bg-surface-panel text-content-secondary'
+                      }`}
+                    >
+                      {data.update.displayChange24hBps > 0
+                        ? '▲ '
+                        : data.update.displayChange24hBps < 0
+                          ? '▼ '
+                          : ''}
+                      {formatAbsPercentFromBps(data.update.displayChange24hBps)}
+                    </span>
+                  ) : null}
+                </div>
                 <p className="mt-1 font-mono text-xs text-content-tertiary">
                   {data.update.basketPrice
                     ? `Raw basket ${formatEightDec(data.update.basketPrice)} · Cap ${formatEightDec(data.update.displayPriceCap, 2)}`
                     : 'Raw basket unavailable'}
+                  {data.update.reference24hBasketPrice && data.update.reference24hId ? (
+                    <>
+                      {' · 24h ref '}
+                      <Link
+                        to={`/oracle/updates/${data.update.reference24hId}`}
+                        className="text-brand-peach hover:underline"
+                      >
+                        {formatPrice(data.update.reference24hBasketPrice)} (#{data.update.reference24hId})
+                      </Link>
+                    </>
+                  ) : null}
                 </p>
               </div>
 
@@ -419,7 +461,7 @@ export function OracleUpdateDetailPage() {
                       }`}
                     >
                       {data.update.maxComponentConfidenceBps != null
-                        ? `${String(data.update.maxComponentConfidenceBps)} bps`
+                        ? `${data.update.maxComponentConfidenceBps.toFixed(1)} bps`
                         : 'Unavailable'}
                     </dd>
                     <p className="text-[11px] text-content-tertiary">
@@ -693,7 +735,7 @@ export function OracleUpdateDetailPage() {
                                   }
                                 >
                                   {comp.confidenceBps != null
-                                    ? `${String(comp.confidenceBps)} bps`
+                                    ? `${comp.confidenceBps.toFixed(1)} bps`
                                     : '—'}
                                 </span>
                                 <div className="h-1.5 w-16 bg-brand-border/20">

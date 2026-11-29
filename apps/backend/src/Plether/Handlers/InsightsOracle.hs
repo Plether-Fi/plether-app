@@ -16,6 +16,7 @@ module Plether.Handlers.InsightsOracle
   , fetchRecentAdmittedUpdates
   , fetchPayloadDetailRow
   , fetchNeighborPayload
+  , fetchReferencePayload24h
   , fetchOrdersSettledWithUpdate
   , fetchAdmittedBucketsPair
   , fetchRejectionBucketsPair
@@ -50,6 +51,7 @@ import qualified Data.Text as T
 import Data.Time (defaultTimeLocale, formatTime)
 import Data.Time.Clock.POSIX (getPOSIXTime, posixSecondsToUTCTime)
 import Database.PostgreSQL.Simple (Connection, Only (..), query, query_)
+import Text.Printf (printf)
 import Plether.AA.OracleReadiness (decodePolicy)
 import Plether.Cache
   ( SingleFlightCache
@@ -124,7 +126,7 @@ data ParsedComponent = ParsedComponent
   , pcPrice :: Text
   , pcRawPrice :: Text
   , pcConfidence :: Text
-  , pcConfidenceBps :: Maybe Int
+  , pcConfidenceBps :: Maybe Double
   , pcExponent :: Maybe Int
   , pcPublishTime :: Maybe Integer
   , pcWeightBps :: Maybe Integer
@@ -242,6 +244,10 @@ computeOracleHealthResponse pool client cfg = do
         <*> Concurrently
           ( withDb pool $ \conn -> do
               latestPayload <- fetchLatestPayload conn
+              ref24h <-
+                case latestPayload of
+                  Just (_, _, mx, _, _, _, _) -> fetchReferencePayload24h conn mx
+                  Nothing -> pure Nothing
               recentUpdates <- fetchRecentAdmittedUpdates conn chainId router
               (admitted1h, admitted24h) <-
                 fetchAdmittedBucketsPair conn start1h end1h bucket1hSec start24h end24h bucket24hSec
@@ -249,10 +255,10 @@ computeOracleHealthResponse pool client cfg = do
                 fetchRejectionBucketsPair conn start1h end1h bucket1hSec start24h end24h bucket24hSec
               breakdown <- fetchRejectionBreakdown conn since24h
               recentRejections <- fetchRecentRejectionEvents conn since24h
-              pure (latestPayload, recentUpdates, admitted1h, admitted24h, rejected1h, rejected24h, breakdown, recentRejections)
+              pure (latestPayload, ref24h, recentUpdates, admitted1h, admitted24h, rejected1h, rejected24h, breakdown, recentRejections)
           )
 
-  let (mLatest, recentUpdates, admitted1h, admitted24h, rejected1h, rejected24h, breakdown, recentRejections) = dbRes
+  let (mLatest, mRef24h, recentUpdates, admitted1h, admitted24h, rejected1h, rejected24h, breakdown, recentRejections) = dbRes
       buckets1h = buildOracleHealthBuckets start1h bucket1hSec bucket1hCount admitted1h rejected1h
       buckets24h = buildOracleHealthBuckets start24h bucket24hSec bucket24hCount admitted24h rejected24h
       (mLatestId, mMinPub, mMaxPub, mFetchedAt, mSource, mBasketPrice, components) =
@@ -260,6 +266,12 @@ computeOracleHealthResponse pool client cfg = do
           Just (pid, mn, mx, ft, src, bp, compsVal) ->
             (Just pid, Just mn, Just mx, Just ft, Just src, bp, maybe [] parseComponentList compsVal)
           Nothing -> (Nothing, Nothing, Nothing, Nothing, Nothing, Nothing, [])
+      mEffectiveBasketPrice = mBasketPrice <|> looLastMarkPrice onChain
+      mRef24hBasketPrice = mRef24h >>= \(_, bp, _) -> bp
+      mLiveChange24hBps =
+        case (mEffectiveBasketPrice, mRef24hBasketPrice) of
+          (Just currBp, Just refBp) -> computeDisplayDeltaBps currBp refBp
+          _ -> Nothing
       mCurrentSpread = (\mx mn -> max 0 (mx - mn)) <$> mMaxPub <*> mMinPub
       mCurrentAge = (\mx -> max 0 (nowSec - mx)) <$> mMaxPub
       mMaxConfBps =
@@ -323,7 +335,9 @@ computeOracleHealthResponse pool client cfg = do
           , "live"
               .= object
                 [ "latestUpdateId" .= (showT <$> mLatestId)
-                , "basketPrice" .= (showT <$> (mBasketPrice <|> looLastMarkPrice onChain))
+                , "basketPrice" .= (showT <$> mEffectiveBasketPrice)
+                , "reference24hBasketPrice" .= (showT <$> mRef24hBasketPrice)
+                , "displayChange24hBps" .= mLiveChange24hBps
                 , "onChainMarkPrice" .= (showT <$> looLastMarkPrice onChain)
                 , "onChainMarkTime" .= (isoTimestamp <$> looLastMarkTime onChain)
                 , "latestPublishTime" .= (isoTimestamp <$> mMaxPub)
@@ -426,6 +440,7 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
                 Just row -> do
                   mPrev <- fetchNeighborPayload conn True (pdrMaxPublishTime row) (pdrId row)
                   mNext <- fetchNeighborPayload conn False (pdrMaxPublishTime row) (pdrId row)
+                  mRef24h <- fetchReferencePayload24h conn (pdrMaxPublishTime row)
                   orders <-
                     fetchOrdersSettledWithUpdate
                       conn
@@ -433,13 +448,13 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
                       router
                       (pdrMinPublishTime row)
                       (pdrMaxPublishTime row)
-                  pure (Just (row, mPrev, mNext, orders))
+                  pure (Just (row, mPrev, mNext, mRef24h, orders))
           )
 
   case mDetailBundle of
     Nothing ->
       pure $ Left $ E.notFound "Oracle price update not found"
-    Just (row, mPrev, mNext, settledOrders) -> do
+    Just (row, mPrev, mNext, mRef24h, settledOrders) -> do
       let components = maybe [] parseComponentList (pdrComponentPrices row)
           spreadSec = max 0 (pdrMaxPublishTime row - pdrMinPublishTime row)
           lagSec = max 0 (pdrFetchedAt row - pdrMinPublishTime row)
@@ -470,10 +485,15 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
             case (pdrBasketPrice row, mPrevBasketPrice) of
               (Just currBp, Just prevBp) -> computeDisplayDeltaBps currBp prevBp
               _ -> Nothing
+          mRef24hBasketPrice = mRef24h >>= \(_, bp, _) -> bp
+          mDisplayChange24hBps =
+            case (pdrBasketPrice row, mRef24hBasketPrice) of
+              (Just currBp, Just refBp) -> computeDisplayDeltaBps currBp refBp
+              _ -> Nothing
           updateStatus :: Text
           updateStatus
             | spreadSec > maxComponentPublishTimeDivergence = "degraded"
-            | maybe False (\c -> maybe False (toInteger c >) confLimit) mMaxConfBps = "degraded"
+            | maybe False (\c -> maybe False (\lim -> c > fromIntegral lim) confLimit) mMaxConfBps = "degraded"
             | spreadSec >= maxComponentPublishTimeDivergence - 1 = "warning"
             | otherwise = "admitted"
           checks =
@@ -515,6 +535,10 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
                     , "reconstructionDiffRaw" .= mReconDiff
                     , "previousBasketPrice" .= (showT <$> mPrevBasketPrice)
                     , "displayDeltaBps" .= mDisplayDeltaBps
+                    , "reference24hId" .= ((\(rid, _, _) -> showT rid) <$> mRef24h)
+                    , "reference24hBasketPrice" .= (showT <$> mRef24hBasketPrice)
+                    , "reference24hMaxPublishTime" .= ((\(_, _, ts) -> isoTimestamp ts) <$> mRef24h)
+                    , "displayChange24hBps" .= mDisplayChange24hBps
                     , "maxComponentConfidenceBps" .= mMaxConfBps
                     , "totalTargetWeightBps" .= totalTargetWeightBps
                     , "totalEffectiveShareBps" .= totalEffectiveShareBps
@@ -584,10 +608,12 @@ classifyOracleSliceStatus admitted rejected stale highSpread
   | admitted > 0 = "healthy"
   | otherwise = "idle"
 
-computeComponentConfidenceBps :: Integer -> Integer -> Maybe Int
+computeComponentConfidenceBps :: Integer -> Integer -> Maybe Double
 computeComponentConfidenceBps rawPrice conf
   | rawPrice <= 0 || conf < 0 = Nothing
-  | otherwise = Just $ fromInteger ((conf * 10000 + rawPrice `div` 2) `div` rawPrice)
+  | otherwise =
+      let tenths = (conf * 100000 + rawPrice `div` 2) `div` rawPrice
+       in Just (fromInteger tenths / 10.0)
 
 -- | Compute a component's raw 8-decimal contribution to the DXY basket index,
 -- matching Plether.Pyth.Basket.computeBasketSnapshot:
@@ -613,7 +639,7 @@ computeChangeFromBaseBps normalizedPrice basePrice
           mag = (abs diff * 10000 + basePrice `div` 2) `div` basePrice
        in Just $ fromInteger (if diff < 0 then negate mag else mag)
 
-computeDisplayDeltaBps :: Integer -> Integer -> Maybe Int
+computeDisplayDeltaBps :: Integer -> Integer -> Maybe Double
 computeDisplayDeltaBps currRaw prevRaw =
   let currDisp = basketDisplayPriceCap - currRaw
       prevDisp = basketDisplayPriceCap - prevRaw
@@ -621,8 +647,9 @@ computeDisplayDeltaBps currRaw prevRaw =
         then Nothing
         else
           let diff = currDisp - prevDisp
-              mag = (abs diff * 10000 + prevDisp `div` 2) `div` prevDisp
-           in Just $ fromInteger (if diff < 0 then negate mag else mag)
+              magTenths = (abs diff * 100000 + prevDisp `div` 2) `div` prevDisp
+              signedTenths = if diff < 0 then negate magTenths else magTenths
+           in Just (fromInteger signedTenths / 10.0)
 
 componentContributionMaybe :: ParsedComponent -> Maybe Integer
 componentContributionMaybe ParsedComponent {..} = do
@@ -642,7 +669,7 @@ buildUpdateDetailChecks
   :: [ParsedComponent]
   -> Integer
   -> Integer
-  -> Maybe Int
+  -> Maybe Double
   -> Maybe Integer
   -> Maybe Integer
   -> Integer
@@ -670,8 +697,8 @@ buildUpdateDetailChecks components spreadSec lagSec mMaxConf mBasketPrice mRecon
       confStatus :: Text
       confStatus = case (mMaxConf, mConfLimit) of
         (Just c, Just lim)
-          | toInteger c > lim -> "failed"
-          | toInteger c * 4 >= lim * 3 -> "warning"
+          | c > fromIntegral lim -> "failed"
+          | c * 4 >= fromIntegral lim * 3 -> "warning"
           | otherwise -> "passed"
         (Just _, Nothing) -> "passed"
         _ -> "unknown"
@@ -716,7 +743,7 @@ buildUpdateDetailChecks components spreadSec lagSec mMaxConf mBasketPrice mRecon
           "Peak component confidence ratio"
           confStatus
           (maybe "On-chain limit" (\l -> "≤ " <> showT l <> " bps") mConfLimit)
-          (maybe "—" (\c -> showT c <> " bps") mMaxConf)
+          (maybe "—" (\c -> T.pack (printf "%.1f" c) <> " bps") mMaxConf)
           "Largest Pyth confidence-to-price ratio among the 6 FX components in this snapshot"
       , checkObj
           "display_domain"
@@ -750,7 +777,7 @@ buildAdmissionChecks
   :: [ParsedComponent]
   -> Maybe Integer
   -> Maybe Integer
-  -> Maybe Int
+  -> Maybe Double
   -> Maybe Integer
   -> Integer
   -> Maybe Integer
@@ -790,8 +817,8 @@ buildAdmissionChecks components mSpread mAge mMaxConf mBasketPrice stalenessLimi
       confStatus :: Text
       confStatus = case (mMaxConf, mConfLimit) of
         (Just c, Just lim)
-          | toInteger c > lim -> "failed"
-          | toInteger c * 4 >= lim * 3 -> "warning"
+          | c > fromIntegral lim -> "failed"
+          | c * 4 >= fromIntegral lim * 3 -> "warning"
           | otherwise -> "passed"
         (Just _, Nothing) -> "passed"
         _ -> "unknown"
@@ -838,7 +865,7 @@ buildAdmissionChecks components mSpread mAge mMaxConf mBasketPrice stalenessLimi
           "Basket confidence ratio"
           confStatus
           (maybe "On-chain limit" (\l -> "≤ " <> showT l <> " bps") mConfLimit)
-          (maybe "—" (\c -> showT c <> " bps") mMaxConf)
+          (maybe "—" (\c -> T.pack (printf "%.1f" c) <> " bps") mMaxConf)
           confRej
           "Rejects wide Pyth FX uncertainty intervals (PletherOracle__BasketConfidenceTooWide)"
       , checkObj
@@ -1031,6 +1058,23 @@ fetchNeighborPayload conn isPrev maxPub pid = do
   mRows <-
     observeIo $
       query conn sql (maxPub, pid)
+        :: IO (Maybe [(Integer, Maybe Integer, Integer)])
+  pure (mRows >>= listToMaybe)
+
+fetchReferencePayload24h :: Connection -> Integer -> IO (Maybe (Integer, Maybe Integer, Integer))
+fetchReferencePayload24h conn maxPub = do
+  let targetTime = maxPub - 86400
+  mRows <-
+    observeIo $
+      query
+        conn
+        "SELECT id, basket_price, max_publish_time \
+        \FROM perps_pyth_update_payloads \
+        \WHERE basket_price IS NOT NULL \
+        \  AND max_publish_time <= ? \
+        \ORDER BY max_publish_time DESC, id DESC \
+        \LIMIT 1"
+        (Only targetTime)
         :: IO (Maybe [(Integer, Maybe Integer, Integer)])
   pure (mRows >>= listToMaybe)
 
@@ -1248,7 +1292,7 @@ componentToJson :: Maybe Integer -> Maybe Integer -> Maybe Integer -> ParsedComp
 componentToJson mMinPub mConfLimit mTotalContribution comp@ParsedComponent {..} =
   let mDrift = (\pt mn -> max 0 (pt - mn)) <$> pcPublishTime <*> mMinPub
       confOver = case (pcConfidenceBps, mConfLimit) of
-        (Just c, Just lim) -> toInteger c > lim
+        (Just c, Just lim) -> c > fromIntegral lim
         _ -> False
       mNormPrice = readMaybe (T.unpack pcPrice) :: Maybe Integer
       mContribution = componentContributionMaybe comp
