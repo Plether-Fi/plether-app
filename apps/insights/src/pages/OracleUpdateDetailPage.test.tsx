@@ -115,8 +115,9 @@ describe('OracleUpdateDetailPage', () => {
     )
 
     expect(screen.getByRole('heading', { name: '1.05411 plDXY' })).toBeInTheDocument()
-    expect(screen.getAllByText('▲ 0.42%')).toHaveLength(1)
-    expect(screen.getByText('24h')).toBeInTheDocument()
+    const changeBadges = screen.getAllByText('▲ 0.42%')
+    expect(changeBadges).toHaveLength(1)
+    expect(changeBadges[0]).toHaveAttribute('title', '24h change (ref 1.04968)')
     expect(screen.getByRole('link', { name: '1.04968 (#48120)' })).toHaveAttribute(
       'href',
       '/oracle/updates/48120',

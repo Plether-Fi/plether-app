@@ -364,24 +364,26 @@ export function OracleUpdateDetailPage() {
                     {data.update.basketPrice ? formatPrice(data.update.basketPrice) : 'Unavailable'}
                   </p>
                   {data.update.displayChange24hBps != null ? (
-                    <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums">
-                      <span
-                        className={`border px-2 py-0.5 font-semibold ${
-                          data.update.displayChange24hBps > 0
-                            ? 'border-positive/40 bg-positive/10 text-positive'
-                            : data.update.displayChange24hBps < 0
-                              ? 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
-                              : 'border-brand-border/30 bg-surface-panel text-content-secondary'
-                        }`}
-                      >
-                        {data.update.displayChange24hBps > 0
-                          ? '▲ '
+                    <span
+                      title={
+                        data.update.reference24hBasketPrice
+                          ? `24h change (ref ${formatPrice(data.update.reference24hBasketPrice)})`
+                          : '24h change'
+                      }
+                      className={`border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
+                        data.update.displayChange24hBps > 0
+                          ? 'border-positive/40 bg-positive/10 text-positive'
                           : data.update.displayChange24hBps < 0
-                            ? '▼ '
-                            : ''}
-                        {formatAbsPercentFromBps(data.update.displayChange24hBps)}
-                      </span>
-                      <span className="text-content-tertiary">24h</span>
+                            ? 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
+                            : 'border-brand-border/30 bg-surface-panel text-content-secondary'
+                      }`}
+                    >
+                      {data.update.displayChange24hBps > 0
+                        ? '▲ '
+                        : data.update.displayChange24hBps < 0
+                          ? '▼ '
+                          : ''}
+                      {formatAbsPercentFromBps(data.update.displayChange24hBps)}
                     </span>
                   ) : null}
                 </div>
