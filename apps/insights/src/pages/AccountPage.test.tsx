@@ -350,4 +350,29 @@ describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
     expect(screen.getByRole('heading', { name: '@alice_fx' })).toBeInTheDocument()
     expect(screen.getAllByText('Unavailable').length).toBeGreaterThanOrEqual(4)
   })
+
+  it('displays accountEquityAssets (not open-position netEquityAssets) when the account has free collateral and no open position', () => {
+    const base = walletSummaryQuery.mock.results[0]?.value ?? walletSummaryQuery()
+    walletSummaryQuery.mockReturnValue({
+      ...base,
+      data: {
+        ...base.data,
+        ledger: {
+          ...base.data.ledger,
+          settlementBalanceAssets: '99900000000',
+          freeSettlementAssets: '99900000000',
+          activePositionMarginAssets: '0',
+          accountEquityAssets: '99900000000',
+          freeBuyingPowerAssets: '99900000000',
+          netEquityAssets: '0',
+          hasPosition: false,
+          position: null,
+        },
+      },
+    })
+    renderAt(`/wallets/${testAccount}`)
+    const headline = screen.getByText('Net Account Equity').parentElement
+    expect(headline).not.toBeNull()
+    expect(within(headline!).getByText('99,900.00 USDG')).toBeInTheDocument()
+  })
 })
