@@ -91,7 +91,11 @@ import Plether.Handlers.PerpsHistory
   , getPerpsMarketStatsResponse
   , waitForPerpsOrderTerminal
   )
-import Plether.Handlers.VaultPerformance (getVaultPerformanceHistory)
+import Plether.Handlers.VaultPerformance
+  ( getInsightsVaultAttributionHistory
+  , getVaultPerformanceHistory
+  , insightsAttributionPointCount
+  )
 import Plether.Handlers.ProtectionHistory (getProtectionHistory, getProtectionEvents, getProtectionExecution, parseProtectionCursor, validProtectionBook)
 import Plether.Handlers.Quote
   ( getBurnQuote
@@ -617,6 +621,24 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
 
   get "/api/insights/v1/liquidity/solvency" $
     liftIO (getLiquiditySolvencyResponse perpsClient cfg) >>= handleResult
+
+  get "/api/insights/v1/liquidity/attribution" $ do
+    mRange <- queryParamMaybe "range"
+    let requestedRange = maybe "7d" id mRange
+    case insightsAttributionPointCount requestedRange of
+      Nothing -> handleError $ E.invalidAmount "range must be one of 7d, 30d, or 90d"
+      Just _ ->
+        case mPool of
+          Just pool -> do
+            let deployment =
+                  VaultPerformanceDeployment
+                    { vpdChainId = cfgPerpsChainId cfg
+                    , vpdHousePool = cfgVaultHistoryHousePoolAddress cfg
+                    , vpdSeniorVault = cfgVaultHistorySeniorVaultAddress cfg
+                    , vpdJuniorVault = cfgVaultHistoryJuniorVaultAddress cfg
+                    }
+            liftIO (getInsightsVaultAttributionHistory pool deployment requestedRange) >>= handleResult
+          Nothing -> insightsUnavailable
 
   get "/api/insights/v1/liquidity/epochs/:epoch" $ do
     rawEpoch <- pathParam "epoch"

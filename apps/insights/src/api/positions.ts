@@ -557,6 +557,7 @@ export interface FadPositionRiskRecord {
   size: string
   notionalAssets: string
   marginAssets: string
+  maxProfitAssets?: string
   traderClaimAssets: string
   unrealizedPnlAssets: string
   currentEquityAssets: string

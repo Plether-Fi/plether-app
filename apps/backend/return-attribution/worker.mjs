@@ -153,11 +153,28 @@ export class ReturnAttributionWorker {
   async run() {
     this.blocks.clear()
     const eligibleEpoch = Math.floor((Date.now() / 1000 - 120) / 3600) * 3600
+    const primary = await this.runWindow(169, eligibleEpoch, true)
+    if (!primary.ready) return primary
+    // Longer rolling windows (30d = 721h, 90d = 2161h) reuse already-indexed logs
+    // and cached trace/snapshot evidence; skip silently if history is younger.
+    for (const pointCount of [721, 2161]) {
+      try {
+        await this.runWindow(pointCount, eligibleEpoch, false)
+      } catch (error) {
+        this.log('warn', 'vault_return_extended_window_failed', {
+          pointCount,
+          error: error instanceof Error ? error.message : String(error),
+        })
+      }
+    }
+    return primary
+  }
+  async runWindow(pointCount, eligibleEpoch, shouldIndex) {
     const rows = (await this.db.query(`SELECT epoch_timestamp,block_number,block_hash,block_timestamp,junior_share_price_wad,mark_fresh FROM
       (SELECT * FROM vault_performance_snapshots WHERE chain_id=$1 AND house_pool_address=$2 AND senior_vault_address=$3 AND junior_vault_address=$4
-       AND epoch_timestamp <= $5 ORDER BY epoch_timestamp DESC LIMIT 169) AS recent ORDER BY epoch_timestamp`,
-    [this.release.network.chainId, this.address.housePool, this.address.seniorVault, this.address.juniorVault, eligibleEpoch])).rows
-    if (rows.length !== 169 || Number(rows.at(-1).epoch_timestamp) !== eligibleEpoch || rows.some((row, index) => typeof row.mark_fresh !== 'boolean' || index > 0 && (Number(row.epoch_timestamp) - Number(rows[index - 1].epoch_timestamp) !== 3600 || BigInt(row.block_number) <= BigInt(rows[index - 1].block_number)))) return { ready: false, reason: 'hourly_history_incomplete' }
+       AND epoch_timestamp <= $5 ORDER BY epoch_timestamp DESC LIMIT $6) AS recent ORDER BY epoch_timestamp`,
+    [this.release.network.chainId, this.address.housePool, this.address.seniorVault, this.address.juniorVault, eligibleEpoch, pointCount])).rows
+    if (rows.length !== pointCount || Number(rows.at(-1).epoch_timestamp) !== eligibleEpoch || rows.some((row, index) => typeof row.mark_fresh !== 'boolean' || index > 0 && (Number(row.epoch_timestamp) - Number(rows[index - 1].epoch_timestamp) !== 3600 || BigInt(row.block_number) <= BigInt(rows[index - 1].block_number)))) return { ready: false, reason: 'hourly_history_incomplete' }
     const first = rows[0], last = rows.at(-1)
     // Intermediate stale previews telescope through the accounting engine.
     // Only the reporting boundaries need fresh prices to define the return.
@@ -166,7 +183,7 @@ export class ReturnAttributionWorker {
     if ((await this.block(startNumber, true)).hash !== first.block_hash || (await this.block(endNumber, true)).hash !== last.block_hash) throw new AttributionError('History boundary no longer canonical')
     // Index validation precedes reuse of a published report, so a reorg causes
     // repair even if an hourly boundary has not advanced yet.
-    await this.index(endNumber)
+    if (shouldIndex) await this.index(endNumber)
     // The verified index tip commits to its entire block ancestry. Reorg repair
     // removes all evidence before reuse, so validated cached block identities
     // can be reused without hundreds of redundant archive block reads.
@@ -177,7 +194,7 @@ export class ReturnAttributionWorker {
         number, hash: payload.blockHash, timestamp: BigInt(payload.timestamp),
       })
     }
-    const existing = await this.db.query('SELECT 1 FROM vault_return_reports WHERE chain_id=$1 AND house_pool_address=$2 AND start_block_hash=$3 AND end_block_hash=$4 AND start_share_price=$5 AND end_share_price=$6 AND schema_version=3 AND senior_vault_address=$7 AND junior_vault_address=$8 AND source_commit=$9', [this.release.network.chainId, this.address.housePool, first.block_hash, last.block_hash, first.junior_share_price_wad, last.junior_share_price_wad, this.address.seniorVault, this.address.juniorVault, SOURCE_COMMIT])
+    const existing = await this.db.query('SELECT 1 FROM vault_return_reports WHERE chain_id=$1 AND house_pool_address=$2 AND start_block_number=$10 AND end_block_number=$11 AND start_block_hash=$3 AND end_block_hash=$4 AND start_share_price=$5 AND end_share_price=$6 AND schema_version=3 AND senior_vault_address=$7 AND junior_vault_address=$8 AND source_commit=$9', [this.release.network.chainId, this.address.housePool, first.block_hash, last.block_hash, first.junior_share_price_wad, last.junior_share_price_wad, this.address.seniorVault, this.address.juniorVault, SOURCE_COMMIT, startNumber.toString(), endNumber.toString()])
     if (existing.rows.length) return { ready: true, cached: true }
     const logs = (await this.db.query('SELECT payload FROM vault_return_logs WHERE deployment_key=$1 AND block_number <= $2 ORDER BY block_number,log_index', [this.key, endNumber.toString()])).rows.map(row => row.payload)
     const ledger = new EntryLedger()
@@ -241,8 +258,8 @@ export class ReturnAttributionWorker {
     if ((await this.block(startNumber, true)).hash !== first.block_hash || (await this.block(endNumber, true)).hash !== last.block_hash) throw new AttributionError('Attribution reorged before publication')
     await this.db.query(`INSERT INTO vault_return_reports(chain_id,house_pool_address,senior_vault_address,junior_vault_address,start_block_number,end_block_number,start_block_hash,end_block_hash,start_share_price,end_share_price,source_commit,attribution,schema_version)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,3)
-      ON CONFLICT(chain_id,house_pool_address,senior_vault_address,junior_vault_address,end_block_number) DO UPDATE SET
-      start_block_number=EXCLUDED.start_block_number,start_block_hash=EXCLUDED.start_block_hash,end_block_hash=EXCLUDED.end_block_hash,
+      ON CONFLICT(chain_id,house_pool_address,senior_vault_address,junior_vault_address,start_block_number,end_block_number) DO UPDATE SET
+      start_block_hash=EXCLUDED.start_block_hash,end_block_hash=EXCLUDED.end_block_hash,
       start_share_price=EXCLUDED.start_share_price,end_share_price=EXCLUDED.end_share_price,source_commit=EXCLUDED.source_commit,
       schema_version=3,attribution=EXCLUDED.attribution,updated_at=NOW()`,
     [this.release.network.chainId, this.address.housePool, this.address.seniorVault, this.address.juniorVault, startNumber.toString(), endNumber.toString(), first.block_hash, last.block_hash, start.sharePrice.toString(), end.sharePrice.toString(), SOURCE_COMMIT, json(report)])

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { LiquiditySolvencyResponse } from '../api/liquidity'
 import { PoolSolvencySection } from './PoolSolvencySection'
@@ -138,6 +138,13 @@ describe('PoolSolvencySection', () => {
     expect(screen.getByText('4.55×')).toBeInTheDocument()
     expect(screen.getByText('8.00% Senior APR')).toBeInTheDocument()
     expect(screen.getAllByText('Verified')).toHaveLength(4)
+
+    // Book ↔ Engine Invariant Ledger is collapsed by default
+    expect(screen.queryByText('Book ↔ Engine Invariant Ledger')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Inspect book ledger/i }))
+    expect(screen.getByText('Book ↔ Engine Invariant Ledger')).toBeInTheDocument()
+    expect(screen.getByText(/5,000,000 lots/i)).toBeInTheDocument()
+    expect(screen.getAllByText('✓ Match')).toHaveLength(3)
   })
 
   it('highlights degraded mode, custody deficit, timelock, and decoded critical fault labels', () => {

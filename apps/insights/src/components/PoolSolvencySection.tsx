@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { InsightsApiError } from '../api/client'
 import {
   formatPoolBpsPercent,
@@ -94,6 +95,32 @@ function ParityAuditRow({
   )
 }
 
+function parseBigIntSafe(raw: string | null | undefined): bigint | null {
+  if (!raw || !/^-?\d+$/.test(raw.trim())) return null
+  try {
+    return BigInt(raw.trim())
+  } catch {
+    return null
+  }
+}
+
+function formatPlDxySizeCompact(raw18: bigint | null): string {
+  if (raw18 == null) return '—'
+  const val = Number(raw18) / 1e18
+  if (!Number.isFinite(val)) return '—'
+  if (val === 0) return '0 plDXY'
+  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}M plDXY`
+  if (val >= 1_000) return `${(val / 1_000).toFixed(1)}k plDXY`
+  return `${val.toFixed(2)} plDXY`
+}
+
+function formatLotsCompact(raw: bigint | null): string {
+  if (raw == null) return '—'
+  const val = Number(raw)
+  if (!Number.isFinite(val)) return '—'
+  return `${val.toLocaleString('en-US')} lots`
+}
+
 export function PoolSolvencySection({
   data,
   isLoading,
@@ -101,6 +128,7 @@ export function PoolSolvencySection({
   error,
   onRetry,
 }: PoolSolvencySectionProps) {
+  const [navLedgerOpen, setNavLedgerOpen] = useState(false)
   const awaitingDeploy = error instanceof InsightsApiError && error.status === 404
 
   if (awaitingDeploy || (!isLoading && !isError && !data)) {
@@ -579,12 +607,253 @@ export function PoolSolvencySection({
                     primary={`Assets ${formatCompactAssets(audit.escrowAudit.junior.actualAssetEscrow)} / ${formatCompactAssets(audit.escrowAudit.junior.requiredAssetEscrow)}`}
                     secondary={`Pending dep ${formatCompactAssets(data.vaultEscrows.junior.pendingDepositAssets)} · Claim sh ${formatSharesCompact(data.vaultEscrows.junior.depositClaimShares)}`}
                   />
-                  <ParityAuditRow
-                    title="TerminalNavBookV2 ↔ CfdEngine Cap Parity"
-                    passed={audit.navBookCapMatchesEngine}
-                    primary={`${String(audit.navBookParity.bookActiveCurveCount)} active curves · Cap ${(Number(audit.navBookParity.bookCapPrice) / 1e8).toFixed(2)}`}
-                    secondary={`Critical faults: ${String(audit.criticalFaults.activeBits.length)} · Dep errors: ${String(audit.dependencyFailures.activeBits.length)}`}
-                  />
+                  <li
+                    className={
+                      audit.navBookCapMatchesEngine === false ? 'bg-brand-orange/[0.05]' : ''
+                    }
+                  >
+                    <div className="flex flex-col justify-between gap-3 px-5 py-3.5 sm:flex-row sm:items-center">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span
+                          className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center border font-mono text-xs font-bold ${
+                            audit.navBookCapMatchesEngine === true
+                              ? 'border-positive/40 bg-positive/10 text-positive'
+                              : audit.navBookCapMatchesEngine === false
+                                ? 'border-brand-orange/45 bg-brand-orange/15 text-brand-orange'
+                                : 'border-brand-border/30 bg-app-bg text-content-tertiary'
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {audit.navBookCapMatchesEngine === true
+                            ? '✓'
+                            : audit.navBookCapMatchesEngine === false
+                              ? '✕'
+                              : '○'}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-content-primary">
+                            TerminalNavBookV2 ↔ CfdEngine Parity
+                          </p>
+                          <p className="mt-0.5 font-mono text-xs tabular-nums text-content-secondary">
+                            {String(audit.navBookParity.bookActiveCurveCount)} active curves · Cap{' '}
+                            {(Number(audit.navBookParity.bookCapPrice) / 1e8).toFixed(2)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-3 sm:justify-end">
+                        <span className="font-mono text-[11px] tabular-nums text-content-tertiary">
+                          Critical faults: {String(audit.criticalFaults.activeBits.length)} · Dep
+                          errors: {String(audit.dependencyFailures.activeBits.length)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNavLedgerOpen((prev) => !prev)
+                          }}
+                          aria-expanded={navLedgerOpen}
+                          aria-controls="nav-book-invariant-ledger"
+                          className="border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-[11px] font-medium text-brand-peach transition-colors hover:border-brand-peach/50 hover:bg-brand-peach/10"
+                        >
+                          {navLedgerOpen ? 'Hide book ledger ▴' : 'Inspect book ledger ▾'}
+                        </button>
+                        <StatusPill
+                          tone={
+                            audit.navBookCapMatchesEngine === true
+                              ? 'live'
+                              : audit.navBookCapMatchesEngine === false
+                                ? 'blocked'
+                                : 'unknown'
+                          }
+                          label={
+                            audit.navBookCapMatchesEngine === true
+                              ? 'Verified'
+                              : audit.navBookCapMatchesEngine === false
+                                ? 'Mismatch'
+                                : 'Unavailable'
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    {navLedgerOpen
+                      ? (() => {
+                          const p = audit.navBookParity
+                          const bookLots = parseBigIntSafe(p.bookTotalLots)
+                          const quantum = parseBigIntSafe(p.sizeQuantum)
+                          const bookSizeFromLots =
+                            bookLots != null && quantum != null ? bookLots * quantum : null
+                          const engLongOi = parseBigIntSafe(p.engineLongOpenInterest)
+                          const engShortOi = parseBigIntSafe(p.engineShortOpenInterest)
+                          const engGrossOi =
+                            engLongOi != null && engShortOi != null
+                              ? engLongOi + engShortOi
+                              : null
+                          const lotsMatch =
+                            bookSizeFromLots != null && engGrossOi != null
+                              ? bookSizeFromLots === engGrossOi
+                              : null
+
+                          const bookEntryCost = parseBigIntSafe(p.bookTotalEntryCostAssetAtoms)
+                          const engLongNotional = parseBigIntSafe(p.engineLongEntryNotional)
+                          const engShortNotional = parseBigIntSafe(p.engineShortEntryNotional)
+                          const engTotalNotional =
+                            engLongNotional != null && engShortNotional != null
+                              ? engLongNotional + engShortNotional
+                              : null
+                          const entryMatch =
+                            bookEntryCost != null && engTotalNotional != null
+                              ? bookEntryCost === engTotalNotional
+                              : null
+
+                          return (
+                            <div
+                              id="nav-book-invariant-ledger"
+                              className="border-t border-brand-border/20 bg-app-bg/55 px-5 py-4"
+                            >
+                              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                                  Book ↔ Engine Invariant Ledger
+                                </p>
+                                <span className="font-mono text-[11px] text-content-tertiary tabular-nums">
+                                  Book v{solv.bookVersion != null ? String(solv.bookVersion) : '—'}{' '}
+                                  · Quantum {formatPlDxySizeCompact(quantum)} / lot
+                                </span>
+                              </div>
+
+                              <div className="overflow-x-auto">
+                                <table className="w-full text-left font-mono text-xs tabular-nums">
+                                  <thead>
+                                    <tr className="border-b border-brand-border/20 text-[10px] uppercase tracking-wider text-content-tertiary">
+                                      <th className="pb-2 pr-4 font-medium">Invariant</th>
+                                      <th className="pb-2 pr-4 font-medium">TerminalNavBookV2</th>
+                                      <th className="pb-2 pr-4 font-medium">CfdEngine</th>
+                                      <th className="pb-2 text-right font-medium">Parity</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-brand-border/15">
+                                    <tr>
+                                      <td className="py-2 pr-4 text-content-secondary">
+                                        Display Cap Price
+                                      </td>
+                                      <td className="py-2 pr-4 text-content-primary">
+                                        {(Number(p.bookCapPrice) / 1e8).toFixed(2)} plDXY
+                                      </td>
+                                      <td className="py-2 pr-4 text-content-primary">
+                                        {(Number(p.engineCapPrice) / 1e8).toFixed(2)} plDXY
+                                      </td>
+                                      <td className="py-2 text-right">
+                                        <span
+                                          className={
+                                            audit.navBookCapMatchesEngine === true
+                                              ? 'font-semibold text-positive'
+                                              : audit.navBookCapMatchesEngine === false
+                                                ? 'font-semibold text-brand-orange'
+                                                : 'text-content-tertiary'
+                                          }
+                                        >
+                                          {audit.navBookCapMatchesEngine === true
+                                            ? '✓ Match'
+                                            : audit.navBookCapMatchesEngine === false
+                                              ? '✕ Mismatch'
+                                              : '—'}
+                                        </span>
+                                      </td>
+                                    </tr>
+                                    <tr>
+                                      <td className="py-2 pr-4 text-content-secondary">
+                                        Open Lots vs. Gross OI
+                                      </td>
+                                      <td className="py-2 pr-4 text-content-primary">
+                                        {formatLotsCompact(bookLots)}{' '}
+                                        <span className="text-content-tertiary">
+                                          ({formatPlDxySizeCompact(bookSizeFromLots)})
+                                        </span>
+                                      </td>
+                                      <td className="py-2 pr-4 text-content-primary">
+                                        {formatPlDxySizeCompact(engGrossOi)}{' '}
+                                        <span className="text-content-tertiary">
+                                          ({formatPlDxySizeCompact(engLongOi)} L +{' '}
+                                          {formatPlDxySizeCompact(engShortOi)} S)
+                                        </span>
+                                      </td>
+                                      <td className="py-2 text-right">
+                                        <span
+                                          className={
+                                            lotsMatch === true
+                                              ? 'font-semibold text-positive'
+                                              : lotsMatch === false
+                                                ? 'font-semibold text-brand-orange'
+                                                : 'text-content-tertiary'
+                                          }
+                                        >
+                                          {lotsMatch === true
+                                            ? '✓ Match'
+                                            : lotsMatch === false
+                                              ? '✕ Mismatch'
+                                              : '—'}
+                                        </span>
+                                      </td>
+                                    </tr>
+                                    <tr>
+                                      <td className="py-2 pr-4 text-content-secondary">
+                                        Entry Cost Basis
+                                      </td>
+                                      <td className="py-2 pr-4 text-content-primary">
+                                        {formatCompactAssets(p.bookTotalEntryCostAssetAtoms)}
+                                      </td>
+                                      <td className="py-2 pr-4 text-content-primary">
+                                        {engTotalNotional != null
+                                          ? formatCompactAssets(engTotalNotional.toString())
+                                          : '—'}{' '}
+                                        <span className="text-content-tertiary">
+                                          ({formatCompactAssets(p.engineLongEntryNotional)} L +{' '}
+                                          {formatCompactAssets(p.engineShortEntryNotional)} S)
+                                        </span>
+                                      </td>
+                                      <td className="py-2 text-right">
+                                        <span
+                                          className={
+                                            entryMatch === true
+                                              ? 'font-semibold text-positive'
+                                              : entryMatch === false
+                                                ? 'font-semibold text-brand-orange'
+                                                : 'text-content-tertiary'
+                                          }
+                                        >
+                                          {entryMatch === true
+                                            ? '✓ Match'
+                                            : entryMatch === false
+                                              ? '✕ Mismatch'
+                                              : '—'}
+                                        </span>
+                                      </td>
+                                    </tr>
+                                    <tr>
+                                      <td className="py-2 pr-4 text-content-secondary">
+                                        Effective Cap &amp; Curves
+                                      </td>
+                                      <td className="py-2 pr-4 text-content-primary">
+                                        {formatCompactAssets(p.bookTotalEffectiveCapAssetAtoms)}{' '}
+                                        <span className="text-content-tertiary">
+                                          ({String(p.bookActiveCurveCount)} active curves)
+                                        </span>
+                                      </td>
+                                      <td className="py-2 pr-4 text-content-primary">
+                                        Max liab{' '}
+                                        {formatCompactAssets(solv.maxDirectionalLiabilityAssets)}
+                                      </td>
+                                      <td className="py-2 text-right text-content-secondary">
+                                        Bounded
+                                      </td>
+                                    </tr>
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
+                          )
+                        })()
+                      : null}
+                  </li>
                 </ul>
 
                 {(audit.criticalFaults.labels && audit.criticalFaults.labels.length > 0) ||

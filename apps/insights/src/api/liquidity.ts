@@ -475,8 +475,93 @@ export interface LiquiditySolvencyResponse {
   custodyAudit: SettlementCustodyAudit | null
 }
 
+export type JuniorReturnComponent =
+  | 'netVpi'
+  | 'liquidationFees'
+  | 'realizedCarry'
+  | 'oracleSpread'
+  | 'settledTraderPnl'
+  | 'openPositionValuation'
+  | 'seniorCoupon'
+  | 'maintenanceDilution'
+
+export type LiquidityAttributionRange = '7d' | '30d' | '90d'
+
+export interface JuniorReturnAttribution {
+  method: 'diluted-share-price-v1'
+  startTimestamp: number
+  endTimestamp: number
+  startDilutedSharePrice: string
+  endDilutedSharePrice: string
+  components: Record<
+    JuniorReturnComponent,
+    {
+      contributionPp: number
+      amountUsdg: string
+    }
+  >
+  netReturnUsdg: string
+  sourceCommit?: string
+  sourceBlockCount?: number
+  notes?: string[]
+}
+
+export interface VaultHistoryPoint {
+  lockedAssets?: string | null
+  timestamp: number
+  blockNumber: string
+  markFresh: boolean
+  sharePrice: string
+  totalAssets: string
+  totalSupply: string
+}
+
+export interface VaultHistoryTranche {
+  returnAttribution?: JuniorReturnAttribution | null
+  apy7d: number | null
+  return7d: number | null
+  points: VaultHistoryPoint[]
+}
+
+export interface LiquidityAttributionWindowMeta {
+  expectedHours: number
+  observedHours: number
+  freshHours: number
+  startBlockNumber: string | null
+  endBlockNumber: string | null
+}
+
+export interface LiquidityAttributionResponse {
+  range: LiquidityAttributionRange
+  intervalSeconds: number
+  deployment: {
+    chainId: number
+    housePool: string
+    seniorVault: string
+    juniorVault: string
+  }
+  coverage: {
+    start: number | null
+    end: number | null
+    complete: boolean
+  }
+  window?: LiquidityAttributionWindowMeta
+  senior: VaultHistoryTranche
+  junior: VaultHistoryTranche
+}
+
 export function getLiquiditySolvency(signal?: AbortSignal): Promise<LiquiditySolvencyResponse> {
   return fetchInsightsJson<LiquiditySolvencyResponse>('/liquidity/solvency', signal)
+}
+
+export function getLiquidityAttribution(
+  range: LiquidityAttributionRange = '7d',
+  signal?: AbortSignal,
+): Promise<LiquidityAttributionResponse> {
+  return fetchInsightsJson<LiquidityAttributionResponse>(
+    `/liquidity/attribution?range=${encodeURIComponent(range)}`,
+    signal,
+  )
 }
 
 export const liquidityKeys = {
@@ -484,7 +569,27 @@ export const liquidityKeys = {
   forensics: ['insights', 'liquidity', 'forensics'] as const,
   efficiency: ['insights', 'liquidity', 'efficiency'] as const,
   solvency: ['insights', 'liquidity', 'solvency'] as const,
+  attribution: (range: LiquidityAttributionRange = '7d') =>
+    ['insights', 'liquidity', 'attribution', range] as const,
   epoch: (epoch: string | number) => ['insights', 'liquidity', 'epoch', String(epoch)] as const,
+}
+
+export function useLiquidityAttribution(range: LiquidityAttributionRange = '7d') {
+  const queryClient = useQueryClient()
+  const staticPreview = queryClient.getDefaultOptions().queries?.refetchInterval === false
+  const queryKey = liquidityKeys.attribution(range)
+  const hasSeededData = queryClient.getQueryData(queryKey) !== undefined
+  return useQuery({
+    queryKey,
+    queryFn: ({ signal }) => getLiquidityAttribution(range, signal),
+    enabled: !staticPreview || hasSeededData,
+    staleTime: staticPreview ? Infinity : 30_000,
+    refetchInterval: staticPreview ? false : 30_000,
+    refetchOnMount: !staticPreview,
+    refetchOnWindowFocus: !staticPreview,
+    refetchIntervalInBackground: false,
+    retry: shouldRetryEndpoint,
+  })
 }
 
 export function useLiquiditySolvency() {
