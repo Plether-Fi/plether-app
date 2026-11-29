@@ -1050,9 +1050,8 @@ export function buildShareCardSvg(data: ShareCardData): string {
         ? `${change24hBps > 0 ? '▲ ' : change24hBps < 0 ? '▼ ' : ''}${change24hAbsPctLabel}`
         : null
     const change24hPillX = Math.min(480, 60 + Math.round(formattedPrice.length * 50) + 18)
-    const change24hPillW = change24hPillLabel ? pillWidth(change24hPillLabel) : 0
     const change24hPillSvg = change24hPillLabel
-      ? `${renderPill(change24hPillX, 270, change24hPillLabel, `${accent}22`, `${accent}88`, accent)}<text x="${String(change24hPillX + change24hPillW + 10)}" y="292" fill="#aa98a0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="600" letter-spacing="0.4">24h</text>`
+      ? `<g><title>24h change</title>${renderPill(change24hPillX, 270, change24hPillLabel, `${accent}22`, `${accent}88`, accent)}</g>`
       : ''
 
     const deltaLabel =
