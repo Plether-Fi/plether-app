@@ -8,7 +8,6 @@ import {
   type PayoffCurvePoint,
   type PayoffRangeId,
 } from '../utils/lpPayoffCurve'
-import { StatusPill } from './StatusPill'
 import { EmptyState, ErrorState, LoadingState, Panel } from './ui'
 
 export interface PoolPayoffCurveSectionProps {
@@ -24,7 +23,7 @@ const RANGE_OPTIONS: readonly { id: PayoffRangeId; label: string }[] = [
   { id: '2pct', label: '±2%' },
   { id: '5pct', label: '±5%' },
   { id: '15pct', label: '±15%' },
-  { id: 'full', label: 'Full Cap' },
+  { id: 'full', label: 'Full' },
 ]
 
 const SHOCK_PRESETS: readonly { pct: number; label: string }[] = [
@@ -40,7 +39,7 @@ function formatDisplayMark(price: number): string {
 }
 
 function formatShockPct(pct: number): string {
-  if (Math.abs(pct) < 0.005) return 'Live mark'
+  if (Math.abs(pct) < 0.005) return 'Live'
   const sign = pct > 0 ? '+' : ''
   return `${sign}${pct.toFixed(2)}%`
 }
@@ -123,11 +122,11 @@ export function PoolPayoffCurveSection({
 
   // SVG chart geometry
   const width = 920
-  const height = 312
-  const padLeft = 88
+  const height = 276
+  const padLeft = 72
   const padRight = 24
-  const padTop = 28
-  const padBottom = 56
+  const padTop = 26
+  const padBottom = 48
   const innerW = width - padLeft - padRight
   const innerH = height - padTop - padBottom
 
@@ -145,7 +144,7 @@ export function PoolPayoffCurveSection({
       : 0
   const rawMinY = curve ? Math.min(0, curve.minLpDeltaAssets, postFadMinY) : -1
   const rawMaxY = curve ? Math.max(0, curve.maxLpDeltaAssets, postFadMaxY) : 1
-  const ySpan = Math.max(rawMaxY - rawMinY, 1_000_000) // at least 1 USDG span
+  const ySpan = Math.max(rawMaxY - rawMinY, 1_000_000)
   const yMin = rawMinY - ySpan * 0.14
   const yMax = rawMaxY + ySpan * 0.14
 
@@ -155,7 +154,10 @@ export function PoolPayoffCurveSection({
 
   const linePath = curve
     ? curve.points
-        .map((pt, i) => `${i === 0 ? 'M' : 'L'}${xForDisplay(pt.displayPrice).toFixed(1)},${yForAssets(pt.lpDeltaAssets).toFixed(1)}`)
+        .map(
+          (pt, i) =>
+            `${i === 0 ? 'M' : 'L'}${xForDisplay(pt.displayPrice).toFixed(1)},${yForAssets(pt.lpDeltaAssets).toFixed(1)}`,
+        )
         .join(' ')
     : ''
 
@@ -200,11 +202,9 @@ export function PoolPayoffCurveSection({
       setSelectedIndex(null)
       return
     }
-    const idx = nearestPointByShock(curve.points, pct)
-    setSelectedIndex(idx)
+    setSelectedIndex(nearestPointByShock(curve.points, pct))
   }
 
-  const onChainLpDeltaRaw = solvency?.solvency.terminalLpPriceDeltaAssets ?? null
   const onChainMaxLiabRaw = solvency?.solvency.maxDirectionalLiabilityAssets ?? null
 
   return (
@@ -212,16 +212,14 @@ export function PoolPayoffCurveSection({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-peach">
-            Bounded Terminal Payoff · Stress Test
+            LP Stress Test
           </p>
           <h2 id={headingId} className="mt-1 text-xl font-semibold">
             LP Payoff &amp; Solvency Curve
           </h2>
           <p className="mt-1 text-xs text-content-tertiary">
-            Simulated portfolio-wide LP terminal PnL across hypothetical{' '}
-            <code className="font-mono text-[11px]">plDXY</code> marks — bounded by trader
-            collateral liquidations on one side and{' '}
-            <code className="font-mono text-[11px]">maxProfitAssets</code> caps on the other.
+            LP pool PnL if open positions settled across hypothetical{' '}
+            <code className="font-mono text-[11px]">plDXY</code> prices.
           </p>
         </div>
 
@@ -243,7 +241,7 @@ export function PoolPayoffCurveSection({
                 className="inline-block h-0.5 w-3 border-t-2 border-dashed border-[#c4b5fd]"
                 aria-hidden="true"
               />
-              Post-FAD overlay
+              Post-FAD
               {curve.sweptAtFadCount > 0 ? (
                 <span className="text-[10px] opacity-80">
                   ({String(curve.sweptAtFadCount)} swept)
@@ -300,201 +298,118 @@ export function PoolPayoffCurveSection({
         <Panel className="p-6">
           <EmptyState
             title="No open positions — flat LP exposure"
-            message="When traders hold open plDXY positions, this chart plots the exact bounded LP payoff and liquidation kinks across mark prices."
+            message="When traders hold open plDXY positions, this chart plots bounded LP payoff across mark prices."
           />
         </Panel>
       ) : (
         <Panel className="overflow-hidden">
-          {/* Scenario Readout Header Strip */}
-          <div className="grid gap-4 border-b border-brand-border/20 bg-app-bg/45 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-wider text-content-tertiary">
-                Simulated plDXY Mark
-              </p>
-              <div className="mt-1 flex items-baseline gap-2 font-mono tabular-nums">
-                <span className="text-lg font-bold text-content-primary">
-                  {formatDisplayMark(activePoint.displayPrice)}
-                </span>
-                <span
-                  className={`text-xs font-semibold ${
-                    activePoint.isLiveMark
-                      ? 'text-brand-peach'
-                      : activePoint.shockPct > 0
-                        ? 'text-positive'
-                        : 'text-brand-orange'
-                  }`}
-                >
-                  {formatShockPct(activePoint.shockPct)}
-                </span>
-              </div>
-            </div>
-
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-wider text-content-tertiary">
-                LP Terminal Price Delta
-              </p>
-              <p
-                className={`mt-1 font-mono text-lg font-bold tabular-nums ${
-                  activePoint.lpDeltaAssets > 0
-                    ? 'text-positive'
-                    : activePoint.lpDeltaAssets < 0
-                      ? 'text-brand-orange'
-                      : 'text-content-primary'
-                }`}
-              >
-                {formatSignedAssets(String(Math.round(activePoint.lpDeltaAssets)))}
-              </p>
-              {showPostFad && activePostFadPoint ? (
-                <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[#c4b5fd]">
-                  Post-FAD: {formatSignedAssets(String(Math.round(activePostFadPoint.lpDeltaAssets)))}
-                </p>
-              ) : null}
-            </div>
-
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-wider text-content-tertiary">
-                Scenario Solvency &amp; Pool
-              </p>
-              <div className="mt-1 flex items-baseline gap-2 font-mono tabular-nums">
-                <span
-                  className={`text-lg font-bold ${
-                    activePoint.solvencyMultiple != null && activePoint.solvencyMultiple < 1.2
-                      ? 'text-brand-orange'
-                      : 'text-positive'
-                  }`}
-                >
-                  {formatMultiple(activePoint.solvencyMultiple)}
-                </span>
-                <span className="text-xs text-content-secondary">
-                  {formatCompactAssets(String(Math.round(activePoint.projectedPoolAssets)))} pool
-                </span>
-              </div>
-              {showPostFad && activePostFadPoint ? (
-                <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[#c4b5fd]">
-                  Post-FAD: {formatMultiple(activePostFadPoint.solvencyMultiple)} ·{' '}
-                  {String(curve.survivingFadCount)} surviving
-                </p>
-              ) : null}
-            </div>
-
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-wider text-content-tertiary">
-                Position Boundaries Hit
-              </p>
-              <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums">
-                <span className="border border-brand-border/25 bg-surface-panel px-2 py-0.5 text-content-primary">
-                  {String(activePoint.liquidatedCount)}/{String(curve.positionCount)} liq
-                </span>
-                <span className="border border-brand-border/25 bg-surface-panel px-2 py-0.5 text-content-secondary">
-                  {String(activePoint.cappedCount)} capped
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Plain-English Scenario Takeaway + Legend */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-border/15 bg-app-bg/25 px-5 py-2.5 text-xs">
-            <p className="text-content-secondary">
-              {activePoint.isLiveMark ? (
-                <>
-                  At live mark{' '}
-                  <strong className="font-mono text-content-primary">
+          {/* Band 1: Unified Scenario Readout + Shock Presets */}
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-brand-border/20 bg-app-bg/45 px-5 py-3.5">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono tabular-nums">
+                <span className="inline-flex items-baseline gap-1.5">
+                  <span className="text-[11px] uppercase tracking-wider text-content-tertiary">
+                    plDXY
+                  </span>
+                  <strong className="text-base font-bold text-content-primary">
                     {formatDisplayMark(activePoint.displayPrice)}
                   </strong>
-                  , open positions ({String(curve.longCount)}L / {String(curve.shortCount)}S) put
-                  the LP pool at{' '}
+                  <span
+                    className={`text-xs font-semibold ${
+                      activePoint.isLiveMark
+                        ? 'text-brand-peach'
+                        : activePoint.shockPct > 0
+                          ? 'text-positive'
+                          : 'text-brand-orange'
+                    }`}
+                  >
+                    {formatShockPct(activePoint.shockPct)}
+                  </span>
+                </span>
+
+                <span className="text-content-tertiary" aria-hidden="true">
+                  →
+                </span>
+
+                <span className="inline-flex items-baseline gap-1.5">
+                  <span className="text-[11px] uppercase tracking-wider text-content-tertiary">
+                    LP PnL
+                  </span>
                   <strong
-                    className={`font-mono ${
-                      activePoint.lpDeltaAssets >= 0 ? 'text-positive' : 'text-brand-orange'
+                    className={`text-base font-bold ${
+                      activePoint.lpDeltaAssets > 0
+                        ? 'text-positive'
+                        : activePoint.lpDeltaAssets < 0
+                          ? 'text-brand-orange'
+                          : 'text-content-primary'
                     }`}
                   >
                     {formatSignedAssets(String(Math.round(activePoint.lpDeltaAssets)))}
-                  </strong>{' '}
-                  unrealized delta.
-                </>
-              ) : (
-                <>
-                  If <code className="font-mono text-[11px]">plDXY</code>{' '}
-                  {activePoint.shockPct > 0 ? 'rises' : 'drops'}{' '}
-                  <strong className="font-mono text-content-primary">
-                    {formatShockPct(activePoint.shockPct)}
-                  </strong>{' '}
-                  to{' '}
-                  <strong className="font-mono text-content-primary">
-                    {formatDisplayMark(activePoint.displayPrice)}
                   </strong>
-                  ,{' '}
-                  {activePoint.lpDeltaAssets >= 0 ? (
-                    <>
-                      traders lose net and the LP pool gains{' '}
-                      <strong className="font-mono text-positive">
-                        {formatSignedAssets(String(Math.round(activePoint.lpDeltaAssets)))}
-                      </strong>
-                    </>
-                  ) : (
-                    <>
-                      traders profit net and the LP pool owes{' '}
-                      <strong className="font-mono text-brand-orange">
-                        {formatCompactAssets(String(Math.round(activePoint.netLiabilityAssets)))}
-                      </strong>
-                    </>
-                  )}{' '}
-                  ({String(activePoint.liquidatedCount)} of {String(curve.positionCount)} positions
-                  liquidated ·{' '}
-                  <strong className="font-mono text-content-primary">
+                </span>
+
+                <span className="text-xs text-content-secondary">
+                  <strong
+                    className={
+                      activePoint.solvencyMultiple != null && activePoint.solvencyMultiple < 1.2
+                        ? 'text-brand-orange'
+                        : 'text-positive'
+                    }
+                  >
                     {formatMultiple(activePoint.solvencyMultiple)}
                   </strong>{' '}
-                  solvency).
-                </>
-              )}
+                  solvency
+                </span>
+
+                <span className="text-xs text-content-tertiary">
+                  {String(activePoint.liquidatedCount)}/{String(curve.positionCount)} liq
+                  {activePoint.cappedCount > 0
+                    ? ` · ${String(activePoint.cappedCount)} capped`
+                    : ''}
+                </span>
+              </div>
+
               {showPostFad && activePostFadPoint ? (
-                <span className="ml-1.5 text-[#c4b5fd]">
-                  After FAD sweep ({String(curve.sweptAtFadCount)} swept), remaining{' '}
-                  {String(curve.survivingFadCount)} positions put LP delta at{' '}
-                  <strong className="font-mono">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 font-mono text-xs tabular-nums text-[#c4b5fd]">
+                  <span>Post-FAD ({String(curve.survivingFadCount)} surviving):</span>
+                  <strong>
                     {formatSignedAssets(String(Math.round(activePostFadPoint.lpDeltaAssets)))}
-                  </strong>{' '}
-                  ({formatMultiple(activePostFadPoint.solvencyMultiple)} solvency).
-                </span>
+                  </strong>
+                  <span className="opacity-85">
+                    {formatMultiple(activePostFadPoint.solvencyMultiple)} solvency
+                  </span>
+                </div>
               ) : null}
-            </p>
-            <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-content-tertiary">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-0.5 w-3 bg-positive" aria-hidden="true" />
-                LP Profit
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-0.5 w-3 bg-brand-orange" aria-hidden="true" />
-                LP Loss
-              </span>
-              {showPostFad ? (
-                <span className="inline-flex items-center gap-1.5 text-[#c4b5fd]">
-                  <span
-                    className="inline-block h-0.5 w-3 border-t-2 border-dashed border-[#c4b5fd]"
-                    aria-hidden="true"
-                  />
-                  Post-FAD ({String(curve.survivingFadCount)} open)
-                </span>
-              ) : null}
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className="inline-block h-2 w-2 rounded-full bg-brand-yellow"
-                  aria-hidden="true"
-                />
-                Liq / Cap Kink
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className="inline-block h-3 w-0 border-l border-dashed border-brand-peach"
-                  aria-hidden="true"
-                />
-                Live Mark
-              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1 font-mono text-xs">
+              {SHOCK_PRESETS.map((preset) => {
+                const isActive =
+                  preset.pct === 0
+                    ? activePoint.isLiveMark
+                    : Math.abs(activePoint.shockPct - preset.pct) < 0.35
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      handleShockPreset(preset.pct)
+                    }}
+                    className={`border px-2 py-0.5 text-[11px] transition-colors ${
+                      isActive
+                        ? 'border-brand-peach/50 bg-brand-peach/15 font-semibold text-brand-peach'
+                        : 'border-brand-border/25 bg-surface-panel text-content-secondary hover:text-content-primary'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                )
+              })}
             </div>
           </div>
 
-          {/* Interactive SVG Payoff Chart */}
-          <div className="px-4 pb-3 pt-4 sm:px-5">
+          {/* Band 2: Clean SVG Payoff Chart */}
+          <div className="px-4 pb-2 pt-3 sm:px-5">
             <svg
               viewBox={`0 0 ${String(width)} ${String(height)}`}
               className="h-auto w-full select-none"
@@ -523,12 +438,12 @@ export function PoolPayoffCurveSection({
                   />
                 </clipPath>
                 <linearGradient id={`${headingId}-pos-grad`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#00ff99" stopOpacity="0.30" />
+                  <stop offset="0%" stopColor="#00ff99" stopOpacity="0.28" />
                   <stop offset="100%" stopColor="#00ff99" stopOpacity="0.03" />
                 </linearGradient>
                 <linearGradient id={`${headingId}-neg-grad`} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#ff572d" stopOpacity="0.05" />
-                  <stop offset="100%" stopColor="#ff572d" stopOpacity="0.32" />
+                  <stop offset="100%" stopColor="#ff572d" stopOpacity="0.30" />
                 </linearGradient>
               </defs>
 
@@ -544,7 +459,7 @@ export function PoolPayoffCurveSection({
                       y1={y}
                       y2={y}
                       stroke="#ffab96"
-                      strokeOpacity="0.12"
+                      strokeOpacity="0.11"
                       strokeWidth="1"
                     />
                     <text
@@ -584,7 +499,7 @@ export function PoolPayoffCurveSection({
                 clipPath={`url(#${headingId}-neg)`}
               />
 
-              {/* Payoff curve stroke */}
+              {/* Live payoff curve */}
               <path
                 d={linePath}
                 fill="none"
@@ -619,7 +534,7 @@ export function PoolPayoffCurveSection({
                 y1={padTop}
                 y2={padTop + innerH}
                 stroke="#ffab96"
-                strokeOpacity="0.65"
+                strokeOpacity="0.6"
                 strokeWidth="1.2"
                 strokeDasharray="4 4"
               />
@@ -635,7 +550,7 @@ export function PoolPayoffCurveSection({
                 LIVE {formatDisplayMark(curve.liveMarkDisplay)}
               </text>
 
-              {/* Subtle kink dots where positions liquidate or cap */}
+              {/* Kink dots where positions liquidate or cap */}
               {curve.points
                 .filter((pt) => pt.isKink)
                 .slice(0, 24)
@@ -647,17 +562,21 @@ export function PoolPayoffCurveSection({
                     r="3"
                     fill="#f2cf71"
                     fillOpacity="0.85"
-                  />
+                  >
+                    <title>
+                      Liquidation / cap kink at {formatDisplayMark(pt.displayPrice)}
+                    </title>
+                  </circle>
                 ))}
 
-              {/* Active cursor crosshair + dot */}
+              {/* Active cursor crosshair + dots */}
               <line
                 x1={xForDisplay(activePoint.displayPrice)}
                 x2={xForDisplay(activePoint.displayPrice)}
                 y1={padTop}
                 y2={padTop + innerH}
                 stroke="#fff5f9"
-                strokeOpacity="0.45"
+                strokeOpacity="0.4"
                 strokeWidth="1"
               />
               <circle
@@ -679,30 +598,6 @@ export function PoolPayoffCurveSection({
                 />
               ) : null}
 
-              {/* Y-axis semantic region labels */}
-              <text
-                x={padLeft + 8}
-                y={padTop + 12}
-                fill="#00ff99"
-                fillOpacity="0.85"
-                fontSize="10"
-                fontWeight="600"
-                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-              >
-                ▲ LP PROFIT (+USDG)
-              </text>
-              <text
-                x={padLeft + 8}
-                y={padTop + innerH - 6}
-                fill="#ff572d"
-                fillOpacity="0.85"
-                fontSize="10"
-                fontWeight="600"
-                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-              >
-                ▼ LP LOSS (−USDG)
-              </text>
-
               {/* X-axis tick labels */}
               {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
                 const d = minDisplay + displaySpan * frac
@@ -711,7 +606,7 @@ export function PoolPayoffCurveSection({
                   <text
                     key={`x-${String(frac)}`}
                     x={x}
-                    y={height - 26}
+                    y={height - 22}
                     textAnchor={frac === 0 ? 'start' : frac === 1 ? 'end' : 'middle'}
                     fill="#9a8690"
                     fontSize="11"
@@ -723,46 +618,47 @@ export function PoolPayoffCurveSection({
               })}
               <text
                 x={padLeft + innerW / 2}
-                y={height - 8}
+                y={height - 5}
                 textAnchor="middle"
                 fill="#9a8690"
                 fontSize="10"
                 fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
               >
-                ← plDXY drops · Hypothetical plDXY Mark · plDXY rises →
+                ← plDXY drops · plDXY rises →
               </text>
             </svg>
           </div>
 
-          {/* Preset Shock Pills & On-Chain Reconciliation Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-border/20 bg-app-bg/35 px-5 py-3 font-mono text-xs">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-[11px] text-content-tertiary">Shock presets:</span>
-              {SHOCK_PRESETS.map((preset) => {
-                const isActive =
-                  preset.pct === 0
-                    ? activePoint.isLiveMark
-                    : Math.abs(activePoint.shockPct - preset.pct) < 0.35
-                return (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() => {
-                      handleShockPreset(preset.pct)
-                    }}
-                    className={`border px-2 py-0.5 text-[11px] transition-colors ${
-                      isActive
-                        ? 'border-brand-peach/50 bg-brand-peach/15 font-semibold text-brand-peach'
-                        : 'border-brand-border/25 bg-surface-panel text-content-secondary hover:text-content-primary'
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                )
-              })}
+          {/* Band 3: Compact Legend + Worst-Case Anchor */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-border/20 bg-app-bg/30 px-5 py-2.5 font-mono text-[11px] text-content-tertiary tabular-nums">
+            <div className="flex flex-wrap items-center gap-3.5">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-0.5 w-3 bg-positive" aria-hidden="true" />
+                LP Profit
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-0.5 w-3 bg-brand-orange" aria-hidden="true" />
+                LP Loss
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="inline-block h-2 w-2 rounded-full bg-brand-yellow"
+                  aria-hidden="true"
+                />
+                Liq / Cap Kink
+              </span>
+              {showPostFad ? (
+                <span className="inline-flex items-center gap-1.5 text-[#c4b5fd]">
+                  <span
+                    className="inline-block h-0.5 w-3 border-t-2 border-dashed border-[#c4b5fd]"
+                    aria-hidden="true"
+                  />
+                  Post-FAD
+                </span>
+              ) : null}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 text-[11px] text-content-tertiary tabular-nums">
+            <div className="flex flex-wrap items-center gap-4">
               <span>
                 Range worst:{' '}
                 <strong
@@ -773,29 +669,16 @@ export function PoolPayoffCurveSection({
                   }
                 >
                   {formatSignedAssets(String(Math.round(curve.worstCasePoint.lpDeltaAssets)))}
-                </strong>{' '}
-                @ {formatDisplayMark(curve.worstCasePoint.displayPrice)}
+                </strong>
               </span>
-              {onChainLpDeltaRaw != null ? (
-                <span>
-                  On-chain NAV delta:{' '}
-                  <strong className="text-content-primary">
-                    {formatSignedAssets(onChainLpDeltaRaw)}
-                  </strong>
-                </span>
-              ) : null}
               {onChainMaxLiabRaw != null ? (
                 <span>
-                  Book max liab:{' '}
-                  <strong className="text-brand-peach">
+                  Book cap liab:{' '}
+                  <strong className="text-content-primary">
                     {formatCompactAssets(onChainMaxLiabRaw)}
                   </strong>
                 </span>
               ) : null}
-              <StatusPill
-                tone="live"
-                label={`${String(curve.longCount)}L / ${String(curve.shortCount)}S`}
-              />
             </div>
           </div>
         </Panel>
