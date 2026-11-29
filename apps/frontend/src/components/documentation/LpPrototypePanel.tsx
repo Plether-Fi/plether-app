@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react'
 import { PERPS_SETTLEMENT_TOKEN_LABEL, PERPS_ARBITRUM_SEPOLIA } from '../../contracts/perpsAddresses'
+import { getInsightsProtocolContractUrl } from '../../utils/insights'
 import { Badge, Button, TokenAmount } from '../ui'
 
 export type LpPrototypeView = 'overview' | 'deposit' | 'pending' | 'position' | 'withdraw'
@@ -236,7 +237,9 @@ function VaultVerification() {
       </div>
       <a
         className="mt-2 inline-flex items-center gap-1 break-all font-mono text-xs text-content-primary underline decoration-brand-peach/50 underline-offset-4"
-        href={`https://sepolia.arbiscan.io/address/${address}`}
+        href={getInsightsProtocolContractUrl(address)}
+        target="_blank"
+        rel="noreferrer"
       >
         {address}
         <span className="material-symbols-outlined !text-[14px]">open_in_new</span>

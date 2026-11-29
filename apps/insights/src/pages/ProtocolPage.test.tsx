@@ -426,4 +426,18 @@ describe('ProtocolPage (Stage 4 Contracts, Parameters & Safety Controls)', () =>
     expect(screen.queryByText('3 / 3')).not.toBeInTheDocument()
     expect(screen.getAllByText('Unavailable').length).toBeGreaterThanOrEqual(3)
   })
+
+  it('pre-filters the verified contract registry when deep-linked via ?contract= query param', () => {
+    render(
+      <MemoryRouter initialEntries={['/protocol?contract=0xeb5604c393843b2f3c347ec24fa9ddad6ab2131e']}>
+        <ProtocolPage />
+      </MemoryRouter>,
+    )
+
+    const contractsTable = screen.getByRole('table', {
+      name: /Verified on-chain protocol contracts/i,
+    })
+    expect(within(contractsTable).getByText('HousePool')).toBeInTheDocument()
+    expect(within(contractsTable).queryByText('CfdEngine')).not.toBeInTheDocument()
+  })
 })

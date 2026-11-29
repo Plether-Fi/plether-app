@@ -356,8 +356,8 @@ function TxLink({ hash }: { hash?: string }) {
 
   return (
     <a
-      aria-label="Open transaction in block explorer"
-      title="Open in block explorer"
+      aria-label="Open transaction on Plether Insights"
+      title="Open on Plether Insights"
       href={getExplorerTxUrl(PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, hash)}
       target="_blank"
       rel="noopener noreferrer"

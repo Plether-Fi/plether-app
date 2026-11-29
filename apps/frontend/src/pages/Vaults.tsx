@@ -26,6 +26,11 @@ import { JuniorMarketExposure } from '../components/JuniorMarketExposure'
 import { TrancheMark } from '../components/TrancheMark'
 import { Alert, Badge, Button, DocsLink, InfoTooltip, Modal, Spinner, SuccessIcon, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from '../components/ui'
 import { DOCS_LINKS } from '../config/docs'
+import {
+  getInsightsProtocolContractUrl,
+  getInsightsTxUrl,
+  getInsightsWalletUrl,
+} from '../utils/insights'
 import { useWalletActions } from '../wallet/useWalletActions'
 import {
   ERC20_ABI,
@@ -348,8 +353,6 @@ const SHARE_PRICE_PROBE = 10n ** 27n
 const SEVEN_DAYS_SECONDS = 7 * 24 * 60 * 60
 const VAULT_EPOCH_DURATION_SECONDS = 60 * 60
 const VAULT_PERFORMANCE_CHART_COLOR = '#FFAB96'
-const EXPLORER_BASE_URL = 'https://sepolia.arbiscan.io/address'
-const EXPLORER_TX_BASE_URL = 'https://sepolia.arbiscan.io/tx'
 const DEPOSIT_PROBE_ACCOUNT = '0x000000000000000000000000000000000000dEaD' as Address
 const WAD = 10n ** 18n
 
@@ -2024,7 +2027,7 @@ function VaultActivitySection({
                       <tr key={holder.address} className="border-t border-brand-border/20">
                         <td className="panel-padding-x py-4">
                           <a
-                            href={`${EXPLORER_BASE_URL}/${holder.address}`}
+                            href={getInsightsWalletUrl(holder.address, 'lp')}
                             target="_blank"
                             rel="noreferrer"
                             className="group inline-flex items-center gap-3 text-sm font-medium text-content-primary hover:text-brand-peach"
@@ -2054,7 +2057,7 @@ function VaultActivitySection({
                 {pagedHolders.map((holder) => (
                   <li key={holder.address} className="space-y-4 panel-padding">
                     <a
-                      href={`${EXPLORER_BASE_URL}/${holder.address}`}
+                      href={getInsightsWalletUrl(holder.address, 'lp')}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-3 text-sm font-medium text-content-primary hover:text-brand-peach hover:underline hover:underline-offset-4"
@@ -2125,7 +2128,7 @@ function VaultActivitySection({
                         <td className="whitespace-nowrap panel-padding-x py-4 font-semibold text-content-primary">{activityAmount(item)}</td>
                         <td className="panel-padding-x py-4">
                           <a
-                            href={`${EXPLORER_BASE_URL}/${item.account}`}
+                            href={getInsightsWalletUrl(item.account, 'lp')}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-2 text-content-primary hover:text-brand-peach hover:underline hover:underline-offset-4"
@@ -2136,7 +2139,7 @@ function VaultActivitySection({
                         </td>
                         <td className="panel-padding-x py-4">
                           <a
-                            href={`${EXPLORER_TX_BASE_URL}/${item.transactionHash}`}
+                            href={getInsightsTxUrl(item.transactionHash)}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 text-content-primary hover:text-brand-peach hover:underline hover:underline-offset-4"
@@ -2164,7 +2167,7 @@ function VaultActivitySection({
                     <div className="flex items-center justify-between gap-4 border-t border-brand-border/20 pt-3 text-xs">
                       <span className="text-content-secondary">{formatActivityDate(item.timestamp)}</span>
                       <a
-                        href={`${EXPLORER_TX_BASE_URL}/${item.transactionHash}`}
+                        href={getInsightsTxUrl(item.transactionHash)}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 text-content-primary hover:text-brand-peach hover:underline hover:underline-offset-4"
@@ -2630,7 +2633,7 @@ export function OverviewTab({
                     ? 'Unavailable'
                     : (
                       <a
-                        href={`${EXPLORER_BASE_URL}/${liveData.maintenanceFeeRecipient}`}
+                        href={getInsightsWalletUrl(liveData.maintenanceFeeRecipient, 'lp')}
                         target="_blank"
                         rel="noreferrer"
                         className="group inline-flex items-center gap-1 text-brand-peach"
@@ -2674,7 +2677,7 @@ export function OverviewTab({
               label="Vault address"
               value={(
                 <a
-                  href={`${EXPLORER_BASE_URL}/${tranche.address}`}
+                  href={getInsightsProtocolContractUrl(tranche.address)}
                   target="_blank"
                   rel="noreferrer"
                   className="group inline-flex items-center gap-1 text-brand-peach"
@@ -3998,7 +4001,7 @@ export function VaultRequestQueuedState({
       </div>
       {transactionHash ? (
         <a
-          href={`${EXPLORER_TX_BASE_URL}/${transactionHash}`}
+          href={getInsightsTxUrl(transactionHash)}
           target="_blank"
           rel="noopener noreferrer"
           className="group inline-flex items-center gap-2 text-sm font-semibold text-brand-peach"
@@ -4315,7 +4318,7 @@ function VaultRequestActionModal({
           </div>
           {transactionHash ? (
             <a
-              href={`${EXPLORER_TX_BASE_URL}/${transactionHash}`}
+              href={getInsightsTxUrl(transactionHash)}
               target="_blank"
               rel="noopener noreferrer"
               className="group inline-flex items-center gap-2 text-sm font-semibold text-brand-peach"
@@ -5283,7 +5286,7 @@ export function VaultDetailView({
               </p>
               <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-content-secondary">
                 <a
-                  href={`${EXPLORER_BASE_URL}/${tranche.address}`}
+                  href={getInsightsProtocolContractUrl(tranche.address)}
                   target="_blank"
                   rel="noreferrer"
                   className="group inline-flex items-center gap-1.5 border border-brand-border/30 bg-app-bg px-2 py-1 text-brand-peach hover:border-brand-peach"

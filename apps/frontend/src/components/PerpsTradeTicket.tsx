@@ -51,6 +51,7 @@ import type { PerpsKeeperExecutionProgress } from '../hooks/usePerpsHistory'
 import { KeeperExecutionReorgedError } from '../utils/keeperExecutionCanonicality'
 import { economicsFromVerifiedOrderReceipt } from '../utils/verifiedOrderEconomics'
 import { getExplorerTxUrl } from '../utils/explorer'
+import { getInsightsSponsoredOperationUrl } from '../utils/insights'
 import { usePerpsUiStore } from '../stores/perpsUiStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { isSepoliaDeployment } from '../utils/deployment'
@@ -1084,8 +1085,8 @@ function TxHashActions({ hash }: { hash: string }) {
         <span className="material-symbols-outlined !text-[14px] !leading-none">content_copy</span>
       </button>
       <a
-        aria-label="Open tx in block explorer"
-        title="Open in block explorer"
+        aria-label="Open tx on Plether Insights"
+        title="Open on Plether Insights"
         href={getExplorerTxUrl(PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, hash)}
         target="_blank"
         rel="noopener noreferrer"
@@ -1124,15 +1125,10 @@ function CopyableValue({
 
 function UserOperationHashActions({
   hash,
-  explorerUrlTemplate,
 }: {
   hash: string
-  explorerUrlTemplate?: string
 }) {
-  const explorerUrl = explorerUrlTemplate?.replace(
-    '{userOperationHash}',
-    hash
-  )
+  const explorerUrl = getInsightsSponsoredOperationUrl(hash)
 
   return (
     <span className="inline-flex min-w-0 max-w-full items-center justify-end gap-1">
@@ -1148,18 +1144,16 @@ function UserOperationHashActions({
       >
         <span className="material-symbols-outlined !text-[14px] !leading-none">content_copy</span>
       </button>
-      {explorerUrl ? (
-        <a
-          aria-label="Open UserOperation in block explorer"
-          title="Open UserOperation in block explorer"
-          href={explorerUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-content-secondary/70 transition-colors hover:text-[#FFAB96]"
-        >
-          <span className="material-symbols-outlined !text-[14px] !leading-none">open_in_new</span>
-        </a>
-      ) : null}
+      <a
+        aria-label="Open UserOperation on Plether Insights"
+        title="Open UserOperation on Plether Insights"
+        href={explorerUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-content-secondary/70 transition-colors hover:text-[#FFAB96]"
+      >
+        <span className="material-symbols-outlined !text-[14px] !leading-none">open_in_new</span>
+      </a>
     </span>
   )
 }
@@ -3847,12 +3841,7 @@ export function PerpsTradeTicket({
   const displayUserOperationHash =
     initialUserOperationHash ?? latestSponsoredOperation?.userOperationHash
   const displayUserOperationHashValue = displayUserOperationHash
-    ? (
-        <UserOperationHashActions
-          hash={displayUserOperationHash}
-          explorerUrlTemplate={identity.manifest?.userOperationExplorerUrlTemplate}
-        />
-      )
+    ? <UserOperationHashActions hash={displayUserOperationHash} />
     : '--'
   const failureContext = failedOrder === undefined ? undefined : getPerpsOrderFailureContext(failedOrder, {
     direction: committedDirection ?? historyOrderDirection(failedOrder) ?? effectiveOrderDirection,

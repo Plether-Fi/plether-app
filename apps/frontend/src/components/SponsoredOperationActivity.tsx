@@ -19,6 +19,12 @@ import { KernelEthFunding } from './KernelEthFunding'
 import { isKernelAttemptPending, kernelAttemptBlocksFollowUp, type KernelOperationAttempt } from '../perps-aa/kernelOperationJournal'
 import { useKernelAttempts } from '../perps-aa/useKernelAttempts'
 import {
+  getInsightsSponsoredOperationUrl,
+  getInsightsTradingAccountUrl,
+  getInsightsTxUrl,
+  getInsightsWalletUrl,
+} from '../utils/insights'
+import {
   canCancelSponsoredOperationLocally,
   canForceUnlockLegacySponsoredOperation,
   forceUnlockLegacySponsoredOperation,
@@ -59,29 +65,6 @@ const SPONSORSHIP_FAILURE_REASONS = new Set([
 
 function abbreviatedHash(hash: string): string {
   return `${hash.slice(0, 10)}…${hash.slice(-8)}`
-}
-
-function blockscoutAddressUrl(
-  transactionExplorerUrlTemplate: string,
-  address: string
-): string | undefined {
-  try {
-    const url = new URL(
-      transactionExplorerUrlTemplate.replace(
-        '{transactionHash}',
-        `0x${'0'.repeat(64)}`
-      )
-    )
-    const transactionPathIndex = url.pathname.lastIndexOf('/tx/')
-    if (transactionPathIndex === -1) return undefined
-
-    url.pathname =
-      `${url.pathname.slice(0, transactionPathIndex)}/address/${address}`
-    url.search = ''
-    return url.toString()
-  } catch {
-    return undefined
-  }
 }
 
 function formatOperationTime(timestamp: number): string {
@@ -311,8 +294,8 @@ function HashActions({
         </button>
         {explorerUrl ? (
           <a
-            aria-label={`Open ${label} in block explorer`}
-            title={`Open ${label} in block explorer`}
+            aria-label={`Open ${label} on Plether Insights`}
+            title={`Open ${label} on Plether Insights`}
             href={explorerUrl}
             target="_blank"
             rel="noopener noreferrer"
@@ -359,8 +342,8 @@ function AddressRow({
         </button>
         {explorerUrl ? (
           <a
-            aria-label={`View ${label} on Blockscout`}
-            title={`View ${label} on Blockscout`}
+            aria-label={`View ${label} on Plether Insights`}
+            title={`View ${label} on Plether Insights`}
             href={explorerUrl}
             target="_blank"
             rel="noopener noreferrer"
@@ -389,46 +372,32 @@ function OperationHistoryItem({
     'idle' | 'working' | 'blocked'
   >('idle')
   const submissionUncertain = isSubmissionUncertain(operation)
-  const userOperationUrl = operation.userOperationHash && manifest
-    ? manifest.userOperationExplorerUrlTemplate.replace(
-        '{userOperationHash}',
-        operation.userOperationHash
-      )
+  const userOperationUrl = operation.userOperationHash
+    ? getInsightsSponsoredOperationUrl(operation.userOperationHash)
     : undefined
-  const transactionUrl = operation.transactionHash && manifest
-    ? manifest.transactionExplorerUrlTemplate.replace(
-        '{transactionHash}',
-        operation.transactionHash
-      )
+  const transactionUrl = operation.transactionHash
+    ? getInsightsTxUrl(operation.transactionHash)
     : undefined
-  const includedTransactionUrl =
-    operation.includedTransactionHash && manifest
-      ? manifest.transactionExplorerUrlTemplate.replace(
-          '{transactionHash}',
-          operation.includedTransactionHash
-        )
-      : undefined
-  const replacementUserOperationUrl =
-    operation.replacementUserOperationHash && manifest
-      ? manifest.userOperationExplorerUrlTemplate.replace(
-          '{userOperationHash}',
-          operation.replacementUserOperationHash
-        )
-      : undefined
+  const includedTransactionUrl = operation.includedTransactionHash
+    ? getInsightsTxUrl(operation.includedTransactionHash)
+    : undefined
+  const replacementUserOperationUrl = operation.replacementUserOperationHash
+    ? getInsightsSponsoredOperationUrl(operation.replacementUserOperationHash)
+    : undefined
   const primaryExplorerUrl =
     transactionUrl ??
     includedTransactionUrl ??
     replacementUserOperationUrl ??
     userOperationUrl
   const primaryExplorerLabel = transactionUrl
-    ? 'View transaction on Blockscout'
+    ? 'View transaction on Plether Insights'
     : includedTransactionUrl
-      ? 'View included transaction on Blockscout'
+      ? 'View included transaction on Plether Insights'
       : replacementUserOperationUrl
-        ? 'View replacement operation'
+        ? 'View replacement operation on Plether Insights'
         : submissionUncertain
-          ? 'Check operation on Blockscout'
-          : 'Track operation on Blockscout'
+          ? 'Check operation on Plether Insights'
+          : 'Track operation on Plether Insights'
   const reasonMessage = operationReasonMessage(operation)
   const canCancelLocally = canCancelSponsoredOperationLocally(operation)
   const canForceUnlockLegacy =
@@ -815,9 +784,9 @@ function KernelOperationHistoryItem({ attempt, manifest, runtime }: {
       <details className="border-t border-brand-border/20 pt-3">
         <summary className="cursor-pointer text-xs font-semibold text-content-secondary">Technical details</summary>
         <div className="mt-3 space-y-2">
-          <HashActions hash={prepared.userOperationHash} label="UserOperation" explorerUrl={manifest?.userOperationExplorerUrlTemplate.replace('{userOperationHash}', prepared.userOperationHash)} />
+          <HashActions hash={prepared.userOperationHash} label="UserOperation" explorerUrl={getInsightsSponsoredOperationUrl(prepared.userOperationHash)} />
           {transactionHash && (
-            <HashActions hash={transactionHash} label={cancelled ? 'Cancellation transaction' : 'Transaction'} explorerUrl={manifest?.transactionExplorerUrlTemplate.replace('{transactionHash}', transactionHash)} />
+            <HashActions hash={transactionHash} label={cancelled ? 'Cancellation transaction' : 'Transaction'} explorerUrl={getInsightsTxUrl(transactionHash)} />
           )}
         </div>
       </details>
@@ -1312,24 +1281,14 @@ export function SponsoredOperationHistoryButton() {
               {identity.ownerAddress ? (
                 <AddressRow
                   address={identity.ownerAddress}
-                  explorerUrl={identity.manifest
-                    ? blockscoutAddressUrl(
-                        identity.manifest.transactionExplorerUrlTemplate,
-                        identity.ownerAddress
-                      )
-                    : undefined}
+                  explorerUrl={getInsightsWalletUrl(identity.ownerAddress)}
                   label="Owner Wallet"
                 />
               ) : null}
               {identity.accountAddress ? (
                 <AddressRow
                   address={identity.accountAddress}
-                  explorerUrl={identity.manifest
-                    ? blockscoutAddressUrl(
-                        identity.manifest.transactionExplorerUrlTemplate,
-                        identity.accountAddress
-                      )
-                    : undefined}
+                  explorerUrl={getInsightsTradingAccountUrl(identity.accountAddress)}
                   label="Trading Account"
                 />
               ) : null}

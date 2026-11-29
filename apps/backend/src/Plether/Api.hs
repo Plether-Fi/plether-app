@@ -735,12 +735,13 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
   get "/api/insights/v1/sponsored/operations" $ do
     mLimit <- queryParamMaybe "limit"
     mStatus <- queryParamMaybe "status"
+    mOp <- queryParamMaybe "op"
     case traverse parseNonNegativeInt mLimit of
       Nothing -> handleError $ E.invalidAmount "limit must be a non-negative integer"
       Just parsedLimit ->
         case mPool of
           Just pool ->
-            liftIO (getSponsoredOperationsResponse pool cfg kernelAa (maybe 50 id parsedLimit) mStatus) >>= handleResult
+            liftIO (getSponsoredOperationsResponse pool cfg kernelAa (maybe 50 id parsedLimit) mStatus mOp) >>= handleResult
           Nothing -> insightsUnavailable
 
   get "/api/insights/v1/infra/status" $

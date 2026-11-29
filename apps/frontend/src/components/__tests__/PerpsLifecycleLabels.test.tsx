@@ -2975,7 +2975,7 @@ describe('perps lifecycle labels', () => {
     })
   })
 
-  it('keeps settlement hashes compact and links both hashes to Blockscout', () => {
+  it('keeps settlement hashes compact and links both hashes to Plether Insights', () => {
     mockIsConnected = true
     identityMocks.isAaManifestConfigured = true
     perpsTradingMocks.waitForPerpsOrderTerminal.mockReturnValue(new Promise(() => {}))
@@ -3027,19 +3027,19 @@ describe('perps lifecycle labels', () => {
     expect(within(dialog).queryByText(userOperationHash)).not.toBeInTheDocument()
     expect(
       within(dialog).getByRole('link', {
-        name: 'Open UserOperation in block explorer',
+        name: 'Open UserOperation on Plether Insights',
       })
     ).toHaveAttribute(
       'href',
-      `https://arbitrum-sepolia.blockscout.com/op/${userOperationHash}`
+      `https://insights.plether.com/sponsored?op=${userOperationHash}`
     )
     expect(
       within(dialog).getByRole('link', {
-        name: 'Open tx in block explorer',
+        name: 'Open tx on Plether Insights',
       })
     ).toHaveAttribute(
       'href',
-      `https://arbitrum-sepolia.blockscout.com/tx/${commitTxHash}`
+      `https://insights.plether.com/tx/${commitTxHash}`
     )
   })
 
@@ -3562,7 +3562,7 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByText('Execution reward charged').closest('div')).toHaveTextContent('0.2 USDG')
     expect(screen.getByText('Trading execution fee charged').closest('div')).toHaveTextContent('0 USDG')
     expect(screen.getByText('Finalization tx').closest('div')?.querySelector('a')).toHaveAttribute(
-      'href', `https://arbitrum-sepolia.blockscout.com/tx/0x${'ab'.repeat(32)}`,
+      'href', `https://insights.plether.com/tx/0x${'ab'.repeat(32)}`,
     )
     expect(screen.getByText(/cannot be retried or finalized manually/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Retry Finalizing' })).not.toBeInTheDocument()
@@ -3609,7 +3609,7 @@ describe('perps lifecycle labels', () => {
       await screen.findByText('Execution submitted')
       expect(screen.getByText('Waiting for confirmation. Your order is still pending.')).toBeVisible()
       expect(screen.getByText('Execution tx').closest('div')?.querySelector('a')).toHaveAttribute(
-        'href', `https://arbitrum-sepolia.blockscout.com/tx/${transactionHash}`,
+        'href', `https://insights.plether.com/tx/${transactionHash}`,
       )
       expect(screen.queryByText('Final Result')).not.toBeInTheDocument()
       expect(perpsTradingMocks.waitForPerpsOrderTerminal).toHaveBeenNthCalledWith(2, expect.objectContaining({ afterExecution: 'submitted:1' }))
@@ -3658,7 +3658,7 @@ describe('perps lifecycle labels', () => {
       expect(refresh).toHaveBeenCalled()
       expect(screen.queryByText('Execution submitted')).not.toBeInTheDocument()
       expect(screen.getByText('Reveal tx').closest('div')?.querySelector('a')).toHaveAttribute(
-        'href', `https://arbitrum-sepolia.blockscout.com/tx/${transactionHash}`,
+        'href', `https://insights.plether.com/tx/${transactionHash}`,
       )
       expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(0)
     })

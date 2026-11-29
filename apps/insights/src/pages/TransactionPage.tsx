@@ -147,8 +147,13 @@ export function TransactionPage() {
   const batchSummary = txData?.batchSummary ?? null
   const latencyBenchmark = txData?.latencyBenchmark ?? null
   const lpSettlement = txData?.lpSettlement ?? null
+  const sponsoredOperation = txData?.sponsoredOperation ?? null
   const hasAnyProtocolData =
-    events.length > 0 || finalizedOrders.length > 0 || protocolEvents.length > 0 || lpSettlement != null
+    events.length > 0 ||
+    finalizedOrders.length > 0 ||
+    protocolEvents.length > 0 ||
+    lpSettlement != null ||
+    sponsoredOperation != null
 
   const chainId = txData?.network.chainId ?? routeState?.chainId ?? protocol.chainId
   const chain = resolvePerpsChain(chainId)
@@ -229,7 +234,13 @@ export function TransactionPage() {
           ? 'Order Finalization'
           : txData?.txKind === 'lp_settlement'
             ? 'LP Epoch Settlement'
-            : 'Protocol Transaction'
+            : txData?.txKind === 'lp_vault_tx'
+              ? 'LP Vault Activity'
+              : txData?.txKind === 'protection_tx'
+                ? 'TP/SL Protection'
+                : txData?.txKind === 'sponsored_tx'
+                  ? 'Sponsored UserOperation'
+                  : 'Protocol Transaction'
 
     return (
       <div className="space-y-6">
@@ -290,6 +301,39 @@ export function TransactionPage() {
         </Panel>
 
         {lpSettlement ? <TxLpSettlementPanel settlement={lpSettlement} /> : null}
+        {sponsoredOperation ? (
+          <Panel className="space-y-3 p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-content-secondary">
+                Sponsored UserOperation
+              </h2>
+              <StatusPill
+                tone={sponsoredOperation.success ? 'live' : 'blocked'}
+                label={sponsoredOperation.success ? 'Succeeded' : 'Reverted'}
+              />
+            </div>
+            <dl className="text-xs">
+              <DetailRow label="UserOperation hash">
+                <Link
+                  to={`/sponsored?op=${encodeURIComponent(sponsoredOperation.userOpHash)}`}
+                  className="font-mono text-brand-peach hover:underline"
+                  title={sponsoredOperation.userOpHash}
+                >
+                  {shortAddress(sponsoredOperation.userOpHash)}
+                </Link>
+              </DetailRow>
+              <DetailRow label="Trading Account">
+                <Link
+                  to={`/wallets/${sponsoredOperation.sender.toLowerCase()}`}
+                  className="inline-flex items-center gap-1.5 font-mono text-brand-peach hover:underline"
+                >
+                  <AddressAvatar address={sponsoredOperation.sender} size={16} />
+                  {shortAddress(sponsoredOperation.sender)}
+                </Link>
+              </DetailRow>
+            </dl>
+          </Panel>
+        ) : null}
         {finalizedOrders.length > 0 ? (
           <OrderTimingTimelinePanel
             finalizedOrders={finalizedOrders}
