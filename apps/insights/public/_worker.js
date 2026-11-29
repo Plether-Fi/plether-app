@@ -99,6 +99,7 @@ function resolvePublicApiCacheTtl(method, pathname) {
     apiPath === '/liquidity/forensics' ||
     apiPath === '/liquidity/efficiency' ||
     apiPath === '/liquidity/solvency' ||
+    apiPath === '/liquidity/attribution' ||
     /^\/liquidity\/epochs\/\d+$/.test(apiPath)
   ) {
     return API_CACHE_TTLS.liquidity;

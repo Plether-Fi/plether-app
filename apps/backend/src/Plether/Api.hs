@@ -655,6 +655,19 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
   get "/api/insights/v1/liquidity/solvency" $
     liftIO (getLiquiditySolvencyResponse perpsClient cfg) >>= handleResult
 
+  get "/api/insights/v1/liquidity/attribution" $
+    case mPool of
+      Just pool -> do
+        let deployment =
+              VaultPerformanceDeployment
+                { vpdChainId = cfgPerpsChainId cfg
+                , vpdHousePool = cfgVaultHistoryHousePoolAddress cfg
+                , vpdSeniorVault = cfgVaultHistorySeniorVaultAddress cfg
+                , vpdJuniorVault = cfgVaultHistoryJuniorVaultAddress cfg
+                }
+        liftIO (getVaultPerformanceHistory pool deployment "7d") >>= handleResult
+      Nothing -> insightsUnavailable
+
   get "/api/insights/v1/liquidity/epochs/:epoch" $ do
     rawEpoch <- pathParam "epoch"
     case parseStrictUnsignedInteger rawEpoch of

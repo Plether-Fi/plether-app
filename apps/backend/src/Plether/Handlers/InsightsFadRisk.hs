@@ -136,6 +136,7 @@ data FadPositionRisk = FadPositionRisk
   , fprSize :: Integer
   , fprNotionalAssets :: Integer
   , fprMarginAssets :: Integer
+  , fprMaxProfitAssets :: Integer
   , fprTraderClaimAssets :: Integer
   , fprUnrealizedPnlAssets :: Integer
   , fprCurrentEquityAssets :: Integer
@@ -255,6 +256,7 @@ evaluatePositionFadRisk account mDiscord snap mMaxProfit markRaw maintBps fadBps
               , fprSize = size
               , fprNotionalAssets = notional
               , fprMarginAssets = alsMargin snap
+              , fprMaxProfitAssets = maxProfit
               , fprTraderClaimAssets = alsTraderClaimBalanceAssets snap
               , fprUnrealizedPnlAssets = alsUnrealizedPnlAssets snap
               , fprCurrentEquityAssets = currentEquity
@@ -708,6 +710,7 @@ positionRiskToJson FadPositionRisk {..} =
     , "size" .= show fprSize
     , "notionalAssets" .= show fprNotionalAssets
     , "marginAssets" .= show fprMarginAssets
+    , "maxProfitAssets" .= show fprMaxProfitAssets
     , "traderClaimAssets" .= show fprTraderClaimAssets
     , "unrealizedPnlAssets" .= show fprUnrealizedPnlAssets
     , "currentEquityAssets" .= show fprCurrentEquityAssets

@@ -475,8 +475,76 @@ export interface LiquiditySolvencyResponse {
   custodyAudit: SettlementCustodyAudit | null
 }
 
+export type JuniorReturnComponent =
+  | 'netVpi'
+  | 'liquidationFees'
+  | 'realizedCarry'
+  | 'oracleSpread'
+  | 'settledTraderPnl'
+  | 'openPositionValuation'
+  | 'seniorCoupon'
+  | 'maintenanceDilution'
+
+export interface JuniorReturnAttribution {
+  method: 'diluted-share-price-v1'
+  startTimestamp: number
+  endTimestamp: number
+  startDilutedSharePrice: string
+  endDilutedSharePrice: string
+  components: Record<
+    JuniorReturnComponent,
+    {
+      contributionPp: number
+      amountUsdg: string
+    }
+  >
+  netReturnUsdg: string
+  notes?: string[]
+}
+
+export interface VaultHistoryPoint {
+  lockedAssets?: string | null
+  timestamp: number
+  blockNumber: string
+  markFresh: boolean
+  sharePrice: string
+  totalAssets: string
+  totalSupply: string
+}
+
+export interface VaultHistoryTranche {
+  returnAttribution?: JuniorReturnAttribution | null
+  apy7d: number | null
+  return7d: number | null
+  points: VaultHistoryPoint[]
+}
+
+export interface LiquidityAttributionResponse {
+  range: '7d' | '30d'
+  intervalSeconds: number
+  deployment: {
+    chainId: number
+    housePool: string
+    seniorVault: string
+    juniorVault: string
+  }
+  coverage: {
+    start: number | null
+    end: number | null
+    complete: boolean
+  }
+  senior: VaultHistoryTranche
+  junior: VaultHistoryTranche
+}
+
 export function getLiquiditySolvency(signal?: AbortSignal): Promise<LiquiditySolvencyResponse> {
   return fetchInsightsJson<LiquiditySolvencyResponse>('/liquidity/solvency', signal)
+}
+
+export function getLiquidityAttribution(
+  signal?: AbortSignal,
+): Promise<LiquidityAttributionResponse> {
+  return fetchInsightsJson<LiquidityAttributionResponse>('/liquidity/attribution', signal)
 }
 
 export const liquidityKeys = {
@@ -484,7 +552,25 @@ export const liquidityKeys = {
   forensics: ['insights', 'liquidity', 'forensics'] as const,
   efficiency: ['insights', 'liquidity', 'efficiency'] as const,
   solvency: ['insights', 'liquidity', 'solvency'] as const,
+  attribution: ['insights', 'liquidity', 'attribution'] as const,
   epoch: (epoch: string | number) => ['insights', 'liquidity', 'epoch', String(epoch)] as const,
+}
+
+export function useLiquidityAttribution() {
+  const queryClient = useQueryClient()
+  const staticPreview = queryClient.getDefaultOptions().queries?.refetchInterval === false
+  const hasSeededData = queryClient.getQueryData(liquidityKeys.attribution) !== undefined
+  return useQuery({
+    queryKey: liquidityKeys.attribution,
+    queryFn: ({ signal }) => getLiquidityAttribution(signal),
+    enabled: !staticPreview || hasSeededData,
+    staleTime: staticPreview ? Infinity : 30_000,
+    refetchInterval: staticPreview ? false : 30_000,
+    refetchOnMount: !staticPreview,
+    refetchOnWindowFocus: !staticPreview,
+    refetchIntervalInBackground: false,
+    retry: shouldRetryEndpoint,
+  })
 }
 
 export function useLiquiditySolvency() {

@@ -72,6 +72,7 @@ spec = describe "Plether.Handlers.InsightsFadRisk" $ do
       Just r -> do
         fprDangerStatus r `shouldBe` FadWouldLiquidate
         fprNotionalAssets r `shouldBe` 100000000000
+        fprMaxProfitAssets r `shouldBe` 100000000000
         fprFadRequiredMarginAssets r `shouldBe` 3000000000
         fprFadMarginBufferAssets r `shouldBe` (-800000000)
         fprMarginNeededToSurviveAssets r `shouldBe` 800000000

@@ -1,8 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { MemoryRouter } from 'react-router-dom'
-import type { LiquiditySolvencyResponse } from '../../../insights/src/api/liquidity'
+import type {
+  LiquidityAttributionResponse,
+  LiquiditySolvencyResponse,
+} from '../../../insights/src/api/liquidity'
 import type { MarketFadRiskResponse } from '../../../insights/src/api/positions'
 import { FadLiquidationWatchlistSection } from '../../../insights/src/components/FadLiquidationWatchlistSection'
+import { JuniorReturnAttributionSection } from '../../../insights/src/components/JuniorReturnAttributionSection'
+import { PoolPayoffCurveSection } from '../../../insights/src/components/PoolPayoffCurveSection'
 import { PoolSolvencySection } from '../../../insights/src/components/PoolSolvencySection'
 import './InsightsPositionBreakdown.css'
 
@@ -392,6 +397,61 @@ export const ProtocolSolvencyAlert: StoryObj = {
   ),
 }
 
+const SAMPLE_ATTRIBUTION_START_TS = 1795269600
+const SAMPLE_ATTRIBUTION_POINTS = Array.from({ length: 169 }, (_, i) => ({
+  timestamp: SAMPLE_ATTRIBUTION_START_TS + i * 3600,
+  blockNumber: String(325800000 + i * 1000),
+  markFresh: true,
+  sharePrice: i === 0 ? '1000000000000000000' : '1003400000000000000',
+  totalAssets: '350000000000',
+  totalSupply: '350000000000000000000000',
+}))
+const SAMPLE_ATTRIBUTION_END_TS =
+  SAMPLE_ATTRIBUTION_POINTS[SAMPLE_ATTRIBUTION_POINTS.length - 1].timestamp
+
+const SAMPLE_ATTRIBUTION: LiquidityAttributionResponse = {
+  range: '7d',
+  intervalSeconds: 3600,
+  deployment: {
+    chainId: 421614,
+    housePool: '0xeb5604c393843b2f3c347ec24fa9ddad6ab2131e',
+    seniorVault: '0x1111111111111111111111111111111111111111',
+    juniorVault: '0x2222222222222222222222222222222222222222',
+  },
+  coverage: {
+    start: SAMPLE_ATTRIBUTION_START_TS,
+    end: SAMPLE_ATTRIBUTION_END_TS,
+    complete: true,
+  },
+  senior: { apy7d: 8.0, return7d: 0.15, points: [] },
+  junior: {
+    apy7d: 19.35,
+    return7d: 0.34,
+    points: SAMPLE_ATTRIBUTION_POINTS,
+    returnAttribution: {
+      method: 'diluted-share-price-v1',
+      startTimestamp: SAMPLE_ATTRIBUTION_START_TS,
+      endTimestamp: SAMPLE_ATTRIBUTION_END_TS,
+      startDilutedSharePrice: '1000000000000000000',
+      endDilutedSharePrice: '1003400000000000000',
+      netReturnUsdg: '1190000000',
+      components: {
+        netVpi: { contributionPp: 0.14, amountUsdg: '490000000' },
+        liquidationFees: { contributionPp: 0.05, amountUsdg: '175000000' },
+        realizedCarry: { contributionPp: 0.04, amountUsdg: '140000000' },
+        oracleSpread: { contributionPp: 0.02, amountUsdg: '70000000' },
+        settledTraderPnl: { contributionPp: 0.16, amountUsdg: '560000000' },
+        openPositionValuation: { contributionPp: 0.06, amountUsdg: '210000000' },
+        seniorCoupon: { contributionPp: -0.1, amountUsdg: '-350000000' },
+        maintenanceDilution: { contributionPp: -0.03, amountUsdg: '-105000000' },
+      },
+      notes: [
+        'Reconciled across 169 fresh hourly snapshots with zero unexplained residual.',
+      ],
+    },
+  },
+}
+
 export const FadLiquidationWatchlist: StoryObj = {
   render: () => (
     <MemoryRouter>
@@ -399,6 +459,29 @@ export const FadLiquidationWatchlist: StoryObj = {
         <div className="mx-auto max-w-6xl">
           <FadLiquidationWatchlistSection
             data={SAMPLE_FAD_RISK}
+            isLoading={false}
+            isError={false}
+          />
+        </div>
+      </div>
+    </MemoryRouter>
+  ),
+}
+
+export const NavAccountingFullSuite: StoryObj = {
+  render: () => (
+    <MemoryRouter>
+      <div className="min-h-screen bg-app-bg p-6 text-content-primary sm:p-10">
+        <div className="mx-auto max-w-6xl space-y-10">
+          <PoolSolvencySection data={SAMPLE_SOLVENCY} isLoading={false} isError={false} />
+          <PoolPayoffCurveSection
+            solvency={SAMPLE_SOLVENCY}
+            fadRisk={SAMPLE_FAD_RISK}
+            isLoading={false}
+            isError={false}
+          />
+          <JuniorReturnAttributionSection
+            data={SAMPLE_ATTRIBUTION}
             isLoading={false}
             isError={false}
           />

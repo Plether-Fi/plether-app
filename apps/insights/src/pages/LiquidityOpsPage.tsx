@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   InsightsApiError,
+  useLiquidityAttribution,
   useLiquidityEfficiency,
   useLiquidityEvents,
   useLiquidityForensics,
   useLiquiditySettlements,
   useLiquiditySolvency,
+  useMarketFadRisk,
   type DecodedMask,
   type LiquidityEventCategory,
   type LiquidityEventTranche,
@@ -15,12 +17,14 @@ import {
 } from '../api'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
+import { JuniorReturnAttributionSection } from '../components/JuniorReturnAttributionSection'
 import { OnchainEventTrace } from '../components/OnchainEventTrace'
 import {
   ResidualAccuracyMeter,
   SettlementContinuityStrip,
 } from '../components/LiquidityVisuals'
 import { PoolEfficiencySection } from '../components/PoolEfficiencySection'
+import { PoolPayoffCurveSection } from '../components/PoolPayoffCurveSection'
 import { PoolSolvencySection } from '../components/PoolSolvencySection'
 import { ShareCardModal, type ShareCardOption } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
@@ -202,6 +206,8 @@ export function LiquidityOpsPage() {
   const forensicsQuery = useLiquidityForensics()
   const efficiencyQuery = useLiquidityEfficiency()
   const solvencyQuery = useLiquiditySolvency()
+  const fadRiskQuery = useMarketFadRisk()
+  const attributionQuery = useLiquidityAttribution()
   const [vaultEventCategory, setVaultEventCategory] = useState<LiquidityEventCategory>('all')
   const [vaultEventTranche, setVaultEventTranche] = useState<LiquidityEventTranche>('all')
   const liquidityEventsQuery = useLiquidityEvents({
@@ -481,6 +487,23 @@ export function LiquidityOpsPage() {
         isError={solvencyQuery.isError}
         error={solvencyQuery.error}
         onRetry={() => void solvencyQuery.refetch()}
+      />
+
+      <PoolPayoffCurveSection
+        solvency={solvencyQuery.data}
+        fadRisk={fadRiskQuery.data}
+        isLoading={solvencyQuery.isLoading || fadRiskQuery.isLoading}
+        isError={fadRiskQuery.isError}
+        error={fadRiskQuery.error}
+        onRetry={() => void fadRiskQuery.refetch()}
+      />
+
+      <JuniorReturnAttributionSection
+        data={attributionQuery.data}
+        isLoading={attributionQuery.isLoading}
+        isError={attributionQuery.isError}
+        error={attributionQuery.error}
+        onRetry={() => void attributionQuery.refetch()}
       />
 
       <section aria-labelledby="settlement-masks-title" className="space-y-4">

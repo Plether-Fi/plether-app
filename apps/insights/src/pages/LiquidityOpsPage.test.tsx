@@ -10,6 +10,8 @@ const settlementsQuery = vi.hoisted(() => vi.fn())
 const forensicsQuery = vi.hoisted(() => vi.fn())
 const efficiencyQuery = vi.hoisted(() => vi.fn())
 const solvencyQuery = vi.hoisted(() => vi.fn())
+const fadRiskQuery = vi.hoisted(() => vi.fn())
+const attributionQuery = vi.hoisted(() => vi.fn())
 const liquidityEventsQuery = vi.hoisted(() => vi.fn())
 
 vi.mock('../hooks/useProtocolContext', () => ({ useProtocolContext: protocolContext }))
@@ -19,11 +21,27 @@ vi.mock('../api', async (importOriginal) => ({
   useLiquidityForensics: forensicsQuery,
   useLiquidityEfficiency: efficiencyQuery,
   useLiquiditySolvency: solvencyQuery,
+  useMarketFadRisk: fadRiskQuery,
+  useLiquidityAttribution: attributionQuery,
   useLiquidityEvents: liquidityEventsQuery,
 }))
 
 beforeEach(() => {
   solvencyQuery.mockReturnValue({
+    data: undefined,
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  })
+  fadRiskQuery.mockReturnValue({
+    data: undefined,
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  })
+  attributionQuery.mockReturnValue({
     data: undefined,
     isLoading: false,
     isError: false,
