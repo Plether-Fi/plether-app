@@ -27,7 +27,13 @@ import { EmptyState, Panel, Pnl } from '../components/ui'
 import { CurrentBadge } from '../divisions/CurrentBadge'
 import { useDivisions, useLiveDivisionsSummary } from '../divisions/query'
 import { resolvePerpsChain } from '../utils/chain'
-import { formatCompactAssets, formatPrice, formatRoi, formatUtc } from '../utils/format'
+import {
+  formatCompactAssets,
+  formatPrice,
+  formatRoi,
+  formatTimeAgo,
+  formatUtc,
+} from '../utils/format'
 
 function formatBpsRate(bps: number | null | undefined, digits = 2): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
@@ -61,19 +67,6 @@ function formatCoverageMultiple(bps: number | null | undefined): string {
   const mult = bps / 10_000
   if (mult >= 100) return `${mult.toFixed(0)}×`
   return `${mult.toFixed(2)}×`
-}
-
-function formatCompactUtc(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return iso
-  return new Intl.DateTimeFormat('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'UTC',
-  }).format(date)
 }
 
 export function OverviewPage() {
@@ -884,7 +877,7 @@ export function OverviewPage() {
                   <caption className="sr-only">Latest executed plDXY-PERP trades</caption>
                   <thead className="border-b border-brand-border/25 bg-app-bg/40 text-[11px] font-medium text-content-secondary">
                     <tr>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-3">Time (UTC)</th>
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-3">Age</th>
                       <th scope="col" className="whitespace-nowrap px-2.5 py-3">Tx</th>
                       <th scope="col" className="whitespace-nowrap px-2.5 py-3">Action</th>
                       <th scope="col" className="whitespace-nowrap px-2.5 py-3">Account</th>
@@ -910,7 +903,7 @@ export function OverviewPage() {
                             className="whitespace-nowrap px-2.5 py-3 font-mono text-content-secondary"
                             title={formatUtc(row.occurredAt)}
                           >
-                            {formatCompactUtc(row.occurredAt)}
+                            {formatTimeAgo(row.occurredAt)}
                           </td>
                           <td className="whitespace-nowrap px-2.5 py-3">
                             <TxHashLink txHash={row.txHash} eventId={row.id} state={txState} />

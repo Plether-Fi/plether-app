@@ -131,6 +131,26 @@ export function formatTimeSecondsUtc(value: string | null | undefined): string {
   }).format(date)
 }
 
+export function formatTimeAgo(value: string | null | undefined, nowMs = Date.now()): string {
+  if (!value) return '—'
+  const ts = new Date(value).getTime()
+  if (Number.isNaN(ts)) return '—'
+  const diffSeconds = Math.max(0, Math.floor((nowMs - ts) / 1_000))
+  if (diffSeconds < 5) return 'just now'
+  if (diffSeconds < 60) return `${String(diffSeconds)}s ago`
+  const diffMinutes = Math.floor(diffSeconds / 60)
+  if (diffMinutes < 60) return `${String(diffMinutes)}m ago`
+  const diffHours = Math.floor(diffMinutes / 60)
+  if (diffHours < 24) return `${String(diffHours)}h ago`
+  const diffDays = Math.floor(diffHours / 24)
+  if (diffDays < 30) return `${String(diffDays)}d ago`
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(ts))
+}
+
 export function formatCountdown(target: string, now: number): string {
   const targetTime = new Date(target).getTime()
   const remaining = Number.isFinite(targetTime) ? Math.max(0, targetTime - now) : 0
