@@ -924,6 +924,26 @@ variable "aa_reconciler_secondary_rpc_url_ssm_parameter_name" {
   }
 }
 
+variable "aa_kernel_paymaster_kms_key_arn" {
+  type        = string
+  default     = ""
+  description = "Optional existing KMS key ARN for the Kernel v4 verifying paymaster signer. Leave empty to use the module-managed aws_kms_key.aa_paymaster_signer key."
+
+  validation {
+    condition = (
+      var.aa_kernel_paymaster_kms_key_arn == ""
+      || (
+        var.aa_kernel_paymaster_kms_key_arn == trimspace(var.aa_kernel_paymaster_kms_key_arn)
+        && can(regex(
+          "^arn:(aws|aws-us-gov|aws-cn):kms:[a-z0-9-]+:[0-9]{12}:key/[0-9a-f-]+$",
+          var.aa_kernel_paymaster_kms_key_arn
+        ))
+      )
+    )
+    error_message = "aa_kernel_paymaster_kms_key_arn must be empty or an exact KMS key ARN without surrounding whitespace."
+  }
+}
+
 variable "aa_reconciler_secondary_rpc_url_kms_key_arn" {
   type        = string
   default     = ""
