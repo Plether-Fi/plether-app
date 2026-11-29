@@ -91,7 +91,7 @@
     "eslint-plugin-react-x": "^5.30.7",
     "eslint-plugin-storybook": "^10.6.9",
     "globals": "^17.14.0",
-    "happy-dom": "^20.1.0",
+    "happy-dom": "^21.0.4",
     "playwright": "^1.57.0",
     "postcss": "^8.5.33",
     "rollup-plugin-visualizer": "^6.0.5",
