@@ -8,16 +8,38 @@ const executionTopic = toEventSelector('BeforeExecution()')
 
 export type KernelBundledInclusionReader = (attempt: KernelOperationAttempt) => Promise<UserOperationReceipt<'0.9'> | undefined>
 
+const MAX_LOG_RANGE_BLOCKS = 1_000n
+const MAX_INCLUSION_SCAN_CHUNKS = 6
+
 export async function readKernelBundledInclusion(client: PublicClient, attempt: KernelOperationAttempt) {
   const { prepared, expectedPaymaster: paymaster } = attempt
   const { entryPoint, userOperationHash: userOpHash, operation: { sender, nonce } } = prepared
   const head = await client.getBlockNumber()
-  // The public Sepolia RPC serves at most 1,000 blocks per log request.
-  const candidates = await client.getLogs({ address: entryPoint, event: operationEvent,
-    args: { userOpHash, sender, paymaster }, fromBlock: head > 999n ? head - 999n : 0n, toBlock: head, strict: true })
-  const matches = candidates.filter(log => !log.removed && log.args.nonce === nonce)
-  if (matches.length !== 1) return undefined
-  const locator = matches[0]
+  // The public Sepolia RPC serves at most 1,000 blocks per log request (~4 min on Arbitrum Sepolia).
+  // Scan backwards in bounded 1,000-block chunks so confirmed ops remain discoverable after Alto's
+  // 60s receipt cache expires, while stopping on the first chunk for the common immediate case.
+  let locator: Awaited<ReturnType<typeof client.getLogs<typeof operationEvent, undefined, true>>>[number] | undefined
+  for (let chunk = 0; chunk < MAX_INCLUSION_SCAN_CHUNKS; chunk += 1) {
+    const toBlock = head - BigInt(chunk) * MAX_LOG_RANGE_BLOCKS
+    if (toBlock < 0n) break
+    const fromBlock = toBlock >= MAX_LOG_RANGE_BLOCKS ? toBlock - (MAX_LOG_RANGE_BLOCKS - 1n) : 0n
+    const candidates = await client.getLogs({
+      address: entryPoint,
+      event: operationEvent,
+      args: { userOpHash, sender, paymaster },
+      fromBlock,
+      toBlock,
+      strict: true,
+    })
+    const matches = candidates.filter(log => !log.removed && log.args.nonce === nonce)
+    if (matches.length > 1) return undefined
+    if (matches.length === 1) {
+      locator = matches[0]
+      break
+    }
+    if (fromBlock === 0n) break
+  }
+  if (!locator) return undefined
   const [receipt, block] = await Promise.all([
     client.getTransactionReceipt({ hash: locator.transactionHash }),
     client.getBlock({ blockNumber: locator.blockNumber }),
