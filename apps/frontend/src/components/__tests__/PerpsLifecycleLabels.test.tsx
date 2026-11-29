@@ -66,7 +66,6 @@ vi.mock('../../perps-aa', async () => {
     }),
   }
 })
-vi.mock('../../hooks/usePerpsCloseMargin', () => ({ usePerpsCloseMargin: () => undefined }))
 vi.mock('../../hooks/usePerpsGasReview', async importOriginal => ({
   ...await importOriginal<typeof import('../../hooks/usePerpsGasReview')>(),
   usePerpsGasReview: () => identityMocks.paysEthFromWallet
@@ -85,7 +84,6 @@ import type { PerpsExecutionAssessment, PreparedPerpsOrderV3 } from '../../contr
 import type { PerpsOrderHistoryRow, PerpsOrderReceiptEconomics } from '../../hooks/usePerpsHistory'
 import { PERPS_ARBITRUM_SEPOLIA } from '../../contracts/perpsAddresses'
 import { KeeperExecutionReorgedError } from '../../utils/keeperExecutionCanonicality'
-import { closeSettlementAdjustmentReceipt } from '../../utils/__fixtures__/closeSettlementAdjustment'
 import { SponsorRequestError } from '../../perps-aa/errors'
 import { usePerpsUiStore } from '../../stores/perpsUiStore'
 import { useSettingsStore } from '../../stores/settingsStore'
@@ -1432,41 +1430,13 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByText('Liquidation reward 0.2')).toBeInTheDocument()
   })
 
-  it.each(['claim', 'adjustment'] as const)('opens the receipt-backed close breakdown with a %s from transaction history', (scenario) => {
+  it('links transaction history rows directly to Plether Insights without a close breakdown modal', () => {
     const revealTxHash = '0x7500000000000000000000000000000000000000000000000000000000000001' as const
-    const receiptEconomics = scenario === 'adjustment' ? closeSettlementAdjustmentReceipt : {
-      ...closeReceiptEconomics({
-        realizedPnlAssets: 30_000_000n,
-        vpiAssets: 2_000_000n,
-        carryAssets: 4_000_000n,
-        executionFeeAssets: 1_000_000n,
-        preSettlementBalanceAssets: 100_000_000n,
-        postSettlementBalanceAssets: 100_000_000n,
-      }),
-      postTraderClaimBalanceAssets: '23000000',
-    }
 
     render(
       <PerpsAccountPanel
         initialTab="tradeHistory"
         isConnected
-        orderHistory={[{
-          orderId: 75n,
-          time: '15:22',
-          market: 'plDXY Perp',
-          side: 'Long',
-          type: 'Close',
-          price: '1.0412',
-          size: '650',
-          status: 'Executed',
-          account: V2_ACCOUNT,
-          clientOrderId: V2_CLIENT_ORDER_ID,
-          commitTxHash: '0x7400000000000000000000000000000000000000000000000000000000000001',
-          revealTxHash,
-          receiptHash: V2_RECEIPT_HASH,
-          receiptEconomics: { ...receiptEconomics, totalPositionVpiAssets: '123000000' },
-          activitySizeDeltaRaw: 650n * 10n ** 18n,
-        }]}
         tradeHistory={[{
           orderId: 75n,
           activityType: 'Close',
@@ -1481,31 +1451,11 @@ describe('perps lifecycle labels', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'View breakdown' }))
-
-    const dialog = screen.getByRole('dialog', { name: 'Close reconciliation' })
-    expect(within(dialog).getByText('Position fully closed')).toBeInTheDocument()
-    expect(within(dialog).getByText('Realized PnL')).toBeInTheDocument()
-    expect(within(dialog).getByText('Execution')).toBeInTheDocument()
-    expect(within(dialog).getByRole('region', { name: 'This close' })).toBeInTheDocument()
-    expect(within(dialog).getByText('Total VPI balance').closest('div')?.querySelector('dd'))
-      .toHaveTextContent('-123')
-    expect(within(dialog).getByText('Execution reward')).toBeInTheDocument()
-    expect(within(dialog).getByRole('region', { name: 'Collateral & balances' })).toBeInTheDocument()
-    expect(within(dialog).getByText(scenario === 'claim' ? 'Trader claim created' : 'Trader claim change'))
-      .toBeInTheDocument()
-    expect(within(dialog).getByText('Close result before settlement adjustments').closest('div')?.querySelector('dd'))
-      .toHaveTextContent(scenario === 'claim' ? '+23' : '-13 228.1')
-    expect(within(within(dialog).getByTestId('close-reconciliation-summary')).getByText('Net result of this close').closest('div')?.querySelector('dd'))
-      .toHaveTextContent(scenario === 'claim' ? '+23' : '-7 271.14')
-    if (scenario === 'adjustment') {
-      expect(within(dialog).getByText('Settlement adjustment').closest('div')?.querySelector('dd'))
-        .toHaveTextContent('+5 956.96')
-    } else {
-      expect(within(dialog).queryByText('Settlement adjustment')).not.toBeInTheDocument()
-    }
-    expect(within(dialog).queryByText('Uncovered loss (bad debt)')).not.toBeInTheDocument()
-    expect(within(within(dialog).getByTestId('close-reconciliation-summary')).getByText('Position margin released').closest('div')?.querySelector('dd')).toHaveTextContent('Unavailable')
+    expect(screen.queryByRole('button', { name: 'View breakdown' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Details')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Open transaction on Plether Insights' })
+    ).toHaveAttribute('href', `https://insights.plether.com/tx/${revealTxHash}`)
   })
 
   it('fills current position and max with the exact plDXY order quantity', () => {
