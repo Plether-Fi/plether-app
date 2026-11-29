@@ -211,7 +211,7 @@ export function isPublicPerpsClientOrderId(clientOrderId: Hex): boolean {
 }
 
 export function generatePerpsClientOrderId(
-  fillRandom: (bytes: Uint8Array) => Uint8Array = (bytes) =>
+  fillRandom: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array = (bytes) =>
     globalThis.crypto.getRandomValues(bytes)
 ): Hex {
   for (let attempt = 0; attempt < 128; attempt += 1) {

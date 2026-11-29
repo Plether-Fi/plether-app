@@ -51,6 +51,8 @@ export default defineConfig([
       // This app uses @vitejs/plugin-react-swc (no React Compiler), and 7.1.1
       // misflags immutable bigint primitives in manual useMemo dependency arrays.
       'react-hooks/preserve-manual-memoization': 'off',
+      // Covered by react-hooks/set-state-in-effect (error) from eslint-plugin-react-hooks.
+      'react-x/set-state-in-effect': 'off',
     },
   },
   {

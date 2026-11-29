@@ -3,11 +3,11 @@ interface Marker { id: string; href: string }
 interface Entry { close: () => unknown }
 interface NavigationEntry { key: string; index: number; url: string | null }
 interface BrowserNavigation {
-  currentEntry?: NavigationEntry
+  currentEntry?: NavigationEntry | null
   entries: () => NavigationEntry[]
 }
-function browserNavigation() {
-  return (window as Window & { navigation?: BrowserNavigation }).navigation
+function browserNavigation(): BrowserNavigation | undefined {
+  return (window as Partial<Pick<Window, 'navigation'>>).navigation
 }
 
 function routeIndex(state: unknown): number | undefined {
