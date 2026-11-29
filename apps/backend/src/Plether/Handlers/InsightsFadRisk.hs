@@ -78,7 +78,7 @@ import System.Timeout (timeout)
 import Text.Read (readMaybe)
 
 defaultFadMarginBps :: Integer
-defaultFadMarginBps = 300
+defaultFadMarginBps = 200
 
 defaultBaseCarryBps :: Integer
 defaultBaseCarryBps = 500

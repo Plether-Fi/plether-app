@@ -111,7 +111,7 @@ commitmentHintsWatcherSpec databaseUrl = describe "Running commitment hint watch
                     `shouldReturn` [(20::Integer,100::Integer,1000::Integer)]
                   notification <- timeout (if mode=="active" then 2_000_000 else 100_000) $ getNotification conn
                   if mode=="active" then case notification of
-                    Just value -> notificationData value `shouldBe` TE.encodeUtf8 Manifest.orderRouterAddress
+                    Just value -> notificationData value `shouldBe` TE.encodeUtf8 (T.toLower Manifest.orderRouterAddress)
                     Nothing -> expectationFailure "Verified active hint did not publish its committed wakeup"
                    else notification `shouldBe` Nothing
                   seen <- readIORef calls
