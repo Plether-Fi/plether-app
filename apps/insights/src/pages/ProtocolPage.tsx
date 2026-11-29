@@ -15,6 +15,7 @@ import {
   resolveParameterRange,
   shortHash,
   useLiquiditySolvency,
+  useEventCursorPagination,
   useProtocolEvents,
   useProtocolManifest,
   type ProtocolContractCategory,
@@ -406,8 +407,13 @@ export function ProtocolPage() {
     setContractSearchDraft({ queryParam: contractQueryParam, value })
   }
   const [eventFilter, setEventFilter] = useState<ProtocolEventCategory>('all')
-  const [eventLimit, setEventLimit] = useState(40)
-  const protocolEventsQuery = useProtocolEvents({ category: eventFilter, limit: eventLimit })
+  const eventPagination = useEventCursorPagination(eventFilter)
+  const protocolEventsQuery = useProtocolEvents({
+    category: eventFilter,
+    beforeBlock: eventPagination.beforeBlock,
+    beforeLog: eventPagination.beforeLog,
+    limit: eventPagination.pageSize,
+  })
 
   const data = manifestQuery.data
   const chain = resolvePerpsChain(data?.network.chainId ?? ctx.chain.chainId)
@@ -1647,15 +1653,16 @@ export function ProtocolPage() {
             onRetry={() => void protocolEventsQuery.refetch()}
             filters={PROTOCOL_EVENT_TABS}
             activeFilter={eventFilter}
-            onFilterChange={(next) => {
-              setEventFilter(next)
-              setEventLimit(40)
+            onFilterChange={setEventFilter}
+            pageSize={eventPagination.pageSize}
+            page={eventPagination.page}
+            hasMore={Boolean(protocolEventsQuery.data?.hasMore && protocolEventsQuery.data.nextCursor)}
+            isFetchingPage={protocolEventsQuery.isFetching && !protocolEventsQuery.isLoading}
+            onPrevPage={eventPagination.goPrev}
+            onNextPage={() => {
+              eventPagination.goNext(protocolEventsQuery.data?.nextCursor)
             }}
-            hasMore={Boolean(protocolEventsQuery.data?.hasMore) && eventLimit < 150}
-            loadingMore={protocolEventsQuery.isFetching && !protocolEventsQuery.isLoading}
-            onLoadMore={() => {
-              setEventLimit((prev) => Math.min(150, prev + 40))
-            }}
+            onFirstPage={eventPagination.goFirst}
             fromPath="/protocol"
             fromLabel="Back to Protocol"
             caption="Live on-chain protocol contract events"

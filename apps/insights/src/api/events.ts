@@ -1,9 +1,12 @@
-import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { InsightsApiError } from './client'
 import type { LiquidityNetworkMeta } from './liquidity'
 import type { ApiErrorBody } from './types'
 
 const API_ROOT = '/api/insights/v1'
+
+export const DEFAULT_EVENTS_PAGE_SIZE = 10
 
 export type OnchainEventSource = 'perps' | 'protection' | 'vault'
 
@@ -64,6 +67,70 @@ export type LiquidityEventCategory = 'all' | 'requests' | 'transfers'
 export type WalletEventSourceFilter = 'all' | 'perps' | 'protection' | 'vault'
 export type ExecutionEventCategory = 'all' | 'protections' | 'failures' | 'frozen'
 
+export interface EventCursorPagination {
+  page: number
+  pageSize: number
+  beforeBlock: string | undefined
+  beforeLog: number | undefined
+  goNext: (nextCursor: OnchainEventsCursor | null | undefined) => void
+  goPrev: () => void
+  goFirst: () => void
+}
+
+/**
+ * Cursor-stack pagination hook shared across all Insights on-chain event feeds.
+ * Automatically resets to page 1 whenever `resetKey` (filters, tranche, wallet) changes.
+ */
+export function useEventCursorPagination(
+  resetKey: string,
+  pageSize: number = DEFAULT_EVENTS_PAGE_SIZE,
+): EventCursorPagination {
+  const [state, setState] = useState<{
+    key: string
+    pageIndex: number
+    cursors: (OnchainEventsCursor | undefined)[]
+  }>({ key: resetKey, pageIndex: 0, cursors: [undefined] })
+
+  const active =
+    state.key === resetKey ? state : { key: resetKey, pageIndex: 0, cursors: [undefined] }
+  const currentCursor = active.cursors[active.pageIndex]
+
+  const goNext = (nextCursor: OnchainEventsCursor | null | undefined) => {
+    if (!nextCursor) return
+    setState((prev) => {
+      const base =
+        prev.key === resetKey ? prev : { key: resetKey, pageIndex: 0, cursors: [undefined] }
+      const nextIndex = base.pageIndex + 1
+      const nextCursors = base.cursors.slice(0, nextIndex)
+      nextCursors[nextIndex] = nextCursor
+      return { key: resetKey, pageIndex: nextIndex, cursors: nextCursors }
+    })
+  }
+
+  const goPrev = () => {
+    setState((prev) => {
+      const base =
+        prev.key === resetKey ? prev : { key: resetKey, pageIndex: 0, cursors: [undefined] }
+      if (base.pageIndex <= 0) return base
+      return { ...base, pageIndex: base.pageIndex - 1 }
+    })
+  }
+
+  const goFirst = () => {
+    setState({ key: resetKey, pageIndex: 0, cursors: [undefined] })
+  }
+
+  return {
+    page: active.pageIndex + 1,
+    pageSize,
+    beforeBlock: currentCursor?.beforeBlock,
+    beforeLog: currentCursor?.beforeLog,
+    goNext,
+    goPrev,
+    goFirst,
+  }
+}
+
 export function useProtocolEvents(params?: {
   category?: ProtocolEventCategory
   event?: string
@@ -77,7 +144,7 @@ export function useProtocolEvents(params?: {
   const contract = params?.contract ?? ''
   const beforeBlock = params?.beforeBlock ?? ''
   const beforeLog = params?.beforeLog
-  const limit = params?.limit ?? 50
+  const limit = params?.limit ?? DEFAULT_EVENTS_PAGE_SIZE
 
   return useQuery({
     queryKey: [
@@ -100,6 +167,7 @@ export function useProtocolEvents(params?: {
       if (beforeLog != null) sp.set('beforeLog', String(beforeLog))
       return fetchEventsJson<OnchainEventsResponse>(`/protocol/events?${sp.toString()}`, signal)
     },
+    placeholderData: keepPreviousData,
     staleTime: 15_000,
     refetchInterval: 30_000,
     retry: shouldRetry,
@@ -109,20 +177,36 @@ export function useProtocolEvents(params?: {
 export function useLiquidityEvents(params?: {
   tranche?: LiquidityEventTranche
   category?: LiquidityEventCategory
+  beforeBlock?: string
+  beforeLog?: number
   limit?: number
 }) {
   const tranche = params?.tranche ?? 'all'
   const category = params?.category ?? 'all'
-  const limit = params?.limit ?? 50
+  const beforeBlock = params?.beforeBlock ?? ''
+  const beforeLog = params?.beforeLog
+  const limit = params?.limit ?? DEFAULT_EVENTS_PAGE_SIZE
 
   return useQuery({
-    queryKey: ['insights', 'liquidity', 'events', tranche, category, limit],
+    queryKey: [
+      'insights',
+      'liquidity',
+      'events',
+      tranche,
+      category,
+      beforeBlock,
+      beforeLog ?? null,
+      limit,
+    ],
     queryFn: ({ signal }) => {
       const sp = new URLSearchParams({ limit: String(limit) })
       if (tranche !== 'all') sp.set('tranche', tranche)
       if (category !== 'all') sp.set('category', category)
+      if (beforeBlock) sp.set('beforeBlock', beforeBlock)
+      if (beforeLog != null) sp.set('beforeLog', String(beforeLog))
       return fetchEventsJson<OnchainEventsResponse>(`/liquidity/events?${sp.toString()}`, signal)
     },
+    placeholderData: keepPreviousData,
     staleTime: 20_000,
     refetchInterval: 45_000,
     retry: shouldRetry,
@@ -131,24 +215,43 @@ export function useLiquidityEvents(params?: {
 
 export function useWalletEvents(
   address: string | undefined,
-  params?: { source?: WalletEventSourceFilter; limit?: number },
+  params?: {
+    source?: WalletEventSourceFilter
+    beforeBlock?: string
+    beforeLog?: number
+    limit?: number
+  },
 ) {
   const normalized = address?.trim().toLowerCase() ?? ''
   const valid = /^0x[0-9a-f]{40}$/.test(normalized)
   const source = params?.source ?? 'all'
-  const limit = params?.limit ?? 60
+  const beforeBlock = params?.beforeBlock ?? ''
+  const beforeLog = params?.beforeLog
+  const limit = params?.limit ?? DEFAULT_EVENTS_PAGE_SIZE
 
   return useQuery({
-    queryKey: ['insights', 'wallets', normalized, 'events', source, limit],
+    queryKey: [
+      'insights',
+      'wallets',
+      normalized,
+      'events',
+      source,
+      beforeBlock,
+      beforeLog ?? null,
+      limit,
+    ],
     enabled: valid,
     queryFn: ({ signal }) => {
       const sp = new URLSearchParams({ limit: String(limit) })
       if (source !== 'all') sp.set('source', source)
+      if (beforeBlock) sp.set('beforeBlock', beforeBlock)
+      if (beforeLog != null) sp.set('beforeLog', String(beforeLog))
       return fetchEventsJson<OnchainEventsResponse>(
         `/wallets/${normalized}/events?${sp.toString()}`,
         signal,
       )
     },
+    placeholderData: keepPreviousData,
     staleTime: 15_000,
     refetchInterval: 30_000,
     retry: shouldRetry,
@@ -157,18 +260,33 @@ export function useWalletEvents(
 
 export function useExecutionEvents(params?: {
   category?: ExecutionEventCategory
+  beforeBlock?: string
+  beforeLog?: number
   limit?: number
 }) {
   const category = params?.category ?? 'all'
-  const limit = params?.limit ?? 50
+  const beforeBlock = params?.beforeBlock ?? ''
+  const beforeLog = params?.beforeLog
+  const limit = params?.limit ?? DEFAULT_EVENTS_PAGE_SIZE
 
   return useQuery({
-    queryKey: ['insights', 'execution', 'events', category, limit],
+    queryKey: [
+      'insights',
+      'execution',
+      'events',
+      category,
+      beforeBlock,
+      beforeLog ?? null,
+      limit,
+    ],
     queryFn: ({ signal }) => {
       const sp = new URLSearchParams({ limit: String(limit) })
       if (category !== 'all') sp.set('category', category)
+      if (beforeBlock) sp.set('beforeBlock', beforeBlock)
+      if (beforeLog != null) sp.set('beforeLog', String(beforeLog))
       return fetchEventsJson<OnchainEventsResponse>(`/execution/events?${sp.toString()}`, signal)
     },
+    placeholderData: keepPreviousData,
     staleTime: 15_000,
     refetchInterval: 30_000,
     retry: shouldRetry,

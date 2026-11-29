@@ -108,4 +108,70 @@ describe('OnchainEventTrace', () => {
     )
     expect(screen.getByText('On-chain event feed awaiting backend deployment')).toBeInTheDocument()
   })
+
+  it('paginates client-side at 10 events per page by default with Prev, Next, and Latest controls', () => {
+    const manyEvents: OnchainEventItem[] = Array.from({ length: 24 }, (_, idx) => ({
+      ...SAMPLE_EVENTS[0],
+      id: `ev-${String(idx)}`,
+      orderId: String(1000 - idx),
+      blockNumber: String(333463000 - idx),
+      logIndex: idx,
+    }))
+
+    render(
+      <MemoryRouter>
+        <OnchainEventTrace title="Protections & order failure events" events={manyEvents} />
+      </MemoryRouter>,
+    )
+
+    // Page 1 shows only the 10 latest events
+    const table = screen.getByRole('table', { name: 'Protections & order failure events' })
+    expect(within(table).getAllByRole('row')).toHaveLength(11) // 1 header + 10 rows
+    expect(screen.getByText(/Showing 1–10 of 24/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '← Prev' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Next →' })).toBeEnabled()
+
+    // Go to Page 2
+    fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+    expect(screen.getByText(/Showing 11–20 of 24/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '← Prev' })).toBeEnabled()
+
+    // Go to Page 3 (4 remaining events) and verify Latest jump button appears
+    fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+    expect(screen.getByText(/Showing 21–24 of 24/i)).toBeInTheDocument()
+    expect(within(table).getAllByRole('row')).toHaveLength(5) // 1 header + 4 rows
+    expect(screen.getByRole('button', { name: 'Next →' })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Latest' }))
+    expect(screen.getByText(/Showing 1–10 of 24/i)).toBeInTheDocument()
+  })
+
+  it('supports server-side cursor pagination callbacks', () => {
+    const onPrevPage = vi.fn()
+    const onNextPage = vi.fn()
+    const onFirstPage = vi.fn()
+
+    render(
+      <MemoryRouter>
+        <OnchainEventTrace
+          title="Live on-chain protocol events"
+          events={SAMPLE_EVENTS}
+          pageSize={10}
+          page={3}
+          hasMore
+          onPrevPage={onPrevPage}
+          onNextPage={onNextPage}
+          onFirstPage={onFirstPage}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText(/Showing 21–22/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '← Prev' }))
+    expect(onPrevPage).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+    expect(onNextPage).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Latest' }))
+    expect(onFirstPage).toHaveBeenCalledTimes(1)
+  })
 })

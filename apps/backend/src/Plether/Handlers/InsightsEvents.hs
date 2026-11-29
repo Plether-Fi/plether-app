@@ -461,9 +461,11 @@ getLiquidityEventsResponse
   -> Config
   -> Maybe Text -- tranche: all | senior | junior
   -> Maybe Text -- category: all | requests | transfers
+  -> Maybe Integer -- beforeBlock
+  -> Maybe Integer -- beforeLog
   -> Int
   -> IO (Either ApiError (ApiResponse Value))
-getLiquidityEventsResponse pool cfg mTranche mCategory rawLimit = do
+getLiquidityEventsResponse pool cfg mTranche mCategory mBeforeBlock mBeforeLog rawLimit = do
   now <- getCurrentTime
   let limit = clampEventLimit rawLimit
       fetchLimit = limit + 1
@@ -485,18 +487,32 @@ getLiquidityEventsResponse pool cfg mTranche mCategory rawLimit = do
       then
         safeRead [] $
           withDb pool $ \conn -> do
-            rows <-
-              query
-                conn
-                "SELECT vault_address, event_name, controller_address, owner_address, \
-                \  request_id::text, raw_amount::text, tx_hash, block_number::bigint, \
-                \  log_index::bigint, block_timestamp \
-                \FROM vault_request_events \
-                \WHERE chain_id = ? AND house_pool_address = ? AND deployment_block = ? \
-                \  AND vault_address IN ? \
-                \ORDER BY block_number DESC, tx_index DESC, log_index DESC LIMIT ?"
-                (chainId, housePool, deployBlock, In vaultAddrs, fetchLimit)
-                :: IO [VaultRequestTuple]
+            rows <- case mBeforeBlock of
+              Nothing ->
+                query
+                  conn
+                  "SELECT vault_address, event_name, controller_address, owner_address, \
+                  \  request_id::text, raw_amount::text, tx_hash, block_number::bigint, \
+                  \  log_index::bigint, block_timestamp \
+                  \FROM vault_request_events \
+                  \WHERE chain_id = ? AND house_pool_address = ? AND deployment_block = ? \
+                  \  AND vault_address IN ? \
+                  \ORDER BY block_number DESC, log_index DESC LIMIT ?"
+                  (chainId, housePool, deployBlock, In vaultAddrs, fetchLimit)
+                  :: IO [VaultRequestTuple]
+              Just bBlock ->
+                query
+                  conn
+                  "SELECT vault_address, event_name, controller_address, owner_address, \
+                  \  request_id::text, raw_amount::text, tx_hash, block_number::bigint, \
+                  \  log_index::bigint, block_timestamp \
+                  \FROM vault_request_events \
+                  \WHERE chain_id = ? AND house_pool_address = ? AND deployment_block = ? \
+                  \  AND vault_address IN ? \
+                  \  AND (block_number < ? OR (block_number = ? AND log_index < ?)) \
+                  \ORDER BY block_number DESC, log_index DESC LIMIT ?"
+                  (chainId, housePool, deployBlock, In vaultAddrs, bBlock, bBlock, fromMaybe 0 mBeforeLog, fetchLimit)
+                  :: IO [VaultRequestTuple]
             pure (map (tupleToVaultRequestEvent cfg) rows)
       else pure []
 
@@ -505,17 +521,30 @@ getLiquidityEventsResponse pool cfg mTranche mCategory rawLimit = do
       then
         safeRead [] $
           withDb pool $ \conn -> do
-            rows <-
-              query
-                conn
-                "SELECT vault_address, from_address, to_address, amount::text, tx_hash, \
-                \  block_number::bigint, log_index::bigint, block_timestamp \
-                \FROM vault_share_transfers \
-                \WHERE chain_id = ? AND house_pool_address = ? AND deployment_block = ? \
-                \  AND vault_address IN ? \
-                \ORDER BY block_number DESC, tx_index DESC, log_index DESC LIMIT ?"
-                (chainId, housePool, deployBlock, In vaultAddrs, fetchLimit)
-                :: IO [VaultTransferTuple]
+            rows <- case mBeforeBlock of
+              Nothing ->
+                query
+                  conn
+                  "SELECT vault_address, from_address, to_address, amount::text, tx_hash, \
+                  \  block_number::bigint, log_index::bigint, block_timestamp \
+                  \FROM vault_share_transfers \
+                  \WHERE chain_id = ? AND house_pool_address = ? AND deployment_block = ? \
+                  \  AND vault_address IN ? \
+                  \ORDER BY block_number DESC, log_index DESC LIMIT ?"
+                  (chainId, housePool, deployBlock, In vaultAddrs, fetchLimit)
+                  :: IO [VaultTransferTuple]
+              Just bBlock ->
+                query
+                  conn
+                  "SELECT vault_address, from_address, to_address, amount::text, tx_hash, \
+                  \  block_number::bigint, log_index::bigint, block_timestamp \
+                  \FROM vault_share_transfers \
+                  \WHERE chain_id = ? AND house_pool_address = ? AND deployment_block = ? \
+                  \  AND vault_address IN ? \
+                  \  AND (block_number < ? OR (block_number = ? AND log_index < ?)) \
+                  \ORDER BY block_number DESC, log_index DESC LIMIT ?"
+                  (chainId, housePool, deployBlock, In vaultAddrs, bBlock, bBlock, fromMaybe 0 mBeforeLog, fetchLimit)
+                  :: IO [VaultTransferTuple]
             pure (map (tupleToVaultTransferEvent cfg) rows)
       else pure []
 
@@ -528,9 +557,11 @@ getWalletEventsResponse
   -> Config
   -> Text -- account address
   -> Maybe Text -- source: all | perps | protection | vault
+  -> Maybe Integer -- beforeBlock
+  -> Maybe Integer -- beforeLog
   -> Int
   -> IO (Either ApiError (ApiResponse Value))
-getWalletEventsResponse pool cfg rawAddress mSource rawLimit = do
+getWalletEventsResponse pool cfg rawAddress mSource mBeforeBlock mBeforeLog rawLimit = do
   now <- getCurrentTime
   let limit = clampEventLimit rawLimit
       fetchLimit = limit + 1
@@ -552,15 +583,26 @@ getWalletEventsResponse pool cfg rawAddress mSource rawLimit = do
       then
         safeRead [] $
           withDb pool $ \conn -> do
-            rows <-
-              query
-                conn
-                "SELECT tx_hash, block_number, log_index, timestamp, contract_address, event_name, account, order_id, data \
-                \FROM perps_events \
-                \WHERE chain_id = ? AND release_router = ? AND LOWER(account) = ? \
-                \ORDER BY block_number DESC, log_index DESC LIMIT ?"
-                (chainId, router, account, fetchLimit)
-                :: IO [PerpsEventTuple]
+            rows <- case mBeforeBlock of
+              Nothing ->
+                query
+                  conn
+                  "SELECT tx_hash, block_number, log_index, timestamp, contract_address, event_name, account, order_id, data \
+                  \FROM perps_events \
+                  \WHERE chain_id = ? AND release_router = ? AND LOWER(account) = ? \
+                  \ORDER BY block_number DESC, log_index DESC LIMIT ?"
+                  (chainId, router, account, fetchLimit)
+                  :: IO [PerpsEventTuple]
+              Just bBlock ->
+                query
+                  conn
+                  "SELECT tx_hash, block_number, log_index, timestamp, contract_address, event_name, account, order_id, data \
+                  \FROM perps_events \
+                  \WHERE chain_id = ? AND release_router = ? AND LOWER(account) = ? \
+                  \  AND (block_number < ? OR (block_number = ? AND log_index < ?)) \
+                  \ORDER BY block_number DESC, log_index DESC LIMIT ?"
+                  (chainId, router, account, bBlock, bBlock, fromMaybe 0 mBeforeLog, fetchLimit)
+                  :: IO [PerpsEventTuple]
             pure (map (tupleToPerpsEvent cfg) rows)
       else pure []
 
@@ -569,18 +611,32 @@ getWalletEventsResponse pool cfg rawAddress mSource rawLimit = do
       then
         safeRead [] $
           withDb pool $ \conn -> do
-            rows <-
-              query
-                conn
-                "SELECT p.protection_id::text, p.account, p.block_number, p.log_index, \
-                \  p.transaction_hash, p.event_name, p.event_data, p.snapshot, \
-                \  (SELECT e.timestamp FROM perps_events e \
-                \    WHERE e.chain_id = p.chain_id AND e.tx_hash = p.transaction_hash LIMIT 1) \
-                \FROM perps_protection_events p \
-                \WHERE p.chain_id = ? AND LOWER(p.book) = ? AND LOWER(p.account) = ? \
-                \ORDER BY p.block_number DESC, p.log_index DESC LIMIT ?"
-                (chainId, book, account, fetchLimit)
-                :: IO [ProtectionEventTuple]
+            rows <- case mBeforeBlock of
+              Nothing ->
+                query
+                  conn
+                  "SELECT p.protection_id::text, p.account, p.block_number, p.log_index, \
+                  \  p.transaction_hash, p.event_name, p.event_data, p.snapshot, \
+                  \  (SELECT e.timestamp FROM perps_events e \
+                  \    WHERE e.chain_id = p.chain_id AND e.tx_hash = p.transaction_hash LIMIT 1) \
+                  \FROM perps_protection_events p \
+                  \WHERE p.chain_id = ? AND LOWER(p.book) = ? AND LOWER(p.account) = ? \
+                  \ORDER BY p.block_number DESC, p.log_index DESC LIMIT ?"
+                  (chainId, book, account, fetchLimit)
+                  :: IO [ProtectionEventTuple]
+              Just bBlock ->
+                query
+                  conn
+                  "SELECT p.protection_id::text, p.account, p.block_number, p.log_index, \
+                  \  p.transaction_hash, p.event_name, p.event_data, p.snapshot, \
+                  \  (SELECT e.timestamp FROM perps_events e \
+                  \    WHERE e.chain_id = p.chain_id AND e.tx_hash = p.transaction_hash LIMIT 1) \
+                  \FROM perps_protection_events p \
+                  \WHERE p.chain_id = ? AND LOWER(p.book) = ? AND LOWER(p.account) = ? \
+                  \  AND (p.block_number < ? OR (p.block_number = ? AND p.log_index < ?)) \
+                  \ORDER BY p.block_number DESC, p.log_index DESC LIMIT ?"
+                  (chainId, book, account, bBlock, bBlock, fromMaybe 0 mBeforeLog, fetchLimit)
+                  :: IO [ProtectionEventTuple]
             pure (map (tupleToProtectionEvent book) rows)
       else pure []
 
@@ -589,19 +645,34 @@ getWalletEventsResponse pool cfg rawAddress mSource rawLimit = do
       then
         safeRead [] $
           withDb pool $ \conn -> do
-            rows <-
-              query
-                conn
-                "SELECT vault_address, event_name, controller_address, owner_address, \
-                \  request_id::text, raw_amount::text, tx_hash, block_number::bigint, \
-                \  log_index::bigint, block_timestamp \
-                \FROM vault_request_events \
-                \WHERE chain_id = ? AND house_pool_address = ? AND deployment_block = ? \
-                \  AND vault_address IN (?, ?) \
-                \  AND (controller_address = ? OR owner_address = ?) \
-                \ORDER BY block_number DESC, tx_index DESC, log_index DESC LIMIT ?"
-                (chainId, housePool, deployBlock, seniorVault, juniorVault, account, account, fetchLimit)
-                :: IO [VaultRequestTuple]
+            rows <- case mBeforeBlock of
+              Nothing ->
+                query
+                  conn
+                  "SELECT vault_address, event_name, controller_address, owner_address, \
+                  \  request_id::text, raw_amount::text, tx_hash, block_number::bigint, \
+                  \  log_index::bigint, block_timestamp \
+                  \FROM vault_request_events \
+                  \WHERE chain_id = ? AND house_pool_address = ? AND deployment_block = ? \
+                  \  AND vault_address IN (?, ?) \
+                  \  AND (controller_address = ? OR owner_address = ?) \
+                  \ORDER BY block_number DESC, log_index DESC LIMIT ?"
+                  (chainId, housePool, deployBlock, seniorVault, juniorVault, account, account, fetchLimit)
+                  :: IO [VaultRequestTuple]
+              Just bBlock ->
+                query
+                  conn
+                  "SELECT vault_address, event_name, controller_address, owner_address, \
+                  \  request_id::text, raw_amount::text, tx_hash, block_number::bigint, \
+                  \  log_index::bigint, block_timestamp \
+                  \FROM vault_request_events \
+                  \WHERE chain_id = ? AND house_pool_address = ? AND deployment_block = ? \
+                  \  AND vault_address IN (?, ?) \
+                  \  AND (controller_address = ? OR owner_address = ?) \
+                  \  AND (block_number < ? OR (block_number = ? AND log_index < ?)) \
+                  \ORDER BY block_number DESC, log_index DESC LIMIT ?"
+                  (chainId, housePool, deployBlock, seniorVault, juniorVault, account, account, bBlock, bBlock, fromMaybe 0 mBeforeLog, fetchLimit)
+                  :: IO [VaultRequestTuple]
             pure (map (tupleToVaultRequestEvent cfg) rows)
       else pure []
 
@@ -613,9 +684,11 @@ getExecutionEventsResponse
   :: DbPool
   -> Config
   -> Maybe Text -- category: all | protections | failures | frozen
+  -> Maybe Integer -- beforeBlock
+  -> Maybe Integer -- beforeLog
   -> Int
   -> IO (Either ApiError (ApiResponse Value))
-getExecutionEventsResponse pool cfg mCategory rawLimit = do
+getExecutionEventsResponse pool cfg mCategory mBeforeBlock mBeforeLog rawLimit = do
   now <- getCurrentTime
   let limit = clampEventLimit rawLimit
       fetchLimit = limit + 1
@@ -632,18 +705,32 @@ getExecutionEventsResponse pool cfg mCategory rawLimit = do
       then
         safeRead [] $
           withDb pool $ \conn -> do
-            rows <-
-              query
-                conn
-                "SELECT p.protection_id::text, p.account, p.block_number, p.log_index, \
-                \  p.transaction_hash, p.event_name, p.event_data, p.snapshot, \
-                \  (SELECT e.timestamp FROM perps_events e \
-                \    WHERE e.chain_id = p.chain_id AND e.tx_hash = p.transaction_hash LIMIT 1) \
-                \FROM perps_protection_events p \
-                \WHERE p.chain_id = ? AND LOWER(p.book) = ? \
-                \ORDER BY p.block_number DESC, p.log_index DESC LIMIT ?"
-                (chainId, book, fetchLimit)
-                :: IO [ProtectionEventTuple]
+            rows <- case mBeforeBlock of
+              Nothing ->
+                query
+                  conn
+                  "SELECT p.protection_id::text, p.account, p.block_number, p.log_index, \
+                  \  p.transaction_hash, p.event_name, p.event_data, p.snapshot, \
+                  \  (SELECT e.timestamp FROM perps_events e \
+                  \    WHERE e.chain_id = p.chain_id AND e.tx_hash = p.transaction_hash LIMIT 1) \
+                  \FROM perps_protection_events p \
+                  \WHERE p.chain_id = ? AND LOWER(p.book) = ? \
+                  \ORDER BY p.block_number DESC, p.log_index DESC LIMIT ?"
+                  (chainId, book, fetchLimit)
+                  :: IO [ProtectionEventTuple]
+              Just bBlock ->
+                query
+                  conn
+                  "SELECT p.protection_id::text, p.account, p.block_number, p.log_index, \
+                  \  p.transaction_hash, p.event_name, p.event_data, p.snapshot, \
+                  \  (SELECT e.timestamp FROM perps_events e \
+                  \    WHERE e.chain_id = p.chain_id AND e.tx_hash = p.transaction_hash LIMIT 1) \
+                  \FROM perps_protection_events p \
+                  \WHERE p.chain_id = ? AND LOWER(p.book) = ? \
+                  \  AND (p.block_number < ? OR (p.block_number = ? AND p.log_index < ?)) \
+                  \ORDER BY p.block_number DESC, p.log_index DESC LIMIT ?"
+                  (chainId, book, bBlock, bBlock, fromMaybe 0 mBeforeLog, fetchLimit)
+                  :: IO [ProtectionEventTuple]
             pure (map (tupleToProtectionEvent book) rows)
       else pure []
 
@@ -652,17 +739,30 @@ getExecutionEventsResponse pool cfg mCategory rawLimit = do
       then
         safeRead [] $
           withDb pool $ \conn -> do
-            rows <-
-              query
-                conn
-                "SELECT tx_hash, block_number, log_index, timestamp, contract_address, event_name, account, order_id, data \
-                \FROM perps_events \
-                \WHERE chain_id = ? AND release_router = ? \
-                \  AND (event_name = 'OrderFailed' \
-                \       OR (event_name = 'OrderFinalized' AND COALESCE(data->>'status', '') <> 'Executed' AND COALESCE(data->>'status', '') <> '2')) \
-                \ORDER BY block_number DESC, log_index DESC LIMIT ?"
-                (chainId, router, fetchLimit)
-                :: IO [PerpsEventTuple]
+            rows <- case mBeforeBlock of
+              Nothing ->
+                query
+                  conn
+                  "SELECT tx_hash, block_number, log_index, timestamp, contract_address, event_name, account, order_id, data \
+                  \FROM perps_events \
+                  \WHERE chain_id = ? AND release_router = ? \
+                  \  AND (event_name = 'OrderFailed' \
+                  \       OR (event_name = 'OrderFinalized' AND COALESCE(data->>'status', '') <> 'Executed' AND COALESCE(data->>'status', '') <> '2')) \
+                  \ORDER BY block_number DESC, log_index DESC LIMIT ?"
+                  (chainId, router, fetchLimit)
+                  :: IO [PerpsEventTuple]
+              Just bBlock ->
+                query
+                  conn
+                  "SELECT tx_hash, block_number, log_index, timestamp, contract_address, event_name, account, order_id, data \
+                  \FROM perps_events \
+                  \WHERE chain_id = ? AND release_router = ? \
+                  \  AND (event_name = 'OrderFailed' \
+                  \       OR (event_name = 'OrderFinalized' AND COALESCE(data->>'status', '') <> 'Executed' AND COALESCE(data->>'status', '') <> '2')) \
+                  \  AND (block_number < ? OR (block_number = ? AND log_index < ?)) \
+                  \ORDER BY block_number DESC, log_index DESC LIMIT ?"
+                  (chainId, router, bBlock, bBlock, fromMaybe 0 mBeforeLog, fetchLimit)
+                  :: IO [PerpsEventTuple]
             pure (map (tupleToPerpsEvent cfg) rows)
       else pure []
 
@@ -671,16 +771,28 @@ getExecutionEventsResponse pool cfg mCategory rawLimit = do
       then
         safeRead [] $
           withDb pool $ \conn -> do
-            rows <-
-              query
-                conn
-                "SELECT tx_hash, block_number, log_index, timestamp, contract_address, event_name, account, order_id, data \
-                \FROM perps_events \
-                \WHERE chain_id = ? AND release_router = ? \
-                \  AND event_name = 'FrozenCloseSpreadSettled' \
-                \ORDER BY block_number DESC, log_index DESC LIMIT ?"
-                (chainId, router, fetchLimit)
-                :: IO [PerpsEventTuple]
+            rows <- case mBeforeBlock of
+              Nothing ->
+                query
+                  conn
+                  "SELECT tx_hash, block_number, log_index, timestamp, contract_address, event_name, account, order_id, data \
+                  \FROM perps_events \
+                  \WHERE chain_id = ? AND release_router = ? \
+                  \  AND event_name = 'FrozenCloseSpreadSettled' \
+                  \ORDER BY block_number DESC, log_index DESC LIMIT ?"
+                  (chainId, router, fetchLimit)
+                  :: IO [PerpsEventTuple]
+              Just bBlock ->
+                query
+                  conn
+                  "SELECT tx_hash, block_number, log_index, timestamp, contract_address, event_name, account, order_id, data \
+                  \FROM perps_events \
+                  \WHERE chain_id = ? AND release_router = ? \
+                  \  AND event_name = 'FrozenCloseSpreadSettled' \
+                  \  AND (block_number < ? OR (block_number = ? AND log_index < ?)) \
+                  \ORDER BY block_number DESC, log_index DESC LIMIT ?"
+                  (chainId, router, bBlock, bBlock, fromMaybe 0 mBeforeLog, fetchLimit)
+                  :: IO [PerpsEventTuple]
             pure (map (tupleToPerpsEvent cfg) rows)
       else pure []
 
