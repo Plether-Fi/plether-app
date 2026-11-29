@@ -285,6 +285,12 @@ locals {
     local.kernel_aa_secrets,
   )
 
+  kernel_aa_paymaster_kms_key_arn = (
+    trimspace(var.aa_kernel_paymaster_kms_key_arn) != ""
+    ? trimspace(var.aa_kernel_paymaster_kms_key_arn)
+    : (local.self_hosted_aa_resource_count == 1 ? aws_kms_key.aa_paymaster_signer[0].arn : "")
+  )
+
   kernel_aa_environment = concat(
     local.kernel_aa_backend_configured ? [
       { name = "AA_KERNEL_PROFILE_JSON", value = var.aa_kernel_profile_json },
@@ -306,7 +312,7 @@ locals {
       { name = "AA_KERNEL_SPONSORSHIP_JSON", value = var.aa_kernel_sponsorship_json },
     ] : [],
     local.kernel_aa_sponsorship_enabled ? [
-      { name = "AA_KERNEL_PAYMASTER_KMS_KEY_ID", value = aws_kms_key.aa_paymaster_signer[0].arn },
+      { name = "AA_KERNEL_PAYMASTER_KMS_KEY_ID", value = local.kernel_aa_paymaster_kms_key_arn },
     ] : [],
   )
   posthog_log_configuration = {

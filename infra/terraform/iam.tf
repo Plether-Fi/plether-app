@@ -658,7 +658,7 @@ resource "aws_iam_role_policy" "api_paymaster_kms_key_metadata" {
       Sid      = "ReadPaymasterSignerPublicKey"
       Effect   = "Allow"
       Action   = ["kms:DescribeKey", "kms:GetPublicKey"]
-      Resource = aws_kms_key.aa_paymaster_signer[0].arn
+      Resource = local.kernel_aa_paymaster_kms_key_arn
     }]
   })
 }
@@ -675,7 +675,7 @@ resource "aws_iam_role_policy" "api_paymaster_kms_signer" {
       Sid      = "SignPaymasterDigestsOnly"
       Effect   = "Allow"
       Action   = ["kms:Sign"]
-      Resource = aws_kms_key.aa_paymaster_signer[0].arn
+      Resource = local.kernel_aa_paymaster_kms_key_arn
       Condition = {
         StringEquals = {
           "kms:SigningAlgorithm" = "ECDSA_SHA_256"

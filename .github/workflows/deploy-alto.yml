@@ -488,12 +488,13 @@ jobs:
               and (container($alto) | length) == 1
               and (container($tmp_init) | length) == 1
               and (container($router) | length) == 1
-              and (container($alto)[0]) as $alto_definition
-              | (container($tmp_init)[0]) as $tmp_init_definition
-              | (container($router)[0]) as $router_definition
-              | (environment($alto_definition)) as $environment
-              | (secret_names($alto_definition)) as $secret_names
-              | $alto_definition.essential == true
+              and (
+                (container($alto)[0]) as $alto_definition
+                | (container($tmp_init)[0]) as $tmp_init_definition
+                | (container($router)[0]) as $router_definition
+                | (environment($alto_definition)) as $environment
+                | (secret_names($alto_definition)) as $secret_names
+                | $alto_definition.essential == true
                 and (($alto_definition.environment // [])
                      | map(.name)
                      | length == (unique | length))
@@ -627,6 +628,7 @@ jobs:
                 and ($secret_names | index("ALTO_UTILITY_PRIVATE_KEY") != null)
                 and all(($alto_definition.secrets // [])[];
                   ((.valueFrom // "") | type == "string" and length > 0))
+              )
               ' "$task_definition_file" >/dev/null; then
             echo "::error title=Alto task-definition preflight failed::Apply the reviewed Sepolia Alto Terraform topology before deploying an image."
             exit 1
