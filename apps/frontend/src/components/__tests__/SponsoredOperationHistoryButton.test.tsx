@@ -380,10 +380,10 @@ describe('SponsoredOperationHistoryButton', () => {
     expect(screen.queryByText(/your action was not sent/i))
       .not.toBeInTheDocument()
     expect(screen.getByRole('link', {
-      name: 'Check operation on Blockscout',
+      name: 'Check operation on Plether Insights',
     })).toHaveAttribute(
       'href',
-      `https://arbitrum-sepolia.blockscout.com/op/${USER_OPERATION_HASH}`
+      `https://insights.plether.com/sponsored?op=${USER_OPERATION_HASH}`
     )
   })
 
@@ -495,18 +495,18 @@ describe('SponsoredOperationHistoryButton', () => {
       .not.toBeInTheDocument()
     expect(screen.queryByText('Needs attention')).not.toBeInTheDocument()
     expect(screen.getByRole('link', {
-      name: 'View included transaction on Blockscout',
+      name: 'View included transaction on Plether Insights',
     })).toHaveAttribute(
       'href',
-      `https://arbitrum-sepolia.blockscout.com/tx/${TRANSACTION_HASH}`
+      `https://insights.plether.com/tx/${TRANSACTION_HASH}`
     )
 
     fireEvent.click(screen.getByText('Technical details'))
     expect(screen.getByRole('link', {
-      name: 'Open Included transaction in block explorer',
+      name: 'Open Included transaction on Plether Insights',
     })).toHaveAttribute(
       'href',
-      `https://arbitrum-sepolia.blockscout.com/tx/${TRANSACTION_HASH}`
+      `https://insights.plether.com/tx/${TRANSACTION_HASH}`
     )
   })
 
@@ -526,8 +526,8 @@ describe('SponsoredOperationHistoryButton', () => {
     expect(screen.getByText(/Waiting for safe confirmation before you can submit another/)).toBeInTheDocument()
     expect(screen.queryByText('Submission status unknown')).not.toBeInTheDocument()
     expect(screen.queryByText(/No action is required/)).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'View included transaction on Blockscout' }))
-      .toHaveAttribute('href', `https://arbitrum-sepolia.blockscout.com/tx/${TRANSACTION_HASH}`)
+    expect(screen.getByRole('link', { name: 'View included transaction on Plether Insights' }))
+      .toHaveAttribute('href', `https://insights.plether.com/tx/${TRANSACTION_HASH}`)
   })
 
   it('shows stable lifecycle times and sorts recent activity by action creation time', () => {
@@ -787,7 +787,7 @@ describe('SponsoredOperationHistoryButton', () => {
       '[data-operation-id="reorged-inclusion"]'
     )).toBeInTheDocument()
     expect(screen.queryByRole('link', {
-      name: 'View included transaction on Blockscout',
+      name: 'View included transaction on Plether Insights',
     })).not.toBeInTheDocument()
   })
 
@@ -1025,19 +1025,19 @@ describe('SponsoredOperationHistoryButton', () => {
     ).toBeInTheDocument()
     expect(
       within(dialog).getByRole('link', {
-        name: 'View Owner Wallet on Blockscout',
+        name: 'View Owner Wallet on Plether Insights',
       })
     ).toHaveAttribute(
       'href',
-      `https://arbitrum-sepolia.blockscout.com/address/${identityMocks.ownerAddress}`
+      `https://insights.plether.com/wallets/${identityMocks.ownerAddress.toLowerCase()}`
     )
     expect(
       within(dialog).getByRole('link', {
-        name: 'View Trading Account on Blockscout',
+        name: 'View Trading Account on Plether Insights',
       })
     ).toHaveAttribute(
       'href',
-      `https://arbitrum-sepolia.blockscout.com/address/${identityMocks.accountAddress}`
+      `https://insights.plether.com/trading-accounts/${identityMocks.accountAddress.toLowerCase()}`
     )
     expect(within(dialog).getAllByText('Commit order')).toHaveLength(2)
     expect(within(dialog).getByText('Deposit margin')).toBeInTheDocument()
@@ -1051,28 +1051,28 @@ describe('SponsoredOperationHistoryButton', () => {
     expect(confirmedItem).not.toBeNull()
     expect(
       within(confirmedItem as HTMLElement).getByRole('link', {
-        name: 'View transaction on Blockscout',
+        name: 'View transaction on Plether Insights',
       })
     ).toHaveAttribute(
       'href',
-      `https://arbitrum-sepolia.blockscout.com/tx/${TRANSACTION_HASH}`
+      `https://insights.plether.com/tx/${TRANSACTION_HASH}`
     )
     fireEvent.click(within(confirmedItem as HTMLElement).getByText('Technical details'))
     expect(
       within(confirmedItem as HTMLElement).getByRole('link', {
-        name: 'Open UserOperation in block explorer',
+        name: 'Open UserOperation on Plether Insights',
       })
     ).toHaveAttribute(
       'href',
-      `https://arbitrum-sepolia.blockscout.com/op/${USER_OPERATION_HASH}`
+      `https://insights.plether.com/sponsored?op=${USER_OPERATION_HASH}`
     )
     expect(
       within(confirmedItem as HTMLElement).getByRole('link', {
-        name: 'Open Transaction in block explorer',
+        name: 'Open Transaction on Plether Insights',
       })
     ).toHaveAttribute(
       'href',
-      `https://arbitrum-sepolia.blockscout.com/tx/${TRANSACTION_HASH}`
+      `https://insights.plether.com/tx/${TRANSACTION_HASH}`
     )
   })
 
@@ -1267,10 +1267,10 @@ describe('SponsoredOperationHistoryButton', () => {
 
     fireEvent.click(confirmationButton)
     expect(screen.getByRole('link', {
-      name: 'Track operation on Blockscout',
+      name: 'Track operation on Plether Insights',
     })).toHaveAttribute(
       'href',
-      `https://arbitrum-sepolia.blockscout.com/op/${USER_OPERATION_HASH}`
+      `https://insights.plether.com/sponsored?op=${USER_OPERATION_HASH}`
     )
     fireEvent.keyDown(document, { key: 'Escape' })
 

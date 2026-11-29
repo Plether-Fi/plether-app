@@ -1,5 +1,6 @@
 import { useSettingsStore } from '../../stores/settingsStore'
 import { PERPS_RELEASE_IS_DEPLOYED, PERPS_SETTLEMENT_TOKEN_LABEL } from '../../contracts/perpsAddresses'
+import { INSIGHTS_BASE_URL } from '../../utils/insights'
 
 export function SepoliaNoticeBar() {
   const openSepoliaWelcome = useSettingsStore((s) => s.openSepoliaWelcome)
@@ -19,7 +20,7 @@ export function SepoliaNoticeBar() {
           Climb the weekly ranks in Plether Divisions and earn badges. Show them off on Discord.
         </strong>{' '}
         <a
-          href="https://insights.plether.com/register"
+          href={`${INSIGHTS_BASE_URL}/register`}
           target="_blank"
           rel="noopener noreferrer"
           className="font-bold underline underline-offset-4"

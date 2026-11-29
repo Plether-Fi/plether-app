@@ -234,6 +234,16 @@ export interface TxLpSettlementRecord {
   entriesDeferred: boolean | null
 }
 
+export interface TxSponsoredOperationRecord {
+  userOpHash: string
+  sender: string
+  blockNumber: string
+  success: boolean
+  actualGasCostWei: string
+  maxCostWei: string
+  occurredAt: string
+}
+
 export interface TransactionDetailsResponse {
   network: LiquidityNetworkMeta
   txHash: string
@@ -246,6 +256,7 @@ export interface TransactionDetailsResponse {
   finalizedOrders?: FinalizedOrderRecord[]
   protocolEvents?: ProtocolEventRecord[]
   lpSettlement?: TxLpSettlementRecord | null
+  sponsoredOperation?: TxSponsoredOperationRecord | null
   events: ProtocolTradeRecord[]
 }
 

@@ -1,0 +1,34 @@
+export const INSIGHTS_BASE_URL = 'https://insights.plether.com'
+
+export type InsightsWalletTab =
+  | 'overview'
+  | 'exposure'
+  | 'trades'
+  | 'protections'
+  | 'lp'
+  | 'events'
+  | 'divisions'
+
+export function getInsightsTxUrl(txHash: string): string {
+  return `${INSIGHTS_BASE_URL}/tx/${txHash}`
+}
+
+export function getInsightsWalletUrl(
+  address: string,
+  tab?: InsightsWalletTab,
+): string {
+  const base = `${INSIGHTS_BASE_URL}/wallets/${address.toLowerCase()}`
+  return tab && tab !== 'overview' ? `${base}?tab=${tab}` : base
+}
+
+export function getInsightsTradingAccountUrl(address: string): string {
+  return `${INSIGHTS_BASE_URL}/trading-accounts/${address.toLowerCase()}`
+}
+
+export function getInsightsProtocolContractUrl(address: string): string {
+  return `${INSIGHTS_BASE_URL}/protocol?contract=${encodeURIComponent(address.toLowerCase())}#contracts`
+}
+
+export function getInsightsSponsoredOperationUrl(userOpHash: string): string {
+  return `${INSIGHTS_BASE_URL}/sponsored?op=${userOpHash}`
+}

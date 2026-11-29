@@ -189,9 +189,11 @@ export function getSponsoredOperations(
   status: SponsoredOpStatusFilter = 'all',
   limit = 50,
   signal?: AbortSignal,
+  opHash?: string,
 ): Promise<SponsoredOperationsResponse> {
   const params = new URLSearchParams({ limit: String(limit) })
   if (status !== 'all') params.set('status', status)
+  if (opHash) params.set('op', opHash)
   return fetchSponsoredJson<SponsoredOperationsResponse>(
     `/sponsored/operations?${params.toString()}`,
     signal,
@@ -217,12 +219,20 @@ export function useSponsoredStatus() {
   })
 }
 
-export function useSponsoredOperations(status: SponsoredOpStatusFilter = 'all', limit = 50) {
+export function useSponsoredOperations(
+  status: SponsoredOpStatusFilter = 'all',
+  limit = 50,
+  opHash?: string,
+) {
   const queryClient = useQueryClient()
   const staticPreview = queryClient.getDefaultOptions().queries?.refetchInterval === false
+  const trimmedOp = opHash?.trim().toLowerCase()
+  const normalizedOp = trimmedOp !== undefined && trimmedOp.length > 0 ? trimmedOp : undefined
   return useQuery({
-    queryKey: ['insights', 'sponsored', 'operations', status, limit] as const,
-    queryFn: ({ signal }) => getSponsoredOperations(status, limit, signal),
+    queryKey: normalizedOp
+      ? (['insights', 'sponsored', 'operations', status, limit, normalizedOp] as const)
+      : (['insights', 'sponsored', 'operations', status, limit] as const),
+    queryFn: ({ signal }) => getSponsoredOperations(status, limit, signal, normalizedOp),
     enabled: !staticPreview,
     staleTime: staticPreview ? Infinity : 15_000,
     refetchInterval: staticPreview ? false : 15_000,

@@ -9,6 +9,7 @@ import { usePerpsUiStore } from '../stores/perpsUiStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { usePerpsIdentity } from '../perps-aa'
 import { useTestnetFunding, type TestnetFundingPhase } from '../hooks/useTestnetFunding'
+import { getInsightsTxUrl } from '../utils/insights'
 import { Button, Input, Modal } from './ui'
 
 const MOCK_TOKEN_LABEL = PERPS_SETTLEMENT_TOKEN_LABEL
@@ -220,7 +221,7 @@ export function TestnetWelcomeModalView({
             ) : null}
             {activeClaim.txHash ? (
               <a
-                href={`https://sepolia.arbiscan.io/tx/${activeClaim.txHash}`}
+                href={getInsightsTxUrl(activeClaim.txHash)}
                 target="_blank"
                 rel="noreferrer"
                 className={`break-all hover:underline ${isPendingClaim ? 'text-content-secondary hover:text-content-primary' : 'text-positive'}`}

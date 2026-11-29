@@ -451,4 +451,52 @@ describe('TransactionPage', () => {
     expect(screen.getByText('Open / increase')).toBeInTheDocument()
     expect(scrollSpy).toHaveBeenCalledTimes(1)
   })
+
+  it('renders LP Vault Activity and Sponsored UserOperation metadata when present without trade fills', () => {
+    const userOpHash = `0x${'e'.repeat(64)}`
+    txQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.0.0', settlementAssetSymbol: 'USDG' },
+        txHash: sampleTxHash,
+        txKind: 'lp_vault_tx',
+        blockNumber: '333100123',
+        occurredAt: '2026-11-28T12:00:00Z',
+        executorAddress: sampleKeeper,
+        finalizedOrders: [],
+        protocolEvents: [
+          {
+            logIndex: 4,
+            contractAddress: '0x1234000000000000000000000000000000005678',
+            eventName: 'DepositRequest',
+            account: sampleAccount,
+            orderId: null,
+            side: null,
+            data: { requestId: '7', rawAmount: '500000000' },
+          },
+        ],
+        sponsoredOperation: {
+          userOpHash,
+          sender: sampleAccount,
+          blockNumber: '333100123',
+          success: true,
+          actualGasCostWei: '150000000000000',
+          maxCostWei: '300000000000000',
+          occurredAt: '2026-11-28T12:00:00Z',
+        },
+        events: [],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    renderTx(`/tx/${sampleTxHash}`)
+
+    expect(screen.getAllByText('LP Vault Activity').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('Sponsored UserOperation')).toBeInTheDocument()
+    expect(screen.getByText('DepositRequest')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /0xeeee/i })).toHaveAttribute(
+      'href',
+      `/sponsored?op=${encodeURIComponent(userOpHash)}`,
+    )
+  })
 })
