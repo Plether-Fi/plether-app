@@ -167,7 +167,7 @@ function TradingAccountInspector({ address }: { address: string }) {
     const latestHistoryBalance = balanceHistory[balanceHistory.length - 1]?.balanceAssets ?? null
     const accountBalanceAssets =
       ledger?.settlementBalanceAssets ??
-      (ledger?.netEquityAssets && ledger.netEquityAssets !== '0' ? ledger.netEquityAssets : null) ??
+      (ledger?.accountEquityAssets && ledger.accountEquityAssets !== '0' ? ledger.accountEquityAssets : null) ??
       latestHistoryBalance
     shareCards.push({
       id: 'account-summary',
@@ -178,7 +178,7 @@ function TradingAccountInspector({ address }: { address: string }) {
         account: address,
         networkName: chain.name,
         releaseVersion,
-        netEquityAssets: ledger?.netEquityAssets ?? null,
+        netEquityAssets: ledger?.accountEquityAssets ?? null,
         accountBalanceAssets,
         realizedPnlAssets: perf?.realizedPnlAssets ?? null,
         volumeAssets: perf?.volumeAssets ?? null,
@@ -448,7 +448,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                     Net Account Equity
                   </p>
                   <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
-                    {ledger ? formatAssets(ledger.netEquityAssets) : 'Unavailable'}
+                    {ledger ? formatAssets(ledger.accountEquityAssets) : 'Unavailable'}
                   </p>
                   <p className="mt-1 font-mono text-xs text-content-tertiary">
                     {ledger
