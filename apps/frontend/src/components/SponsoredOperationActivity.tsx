@@ -290,7 +290,7 @@ export function SponsoredOperationHistoryButton() {
   const kernelActivity = useKernelAttempts(kernelRuntime?.kernel.scope)
   const activityRequest = usePerpsUiStore(state => state.activityRequest)
   const activityDismissal = usePerpsUiStore(state => state.activityDismissal)
-  const [locallyOpenedActivity, setOpenedActivity] = useState<{
+  const [locallyOpenedActivity, setLocallyOpenedActivity] = useState<{
     identityKey: string
     dismissal: number
   } | null>(null)
@@ -299,7 +299,7 @@ export function SponsoredOperationHistoryButton() {
     keys: string[]
   }>({ identityKey: '', keys: [] })
   const closeActivity = () => {
-    setOpenedActivity(null)
+    setLocallyOpenedActivity(null)
     if (activityRequest) usePerpsUiStore.getState().clearActivityRequest(activityRequest.id)
   }
   const identityKey = preferenceScope?.ownerAddress !== undefined
@@ -511,7 +511,7 @@ export function SponsoredOperationHistoryButton() {
               keys: kernelAttention.map(kernelAttemptAttentionKey),
             })
           }
-          setOpenedActivity({
+          setLocallyOpenedActivity({
             dismissal: activityDismissal,
             identityKey,
           })
