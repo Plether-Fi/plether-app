@@ -1056,7 +1056,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
 
     const deltaLabel =
       data.displayDeltaBps != null && Number.isFinite(data.displayDeltaBps)
-        ? `${data.displayDeltaBps > 0 ? '+' : ''}${String(data.displayDeltaBps)} bps vs prev`
+        ? `${data.displayDeltaBps > 0 ? '+' : ''}${data.displayDeltaBps.toFixed(1)} bps vs prev`
         : null
     const deltaColor = has24hChange
       ? accent
@@ -1221,7 +1221,7 @@ export function buildShareTweetUrl(data: ShareCardData, pageUrl: string): string
         : ''
     const deltaPart =
       !change24hPart && data.displayDeltaBps != null && Number.isFinite(data.displayDeltaBps)
-        ? `, ${data.displayDeltaBps > 0 ? '+' : ''}${String(data.displayDeltaBps)} bps vs prev`
+        ? `, ${data.displayDeltaBps > 0 ? '+' : ''}${data.displayDeltaBps.toFixed(1)} bps vs prev`
         : ''
     const updatePart = data.updateId ? ` (Update #${data.updateId})` : ''
     headline = `${data.market} Oracle Mark on Plether: ${formatPrice(data.basketPrice)} (${data.regime}${change24hPart}${deltaPart})${updatePart} — verified 6-currency Pyth FX basket.`

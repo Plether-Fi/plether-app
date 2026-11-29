@@ -285,16 +285,18 @@ describe('shareCard SVG & social helpers', () => {
       ],
     }
 
-    const upSvg = buildShareCardSvg({ ...base, change24hBps: 42 })
+    const upSvg = buildShareCardSvg({ ...base, displayDeltaBps: 1.1, change24hBps: 42 })
     expect(upSvg).toContain('>▲ 0.42%</text>')
     expect(upSvg).toContain('<title>24h change</title>')
     expect(upSvg).not.toContain('>24h</text>')
+    expect(upSvg).toContain('+1.1 bps vs prev')
     expect(upSvg).toContain('<stop offset="0%" stop-color="#00ff99" stop-opacity="0.26" />')
 
-    const downSvg = buildShareCardSvg({ ...base, change24hBps: -38 })
+    const downSvg = buildShareCardSvg({ ...base, displayDeltaBps: -0.9, change24hBps: -38 })
     expect(downSvg).toContain('>▼ 0.38%</text>')
     expect(downSvg).toContain('<title>24h change</title>')
     expect(downSvg).not.toContain('>24h</text>')
+    expect(downSvg).toContain('-0.9 bps vs prev')
     expect(downSvg).toContain('<stop offset="0%" stop-color="#ff572d" stop-opacity="0.26" />')
     expect(downSvg).not.toContain('<stop offset="0%" stop-color="#00ff99" stop-opacity="0.26" />')
   })

@@ -51,6 +51,7 @@ import qualified Data.Text as T
 import Data.Time (defaultTimeLocale, formatTime)
 import Data.Time.Clock.POSIX (getPOSIXTime, posixSecondsToUTCTime)
 import Database.PostgreSQL.Simple (Connection, Only (..), query, query_)
+import Text.Printf (printf)
 import Plether.AA.OracleReadiness (decodePolicy)
 import Plether.Cache
   ( SingleFlightCache
@@ -125,7 +126,7 @@ data ParsedComponent = ParsedComponent
   , pcPrice :: Text
   , pcRawPrice :: Text
   , pcConfidence :: Text
-  , pcConfidenceBps :: Maybe Int
+  , pcConfidenceBps :: Maybe Double
   , pcExponent :: Maybe Int
   , pcPublishTime :: Maybe Integer
   , pcWeightBps :: Maybe Integer
@@ -492,7 +493,7 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
           updateStatus :: Text
           updateStatus
             | spreadSec > maxComponentPublishTimeDivergence = "degraded"
-            | maybe False (\c -> maybe False (toInteger c >) confLimit) mMaxConfBps = "degraded"
+            | maybe False (\c -> maybe False (\lim -> c > fromIntegral lim) confLimit) mMaxConfBps = "degraded"
             | spreadSec >= maxComponentPublishTimeDivergence - 1 = "warning"
             | otherwise = "admitted"
           checks =
@@ -607,10 +608,12 @@ classifyOracleSliceStatus admitted rejected stale highSpread
   | admitted > 0 = "healthy"
   | otherwise = "idle"
 
-computeComponentConfidenceBps :: Integer -> Integer -> Maybe Int
+computeComponentConfidenceBps :: Integer -> Integer -> Maybe Double
 computeComponentConfidenceBps rawPrice conf
   | rawPrice <= 0 || conf < 0 = Nothing
-  | otherwise = Just $ fromInteger ((conf * 10000 + rawPrice `div` 2) `div` rawPrice)
+  | otherwise =
+      let tenths = (conf * 100000 + rawPrice `div` 2) `div` rawPrice
+       in Just (fromInteger tenths / 10.0)
 
 -- | Compute a component's raw 8-decimal contribution to the DXY basket index,
 -- matching Plether.Pyth.Basket.computeBasketSnapshot:
@@ -636,7 +639,7 @@ computeChangeFromBaseBps normalizedPrice basePrice
           mag = (abs diff * 10000 + basePrice `div` 2) `div` basePrice
        in Just $ fromInteger (if diff < 0 then negate mag else mag)
 
-computeDisplayDeltaBps :: Integer -> Integer -> Maybe Int
+computeDisplayDeltaBps :: Integer -> Integer -> Maybe Double
 computeDisplayDeltaBps currRaw prevRaw =
   let currDisp = basketDisplayPriceCap - currRaw
       prevDisp = basketDisplayPriceCap - prevRaw
@@ -644,8 +647,9 @@ computeDisplayDeltaBps currRaw prevRaw =
         then Nothing
         else
           let diff = currDisp - prevDisp
-              mag = (abs diff * 10000 + prevDisp `div` 2) `div` prevDisp
-           in Just $ fromInteger (if diff < 0 then negate mag else mag)
+              magTenths = (abs diff * 100000 + prevDisp `div` 2) `div` prevDisp
+              signedTenths = if diff < 0 then negate magTenths else magTenths
+           in Just (fromInteger signedTenths / 10.0)
 
 componentContributionMaybe :: ParsedComponent -> Maybe Integer
 componentContributionMaybe ParsedComponent {..} = do
@@ -665,7 +669,7 @@ buildUpdateDetailChecks
   :: [ParsedComponent]
   -> Integer
   -> Integer
-  -> Maybe Int
+  -> Maybe Double
   -> Maybe Integer
   -> Maybe Integer
   -> Integer
@@ -693,8 +697,8 @@ buildUpdateDetailChecks components spreadSec lagSec mMaxConf mBasketPrice mRecon
       confStatus :: Text
       confStatus = case (mMaxConf, mConfLimit) of
         (Just c, Just lim)
-          | toInteger c > lim -> "failed"
-          | toInteger c * 4 >= lim * 3 -> "warning"
+          | c > fromIntegral lim -> "failed"
+          | c * 4 >= fromIntegral lim * 3 -> "warning"
           | otherwise -> "passed"
         (Just _, Nothing) -> "passed"
         _ -> "unknown"
@@ -739,7 +743,7 @@ buildUpdateDetailChecks components spreadSec lagSec mMaxConf mBasketPrice mRecon
           "Peak component confidence ratio"
           confStatus
           (maybe "On-chain limit" (\l -> "≤ " <> showT l <> " bps") mConfLimit)
-          (maybe "—" (\c -> showT c <> " bps") mMaxConf)
+          (maybe "—" (\c -> T.pack (printf "%.1f" c) <> " bps") mMaxConf)
           "Largest Pyth confidence-to-price ratio among the 6 FX components in this snapshot"
       , checkObj
           "display_domain"
@@ -773,7 +777,7 @@ buildAdmissionChecks
   :: [ParsedComponent]
   -> Maybe Integer
   -> Maybe Integer
-  -> Maybe Int
+  -> Maybe Double
   -> Maybe Integer
   -> Integer
   -> Maybe Integer
@@ -813,8 +817,8 @@ buildAdmissionChecks components mSpread mAge mMaxConf mBasketPrice stalenessLimi
       confStatus :: Text
       confStatus = case (mMaxConf, mConfLimit) of
         (Just c, Just lim)
-          | toInteger c > lim -> "failed"
-          | toInteger c * 4 >= lim * 3 -> "warning"
+          | c > fromIntegral lim -> "failed"
+          | c * 4 >= fromIntegral lim * 3 -> "warning"
           | otherwise -> "passed"
         (Just _, Nothing) -> "passed"
         _ -> "unknown"
@@ -861,7 +865,7 @@ buildAdmissionChecks components mSpread mAge mMaxConf mBasketPrice stalenessLimi
           "Basket confidence ratio"
           confStatus
           (maybe "On-chain limit" (\l -> "≤ " <> showT l <> " bps") mConfLimit)
-          (maybe "—" (\c -> showT c <> " bps") mMaxConf)
+          (maybe "—" (\c -> T.pack (printf "%.1f" c) <> " bps") mMaxConf)
           confRej
           "Rejects wide Pyth FX uncertainty intervals (PletherOracle__BasketConfidenceTooWide)"
       , checkObj
@@ -1288,7 +1292,7 @@ componentToJson :: Maybe Integer -> Maybe Integer -> Maybe Integer -> ParsedComp
 componentToJson mMinPub mConfLimit mTotalContribution comp@ParsedComponent {..} =
   let mDrift = (\pt mn -> max 0 (pt - mn)) <$> pcPublishTime <*> mMinPub
       confOver = case (pcConfidenceBps, mConfLimit) of
-        (Just c, Just lim) -> toInteger c > lim
+        (Just c, Just lim) -> c > fromIntegral lim
         _ -> False
       mNormPrice = readMaybe (T.unpack pcPrice) :: Maybe Integer
       mContribution = componentContributionMaybe comp

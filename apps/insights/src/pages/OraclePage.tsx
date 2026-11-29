@@ -381,14 +381,14 @@ export function OraclePage() {
                       if (!Number.isFinite(onChain) || !Number.isFinite(hermes) || hermes <= 0) {
                         return null
                       }
-                      const diffBps = Math.round((Math.abs(onChain - hermes) / hermes) * 10_000)
+                      const diffBps = (Math.abs(onChain - hermes) / hermes) * 10_000
                       return (
                         <span
                           className={`ml-2 font-normal ${
                             diffBps > 20 ? 'text-brand-yellow' : 'text-positive'
                           }`}
                         >
-                          ({String(diffBps)} bps drift)
+                          ({diffBps.toFixed(1)} bps drift)
                         </span>
                       )
                     })()}
@@ -758,7 +758,7 @@ export function OraclePage() {
                                   }
                                 >
                                   {comp.confidenceBps != null
-                                    ? `${String(comp.confidenceBps)} bps`
+                                    ? `${comp.confidenceBps.toFixed(1)} bps`
                                     : '—'}
                                 </span>
                                 <div className="h-1.5 w-20 bg-brand-border/20">

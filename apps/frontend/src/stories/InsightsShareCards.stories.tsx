@@ -276,7 +276,7 @@ const ORACLE_PRICE_LIVE: ShareCardData = {
   updateId: '481920',
   regime: 'Live',
   statusTone: 'positive',
-  displayDeltaBps: 12,
+  displayDeltaBps: 1.2,
   change24hBps: 42,
   maxConfidenceBps: 3.4,
   spreadSeconds: 1,
@@ -297,7 +297,7 @@ const ORACLE_PRICE_DOWN: ShareCardData = {
   basketPrice: '95140000',
   updateId: '481921',
   regime: 'Admitted',
-  displayDeltaBps: -9,
+  displayDeltaBps: -0.9,
   change24hBps: -38,
 }
 

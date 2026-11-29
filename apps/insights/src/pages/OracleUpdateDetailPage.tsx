@@ -79,7 +79,7 @@ function formatRawPythPrice(raw: string, exponent: number | null): string {
 function formatSignedBps(bps: number | null | undefined): string {
   if (bps == null || !Number.isFinite(bps)) return '—'
   const sign = bps > 0 ? '+' : ''
-  return `${sign}${String(bps)} bps`
+  return `${sign}${bps.toFixed(1)} bps`
 }
 
 function formatAbsPercentFromBps(bps: number | null | undefined): string {
@@ -461,7 +461,7 @@ export function OracleUpdateDetailPage() {
                       }`}
                     >
                       {data.update.maxComponentConfidenceBps != null
-                        ? `${String(data.update.maxComponentConfidenceBps)} bps`
+                        ? `${data.update.maxComponentConfidenceBps.toFixed(1)} bps`
                         : 'Unavailable'}
                     </dd>
                     <p className="text-[11px] text-content-tertiary">
@@ -735,7 +735,7 @@ export function OracleUpdateDetailPage() {
                                   }
                                 >
                                   {comp.confidenceBps != null
-                                    ? `${String(comp.confidenceBps)} bps`
+                                    ? `${comp.confidenceBps.toFixed(1)} bps`
                                     : '—'}
                                 </span>
                                 <div className="h-1.5 w-16 bg-brand-border/20">

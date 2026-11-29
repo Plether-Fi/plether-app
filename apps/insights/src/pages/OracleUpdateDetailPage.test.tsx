@@ -115,6 +115,7 @@ describe('OracleUpdateDetailPage', () => {
     )
 
     expect(screen.getByRole('heading', { name: '1.05411 plDXY' })).toBeInTheDocument()
+    expect(screen.getByText('+4.0 bps vs prev')).toBeInTheDocument()
     const changeBadges = screen.getAllByText('▲ 0.42%')
     expect(changeBadges).toHaveLength(1)
     expect(changeBadges[0]).toHaveAttribute('title', '24h change (ref 1.04968)')

@@ -67,9 +67,10 @@ spec = describe "Plether.Handlers.InsightsOracle" $ do
     map ohbRejectedCount buckets `shouldBe` [0, 2, 0, 0, 0]
     map ohbStaleCount buckets `shouldBe` [0, 0, 0, 3, 0]
 
-  it "computes FX component confidence ratios in basis points" $ do
-    computeComponentConfidenceBps 117500000 117500 `shouldBe` Just 10
-    computeComponentConfidenceBps 100000000 0 `shouldBe` Just 0
+  it "computes FX component confidence ratios in basis points with 0.1 bps precision" $ do
+    computeComponentConfidenceBps 117500000 117500 `shouldBe` Just 10.0
+    computeComponentConfidenceBps 100000000 11000 `shouldBe` Just 1.1
+    computeComponentConfidenceBps 100000000 0 `shouldBe` Just 0.0
     computeComponentConfidenceBps 0 100 `shouldBe` Nothing
 
   it "computes DXY basket component contribution, effective share, and drift vs base" $ do
@@ -88,10 +89,12 @@ spec = describe "Plether.Handlers.InsightsOracle" $ do
     computeChangeFromBaseBps 105750000 117500000 `shouldBe` Just (-1000)
     computeChangeFromBaseBps 0 117500000 `shouldBe` Nothing
 
-  it "computes display plDXY price delta in basis points across updates" $ do
-    -- raw 100_000_000 -> display 100_000_000; raw 99_000_000 -> display 101_000_000 (+100 bps)
-    computeDisplayDeltaBps 99000000 100000000 `shouldBe` Just 100
-    computeDisplayDeltaBps 101000000 100000000 `shouldBe` Just (-100)
+  it "computes display plDXY price delta in basis points with 0.1 bps precision" $ do
+    -- raw 100_000_000 -> display 100_000_000; raw 99_000_000 -> display 101_000_000 (+100.0 bps)
+    computeDisplayDeltaBps 99000000 100000000 `shouldBe` Just 100.0
+    computeDisplayDeltaBps 99989000 100000000 `shouldBe` Just 1.1
+    computeDisplayDeltaBps 101000000 100000000 `shouldBe` Just (-100.0)
+    computeDisplayDeltaBps 100011000 100000000 `shouldBe` Just (-1.1)
     computeDisplayDeltaBps 200000000 100000000 `shouldBe` Nothing
 
   it "parses oracle update id path parameter safely" $ do
