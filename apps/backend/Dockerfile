@@ -88,7 +88,7 @@ COPY apps/backend/return-attribution/ ./
 FROM debian:bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq5 libsecp256k1-1 libstdc++6 ca-certificates postgresql-client && \
+    libpq5 libsecp256k1-1 libstdc++6 libatomic1 ca-certificates postgresql-client && \
     rm -rf /var/lib/apt/lists/* && \
     groupadd --gid 10001 plether && \
     useradd --uid 10001 --gid 10001 --home-dir /app --shell /usr/sbin/nologin --no-create-home plether
@@ -105,6 +105,7 @@ COPY --from=builder /build/plether-insights-admin-bin /usr/local/bin/plether-ins
 COPY --from=builder /build/plether-candle-admin-bin /usr/local/bin/plether-candle-admin
 COPY --from=builder --chmod=0644 /tmp/aws-rds-global-bundle.pem /etc/ssl/certs/aws-rds-global-bundle.pem
 COPY --from=oracle-worker /usr/local/bin/node /usr/local/bin/node
+RUN node --version
 COPY --from=oracle-worker /oracle /app/oracle
 COPY --from=protection-worker /protection /app/protection
 COPY --from=return-attribution /return-attribution /app/return-attribution

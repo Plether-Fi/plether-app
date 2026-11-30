@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  encodeAbiParameters, encodeEventTopics, parseAbiItem, parseAbiParameters, zeroAddress,
+  encodeAbiParameters, encodeEventTopics, parseAbiItem, parseAbiParameters, toHex, zeroAddress,
   TransactionReceiptNotFoundError, type Address, type Hex, type PublicClient,
 } from 'viem'
 import { arbitrumSepolia } from 'viem/chains'
 import { kernelSepoliaCanaryProfile } from '../kernelDeploymentPins'
 import type { KernelOperationAttempt } from '../kernelOperationJournal'
 import { type KernelWalletPreparation } from '../kernelRpc'
-import { encodeKernelWalletTransaction, quoteKernelWalletPayment, readKernelWalletOutcome } from '../kernelWalletPayment'
+import { encodeKernelWalletTransaction, estimateSignedKernelWalletPayment, quoteKernelWalletPayment, readKernelWalletOutcome } from '../kernelWalletPayment'
 
 vi.mock('../deadlineClock', () => ({ deadlineNow: () => 1_000_000, refreshDeadlineClock: async () => ({ now: () => 1_000_000 }) }))
 
@@ -48,6 +48,34 @@ async function setup(success: boolean, outerStatus: 'success' | 'reverted' = 'su
   const attempt = { ownerAddress, signature, prepared, walletSubmission: { fromBlock: 92n, transactionHash: hash, nonce: 14 } } as KernelOperationAttempt
   return { client, rpc, attempt, receipt, transaction }
 }
+
+describe('wallet-paid Kernel order gas', () => {
+  it('uses the order allowance for both simulations and explicitly budgets the signed estimate', async () => {
+    const { client } = await setup(true)
+    client.getBalance.mockResolvedValue(6_000_000n)
+    const request = vi.fn(async () => toHex(3_000_000n))
+    const rpc = { ...client, request } as unknown as PublicClient
+    const intent = { mode: 'eth' as const, sender, callData: '0x1234' as const, preparationId: hash, expectedNonce: 1n }
+    const prepared = await quoteKernelWalletPayment(rpc, ownerAddress, intent, true)
+
+    expect(prepared.operation.callGasLimit).toBe(4_000_000n)
+    expect(prepared.maxNetworkGasWei).toBe(5_147_500n)
+    await expect(estimateSignedKernelWalletPayment(rpc, ownerAddress, prepared, signature))
+      .resolves.toMatchObject({ gas: 3_300_000n, maxFeePerGas: 1n, value: 0n })
+    const simulation = { account: entryPoint, to: sender, data: intent.callData, gas: 4_000_000n }
+    expect(client.call).toHaveBeenNthCalledWith(2, simulation)
+    expect(client.call).toHaveBeenNthCalledWith(3, simulation)
+    expect(request).toHaveBeenCalledExactlyOnceWith({ method: 'eth_estimateGas', params: [{
+      from: ownerAddress, to: entryPoint, gas: toHex(6_000_000n), value: '0x0',
+      maxFeePerGas: '0x1', maxPriorityFeePerGas: '0x0',
+      data: encodeKernelWalletTransaction(prepared.operation, ownerAddress, signature),
+    }] })
+
+    request.mockResolvedValueOnce(toHex(5_000_000n))
+    await expect(estimateSignedKernelWalletPayment(rpc, ownerAddress, prepared, signature))
+      .rejects.toThrow('Review a fresh quote')
+  })
+})
 
 describe('wallet-paid Kernel inclusion', () => {
   it('preserves an inner revert even when the outer wallet transaction succeeds', async () => {

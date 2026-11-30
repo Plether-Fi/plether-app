@@ -206,7 +206,8 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
       try {
         const intent = { mode, sender: scope.sender, callData, preparationId: newPreparationId(), expectedNonce, ...factory }
         prepared = mode === 'eth' && payEthFromWallet
-          ? await quoteKernelWalletPayment(publicClient, ownerAddress, intent)
+          ? await quoteKernelWalletPayment(publicClient, ownerAddress, intent,
+            action.kind === 'place-order' || action.kind === 'place-protected-order')
           : await prepareKernelOperation(manifest.kernel, intent, signal)
       } catch (error) {
         if (!signal?.aborted) trackPerpsKernelOutcome({ mode, outcome: 'quote_failed', error })

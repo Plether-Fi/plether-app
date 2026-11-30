@@ -6,6 +6,7 @@ import qualified Data.ByteString.Lazy as LBS
 import Data.Either (isLeft)
 import Data.IORef (newIORef, modifyIORef', readIORef)
 import qualified Data.Text as T
+import Plether.AA.Kernel (kernelEntryPoint)
 import Plether.Ethereum.PublicRpc
 import Plether.Ethereum.Client (newClient)
 import Plether.AA.Policy (newRateLimiter)
@@ -103,6 +104,28 @@ spec = describe "bounded browser execution RPC" $ do
     parsePublicRpc (toJSON $ large <> [call (Number 5) "eth_chainId" []]) `shouldSatisfy` isLeft
     fmap publicRpcCost (parsePublicRpc $ toJSON [quote 1 "0x1e8481", quote 2 "0x3d0900", quote 3 "0x3d0901"])
       `shouldBe` Right 7
+  it "admits and meters larger estimates for zero-value EntryPoint handleOps only" $ do
+    let payload = "0x765e827f00000000" :: T.Text
+        fields target calldata gas value =
+          ["to" .= (target :: T.Text), "data" .= (calldata :: T.Text), "gas" .= (gas :: T.Text), "value" .= (value :: T.Text)]
+        tx target calldata gas value = object $ fields target calldata gas value
+        estimate identifier transaction = call (Number $ fromIntegral (identifier :: Int)) "eth_estimateGas" [transaction, String "latest"]
+        allowedFields = fields ("0x" <> T.toUpper (T.drop 2 kernelEntryPoint)) payload "0x5b8d80" "0x0"
+        allowed = object allowedFields
+        asEstimate = estimate 1
+    fmap (map prcParams) (parsePublicRpc $ asEstimate allowed) `shouldBe` Right [toJSON [allowed, String "latest"]]
+    fmap publicRpcCost (parsePublicRpc $ asEstimate allowed) `shouldBe` Right 3
+    fmap publicRpcCost (parsePublicRpc $ toJSON [estimate n allowed | n <- [1..6]]) `shouldBe` Right 18
+    parsePublicRpc (toJSON [estimate n allowed | n <- [1..7]]) `shouldSatisfy` isLeft
+    mapM_ (\transaction -> parsePublicRpc (asEstimate transaction) `shouldSatisfy` isLeft)
+      [ tx kernelEntryPoint payload "0x5b8d81" "0x0"
+      , tx "0x0000000000000000000000000000000000000001" payload "0x5b8d80" "0x0"
+      , tx kernelEntryPoint "0xdeadbeef00000000" "0x5b8d80" "0x0"
+      , tx kernelEntryPoint payload "0x5b8d80" "0x1"
+      , object $ allowedFields <> ["input" .= ("0xdeadbeef" :: T.Text)]
+      , object $ allowedFields <> ["authorizationList" .= ([] :: [Value])]
+      ]
+    parsePublicRpc (call (Number 1) "eth_estimateGas" [allowed, String "latest", object []]) `shouldSatisfy` isLeft
   it "requires addressed bounded log scans and bounds fee history" $ do
     let filterAt from to = object ["address" .= ("0x123" :: T.Text),"fromBlock" .= (from :: T.Text),"toBlock" .= (to :: T.Text)]
     parsePublicRpc (call (Number 1) "eth_getLogs" [filterAt "0x1" "0x3e8"]) `shouldBe` Right [PublicRpcCall (Number 1) "eth_getLogs" (toJSON [filterAt "0x1" "0x3e8"])]

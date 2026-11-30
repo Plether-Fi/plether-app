@@ -1,5 +1,5 @@
 import {
-  encodeFunctionData, formatEther, isAddressEqual, parseAbi, parseAbiItem, parseEventLogs,
+  encodeFunctionData, formatEther, isAddressEqual, parseAbi, parseAbiItem, parseEventLogs, toHex,
   TransactionNotFoundError, TransactionReceiptNotFoundError, zeroAddress,
   type Address, type Hex, type PublicClient, type TransactionReceipt,
 } from 'viem'
@@ -14,9 +14,10 @@ const profile = kernelSepoliaCanaryProfile
 const nodeInterface = '0x00000000000000000000000000000000000000C8'
 const nodeInterfaceAbi = parseAbi(['function gasEstimateL1Component(address to, bool contractCreation, bytes data) view returns (uint64, uint256, uint256)'])
 const operationEvent = parseAbiItem('event UserOperationEvent(bytes32 indexed userOpHash, address indexed sender, address indexed paymaster, uint256 nonce, bool success, uint256 actualGasCost, uint256 actualGasUsed)')
-// Leave room for validation and EntryPoint overhead under the Sepolia
-// public RPC's two-million-gas estimate ceiling.
+// Other wallet actions retain their existing gas allowance and estimate path.
 const callGasLimit = 1_600_000n
+const orderCallGasLimit = 4_000_000n
+const orderEstimateGasLimit = 6_000_000n
 const verificationGasLimit = 650_000n
 const maxWalletFee = 50_000_000_000_000_000n
 // Use a full-length, high-entropy stub for the unsigned L1 data estimate.
@@ -45,7 +46,8 @@ export function assertKernelActionPreparation(prepared: KernelActionPreparation)
       Object.keys(operation).some(key => !expectedKeys.includes(key)) ||
       operation.signature !== '0x' || operation.nonce < 0n || operation.nonce >> 64n !== 0n ||
       operation.maxFeePerGas !== 0n || operation.maxPriorityFeePerGas !== 0n || operation.preVerificationGas !== 0n ||
-      operation.callGasLimit !== callGasLimit || operation.verificationGasLimit !== verificationGasLimit ||
+      (operation.callGasLimit !== callGasLimit && operation.callGasLimit !== orderCallGasLimit) ||
+      operation.verificationGasLimit !== verificationGasLimit ||
       (operation.factory === undefined) !== (operation.factoryData === undefined) ||
       (operation.factory !== undefined && !isAddressEqual(operation.factory, profile.factory)) ||
       prepared.maxNetworkGasWei <= 0n || prepared.maxNetworkGasWei > maxWalletFee ||
@@ -61,11 +63,12 @@ function requireWalletBalance(balance: bigint, maximum: bigint) {
 }
 
 export async function quoteKernelWalletPayment(
-  client: PublicClient, ownerAddress: Address, intent: KernelPreparationIntent,
+  client: PublicClient, ownerAddress: Address, intent: KernelPreparationIntent, isOrder = false,
 ): Promise<KernelWalletPreparation> {
   const { sender, expectedNonce: nonce, callData, factory, factoryData, preparationId } = intent
+  const executionGas = isOrder ? orderCallGasLimit : callGasLimit
   const operation: UserOperation<'0.9'> = {
-    sender, nonce, callData, callGasLimit, verificationGasLimit, preVerificationGas: 0n,
+    sender, nonce, callData, callGasLimit: executionGas, verificationGasLimit, preVerificationGas: 0n,
     maxFeePerGas: 0n, maxPriorityFeePerGas: 0n, signature: '0x', ...(factory ? { factory, factoryData } : {}),
   }
   const data = encodeKernelWalletTransaction(operation, ownerAddress, quoteSignature)
@@ -76,12 +79,12 @@ export async function quoteKernelWalletPayment(
       args: [profile.entryPoint, false, data], account: ownerAddress }),
     // An existing account can simulate the exact atomic batch as EntryPoint
     // before the wallet signs. A counterfactual account is validated in the signed bundle.
-    factory === undefined ? client.call({ account: profile.entryPoint, to: sender, data: callData, gas: callGasLimit }) : undefined,
+    factory === undefined ? client.call({ account: profile.entryPoint, to: sender, data: callData, gas: executionGas }) : undefined,
     refreshDeadlineClock().catch(() => undefined),
   ])
   // Cover both signed gas limits, the EIP-150 forwarding margin, EntryPoint
   // overhead and a change in the L1 posting estimate between the two prompts.
-  const gasBudget = (callGasLimit + verificationGasLimit) * 105n / 100n + 250_000n + l1Gas * 3n / 2n
+  const gasBudget = (executionGas + verificationGasLimit) * 105n / 100n + 250_000n + l1Gas * 3n / 2n
   const maxNetworkGasWei = gasBudget * fees.maxFeePerGas
   const prepared: KernelWalletPreparation = {
     version: 1, transport: 'wallet', mode: 'eth', preparationId, entryPoint: profile.entryPoint,
@@ -106,7 +109,14 @@ export async function estimateSignedKernelWalletPayment(
       ? client.call({ account: prepared.entryPoint, to: prepared.operation.sender, data: prepared.operation.callData, gas: prepared.operation.callGasLimit })
       : undefined,
   ])
-  const estimate = await client.estimateGas({ ...tx, ...fees })
+  // viem's estimateGas omits the gas field from its RPC request. Send the
+  // explicit ceiling that the Sepolia RPC requires for EntryPoint handleOps.
+  const estimate = prepared.operation.callGasLimit === orderCallGasLimit
+    ? BigInt(await client.request({ method: 'eth_estimateGas', params: [{
+      from: ownerAddress, to: tx.to, data: tx.data, value: '0x0', gas: toHex(orderEstimateGasLimit),
+      maxFeePerGas: toHex(fees.maxFeePerGas), maxPriorityFeePerGas: toHex(fees.maxPriorityFeePerGas),
+    }] }))
+    : await client.estimateGas({ ...tx, ...fees })
   const gas = estimate + (estimate / 10n > 30_000n ? estimate / 10n : 30_000n)
   const maximum = gas * fees.maxFeePerGas
   if (maximum <= 0n || maximum > prepared.maxNetworkGasWei) {

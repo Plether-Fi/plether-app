@@ -19,6 +19,7 @@ import qualified Data.Text.Lazy as TL
 import Data.Time.Clock (getCurrentTime)
 import qualified Data.Vector as V
 import Network.HTTP.Types.Status (status400, status403, status413, status429, status503)
+import Plether.AA.Kernel (kernelEntryPoint)
 import qualified Plether.AA.Policy as Policy
 import Plether.AA.ClientKey (pseudonymousClientKey)
 import Plether.Ethereum.Client (EthClient, RpcError (..), rpcCall)
@@ -93,7 +94,7 @@ publicRpcCost :: [PublicRpcCall] -> Int
 publicRpcCost = sum . map cost
  where
   cost PublicRpcCall {..}
-    | prcMethod == "eth_call"
+    | prcMethod `elem` ["eth_call", "eth_estimateGas"]
     , Array params <- prcParams
     , Just (Object fields) <- params V.!? 0
     , Just gas <- KM.lookup "gas" fields >>= quantity = fromInteger $ max 1 ((gas + 1999999) `div` 2000000)
@@ -104,7 +105,10 @@ boundParams method params
   | method `elem` ["eth_call", "eth_estimateGas"] = do
       unless (V.length params >= 1 && V.length params <= 2) $ Left "State overrides are not public"
       transaction <- case params V.!? 0 of Just (Object fields) -> Right fields; _ -> Left "Transaction required"
-      let gasLimit = if method == "eth_call" then 10000000 else 2000000
+      let gasLimit
+            | method == "eth_call" = 10_000_000
+            | isWalletOperationEstimate transaction = 6_000_000
+            | otherwise = 2_000_000
       case KM.lookup "gas" transaction of
         Nothing -> pure ()
         Just gas -> unless (maybe False (<= gasLimit) $ quantity gas) $ Left "Call gas exceeds public limit"
@@ -124,6 +128,18 @@ boundParams method params
       unless (count > 0 && count <= 100) $ Left "Fee history exceeds 100 blocks"
       pure params
   | otherwise = pure params
+
+-- Wallet-paid confirmation estimates the exact EntryPoint v0.9 handleOps
+-- transaction. Only that zero-value entry point may opt into the larger budget.
+isWalletOperationEstimate :: KM.KeyMap Value -> Bool
+isWalletOperationEstimate transaction =
+  case (KM.lookup "to" transaction, KM.lookup "data" transaction) of
+    (Just (String target), Just (String calldata)) ->
+      T.toLower target == kernelEntryPoint
+        && "0x765e827f" `T.isPrefixOf` T.toLower calldata
+        && all (`notElem` KM.keys transaction) ["input", "authorizationList"]
+        && maybe True ((== Just 0) . quantity) (KM.lookup "value" transaction)
+    _ -> False
 
 handlePublicRpc :: Integer -> Maybe Text -> EthClient -> Policy.RateLimiter -> ActionM ()
 handlePublicRpc chainId expected client limits = do
