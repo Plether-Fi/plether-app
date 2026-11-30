@@ -375,9 +375,14 @@ function messageForDecodedError(name: string | undefined, args: readonly unknown
     case 'OrderRouter__InvalidProtectionPrices':
     case 'OrderRouter__ProtectionTriggerAlreadyMet':
       return 'The trigger price is no longer valid against the current market. Review fresh TP/SL prices.'
+    case 'OrderRouter__NotCloseOrder':
+      return 'Atomic TP/SL cancellation requires a full close order.'
     case 'OrderRouter__ProtectionNotFound':
     case 'OrderRouter__ProtectionNotArmed':
+    case 'OrderRouter__ProtectionNotLatched':
       return 'Protection state changed. Refresh the Protections tab before another action.'
+    case 'OrderRouter__SettlementFloorUnsupported':
+      return 'Close orders require a zero settlement balance floor.'
     case 'OrderRouter__ProtectionMarkTooStale':
       return 'The cached market price is too old to create or edit TP/SL. Wait for a fresh update.'
     case 'CfdOrderPolicyEvaluator__ExecutionModeDisallowed':

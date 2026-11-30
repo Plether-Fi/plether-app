@@ -195,7 +195,7 @@ function resolvePinConfig(manifest: PerpsAaDeploymentManifest, input: PreparePer
   let protectionBookCodeHash: Hex = ZERO_HASH
   let orderRouterCodeHash: Hex = ZERO_HASH
   let orderLifecycleBookCodeHash: Hex = ZERO_HASH
-  if (input.positionProtection) {
+  if (input.positionProtection || input.isClose) {
     if (manifest.chainId !== release.network.chainId) {
       throw preparationFailure(new Error('TP/SL requires the reviewed Arbitrum Sepolia release'), 'deployment_verification')
     }
@@ -288,6 +288,22 @@ function mapHelperError(error: unknown, isClose: boolean): unknown {
     case 'ReviewHelper__ActiveProtectionExists':
       return new Error(
         `Position protection #${String(args[0])} is active. Cancel or finalize it before placing a discretionary order.`
+      )
+    case 'ReviewHelper__ActiveProtectionTriggered':
+      return new Error(
+        `Position protection #${String(args[0])} has already triggered a close. Open the TP/SL tab to monitor its progress.`
+      )
+    case 'ReviewHelper__ActiveProtectionPendingOrders':
+      return new Error(
+        `Wait for pending orders to finish before closing a position with active TP/SL #${String(args[0])}.`
+      )
+    case 'ReviewHelper__CloseNoOpenPosition':
+      return new Error('There is no open position for this account.')
+    case 'ReviewHelper__CloseSideMismatch':
+      return new Error('Reduce-only side does not match your current position.')
+    case 'ReviewHelper__ActiveProtectionRequiresFullClose':
+      return new Error(
+        `Position protection #${String(args[0])} is active. Close the full position to remove TP/SL in one transaction, or remove TP/SL first for a partial reduction.`
       )
     case 'ReviewHelper__PendingOrderLimitReached':
       return new Error(
@@ -427,6 +443,15 @@ export async function reviewPerpsOrderV3(
       executionBountyAssets: 0n,
     }
   }
+  const cancelPositionProtection = output.cancelProtectionId > 0n
+    ? {
+        book: manifest.positionProtectionBook,
+        protectionId: output.cancelProtectionId,
+        triggerBountyAssets: output.cancelProtectionTriggerBountyAssets,
+        takeProfitTriggerPrice: output.cancelProtectionTakeProfitTriggerPrice,
+        stopLossTriggerPrice: output.cancelProtectionStopLossTriggerPrice,
+      }
+    : undefined
 
   const finalAssessments = output.finalAssessments as unknown as PerpsExecutionAssessment[]
   const executionMode = output.executionMode as PerpsExecutionMode
@@ -497,6 +522,7 @@ export async function reviewPerpsOrderV3(
       executionBountyAssets: output.executionBountyAssets,
     },
     ...(protection ? { positionProtection: protection } : {}),
+    ...(cancelPositionProtection ? { cancelPositionProtection } : {}),
     reviewSummary,
   }
   return { preparedOrder, reviewSummary }
@@ -514,6 +540,19 @@ export async function simulateReviewedPerpsOrderV3(
       abi: PERPS_POSITION_PROTECTION_BOOK_ABI,
       functionName: 'commitOpenOrderWithProtection',
       args: [reviewedOrder.preparedOrder.request, protection.params],
+      blockNumber: reviewedOrder.reviewSummary.reviewedBlockNumber,
+      gas: PERPS_COMMIT_SIMULATION_GAS,
+    }))
+    return
+  }
+  const cancelProtection = reviewedOrder.preparedOrder.cancelPositionProtection
+  if (cancelProtection) {
+    await withPreparationStep('commit_simulation', 'cancelPositionProtectionAndCommitClose', () => client.simulateContract({
+      account: reviewedOrder.preparedOrder.account,
+      address: cancelProtection.book,
+      abi: PERPS_POSITION_PROTECTION_BOOK_ABI,
+      functionName: 'cancelPositionProtectionAndCommitClose',
+      args: [cancelProtection.protectionId, reviewedOrder.preparedOrder.request],
       blockNumber: reviewedOrder.reviewSummary.reviewedBlockNumber,
       gas: PERPS_COMMIT_SIMULATION_GAS,
     }))

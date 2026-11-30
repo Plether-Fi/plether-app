@@ -307,6 +307,7 @@ describe('Kernel review execution', () => {
     { kind: 'settle-claim', estimate: 1_260_000n, executionGas: 1_600_000n },
     { kind: 'place-order', estimate: 4_200_000n, executionGas: 4_000_000n },
     { kind: 'place-protected-order', estimate: 4_300_000n, executionGas: 4_000_000n },
+    { kind: 'cancel-protection-and-close', estimate: 4_300_000n, executionGas: 4_000_000n },
   ] as const)('saves the exact fee-free $kind operation before requesting the owner wallet transaction', async ({ kind, estimate, executionGas }) => {
     const estimateGas = vi.fn(async () => estimate)
     const walletAction = { ...action, kind }

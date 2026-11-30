@@ -63,8 +63,27 @@ interface IReviewPublicLens {
 }
 
 interface IReviewProtectionBook {
+    struct PositionProtectionView {
+        uint64 protectionId;
+        uint64 parentOrderId;
+        uint64 linkedOrderId;
+        address account;
+        uint8 side;
+        uint256 size;
+        uint256 takeProfitTriggerPrice;
+        uint256 stopLossTriggerPrice;
+        uint256 triggerBountyAssets;
+        uint64 armedAt;
+        uint64 armedBlock;
+        uint256 triggerMarkPrice;
+        uint64 triggerPublishTime;
+        uint8 triggeredLeg;
+        uint8 status;
+    }
+
     function ROUTER() external view returns (address);
     function activePositionProtectionId(address account) external view returns (uint64 protectionId);
+    function getPositionProtection(uint64 protectionId) external view returns (PositionProtectionView memory protection);
 }
 
 interface IReviewClearinghouse {
@@ -207,6 +226,11 @@ abstract contract PerpsOrderReviewHelperCore {
     error ReviewHelper__CodeHashMismatch(uint8 code);
     error ReviewHelper__ConfigHashUnavailable();
     error ReviewHelper__ActiveProtectionExists(uint64 protectionId);
+    error ReviewHelper__ActiveProtectionTriggered(uint64 protectionId);
+    error ReviewHelper__ActiveProtectionPendingOrders(uint64 protectionId);
+    error ReviewHelper__CloseNoOpenPosition();
+    error ReviewHelper__CloseSideMismatch();
+    error ReviewHelper__ActiveProtectionRequiresFullClose(uint64 protectionId);
     error ReviewHelper__PendingOrderLimitReached(uint256 count);
     error ReviewHelper__PriceUnavailable();
     error ReviewHelper__InvalidExecutionWindow();
@@ -270,6 +294,10 @@ abstract contract PerpsOrderReviewHelperCore {
         uint256 targetPrice;
         uint256 freeBuyingPowerAssets;
         uint256 protectionTriggerBountyAssets;
+        uint64 cancelProtectionId;
+        uint256 cancelProtectionTriggerBountyAssets;
+        uint256 cancelProtectionTakeProfitTriggerPrice;
+        uint256 cancelProtectionStopLossTriggerPrice;
         uint256 reviewedSizeDelta;
         uint256 reviewedMarginDelta;
         uint256 executionBountyAssets;
@@ -293,6 +321,10 @@ abstract contract PerpsOrderReviewHelperCore {
         uint256 currentPrice;
         uint256 freeBuyingPowerAssets;
         uint256 protectionTriggerBountyAssets;
+        uint64 cancelProtectionId;
+        uint256 cancelProtectionTriggerBountyAssets;
+        uint256 cancelProtectionTakeProfitTriggerPrice;
+        uint256 cancelProtectionStopLossTriggerPrice;
     }
 
     function _reviewOrder(DeploymentConfig memory cfg, OrderInput memory input)
@@ -375,13 +407,17 @@ abstract contract PerpsOrderReviewHelperCore {
             if (_codeHash(cfg.closePreview) != cfg.closePreviewCodeHash) revert ReviewHelper__CodeHashMismatch(1);
         }
         if (input.hasProtection) {
-            if (_codeHash(cfg.positionProtectionBook) != cfg.protectionBookCodeHash) {
-                revert ReviewHelper__CodeHashMismatch(2);
-            }
-            if (_codeHash(cfg.orderRouter) != cfg.orderRouterCodeHash) revert ReviewHelper__CodeHashMismatch(3);
-            if (_codeHash(cfg.orderLifecycleBook) != cfg.orderLifecycleBookCodeHash) {
-                revert ReviewHelper__CodeHashMismatch(4);
-            }
+            _verifyProtectionCodeHashes(cfg);
+        }
+    }
+
+    function _verifyProtectionCodeHashes(DeploymentConfig memory cfg) private view {
+        if (_codeHash(cfg.positionProtectionBook) != cfg.protectionBookCodeHash) {
+            revert ReviewHelper__CodeHashMismatch(2);
+        }
+        if (_codeHash(cfg.orderRouter) != cfg.orderRouterCodeHash) revert ReviewHelper__CodeHashMismatch(3);
+        if (_codeHash(cfg.orderLifecycleBook) != cfg.orderLifecycleBookCodeHash) {
+            revert ReviewHelper__CodeHashMismatch(4);
         }
     }
 
@@ -403,9 +439,32 @@ abstract contract PerpsOrderReviewHelperCore {
         if (ctx.expectedConfigHash == bytes32(0)) revert ReviewHelper__ConfigHashUnavailable();
 
         uint64 activeProtectionId = IReviewProtectionBook(cfg.positionProtectionBook).activePositionProtectionId(input.account);
-        if (activeProtectionId != 0) revert ReviewHelper__ActiveProtectionExists(activeProtectionId);
-
         IReviewPublicLens.PendingOrderView[] memory pending = IReviewPublicLens(cfg.perpsPublicLens).getPendingOrders(input.account);
+        if (activeProtectionId != 0) {
+            if (!input.isClose) revert ReviewHelper__ActiveProtectionExists(activeProtectionId);
+            _verifyProtectionCodeHashes(cfg);
+            IReviewProtectionBook.PositionProtectionView memory activeProtection =
+                IReviewProtectionBook(cfg.positionProtectionBook).getPositionProtection(activeProtectionId);
+            if (activeProtection.protectionId != activeProtectionId || activeProtection.status != 2) {
+                if (
+                    activeProtection.protectionId == activeProtectionId
+                        && (activeProtection.status == 3 || activeProtection.status == 8)
+                ) {
+                    revert ReviewHelper__ActiveProtectionTriggered(activeProtectionId);
+                }
+                revert ReviewHelper__ActiveProtectionExists(activeProtectionId);
+            }
+            if (pending.length > 0) revert ReviewHelper__ActiveProtectionPendingOrders(activeProtectionId);
+            IReviewPublicLens.PositionView memory closePos = IReviewPublicLens(cfg.perpsPublicLens).getPosition(input.account);
+            if (!closePos.exists) revert ReviewHelper__CloseNoOpenPosition();
+            if (closePos.side != input.side) revert ReviewHelper__CloseSideMismatch();
+            if (input.sizeDelta != closePos.size) revert ReviewHelper__ActiveProtectionRequiresFullClose(activeProtectionId);
+            ctx.cancelProtectionId = activeProtectionId;
+            ctx.cancelProtectionTriggerBountyAssets = activeProtection.triggerBountyAssets;
+            ctx.cancelProtectionTakeProfitTriggerPrice = activeProtection.takeProfitTriggerPrice;
+            ctx.cancelProtectionStopLossTriggerPrice = activeProtection.stopLossTriggerPrice;
+        }
+
         uint256 maxPending = router.maxPendingOrders();
         if (pending.length >= maxPending) revert ReviewHelper__PendingOrderLimitReached(pending.length);
 
@@ -457,6 +516,10 @@ abstract contract PerpsOrderReviewHelperCore {
         output.currentPrice = ctx.currentPrice;
         output.targetPrice = targetPrice;
         output.freeBuyingPowerAssets = ctx.freeBuyingPowerAssets;
+        output.cancelProtectionId = ctx.cancelProtectionId;
+        output.cancelProtectionTriggerBountyAssets = ctx.cancelProtectionTriggerBountyAssets;
+        output.cancelProtectionTakeProfitTriggerPrice = ctx.cancelProtectionTakeProfitTriggerPrice;
+        output.cancelProtectionStopLossTriggerPrice = ctx.cancelProtectionStopLossTriggerPrice;
         output.reviewedSizeDelta = input.sizeDelta;
         output.reviewedMarginDelta = 0;
         output.executionBountyAssets = 0;

@@ -8,10 +8,10 @@ export type PreparationFunction = 'maxExecutionWindowSeconds' | 'currentExecutio
   | 'openOrderExecutionBountyBps' | 'minOpenOrderExecutionBountyAssets'
   | 'maxOpenOrderExecutionBountyAssets'
   | 'lastMarkPrice' | 'CAP_PRICE' | 'totalAssets' | 'getLatestPrice'
-  | 'activePositionProtectionId' | 'getPendingOrders' | 'maxPendingOrders'
+  | 'activePositionProtectionId' | 'getPositionProtection' | 'getPendingOrders' | 'maxPendingOrders'
   | 'getFreeBuyingPowerAssets' | 'positionProtectionTriggerBountyAssets' | 'getPosition'
   | 'assessOrder' | 'quoteMaxOpen' | 'quoteWithMargin' | 'reviewOrder' | 'previewOpen' | 'previewClose' | 'previewSponsoredClose' | 'executeBatch'
-  | 'commitOrder' | 'commitOpenOrderWithProtection'
+  | 'commitOrder' | 'commitOpenOrderWithProtection' | 'cancelPositionProtectionAndCommitClose'
 
 export interface PreparationDebugContext {
   chainId: number

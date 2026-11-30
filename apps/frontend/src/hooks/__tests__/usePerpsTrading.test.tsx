@@ -316,6 +316,7 @@ describe('usePerpsTrading', () => {
       eventName === 'IntentRegistered'
         ? [{ args: { account: ACCOUNT, clientOrderId: CLIENT_ORDER_ID, orderId: 42n } }]
         : eventName === 'PositionProtectionCreated' ? [{ args: { account: ACCOUNT, protectionId: 7n, parentOrderId: mocks.protectionParent } }]
+        : eventName === 'PositionProtectionCancelled' ? [{ args: { account: ACCOUNT, protectionId: 7n } }]
         : [{ args: { account: ACCOUNT, orderId: 42n } }]
     )
     mocks.readContract.mockImplementation(({ functionName }: { functionName: string }) => {
@@ -503,6 +504,89 @@ describe('usePerpsTrading', () => {
     input.preparedOrder.positionProtection = { book: PERPS_ARBITRUM_SEPOLIA.positionProtectionBook, params: { takeProfitTriggerPrice: 90_000_000n, stopLossTriggerPrice: 0n, closeLimits: relaxedProtectionCloseLimits() }, triggerBountyAssets: 200_000n, executionBountyAssets: 0n }
     const { result } = renderHook(() => usePerpsTrading(), { wrapper })
     await expect(result.current.commitOrder(input)).rejects.toThrow('unique protection record')
+    expect(mocks.executeSponsoredPerpsAction).toHaveBeenCalledOnce()
+  })
+
+  it('commits atomic TP/SL cancel-and-close and reconciles PositionProtectionCancelled', async () => {
+    mocks.identityReady = true
+    mocks.getBlock.mockResolvedValue({ number: 456n, timestamp: 1_700_000_600n })
+    const base = commitInput()
+    const input = {
+      ...base,
+      isClose: true,
+      marginAssets: 0n,
+      preparedOrder: {
+        ...base.preparedOrder,
+        request: {
+          ...base.preparedOrder.request,
+          isClose: true,
+          marginDelta: 0n,
+          bounds: { ...base.preparedOrder.request.bounds, maxExecutionBountyAssets: 0n, minPostSettlementBalanceAssets: 0n },
+        },
+        executionBountyAssets: 0n,
+        cancelPositionProtection: {
+          book: PERPS_ARBITRUM_SEPOLIA.positionProtectionBook,
+          protectionId: 7n,
+          triggerBountyAssets: 250_000n,
+          takeProfitTriggerPrice: 90_000_000n,
+          stopLossTriggerPrice: 110_000_000n,
+        },
+      },
+    }
+    const { result } = renderHook(() => usePerpsTrading(), { wrapper })
+    await expect(result.current.commitOrder(input)).resolves.toMatchObject({
+      orderId: 42n,
+      cancelledProtectionId: 7n,
+    })
+    const finalized = {
+      ...input.preparedOrder.request,
+      bounds: { ...input.preparedOrder.request.bounds, submitBy: 1_700_000_720n, executionWindowSeconds: 60 },
+    }
+    expect(mocks.simulateContract).toHaveBeenCalledWith(expect.objectContaining({
+      address: PERPS_ARBITRUM_SEPOLIA.positionProtectionBook,
+      functionName: 'cancelPositionProtectionAndCommitClose',
+      args: [7n, finalized],
+      gas: 6_000_000n,
+    }))
+    expect(mocks.executeSponsoredPerpsAction).toHaveBeenCalledWith(expect.objectContaining({
+      action: expect.objectContaining({ kind: 'cancel-protection-and-close' }),
+      protectionIntent: expect.objectContaining({ protectionId: '7' }),
+    }))
+  })
+
+  it('rejects an atomic cancel-and-close receipt when PositionProtectionCancelled does not reconcile', async () => {
+    mocks.identityReady = true
+    mocks.parseEventLogs.mockImplementation(({ eventName }: { eventName: string }) =>
+      eventName === 'IntentRegistered'
+        ? [{ args: { account: ACCOUNT, clientOrderId: CLIENT_ORDER_ID, orderId: 42n } }]
+        : eventName === 'PositionProtectionCancelled' ? [{ args: { account: ACCOUNT, protectionId: 99n } }]
+        : [{ args: { account: ACCOUNT, orderId: 42n } }]
+    )
+    const base = commitInput()
+    const input = {
+      ...base,
+      isClose: true,
+      marginAssets: 0n,
+      preparedOrder: {
+        ...base.preparedOrder,
+        request: {
+          ...base.preparedOrder.request,
+          isClose: true,
+          marginDelta: 0n,
+          bounds: { ...base.preparedOrder.request.bounds, maxExecutionBountyAssets: 0n, minPostSettlementBalanceAssets: 0n },
+        },
+        executionBountyAssets: 0n,
+        cancelPositionProtection: {
+          book: PERPS_ARBITRUM_SEPOLIA.positionProtectionBook,
+          protectionId: 7n,
+          triggerBountyAssets: 250_000n,
+          takeProfitTriggerPrice: 90_000_000n,
+          stopLossTriggerPrice: 0n,
+        },
+      },
+    }
+    const { result } = renderHook(() => usePerpsTrading(), { wrapper })
+    await expect(result.current.commitOrder(input)).rejects.toThrow('TP/SL cancellation could not be reconciled')
     expect(mocks.executeSponsoredPerpsAction).toHaveBeenCalledOnce()
   })
 

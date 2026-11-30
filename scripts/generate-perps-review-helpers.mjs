@@ -82,7 +82,7 @@ checkInterfaceParity('IReviewPublicLens', 'PerpsOrderReviewHelper.sol', extractA
   'ENGINE', 'ORDER_ROUTER', 'HOUSE_POOL', 'getPosition', 'getPendingOrders',
 ])
 checkInterfaceParity('IReviewProtectionBook', 'PerpsOrderReviewHelper.sol', extractAbi(perpsSource, 'PERPS_POSITION_PROTECTION_BOOK_ABI'), [
-  'ROUTER', 'activePositionProtectionId',
+  'ROUTER', 'activePositionProtectionId', 'getPositionProtection',
 ])
 checkInterfaceParity('IReviewClearinghouse', 'PerpsOrderReviewHelper.sol', extractAbi(perpsSource, 'PERPS_MARGIN_CLEARINGHOUSE_ABI'), [
   'getFreeBuyingPowerAssets',

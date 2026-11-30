@@ -2,4 +2,5 @@
 export {
   buildPlaceOrderV3Action,
   buildProtectedOpenAction as buildProtectedOpenV3Action,
+  buildCancelProtectionAndCloseAction as buildCancelProtectionAndCloseV3Action,
 } from '@plether-fi/perps-aa-client'
