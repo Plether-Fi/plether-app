@@ -471,7 +471,12 @@ describe('usePerpsTrading', () => {
     const { result } = renderHook(() => usePerpsTrading(), { wrapper })
     await expect(result.current.commitOrder(input)).resolves.toMatchObject({ orderId: 42n, protectionId: 7n })
     const finalized = { ...input.preparedOrder.request, bounds: { ...input.preparedOrder.request.bounds, submitBy: 1_700_000_720n, executionWindowSeconds: 60 } }
-    expect(mocks.simulateContract).toHaveBeenCalledWith(expect.objectContaining({ address: PERPS_ARBITRUM_SEPOLIA.positionProtectionBook, functionName: 'commitOpenOrderWithProtection', args: [finalized, input.preparedOrder.positionProtection.params] }))
+    expect(mocks.simulateContract).toHaveBeenCalledWith(expect.objectContaining({
+      address: PERPS_ARBITRUM_SEPOLIA.positionProtectionBook,
+      functionName: 'commitOpenOrderWithProtection',
+      args: [finalized, input.preparedOrder.positionProtection.params],
+      gas: 6_000_000n,
+    }))
     expect(mocks.executeSponsoredPerpsAction).toHaveBeenCalledWith(expect.objectContaining({ action: expect.objectContaining({ kind: 'place-protected-order' }), protectionIntent: expect.objectContaining({ takeProfitTriggerPrice: '90000000', stopLossTriggerPrice: '110000000' }) }))
   })
 
@@ -787,7 +792,9 @@ describe('usePerpsTrading', () => {
     expect(mocks.readContract).toHaveBeenCalledWith(expect.objectContaining({
       address: reviewed.orderRouter, functionName: 'maxExecutionWindowSeconds', blockNumber: 456n,
     }))
-    expect(mocks.simulateContract).toHaveBeenCalledWith(expect.objectContaining({ functionName: 'commitOrder', args: [expected] }))
+    expect(mocks.simulateContract).toHaveBeenCalledWith(expect.objectContaining({
+      functionName: 'commitOrder', args: [expected], gas: 6_000_000n,
+    }))
     expect(mocks.executeSponsoredPerpsAction).toHaveBeenCalledWith(expect.objectContaining({
       orderRequestV3: orderV2.persistPerpsOrderRequestV3(ACCOUNT, expected),
     }))

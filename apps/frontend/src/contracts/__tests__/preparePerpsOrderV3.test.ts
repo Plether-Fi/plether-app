@@ -1,6 +1,6 @@
 vi.mock('../perpsAddresses', async () => (await import('../../test/perpsReleaseFixture')).fixturePerpsAddresses)
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { type Address, type Hex, type PublicClient } from 'viem'
+import { createPublicClient, custom, toHex, type Address, type Hex, type PublicClient } from 'viem'
 import rawManifest from './fixtures/perps-canonical-aa.json'
 import type { PerpsAaDeploymentManifest } from '../../perps-aa/manifest'
 import type { PerpsClosePreview, PerpsExecutionAssessment } from '../perpsOrderV3'
@@ -160,7 +160,13 @@ describe('preparePerpsOrderV3 leverage margin', () => {
     expect(protectedReview.reviewSummary.requiredFundingAssets - plain.reviewSummary.requiredFundingAssets).toBe(200_000n)
     expect(protectedReview.preparedOrder.request.bounds).toEqual(plain.preparedOrder.request.bounds)
     const prepared = await preparePerpsOrderV3(client, manifest, { ...input, positionProtection: params })
-    expect(simulateContract).toHaveBeenCalledWith(expect.objectContaining({ address: manifest.positionProtectionBook, functionName: 'commitOpenOrderWithProtection', args: [prepared.request, params], blockNumber: block.number }))
+    expect(simulateContract).toHaveBeenCalledWith(expect.objectContaining({
+      address: manifest.positionProtectionBook,
+      functionName: 'commitOpenOrderWithProtection',
+      args: [prepared.request, params],
+      blockNumber: block.number,
+      gas: 6_000_000n,
+    }))
     available = protectedReview.reviewSummary.requiredFundingAssets - 1n
     await expect(preparePerpsOrderV3(client, manifest, { ...input, positionProtection: params })).rejects.toMatchObject({ shortfallAssets: 1n })
     available = 10_000_000_000n
@@ -310,6 +316,20 @@ describe('reviewed leverage validation', () => {
   beforeEach(() => {
     vi.mocked(verifyPerpsV3DeploymentBindings).mockResolvedValue({
       block, blockNumber: block.number, positionProtectionBook: manifest.positionProtectionBook,
+    })
+  })
+
+  it('sends the commit simulation gas allowance to the RPC at the reviewed block', async () => {
+    const request = vi.fn<(...args: unknown[]) => Promise<Hex>>(async () => toHex(1n, { size: 32 }))
+    const rpc = createPublicClient({ transport: custom({ request }) })
+    const { client } = reviewClient(() => ({ postLeverageBps: 0n }))
+
+    await preparePerpsOrderV3({ ...client, simulateContract: rpc.simulateContract }, manifest, input)
+
+    expect(request).toHaveBeenCalledOnce()
+    expect(request.mock.calls[0]?.[0]).toMatchObject({
+      method: 'eth_call',
+      params: [expect.objectContaining({ to: manifest.orderRouter, gas: toHex(6_000_000n) }), toHex(block.number)],
     })
   })
 

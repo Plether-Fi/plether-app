@@ -31,6 +31,7 @@ import {
   PERPS_POSITION_PROTECTION_BOOK_ABI,
 } from '../contracts/abis'
 import { PERPS_ARBITRUM_SEPOLIA, PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, PERPS_ARBITRUM_SEPOLIA_DEPLOYMENT_BLOCK, PERPS_SETTLEMENT_TOKEN_LABEL, PERPS_RELEASE_IS_DEPLOYED } from '../contracts/perpsAddresses'
+import { PERPS_COMMIT_SIMULATION_GAS } from '../contracts/perpsConstants'
 import {
   preparePerpsOrderV3,
   PerpsOrderFundingShortfallError,
@@ -490,6 +491,7 @@ async function describeCommitFailure({
       abi: PERPS_ORDER_ROUTER_ABI,
       functionName: 'commitOrder',
       args,
+      gas: PERPS_COMMIT_SIMULATION_GAS,
     })
     if (hasTransactionHash) {
       context.push('A fresh commit simulation still passes, so the mined revert likely came from state changing between simulation and confirmation or from RPC-hidden revert data.')
@@ -1135,13 +1137,21 @@ export function usePerpsTrading() {
         : buildPlaceOrderV3Action({ account: address, orderRouter: sponsored.manifest.orderRouter, request })
       if (protection) {
         if (!isAddressEqual(protection.book, sponsored.manifest.positionProtectionBook)) throw new Error('The reviewed protection deployment changed')
-        await client.simulateContract({ account: address, address: protection.book, abi: PERPS_POSITION_PROTECTION_BOOK_ABI, functionName: 'commitOpenOrderWithProtection', args: [request, protection.params] })
+        await client.simulateContract({
+          account: address,
+          address: protection.book,
+          abi: PERPS_POSITION_PROTECTION_BOOK_ABI,
+          functionName: 'commitOpenOrderWithProtection',
+          args: [request, protection.params],
+          gas: PERPS_COMMIT_SIMULATION_GAS,
+        })
       } else await client.simulateContract({
         account: address,
         address: sponsored.manifest.orderRouter,
         abi: PERPS_ORDER_ROUTER_ABI,
         functionName: 'commitOrder',
         args,
+        gas: PERPS_COMMIT_SIMULATION_GAS,
       })
 
       const expectedCommit = {
