@@ -3146,12 +3146,17 @@ describe('perps lifecycle labels', () => {
     })
     const finalResult = screen.getByText('Final Result').closest('div')?.parentElement
     expect(finalResult).toBeInTheDocument()
-    const vpiRow = within(finalResult!).getByText('VPI charge').closest('div')
-    expect(vpiRow?.querySelector('dd')).toHaveTextContent('-182.82')
+    const insightsLink = within(finalResult!).getByRole('link', {
+      name: 'View closed position details on Plether Insights',
+    })
+    expect(insightsLink).toHaveAttribute(
+      'href',
+      `https://insights.plether.com/wallets/${V2_ACCOUNT.toLowerCase()}/positions/73`
+    )
+    expect(within(finalResult!).queryByText('VPI charge')).not.toBeInTheDocument()
     expect(onAccountRefresh).toHaveBeenCalledTimes(1)
 
     await waitFor(() => {
-      expect(vpiRow?.querySelector('dd')).toHaveTextContent('-182.82')
       expect(perpsTradingMocks.waitForPerpsOrderTerminal).toHaveBeenCalledTimes(2)
     }, { timeout: 4_000 })
     expect(onAccountRefresh).toHaveBeenCalledTimes(1)
@@ -3177,9 +3182,16 @@ describe('perps lifecycle labels', () => {
     )
 
     await waitFor(() => {
-      expect(vpiRow?.querySelector('dd')).toHaveTextContent('-182.82')
+      expect(onAccountRefresh).toHaveBeenCalledTimes(2)
     })
-    expect(onAccountRefresh).toHaveBeenCalledTimes(2)
+    expect(
+      within(finalResult!).getByRole('link', {
+        name: 'View closed position details on Plether Insights',
+      })
+    ).toHaveAttribute(
+      'href',
+      `https://insights.plether.com/wallets/${V2_ACCOUNT.toLowerCase()}/positions/73`
+    )
   })
 
   it('keeps the execution-evidence deadline bounded across history rerenders', async () => {
