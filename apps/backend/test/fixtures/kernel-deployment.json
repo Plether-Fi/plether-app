@@ -20,7 +20,7 @@
     "maximum": 1800
   },
   "gas": {
-    "callGasLimit": 3000000,
+    "callGasLimit": 6000000,
     "verificationGasLimit": 1000000,
     "preVerificationGas": 12000000,
     "paymasterVerificationGasLimit": 1000000,

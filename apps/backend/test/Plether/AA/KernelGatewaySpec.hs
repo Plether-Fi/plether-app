@@ -19,7 +19,7 @@ import Plether.AA.KernelGateway
   , kernelFundingAdvice, kernelScope, maxPrefund, kernelCanaryAllowsSponsoredFollowUp, kernelOwnerAdmitted
   , kernelOwnerMaySubmit, kernelSponsorOwnerEligible, minimumKernelReplacementFee, parseKernelCancellationOriginal
   , parseKernelPrepareIntent, kernelNonceScanRange, kernelOperationDeadline, locateKernelNonceTransition
-  , parseKernelMaxSafeLag, parseOwnerAdmission, validateKernelEconomicCaps, validateKernelSponsorshipAdmission
+  , parseKernelMaxSafeLag, parseOwnerAdmission, sponsoredCallGasWithHeadroom, validateKernelEconomicCaps, validateKernelSponsorshipAdmission
   , validateKernelWithdrawalMode
   )
 import qualified Plether.AA.Paymaster as Paymaster
@@ -105,9 +105,33 @@ spec = do
           base = KM.insert "maxFeePerGas" (quantity $ fixtureMaxFeePerGas gas) sponsoredQuote
           setCap (field, cap) = KM.insert field (quantity cap)
           validate fields = Paymaster.parsePackedUserOperation fields >>= validateKernelEconomicCaps
-      sum (map snd units) `shouldBe` fixtureAggregateGas gas
-      validate (foldr setCap base caps) `shouldBe` Right ()
+          aggregatePreVerificationGas =
+            fixtureAggregateGas gas
+              - fixtureCallGas gas
+              - fixtureVerificationGas gas
+              - fixturePaymasterVerificationGas gas
+              - fixturePaymasterPostOpGas gas
+          atAggregate = foldr setCap base
+            [ ("callGasLimit", fixtureCallGas gas)
+            , ("verificationGasLimit", fixtureVerificationGas gas)
+            , ("preVerificationGas", aggregatePreVerificationGas)
+            , ("paymasterVerificationGasLimit", fixturePaymasterVerificationGas gas)
+            , ("paymasterPostOpGasLimit", fixturePaymasterPostOpGas gas)
+            ]
+      aggregatePreVerificationGas `shouldSatisfy` (\pvg -> pvg > 0 && pvg < fixturePreVerificationGas gas)
+      mapM_ (\(field, cap) -> validate (setCap (field, cap) base) `shouldBe` Right ()) caps
       mapM_ (\(field, cap) -> validate (setCap (field, cap + 1) base) `shouldSatisfy` isLeft) caps
+      validate atAggregate `shouldBe` Right ()
+      validate (setCap ("preVerificationGas", aggregatePreVerificationGas + 1) atAggregate) `shouldSatisfy` isLeft
+    it "applies sponsored execution headroom up to 6M and classifies cap exhaustion as EXECUTION_GAS_CAP_EXCEEDED" $ do
+      sponsoredCallGasWithHeadroom 2_664_014 `shouldBe` Right 3_996_021
+      sponsoredCallGasWithHeadroom 4_000_000 `shouldBe` Right 6_000_000
+      either Policy.pfReason (const "accepted") (sponsoredCallGasWithHeadroom 4_000_001)
+        `shouldBe` "EXECUTION_GAS_CAP_EXCEEDED"
+      either Policy.pfReason (const "accepted") (sponsoredCallGasWithHeadroom 6_000_001)
+        `shouldBe` "EXECUTION_GAS_CAP_EXCEEDED"
+      either Policy.pfReason (const "accepted") (sponsoredCallGasWithHeadroom 0)
+        `shouldBe` "POLICY_DENIED"
     it "bounds ETH-paid prefund independently of the gas-unit caps" $ do
       gas <- fixtureGas <$> loadKernelDeploymentFixture
       let fee = fixtureMaxFeePerGas gas

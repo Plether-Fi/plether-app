@@ -1,11 +1,11 @@
 # Native AA execution-gas headroom
 
-Policy: `execution-headroom-v3-sepolia-cap3000000-150pct-min100000`. Fresh native preparation applies
+Policy: `execution-headroom-v4-sepolia-cap6000000-150pct-min100000`. Fresh native preparation applies
 `max(ceil(estimate * 1.5), estimate + 100000)` once to Alto's execution gas. A result
-above 3,000,000 is rejected, not clipped. The raw estimate must be at most 2,000,000.
+above 6,000,000 is rejected as `EXECUTION_GAS_CAP_EXCEEDED`, not clipped. The raw estimate must be at most 4,000,000.
 This owner-approved increase is restricted
-to native Arbitrum Sepolia issuance and frontend response validation. Other gas fields and ETH spending caps remain
-unchanged. The padded payload is persisted before reservation/signing. Old signed
+to native Arbitrum Sepolia issuance and frontend response validation while keeping `preVerificationGas` at 12,000,000,
+the combined per-operation aggregate gas cap (`ALTO_MAX_GAS_PER_USER_OP`) at 17,000,000, and ETH spending caps unchanged. The padded payload is persisted before reservation/signing. Old signed
 operations continue exact-payload submission/recovery; they are never upgraded in
 place. Persisted v2 work can resume unchanged when the intent and every non-gas
 configuration binding still match. Empty v2 work cannot be resumed under the

@@ -130,12 +130,22 @@ test('enforces the shared gas and fee boundaries', () => {
     paymasterVerificationGasLimit: gas.paymasterVerificationGasLimit,
     paymasterPostOpGasLimit: gas.paymasterPostOpGasLimit,
   }
-  const maximumGas = parsePreparation(preparationAtGas('sponsored', limits))
-  assert.equal(maximumGas.quoteMaxWei, BigInt(gas.aggregateGas) * maximumGas.operation.maxFeePerGas)
   for (const [field, cap] of Object.entries(limits)) {
-    const excessive = preparationAtGas('sponsored', { ...limits, [field]: cap + 1 })
+    const atCap = preparationAtGas('sponsored', { [field]: cap })
+    assert.equal(parsePreparation(atCap).operation[field], BigInt(cap))
+    const excessive = preparationAtGas('sponsored', { [field]: cap + 1 })
     assert.throws(() => parsePreparation(excessive), { message: `${field} is out of range` })
   }
+  const aggregatePreVerificationGas =
+    gas.aggregateGas - gas.callGasLimit - gas.verificationGasLimit - gas.paymasterVerificationGasLimit - gas.paymasterPostOpGasLimit
+  assert.ok(aggregatePreVerificationGas > 0 && aggregatePreVerificationGas < gas.preVerificationGas)
+  const atAggregate = { ...limits, preVerificationGas: aggregatePreVerificationGas }
+  const maximumGas = parsePreparation(preparationAtGas('sponsored', atAggregate))
+  assert.equal(maximumGas.quoteMaxWei, BigInt(gas.aggregateGas) * maximumGas.operation.maxFeePerGas)
+  assert.throws(
+    () => parsePreparation(preparationAtGas('sponsored', { ...atAggregate, preVerificationGas: aggregatePreVerificationGas + 1 })),
+    { message: 'Preparation exceeds aggregate gas cap' },
+  )
   for (const field of ['maxFeePerGas', 'maxPriorityFeePerGas']) {
     const valid = preparationAtGas('eth', { maxFeePerGas: gas.maxFeePerGas, [field]: gas[field] })
     assert.equal(parsePreparation(valid).operation[field], BigInt(gas[field]))

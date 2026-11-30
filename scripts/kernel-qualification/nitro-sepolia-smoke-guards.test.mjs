@@ -71,7 +71,7 @@ const reviewed = {
   factory: '0x2222222222222222222222222222222222222222',
   factoryData: '0xabcd',
   estimate: { callGasLimit: '300000', verificationGasLimit: '400000', preVerificationGas: '500000' },
-  gasCap: { callGasLimit: 3_000_000n, verificationGasLimit: 1_000_000n, preVerificationGas: 12_000_000n },
+  gasCap: { callGasLimit: 6_000_000n, verificationGasLimit: 1_000_000n, preVerificationGas: 12_000_000n },
   maxFeeCap: 10_000_000_000n,
   maxPrefundCap: 50_000_000_000_000_000n,
   maxPrefundWei: '1200000000000000',

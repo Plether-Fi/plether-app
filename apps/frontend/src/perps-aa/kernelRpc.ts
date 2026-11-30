@@ -30,6 +30,7 @@ const entryPoint = entryPoint09Address.toLowerCase() as Address
 const operationTopic = keccak256(toBytes('UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)'))
 const executionTopic = keccak256(toBytes('BeforeExecution()'))
 const recoveryTokenPattern = /^v1\.(0x[0-9a-f]{64})\.0x[0-9a-f]{64}\.\d{1,12}\.[0-9a-f]{64}$/
+const maxKernelCallGas = 6_000_000n
 const maxKernelPreVerificationGas = 12_000_000n
 const maxKernelAggregateGas = 17_000_000n
 const maxKernelEthPrefundWei = 50_000_000_000_000_000n
@@ -239,7 +240,7 @@ function parseKernelOperation(value: unknown, mode: KernelGasMode): UserOperatio
     sender: address(raw.sender),
     nonce: quantity(raw.nonce, 0n, (1n << 64n) - 1n),
     callData: bytes(raw.callData, 1, 16_384),
-    callGasLimit: quantity(raw.callGasLimit, 1n, 3_000_000n),
+    callGasLimit: quantity(raw.callGasLimit, 1n, maxKernelCallGas),
     verificationGasLimit: quantity(raw.verificationGasLimit, 1n, 1_000_000n),
     preVerificationGas: quantity(raw.preVerificationGas, 1n, maxKernelPreVerificationGas),
     maxFeePerGas: quantity(raw.maxFeePerGas, 1n, 10_000_000_000n),
