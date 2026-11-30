@@ -172,7 +172,10 @@ export interface WalletSummaryResponse {
   identity: {
     discordUsername: string | null
     isDivisionsLinked: boolean
+    smartWalletAddress?: string | null
+    ownerAddress?: string | null
   }
+  walletSettlementBalanceAssets?: string | null
   ledgerAvailable: boolean
   ledger: AccountLedgerSnapshot | null
   performance: AccountPerformanceStats

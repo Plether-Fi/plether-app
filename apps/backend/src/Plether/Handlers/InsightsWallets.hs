@@ -54,6 +54,7 @@ import Plether.Cache (SingleFlightCache, newConcurrentRefreshingSingleFlightCach
 import Plether.Config (Config (..))
 import Plether.Database (DbPool, withDb)
 import Plether.Ethereum.Client (EthClient)
+import qualified Plether.Ethereum.Contracts.ERC20 as ERC20
 import Plether.Ethereum.Contracts.CfdEngineAccountLens
   ( AccountLedgerSnapshot (..)
   , getAccountLedgerSnapshot
@@ -312,14 +313,22 @@ computeWalletSummaryResponse pool client cfg account limit = do
       juniorVault = T.toLower $ T.strip $ cfgVaultHistoryJuniorVaultAddress cfg
       deployBlock = cfgVaultHistoryDeploymentBlock cfg
       accountLens = T.toLower $ T.strip $ cfgPerpsAccountLens cfg
+      settlementToken = T.toLower $ T.strip $ cfgPerpsSettlementToken cfg
       book = T.toLower Manifest.positionProtectionBookAddress
       hasConfiguredVaults = not (T.null seniorVault) && not (T.null juniorVault)
-  (mLedgerRes, dbTuple) <-
+  ((mLedgerRes, mTokenBalRes), dbTuple) <-
     concurrently
-      (timeout 2500000 (getAccountLedgerSnapshot client accountLens account))
+      ( concurrently
+          (timeout 2500000 (getAccountLedgerSnapshot client accountLens account))
+          ( if T.null settlementToken
+              then pure Nothing
+              else timeout 2500000 (ERC20.balanceOf client settlementToken account)
+          )
+      )
       ( withDb pool $ \conn ->
           withReadSnapshot conn $ do
             handle <- fetchDiscordHandle conn account
+            kernelLink <- fetchKernelAccountLink conn chainId account
             stats <- fetchAccountReleaseStats conn chainId router account
             activity <- fetchAccountActivity conn chainId router account limit
             let openOrderIds =
@@ -343,11 +352,14 @@ computeWalletSummaryResponse pool client cfg account limit = do
               if hasConfiguredVaults
                 then fetchAccountVaultRequestEventsForVaults conn chainId housePool deployBlock seniorVault juniorVault account
                 else fetchAccountVaultRequestEvents conn chainId housePool deployBlock account
-            pure (handle, stats, activity, protBundle, balanceEvents, protections, protBlock, divHistory, lpBalances, lpRequests, lpEvents)
+            pure (handle, kernelLink, stats, activity, protBundle, balanceEvents, protections, protBlock, divHistory, lpBalances, lpRequests, lpEvents)
       )
-  let (mHandle, stats, activity, protBundle, balanceEvents, protections, protBlock, divHistory, lpBalances, lpRequests, lpEvents) = dbTuple
+  let (mHandle, (mSmartWallet, mOwnerAddr), stats, activity, protBundle, balanceEvents, protections, protBlock, divHistory, lpBalances, lpRequests, lpEvents) = dbTuple
       mLedger = case mLedgerRes of
         Just (Right snap) -> Just snap
+        _ -> Nothing
+      mWalletTokenBal = case mTokenBalRes of
+        Just (Right bal) -> Just bal
         _ -> Nothing
       latestBlock = maximum [arsLatestBlock stats, protBlock, 0]
       balanceHistory = buildBalanceHistory now latestBlock mLedger balanceEvents
@@ -371,7 +383,10 @@ computeWalletSummaryResponse pool client cfg account limit = do
               .= object
                 [ "discordUsername" .= displayHandle
                 , "isDivisionsLinked" .= maybe False (not . T.null . T.strip) mHandle
+                , "smartWalletAddress" .= mSmartWallet
+                , "ownerAddress" .= mOwnerAddr
                 ]
+          , "walletSettlementBalanceAssets" .= (show <$> mWalletTokenBal)
           , "ledgerAvailable" .= maybe False (const True) mLedger
           , "ledger" .= (ledgerSnapshotToJson <$> mLedger)
           , "performance" .= releaseStatsToJson stats
@@ -540,6 +555,43 @@ fetchDiscordHandle conn account = do
       "SELECT discord_username FROM insights_divisions_links WHERE trading_account = ? LIMIT 1"
       (Only account) :: IO [Only Text]
   pure $ fromOnly <$> listToMaybe rows
+
+-- | Resolve the Kernel v4 smart wallet <-> owner EOA link for a given address.
+-- Returns @(smartWalletAddress, ownerAddress)@. When @account@ is itself a
+-- Kernel v4 smart wallet, returns @(Just account, Just owner)@. When @account@
+-- is an owner EOA, returns @(Just sender, Just account)@.
+fetchKernelAccountLink :: Connection -> Integer -> Text -> IO (Maybe Text, Maybe Text)
+fetchKernelAccountLink conn chainId account = do
+  [Only hasTable] <-
+    query
+      conn
+      "SELECT to_regclass('public.aa_kernel_preparations') IS NOT NULL"
+      () :: IO [Only Bool]
+  if not hasTable
+    then pure (Nothing, Nothing)
+    else do
+      bySender <-
+        query
+          conn
+          "SELECT LOWER(sender), LOWER(owner_address) \
+          \FROM aa_kernel_preparations \
+          \WHERE chain_id = ? AND LOWER(sender) = ? \
+          \ORDER BY created_at DESC LIMIT 1"
+          (chainId, account) :: IO [(Text, Text)]
+      case bySender of
+        ((s, o) : _) -> pure (Just s, Just o)
+        [] -> do
+          byOwner <-
+            query
+              conn
+              "SELECT LOWER(sender), LOWER(owner_address) \
+              \FROM aa_kernel_preparations \
+              \WHERE chain_id = ? AND LOWER(owner_address) = ? \
+              \ORDER BY created_at DESC LIMIT 1"
+              (chainId, account) :: IO [(Text, Text)]
+          pure $ case byOwner of
+            ((s, o) : _) -> (Just s, Just o)
+            [] -> (Nothing, Nothing)
 
 fetchAccountReleaseStats :: Connection -> Integer -> Text -> Text -> IO AccountReleaseStats
 fetchAccountReleaseStats conn chainId router account = do
