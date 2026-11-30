@@ -33,6 +33,7 @@ module Plether.AA.KernelGateway
   , kernelOwnerMaySubmit
   , kernelSponsorOwnerEligible
   , kernelCanaryAllowsSponsoredFollowUp
+  , attestSponsorAt
   ) where
 
 import Control.Concurrent.Async (concurrently, mapConcurrently)
@@ -1437,18 +1438,21 @@ attestSponsorAt profile sponsor client block = runExceptT $ do
     Right (String value) | Just bytes <- hexBytes value -> pure bytes
     _ -> throwE profileUnavailable
   unless (toHex (keccak256 code) == kscPaymasterCodeHash sponsor) $ throwE profileUnavailable
-  -- Run two bounded streams per provider to reduce round-trip latency.
-  (addresses, hashes) <- liftIO $ concurrently
-    (runExceptT $ mapM_ (readExpected readContractAddress) addressPins)
-    (runExceptT $ mapM_ (readExpected (fmap toHex . readConstant)) hashPins)
-  except $ addresses >> hashes
-  paused <- decodeUint256 <$> readConstant "paused()"
+  -- The pins and state reads each use the same explicit block. Bound the pin
+  -- batches per provider and check evidence in its original order.
+  verifyPins $ map (readExpected readContractAddress) addressPins
+    <> map (readExpected (fmap toHex . readConstant)) hashPins
+  ((pausedResult, maxCostResult), (maxValidityResult, depositResult)) <- liftIO $ concurrently
+    (concurrently (readUint "paused()") (readUint "maxSponsoredCost()"))
+    (concurrently (readUint "MAX_VALIDITY_WINDOW()") $
+      readAccountDeposit profile client block $ kscPaymaster sponsor)
+  paused <- except pausedResult
   unless (paused == 0) $ throwE $ Policy.unavailable "PAYMASTER_PAUSED" "Sponsorship is paused"
-  maxCost <- decodeUint256 <$> readConstant "maxSponsoredCost()"
-  maxValidity <- decodeUint256 <$> readConstant "MAX_VALIDITY_WINDOW()"
+  maxCost <- except maxCostResult
+  maxValidity <- except maxValidityResult
   unless (maxCost >= Db.ksbMaxCostWei (kscBudget sponsor) && maxValidity >= kscValiditySeconds sponsor + 30) $
     throwE profileUnavailable
-  deposit <- ExceptT $ readAccountDeposit profile client block (kscPaymaster sponsor)
+  deposit <- except depositResult
   unless (deposit >= max (kscMinDepositWei sponsor) (Db.ksbGlobalOutstandingWei $ kscBudget sponsor)) $
     throwE $ Policy.unavailable "PAYMASTER_UNDERFUNDED" "The sponsor does not have enough ETH"
  where
@@ -1470,7 +1474,14 @@ attestSponsorAt profile sponsor client block = runExceptT $ do
   readExpected readValue (method, expected) = do
     actual <- readValue method
     unless (actual == expected) $ throwE profileUnavailable
+  verifyPins [] = pure ()
+  verifyPins remaining = do
+    let (batch, rest) = splitAt 4 remaining
+    results <- liftIO $ mapConcurrently runExceptT batch
+    mapM_ except results
+    verifyPins rest
   readConstant method = ExceptT $ readWord client block (kscPaymaster sponsor) method []
+  readUint method = runExceptT $ decodeUint256 <$> readConstant method
   readContractAddress method = do
     word <- readConstant method
     unless (BS.take 12 word == BS.replicate 12 0) $ throwE profileUnavailable

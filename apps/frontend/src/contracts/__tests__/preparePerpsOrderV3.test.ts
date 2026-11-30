@@ -118,7 +118,7 @@ describe('preparePerpsOrderV3 leverage margin', () => {
       throw new Error(`Unexpected read ${functionName}`)
     })
     const simulateContract = vi.fn(async () => ({ request: {} }))
-    const client = { readContract, simulateContract } as unknown as PublicClient
+    const client = { getBlock: vi.fn(async () => block), readContract, simulateContract } as unknown as PublicClient
     const prepared = await preparePerpsOrderV3(client, manifest, {
       account, direction: 'short', side: 1, sizeDelta: 50n * 10n ** 20n,
       marginDelta: 1_000_000_000n, slippagePercent: 0.1, isClose: false, selectedMaxLeverageBps: 50_000,
@@ -228,7 +228,7 @@ describe('preparePerpsOrderV3 leverage margin', () => {
     })
 
     expect(prepared.request.marginDelta).toBe(1_001_500_000n)
-    expect(client.getBlock).not.toHaveBeenCalled()
+    expect(client.getBlock).toHaveBeenCalledExactlyOnceWith({ blockTag: 'latest' })
     expect(prepared.reviewedBlockHash).toBe(block.hash)
     expect(prepared.protection.submitBy).toBe(block.timestamp + 120n)
     expect(prepared.request.bounds.executionWindowSeconds).toBe(60)
@@ -355,13 +355,38 @@ describe('reviewed leverage validation', () => {
   })
 
   it('separates deployment verification failures from review validation', async () => {
-    const { client, readContract } = reviewClient(() => ({}))
+    const { client, readContract, simulateContract } = reviewClient(() => ({}))
     const failure = new Error('HTTP request failed at a private endpoint')
+    const contextFailure = new Error('Context request failed')
+    readContract.mockRejectedValue(contextFailure)
     vi.mocked(verifyPerpsV3DeploymentBindings).mockRejectedValueOnce(failure)
     const error = await preparePerpsOrderV3(client, manifest, input).catch((error: unknown) => error)
     expect(error).toBe(failure)
-    expect(readContract).not.toHaveBeenCalled()
+    expect(readContract).toHaveBeenCalledWith(expect.objectContaining({ functionName: 'getLatestPrice', blockNumber: block.number }))
+    expect(readContract).not.toHaveBeenCalledWith(expect.objectContaining({ functionName: 'previewClose' }))
+    expect(simulateContract).not.toHaveBeenCalled()
     expect(getPreparationFailureProperties(error)).toEqual({ error_code: 'network_failure', stage: 'deployment_verification' })
+  })
+
+  it('reads context at the pinned block while bindings are still being verified', async () => {
+    const { client, readContract, simulateContract } = reviewClient(() => ({ postLeverageBps: 0n }))
+    type VerifiedBindings = Awaited<ReturnType<typeof verifyPerpsV3DeploymentBindings>>
+    let finishVerification!: (result: VerifiedBindings) => void
+    const verification = new Promise<VerifiedBindings>(resolve => { finishVerification = resolve })
+    vi.mocked(verifyPerpsV3DeploymentBindings).mockReturnValueOnce(verification)
+
+    const review = preparePerpsOrderV3(client, manifest, input)
+    await vi.waitFor(() => expect(readContract).toHaveBeenCalledWith(expect.objectContaining({
+      functionName: 'activePositionProtectionId', address: manifest.positionProtectionBook, blockNumber: block.number,
+    })))
+    expect(client.getBlock).toHaveBeenCalledExactlyOnceWith({ blockTag: 'latest' })
+    expect(verifyPerpsV3DeploymentBindings).toHaveBeenLastCalledWith(client, manifest, block)
+    expect(readContract).not.toHaveBeenCalledWith(expect.objectContaining({ functionName: 'previewClose' }))
+    expect(simulateContract).not.toHaveBeenCalled()
+
+    finishVerification({ block, blockNumber: block.number, positionProtectionBook: manifest.positionProtectionBook })
+    await expect(review).resolves.toMatchObject({ reviewSummary: { reviewedBlockNumber: block.number } })
+    expect(simulateContract).toHaveBeenCalledOnce()
   })
 
   it('uses request-taking close previews and keeps commitment carry outside execution bounds', async () => {

@@ -15,6 +15,7 @@ import { usePerpsTrading } from '../usePerpsTrading'
 import * as orderV2 from '../../contracts/perpsOrderV3'
 import * as orderPreparation from '../../contracts/preparePerpsOrderV3'
 import * as deploymentBindings from '../../contracts/verifyPerpsV3Bindings'
+import * as analytics from '../../analytics/client'
 import { PERPS_POSITION_PROTECTION_BOOK_ABI } from '../../contracts/abis'
 import { observeDeadlineResponse } from '../../perps-aa/deadlineClock'
 import { SponsorRequestError } from '../../perps-aa/errors'
@@ -532,6 +533,96 @@ describe('usePerpsTrading', () => {
     } finally {
       prepare.mockRestore()
     }
+  })
+
+  describe('order review stage timings', () => {
+    const event = 'perps order review stage finished'
+    let elapsed: number
+
+    beforeEach(() => {
+      mocks.identityReady = true
+      elapsed = 0
+      vi.spyOn(performance, 'now').mockImplementation(() => elapsed)
+      vi.spyOn(analytics, 'captureAnalyticsEvent').mockImplementation(() => {})
+    })
+
+    afterEach(() => vi.restoreAllMocks())
+
+    it.each([
+      { reuse: false, source: 'fresh_review', checkDuration: 120, gasDuration: 240 },
+      { reuse: true, source: 'reused_review', checkDuration: 0, gasDuration: 360 },
+    ])('times order checks and gas quotation separately for $source', async ({
+      reuse, source, checkDuration, gasDuration,
+    }) => {
+      const existingPrepared = preparedOrder()
+      const prepare = vi.spyOn(orderPreparation, 'preparePerpsOrderV3').mockImplementation(async () => {
+        elapsed = 120
+        return preparedOrder()
+      })
+      mocks.getBlock.mockImplementation(async () => {
+        elapsed = 80
+        return { number: 123n, timestamp: 1_700_000_000n }
+      })
+      const quote = freshKernelQuote()
+      mocks.quoteAction.mockImplementation(async () => {
+        elapsed = 360
+        return quote
+      })
+
+      const { result } = renderHook(() => usePerpsTrading(), { wrapper })
+      await expect(result.current.prepareOrder({
+        ...commitInput(),
+        reviewGas: true,
+        existingPrepared: reuse ? existingPrepared : undefined,
+      })).resolves.toMatchObject({ kernelQuote: quote })
+
+      expect(prepare).toHaveBeenCalledTimes(reuse ? 0 : 1)
+      expect(mocks.getBlock).toHaveBeenCalledTimes(reuse ? 1 : 0)
+      expect(analytics.captureAnalyticsEvent).toHaveBeenCalledTimes(2)
+      expect(analytics.captureAnalyticsEvent).toHaveBeenNthCalledWith(1, event, {
+        surface: 'perps', stage: 'order_checks', reason_code: source, outcome: 'ready', duration_ms: checkDuration,
+      })
+      expect(analytics.captureAnalyticsEvent).toHaveBeenNthCalledWith(2, event, {
+        surface: 'perps', stage: 'gas_quote', reason_code: source, outcome: 'ready', duration_ms: gasDuration,
+      })
+    })
+
+    it('times a gas quote failure after the order checks succeed', async () => {
+      vi.spyOn(orderPreparation, 'preparePerpsOrderV3').mockResolvedValue(preparedOrder())
+      mocks.quoteAction.mockImplementation(async () => {
+        elapsed = 180
+        throw new Error('Private quote failure details')
+      })
+
+      const { result } = renderHook(() => usePerpsTrading(), { wrapper })
+      await expect(result.current.prepareOrder({ ...commitInput(), reviewGas: true })).rejects.toThrow()
+
+      expect(analytics.captureAnalyticsEvent).toHaveBeenNthCalledWith(1, event, {
+        surface: 'perps', stage: 'order_checks', reason_code: 'fresh_review', outcome: 'ready', duration_ms: 0,
+      })
+      expect(analytics.captureAnalyticsEvent).toHaveBeenNthCalledWith(2, event, {
+        surface: 'perps', stage: 'gas_quote', reason_code: 'fresh_review', outcome: 'failed', duration_ms: 180,
+      })
+    })
+
+    it('records cancelled checks when a stale preparation finishes after abort', async () => {
+      const controller = new AbortController()
+      vi.spyOn(orderPreparation, 'preparePerpsOrderV3').mockImplementation(async () => {
+        elapsed = 150
+        controller.abort()
+        return preparedOrder()
+      })
+
+      const { result } = renderHook(() => usePerpsTrading(), { wrapper })
+      await expect(result.current.prepareOrder({
+        ...commitInput(), reviewGas: true, signal: controller.signal,
+      })).rejects.toThrow()
+
+      expect(mocks.quoteAction).not.toHaveBeenCalled()
+      expect(analytics.captureAnalyticsEvent).toHaveBeenCalledExactlyOnceWith(event, {
+        surface: 'perps', stage: 'order_checks', reason_code: 'fresh_review', outcome: 'cancelled', duration_ms: 150,
+      })
+    })
   })
 
   it('preserves the reviewed assessment when leverage validation rejects preparation', async () => {

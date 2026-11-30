@@ -33,9 +33,12 @@ interface Options<T> {
    * supplied, warm once per intent; context polling only invalidates reuse. */
   backgroundKey?: string
   contextKey?: string
+  /** Matches read-only work across the transition to a review that also needs a quote. */
+  readOnlyKey?: string
   reviewValid?: boolean
   mode: Mode
   prepare: (input: T, signal?: AbortSignal) => Promise<PreparedPerpsOrderV3>
+  prepareReview?: (input: T, signal: AbortSignal, existingPrepared?: PreparedPerpsOrderV3) => Promise<PreparedPerpsOrderV3>
 }
 interface PreparationState {
   key?: string
@@ -69,7 +72,7 @@ class PreparationController<T> {
   slowTimer?: ReturnType<typeof setTimeout>
   jobs = new Set<ReturnType<typeof setTimeout>>()
   oracleRecovery?: { startedAt: number; deadline: number; error: unknown }
-  resumeRecovery?: () => void
+  resumeAttempt?: () => void
   backgroundGeneration?: number
   lastBackground?: { identityKey: string; key: string }
   disposed = false
@@ -84,7 +87,7 @@ class PreparationController<T> {
   clearTimers() {
     clearTimeout(this.timer); clearTimeout(this.slowTimer)
   }
-  invalidate() { this.oracleRecovery = undefined; this.resumeRecovery = undefined; this.generation++; this.abortController?.abort(); this.clearTimers() }
+  invalidate() { this.oracleRecovery = undefined; this.resumeAttempt = undefined; this.generation++; this.abortController?.abort(); this.clearTimers() }
   reusable() {
     return performance.now() - this.state.startedAt < PREPARATION_REUSE_MS &&
       (this.state.status === 'pending' || this.state.status === 'ready')
@@ -111,12 +114,28 @@ class PreparationController<T> {
       this.publish({ ...initialState, visible: this.state.visible })
       return
     }
+    const opening = options.mode === 'review' && old?.mode !== 'review'
+    if (opening) {
+      this.openedAt = performance.now()
+      this.admission = 'cold'
+    }
+    if (opening && this.state.visible && old?.mode === 'background' && options.prepareReview &&
+      options.readOnlyKey !== undefined && options.readOnlyKey === old.readOnlyKey &&
+      this.state.key === old.candidate?.key && this.state.identityKey === options.identityKey &&
+      this.state.contextKey === options.contextKey && this.reusable()) {
+      if (this.state.status === 'ready') {
+        this.admission = 'completed_reuse'
+        this.start('cold', this.state.result)
+      } else {
+        this.admission = 'pending_reuse'
+        this.publish({ key: options.candidate.key })
+      }
+      return
+    }
     if (changed || contextChanged) {
       this.invalidate()
       this.publish({ ...initialState, visible: this.state.visible, key: options.candidate.key, identityKey: options.identityKey, contextKey: options.contextKey })
     }
-    const opening = options.mode === 'review' && old?.mode !== 'review'
-    if (opening) this.openedAt = performance.now()
     if (options.mode === 'review') {
       if (!this.state.visible) return
       if (changed || contextChanged || opening) {
@@ -149,7 +168,7 @@ class PreparationController<T> {
     })
     this.openedAt = undefined
   }
-  start(source: Source) {
+  start(source: Source, existingPrepared?: PreparedPerpsOrderV3) {
     const options = this.options
     if (!options?.candidate || options.mode === 'inactive' || !this.state.visible || this.disposed) return
     if (source === 'background' && (options.mode !== 'background' || this.backgroundGeneration !== undefined || this.backgroundAlreadyStarted())) return
@@ -177,6 +196,7 @@ class PreparationController<T> {
     let lastRecoveryError = continuingRecovery?.error
     let inFlight = false
     let retryAt = 0
+    let reusablePrepared = existingPrepared
     const trackRecovery = (reason: 'started' | 'succeeded' | 'exhausted' | 'failed') => {
       captureAnalyticsEvent('perps oracle recovery', {
         surface: 'perps', reason_code: reason, duration_ms: performance.now() - (recoveryStartedAt ?? performance.now()),
@@ -199,7 +219,7 @@ class PreparationController<T> {
       })
       if (current()) {
         this.clearTimers()
-        this.resumeRecovery = undefined
+        this.resumeAttempt = undefined
         this.oracleRecovery = undefined
         if (recoveryStartedAt !== undefined) trackRecovery(error
           ? error instanceof Error && error.message === ORACLE_RECOVERY_UNAVAILABLE ? 'exhausted' : 'failed'
@@ -228,6 +248,7 @@ class PreparationController<T> {
     }
     const runAttempt = () => {
       if (!current() || finished || inFlight || !this.state.visible) return
+      this.resumeAttempt = undefined
       inFlight = true
       const failed = (error: unknown) => {
         inFlight = false
@@ -237,13 +258,28 @@ class PreparationController<T> {
           this.oracleRecovery = { startedAt: recoveryStartedAt, deadline: startedAt + PREPARATION_TIMEOUT_MS, error }
           this.publish({ recoveringOracle: true })
           retryAt = performance.now() + ORACLE_RECOVERY_RETRY_MS
-          this.resumeRecovery = scheduleRecovery
+          this.resumeAttempt = scheduleRecovery
           scheduleRecovery()
         } else finish(undefined, error)
       }
       try {
-        void options.prepare(candidate.input, abortController.signal).then(
-          result => { inFlight = false; finish(result) }, failed)
+        const review = this.options?.mode === 'review' ? this.options.prepareReview : undefined
+        const reused = reusablePrepared
+        reusablePrepared = undefined
+        const request = review
+          ? review(candidate.input, abortController.signal, reused)
+          : options.prepare(candidate.input, abortController.signal)
+        void request.then(result => {
+          inFlight = false
+          if (!review && source === 'background' && current() && !finished &&
+            this.options?.mode === 'review' && this.options.prepareReview) {
+            // Keep the joined request's timeout and acquire gas only for the active review.
+            releaseBackground()
+            reusablePrepared = result
+            this.resumeAttempt = runAttempt
+            runAttempt()
+          } else finish(result)
+        }, failed)
       } catch (error) { failed(error) }
     }
     runAttempt()
@@ -256,8 +292,11 @@ class PreparationController<T> {
     clearTimeout(this.timer)
     if (!visible) return
     if (this.options?.mode === 'review') {
-      if (this.state.recoveringOracle) { this.resumeRecovery?.(); return }
-      else if (this.state.status === 'pending' && !this.reusable()) this.start(this.state.result ? 'refresh' : 'cold')
+      if (this.resumeAttempt) { this.resumeAttempt(); return }
+      if (this.state.recoveringOracle) return
+      // The reuse window governs admission. An admitted quote keeps its original timeout.
+      const joinedReview = this.admission === 'pending_reuse' && this.options.prepareReview
+      if (this.state.status === 'pending' && !joinedReview && !this.reusable()) this.start(this.state.result ? 'refresh' : 'cold')
       else if (this.state.status === 'idle') this.start('cold')
     } else if (this.options?.mode === 'background' && this.state.status === 'idle') this.scheduleBackground()
   }

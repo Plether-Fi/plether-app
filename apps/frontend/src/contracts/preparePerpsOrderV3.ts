@@ -12,7 +12,7 @@ import {
   PERPS_POSITION_PROTECTION_BOOK_ABI,
   PERPS_PUBLIC_LENS_ABI,
 } from './abis'
-import { PERPS_ARBITRUM_SEPOLIA } from './perpsAddresses'
+import { PERPS_ARBITRUM_SEPOLIA, PERPS_RELEASE_IS_DEPLOYED } from './perpsAddresses'
 import { PERPS_COMMIT_SIMULATION_GAS } from './perpsConstants'
 import { constrainPerpsMaxOpen, perpsMaxOpenMarginBudget } from './perpsMaxOpen'
 import { quotePerpsMaxOpenWithMargin } from './perpsMaxOpenQuote'
@@ -30,7 +30,7 @@ import {
   type PreparedPerpsOrderV3,
   type PerpsOrderRequestV3,
 } from './perpsOrderV3'
-import { verifyClosePreviewDeployment, verifyPerpsV3DeploymentBindings, verifyProtectionDeployment } from './verifyPerpsV3Bindings'
+import { verifyClosePreviewDeployment, verifyPerpsV3DeploymentBindings, verifyProtectionDeployment, type PerpsV3ReviewBlock } from './verifyPerpsV3Bindings'
 import type { PerpsAaDeploymentManifest } from '../perps-aa/manifest'
 import { getPerpsTargetPrice, type PerpsDirection } from '../utils/perps'
 import { PROTECTION_CONFIG_ABI, validateProtectionParams, type PositionProtectionParams } from './positionProtection'
@@ -185,20 +185,40 @@ async function loadPerpsOrderReviewContext(
   position?: { exists: boolean; side: number }
   protectionTriggerBountyAssets?: bigint
 }> {
-  const account = input.account
-  const orderLifecycleBook = manifest.orderLifecycleBook
-  const policyEvaluator = manifest.policyEvaluator
-  // Run server clock refresh in parallel with immutable deployment verification
-  // so the HTTP readiness round-trip adds zero latency to review startup.
+  const reviewedBlock = withPreparationStep('deployment_verification', undefined, () => {
+    if (!PERPS_RELEASE_IS_DEPLOYED) throw new Error('The perps release is prepared and unavailable.')
+    return client.getBlock({ blockTag: 'latest' })
+  })
+  // Start both sets of reads at one exact block so neither group waits for the
+  // other's RPC round trip. Binding and clock failures still take precedence.
+  const contextRead = Promise.allSettled([
+    reviewedBlock.then(block => readPerpsOrderReviewContext(client, manifest, input, block)),
+  ])
   const [clockResult, verifiedResult] = await Promise.allSettled([
     refreshDeadlineClock(input.signal),
-    withPreparationStep('deployment_verification', undefined, () => verifyPerpsV3DeploymentBindings(client, manifest)),
+    reviewedBlock.then(block => withPreparationStep('deployment_verification', undefined, () => {
+      input.signal?.throwIfAborted()
+      return verifyPerpsV3DeploymentBindings(client, manifest, block)
+    })),
   ])
   if (verifiedResult.status === 'rejected') throw verifiedResult.reason
   if (clockResult.status === 'rejected') throw clockResult.reason
-  const verified = verifiedResult.value
-  // Reuse the exact block already fetched for deployment verification.
-  const { blockNumber, block } = verified
+  const [contextResult] = await contextRead
+  if (contextResult.status === 'rejected') throw contextResult.reason
+  return contextResult.value
+}
+
+async function readPerpsOrderReviewContext(
+  client: PublicClient,
+  manifest: PerpsAaDeploymentManifest,
+  input: PreparePerpsOrderV3Input,
+  block: PerpsV3ReviewBlock,
+) {
+  input.signal?.throwIfAborted()
+  const account = input.account
+  const orderLifecycleBook = manifest.orderLifecycleBook
+  const policyEvaluator = manifest.policyEvaluator
+  const blockNumber = block.number
   if (block.number > 0xffff_ffff_ffff_ffffn) {
     throw new Error('The reviewed block number cannot fit the V3 order format')
   }
@@ -284,7 +304,7 @@ async function loadPerpsOrderReviewContext(
       blockNumber,
     })),
     withPreparationStep('context_read', 'activePositionProtectionId', () => client.readContract({
-      address: verified.positionProtectionBook,
+      address: manifest.positionProtectionBook,
       abi: PERPS_POSITION_PROTECTION_BOOK_ABI,
       functionName: 'activePositionProtectionId',
       args: [account],

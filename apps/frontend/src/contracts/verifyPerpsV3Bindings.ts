@@ -11,6 +11,12 @@ import type { PerpsAaDeploymentManifest } from '../perps-aa/manifest'
 
 export const ORDER_V3_INTENT_TYPEHASH = keccak256(stringToHex('PletherOrderIntentV3(uint256 chainId,address router,address account,bytes32 clientOrderId,uint8 side,uint256 sizeDelta,uint256 marginDelta,uint256 targetPrice,bool isClose,uint64 submitBy,uint32 executionWindowSeconds,uint8 allowedExecutionModes,bytes32 expectedConfigHash,uint256 maxExecutionBountyAssets,uint256 maxExecutionNotionalAssets,uint256 maxGrossAccountDebitAssets,uint256 maxActionChargeAssets,uint256 maxExplicitFeesAssets,uint256 maxPostPositionSize,uint256 minPostSettlementBalanceAssets,uint256 minPostPositionEquityAssets,uint32 maxPostLeverageBps)'))
 
+export interface PerpsV3ReviewBlock {
+  number: bigint
+  hash: Hex
+  timestamp: bigint
+}
+
 function requireSameAddress(
   label: string,
   actual: Address,
@@ -84,14 +90,15 @@ export async function verifyProtectionDeployment(client: PublicClient, manifest:
  */
 export async function verifyPerpsV3DeploymentBindings(
   client: PublicClient,
-  manifest: PerpsAaDeploymentManifest
+  manifest: PerpsAaDeploymentManifest,
+  pinnedBlock?: PerpsV3ReviewBlock,
 ): Promise<{
   positionProtectionBook: Address
   blockNumber: bigint
-  block: { number: bigint; hash: Hex; timestamp: bigint }
+  block: PerpsV3ReviewBlock
 }> {
   if (!PERPS_RELEASE_IS_DEPLOYED) throw new Error('The perps release is prepared and unavailable.')
-  const block = await client.getBlock({ blockTag: 'latest' })
+  const block = pinnedBlock ?? await client.getBlock({ blockTag: 'latest' })
   const blockNumber = block.number
   const [
     routerEngine,

@@ -1,4 +1,5 @@
 import { buildProtectedOpenV3Action } from '../perps-aa/orderActionV3'
+import { captureAnalyticsEvent } from '../analytics/client'
 import { reportedTransactionError } from '../analytics/transactionErrors'
 import { currentReadiness, readinessBlocker, readinessMessage, refreshReadiness } from '../perps-aa/readiness'
 import { KernelObservedPendingError, SponsorRequestError } from '../perps-aa/errors'
@@ -920,6 +921,18 @@ export function usePerpsTrading() {
     reviewGas = false,
     existingPrepared,
   }: PrepareOrderInput): Promise<PreparedPerpsOrderV3> => {
+    let stage: 'order_checks' | 'gas_quote' = 'order_checks'
+    let source: 'background' | 'fresh_review' | 'reused_review' = reviewGas ? 'fresh_review' : 'background'
+    let stageStartedAt = performance.now()
+    const finishStage = (outcome: 'ready' | 'failed') => {
+      captureAnalyticsEvent('perps order review stage finished', {
+        surface: 'perps',
+        stage,
+        duration_ms: performance.now() - stageStartedAt,
+        reason_code: source,
+        outcome: signal?.aborted ? 'cancelled' : outcome,
+      })
+    }
     try {
       if (!address) {
         throw new Error(
@@ -961,6 +974,7 @@ export function usePerpsTrading() {
         (maxSize === true || existingPrepared.request.sizeDelta === sizeDelta) &&
         Boolean(existingPrepared.positionProtection) === Boolean(positionProtection)
       )
+      if (canReuseExistingPrepared) source = 'reused_review'
       const prepared: PreparedPerpsOrderV3 = canReuseExistingPrepared && existingPrepared
         ? { ...existingPrepared, kernelQuote: undefined }
         : await preparePerpsOrderV3(client, sponsored.manifest, {
@@ -976,7 +990,11 @@ export function usePerpsTrading() {
             maxSize,
             signal,
           })
+      signal?.throwIfAborted()
       if (reviewGas) {
+        finishStage('ready')
+        stage = 'gas_quote'
+        stageStartedAt = performance.now()
         // Freshly prepared orders already verified latest block.timestamp and
         // maxExecutionWindowSeconds; only refresh deadline when reusing a warm
         // background preparation.
@@ -993,8 +1011,10 @@ export function usePerpsTrading() {
           : buildPlaceOrderV3Action({ account: address, orderRouter: prepared.orderRouter, request })
         prepared.kernelQuote = await sponsored.runtime.kernel.quoteAction(action, signal, request.clientOrderId)
       }
+      finishStage('ready')
       return prepared
     } catch (error) {
+      finishStage('failed')
       if (error instanceof PerpsOrderFundingShortfallError || error instanceof PerpsOrderReviewError) throw error
       const sponsorError = findSponsorRequestError(error)
       if (sponsorError) throw reportedTransactionError(error, sponsorReasonMessage(sponsorError), { surface: 'perps', action: 'review' })

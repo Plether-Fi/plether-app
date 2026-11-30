@@ -103,6 +103,59 @@ describe('order preparation lifecycle', () => {
     expect(cold.result.current.ready).toBe(true)
   })
 
+  it('does not quote gas if a joined review closes before its background checks finish', async () => {
+    const pending = deferred<PreparedPerpsOrderV3>()
+    const prepare = vi.fn<(input: Input, signal?: AbortSignal) => Promise<PreparedPerpsOrderV3>>().mockReturnValue(pending.promise)
+    const prepareReview = vi.fn().mockResolvedValue(prepared())
+    const view = renderHook(({ mode }: { mode: Mode }) => usePerpsOrderPreparation({
+      mode, identityKey: 'account-one', contextKey: 'market-one', readOnlyKey: 'order-one',
+      candidate: { key: mode, input: { quantity: 100n } }, prepare, prepareReview,
+    }), { initialProps: { mode: 'background' } })
+    await advance(500)
+    const signal = prepare.mock.calls[0][1]
+    view.rerender({ mode: 'review' })
+    expect(signal?.aborted).toBe(false)
+    view.rerender({ mode: 'inactive' })
+    expect(signal?.aborted).toBe(true)
+    await act(async () => { pending.resolve(prepared()) })
+    expect(prepareReview).not.toHaveBeenCalled()
+    expect(view.result.current.ready).toBe(false)
+  })
+
+  it('waits for visibility before quoting a joined review and keeps that quote on tab switches', async () => {
+    const pending = deferred<PreparedPerpsOrderV3>()
+    const quote = deferred<PreparedPerpsOrderV3>()
+    const prepare = vi.fn().mockReturnValue(pending.promise)
+    const prepareReview = vi.fn<(input: Input, signal: AbortSignal, existingPrepared?: PreparedPerpsOrderV3) => Promise<PreparedPerpsOrderV3>>()
+      .mockReturnValue(quote.promise)
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    const view = renderHook(({ mode }: { mode: Mode }) => usePerpsOrderPreparation({
+      mode, identityKey: 'account-one', contextKey: 'market-one', readOnlyKey: 'order-one',
+      candidate: { key: mode, input: { quantity: 100n } }, prepare, prepareReview,
+    }), { initialProps: { mode: 'background' } })
+    await advance(500)
+    view.rerender({ mode: 'review' })
+    visibility.mockReturnValue('hidden')
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    const warm = prepared()
+    await act(async () => { pending.resolve(warm) })
+    expect(prepareReview).not.toHaveBeenCalled()
+    expect(view.result.current.ready).toBe(false)
+    visibility.mockReturnValue('visible')
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(prepareReview).toHaveBeenCalledExactlyOnceWith({ quantity: 100n }, expect.any(AbortSignal), warm)
+    await advance(10_000)
+    visibility.mockReturnValue('hidden')
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    visibility.mockReturnValue('visible')
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(prepareReview).toHaveBeenCalledTimes(1)
+    expect(prepareReview.mock.calls[0][1].aborted).toBe(false)
+    await act(async () => { quote.resolve(prepared()) })
+    expect(view.result.current.ready).toBe(true)
+    expect(analytics).toHaveBeenCalledWith('perps review ready', expect.objectContaining({ reason_code: 'pending_reuse' }))
+  })
+
   it('does not reuse old results or continuously warm an untouched ticket', async () => {
     const view = setup()
     await advance(500)

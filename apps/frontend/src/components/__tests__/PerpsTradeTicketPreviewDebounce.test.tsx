@@ -454,7 +454,7 @@ describe('Perps trade preview debounce', () => {
     expect(wagmiMocks.prepareOrder).toHaveBeenCalledTimes(1)
   })
 
-  it('passes warm background preparation to Kernel review so only gas quoting runs', async () => {
+  it.each(['completed', 'pending'] as const)('reuses %s background preparation before quoting Kernel gas', async (status) => {
     const ownerAddress = '0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B' as const
     const scope = {
       chainId: 421614 as const,
@@ -477,7 +477,11 @@ describe('Perps trade preview debounce', () => {
       ...warm,
       kernelQuote: { mode: 'sponsored' as const, maxNetworkGasWei: 15n, expiresAt: Math.floor(Date.now() / 1_000) + 60 },
     }
-    wagmiMocks.prepareOrder.mockResolvedValueOnce(warm).mockResolvedValueOnce(quoted)
+    let finishPreparation!: (value: typeof warm) => void
+    let finishQuote!: (value: typeof quoted) => void
+    const preparation = new Promise<typeof warm>(resolve => { finishPreparation = resolve })
+    const quote = new Promise<typeof quoted>(resolve => { finishQuote = resolve })
+    wagmiMocks.prepareOrder.mockReturnValueOnce(preparation).mockReturnValueOnce(quote)
 
     render(
       <PerpsAaRuntimeContext value={runtime}>
@@ -493,14 +497,23 @@ describe('Perps trade preview debounce', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(500) })
     expect(wagmiMocks.prepareOrder).toHaveBeenCalledTimes(1)
     expect(wagmiMocks.prepareOrder).toHaveBeenLastCalledWith(expect.objectContaining({ reviewGas: false }))
+    const backgroundSignal = wagmiMocks.prepareOrder.mock.calls[0][0].signal as AbortSignal
+    if (status === 'completed') await act(async () => { finishPreparation(warm) })
 
     fireEvent.click(screen.getByRole('button', { name: 'Review Long' }))
-    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    if (status === 'pending') {
+      expect(wagmiMocks.prepareOrder).toHaveBeenCalledTimes(1)
+      expect(backgroundSignal.aborted).toBe(false)
+      expect(screen.getByRole('button', { name: 'Checking order…' })).toBeDisabled()
+      await act(async () => { finishPreparation(warm) })
+    }
     expect(wagmiMocks.prepareOrder).toHaveBeenCalledTimes(2)
     expect(wagmiMocks.prepareOrder).toHaveBeenLastCalledWith(expect.objectContaining({
       reviewGas: true,
       existingPrepared: warm,
     }))
+    expect(screen.getByRole('button', { name: 'Checking order…' })).toBeDisabled()
+    await act(async () => { finishQuote(quoted) })
     expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
   })
 
