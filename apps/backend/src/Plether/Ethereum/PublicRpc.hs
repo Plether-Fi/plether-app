@@ -5,6 +5,7 @@ module Plether.Ethereum.PublicRpc
   , handlePublicRpc
   ) where
 
+import Control.Concurrent.Async (mapConcurrently)
 import Control.Monad (replicateM, unless)
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson (Value (..), eitherDecode, object, (.=))
@@ -166,7 +167,7 @@ handlePublicRpc chainId expected client limits = do
                   allowed <- liftIO $ and <$> replicateM (publicRpcCost calls) (Policy.checkRateLimit limits now ("public-rpc-call:" <> pseudonymousClientKey secret trustedIp) 600)
                   global <- liftIO $ and <$> replicateM (publicRpcCost calls) (Policy.checkRateLimit limits now "public-rpc-global" 12000)
                   if not (allowed && global) then limited else do
-                    result <- liftIO $ timeout 15000000 $ traverse relay calls
+                    result <- liftIO $ timeout 15000000 $ mapConcurrently relay calls
                     case result of
                       Nothing -> status status503 >> json (rpcFailure Null (-32002) "RPC unavailable; reconcile transaction hashes before retrying")
                       Just replies -> json $ case value of Array _ -> Array $ V.fromList replies; _ -> head replies
