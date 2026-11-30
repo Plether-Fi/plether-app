@@ -275,17 +275,25 @@ describe('Kernel review execution', () => {
     expect(submit).not.toHaveBeenCalled()
   })
 
-  it('saves the exact fee-free operation before requesting the owner wallet transaction', async () => {
-    const estimateGas = vi.fn(async () => 1_260_000n)
-    const directClient = { ...publicClient, estimateGas, estimateFeesPerGas: async () => ({ maxFeePerGas: 1n, maxPriorityFeePerGas: 0n }),
-      getBalance: async () => 3_000_000n, readContract: async () => [10_000n], call: async () => ({}),
+  it.each([
+    { kind: 'settle-claim', estimate: 1_260_000n, executionGas: 1_600_000n },
+    { kind: 'place-order', estimate: 4_200_000n, executionGas: 4_000_000n },
+    { kind: 'place-protected-order', estimate: 4_300_000n, executionGas: 4_000_000n },
+  ] as const)('saves the exact fee-free $kind operation before requesting the owner wallet transaction', async ({ kind, estimate, executionGas }) => {
+    const estimateGas = vi.fn(async () => estimate)
+    const walletAction = { ...action, kind }
+    const directClient = { ...publicClient, estimateGas, request: async () => `0x${estimate.toString(16)}`,
+      estimateFeesPerGas: async () => ({ maxFeePerGas: 1n, maxPriorityFeePerGas: 0n }),
+      getBalance: async () => 6_000_000n,
+      readContract: async ({ functionName }: { functionName: string }) => functionName === 'gasEstimateL1Component' ? [10_000n] : 0n,
+      call: async () => ({}),
       getTransactionCount: async () => 17 } as unknown as PublicClient
     getBlock.mockImplementation(async ({ blockNumber }: { blockNumber?: bigint }) => ({ number: blockNumber ?? 101n, hash, timestamp: 1_000n }))
     const sendTransaction = vi.fn(async () => hash)
     const runtime = await createKernelRuntime({ manifest, ownerAddress: owner, publicClient: directClient,
       walletClient: { ...walletClient, sendTransaction } as WalletClient, payEthFromWallet: true })
     writeGasPaymentPreference(runtime.gasPayment.scope, 'eth')
-    const quote = await runtime.kernel.quoteAction(action)
+    const quote = await runtime.kernel.quoteAction(walletAction)
     expect(quote).toMatchObject({ mode: 'eth', payer: 'wallet' })
     expect(fetchQuote).not.toHaveBeenCalled()
     sign.mockResolvedValue('0x01')
@@ -293,12 +301,14 @@ describe('Kernel review execution', () => {
     recordWallet.mockResolvedValue(undefined)
     getAttempt.mockResolvedValue({ phase: 'submitted' })
     refresh.mockResolvedValue({ phase: 'included', receipt: { success: true, receipt: { status: 'success', transactionHash: hash } } })
-    await expect(runtime.kernel.execute({ runtime, manifest, ownerAddress: owner, action, kernelQuote: quote }))
+    await expect(runtime.kernel.execute({ runtime, manifest, ownerAddress: owner, action: walletAction, kernelQuote: quote }))
       .resolves.toMatchObject({ transactionHash: hash })
-    expect(sign).toHaveBeenCalledWith(expect.objectContaining({ maxFeePerGas: 0n, maxPriorityFeePerGas: 0n }))
+    expect(sign).toHaveBeenCalledWith(expect.objectContaining({
+      callGasLimit: executionGas, maxFeePerGas: 0n, maxPriorityFeePerGas: 0n,
+    }))
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ walletSubmission: { fromBlock: 101n, nonce: 17 } }))
     expect(sendTransaction).toHaveBeenCalledWith(expect.objectContaining({ account: owner, to: entryPoint09Address.toLowerCase(),
-      gas: 1_386_000n, maxFeePerGas: 1n, nonce: 17, value: 0n }))
+      gas: estimate * 11n / 10n, maxFeePerGas: 1n, nonce: 17, value: 0n }))
     expect(save.mock.invocationCallOrder[0]).toBeLessThan(sendTransaction.mock.invocationCallOrder[0]!)
     expect(submit).not.toHaveBeenCalled()
     expect(recordWallet).toHaveBeenCalledWith(expect.any(Object), hash)
