@@ -13,6 +13,7 @@ import {
   PERPS_PUBLIC_LENS_ABI,
 } from './abis'
 import { PERPS_ARBITRUM_SEPOLIA } from './perpsAddresses'
+import { PERPS_COMMIT_SIMULATION_GAS } from './perpsConstants'
 import { constrainPerpsMaxOpen, perpsMaxOpenMarginBudget } from './perpsMaxOpen'
 import { quotePerpsMaxOpenWithMargin } from './perpsMaxOpenQuote'
 import { openPreviewLeverageBps, quotePerpsOpenMargin } from './perpsOpenMargin'
@@ -699,6 +700,7 @@ export async function simulateReviewedPerpsOrderV3(
       functionName: 'commitOpenOrderWithProtection',
       args: [reviewedOrder.preparedOrder.request, protection.params],
       blockNumber: reviewedOrder.reviewSummary.reviewedBlockNumber,
+      gas: PERPS_COMMIT_SIMULATION_GAS,
     }))
     return
   }
@@ -709,6 +711,7 @@ export async function simulateReviewedPerpsOrderV3(
     functionName: 'commitOrder',
     args: [reviewedOrder.preparedOrder.request],
     blockNumber: reviewedOrder.reviewSummary.reviewedBlockNumber,
+    gas: PERPS_COMMIT_SIMULATION_GAS,
   }))
 }
 

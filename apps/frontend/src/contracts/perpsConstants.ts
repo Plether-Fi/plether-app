@@ -33,3 +33,7 @@ export const PERPS_POSITION_SIZE_TO_ASSETS_SCALE =
 // sizes are aligned too, so an exact full close remains executable.
 export const PERPS_POSITION_SIZE_QUANTUM =
   100n * 10n ** BigInt(PERPS_DECIMALS.POSITION_SIZE)
+
+// Core v2.1 order admission can exhaust the public RPC's default eth_call gas.
+// This allowance applies only to simulations.
+export const PERPS_COMMIT_SIMULATION_GAS = 6_000_000n
