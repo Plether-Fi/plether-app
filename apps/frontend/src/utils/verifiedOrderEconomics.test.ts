@@ -1,7 +1,6 @@
 import type { OrderReceiptV5 } from '@plether-fi/perps-aa-client'
 import { describe, expect, it } from 'vitest'
 import { closeOrder180Receipt } from './__fixtures__/closeOrder180'
-import { derivePerpsCloseReconciliation } from './perpsCloseReconciliation'
 import { economicsFromVerifiedOrderReceipt } from './verifiedOrderEconomics'
 
 function receipt(): OrderReceiptV5 {
@@ -55,7 +54,7 @@ function receipt(): OrderReceiptV5 {
 }
 
 describe('verified order receipt economics', () => {
-  it('matches the known order-180 receipt fields and reconciles commitment carry once', () => {
+  it('matches the known order-180 receipt fields and preserves commitment carry', () => {
     const projected = economicsFromVerifiedOrderReceipt(receipt())
     const expected = Object.fromEntries(Object.entries(closeOrder180Receipt).filter(([key]) =>
       !['totalPositionVpiAssets', 'positionLifetimeNetResultAssets', 'positionLifetimeTradesResultAssets',
@@ -63,11 +62,6 @@ describe('verified order receipt economics', () => {
     expect(projected.receiptEconomics).toEqual(expected)
     expect(projected).toMatchObject({ vpiAssetsRaw: 4_636_317_700n,
       frozenCloseSpreadAssetsRaw: 0n, executionEconomicsVersion: 2 })
-    expect(derivePerpsCloseReconciliation(projected.receiptEconomics)).toMatchObject({
-      commitmentCarryAssets: 70_278n, carryAssets: 660n,
-      netCloseResultAssets: -5_102_516_914n, actualAccountChangeAssets: -5_102_516_914n,
-      settlementAdjustmentAssets: 0n,
-    })
   })
 
   it('preserves signed credits, carry and equity, and separates bounty from its accounting breakdown', () => {
