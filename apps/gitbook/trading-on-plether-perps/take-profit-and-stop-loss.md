@@ -46,7 +46,7 @@ While status is **Waiting for position** or **Active**:
 
 * **Edit TP/SL** replaces trigger prices while keeping the existing protection record and reserve (old triggers stay active until the edit confirms onchain).
 * **Remove TP/SL** cancels protection and refunds any unpaid trigger reserve. It does **not** close your position or cancel a pending opening order.
-* **Discretionary orders are blocked while TP/SL is active.** To manually increase, reduce, or close your position, remove untriggered TP/SL first and wait for confirmation. You can still use **Add Margin** from the Position tab at any time.
+* **Full close in one sweep; other manual orders blocked:** While TP/SL is **Active**, closing 100% of your position (via **Close position** or a full-size reduce order) cancels TP/SL and queues the full close in one atomic transaction. To manually increase or partially reduce your position, remove untriggered TP/SL first and wait for confirmation. You can still use **Add Margin** from the Position tab at any time.
 
 Once status reaches **Close queued** or **Close delayed**, TP/SL can no longer be edited or removed.
 

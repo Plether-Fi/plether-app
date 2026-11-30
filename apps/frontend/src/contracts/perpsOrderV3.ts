@@ -169,6 +169,13 @@ export interface PreparedPerpsOrderV3 {
   reviewedPrice: bigint
   protection: PerpsExecutionProtectionSummary
   positionProtection?: { book: Address; params: PositionProtectionParams; triggerBountyAssets: bigint; executionBountyAssets: bigint }
+  cancelPositionProtection?: {
+    book: Address
+    protectionId: bigint
+    triggerBountyAssets: bigint
+    takeProfitTriggerPrice: bigint
+    stopLossTriggerPrice: bigint
+  }
   /** Coherent-block economics used by the web review. Older persisted fixtures may omit it. */
   reviewSummary?: PerpsOrderReviewSummary
 }

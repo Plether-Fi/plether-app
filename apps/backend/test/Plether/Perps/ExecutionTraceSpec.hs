@@ -28,6 +28,8 @@ spec = do
           "processOrderTyped((address,uint256,uint256,uint256,uint64,uint64,uint64,uint8,bool),uint256,uint256,uint64)"
       executeOpenSelector `shouldBe` BS.pack [0x41, 0xe3, 0x9b, 0xc7]
       executeCloseSelector `shouldBe` BS.pack [0x4e, 0x8e, 0x4f, 0xbc]
+      executeOpenV2Selector `shouldBe` BS.pack [0x3d, 0x75, 0x52, 0x70]
+      executeCloseV2Selector `shouldBe` BS.pack [0x91, 0x19, 0x48, 0x3f]
       executeOracleSelector `shouldBe` BS.pack [0x08, 0x83, 0x5e, 0x57]
       executeFrozenOracleSelector `shouldBe` BS.pack [0xb3, 0x69, 0xf2, 0xae]
       BS.length (oracleOutput defaultOracle) `shouldBe` 9 * 32
@@ -462,6 +464,140 @@ spec = do
               ]
       decode trace `shouldSatisfy` isLeft
 
+    it "decodes v2.1.0 single open and close sidecar traces" $ do
+      let openTrace =
+            callTracerRoot
+              [ oracleFrame defaultOracle
+              , rawProcessFrameWithCalls
+                  defaultOracle
+                  TradeOpen
+                  12
+                  [settlementFrameWithCalldata TradeOpen (openV2Calldata (-42_000))]
+              ]
+          closeTrace =
+            callTracerRoot
+              [ oracleFrame defaultOracle
+              , rawProcessFrameWithCalls
+                  defaultOracle
+                  TradeClose
+                  13
+                  [settlementFrameWithCalldata TradeClose (closeV2Calldata (-48_424_630) 1_250_000)]
+              ]
+      decode openTrace
+        `shouldBe` Right
+          ( Map.singleton
+              12
+              (evidenceFor defaultOracle TradeOpen (-42_000) Nothing)
+          )
+      decode closeTrace
+        `shouldBe` Right
+          ( Map.singleton
+              13
+              (evidenceFor defaultOracle TradeClose (-48_424_630) $ Just 1_250_000)
+          )
+
+    it "decodes v2.1.0 updateBatchOrderExecutionPrice with oldestPublishTime and clean trailing stop" $ do
+      let batchOracleFrame =
+            object
+              [ "from" .= orderRouter
+              , "to" .= pletherOracle
+              , "type" .= String "CALL"
+              , "input" .= String (hexText executeBatchOracleV21Selector)
+              , "output"
+                  .= String
+                    ( hexText $
+                        oracleOutput defaultOracle
+                          <> mconcat
+                            [ encodeUint256 320
+                            , encodeUint256 1
+                            , encodeUint256 1_699_999_998
+                            , encodeUint256 (ofMarkPrice defaultOracle)
+                            , encodeUint256 100
+                            , encodeUint256 (ofPublishTime defaultOracle)
+                            , encodeUint256 (ofPublishTime defaultOracle - 2)
+                            , encodeUint256 224
+                            , encodeUint256 6
+                            ]
+                          <> mconcat (replicate 6 $ encodeUint256 (ofPublishTime defaultOracle))
+                    )
+              , "calls" .= ([] :: [Value])
+              ]
+          stoppedOracleFrame =
+            object
+              [ "from" .= orderRouter
+              , "to" .= pletherOracle
+              , "type" .= String "CALL"
+              , "input" .= String (hexText executeBatchOracleV21Selector)
+              , "output"
+                  .= String
+                    ( hexText $
+                        replaceOutputWord 0 (encodeUint256 0) (oracleOutput defaultOracle)
+                          <> mconcat
+                            [ encodeUint256 320
+                            , encodeUint256 0
+                            , encodeUint256 0
+                            , encodeUint256 0
+                            , encodeUint256 0
+                            , encodeUint256 0
+                            , encodeUint256 0
+                            , encodeUint256 224
+                            , encodeUint256 0
+                            ]
+                    )
+              , "calls" .= ([] :: [Value])
+              ]
+          trace =
+            callTracerRoot
+              [ batchOracleFrame
+              , rawProcessFrameWithCalls
+                  defaultOracle
+                  TradeOpen
+                  14
+                  [settlementFrameWithCalldata TradeOpen (openV2Calldata 99_000)]
+              , stoppedOracleFrame
+              ]
+      decode trace
+        `shouldBe` Right
+          ( Map.singleton
+              14
+              (evidenceFor defaultOracle TradeOpen 99_000 Nothing)
+                { teeOracleMinPublishTime = Just (ofPublishTime defaultOracle - 2)
+                }
+          )
+
+    it "rejects malformed v2.1.0 batch oracle cache offsets and lengths" $ do
+      let badOffset =
+            object
+              [ "from" .= orderRouter
+              , "to" .= pletherOracle
+              , "type" .= String "CALL"
+              , "input" .= String (hexText executeBatchOracleV21Selector)
+              , "output"
+                  .= String
+                    ( hexText $
+                        oracleOutput defaultOracle
+                          <> mconcat
+                            [ encodeUint256 288
+                            , encodeUint256 1
+                            , encodeUint256 0
+                            , encodeUint256 0
+                            , encodeUint256 0
+                            , encodeUint256 0
+                            , encodeUint256 0
+                            , encodeUint256 224
+                            , encodeUint256 0
+                            ]
+                    )
+              , "calls" .= ([] :: [Value])
+              ]
+          process =
+            rawProcessFrameWithCalls
+              defaultOracle
+              TradeOpen
+              15
+              [settlementFrameWithCalldata TradeOpen (openV2Calldata 1)]
+      decode (callTracerRoot [badOffset, process]) `shouldSatisfy` isLeft
+
     it "rejects malformed trace nodes instead of silently trusting them" $ do
       decode (object ["calls" .= String "not-an-array"])
         `shouldSatisfy` isLeft
@@ -501,9 +637,35 @@ evidenceFor oracleFixture kind vpi frozenCloseSpread =
     , teeVpiAssets = vpi
     , teeFrozenCloseSpreadAssets = frozenCloseSpread
     , teeExecutionOraclePrice = ofMarkPrice oracleFixture
+    , teeOracleMinPublishTime = Nothing
     , teeOraclePublishTime = ofPublishTime oracleFixture
     , teeOracleFrozen = ofFrozen oracleFixture
     }
+
+openV2Calldata :: Integer -> BS.ByteString
+openV2Calldata vpi =
+  executeOpenV2Selector
+    <> mconcat
+      [ case idx of
+          0 -> encodeUint256 1
+          1 -> encodeUint256 0
+          9 -> encodeInt256 vpi
+          _ -> encodeUint256 0
+      | idx <- [0 :: Int .. 51]
+      ]
+
+closeV2Calldata :: Integer -> Integer -> BS.ByteString
+closeV2Calldata vpi frozenSpread =
+  executeCloseV2Selector
+    <> mconcat
+      [ case idx of
+          3 -> encodeUint256 1
+          4 -> encodeUint256 0
+          13 -> encodeInt256 vpi
+          15 -> encodeUint256 frozenSpread
+          _ -> encodeUint256 0
+      | idx <- [0 :: Int .. 83]
+      ]
 
 fixture9202 :: Value
 fixture9202 =

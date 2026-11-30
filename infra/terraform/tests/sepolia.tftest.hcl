@@ -5,6 +5,13 @@ mock_provider "aws" {
   mock_data "aws_kms_key" {
     defaults = { arn = "arn:aws:kms:ap-southeast-1:932542905614:key/11111111-1111-1111-1111-111111111111" }
   }
+  mock_data "aws_ec2_managed_prefix_list" {
+    defaults = { id = "pl-31a34658" }
+  }
+  mock_resource "aws_cloudfront_distribution" {
+    override_during = plan
+    defaults        = { id = "E1234567890ABC", domain_name = "d111111abcdef8.cloudfront.net" }
+  }
   mock_resource "aws_iam_role" {
     override_during = plan
     defaults        = { arn = "arn:aws:iam::932542905614:role/synthetic-test-role" }
@@ -468,4 +475,77 @@ run "liquidation_backlog_monitoring" {
     condition     = contains(aws_cloudwatch_metric_alarm.liquidation_backlog["without-progress"].alarm_actions, var.operations_alarm_sns_topic_arn)
     error_message = "Backlog alarms must reach the configured operations destination."
   }
+}
+
+run "api_cloudfront_pass_through_and_alb_lockdown" {
+  command = plan
+  variables {
+    enable_api_cloudfront      = true
+    restrict_alb_to_cloudfront = true
+  }
+
+  assert {
+    condition = (
+      length(aws_cloudfront_distribution.api) == 1 &&
+      aws_cloudfront_distribution.api[0].price_class == "PriceClass_All" &&
+      aws_cloudfront_distribution.api[0].default_cache_behavior[0].viewer_protocol_policy == "https-only" &&
+      aws_cloudfront_distribution.api[0].default_cache_behavior[0].cache_policy_id == "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" &&
+      aws_cloudfront_distribution.api[0].default_cache_behavior[0].origin_request_policy_id == "b689b0a8-53d0-40ab-baf2-68738e2966ac" &&
+      aws_cloudfront_distribution.api[0].viewer_certificate[0].cloudfront_default_certificate == true
+    )
+    error_message = "API CloudFront must use PriceClass_All, HTTPS-only viewer policy, CachingDisabled, AllViewerExceptHostHeader, and default certificate when no custom alias is set."
+  }
+
+  assert {
+    condition = alltrue([
+      for origin in aws_cloudfront_distribution.api[0].origin :
+      origin.domain_name == "api.sepolia.example.com" &&
+      origin.custom_origin_config[0].origin_protocol_policy == "https-only" &&
+      origin.custom_origin_config[0].origin_read_timeout == 60 &&
+      origin.custom_origin_config[0].origin_keepalive_timeout == 60
+    ])
+    error_message = "API CloudFront origin must point to api_hostname over HTTPS-only with 60s read and keepalive timeouts."
+  }
+
+  assert {
+    condition = (
+      length(aws_security_group.alb.ingress) == 1 &&
+      alltrue([
+        for rule in aws_security_group.alb.ingress :
+        rule.from_port == 443 &&
+        rule.to_port == 443 &&
+        contains(rule.prefix_list_ids, "pl-31a34658")
+      ])
+    )
+    error_message = "restrict_alb_to_cloudfront must close port 80 and restrict ALB port 443 exclusively to the CloudFront origin-facing managed prefix list."
+  }
+}
+
+run "reject_alb_cloudfront_lockdown_without_distribution" {
+  command = plan
+  variables {
+    enable_api_cloudfront      = false
+    restrict_alb_to_cloudfront = true
+  }
+  expect_failures = [aws_security_group.alb]
+}
+
+run "reject_cloudfront_custom_cert_outside_us_east_1" {
+  command = plan
+  variables {
+    enable_api_cloudfront              = true
+    api_cloudfront_aliases             = ["edge-api.sepolia.example.com"]
+    api_cloudfront_acm_certificate_arn = "arn:aws:acm:ap-southeast-1:932542905614:certificate/11111111-1111-1111-1111-111111111111"
+  }
+  expect_failures = [aws_cloudfront_distribution.api]
+}
+
+run "reject_cloudfront_alias_looping_back_to_api_hostname" {
+  command = plan
+  variables {
+    enable_api_cloudfront              = true
+    api_cloudfront_aliases             = ["api.sepolia.example.com"]
+    api_cloudfront_acm_certificate_arn = "arn:aws:acm:us-east-1:932542905614:certificate/11111111-1111-1111-1111-111111111111"
+  }
+  expect_failures = [aws_cloudfront_distribution.api]
 }
