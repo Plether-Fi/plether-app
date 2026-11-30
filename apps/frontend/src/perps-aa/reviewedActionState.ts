@@ -8,10 +8,30 @@ export interface ReviewedActionStateInput {
   clientOrderId?: Hex
 }
 
+const POSITION_TRACKED_ACTIONS = new Set<PerpsActionKind>([
+  'place-order', 'place-protected-order', 'create-protection', 'replace-protection', 'cancel-protection', 'add-margin',
+])
+
+export function actionTracksPosition(action: PerpsActionKind): boolean {
+  return POSITION_TRACKED_ACTIONS.has(action)
+}
+
+export function serializeReviewedActionState(payload: {
+  position?: unknown
+  protectionId?: bigint
+  protection?: unknown
+  intent?: unknown
+}): string {
+  return JSON.stringify(
+    { version: 1, position: payload.position, protectionId: payload.protectionId, protection: payload.protection, intent: payload.intent },
+    (_key, value: unknown) => typeof value === 'bigint' ? value.toString() : value,
+  )
+}
+
 /** Capture stored position/protection state, not price-derived views that drift
  * each block. Batch estimation separately revalidates current execution policy. */
 export async function readReviewedActionState(client: PublicClient, manifest: PerpsAaDeploymentManifest, account: Address, input: ReviewedActionStateInput): Promise<string> {
-  const tracksPosition = ['place-order', 'place-protected-order', 'create-protection', 'replace-protection', 'cancel-protection', 'add-margin'].includes(input.action)
+  const tracksPosition = actionTracksPosition(input.action)
   if (!tracksPosition && !input.clientOrderId) return 'v1:no-position-binding'
   const blockNumber = await client.getBlockNumber({ cacheTime: 0 })
   const [position, protectionId, intent] = await Promise.all([
@@ -22,5 +42,5 @@ export async function readReviewedActionState(client: PublicClient, manifest: Pe
   if (intent && intent.orderId !== 0n) throw new Error('This client intent was already committed. Check order activity before a fresh review.')
   const protection = protectionId && protectionId !== 0n ? await client.readContract({ address: manifest.positionProtectionBook,
     abi: PERPS_POSITION_PROTECTION_BOOK_ABI, functionName: 'getPositionProtection', args: [protectionId], blockNumber }) : undefined
-  return JSON.stringify({ version: 1, position, protectionId, protection, intent }, (_key, value: unknown) => typeof value === 'bigint' ? value.toString() : value)
+  return serializeReviewedActionState({ position, protectionId, protection, intent })
 }

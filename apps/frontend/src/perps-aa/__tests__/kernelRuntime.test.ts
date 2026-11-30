@@ -7,12 +7,13 @@ import { PERPS_ARBITRUM_SEPOLIA } from '../../contracts/perpsAddresses'
 import type { PersistedPerpsOrderRequestV3 } from '../../contracts/perpsOrderV3'
 import { writeGasPaymentPreference } from '../gasPaymentPreference'
 import { createKernelRuntime } from '../kernelRuntime'
+import { readReviewedActionState } from '../reviewedActionState'
 import type { KernelPreparedOperation } from '../kernelRpc'
 import type { KernelPerpsAaDeploymentManifest } from '../manifest'
 
-const { activeAttempt, fetchQuote, sign, save, submit, recordWallet, getAttempt, refresh, verifyAccountAtBlock, getNonce, fetchManifest, serverNow, getBlock, getBytecode, paymaster } = vi.hoisted(() => ({
+const { activeAttempt, fetchQuote, sign, save, submit, recordWallet, getAttempt, refresh, verifyAccountAtBlock, verifyAccountAndStateAtBlock, getNonce, fetchManifest, serverNow, getBlock, getBytecode, paymaster } = vi.hoisted(() => ({
   activeAttempt: vi.fn(), fetchQuote: vi.fn(), sign: vi.fn(), save: vi.fn(), submit: vi.fn(), recordWallet: vi.fn(), getAttempt: vi.fn(), refresh: vi.fn(),
-  verifyAccountAtBlock: vi.fn(), getNonce: vi.fn(), fetchManifest: vi.fn(), serverNow: vi.fn(), getBlock: vi.fn(), getBytecode: vi.fn(),
+  verifyAccountAtBlock: vi.fn(), verifyAccountAndStateAtBlock: vi.fn(), getNonce: vi.fn(), fetchManifest: vi.fn(), serverNow: vi.fn(), getBlock: vi.fn(), getBytecode: vi.fn(),
   paymaster: '0x4444444444444444444444444444444444444444' as Address,
 }))
 vi.mock('../kernelDeploymentPins', async importOriginal => ({
@@ -21,7 +22,7 @@ vi.mock('../kernelDeploymentPins', async importOriginal => ({
 }))
 vi.mock('../kernelAccount', async importOriginal => {
   const actual = await importOriginal<typeof import('../kernelAccount')>()
-  return { ...actual, verifyKernelTradingAccountAtBlock: verifyAccountAtBlock,
+  return { ...actual, verifyKernelTradingAccountAtBlock: verifyAccountAtBlock, verifyKernelAccountAndStateAtBlock: verifyAccountAndStateAtBlock,
     createKernelTradingAccount: async () => ({ address: sender, factoryArgs: { factory, factoryData: '0x01' }, getNonce, signUserOperation: sign }) }
 })
 vi.mock('../kernelRpc', async importOriginal => {
@@ -89,6 +90,18 @@ beforeEach(() => {
   getBytecode.mockResolvedValue(code)
   verifyAccountAtBlock.mockImplementation(async (_client: unknown, _profile: unknown, _owner: unknown, blockNumber: bigint) =>
     ({ address: sender, ownerAddress: owner, deployed: blockNumber > 100n, blockNumber }))
+  verifyAccountAndStateAtBlock.mockImplementation(async (client: PublicClient, _profile: unknown, _manifest: unknown, _owner: unknown, _expected: unknown, blockNumber: bigint, options: { action: PerpsActionPlan['kind']; clientOrderId?: `0x${string}`; includeExecutionWindow?: boolean }) => ({
+    address: sender,
+    ownerAddress: owner,
+    deployed: blockNumber > 100n,
+    blockNumber,
+    expectedNonce: await getNonce({ blockNumber }),
+    reviewedState: await readReviewedActionState(client, manifest, sender, {
+      action: options.action,
+      clientOrderId: options.clientOrderId,
+    }),
+    ...(options?.includeExecutionWindow ? { maxExecutionWindowSeconds: 60n } : {}),
+  }))
   fetchQuote.mockImplementation(async (_manifest: unknown, input: { mode: 'sponsored' | 'eth'; callData: `0x${string}`; factory?: Address; expectedNonce: bigint }) => ({
     version: 1, entryPoint: entryPoint09Address, preparationId: hash, userOperationHash: hash,
     mode: input.mode, maxNetworkGasWei: 35n, expiresAt: 1_100, recoveryToken: 'local-test',
@@ -100,22 +113,37 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs())
 
 describe('Kernel review execution', () => {
-  it('uses one recent latest block for the factory state and root nonce, and refuses a changed header', async () => {
+  it('uses one recent latest block for single-RTT account/state verification and refuses a changed header on verifyAccount', async () => {
     const runtime = await createRuntime()
     expect(getBlock.mock.calls.slice(0, 2)).toEqual([[{ blockTag: 'latest' }], [{ blockNumber: 100n }]])
     getNonce.mockResolvedValue(4n)
     getBlock.mockResolvedValueOnce({ number: 101n, hash, timestamp: 1_000n })
     await runtime.kernel.quoteAction(action)
-    expect(verifyAccountAtBlock).toHaveBeenLastCalledWith(publicClient, profile, owner, 101n, sender)
-    expect(getNonce).toHaveBeenLastCalledWith({ blockNumber: 101n })
-    expect(getBlock).toHaveBeenLastCalledWith({ blockNumber: 101n })
+    expect(verifyAccountAndStateAtBlock).toHaveBeenLastCalledWith(
+      publicClient, profile, manifest, owner, sender, 101n,
+      expect.objectContaining({ action: action.kind }),
+    )
     expect(fetchQuote.mock.calls[0][1]).toMatchObject({ expectedNonce: 4n })
     expect(fetchQuote.mock.calls[0][1]).not.toHaveProperty('factory')
 
+    // Reusing a prefetched context avoids any redundant verification RPCs.
+    verifyAccountAndStateAtBlock.mockClear()
+    const prefetched = {
+      deployed: true,
+      factory: undefined,
+      expectedNonce: 5n,
+      reviewedState: 'v1:no-position-binding',
+      blockNumber: 102n,
+      blockTimestamp: 1_000n,
+    }
+    await runtime.kernel.quoteAction(action, undefined, undefined, prefetched)
+    expect(verifyAccountAndStateAtBlock).not.toHaveBeenCalled()
+    expect(fetchQuote.mock.calls[1][1]).toMatchObject({ expectedNonce: 5n })
+
+    // verifyAccount still performs the full header recheck.
     getBlock.mockResolvedValueOnce({ number: 101n, hash, timestamp: 1_000n })
       .mockResolvedValueOnce({ number: 101n, hash: codeHash, timestamp: 1_000n })
-    await expect(runtime.kernel.quoteAction(action)).rejects.toThrow('verification block changed')
-    expect(fetchQuote).toHaveBeenCalledOnce()
+    await expect(runtime.kernel.verifyAccount()).rejects.toThrow('verification block changed')
   })
 
   it('does not trust a stale latest block when initializing the Trading Account', async () => {
