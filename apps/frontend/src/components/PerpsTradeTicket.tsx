@@ -408,7 +408,9 @@ const MANUAL_FINALIZATION_TOOLTIP =
 const KEEPER_REVEAL_GRACE_MS = 20_000
 const KEEPER_REVEAL_PROGRESS_MS = 250
 const FINALIZATION_MESSAGE_ROTATE_MS = 4_000
-const ORDER_TERMINAL_WAIT_SECONDS = 60
+// Keep 5s headroom below CloudFront's 60s origin_read_timeout so long-poll
+// expirations return a clean JSON { timedOut: true } instead of a 504.
+const ORDER_TERMINAL_WAIT_SECONDS = 55
 const ORDER_TERMINAL_RETRY_DELAY_MS = 2_000
 const ORDER_EXECUTION_EVIDENCE_POLL_MS = 60_000
 const FINALIZATION_LOADING_MESSAGES = [
