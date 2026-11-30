@@ -731,7 +731,9 @@ export function buildOgCardSvg(data) {
     const returnLabel = String(data.weeklyReturnLabel ?? '0.00%');
     const returnColor = returnLabel.startsWith('-') || returnLabel.startsWith('−')
       ? '#ff572d'
-      : '#00ff99';
+      : returnLabel === '—'
+        ? '#aa98a0'
+        : '#00ff99';
     const pnlText = data.weeklyPnlAssets ? formatSignedUsdg(data.weeklyPnlAssets).text : null;
     const activeDays = Number(data.activeDays ?? 0);
     const qualified = activeDays >= 1;
@@ -1132,59 +1134,94 @@ export function selectWalletOgCardData(summaryPayload, { tradeId = null, cardMod
   };
 }
 
-function formatWeekLabel(isoOrUnix) {
-  if (!isoOrUnix) return 'Current Week';
+function formatUtcDayMonthYear(isoOrUnix) {
+  if (!isoOrUnix) return null;
   const date = typeof isoOrUnix === 'number' ? new Date(isoOrUnix * 1000) : new Date(isoOrUnix);
-  if (Number.isNaN(date.getTime())) return 'Current Week';
+  if (Number.isNaN(date.getTime())) return null;
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `Week of ${String(date.getUTCDate()).padStart(2, '0')} ${months[date.getUTCMonth()]} ${String(date.getUTCFullYear())}`;
+  return `${String(date.getUTCDate()).padStart(2, '0')} ${months[date.getUTCMonth()]} ${String(date.getUTCFullYear())}`;
+}
+
+function formatWeekLabel(isoOrUnix) {
+  const formatted = formatUtcDayMonthYear(isoOrUnix);
+  return formatted ? `Week of ${formatted}` : 'Current Week';
+}
+
+function formatEndedWeekLabel(closesAt, startsAtFallback) {
+  const ended = formatUtcDayMonthYear(closesAt);
+  if (ended) return `Ended ${ended}`;
+  return formatWeekLabel(startsAtFallback);
+}
+
+function formatReturnBps(bps) {
+  if (typeof bps !== 'number' || !Number.isFinite(bps)) return null;
+  const pct = bps / 100;
+  return `${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`;
 }
 
 function formatReturnPct(pnlRaw, equityRaw) {
-  if (typeof pnlRaw !== 'string' || typeof equityRaw !== 'string') return '0.00%';
-  if (!/^-?\d+$/.test(pnlRaw) || !/^\d+$/.test(equityRaw)) return '0.00%';
+  if (typeof pnlRaw !== 'string' || typeof equityRaw !== 'string') return null;
+  if (!/^-?\d+$/.test(pnlRaw) || !/^\d+$/.test(equityRaw)) return null;
   const eq = BigInt(equityRaw);
-  if (eq <= 0n) return '0.00%';
+  if (eq <= 0n) return null;
   const pct = (Number(BigInt(pnlRaw)) / Number(eq)) * 100;
-  if (!Number.isFinite(pct)) return '0.00%';
-  return `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
+  if (!Number.isFinite(pct)) return null;
+  return `${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`;
 }
 
-export function selectDivisionOgCardData(account, livePayload, publishedPayload, summaryPayload) {
+export function selectDivisionOgCardData(account, livePayload, publishedPayload, walletContextPayload) {
   const lower = String(account ?? '').toLowerCase();
   const live = livePayload?.data ?? livePayload;
   const pub = publishedPayload?.data ?? publishedPayload;
-  const summary = summaryPayload?.data ?? summaryPayload;
+  const walletContext = walletContextPayload?.data ?? walletContextPayload;
 
   const liveStandings = Array.isArray(live?.standings) ? live.standings : [];
   const pubStandings = Array.isArray(pub?.standings) ? pub.standings : [];
 
   const liveEntry = liveStandings.find((s) => typeof s?.address === 'string' && s.address.toLowerCase() === lower);
   const pubEntry = pubStandings.find((s) => typeof s?.address === 'string' && s.address.toLowerCase() === lower);
-  const summaryWeek = Array.isArray(summary?.divisionsHistory) ? summary.divisionsHistory[0] : null;
+  const historyWeek = Array.isArray(walletContext?.history)
+    ? walletContext.history[0] ?? null
+    : Array.isArray(walletContext?.divisionsHistory)
+      ? walletContext.divisionsHistory[0] ?? null
+      : null;
 
-  if (!liveEntry && !pubEntry && !summaryWeek) return null;
+  if (!liveEntry && !pubEntry && !historyWeek) return null;
 
   const rawHandle =
+    liveEntry?.discordUsername ||
     liveEntry?.displayName ||
     pubEntry?.displayName ||
-    summary?.identity?.discordUsername ||
-    summaryWeek?.displayName ||
+    walletContext?.identity?.discordUsername ||
+    historyWeek?.displayName ||
     null;
   const traderLabel = rawHandle && String(rawHandle).trim()
     ? (String(rawHandle).trim().startsWith('@') ? String(rawHandle).trim() : `@${String(rawHandle).trim()}`)
     : shortAddress(lower);
 
-  const chainId = live?.chainId ?? pub?.chainId ?? summary?.network?.chainId ?? 421614;
+  const chainId =
+    walletContext?.network?.chainId ??
+    livePayload?.meta?.chainId ??
+    publishedPayload?.meta?.chainId ??
+    walletContextPayload?.meta?.chainId ??
+    live?.chainId ??
+    pub?.chainId ??
+    null;
   const networkName = networkLabelForChain(chainId);
 
   // Awarded tier comes ONLY from published standings (never live provisional week).
-  const awardedTier = pubEntry?.tier ?? summaryWeek?.tier ?? null;
+  const awardedTier = pubEntry?.tier ?? historyWeek?.tier ?? null;
 
   if (liveEntry) {
-    const returnVal = typeof liveEntry.weeklyReturn === 'number' && Number.isFinite(liveEntry.weeklyReturn)
-      ? `${liveEntry.weeklyReturn >= 0 ? '+' : ''}${(liveEntry.weeklyReturn * 100).toFixed(2)}%`
-      : formatReturnPct(liveEntry.weeklyPnlAssets, liveEntry.adjustedEquityAssets);
+    const bridge = walletContext?.liveWeek?.equityBridge;
+    const returnVal =
+      formatReturnBps(liveEntry.weeklyReturnBps) ??
+      (typeof liveEntry.weeklyReturn === 'number' && Number.isFinite(liveEntry.weeklyReturn)
+        ? `${liveEntry.weeklyReturn > 0 ? '+' : ''}${(liveEntry.weeklyReturn * 100).toFixed(2)}%`
+        : null) ??
+      formatReturnPct(liveEntry.weeklyPnlAssets, liveEntry.adjustedEquityAssets) ??
+      formatReturnPct(bridge?.weeklyPnlAssets, bridge?.adjustedEquityAssets) ??
+      '—';
     return {
       kind: 'division',
       traderLabel,
@@ -1195,16 +1232,25 @@ export function selectDivisionOgCardData(account, livePayload, publishedPayload,
       weeklyReturnLabel: returnVal,
       weeklyPnlAssets: liveEntry.weeklyPnlAssets ?? null,
       activeDays: typeof liveEntry.activeDays === 'number' ? liveEntry.activeDays : 0,
-      movement: pubEntry?.movement ?? null,
-      weekLabel: formatWeekLabel(live?.week?.startsAt ?? live?.weekStart),
+      movement: null,
+      weekLabel: formatWeekLabel(
+        live?.weekStartsAt ??
+          live?.week?.startsAt ??
+          live?.weekStart ??
+          walletContext?.liveWeek?.weekStartsAt,
+      ),
       provisional: true,
     };
   }
 
-  const ref = pubEntry ?? summaryWeek;
-  const returnVal = typeof ref.weeklyReturn === 'number' && Number.isFinite(ref.weeklyReturn)
-    ? `${ref.weeklyReturn >= 0 ? '+' : ''}${(ref.weeklyReturn * 100).toFixed(2)}%`
-    : formatReturnPct(ref.weeklyPnlAssets, ref.adjustedEquityAssets);
+  const ref = pubEntry ?? historyWeek;
+  const returnVal =
+    (typeof ref.weeklyReturn === 'number' && Number.isFinite(ref.weeklyReturn)
+      ? `${ref.weeklyReturn > 0 ? '+' : ''}${(ref.weeklyReturn * 100).toFixed(2)}%`
+      : null) ??
+    formatReturnBps(ref.weeklyReturnBps) ??
+    formatReturnPct(ref.weeklyPnlAssets, ref.adjustedEquityAssets) ??
+    '—';
 
   return {
     kind: 'division',
@@ -1217,7 +1263,10 @@ export function selectDivisionOgCardData(account, livePayload, publishedPayload,
     weeklyPnlAssets: ref.weeklyPnlAssets ?? null,
     activeDays: typeof ref.activeDays === 'number' ? ref.activeDays : 0,
     movement: ref.movement ?? null,
-    weekLabel: formatWeekLabel(pub?.week?.startsAt ?? summaryWeek?.weekStartsAt ?? summaryWeek?.weekStart),
+    weekLabel: formatEndedWeekLabel(
+      pub?.week?.closesAt ?? historyWeek?.weekClosesAt,
+      pub?.week?.startsAt ?? historyWeek?.weekStartsAt ?? historyWeek?.weekStart,
+    ),
     provisional: false,
   };
 }
