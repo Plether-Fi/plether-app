@@ -733,24 +733,6 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
       if (pathname.startsWith('/og/') && pathname.endsWith('.ttf')) {
         return new Response(new Uint8Array([0, 1, 0, 0]), { status: 200 })
       }
-      if (pathname === '/divisions/current.json') {
-        return Response.json({
-          chainId: 421614,
-          week: { startsAt: '2026-11-16T00:00:00Z' },
-          standings: [
-            {
-              address: wallet,
-              displayName: 'stan_trader',
-              rank: 2,
-              tier: 'Gold',
-              movement: 'promoted',
-              weeklyPnlAssets: '420000000',
-              adjustedEquityAssets: '1000000000',
-              activeDays: 4,
-            },
-          ],
-        })
-      }
       return new Response(baseHtml, {
         status: 200,
         headers: { 'Content-Type': 'text/html; charset=utf-8' },
@@ -865,17 +847,48 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
       }
       if (target.includes('/divisions/live')) {
         return Response.json({
+          meta: { chainId: 421614, blockNumber: 333915367 },
           data: {
-            chainId: 421614,
-            week: { startsAt: '2026-11-23T00:00:00Z' },
+            status: 'ready',
+            weekStartsAt: '2026-11-29T21:00:00Z',
+            provisional: true,
             standings: [
               {
                 address: wallet,
-                displayName: 'stan_trader',
+                discordUsername: 'stan_trader',
                 rank: 1,
-                weeklyReturn: 0.2835,
-                weeklyPnlAssets: '420500000',
+                weeklyReturnBps: 2835,
                 activeDays: 3,
+              },
+            ],
+          },
+        })
+      }
+      if (target.includes(`/divisions/wallets/${wallet}`)) {
+        return Response.json({
+          meta: { chainId: 421614, blockNumber: 333915367 },
+          data: {
+            network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+            account: wallet,
+            identity: { discordUsername: 'stan_trader', isDivisionsLinked: true },
+            liveWeek: null,
+            publishedWeek: null,
+            history: [
+              {
+                weekStart: 1795381200,
+                closingBlock: '333240561',
+                weekStartsAt: '2026-11-22T21:00:00.000Z',
+                weekClosesAt: '2026-11-27T21:00:00.000Z',
+                publishedAt: '2026-11-30T12:17:40.000Z',
+                displayName: 'stan_trader',
+                rank: 2,
+                tier: 'Gold',
+                previousTier: 'Silver',
+                movement: 'promoted',
+                weeklyPnlAssets: '420000000',
+                adjustedEquityAssets: '1000000000',
+                activeDays: 4,
+                qualifying: true,
               },
             ],
           },
@@ -918,7 +931,11 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     const divPng = await worker.fetch(new Request(`https://insights.plether.com/og/divisions/${wallet}.png`), env)
     expect(divPng.status).toBe(200)
     expect(renderedSvgs[3]).toContain('RANK #1')
+    expect(renderedSvgs[3]).toContain('+28.35% weekly return')
+    expect(renderedSvgs[3]).toContain('Week of 29 Nov 2026')
+    expect(renderedSvgs[3]).toContain('LIVE WEEK')
     expect(renderedSvgs[3]).toContain('GOLD DIVISION')
+    expect(renderedSvgs[3]).toContain('@stan_trader')
 
     const headRes = await worker.fetch(
       new Request(`https://insights.plether.com/og/wallet/${wallet}.png`, { method: 'HEAD' }),
@@ -927,6 +944,88 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(headRes.status).toBe(200)
     expect(headRes.headers.get('content-type')).toBe('image/png')
     expect(await headRes.text()).toBe('')
+  })
+
+  it('renders dedicated published Divisions card from /divisions/wallets/:address when wallet is not in live standings', async () => {
+    const renderedSvgs: string[] = []
+    setSvgToPngRenderer(async (svg: string) => {
+      renderedSvgs.push(svg)
+      return new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a])
+    })
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const target = String(input)
+      if (target.includes('/divisions/live')) {
+        return Response.json({
+          meta: { chainId: 421614, blockNumber: 333915367 },
+          data: {
+            status: 'ready',
+            weekStartsAt: '2026-11-29T21:00:00Z',
+            provisional: true,
+            standings: [
+              {
+                address: `0x${'f'.repeat(40)}`,
+                discordUsername: null,
+                rank: 1,
+                weeklyReturnBps: 30,
+                activeDays: 1,
+              },
+            ],
+          },
+        })
+      }
+      if (target.includes(`/divisions/wallets/${wallet}`)) {
+        return Response.json({
+          meta: { chainId: 421614, blockNumber: 333916437 },
+          data: {
+            network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+            account: wallet,
+            identity: { discordUsername: 'stanislaw.plether', isDivisionsLinked: true },
+            liveWeek: null,
+            publishedWeek: null,
+            history: [
+              {
+                weekStart: 1795381200,
+                closingBlock: '333240561',
+                weekStartsAt: '2026-11-22T21:00:00.000Z',
+                weekClosesAt: '2026-11-27T21:00:00.000Z',
+                publishedAt: '2026-11-30T12:17:40.000Z',
+                displayName: null,
+                rank: 2404,
+                tier: 'Iron',
+                previousTier: 'Iron',
+                movement: 'unchanged',
+                weeklyPnlAssets: '0',
+                adjustedEquityAssets: '39721747276',
+                activeDays: 0,
+                qualifying: false,
+              },
+            ],
+          },
+        })
+      }
+      return new Response(null, { status: 404 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const env = {
+      INSIGHTS_BACKEND_URL: 'https://backend.example.com',
+      ASSETS: spaAssets(),
+    }
+
+    const divPng = await worker.fetch(new Request(`https://insights.plether.com/og/divisions/${wallet}.png`), env)
+    expect(divPng.status).toBe(200)
+    expect(divPng.headers.get('content-type')).toBe('image/png')
+    expect(renderedSvgs).toHaveLength(1)
+    expect(renderedSvgs[0]).toContain('PLETHER DIVISIONS')
+    expect(renderedSvgs[0]).toContain('RANK #2404')
+    expect(renderedSvgs[0]).toContain('IRON DIVISION')
+    expect(renderedSvgs[0]).toContain('0.00% weekly return')
+    expect(renderedSvgs[0]).toContain('Ended 27 Nov 2026')
+    expect(renderedSvgs[0]).toContain('PUBLISHED')
+    expect(renderedSvgs[0]).toContain('@stanislaw.plether')
+    expect(renderedSvgs[0]).toContain('Arbitrum Sepolia')
+    expect(renderedSvgs[0]).not.toContain('Verifiable On-Chain')
   })
 
   it('falls back cleanly to /og/default.png when backend is unavailable', async () => {

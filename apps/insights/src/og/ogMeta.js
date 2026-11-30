@@ -100,7 +100,7 @@ export function resolveRouteOgMeta(url) {
       description: `Weekly Plether Divisions standing, verified return, and tier badge for ${label} on Plether Insights.`,
       imageUrl: `${origin}/og/divisions/${addr}.png`,
       imageAlt: `Plether Divisions standing card for ${label}`,
-      canonicalUrl,
+      canonicalUrl: `${origin}/divisions/wallets/${addr}`,
     };
   }
 

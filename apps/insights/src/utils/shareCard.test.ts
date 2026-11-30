@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { buildOgCardSvg, selectLiquidityEfficiencyOgCardData } from '../og/ogCardSvg.js'
+import {
+  buildOgCardSvg,
+  selectDivisionOgCardData,
+  selectLiquidityEfficiencyOgCardData,
+} from '../og/ogCardSvg.js'
 import { parseOgImageRoute, resolveRouteOgMeta } from '../og/ogMeta.js'
 import {
   SHARE_CARD_HEIGHT,
@@ -376,5 +380,92 @@ describe('shareCard SVG & social helpers', () => {
     expect(parseOgImageRoute('/og/liquidity.png')).toEqual({ kind: 'liquidity' })
     const meta = resolveRouteOgMeta(new URL('https://insights.plether.com/liquidity'))
     expect(meta.imageUrl).toBe('https://insights.plether.com/og/liquidity.png')
+  })
+
+  it('selects Divisions OG card data from live weeklyReturnBps and cross-release wallet history', () => {
+    const mainnetLive = selectDivisionOgCardData(
+      account,
+      {
+        meta: { chainId: 42161 },
+        data: {
+          status: 'ready',
+          weekStartsAt: '2026-11-29T21:00:00Z',
+          standings: [
+            {
+              address: account,
+              discordUsername: 'alice_fx',
+              rank: 3,
+              weeklyReturnBps: -145,
+              activeDays: 2,
+            },
+          ],
+        },
+      },
+      null,
+      {
+        data: {
+          network: { chainId: 42161 },
+          identity: { discordUsername: 'alice_fx' },
+          history: [{ tier: 'Platinum', rank: 4, movement: 'promoted' }],
+        },
+      },
+    )
+    expect(mainnetLive).toMatchObject({
+      kind: 'division',
+      traderLabel: '@alice_fx',
+      networkName: 'Arbitrum One',
+      tier: 'Platinum',
+      rank: 3,
+      weeklyReturnLabel: '-1.45%',
+      activeDays: 2,
+      movement: null,
+      weekLabel: 'Week of 29 Nov 2026',
+      provisional: true,
+    })
+
+    const publishedOnly = selectDivisionOgCardData(
+      account,
+      { meta: { chainId: 421614 }, data: { status: 'pending', weekStartsAt: '2026-11-29T21:00:00Z' } },
+      null,
+      {
+        data: {
+          network: { chainId: 421614 },
+          identity: { discordUsername: 'stanislaw.plether' },
+          history: [
+            {
+              weekStartsAt: '2026-11-22T21:00:00.000Z',
+              weekClosesAt: '2026-11-27T21:00:00.000Z',
+              rank: 2404,
+              tier: 'Iron',
+              movement: 'unchanged',
+              weeklyPnlAssets: '0',
+              adjustedEquityAssets: '39721747276',
+              activeDays: 0,
+            },
+          ],
+        },
+      },
+    )
+    expect(publishedOnly).toMatchObject({
+      kind: 'division',
+      traderLabel: '@stanislaw.plether',
+      networkName: 'Arbitrum Sepolia',
+      tier: 'Iron',
+      rank: 2404,
+      weeklyReturnLabel: '0.00%',
+      activeDays: 0,
+      movement: 'unchanged',
+      weekLabel: 'Ended 27 Nov 2026',
+      provisional: false,
+    })
+
+    expect(
+      selectDivisionOgCardData(
+        account,
+        { data: { status: 'pending', weekStartsAt: '2026-11-29T21:00:00Z' } },
+        null,
+        { data: { network: { chainId: 421614 }, identity: { discordUsername: null }, history: [] } },
+      ),
+    ).toBeNull()
   })
 })
