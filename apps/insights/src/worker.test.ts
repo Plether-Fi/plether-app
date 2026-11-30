@@ -1058,6 +1058,7 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     const html = await res.text()
     expect(html).toContain(`Transaction 0xaaaa...aaaa — Plether Insights`)
     expect(html).toContain(`content="https://insights.plether.com/tx/${txHash}?log=42"`)
+    expect(html).toContain(`property="og:image" content="https://insights.plether.com/og/tx/${txHash}.png?log=42"`)
 
     const unsafeRes = await worker.fetch(
       new Request(`https://insights.plether.com/tx/${txHash}?log=evil<script>`),
@@ -1065,7 +1066,181 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     )
     const unsafeHtml = await unsafeRes.text()
     expect(unsafeHtml).toContain(`content="https://insights.plether.com/tx/${txHash}"`)
+    expect(unsafeHtml).toContain(`property="og:image" content="https://insights.plether.com/og/tx/${txHash}.png"`)
     expect(unsafeHtml).not.toContain('evil')
+  })
+
+  it('rewrites and renders dedicated OG cards for position lifecycles, tx receipts, and oracle prices', async () => {
+    const renderedSvgs: string[] = []
+    setSvgToPngRenderer(async (svg: string) => {
+      renderedSvgs.push(svg)
+      return new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a])
+    })
+
+    const posId = 'pos-333903547-26'
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const target = String(input)
+      if (target.includes(`/wallets/${wallet}/positions/${posId}`)) {
+        return Response.json({
+          meta: { chainId: 421614, blockNumber: 333903547 },
+          data: {
+            network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+            account: wallet,
+            identity: { discordUsername: 'stan_trader' },
+            currentMarkPrice: '94154049',
+            position: {
+              positionId: posId,
+              market: 'plDXY-PERP',
+              side: 'long',
+              status: 'open',
+              netPnlAssets: '3052487340',
+              roiBps: 303,
+              entryPrice: '94240442',
+              exitPrice: null,
+              peakNotionalAssets: '3167798217388',
+              maxLeverageX100: 3296,
+              mfePnlAssets: '5392559564',
+              maePnlAssets: '-1219650376',
+              currentLiquidationBps: 268,
+              closestLiquidationBps: 270,
+              durationSeconds: 9827,
+            },
+          },
+        })
+      }
+      if (target.includes(`/tx/${txHash}`)) {
+        return Response.json({
+          meta: { chainId: 421614, blockNumber: 333903547 },
+          data: {
+            network: { chainId: 421614, releaseVersion: 'v2.1.0' },
+            txHash,
+            events: [
+              {
+                id: `${txHash}:26`,
+                activityType: 'Open',
+                side: 'long',
+                account: wallet,
+                discordUsername: null,
+                price: '94240442',
+                sizeDelta: '3361400000000000000000000',
+                amountAssets: '100687295390',
+                pnlAssets: null,
+                occurredAt: '2026-11-30T12:32:24Z',
+                txHash,
+                execution: { receipt: { executionNotionalAssets: '3167798217388' } },
+              },
+            ],
+          },
+        })
+      }
+      if (target.includes('/oracle/health')) {
+        return Response.json({
+          meta: { chainId: 421614 },
+          data: {
+            network: { chainId: 421614, releaseVersion: 'v2.1.0' },
+            observedAt: '2026-11-30T15:16:34Z',
+            regime: 'Live',
+            live: {
+              basketPrice: '94149022',
+              latestUpdateId: '2055427',
+              displayChange24hBps: 33.2,
+              spreadSeconds: 0,
+              latestPublishTime: '2026-11-30T15:16:31Z',
+            },
+            summary24h: { admissionRateBps: 9966 },
+            components: [
+              { symbol: 'EUR/USD', feedSymbol: 'EUR/USD', rawPrice: '108859', exponent: -5, weightBps: 5760, confidenceBps: 0.2, confidenceExceeded: false },
+              { symbol: 'JPY/USD', feedSymbol: 'USD/JPY', rawPrice: '159548', exponent: -3, weightBps: 1360, confidenceBps: 0.3, confidenceExceeded: false },
+            ],
+          },
+        })
+      }
+      if (target.includes('/oracle/updates/2055427')) {
+        return Response.json({
+          meta: { chainId: 421614 },
+          data: {
+            network: { chainId: 421614, releaseVersion: 'v2.1.0' },
+            update: {
+              id: '2055427',
+              basketPrice: '94150347',
+              status: 'admitted',
+              displayDeltaBps: -0.4,
+              displayChange24hBps: -12.5,
+              maxComponentConfidenceBps: 0.7,
+              spreadSeconds: 0,
+              vaaCount: 1,
+              maxPublishTime: '2026-11-30T15:15:54Z',
+            },
+            components: [
+              { symbol: 'EUR/USD', feedSymbol: 'EUR/USD', rawPrice: '108858', exponent: -5, weightBps: 5760, confidenceBps: 0.2, confidenceExceeded: false },
+            ],
+          },
+        })
+      }
+      return new Response(null, { status: 404 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const env = {
+      INSIGHTS_BACKEND_URL: 'https://backend.example.com',
+      ASSETS: spaAssets(),
+    }
+
+    const posHtml = await (
+      await worker.fetch(new Request(`https://insights.plether.com/wallets/${wallet}/positions/${posId}`), env)
+    ).text()
+    expect(posHtml).toContain(`property="og:image" content="https://insights.plether.com/og/position/${wallet}/${posId}.png"`)
+
+    const posPng = await worker.fetch(
+      new Request(`https://insights.plether.com/og/position/${wallet}/${posId}.png`),
+      env,
+    )
+    expect(posPng.status).toBe(200)
+    expect(renderedSvgs[0]).toContain('POSITION LIFECYCLE AUDIT')
+    expect(renderedSvgs[0]).toContain('OPEN LONG')
+    expect(renderedSvgs[0]).toContain('+3,052.48 USDG')
+    expect(renderedSvgs[0]).toContain('+3.03% ROI')
+    expect(renderedSvgs[0]).toContain('33.0×')
+    expect(renderedSvgs[0]).toContain('2.68%')
+    expect(renderedSvgs[0]).toContain('Held 2h 43m')
+    expect(renderedSvgs[0]).toContain(posId)
+
+    const txPng = await worker.fetch(
+      new Request(`https://insights.plether.com/og/tx/${txHash}.png?log=26`),
+      env,
+    )
+    expect(txPng.status).toBe(200)
+    expect(renderedSvgs[1]).toContain('OPENED POSITION RECEIPT')
+    expect(renderedSvgs[1]).toContain('OPENED LONG')
+    expect(renderedSvgs[1]).toContain('3,167,798.21 USDG')
+
+    const oracleHtml = await (
+      await worker.fetch(new Request('https://insights.plether.com/oracle'), env)
+    ).text()
+    expect(oracleHtml).toContain('property="og:image" content="https://insights.plether.com/og/oracle.png"')
+
+    const oraclePng = await worker.fetch(new Request('https://insights.plether.com/og/oracle.png'), env)
+    expect(oraclePng.status).toBe(200)
+    expect(renderedSvgs[2]).toContain('PLDXY DISPLAY MARK')
+    expect(renderedSvgs[2]).toContain('1.0585')
+    expect(renderedSvgs[2]).toContain('0.33%')
+    expect(renderedSvgs[2]).toContain('99.66%')
+    expect(renderedSvgs[2]).toContain('USD/JPY')
+
+    const oracleUpdHtml = await (
+      await worker.fetch(new Request('https://insights.plether.com/oracle/updates/2055427'), env)
+    ).text()
+    expect(oracleUpdHtml).toContain('property="og:image" content="https://insights.plether.com/og/oracle/2055427.png"')
+
+    const oracleUpdPng = await worker.fetch(
+      new Request('https://insights.plether.com/og/oracle/2055427.png'),
+      env,
+    )
+    expect(oracleUpdPng.status).toBe(200)
+    expect(renderedSvgs[3]).toContain('UPDATE #2055427')
+    expect(renderedSvgs[3]).toContain('ADMITTED')
+    expect(renderedSvgs[3]).toContain('-0.4 bps vs prev')
+    expect(renderedSvgs[3]).toContain('0.13%')
   })
 
   it('rewrites OG metadata for /protocol, /sponsored, and /infra', async () => {

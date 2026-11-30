@@ -11,3 +11,16 @@ export declare function selectDivisionOgCardData(
 export declare function selectLiquidityEfficiencyOgCardData(
   efficiencyPayload?: Record<string, unknown> | null,
 ): Record<string, unknown> | null
+export declare function selectPositionLifecycleOgCardData(
+  detailPayload?: Record<string, unknown> | null,
+): Record<string, unknown> | null
+export declare function selectTxOgCardData(
+  txPayload?: Record<string, unknown> | null,
+  options?: { logIndex?: string | null },
+): Record<string, unknown> | null
+export declare function selectOracleHealthOgCardData(
+  healthPayload?: Record<string, unknown> | null,
+): Record<string, unknown> | null
+export declare function selectOracleUpdateOgCardData(
+  updatePayload?: Record<string, unknown> | null,
+): Record<string, unknown> | null
