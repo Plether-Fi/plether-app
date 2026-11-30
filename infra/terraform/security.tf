@@ -2,18 +2,24 @@ resource "aws_security_group" "alb" {
   name_prefix = "plether-alb-"
   vpc_id      = aws_vpc.main.id
 
-  ingress {
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = var.alb_allowed_cidrs
+  dynamic "ingress" {
+    for_each = var.restrict_alb_to_cloudfront ? [] : [1]
+
+    content {
+      from_port   = 80
+      to_port     = 80
+      protocol    = "tcp"
+      cidr_blocks = var.alb_allowed_cidrs
+    }
   }
 
   ingress {
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = var.alb_allowed_cidrs
+    description     = var.restrict_alb_to_cloudfront ? "HTTPS from AWS CloudFront origin-facing edge PoPs only" : null
+    from_port       = 443
+    to_port         = 443
+    protocol        = "tcp"
+    cidr_blocks     = var.restrict_alb_to_cloudfront ? null : var.alb_allowed_cidrs
+    prefix_list_ids = var.restrict_alb_to_cloudfront ? [data.aws_ec2_managed_prefix_list.cloudfront_origin_facing[0].id] : null
   }
 
   egress {
@@ -24,7 +30,14 @@ resource "aws_security_group" "alb" {
     cidr_blocks = [aws_vpc.main.cidr_block]
   }
 
-  lifecycle { create_before_destroy = true }
+  lifecycle {
+    create_before_destroy = true
+
+    precondition {
+      condition     = !var.restrict_alb_to_cloudfront || var.enable_api_cloudfront
+      error_message = "restrict_alb_to_cloudfront requires enable_api_cloudfront = true."
+    }
+  }
 }
 
 resource "aws_security_group" "ecs" {

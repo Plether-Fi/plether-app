@@ -6,6 +6,13 @@ mock_provider "aws" {
   mock_data "aws_kms_key" {
     defaults = { arn = "arn:aws:kms:ap-southeast-1:111122223333:key/11111111-1111-1111-1111-111111111111" }
   }
+  mock_data "aws_ec2_managed_prefix_list" {
+    defaults = { id = "pl-31a34658" }
+  }
+  mock_resource "aws_cloudfront_distribution" {
+    override_during = plan
+    defaults        = { id = "E1234567890ABC", domain_name = "d222222abcdef8.cloudfront.net" }
+  }
   mock_resource "aws_iam_role" {
     override_during = plan
     defaults        = { arn = "arn:aws:iam::111122223333:role/synthetic-mainnet-role" }
@@ -234,4 +241,23 @@ run "mainnet_rejects_shared_secondary_rpc" {
     aa_reconciler_secondary_rpc_url_ssm_parameter_name = "/plether/mainnet/perps-rpc-url"
   }
   expect_failures = [terraform_data.self_hosted_aa_guard]
+}
+
+run "mainnet_supports_cloudfront_api_accelerator" {
+  command = plan
+  variables {
+    enable_api_cloudfront              = true
+    restrict_alb_to_cloudfront         = true
+    api_cloudfront_aliases             = ["edge-api.plether.com"]
+    api_cloudfront_acm_certificate_arn = "arn:aws:acm:us-east-1:111122223333:certificate/11111111-1111-1111-1111-111111111111"
+  }
+  assert {
+    condition = (
+      length(aws_cloudfront_distribution.api) == 1 &&
+      aws_cloudfront_distribution.api[0].viewer_certificate[0].minimum_protocol_version == "TLSv1.2_2021" &&
+      aws_cloudfront_distribution.api[0].viewer_certificate[0].ssl_support_method == "sni-only" &&
+      output.api_cloudfront_url == "https://edge-api.plether.com"
+    )
+    error_message = "Mainnet CloudFront custom-domain mode must enforce TLSv1.2_2021 SNI and expose the custom alias URL."
+  }
 }
