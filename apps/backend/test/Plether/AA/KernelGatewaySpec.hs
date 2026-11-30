@@ -1,21 +1,29 @@
 module Plether.AA.KernelGatewaySpec (spec) where
 
-import Data.Aeson (Value (..), object, (.=))
+import Control.Concurrent.MVar (newEmptyMVar, readMVar, tryPutMVar)
+import Control.Monad (forM, when)
+import Data.Aeson (Value (..), decode, encode, object, toJSON, (.=))
 import qualified Data.Aeson.KeyMap as KM
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Base16 as Base16
 import Data.Either (isLeft)
 import Data.Functor.Identity (runIdentity)
+import Data.IORef (atomicModifyIORef', newIORef, readIORef)
+import Data.List (find)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
+import Network.HTTP.Types (status200)
+import Network.Wai (responseLBS, strictRequestBody)
+import Network.Wai.Handler.Warp (testWithApplication)
 import Plether.AA.Kernel (KernelProfile (..), decodeKernelCalls, kernelEntryPoint, kernelFactoryArgs, kernelUserOperationHash)
 import Plether.AA.KernelDeploymentFixture
   ( KernelDeploymentFixture (..), KernelGasFixture (..), loadKernelDeploymentFixture )
 import Plether.AA.KernelGateway
-  ( KernelSponsorshipConfig (..), PrepareIntent (..), classifyKernelEstimate, kernelCanFund, kernelCancellationCallData
+  ( KernelSponsorshipConfig (..), PrepareIntent (..), attestSponsorAt, classifyKernelEstimate, kernelCanFund, kernelCancellationCallData
   , kernelFundingAdvice, kernelScope, maxPrefund, kernelCanaryAllowsSponsoredFollowUp, kernelOwnerAdmitted
   , kernelOwnerMaySubmit, kernelSponsorOwnerEligible, minimumKernelReplacementFee, parseKernelCancellationOriginal
   , parseKernelPrepareIntent, kernelNonceScanRange, kernelOperationDeadline, locateKernelNonceTransition
@@ -26,7 +34,9 @@ import qualified Plether.AA.Paymaster as Paymaster
 import Plether.AA.Policy (SmartCall (..))
 import qualified Plether.AA.Policy as Policy
 import qualified Plether.Database.KernelOperation as Db
-import Plether.Ethereum.Abi (encodeAddress, encodeCall, encodeUint256)
+import Plether.Ethereum.Abi (encodeAddress, encodeCall, encodeUint256, keccak256)
+import Plether.Ethereum.Client (newClient)
+import System.Timeout (timeout)
 import Test.Hspec
 
 spec :: Spec
@@ -67,6 +77,35 @@ spec = do
       mustReject (KM.insert "sender" (String $ address '0') base)
       mustReject (KM.insert "callData" (String "0x") base)
       mustReject (KM.insert "stateOverrides" (Object KM.empty) base)
+
+  describe "Kernel paymaster attestation" $ do
+    it "overlaps groups of pinned reads while requesting every check at the same block" $ do
+      let pinsAndState = [name | (name, method, _, _) <- sponsorRpcReads, method == "eth_call"]
+          (firstPins, afterFirst) = splitAt 4 pinsAndState
+          (secondPins, afterSecond) = splitAt 4 afterFirst
+          (finalPins, state) = splitAt 3 afterSecond
+          waves = [firstPins, secondPins, finalPins, state]
+          checkWaves [] remaining = remaining `shouldBe` []
+          checkWaves (expected : next) remaining = do
+            let (observed, later) = splitAt (length expected) remaining
+            observed `shouldMatchList` expected
+            checkWaves next later
+      (result, calls) <- withSponsorRpc waves []
+      result `shouldBe` Right ()
+      checkWaves (["eth_getCode"] : waves) calls
+
+    it "checks the runtime hash before querying any paymaster state" $ do
+      (result, calls) <- withSponsorRpc [] [("eth_getCode", "0x00")]
+      either Policy.pfReason (const "accepted") result `shouldBe` "KERNEL_EVIDENCE_UNAVAILABLE"
+      calls `shouldBe` ["eth_getCode"]
+
+    it "reports a paused paymaster before invalid spending and deposit evidence" $ do
+      (result, _) <- withSponsorRpc []
+        [ ("paused()", sponsorWord 1)
+        , ("maxSponsoredCost()", "0x")
+        , ("balanceOf(address)", sponsorWord 0)
+        ]
+      either Policy.pfReason (const "accepted") result `shouldBe` "PAYMASTER_PAUSED"
 
   describe "Kernel gateway gas funding" $ do
     it "uses the EntryPoint deposit before liquid ETH and reserves call value separately" $ do
@@ -297,6 +336,87 @@ spec = do
       case Paymaster.parsePackedUserOperation fields of
         Left reason -> expectationFailure $ T.unpack reason
         Right operation -> maxPrefund operation `shouldBe` expected
+
+withSponsorRpc :: [[Text]] -> [(Text, Text)] -> IO (Either Policy.ProxyFailure (), [Text])
+withSponsorRpc groups overrides = do
+  calls <- newIORef []
+  barriers <- forM groups $ \group -> do
+    pending <- newIORef (length group)
+    released <- newEmptyMVar
+    pure (group, pending, released)
+  let app request' respond = do
+        body <- strictRequestBody request'
+        let fields = case decode body of Just (Object values) -> values; _ -> KM.empty
+            matches (_, method, params, _) =
+              KM.lookup "method" fields == Just (String method) && KM.lookup "params" fields == Just params
+        result <- case find matches sponsorRpcReads of
+          Nothing -> pure Null
+          Just (name, _, _, value) -> do
+            atomicModifyIORef' calls $ \seen -> (name : seen, ())
+            ready <- forM barriers $ \(group, pending, released) ->
+              if name `elem` group then do
+                remaining <- atomicModifyIORef' pending $ \count -> (count - 1, count - 1)
+                when (remaining == 0) $ do
+                  _ <- tryPutMVar released ()
+                  pure ()
+                isJust <$> timeout 2_000_000 (readMVar released)
+              else pure True
+            pure $ if and ready then String $ fromMaybe value (lookup name overrides) else Null
+        respond $ responseLBS status200 [] $ encode $ object
+          [ "jsonrpc" .= ("2.0" :: Text)
+          , "id" .= fromMaybe Null (KM.lookup "id" fields)
+          , "result" .= result
+          ]
+  testWithApplication (pure app) $ \port -> do
+    client <- newClient $ "http://127.0.0.1:" <> T.pack (show port)
+    result <- attestSponsorAt profile sponsorConfig client 42
+    observed <- reverse <$> readIORef calls
+    pure (result, observed)
+
+sponsorConfig :: KernelSponsorshipConfig
+sponsorConfig = KernelSponsorshipConfig
+  { kscPaymaster = address '9'
+  , kscPaymasterCodeHash = hexText $ keccak256 $ BS.pack [0x60, 0x00]
+  , kscPolicyId = hash '6'
+  , kscSignerAddress = address 'a'
+  , kscKmsKeyId = ""
+  , kscDeploymentBlock = 1
+  , kscDeploymentBlockHash = hash '7'
+  , kscMinDepositWei = 100
+  , kscVerificationGasLimit = 100_000
+  , kscValiditySeconds = 300
+  , kscBudget = Db.KernelSponsorBudget 1 2 2 10 3 10 25
+  , kscCanaryOwners = []
+  , kscEnabled = True
+  }
+
+sponsorRpcReads :: [(Text, Text, Value, Text)]
+sponsorRpcReads =
+  ("eth_getCode", "eth_getCode", toJSON [String $ kscPaymaster sponsorConfig, block], "0x6000") :
+  [ call (kscPaymaster sponsorConfig) name [] word | (name, word) <- constants ] <>
+  [call (kpEntryPoint profile) "balanceOf(address)" [encodeAddress $ kscPaymaster sponsorConfig] (sponsorWord 100)]
+  where
+    block = quantity 42
+    call target name args word = (name, "eth_call", toJSON [object ["to" .= target, "data" .= hexText (encodeCall name args)], block], word)
+    constants =
+      [ ("entryPoint()", hexText $ encodeAddress $ kpEntryPoint profile)
+      , ("accountFactory()", hexText $ encodeAddress $ kpFactory profile)
+      , ("accountImplementation()", hexText $ encodeAddress $ kpImplementation profile)
+      , ("rootValidator()", hexText $ encodeAddress $ kpValidator profile)
+      , ("sponsorSigner()", hexText $ encodeAddress $ kscSignerAddress sponsorConfig)
+      , ("entryPointCodeHash()", kpEntryPointCodeHash profile)
+      , ("accountFactoryCodeHash()", kpFactoryCodeHash profile)
+      , ("accountImplementationCodeHash()", kpImplementationCodeHash profile)
+      , ("rootValidatorCodeHash()", kpValidatorCodeHash profile)
+      , ("approvedAccountCodeHash()", kpAccountCodeHash profile)
+      , ("policyId()", kscPolicyId sponsorConfig)
+      , ("paused()", sponsorWord 0)
+      , ("maxSponsoredCost()", sponsorWord 1)
+      , ("MAX_VALIDITY_WINDOW()", sponsorWord 330)
+      ]
+
+sponsorWord :: Integer -> Text
+sponsorWord = hexText . encodeUint256
 
 request :: Text -> KM.KeyMap Value
 request mode = KM.fromList
