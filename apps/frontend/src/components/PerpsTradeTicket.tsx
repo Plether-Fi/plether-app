@@ -36,7 +36,6 @@ import type { BasketLatest } from '../api'
 import type { PerpsMarketPhase } from '../utils/perpsMarketSchedule'
 import type {
   PerpsOrderHistoryRow,
-  PerpsOrderReceiptEconomics,
   PerpsPendingOrder,
   PerpsPosition,
 } from '../hooks'
@@ -101,7 +100,6 @@ import {
 } from '../utils/perpsErrors'
 import { getOpenCapacityUnavailableMessage } from '../utils/perpsTradeTicketMessages'
 import { getPerpsOrderFailureContext } from '../utils/perpsOrderFailure'
-import { derivePerpsCloseReconciliation } from '../utils/perpsCloseReconciliation'
 import { DOCS_LINKS } from '../config/docs'
 import { formatLiquidationPrice } from '../utils/perpsRisk'
 import { PerpsFinalizationConfetti } from './PerpsFinalizationConfetti'
@@ -252,8 +250,6 @@ interface PerpsTradeTicketProps {
   initialFinalExecutionOraclePrice?: bigint
   initialFinalExecutionOracleFrozen?: boolean
   initialFinalExecutionEconomicsVersion?: number
-  /** Static receipt evidence for deterministic finalized stories and tests. */
-  initialFinalReceiptEconomics?: PerpsOrderReceiptEconomics
   /** Static exact VPI evidence for deterministic stories and tests. */
   initialFinalVpiAssets?: bigint
   /** Static committed VPI estimate for deterministic stories and tests. */
@@ -265,8 +261,6 @@ interface PerpsTradeTicketProps {
   initialCommittedSizeDelta?: bigint
   /** Static submitted position side for deterministic finalized stories and tests. */
   initialCommittedDirection?: PerpsDirection
-  /** Static execution-bound position-margin snapshot for deterministic stories and tests. */
-  initialCommittedPrePositionMarginAssets?: bigint
   initialFlowError?: string
   /** Static terminal failure evidence for non-live stories and design review. */
   initialFailedOrder?: PerpsOrderHistoryRow
@@ -615,7 +609,7 @@ function hasCompleteExecutionEvidence(order: PerpsOrderHistoryRow): boolean {
 
   if (
     historyOrderIsClose(order) === true &&
-    derivePerpsCloseReconciliation(order.receiptEconomics) === undefined
+    historyPostPositionSize(order) === undefined
   ) {
     return false
   }

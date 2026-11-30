@@ -4,7 +4,6 @@ import { entryPoint09Address } from 'viem/account-abstraction'
 import { PerpsTradeTicket } from '../PerpsTradeTicket'
 import { usePerpsUiStore } from '../../stores/perpsUiStore'
 import { DOCS_LINKS } from '../../config/docs'
-import type { PerpsOrderReceiptEconomics } from '../../hooks'
 import type { ReadinessSnapshot } from '../../perps-aa/readiness'
 import { observeDeadlineResponse } from '../../perps-aa/deadlineClock'
 import { writeGasPaymentPreference } from '../../perps-aa/gasPaymentPreference'
@@ -211,10 +210,6 @@ function closeTicket({
   showCurrentPosition = true,
   size = '500',
   isFullClose = true,
-  postPositionSize = 0n,
-  postPositionMarginAssets = 0n,
-  includeMarginSnapshot = true,
-  receiptEconomics,
 }: {
   enableLiveTrading?: boolean
   lifecycleState?: 'executed' | 'preview'
@@ -226,50 +221,7 @@ function closeTicket({
   showCurrentPosition?: boolean
   size?: string
   isFullClose?: boolean
-  postPositionSize?: bigint
-  postPositionMarginAssets?: bigint
-  includeMarginSnapshot?: boolean
-  receiptEconomics?: PerpsOrderReceiptEconomics
 }) {
-  const frozenSpreadAssessedAssets = oracleFrozen ? 12_345_678n : 0n
-  const frozenSpreadPaidAssets = oracleFrozen ? 10_000_000n : 0n
-  const settledVpiAssets = finalVpiAssets ?? 0n
-  const realizedPnlAssets = oracleFrozen ? -30_000_000n : 30_000_000n
-  const carryAssets = 4_000_000n
-  const executionFeeAssets = 1_000_000n
-  const netAssessedAssets = carryAssets + executionFeeAssets + settledVpiAssets + frozenSpreadAssessedAssets
-  const actionChargeAssessedAssets = netAssessedAssets > 0n ? netAssessedAssets : 0n
-  const toCollectAssets = actionChargeAssessedAssets
-    - (realizedPnlAssets > 0n ? realizedPnlAssets : 0n)
-    - (frozenSpreadAssessedAssets - frozenSpreadPaidAssets)
-  const actionChargeCollectedAssets = toCollectAssets > 0n ? toCollectAssets : 0n
-  const netCloseResultAssets = realizedPnlAssets
-    - settledVpiAssets
-    - carryAssets
-    - executionFeeAssets
-    - frozenSpreadPaidAssets
-  const preSettlementBalanceAssets = 1_000_000_000n
-  const finalReceiptEconomics = {
-    executionNotionalAssets: '500000000',
-    executionBountyAssets: '0',
-    realizedPnlAssets: realizedPnlAssets.toString(),
-    vpiAssets: settledVpiAssets.toString(),
-    carryAssets: carryAssets.toString(),
-    executionFeeAssets: executionFeeAssets.toString(),
-    frozenSpreadAssets: frozenSpreadAssessedAssets.toString(),
-    actionChargeAssessedAssets: actionChargeAssessedAssets.toString(),
-    actionChargeCollectedAssets: actionChargeCollectedAssets.toString(),
-    grossAccountDebitAssets: (actionChargeCollectedAssets + (realizedPnlAssets < 0n ? -realizedPnlAssets : 0n)).toString(),
-    preSettlementBalanceAssets: preSettlementBalanceAssets.toString(),
-    postSettlementBalanceAssets: (preSettlementBalanceAssets + netCloseResultAssets).toString(),
-    preTraderClaimBalanceAssets: '0',
-    postTraderClaimBalanceAssets: '0',
-    postPositionSize: postPositionSize.toString(),
-    postPositionMarginAssets: postPositionMarginAssets.toString(),
-    postPositionEquityAssets: '0',
-    postLeverageBps: '0',
-  } satisfies PerpsOrderReceiptEconomics
-
   return (
     <PerpsTradeTicket
       enableLiveTrading={enableLiveTrading}
@@ -296,14 +248,6 @@ function closeTicket({
       }
       initialFinalExecutionEconomicsVersion={
         lifecycleState === 'executed' ? 1 : undefined
-      }
-      initialFinalReceiptEconomics={
-        lifecycleState === 'executed' ? (receiptEconomics ?? finalReceiptEconomics) : undefined
-      }
-      initialCommittedPrePositionMarginAssets={
-        lifecycleState === 'executed' && includeMarginSnapshot
-          ? currentPosition.marginAssets
-          : undefined
       }
       initialFinalVpiAssets={
         lifecycleState === 'executed' ? finalVpiAssets : undefined
@@ -898,8 +842,6 @@ describe('perps ticket oracle regime matrix', () => {
       marketPhase: 'close-only',
       oracleFrozen: true,
       isFullClose: false,
-      postPositionSize: 500n * 10n ** 18n,
-      postPositionMarginAssets: 250_000_000n,
     })
 
     const finalResult = screen.getByText('Final Result').parentElement
