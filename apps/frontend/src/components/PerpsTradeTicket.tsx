@@ -23,7 +23,7 @@ import { usePerpsMaxOpenQuote } from '../hooks/usePerpsMaxOpenQuote'
 import { usePerpsOpenMargin } from '../hooks/usePerpsOpenMargin'
 import { openPreviewLeverageBps } from '../contracts/perpsOpenMargin'
 import { perpsMaxOpenMarginBudget } from '../contracts/perpsMaxOpen'
-import { PREPARATION_REUSE_MS, usePerpsOrderPreparation, orderPreparationKey } from '../hooks/usePerpsOrderPreparation'
+import { usePerpsOrderPreparation, orderPreparationKey } from '../hooks/usePerpsOrderPreparation'
 import { PerpsReviewFooter } from './PerpsReviewFooter'
 import { PerpsGasReview } from './PerpsGasReview'
 import { KernelGasReviewCancelled, kernelQuoteIsFresh, useKernelGasApproval, usePerpsGasReview } from '../hooks/usePerpsGasReview'
@@ -3361,15 +3361,8 @@ export function PerpsTradeTicket({
     ? { ...reviewSnapshot, slippagePercent: slippageNumber } : draftSnapshot,
   [isReviewOpen, reviewSnapshot, slippageNumber, draftSnapshot])
   const frozenPreparationKey = isReviewOpen && reviewSnapshot?.preparationKey ? reviewSnapshot.preparationKey : draftPreparationKey
-  const warmPreparationKey = orderPreparationKey([frozenPreparationKey, slippageNumber])
-  const warmPreparedRef = useRef<{
-    key: string
-    identityKey: string
-    contextKey: string
-    startedAt: number
-    prepared: PreparedPerpsOrderV3
-  } | undefined>(undefined)
-  const candidateKey = orderPreparationKey([frozenPreparationKey, slippageNumber, gasReview?.preference.revision, gasReview ? isReviewOpen : undefined])
+  const readOnlyPreparationKey = orderPreparationKey([frozenPreparationKey, slippageNumber, gasReview?.preference.revision])
+  const candidateKey = gasReview ? orderPreparationKey([readOnlyPreparationKey, isReviewOpen]) : readOnlyPreparationKey
   const canPrepare = enableLiveTrading && (!isReviewOpen || !reviewSnapshot?.identityKey || reviewSnapshot.identityKey === preparationIdentityKey) && lifecycleState === 'preview' && isConnected && isCorrectChain &&
     (!isSponsoredAccountConfigured || identity.status === 'ready') && !kernelOperationPending && !sponsorshipPauseMessage &&
     typeof prepareOrder === 'function'
@@ -3378,50 +3371,15 @@ export function PerpsTradeTicket({
     identityKey: preparationIdentityKey,
     backgroundKey: backgroundPreparationKey,
     contextKey: preparationAccountContextKey,
+    readOnlyKey: gasReview ? readOnlyPreparationKey : undefined,
     reviewValid: !liveValidationError,
     mode: !canPrepare ? 'inactive' : isReviewOpen ? 'review'
       : !liveValidationError && !isTradePreviewPending && currentTradePreview?.valid ? 'background' : 'inactive',
-    prepare: (input, signal) => {
-      const warm = gasReview && isReviewOpen ? warmPreparedRef.current : undefined
-      const reusableWarmPrepared = warm?.key === warmPreparationKey &&
-        warm.identityKey === preparationIdentityKey &&
-        warm.contextKey === preparationAccountContextKey &&
-        performance.now() - warm.startedAt < PREPARATION_REUSE_MS
-        ? warm.prepared
-        : undefined
-      if (reusableWarmPrepared) warmPreparedRef.current = undefined
-      return prepareOrder({
-        ...input,
-        signal,
-        ...(gasReview
-          ? {
-              reviewGas: isReviewOpen,
-              ...(reusableWarmPrepared ? { existingPrepared: reusableWarmPrepared } : {}),
-            }
-          : {}),
-      })
-    },
+    prepare: (input, signal) => prepareOrder({ ...input, signal, ...(gasReview ? { reviewGas: false } : {}) }),
+    prepareReview: gasReview
+      ? (input, signal, existingPrepared) => prepareOrder({ ...input, signal, reviewGas: true, existingPrepared })
+      : undefined,
   })
-  useEffect(() => {
-    if (isReviewOpen) return
-    if (preparation.status === 'ready' && preparation.result && !preparation.result.kernelQuote) {
-      warmPreparedRef.current = {
-        key: warmPreparationKey,
-        identityKey: preparationIdentityKey,
-        contextKey: preparationAccountContextKey,
-        startedAt: preparation.startedAt,
-        prepared: preparation.result,
-      }
-    }
-  }, [
-    isReviewOpen,
-    preparation.result,
-    preparation.startedAt,
-    preparation.status,
-    preparationAccountContextKey,
-    preparationIdentityKey,
-    warmPreparationKey,
-  ])
   // Initial-open stories and the account panel's close action also freeze inputs.
   useEffect(() => {
     if (canPrepare && isReviewOpen && !reviewSnapshot && !liveValidationError) {
