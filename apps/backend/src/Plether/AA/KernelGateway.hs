@@ -21,6 +21,7 @@ module Plether.AA.KernelGateway
   , minimumKernelReplacementFee
   , parseKernelCancellationOriginal
   , maxPrefund
+  , sponsoredCallGasWithHeadroom
   , validateKernelEconomicCaps
   , validateKernelWithdrawalMode
   , locateKernelNonceTransition
@@ -602,7 +603,7 @@ quoteKernelOperationWithBalance gateway manager snapshot intent nonce (maxFee, p
     verificationGas <- quoteQuantity estimates "verificationGasLimit"
     preVerificationGas <- quoteQuantity estimates "preVerificationGas"
     callGas <- case maybeSponsor of
-      Just _ -> except $ mapParseFailure $ Policy.executionGasWithHeadroom estimatedCallGas
+      Just _ -> except $ sponsoredCallGasWithHeadroom estimatedCallGas
       Nothing -> pure $ estimatedCallGas + max 5_000 (estimatedCallGas `div` 10)
     let quotedUnsigned = KM.delete "signature" $ foldr (uncurry KM.insert) fields
           [("callGasLimit", String $ Paymaster.canonicalQuantity callGas),
@@ -723,6 +724,12 @@ maxPrefund op = Paymaster.puoMaxFeePerGas op *
 -- Nitro charges L1 data in preVerificationGas. Keep the higher gas-unit cap
 -- Kernel-specific, while retaining a fixed ETH prefund ceiling, the configured
 -- sponsorship budget (checked by the sponsor path), and the live fee checks.
+sponsoredCallGasWithHeadroom :: Integer -> Either Policy.ProxyFailure Integer
+sponsoredCallGasWithHeadroom estimated
+  | estimated <= 0 = Left $ Policy.invalidParams "Invalid execution gas estimate"
+  | otherwise = either (Left . Policy.executionGasCapExceeded) Right $
+      Policy.executionGasWithHeadroom estimated
+
 validateKernelEconomicCaps :: Paymaster.PackedUserOperation -> Either Text ()
 validateKernelEconomicCaps operation = do
   bounded "callGasLimit" 1 Policy.sepoliaExecutionGasCap callGas

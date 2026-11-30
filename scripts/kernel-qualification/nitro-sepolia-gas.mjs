@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 // Nitro's L1 data component can dominate preVerificationGas on Arbitrum Sepolia.
 export const gasCap = {
-  callGasLimit: 3_000_000n,
+  callGasLimit: 6_000_000n,
   verificationGasLimit: 1_000_000n,
   preVerificationGas: 12_000_000n,
 }

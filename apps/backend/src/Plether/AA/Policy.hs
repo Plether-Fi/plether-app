@@ -19,6 +19,7 @@ module Plether.AA.Policy
   , invalidRequest
   , invalidParams
   , policyDenied
+  , executionGasCapExceeded
   , unavailable
   , rateLimited
   ) where
@@ -61,11 +62,11 @@ dummySignature =
   \7aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1c"
 
 sepoliaExecutionGasCap :: Integer
-sepoliaExecutionGasCap = 3_000_000
+sepoliaExecutionGasCap = 6_000_000
 
 executionGasWithHeadroom :: Integer -> Either Text Integer
 executionGasWithHeadroom estimated = do
-  unless (estimated > 0 && estimated <= sepoliaExecutionGasCap) $
+  unless (estimated > 0) $
     Left "Invalid execution gas estimate"
   let padded = max ((estimated * 3 + 1) `div` 2) (estimated + 100_000)
   unless (padded <= sepoliaExecutionGasCap) $
@@ -436,6 +437,10 @@ invalidParams message =
 policyDenied :: Text -> ProxyFailure
 policyDenied message =
   ProxyFailure status200 (-32501) message "POLICY_DENIED" False
+
+executionGasCapExceeded :: Text -> ProxyFailure
+executionGasCapExceeded message =
+  ProxyFailure status200 (-32501) message "EXECUTION_GAS_CAP_EXCEEDED" False
 
 unavailable :: Text -> Text -> ProxyFailure
 unavailable reason message =

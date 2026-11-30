@@ -205,10 +205,14 @@ describe('Kernel manifest and quotes', () => {
     },
   )
 
-  it('admits all components of the sponsored aggregate gas limit together', () => {
-    const { callGasLimit, verificationGasLimit, preVerificationGas, paymasterVerificationGasLimit, paymasterPostOpGasLimit } = gas
+  it('admits the sponsored aggregate gas limit and rejects one unit above', () => {
+    const { callGasLimit, verificationGasLimit, paymasterVerificationGasLimit, paymasterPostOpGasLimit, aggregateGas } = gas
+    const preVerificationGas = aggregateGas - callGasLimit - verificationGasLimit - paymasterVerificationGasLimit - paymasterPostOpGasLimit
+    expect(preVerificationGas).toBeGreaterThan(0)
+    expect(preVerificationGas).toBeLessThan(gas.preVerificationGas)
     const limits = { callGasLimit, verificationGasLimit, preVerificationGas, paymasterVerificationGasLimit, paymasterPostOpGasLimit }
-    expect(parseGasQuote(limits, 'sponsored').maxNetworkGasWei).toBe(BigInt(gas.aggregateGas) * BigInt(rawOperation.maxFeePerGas))
+    expect(parseGasQuote(limits, 'sponsored').maxNetworkGasWei).toBe(BigInt(aggregateGas) * BigInt(rawOperation.maxFeePerGas))
+    expect(() => parseGasQuote({ ...limits, preVerificationGas: preVerificationGas + 1 }, 'sponsored')).toThrow('invalid response')
   })
 
   it('admits an ETH quote at the prefund limit and rejects the next gas unit', () => {
