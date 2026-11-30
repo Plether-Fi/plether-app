@@ -3,9 +3,14 @@ import {
   buildOgCardSvg,
   selectDivisionOgCardData,
   selectLiquidityEfficiencyOgCardData,
+  selectOracleHealthOgCardData,
+  selectOracleUpdateOgCardData,
+  selectPositionLifecycleOgCardData,
+  selectTxOgCardData,
   selectWalletOgCardData,
 } from '../src/og/ogCardSvg.js';
 import {
+  isValidLogIndexParam,
   isValidTradeIdParam,
   parseOgImageRoute,
   resolveRouteOgMeta,
@@ -14,7 +19,7 @@ import {
 
 const API_PREFIX = '/api/insights/v1';
 const OG_CACHE_TTL_SECONDS = 60;
-const OG_ORIGIN_TIMEOUT_MS = 3_000;
+const OG_ORIGIN_TIMEOUT_MS = 5_000;
 const OG_FONT_ASSET_PATHS = [
   '/og/uncut-sans-500.ttf',
   '/og/uncut-sans-700.ttf',
@@ -538,12 +543,15 @@ async function handleOgImageRequest(request, env, ctx, url, ogRoute) {
   const cacheKeyUrl = new URL(url.pathname, url.origin);
   const tradeParam = url.searchParams.get('trade');
   const cardParam = url.searchParams.get('card');
+  const logParam = url.searchParams.get('log');
   if (ogRoute.kind === 'wallet') {
     if (isValidTradeIdParam(tradeParam)) {
       cacheKeyUrl.searchParams.set('trade', tradeParam);
     } else if (cardParam === 'position') {
       cacheKeyUrl.searchParams.set('card', 'position');
     }
+  } else if (ogRoute.kind === 'tx' && isValidLogIndexParam(logParam)) {
+    cacheKeyUrl.searchParams.set('log', logParam);
   }
   const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
 
@@ -574,20 +582,11 @@ async function handleOgImageRequest(request, env, ctx, url, ogRoute) {
       cardMode: cardParam === 'position' ? 'position' : null,
     });
   } else if (ogRoute.kind === 'divisions') {
-    const [livePayload, summaryPayload] = await Promise.all([
+    const [livePayload, divisionsWalletPayload] = await Promise.all([
       fetchBackendJsonForOg(env, backendOrigin, `${API_PREFIX}/divisions/live`),
-      fetchBackendJsonForOg(env, backendOrigin, `${API_PREFIX}/wallets/${ogRoute.account}/summary?limit=5`),
+      fetchBackendJsonForOg(env, backendOrigin, `${API_PREFIX}/divisions/wallets/${ogRoute.account}`),
     ]);
-    let publishedPayload = null;
-    try {
-      const pubRes = await env.ASSETS.fetch(new URL('/divisions/current.json', request.url));
-      if (pubRes.ok && !pubRes.headers.get('Content-Type')?.toLowerCase().includes('text/html')) {
-        publishedPayload = await pubRes.json();
-      }
-    } catch {
-      publishedPayload = null;
-    }
-    cardData = selectDivisionOgCardData(ogRoute.account, livePayload, publishedPayload, summaryPayload);
+    cardData = selectDivisionOgCardData(ogRoute.account, livePayload, null, divisionsWalletPayload);
   } else if (ogRoute.kind === 'liquidity') {
     const efficiencyPayload = await fetchBackendJsonForOg(
       env,
@@ -595,6 +594,38 @@ async function handleOgImageRequest(request, env, ctx, url, ogRoute) {
       `${API_PREFIX}/liquidity/efficiency`,
     );
     cardData = selectLiquidityEfficiencyOgCardData(efficiencyPayload);
+  } else if (ogRoute.kind === 'position_lifecycle') {
+    const positionPayload = await fetchBackendJsonForOg(
+      env,
+      backendOrigin,
+      `${API_PREFIX}/wallets/${ogRoute.account}/positions/${encodeURIComponent(ogRoute.positionId)}`,
+    );
+    cardData = selectPositionLifecycleOgCardData(positionPayload);
+  } else if (ogRoute.kind === 'tx') {
+    const txPayload = await fetchBackendJsonForOg(
+      env,
+      backendOrigin,
+      `${API_PREFIX}/tx/${ogRoute.txHash}`,
+    );
+    cardData = selectTxOgCardData(txPayload, {
+      logIndex: isValidLogIndexParam(logParam) ? logParam : null,
+    });
+  } else if (ogRoute.kind === 'oracle') {
+    if (ogRoute.updateId) {
+      const updatePayload = await fetchBackendJsonForOg(
+        env,
+        backendOrigin,
+        `${API_PREFIX}/oracle/updates/${encodeURIComponent(ogRoute.updateId)}`,
+      );
+      cardData = selectOracleUpdateOgCardData(updatePayload);
+    } else {
+      const healthPayload = await fetchBackendJsonForOg(
+        env,
+        backendOrigin,
+        `${API_PREFIX}/oracle/health`,
+      );
+      cardData = selectOracleHealthOgCardData(healthPayload);
+    }
   }
 
   if (!cardData) {

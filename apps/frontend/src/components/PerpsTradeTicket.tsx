@@ -323,7 +323,7 @@ interface PerpsTradeTicketProps {
 }
 
 const MOCK_PREVIEW_PRICE = 0.9909
-const TRADE_PREVIEW_DEBOUNCE_MS = 300
+const TRADE_PREVIEW_DEBOUNCE_MS = 150
 const PREVIEW_MARKET_REFRESH_INTERVAL_MS = 10_000
 const AVAILABLE_TO_TRADE_AMOUNT = '18 420'
 const CURRENT_POSITION_AMOUNT = '8 200'
@@ -408,7 +408,9 @@ const MANUAL_FINALIZATION_TOOLTIP =
 const KEEPER_REVEAL_GRACE_MS = 20_000
 const KEEPER_REVEAL_PROGRESS_MS = 250
 const FINALIZATION_MESSAGE_ROTATE_MS = 4_000
-const ORDER_TERMINAL_WAIT_SECONDS = 60
+// Keep 5s headroom below CloudFront's 60s origin_read_timeout so long-poll
+// expirations return a clean JSON { timedOut: true } instead of a 504.
+const ORDER_TERMINAL_WAIT_SECONDS = 55
 const ORDER_TERMINAL_RETRY_DELAY_MS = 2_000
 const ORDER_EXECUTION_EVIDENCE_POLL_MS = 60_000
 const FINALIZATION_LOADING_MESSAGES = [
@@ -3328,17 +3330,24 @@ export function PerpsTradeTicket({
       ? true : undefined,
   }), [effectiveOrderDirection, contractNotionalAssets, orderSizeDelta, marginAssets, oraclePriceRaw,
     slippageNumber, isReducingCurrentPosition, activeLeverage, protectionInput.params, isMaxOpenIntent])
+  const stableCurrentPositionKey = currentPosition && [
+    currentPosition.exists,
+    currentPosition.side,
+    currentPosition.size,
+    currentPosition.entryPrice,
+    currentPosition.marginAssets,
+    currentPosition.vpiAccrued,
+  ]
   const preparationAccountContextKey = orderPreparationKey([
     oraclePriceRaw,
     availableToTradeRaw,
-    currentPosition && [currentPosition.exists, currentPosition.side, currentPosition.size,
-      currentPosition.entryPrice, currentPosition.marginAssets, currentPosition.vpiAccrued],
+    stableCurrentPositionKey,
     pendingOrders.map(order => [order.orderId, order.sizeDelta, order.isReduceOnly, order.status]),
     pendingOrderCount, activePositionProtectionId, protectionConfiguration, oracleFrozen, marketPhase,
   ])
   const draftPreparationKey = orderPreparationKey([
     preparationIdentityKey, draftSnapshot, availableToTradeRaw,
-    currentPosition, pendingOrders, pendingOrderCount, activePositionProtectionId,
+    stableCurrentPositionKey, pendingOrders, pendingOrderCount, activePositionProtectionId,
     protectionConfiguration, marketPhase,
   ])
   // Market/position polling must invalidate stale terms without scheduling a

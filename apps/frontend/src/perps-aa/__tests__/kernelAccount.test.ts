@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { concatHex, createPublicClient, custom, encodeAbiParameters, getAddress, keccak256, padHex, parseAbiParameters, toFunctionSelector, toHex } from 'viem'
+import { concatHex, createPublicClient, custom, encodeAbiParameters, encodeFunctionResult, getAddress, keccak256, padHex, parseAbiParameters, toFunctionSelector, toHex, zeroAddress } from 'viem'
 import { entryPoint09Address, getUserOperationHash, type UserOperation } from 'viem/account-abstraction'
 import { privateKeyToAccount } from 'viem/accounts'
 import { arbitrumSepolia } from 'viem/chains'
-import { createKernelTradingAccount, encodeKernelCalls, normalizeKernelSignature, verifyKernelTradingAccountAtBlock, type KernelAccountProfile } from '../kernelAccount'
+import { KERNEL_ACCOUNT_REVIEW_HELPER_ABI, KERNEL_ACCOUNT_REVIEW_HELPER_BYTECODE } from '../../contracts/generated/kernelAccountReviewHelper'
+import { createKernelTradingAccount, encodeKernelCalls, normalizeKernelSignature, verifyKernelAccountAndStateAtBlock, verifyKernelTradingAccountAtBlock, type KernelAccountProfile } from '../kernelAccount'
+import type { PerpsAaDeploymentManifest } from '../manifest'
+import { serializeReviewedActionState } from '../reviewedActionState'
 
 const factory = getAddress('0xa299a4efee7bbfb2ea5668b30218c45fff78356c')
 const sender = getAddress('0xb24394d3704d52aa1d1acdedd4ae08ba426c998a')
@@ -168,5 +171,106 @@ describe('Kernel account adapter', () => {
     registeredOwner = owner
     proxyImplementation = factory
     await expect(verifyKernelTradingAccountAtBlock(client, pins, owner, 42n, sender)).rejects.toThrow('implementation')
+  })
+
+  it('collapses Kernel verification, nonce, execution window, and reviewed state into 1 eth_call + 2 storage reads', async () => {
+    const owner = privateKeyToAccount(toHex(1, { size: 32 })).address
+    const implementation = getAddress('0x4444444444444444444444444444444444444444')
+    const codeHash = keccak256('0x6000')
+    const pins = {
+      ...profile,
+      implementation,
+      entryPointCodeHash: codeHash,
+      factoryCodeHash: codeHash,
+      implementationCodeHash: codeHash,
+      validatorCodeHash: codeHash,
+      accountCodeHash: codeHash,
+    }
+    const manifest = {
+      cfdEngine: factory,
+      positionProtectionBook: factory,
+      orderLifecycleBook: factory,
+      orderRouter: factory,
+    } as PerpsAaDeploymentManifest
+    const clientOrderId = `0x${'ab'.repeat(32)}` as const
+    const helperResult = {
+      accountAddress: sender,
+      deployed: true,
+      expectedNonce: 7n,
+      maxExecutionWindowSeconds: 60n,
+      hasPosition: true,
+      position: {
+        size: 100n * 10n ** 18n,
+        margin: 20_000_000n,
+        entryPrice: 100_000_000n,
+        maxProfitAssets: 100_000_000n,
+        side: 0,
+        lastUpdateTime: 1_700_000_000n,
+        vpiAccrued: -5_000n,
+      },
+      activeProtectionId: 0n,
+      hasProtection: false,
+      protection: {
+        protectionId: 0n,
+        parentOrderId: 0n,
+        linkedOrderId: 0n,
+        account: zeroAddress,
+        side: 0,
+        size: 0n,
+        takeProfitTriggerPrice: 0n,
+        stopLossTriggerPrice: 0n,
+        triggerBountyAssets: 0n,
+        armedAt: 0n,
+        armedBlock: 0n,
+        triggerMarkPrice: 0n,
+        triggerPublishTime: 0n,
+        triggeredLeg: 0,
+        status: 0,
+      },
+      hasIntent: true,
+      intent: { orderId: 0n, intentHash: `0x${'00'.repeat(32)}` as const },
+    }
+    const request = vi.fn(async ({ method, params }: { method: string; params?: unknown[] }) => {
+      if (method === 'eth_call') {
+        const [tx, blockTag] = params as [{ to?: string; data: string; gas?: string }, string]
+        expect(tx.to).toBeUndefined()
+        expect(tx.gas).toBe('0x1e8480')
+        expect(blockTag).toBe('0x2a')
+        expect(tx.data).toContain(KERNEL_ACCOUNT_REVIEW_HELPER_BYTECODE.slice(2))
+        return encodeFunctionResult({
+          abi: KERNEL_ACCOUNT_REVIEW_HELPER_ABI,
+          functionName: 'verifyAndRead',
+          result: helperResult,
+        })
+      }
+      if (method === 'eth_getStorageAt') {
+        const [, slot, blockTag] = params as [string, string, string]
+        expect(blockTag).toBe('0x2a')
+        return slot.startsWith('0x3608') ? padHex(implementation, { size: 32 }) : toHex(0n, { size: 32 })
+      }
+      throw new Error(`Unexpected RPC ${method}`)
+    })
+    const client = createPublicClient({ chain: arbitrumSepolia, transport: custom({ request }, { retryCount: 0 }) })
+    const result = await verifyKernelAccountAndStateAtBlock(client, pins, manifest, owner, sender, 42n, {
+      action: 'place-order',
+      clientOrderId,
+      includeExecutionWindow: true,
+    })
+
+    expect(request).toHaveBeenCalledTimes(3)
+    expect(result).toEqual({
+      address: sender,
+      ownerAddress: owner,
+      deployed: true,
+      blockNumber: 42n,
+      expectedNonce: 7n,
+      maxExecutionWindowSeconds: 60n,
+      reviewedState: serializeReviewedActionState({
+        position: [100n * 10n ** 18n, 20_000_000n, 100_000_000n, 100_000_000n, 0, 1_700_000_000n, -5_000n],
+        protectionId: 0n,
+        protection: undefined,
+        intent: { orderId: 0n, intentHash: `0x${'00'.repeat(32)}` },
+      }),
+    })
   })
 })
