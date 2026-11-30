@@ -1,15 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 const workflow = readFileSync(new URL('../.github/workflows/candle-admin.yml', import.meta.url), 'utf8')
 const apiStep = workflow.split('- name: Resolve deployed task and network')[1]
 const workerSource = readFileSync(new URL('../apps/backend/app/BasketWorker.hs', import.meta.url), 'utf8')
 
-test('live recovery checks the deployed worker supports the command before resolving its image', () => {
-  const guard = apiStep.match(/if \[ "\$ACTION" = "recover-live-price-gap" \]; then[\s\S]*?\n          fi/)?.[0]
+const guard = apiStep.match(/if \[ "\$ACTION" = "recover-live-price-gap" \]; then[\s\S]*?\n          fi/)?.[0]
+
+test('live recovery checks the source revision of the pinned API digest before registering a task', () => {
   assert.ok(guard)
+  assert.ok(apiStep.indexOf('pinned_image=') < apiStep.indexOf(guard))
+  assert.ok(apiStep.indexOf(guard) < apiStep.indexOf('aws ecs register-task-definition'))
   assert.match(guard, /\^\[0-9a-f\]\{40\}\$/)
   assert.match(guard, /BasketWorker\.hs\?ref=\$deployed_commit/)
   const marker = guard.match(/grep -Fxq '([^']+)'/)?.[1]
@@ -17,6 +22,57 @@ test('live recovery checks the deployed worker supports the command before resol
   assert.ok(workerSource.split('\n').includes(marker), 'capability marker matches the compiled worker source')
   assert.match(guard, /exit 1/)
   assert.match(apiStep, /GH_TOKEN: \$\{\{ github.token \}\}/)
+})
+
+test('live recovery accepts a commit tag or the unique immutable commit for the running digest', (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'candle-release-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const taskDefinitionPath = join(directory, 'task.json')
+  writeFileSync(taskDefinitionPath, JSON.stringify(taskDefinition()))
+  const commit = 'a'.repeat(40)
+  const digest = `sha256:${'b'.repeat(64)}`
+  const repository = '932542905614.dkr.ecr.ap-southeast-1.amazonaws.com/plether-api-sepolia'
+  const pinned = `${repository}@${digest}`
+  const marker = guard.match(/grep -Fxq '([^']+)'/)?.[1]
+  const script = `set -euo pipefail
+    aws() {
+      case "$2" in
+        describe-repositories) printf '%s\\n' "$REPOSITORY_RESPONSE" ;;
+        describe-images) [[ " $* " == *" imageDigest=$image_digest "* ]] && printf '%s\\n' "$IMAGE_RESPONSE" ;;
+        *) return 1 ;;
+      esac
+    }
+    gh() {
+      [[ "$2" == "repos/Plether-Fi/plether-app/contents/apps/backend/app/BasketWorker.hs?ref=$EXPECTED_COMMIT" ]]
+      printf '%s\\n' "$WORKER_MARKER"
+    }
+    base64() { cat; }
+    ${guard}
+  `
+  const cases = [
+    ['legacy commit reference', true, { source_image: `${repository}:${commit}`, IMAGE_RESPONSE: '' }],
+    ['immutable digest reference', true, {}],
+    ['mutable release repository', false, { mutability: 'MUTABLE' }],
+    ['unmapped digest', false, { tags: ['latest'] }],
+    ['ambiguous digest', false, { tags: [commit, 'c'.repeat(40)] }],
+    ['different digest in ECR', false, { resultDigest: `sha256:${'c'.repeat(64)}` }],
+    ['different running digest', false, { pinned_image: `${repository}@sha256:${'c'.repeat(64)}` }],
+    ['unsupported worker revision', false, { WORKER_MARKER: '' }],
+  ]
+  for (const [name, expected, overrides] of cases) {
+    const { mutability = 'IMMUTABLE', tags = [commit], resultDigest = digest, ...env } = overrides
+    const result = spawnSync('bash', ['-c', script], { encoding: 'utf8', env: {
+      ...process.env, ACTION: 'recover-live-price-gap', TARGET_ENV: 'sepolia', AWS_REGION: 'ap-southeast-1',
+      GITHUB_REPOSITORY: 'Plether-Fi/plether-app', RUNNER_TEMP: directory, task_definition_file: taskDefinitionPath,
+      image_repository: repository, image_digest: digest, source_image: pinned, pinned_image: pinned,
+      EXPECTED_COMMIT: commit, WORKER_MARKER: marker,
+      REPOSITORY_RESPONSE: JSON.stringify({ repositories: [{ imageTagMutability: mutability }] }),
+      IMAGE_RESPONSE: JSON.stringify({ imageDetails: [{ imageDigest: resultDigest, imageTags: tags }] }),
+      ...env,
+    } })
+    assert.ifError(result.error)
+    assert.equal(result.status === 0, expected, `${name}: ${result.stdout}${result.stderr}`)
+  }
 })
 
 test('live recovery uses the bounded worker command and protected audit identity', () => {
