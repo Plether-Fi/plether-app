@@ -3,6 +3,9 @@ import {
   buildOgCardSvg,
   selectDivisionOgCardData,
   selectLiquidityEfficiencyOgCardData,
+  selectOracleUpdateOgCardData,
+  selectPositionLifecycleOgCardData,
+  selectTxOgCardData,
 } from '../og/ogCardSvg.js'
 import { parseOgImageRoute, resolveRouteOgMeta } from '../og/ogMeta.js'
 import {
@@ -467,5 +470,86 @@ describe('shareCard SVG & social helpers', () => {
         { data: { network: { chainId: 421614 }, identity: { discordUsername: null }, history: [] } },
       ),
     ).toBeNull()
+  })
+
+  it('selects and parses OG routes for position lifecycles, transactions, and oracle updates', () => {
+    expect(parseOgImageRoute(`/og/position/${account}/pos-333903547-26.png`)).toEqual({
+      kind: 'position_lifecycle',
+      account,
+      positionId: 'pos-333903547-26',
+    })
+    expect(parseOgImageRoute(`/og/position/${account}/pos-0x1111%3A0.png`)).toEqual({
+      kind: 'position_lifecycle',
+      account,
+      positionId: 'pos-0x1111:0',
+    })
+    expect(parseOgImageRoute('/og/oracle.png')).toEqual({ kind: 'oracle', updateId: null })
+    expect(parseOgImageRoute('/og/oracle/2055427.png')).toEqual({ kind: 'oracle', updateId: '2055427' })
+
+    const posCard = selectPositionLifecycleOgCardData({
+      data: {
+        network: { chainId: 42161, releaseVersion: 'v2.1.0' },
+        account,
+        identity: { discordUsername: null },
+        currentMarkPrice: '94154049',
+        position: {
+          positionId: 'pos-333903547-26',
+          market: 'plDXY-PERP',
+          side: 'short',
+          status: 'liquidated',
+          netPnlAssets: '-500000000',
+          roiBps: -10000,
+          entryPrice: '94240442',
+          exitPrice: '95100000',
+          peakNotionalAssets: '50000000000',
+          maxLeverageX100: 1000,
+          mfePnlAssets: '100000000',
+          maePnlAssets: '-500000000',
+          closestLiquidationBps: 0,
+          durationSeconds: 3600,
+        },
+      },
+    })
+    expect(posCard).toMatchObject({
+      kind: 'position_lifecycle',
+      networkName: 'Arbitrum One',
+      liqBufferLabel: '0.00% (Liq)',
+      maxLeverageLabel: '10.0×',
+      durationLabel: '1h',
+    })
+    expect(buildOgCardSvg(posCard)).toContain('LIQUIDATED SHORT')
+
+    expect(
+      selectTxOgCardData({
+        data: {
+          network: { chainId: 421614 },
+          events: [{ id: '0x1:1', activityType: 'Deposit', account, amountAssets: '1000000' }],
+        },
+      }),
+    ).toBeNull()
+
+    const oracleCard = selectOracleUpdateOgCardData({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.1.0' },
+        update: {
+          id: '2055427',
+          basketPrice: '94150347',
+          status: 'admitted',
+          displayDeltaBps: 0.5,
+          displayChange24hBps: 25,
+          maxComponentConfidenceBps: 0.7,
+          spreadSeconds: 0,
+          vaaCount: 1,
+          maxPublishTime: '2026-11-30T15:15:54Z',
+        },
+        components: [],
+      },
+    })
+    expect(oracleCard).toMatchObject({
+      kind: 'oracle_price',
+      regime: 'Admitted',
+      statusTone: 'positive',
+      updateId: '2055427',
+    })
   })
 })
