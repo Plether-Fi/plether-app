@@ -987,6 +987,9 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          # The hosted runner discards the builder and its storage after the job.
+          cleanup: false
 
       - name: Resolve backend image tags
         id: images
@@ -1026,9 +1029,33 @@ jobs:
           restore-keys: |
             plether-backend-docker-dist-arm64-v1-${{ hashFiles('apps/backend/plether-api.cabal', 'apps/backend/cabal.project', 'apps/backend/cabal.project.freeze') }}-
 
-      - name: Prepare incremental Docker build cache directory
+      - name: Restore ARM64 Cabal dependency store
+        id: cabal_store
         if: steps.release_lookup.outputs.application_exists != 'true'
-        run: mkdir -p "${RUNNER_TEMP}/plether-dist-cache"
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/plether-cabal-store
+          # The Dockerfile pins the compiler and defines the native build environment.
+          key: plether-backend-cabal-store-arm64-v1-${{ hashFiles('apps/backend/Dockerfile') }}-${{ hashFiles('apps/backend/plether-api.cabal', 'apps/backend/cabal.project', 'apps/backend/cabal.project.freeze') }}
+          restore-keys: plether-backend-cabal-store-arm64-v1-${{ hashFiles('apps/backend/Dockerfile') }}-
+
+      - name: Prepare Docker build cache directories
+        if: steps.release_lookup.outputs.application_exists != 'true'
+        run: mkdir -p "${RUNNER_TEMP}/plether-dist-cache" "${RUNNER_TEMP}/plether-cabal-store"
+
+      - name: Cache Haskell toolchain and package index
+        if: steps.release_lookup.outputs.application_exists != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          platforms: linux/arm64
+          target: haskell-toolchain
+          outputs: type=cacheonly
+          cache-from: |
+            type=gha,scope=plether-backend-toolchain-linux-arm64
+            type=gha,scope=plether-backend-linux-arm64
+          cache-to: type=gha,mode=max,scope=plether-backend-toolchain-linux-arm64,ignore-error=true
 
       - name: Build and push application image
         id: application_build
@@ -1042,15 +1069,19 @@ jobs:
           tags: ${{ steps.images.outputs.image }}
           build-contexts: |
             distcache=${{ runner.temp }}/plether-dist-cache
+            cabalstore=${{ runner.temp }}/plether-cabal-store
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             io.plether.build.run=https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
             io.plether.build.attempt=${{ github.run_attempt }}
-          cache-from: type=gha,scope=plether-backend-linux-arm64
-          cache-to: type=gha,mode=max,scope=plether-backend-linux-arm64,ignore-error=true
+          cache-from: |
+            type=gha,scope=plether-backend-toolchain-linux-arm64
+            type=gha,scope=plether-backend-runtime-linux-arm64
+          cache-to: type=gha,mode=min,scope=plether-backend-runtime-linux-arm64,ignore-error=true
 
-      - name: Export incremental Haskell Docker build cache
+      - name: Export Haskell Docker build caches
+        id: export_haskell_cache
         if: steps.release_lookup.outputs.application_exists != 'true'
         continue-on-error: true
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -1058,20 +1089,37 @@ jobs:
           context: .
           file: apps/backend/Dockerfile
           platforms: linux/arm64
-          target: distcache-export
+          target: build-cache-export
           build-contexts: |
             distcache=${{ runner.temp }}/plether-dist-cache
-          outputs: type=local,dest=${{ runner.temp }}/plether-dist-cache-out
+            cabalstore=${{ runner.temp }}/plether-cabal-store
+          build-args: EXPORT_CABAL_STORE=${{ steps.cabal_store.outputs.cache-hit != 'true' }}
+          outputs: type=local,dest=${{ runner.temp }}/plether-haskell-cache-out
 
-      - name: Stage updated incremental Haskell Docker build cache
-        if: steps.release_lookup.outputs.application_exists != 'true'
+      - name: Stage updated Haskell Docker build caches
+        id: stage_haskell_cache
+        if: steps.export_haskell_cache.outcome == 'success'
         continue-on-error: true
         run: |
           set -euo pipefail
-          if [ -d "${RUNNER_TEMP}/plether-dist-cache-out/dist-newstyle" ]; then
-            rm -rf "${RUNNER_TEMP}/plether-dist-cache"
-            mv "${RUNNER_TEMP}/plether-dist-cache-out" "${RUNNER_TEMP}/plether-dist-cache"
+          cache_out="${RUNNER_TEMP}/plether-haskell-cache-out"
+          if [ -d "$cache_out/dist-newstyle/build" ]; then
+            rm -rf "${RUNNER_TEMP}/plether-dist-cache/dist-newstyle"
+            mv "$cache_out/dist-newstyle" "${RUNNER_TEMP}/plether-dist-cache/"
           fi
+          if [ -d "$cache_out/store" ]; then
+            rm -rf "${RUNNER_TEMP}/plether-cabal-store/store"
+            mv "$cache_out/store" "${RUNNER_TEMP}/plether-cabal-store/"
+            echo "store_updated=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save ARM64 Cabal dependency store
+        if: steps.stage_haskell_cache.outputs.store_updated == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/plether-cabal-store
+          key: ${{ steps.cabal_store.outputs.cache-primary-key }}
 
       - name: Build and push log router image
         id: router_build

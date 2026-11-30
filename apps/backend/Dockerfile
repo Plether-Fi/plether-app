@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1
 
 FROM scratch AS distcache
+FROM scratch AS cabalstore
 
-FROM debian:bookworm-slim AS builder
+FROM debian:bookworm-slim AS haskell-toolchain
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl gcc g++ make libffi-dev libgmp-dev zlib1g-dev \
@@ -26,8 +27,14 @@ RUN curl --proto '=https' --tlsv1.2 --fail --silent --show-error --retry 3 \
 
 WORKDIR /build
 
-COPY apps/backend/plether-api.cabal apps/backend/cabal.project apps/backend/cabal.project.freeze ./
-RUN cabal update && cabal build --only-dependencies
+# Refresh the package index when the freeze file's index-state can have changed.
+COPY apps/backend/cabal.project.freeze ./
+RUN cabal update --ignore-project
+
+FROM haskell-toolchain AS builder
+ARG TARGETARCH
+
+COPY apps/backend/plether-api.cabal apps/backend/cabal.project ./
 
 COPY apps/backend/app/ app/
 COPY apps/backend/src/ src/
@@ -38,10 +45,15 @@ ENV PLETHER_PERPS_RELEASE_MANIFEST=${PLETHER_PERPS_RELEASE_MANIFEST}
 COPY config/perps/ config/perps/
 COPY config/rpc-log-range-policy.json config/rpc-log-range-policy.json
 COPY apps/backend/test/fixtures/ test/fixtures/
-RUN --mount=type=cache,id=plether-backend-dist-newstyle,target=/build/dist-newstyle,sharing=locked \
+RUN --mount=type=cache,id=plether-backend-dist-newstyle-${TARGETARCH},target=/build/dist-newstyle,sharing=locked \
+    --mount=type=cache,id=plether-backend-cabal-store-${TARGETARCH},target=/root/.cabal/store,sharing=locked \
     --mount=type=bind,from=distcache,source=/,target=/tmp/distcache-in \
+    --mount=type=bind,from=cabalstore,source=/,target=/tmp/cabalstore-in \
     if [ ! -d /build/dist-newstyle/build ] && [ -d /tmp/distcache-in/dist-newstyle ]; then \
       cp -a /tmp/distcache-in/dist-newstyle/. /build/dist-newstyle/; \
+    fi && \
+    if [ ! -d /root/.cabal/store/ghc-9.4.8 ] && [ -d /tmp/cabalstore-in/store ]; then \
+      cp -a /tmp/cabalstore-in/store/. /root/.cabal/store/; \
     fi && \
     cabal build exe:plether-api exe:plether-aa-reconciler exe:plether-basket-worker exe:plether-keeper exe:plether-liquidation-worker exe:plether-perps-indexer exe:plether-provider-preflight exe:plether-insights-worker exe:plether-insights-admin exe:plether-candle-admin && \
     cp "$(cabal list-bin plether-api)" /build/plether-api-bin && \
@@ -55,16 +67,21 @@ RUN --mount=type=cache,id=plether-backend-dist-newstyle,target=/build/dist-newst
     cp "$(cabal list-bin plether-insights-admin)" /build/plether-insights-admin-bin && \
     cp "$(cabal list-bin plether-candle-admin)" /build/plether-candle-admin-bin
 
-FROM builder AS distcache-export-prep
-RUN --mount=type=cache,id=plether-backend-dist-newstyle,target=/build/dist-newstyle,sharing=locked \
-    mkdir -p /export/dist-newstyle && \
+FROM builder AS build-cache-export-prep
+ARG EXPORT_CABAL_STORE=false
+RUN --mount=type=cache,id=plether-backend-dist-newstyle-${TARGETARCH},target=/build/dist-newstyle,sharing=locked \
+    --mount=type=cache,id=plether-backend-cabal-store-${TARGETARCH},target=/root/.cabal/store,sharing=locked \
+    mkdir -p /export && \
     if [ -d /build/dist-newstyle/build ]; then \
-      cp -a /build/dist-newstyle/. /export/dist-newstyle/ && \
+      cp -a /build/dist-newstyle /export/dist-newstyle && \
       rm -rf /export/dist-newstyle/build/*/*/plether-api-*/x; \
+    fi && \
+    if [ "$EXPORT_CABAL_STORE" = true ] && [ -d /root/.cabal/store/ghc-9.4.8 ]; then \
+      cp -a /root/.cabal/store /export/store; \
     fi
 
-FROM scratch AS distcache-export
-COPY --from=distcache-export-prep /export/dist-newstyle /dist-newstyle
+FROM scratch AS build-cache-export
+COPY --from=build-cache-export-prep /export/ /
 
 FROM node:26-bookworm-slim AS oracle-worker
 
@@ -91,7 +108,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libatomic1 libpq5 libsecp256k1-1 libstdc++6 ca-certificates postgresql-client && \
     rm -rf /var/lib/apt/lists/* && \
     groupadd --gid 10001 plether && \
-    useradd --uid 10001 --gid 10001 --home-dir /app --shell /usr/sbin/nologin --no-create-home plether
+    useradd --uid 10001 --gid 10001 --home-dir /app --shell /usr/sbin/nologin --no-create-home plether && \
+    install -d -o 10001 -g 10001 /app /app/config /app/config/migrations /app/scripts
 
 COPY --from=builder /build/plether-api-bin /usr/local/bin/plether-api
 COPY --from=builder /build/plether-aa-reconciler-bin /usr/local/bin/plether-aa-reconciler
@@ -106,25 +124,24 @@ COPY --from=builder /build/plether-candle-admin-bin /usr/local/bin/plether-candl
 COPY --from=builder --chmod=0644 /tmp/aws-rds-global-bundle.pem /etc/ssl/certs/aws-rds-global-bundle.pem
 COPY --from=oracle-worker /usr/local/bin/node /usr/local/bin/node
 RUN /usr/local/bin/node --version
-COPY --from=oracle-worker /oracle /app/oracle
-COPY --from=protection-worker /protection /app/protection
-COPY --from=return-attribution /return-attribution /app/return-attribution
-COPY config/perps/ /app/config/perps/
-COPY apps/frontend/src/contracts/addresses.sepolia.json /app/config/addresses.sepolia.json
-COPY apps/frontend/src/contracts/addresses.arbitrum-sepolia.json /app/config/addresses.arbitrum-sepolia.json
-COPY apps/frontend/src/contracts/addresses.mainnet.json /app/config/addresses.mainnet.json
-COPY apps/backend/schema.sql /app/schema.sql
-COPY apps/backend/config/migrations/drop-simple-account-aa-v1.sql /app/config/migrations/drop-simple-account-aa-v1.sql
-COPY apps/backend/config/migrations/insights-integrity-epoch-v2.sql /app/config/migrations/insights-integrity-epoch-v2.sql
-COPY apps/backend/config/migrations/insights-snapshot-deferred-fk-v1.sql /app/config/migrations/insights-snapshot-deferred-fk-v1.sql
-COPY apps/backend/config/migrations/insights-integrity-indexes-v2.sql /app/config/migrations/insights-integrity-indexes-v2.sql
-COPY apps/backend/scripts/recover-faucet-nonce.mjs /app/scripts/recover-faucet-nonce.mjs
-COPY apps/backend/scripts/recover-margin-funding-nonce.mjs /app/scripts/recover-margin-funding-nonce.mjs
-COPY apps/backend/config/migrations/testnet-margin-funding-v1.sql /app/config/migrations/testnet-margin-funding-v1.sql
-COPY apps/backend/config/migrations/testnet-faucet-nonce-recovery-v1.sql /app/config/migrations/testnet-faucet-nonce-recovery-v1.sql
+COPY --chown=10001:10001 --from=oracle-worker /oracle /app/oracle
+COPY --chown=10001:10001 --from=protection-worker /protection /app/protection
+COPY --chown=10001:10001 --from=return-attribution /return-attribution /app/return-attribution
+COPY --chown=10001:10001 config/perps/ /app/config/perps/
+COPY --chown=10001:10001 apps/frontend/src/contracts/addresses.sepolia.json /app/config/addresses.sepolia.json
+COPY --chown=10001:10001 apps/frontend/src/contracts/addresses.arbitrum-sepolia.json /app/config/addresses.arbitrum-sepolia.json
+COPY --chown=10001:10001 apps/frontend/src/contracts/addresses.mainnet.json /app/config/addresses.mainnet.json
+COPY --chown=10001:10001 apps/backend/schema.sql /app/schema.sql
+COPY --chown=10001:10001 apps/backend/config/migrations/drop-simple-account-aa-v1.sql /app/config/migrations/drop-simple-account-aa-v1.sql
+COPY --chown=10001:10001 apps/backend/config/migrations/insights-integrity-epoch-v2.sql /app/config/migrations/insights-integrity-epoch-v2.sql
+COPY --chown=10001:10001 apps/backend/config/migrations/insights-snapshot-deferred-fk-v1.sql /app/config/migrations/insights-snapshot-deferred-fk-v1.sql
+COPY --chown=10001:10001 apps/backend/config/migrations/insights-integrity-indexes-v2.sql /app/config/migrations/insights-integrity-indexes-v2.sql
+COPY --chown=10001:10001 apps/backend/scripts/recover-faucet-nonce.mjs /app/scripts/recover-faucet-nonce.mjs
+COPY --chown=10001:10001 apps/backend/scripts/recover-margin-funding-nonce.mjs /app/scripts/recover-margin-funding-nonce.mjs
+COPY --chown=10001:10001 apps/backend/config/migrations/testnet-margin-funding-v1.sql /app/config/migrations/testnet-margin-funding-v1.sql
+COPY --chown=10001:10001 apps/backend/config/migrations/testnet-faucet-nonce-recovery-v1.sql /app/config/migrations/testnet-faucet-nonce-recovery-v1.sql
 
 WORKDIR /app
-RUN chown -R 10001:10001 /app
 USER 10001:10001
 EXPOSE 3001
 
