@@ -2,6 +2,18 @@ output "alb_url" {
   value = var.alb_certificate_arn == "" ? "http://${aws_lb.api.dns_name}" : "https://${var.api_hostname}"
 }
 
+output "api_cloudfront_distribution_id" {
+  value = var.enable_api_cloudfront ? aws_cloudfront_distribution.api[0].id : null
+}
+
+output "api_cloudfront_domain_name" {
+  value = var.enable_api_cloudfront ? aws_cloudfront_distribution.api[0].domain_name : null
+}
+
+output "api_cloudfront_url" {
+  value = var.enable_api_cloudfront ? "https://${length(local.api_cloudfront_normalized_aliases) > 0 ? local.api_cloudfront_normalized_aliases[0] : aws_cloudfront_distribution.api[0].domain_name}" : null
+}
+
 output "ecr_repository_url" {
   value = aws_ecr_repository.api.repository_url
 }

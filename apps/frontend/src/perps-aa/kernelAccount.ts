@@ -14,6 +14,7 @@ import {
   toHex,
   zeroAddress,
   type Address,
+  type CallParameters,
   type Hex,
   type PublicClient,
 } from 'viem'
@@ -25,6 +26,13 @@ import {
   type UserOperation,
 } from 'viem/account-abstraction'
 import { arbitrumSepolia } from 'viem/chains'
+import type { PerpsActionKind } from '@plether-fi/perps-aa-client'
+import {
+  KERNEL_ACCOUNT_REVIEW_HELPER_ABI,
+  KERNEL_ACCOUNT_REVIEW_HELPER_BYTECODE,
+} from '../contracts/generated/kernelAccountReviewHelper'
+import type { PerpsAaDeploymentManifest } from './manifest'
+import { actionTracksPosition, serializeReviewedActionState } from './reviewedActionState'
 
 const factoryAbi = parseAbi([
   'struct Install { uint256 moduleType; address module; bytes moduleData; bytes internalData; }',
@@ -182,6 +190,149 @@ export async function verifyKernelTradingAccountAtBlock(
     throw new Error('The Trading Account implementation, root validator or owner does not match the reviewed Kernel profile')
   }
   return { address, ownerAddress, deployed: true, blockNumber }
+}
+
+const KERNEL_REVIEW_CALL_BUDGET = { gas: 2_000_000n } satisfies Pick<CallParameters, 'gas'>
+const ZERO_CLIENT_ORDER_ID: Hex = `0x${'0'.repeat(64)}`
+
+function extractKernelReviewErrorName(error: unknown): string | undefined {
+  let current: unknown = error
+  for (let depth = 0; depth < 6 && current && typeof current === 'object'; depth += 1) {
+    const record = current as { data?: { errorName?: string }; errorName?: string; cause?: unknown }
+    if (record.data?.errorName) return record.data.errorName
+    if (typeof record.errorName === 'string') return record.errorName
+    current = record.cause
+  }
+  return undefined
+}
+
+export interface VerifiedKernelReviewState {
+  address: Address
+  ownerAddress: Address
+  deployed: boolean
+  blockNumber: bigint
+  expectedNonce: bigint
+  reviewedState: string
+  maxExecutionWindowSeconds?: bigint
+}
+
+/** Collapse Kernel account profile/runtime verification, root nonce read,
+ * reviewed action state, and optional router execution window into one RTT
+ * (one deployless eth_call + two parallel UUPS/beacon eth_getStorageAt reads). */
+export async function verifyKernelAccountAndStateAtBlock(
+  client: PublicClient,
+  profile: KernelAccountPins,
+  manifest: PerpsAaDeploymentManifest,
+  owner: Address,
+  expectedAddress: Address,
+  blockNumber: bigint,
+  options: {
+    action: PerpsActionKind
+    clientOrderId?: Hex
+    includeExecutionWindow?: boolean
+  },
+): Promise<VerifiedKernelReviewState> {
+  const ownerAddress = getAddress(owner)
+  const sender = getAddress(expectedAddress)
+  const tracksPosition = actionTracksPosition(options.action)
+  const hasClientOrderId = options.clientOrderId !== undefined
+  const readState = tracksPosition || hasClientOrderId
+
+  let reviewResult
+  let implementation: Hex | undefined
+  let beacon: Hex | undefined
+  try {
+    ;[reviewResult, implementation, beacon] = await Promise.all([
+      client.readContract({
+        code: KERNEL_ACCOUNT_REVIEW_HELPER_BYTECODE,
+        abi: KERNEL_ACCOUNT_REVIEW_HELPER_ABI,
+        functionName: 'verifyAndRead',
+        args: [
+          {
+            chainId: BigInt(profile.chainId),
+            entryPoint: profile.entryPoint,
+            factory: profile.factory,
+            implementation: profile.implementation,
+            validator: profile.validator,
+            ownerAddress,
+            expectedAddress: sender,
+            entryPointCodeHash: profile.entryPointCodeHash,
+            factoryCodeHash: profile.factoryCodeHash,
+            implementationCodeHash: profile.implementationCodeHash,
+            validatorCodeHash: profile.validatorCodeHash,
+            accountCodeHash: profile.accountCodeHash,
+          },
+          {
+            readState,
+            tracksPosition,
+            hasClientOrderId,
+            clientOrderId: options.clientOrderId ?? ZERO_CLIENT_ORDER_ID,
+            cfdEngine: manifest.cfdEngine,
+            positionProtectionBook: manifest.positionProtectionBook,
+            orderLifecycleBook: manifest.orderLifecycleBook,
+            orderRouter: options.includeExecutionWindow ? manifest.orderRouter : zeroAddress,
+          },
+        ],
+        blockNumber,
+        ...KERNEL_REVIEW_CALL_BUDGET,
+      }),
+      client.getStorageAt({ address: sender, slot: implementationSlot, blockNumber }),
+      client.getStorageAt({ address: sender, slot: beaconSlot, blockNumber }),
+    ])
+  } catch (error) {
+    switch (extractKernelReviewErrorName(error)) {
+      case 'KernelReview__ProfileMismatch':
+        throw new Error('The Kernel account profile could not be verified onchain')
+      case 'KernelReview__UnsupportedOwner':
+        throw new UnsupportedKernelOwnerError()
+      case 'KernelReview__AccountRuntimeMismatch':
+        throw new Error('The Trading Account runtime does not match the reviewed Kernel profile')
+      case 'KernelReview__AccountStateMismatch':
+        throw new Error('The Trading Account implementation, root validator or owner does not match the reviewed Kernel profile')
+      case 'KernelReview__ClientIntentAlreadyCommitted':
+        throw new Error('This client intent was already committed. Check order activity before a fresh review.')
+      default:
+        throw error
+    }
+  }
+
+  if (reviewResult.deployed) {
+    if (
+      implementation?.toLowerCase() !== padHex(profile.implementation, { size: 32 }).toLowerCase() ||
+      beacon !== emptySlot
+    ) {
+      throw new Error('The Trading Account implementation, root validator or owner does not match the reviewed Kernel profile')
+    }
+  }
+
+  const reviewedState = !readState
+    ? 'v1:no-position-binding'
+    : serializeReviewedActionState({
+        position: reviewResult.hasPosition
+          ? [
+              reviewResult.position.size,
+              reviewResult.position.margin,
+              reviewResult.position.entryPrice,
+              reviewResult.position.maxProfitAssets,
+              reviewResult.position.side,
+              reviewResult.position.lastUpdateTime,
+              reviewResult.position.vpiAccrued,
+            ]
+          : undefined,
+        protectionId: reviewResult.hasPosition ? reviewResult.activeProtectionId : undefined,
+        protection: reviewResult.hasProtection ? reviewResult.protection : undefined,
+        intent: reviewResult.hasIntent ? reviewResult.intent : undefined,
+      })
+
+  return {
+    address: reviewResult.accountAddress,
+    ownerAddress,
+    deployed: reviewResult.deployed,
+    blockNumber,
+    expectedNonce: reviewResult.expectedNonce,
+    reviewedState,
+    ...(options.includeExecutionWindow ? { maxExecutionWindowSeconds: reviewResult.maxExecutionWindowSeconds } : {}),
+  }
 }
 
 /** The adapter derives the index-zero account from the same owner package used for verification. */

@@ -20,6 +20,7 @@ import { PERPS_POSITION_PROTECTION_BOOK_ABI } from '../../contracts/abis'
 import { observeDeadlineResponse } from '../../perps-aa/deadlineClock'
 import { SponsorRequestError } from '../../perps-aa/errors'
 import type { KernelActionQuote } from '../../perps-aa/kernelRuntime'
+import { KernelRpcError } from '../../perps-aa/kernelRpc'
 
 const OWNER = '0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B' as Address
 const ACCOUNT = '0x9314586D4068C73B23a64d7406Ca8FfEeCc2cBFc' as Address
@@ -45,6 +46,7 @@ const mocks = vi.hoisted(() => ({
   signTypedDataAsync: vi.fn(),
   executeSponsoredPerpsAction: vi.fn(),
   quoteAction: vi.fn(),
+  readReviewContext: undefined as ReturnType<typeof vi.fn> | undefined,
   invalidateQueries: vi.fn(),
   parseEventLogs: vi.fn(),
 }))
@@ -149,6 +151,7 @@ vi.mock('../../perps-aa', async (importOriginal) => {
               entryPoint: '0x433709009b8330fda32311df1c2afa402ed8d009',
             },
             quoteAction: mocks.quoteAction,
+            ...(mocks.readReviewContext ? { readReviewContext: mocks.readReviewContext } : {}),
           },
         }
       : undefined,
@@ -301,6 +304,7 @@ describe('usePerpsTrading', () => {
     vi.resetAllMocks()
     observeDeadlineResponse(new Response(null, { headers: { Date: new Date(Date.now()).toUTCString() } }), performance.now())
     mocks.identityReady = false
+    mocks.readReviewContext = undefined
     mocks.intentResolution = 0
     mocks.resolvedOrderId = 0n
     mocks.protectionParent = 42n
@@ -1173,6 +1177,63 @@ describe('usePerpsTrading', () => {
       await expect(f.result.current.readOrderLifecycleOutcome(12n,{...f.candidate,observedInclusion:{blockNumber:f.txBlock,blockHash:f.blockHash}})).rejects.toMatchObject({name:'KeeperExecutionReorgedError'})
       expect(mocks.getTransactionReceipt).not.toHaveBeenCalled()
     })
+  })
+
+  it('skips commit simulation on happy-path cold review for deployed accounts and falls back to decoded simulation on SIMULATION_FAILED', async () => {
+    mocks.identityReady = true
+    const reviewed = {
+      ...preparedOrder(),
+      reviewSummary: {
+        requiredMarginAssets: 200_000_000n,
+        executionBountyAssets: 10_000n,
+        requiredFundingAssets: 200_010_000n,
+        availableFundingAssets: 900_000_000n,
+        worstPostLeverageBps: 50_000n,
+        reviewedBlockNumber: 300_000_000n,
+        reviewedBlockHash: REVIEWED_BLOCK_HASH,
+        reviewedPrice: 98_500_000n,
+      },
+    }
+    mocks.getBlock.mockResolvedValue({ number: 300_000_000n, timestamp: 1_700_000_000n, hash: REVIEWED_BLOCK_HASH })
+    mocks.readReviewContext = vi.fn(async () => ({
+      deployed: true,
+      expectedNonce: 7n,
+      reviewedState: 'v1:test',
+      blockNumber: 300_000_000n,
+      blockTimestamp: 1_700_000_000n,
+    }))
+    const prepareSpy = vi.spyOn(orderPreparation, 'preparePerpsOrderV3').mockResolvedValue(reviewed as PreparedPerpsOrderV3)
+    const simSpy = vi.spyOn(orderPreparation, 'simulateReviewedPerpsOrderV3').mockResolvedValue()
+    mocks.quoteAction.mockResolvedValueOnce(freshKernelQuote())
+
+    const { result } = renderHook(() => usePerpsTrading(), { wrapper })
+    const input = {
+      direction: 'long' as const,
+      notionalAssets: 100_000_000n,
+      sizeDelta: 100_000_000_000_000_000_000n,
+      marginAssets: 200_000_000n,
+      oraclePrice: 98_500_000n,
+      slippagePercent: 0.5,
+      isClose: false,
+      selectedMaxLeverageBps: 50_000,
+      reviewGas: true,
+    }
+
+    // Happy path: no standalone commit simulation on deployed account
+    await result.current.prepareOrder(input)
+    expect(prepareSpy).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ skipCommitSimulation: true }))
+    expect(simSpy).not.toHaveBeenCalled()
+
+    // Non-simulation gateway error (e.g. insufficient gas): does not trigger fallback simulation
+    mocks.quoteAction.mockRejectedValueOnce(new KernelRpcError('INSUFFICIENT_GAS_ETH', 'Not enough ETH for gas'))
+    await expect(result.current.prepareOrder(input)).rejects.toThrow('needs more ETH to cover network gas')
+    expect(simSpy).not.toHaveBeenCalled()
+
+    // Simulation gateway error: falls back to simulateReviewedPerpsOrderV3 to surface decoded revert
+    mocks.quoteAction.mockRejectedValueOnce(new KernelRpcError('SIMULATION_FAILED', 'Transaction rejected during simulation'))
+    simSpy.mockRejectedValueOnce(new Error('Decoded OrderRouter revert'))
+    await expect(result.current.prepareOrder(input)).rejects.toThrow('Decoded OrderRouter revert')
+    expect(simSpy).toHaveBeenCalledOnce()
   })
 
 })
