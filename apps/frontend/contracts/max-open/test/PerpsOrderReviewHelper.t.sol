@@ -5,6 +5,7 @@ import {IPerpsMaxOpenLens} from "../PerpsMaxOpenQuoter.sol";
 import {
     IReviewClosePreview,
     IReviewPolicyEvaluator,
+    IReviewProtectionBook,
     IReviewPublicLens,
     PerpsOrderReviewHelper,
     PerpsOrderReviewHelperCallable,
@@ -93,6 +94,12 @@ contract MockReviewPublicLens {
         pos.side = side;
     }
 
+    function setPosition(bool exists, uint8 side, uint256 size) external {
+        pos.exists = exists;
+        pos.side = side;
+        pos.size = size;
+    }
+
     function setPendingCount(uint256 count) external {
         pendingCount = count;
     }
@@ -109,6 +116,7 @@ contract MockReviewPublicLens {
 contract MockReviewProtectionBook {
     address public ROUTER;
     uint64 public activeId;
+    IReviewProtectionBook.PositionProtectionView public protectionView;
 
     function wire(address router_) external {
         ROUTER = router_;
@@ -118,8 +126,31 @@ contract MockReviewProtectionBook {
         activeId = id;
     }
 
+    function setProtection(
+        uint64 id,
+        uint8 status,
+        uint256 triggerBountyAssets,
+        uint256 takeProfitTriggerPrice,
+        uint256 stopLossTriggerPrice
+    ) external {
+        activeId = id;
+        protectionView.protectionId = id;
+        protectionView.status = status;
+        protectionView.triggerBountyAssets = triggerBountyAssets;
+        protectionView.takeProfitTriggerPrice = takeProfitTriggerPrice;
+        protectionView.stopLossTriggerPrice = stopLossTriggerPrice;
+    }
+
     function activePositionProtectionId(address) external view returns (uint64) {
         return activeId;
+    }
+
+    function getPositionProtection(uint64)
+        external
+        view
+        returns (IReviewProtectionBook.PositionProtectionView memory)
+    {
+        return protectionView;
     }
 }
 
@@ -367,6 +398,81 @@ contract PerpsOrderReviewHelperTest {
             abi.encodeWithSelector(PerpsOrderReviewHelperCore.ReviewHelper__ActiveProtectionExists.selector, uint64(42))
         );
         helper.reviewOrder(_cfg(), _openInput(false, false));
+    }
+
+    function test_CloseWithArmedProtectionReturnsCancelProtectionFields() public {
+        publicLens.setPosition(true, 1, 5_000e18);
+        protection.setProtection(7, 2, 250_000, 90_000_000, 110_000_000);
+        PerpsOrderReviewHelperCore.OrderInput memory input = _openInput(false, false);
+        input.isClose = true;
+        input.targetPriceUp = false;
+        PerpsOrderReviewHelperCore.ReviewOutput memory out = helper.reviewOrder(_cfg(), input);
+        require(out.cancelProtectionId == 7, "Cancel protection ID");
+        require(out.cancelProtectionTriggerBountyAssets == 250_000, "Cancel protection bounty");
+        require(out.cancelProtectionTakeProfitTriggerPrice == 90_000_000, "Cancel protection TP");
+        require(out.cancelProtectionStopLossTriggerPrice == 110_000_000, "Cancel protection SL");
+    }
+
+    function test_CloseWithArmedProtectionRejectsPartialClose() public {
+        publicLens.setPosition(true, 1, 5_000e18);
+        protection.setProtection(7, 2, 250_000, 90_000_000, 110_000_000);
+        PerpsOrderReviewHelperCore.OrderInput memory input = _openInput(false, false);
+        input.isClose = true;
+        input.sizeDelta = 2_500e18;
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                PerpsOrderReviewHelperCore.ReviewHelper__ActiveProtectionRequiresFullClose.selector, uint64(7)
+            )
+        );
+        helper.reviewOrder(_cfg(), input);
+    }
+
+    function test_CloseWithTriggeredOrLatchedProtectionReverts() public {
+        publicLens.setPosition(true, 1, 5_000e18);
+        protection.setProtection(7, 3, 250_000, 90_000_000, 110_000_000);
+        PerpsOrderReviewHelperCore.OrderInput memory input = _openInput(false, false);
+        input.isClose = true;
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                PerpsOrderReviewHelperCore.ReviewHelper__ActiveProtectionTriggered.selector, uint64(7)
+            )
+        );
+        helper.reviewOrder(_cfg(), input);
+
+        protection.setProtection(7, 8, 250_000, 90_000_000, 110_000_000);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                PerpsOrderReviewHelperCore.ReviewHelper__ActiveProtectionTriggered.selector, uint64(7)
+            )
+        );
+        helper.reviewOrder(_cfg(), input);
+    }
+
+    function test_CloseWithArmedProtectionAndPendingOrdersReverts() public {
+        publicLens.setPosition(true, 1, 5_000e18);
+        publicLens.setPendingCount(1);
+        protection.setProtection(7, 2, 250_000, 90_000_000, 110_000_000);
+        PerpsOrderReviewHelperCore.OrderInput memory input = _openInput(false, false);
+        input.isClose = true;
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                PerpsOrderReviewHelperCore.ReviewHelper__ActiveProtectionPendingOrders.selector, uint64(7)
+            )
+        );
+        helper.reviewOrder(_cfg(), input);
+    }
+
+    function test_CloseWithArmedProtectionVerifiesProtectionCodeHash() public {
+        publicLens.setPosition(true, 1, 5_000e18);
+        protection.setProtection(7, 2, 250_000, 90_000_000, 110_000_000);
+        PerpsOrderReviewHelperCore.DeploymentConfig memory cfg = _cfg();
+        cfg.protectionBookCodeHash = bytes32(uint256(0xbad));
+        PerpsOrderReviewHelperCore.OrderInput memory input = _openInput(false, false);
+        input.isClose = true;
+        vm.expectRevert(
+            abi.encodeWithSelector(PerpsOrderReviewHelperCore.ReviewHelper__CodeHashMismatch.selector, uint8(2))
+        );
+        helper.reviewOrder(cfg, input);
     }
 
     function test_RejectsCloseCodeHashMismatch() public {

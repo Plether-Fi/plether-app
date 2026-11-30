@@ -69,6 +69,10 @@ function makeReviewOutput(overrides: Partial<{
   commitmentCarryAssets: bigint
   freeBuyingPowerAssets: bigint
   protectionTriggerBountyAssets: bigint
+  cancelProtectionId: bigint
+  cancelProtectionTriggerBountyAssets: bigint
+  cancelProtectionTakeProfitTriggerPrice: bigint
+  cancelProtectionStopLossTriggerPrice: bigint
   executionMode: number
   targetPrice: bigint
   finalAssessments: ReturnType<typeof makeAssessment>[]
@@ -86,6 +90,10 @@ function makeReviewOutput(overrides: Partial<{
     targetPrice: overrides.targetPrice ?? 100_100_000n,
     freeBuyingPowerAssets: overrides.freeBuyingPowerAssets ?? 10_000_000_000n,
     protectionTriggerBountyAssets: overrides.protectionTriggerBountyAssets ?? 0n,
+    cancelProtectionId: overrides.cancelProtectionId ?? 0n,
+    cancelProtectionTriggerBountyAssets: overrides.cancelProtectionTriggerBountyAssets ?? 0n,
+    cancelProtectionTakeProfitTriggerPrice: overrides.cancelProtectionTakeProfitTriggerPrice ?? 0n,
+    cancelProtectionStopLossTriggerPrice: overrides.cancelProtectionStopLossTriggerPrice ?? 0n,
     reviewedSizeDelta: overrides.reviewedSizeDelta ?? 50n * 10n ** 20n,
     reviewedMarginDelta: overrides.reviewedMarginDelta ?? 1_001_500_000n,
     executionBountyAssets: bounty,
@@ -250,6 +258,55 @@ describe('single-RPC preparePerpsOrderV3', () => {
     expect(simulateContract).toHaveBeenCalledOnce()
   })
 
+  it('prepares and simulates an atomic cancelPositionProtectionAndCommitClose for a full close with armed TP/SL', async () => {
+    const closeAssessment = makeAssessment({
+      postPositionSize: 0n,
+      postPositionEquityAssets: 0n,
+      postLeverageBps: 0n,
+    })
+    const output = makeReviewOutput({
+      reviewedMarginDelta: 0n,
+      executionBountyAssets: 0n,
+      cancelProtectionId: 7n,
+      cancelProtectionTriggerBountyAssets: 250_000n,
+      cancelProtectionTakeProfitTriggerPrice: 90_000_000n,
+      cancelProtectionStopLossTriggerPrice: 110_000_000n,
+      finalAssessments: [closeAssessment, closeAssessment, closeAssessment],
+    })
+    const { client, call, simulateContract } = mockClient(output)
+
+    const prepared = await preparePerpsOrderV3(client, manifest, {
+      account,
+      direction: 'long',
+      side: 0,
+      sizeDelta: 50n * 10n ** 20n,
+      marginDelta: 0n,
+      slippagePercent: 0.1,
+      isClose: true,
+      selectedMaxLeverageBps: 50_000,
+      clientOrderId: `0x${'44'.repeat(32)}` as Hex,
+    })
+
+    const callArg = call.mock.calls[0]![0] as unknown as { data: Hex }
+    const ctorArgsHex = `0x${callArg.data.slice(PERPS_ORDER_REVIEW_HELPER_BYTECODE.length)}` as Hex
+    const [cfgArg] = decodeAbiParameters(PERPS_ORDER_REVIEW_HELPER_ABI[0].inputs, ctorArgsHex)
+    expect(cfgArg.protectionBookCodeHash).not.toBe(`0x${'00'.repeat(32)}`)
+    expect(prepared.cancelPositionProtection).toEqual({
+      book: manifest.positionProtectionBook,
+      protectionId: 7n,
+      triggerBountyAssets: 250_000n,
+      takeProfitTriggerPrice: 90_000_000n,
+      stopLossTriggerPrice: 110_000_000n,
+    })
+    expect(simulateContract).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      address: manifest.positionProtectionBook,
+      functionName: 'cancelPositionProtectionAndCommitClose',
+      args: [7n, prepared.request],
+      blockNumber: block.number,
+      gas: 6_000_000n,
+    }))
+  })
+
   it('maps deployless helper revert errors back to canonical domain errors and diagnostic stages', async () => {
     const revertClient = (data: Hex) => {
       const request = vi.fn(async () => { throw { code: 3, message: 'execution reverted', data } })
@@ -287,6 +344,36 @@ describe('single-RPC preparePerpsOrderV3', () => {
     ).catch((e: unknown) => e)
     expect((carryErr as Error).message).toContain('Close review changed')
     expect(getPreparationFailureProperties(carryErr)).toMatchObject({ stage: 'order_assessment', contract_function: 'previewClose' })
+
+    const triggeredErr = await preparePerpsOrderV3(
+      revertClient(encodeErrorResult({ abi: PERPS_ORDER_REVIEW_HELPER_ABI, errorName: 'ReviewHelper__ActiveProtectionTriggered', args: [7n] })),
+      manifest, { ...openInput, isClose: true, marginDelta: 0n },
+    ).catch((e: unknown) => e)
+    expect((triggeredErr as Error).message).toContain('has already triggered a close')
+
+    const pendingProtErr = await preparePerpsOrderV3(
+      revertClient(encodeErrorResult({ abi: PERPS_ORDER_REVIEW_HELPER_ABI, errorName: 'ReviewHelper__ActiveProtectionPendingOrders', args: [7n] })),
+      manifest, { ...openInput, isClose: true, marginDelta: 0n },
+    ).catch((e: unknown) => e)
+    expect((pendingProtErr as Error).message).toContain('Wait for pending orders to finish')
+
+    const partialProtErr = await preparePerpsOrderV3(
+      revertClient(encodeErrorResult({ abi: PERPS_ORDER_REVIEW_HELPER_ABI, errorName: 'ReviewHelper__ActiveProtectionRequiresFullClose', args: [7n] })),
+      manifest, { ...openInput, isClose: true, marginDelta: 0n },
+    ).catch((e: unknown) => e)
+    expect((partialProtErr as Error).message).toContain('Close the full position to remove TP/SL in one transaction')
+
+    const noPosErr = await preparePerpsOrderV3(
+      revertClient(encodeErrorResult({ abi: PERPS_ORDER_REVIEW_HELPER_ABI, errorName: 'ReviewHelper__CloseNoOpenPosition' })),
+      manifest, { ...openInput, isClose: true, marginDelta: 0n },
+    ).catch((e: unknown) => e)
+    expect((noPosErr as Error).message).toContain('There is no open position')
+
+    const sideErr = await preparePerpsOrderV3(
+      revertClient(encodeErrorResult({ abi: PERPS_ORDER_REVIEW_HELPER_ABI, errorName: 'ReviewHelper__CloseSideMismatch' })),
+      manifest, { ...openInput, isClose: true, marginDelta: 0n },
+    ).catch((e: unknown) => e)
+    expect((sideErr as Error).message).toContain('does not match your current position')
   })
 
   it('retains PerpsOrderReviewError with worst leverage and rejects invalid assessment conditions', async () => {

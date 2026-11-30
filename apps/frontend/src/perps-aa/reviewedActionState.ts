@@ -9,7 +9,7 @@ export interface ReviewedActionStateInput {
 }
 
 const POSITION_TRACKED_ACTIONS = new Set<PerpsActionKind>([
-  'place-order', 'place-protected-order', 'create-protection', 'replace-protection', 'cancel-protection', 'add-margin',
+  'place-order', 'place-protected-order', 'create-protection', 'replace-protection', 'cancel-protection', 'cancel-protection-and-close', 'add-margin',
 ])
 
 export function actionTracksPosition(action: PerpsActionKind): boolean {
