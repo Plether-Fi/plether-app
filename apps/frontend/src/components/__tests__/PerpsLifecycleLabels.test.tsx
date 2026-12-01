@@ -4040,6 +4040,105 @@ describe('perps lifecycle labels', () => {
     expect(screen.queryByText('Near close-only limit')).not.toBeInTheDocument()
   })
 
+  it('shows an error with retry instead of No current position when account reads fail', () => {
+    const onAccountRefresh = vi.fn()
+    const { rerender } = render(
+      <PerpsAccountPanel
+        isConnected
+        position={undefined}
+        accountError={new Error('out of gas')}
+        accountStatus="unavailable"
+        onAccountRefresh={onAccountRefresh}
+      />
+    )
+    expect(screen.getByText('Could not load position data from the network.')).toBeVisible()
+    expect(screen.queryByText('No current position')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(onAccountRefresh).toHaveBeenCalledOnce()
+
+    rerender(
+      <PerpsAccountPanel
+        isConnected
+        position={undefined}
+        accountStatus="unavailable"
+        onAccountRefresh={onAccountRefresh}
+      />
+    )
+    expect(screen.getByText('Could not load position data from the network.')).toBeVisible()
+    expect(screen.queryByText('No current position')).not.toBeInTheDocument()
+
+    rerender(
+      <PerpsAccountPanel
+        isConnected
+        position={{
+          exists: false,
+          side: 0,
+          direction: 'long',
+          size: 0n,
+          entryPrice: 0n,
+          marginAssets: 0n,
+          unrealizedPnlAssets: 0n,
+          maintenanceMarginAssets: 0n,
+          liquidatable: false,
+        }}
+        accountStatus="ready"
+        onAccountRefresh={onAccountRefresh}
+      />
+    )
+    expect(screen.getByText('No current position')).toBeVisible()
+
+    rerender(
+      <PerpsAccountPanel
+        isConnected
+        position={{
+          exists: true,
+          side: 0,
+          direction: 'long',
+          size: 10_000n * 10n ** 18n,
+          entryPrice: 100_000_000n,
+          marginAssets: 250_000_000n,
+          unrealizedPnlAssets: 0n,
+          maintenanceMarginAssets: 10_000_000n,
+          liquidatable: false,
+        }}
+        accountError={new Error('transient refresh error')}
+        accountStatus="unavailable"
+        onAccountRefresh={onAccountRefresh}
+      />
+    )
+    expect(screen.getByText('plDXY Perp')).toBeVisible()
+    expect(screen.getByText('Long')).toBeVisible()
+    expect(screen.queryByText('Could not load position data from the network.')).not.toBeInTheDocument()
+  })
+
+  it('shows an error on open orders and margin account when account reads fail', () => {
+    const onAccountRefresh = vi.fn()
+    render(
+      <PerpsAccountPanel
+        initialTab="openOrders"
+        isConnected
+        pendingOrders={[]}
+        accountError={new Error('out of gas')}
+        onAccountRefresh={onAccountRefresh}
+      />
+    )
+    expect(screen.getByText('Could not load open orders from the network.')).toBeVisible()
+    expect(screen.queryByText('No open orders')).not.toBeInTheDocument()
+
+    const onTicketRefresh = vi.fn()
+    render(
+      <PerpsTradeTicket
+        enableLiveTrading
+        accountError={new Error('out of gas')}
+        settlementBalanceAssetsRaw={undefined}
+        onAccountRefresh={onTicketRefresh}
+      />
+    )
+    expect(screen.getByText('Could not load account balances from the network.')).toBeVisible()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[1])
+    expect(onTicketRefresh).toHaveBeenCalledOnce()
+  })
+
 })
 
 vi.mock('../../perps-aa/deadlineClock', () => ({ deadlineNow: () => Date.now(), refreshDeadlineClock: async () => ({ now: () => Date.now() }), observeDeadlineResponse: () => {} }))

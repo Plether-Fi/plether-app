@@ -158,6 +158,33 @@ spec = describe "bounded browser execution RPC" $ do
       , object $ allowedFields <> ["authorizationList" .= ([] :: [Value])]
       ]
     parsePublicRpc (call (Number 1) "eth_estimateGas" [allowed, String "latest", object []]) `shouldSatisfy` isLeft
+  it "defaults read-only Multicall3.aggregate3 calls to the 10M call budget" $ do
+    let multicall3 = "0xcA11bde05977b3631167028862bE2a173976CA11" :: T.Text
+        payload = "0x82ad56cb00000000" :: T.Text
+        aggregate = object ["to" .= multicall3, "data" .= payload]
+        withZeroValue = object ["to" .= multicall3, "data" .= payload, "value" .= ("0x0" :: T.Text)]
+        withExplicitGas = object ["to" .= multicall3, "data" .= payload, "gas" .= ("0x3d0900" :: T.Text)]
+    fmap (map prcParams) (parsePublicRpc $ call (Number 1) "eth_call" [aggregate, String "latest"])
+      `shouldBe` Right [toJSON [object ["to" .= multicall3, "data" .= payload, "gas" .= ("0x989680" :: T.Text)], String "latest"]]
+    fmap publicRpcCost (parsePublicRpc $ call (Number 1) "eth_call" [aggregate, String "latest"])
+      `shouldBe` Right 5
+    fmap (map prcParams) (parsePublicRpc $ call (Number 1) "eth_call" [withZeroValue, String "latest"])
+      `shouldBe` Right [toJSON [object ["to" .= multicall3, "data" .= payload, "value" .= ("0x0" :: T.Text), "gas" .= ("0x989680" :: T.Text)], String "latest"]]
+    fmap (map prcParams) (parsePublicRpc $ call (Number 1) "eth_call" [withExplicitGas, String "latest"])
+      `shouldBe` Right [toJSON [withExplicitGas, String "latest"]]
+    parsePublicRpc (call (Number 1) "eth_call" [object ["to" .= multicall3, "data" .= payload, "gas" .= ("0x989681" :: T.Text)], String "latest"])
+      `shouldSatisfy` isLeft
+    mapM_
+      (\tx ->
+        fmap (map prcParams) (parsePublicRpc $ call (Number 1) "eth_call" [tx, String "latest"])
+          `shouldBe` Right [toJSON [Object (case tx of Object fields -> KM.insert "gas" (String "0x1e8480") fields; _ -> mempty), String "latest"]])
+      [ object ["to" .= multicall3, "data" .= ("0xdeadbeef00000000" :: T.Text)]
+      , object ["to" .= multicall3, "data" .= payload, "value" .= ("0x1" :: T.Text)]
+      , object ["to" .= multicall3, "data" .= payload, "input" .= ("0xdeadbeef" :: T.Text)]
+      , object ["to" .= multicall3, "data" .= payload, "authorizationList" .= ([] :: [Value])]
+      ]
+    fmap (map prcParams) (parsePublicRpc $ call (Number 1) "eth_estimateGas" [aggregate, String "latest"])
+      `shouldBe` Right [toJSON [object ["to" .= multicall3, "data" .= payload, "gas" .= ("0x1e8480" :: T.Text)], String "latest"]]
   it "requires addressed bounded log scans and bounds fee history" $ do
     let filterAt from to = object ["address" .= ("0x123" :: T.Text),"fromBlock" .= (from :: T.Text),"toBlock" .= (to :: T.Text)]
     parsePublicRpc (call (Number 1) "eth_getLogs" [filterAt "0x1" "0x3e8"]) `shouldBe` Right [PublicRpcCall (Number 1) "eth_getLogs" (toJSON [filterAt "0x1" "0x3e8"])]

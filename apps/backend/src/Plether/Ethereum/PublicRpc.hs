@@ -110,10 +110,13 @@ boundParams method params
             | method == "eth_call" = 10_000_000
             | isWalletOperationEstimate transaction = 6_000_000
             | otherwise = 2_000_000
+          defaultGas
+            | method == "eth_call" && isMulticall3Aggregate3 transaction = String "0x989680"
+            | otherwise = String "0x1e8480"
       case KM.lookup "gas" transaction of
         Nothing -> pure ()
         Just gas -> unless (maybe False (<= gasLimit) $ quantity gas) $ Left "Call gas exceeds public limit"
-      pure $ params V.// [(0, Object $ KM.insert "gas" (maybe (String "0x1e8480") id $ KM.lookup "gas" transaction) transaction)]
+      pure $ params V.// [(0, Object $ KM.insert "gas" (maybe defaultGas id $ KM.lookup "gas" transaction) transaction)]
   | method == "eth_getLogs" = do
       fields <- case toList params of [Object value] -> Right value; _ -> Left "One log filter required"
       unless (KM.member "address" fields) $ Left "Log address required"
@@ -142,6 +145,22 @@ isWalletOperationEstimate transaction =
         && maybe True ((== Just 0) . quantity) (KM.lookup "value" transaction)
     _ -> False
 
+multicall3Address :: Text
+multicall3Address = "0xca11bde05977b3631167028862be2a173976ca11"
+
+-- Read-only Multicall3.aggregate3 batches carry kilobytes of calldata whose
+-- Arbitrum L1 poster gas scales with Ethereum L1 base fees and routinely
+-- exceeds the 2M default even when L2 execution stays well below it.
+isMulticall3Aggregate3 :: KM.KeyMap Value -> Bool
+isMulticall3Aggregate3 transaction =
+  case (KM.lookup "to" transaction, KM.lookup "data" transaction) of
+    (Just (String target), Just (String calldata)) ->
+      T.toLower target == multicall3Address
+        && "0x82ad56cb" `T.isPrefixOf` T.toLower calldata
+        && all (`notElem` KM.keys transaction) ["input", "authorizationList"]
+        && maybe True ((== Just 0) . quantity) (KM.lookup "value" transaction)
+    _ -> False
+
 handlePublicRpc :: Integer -> Maybe Text -> EthClient -> Policy.RateLimiter -> ActionM ()
 handlePublicRpc chainId expected client limits = do
   setHeader "Cache-Control" "no-store"
@@ -164,8 +183,8 @@ handlePublicRpc chainId expected client limits = do
               Right value -> case parsePublicRpc value of
                 Left _ -> invalid
                 Right calls -> do
-                  allowed <- liftIO $ and <$> replicateM (publicRpcCost calls) (Policy.checkRateLimit limits now ("public-rpc-call:" <> pseudonymousClientKey secret trustedIp) 600)
-                  global <- liftIO $ and <$> replicateM (publicRpcCost calls) (Policy.checkRateLimit limits now "public-rpc-global" 12000)
+                  allowed <- liftIO $ and <$> replicateM (publicRpcCost calls) (Policy.checkRateLimit limits now ("public-rpc-call:" <> pseudonymousClientKey secret trustedIp) 1800)
+                  global <- liftIO $ and <$> replicateM (publicRpcCost calls) (Policy.checkRateLimit limits now "public-rpc-global" 36000)
                   if not (allowed && global) then limited else do
                     result <- liftIO $ timeout 15000000 $ mapConcurrently relay calls
                     case result of

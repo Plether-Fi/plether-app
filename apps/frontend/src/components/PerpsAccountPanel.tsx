@@ -80,6 +80,8 @@ interface PerpsAccountPanelProps {
   marketCurrentDuration?: string
   isConnected?: boolean
   isLoading?: boolean
+  accountError?: Error | null
+  accountStatus?: 'ready' | 'unavailable'
   isHistoryLoading?: boolean
   isOrderHistoryLoading?: boolean
   isTradeHistoryLoading?: boolean
@@ -228,10 +230,15 @@ function LoadingState({ label }: { label: string }) {
   )
 }
 
-function ErrorState({ message }: { message: string }) {
+function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="flex min-h-[150px] items-center justify-center border border-brand-orange/30 bg-brand-orange/10 p-4">
+    <div className="flex min-h-[150px] flex-col items-center justify-center gap-3 border border-brand-orange/30 bg-brand-orange/10 p-4 text-center">
       <span className="text-sm text-brand-orange">{message}</span>
+      {onRetry ? (
+        <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
+          Retry
+        </Button>
+      ) : null}
     </div>
   )
 }
@@ -428,16 +435,34 @@ interface PositionViewProps {
   orderHistory?: PerpsOrderHistoryRow[]
   isConnected?: boolean
   isLoading?: boolean
+  accountError?: Error | null
+  accountStatus?: 'ready' | 'unavailable'
   initialPositionMarginModalOpen?: boolean
   onAccountRefresh?: () => void
   onClosePosition?: () => void
 }
 
-function PositionView({ position, isConnected, isLoading, ...props }: PositionViewProps) {
+function PositionView({
+  position,
+  isConnected,
+  isLoading,
+  accountError,
+  accountStatus,
+  onAccountRefresh,
+  ...props
+}: PositionViewProps) {
   if (isConnected === false) return <EmptyState label="connected wallet" />
   if (isLoading) return <LoadingState label="position data" />
-  if (!position?.exists) return <EmptyState label="current position" />
-  return <OpenPositionView {...props} position={position} />
+  if (position?.exists) return <OpenPositionView {...props} position={position} onAccountRefresh={onAccountRefresh} />
+  if (accountError || (isConnected && position === undefined && accountStatus === 'unavailable')) {
+    return (
+      <ErrorState
+        message="Could not load position data from the network."
+        onRetry={onAccountRefresh}
+      />
+    )
+  }
+  return <EmptyState label="current position" />
 }
 
 function OpenPositionView({
@@ -1174,6 +1199,8 @@ function AccountTabContent({
   tradeHistory,
   isConnected,
   isLoading,
+  accountError,
+  accountStatus,
   isHistoryLoading,
   isOrderHistoryLoading,
   isTradeHistoryLoading,
@@ -1263,6 +1290,8 @@ function AccountTabContent({
           orderHistory={orderHistory}
           isConnected={isConnected}
           isLoading={isLoading}
+          accountError={accountError}
+          accountStatus={accountStatus}
           initialPositionMarginModalOpen={initialPositionMarginModalOpen}
           onAccountRefresh={onAccountRefresh}
           onClosePosition={onClosePosition}
@@ -1271,6 +1300,14 @@ function AccountTabContent({
     )
   }
   if (activeTab === 'openOrders') {
+    if (accountError && !pendingOrders?.length) {
+      return (
+        <ErrorState
+          message="Could not load open orders from the network."
+          onRetry={onAccountRefresh}
+        />
+      )
+    }
     return (
       <OrdersView
         rows={liveOpenOrders ?? OPEN_ORDERS}
