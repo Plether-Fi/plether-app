@@ -343,6 +343,9 @@ function LivePerps() {
             equityAssets={perpsAccount.positionEquityAssets}
             freeBuyingPowerAssets={perpsAccount.freeBuyingPowerAssets}
             traderClaimBalanceAssets={perpsAccount.traderClaimBalanceAssets}
+            fadMarginBps={perpsMarket.raw.fadMarginBps}
+            marketPhase={perpsMarket.marketPhase}
+            marketCurrentDuration={marketSchedule.currentDuration}
             pendingOrders={perpsAccount.pendingOrders}
             orderHistory={perpsHistory.orderHistory}
             tradeHistory={perpsHistory.tradeHistory}

@@ -8,10 +8,12 @@ import { usePerpsIdentity } from '../perps-aa'
 import { PERPS_SETTLEMENT_TOKEN_LABEL, PERPS_ARBITRUM_SEPOLIA_CHAIN_ID } from '../contracts/perpsAddresses'
 import { getExplorerTxUrl } from '../utils/explorer'
 import { formatDisplayDxyPrice, formatPerpsNumber, formatPerpsPositionSize, formatPerpsSummaryAssets, formatPerpsAssets, formatSignedPerpsSummaryAssets, parsePerpsAssets, perpsSideLabel } from '../utils/perps'
+import { formatPercent } from '../utils/formatters'
 import { DOCS_LINKS } from '../config/docs'
 import { Button, INFO_TOOLTIP_PANEL_CLASS_NAME, InsightsLinkButton, Input, Modal, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from './ui'
 import type { PositionProtection } from '../contracts/positionProtection'
-import { formatLiquidationPrice, projectCarry, liquidationDisplayPrice, type LiquidationThreshold } from '../utils/perpsRisk'
+import { assessPositionFadRisk, formatLiquidationPrice, projectCarry, liquidationDisplayPrice, type LiquidationThreshold, type PositionFadRisk } from '../utils/perpsRisk'
+import type { PerpsMarketPhase } from '../utils/perpsMarketSchedule'
 import { protectionPrice, protectionStatusLabel } from '../utils/positionProtection'
 
 export type PerpsAccountTab = 'position' | 'openOrders' | 'orderHistory' | 'tradeHistory' | 'protections'
@@ -71,6 +73,9 @@ interface PerpsAccountPanelProps {
   equityAssets?: bigint
   freeBuyingPowerAssets?: bigint
   traderClaimBalanceAssets?: bigint
+  fadMarginBps?: bigint
+  marketPhase?: PerpsMarketPhase
+  marketCurrentDuration?: string
   isConnected?: boolean
   isLoading?: boolean
   isHistoryLoading?: boolean
@@ -150,6 +155,10 @@ function pnlToneClass(tone: PositionRow['tone']): string {
   if (tone === 'positive') return 'text-positive'
   if (tone === 'negative') return 'text-brand-orange'
   return 'text-content-primary'
+}
+
+function formatBpsRate(bps: bigint): string {
+  return formatPercent(Number(bps) / 100, bps % 100n === 0n ? 0 : 2)
 }
 
 function positionSideBadgeClass(direction: PerpsPosition['direction']): string {
@@ -377,6 +386,8 @@ interface PositionViewProps {
   onManageProtection?: () => void
   equityAssets?: bigint
   freeBuyingPowerAssets?: bigint
+  fadRisk?: PositionFadRisk
+  marketCurrentDuration?: string
   isConnected?: boolean
   isLoading?: boolean
   initialPositionMarginModalOpen?: boolean
@@ -398,6 +409,8 @@ function OpenPositionView({
   onManageProtection,
   equityAssets,
   freeBuyingPowerAssets,
+  fadRisk,
+  marketCurrentDuration,
   initialPositionMarginModalOpen,
   onAccountRefresh,
   onClosePosition,
@@ -519,32 +532,51 @@ function OpenPositionView({
     costOfCarryAssets: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsSummaryAssets(position.pendingCarryAssets)} wrap />,
     tone: currentPnl < 0n ? 'negative' : currentPnl > 0n ? 'positive' : undefined,
   }
+  function openPositionMarginModal() {
+    setPositionMarginError(undefined)
+    setPositionMarginStatus('idle')
+    setIsPositionMarginModalOpen(true)
+  }
+
   const editPositionMarginAction = (
     <button
       type="button"
       aria-label="Edit position margin"
       title="Edit position margin"
       className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center border border-brand-border/30 bg-app-bg text-content-secondary transition-colors hover:border-[#FFAB96] hover:text-[#FFAB96]"
-      onClick={() => {
-        setPositionMarginError(undefined)
-        setPositionMarginStatus('idle')
-        setIsPositionMarginModalOpen(true)
-      }}
+      onClick={openPositionMarginModal}
     >
       <span className="material-symbols-outlined !text-[16px] !leading-none">edit</span>
     </button>
   )
 
   return (
-    <div className="border border-brand-border/20 bg-app-bg p-3 sm:p-4">
+    <div className={`border bg-app-bg p-3 sm:p-4 ${
+      fadRisk?.status === 'intraday'
+        ? 'border-brand-orange/50'
+        : fadRisk?.status === 'approaching'
+          ? 'border-[#FFAB96]/35'
+          : 'border-brand-border/20'
+    }`}>
       <div className="mb-4">
         <div className="text-xs font-medium uppercase text-content-secondary">Current Position</div>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <span className={`border px-3 py-1 text-sm font-semibold ${positionSideBadgeClass(position.direction)}`}>
               {currentPosition.side}
             </span>
             <div className="mt-1 text-lg font-semibold text-content-primary">{currentPosition.market}</div>
+            {fadRisk?.status === 'intraday' ? (
+              <span className="inline-flex items-center gap-1.5 border border-brand-orange/60 bg-brand-orange/15 px-2.5 py-1 text-xs font-semibold text-brand-orange">
+                <span className="h-1.5 w-1.5 rounded-full bg-brand-orange" aria-hidden="true" />
+                Intraday leverage
+              </span>
+            ) : fadRisk?.status === 'approaching' ? (
+              <span className="inline-flex items-center gap-1.5 border border-[#FFAB96]/40 bg-[#FFAB96]/10 px-2.5 py-1 text-xs font-medium text-[#FFAB96]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#FFAB96]" aria-hidden="true" />
+                Near close-only limit
+              </span>
+            ) : null}
           </div>
           {onClosePosition ? (
             <Button
@@ -567,6 +599,66 @@ function OpenPositionView({
         {!riskUnavailable && (position.uncoveredCarryAssets ?? 0n) > 0n ? <p>Position margin plus free USDG does not cover accrued carry.</p> : null}
         {!riskUnavailable && position.vpiReserveUnderfunded ? <p>The dedicated VPI reserve is insufficient.</p> : null}
       </div> : null}
+      {fadRisk?.status === 'intraday' ? (
+        <div role="alert" className="mb-4 border border-brand-orange/60 border-l-2 border-l-brand-orange bg-brand-orange/10 p-3.5 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-brand-orange">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-brand-orange" aria-hidden="true" />
+              <span>Intraday leverage active — liquidatable at close-only</span>
+            </div>
+            {marketCurrentDuration ? (
+              <span className="inline-flex items-center gap-1.5 border border-brand-orange/50 bg-[#250917] px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-content-primary">
+                <span className="text-brand-orange">Close-only (FAD) in</span>
+                <span>{marketCurrentDuration}</span>
+              </span>
+            ) : null}
+          </div>
+          <p className="mt-2 text-xs leading-5 text-content-secondary">
+            Position equity (<span className="font-semibold text-content-primary">{formatPerpsSummaryAssets(equityAssets)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span>) is at or below the{' '}
+            <span className="font-semibold text-content-primary">{formatBpsRate(fadRisk.fadMarginBps)}</span> close-only maintenance requirement (<span className="font-semibold text-content-primary">{formatPerpsSummaryAssets(fadRisk.fadMaintenanceMarginAssets)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span>). Add at least{' '}
+            <span className="font-semibold text-content-primary">{formatPerpsSummaryAssets(fadRisk.marginShortfallAssets)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span> margin or reduce size before close-only to avoid immediate full liquidation.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              className={LIGHT_ORANGE_ACTION_BUTTON_CLASS}
+              onClick={openPositionMarginModal}
+            >
+              Add margin
+            </Button>
+          </div>
+        </div>
+      ) : fadRisk?.status === 'approaching' ? (
+        <div role="status" className="mb-4 border border-[#FFAB96]/35 bg-[#250917]/80 px-3.5 py-3 sm:px-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#FFAB96]">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FFAB96]" aria-hidden="true" />
+              <span>Approaching close-only (FAD) margin limit</span>
+            </div>
+            {marketCurrentDuration ? (
+              <span className="inline-flex items-center gap-1.5 border border-[#FFAB96]/30 bg-app-bg px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums text-content-primary">
+                <span className="text-content-secondary">Close-only in</span>
+                <span>{marketCurrentDuration}</span>
+              </span>
+            ) : null}
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs leading-5 text-content-secondary">
+            <p className="min-w-0 flex-1">
+              Position equity (<span className="font-medium text-content-primary">{formatPerpsSummaryAssets(equityAssets)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span>) is{' '}
+              <span className="font-medium text-content-primary">{formatPerpsSummaryAssets(fadRisk.bufferAssets)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span> ({formatBpsRate(fadRisk.bufferBps)} of notional) above the{' '}
+              <span className="font-medium text-content-primary">{formatBpsRate(fadRisk.fadMarginBps)}</span> close-only floor (<span className="font-medium text-content-primary">{formatPerpsSummaryAssets(fadRisk.fadMaintenanceMarginAssets)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span>). A small adverse move or accrued carry could trigger liquidation at close-only.
+            </p>
+            <button
+              type="button"
+              className="shrink-0 cursor-pointer text-xs font-semibold text-[#FFAB96] transition-colors hover:text-content-primary hover:underline hover:underline-offset-4"
+              onClick={openPositionMarginModal}
+            >
+              Add margin
+            </button>
+          </div>
+        </div>
+      ) : null}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3 sm:gap-4">
         <AccountMetric label="plDXY Perp exposure" value={currentPosition.size} />
         <AccountMetric
@@ -677,7 +769,20 @@ function OpenPositionView({
               }}
             />
 
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              {fadRisk?.status === 'intraday' && fadRisk.marginShortfallAssets > 0n ? (
+                <button
+                  type="button"
+                  className="cursor-pointer text-xs font-semibold text-[#FFAB96] transition-colors hover:text-content-primary hover:underline hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline"
+                  disabled={fadRisk.marginShortfallAssets > positionMarginLimitRaw || positionMarginStatus === 'pending'}
+                  onClick={() => {
+                    setPositionMarginAmount(formatPerpsAssets(fadRisk.marginShortfallAssets, 6))
+                    setPositionMarginError(undefined)
+                  }}
+                >
+                  Cover close-only: {formatPerpsAssets(fadRisk.marginShortfallAssets, 2)} {PERPS_SETTLEMENT_TOKEN_LABEL}
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="cursor-pointer text-xs font-semibold text-content-secondary transition-colors hover:text-[#FFAB96] hover:underline hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline"
@@ -963,6 +1068,8 @@ function AccountTabContent({
   equityAssets,
   freeBuyingPowerAssets,
   traderClaimBalanceAssets,
+  fadRisk,
+  marketCurrentDuration,
   pendingOrders,
   orderHistory,
   tradeHistory,
@@ -983,6 +1090,7 @@ function AccountTabContent({
   onCleanupExpiredOrder,
 }: PerpsAccountPanelProps & {
   activeTab: PerpsAccountTab
+  fadRisk?: PositionFadRisk
   onManageProtection?: () => void
   nowSeconds: number
   cleanupOrderId?: bigint
@@ -1051,6 +1159,8 @@ function AccountTabContent({
           onManageProtection={onManageProtection}
           equityAssets={equityAssets}
           freeBuyingPowerAssets={freeBuyingPowerAssets}
+          fadRisk={fadRisk}
+          marketCurrentDuration={marketCurrentDuration}
           isConnected={isConnected}
           isLoading={isLoading}
           initialPositionMarginModalOpen={initialPositionMarginModalOpen}
@@ -1123,6 +1233,17 @@ export function PerpsAccountPanel(props: PerpsAccountPanelProps) {
     }
   }
 
+  const fadRisk = props.position?.exists &&
+    !props.position.liquidatable &&
+    props.position.riskStatus !== 'unavailable' &&
+    props.marketPhase === 'open'
+    ? assessPositionFadRisk({
+        notionalAssets: props.position.estimatedNotionalAssets ?? props.position.entryNotionalAssets,
+        equityAssets: props.equityAssets,
+        fadMarginBps: props.fadMarginBps,
+      })
+    : undefined
+
   return (
     <section className="bg-surface-panel border border-brand-border/30 overflow-visible">
       <div className="border-b border-brand-border/20 px-2 pt-2 sm:px-4 sm:pt-4">
@@ -1141,7 +1262,14 @@ export function PerpsAccountPanel(props: PerpsAccountPanelProps) {
                 setActiveTab(tab.id)
               }}
             >
-              {tab.label}
+              <span className="inline-flex items-center gap-1.5">
+                <span>{tab.label}</span>
+                {tab.id === 'position' && fadRisk?.status === 'intraday' ? (
+                  <span className="h-1.5 w-1.5 rounded-full bg-brand-orange" aria-hidden="true" />
+                ) : tab.id === 'position' && fadRisk?.status === 'approaching' ? (
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#FFAB96]" aria-hidden="true" />
+                ) : null}
+              </span>
             </button>
           ))}
         </div>
@@ -1150,6 +1278,7 @@ export function PerpsAccountPanel(props: PerpsAccountPanelProps) {
       <div className="panel-padding-x py-3 sm:py-4">
         {activeTab === 'protections' ? props.protectionContent : <AccountTabContent
           activeTab={activeTab}
+          fadRisk={fadRisk}
           nowSeconds={nowSeconds}
           cleanupOrderId={cleanupOrderId}
           cleanupError={cleanupError}

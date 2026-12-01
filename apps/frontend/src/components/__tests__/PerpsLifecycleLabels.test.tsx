@@ -3772,6 +3772,82 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByText('USDG balance')).toBeVisible()
   })
 
+  it('highlights intraday leverage and near-FAD positions with countdown and margin shortfall actions', () => {
+    const basePosition = {
+      exists: true,
+      side: 0,
+      direction: 'long' as const,
+      size: 100_000n * 10n ** 18n,
+      entryPrice: 100_000_000n,
+      marginAssets: 920_000_000n,
+      estimatedNotionalAssets: 100_000_000_000n,
+      unrealizedPnlAssets: 0n,
+      maintenanceMarginAssets: 100_000_000n,
+      liquidatable: false,
+      riskStatus: 'ready' as const,
+      pendingCarryAssets: 0n,
+    }
+    const { rerender } = render(
+      <PerpsAccountPanel
+        isConnected
+        position={basePosition}
+        equityAssets={920_000_000n}
+        freeBuyingPowerAssets={5_000_000_000n}
+        fadMarginBps={200n}
+        marketPhase="open"
+        marketCurrentDuration="2h 18m"
+      />
+    )
+
+    expect(screen.getByText('Intraday leverage')).toBeInTheDocument()
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('Intraday leverage active — liquidatable at close-only')
+    expect(alert).toHaveTextContent('Close-only (FAD) in')
+    expect(alert).toHaveTextContent('2h 18m')
+    expect(alert).toHaveTextContent('2%')
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Add margin' }))
+    expect(screen.getByText('Edit Position Margin')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Cover close-only:/ }))
+    expect(screen.getByRole('textbox')).toHaveValue('1 080.000001')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    rerender(
+      <PerpsAccountPanel
+        isConnected
+        position={{ ...basePosition, marginAssets: 2_450_000_000n }}
+        equityAssets={2_450_000_000n}
+        freeBuyingPowerAssets={5_000_000_000n}
+        fadMarginBps={200n}
+        marketPhase="open"
+        marketCurrentDuration="2h 18m"
+      />
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('Near close-only limit')).toBeInTheDocument()
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('Approaching close-only (FAD) margin limit')
+    expect(status).toHaveTextContent('Close-only in')
+    expect(status).toHaveTextContent('2h 18m')
+    expect(status).toHaveTextContent('0.45% of notional')
+
+    rerender(
+      <PerpsAccountPanel
+        isConnected
+        position={{ ...basePosition, marginAssets: 10_000_000_000n }}
+        equityAssets={10_000_000_000n}
+        freeBuyingPowerAssets={5_000_000_000n}
+        fadMarginBps={200n}
+        marketPhase="open"
+        marketCurrentDuration="2h 18m"
+      />
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.queryByText('Intraday leverage')).not.toBeInTheDocument()
+    expect(screen.queryByText('Near close-only limit')).not.toBeInTheDocument()
+  })
+
 })
 
 vi.mock('../../perps-aa/deadlineClock', () => ({ deadlineNow: () => Date.now(), refreshDeadlineClock: async () => ({ now: () => Date.now() }), observeDeadlineResponse: () => {} }))
