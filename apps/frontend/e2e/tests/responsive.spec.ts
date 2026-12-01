@@ -19,12 +19,11 @@ const viewports = [
 
 const primaryRoutes = [
   { path: '/', heading: perpsHeading },
-  { path: '/spot', heading: 'Dashboard' },
-  { path: '/leverage', heading: 'Dashboard' },
-  { path: '/lending', heading: 'Dashboard' },
-  { path: '/mint', heading: 'Mint & Redeem' },
-  { path: '/stake', heading: 'Stake' },
+  { path: '/vaults', heading: 'Provide liquidity that keeps the market running.' },
   { path: '/history', heading: 'Transaction History' },
+  { path: '/terms', heading: 'Terms of Service' },
+  { path: '/privacy', heading: 'Privacy Policy' },
+  { path: '/risk', heading: 'Risk Disclosure' },
 ] as const
 
 async function expectWithinViewport(
