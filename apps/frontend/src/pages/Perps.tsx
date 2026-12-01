@@ -293,6 +293,7 @@ function LivePerps() {
             ownerWalletAssetsRaw={perpsAccount.ownerWalletAssets}
             tradingAccountAssetsRaw={perpsAccount.tradingAccountAssets}
             marginAllowanceAssets={perpsAccount.marginAllowanceAssets}
+            accountError={perpsAccount.error}
             currentPosition={perpsAccount.position}
             currentPositionSide={perpsAccount.position?.direction}
             currentPositionAmount={perpsAccount.display.positionNotional}
@@ -351,7 +352,9 @@ function LivePerps() {
             orderHistory={perpsHistory.orderHistory}
             tradeHistory={perpsHistory.tradeHistory}
             isConnected={perpsAccount.isConnected}
-            isLoading={perpsAccount.isLoading}
+            isLoading={perpsAccount.isLoading || perpsIdentity.status === 'loading'}
+            accountError={perpsAccount.error}
+            accountStatus={perpsAccount.snapshotStatus}
             isOrderHistoryLoading={perpsHistory.isOrderHistoryLoading}
             isTradeHistoryLoading={perpsHistory.isTradeHistoryLoading}
             orderHistoryError={perpsHistory.orderHistoryError}

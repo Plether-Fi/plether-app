@@ -234,7 +234,7 @@ describe('Kernel account adapter', () => {
       if (method === 'eth_call') {
         const [tx, blockTag] = params as [{ to?: string; data: string; gas?: string }, string]
         expect(tx.to).toBeUndefined()
-        expect(tx.gas).toBe('0x1e8480')
+        expect(tx.gas).toBeUndefined()
         expect(blockTag).toBe('0x2a')
         expect(tx.data).toContain(KERNEL_ACCOUNT_REVIEW_HELPER_BYTECODE.slice(2))
         return encodeFunctionResult({

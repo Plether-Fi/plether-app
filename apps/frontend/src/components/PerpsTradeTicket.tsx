@@ -301,6 +301,7 @@ interface PerpsTradeTicketProps {
   ownerWalletAssetsRaw?: bigint
   tradingAccountAssetsRaw?: bigint
   marginAllowanceAssets?: bigint
+  accountError?: Error | null
   currentPosition?: PerpsPosition
   pendingOrders?: PerpsPendingOrder[]
   orderHistory?: PerpsOrderHistoryRow[]
@@ -1840,6 +1841,7 @@ export function PerpsTradeTicket({
   ownerWalletAssetsRaw,
   tradingAccountAssetsRaw,
   marginAllowanceAssets,
+  accountError,
   currentPosition,
   pendingOrders = [],
   orderHistory = [],
@@ -5183,6 +5185,22 @@ export function PerpsTradeTicket({
 
         <div className="border border-brand-border/20 bg-app-bg p-3 sm:p-4">
           <div className="mb-3 text-xs font-medium uppercase text-content-secondary">Margin Account</div>
+          {enableLiveTrading && isConnected && accountError && settlementBalanceAssetsRaw === undefined ? (
+            <div role="status" className="mb-3 flex items-center justify-between gap-2 border border-brand-orange/30 bg-brand-orange/10 px-2.5 py-2 text-xs text-brand-orange">
+              <span>Could not load account balances from the network.</span>
+              {onAccountRefresh ? (
+                <button
+                  type="button"
+                  className="shrink-0 font-semibold underline underline-offset-2 hover:text-[#FFF5F9]"
+                  onClick={() => {
+                    void onAccountRefresh()
+                  }}
+                >
+                  Retry
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           <div className="space-y-2">
             <AccountSummaryRow label="USDG balance" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(settlementBalanceAssetsRaw)} />} tooltipDocsLink={DOCS_LINKS.withdrawable} tooltip={`${PERPS_SETTLEMENT_TOKEN_LABEL} held in the clearinghouse, including locked margin and reserves. Excludes unrealized PnL and unsettled trader claims.`} />
             {currentPosition?.exists ? <AccountSummaryRow label="Position equity" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(positionEquityAssetsRaw)} />} tooltipDocsLink={DOCS_LINKS.liquidationPrice} tooltip="Position margin after carry plus same-account claims and exact price PnL. Free USDG and dedicated reserves do not increase this price buffer." /> : null}
