@@ -323,3 +323,29 @@ export const LiquidatableCarry: Story = {
   render: () => <div className="min-h-screen bg-app-bg p-8"><PerpsAccountPanel isConnected
     position={{ ...accountPositionFixture({ positionMarginAssets: 10_000_000_000n }), liquidatable: true, uncoveredCarryAssets: 1_250_000n }} /></div>,
 }
+
+export const LiveAnimatedCarry: Story = {
+  render: () => (
+    <div className="min-h-screen bg-app-bg p-4 md:p-8">
+      <div className="mx-auto max-w-5xl">
+        <PerpsAccountPanel
+          isConnected
+          equityAssets={largeConnectedPosition.positionEquityAssets}
+          freeBuyingPowerAssets={248_250n * ASSETS}
+          position={{
+            ...largeConnectedPosition,
+            pendingCarryAssets: 73_730_000n,
+            carryAccrual: {
+              basePendingCarryAssets: 73_730_000n,
+              maxProfitAssets: 4_000_000_000_000n,
+              baseCarryBps: 500n,
+              lastCarryIndex: 5_287_315_765_581n,
+              unsettledCarryAssets: 0n,
+            },
+          }}
+          onClosePosition={() => undefined}
+        />
+      </div>
+    </div>
+  ),
+}

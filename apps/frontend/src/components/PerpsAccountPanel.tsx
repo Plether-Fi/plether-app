@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { PerpsOrderHistoryRow, PerpsPendingOrder, PerpsPosition, PerpsTradeHistoryRow } from '../hooks'
 import { usePerpsTrading } from '../hooks'
 import { KernelGasApprovalButtons, PerpsGasReview } from './PerpsGasReview'
+import { AnimatedCarryAmount } from './AnimatedCarryAmount'
 import { KernelGasReviewCancelled, useKernelGasApproval, usePerpsGasReview } from '../hooks/usePerpsGasReview'
 import { KernelObservedPendingError } from '../perps-aa/errors'
 import { usePerpsIdentity } from '../perps-aa'
@@ -516,7 +517,18 @@ function OpenPositionView({
       />
     ),
     pnl: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatSignedPerpsSummaryAssets(currentPnl)} wrap />,
-    costOfCarryAssets: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsSummaryAssets(position.pendingCarryAssets)} wrap />,
+    costOfCarryAssets: (
+      <TokenAmount
+        token={PERPS_SETTLEMENT_TOKEN_LABEL}
+        amount={
+          <AnimatedCarryAmount
+            pendingCarryAssets={position.pendingCarryAssets}
+            carryAccrual={position.carryAccrual}
+          />
+        }
+        wrap
+      />
+    ),
     tone: currentPnl < 0n ? 'negative' : currentPnl > 0n ? 'positive' : undefined,
   }
   const editPositionMarginAction = (
