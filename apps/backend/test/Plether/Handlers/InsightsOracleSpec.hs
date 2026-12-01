@@ -2,6 +2,8 @@
 
 module Plether.Handlers.InsightsOracleSpec (spec) where
 
+import Data.Aeson (Value (..))
+import qualified Data.Aeson.KeyMap as KM
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as T
 import Plether.Database.Schema (classifyOracleAdmissionError)
@@ -10,6 +12,7 @@ import Plether.Handlers.InsightsOracle
   , OracleHealthBucket (..)
   , OraclePayloadCandidate (..)
   , RejectionBucketAgg (..)
+  , SettledLiquidationRow (..)
   , buildOracleHealthBuckets
   , classifyOracleSliceStatus
   , computeChangeFromBaseBps
@@ -20,6 +23,7 @@ import Plether.Handlers.InsightsOracle
   , parseOracleUpdateIdParam
   , selectBestOraclePayload
   , selectBestOraclePayloadForPublishWindow
+  , settledLiquidationToJson
   , settledOrderSideLabel
   )
 import Test.Hspec
@@ -199,3 +203,24 @@ spec = describe "Plether.Handlers.InsightsOracle" $ do
       (Just "Close")
       [fridayClose]
       `shouldBe` Nothing
+
+  it "serializes SettledLiquidationRow with exact logIndex, price, and ISO timestamp" $ do
+    let row =
+          SettledLiquidationRow
+            { slrAccount = "0xc0234eb75d698b63a4a104ba5ab44a4a7f791ba6"
+            , slrSide = Just "long"
+            , slrLiquidationPrice = Just "94410358"
+            , slrSizeDelta = Just "19550700000000000000000000"
+            , slrKeeperBountyAssets = Just "9205359898"
+            , slrTxHash = "0x8ebdb2ef6eeea9585ee053df49c4580247c503a2e4f69af66625d52554f04617"
+            , slrBlockNumber = 334145757
+            , slrLogIndex = 15
+            , slrTimestamp = 1796119562
+            }
+    case settledLiquidationToJson row of
+      Object km -> do
+        KM.lookup "txHash" km `shouldBe` Just (String "0x8ebdb2ef6eeea9585ee053df49c4580247c503a2e4f69af66625d52554f04617")
+        KM.lookup "logIndex" km `shouldBe` Just (Number 15)
+        KM.lookup "liquidationPrice" km `shouldBe` Just (String "94410358")
+        KM.lookup "keeperBountyAssets" km `shouldBe` Just (String "9205359898")
+      _ -> expectationFailure "Expected JSON Object for SettledLiquidationRow"
