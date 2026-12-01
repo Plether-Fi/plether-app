@@ -28,6 +28,17 @@ describe('reviewed position and protection bindings', () => {
     f.changeProtection()
     expect(await read()).not.toBe(changed)
   })
+  it('binds cancel-protection-and-close to position, protection, and client intent state', async () => {
+    const f = fixture()
+    const clientOrderId = `0x${'22'.repeat(32)}` as const
+    const read = () => readReviewedActionState(f.client, manifest, account, { action: 'cancel-protection-and-close', clientOrderId })
+    const original = await read()
+    expect(original).not.toBe('v1:no-position-binding')
+    f.changeProtection()
+    expect(await read()).not.toBe(original)
+    f.consumeIntent()
+    await expect(read()).rejects.toThrow('already committed')
+  })
   it('refuses an already committed client intent', async () => {
     const f = fixture()
     f.consumeIntent()

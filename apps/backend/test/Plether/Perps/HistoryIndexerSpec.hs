@@ -322,6 +322,8 @@ spec = do
               else if index == 10 then word 3
               else if index == 11 then word 2
               else if index == 14 then word 101_250_000
+              else if index == 15 then word 101_200_000
+              else if index == 17 then word 1_700_000_202
               else if index == 19 then word 200_000
               else if index == 25 then word 4
               else if index == 32 then word 70938
@@ -343,7 +345,7 @@ spec = do
       parsePerpsLog
         (mkLog orderFinalizedTopic [word 42, addressTopic, clientOrderId] finalizedData)
         `shouldBeParsedAs` \case
-          ParsedOrderFinalized 42 account clientId receiptHash "Failed" "Slippage" "FAD" (Just "Action charge") 101_250_000 economics payload ->
+          ParsedOrderFinalized 42 account clientId receiptHash "Failed" "Slippage" "FAD" (Just "Action charge") 101_250_000 (Just 101_200_000) (Just 1_700_000_202) economics payload ->
             account == testAccount
               && clientId == clientOrderIdText
               && receiptHash == "0x" <> Text.replicate 32 "aa"

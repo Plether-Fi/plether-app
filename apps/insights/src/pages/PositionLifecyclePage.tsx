@@ -92,7 +92,7 @@ export function PositionLifecyclePage() {
         items={[
           { label: 'Markets', to: '/execution' },
           { label: traderLabel, to: `/wallets/${address.toLowerCase()}` },
-          { label: `Position ${positionId}` },
+          { label: `Position ${pos?.positionId ?? positionId}` },
         ]}
       />
 

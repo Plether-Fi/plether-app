@@ -36,7 +36,6 @@ import type { BasketLatest } from '../api'
 import type { PerpsMarketPhase } from '../utils/perpsMarketSchedule'
 import type {
   PerpsOrderHistoryRow,
-  PerpsOrderReceiptEconomics,
   PerpsPendingOrder,
   PerpsPosition,
 } from '../hooks'
@@ -45,7 +44,12 @@ import type { PerpsKeeperExecutionProgress } from '../hooks/usePerpsHistory'
 import { KeeperExecutionReorgedError } from '../utils/keeperExecutionCanonicality'
 import { economicsFromVerifiedOrderReceipt } from '../utils/verifiedOrderEconomics'
 import { getExplorerTxUrl } from '../utils/explorer'
-import { getInsightsSponsoredOperationUrl } from '../utils/insights'
+import {
+  getInsightsPositionUrl,
+  getInsightsSponsoredOperationUrl,
+  getInsightsTxUrl,
+  getInsightsWalletUrl,
+} from '../utils/insights'
 import { usePerpsUiStore } from '../stores/perpsUiStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { isSepoliaDeployment } from '../utils/deployment'
@@ -96,13 +100,11 @@ import {
 } from '../utils/perpsErrors'
 import { getOpenCapacityUnavailableMessage } from '../utils/perpsTradeTicketMessages'
 import { getPerpsOrderFailureContext } from '../utils/perpsOrderFailure'
-import { derivePerpsCloseReconciliation } from '../utils/perpsCloseReconciliation'
 import { DOCS_LINKS } from '../config/docs'
 import { formatLiquidationPrice } from '../utils/perpsRisk'
 import { PerpsFinalizationConfetti } from './PerpsFinalizationConfetti'
-import { PerpsCloseReconciliationDisclosure } from './PerpsCloseReconciliationDetails'
 import { ProtectionInputs, ProtectionPriceSummary } from './ProtectionInputs'
-import { EMPTY_PROTECTION_DRAFT, protectionParamsFromInputs, validateProtectionParams, type PositionProtectionParams } from '../contracts/positionProtection'
+import { EMPTY_PROTECTION_DRAFT, protectionParamsFromInputs, validateProtectionParams, type PositionProtection, type PositionProtectionParams } from '../contracts/positionProtection'
 import type { ProtectionConfiguration } from '../hooks/useProtectionConfiguration'
 import { Button, INFO_TOOLTIP_PANEL_CLASS_NAME, InfoTooltip, InsightsLinkButton, Input, Modal, SuccessIcon, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from './ui'
 import { PRESET_BUTTON_CLASS, PRESET_BUTTON_SELECTED_CLASS, PRESET_BUTTON_UNSELECTED_CLASS } from './ui/presetButtonStyles'
@@ -127,6 +129,7 @@ interface PerpsOrderReviewSnapshot {
   preparationKey?: string
   identityKey?: string
   positionProtection?: PositionProtectionParams
+  cancelProtectionId?: bigint
   maxSize?: boolean
   direction: Direction
   notionalAssets: bigint
@@ -248,8 +251,6 @@ interface PerpsTradeTicketProps {
   initialFinalExecutionOraclePrice?: bigint
   initialFinalExecutionOracleFrozen?: boolean
   initialFinalExecutionEconomicsVersion?: number
-  /** Static receipt evidence for deterministic finalized stories and tests. */
-  initialFinalReceiptEconomics?: PerpsOrderReceiptEconomics
   /** Static exact VPI evidence for deterministic stories and tests. */
   initialFinalVpiAssets?: bigint
   /** Static committed VPI estimate for deterministic stories and tests. */
@@ -261,8 +262,6 @@ interface PerpsTradeTicketProps {
   initialCommittedSizeDelta?: bigint
   /** Static submitted position side for deterministic finalized stories and tests. */
   initialCommittedDirection?: PerpsDirection
-  /** Static execution-bound position-margin snapshot for deterministic stories and tests. */
-  initialCommittedPrePositionMarginAssets?: bigint
   initialFlowError?: string
   /** Static terminal failure evidence for non-live stories and design review. */
   initialFailedOrder?: PerpsOrderHistoryRow
@@ -305,6 +304,7 @@ interface PerpsTradeTicketProps {
   ordersIndexedThroughBlockRaw?: bigint
   pendingOrderCount?: number
   activePositionProtectionId?: bigint
+  activePositionProtection?: PositionProtection
   protectionConfiguration?: ProtectionConfiguration
   protectionCapPrice?: bigint
   maxPendingOrders?: bigint
@@ -323,7 +323,7 @@ interface PerpsTradeTicketProps {
 }
 
 const MOCK_PREVIEW_PRICE = 0.9909
-const TRADE_PREVIEW_DEBOUNCE_MS = 300
+const TRADE_PREVIEW_DEBOUNCE_MS = 150
 const PREVIEW_MARKET_REFRESH_INTERVAL_MS = 10_000
 const AVAILABLE_TO_TRADE_AMOUNT = '18 420'
 const CURRENT_POSITION_AMOUNT = '8 200'
@@ -408,7 +408,9 @@ const MANUAL_FINALIZATION_TOOLTIP =
 const KEEPER_REVEAL_GRACE_MS = 20_000
 const KEEPER_REVEAL_PROGRESS_MS = 250
 const FINALIZATION_MESSAGE_ROTATE_MS = 4_000
-const ORDER_TERMINAL_WAIT_SECONDS = 60
+// Keep 5s headroom below CloudFront's 60s origin_read_timeout so long-poll
+// expirations return a clean JSON { timedOut: true } instead of a 504.
+const ORDER_TERMINAL_WAIT_SECONDS = 55
 const ORDER_TERMINAL_RETRY_DELAY_MS = 2_000
 const ORDER_EXECUTION_EVIDENCE_POLL_MS = 60_000
 const FINALIZATION_LOADING_MESSAGES = [
@@ -611,7 +613,7 @@ function hasCompleteExecutionEvidence(order: PerpsOrderHistoryRow): boolean {
 
   if (
     historyOrderIsClose(order) === true &&
-    derivePerpsCloseReconciliation(order.receiptEconomics) === undefined
+    historyPostPositionSize(order) === undefined
   ) {
     return false
   }
@@ -1744,14 +1746,12 @@ export function PerpsTradeTicket({
   initialFinalExecutionOraclePrice,
   initialFinalExecutionOracleFrozen,
   initialFinalExecutionEconomicsVersion,
-  initialFinalReceiptEconomics,
   initialFinalVpiAssets,
   initialCommittedVpiAssets,
   initialCommittedPositionVpiAccrued,
   initialCommittedIsFullClose,
   initialCommittedSizeDelta,
   initialCommittedDirection,
-  initialCommittedPrePositionMarginAssets,
   initialFlowError,
   initialFailedOrder,
   initialCommittedTargetPrice,
@@ -1787,6 +1787,7 @@ export function PerpsTradeTicket({
   ordersIndexedThroughBlockRaw,
   pendingOrderCount,
   activePositionProtectionId = 0n,
+  activePositionProtection,
   protectionConfiguration,
   protectionCapPrice,
   maxPendingOrders,
@@ -1890,9 +1891,6 @@ export function PerpsTradeTicket({
   )
   const [finalExecutionEconomicsVersion, setFinalExecutionEconomicsVersion] =
     useState<number | undefined>(initialFinalExecutionEconomicsVersion)
-  const [finalReceiptEconomics, setFinalReceiptEconomics] = useState<PerpsOrderReceiptEconomics | undefined>(
-    initialFinalReceiptEconomics
-  )
   const [finalPostPositionSize, setFinalPostPositionSize] = useState<bigint | undefined>()
   const [finalVpiAssets, setFinalVpiAssets] = useState<bigint | undefined>(initialFinalVpiAssets)
   const [committedVpiAssets, setCommittedVpiAssets] = useState<bigint | undefined>(initialCommittedVpiAssets)
@@ -1903,9 +1901,6 @@ export function PerpsTradeTicket({
     initialCommittedPositionVpiAccrued !== undefined
   )
   const [committedSizeDelta, setCommittedSizeDelta] = useState<bigint | undefined>(initialCommittedSizeDelta)
-  const [committedPrePositionMarginAssets, setCommittedPrePositionMarginAssets] = useState<bigint | undefined>(
-    initialCommittedPrePositionMarginAssets
-  )
   const [committedDirection, setCommittedDirection] = useState<PerpsDirection | undefined>(initialCommittedDirection)
   const [committedMarginDelta, setCommittedMarginDelta] = useState<bigint | undefined>()
   const [committedExecutionBountyAssets, setCommittedExecutionBountyAssets] = useState<bigint | undefined>()
@@ -2002,7 +1997,7 @@ export function PerpsTradeTicket({
   const leverageInputValue = leverageInputDraft?.base === activeLeverage ? leverageInputDraft.text : activeLeverage.toString()
   const latestKernelOrderAttempt = useMemo(
     () => kernelAttempts.find((attempt) =>
-      attempt.action === 'place-order' || attempt.action === 'place-protected-order'
+      attempt.action === 'place-order' || attempt.action === 'place-protected-order' || attempt.action === 'cancel-protection-and-close'
     ),
     [kernelAttempts]
   )
@@ -2208,11 +2203,6 @@ export function PerpsTradeTicket({
           ? current
           : order.executionEconomicsVersion
       ))
-      setFinalReceiptEconomics((current) => (
-        isSameTerminalOrder && order.receiptEconomics === undefined
-          ? current
-          : order.receiptEconomics
-      ))
       const indexedPostPositionSize = historyPostPositionSize(order)
       setFinalPostPositionSize((current) => (
         isSameTerminalOrder && indexedPostPositionSize === undefined
@@ -2224,7 +2214,6 @@ export function PerpsTradeTicket({
       setFinalExecutionOraclePrice(undefined)
       setFinalExecutionOracleFrozen(undefined)
       setFinalExecutionEconomicsVersion(undefined)
-      setFinalReceiptEconomics(undefined)
       setFinalPostPositionSize(undefined)
       setFinalVpiAssets(undefined)
     }
@@ -2290,7 +2279,6 @@ export function PerpsTradeTicket({
     setFinalExecutionOraclePrice(undefined)
     setFinalExecutionOracleFrozen(undefined)
     setFinalExecutionEconomicsVersion(undefined)
-    setFinalReceiptEconomics(undefined)
     setFinalPostPositionSize(undefined)
     setFinalVpiAssets(undefined)
     setFailedOrder(undefined)
@@ -2377,7 +2365,6 @@ export function PerpsTradeTicket({
       setFinalExecutionOraclePrice(undefined)
       setFinalExecutionOracleFrozen(undefined)
       setFinalExecutionEconomicsVersion(undefined)
-      setFinalReceiptEconomics(undefined)
       setFinalPostPositionSize(undefined)
       setFinalVpiAssets(undefined)
       setFailedOrder(undefined)
@@ -3149,7 +3136,10 @@ export function PerpsTradeTicket({
     oldestPendingOrderSecondsToExpiry !== undefined &&
     oldestPendingOrderSecondsToExpiry <= 0
   const protectionCommitsEnabled = identity.manifest === null || identity.manifest.kernel.protectionCommitsEnabled
-  const canAttachProtection = protectionCommitsEnabled && !isReduceOnly && !currentPosition?.exists && !isReducingCurrentPosition && activePositionProtectionId === 0n
+  const effectiveActivePositionProtectionId = activePositionProtection?.protectionId ?? activePositionProtectionId
+  const hasArmedPositionProtection = activePositionProtection?.status === 2 && effectiveActivePositionProtectionId > 0n
+  const canCancelProtectionOnFullClose = hasArmedPositionProtection && isFullCloseOrder
+  const canAttachProtection = protectionCommitsEnabled && !isReduceOnly && !currentPosition?.exists && !isReducingCurrentPosition && effectiveActivePositionProtectionId === 0n
   const protectionPriceContext = {
     direction: effectiveOrderDirection,
     rawMark: oraclePriceRaw,
@@ -3188,8 +3178,23 @@ export function PerpsTradeTicket({
     if (kernelOperationPending) return `${kernelPendingMessage} Check activity before reviewing a new order.`
     if (sponsorshipPauseMessage) return sponsorshipPauseMessage
     if (protectionInput.error) return protectionInput.error
-    if (activePositionProtectionId > 0n) {
-      return `Position protection #${activePositionProtectionId.toString()} is active. Cancel or finalize it before placing a discretionary order.`
+    if (
+      isReviewOpen &&
+      reviewSnapshot?.cancelProtectionId !== undefined &&
+      (!hasArmedPositionProtection || effectiveActivePositionProtectionId !== reviewSnapshot.cancelProtectionId)
+    ) {
+      return 'Active TP/SL changed after review. Close and review your order again.'
+    }
+    if (effectiveActivePositionProtectionId > 0n && !canCancelProtectionOnFullClose) {
+      if (activePositionProtection && [3, 8].includes(activePositionProtection.status)) {
+        return `Position protection #${effectiveActivePositionProtectionId.toString()} has already triggered a close. Open the TP/SL tab to monitor its progress.`
+      }
+      if (hasArmedPositionProtection) {
+        return isReducingCurrentPosition && !isZeroSize
+          ? `Position protection #${effectiveActivePositionProtectionId.toString()} is active. Close the full position to remove TP/SL in one transaction, or remove TP/SL first for a partial reduction.`
+          : `Position protection #${effectiveActivePositionProtectionId.toString()} is active. Close the full position to remove TP/SL in one transaction, or remove TP/SL first before placing another order.`
+      }
+      return `Position protection #${effectiveActivePositionProtectionId.toString()} is active. Cancel or finalize it before placing a discretionary order.`
     }
     if (!oraclePriceRaw || oraclePriceRaw <= 0n) return 'plDXY Perp price is not available.'
     if (isZeroSize) return 'Enter an order quantity.'
@@ -3324,21 +3329,30 @@ export function PerpsTradeTicket({
     isClose: isReducingCurrentPosition,
     selectedMaxLeverageBps: Math.round(activeLeverage * 10_000),
     positionProtection: protectionInput.params,
+    cancelProtectionId: canCancelProtectionOnFullClose ? effectiveActivePositionProtectionId : undefined,
     maxSize: isMaxOpenIntent && !isReducingCurrentPosition
       ? true : undefined,
   }), [effectiveOrderDirection, contractNotionalAssets, orderSizeDelta, marginAssets, oraclePriceRaw,
-    slippageNumber, isReducingCurrentPosition, activeLeverage, protectionInput.params, isMaxOpenIntent])
+    slippageNumber, isReducingCurrentPosition, activeLeverage, protectionInput.params,
+    canCancelProtectionOnFullClose, effectiveActivePositionProtectionId, isMaxOpenIntent])
+  const stableCurrentPositionKey = currentPosition && [
+    currentPosition.exists,
+    currentPosition.side,
+    currentPosition.size,
+    currentPosition.entryPrice,
+    currentPosition.marginAssets,
+    currentPosition.vpiAccrued,
+  ]
   const preparationAccountContextKey = orderPreparationKey([
     oraclePriceRaw,
     availableToTradeRaw,
-    currentPosition && [currentPosition.exists, currentPosition.side, currentPosition.size,
-      currentPosition.entryPrice, currentPosition.marginAssets, currentPosition.vpiAccrued],
+    stableCurrentPositionKey,
     pendingOrders.map(order => [order.orderId, order.sizeDelta, order.isReduceOnly, order.status]),
-    pendingOrderCount, activePositionProtectionId, protectionConfiguration, oracleFrozen, marketPhase,
+    pendingOrderCount, effectiveActivePositionProtectionId, activePositionProtection?.status, protectionConfiguration, oracleFrozen, marketPhase,
   ])
   const draftPreparationKey = orderPreparationKey([
     preparationIdentityKey, draftSnapshot, availableToTradeRaw,
-    currentPosition, pendingOrders, pendingOrderCount, activePositionProtectionId,
+    stableCurrentPositionKey, pendingOrders, pendingOrderCount, effectiveActivePositionProtectionId, activePositionProtection?.status,
     protectionConfiguration, marketPhase,
   ])
   // Market/position polling must invalidate stale terms without scheduling a
@@ -3439,6 +3453,8 @@ export function PerpsTradeTicket({
   const displayedExecutionProtections = enableLiveTrading
     ? preparedOrder
     : executionProtectionsFixture
+  const displayedCancelledProtection = displayedExecutionProtections?.cancelPositionProtection
+    ?? (canCancelProtectionOnFullClose ? activePositionProtection : undefined)
   const shouldShowExecutionProtections = enableLiveTrading ||
     displayedExecutionProtections !== undefined
   const previewInitialMarginAssets = !isReducingCurrentPosition &&
@@ -3807,12 +3823,19 @@ export function PerpsTradeTicket({
     displayedCommittedSizeDelta
   )
   const finalProtocolExecutionFee = executionFeeAssetsRaw(finalExecutedNotionalAssets ?? contractNotionalAssets, executionFeeBpsRaw)
-  const finalCloseReconciliation = finalIsClose
-    ? derivePerpsCloseReconciliation(
-        executedOrderHistoryRow?.receiptEconomics ?? finalReceiptEconomics,
-        { preExecutionPositionMarginAssets: committedPrePositionMarginAssets }
-      )
-    : undefined
+  const finalAccountAddress = executedOrderHistoryRow?.account ?? address
+  const finalPositionLookupId = orderId !== undefined
+    ? orderId.toString()
+    : displayExecuteTx
+  const closedPositionInsightsUrl = !finalIsClose
+    ? undefined
+    : finalAccountAddress && finalPositionLookupId
+      ? getInsightsPositionUrl(finalAccountAddress, finalPositionLookupId)
+      : finalAccountAddress
+        ? getInsightsWalletUrl(finalAccountAddress, 'exposure')
+        : displayExecuteTx
+          ? getInsightsTxUrl(displayExecuteTx)
+          : undefined
   const finalExecutionEconomicsComplete = finalExecutionEconomicsVersion !== undefined
   const finalVpiValue = !finalExecutionEconomicsComplete || finalVpiAssets === undefined
     ? 'Unavailable'
@@ -4134,11 +4157,6 @@ export function PerpsTradeTicket({
     setCommittedVpiAssets(previewVpiAssets)
     setCommittedPositionVpiAccrued(previewPositionVpiAccrued)
     setCommittedShowsPositionVpiBalance(!isOpeningFromZero)
-    setCommittedPrePositionMarginAssets(
-      isReducingCurrentPosition && !hasPendingOrderDependencies
-        ? currentPosition?.marginAssets
-        : undefined
-    )
     debugPerpsCommit('ticket:confirm-click', {
       enableLiveTrading,
       isConnected,
@@ -4200,7 +4218,6 @@ export function PerpsTradeTicket({
       setFinalExecutionOraclePrice(undefined)
       setFinalExecutionOracleFrozen(undefined)
       setFinalExecutionEconomicsVersion(undefined)
-      setFinalReceiptEconomics(undefined)
       setFinalPostPositionSize(undefined)
       setFinalVpiAssets(undefined)
       let includedDraftHandled = false
@@ -4244,7 +4261,6 @@ export function PerpsTradeTicket({
             setFinalExecutionOraclePrice(undefined)
             setFinalExecutionOracleFrozen(undefined)
             setFinalExecutionEconomicsVersion(undefined)
-            setFinalReceiptEconomics(undefined)
             setFinalPostPositionSize(undefined)
             setFinalVpiAssets(undefined)
             setKeeperRevealDeadlineMs(Date.now() + KEEPER_REVEAL_GRACE_MS)
@@ -4355,7 +4371,6 @@ export function PerpsTradeTicket({
         setFinalExecutionOraclePrice(undefined)
         setFinalExecutionOracleFrozen(undefined)
         setFinalExecutionEconomicsVersion(undefined)
-        setFinalReceiptEconomics(undefined)
         setFinalPostPositionSize(undefined)
         setFinalVpiAssets(undefined)
       }
@@ -4445,14 +4460,12 @@ export function PerpsTradeTicket({
     setFinalExecutionOraclePrice(undefined)
     setFinalExecutionOracleFrozen(undefined)
     setFinalExecutionEconomicsVersion(undefined)
-    setFinalReceiptEconomics(undefined)
     setFinalPostPositionSize(undefined)
     setFinalVpiAssets(undefined)
     setCommittedSizeDelta(undefined)
     setCommittedDirection(undefined)
     setCommittedMarginDelta(undefined)
     setCommittedExecutionBountyAssets(undefined)
-    setCommittedPrePositionMarginAssets(undefined)
     setCommittedSlippage(undefined)
     setCommittedTargetPrice(undefined)
     setCommittedIsClose(undefined)
@@ -4686,7 +4699,7 @@ export function PerpsTradeTicket({
             </label>
             {!canAttachProtection ? <Tooltip
               content={protectionCommitsEnabled
-                ? `Manage ${activePositionProtectionId > 0n ? 'your active protection' : 'protection for your existing position'} in the TP/SL tab.`
+                ? `Manage ${effectiveActivePositionProtectionId > 0n ? 'your active protection' : 'protection for your existing position'} in the TP/SL tab.`
                 : 'New TP/SL protections are currently unavailable for this Trading Account.'}
               position="top"
               className={INFO_TOOLTIP_PANEL_CLASS_NAME}
@@ -5242,6 +5255,14 @@ export function PerpsTradeTicket({
                 <p className="text-xs text-content-secondary">Additional execution reserve: <span className="text-content-primary">{formatPerpsAssets(displayedExecutionProtections.positionProtection.triggerBountyAssets + displayedExecutionProtections.positionProtection.executionBountyAssets)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span></p>
               </section> : null}
 
+              {displayedCancelledProtection ? <section className="space-y-3 border border-brand-border/20 bg-app-bg p-4">
+                <h3 className="text-sm font-semibold text-content-primary">Active TP/SL will be removed</h3>
+                <ProtectionPriceSummary params={displayedCancelledProtection} cap={protectionCapPrice} />
+                <p className="text-xs leading-5 text-content-secondary">
+                  Confirming cancels TP/SL #{displayedCancelledProtection.protectionId.toString()} and commits your full close in one transaction, releasing the unpaid <span className="text-content-primary">{formatPerpsAssets(displayedCancelledProtection.triggerBountyAssets)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span> trigger reserve back to free margin.
+                </p>
+              </section> : null}
+
               {shouldShowExecutionProtections ? (
                 <details className="border border-brand-border/20 bg-app-bg p-4">
                   <summary className="cursor-pointer text-sm font-semibold text-content-primary">
@@ -5663,15 +5684,22 @@ export function PerpsTradeTicket({
                     Execution plDXY Perp exposure is the committed Order quantity valued at the final displayed price.
                   </p>
                 ) : null}
-                {finalIsClose ? (
+                {finalIsClose && closedPositionInsightsUrl ? (
                   <div className="mt-4 border-t border-brand-border/20 pt-4">
-                    {finalCloseReconciliation ? (
-                      <PerpsCloseReconciliationDisclosure reconciliation={finalCloseReconciliation} />
-                    ) : (
-                      <div className="border border-brand-border/20 bg-surface-panel p-3 text-sm text-content-secondary">
-                        Detailed close accounting unavailable
-                      </div>
-                    )}
+                    <InsightsLinkButton
+                      href={closedPositionInsightsUrl}
+                      size="md"
+                      className="w-full"
+                      ariaLabel={
+                        finalIsFullClose
+                          ? 'View closed position details on Plether Insights'
+                          : 'View position details on Plether Insights'
+                      }
+                    >
+                      {finalIsFullClose
+                        ? 'View closed position on Insights'
+                        : 'View position details on Insights'}
+                    </InsightsLinkButton>
                   </div>
                 ) : null}
               </div>

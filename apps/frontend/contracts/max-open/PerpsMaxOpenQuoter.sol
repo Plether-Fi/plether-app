@@ -73,9 +73,65 @@ contract PerpsMaxOpenQuoter {
     uint8 internal constant POSITION_TOO_SMALL = 3;
 
     error PerpsMaxOpenQuoter__InvalidMaxLeverage();
+    error PerpsMaxOpenQuoter__InvalidOpenMarginInput();
     error PerpsMaxOpenQuoter__InvalidPreview(uint8 reason);
     error PerpsMaxOpenQuoter__NoPositiveEquity();
     error PerpsMaxOpenQuoter__SearchLimitExceeded();
+
+    /// @notice Finds a funded margin for an exact opening size within selected
+    ///         leverage in one atomic eth_call, preserving canonical planner
+    ///         diagnostics on unfundable or non-collateral rejections.
+    function quoteOpenMargin(
+        address lensAddress,
+        address account,
+        uint8 side,
+        uint256 sizeDelta,
+        uint256 marginBudget,
+        uint256 oraclePrice,
+        uint256 maxLeverageBps
+    ) external view returns (IPerpsMaxOpenLens.OpenPreview memory best) {
+        if (maxLeverageBps == 0) revert PerpsMaxOpenQuoter__InvalidMaxLeverage();
+        if (sizeDelta == 0 || oraclePrice == 0 || side > 1) revert PerpsMaxOpenQuoter__InvalidOpenMarginInput();
+        IPerpsMaxOpenLens lens = IPerpsMaxOpenLens(lensAddress);
+        uint256 upper = marginBudget;
+        best = lens.previewOpen(account, side, sizeDelta, upper, oraclePrice);
+        uint256 price = best.executionPrice;
+        if (!_fitsOpenMargin(best, price, maxLeverageBps)) return best;
+
+        bool hasLower;
+        uint256 lower;
+        for (uint256 attempt; attempt < 64; attempt += 1) {
+            if (!hasLower) {
+                if (upper == 0) break;
+            } else {
+                if (upper <= lower || upper - lower <= 1) break;
+            }
+            uint256 notional = FullPrecisionMath.mulDiv(best.postSize, price, SIZE_TO_ASSETS_SCALE);
+            uint256 requiredEquity = FullPrecisionMath.mulDiv(notional, 10_000, maxLeverageBps);
+            if (mulmod(notional, 10_000, maxLeverageBps) != 0) requiredEquity += 1;
+            uint256 surplus = uint256(best.postEquityAssets) - requiredEquity;
+            if (surplus == 0) break;
+            uint256 projected = upper > surplus ? upper - surplus : 0;
+            uint256 candidate;
+            if ((!hasLower || projected > lower) && projected < upper) {
+                candidate = projected;
+            } else if (!hasLower) {
+                candidate = (upper - 1) / 2;
+            } else {
+                candidate = lower + (upper - lower) / 2;
+            }
+            IPerpsMaxOpenLens.OpenPreview memory preview =
+                lens.previewOpen(account, side, sizeDelta, candidate, oraclePrice);
+            if (_fitsOpenMargin(preview, price, maxLeverageBps)) {
+                upper = candidate;
+                best = preview;
+            } else {
+                if (!preview.valid && !_isOpenMarginFailure(preview.invalidReason)) return preview;
+                hasLower = true;
+                lower = candidate;
+            }
+        }
+    }
 
     /// @notice Reserves open and protection rewards, then quotes an additional
     ///         position size using all remaining available margin.
@@ -159,6 +215,22 @@ contract PerpsMaxOpenQuoter {
         // If no lot fits, retain the original valid protocol preview as the
         // existing frontend did; maxSizeDelta=0 identifies leverage capacity.
         quote.maxSizeDelta = bestSize;
+    }
+
+    function _fitsOpenMargin(IPerpsMaxOpenLens.OpenPreview memory preview, uint256 price, uint256 maxLeverageBps)
+        private
+        pure
+        returns (bool)
+    {
+        if (!preview.valid || preview.postEquityAssets <= 0) return false;
+        uint256 notional = FullPrecisionMath.mulDiv(preview.postSize, price, SIZE_TO_ASSETS_SCALE);
+        return FullPrecisionMath.productLessThanOrEqual(
+            notional, 10_000, uint256(preview.postEquityAssets), maxLeverageBps
+        );
+    }
+
+    function _isOpenMarginFailure(uint8 reason) private pure returns (bool) {
+        return reason == 5 || reason == 6 || reason == 9 || reason == 10;
     }
 
     function _withinLeverage(IPerpsMaxOpenLens.OpenPreview memory preview, uint256 price, uint256 maxLeverageBps)

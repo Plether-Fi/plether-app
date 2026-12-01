@@ -25,6 +25,7 @@ module Plether.Handlers.InsightsPositions
   , findLiquidationRawPrice
   , distanceToLiquidationBps
   , pickCandleIntervalSeconds
+  , matchesPositionIdentifier
   , reconstructPositionLifecycles
   , enrichPositionWithCandles
   , buildExposureTimeline
@@ -1373,6 +1374,23 @@ getWalletPositionDetailResponse pool client cfg rawAddress rawPositionId =
           isRight
           (computeWalletPositionDetailResponse pool client cfg account targetId)
 
+matchesPositionIdentifier :: Text -> PositionLifecycle -> Bool
+matchesPositionIdentifier rawTarget pos =
+  let target = T.strip rawTarget
+      normalized = T.toLower target
+   in not (T.null target)
+        && ( plPositionId pos == target
+               || fmap (T.pack . show) (plOpenOrderId pos) == Just target
+               || T.toLower (plOpenTxHash pos) == normalized
+               || fmap T.toLower (plCloseTxHash pos) == Just normalized
+               || any
+                 ( \ev ->
+                     fmap (T.pack . show) (pseOrderId ev) == Just target
+                       || T.toLower (pseTxHash ev) == normalized
+                 )
+                 (plEvents pos)
+           )
+
 computeWalletPositionDetailResponse
   :: DbPool
   -> EthClient
@@ -1411,12 +1429,7 @@ computeWalletPositionDetailResponse pool client cfg account targetId = do
       rawPositions = reconstructPositionLifecycles now mMarkRaw mLedger rows
       matched =
         listToMaybe $
-          filter
-            ( \p ->
-                plPositionId p == targetId
-                  || fmap (T.pack . show) (plOpenOrderId p) == Just targetId
-            )
-            rawPositions
+          filter (matchesPositionIdentifier targetId) rawPositions
   case matched of
     Nothing ->
       pure $ Left $ E.notFound ("Position lifecycle not found: " <> targetId)
