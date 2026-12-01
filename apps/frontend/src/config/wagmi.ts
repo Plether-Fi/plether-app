@@ -1,6 +1,6 @@
 import { createConfig } from '@privy-io/wagmi'
 import { http, type Config } from 'wagmi'
-import { arbitrumSepolia, mainnet, sepolia } from 'wagmi/chains'
+import { arbitrum, arbitrumSepolia, mainnet, sepolia } from 'wagmi/chains'
 import { defineChain } from 'viem'
 import { transactionManager } from '../services/transactionManager'
 
@@ -10,6 +10,11 @@ function optionalRpcUrl(value: unknown): string | undefined {
 
 const mainnetRpcUrl = optionalRpcUrl(import.meta.env.VITE_MAINNET_RPC_URL)
 const sepoliaRpcUrl = optionalRpcUrl(import.meta.env.VITE_SEPOLIA_RPC_URL)
+const arbitrumMainnetRpcUrl = optionalRpcUrl(import.meta.env.VITE_ARBITRUM_MAINNET_RPC_URL)
+  ?? (import.meta.env.VITE_DEPLOYMENT_ENV === 'mainnet'
+    ? new URL('/api/perps/v1/rpc', typeof window === 'undefined'
+      ? 'https://app.plether.com' : window.location.origin).href
+    : 'https://arb1.arbitrum.io/rpc')
 const arbitrumSepoliaRpcUrl = optionalRpcUrl(import.meta.env.VITE_ARBITRUM_SEPOLIA_RPC_URL)
   ?? (import.meta.env.VITE_DEPLOYMENT_ENV === 'sepolia'
     ? new URL('/api/perps/v1/rpc', typeof window === 'undefined'
@@ -38,6 +43,10 @@ export const walletChains = [
     ...arbitrumSepolia,
     rpcUrls: { default: { http: [arbitrumSepoliaRpcUrl] } },
   },
+  {
+    ...arbitrum,
+    rpcUrls: { default: { http: [arbitrumMainnetRpcUrl] } },
+  },
   anvil,
 ] as const
 
@@ -47,6 +56,7 @@ export const config: Config<typeof walletChains> = createConfig({
     [mainnet.id]: http(mainnetRpcUrl),
     [sepolia.id]: http(sepoliaRpcUrl),
     [arbitrumSepolia.id]: http(arbitrumSepoliaRpcUrl),
+    [arbitrum.id]: http(arbitrumMainnetRpcUrl),
     [anvil.id]: http('http://127.0.0.1:8545'),
   },
 })

@@ -102,7 +102,7 @@ function deriveWsUrl(baseUrl: string): string {
 
 const DEV_API_URL = import.meta.env.VITE_API_URL as string | undefined;
 const DEFAULT_API_CHAIN_ID = parseDefaultChainId(import.meta.env.VITE_DEFAULT_CHAIN_ID as string | undefined);
-const TESTNET_API_CHAIN_IDS = new Set([11155111, 421614]);
+const PERPS_API_CHAIN_IDS = new Set([11155111, 421614, 42161]);
 export type ApiScope = 'spot' | 'perps';
 
 export function apiScopeToApiPath(scope: ApiScope): string {
@@ -110,7 +110,7 @@ export function apiScopeToApiPath(scope: ApiScope): string {
 }
 
 export function chainIdToApiPath(chainId: number): string {
-  return apiScopeToApiPath(TESTNET_API_CHAIN_IDS.has(chainId) ? 'perps' : 'spot');
+  return apiScopeToApiPath(PERPS_API_CHAIN_IDS.has(chainId) ? 'perps' : 'spot');
 }
 
 function parseDefaultChainId(value: string | undefined): number {

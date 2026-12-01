@@ -7,9 +7,9 @@ export function redirectToSepolia(request) {
   destinationUrl.search = sourceUrl.search;
 
   return new Response(null, {
-    status: 308,
+    status: 302,
     headers: {
-      'Cache-Control': 'public, max-age=3600',
+      'Cache-Control': 'no-store',
       Location: destinationUrl.href,
     },
   });

@@ -1,6 +1,6 @@
 const ROUTES = {
-  '/api/perps/v1/': 'SEPOLIA_BACKEND_URL',
-  '/api/spot/v1/': 'MAINNET_BACKEND_URL',
+  '/api/perps/v1/': ['PERPS_BACKEND_URL', 'SEPOLIA_BACKEND_URL'],
+  '/api/spot/v1/': ['MAINNET_BACKEND_URL'],
 };
 const AA_PROXY_PATHS = new Set([
   '/api/perps/v1/readiness',
@@ -1020,12 +1020,12 @@ const requestHandler = {
   async fetch(request, env, context) {
     const url = new URL(request.url);
 
-    for (const [prefix, envKey] of Object.entries(ROUTES)) {
+    for (const [prefix, envKeys] of Object.entries(ROUTES)) {
       if (url.pathname.startsWith(prefix) || url.pathname === prefix.slice(0, -1)) {
         const edgeValidationError = validatePublicPerpsEdgeRequest(request, url);
         if (edgeValidationError) return edgeValidationError;
 
-        const origin = env.BACKEND_URL ?? env[envKey];
+        const origin = env.BACKEND_URL ?? envKeys.map(key => env[key]).find(Boolean);
         if (!origin) return new Response('Backend not configured', { status: 502 });
 
         const backendPath = '/api' + url.pathname.slice(prefix.length - 1);

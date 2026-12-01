@@ -44,7 +44,7 @@ const clientId = publicId(import.meta.env.VITE_PRIVY_CLIENT_ID)
 const selectionKey = `plether.privy.${appId ?? 'unconfigured'}.owner`
 const configuredChainId = Number(import.meta.env.VITE_DEFAULT_CHAIN_ID)
 const defaultChain = walletChains.find(chain => chain.id === configuredChainId)
-  ?? walletChains[isSepoliaDeployment() ? 2 : 0]
+  ?? walletChains[isSepoliaDeployment() ? 2 : 3]
 
 const privyConfig: PrivyClientConfig = {
   loginMethods: ['email', 'google', 'passkey'],

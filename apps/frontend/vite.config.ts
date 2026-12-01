@@ -127,7 +127,20 @@ export default defineConfig(({ mode }) => {
     ...process.env,
   };
 
+  const repoRoot = path.resolve(dirname, '../..');
+  const configuredManifest = env.PERPS_CORE_MANIFEST?.trim();
+  const perpsManifestPath = configuredManifest
+    ? (path.isAbsolute(configuredManifest)
+        ? configuredManifest
+        : path.resolve(repoRoot, configuredManifest))
+    : path.resolve(repoRoot, 'config/perps/arbitrum-sepolia-v2.1.0.json');
+
   return {
+  resolve: {
+    alias: {
+      '@perps-release-manifest': perpsManifestPath,
+    },
+  },
   // Parallel Playwright servers must not replace a developer's optimized
   // dependencies while an open login flow still references those chunks.
   cacheDir: `${env.PLETHER_VITE_CACHE_DIR ?? 'node_modules/.vite'}-privy-${privyUiHash}`,

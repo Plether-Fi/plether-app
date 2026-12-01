@@ -1,4 +1,20 @@
-export const INSIGHTS_BASE_URL = 'https://insights.plether.com'
+const SEPOLIA_INSIGHTS_HOSTS = new Set([
+  'app.sepolia.plether.com',
+  'sepolia.plether.com',
+  'plether-testnet.pages.dev',
+])
+
+export function resolveInsightsBaseUrl(
+  hostname = typeof window === 'undefined' ? '' : window.location.hostname,
+  deploymentEnv = import.meta.env.VITE_DEPLOYMENT_ENV as string | undefined,
+): string {
+  if (deploymentEnv === 'sepolia' || SEPOLIA_INSIGHTS_HOSTS.has(hostname.toLowerCase())) {
+    return 'https://insights.sepolia.plether.com'
+  }
+  return 'https://insights.plether.com'
+}
+
+export const INSIGHTS_BASE_URL = resolveInsightsBaseUrl()
 
 export type InsightsWalletTab =
   | 'overview'
