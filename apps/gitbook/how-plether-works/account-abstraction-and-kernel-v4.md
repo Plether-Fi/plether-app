@@ -54,9 +54,9 @@ If simulation, account attestation and budget checks pass, Plether signs a short
 | **Plether paymaster & gateway** | Decide whether to sponsor gas, enforce per-account/global sponsorship budgets, pause sponsorship issuance | Forge owner signatures, modify signed call data, redirect withdrawals away from the verified owner or block self-paid `EntryPoint.handleOps` exits |
 | **Permissionless keepers** | Finalize committed FIFO[^fifo] orders with eligible Pyth observations, trigger armed TP/SL exits, liquidate under-margined positions | Submit voluntary orders on your behalf or move free Margin Account funds |
 
-### Testnet UUPS upgradeability vs. mainnet policy
+### Core immutability & Trading Account custody
 
-Core Perps contracts are **non-upgradeable**. On **Arbitrum Sepolia**, however, the Kernel v4 Trading Account uses an upgradeable **UUPS proxy** (`KernelUUPS`) for testnet iteration and does not yet satisfy Plether's production immutability requirements. Production mainnet sponsorship is gated separately on satisfying Plether's account immutability or irreversible upgrade-locking policy alongside independent security review.
+Core Perps contracts are **non-upgradeable**. Each Trading Account is a **ZeroDev Kernel v4 (`KernelUUPS`)** ERC-7579 smart account controlled by its owner wallet — Plether holds no admin key or upgrade authority over user Trading Accounts. Before sponsoring or relaying an operation, the gateway verifies that the account's proxy implementation and root ECDSA validator match the pinned runtime code hashes for the active deployment profile (`kernel-sepolia-direct-v1`).
 
 ## Shared nonce lane, ETH prefund & operation recovery
 

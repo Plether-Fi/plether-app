@@ -46,7 +46,7 @@ You can also inspect the active contracts and your connected Owner Wallet / Trad
 
 ### Account Abstraction (Kernel v4) infrastructure
 
-See [Account abstraction & Kernel v4](../how-plether-works/account-abstraction-and-kernel-v4.md) for deterministic derivation, gas payment modes, shared nonce lane and testnet UUPS scope.
+See [Account abstraction & Kernel v4](../how-plether-works/account-abstraction-and-kernel-v4.md) for deterministic derivation, gas payment modes, shared nonce lane and custody boundaries.
 
 | Component | Version / Policy | Address |
 | --- | --- | --- |
