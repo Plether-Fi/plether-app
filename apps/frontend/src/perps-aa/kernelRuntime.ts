@@ -284,7 +284,10 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
       }
       const requireOrderSubmissionTime = (now: number) => {
         if (!hasKernelOrderSubmissionTime(input.orderRequestV3?.submitBy, now)) {
-          throw new Error('The order deadline is too close. Review a fresh order before approving.')
+          throw Object.assign(
+            new Error('The order deadline is too close. Review a fresh order before approving.'),
+            { reason: 'DEADLINE_TOO_CLOSE' }
+          )
         }
       }
       const requireModeReady = async () => {
@@ -377,7 +380,10 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
             ? attempt.discardCause
             : new Error('The wallet transaction gas fee cap was too low. Retry with updated gas settings.')
         }
-        throw new Error('The wallet transaction was declined.')
+        throw Object.assign(
+          new Error('The wallet transaction was declined.', { cause: attempt.discardCause }),
+          { reason: 'WALLET_DECLINED' }
+        )
       }
       onStatus?.('confirming')
       const settled = await waitForAttemptOutcome(attempt, isObservationReorged, readWalletOutcome, readBundledInclusion)

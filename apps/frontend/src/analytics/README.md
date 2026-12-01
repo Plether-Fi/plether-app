@@ -106,7 +106,21 @@ more precise reason later, and browser reloads can repeat recovery reporting.
 Repeated callbacks with the same reference and reason are deduplicated within
 the current page session (bounded to the most recent 1,000 pairs).
 
-Existing Perps lifecycle events remain available. Order preparation events
+Existing Perps lifecycle events remain available. Failed order and margin
+lifecycle events (`perps order commit_failed`, `perps order reveal_failed`,
+`perps margin deposit_failed`, `perps margin withdraw_failed`) classify
+`error_category` from the structured transaction/contract error code rather than
+display copy, attach `error_code` and `support_reference` when available, and
+log wallet declines at warning level and other failures at error level.
+
+Validation telemetry separates user attempts from passive ticket state:
+`perps validation blocked` fires only when a user review, confirm, or margin
+submit action is blocked (with `action_kind` and a structured
+`validation_reason`). `perps validation state` fires once per distinct preview
+validation-state transition so passive state changes (such as a pending Trading
+Account operation) do not inflate blocked-attempt counts.
+
+Order preparation events
 also carry `support_reference`, preserving their more detailed preparation
 stage and contract classifications. Cancelled/obsolete preparations do not
 emit transaction failures.

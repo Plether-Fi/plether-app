@@ -981,3 +981,126 @@ describe('Cloudflare API proxy origin timeout and retry resilience', () => {
     assert.equal(streamCancelled, true);
   });
 });
+
+describe('Static asset fallback and cache poisoning protection', () => {
+  for (const assetPath of [
+    '/assets/index-HASH.js',
+    '/assets/index-HASH.css',
+    '/charting_library/charting_library.standalone.js',
+    '/favicon.svg',
+  ]) {
+    it(`returns uncacheable 404 when Pages serves SPA HTML fallback for ${assetPath}`, async () => {
+      let fetchCount = 0;
+      const response = await worker.fetch(
+        new Request(`https://app.plether.com${assetPath}`),
+        {
+          ASSETS: {
+            async fetch() {
+              fetchCount += 1;
+              return new Response('<!doctype html><html><body>SPA</body></html>', {
+                status: 200,
+                headers: {
+                  'Content-Type': 'text/html; charset=utf-8',
+                  'Cache-Control': 'public, max-age=31536000, immutable',
+                  'X-Content-Type-Options': 'nosniff',
+                  'X-Frame-Options': 'DENY',
+                },
+              });
+            },
+          },
+        },
+      );
+
+      assert.equal(fetchCount, 1);
+      assert.equal(response.status, 404);
+      assert.equal(response.headers.get('Cache-Control'), 'no-store');
+      assert.equal(response.headers.get('Content-Type'), null);
+      assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff');
+      assert.equal(response.headers.get('X-Frame-Options'), 'DENY');
+    });
+  }
+
+  it('overrides immutable Cache-Control on 404 static asset responses', async () => {
+    const response = await worker.fetch(
+      new Request('https://app.plether.com/assets/stale-chunk-HASH.js'),
+      {
+        ASSETS: {
+          async fetch() {
+            return new Response(null, {
+              status: 404,
+              headers: {
+                'Cache-Control': 'public, max-age=31536000, immutable',
+              },
+            });
+          },
+        },
+      },
+    );
+
+    assert.equal(response.status, 404);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  });
+
+  it('preserves immutable caching for valid hashed JS bundles and HTML for TradingView iframe bundles', async () => {
+    const jsResponse = await worker.fetch(
+      new Request('https://app.plether.com/assets/index-HASH.js'),
+      {
+        ASSETS: {
+          async fetch() {
+            return new Response('export default 1;', {
+              status: 200,
+              headers: {
+                'Content-Type': 'application/javascript; charset=utf-8',
+                'Cache-Control': 'public, max-age=31536000, immutable',
+              },
+            });
+          },
+        },
+      },
+    );
+    assert.equal(jsResponse.status, 200);
+    assert.equal(jsResponse.headers.get('Cache-Control'), 'public, max-age=31536000, immutable');
+
+    const tvHtmlResponse = await worker.fetch(
+      new Request('https://app.plether.com/charting_library/bundles/en-tv-chart.123.html'),
+      {
+        ASSETS: {
+          async fetch() {
+            return new Response('<!doctype html><html><body>TV</body></html>', {
+              status: 200,
+              headers: { 'Content-Type': 'text/html; charset=utf-8' },
+            });
+          },
+        },
+      },
+    );
+    assert.equal(tvHtmlResponse.status, 200);
+    assert.equal(tvHtmlResponse.headers.get('Content-Type'), 'text/html; charset=utf-8');
+  });
+
+  it('still serves the SPA fallback for extensionless app routes', async () => {
+    const fetchedUrls = [];
+    const response = await worker.fetch(
+      new Request('https://app.plether.com/trade'),
+      {
+        ASSETS: {
+          async fetch(input) {
+            const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+            fetchedUrls.push(new URL(target).pathname);
+            if (fetchedUrls.length === 1) {
+              return new Response(null, { status: 404 });
+            }
+            return new Response('<!doctype html><html><body>App</body></html>', {
+              status: 200,
+              headers: { 'Content-Type': 'text/html; charset=utf-8' },
+            });
+          },
+        },
+      },
+    );
+
+    assert.deepEqual(fetchedUrls, ['/trade', '/']);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Content-Type'), 'text/html; charset=utf-8');
+  });
+});

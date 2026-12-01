@@ -19,6 +19,22 @@ const queryClient = new QueryClient({
   },
 })
 
+const PRELOAD_RELOAD_KEY = 'plether:insights:preload-reload'
+
+window.addEventListener('vite:preloadError', (event) => {
+  const currentUrl = window.location.pathname + window.location.search
+  try {
+    if (window.sessionStorage.getItem(PRELOAD_RELOAD_KEY) === currentUrl) {
+      return
+    }
+    window.sessionStorage.setItem(PRELOAD_RELOAD_KEY, currentUrl)
+  } catch {
+    return
+  }
+  event.preventDefault()
+  window.location.reload()
+})
+
 const root = document.getElementById('root')
 if (!root) throw new Error('Root element not found')
 

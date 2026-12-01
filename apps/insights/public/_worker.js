@@ -327,6 +327,21 @@ function apiFetchOptions(request, headers, cacheTtl, forceNoStore) {
   return options;
 }
 
+const NON_HTML_ASSET_EXTENSION_PATTERN =
+  /\.(?:js|mjs|cjs|css|map|json|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|otf|wasm|txt|xml)$/i;
+
+function isHtmlResponse(response) {
+  return response.headers.get('Content-Type')?.toLowerCase().includes('text/html') ?? false;
+}
+
+function isNonHtmlStaticAssetPath(pathname) {
+  return (
+    pathname.startsWith('/assets/') ||
+    pathname === '/divisions/current.json' ||
+    NON_HTML_ASSET_EXTENSION_PATTERN.test(pathname)
+  );
+}
+
 function applyResponseHeaders(response, pathname) {
   const headers = new Headers(response.headers);
 
@@ -334,14 +349,32 @@ function applyResponseHeaders(response, pathname) {
     headers.set(name, value);
   }
 
+  const isCacheableNonHtmlAsset = response.ok && !isHtmlResponse(response);
+
   if (pathname.startsWith('/assets/')) {
-    headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+    headers.set(
+      'Cache-Control',
+      isCacheableNonHtmlAsset
+        ? 'public, max-age=31536000, immutable'
+        : 'no-store',
+    );
   } else if (pathname === '/favicon.svg') {
-    headers.set('Cache-Control', 'public, max-age=86400');
+    headers.set(
+      'Cache-Control',
+      isCacheableNonHtmlAsset ? 'public, max-age=86400' : 'no-store',
+    );
   } else if (pathname === '/og/default.png') {
-    headers.set('Cache-Control', 'public, max-age=3600');
+    headers.set(
+      'Cache-Control',
+      isCacheableNonHtmlAsset ? 'public, max-age=3600' : 'no-store',
+    );
   } else if (pathname.startsWith('/og/') && pathname.endsWith('.png')) {
-    headers.set('Cache-Control', `public, max-age=${String(OG_CACHE_TTL_SECONDS)}, s-maxage=${String(OG_CACHE_TTL_SECONDS)}`);
+    headers.set(
+      'Cache-Control',
+      isCacheableNonHtmlAsset
+        ? `public, max-age=${String(OG_CACHE_TTL_SECONDS)}, s-maxage=${String(OG_CACHE_TTL_SECONDS)}`
+        : 'no-store',
+    );
   } else if (pathname === '/divisions/current.json' || pathname === `${API_PREFIX}/competitions/current`) {
     headers.set('Cache-Control', 'no-store');
   } else if (isRegistrationPath(pathname)) {
@@ -351,6 +384,8 @@ function applyResponseHeaders(response, pathname) {
     headers.set('Cache-Control', 'private, no-store, max-age=0');
     headers.set('Pragma', 'no-cache');
     headers.set('Referrer-Policy', 'no-referrer');
+  } else if (isNonHtmlStaticAssetPath(pathname) && !isCacheableNonHtmlAsset) {
+    headers.set('Cache-Control', 'no-store');
   }
 
   return new Response(response.body, {
@@ -809,19 +844,23 @@ export default {
     }
 
     let response = await env.ASSETS.fetch(request);
-    // Pages serves index.html with 200 for missing assets. A missing weekly
-    // publication must be a 404 so the UI can show its awaiting state.
-    if (url.pathname === '/divisions/current.json' && response.ok &&
-      response.headers.get('Content-Type')?.toLowerCase().includes('text/html')) {
-      response = new Response(null, { status: 404 });
+    // Pages serves index.html with 200 for missing files when no 404.html exists.
+    // Never return the SPA HTML fallback for hashed bundles, JSON publications,
+    // fonts, images, or other non-HTML static assets — otherwise strict MIME
+    // checks fail and immutable /assets/* headers poison edge and browser caches.
+    if (isNonHtmlStaticAssetPath(url.pathname) && response.ok && isHtmlResponse(response)) {
+      response = new Response(null, {
+        status: 404,
+        headers: { 'Cache-Control': 'no-store' },
+      });
     }
-    if (response.status === 404 && !url.pathname.includes('.')) {
+    if (response.status === 404 && !url.pathname.includes('.') && !isNonHtmlStaticAssetPath(url.pathname)) {
       response = await env.ASSETS.fetch(new URL('/', request.url));
     }
     if (
       (request.method === 'GET' || request.method === 'HEAD') &&
       response.ok &&
-      response.headers.get('Content-Type')?.toLowerCase().includes('text/html')
+      isHtmlResponse(response)
     ) {
       const html = await response.text();
       const rewritten = rewriteHtmlOgTags(html, resolveRouteOgMeta(url));

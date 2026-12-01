@@ -605,11 +605,20 @@ describe('Cloudflare Pages Worker', () => {
   })
 
   it('applies immutable caching and security headers to hashed assets', async () => {
+    const jsAssets = {
+      fetch: vi.fn().mockResolvedValue(
+        new Response('export default 1;', {
+          status: 200,
+          headers: { 'Content-Type': 'application/javascript; charset=utf-8' },
+        }),
+      ),
+    }
     const response = await worker.fetch(
       new Request('https://insights.plether.com/assets/app-HASH.js'),
-      { ASSETS: assets },
+      { ASSETS: jsAssets },
     )
 
+    expect(response.status).toBe(200)
     expect(response.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
     expect(response.headers.get('x-frame-options')).toBe('DENY')
     const csp = response.headers.get('content-security-policy') ?? ''
@@ -625,6 +634,48 @@ describe('Cloudflare Pages Worker', () => {
     expect(csp).not.toContain('secure.walletconnect.org')
     expect(csp).not.toContain('wasm-unsafe-eval')
     expect(csp.match(/https:\/\/\*\.[^; ]+/g)).toEqual(['https://*.rpc.privy.systems'])
+  })
+
+  it.each([
+    '/assets/index-HASH.js',
+    '/assets/index-HASH.css',
+    '/assets/perpsContractAbis-HASH.js',
+    '/favicon.svg',
+    '/og/default.png',
+  ])('returns uncacheable 404 when Pages serves SPA HTML fallback for missing static asset %s', async (assetPath) => {
+    const htmlAssets = {
+      fetch: vi.fn().mockResolvedValue(
+        new Response('<!doctype html><html><body>SPA</body></html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        }),
+      ),
+    }
+
+    const response = await worker.fetch(
+      new Request(`https://insights.plether.com${assetPath}`),
+      { ASSETS: htmlAssets },
+    )
+
+    expect(response.status).toBe(404)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('content-type')).toBeNull()
+    expect(htmlAssets.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('never caches 404 responses for missing hashed assets as immutable', async () => {
+    const missingAssets = {
+      fetch: vi.fn().mockResolvedValue(new Response(null, { status: 404 })),
+    }
+
+    const response = await worker.fetch(
+      new Request('https://insights.plether.com/assets/stale-chunk-HASH.js'),
+      { ASSETS: missingAssets },
+    )
+
+    expect(response.status).toBe(404)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(missingAssets.fetch).toHaveBeenCalledTimes(1)
   })
 
   it.each([520, 522, 524, 525])('retries an idempotent GET once on Cloudflare origin status %i', async (originStatus) => {
