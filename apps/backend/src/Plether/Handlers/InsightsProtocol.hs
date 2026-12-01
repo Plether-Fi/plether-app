@@ -53,6 +53,7 @@ import Plether.Ethereum.Client
   , rpcCall
   )
 import qualified Plether.Ethereum.Multicall as Multicall
+import Plether.Handlers.InsightsOracle (resolveOracleUpdateId)
 import qualified Plether.Perps.Manifest as Manifest
 import Plether.Types (ApiError, ApiResponse, mkResponse)
 import Plether.Utils.Hex (intToHex)
@@ -289,6 +290,24 @@ computeProtocolManifestResponse mPool client cfg mKernel = do
           , Just tvlSummary
           )
 
+  mLastMarkOracleUpdateId <-
+    case (mPool, liveStatus) of
+      (Just pool, Just st)
+        | lpsLastMarkTime st > 0 ->
+            fmap joinMaybe $
+              observeIo $
+                withDb pool $ \conn ->
+                  resolveOracleUpdateId
+                    conn
+                    Nothing
+                    (Just (lpsLastMarkTime st))
+                    (Just (lpsLastMarkPrice st))
+                    (lpsLastMarkTime st)
+                    Nothing
+                    Nothing
+                    Nothing
+      _ -> pure Nothing
+
   let contractEntries =
         zipWith
           (\spec chk -> contractEntryToJson spec chk (joinMaybe (Map.lookup (T.toLower (mcsAddress spec)) contractBalanceMap)))
@@ -318,7 +337,7 @@ computeProtocolManifestResponse mPool client cfg mKernel = do
           , "verifiedAtBlock" .= show verifiedBlock
           , "release" .= extractReleaseMetadata root
           , "settlementToken" .= extractSettlementMetadata root
-          , "safety" .= safetyToJson liveStatus housePoolPaused degradedMode
+          , "safety" .= safetyToJson liveStatus mLastMarkOracleUpdateId housePoolPaused degradedMode
           , "tvl" .= tvlSummaryToJson verifiedBlock mTvlSummary
           , "verification"
               .= object
@@ -667,13 +686,14 @@ phaseLabel 2 = "settlement"
 phaseLabel 3 = "paused"
 phaseLabel _ = "unknown"
 
-safetyToJson :: Maybe LiveProtocolStatus -> Maybe Bool -> Maybe Bool -> Value
-safetyToJson mStatus mHousePoolPaused mDegraded =
+safetyToJson :: Maybe LiveProtocolStatus -> Maybe Integer -> Maybe Bool -> Maybe Bool -> Value
+safetyToJson mStatus mLastMarkOracleUpdateId mHousePoolPaused mDegraded =
   object
     [ "available" .= maybe False (const True) mStatus
     , "phase" .= (phaseLabel . lpsPhase <$> mStatus)
     , "lastMarkPrice" .= (show . lpsLastMarkPrice <$> mStatus)
     , "lastMarkTime" .= (isoTimestamp . lpsLastMarkTime <$> mStatus)
+    , "lastMarkOracleUpdateId" .= (show <$> mLastMarkOracleUpdateId)
     , "tradingActive" .= (lpsTradingActive <$> mStatus)
     , "withdrawalLive" .= (lpsWithdrawalLive <$> mStatus)
     , "lpEpochSettlementPaused" .= (lpsLpEpochSettlementPaused <$> mStatus)

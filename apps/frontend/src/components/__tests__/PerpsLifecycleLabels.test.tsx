@@ -2559,6 +2559,138 @@ describe('perps lifecycle labels', () => {
     })
   })
 
+  it('enables one-sweep close position when TP/SL is armed and blocks it once triggered or latched', async () => {
+    mockIsConnected = true
+    const positionSize = 2_000n * 10n ** 18n
+    const priceCap = 200_000_000n
+    const oraclePrice = 98_300_000n
+    const position = {
+      exists: true,
+      side: 0,
+      direction: 'long' as const,
+      size: positionSize,
+      entryPrice: oraclePrice,
+      marginAssets: 400_000_000n,
+      unrealizedPnlAssets: 48_250_000n,
+      maintenanceMarginAssets: 20_000_000n,
+      liquidatable: false,
+      estimatedNotionalAssets: (positionSize * oraclePrice) / 10n ** 20n,
+      entryNotionalAssets: 1_966_000_000n,
+      dxyExposureAssets: (positionSize * (priceCap - oraclePrice)) / 10n ** 20n,
+      displayDxyPrice: priceCap - oraclePrice,
+      pendingCarryAssets: 1_250_000n,
+    }
+    const armedProtection = {
+      protectionId: 7n,
+      parentOrderId: 12n,
+      linkedOrderId: 0n,
+      account: '0x1111111111111111111111111111111111111111' as const,
+      side: 0,
+      size: positionSize,
+      takeProfitTriggerPrice: 90_000_000n,
+      stopLossTriggerPrice: 110_000_000n,
+      triggerBountyAssets: 250_000n,
+      armedAt: 1_700_000_000n,
+      armedBlock: 100n,
+      triggerMarkPrice: 0n,
+      triggerPublishTime: 0n,
+      triggeredLeg: 0,
+      status: 2,
+    }
+
+    const reviewed = await perpsTradingMocks.prepareOrder() as PreparedPerpsOrderV3
+    perpsTradingMocks.prepareOrder.mockReset().mockResolvedValue({
+      ...reviewed,
+      request: { ...reviewed.request, sizeDelta: positionSize, isClose: true, marginDelta: 0n },
+      cancelPositionProtection: {
+        book: '0x0000000000000000000000000000000000000019' as const,
+        protectionId: 7n,
+        triggerBountyAssets: 250_000n,
+        takeProfitTriggerPrice: 90_000_000n,
+        stopLossTriggerPrice: 110_000_000n,
+      },
+    })
+    wagmiMocks.readContractsData = [{
+      status: 'success',
+      result: {
+        valid: true,
+        invalidReason: 0,
+        executionPrice: oraclePrice,
+        sizeDelta: positionSize,
+        realizedPnlAssets: 48_250_000n,
+        executionFeeAssets: 200_000n,
+        remainingSize: 0n,
+        remainingMargin: 0n,
+      },
+    }]
+    perpsTradingMocks.commitOrder.mockResolvedValue({
+      hash: '0xc105e00000000000000000000000000000000000000000000000000000000000',
+      orderId: 42n,
+      cancelledProtectionId: 7n,
+    })
+
+    function ArmedCloseFlow({ status }: { status: number }) {
+      const [requestId, setRequestId] = useState(0)
+      const protection = { ...armedProtection, status }
+      return (
+        <>
+          <PerpsAccountPanel
+            isConnected
+            position={position}
+            positionProtection={protection}
+            protectionCapPrice={priceCap}
+            protectionContent={<div>TP/SL panel</div>}
+            onClosePosition={() => setRequestId((currentRequestId) => currentRequestId + 1)}
+          />
+          <PerpsTradeTicket
+            enableLiveTrading
+            closePositionRequestId={requestId}
+            currentPosition={position}
+            activePositionProtectionId={protection.protectionId}
+            activePositionProtection={protection}
+            protectionCapPrice={priceCap}
+            oraclePriceRaw={oraclePrice}
+            oraclePublishTime={1_784_705_538}
+            availableToTradeRaw={0n}
+            availableToTradeAmount="0"
+          />
+        </>
+      )
+    }
+
+    const view = render(<ArmedCloseFlow status={2} />)
+    expect(screen.getByRole('button', { name: 'Close position' })).toBeEnabled()
+    expect(screen.getByText('Closing the full position removes active TP/SL automatically.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close position' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+    })
+    expect(screen.getByRole('dialog')).toHaveTextContent('Active TP/SL will be removed')
+    expect(screen.getByRole('dialog')).toHaveTextContent('cancels TP/SL #7 and commits your full close in one transaction')
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+
+    await waitFor(() => {
+      expect(perpsTradingMocks.commitOrder).toHaveBeenCalledOnce()
+    })
+    expect(perpsTradingMocks.prepareOrder).toHaveBeenCalledWith(expect.objectContaining({
+      isClose: true,
+      sizeDelta: positionSize,
+      cancelProtectionId: 7n,
+    }))
+
+    // Once triggered or latched, manual close is disabled again.
+    view.rerender(<ArmedCloseFlow status={3} />)
+    expect(screen.getByRole('button', { name: 'Close position' })).toBeDisabled()
+    view.rerender(<ArmedCloseFlow status={8} />)
+    expect(screen.getByRole('button', { name: 'Close position' })).toBeDisabled()
+  })
+
   it('uses the short accent color for a short current-position badge', () => {
     render(
       <PerpsAccountPanel
@@ -3146,12 +3278,17 @@ describe('perps lifecycle labels', () => {
     })
     const finalResult = screen.getByText('Final Result').closest('div')?.parentElement
     expect(finalResult).toBeInTheDocument()
-    const vpiRow = within(finalResult!).getByText('VPI charge').closest('div')
-    expect(vpiRow?.querySelector('dd')).toHaveTextContent('-182.82')
+    const insightsLink = within(finalResult!).getByRole('link', {
+      name: 'View closed position details on Plether Insights',
+    })
+    expect(insightsLink).toHaveAttribute(
+      'href',
+      `https://insights.plether.com/wallets/${V2_ACCOUNT.toLowerCase()}/positions/73`
+    )
+    expect(within(finalResult!).queryByText('VPI charge')).not.toBeInTheDocument()
     expect(onAccountRefresh).toHaveBeenCalledTimes(1)
 
     await waitFor(() => {
-      expect(vpiRow?.querySelector('dd')).toHaveTextContent('-182.82')
       expect(perpsTradingMocks.waitForPerpsOrderTerminal).toHaveBeenCalledTimes(2)
     }, { timeout: 4_000 })
     expect(onAccountRefresh).toHaveBeenCalledTimes(1)
@@ -3177,9 +3314,16 @@ describe('perps lifecycle labels', () => {
     )
 
     await waitFor(() => {
-      expect(vpiRow?.querySelector('dd')).toHaveTextContent('-182.82')
+      expect(onAccountRefresh).toHaveBeenCalledTimes(2)
     })
-    expect(onAccountRefresh).toHaveBeenCalledTimes(2)
+    expect(
+      within(finalResult!).getByRole('link', {
+        name: 'View closed position details on Plether Insights',
+      })
+    ).toHaveAttribute(
+      'href',
+      `https://insights.plether.com/wallets/${V2_ACCOUNT.toLowerCase()}/positions/73`
+    )
   })
 
   it('keeps the execution-evidence deadline bounded across history rerenders', async () => {

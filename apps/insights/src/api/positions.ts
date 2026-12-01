@@ -180,6 +180,7 @@ export interface WalletExposureResponse {
   account: string
   observedAt: string
   currentMarkPrice: string | null
+  currentMarkOracleUpdateId?: string | null
   markObservedAt: string | null
   maintenanceMarginBps: number
   activeExposure: ActiveExposureSnapshot | null
@@ -196,6 +197,7 @@ export interface PositionDetailResponse {
     discordUsername: string | null
   }
   currentMarkPrice: string | null
+  currentMarkOracleUpdateId?: string | null
   markObservedAt: string | null
   maintenanceMarginBps: number
   candleIntervalSeconds: number
@@ -268,6 +270,7 @@ export interface GlobalMarketExposureResponse {
   network: LiquidityNetworkMeta
   observedAt: string
   currentMarkPrice: string | null
+  currentMarkOracleUpdateId?: string | null
   markObservedAt: string | null
   summary: GlobalMarketExposureSummary
   positions: GlobalOpenPositionRecord[]

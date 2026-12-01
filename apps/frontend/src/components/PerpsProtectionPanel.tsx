@@ -262,7 +262,7 @@ export function PositionProtectionManager({ protection, position, rawMark, cap, 
           <div className="flex flex-wrap justify-between gap-2"><dt>Protection reference</dt><dd>#{protection.protectionId.toString()}</dd></div>
           {protection.linkedOrderId > 0n ? <div className="flex flex-wrap justify-between gap-2"><dt>Latest close order</dt><dd>#{protection.linkedOrderId.toString()}</dd></div> : null}
         </dl>
-        <p className="mt-3 leading-5">You can still add margin. To place a discretionary order, remove TP/SL first if it has not triggered. Execution depends on the oracle and order queue.</p>
+        <p className="mt-3 leading-5">You can still add margin{protection.status === 2 ? ' or close the full position directly (which removes active TP/SL in one transaction)' : ''}. To place a partial reduction or other discretionary order, remove TP/SL first if it has not triggered. Execution depends on the oracle and order queue.</p>
       </details> : null}
     </section>
     {history ? <section><h3 className="mb-3 text-sm font-semibold">TP/SL activity</h3>{history}</section> : null}

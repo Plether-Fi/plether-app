@@ -636,7 +636,7 @@ export function usePerpsAccount(markPrice?: bigint) {
       activePositionProtection: parsePositionProtection(activeProtection),
       capPrice,
       activePositionProtectionStatus:
-        Number(tupleValue(activeProtection, 15, 'status') ?? 0),
+        Number(tupleValue(activeProtection, 14, 'status') ?? 0),
       firstPendingOrderId,
       firstPendingOrderExpiryTime,
       accountHasOpenPosition,

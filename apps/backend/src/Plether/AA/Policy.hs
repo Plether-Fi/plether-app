@@ -143,6 +143,7 @@ orderSubmissionDeadlineForCalls calls = do
   orderDeadline call
     | BS.take 4 bytes == selectorCommitOrder = Just . bytesToInteger . (!! 6) <$> fixedWords selectorCommitOrder 19 bytes
     | BS.take 4 bytes == selectorProtectedOpen = Just . bytesToInteger . (!! 6) <$> fixedWords selectorProtectedOpen 25 bytes
+    | BS.take 4 bytes == selectorCancelProtectionAndClose = Just . bytesToInteger . (!! 7) <$> fixedWords selectorCancelProtectionAndClose 20 bytes
     | otherwise = pure Nothing
    where
     bytes = smartCallData call
@@ -299,6 +300,19 @@ validateActionSequenceWithProtection protectionCommitsEnabled cfg sender owner c
         protectionId <- decodeUintCall (decodeSelector "6f45144a") dataBytes
         unless (protectionId > 0 && protectionId <= maxUint64) $
           Left $ policyDenied "Protection ID is invalid"
+    | BS.take 4 dataBytes == selectorCancelProtectionAndClose = do
+        words' <- fixedWords selectorCancelProtectionAndClose 20 dataBytes
+        case words' of
+          (idWord : orderWords) -> do
+            let protectionId = bytesToInteger idWord
+            unless (protectionId > 0 && protectionId <= maxUint64) $
+              Left $ policyDenied "Protection ID is invalid"
+            validateOrder $ selectorCommitOrder <> BS.concat orderWords
+            unless (bytesToInteger (orderWords !! 5) == 1) $
+              Left $ policyDenied "Protection cancellation and close must close a position"
+            unless (bytesToInteger (orderWords !! 16) == 0) $
+              Left $ policyDenied "Protection cancellation and close requires a zero settlement balance floor"
+          _ -> Left $ policyDenied "Protection calldata shape is invalid"
     | otherwise = do
         unless protectionCommitsEnabled $
           Left $ policyDenied "New protection sponsorship is disabled"
@@ -548,6 +562,9 @@ selectorCommitOrder = decodeSelector "e4275866"
 
 selectorProtectedOpen :: ByteString
 selectorProtectedOpen = decodeSelector "56f750f0"
+
+selectorCancelProtectionAndClose :: ByteString
+selectorCancelProtectionAndClose = decodeSelector "e92fd7a6"
 
 selectorAddMargin :: ByteString
 selectorAddMargin = decodeSelector "cf70cb69"

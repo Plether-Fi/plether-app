@@ -2,6 +2,19 @@ const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 const TX_HASH_RE = /^0x[0-9a-fA-F]{64}$/;
 const TRADE_ID_RE = /^0x[0-9a-fA-F]{64}:\d+$/;
 const LOG_INDEX_RE = /^\d+$/;
+const POSITION_ID_RE = /^[a-zA-Z0-9_:-]{1,100}$/;
+const ORACLE_UPDATE_ID_RE = /^(?:latest|\d+)$/i;
+
+function decodePositionIdSegment(raw) {
+  if (typeof raw !== 'string') return null;
+  let decoded;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+  return POSITION_ID_RE.test(decoded) ? decoded : null;
+}
 
 function shortAddr(address) {
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
@@ -22,18 +35,21 @@ export function resolveRouteOgMeta(url) {
   const canonicalUrl = `${origin}${pathname}`;
   const defaultImage = `${origin}/og/default.png`;
 
-  const positionMatch = pathname.match(/^\/wallets\/(0x[0-9a-fA-F]{40})\/positions\/([a-zA-Z0-9_-]{1,80})\/?$/);
+  const positionMatch = pathname.match(/^\/wallets\/(0x[0-9a-fA-F]{40})\/positions\/([a-zA-Z0-9_:%-]{1,100})\/?$/);
   if (positionMatch) {
-    const addr = positionMatch[1].toLowerCase();
-    const posId = positionMatch[2];
-    const label = shortAddr(addr);
-    return {
-      title: `Position Lifecycle ${posId} · ${label} — Plether Insights`,
-      description: `Full on-chain perpetual position lifecycle from open to close, MFE/MAE excursion profile, leverage history, and liquidation proximity for ${label}.`,
-      imageUrl: defaultImage,
-      imageAlt: `Plether Insights position lifecycle for ${label}`,
-      canonicalUrl: `${origin}/wallets/${addr}/positions/${encodeURIComponent(posId)}`,
-    };
+    const posId = decodePositionIdSegment(positionMatch[2]);
+    if (posId) {
+      const addr = positionMatch[1].toLowerCase();
+      const label = shortAddr(addr);
+      const encodedPosId = encodeURIComponent(posId);
+      return {
+        title: `Position Lifecycle ${posId} · ${label} — Plether Insights`,
+        description: `Full on-chain perpetual position lifecycle from open to close, MFE/MAE excursion profile, leverage history, and liquidation proximity for ${label}.`,
+        imageUrl: `${origin}/og/position/${addr}/${encodedPosId}.png`,
+        imageAlt: `Plether Insights position lifecycle card for ${label}`,
+        canonicalUrl: `${origin}/wallets/${addr}/positions/${encodedPosId}`,
+      };
+    }
   }
 
   const walletMatch = pathname.match(/^\/wallets\/(0x[0-9a-fA-F]{40})\/?$/);
@@ -78,14 +94,17 @@ export function resolveRouteOgMeta(url) {
     const hash = txMatch[1].toLowerCase();
     const label = shortAddr(hash);
     const logParam = url.searchParams.get('log');
-    const canonicalTxUrl =
-      logParam && LOG_INDEX_RE.test(logParam)
-        ? `${origin}/tx/${hash}?log=${logParam}`
-        : `${origin}/tx/${hash}`;
+    const validLog = logParam && LOG_INDEX_RE.test(logParam) ? logParam : null;
+    const canonicalTxUrl = validLog
+      ? `${origin}/tx/${hash}?log=${validLog}`
+      : `${origin}/tx/${hash}`;
+    const imageUrl = validLog
+      ? `${origin}/og/tx/${hash}.png?log=${validLog}`
+      : `${origin}/og/tx/${hash}.png`;
     return {
       title: `Transaction ${label} — Plether Insights`,
       description: `Verified on-chain execution receipt, fee & VPI breakdown, and settlement reconciliation for transaction ${label} on Plether Insights.`,
-      imageUrl: defaultImage,
+      imageUrl,
       imageAlt: `Plether Insights transaction receipt for ${label}`,
       canonicalUrl: canonicalTxUrl,
     };
@@ -100,7 +119,7 @@ export function resolveRouteOgMeta(url) {
       description: `Weekly Plether Divisions standing, verified return, and tier badge for ${label} on Plether Insights.`,
       imageUrl: `${origin}/og/divisions/${addr}.png`,
       imageAlt: `Plether Divisions standing card for ${label}`,
-      canonicalUrl,
+      canonicalUrl: `${origin}/divisions/wallets/${addr}`,
     };
   }
 
@@ -143,7 +162,7 @@ export function resolveRouteOgMeta(url) {
     return {
       title: `Oracle Price ${label} — Plether Insights`,
       description: `Detailed 6-currency Pyth FX basket weights, effective value share pie chart, admission guard verification, and settled orders for oracle price ${label.toLowerCase()}.`,
-      imageUrl: defaultImage,
+      imageUrl: `${origin}/og/oracle/${updateId}.png`,
       imageAlt: `Plether Insights — Oracle Price ${label}`,
       canonicalUrl: `${origin}/oracle/updates/${updateId}`,
     };
@@ -153,7 +172,7 @@ export function resolveRouteOgMeta(url) {
     return {
       title: 'Oracle Admission & Value-Guard Health — Plether Insights',
       description: 'Chronological Pyth FX basket update blocks, value-rejection guardrails, 6-feed confidence ratios, and PletherOracle regime status.',
-      imageUrl: defaultImage,
+      imageUrl: `${origin}/og/oracle.png`,
       imageAlt: 'Plether Insights — Oracle Admission & Value-Guard Health',
       canonicalUrl,
     };
@@ -252,6 +271,28 @@ export function parseOgImageRoute(pathname) {
   if (pathname === '/og/liquidity.png') {
     return { kind: 'liquidity' };
   }
+  if (pathname === '/og/oracle.png') {
+    return { kind: 'oracle', updateId: null };
+  }
+  const oracleUpdateMatch = pathname.match(/^\/og\/oracle\/(latest|\d+)\.png$/i);
+  if (oracleUpdateMatch && ORACLE_UPDATE_ID_RE.test(oracleUpdateMatch[1])) {
+    return { kind: 'oracle', updateId: oracleUpdateMatch[1].toLowerCase() };
+  }
+  const positionMatch = pathname.match(/^\/og\/position\/(0x[0-9a-fA-F]{40})\/([a-zA-Z0-9_:%-]{1,100})\.png$/);
+  if (positionMatch && ADDRESS_RE.test(positionMatch[1])) {
+    const positionId = decodePositionIdSegment(positionMatch[2]);
+    if (positionId) {
+      return {
+        kind: 'position_lifecycle',
+        account: positionMatch[1].toLowerCase(),
+        positionId,
+      };
+    }
+  }
+  const txMatch = pathname.match(/^\/og\/tx\/(0x[0-9a-fA-F]{64})\.png$/);
+  if (txMatch && TX_HASH_RE.test(txMatch[1])) {
+    return { kind: 'tx', txHash: txMatch[1].toLowerCase() };
+  }
   const walletMatch = pathname.match(/^\/og\/wallet\/(0x[0-9a-fA-F]{40})\.png$/);
   if (walletMatch && ADDRESS_RE.test(walletMatch[1])) {
     return { kind: 'wallet', account: walletMatch[1].toLowerCase() };
@@ -265,6 +306,10 @@ export function parseOgImageRoute(pathname) {
 
 export function isValidTradeIdParam(value) {
   return typeof value === 'string' && TRADE_ID_RE.test(value);
+}
+
+export function isValidLogIndexParam(value) {
+  return typeof value === 'string' && LOG_INDEX_RE.test(value);
 }
 
 export function rewriteHtmlOgTags(html, meta) {

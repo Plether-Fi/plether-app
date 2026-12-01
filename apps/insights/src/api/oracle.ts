@@ -253,9 +253,15 @@ export function useOracleHealth() {
   })
 }
 
+export function isConcreteOracleUpdateId(value: string | null | undefined): value is string {
+  if (!value) return false
+  const trimmed = value.trim()
+  return /^\d+$/.test(trimmed) && trimmed !== '0'
+}
+
 export function isValidOracleUpdateId(value: string): boolean {
   const trimmed = value.trim().toLowerCase()
-  return trimmed === 'latest' || (/^\d+$/.test(trimmed) && trimmed !== '0')
+  return trimmed === 'latest' || isConcreteOracleUpdateId(trimmed)
 }
 
 export function oracleUpdatePath(updateId?: string | null): string {

@@ -1108,7 +1108,11 @@ export function ProtocolPage() {
                     data.safety.lastMarkPrice ? (
                       <>
                         Last on-chain mark:{' '}
-                        <OraclePriceLink className="font-mono font-semibold">
+                        <OraclePriceLink
+                          updateId={data.safety.lastMarkOracleUpdateId}
+                          allowLatestFallback
+                          className="font-mono font-semibold"
+                        >
                           {formatPrice(data.safety.lastMarkPrice)}
                         </OraclePriceLink>
                         {data.safety.lastMarkTime ? ` · ${formatUtc(data.safety.lastMarkTime)}` : ''}

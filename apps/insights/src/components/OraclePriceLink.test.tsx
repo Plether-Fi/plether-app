@@ -16,11 +16,31 @@ describe('OraclePriceLink', () => {
     expect(link).toHaveAttribute('title', 'Inspect oracle publication #48219')
   })
 
-  it('defaults to /oracle/updates/latest when updateId is omitted or invalid', () => {
+  it('renders plain text instead of linking to /latest by default when updateId is omitted or invalid', () => {
     render(
       <MemoryRouter>
         <OraclePriceLink>1.05256</OraclePriceLink>
+        <OraclePriceLink updateId={null}>1.05100</OraclePriceLink>
         <OraclePriceLink updateId="not-an-id">1.04999</OraclePriceLink>
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getByText('1.05256')).toBeInTheDocument()
+    expect(screen.getByText('1.05100')).toBeInTheDocument()
+    expect(screen.getByText('1.04999')).toBeInTheDocument()
+  })
+
+  it('falls back to /oracle/updates/latest only when allowLatestFallback is explicitly enabled', () => {
+    render(
+      <MemoryRouter>
+        <OraclePriceLink allowLatestFallback>1.05256</OraclePriceLink>
+        <OraclePriceLink updateId="not-an-id" allowLatestFallback>
+          1.04999
+        </OraclePriceLink>
+        <OraclePriceLink updateId="48219" allowLatestFallback>
+          1.05300
+        </OraclePriceLink>
       </MemoryRouter>,
     )
 
@@ -31,6 +51,10 @@ describe('OraclePriceLink', () => {
     expect(screen.getByRole('link', { name: '1.04999' })).toHaveAttribute(
       'href',
       '/oracle/updates/latest',
+    )
+    expect(screen.getByRole('link', { name: '1.05300' })).toHaveAttribute(
+      'href',
+      '/oracle/updates/48219',
     )
   })
 

@@ -24,6 +24,7 @@ module Plether.Handlers.InsightsOrderProtections
 
 import Control.Applicative ((<|>))
 import Control.Concurrent.Async (mapConcurrently)
+import Control.Monad (forM)
 import Data.Aeson (Value (..), object, (.=))
 import qualified Data.Aeson.Key as Key
 import qualified Data.Aeson.KeyMap as KM
@@ -49,6 +50,10 @@ import Plether.Cache
 import Plether.Ethereum.Abi (keccak256)
 import Plether.Ethereum.Client (EthClient)
 import Plether.Ethereum.Rpc (RpcLog (..), TxReceipt (..), ethGetTransactionReceipt)
+import Plether.Handlers.InsightsOracle
+  ( lookupOracleUpdateIdByPublishWindow
+  , lookupOracleUpdateIdNearTimestamp
+  )
 import System.IO.Unsafe (unsafePerformIO)
 import System.Timeout (timeout)
 import Text.Read (readMaybe)
@@ -133,6 +138,8 @@ data LinkedPositionProtection = LinkedPositionProtection
   , lppTakeProfitTriggerPrice :: Maybe Text
   , lppStopLossTriggerPrice :: Maybe Text
   , lppTriggerMarkPrice :: Maybe Text
+  , lppTriggerPublishTime :: Maybe Integer
+  , lppTriggerOracleUpdateId :: Maybe Integer
   , lppTriggerBountyAssets :: Maybe Text
   , lppArmedBlock :: Maybe Text
   , lppUpdatedBlock :: Maybe Text
@@ -234,13 +241,25 @@ fetchLinkedPositionProtectionsMap conn chainId protectionBook orderIds = do
       \WHERE chain_id = ? AND book = ? AND snapshot->>'parentOrderId' IN ? \
       \ORDER BY protection_id, block_number DESC, log_index DESC"
       (chainId, protectionBook, In idTexts) :: IO [(Text, Value, Text, Text)]
-  pure $
-    Map.fromList
-      [ (parentOid, parsed)
-      | (pid, snap, blk, txHash) <- rows
-      , Just parsed <- [parsePositionProtectionSnapshot pid (Just blk) (Just txHash) snap]
-      , Just parentOid <- [lppParentOrderId parsed]
-      ]
+  let parsedRows =
+        [ (parentOid, parsed)
+        | (pid, snap, blk, txHash) <- rows
+        , Just parsed <- [parsePositionProtectionSnapshot pid (Just blk) (Just txHash) snap]
+        , Just parentOid <- [lppParentOrderId parsed]
+        ]
+  hydrated <-
+    forM parsedRows $ \(parentOid, prot) -> do
+      mTrigUpdateId <-
+        case lppTriggerPublishTime prot of
+          Just pubTime -> do
+            let mMarkPrice = lppTriggerMarkPrice prot >>= readMaybe . T.unpack
+            mExact <- lookupOracleUpdateIdByPublishWindow conn Nothing pubTime mMarkPrice
+            case mExact of
+              Just uid -> pure (Just uid)
+              Nothing -> lookupOracleUpdateIdNearTimestamp conn pubTime mMarkPrice Nothing Nothing
+          Nothing -> pure Nothing
+      pure (parentOid, prot {lppTriggerOracleUpdateId = mTrigUpdateId})
+  pure $ Map.fromList hydrated
 
 enrichOrderProtectionsBundleFromRpc
   :: EthClient
@@ -367,6 +386,9 @@ parsePositionProtectionSnapshot fallbackId mBlock mTxHash (Object obj) =
       tp = nonZeroString (lookupStringOrNumber "takeProfitTriggerPrice" obj)
       sl = nonZeroString (lookupStringOrNumber "stopLossTriggerPrice" obj)
       markP = nonZeroString (lookupStringOrNumber "triggerMarkPrice" obj)
+      trigPub = case lookupInteger "triggerPublishTime" obj of
+        Just ts | ts > 0 -> Just ts
+        _ -> Nothing
       bounty = nonZeroString (lookupStringOrNumber "triggerBountyAssets" obj)
       armedBlk = nonZeroString (lookupStringOrNumber "armedBlock" obj)
       updBlk = lookupStringOrNumber "updatedBlock" obj <|> mBlock
@@ -380,6 +402,8 @@ parsePositionProtectionSnapshot fallbackId mBlock mTxHash (Object obj) =
           , lppTakeProfitTriggerPrice = tp
           , lppStopLossTriggerPrice = sl
           , lppTriggerMarkPrice = markP
+          , lppTriggerPublishTime = trigPub
+          , lppTriggerOracleUpdateId = Nothing
           , lppTriggerBountyAssets = bounty
           , lppArmedBlock = armedBlk
           , lppUpdatedBlock = updBlk
@@ -725,6 +749,7 @@ positionProtectionToJson LinkedPositionProtection {..} =
     , "takeProfitTriggerPrice" .= lppTakeProfitTriggerPrice
     , "stopLossTriggerPrice" .= lppStopLossTriggerPrice
     , "triggerMarkPrice" .= lppTriggerMarkPrice
+    , "triggerOracleUpdateId" .= (show <$> lppTriggerOracleUpdateId)
     , "triggerBountyAssets" .= lppTriggerBountyAssets
     , "armedBlock" .= lppArmedBlock
     , "updatedBlock" .= lppUpdatedBlock
