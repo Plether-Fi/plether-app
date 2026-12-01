@@ -95,6 +95,8 @@ An account is liquidatable whenever **any one** of these three conditions holds:
 
 **Example:** With `1,000 USDG` position margin, `500 USDG` same-account claim, `50 USDG` carry due and `1,150 USDG` unrealized price loss, carry lowers position margin to `950 USDG` (even if free USDG sits in the account), leaving `Position equity = 950 + 500 − 1,150 = 300 USDG`. Against `250 USDG` maintenance margin, only `50 USDG` of further price loss triggers liquidation.
 
+[![Plether Insights banner: Watch live FAD liquidation exposure — open positions near close-only maintenance thresholds at insights.plether.com/execution#fad-watchlist](../.gitbook/assets/banners/insights-liquidation-fad.svg)](https://insights.plether.com/execution#fad-watchlist)
+
 ## Liquidation price
 
 The displayed **Liquidation price** estimates where price equity reaches active maintenance margin:

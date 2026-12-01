@@ -2,11 +2,11 @@
 <title id="pnl-and-close-settlement-outcomes-title">Price PnL is not cash settlement</title>
 <desc id="pnl-and-close-settlement-outcomes-desc">Unrealized price PnL contributes to price-risk equity. A close separates realized price PnL from action costs; positive residual price payouts may be funded or recorded as claims. A net action rebate is limited by available cash. An unpaid rebate is waived; it does not become a trader claim.</desc>
 <style>text{font-family:'Uncut Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif}</style>
-<rect width="640" height="1274" rx="16" fill="#250917" stroke="#3B212D" stroke-width="2"/>
+<rect width="640" height="1274" fill="#250917" stroke="#3B212D" stroke-width="2"/>
 <text x="32" y="54" font-size="22" font-weight="700" fill="#FFAB96" data-max-width="576">PLETHER · PNL &amp; ACCOUNTING</text>
 <text x="32" y="106" font-size="34" font-weight="700" fill="#FFF5F9" data-max-width="576">Price PnL is not cash settlement</text>
 <path d="M32 136 L608 136" stroke="#3B212D" stroke-width="2" fill="none"/>
-<path d="M32 136 h72" stroke="#FF512F" stroke-width="4" stroke-linecap="round" fill="none"/>
+<path d="M32 136 h72" stroke="#FF512F" stroke-width="4" stroke-linecap="butt" fill="none"/>
 <text x="32" y="192" font-size="24" font-weight="700" fill="#FFAB96" data-max-width="576">While the position is open</text>
 <circle cx="47" cy="228" r="13" fill="#3B212D" stroke="#9A8890" stroke-width="2.5"/>
 <circle cx="47" cy="228" r="5" fill="#9A8890"/>
@@ -26,8 +26,8 @@
 <text x="78" y="551" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">Active position margin first, then eligible free</text>
 <text x="78" y="581" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">USDG. Carry not collected joins the action</text>
 <text x="78" y="611" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">charge.</text>
-<rect x="32" y="635" width="278" height="467" rx="12" fill="#3B212D" stroke="#00FF99" stroke-width="1.5"/>
-<rect x="44" y="638" width="254" height="5" rx="3" fill="#00FF99" stroke="none"/>
+<rect x="32" y="635" width="278" height="467" fill="#3B212D" stroke="#00FF99" stroke-width="1.5"/>
+<rect x="32" y="635" width="278" height="5" fill="#00FF99" stroke="none"/>
 <text x="48" y="677" font-size="24" font-weight="700" fill="#00FF99" data-max-width="246">Price gain</text>
 <path d="M48 694 L294 694" stroke="#9A8890" stroke-width="1" fill="none"/>
 <text x="48" y="720" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Withhold action</text>
@@ -42,8 +42,8 @@
 <text x="48" y="1014" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">Open remainder: PnL</text>
 <text x="48" y="1044" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">pledge. No position:</text>
 <text x="48" y="1074" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">settlement.</text>
-<rect x="330" y="635" width="278" height="467" rx="12" fill="#3B212D" stroke="#FF512F" stroke-width="1.5"/>
-<rect x="342" y="638" width="254" height="5" rx="3" fill="#FF512F" stroke="none"/>
+<rect x="330" y="635" width="278" height="467" fill="#3B212D" stroke="#FF512F" stroke-width="1.5"/>
+<rect x="330" y="635" width="278" height="5" fill="#FF512F" stroke="none"/>
 <text x="346" y="677" font-size="24" font-weight="700" fill="#FFAB96" data-max-width="246">Price loss</text>
 <path d="M346 694 L592 694" stroke="#9A8890" stroke-width="1" fill="none"/>
 <text x="346" y="720" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Net claim, then pledge</text>
@@ -57,8 +57,8 @@
 <text x="346" y="984" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">action funds,</text>
 <text x="346" y="1014" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">including safely</text>
 <text x="346" y="1044" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">released margin.</text>
-<rect x="32" y="1124" width="576" height="118" rx="10" fill="#3B212D" stroke="#9A8890" stroke-width="1"/>
-<rect x="36" y="1134" width="5" height="98" rx="3" fill="#FF512F" stroke="none"/>
+<rect x="32" y="1124" width="576" height="118" fill="#3B212D" stroke="#9A8890" stroke-width="1"/>
+<rect x="32" y="1124" width="5" height="118" fill="#FF512F" stroke="none"/>
 <text x="56" y="1158" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">A net action rebate is limited by available cash.</text>
 <text x="56" y="1188" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">An unpaid rebate is waived; it does not become</text>
 <text x="56" y="1218" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">a trader claim.</text>

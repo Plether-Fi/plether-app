@@ -44,6 +44,8 @@ Rewards are never guaranteed profit — gas spikes, reverts or keeper races can 
 * **Hermes API access** is an offchain dependency (`PYTH_HERMES_URL`, optionally `PYTH_API_KEY`) that fetches signed 6-feed Pyth payloads. Contracts verify Pyth's cryptographic signatures regardless of which Hermes-compatible server supplied the bytes (you may point `PYTH_HERMES_URL` at Pyth's hosted endpoint, a third-party provider or a self-hosted Hermes instance).
 * **Onchain Pyth update fees** are paid in native ETH inside the transaction alongside network gas. Review Pyth's [Hermes guidance](https://docs.pyth.network/price-feeds/core/how-pyth-works/hermes) and [current onchain fees](https://docs.pyth.network/price-feeds/core/current-fees).
 
+[![Plether Insights banner: Inspect the live keeper fleet — active keepers, fill share, latency, and bounties at insights.plether.com/keepers](../.gitbook/assets/banners/insights-keepers-fleet.svg)](https://insights.plether.com/keepers)
+
 ## Running the Core v2.1.0 reference workers
 
 ### Single-source manifest verification (31 contracts)
