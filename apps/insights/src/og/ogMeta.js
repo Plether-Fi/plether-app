@@ -221,6 +221,19 @@ export function resolveRouteOgMeta(url) {
     };
   }
 
+  const contractMatch = pathname.match(/^\/protocol\/contracts\/([a-zA-Z0-9_-]{1,80})\/?$/);
+  if (contractMatch) {
+    const id = contractMatch[1];
+    const label = ADDRESS_RE.test(id) ? shortAddr(id.toLowerCase()) : id;
+    return {
+      title: `Smart Contract ${label} — Plether Insights`,
+      description: `Live on-chain state, verified bytecode hash, read methods, dry-run write simulator, calldata builder, and events for ${label} on Plether Insights.`,
+      imageUrl: defaultImage,
+      imageAlt: `Plether Insights — Smart Contract ${label}`,
+      canonicalUrl: `${origin}/protocol/contracts/${encodeURIComponent(id)}`,
+    };
+  }
+
   if (pathname === '/protocol' || pathname.startsWith('/protocol/')) {
     return {
       title: 'Protocol Contracts & Parameters — Plether Insights',

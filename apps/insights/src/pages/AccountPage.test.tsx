@@ -10,6 +10,7 @@ const walletSummaryQuery = vi.hoisted(() => vi.fn())
 const walletExposureQuery = vi.hoisted(() => vi.fn())
 const walletEventsQuery = vi.hoisted(() => vi.fn())
 const fadRiskQuery = vi.hoisted(() => vi.fn())
+const protocolManifestQuery = vi.hoisted(() => vi.fn())
 const liveDivisionsQuery = vi.hoisted(() => vi.fn())
 const divisionsQuery = vi.hoisted(() => vi.fn())
 
@@ -20,6 +21,7 @@ vi.mock('../api', async (importOriginal) => ({
   useWalletExposure: walletExposureQuery,
   useWalletEvents: walletEventsQuery,
   useMarketFadRisk: fadRiskQuery,
+  useProtocolManifest: protocolManifestQuery,
 }))
 vi.mock('../divisions/query', () => ({
   useLiveDivisions: liveDivisionsQuery,
@@ -30,6 +32,13 @@ const testAccount = `0x${'a'.repeat(40)}`
 
 beforeEach(() => {
   fadRiskQuery.mockReturnValue({
+    data: undefined,
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  })
+  protocolManifestQuery.mockReturnValue({
     data: undefined,
     isLoading: false,
     isError: false,

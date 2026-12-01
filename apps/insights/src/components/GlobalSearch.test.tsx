@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
@@ -46,5 +47,30 @@ describe('GlobalSearch', () => {
     expect(document.activeElement).not.toBe(input)
     fireEvent.keyDown(document, { key: '/' })
     expect(document.activeElement).toBe(input)
+  })
+
+  it('routes known protocol contract addresses from cached manifest to /protocol/contracts/:key', () => {
+    const contractAddr = `0x${'c'.repeat(40)}`
+    const qc = new QueryClient()
+    qc.setQueryData(['insights', 'protocol', 'manifest'], {
+      contracts: [{ key: 'orderRouter', address: contractAddr }],
+    })
+
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/']}>
+          <GlobalSearch />
+          <Routes>
+            <Route path="*" element={<RouteEcho />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    const input = screen.getByRole('searchbox')
+    const form = screen.getByRole('search')
+    fireEvent.change(input, { target: { value: contractAddr } })
+    fireEvent.submit(form)
+    expect(screen.getByTestId('route-echo')).toHaveTextContent('/protocol/contracts/orderRouter')
   })
 })
