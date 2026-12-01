@@ -234,7 +234,7 @@ interface PerpsTradeTicketProps {
   initialLeverage?: number
   initialMarginAction?: MarginAction
   initialMarginActionAmount?: string
-  initialMarginCallSimulatorConfirmationOpen?: boolean
+  initialIntradayLeverageConfirmationOpen?: boolean
   initialOrderId?: bigint
   initialCommitTxHash?: string
   initialExecuteTxHash?: string
@@ -315,6 +315,7 @@ interface PerpsTradeTicketProps {
   minOpenNotionalAssets?: bigint
   minNewPositionNotionalAssets?: bigint
   maintenanceMarginBps?: bigint
+  fadMarginBps?: bigint
   initialMarginBps?: bigint
   executionFeeBps?: bigint
   marketPhase?: PerpsMarketPhase
@@ -364,7 +365,7 @@ const MIN_OPEN_BOUNTY_ASSETS_RAW = 10_000n
 const MAX_OPEN_BOUNTY_ASSETS_RAW = 250_000n
 const SUMMARY_CLOSE_DUST_ASSETS_RAW = 10_000n
 const ORACLE_PRICE_FRESH_SECONDS = 60
-const DEFAULT_MAX_LEVERAGE = 33
+const DEFAULT_MAX_LEVERAGE = 50
 const PREVIEW_LOADING_VALUE = 'Loading'
 const PREVIEW_UNAVAILABLE_VALUE = 'Unavailable'
 const COMPACT_PREVIEW_ROW_LABELS = new Set([
@@ -1733,7 +1734,7 @@ export function PerpsTradeTicket({
   initialLeverage = 5,
   initialMarginAction,
   initialMarginActionAmount = '',
-  initialMarginCallSimulatorConfirmationOpen = false,
+  initialIntradayLeverageConfirmationOpen = false,
   initialOrderId,
   initialCommitTxHash,
   initialExecuteTxHash,
@@ -1797,6 +1798,7 @@ export function PerpsTradeTicket({
   minOpenNotionalAssets,
   minNewPositionNotionalAssets,
   maintenanceMarginBps,
+  fadMarginBps,
   initialMarginBps,
   executionFeeBps,
   marketPhase = 'open',
@@ -1851,10 +1853,11 @@ export function PerpsTradeTicket({
   const clearMarginActionRequest = usePerpsUiStore((s) => s.clearMarginActionRequest)
   const [direction, setDirection] = useState<Direction>(initialDirection)
   const [isReduceOnly, setIsReduceOnly] = useState(initialReduceOnly)
-  const [isMarginCallSimulatorEnabled, setIsMarginCallSimulatorEnabled] = useState(false)
-  const [isMarginCallSimulatorConfirmationOpen, setIsMarginCallSimulatorConfirmationOpen] = useState(
-    initialMarginCallSimulatorConfirmationOpen
+  const [isIntradayLeverageEnabled, setIsIntradayLeverageEnabled] = useState(false)
+  const [isIntradayLeverageConfirmationOpen, setIsIntradayLeverageConfirmationOpen] = useState(
+    initialIntradayLeverageConfirmationOpen
   )
+  const [isIntradayLeverageDetailsOpen, setIsIntradayLeverageDetailsOpen] = useState(false)
   const [orderQuantity, setOrderQuantity] = useState(initialOrderQuantity)
   const [isFullCloseIntent, setIsFullCloseIntent] = useState(false)
   const [isMaxOpenIntent, setIsMaxOpenIntent] = useState(false)
@@ -1987,17 +1990,18 @@ export function PerpsTradeTicket({
   const terminalLifecycleTrackedRef = useRef<TradeLifecycleState | undefined>(undefined)
   const finalizationShownTitlesRef = useRef<Set<string>>(new Set([FINALIZATION_LOADING_MESSAGES[0].title]))
   const maintenanceBoundaryLeverage = leverageBoundaryFromMarginBps(maintenanceMarginBps)
+  const fadBoundaryLeverage = leverageBoundaryFromMarginBps(fadMarginBps)
   const initialMarginBoundaryLeverage = leverageBoundaryFromMarginBps(initialMarginBps)
-  const simulatorEntryMaxLeverage = estimatedEntryMaxLeverage({
+  const intradayEntryMaxLeverage = estimatedEntryMaxLeverage({
     maintenanceMarginBps,
     initialMarginBps,
     executionFeeBps,
   })
-  const simulatorMaxLeverage = simulatorEntryMaxLeverage ?? DEFAULT_MAX_LEVERAGE
-  const canEnableMarginCallSimulator = simulatorEntryMaxLeverage !== undefined &&
-    simulatorEntryMaxLeverage > DEFAULT_MAX_LEVERAGE
-  const effectiveMarginCallSimulatorEnabled = canEnableMarginCallSimulator && isMarginCallSimulatorEnabled
-  const maxLeverage = effectiveMarginCallSimulatorEnabled ? simulatorMaxLeverage : DEFAULT_MAX_LEVERAGE
+  const intradayMaxLeverage = intradayEntryMaxLeverage ?? DEFAULT_MAX_LEVERAGE
+  const canEnableIntradayLeverage = intradayEntryMaxLeverage !== undefined &&
+    intradayEntryMaxLeverage > DEFAULT_MAX_LEVERAGE
+  const effectiveIntradayLeverageEnabled = canEnableIntradayLeverage && isIntradayLeverageEnabled
+  const maxLeverage = effectiveIntradayLeverageEnabled ? intradayMaxLeverage : DEFAULT_MAX_LEVERAGE
   const activeLeverage = isReviewOpen && reviewSnapshot ? reviewSnapshot.selectedMaxLeverageBps / 10_000 : Math.min(leverage, maxLeverage)
   const leverageInputValue = leverageInputDraft?.base === activeLeverage ? leverageInputDraft.text : activeLeverage.toString()
   const latestKernelOrderAttempt = useMemo(
@@ -2855,14 +2859,17 @@ export function PerpsTradeTicket({
       : effectiveOpenMarginPreview?.marginDeltaAssets ?? (isMaxOpenIntent ? maxOpenQuote.marginDelta ?? 0n
         : activeLeverage > 0 ? quoteContractNotionalAssets / BigInt(activeLeverage) : 0n
       )
-  const defaultMaxLeverageMarginAssets = contractNotionalAssets > 0n
-    ? contractNotionalAssets / BigInt(DEFAULT_MAX_LEVERAGE)
+  const defaultMaxLeverageEquityAssets = contractNotionalAssets > 0n
+    ? (contractNotionalAssets + BigInt(DEFAULT_MAX_LEVERAGE) - 1n) / BigInt(DEFAULT_MAX_LEVERAGE)
     : 0n
-  const simulatorEntryCapMarginAssets = contractNotionalAssets > 0n && simulatorEntryMaxLeverage !== undefined
-    ? contractNotionalAssets / BigInt(simulatorMaxLeverage)
+  const intradayEntryCapEquityAssets = contractNotionalAssets > 0n && intradayEntryMaxLeverage !== undefined
+    ? (contractNotionalAssets + BigInt(intradayMaxLeverage) - 1n) / BigInt(intradayMaxLeverage)
     : 0n
   const estimatedMaintenanceMarginAssets = maintenanceMarginBps !== undefined && contractNotionalAssets > 0n
     ? (contractNotionalAssets * maintenanceMarginBps) / 10_000n
+    : undefined
+  const estimatedFadMaintenanceMarginAssets = fadMarginBps !== undefined && contractNotionalAssets > 0n
+    ? (contractNotionalAssets * fadMarginBps) / 10_000n
     : undefined
   const executionFeeBpsRaw = executionFeeBps ?? BigInt(EXECUTION_FEE_BPS)
   const protocolExecutionFeeRaw = executionFeeAssetsRaw(contractNotionalAssets, executionFeeBpsRaw)
@@ -4706,16 +4713,16 @@ export function PerpsTradeTicket({
 
           {!isReduceOnly && !isReducingCurrentPosition ? <div className="flex items-center gap-3 py-0.5 text-content-primary">
             <input
-              id="perps-margin-call-simulator"
+              id="perps-intraday-leverage"
               type="checkbox"
-              checked={effectiveMarginCallSimulatorEnabled}
+              checked={effectiveIntradayLeverageEnabled}
               onChange={(event) => {
-                trackPerpsButtonClicked('toggle_margin_call_simulator', commonAnalyticsProperties)
+                trackPerpsButtonClicked('toggle_intraday_leverage', commonAnalyticsProperties)
                 if (event.target.checked) {
-                  setIsMarginCallSimulatorConfirmationOpen(true)
+                  setIsIntradayLeverageConfirmationOpen(true)
                 } else {
-                  setIsMarginCallSimulatorEnabled(false)
-                  setIsMarginCallSimulatorConfirmationOpen(false)
+                  setIsIntradayLeverageEnabled(false)
+                  setIsIntradayLeverageConfirmationOpen(false)
                   setLeverage((currentLeverage) => Math.min(currentLeverage, DEFAULT_MAX_LEVERAGE))
                 }
               }}
@@ -4724,18 +4731,18 @@ export function PerpsTradeTicket({
             <span className="inline-flex items-center gap-1.5">
               <label
                 className="cursor-pointer text-sm font-semibold transition-colors hover:text-[#FFAB96]"
-                htmlFor="perps-margin-call-simulator"
+                htmlFor="perps-intraday-leverage"
               >
-                Margin Call Simulator
+                Intraday leverage
               </label>
               <Tooltip
-                content="Entry-aware high-leverage mode. The order preview can lower the usable maximum further."
+                content={`Live-session leverage above the normal ${formatLeverage(DEFAULT_MAX_LEVERAGE)} cap. Add margin or reduce before market close-only.`}
                 position="top"
                 className={INFO_TOOLTIP_PANEL_CLASS_NAME}
-                docsLink={DOCS_LINKS.marginCallSimulator}
+                docsLink={DOCS_LINKS.intradayLeverage}
               >
                 <span
-                  aria-label="Margin Call Simulator info"
+                  aria-label="Intraday leverage info"
                   className="inline-flex h-3.5 w-3.5 shrink-0 cursor-help items-center justify-center rounded-full border border-current text-[9px] font-semibold leading-none text-content-secondary/80 transition-colors hover:text-[#FFAB96]"
                   tabIndex={0}
                 >
@@ -5690,13 +5697,14 @@ export function PerpsTradeTicket({
       </Modal>
 
       <Modal
-        isOpen={isMarginCallSimulatorConfirmationOpen}
+        isOpen={isIntradayLeverageConfirmationOpen}
         onClose={() => {
-          setIsMarginCallSimulatorConfirmationOpen(false)
+          setIsIntradayLeverageConfirmationOpen(false)
+          setIsIntradayLeverageDetailsOpen(false)
         }}
-        title="Enable Margin Call Simulator?"
+        title="Enable Intraday Leverage?"
         size="lg"
-        analyticsId="margin_call_simulator"
+        analyticsId="intraday_leverage"
         analyticsProperties={commonAnalyticsProperties}
         footer={
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -5704,10 +5712,11 @@ export function PerpsTradeTicket({
               type="button"
               variant="secondary"
               className={DARK_CANCEL_BUTTON_CLASS}
-              analyticsId="cancel_margin_call_simulator"
+              analyticsId="cancel_intraday_leverage"
               analyticsProperties={commonAnalyticsProperties}
               onClick={() => {
-                setIsMarginCallSimulatorConfirmationOpen(false)
+                setIsIntradayLeverageConfirmationOpen(false)
+                setIsIntradayLeverageDetailsOpen(false)
               }}
             >
               Cancel
@@ -5715,94 +5724,188 @@ export function PerpsTradeTicket({
             <Button
               type="button"
               className={LIGHT_ORANGE_ACTION_BUTTON_CLASS}
-              disabled={!canEnableMarginCallSimulator}
-              analyticsId="enable_margin_call_simulator"
+              disabled={!canEnableIntradayLeverage}
+              analyticsId="enable_intraday_leverage"
               analyticsProperties={commonAnalyticsProperties}
               onClick={() => {
-                setIsMarginCallSimulatorEnabled(true)
-                setIsMarginCallSimulatorConfirmationOpen(false)
+                setIsIntradayLeverageEnabled(true)
+                setIsIntradayLeverageConfirmationOpen(false)
+                setIsIntradayLeverageDetailsOpen(false)
               }}
             >
-              Enable Simulator
+              Enable Intraday Leverage
             </Button>
           </div>
         }
       >
-        <div className="space-y-5">
-          <div className="border border-[#FFAB96]/40 bg-[#250917] p-4">
-            <p className="text-sm leading-6 text-content-secondary">
-              This mode removes the normal {formatLeverage(DEFAULT_MAX_LEVERAGE)} UI cap and lets the leverage control
-              reach an estimated entry cap. The cap uses the stricter of maintenance margin and initial margin plus the
-              execution fee; it does not treat the maintenance boundary as openable leverage. VPI, carry, execution rewards,
-              minimum-bounty rules, and rounding can lower the usable maximum further, so the order preview remains authoritative.
-            </p>
-            <p className="mt-3 text-sm leading-6 text-[#FFAB96]">
-              The current maintenance margin can be temporary.
-              {marketPhase === 'open' && marketCurrentDuration ? (
-                <> Market is open for another <span className="font-semibold text-content-primary">{marketCurrentDuration}</span>.</>
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="border border-brand-border/20 bg-app-bg p-4">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-content-secondary">
+                Max leverage
+              </div>
+              <div className="mt-1.5 flex items-baseline gap-2 font-mono text-2xl font-semibold tabular-nums">
+                <span className="text-content-secondary">{formatLeverage(DEFAULT_MAX_LEVERAGE)}</span>
+                <span className="text-base text-content-secondary/60" aria-hidden="true">→</span>
+                <span className="text-[#FFAB96]">
+                  {intradayEntryMaxLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(intradayEntryMaxLeverage)}
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs leading-5 text-content-secondary">
+                Live-session entry cap. Order preview remains authoritative.
+              </p>
+            </div>
+
+            <div className="border border-[#FFAB96]/35 bg-app-bg p-4">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-content-secondary">
+                Maintenance at close-only
+              </div>
+              <div className="mt-1.5 flex items-baseline gap-2 font-mono text-2xl font-semibold tabular-nums">
+                <span className="text-content-primary">{formatBpsPercent(maintenanceMarginBps)}</span>
+                {fadMarginBps !== undefined ? (
+                  <>
+                    <span className="text-base text-content-secondary/60" aria-hidden="true">→</span>
+                    <span className="text-[#FFAB96]">{formatBpsPercent(fadMarginBps)}</span>
+                  </>
+                ) : null}
+              </div>
+              <p className="mt-1.5 text-xs leading-5 text-content-secondary">
+                {marketPhase === 'open' && marketCurrentDuration ? (
+                  <>Market open for <span className="font-semibold text-content-primary">{marketCurrentDuration}</span>.</>
+                ) : fadBoundaryLeverage !== undefined ? (
+                  <>Close-only boundary: <span className="font-semibold text-content-primary">{formatLeverage(fadBoundaryLeverage)}</span>.</>
+                ) : (
+                  <>Applies when scheduled close-only (FAD) starts.</>
+                )}
+              </p>
+            </div>
+          </div>
+
+          <div className="border border-[#FFAB96]/40 bg-[#250917] px-4 py-3">
+            <p className="text-sm leading-6 text-[#FFAB96]">
+              When scheduled close-only (FAD) begins, maintenance margin increases
+              {maintenanceMarginBps !== undefined && fadMarginBps !== undefined ? (
+                <> from <span className="font-semibold text-content-primary">{formatBpsPercent(maintenanceMarginBps)}</span> to <span className="font-semibold text-content-primary">{formatBpsPercent(fadMarginBps)}</span>{fadBoundaryLeverage !== undefined ? ` (${formatLeverage(fadBoundaryLeverage)} boundary)` : ''}</>
               ) : null}
-              {' '}
-              When the market closes, this setting may expire or become stricter, so add margin or reduce the position
-              before that time if you keep a simulator-level position open.
+              . Liquidation is immediate and full with no grace period — add margin or reduce before close-only.
             </p>
           </div>
 
-          <div className="border border-brand-border/20 bg-app-bg p-4">
-            <div className="mb-3 text-xs font-medium uppercase text-content-secondary">Leverage rule</div>
-            <div className="space-y-2">
-              <AccountSummaryRow label="Normal max leverage" value={formatLeverage(DEFAULT_MAX_LEVERAGE)} />
-              <AccountSummaryRow
-                label="Maintenance boundary (not an entry cap)"
-                value={maintenanceBoundaryLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(maintenanceBoundaryLeverage)}
-              />
-              <AccountSummaryRow
-                label="Initial-margin boundary"
-                value={initialMarginBoundaryLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(initialMarginBoundaryLeverage)}
-              />
-              <AccountSummaryRow
-                label="Estimated simulator entry cap"
-                value={simulatorEntryMaxLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(simulatorEntryMaxLeverage)}
-              />
-              <AccountSummaryRow label="Maintenance margin" value={formatBpsPercent(maintenanceMarginBps)} />
-              <AccountSummaryRow label="Initial margin" value={formatBpsPercent(initialMarginBps)} />
-              <AccountSummaryRow label="Execution fee" value={formatBpsPercent(executionFeeBps)} />
-              <AccountSummaryRow
-                label="Estimated entry-cap formula"
-                value={
-                  maintenanceMarginBps === undefined ||
-                  initialMarginBps === undefined ||
-                  executionFeeBps === undefined
-                    ? PREVIEW_UNAVAILABLE_VALUE
-                    : `floor(10 000 / max(${maintenanceMarginBps.toString()}, ${initialMarginBps.toString()} + ${executionFeeBps.toString()}))`
-                }
-              />
+          {orderSizeDelta > 0n ? (
+            <div className="border border-brand-border/20 bg-app-bg p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <span className="text-xs font-medium uppercase tracking-wider text-content-secondary">
+                  Current order impact
+                </span>
+                <span className="text-xs font-medium text-content-primary">
+                  {formatOrderQuantity(orderSizeDelta)}
+                </span>
+              </div>
+              <div className="space-y-2.5">
+                <AccountSummaryRow label="Contract notional" value={formatAssetsRaw(contractNotionalAssets)} />
+                <AccountSummaryRow
+                  label={`Base equity (${formatLeverage(DEFAULT_MAX_LEVERAGE)} → ${intradayEntryMaxLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(intradayEntryMaxLeverage)})`}
+                  value={
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      <span className="text-content-secondary">{formatAssetsRaw(defaultMaxLeverageEquityAssets)}</span>
+                      <span className="text-content-secondary/60" aria-hidden="true">→</span>
+                      <span>{intradayEntryMaxLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatAssetsRaw(intradayEntryCapEquityAssets)}</span>
+                    </span>
+                  }
+                />
+                <AccountSummaryRow
+                  label={fadMarginBps !== undefined ? 'Maintenance (live → close-only)' : 'Maintenance (live)'}
+                  value={
+                    fadMarginBps !== undefined ? (
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <span className="text-content-secondary">
+                          {estimatedMaintenanceMarginAssets === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatAssetsRaw(estimatedMaintenanceMarginAssets)}
+                        </span>
+                        <span className="text-content-secondary/60" aria-hidden="true">→</span>
+                        <span className="text-[#FFAB96]">
+                          {estimatedFadMaintenanceMarginAssets === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatAssetsRaw(estimatedFadMaintenanceMarginAssets)}
+                        </span>
+                      </span>
+                    ) : (
+                      estimatedMaintenanceMarginAssets === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatAssetsRaw(estimatedMaintenanceMarginAssets)
+                    )
+                  }
+                />
+              </div>
+              <p className="mt-3 border-t border-brand-border/15 pt-2.5 text-xs leading-5 text-content-secondary">
+                Quoted margin at {formatLeverage(activeLeverage)}:{' '}
+                <span className="font-medium text-content-primary">{formatAssetsRaw(marginAssets)}</span>
+                {' '}(includes execution fee &amp; VPI). Base equity excludes fee &amp; VPI.
+              </p>
             </div>
+          ) : null}
+
+          <div className="border border-brand-border/20 bg-app-bg">
+            <button
+              type="button"
+              aria-expanded={isIntradayLeverageDetailsOpen}
+              aria-controls="perps-intraday-leverage-details"
+              className="flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-xs font-semibold text-[#FFAB96] transition-colors hover:text-content-primary"
+              onClick={() => {
+                setIsIntradayLeverageDetailsOpen((isOpen) => !isOpen)
+              }}
+            >
+              <span>{isIntradayLeverageDetailsOpen ? 'Hide formula & parameters' : 'Show formula & parameters'}</span>
+              <span aria-hidden="true" className="text-[10px] leading-none">
+                {isIntradayLeverageDetailsOpen ? '▲' : '▼'}
+              </span>
+            </button>
+            {isIntradayLeverageDetailsOpen ? (
+              <div id="perps-intraday-leverage-details" className="space-y-3 border-t border-brand-border/20 px-4 py-3">
+                <p className="text-xs leading-5 text-content-secondary">
+                  The entry cap uses the stricter of active maintenance margin and initial margin plus the execution fee;
+                  it does not treat the maintenance boundary as openable leverage. VPI, carry, opening execution rewards,
+                  the minimum liquidation charge floor, and rounding can lower the usable maximum further.
+                </p>
+                <div className="space-y-2">
+                  <AccountSummaryRow label="Normal max leverage" value={formatLeverage(DEFAULT_MAX_LEVERAGE)} />
+                  <AccountSummaryRow
+                    label="Maintenance boundary (not an entry cap)"
+                    value={maintenanceBoundaryLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(maintenanceBoundaryLeverage)}
+                  />
+                  <AccountSummaryRow
+                    label="Initial-margin boundary"
+                    value={initialMarginBoundaryLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(initialMarginBoundaryLeverage)}
+                  />
+                  <AccountSummaryRow
+                    label="Estimated intraday entry cap"
+                    value={intradayEntryMaxLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(intradayEntryMaxLeverage)}
+                  />
+                  <AccountSummaryRow label="Maintenance margin (live)" value={formatBpsPercent(maintenanceMarginBps)} />
+                  {fadMarginBps !== undefined ? (
+                    <AccountSummaryRow label="Maintenance margin (close-only)" value={formatBpsPercent(fadMarginBps)} />
+                  ) : null}
+                  <AccountSummaryRow label="Initial margin" value={formatBpsPercent(initialMarginBps)} />
+                  <AccountSummaryRow label="Execution fee" value={formatBpsPercent(executionFeeBps)} />
+                  <AccountSummaryRow
+                    label="Estimated entry-cap formula"
+                    value={
+                      maintenanceMarginBps === undefined ||
+                      initialMarginBps === undefined ||
+                      executionFeeBps === undefined
+                        ? PREVIEW_UNAVAILABLE_VALUE
+                        : `floor(10 000 / max(${maintenanceMarginBps.toString()}, ${initialMarginBps.toString()} + ${executionFeeBps.toString()}))`
+                    }
+                  />
+                  {orderSizeDelta > 0n ? (
+                    <>
+                      <AccountSummaryRow label="Order exposure" value={formatAssetsRaw(orderDxyExposureAssets)} />
+                      <AccountSummaryRow label="Quoted margin at selected leverage" value={formatAssetsRaw(marginAssets)} />
+                    </>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </div>
 
-          <div className="border border-brand-border/20 bg-app-bg p-4">
-            <div className="mb-3 text-xs font-medium uppercase text-content-secondary">Current order math</div>
-            <div className="space-y-2">
-              <AccountSummaryRow label="Selected leverage" value={formatLeverage(activeLeverage)} />
-              <AccountSummaryRow label="Order quantity" value={formatOrderQuantity(orderSizeDelta)} />
-              <AccountSummaryRow label="Order exposure" value={formatAssetsRaw(orderDxyExposureAssets)} />
-              <AccountSummaryRow label="Position margin at selected leverage" value={formatAssetsRaw(marginAssets)} />
-              <AccountSummaryRow label={`Position margin at ${formatLeverage(DEFAULT_MAX_LEVERAGE)}`} value={formatAssetsRaw(defaultMaxLeverageMarginAssets)} />
-              <AccountSummaryRow
-                label={simulatorEntryMaxLeverage === undefined
-                  ? 'Position margin at estimated entry cap'
-                  : `Position margin at estimated ${formatLeverage(simulatorEntryMaxLeverage)} entry cap`}
-                value={simulatorEntryMaxLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatAssetsRaw(simulatorEntryCapMarginAssets)}
-              />
-              <AccountSummaryRow
-                label="Estimated maintenance margin"
-                value={estimatedMaintenanceMarginAssets === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatAssetsRaw(estimatedMaintenanceMarginAssets)}
-              />
-            </div>
-          </div>
-
-          {!canEnableMarginCallSimulator ? (
+          {!canEnableIntradayLeverage ? (
             <div className="border border-[#FFAB96]/40 bg-[#FF572D]/10 p-3 text-sm leading-5 text-[#FFAB96]">
-              The simulator cannot unlock additional leverage because its maintenance-margin, initial-margin, or execution-fee
+              Intraday leverage cannot unlock additional leverage because its maintenance-margin, initial-margin, or execution-fee
               setting is unavailable, or the estimated entry cap is at or below {formatLeverage(DEFAULT_MAX_LEVERAGE)}.
             </div>
           ) : null}

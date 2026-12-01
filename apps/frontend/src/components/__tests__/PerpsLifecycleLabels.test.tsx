@@ -1191,8 +1191,8 @@ describe('perps lifecycle labels', () => {
     fireEvent.change(leverageInput, { target: { value: '99' } })
     fireEvent.blur(leverageInput)
 
-    expect(leverageInput).toHaveValue(33)
-    expect((leverageSlider as HTMLInputElement).value).toBe('33')
+    expect(leverageInput).toHaveValue(50)
+    expect((leverageSlider as HTMLInputElement).value).toBe('50')
   })
 
   it('keeps advanced preview rows behind a show-more control', () => {
@@ -1713,7 +1713,7 @@ describe('perps lifecycle labels', () => {
           unrealizedPnlAssets: 0n, maintenanceMarginAssets: 0n, liquidatable: false,
         }} />)
       expect(screen.queryByLabelText('Leverage')).not.toBeInTheDocument()
-      expect(screen.queryByLabelText('Margin Call Simulator')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Intraday leverage')).not.toBeInTheDocument()
       expect(screen.getByText('Current leverage').closest('div')).toHaveTextContent('5x')
       const dialog = screen.getByRole('dialog')
       await waitFor(() => {
@@ -2329,40 +2329,51 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByRole('button', { name: 'Review Close' })).toBeEnabled()
   })
 
-  it('requires confirmation before enabling the margin call simulator', () => {
+  it('requires confirmation before enabling intraday leverage', () => {
     render(
       <PerpsTradeTicket
         initialOrderQuantity="1 000"
         maintenanceMarginBps={10n}
-        initialMarginBps={20n}
+        fadMarginBps={200n}
+        initialMarginBps={30n}
         executionFeeBps={4n}
       />
     )
 
-    const simulatorCheckbox = screen.getByLabelText('Margin Call Simulator')
+    const intradayCheckbox = screen.getByLabelText('Intraday leverage')
 
-    expect(simulatorCheckbox).not.toBeChecked()
-    expect(screen.getByText('33x')).toBeInTheDocument()
+    expect(intradayCheckbox).not.toBeChecked()
+    expect(screen.getByText('50x')).toBeInTheDocument()
 
-    fireEvent.click(simulatorCheckbox)
+    fireEvent.click(intradayCheckbox)
 
-    expect(simulatorCheckbox).not.toBeChecked()
-    expect(screen.getByText('Enable Margin Call Simulator?')).toBeInTheDocument()
+    expect(intradayCheckbox).not.toBeChecked()
+    expect(screen.getByText('Enable Intraday Leverage?')).toBeInTheDocument()
+    expect(screen.getByText('Max leverage')).toBeInTheDocument()
+    expect(screen.getByText('Maintenance at close-only')).toBeInTheDocument()
+    expect(screen.getByText('Current order impact')).toBeInTheDocument()
+    expect(screen.getByText('Contract notional')).toBeInTheDocument()
+    expect(screen.getByText('Base equity (50x → 294x)')).toBeInTheDocument()
+    expect(screen.getByText('Maintenance (live → close-only)')).toBeInTheDocument()
+    expect(screen.getByText(/When scheduled close-only \(FAD\) begins, maintenance margin increases/i)).toBeInTheDocument()
+    expect(screen.getAllByText('294x').length).toBeGreaterThan(0)
+    expect(screen.queryByText('floor(10 000 / max(10, 30 + 4))')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Show formula & parameters/i }))
+
     expect(screen.getByText('Maintenance boundary (not an entry cap)')).toBeInTheDocument()
     expect(screen.getByText('Initial-margin boundary')).toBeInTheDocument()
-    expect(screen.getByText('Estimated simulator entry cap')).toBeInTheDocument()
-    expect(screen.getByText(/When the market closes, this setting may expire or become stricter/i)).toBeInTheDocument()
+    expect(screen.getByText('Estimated intraday entry cap')).toBeInTheDocument()
     expect(screen.getByText('1000x')).toBeInTheDocument()
-    expect(screen.getByText('500x')).toBeInTheDocument()
-    expect(screen.getAllByText('416x').length).toBeGreaterThan(0)
-    expect(screen.getByText('floor(10 000 / max(10, 20 + 4))')).toBeInTheDocument()
+    expect(screen.getByText('333x')).toBeInTheDocument()
+    expect(screen.getByText('floor(10 000 / max(10, 30 + 4))')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enable Simulator' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enable Intraday Leverage' }))
 
-    expect(simulatorCheckbox).toBeChecked()
-    expect(screen.queryByText('Enable Margin Call Simulator?')).not.toBeInTheDocument()
-    expect(screen.getByText('416x')).toBeInTheDocument()
-    expect(screen.getByLabelText('Leverage slider')).toHaveAttribute('max', '416')
+    expect(intradayCheckbox).toBeChecked()
+    expect(screen.queryByText('Enable Intraday Leverage?')).not.toBeInTheDocument()
+    expect(screen.getByText('294x')).toBeInTheDocument()
+    expect(screen.getByLabelText('Leverage slider')).toHaveAttribute('max', '294')
   })
 
   it('opens the edit position margin modal from the leverage pencil', () => {

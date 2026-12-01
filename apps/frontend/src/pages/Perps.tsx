@@ -312,6 +312,7 @@ function LivePerps() {
             minOpenNotionalAssets={perpsMarket.raw.minOpenNotionalAssets}
             minNewPositionNotionalAssets={perpsMarket.raw.minNewPositionNotionalAssets}
             maintenanceMarginBps={perpsMarket.raw.maintenanceMarginBps}
+            fadMarginBps={perpsMarket.raw.fadMarginBps}
             initialMarginBps={perpsMarket.raw.initialMarginBps}
             executionFeeBps={perpsMarket.raw.executionFeeBps}
             marketPhase={perpsMarket.marketPhase}
