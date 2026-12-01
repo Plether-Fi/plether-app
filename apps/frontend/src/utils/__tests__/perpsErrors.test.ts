@@ -131,6 +131,14 @@ describe('getPerpsErrorMessage', () => {
     expect(getPerpsErrorMessage(error, 'review')).toContain('internal arithmetic error')
   })
 
+  it('explains slippage tolerance rejection without telling users to meet the already-enforced 0.25% minimum', () => {
+    const message = encodedErrorMessage('CfdOrderPolicyEvaluator__SlippageToleranceTooTight', [99_500_000n, 99_250_000n], 'commit')
+    expect(message).toContain('on-chain mark price')
+    expect(message).toContain('live oracle quote')
+    expect(message).toContain('Increase max slippage')
+    expect(message).not.toContain('at least 0.25%')
+  })
+
   it('keeps bounty invariant failures distinct from ordinary funding failures', () => {
     const data = encodeErrorResult({ abi: parseAbi(['error CfdOrderPolicyEvaluator__InsufficientBountyBacking(uint256 settlementAssets,uint256 bountyAssets)']), errorName: 'CfdOrderPolicyEvaluator__InsufficientBountyBacking', args: [0n, 200_000n] })
     expect(getPerpsErrorMessage({ cause: { data } }, 'review')).toContain('inconsistent execution-bounty accounting')

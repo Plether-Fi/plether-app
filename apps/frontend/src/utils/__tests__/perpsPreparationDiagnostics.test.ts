@@ -54,6 +54,8 @@ describe('preparation diagnostics privacy', () => {
     [Object.assign(new Error('amount 123'), { name: 'PerpsOrderFundingShortfallError' }), 'funding_shortfall'],
     [Object.assign(new Error('private position state'), { name: 'PerpsOrderPositionConflictError' }), 'MUST_CLOSE_OPPOSING'],
     [Object.assign(new Error('exact leverage'), { name: 'PerpsOrderReviewError', reason: 'leverage' }), 'review_leverage'],
+    [Object.assign(new Error('paymaster paused'), { reason: 'PAYMASTER_PAUSED' }), 'PAYMASTER_PAUSED'],
+    [Object.assign(new Error('gas quote failed'), { reason: 'INSUFFICIENT_GAS_ETH' }), 'INSUFFICIENT_GAS_ETH'],
   ])('classifies without forwarding exception text: %s', (error, errorCode) => {
     expect(getPreparationFailureProperties(error)).toEqual({ stage: 'preflight', error_code: errorCode })
   })
