@@ -8,7 +8,7 @@ import { KernelObservedPendingError } from '../perps-aa/errors'
 import { usePerpsIdentity } from '../perps-aa'
 import { PERPS_SETTLEMENT_TOKEN_LABEL, PERPS_ARBITRUM_SEPOLIA_CHAIN_ID } from '../contracts/perpsAddresses'
 import { getExplorerTxUrl } from '../utils/explorer'
-import { getInsightsWalletUrl } from '../utils/insights'
+import { getInsightsPositionUrl, getInsightsWalletUrl } from '../utils/insights'
 import { formatDisplayDxyPrice, formatPerpsNumber, formatPerpsPositionSize, formatPerpsSummaryAssets, formatPerpsAssets, formatSignedPerpsSummaryAssets, parsePerpsAssets, perpsSideLabel } from '../utils/perps'
 import { formatPercent } from '../utils/formatters'
 import { DOCS_LINKS } from '../config/docs'
@@ -384,6 +384,38 @@ function TxLink({ hash }: { hash?: string }) {
   )
 }
 
+function findActivePositionOrderId(
+  position: PerpsPosition,
+  orderHistory?: PerpsOrderHistoryRow[],
+): string | undefined {
+  if (!position.exists || !orderHistory?.length) return undefined
+
+  const expectedSide = perpsSideLabel(position.side)
+  const executedOrders = orderHistory
+    .filter((row) => row.status === 'Executed')
+    .sort((a, b) => (a.orderId === b.orderId ? 0 : a.orderId > b.orderId ? -1 : 1))
+
+  for (const row of executedOrders) {
+    if (row.type === 'Liquidated' || row.receiptEconomics?.postPositionSize === '0') {
+      return undefined
+    }
+    if (row.side !== expectedSide) {
+      return undefined
+    }
+    if (row.type === 'Open') {
+      return row.orderId.toString()
+    }
+    if (row.receiptEconomics?.postPositionSize !== undefined && row.receiptEconomics.postPositionSize !== '0') {
+      return row.orderId.toString()
+    }
+    if (row.type === 'Close') {
+      return undefined
+    }
+  }
+
+  return undefined
+}
+
 interface PositionViewProps {
   position?: PerpsPosition
   positionProtection?: PositionProtection
@@ -393,6 +425,7 @@ interface PositionViewProps {
   freeBuyingPowerAssets?: bigint
   fadRisk?: PositionFadRisk
   marketCurrentDuration?: string
+  orderHistory?: PerpsOrderHistoryRow[]
   isConnected?: boolean
   isLoading?: boolean
   initialPositionMarginModalOpen?: boolean
@@ -416,6 +449,7 @@ function OpenPositionView({
   freeBuyingPowerAssets,
   fadRisk,
   marketCurrentDuration,
+  orderHistory,
   initialPositionMarginModalOpen,
   onAccountRefresh,
   onClosePosition,
@@ -423,8 +457,11 @@ function OpenPositionView({
   const { addPositionMargin } = usePerpsTrading()
   const { accountAddress } = usePerpsIdentity()
   const gasReview = usePerpsGasReview()
+  const activePositionOrderId = findActivePositionOrderId(position, orderHistory)
   const positionInsightsUrl = accountAddress
-    ? getInsightsWalletUrl(accountAddress, 'exposure')
+    ? activePositionOrderId !== undefined
+      ? getInsightsPositionUrl(accountAddress, activePositionOrderId)
+      : getInsightsWalletUrl(accountAddress, 'exposure')
     : undefined
   const gasApproval = useKernelGasApproval(gasReview)
   const [isPositionMarginModalOpen, setIsPositionMarginModalOpen] = useState(
@@ -1223,6 +1260,7 @@ function AccountTabContent({
           freeBuyingPowerAssets={freeBuyingPowerAssets}
           fadRisk={fadRisk}
           marketCurrentDuration={marketCurrentDuration}
+          orderHistory={orderHistory}
           isConnected={isConnected}
           isLoading={isLoading}
           initialPositionMarginModalOpen={initialPositionMarginModalOpen}

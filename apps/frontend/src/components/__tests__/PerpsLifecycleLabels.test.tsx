@@ -3950,6 +3950,49 @@ describe('perps lifecycle labels', () => {
       `https://insights.plether.com/wallets/${identityMocks.accountAddress.toLowerCase()}?tab=exposure`
     )
     const alert = screen.getByRole('alert')
+
+    rerender(
+      <PerpsAccountPanel
+        isConnected
+        position={basePosition}
+        equityAssets={920_000_000n}
+        freeBuyingPowerAssets={5_000_000_000n}
+        fadMarginBps={200n}
+        marketPhase="open"
+        marketCurrentDuration="2h 18m"
+        orderHistory={[
+          {
+            orderId: 42n,
+            time: '12:00',
+            market: 'plDXY Perp',
+            side: 'Long',
+            type: 'Open',
+            price: '1.0000',
+            size: '100 000',
+            status: 'Executed',
+            account: identityMocks.accountAddress,
+            clientOrderId: `0x${'11'.repeat(32)}`,
+          },
+          {
+            orderId: 40n,
+            time: '11:00',
+            market: 'plDXY Perp',
+            side: 'Short',
+            type: 'Close',
+            price: '1.0000',
+            size: '50 000',
+            status: 'Executed',
+            account: identityMocks.accountAddress,
+            clientOrderId: `0x${'10'.repeat(32)}`,
+            receiptEconomics: { postPositionSize: '0' },
+          },
+        ]}
+      />
+    )
+    expect(screen.getByRole('link', { name: 'Inspect position on Plether Insights' })).toHaveAttribute(
+      'href',
+      `https://insights.plether.com/wallets/${identityMocks.accountAddress.toLowerCase()}/positions/42`
+    )
     expect(alert).toHaveTextContent('Intraday leverage active — liquidatable at close-only')
     expect(alert).toHaveTextContent('Close-only (FAD) in')
     expect(alert).toHaveTextContent('2h 18m')

@@ -80,16 +80,33 @@ export function ProtectionInputs({ value, onChange, disabled = false, direction,
 }
 
 export function ProtectionPriceSummary({ params, cap, rawMark, position, direction }: { params: Pick<PositionProtectionParams, 'takeProfitTriggerPrice' | 'stopLossTriggerPrice'> } & Partial<ProtectionPriceContext>) {
-  return <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
-    {([['Take profit', params.takeProfitTriggerPrice, 'text-positive'], ['Stop loss', params.stopLossTriggerPrice, 'text-[#FFAB96]']] as const).map(([label, price, tone]) => {
+  return <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    {([
+      ['Take profit', params.takeProfitTriggerPrice, 'text-positive', 'border-t-positive/50'],
+      ['Stop loss', params.stopLossTriggerPrice, 'text-[#FFAB96]', 'border-t-[#FFAB96]/50'],
+    ] as const).map(([label, price, tone, accentBorder]) => {
       const percent = price && direction ? protectionReturnPercent(price, direction, position) : undefined
-      return <div key={label} className="min-w-0 border border-brand-border/20 bg-app-bg p-3 sm:p-4">
-      <dt className={`text-xs font-medium ${tone}`}>{label}</dt>
-      <dd>
-        <p className="mt-2 break-words text-lg font-semibold tabular-nums text-content-primary sm:text-xl">{price ? <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(price, cap)} wrap /> : 'Not set'}</p>
-        {percent !== undefined ? <p className="mt-1 text-xs text-content-secondary">{formatUnits(percent, 4)}% return on margin</p> : null}
-        {price ? <p className="mt-1 text-xs text-content-secondary">{protectionDistance(price, rawMark, cap)}</p> : <p className="mt-1 text-xs text-content-secondary">No {label.toLowerCase()} trigger</p>}
-      </dd>
-    </div>})}
+      return <div
+        key={label}
+        className={`min-w-0 border border-brand-border/15 bg-[#250917]/45 px-3.5 py-3 sm:px-4 sm:py-3.5 ${price ? `border-t-2 ${accentBorder}` : ''}`}
+      >
+        <dt className={`text-[11px] font-medium uppercase tracking-wider ${tone}`}>{label}</dt>
+        <dd>
+          <p className={`mt-1.5 break-words font-semibold tabular-nums ${price ? 'text-xl text-content-primary sm:text-2xl' : 'text-lg font-medium text-content-secondary'}`}>
+            {price ? <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(price, cap)} wrap /> : 'Not set'}
+          </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs tabular-nums">
+            {percent !== undefined ? (
+              <span className={percent >= 0n ? 'font-medium text-positive' : 'font-medium text-[#FFAB96]'}>
+                {formatUnits(percent, 4)}% return on margin
+              </span>
+            ) : null}
+            <span className="text-content-secondary">
+              {price ? protectionDistance(price, rawMark, cap) : `No ${label.toLowerCase()} trigger`}
+            </span>
+          </div>
+        </dd>
+      </div>
+    })}
   </dl>
 }
