@@ -84,6 +84,18 @@ export interface OracleUpdateSettledOrder {
   terminalTimestamp: string | null
 }
 
+export interface OracleUpdateSettledLiquidation {
+  account: string
+  side: string | null
+  liquidationPrice: string | null
+  sizeDelta: string | null
+  keeperBountyAssets: string | null
+  txHash: string
+  blockNumber: string
+  logIndex: number
+  occurredAt: string
+}
+
 export interface OracleUpdateDetailResponse {
   network: LiquidityNetworkMeta
   observedAt: string
@@ -128,6 +140,7 @@ export interface OracleUpdateDetailResponse {
   admissionChecks: OracleAdmissionCheck[]
   components: OracleBasketComponent[]
   settledOrders: OracleUpdateSettledOrder[]
+  settledLiquidations?: OracleUpdateSettledLiquidation[]
 }
 
 export interface OracleRejectionBreakdown {

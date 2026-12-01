@@ -10,6 +10,7 @@ module Plether.Handlers.InsightsOracle
   , RecentUpdateRow (..)
   , PayloadDetailRow (..)
   , SettledOrderRow (..)
+  , SettledLiquidationRow (..)
   , OraclePayloadCandidate (..)
   , getOracleHealthResponse
   , getOracleUpdateDetailResponse
@@ -20,6 +21,8 @@ module Plether.Handlers.InsightsOracle
   , fetchReferencePayload24h
   , fetchOrdersSettledWithUpdate
   , fetchOrdersSettledWithUpdateForPayload
+  , fetchLiquidationsSettledWithUpdate
+  , settledLiquidationToJson
   , fetchAdmittedBucketsPair
   , fetchRejectionBucketsPair
   , fetchRejectionBreakdown
@@ -44,6 +47,7 @@ module Plether.Handlers.InsightsOracle
 import Control.Applicative ((<|>))
 import Control.Concurrent.Async (Concurrently (..), runConcurrently)
 import Control.Exception (SomeAsyncException, SomeException, displayException, fromException, throwIO, try)
+import Control.Monad (filterM)
 import Plether.Logging (field, logWarnEvery)
 import Data.Aeson (Value (..), object, (.=))
 import qualified Data.Aeson.Key as Key
@@ -176,6 +180,19 @@ data SettledOrderRow = SettledOrderRow
   , sorCommitTimestamp :: Maybe Integer
   , sorTerminalTimestamp :: Maybe Integer
   }
+
+data SettledLiquidationRow = SettledLiquidationRow
+  { slrAccount :: Text
+  , slrSide :: Maybe Text
+  , slrLiquidationPrice :: Maybe Text
+  , slrSizeDelta :: Maybe Text
+  , slrKeeperBountyAssets :: Maybe Text
+  , slrTxHash :: Text
+  , slrBlockNumber :: Integer
+  , slrLogIndex :: Integer
+  , slrTimestamp :: Integer
+  }
+  deriving stock (Eq, Show)
 
 data OraclePayloadCandidate = OraclePayloadCandidate
   { opcId :: Integer
@@ -467,13 +484,20 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
                       (pdrMinPublishTime row)
                       (pdrMaxPublishTime row)
                       (pdrBasketPrice row)
-                  pure (Just (row, mPrev, mNext, mRef24h, orders))
+                  liquidations <-
+                    fetchLiquidationsSettledWithUpdate
+                      conn
+                      chainId
+                      router
+                      (pdrId row)
+                      (pdrMaxPublishTime row)
+                  pure (Just (row, mPrev, mNext, mRef24h, orders, liquidations))
           )
 
   case mDetailBundle of
     Nothing ->
       pure $ Left $ E.notFound "Oracle price update not found"
-    Just (row, mPrev, mNext, mRef24h, settledOrders) -> do
+    Just (row, mPrev, mNext, mRef24h, settledOrders, settledLiquidations) -> do
       let components = maybe [] parseComponentList (pdrComponentPrices row)
           spreadSec = max 0 (pdrMaxPublishTime row - pdrMinPublishTime row)
           lagSec = max 0 (pdrFetchedAt row - pdrMinPublishTime row)
@@ -581,6 +605,7 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
               , "admissionChecks" .= checks
               , "components" .= map (componentToJson (Just (pdrMinPublishTime row)) confLimit totalContribution) components
               , "settledOrders" .= map settledOrderToJson settledOrders
+              , "settledLiquidations" .= map settledLiquidationToJson settledLiquidations
               ]
 
 buildOracleHealthBuckets
@@ -1142,6 +1167,61 @@ fetchOrdersSettledWithUpdateForPayload conn chainId router minPub maxPub mBasket
     | (oid, acct, side, st, txHash, execP, execOracleP, cTs, tTs) <- fromMaybe [] mRows
     ]
 
+-- | Fetch on-chain liquidations executed shortly after this oracle update whose
+-- canonical oracle payload resolution (via 'lookupOracleUpdateIdNearTimestamp')
+-- resolves specifically to @targetPayloadId@. This guarantees bidirectional
+-- consistency with liquidation pages linking to @/oracle/updates/:id@.
+fetchLiquidationsSettledWithUpdate
+  :: Connection
+  -> Integer
+  -> Text
+  -> Integer
+  -> Integer
+  -> IO [SettledLiquidationRow]
+fetchLiquidationsSettledWithUpdate conn chainId router targetPayloadId maxPub = do
+  mRows <-
+    observeIoNamed "fetch_liquidations_settled_with_update" $
+      query
+        conn
+        "SELECT a.account, a.side, a.price::TEXT, a.size_delta::TEXT, \
+        \  COALESCE( \
+        \    CASE WHEN a.data->>'keeperBountyAssets' ~ '^[0-9]+$' \
+        \         THEN a.data->>'keeperBountyAssets' ELSE NULL END, \
+        \    a.amount_assets::TEXT \
+        \  ), \
+        \  a.tx_hash, a.block_number, a.log_index, a.timestamp \
+        \FROM perps_account_activity a \
+        \WHERE a.chain_id = ? AND a.release_router = ? \
+        \  AND a.activity_type = 'Liquidated' \
+        \  AND a.timestamp >= ? AND a.timestamp <= ? + 60 \
+        \ORDER BY a.timestamp ASC, a.log_index ASC \
+        \LIMIT 50"
+        (chainId, router, maxPub, maxPub)
+        :: IO (Maybe [(Text, Maybe Int, Maybe Text, Maybe Text, Maybe Text, Text, Integer, Integer, Integer)])
+  let candidates = fromMaybe [] mRows
+  matched <-
+    filterM
+      ( \(_, mSide, mPriceTxt, _, _, _, _, _, ts) -> do
+          let mPriceInt = mPriceTxt >>= readMaybe . T.unpack
+          mResolved <- lookupOracleUpdateIdNearTimestamp conn ts mPriceInt mSide (Just "Liquidated")
+          pure (mResolved == Just targetPayloadId)
+      )
+      candidates
+  pure
+    [ SettledLiquidationRow
+        { slrAccount = acct
+        , slrSide = settledOrderSideLabel mSide
+        , slrLiquidationPrice = mPriceTxt
+        , slrSizeDelta = mSizeTxt
+        , slrKeeperBountyAssets = mBountyTxt
+        , slrTxHash = txHash
+        , slrBlockNumber = blk
+        , slrLogIndex = logIdx
+        , slrTimestamp = ts
+        }
+    | (acct, mSide, mPriceTxt, mSizeTxt, mBountyTxt, txHash, blk, logIdx, ts) <- matched
+    ]
+
 -- | Select the best admitted Pyth payload matching an exact max_publish_time.
 -- Trace-derived orders record PletherOracle's single returned publishTime
 -- (max(feedPublishTimes)) in both oracle_min_publish_time and oracle_max_publish_time,
@@ -1603,6 +1683,20 @@ settledOrderToJson SettledOrderRow {..} =
     , "executionOraclePrice" .= sorExecutionOraclePrice
     , "commitTimestamp" .= (isoTimestamp <$> sorCommitTimestamp)
     , "terminalTimestamp" .= (isoTimestamp <$> sorTerminalTimestamp)
+    ]
+
+settledLiquidationToJson :: SettledLiquidationRow -> Value
+settledLiquidationToJson SettledLiquidationRow {..} =
+  object
+    [ "account" .= slrAccount
+    , "side" .= slrSide
+    , "liquidationPrice" .= slrLiquidationPrice
+    , "sizeDelta" .= slrSizeDelta
+    , "keeperBountyAssets" .= slrKeeperBountyAssets
+    , "txHash" .= slrTxHash
+    , "blockNumber" .= showT slrBlockNumber
+    , "logIndex" .= slrLogIndex
+    , "occurredAt" .= isoTimestamp slrTimestamp
     ]
 
 bucketToJson :: OracleHealthBucket -> Value
