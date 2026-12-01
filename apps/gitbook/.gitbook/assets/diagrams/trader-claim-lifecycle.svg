@@ -2,12 +2,12 @@
 <title id="trader-claim-lifecycle-title">From unpaid payout to funded claim</title>
 <desc id="trader-claim-lifecycle-desc">An unfunded residual price payout becomes a claim. Claim settlement is all-or-nothing once aggregate cash coverage returns, and the credit bucket depends on whether a position remains open. Settlement is not withdrawal. Pledged credit remains backing for an open position; only eligible free funds can be withdrawn.</desc>
 <style>text{font-family:'Uncut Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif}</style>
-<rect width="640" height="969" rx="16" fill="#250917" stroke="#3B212D" stroke-width="2"/>
+<rect width="640" height="969" fill="#250917" stroke="#3B212D" stroke-width="2"/>
 <text x="32" y="54" font-size="22" font-weight="700" fill="#FFAB96" data-max-width="576">PLETHER · TRADER CLAIMS</text>
 <text x="32" y="106" font-size="34" font-weight="700" fill="#FFF5F9" data-max-width="576">From unpaid payout to funded</text>
 <text x="32" y="150" font-size="34" font-weight="700" fill="#FFF5F9" data-max-width="576">claim</text>
 <path d="M32 180 L608 180" stroke="#3B212D" stroke-width="2" fill="none"/>
-<path d="M32 180 h72" stroke="#FF512F" stroke-width="4" stroke-linecap="round" fill="none"/>
+<path d="M32 180 h72" stroke="#FF512F" stroke-width="4" stroke-linecap="butt" fill="none"/>
 <circle cx="47" cy="221" r="13" fill="#3B212D" stroke="#F7D977" stroke-width="2.5"/>
 <circle cx="47" cy="221" r="5" fill="#F7D977"/>
 <text x="78" y="230" font-size="24" font-weight="700" fill="#F7D977" data-max-width="530">A price payout cannot be funded</text>
@@ -25,16 +25,16 @@
 <text x="78" y="468" font-size="24" font-weight="700" fill="#FFAB96" data-max-width="530">Authorize Settle Claim</text>
 <text x="78" y="501" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">The owning Trading Account submits the</text>
 <text x="78" y="531" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">sponsored action.</text>
-<rect x="32" y="555" width="278" height="242" rx="12" fill="#3B212D" stroke="#FFAB96" stroke-width="1.5"/>
-<rect x="44" y="558" width="254" height="5" rx="3" fill="#FFAB96" stroke="none"/>
+<rect x="32" y="555" width="278" height="242" fill="#3B212D" stroke="#FFAB96" stroke-width="1.5"/>
+<rect x="32" y="555" width="278" height="5" fill="#FFAB96" stroke="none"/>
 <text x="48" y="597" font-size="24" font-weight="700" fill="#FFAB96" data-max-width="246">Position still open</text>
 <path d="M48 614 L294 614" stroke="#9A8890" stroke-width="1" fill="none"/>
 <text x="48" y="640" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Credit PnL pledge</text>
 <text x="48" y="676" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">The funded price</text>
 <text x="48" y="706" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">payout backs the</text>
 <text x="48" y="736" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">remaining position.</text>
-<rect x="330" y="555" width="278" height="242" rx="12" fill="#3B212D" stroke="#00FF99" stroke-width="1.5"/>
-<rect x="342" y="558" width="254" height="5" rx="3" fill="#00FF99" stroke="none"/>
+<rect x="330" y="555" width="278" height="242" fill="#3B212D" stroke="#00FF99" stroke-width="1.5"/>
+<rect x="330" y="555" width="278" height="5" fill="#00FF99" stroke="none"/>
 <text x="346" y="597" font-size="24" font-weight="700" fill="#00FF99" data-max-width="246">No open position</text>
 <path d="M346 614 L592 614" stroke="#9A8890" stroke-width="1" fill="none"/>
 <text x="346" y="640" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Credit settlement</text>
@@ -42,8 +42,8 @@
 <text x="346" y="706" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">Margin Account;</text>
 <text x="346" y="736" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">withdrawal is a</text>
 <text x="346" y="766" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">separate action.</text>
-<rect x="32" y="819" width="576" height="118" rx="10" fill="#3B212D" stroke="#9A8890" stroke-width="1"/>
-<rect x="36" y="829" width="5" height="98" rx="3" fill="#FF512F" stroke="none"/>
+<rect x="32" y="819" width="576" height="118" fill="#3B212D" stroke="#9A8890" stroke-width="1"/>
+<rect x="32" y="819" width="5" height="118" fill="#FF512F" stroke="none"/>
 <text x="56" y="853" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">Settlement is not withdrawal. Pledged credit</text>
 <text x="56" y="883" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">remains backing for an open position; only</text>
 <text x="56" y="913" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">eligible free funds can be withdrawn.</text>

@@ -2,16 +2,20 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { PerpsOrderHistoryRow, PerpsPendingOrder, PerpsPosition, PerpsTradeHistoryRow } from '../hooks'
 import { usePerpsTrading } from '../hooks'
 import { KernelGasApprovalButtons, PerpsGasReview } from './PerpsGasReview'
+import { AnimatedCarryAmount } from './AnimatedCarryAmount'
 import { KernelGasReviewCancelled, useKernelGasApproval, usePerpsGasReview } from '../hooks/usePerpsGasReview'
 import { KernelObservedPendingError } from '../perps-aa/errors'
 import { usePerpsIdentity } from '../perps-aa'
 import { PERPS_SETTLEMENT_TOKEN_LABEL, PERPS_ARBITRUM_SEPOLIA_CHAIN_ID } from '../contracts/perpsAddresses'
 import { getExplorerTxUrl } from '../utils/explorer'
+import { getInsightsPositionUrl, getInsightsWalletUrl } from '../utils/insights'
 import { formatDisplayDxyPrice, formatPerpsNumber, formatPerpsPositionSize, formatPerpsSummaryAssets, formatPerpsAssets, formatSignedPerpsSummaryAssets, parsePerpsAssets, perpsSideLabel } from '../utils/perps'
+import { formatPercent } from '../utils/formatters'
 import { DOCS_LINKS } from '../config/docs'
 import { Button, INFO_TOOLTIP_PANEL_CLASS_NAME, InsightsLinkButton, Input, Modal, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from './ui'
 import type { PositionProtection } from '../contracts/positionProtection'
-import { formatLiquidationPrice, projectCarry, liquidationDisplayPrice, type LiquidationThreshold } from '../utils/perpsRisk'
+import { assessPositionFadRisk, formatLiquidationPrice, projectCarry, liquidationDisplayPrice, type PositionFadRisk } from '../utils/perpsRisk'
+import type { PerpsMarketPhase } from '../utils/perpsMarketSchedule'
 import { protectionPrice, protectionStatusLabel } from '../utils/positionProtection'
 
 export type PerpsAccountTab = 'position' | 'openOrders' | 'orderHistory' | 'tradeHistory' | 'protections'
@@ -71,6 +75,9 @@ interface PerpsAccountPanelProps {
   equityAssets?: bigint
   freeBuyingPowerAssets?: bigint
   traderClaimBalanceAssets?: bigint
+  fadMarginBps?: bigint
+  marketPhase?: PerpsMarketPhase
+  marketCurrentDuration?: string
   isConnected?: boolean
   isLoading?: boolean
   isHistoryLoading?: boolean
@@ -152,6 +159,10 @@ function pnlToneClass(tone: PositionRow['tone']): string {
   return 'text-content-primary'
 }
 
+function formatBpsRate(bps: bigint): string {
+  return formatPercent(Number(bps) / 100, bps % 100n === 0n ? 0 : 2)
+}
+
 function positionSideBadgeClass(direction: PerpsPosition['direction']): string {
   return direction === 'long'
     ? 'border-positive/40 text-positive'
@@ -201,23 +212,6 @@ function formatEquityLeverage(position: PerpsPosition, equityAssets?: bigint): s
   return `${formatPerpsNumber(Number(notionalAssets) / Number(equityAssets), 2)}x`
 }
 
-function LiquidationPriceValue({ currentPrice, liquidationPrice, threshold, capPrice = 200_000_000n }: {
-  currentPrice?: bigint
-  liquidationPrice?: bigint
-  threshold?: LiquidationThreshold
-  capPrice?: bigint
-}) {
-  if (threshold?.status === 'out-of-range') return <span className="text-base font-medium text-content-secondary">Not in range</span>
-  if (threshold?.status === 'unavailable' || liquidationPrice === undefined) return <span className="text-base font-medium text-content-secondary">Unavailable</span>
-  const distance = formatLiquidationDistance(currentPrice, liquidationPrice, capPrice)
-  return <span className="inline-flex flex-col items-start gap-1">
-    <span title={`Exact liquidation threshold: ${formatLiquidationPrice(liquidationPrice, capPrice, 8)}`}>
-      {formatLiquidationPrice(liquidationPrice, capPrice)}
-    </span>
-    {distance ? <span className="text-xs font-medium text-content-secondary">{distance}</span> : null}
-  </span>
-}
-
 function EmptyState({ label }: { label: string }) {
   return (
     <div className="flex min-h-[150px] items-center justify-center border border-brand-border/20 bg-app-bg">
@@ -258,8 +252,10 @@ function AccountSummaryRow({ label, value }: { label: string; value: ReactNode }
 interface AccountMetricBaseProps {
   label: string
   value: ReactNode
+  subvalue?: ReactNode
   tone?: PositionRow['tone']
   action?: ReactNode
+  variant?: 'hero' | 'detail'
 }
 
 type AccountMetricProps = AccountMetricBaseProps & (
@@ -276,14 +272,23 @@ type AccountMetricProps = AccountMetricBaseProps & (
 function AccountMetric({
   label,
   value,
+  subvalue,
   tone,
   tooltip,
   tooltipDocsLink,
   action,
+  variant = 'detail',
 }: AccountMetricProps) {
+  const isHero = variant === 'hero'
   return (
-    <div className="min-w-0">
-      <div className="flex min-h-5 min-w-0 items-center gap-1.5 text-xs font-medium uppercase text-content-secondary">
+    <div
+      className={
+        isHero
+          ? 'min-w-0 border border-brand-border/15 bg-[#250917]/45 px-3.5 py-3 sm:px-4 sm:py-3.5'
+          : 'min-w-0'
+      }
+    >
+      <div className="flex min-h-4 min-w-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-content-secondary">
         <span className="min-w-0 break-words">{label}</span>
         {tooltip ? (
           <Tooltip
@@ -302,10 +307,19 @@ function AccountMetric({
           </Tooltip>
         ) : null}
       </div>
-      <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
-        <div className={`min-w-0 break-words text-lg font-semibold [overflow-wrap:anywhere] sm:text-xl ${pnlToneClass(tone)}`}>{value}</div>
+      <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-2">
+        <div
+          className={`min-w-0 break-words font-semibold tabular-nums [overflow-wrap:anywhere] ${
+            isHero ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg'
+          } ${pnlToneClass(tone)}`}
+        >
+          {value}
+        </div>
         {action}
       </div>
+      {subvalue ? (
+        <div className="mt-1 text-xs font-medium tabular-nums text-content-secondary">{subvalue}</div>
+      ) : null}
     </div>
   )
 }
@@ -370,6 +384,38 @@ function TxLink({ hash }: { hash?: string }) {
   )
 }
 
+function findActivePositionOrderId(
+  position: PerpsPosition,
+  orderHistory?: PerpsOrderHistoryRow[],
+): string | undefined {
+  if (!position.exists || !orderHistory?.length) return undefined
+
+  const expectedSide = perpsSideLabel(position.side)
+  const executedOrders = orderHistory
+    .filter((row) => row.status === 'Executed')
+    .sort((a, b) => (a.orderId === b.orderId ? 0 : a.orderId > b.orderId ? -1 : 1))
+
+  for (const row of executedOrders) {
+    if (row.type === 'Liquidated' || row.receiptEconomics?.postPositionSize === '0') {
+      return undefined
+    }
+    if (row.side !== expectedSide) {
+      return undefined
+    }
+    if (row.type === 'Open') {
+      return row.orderId.toString()
+    }
+    if (row.receiptEconomics?.postPositionSize !== undefined && row.receiptEconomics.postPositionSize !== '0') {
+      return row.orderId.toString()
+    }
+    if (row.type === 'Close') {
+      return undefined
+    }
+  }
+
+  return undefined
+}
+
 interface PositionViewProps {
   position?: PerpsPosition
   positionProtection?: PositionProtection
@@ -377,6 +423,9 @@ interface PositionViewProps {
   onManageProtection?: () => void
   equityAssets?: bigint
   freeBuyingPowerAssets?: bigint
+  fadRisk?: PositionFadRisk
+  marketCurrentDuration?: string
+  orderHistory?: PerpsOrderHistoryRow[]
   isConnected?: boolean
   isLoading?: boolean
   initialPositionMarginModalOpen?: boolean
@@ -398,12 +447,22 @@ function OpenPositionView({
   onManageProtection,
   equityAssets,
   freeBuyingPowerAssets,
+  fadRisk,
+  marketCurrentDuration,
+  orderHistory,
   initialPositionMarginModalOpen,
   onAccountRefresh,
   onClosePosition,
 }: Omit<PositionViewProps, 'position' | 'isConnected' | 'isLoading'> & { position: PerpsPosition }) {
   const { addPositionMargin } = usePerpsTrading()
+  const { accountAddress } = usePerpsIdentity()
   const gasReview = usePerpsGasReview()
+  const activePositionOrderId = findActivePositionOrderId(position, orderHistory)
+  const positionInsightsUrl = accountAddress
+    ? activePositionOrderId !== undefined
+      ? getInsightsPositionUrl(accountAddress, activePositionOrderId)
+      : getInsightsWalletUrl(accountAddress, 'exposure')
+    : undefined
   const gasApproval = useKernelGasApproval(gasReview)
   const [isPositionMarginModalOpen, setIsPositionMarginModalOpen] = useState(
     initialPositionMarginModalOpen ?? false
@@ -500,6 +559,22 @@ function OpenPositionView({
       Price PnL from entry to current mark. It is before execution fees, VPI / price impact, and pending carry.
     </span>
   )
+  const liquidationDistance = position.liquidationThreshold?.status === 'out-of-range' ||
+    position.liquidationThreshold?.status === 'unavailable' ||
+    position.liquidationPrice === undefined
+    ? undefined
+    : formatLiquidationDistance(position.displayDxyPrice, position.liquidationPrice, position.capPrice ?? 200_000_000n)
+
+  const liquidationPriceValue = position.liquidationThreshold?.status === 'out-of-range'
+    ? <span className="text-base font-medium text-content-secondary">Not in range</span>
+    : position.liquidationThreshold?.status === 'unavailable' || position.liquidationPrice === undefined
+      ? <span className="text-base font-medium text-content-secondary">Unavailable</span>
+      : (
+        <span title={`Exact liquidation threshold: ${formatLiquidationPrice(position.liquidationPrice, position.capPrice ?? 200_000_000n, 8)}`}>
+          {formatLiquidationPrice(position.liquidationPrice, position.capPrice ?? 200_000_000n)}
+        </span>
+      )
+
   const currentPosition: PositionRow = {
     market: 'plDXY Perp',
     side: perpsSideLabel(position.side),
@@ -507,57 +582,95 @@ function OpenPositionView({
     orderQuantity: <TokenAmount amount={formatPerpsPositionSize(position.size)} token="plDXY" wrap />,
     entry: formatDisplayDxyPrice(position.entryPrice),
     leverage: riskUnavailable ? 'Unavailable' : formatPositionLeverage(position),
-    liquidationPrice: (
-      <LiquidationPriceValue
-        currentPrice={position.displayDxyPrice}
-        liquidationPrice={position.liquidationPrice}
-        threshold={position.liquidationThreshold}
-        capPrice={position.capPrice}
+    liquidationPrice: liquidationPriceValue,
+    pnl: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatSignedPerpsSummaryAssets(currentPnl)} wrap />,
+    costOfCarryAssets: (
+      <TokenAmount
+        token={PERPS_SETTLEMENT_TOKEN_LABEL}
+        amount={
+          <AnimatedCarryAmount
+            pendingCarryAssets={position.pendingCarryAssets}
+            carryAccrual={position.carryAccrual}
+          />
+        }
+        wrap
       />
     ),
-    pnl: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatSignedPerpsSummaryAssets(currentPnl)} wrap />,
-    costOfCarryAssets: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsSummaryAssets(position.pendingCarryAssets)} wrap />,
     tone: currentPnl < 0n ? 'negative' : currentPnl > 0n ? 'positive' : undefined,
   }
+  const positionMarginDisplay = (
+    <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsSummaryAssets(position.marginAssets)} wrap />
+  )
+  function openPositionMarginModal() {
+    setPositionMarginError(undefined)
+    setPositionMarginStatus('idle')
+    setIsPositionMarginModalOpen(true)
+  }
+
   const editPositionMarginAction = (
     <button
       type="button"
       aria-label="Edit position margin"
       title="Edit position margin"
       className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center border border-brand-border/30 bg-app-bg text-content-secondary transition-colors hover:border-[#FFAB96] hover:text-[#FFAB96]"
-      onClick={() => {
-        setPositionMarginError(undefined)
-        setPositionMarginStatus('idle')
-        setIsPositionMarginModalOpen(true)
-      }}
+      onClick={openPositionMarginModal}
     >
       <span className="material-symbols-outlined !text-[16px] !leading-none">edit</span>
     </button>
   )
 
   return (
-    <div className="border border-brand-border/20 bg-app-bg p-3 sm:p-4">
-      <div className="mb-4">
-        <div className="text-xs font-medium uppercase text-content-secondary">Current Position</div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className={`border px-3 py-1 text-sm font-semibold ${positionSideBadgeClass(position.direction)}`}>
+    <div className={`border bg-app-bg p-3 sm:p-4 ${
+      fadRisk?.status === 'intraday'
+        ? 'border-brand-orange/50'
+        : fadRisk?.status === 'approaching'
+          ? 'border-[#FFAB96]/35'
+          : 'border-brand-border/20'
+    }`}>
+      <div className="mb-4 border-b border-brand-border/15 pb-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className={`border px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${positionSideBadgeClass(position.direction)}`}>
               {currentPosition.side}
             </span>
-            <div className="mt-1 text-lg font-semibold text-content-primary">{currentPosition.market}</div>
+            <div className="text-lg font-semibold leading-none text-content-primary">{currentPosition.market}</div>
+            {fadRisk?.status === 'intraday' ? (
+              <span className="inline-flex items-center gap-1.5 border border-brand-orange/60 bg-brand-orange/15 px-2.5 py-1 text-xs font-semibold leading-none text-brand-orange">
+                <span className="h-1.5 w-1.5 rounded-full bg-brand-orange" aria-hidden="true" />
+                Intraday leverage
+              </span>
+            ) : fadRisk?.status === 'approaching' ? (
+              <span className="inline-flex items-center gap-1.5 border border-[#FFAB96]/40 bg-[#FFAB96]/10 px-2.5 py-1 text-xs font-medium leading-none text-[#FFAB96]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#FFAB96]" aria-hidden="true" />
+                Near close-only limit
+              </span>
+            ) : null}
           </div>
-          {onClosePosition ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="danger"
-              analyticsId="close_position_from_panel"
-              analyticsProperties={{ direction: position.direction }}
-              onClick={onClosePosition}
-              disabled={positionProtection !== undefined && positionProtection.status !== 2}
-            >
-              Close position
-            </Button>
+          {positionInsightsUrl || onClosePosition ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {positionInsightsUrl ? (
+                <InsightsLinkButton
+                  href={positionInsightsUrl}
+                  size="md"
+                  ariaLabel="Inspect position on Plether Insights"
+                  title="Inspect position details on Plether Insights"
+                  className="h-[34px] px-3"
+                />
+              ) : null}
+              {onClosePosition ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="danger"
+                  analyticsId="close_position_from_panel"
+                  analyticsProperties={{ direction: position.direction }}
+                  onClick={onClosePosition}
+                  disabled={positionProtection !== undefined && positionProtection.status !== 2}
+                >
+                  Close position
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </div>
@@ -567,34 +680,117 @@ function OpenPositionView({
         {!riskUnavailable && (position.uncoveredCarryAssets ?? 0n) > 0n ? <p>Position margin plus free USDG does not cover accrued carry.</p> : null}
         {!riskUnavailable && position.vpiReserveUnderfunded ? <p>The dedicated VPI reserve is insufficient.</p> : null}
       </div> : null}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3 sm:gap-4">
-        <AccountMetric label="plDXY Perp exposure" value={currentPosition.size} />
+      {fadRisk?.status === 'intraday' ? (
+        <div role="alert" className="mb-4 border border-brand-orange/60 border-l-2 border-l-brand-orange bg-brand-orange/10 p-3.5 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-brand-orange">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-brand-orange" aria-hidden="true" />
+              <span>Intraday leverage active — liquidatable at close-only</span>
+            </div>
+            {marketCurrentDuration ? (
+              <span className="inline-flex items-center gap-1.5 border border-brand-orange/50 bg-[#250917] px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-content-primary">
+                <span className="text-brand-orange">Close-only (FAD) in</span>
+                <span>{marketCurrentDuration}</span>
+              </span>
+            ) : null}
+          </div>
+          <p className="mt-2 text-xs leading-5 text-content-secondary">
+            Position equity (<span className="font-semibold text-content-primary">{formatPerpsSummaryAssets(equityAssets)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span>) is at or below the{' '}
+            <span className="font-semibold text-content-primary">{formatBpsRate(fadRisk.fadMarginBps)}</span> close-only maintenance requirement (<span className="font-semibold text-content-primary">{formatPerpsSummaryAssets(fadRisk.fadMaintenanceMarginAssets)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span>). Add at least{' '}
+            <span className="font-semibold text-content-primary">{formatPerpsSummaryAssets(fadRisk.marginShortfallAssets)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span> margin or reduce size before close-only to avoid immediate full liquidation.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              className={LIGHT_ORANGE_ACTION_BUTTON_CLASS}
+              onClick={openPositionMarginModal}
+            >
+              Add margin
+            </Button>
+          </div>
+        </div>
+      ) : fadRisk?.status === 'approaching' ? (
+        <div role="status" className="mb-4 border border-[#FFAB96]/35 bg-[#250917]/80 px-3.5 py-3 sm:px-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#FFAB96]">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FFAB96]" aria-hidden="true" />
+              <span>Approaching close-only (FAD) margin limit</span>
+            </div>
+            {marketCurrentDuration ? (
+              <span className="inline-flex items-center gap-1.5 border border-[#FFAB96]/30 bg-app-bg px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums text-content-primary">
+                <span className="text-content-secondary">Close-only in</span>
+                <span>{marketCurrentDuration}</span>
+              </span>
+            ) : null}
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs leading-5 text-content-secondary">
+            <p className="min-w-0 flex-1">
+              Position equity (<span className="font-medium text-content-primary">{formatPerpsSummaryAssets(equityAssets)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span>) is{' '}
+              <span className="font-medium text-content-primary">{formatPerpsSummaryAssets(fadRisk.bufferAssets)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span> ({formatBpsRate(fadRisk.bufferBps)} of notional) above the{' '}
+              <span className="font-medium text-content-primary">{formatBpsRate(fadRisk.fadMarginBps)}</span> close-only floor (<span className="font-medium text-content-primary">{formatPerpsSummaryAssets(fadRisk.fadMaintenanceMarginAssets)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span>). A small adverse move or accrued carry could trigger liquidation at close-only.
+            </p>
+            <button
+              type="button"
+              className="shrink-0 cursor-pointer text-xs font-semibold text-[#FFAB96] transition-colors hover:text-content-primary hover:underline hover:underline-offset-4"
+              onClick={openPositionMarginModal}
+            >
+              Add margin
+            </button>
+          </div>
+        </div>
+      ) : null}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <AccountMetric
-          label="Order quantity"
-          value={currentPosition.orderQuantity}
-          tooltip={orderQuantityTooltip}
-          tooltipDocsLink={DOCS_LINKS.orderQuantity}
+          variant="hero"
+          label="Unrealized PnL"
+          value={currentPosition.pnl}
+          tone={currentPosition.tone}
+          tooltip={unrealizedPnlTooltip}
+          tooltipDocsLink={DOCS_LINKS.unrealizedPnl}
         />
+        <AccountMetric
+          variant="hero"
+          label="plDXY Perp exposure"
+          value={currentPosition.size}
+          subvalue={
+            <span className="inline-flex items-center gap-1.5">
+              <span>{currentPosition.orderQuantity}</span>
+              <Tooltip
+                content={orderQuantityTooltip}
+                position="left"
+                className={INFO_TOOLTIP_PANEL_CLASS_NAME}
+                docsLink={DOCS_LINKS.orderQuantity}
+              >
+                <span
+                  className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-current text-[9px] font-semibold leading-none text-content-secondary/80 transition-colors hover:text-[#FFAB96]"
+                  aria-label="Order quantity details"
+                  tabIndex={0}
+                >
+                  i
+                </span>
+              </Tooltip>
+            </span>
+          }
+        />
+        <AccountMetric
+          variant="hero"
+          label="Liquidation price"
+          value={currentPosition.liquidationPrice}
+          subvalue={liquidationDistance}
+          tooltip={liquidationTooltip}
+          tooltipDocsLink={DOCS_LINKS.liquidationPrice}
+        />
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-brand-border/15 pt-4 sm:grid-cols-4">
         <AccountMetric label="Entry price" value={currentPosition.entry} />
+        <AccountMetric label="Position margin" value={positionMarginDisplay} />
         <AccountMetric
           label="Leverage"
           value={currentPosition.leverage}
           tooltip={leverageTooltip}
           tooltipDocsLink={DOCS_LINKS.positionLeverage}
           action={editPositionMarginAction}
-        />
-        <AccountMetric
-          label="Liquidation price"
-          value={currentPosition.liquidationPrice}
-          tooltip={liquidationTooltip}
-          tooltipDocsLink={DOCS_LINKS.liquidationPrice}
-        />
-        <AccountMetric
-          label="Unrealized PnL"
-          value={currentPosition.pnl}
-          tone={currentPosition.tone}
-          tooltip={unrealizedPnlTooltip}
-          tooltipDocsLink={DOCS_LINKS.unrealizedPnl}
         />
         <AccountMetric
           label="Cost of carry"
@@ -613,11 +809,6 @@ function OpenPositionView({
         </div>
         {positionProtection ? <p className="text-xs leading-5 text-content-secondary">{[3, 8].includes(positionProtection.status) ? 'A TP/SL close has triggered. Open TP/SL to see its progress.' : positionProtection.status === 2 ? 'Closing the full position removes active TP/SL automatically.' : 'To close manually, remove TP/SL first.'}</p> : null}
       </div> : null}
-      <p className="mt-4 border-t border-brand-border/20 pt-3 text-sm leading-5 text-content-secondary">
-        <span>Order quantity stays fixed between size-changing trades. plDXY Perp exposure moves with the current price.</span>
-        {' '}
-        <span>Position margin after carry and same-account claims back price losses. Carry consumes position margin first, then free USDG.</span>
-      </p>
       <Modal
         isOpen={isPositionMarginModalOpen}
         onClose={handleClosePositionMarginModal}
@@ -677,7 +868,20 @@ function OpenPositionView({
               }}
             />
 
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              {fadRisk?.status === 'intraday' && fadRisk.marginShortfallAssets > 0n ? (
+                <button
+                  type="button"
+                  className="cursor-pointer text-xs font-semibold text-[#FFAB96] transition-colors hover:text-content-primary hover:underline hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline"
+                  disabled={fadRisk.marginShortfallAssets > positionMarginLimitRaw || positionMarginStatus === 'pending'}
+                  onClick={() => {
+                    setPositionMarginAmount(formatPerpsAssets(fadRisk.marginShortfallAssets, 6))
+                    setPositionMarginError(undefined)
+                  }}
+                >
+                  Cover close-only: {formatPerpsAssets(fadRisk.marginShortfallAssets, 2)} {PERPS_SETTLEMENT_TOKEN_LABEL}
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="cursor-pointer text-xs font-semibold text-content-secondary transition-colors hover:text-[#FFAB96] hover:underline hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline"
@@ -963,6 +1167,8 @@ function AccountTabContent({
   equityAssets,
   freeBuyingPowerAssets,
   traderClaimBalanceAssets,
+  fadRisk,
+  marketCurrentDuration,
   pendingOrders,
   orderHistory,
   tradeHistory,
@@ -983,6 +1189,7 @@ function AccountTabContent({
   onCleanupExpiredOrder,
 }: PerpsAccountPanelProps & {
   activeTab: PerpsAccountTab
+  fadRisk?: PositionFadRisk
   onManageProtection?: () => void
   nowSeconds: number
   cleanupOrderId?: bigint
@@ -1051,6 +1258,9 @@ function AccountTabContent({
           onManageProtection={onManageProtection}
           equityAssets={equityAssets}
           freeBuyingPowerAssets={freeBuyingPowerAssets}
+          fadRisk={fadRisk}
+          marketCurrentDuration={marketCurrentDuration}
+          orderHistory={orderHistory}
           isConnected={isConnected}
           isLoading={isLoading}
           initialPositionMarginModalOpen={initialPositionMarginModalOpen}
@@ -1123,6 +1333,17 @@ export function PerpsAccountPanel(props: PerpsAccountPanelProps) {
     }
   }
 
+  const fadRisk = props.position?.exists &&
+    !props.position.liquidatable &&
+    props.position.riskStatus !== 'unavailable' &&
+    props.marketPhase === 'open'
+    ? assessPositionFadRisk({
+        notionalAssets: props.position.estimatedNotionalAssets ?? props.position.entryNotionalAssets,
+        equityAssets: props.equityAssets,
+        fadMarginBps: props.fadMarginBps,
+      })
+    : undefined
+
   return (
     <section className="bg-surface-panel border border-brand-border/30 overflow-visible">
       <div className="border-b border-brand-border/20 px-2 pt-2 sm:px-4 sm:pt-4">
@@ -1141,7 +1362,14 @@ export function PerpsAccountPanel(props: PerpsAccountPanelProps) {
                 setActiveTab(tab.id)
               }}
             >
-              {tab.label}
+              <span className="inline-flex items-center gap-1.5">
+                <span>{tab.label}</span>
+                {tab.id === 'position' && fadRisk?.status === 'intraday' ? (
+                  <span className="h-1.5 w-1.5 rounded-full bg-brand-orange" aria-hidden="true" />
+                ) : tab.id === 'position' && fadRisk?.status === 'approaching' ? (
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#FFAB96]" aria-hidden="true" />
+                ) : null}
+              </span>
             </button>
           ))}
         </div>
@@ -1150,6 +1378,7 @@ export function PerpsAccountPanel(props: PerpsAccountPanelProps) {
       <div className="panel-padding-x py-3 sm:py-4">
         {activeTab === 'protections' ? props.protectionContent : <AccountTabContent
           activeTab={activeTab}
+          fadRisk={fadRisk}
           nowSeconds={nowSeconds}
           cleanupOrderId={cleanupOrderId}
           cleanupError={cleanupError}

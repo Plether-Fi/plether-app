@@ -1,13 +1,24 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import type {
-  FinalizedOrderRecord,
-  ProtocolEventRecord,
-  TransactionBatchSummary,
-  TxLpSettlementRecord,
+import {
+  formatDurationCompact,
+  formatSharePriceWad,
+  isConcreteOracleUpdateId,
+  type FinalizedOrderRecord,
+  type ProtocolEventRecord,
+  type TransactionBatchSummary,
+  type TxLpSettlementRecord,
 } from '../api'
-import { formatCompactAssets, formatPrice, formatUtc, shortAddress } from '../utils/format'
+import {
+  formatAssets,
+  formatCompactAssets,
+  formatPrice,
+  formatSignedAssets,
+  formatUtc,
+  shortAddress,
+} from '../utils/format'
 import { eventBadgeClass, summarizeEventPayload } from '../utils/onchainEvents'
+import { AddressAvatar } from './AddressAvatar'
 import { OraclePriceLink } from './OraclePriceLink'
 import { StatusPill, type StatusTone } from './StatusPill'
 import { TxHashLink } from './TxHashLink'
@@ -99,7 +110,8 @@ export function BatchFinalizationPanel({
             <p className="mt-1 font-mono text-base font-semibold tabular-nums text-content-primary">
               {batchSummary.oraclePrice ? (
                 <OraclePriceLink updateId={batchSummary.oracleUpdateId}>
-                  {formatPrice(batchSummary.oraclePrice)} →
+                  {formatPrice(batchSummary.oraclePrice)}
+                  {isConcreteOracleUpdateId(batchSummary.oracleUpdateId) ? ' →' : ''}
                 </OraclePriceLink>
               ) : (
                 '—'
@@ -264,12 +276,24 @@ export function TxLpSettlementPanel({ settlement }: { settlement: TxLpSettlement
   if (settlement.juniorBacklog) flags.push('Junior backlog')
   if (settlement.entriesDeferred) flags.push('Entries deferred')
 
+  const snap = settlement.vaultSnapshot ?? null
+  const seniorSharePct =
+    snap?.seniorShareBps != null ? `${(snap.seniorShareBps / 100).toFixed(1)}%` : null
+  const juniorSharePct =
+    snap?.seniorShareBps != null ? `${((10000 - snap.seniorShareBps) / 100).toFixed(1)}%` : null
+
   return (
-    <section aria-labelledby="tx-lp-settlement-title" className="space-y-3">
+    <section aria-labelledby="tx-lp-settlement-title" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="tx-lp-settlement-title" className="text-lg font-semibold text-content-primary">
-          LP Epoch Settlement
-        </h2>
+        <div>
+          <h2 id="tx-lp-settlement-title" className="text-lg font-semibold text-content-primary">
+            LP Epoch Settlement (#{settlement.epoch.toLocaleString('en-US')})
+          </h2>
+          <p className="mt-0.5 text-xs text-content-tertiary">
+            HousePool epoch clearing flows, settlement latency, backlog status, and post-epoch
+            tranche NAV
+          </p>
+        </div>
         <Link
           to={`/liquidity/epochs/${String(settlement.epoch)}`}
           className="font-mono text-xs font-semibold text-brand-peach hover:underline"
@@ -277,40 +301,191 @@ export function TxLpSettlementPanel({ settlement }: { settlement: TxLpSettlement
           Open Epoch #{settlement.epoch.toLocaleString('en-US')} →
         </Link>
       </div>
-      <Panel className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
-        <div>
-          <p className="text-xs text-content-tertiary">Epoch &amp; status</p>
-          <p className="mt-1 font-mono text-sm font-semibold text-content-primary">
-            #{settlement.epoch.toLocaleString('en-US')}
-          </p>
-          <div className="mt-1.5">
-            <StatusPill
-              tone={settlement.status === 'confirmed_success' ? 'ready' : 'degraded'}
-              label={settlement.status}
-            />
+
+      <Panel className="overflow-hidden">
+        <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <p className="text-xs text-content-tertiary">Epoch &amp; status</p>
+            <p className="mt-1 font-mono text-base font-bold text-content-primary">
+              #{settlement.epoch.toLocaleString('en-US')}
+            </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <StatusPill
+                tone={settlement.status === 'confirmed_success' ? 'ready' : 'degraded'}
+                label={settlement.status}
+              />
+              {settlement.confirmationDepth != null ? (
+                <span className="font-mono text-[11px] text-content-tertiary">
+                  {String(settlement.confirmationDepth)} conf
+                </span>
+              ) : null}
+            </div>
+          </div>
+
+          <div>
+            <p className="text-xs text-content-tertiary">Senior flows (dep / red)</p>
+            <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary">
+              {formatCompactAssets(settlement.seniorDepositAssets)} /{' '}
+              {formatCompactAssets(settlement.seniorRedeemAssets)}
+            </p>
+            {settlement.netSeniorFlowAssets != null ? (
+              <p className="mt-1 font-mono text-[11px] text-content-secondary">
+                Net {formatSignedAssets(settlement.netSeniorFlowAssets)}
+              </p>
+            ) : null}
+          </div>
+
+          <div>
+            <p className="text-xs text-content-tertiary">Junior flows (dep / red)</p>
+            <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary">
+              {formatCompactAssets(settlement.juniorDepositAssets)} /{' '}
+              {formatCompactAssets(settlement.juniorRedeemAssets)}
+            </p>
+            {settlement.netJuniorFlowAssets != null ? (
+              <p className="mt-1 font-mono text-[11px] text-content-secondary">
+                Net {formatSignedAssets(settlement.netJuniorFlowAssets)}
+              </p>
+            ) : null}
+          </div>
+
+          <div>
+            <p className="text-xs text-content-tertiary">Net capital &amp; flags</p>
+            <p
+              className={`mt-1 font-mono text-sm font-bold tabular-nums ${
+                settlement.netTotalFlowAssets?.startsWith('-')
+                  ? 'text-brand-orange'
+                  : settlement.netTotalFlowAssets && settlement.netTotalFlowAssets !== '0'
+                    ? 'text-positive'
+                    : 'text-content-primary'
+              }`}
+            >
+              {settlement.netTotalFlowAssets != null
+                ? formatSignedAssets(settlement.netTotalFlowAssets)
+                : flags.length > 0
+                  ? flags.join(' · ')
+                  : 'Clean settlement'}
+            </p>
+            <p className="mt-1 font-mono text-[11px] text-content-secondary">
+              {flags.length > 0 ? flags.join(' · ') : 'Clean settlement'}
+              {settlement.totalGrossFlowAssets != null
+                ? ` · ${formatCompactAssets(settlement.totalGrossFlowAssets)} gross`
+                : ''}
+            </p>
           </div>
         </div>
-        <div>
-          <p className="text-xs text-content-tertiary">Senior flows (dep / red)</p>
-          <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary">
-            {formatCompactAssets(settlement.seniorDepositAssets)} /{' '}
-            {formatCompactAssets(settlement.seniorRedeemAssets)}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs text-content-tertiary">Junior flows (dep / red)</p>
-          <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary">
-            {formatCompactAssets(settlement.juniorDepositAssets)} /{' '}
-            {formatCompactAssets(settlement.juniorRedeemAssets)}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs text-content-tertiary">Settlement flags</p>
-          <p className="mt-1 text-sm text-content-secondary">
-            {flags.length > 0 ? flags.join(' · ') : 'Clean settlement'}
-          </p>
-        </div>
+
+        {settlement.createdAt ||
+        settlement.confirmedAt ||
+        settlement.settlementLatencySeconds != null ||
+        settlement.signerAddress ? (
+          <div className="grid gap-4 border-t border-brand-border/20 bg-app-bg/35 px-5 py-3.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <span className="text-content-tertiary">Settlement Keeper</span>
+              <div className="mt-1 font-mono">
+                {settlement.signerAddress ? (
+                  <Link
+                    to={`/keepers/${settlement.signerAddress.toLowerCase()}`}
+                    className="inline-flex items-center gap-1.5 text-brand-peach hover:underline"
+                  >
+                    <AddressAvatar address={settlement.signerAddress} size={15} />
+                    {shortAddress(settlement.signerAddress)}
+                  </Link>
+                ) : (
+                  '—'
+                )}
+              </div>
+            </div>
+            <div>
+              <span className="text-content-tertiary">Prepared At</span>
+              <div className="mt-1 font-mono text-content-primary">
+                {settlement.createdAt ? formatUtc(settlement.createdAt) : '—'}
+              </div>
+            </div>
+            <div>
+              <span className="text-content-tertiary">Confirmed At</span>
+              <div className="mt-1 font-mono text-content-primary">
+                {settlement.confirmedAt ? formatUtc(settlement.confirmedAt) : '—'}
+              </div>
+            </div>
+            <div>
+              <span className="text-content-tertiary">Prepare → Confirm Latency</span>
+              <div className="mt-1 font-mono font-semibold text-content-primary">
+                {settlement.settlementLatencySeconds != null
+                  ? formatDurationCompact(settlement.settlementLatencySeconds)
+                  : '—'}
+              </div>
+            </div>
+          </div>
+        ) : null}
       </Panel>
+
+      {snap ? (
+        <Panel className="p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-content-primary">
+                HousePool Tranche State at Settlement
+              </h3>
+              <p className="text-xs text-content-tertiary">
+                Vault snapshot at block #{Number(snap.blockNumber).toLocaleString('en-US')} (
+                {formatUtc(snap.observedAt)})
+              </p>
+            </div>
+            <StatusPill
+              tone={snap.markFresh ? 'ready' : 'degraded'}
+              label={snap.markFresh ? 'Fresh oracle mark' : 'Stale mark'}
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="border border-brand-border/25 bg-app-bg/60 p-3.5">
+              <p className="text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+                Total Pool TVL
+              </p>
+              <p className="mt-1 font-mono text-base font-bold tabular-nums text-content-primary">
+                {formatAssets(snap.totalPoolAssets)}
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                {seniorSharePct && juniorSharePct
+                  ? `${seniorSharePct} Sr / ${juniorSharePct} Jr`
+                  : 'Combined Senior + Junior'}
+              </p>
+            </div>
+            <div className="border border-brand-border/25 bg-app-bg/60 p-3.5">
+              <p className="text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+                Senior Tranche TVL
+              </p>
+              <p className="mt-1 font-mono text-base font-bold tabular-nums text-positive">
+                {formatAssets(snap.seniorTotalAssets)}
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                Share price {formatSharePriceWad(snap.seniorSharePriceWad)}
+              </p>
+            </div>
+            <div className="border border-brand-border/25 bg-app-bg/60 p-3.5">
+              <p className="text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+                Junior Tranche TVL
+              </p>
+              <p className="mt-1 font-mono text-base font-bold tabular-nums text-brand-peach">
+                {formatAssets(snap.juniorTotalAssets)}
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                Share price {formatSharePriceWad(snap.juniorSharePriceWad)}
+              </p>
+            </div>
+            <div className="border border-brand-border/25 bg-app-bg/60 p-3.5">
+              <p className="text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+                Tranche Share Prices
+              </p>
+              <p className="mt-1 font-mono text-xs font-semibold tabular-nums text-content-primary">
+                Sr: {formatSharePriceWad(snap.seniorSharePriceWad)}
+              </p>
+              <p className="mt-1 font-mono text-xs font-semibold tabular-nums text-content-primary">
+                Jr: {formatSharePriceWad(snap.juniorSharePriceWad)}
+              </p>
+            </div>
+          </div>
+        </Panel>
+      ) : null}
     </section>
   )
 }
@@ -361,7 +536,13 @@ export function ProtocolEventTracePanel({
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 font-mono text-content-secondary">
-                    <span title={ev.contractAddress}>{shortAddress(ev.contractAddress)}</span>
+                    <Link
+                      to={`/protocol/contracts/${ev.contractAddress.toLowerCase()}`}
+                      title={ev.contractAddress}
+                      className="text-brand-peach hover:underline"
+                    >
+                      {shortAddress(ev.contractAddress)}
+                    </Link>
                   </td>
                   <td className="px-4 py-3 font-mono">
                     {ev.account ? (

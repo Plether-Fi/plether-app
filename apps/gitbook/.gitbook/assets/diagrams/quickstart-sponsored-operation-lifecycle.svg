@@ -2,12 +2,12 @@
 <title id="quickstart-sponsored-operation-lifecycle-title">From preparation to confirmation</title>
 <desc id="quickstart-sponsored-operation-lifecycle-desc">Preparation and sponsorship precede the wallet signature. Successful operation confirmation is separate from delayed-order execution. First-time operations deploy your Kernel v4 Trading Account automatically. You can switch between Sponsored gas and Pay with ETH at any time.</desc>
 <style>text{font-family:'Uncut Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif}</style>
-<rect width="640" height="853" rx="16" fill="#250917" stroke="#3B212D" stroke-width="2"/>
+<rect width="640" height="853" fill="#250917" stroke="#3B212D" stroke-width="2"/>
 <text x="32" y="54" font-size="22" font-weight="700" fill="#FFAB96" data-max-width="576">PLETHER · SPONSORED TRANSACTIONS</text>
 <text x="32" y="106" font-size="34" font-weight="700" fill="#FFF5F9" data-max-width="576">From preparation to</text>
 <text x="32" y="150" font-size="34" font-weight="700" fill="#FFF5F9" data-max-width="576">confirmation</text>
 <path d="M32 180 L608 180" stroke="#3B212D" stroke-width="2" fill="none"/>
-<path d="M32 180 h72" stroke="#FF512F" stroke-width="4" stroke-linecap="round" fill="none"/>
+<path d="M32 180 h72" stroke="#FF512F" stroke-width="4" stroke-linecap="butt" fill="none"/>
 <circle cx="47" cy="221" r="13" fill="#3B212D" stroke="#9A8890" stroke-width="2.5"/>
 <circle cx="47" cy="221" r="5" fill="#9A8890"/>
 <text x="78" y="230" font-size="24" font-weight="700" fill="#FFF5F9" data-max-width="530">Prepare</text>
@@ -33,8 +33,8 @@
 <circle cx="47" cy="607" r="5" fill="#00FF99"/>
 <text x="78" y="616" font-size="24" font-weight="700" fill="#00FF99" data-max-width="530">Confirmed</text>
 <text x="78" y="649" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">Verify that the operation succeeded onchain.</text>
-<rect x="32" y="673" width="576" height="148" rx="10" fill="#3B212D" stroke="#9A8890" stroke-width="1"/>
-<rect x="36" y="683" width="5" height="128" rx="3" fill="#FF512F" stroke="none"/>
+<rect x="32" y="673" width="576" height="148" fill="#3B212D" stroke="#9A8890" stroke-width="1"/>
+<rect x="32" y="673" width="5" height="148" fill="#FF512F" stroke="none"/>
 <text x="56" y="707" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">First-time operations deploy your Kernel v4</text>
 <text x="56" y="737" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">Trading Account automatically. You can switch</text>
 <text x="56" y="767" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">between Sponsored gas and Pay with ETH at</text>

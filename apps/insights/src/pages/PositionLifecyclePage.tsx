@@ -226,7 +226,12 @@ export function PositionLifecyclePage() {
                   {pos.exitPrice ? (
                     formatPrice(pos.exitPrice)
                   ) : data.currentMarkPrice ? (
-                    <OraclePriceLink>{formatPrice(data.currentMarkPrice)} mark</OraclePriceLink>
+                    <OraclePriceLink
+                      updateId={data.currentMarkOracleUpdateId}
+                      allowLatestFallback
+                    >
+                      {formatPrice(data.currentMarkPrice)} mark
+                    </OraclePriceLink>
                   ) : (
                     'Open'
                   )}

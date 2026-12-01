@@ -2,7 +2,7 @@
 
 Plether Perps uses a dedicated ERC-4337 smart account for trading — your **Plether Trading Account** — built on **Kernel v4** (ERC-7579) and **EntryPoint v0.9**, paired with Plether's self-hosted verifying paymaster (`PletherKernelVerifyingPaymaster`) and bundler[^bundler]. Your connected wallet (or Privy embedded sign-in wallet) is the owner and signature surface; the derived Trading Account is the onchain address that submits trading operations and holds all positions, orders, margin and claims.
 
-Plether sponsors network gas for eligible Trading Account operations by default, subject to availability and policy limits. If sponsorship is unavailable or you prefer to self-fund gas, you can switch the **Gas payment** toggle in **Trading Account activity** to **Pay with ETH** — either from ETH held on your Trading Account or directly from your owner wallet via `EntryPoint.handleOps`.
+Plether sponsors network gas for eligible Trading Account operations by default, subject to availability and policy limits. If sponsorship is unavailable or you prefer to self-fund gas, you can switch the **Gas payment** toggle in **Trading Account activity** to **Pay with ETH** — either from ETH held on your Trading Account or directly from your owner wallet via `EntryPoint.handleOps`. For the underlying smart-account architecture, derivation and trust boundaries, see [Account abstraction & Kernel v4](../how-plether-works/account-abstraction-and-kernel-v4.md).
 
 > Gas sponsorship covers **network gas only**. Protocol execution fees (`0.04%`), VPI[^vpi], carry[^carry], opening-order execution rewards (`0.01–0.25 USDG`), TP/SL trigger reserves (`0.25 USDG`) and the `50 bps`[^bps] frozen-close spread remain USDG[^usdg] costs. **Vault LP actions** are separate: they execute directly from your owner wallet and require Arbitrum Sepolia ETH for gas.
 
@@ -103,6 +103,8 @@ Sponsorship can be unavailable due to an unsupported network, non-allowlisted ca
 * **ETH fallback preserves your Trading Account:** Switching to **Pay with ETH** (or paying gas directly from your owner wallet) still executes through your Kernel v4 Trading Account, so your Margin Account, positions and orders stay unified.
 * **Positions stay live during outages:** Carry continues accruing, pending orders remain in FIFO and liquidation rules still apply while sponsorship is paused or rate-limited.
 * **Retry safely:** If an operation fails before submission, no onchain state changed. If an operation was already submitted and its outcome is unclear, inspect **Trading Account activity** (**Check status**) and **Open Orders** before requesting a fresh operation.
+
+[![Plether Insights banner: Check live Paymaster and UserOp receipts — ERC-4337 sponsorship runway and operation telemetry at insights.plether.com/sponsored](../.gitbook/assets/banners/insights-aa-sponsored.svg)](https://insights.plether.com/sponsored)
 
 ## Frequently asked questions
 
