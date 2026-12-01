@@ -349,3 +349,88 @@ export const LiveAnimatedCarry: Story = {
     </div>
   ),
 }
+
+const intradayLeveragePosition = accountPositionFixture(
+  {
+    size: 100_000n * 10n ** 18n,
+    entryCostAssetAtoms: 100_000n * ASSETS,
+    positionMarginAssets: 920n * ASSETS,
+  },
+  100_000_000n
+)
+
+const nearCloseOnlyPosition = accountPositionFixture(
+  {
+    size: 100_000n * 10n ** 18n,
+    entryCostAssetAtoms: 100_000n * ASSETS,
+    positionMarginAssets: 2_450n * ASSETS,
+  },
+  100_000_000n
+)
+
+export const IntradayLeveragePosition: Story = {
+  render: () => (
+    <div className="min-h-screen bg-app-bg p-4 md:p-8">
+      <div className="mx-auto max-w-5xl">
+        <PerpsAccountPanel
+          isConnected
+          equityAssets={920n * ASSETS}
+          freeBuyingPowerAssets={5_000n * ASSETS}
+          fadMarginBps={200n}
+          marketPhase="open"
+          marketCurrentDuration="2h 18m"
+          position={intradayLeveragePosition}
+          onClosePosition={() => undefined}
+        />
+      </div>
+    </div>
+  ),
+}
+
+export const NearCloseOnlyLimitPosition: Story = {
+  render: () => (
+    <div className="min-h-screen bg-app-bg p-4 md:p-8">
+      <div className="mx-auto max-w-5xl">
+        <PerpsAccountPanel
+          isConnected
+          equityAssets={2_450n * ASSETS}
+          freeBuyingPowerAssets={5_000n * ASSETS}
+          fadMarginBps={200n}
+          marketPhase="open"
+          marketCurrentDuration="2h 18m"
+          position={nearCloseOnlyPosition}
+          onClosePosition={() => undefined}
+        />
+      </div>
+    </div>
+  ),
+}
+
+export const FadRiskComparison: Story = {
+  render: () => (
+    <div className="min-h-screen bg-app-bg p-4 md:p-8">
+      <div className="mx-auto max-w-5xl space-y-6">
+        <PerpsAccountPanel
+          isConnected
+          equityAssets={920n * ASSETS}
+          freeBuyingPowerAssets={5_000n * ASSETS}
+          fadMarginBps={200n}
+          marketPhase="open"
+          marketCurrentDuration="2h 18m"
+          position={intradayLeveragePosition}
+          onClosePosition={() => undefined}
+        />
+        <PerpsAccountPanel
+          isConnected
+          equityAssets={2_450n * ASSETS}
+          freeBuyingPowerAssets={5_000n * ASSETS}
+          fadMarginBps={200n}
+          marketPhase="open"
+          marketCurrentDuration="2h 18m"
+          position={nearCloseOnlyPosition}
+          onClosePosition={() => undefined}
+        />
+      </div>
+    </div>
+  ),
+}

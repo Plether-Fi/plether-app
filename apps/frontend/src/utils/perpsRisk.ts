@@ -77,3 +77,70 @@ export function projectCarry(positionMarginAssets: bigint, freeAssets: bigint, c
     uncoveredCarryAssets: residual - fromFree,
   }
 }
+
+export type PositionFadRiskStatus = 'intraday' | 'approaching' | 'safe'
+
+export interface PositionFadRisk {
+  status: PositionFadRiskStatus
+  fadMarginBps: bigint
+  fadMaintenanceMarginAssets: bigint
+  /** Minimum additional equity needed to exceed the FAD maintenance floor (`>`). Zero unless `intraday`. */
+  marginShortfallAssets: bigint
+  /** Equity headroom above the FAD maintenance floor. Zero when `intraday`. */
+  bufferAssets: bigint
+  /** Equity headroom expressed as basis points of contract notional. Zero when `intraday`. */
+  bufferBps: bigint
+}
+
+/**
+ * Assesses whether an open position would be immediately liquidatable under the
+ * scheduled close-only (FAD) maintenance rate, or is approaching that threshold.
+ *
+ * - `intraday`: `equityAssets <= fadMaintenanceMarginAssets` (matches onchain `<=`).
+ * - `approaching`: `equityAssets <= 1.5 × fadMaintenanceMarginAssets` (e.g. 2.00%–3.00%
+ *   equity under Core v2.1.0's 200 bps FAD rate, i.e. 33.3x–50x equity leverage).
+ * - `safe`: above 1.5× FAD maintenance.
+ */
+export function assessPositionFadRisk(input: {
+  notionalAssets?: bigint
+  equityAssets?: bigint
+  fadMarginBps?: bigint
+}): PositionFadRisk | undefined {
+  const { notionalAssets, equityAssets, fadMarginBps } = input
+  if (
+    notionalAssets === undefined ||
+    notionalAssets <= 0n ||
+    equityAssets === undefined ||
+    fadMarginBps === undefined ||
+    fadMarginBps <= 0n
+  ) {
+    return undefined
+  }
+
+  const fadMaintenanceMarginAssets = (notionalAssets * fadMarginBps) / 10_000n
+  if (fadMaintenanceMarginAssets <= 0n) return undefined
+
+  if (equityAssets <= fadMaintenanceMarginAssets) {
+    return {
+      status: 'intraday',
+      fadMarginBps,
+      fadMaintenanceMarginAssets,
+      marginShortfallAssets: fadMaintenanceMarginAssets - equityAssets + 1n,
+      bufferAssets: 0n,
+      bufferBps: 0n,
+    }
+  }
+
+  const bufferAssets = equityAssets - fadMaintenanceMarginAssets
+  const bufferBps = (bufferAssets * 10_000n) / notionalAssets
+  const approachingThresholdAssets = (fadMaintenanceMarginAssets * 3n) / 2n
+
+  return {
+    status: equityAssets <= approachingThresholdAssets ? 'approaching' : 'safe',
+    fadMarginBps,
+    fadMaintenanceMarginAssets,
+    marginShortfallAssets: 0n,
+    bufferAssets,
+    bufferBps,
+  }
+}

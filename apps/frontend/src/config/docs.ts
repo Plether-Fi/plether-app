@@ -65,9 +65,9 @@ export const DOCS_LINKS = {
     href: `${DOCS_BASE_URL}/trading-on-plether-perps/reduce-or-close-a-position#reduce-or-close`,
     title: 'Reduce or close',
   },
-  marginCallSimulator: {
-    href: `${DOCS_BASE_URL}/how-plether-works/margin-leverage-and-liquidation#margin-call-simulator`,
-    title: 'Margin Call Simulator',
+  intradayLeverage: {
+    href: `${DOCS_BASE_URL}/how-plether-works/margin-leverage-and-liquidation#intraday-leverage`,
+    title: 'Intraday leverage',
   },
   orderExposure: {
     href: `${DOCS_BASE_URL}/how-plether-works/how-orders-execute#order-quantity`,
