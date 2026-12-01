@@ -148,7 +148,7 @@ handlePublicRpc chainId expected client limits = do
   supplied <- fmap TL.toStrict <$> header "X-Plether-AA-Proxy-Token"
   ip <- fmap TL.toStrict <$> header "CF-Connecting-IP"
   let authenticated = maybe False (\secret -> maybe False (Policy.constantTimeTextEq secret) supplied) expected
-  if chainId /= 421614 || not authenticated
+  if chainId `notElem` ([421614, 42161] :: [Integer]) || not authenticated
     then status status403 >> json (rpcFailure Null (-32001) "Forbidden")
     else case (expected, ip >>= Policy.validateClientIp) of
       (Just secret, Just trustedIp) -> do

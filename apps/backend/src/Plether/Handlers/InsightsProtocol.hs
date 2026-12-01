@@ -351,7 +351,7 @@ computeProtocolManifestResponse mPool client cfg mKernel = do
                 ]
           , "parameters" .= paramEntries
           , "contracts" .= contractEntries
-          , "releaseHistory" .= canonicalReleaseHistory Manifest.releaseVersion Manifest.releaseDeploymentBlock
+          , "releaseHistory" .= canonicalReleaseHistory Manifest.releaseChainId Manifest.releaseVersion Manifest.releaseDeploymentBlock
           ]
 
 data LiveParameterReads = LiveParameterReads
@@ -1174,35 +1174,44 @@ contractSortRank key = case key of
   "settlementToken" -> (11, key)
   _ -> (50, key)
 
-canonicalReleaseHistory :: Text -> Integer -> [Value]
-canonicalReleaseHistory activeVersion activeBlock =
-  [ object
-      [ "version" .= ("v1.2.3" :: Text)
-      , "status" .= (if activeVersion == "v1.2.3" then "active" else "superseded" :: Text)
-      , "date" .= ("2026-09-01" :: Text)
-      , "summary" .= ("Initial Sepolia Core perpetuals release with deterministic trade receipts, VPI pricing, and September competition accounting." :: Text)
+canonicalReleaseHistory :: Integer -> Text -> Integer -> [Value]
+canonicalReleaseHistory chainId activeVersion activeBlock
+  | chainId == 42161 =
+      [ object
+          [ "version" .= activeVersion
+          , "status" .= ("active" :: Text)
+          , "deploymentBlock" .= show activeBlock
+          , "summary" .= ("Arbitrum One mainnet Core perpetuals release with USDG settlement, deterministic trade receipts, VPI pricing, PositionProtectionBook TP/SL triggers, and 31-contract runtime code-hash pinning." :: Text)
+          ]
       ]
-  , object
-      [ "version" .= ("v1.3.1" :: Text)
-      , "status" .= (if activeVersion == "v1.3.1" then "active" else "superseded" :: Text)
-      , "date" .= ("2026-10-05" :: Text)
-      , "summary" .= ("Hardened LP epoch settlement math, Senior/Junior async vaults, and expanded execution policy controls." :: Text)
+  | otherwise =
+      [ object
+          [ "version" .= ("v1.2.3" :: Text)
+          , "status" .= (if activeVersion == "v1.2.3" then "active" else "superseded" :: Text)
+          , "date" .= ("2026-09-01" :: Text)
+          , "summary" .= ("Initial Sepolia Core perpetuals release with deterministic trade receipts, VPI pricing, and September competition accounting." :: Text)
+          ]
+      , object
+          [ "version" .= ("v1.3.1" :: Text)
+          , "status" .= (if activeVersion == "v1.3.1" then "active" else "superseded" :: Text)
+          , "date" .= ("2026-10-05" :: Text)
+          , "summary" .= ("Hardened LP epoch settlement math, Senior/Junior async vaults, and expanded execution policy controls." :: Text)
+          ]
+      , object
+          [ "version" .= ("v2.0.0" :: Text)
+          , "status" .= (if activeVersion == "v2.0.0" then "active" else "superseded" :: Text)
+          , "date" .= ("2026-10-28" :: Text)
+          , "deploymentBlock" .= ("323658447" :: Text)
+          , "summary" .= ("Schema-4 USDG settlement migration, bounded V3 signed order intents, PositionProtectionBook TP/SL triggers, and 30-contract runtime code-hash pinning." :: Text)
+          ]
+      , object
+          [ "version" .= activeVersion
+          , "status" .= ("active" :: Text)
+          , "date" .= ("2026-11-27" :: Text)
+          , "deploymentBlock" .= show activeBlock
+          , "summary" .= ("Flat global carry accounting, CfdOrderAdmissionValidator 31-contract pinning, 30s execution window, 2s min settlement delay, 0.25% min open slippage, and 10m/5m FAD shoulders." :: Text)
+          ]
       ]
-  , object
-      [ "version" .= ("v2.0.0" :: Text)
-      , "status" .= (if activeVersion == "v2.0.0" then "active" else "superseded" :: Text)
-      , "date" .= ("2026-10-28" :: Text)
-      , "deploymentBlock" .= ("323658447" :: Text)
-      , "summary" .= ("Schema-4 USDG settlement migration, bounded V3 signed order intents, PositionProtectionBook TP/SL triggers, and 30-contract runtime code-hash pinning." :: Text)
-      ]
-  , object
-      [ "version" .= activeVersion
-      , "status" .= ("active" :: Text)
-      , "date" .= ("2026-11-27" :: Text)
-      , "deploymentBlock" .= show activeBlock
-      , "summary" .= ("Flat global carry accounting, CfdOrderAdmissionValidator 31-contract pinning, 30s execution window, 2s min settlement delay, 0.25% min open slippage, and 10m/5m FAD shoulders." :: Text)
-      ]
-  ]
 
 lookupObject :: Text -> Value -> Maybe (KM.KeyMap Value)
 lookupObject key (Object obj) =

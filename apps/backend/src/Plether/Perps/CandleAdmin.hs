@@ -125,7 +125,7 @@ data CandleAdminReleasePins = CandleAdminReleasePins
 
 canonicalReleasePins :: CandleAdminReleasePins
 canonicalReleasePins = CandleAdminReleasePins
-  421614 perpsV2OrderRouter perpsV2DeploymentBlock perpsV2VolumeHistoryStartTimestamp
+  Manifest.releaseChainId perpsV2OrderRouter perpsV2DeploymentBlock perpsV2VolumeHistoryStartTimestamp
 
 data AdminRuntime = AdminRuntime
   { arChainId :: Integer

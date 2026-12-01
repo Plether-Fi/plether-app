@@ -201,19 +201,23 @@ newClientWithManager manager reqId RpcClientOptions {..} = do
 withRpcObserver :: IO () -> EthClient -> EthClient
 withRpcObserver observer client = client {clientObserver = clientObserver client >> observer}
 
--- The Sepolia routing service has a separate, fail-closed security route.
--- Never let an ordinary failover alias turn AA verification into a different
--- provider halfway through an attestation. Other endpoints are unchanged.
+-- The internal Arbitrum RPC gateways expose a separate, fail-closed /primary
+-- security route. Never let an ordinary failover alias turn AA verification
+-- into a different provider halfway through an attestation.
 directSecurityRpcEndpoint :: Text -> Text
 directSecurityRpcEndpoint endpoint = case parseURI (T.unpack endpoint) of
   Just uri
     | T.toLower (T.pack $ uriScheme uri) == "https:"
     , Just auth <- uriAuthority uri
-    , gatewayHost == T.dropWhileEnd (== '.') (T.toLower $ T.pack $ unEscapeString $ uriRegName auth) ->
-        "https://" <> gatewayHost <> "/primary"
+    , let host = T.dropWhileEnd (== '.') (T.toLower $ T.pack $ unEscapeString $ uriRegName auth)
+    , host `elem` gatewayHosts ->
+        "https://" <> host <> "/primary"
   _ -> endpoint
  where
-  gatewayHost = "rpc-internal.sepolia.plether.com"
+  gatewayHosts =
+    [ "rpc-internal.sepolia.plether.com"
+    , "rpc-internal.mainnet.plether.com"
+    ]
 
 withoutRpcFallback :: EthClient -> EthClient
 withoutRpcFallback client = client {clientRpcUrl = directSecurityRpcEndpoint $ clientRpcUrl client}

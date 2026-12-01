@@ -18,7 +18,7 @@ import System.Timeout (timeout)
 -- This bounded hint only schedules the updater's existing on-chain health check.
 notifyOracleWakeup :: Config -> TxReceipt -> IO ()
 notifyOracleWakeup cfg receipt =
-  when (cfgPerpsChainId cfg == 421614) $
+  when (cfgPerpsChainId cfg `elem` ([421614, 42161] :: [Integer])) $
     forM_ (cfgPerpsOrderLifecycleBook cfg) $ \book ->
       when (receiptMayAdvanceOracleMark book receipt) $
         void (try (timeout 50_000 sendWakeup) :: IO (Either IOException (Maybe ())))

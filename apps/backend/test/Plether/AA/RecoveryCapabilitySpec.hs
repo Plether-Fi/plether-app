@@ -21,3 +21,8 @@ spec = describe "operation-scoped recovery credentials" $ do
     verify "secret" "paymaster" 999 op token `shouldBe` Nothing
     mapM_ (\bad -> verify "secret" "paymaster" 1001 op bad `shouldBe` Nothing)
       ["", token <> "extra", T.replace "605800" "605801" token, T.replace client op token]
+  it "domain-separates Arbitrum One (42161) and Arbitrum Sepolia (421614) tokens" $ do
+    let mainnetToken = issueForChain 42161 "secret" "paymaster" 1000 op client
+    verifyForChain 42161 "secret" "paymaster" 1001 op mainnetToken `shouldBe` Just client
+    verifyForChain 421614 "secret" "paymaster" 1001 op mainnetToken `shouldBe` Nothing
+    verifyForChain 42161 "secret" "paymaster" 1001 op token `shouldBe` Nothing
