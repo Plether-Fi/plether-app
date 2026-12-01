@@ -192,6 +192,16 @@ export const insightsBanners = [
     alt: 'Plether Insights banner: Track live commit-to-fill latency — FIFO settlement timing and live trade tape at insights.plether.com/execution',
   },
   {
+    id: 'insights-kernel-trading-accounts',
+    source: 'how-plether-works/account-abstraction-and-kernel-v4.md',
+    pillar: 'TRADING ACCOUNTS',
+    href: `${INSIGHTS_BASE_URL}/trading-accounts`,
+    routeLabel: 'insights.plether.com/trading-accounts',
+    headline: 'Inspect live Kernel v4 Trading Accounts',
+    body: 'Track deployed smart accounts, sponsored vs. ETH gas modes, and live EntryPoint v0.9 ops.',
+    alt: 'Plether Insights banner: Inspect live Kernel v4 Trading Accounts — deployed smart accounts, sponsored versus ETH gas split, and live EntryPoint v0.9 operations at insights.plether.com/trading-accounts',
+  },
+  {
     id: 'insights-liquidation-fad',
     source: 'how-plether-works/margin-leverage-and-liquidation.md',
     pillar: 'FAD LIQUIDATION RISK',
