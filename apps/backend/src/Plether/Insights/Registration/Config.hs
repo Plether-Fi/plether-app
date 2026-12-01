@@ -118,9 +118,9 @@ loadProvisioned activationEnabled = do
   pure $ do
     origin <- normalizeOrigin publicOrigin
     rejectPlaceholder "INSIGHTS_REGISTRATION_PUBLIC_ORIGIN" origin
-    if origin == canonicalRegistrationOrigin
+    if origin `elem` allowedRegistrationOrigins
       then pure ()
-      else Left "INSIGHTS_REGISTRATION_PUBLIC_ORIGIN must equal https://insights.plether.com"
+      else Left "INSIGHTS_REGISTRATION_PUBLIC_ORIGIN must equal https://insights.plether.com or https://insights.sepolia.plether.com"
     normalizedOriginToken <- requireTrimmedSecret "INSIGHTS_REGISTRATION_ORIGIN_TOKEN" originToken
     tokenBytes <- requireStrongBytes "INSIGHTS_REGISTRATION_ORIGIN_TOKEN" 32 $ TE.encodeUtf8 normalizedOriginToken
     nextTokenBytes <- traverse validateNextOriginToken $ case originTokenNext of
@@ -134,9 +134,12 @@ loadProvisioned activationEnabled = do
     _ <- requireStrongBytes "TURNSTILE_SECRET_KEY" 16 $ TE.encodeUtf8 resolvedTurnstileSecret
     resolvedTurnstileHostname <- requireHostname "TURNSTILE_EXPECTED_HOSTNAME" turnstileHostname
     rejectPlaceholder "TURNSTILE_EXPECTED_HOSTNAME" resolvedTurnstileHostname
-    if resolvedTurnstileHostname == canonicalRegistrationHostname
+    if resolvedTurnstileHostname `elem` allowedRegistrationHostnames
       then pure ()
-      else Left "TURNSTILE_EXPECTED_HOSTNAME must equal insights.plether.com"
+      else Left "TURNSTILE_EXPECTED_HOSTNAME must equal insights.plether.com or insights.sepolia.plether.com"
+    if "https://" <> resolvedTurnstileHostname == origin
+      then pure ()
+      else Left "TURNSTILE_EXPECTED_HOSTNAME must match INSIGHTS_REGISTRATION_PUBLIC_ORIGIN"
     resolvedTurnstileAction <- requireTurnstileAction turnstileAction
     resolvedXClientId <- requireTrimmedSecret "X_OAUTH_CLIENT_ID" xClientId
     rejectPlaceholder "X_OAUTH_CLIENT_ID" resolvedXClientId
@@ -456,6 +459,12 @@ isStringSuffixOf suffix value = reverse suffix `isPrefix` reverse value
     isPrefix (expected : restExpected) (actual : restActual) =
       expected == actual && isPrefix restExpected restActual
 
-canonicalRegistrationOrigin, canonicalRegistrationHostname :: Text
+canonicalRegistrationOrigin, canonicalRegistrationHostname, sepoliaRegistrationOrigin, sepoliaRegistrationHostname :: Text
 canonicalRegistrationOrigin = "https://insights.plether.com"
 canonicalRegistrationHostname = "insights.plether.com"
+sepoliaRegistrationOrigin = "https://insights.sepolia.plether.com"
+sepoliaRegistrationHostname = "insights.sepolia.plether.com"
+
+allowedRegistrationOrigins, allowedRegistrationHostnames :: [Text]
+allowedRegistrationOrigins = [canonicalRegistrationOrigin, sepoliaRegistrationOrigin]
+allowedRegistrationHostnames = [canonicalRegistrationHostname, sepoliaRegistrationHostname]
