@@ -70,6 +70,8 @@ Avoid common shortcuts:
 
 Continue to [Understand LP returns and share value](understand-lp-returns-and-share-value.md) and [LP risks and safeguards](lp-risks-and-safeguards.md), or read the canonical accounting rules in [The liquidity pool and tranche waterfall](../how-plether-works/the-liquidity-pool-and-tranche-waterfall.md).
 
+[![Plether Insights banner: Compare Senior and Junior state live — live tranche balances and payoff curves at insights.plether.com/liquidity](../.gitbook/assets/banners/insights-choose-tranche-liquidity.svg)](https://insights.plether.com/liquidity)
+
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.
 [^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
 [^erc4626]: The Ethereum tokenized-vault standard used for Plether tranche shares.

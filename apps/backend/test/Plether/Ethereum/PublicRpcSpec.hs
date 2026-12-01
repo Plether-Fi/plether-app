@@ -1,10 +1,11 @@
 module Plether.Ethereum.PublicRpcSpec (spec) where
 
+import Control.Concurrent.MVar (newEmptyMVar, putMVar, readMVar)
 import Data.Aeson (Value (..), object, toJSON, encode, eitherDecode, (.=))
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Lazy as LBS
 import Data.Either (isLeft)
-import Data.IORef (newIORef, modifyIORef', readIORef)
+import Data.IORef (newIORef, atomicModifyIORef', modifyIORef', readIORef)
 import qualified Data.Text as T
 import Plether.AA.Kernel (kernelEntryPoint)
 import Plether.Ethereum.PublicRpc
@@ -28,10 +29,12 @@ spec = describe "bounded browser execution RPC" $ do
     let upstream req respond = do
           modifyIORef' count (+1)
           bytes <- strictRequestBody req
-          let Right (Object fields) = eitherDecode bytes
-          KM.lookup "params" fields `shouldBe` Just (toJSON ([] :: [Value]))
-          respond $ responseLBS status200 [] $ encode $ object
-            ["jsonrpc" .= ("2.0" :: T.Text), "id" .= KM.lookup "id" fields, "result" .= ("0x66eee" :: T.Text)]
+          case eitherDecode bytes of
+            Right (Object fields) -> do
+              KM.lookup "params" fields `shouldBe` Just (toJSON ([] :: [Value]))
+              respond $ responseLBS status200 [] $ encode $ object
+                ["jsonrpc" .= ("2.0" :: T.Text), "id" .= KM.lookup "id" fields, "result" .= ("0x66eee" :: T.Text)]
+            other -> error $ "Expected JSON-RPC object, got: " <> show other
     testWithApplication (pure upstream) $ \upstreamPort -> do
       client <- newClient $ "http://127.0.0.1:" <> T.pack (show upstreamPort)
       limits <- newRateLimiter
@@ -61,6 +64,35 @@ spec = describe "bounded browser execution RPC" $ do
           ["jsonrpc" .= ("2.0" :: T.Text), "id" .= (3 :: Int), "method" .= ("eth_chainId" :: T.Text)]
         statusCode (HTTP.responseStatus omitted) `shouldBe` 200
         readIORef count `shouldReturn` 3
+  it "relays JSON-RPC batch items concurrently while preserving response order" $ do
+    inflight <- newIORef (0 :: Int)
+    bothArrived <- newEmptyMVar
+    let upstream req respond = do
+          bytes <- strictRequestBody req
+          case eitherDecode bytes of
+            Right (Object fields) -> do
+              arrived <- atomicModifyIORef' inflight (\n -> let n' = n + 1 in (n', n'))
+              if arrived >= 2 then putMVar bothArrived () else readMVar bothArrived
+              respond $ responseLBS status200 [] $ encode $ object
+                ["jsonrpc" .= ("2.0" :: T.Text), "id" .= KM.lookup "id" fields, "result" .= ("0x66eee" :: T.Text)]
+            other -> error $ "Expected JSON-RPC object, got: " <> show other
+    testWithApplication (pure upstream) $ \upstreamPort -> do
+      client <- newClient $ "http://127.0.0.1:" <> T.pack (show upstreamPort)
+      limits <- newRateLimiter
+      app <- scottyApp $ post "/rpc" $ handlePublicRpc 421614 (Just "private-origin-token") client limits
+      manager <- HTTP.newManager HTTP.defaultManagerSettings
+      testWithApplication (pure app) $ \port -> do
+        base <- HTTP.parseRequest $ "http://127.0.0.1:" <> show port <> "/rpc"
+        reply <- HTTP.httpLbs (base
+          { HTTP.method = "POST"
+          , HTTP.requestBody = HTTP.RequestBodyLBS $ encode $ toJSON
+              [call (String "first") "eth_chainId" [], call (String "second") "eth_chainId" []]
+          , HTTP.requestHeaders = [("X-Plether-AA-Proxy-Token", "private-origin-token"), ("CF-Connecting-IP", "192.0.2.2")]
+          }) manager
+        statusCode (HTTP.responseStatus reply) `shouldBe` 200
+        eitherDecode (HTTP.responseBody reply) `shouldBe` Right (toJSON
+          [object ["jsonrpc" .= ("2.0" :: T.Text), "id" .= String "first", "result" .= ("0x66eee" :: T.Text)],
+           object ["jsonrpc" .= ("2.0" :: T.Text), "id" .= String "second", "result" .= ("0x66eee" :: T.Text)]])
   it "accepts omitted params only for allowlisted zero-argument methods" $ do
     let omitted method = object ["jsonrpc" .= ("2.0" :: T.Text), "id" .= (1 :: Int), "method" .= (method :: T.Text)]
     mapM_ (\method -> fmap (map prcParams) (parsePublicRpc $ omitted method) `shouldBe` Right [toJSON ([] :: [Value])])

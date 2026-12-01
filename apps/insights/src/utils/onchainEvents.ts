@@ -4,6 +4,7 @@ export function eventBadgeClass(eventName: string): string {
   const lower = eventName.toLowerCase()
   if (
     lower.includes('liquidat') ||
+    lower.includes('seized') ||
     lower.includes('failed') ||
     lower.includes('burned') ||
     lower.includes('cancelled')
@@ -16,7 +17,8 @@ export function eventBadgeClass(eventName: string): string {
     lower.includes('minted') ||
     lower.includes('triggered') ||
     lower.includes('rebate') ||
-    lower.includes('deposit')
+    lower.includes('deposit') ||
+    lower.includes('inflow')
   ) {
     return 'border-positive/40 bg-positive/10 text-positive'
   }
@@ -24,7 +26,10 @@ export function eventBadgeClass(eventName: string): string {
     lower.includes('frozen') ||
     lower.includes('expired') ||
     lower.includes('redeem') ||
-    lower.includes('updated')
+    lower.includes('updated') ||
+    lower.includes('carry') ||
+    lower.includes('unlocked') ||
+    lower.includes('reserved')
   ) {
     return 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow'
   }

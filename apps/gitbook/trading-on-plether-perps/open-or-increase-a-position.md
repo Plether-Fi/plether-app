@@ -38,7 +38,7 @@ Enter the **Order quantity** to add in `plDXY` contracts (typed values must be m
 
 ### 2. Set leverage and review margin
 
-Move the **Leverage** slider (`1x` to `33x` normally; `Margin Call Simulator` unlocks testing closer to onchain `0.30%` initial-margin boundaries—see [Margin, leverage and liquidation](../how-plether-works/margin-leverage-and-liquidation.md#margin-call-simulator)).
+Move the **Leverage** slider (`1x` to `50x` normally; **Intraday leverage** unlocks live-session leverage closer to onchain `0.30%` initial-margin boundaries—see [Margin, leverage and liquidation](../how-plether-works/margin-leverage-and-liquidation.md#intraday-leverage)).
 
 For the same Order quantity, lower leverage assigns more **position margin** and increases your price-loss buffer (flat carry accrues on full maximum-profit exposure).
 

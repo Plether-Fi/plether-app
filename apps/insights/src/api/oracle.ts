@@ -84,6 +84,18 @@ export interface OracleUpdateSettledOrder {
   terminalTimestamp: string | null
 }
 
+export interface OracleUpdateSettledLiquidation {
+  account: string
+  side: string | null
+  liquidationPrice: string | null
+  sizeDelta: string | null
+  keeperBountyAssets: string | null
+  txHash: string
+  blockNumber: string
+  logIndex: number
+  occurredAt: string
+}
+
 export interface OracleUpdateDetailResponse {
   network: LiquidityNetworkMeta
   observedAt: string
@@ -128,6 +140,7 @@ export interface OracleUpdateDetailResponse {
   admissionChecks: OracleAdmissionCheck[]
   components: OracleBasketComponent[]
   settledOrders: OracleUpdateSettledOrder[]
+  settledLiquidations?: OracleUpdateSettledLiquidation[]
 }
 
 export interface OracleRejectionBreakdown {
@@ -253,9 +266,15 @@ export function useOracleHealth() {
   })
 }
 
+export function isConcreteOracleUpdateId(value: string | null | undefined): value is string {
+  if (!value) return false
+  const trimmed = value.trim()
+  return /^\d+$/.test(trimmed) && trimmed !== '0'
+}
+
 export function isValidOracleUpdateId(value: string): boolean {
   const trimmed = value.trim().toLowerCase()
-  return trimmed === 'latest' || (/^\d+$/.test(trimmed) && trimmed !== '0')
+  return trimmed === 'latest' || isConcreteOracleUpdateId(trimmed)
 }
 
 export function oracleUpdatePath(updateId?: string | null): string {

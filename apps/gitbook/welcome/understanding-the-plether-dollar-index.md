@@ -73,6 +73,8 @@ Pyth supplies the six raw FX feeds (not a prebuilt Plether index). On every upda
 
 During live and FAD-only sessions, Plether shifts the execution price against the trader by **`0.25×` the raw basket confidence** (waived on frozen-oracle voluntary closes, which pay the separate `50 bps` spread instead). See [Oracle & execution model](../how-plether-works/oracle-and-execution-model.md).
 
+[![Plether Insights banner: Inspect all 6 Pyth FX feeds live — live basket weights and prices at insights.plether.com/oracle](../.gitbook/assets/banners/insights-dxy-oracle-basket.svg)](https://insights.plether.com/oracle)
+
 ## The mark and execution economics can differ
 
 The charted `plDXY` mark is the neutral oracle level. Your actual fill and USDG outcome can differ from that mark because of:

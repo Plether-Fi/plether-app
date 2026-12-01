@@ -487,8 +487,11 @@ prepare gateway cfg db primary secondary manager client intent = do
     Nothing -> case sponsor of
       Nothing -> do
         let expiry = min (now + 120) (maybe (now + 120) (subtract 30) deadline)
-        (nonce, fees) <- quoteInputs snapshot
-        (deposit, balance) <- readKernelFunds gateway primary secondary snapshot (piSender intent)
+        (quoteInResult, fundsResult) <- liftIO $ concurrently
+          (runExceptT $ quoteInputs snapshot)
+          (runExceptT $ readKernelFunds gateway primary secondary snapshot (piSender intent))
+        (nonce, fees) <- except quoteInResult
+        (deposit, balance) <- except fundsResult
         result <- liftIO $ runExceptT $ quoteKernelOperation gateway manager snapshot intent nonce fees Nothing expiry
         let adviceFor operation
               | max 0 (deposit - maxPrefund operation) >= kernelDepositWithdrawal profile owner calls =
@@ -510,7 +513,7 @@ prepare gateway cfg db primary secondary manager client intent = do
             Nothing -> do
               requireKernelFunds (maxPrefund operation) deposit balance (sum $ map Policy.smartCallValue calls)
                 (kernelDepositWithdrawal profile owner calls)
-              persistPreparation snapshot owner now expiry operation
+              persistPreparation snapshot owner now expiry operation Nothing
       Just s -> do
         reserved <- dbAction db $ \conn ->
           Db.getKernelSponsorshipForClient conn scope (kscPaymaster s) (piId intent) client
@@ -532,8 +535,14 @@ prepare gateway cfg db primary secondary manager client intent = do
         liveNonce <- attestBoth gateway primary secondary snapshot $ \rpc block ->
           readNonce profile rpc block (piSender intent)
         unless (liveNonce == reservedNonce) $ throwE kernelNonceChanged
-        (operation, expiresAt) <- signSponsorship gateway cfg db manager s owner intent authorization
-        persistPreparation snapshot owner now expiresAt operation
+        (signedResult, safeAnchor) <- liftIO $ concurrently
+          (runExceptT $ signSponsorship gateway cfg db manager s owner intent authorization)
+          (timeout 600_000 $ SecurityRpc.readAgreedRecoveryAnchor primary secondary snapshot)
+        (operation, expiresAt) <- except signedResult
+        let precomputedAnchor = case safeAnchor of
+              Just (Just safe) | safe <= SecurityRpc.sbhNumber snapshot -> Just safe
+              _ -> Nothing
+        persistPreparation snapshot owner now expiresAt operation (Just precomputedAnchor)
  where
   profile = kgcProfile gateway
   scope = kernelScope profile
@@ -542,22 +551,34 @@ prepare gateway cfg db primary secondary manager client intent = do
     Db.kpOwner stored == owner && operationMatchesIntent intent (Db.kpUnsignedOperation stored)
 
   quoteInputs snapshot = do
-    nonce <- attestBoth gateway primary secondary snapshot $ \rpc block ->
-      readNonce profile rpc block (piSender intent)
-    fees <- gasForPrepare gateway manager
+    (nonceResult, feesResult) <- liftIO $ concurrently
+      (runExceptT $ attestBoth gateway primary secondary snapshot $ \rpc block ->
+        readNonce profile rpc block (piSender intent))
+      (runExceptT $ gasForPrepare gateway manager)
+    nonce <- except nonceResult
+    fees <- except feesResult
     pure (nonce, fees)
 
-  persistPreparation snapshot owner now expiresAt operation = do
-    anchor <- case piMode intent of
-      Db.PayWithEth -> do
-        historical <- liftIO $ SecurityRpc.readAgreedRecoveryAnchor primary secondary snapshot
-        maybe (throwE profileUnavailable) (pure . Just) historical
-      Db.Sponsored -> do
-        safeAnchor <- liftIO $ timeout 600_000 $ SecurityRpc.readAgreedRecoveryAnchor primary secondary snapshot
-        pure $ case safeAnchor of
-          Just (Just safe) | safe <= SecurityRpc.sbhNumber snapshot -> Just safe
-          _ -> Nothing
-    revalidateSnapshot gateway primary secondary snapshot
+  persistPreparation snapshot owner now expiresAt operation maybePrecomputedAnchor = do
+    anchor <- case maybePrecomputedAnchor of
+      Just precomputed -> do
+        revalidateSnapshot gateway primary secondary snapshot
+        pure precomputed
+      Nothing -> case piMode intent of
+        Db.PayWithEth -> do
+          (historical, revalResult) <- liftIO $ concurrently
+            (SecurityRpc.readAgreedRecoveryAnchor primary secondary snapshot)
+            (runExceptT $ revalidateSnapshot gateway primary secondary snapshot)
+          except revalResult
+          maybe (throwE profileUnavailable) (pure . Just) historical
+        Db.Sponsored -> do
+          (safeAnchor, revalResult) <- liftIO $ concurrently
+            (timeout 600_000 $ SecurityRpc.readAgreedRecoveryAnchor primary secondary snapshot)
+            (runExceptT $ revalidateSnapshot gateway primary secondary snapshot)
+          except revalResult
+          pure $ case safeAnchor of
+            Just (Just safe) | safe <= SecurityRpc.sbhNumber snapshot -> Just safe
+            _ -> Nothing
     persistedAt <- seconds
     unless (expiresAt > persistedAt) $ throwE preparationExpired
     let prepared = Db.KernelPreparation scope (piSender intent) owner (Paymaster.puoNonce operation) (piId intent)

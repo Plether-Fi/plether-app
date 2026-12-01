@@ -2,11 +2,11 @@
 <title id="delayed-order-execution-pipeline-title">From review to execution</title>
 <desc id="delayed-order-execution-pipeline-desc">A bounded order is committed, queued and assessed using the execution-time oracle regime. Success, temporary deferral and terminal failure are distinct. </desc>
 <style>text{font-family:'Uncut Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif}</style>
-<rect width="640" height="876" rx="16" fill="#250917" stroke="#3B212D" stroke-width="2"/>
+<rect width="640" height="876" fill="#250917" stroke="#3B212D" stroke-width="2"/>
 <text x="32" y="54" font-size="22" font-weight="700" fill="#FFAB96" data-max-width="576">PLETHER · DELAYED ORDERS</text>
 <text x="32" y="106" font-size="34" font-weight="700" fill="#FFF5F9" data-max-width="576">From review to execution</text>
 <path d="M32 136 L608 136" stroke="#3B212D" stroke-width="2" fill="none"/>
-<path d="M32 136 h72" stroke="#FF512F" stroke-width="4" stroke-linecap="round" fill="none"/>
+<path d="M32 136 h72" stroke="#FF512F" stroke-width="4" stroke-linecap="butt" fill="none"/>
 <circle cx="47" cy="177" r="13" fill="#3B212D" stroke="#9A8890" stroke-width="2.5"/>
 <circle cx="47" cy="177" r="5" fill="#9A8890"/>
 <text x="78" y="186" font-size="24" font-weight="700" fill="#FFF5F9" data-max-width="530">Review the bounds</text>
@@ -29,16 +29,16 @@
 <text x="78" y="513" font-size="24" font-weight="700" fill="#FFF5F9" data-max-width="530">Assess the execution</text>
 <text x="78" y="546" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">Use an eligible oracle observation; check mode,</text>
 <text x="78" y="576" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">price, risk and signed bounds.</text>
-<rect x="32" y="600" width="278" height="242" rx="12" fill="#3B212D" stroke="#00FF99" stroke-width="1.5"/>
-<rect x="44" y="603" width="254" height="5" rx="3" fill="#00FF99" stroke="none"/>
+<rect x="32" y="600" width="278" height="242" fill="#3B212D" stroke="#00FF99" stroke-width="1.5"/>
+<rect x="32" y="600" width="278" height="5" fill="#00FF99" stroke="none"/>
 <text x="48" y="642" font-size="24" font-weight="700" fill="#00FF99" data-max-width="246">Pass</text>
 <path d="M48 659 L294 659" stroke="#9A8890" stroke-width="1" fill="none"/>
 <text x="48" y="685" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Execute</text>
 <text x="48" y="721" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">Apply the position</text>
 <text x="48" y="751" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">and accounting</text>
 <text x="48" y="781" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">changes.</text>
-<rect x="330" y="600" width="278" height="242" rx="12" fill="#3B212D" stroke="#F7D977" stroke-width="1.5"/>
-<rect x="342" y="603" width="254" height="5" rx="3" fill="#F7D977" stroke="none"/>
+<rect x="330" y="600" width="278" height="242" fill="#3B212D" stroke="#F7D977" stroke-width="1.5"/>
+<rect x="330" y="600" width="278" height="5" fill="#F7D977" stroke="none"/>
 <text x="346" y="642" font-size="24" font-weight="700" fill="#F7D977" data-max-width="246">Cannot execute</text>
 <path d="M346 659 L592 659" stroke="#9A8890" stroke-width="1" fill="none"/>
 <text x="346" y="685" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Defer or fail</text>

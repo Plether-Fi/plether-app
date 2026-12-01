@@ -49,6 +49,7 @@ const sampleManifest: ProtocolManifestResponse = {
     phase: 'active',
     lastMarkPrice: '94743619',
     lastMarkTime: '2026-11-26T17:59:30Z',
+    lastMarkOracleUpdateId: '2068251',
     tradingActive: true,
     withdrawalLive: true,
     lpEpochSettlementPaused: false,
@@ -291,7 +292,7 @@ describe('ProtocolPage (Stage 4 Contracts, Parameters & Safety Controls)', () =>
     expect(screen.getByText(/Last on-chain mark:/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '1.05256' })).toHaveAttribute(
       'href',
-      '/oracle/updates/latest',
+      '/oracle/updates/2068251',
     )
 
     const paramsTable = screen.getByRole('table', {

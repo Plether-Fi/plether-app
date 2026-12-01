@@ -135,4 +135,56 @@ describe('OracleUpdateDetailPage', () => {
       '/oracle/updates/48220',
     )
   })
+
+  it('renders liquidations settled with the oracle update even when settledOrders is empty', () => {
+    const liqTxHash = '0x8ebdb2ef6eeea9585ee053df49c4580247c503a2e4f69af66625d52554f04617'
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { enabled: false, retry: false } },
+    })
+    queryClient.setQueryData(['insights', 'oracle', 'update', '2068119'], {
+      ...MOCK_DETAIL,
+      update: {
+        ...MOCK_DETAIL.update,
+        id: '2068119',
+        basketPrice: '94409640',
+      },
+      settledOrders: [],
+      settledLiquidations: [
+        {
+          account: '0xc0234eb75d698b63a4a104ba5ab44a4a7f791ba6',
+          side: 'long',
+          liquidationPrice: '94410358',
+          sizeDelta: '19550700000000000000000000',
+          keeperBountyAssets: '9205359898',
+          txHash: liqTxHash,
+          blockNumber: '334145757',
+          logIndex: 15,
+          occurredAt: '2026-12-01T10:06:02Z',
+        },
+      ],
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/oracle/updates/2068119']}>
+          <Routes>
+            <Route path="/oracle/updates/:id" element={<OracleUpdateDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByText('On-chain Liquidations (1)')).toBeInTheDocument()
+    expect(screen.getByText('1 liquidation')).toBeInTheDocument()
+    expect(screen.getByText('Liquidated')).toBeInTheDocument()
+    expect(screen.getByText('9,205.36 USDG')).toBeInTheDocument()
+    expect(screen.getAllByText('1.0559 plDXY').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByRole('link', { name: '0x8ebd…4617' })).toHaveAttribute(
+      'href',
+      `/tx/${liqTxHash}?log=15`,
+    )
+    expect(
+      screen.queryByText(/No orders or liquidations settled on this oracle update/i),
+    ).not.toBeInTheDocument()
+  })
 })

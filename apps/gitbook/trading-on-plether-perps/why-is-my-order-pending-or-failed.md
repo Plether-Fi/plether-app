@@ -38,6 +38,8 @@ A confirmed bundler transaction alone does not prove your trade executed: a comm
 4. Wait for automatic keeper execution or expiry cleanup — do not submit a replacement while the original order is still Pending, or you will create a second binding FIFO order.
 5. Once **Order History** shows a terminal failure or **Expired / Cleaned up**, request a fresh preview and submit a new order if still needed.
 
+[![Plether Insights banner: Check protocol-wide order reliability — live commit-to-fill latency and failure cohorts at insights.plether.com/execution](../.gitbook/assets/banners/insights-order-status-execution.svg)](https://insights.plether.com/execution)
+
 ## When the sponsored commit fails (no order created)
 
 Pre-inclusion errors (rate limit, stale `submitBy` window, invalid nonce/signature, failed simulation, bundler rejection) and reverted onchain commits leave **zero** order ID and **zero** reservations. For eligible sponsored attempts that revert onchain, Plether still pays the network gas.

@@ -27,6 +27,7 @@ import Plether.Handlers.InsightsPositions
   , distanceToLiquidationBps
   , enrichPositionWithCandles
   , findLiquidationRawPrice
+  , matchesPositionIdentifier
   , pickCandleIntervalSeconds
   , reconcileGlobalMarketExposure
   , reconstructPositionLifecycles
@@ -297,3 +298,57 @@ spec = describe "Plether.Handlers.InsightsPositions" $ do
     gmeLongOpenInterestAssets fallback `shouldBe` computeNotionalAssets bullOi markRaw
     gmeShortOpenInterestAssets fallback `shouldBe` computeNotionalAssets bearOi markRaw
     gmeOpenPositionCount fallback `shouldBe` 1100
+
+  it "matches reconstructed positions by canonical id, any lifecycle order id, or open/close tx hash" $ do
+    let s1 = 10000 * 10 ^ (18 :: Int)
+        openTx = "0x1111111111111111111111111111111111111111111111111111111111111111"
+        partialTx = "0x2222222222222222222222222222222222222222222222222222222222222222"
+        closeTx = "0x3333333333333333333333333333333333333333333333333333333333333333"
+        rows =
+          [ mkRow
+              { parActivityType = "Open"
+              , parOrderId = Just 10
+              , parSizeDelta = Just (2 * s1)
+              , parTxHash = openTx
+              , parBlockNumber = 100
+              , parLogIndex = 1
+              , parTimestamp = 1800000000
+              }
+          , mkRow
+              { parActivityType = "Close"
+              , parOrderId = Just 12
+              , parSizeDelta = Just s1
+              , parAmountAssets = Nothing
+              , parPnlAssets = Just 100000000
+              , parTxHash = partialTx
+              , parBlockNumber = 110
+              , parLogIndex = 2
+              , parTimestamp = 1800000600
+              }
+          , mkRow
+              { parActivityType = "Close"
+              , parOrderId = Just 13
+              , parSizeDelta = Just s1
+              , parAmountAssets = Nothing
+              , parPnlAssets = Just 150000000
+              , parTxHash = closeTx
+              , parBlockNumber = 120
+              , parLogIndex = 3
+              , parTimestamp = 1800001200
+              }
+          ]
+        lifecycles = reconstructPositionLifecycles 1800003600 (Just 92000000) Nothing rows
+    case lifecycles of
+      [pos] -> do
+        matchesPositionIdentifier "pos-100-1" pos `shouldBe` True
+        matchesPositionIdentifier "10" pos `shouldBe` True
+        matchesPositionIdentifier "12" pos `shouldBe` True
+        matchesPositionIdentifier "13" pos `shouldBe` True
+        matchesPositionIdentifier openTx pos `shouldBe` True
+        matchesPositionIdentifier partialTx pos `shouldBe` True
+        matchesPositionIdentifier closeTx pos `shouldBe` True
+        matchesPositionIdentifier "0x3333333333333333333333333333333333333333333333333333333333333333" pos `shouldBe` True
+        matchesPositionIdentifier "0X3333333333333333333333333333333333333333333333333333333333333333" pos `shouldBe` True
+        matchesPositionIdentifier "99" pos `shouldBe` False
+        matchesPositionIdentifier "" pos `shouldBe` False
+      _ -> expectationFailure "Expected exactly one reconstructed position"

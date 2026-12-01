@@ -47,6 +47,8 @@ Tiers carry forward across weeks (including across the Core v2.0.0 MockUSDG upgr
 * You can advance **at most one tier per week** (reaching Diamond from Iron requires 5 qualifying weeks).
 * **Two consecutive non-qualifying weeks** demote your account by one tier, down to a floor of **Iron**.
 
+[![Plether Insights banner: View live weekly standings and tiers — live Divisions leaderboard and tier awards at insights.plether.com/divisions](../.gitbook/assets/banners/insights-divisions-leaderboard.svg)](https://insights.plether.com/divisions)
+
 ### Link your wallet and Discord (optional)
 
 Your Trading Account ranks automatically even without linking Discord. To display your Discord handle on the public leaderboard:
