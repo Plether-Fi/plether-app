@@ -35,6 +35,8 @@ Emergency pauses through `EmergencyPauseCoordinator` take effect **immediately**
 * **Hourly LP processing pause:** Halts new epoch activation/funding while preserving pre-boundary cancellations and already-ready claims/refunds.
 * **Degraded mode (automatic latch):** Automatically triggered if a terminal settlement reveals effective pool backing below worst-case live liability; blocks new trader risk, new LP deposits, and new LP withdrawal funding until solvency recovers and the owner explicitly clears the latch.
 
+[![Plether Insights banner: Inspect live safety controls onchain — live pause flags and governance events at insights.plether.com/protocol](../.gitbook/assets/banners/insights-security-protocol.svg)](https://insights.plether.com/protocol)
+
 ### Self-custody and sponsorship boundaries
 
 * Your connected owner wallet (or Privy embedded EOA) controls your Trading Account through its signature rules.

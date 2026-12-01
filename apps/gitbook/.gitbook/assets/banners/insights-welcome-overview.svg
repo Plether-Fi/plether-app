@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="240" viewBox="0 0 640 240" role="img" aria-labelledby="insights-welcome-overview-title insights-welcome-overview-desc" focusable="false">
+<title id="insights-welcome-overview-title">Explore Plether Perps live onchain</title>
+<desc id="insights-welcome-overview-desc">Plether Insights banner: Explore Plether Perps live onchain — live TVL, open interest, executed fills, and weekly Divisions leaders at insights.plether.com</desc>
+<style>text{font-family:'Uncut Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif}</style>
+<rect width="640" height="240" fill="#250917" stroke="#3B212D" stroke-width="2"/>
+<rect x="0" y="0" width="7" height="240" fill="#FF512F"/>
+<circle cx="34" cy="36" r="10" fill="#00FF99" opacity="0.22"/>
+<circle cx="34" cy="36" r="5.5" fill="#00FF99"/>
+<text x="52" y="44" font-size="22" font-weight="700" fill="#FFAB96" data-max-width="556">LIVE · PROTOCOL COMMAND CENTER</text>
+<text x="28" y="88" font-size="28" font-weight="700" fill="#FFF5F9" data-max-width="580">Explore Plether Perps live onchain</text>
+<text x="28" y="120" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="580">Live TVL, open interest, executed fills, and weekly</text>
+<text x="28" y="150" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="580">Divisions leaders on Arbitrum Sepolia.</text>
+<path d="M28 172 L612 172" stroke="#3B212D" stroke-width="1.5" fill="none"/>
+<g transform="translate(28 194) scale(0.1043)" opacity="0.9">
+<path d="M178.41 206.91C194.343 206.91 207.26 193.993 207.26 178.06C207.26 162.127 194.343 149.21 178.41 149.21C162.477 149.21 149.56 162.127 149.56 178.06C149.56 193.993 162.477 206.91 178.41 206.91Z" fill="#FFAB96"/>
+<path d="M65.13 72.82H0.27V137.64H65.13V72.82Z" fill="#FFAB96"/>
+<path d="M65.4 145.64H0V210.47H65.4V145.64Z" fill="#FFAB96"/>
+<path d="M137.99 145.64H73.13V210.47H137.99V145.64Z" fill="#FFAB96"/>
+<path d="M137.98 0H73.13V64.82H137.98V0Z" fill="#FFAB96"/>
+<path d="M65.13 0H0.28V64.82H65.13V0Z" fill="#FFAB96"/>
+<path d="M210.84 0H145.98V64.82H210.84V0Z" fill="#FFAB96"/>
+<path d="M210.84 72.82H145.98V137.64H210.84V72.82Z" fill="#FFAB96"/>
+<path d="M73.13 72.82V137.64H137.99V72.82H73.13ZM105.56 134.08C89.63 134.08 76.71 121.17 76.71 105.23C76.71 89.29 89.63 76.39 105.56 76.39C121.49 76.39 134.41 89.3 134.41 105.23C134.41 121.16 121.49 134.08 105.56 134.08Z" fill="#FFAB96"/>
+</g>
+<text x="60" y="213" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="378">insights.plether.com</text>
+<rect x="454" y="184" width="158" height="42" fill="#FFAB96"/>
+<text x="476" y="213" font-size="22" font-weight="700" fill="#250917" data-max-width="96">Insights</text>
+<g transform="translate(572 195) scale(0.8333)" fill="#250917">
+<path d="M3 3H11V5H5V19H19V13H21V21H3V3Z"/>
+<path d="M14 3H21V10H19V6.41L9.71 15.71L8.29 14.29L17.59 5H14V3Z"/>
+</g>
+</svg>

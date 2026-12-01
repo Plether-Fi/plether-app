@@ -92,6 +92,8 @@ Closing releases margin and settles profit into your **Margin Account** (or reco
 
 Select `Withdraw` in **Margin Account**, enter an amount within **Withdrawable**, review the verified owner recipient, and sign the sponsored action. Plether withdraws from your Margin Account and transfers the exact USDG to your connected owner wallet in one atomic sponsored batch.
 
+[![Plether Insights banner: Track your live Divisions ranking — automatic weekly percentage return leaderboard at insights.plether.com/divisions](.gitbook/assets/banners/insights-quickstart-divisions.svg)](https://insights.plether.com/divisions)
+
 ### Continue from here
 
 * Want to rank on the testnet leaderboard? See [Plether Divisions](get-started/plether-divisions.md).

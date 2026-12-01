@@ -118,6 +118,8 @@ Once `block.timestamp > commitTimestamp + 60s`, an order is eligible for FIFO ex
 
 Committing a close does **not** pause PnL[^pnl], carry or liquidation risk. Liquidation runs on a separate path without waiting in FIFO, never assesses the voluntary frozen-close spread, and — if it executes first — fails all of the account's pending orders and forfeits pending opening execution rewards to the protocol treasury.
 
+[![Plether Insights banner: Track live commit-to-fill latency — FIFO settlement timing and live trade tape at insights.plether.com/execution](../.gitbook/assets/banners/insights-orders-execution.svg)](https://insights.plether.com/execution)
+
 [^oracle]: A service that supplies external market data to smart contracts; Plether uses Pyth price feeds.
 [^fifo]: First in, first out; orders at the front of the queue are processed before later orders.
 [^amm]: Automated market maker, an onchain liquidity mechanism that prices trades using a pool and formula.

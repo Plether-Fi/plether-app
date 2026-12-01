@@ -104,6 +104,8 @@ Sponsorship can be unavailable due to an unsupported network, non-allowlisted ca
 * **Positions stay live during outages:** Carry continues accruing, pending orders remain in FIFO and liquidation rules still apply while sponsorship is paused or rate-limited.
 * **Retry safely:** If an operation fails before submission, no onchain state changed. If an operation was already submitted and its outcome is unclear, inspect **Trading Account activity** (**Check status**) and **Open Orders** before requesting a fresh operation.
 
+[![Plether Insights banner: Check live Paymaster and UserOp receipts — ERC-4337 sponsorship runway and operation telemetry at insights.plether.com/sponsored](../.gitbook/assets/banners/insights-aa-sponsored.svg)](https://insights.plether.com/sponsored)
+
 ## Frequently asked questions
 
 * **Do I need a new seed phrase for my Trading Account?** No. Your owner wallet (external or Privy embedded) controls the Trading Account with its existing credentials. Never share your private key or recovery phrase.

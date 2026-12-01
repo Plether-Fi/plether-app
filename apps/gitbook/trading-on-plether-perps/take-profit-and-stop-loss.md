@@ -97,3 +97,5 @@ Expand any record under **TP/SL activity** to inspect trigger prices, opening/cl
 ![Completed TP/SL record with expanded activity and transaction links](../.gitbook/assets/screenshots/storybook-perps-position-protection--closed.png)
 
 Closing the browser does not remove onchain TP/SL. If **TP/SL activity** shows a history loading error, select **Try again**—an indexer error never removes onchain protection.
+
+[![Plether Insights banner: Inspect live protection and fill events — TP/SL triggers and executed trade tape at insights.plether.com/execution](../.gitbook/assets/banners/insights-tpsl-execution.svg)](https://insights.plether.com/execution)

@@ -41,6 +41,8 @@ Plether does not match traders on an order book or price trades on an AMM curve.
 * **Two LP risk layers:** **Junior** LPs absorb losses first in exchange for residual trading revenue; **Senior** LPs target a coupon funded from Junior value and take losses only after Junior is exhausted. **Liability is the product. Return is what LPs receive for underwriting it.**
 * **FX market hours:** Global FX closes over weekends. New risk is blocked during scheduled close-only windows, while closes and liquidations remain available under explicit rules.
 
+[![Plether Insights banner: Explore Plether Perps live onchain — live TVL, open interest, executed fills, and weekly Divisions leaders at insights.plether.com](.gitbook/assets/banners/insights-welcome-overview.svg)](https://insights.plether.com/)
+
 ### Where to go next
 
 * **New here?** Read [How Plether works in 5 minutes](welcome/how-plether-works-in-5-minutes.md), then skim [Key risks at a glance](welcome/key-risks-at-a-glance.md).

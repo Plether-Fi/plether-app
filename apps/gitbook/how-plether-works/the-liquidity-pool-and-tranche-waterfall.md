@@ -124,6 +124,8 @@ Plether uses the *larger* of LONG and SHORT maximum payouts (not their sum) beca
 
 **Bad debt accounting:** Accumulated bad debt records uncollectible trader losses that never became pool cash — it is *not* subtracted from physical assets a second time. Clearing it restores backing only when fresh USDG enters the pool via recapitalization.
 
+[![Plether Insights banner: Inspect the live tranche waterfall — Senior and Junior principal and solvency margin at insights.plether.com/liquidity#solvency](../.gitbook/assets/banners/insights-waterfall-solvency.svg)](https://insights.plether.com/liquidity#solvency)
+
 ## Stress modes: pause, degraded mode, impairment and wipeout
 
 * **Deposit pause:** Blocks new deposits; protective withdrawals remain available.

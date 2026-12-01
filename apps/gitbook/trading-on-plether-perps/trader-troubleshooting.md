@@ -14,6 +14,8 @@ Plether actions can pause or fail at different stages — account deployment, ga
 
 > Do not submit a replacement order while the original order still appears under **Open Orders**. A second commit creates another binding FIFO[^fifo] order.
 
+[![Plether Insights banner: Check live RPC, bundler and worker health — live infrastructure status at insights.plether.com/infra](../.gitbook/assets/banners/insights-troubleshooting-infra.svg)](https://insights.plether.com/infra)
+
 ## Quick diagnostic table
 
 | What you see | Onchain state | Next step |

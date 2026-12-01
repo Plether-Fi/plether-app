@@ -43,6 +43,8 @@ Liquidity-provider (LP)[^lp] actions can stall before submission, during an owne
 * **Hourly processing paused:** New requests, pre-boundary cancellations and already-ready claims work normally; no new hourly epochs settle until resumed.
 * **Live pricing unavailable (`oracleFrozen`):** Blocks deposits; withdrawals remain available with the tranche-specific temporary pricing fee while frozen data stays within its staleness window.
 
+[![Plether Insights banner: Read live settlement-monitor masks — live hourly epoch operational flags at insights.plether.com/liquidity](../.gitbook/assets/banners/insights-lp-troubleshooting-masks.svg)](https://insights.plether.com/liquidity)
+
 ## Why pool metrics differ from your personal balance
 
 Read each Vaults number as a distinct layer — they are not interchangeable:
