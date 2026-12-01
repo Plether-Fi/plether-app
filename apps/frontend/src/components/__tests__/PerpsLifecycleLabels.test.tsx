@@ -986,19 +986,19 @@ describe('perps lifecycle labels', () => {
     expect(finalResultQueries.queryByText('Estimated protocol execution fee')).not.toBeInTheDocument()
     expect(finalResultQueries.queryByText('Estimated execution reward')).not.toBeInTheDocument()
 
-    const positionQuantityLabel = screen.getAllByText('Order quantity').find((label) =>
+    const positionExposureCard = screen.getAllByText('plDXY Perp exposure').find((label) =>
       label.parentElement?.classList.contains('uppercase')
-    )
-    expect(positionQuantityLabel).toBeDefined()
-    expect(positionQuantityLabel?.closest('div')?.parentElement).toHaveTextContent('2 000')
-    expect(positionQuantityLabel?.closest('div')?.parentElement).toHaveTextContent('plDXY')
+    )?.closest('div')?.parentElement
+    expect(positionExposureCard).toBeDefined()
+    expect(positionExposureCard).toHaveTextContent('2 000')
+    expect(positionExposureCard).toHaveTextContent('plDXY')
     expect(screen.getByText('Entry price')).toBeInTheDocument()
+    expect(screen.getByText('Position margin')).toBeInTheDocument()
     expect(screen.getByText('1.0170')).toBeInTheDocument()
     expect(screen.queryByText('0.9830')).not.toBeInTheDocument()
     expect(screen.getAllByText('Unrealized PnL').length).toBeGreaterThan(0)
     expect(screen.getByText('Cost of carry')).toBeInTheDocument()
     expect(screen.getByText('1.25')).toBeInTheDocument()
-    expect(screen.getByText(/Order quantity stays fixed between size-changing trades\. plDXY Perp exposure moves with the current price\./)).toBeInTheDocument()
   })
 
   it.each([

@@ -13,7 +13,7 @@ import { formatPercent } from '../utils/formatters'
 import { DOCS_LINKS } from '../config/docs'
 import { Button, INFO_TOOLTIP_PANEL_CLASS_NAME, InsightsLinkButton, Input, Modal, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from './ui'
 import type { PositionProtection } from '../contracts/positionProtection'
-import { assessPositionFadRisk, formatLiquidationPrice, projectCarry, liquidationDisplayPrice, type LiquidationThreshold, type PositionFadRisk } from '../utils/perpsRisk'
+import { assessPositionFadRisk, formatLiquidationPrice, projectCarry, liquidationDisplayPrice, type PositionFadRisk } from '../utils/perpsRisk'
 import type { PerpsMarketPhase } from '../utils/perpsMarketSchedule'
 import { protectionPrice, protectionStatusLabel } from '../utils/positionProtection'
 
@@ -211,23 +211,6 @@ function formatEquityLeverage(position: PerpsPosition, equityAssets?: bigint): s
   return `${formatPerpsNumber(Number(notionalAssets) / Number(equityAssets), 2)}x`
 }
 
-function LiquidationPriceValue({ currentPrice, liquidationPrice, threshold, capPrice = 200_000_000n }: {
-  currentPrice?: bigint
-  liquidationPrice?: bigint
-  threshold?: LiquidationThreshold
-  capPrice?: bigint
-}) {
-  if (threshold?.status === 'out-of-range') return <span className="text-base font-medium text-content-secondary">Not in range</span>
-  if (threshold?.status === 'unavailable' || liquidationPrice === undefined) return <span className="text-base font-medium text-content-secondary">Unavailable</span>
-  const distance = formatLiquidationDistance(currentPrice, liquidationPrice, capPrice)
-  return <span className="inline-flex flex-col items-start gap-1">
-    <span title={`Exact liquidation threshold: ${formatLiquidationPrice(liquidationPrice, capPrice, 8)}`}>
-      {formatLiquidationPrice(liquidationPrice, capPrice)}
-    </span>
-    {distance ? <span className="text-xs font-medium text-content-secondary">{distance}</span> : null}
-  </span>
-}
-
 function EmptyState({ label }: { label: string }) {
   return (
     <div className="flex min-h-[150px] items-center justify-center border border-brand-border/20 bg-app-bg">
@@ -268,8 +251,10 @@ function AccountSummaryRow({ label, value }: { label: string; value: ReactNode }
 interface AccountMetricBaseProps {
   label: string
   value: ReactNode
+  subvalue?: ReactNode
   tone?: PositionRow['tone']
   action?: ReactNode
+  variant?: 'hero' | 'detail'
 }
 
 type AccountMetricProps = AccountMetricBaseProps & (
@@ -286,14 +271,23 @@ type AccountMetricProps = AccountMetricBaseProps & (
 function AccountMetric({
   label,
   value,
+  subvalue,
   tone,
   tooltip,
   tooltipDocsLink,
   action,
+  variant = 'detail',
 }: AccountMetricProps) {
+  const isHero = variant === 'hero'
   return (
-    <div className="min-w-0">
-      <div className="flex min-h-5 min-w-0 items-center gap-1.5 text-xs font-medium uppercase text-content-secondary">
+    <div
+      className={
+        isHero
+          ? 'min-w-0 border border-brand-border/15 bg-[#250917]/45 px-3.5 py-3 sm:px-4 sm:py-3.5'
+          : 'min-w-0'
+      }
+    >
+      <div className="flex min-h-4 min-w-0 items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-content-secondary">
         <span className="min-w-0 break-words">{label}</span>
         {tooltip ? (
           <Tooltip
@@ -312,10 +306,19 @@ function AccountMetric({
           </Tooltip>
         ) : null}
       </div>
-      <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
-        <div className={`min-w-0 break-words text-lg font-semibold [overflow-wrap:anywhere] sm:text-xl ${pnlToneClass(tone)}`}>{value}</div>
+      <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-2">
+        <div
+          className={`min-w-0 break-words font-semibold tabular-nums [overflow-wrap:anywhere] ${
+            isHero ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg'
+          } ${pnlToneClass(tone)}`}
+        >
+          {value}
+        </div>
         {action}
       </div>
+      {subvalue ? (
+        <div className="mt-1 text-xs font-medium tabular-nums text-content-secondary">{subvalue}</div>
+      ) : null}
     </div>
   )
 }
@@ -518,6 +521,22 @@ function OpenPositionView({
       Price PnL from entry to current mark. It is before execution fees, VPI / price impact, and pending carry.
     </span>
   )
+  const liquidationDistance = position.liquidationThreshold?.status === 'out-of-range' ||
+    position.liquidationThreshold?.status === 'unavailable' ||
+    position.liquidationPrice === undefined
+    ? undefined
+    : formatLiquidationDistance(position.displayDxyPrice, position.liquidationPrice, position.capPrice ?? 200_000_000n)
+
+  const liquidationPriceValue = position.liquidationThreshold?.status === 'out-of-range'
+    ? <span className="text-base font-medium text-content-secondary">Not in range</span>
+    : position.liquidationThreshold?.status === 'unavailable' || position.liquidationPrice === undefined
+      ? <span className="text-base font-medium text-content-secondary">Unavailable</span>
+      : (
+        <span title={`Exact liquidation threshold: ${formatLiquidationPrice(position.liquidationPrice, position.capPrice ?? 200_000_000n, 8)}`}>
+          {formatLiquidationPrice(position.liquidationPrice, position.capPrice ?? 200_000_000n)}
+        </span>
+      )
+
   const currentPosition: PositionRow = {
     market: 'plDXY Perp',
     side: perpsSideLabel(position.side),
@@ -525,18 +544,14 @@ function OpenPositionView({
     orderQuantity: <TokenAmount amount={formatPerpsPositionSize(position.size)} token="plDXY" wrap />,
     entry: formatDisplayDxyPrice(position.entryPrice),
     leverage: riskUnavailable ? 'Unavailable' : formatPositionLeverage(position),
-    liquidationPrice: (
-      <LiquidationPriceValue
-        currentPrice={position.displayDxyPrice}
-        liquidationPrice={position.liquidationPrice}
-        threshold={position.liquidationThreshold}
-        capPrice={position.capPrice}
-      />
-    ),
+    liquidationPrice: liquidationPriceValue,
     pnl: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatSignedPerpsSummaryAssets(currentPnl)} wrap />,
     costOfCarryAssets: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsSummaryAssets(position.pendingCarryAssets)} wrap />,
     tone: currentPnl < 0n ? 'negative' : currentPnl > 0n ? 'positive' : undefined,
   }
+  const positionMarginDisplay = (
+    <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsSummaryAssets(position.marginAssets)} wrap />
+  )
   function openPositionMarginModal() {
     setPositionMarginError(undefined)
     setPositionMarginStatus('idle')
@@ -563,21 +578,20 @@ function OpenPositionView({
           ? 'border-[#FFAB96]/35'
           : 'border-brand-border/20'
     }`}>
-      <div className="mb-4">
-        <div className="text-xs font-medium uppercase text-content-secondary">Current Position</div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className={`border px-3 py-1 text-sm font-semibold ${positionSideBadgeClass(position.direction)}`}>
+      <div className="mb-4 border-b border-brand-border/15 pb-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className={`border px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${positionSideBadgeClass(position.direction)}`}>
               {currentPosition.side}
             </span>
-            <div className="mt-1 text-lg font-semibold text-content-primary">{currentPosition.market}</div>
+            <div className="text-lg font-semibold leading-none text-content-primary">{currentPosition.market}</div>
             {fadRisk?.status === 'intraday' ? (
-              <span className="inline-flex items-center gap-1.5 border border-brand-orange/60 bg-brand-orange/15 px-2.5 py-1 text-xs font-semibold text-brand-orange">
+              <span className="inline-flex items-center gap-1.5 border border-brand-orange/60 bg-brand-orange/15 px-2.5 py-1 text-xs font-semibold leading-none text-brand-orange">
                 <span className="h-1.5 w-1.5 rounded-full bg-brand-orange" aria-hidden="true" />
                 Intraday leverage
               </span>
             ) : fadRisk?.status === 'approaching' ? (
-              <span className="inline-flex items-center gap-1.5 border border-[#FFAB96]/40 bg-[#FFAB96]/10 px-2.5 py-1 text-xs font-medium text-[#FFAB96]">
+              <span className="inline-flex items-center gap-1.5 border border-[#FFAB96]/40 bg-[#FFAB96]/10 px-2.5 py-1 text-xs font-medium leading-none text-[#FFAB96]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#FFAB96]" aria-hidden="true" />
                 Near close-only limit
               </span>
@@ -677,34 +691,57 @@ function OpenPositionView({
           </div>
         </div>
       ) : null}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3 sm:gap-4">
-        <AccountMetric label="plDXY Perp exposure" value={currentPosition.size} />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <AccountMetric
-          label="Order quantity"
-          value={currentPosition.orderQuantity}
-          tooltip={orderQuantityTooltip}
-          tooltipDocsLink={DOCS_LINKS.orderQuantity}
+          variant="hero"
+          label="Unrealized PnL"
+          value={currentPosition.pnl}
+          tone={currentPosition.tone}
+          tooltip={unrealizedPnlTooltip}
+          tooltipDocsLink={DOCS_LINKS.unrealizedPnl}
         />
+        <AccountMetric
+          variant="hero"
+          label="plDXY Perp exposure"
+          value={currentPosition.size}
+          subvalue={
+            <span className="inline-flex items-center gap-1.5">
+              <span>{currentPosition.orderQuantity}</span>
+              <Tooltip
+                content={orderQuantityTooltip}
+                position="left"
+                className={INFO_TOOLTIP_PANEL_CLASS_NAME}
+                docsLink={DOCS_LINKS.orderQuantity}
+              >
+                <span
+                  className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-current text-[9px] font-semibold leading-none text-content-secondary/80 transition-colors hover:text-[#FFAB96]"
+                  aria-label="Order quantity details"
+                  tabIndex={0}
+                >
+                  i
+                </span>
+              </Tooltip>
+            </span>
+          }
+        />
+        <AccountMetric
+          variant="hero"
+          label="Liquidation price"
+          value={currentPosition.liquidationPrice}
+          subvalue={liquidationDistance}
+          tooltip={liquidationTooltip}
+          tooltipDocsLink={DOCS_LINKS.liquidationPrice}
+        />
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-brand-border/15 pt-4 sm:grid-cols-4">
         <AccountMetric label="Entry price" value={currentPosition.entry} />
+        <AccountMetric label="Position margin" value={positionMarginDisplay} />
         <AccountMetric
           label="Leverage"
           value={currentPosition.leverage}
           tooltip={leverageTooltip}
           tooltipDocsLink={DOCS_LINKS.positionLeverage}
           action={editPositionMarginAction}
-        />
-        <AccountMetric
-          label="Liquidation price"
-          value={currentPosition.liquidationPrice}
-          tooltip={liquidationTooltip}
-          tooltipDocsLink={DOCS_LINKS.liquidationPrice}
-        />
-        <AccountMetric
-          label="Unrealized PnL"
-          value={currentPosition.pnl}
-          tone={currentPosition.tone}
-          tooltip={unrealizedPnlTooltip}
-          tooltipDocsLink={DOCS_LINKS.unrealizedPnl}
         />
         <AccountMetric
           label="Cost of carry"
@@ -723,11 +760,6 @@ function OpenPositionView({
         </div>
         {positionProtection ? <p className="text-xs leading-5 text-content-secondary">{[3, 8].includes(positionProtection.status) ? 'A TP/SL close has triggered. Open TP/SL to see its progress.' : 'To close manually, remove TP/SL first.'}</p> : null}
       </div> : null}
-      <p className="mt-4 border-t border-brand-border/20 pt-3 text-sm leading-5 text-content-secondary">
-        <span>Order quantity stays fixed between size-changing trades. plDXY Perp exposure moves with the current price.</span>
-        {' '}
-        <span>Position margin after carry and same-account claims back price losses. Carry consumes position margin first, then free USDG.</span>
-      </p>
       <Modal
         isOpen={isPositionMarginModalOpen}
         onClose={handleClosePositionMarginModal}
