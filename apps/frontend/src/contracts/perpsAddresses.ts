@@ -1,5 +1,5 @@
 import { zeroAddress, type Address } from 'viem'
-import release from '@perps-release-manifest'
+import release from '../../../../config/perps/arbitrum-sepolia-v2.1.0.json'
 import { parsePerpsReleaseConfiguration, settlementTokenContract } from './perpsRelease'
 
 export const PERPS_RELEASE = parsePerpsReleaseConfiguration(release)

@@ -1,6 +1,7 @@
 import { act, render, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PERPS_RELEASE } from '../contracts/perpsAddresses'
 import { TradingViewAdvancedChart } from './TradingViewAdvancedChart'
 import type { OrderMarker } from './orderMarkers'
 import { PLETHER_DIRECTIONAL_VOLUME_STUDY_NAME } from './pletherDirectionalVolumeStudy'
@@ -237,7 +238,9 @@ describe('TradingViewAdvancedChart', () => {
   })
 
   it('labels the fresh daily zero as a placeholder without claiming a verified total', async () => {
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-13T12:00:00Z'))
+    const releaseStartMs = (PERPS_RELEASE.integration.volumeHistoryStartTimestamp ?? 0) * 1000
+    const nextUtcMidnightMs = (Math.floor(releaseStartMs / 86_400_000) + 1) * 86_400_000
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(nextUtcMidnightMs - 60_000)
     const timers = vi.spyOn(window, 'setInterval')
     installReadyFakeTradingView()
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -252,7 +255,7 @@ describe('TradingViewAdvancedChart', () => {
     expect(view.getByText(/not a verified daily total/)).toBeInTheDocument()
     const tick = timers.mock.calls.find(([, delay]) => delay === 60_000)?.[0]
     expect(tick).toBeTypeOf('function')
-    clock.mockReturnValue(Date.parse('2026-10-14T00:00:00Z'))
+    clock.mockReturnValue(nextUtcMidnightMs + 86_400_000)
     act(() => { if (typeof tick === 'function') tick() })
     expect(view.queryByText('Daily volume: 0 USDG')).not.toBeInTheDocument()
     expect(view.getByText('Volume temporarily unavailable')).toBeInTheDocument()

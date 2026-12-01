@@ -13,7 +13,6 @@ import { useWalletActions } from '../wallet/useWalletActions'
 import {
   PERPS_ARBITRUM_SEPOLIA,
   PERPS_ARBITRUM_SEPOLIA_CHAIN_ID,
-  PERPS_CHAIN_ID,
   PERPS_RELEASE_IS_DEPLOYED,
 } from '../contracts/perpsAddresses'
 import { getKernelProfileForChain } from './kernelDeploymentPins'
@@ -32,7 +31,7 @@ const KernelOperationRecovery = lazy(async () => {
 
 function configuredKernelDeployment(): string | undefined {
   if (!PERPS_RELEASE_IS_DEPLOYED) return undefined
-  const activeProfile = getKernelProfileForChain(PERPS_CHAIN_ID)
+  const activeProfile = getKernelProfileForChain(PERPS_ARBITRUM_SEPOLIA_CHAIN_ID)
   if (!activeProfile) return undefined
   const value: unknown = import.meta.env.VITE_PERPS_KERNEL_AA_DEPLOYMENT
   if (typeof value === 'string' && value.trim() !== '') return value.trim()
