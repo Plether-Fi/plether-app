@@ -138,6 +138,7 @@ export interface WalletActivity {
   size: AssetsUnits | null
   sizeDelta: string | null
   price: string | null
+  oracleUpdateId?: string | null
   pnl: AssetsUnits | null
   execution?: TradeExecution | null
   executionFee: AssetsUnits | null

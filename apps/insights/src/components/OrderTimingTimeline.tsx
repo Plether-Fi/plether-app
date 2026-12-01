@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import type {
-  FinalizedOrderRecord,
-  ProtocolLatencyBenchmark,
-  TransactionBatchSummary,
+import {
+  isConcreteOracleUpdateId,
+  type FinalizedOrderRecord,
+  type ProtocolLatencyBenchmark,
+  type TransactionBatchSummary,
 } from '../api'
 import { arbiscanLinkKey } from '../utils/chain'
 import {
@@ -596,7 +597,8 @@ export function OrderTimingTimelinePanel({
                 <span className="whitespace-nowrap tabular-nums">
                   {oraclePrice ? (
                     <OraclePriceLink updateId={oracleUpdateId} className="font-semibold">
-                      {formatPrice(oraclePrice)} plDXY →
+                      {formatPrice(oraclePrice)} plDXY
+                      {isConcreteOracleUpdateId(oracleUpdateId) ? ' →' : ''}
                     </OraclePriceLink>
                   ) : (
                     <span className="text-content-secondary">—</span>

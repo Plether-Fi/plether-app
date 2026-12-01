@@ -10,6 +10,7 @@ module Plether.Handlers.InsightsOracle
   , RecentUpdateRow (..)
   , PayloadDetailRow (..)
   , SettledOrderRow (..)
+  , OraclePayloadCandidate (..)
   , getOracleHealthResponse
   , getOracleUpdateDetailResponse
   , fetchLatestPayload
@@ -18,10 +19,17 @@ module Plether.Handlers.InsightsOracle
   , fetchNeighborPayload
   , fetchReferencePayload24h
   , fetchOrdersSettledWithUpdate
+  , fetchOrdersSettledWithUpdateForPayload
   , fetchAdmittedBucketsPair
   , fetchRejectionBucketsPair
   , fetchRejectionBreakdown
   , fetchRecentRejectionEvents
+  , selectBestOraclePayloadForPublishWindow
+  , selectBestOraclePayload
+  , lookupOracleUpdateIdByPublishWindow
+  , lookupOracleUpdateIdsByMaxPublishTimes
+  , lookupOracleUpdateIdNearTimestamp
+  , resolveOracleUpdateId
   , buildOracleHealthBuckets
   , classifyOracleSliceStatus
   , computeComponentConfidenceBps
@@ -43,14 +51,16 @@ import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString as BS
 import Data.Either (isRight)
 import Data.Foldable (toList)
+import Data.List (maximumBy, minimumBy, nub)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isNothing, listToMaybe, mapMaybe)
+import Data.Ord (Down (..), comparing)
 import Data.Scientific (floatingOrInteger)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Time (defaultTimeLocale, formatTime)
 import Data.Time.Clock.POSIX (getPOSIXTime, posixSecondsToUTCTime)
-import Database.PostgreSQL.Simple (Connection, Only (..), query, query_)
+import Database.PostgreSQL.Simple (Connection, In (..), Only (..), query, query_)
 import Text.Printf (printf)
 import Plether.AA.OracleReadiness (decodePolicy)
 import Plether.Cache
@@ -166,6 +176,14 @@ data SettledOrderRow = SettledOrderRow
   , sorCommitTimestamp :: Maybe Integer
   , sorTerminalTimestamp :: Maybe Integer
   }
+
+data OraclePayloadCandidate = OraclePayloadCandidate
+  { opcId :: Integer
+  , opcMinPublishTime :: Integer
+  , opcMaxPublishTime :: Integer
+  , opcBasketPrice :: Maybe Integer
+  }
+  deriving stock (Eq, Show)
 
 {-# NOINLINE oracleHealthCache #-}
 oracleHealthCache :: SingleFlightCache () (Either ApiError (ApiResponse Value))
@@ -442,12 +460,13 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
                   mNext <- fetchNeighborPayload conn False (pdrMaxPublishTime row) (pdrId row)
                   mRef24h <- fetchReferencePayload24h conn (pdrMaxPublishTime row)
                   orders <-
-                    fetchOrdersSettledWithUpdate
+                    fetchOrdersSettledWithUpdateForPayload
                       conn
                       chainId
                       router
                       (pdrMinPublishTime row)
                       (pdrMaxPublishTime row)
+                      (pdrBasketPrice row)
                   pure (Just (row, mPrev, mNext, mRef24h, orders))
           )
 
@@ -993,8 +1012,12 @@ fetchRecentAdmittedUpdates conn chainId router = do
         "SELECT p.id, p.min_publish_time, p.max_publish_time, p.fetched_at, p.source, p.basket_price, \
         \  (SELECT COUNT(*)::BIGINT FROM perps_orders o \
         \   WHERE o.chain_id = ? AND o.order_router = ? \
-        \     AND o.oracle_min_publish_time = p.min_publish_time \
-        \     AND o.oracle_max_publish_time = p.max_publish_time) AS orders_settled \
+        \     AND o.oracle_min_publish_time IN (p.min_publish_time, p.max_publish_time) \
+        \     AND o.oracle_max_publish_time = p.max_publish_time \
+        \     AND (o.oracle_min_publish_time = p.min_publish_time \
+        \          OR o.execution_oracle_price IS NULL \
+        \          OR p.basket_price IS NULL \
+        \          OR o.execution_oracle_price = p.basket_price)) AS orders_settled \
         \FROM perps_pyth_update_payloads p \
         \WHERE p.basket_price IS NOT NULL \
         \ORDER BY p.max_publish_time DESC, p.id DESC \
@@ -1084,7 +1107,18 @@ settledOrderSideLabel (Just 1) = Just "short"
 settledOrderSideLabel _ = Nothing
 
 fetchOrdersSettledWithUpdate :: Connection -> Integer -> Text -> Integer -> Integer -> IO [SettledOrderRow]
-fetchOrdersSettledWithUpdate conn chainId router minPub maxPub = do
+fetchOrdersSettledWithUpdate conn chainId router minPub maxPub =
+  fetchOrdersSettledWithUpdateForPayload conn chainId router minPub maxPub Nothing
+
+fetchOrdersSettledWithUpdateForPayload
+  :: Connection
+  -> Integer
+  -> Text
+  -> Integer
+  -> Integer
+  -> Maybe Integer
+  -> IO [SettledOrderRow]
+fetchOrdersSettledWithUpdateForPayload conn chainId router minPub maxPub mBasketPrice = do
   mRows <-
     observeIoNamed "fetch_orders_settled_with_update" $
       query
@@ -1093,15 +1127,234 @@ fetchOrdersSettledWithUpdate conn chainId router minPub maxPub = do
         \  execution_price::text, execution_oracle_price::text, commit_timestamp, terminal_timestamp \
         \FROM perps_orders \
         \WHERE chain_id = ? AND order_router = ? \
-        \  AND oracle_min_publish_time = ? AND oracle_max_publish_time = ? \
+        \  AND oracle_min_publish_time IN (?, ?) \
+        \  AND oracle_max_publish_time = ? \
+        \  AND (oracle_min_publish_time = ? \
+        \       OR execution_oracle_price IS NULL \
+        \       OR ?::BIGINT IS NULL \
+        \       OR execution_oracle_price = ?::BIGINT) \
         \ORDER BY order_id DESC \
         \LIMIT 50"
-        (chainId, router, minPub, maxPub)
+        (chainId, router, minPub, maxPub, maxPub, minPub, mBasketPrice, mBasketPrice)
         :: IO (Maybe [(Text, Text, Maybe Int, Text, Maybe Text, Maybe Text, Maybe Text, Maybe Integer, Maybe Integer)])
   pure
     [ SettledOrderRow oid acct (settledOrderSideLabel side) st txHash execP execOracleP cTs tTs
     | (oid, acct, side, st, txHash, execP, execOracleP, cTs, tTs) <- fromMaybe [] mRows
     ]
+
+-- | Select the best admitted Pyth payload matching an exact max_publish_time.
+-- Trace-derived orders record PletherOracle's single returned publishTime
+-- (max(feedPublishTimes)) in both oracle_min_publish_time and oracle_max_publish_time,
+-- so a multi-second spread payload (min < max) still resolves when max_publish_time
+-- matches, preferring exact (min, max) and exact basket_price matches first.
+selectBestOraclePayloadForPublishWindow
+  :: Maybe Integer
+  -> Integer
+  -> Maybe Integer
+  -> [OraclePayloadCandidate]
+  -> Maybe Integer
+selectBestOraclePayloadForPublishWindow mMinPub maxPub mPrice candidates =
+  case [c | c <- candidates, opcMaxPublishTime c == maxPub] of
+    [] -> Nothing
+    matching -> Just $ opcId $ minimumBy (comparing rankCandidate) matching
+  where
+    rankCandidate c =
+      let exactMin = maybe False (== opcMinPublishTime c) mMinPub
+          exactPrice = case (mPrice, opcBasketPrice c) of
+            (Just target, Just bp) | target > 0 -> target == bp
+            _ -> False
+          exactBoth = exactMin && maybe True (\t -> t <= 0 || exactPrice) mPrice
+          priceDiffRank = case (mPrice, opcBasketPrice c) of
+            (Just target, Just bp) | target > 0 -> (0 :: Int, abs (target - bp))
+            _ -> (1, 0)
+       in ( not exactBoth
+          , not exactPrice
+          , not exactMin
+          , isNothing (opcBasketPrice c)
+          , priceDiffRank
+          , Down (opcId c)
+          )
+
+-- | Raw plDXY prices are inverted (display = 2 - raw / 1e8), so adverse Pyth
+-- confidence adjustment pushes raw price down for Long Open / Short Close /
+-- Short Liquidated and up for Short Open / Long Close / Long Liquidated.
+adverseDirectionConsistent :: Maybe Text -> Maybe Int -> Integer -> Integer -> Bool
+adverseDirectionConsistent mAct mSide targetPrice basketPrice =
+  case (T.toLower <$> mAct, mSide) of
+    (Just "open", Just 0) -> targetPrice <= basketPrice
+    (Just "close", Just 1) -> targetPrice <= basketPrice
+    (Just "liquidated", Just 1) -> targetPrice <= basketPrice
+    (Just "open", Just 1) -> targetPrice >= basketPrice
+    (Just "close", Just 0) -> targetPrice >= basketPrice
+    (Just "liquidated", Just 0) -> targetPrice >= basketPrice
+    _ -> True
+
+-- | Select the best admitted Pyth payload at or before an execution/mark
+-- timestamp when exact publish-time bounds are not recorded (e.g. on-chain
+-- liquidations, pre-enrichment orders, or frozen-oracle stored marks).
+selectBestOraclePayload
+  :: Integer
+  -> Maybe Integer
+  -> Maybe Int
+  -> Maybe Text
+  -> [OraclePayloadCandidate]
+  -> Maybe Integer
+selectBestOraclePayload targetTs mPrice mSide mAct candidates =
+  case eligible of
+    [] -> Nothing
+    _ ->
+      case mPrice of
+        Just targetPrice | targetPrice > 0 ->
+          let tolerance = max 2500 ((targetPrice * 30) `div` 10000)
+              tightTolerance = max 500 ((targetPrice * 8) `div` 10000)
+              priced = [(c, bp) | c <- eligible, Just bp <- [opcBasketPrice c]]
+              freshPriced = [(c, bp) | (c, bp) <- priced, targetTs - opcMaxPublishTime c <= freshMaxAge]
+              freshMatched = [(c, bp) | (c, bp) <- freshPriced, abs (targetPrice - bp) <= tolerance]
+              scoreMatch (c, bp) =
+                let age = targetTs - opcMaxPublishTime c
+                    inPrimary = age <= primaryMaxAge
+                    diff = abs (targetPrice - bp)
+                    dirOk = adverseDirectionConsistent mAct mSide targetPrice bp
+                    tier :: Int
+                    tier
+                      | diff == 0 = 0
+                      | dirOk && diff <= tightTolerance = 1
+                      | dirOk = 2
+                      | otherwise = 3
+                 in (not inPrimary, tier, diff, age, Down (opcId c))
+           in case freshMatched of
+                (_ : _) -> Just $ opcId $ fst $ minimumBy (comparing scoreMatch) freshMatched
+                []
+                  | null freshPriced ->
+                      case priced of
+                        [] -> Nothing
+                        _ ->
+                          let maxPubBefore = opcMaxPublishTime $ maximumBy (comparing (\c -> (opcMaxPublishTime c, opcId c))) (map fst priced)
+                              frozenLookbackOk = targetTs - maxPubBefore <= frozenMaxLookback
+                              frozenMatched =
+                                [ (c, bp)
+                                | (c, bp) <- priced
+                                , maxPubBefore - opcMaxPublishTime c <= 120
+                                , abs (targetPrice - bp) <= tolerance
+                                ]
+                           in if frozenLookbackOk && not (null frozenMatched)
+                                then Just $ opcId $ fst $ minimumBy (comparing scoreMatch) frozenMatched
+                                else Nothing
+                  | otherwise -> Nothing
+        _ ->
+          let fresh = [c | c <- eligible, targetTs - opcMaxPublishTime c <= freshMaxAge]
+           in case fresh of
+                [] -> Nothing
+                _ ->
+                  Just $
+                    opcId $
+                      minimumBy
+                        (comparing (\c -> (isNothing (opcBasketPrice c), targetTs - opcMaxPublishTime c, Down (opcId c))))
+                        fresh
+  where
+    eligible = [c | c <- candidates, opcMaxPublishTime c <= targetTs]
+    freshMaxAge = 60 :: Integer
+    primaryMaxAge = if (T.toLower <$> mAct) == Just "liquidated" then 20 else 60 :: Integer
+    frozenMaxLookback = 4 * 86400 :: Integer
+
+lookupOracleUpdateIdByPublishWindow
+  :: Connection
+  -> Maybe Integer
+  -> Integer
+  -> Maybe Integer
+  -> IO (Maybe Integer)
+lookupOracleUpdateIdByPublishWindow conn mMinPub maxPub mPrice = do
+  mRows <-
+    observeIoNamed "lookup_oracle_update_by_publish_window" $
+      query
+        conn
+        "SELECT id, min_publish_time, max_publish_time, basket_price \
+        \FROM perps_pyth_update_payloads \
+        \WHERE max_publish_time = ? \
+        \ORDER BY id DESC \
+        \LIMIT 10"
+        (Only maxPub)
+        :: IO (Maybe [(Integer, Integer, Integer, Maybe Integer)])
+  let candidates =
+        [ OraclePayloadCandidate pid mn mx bp
+        | (pid, mn, mx, bp) <- fromMaybe [] mRows
+        ]
+  pure $ selectBestOraclePayloadForPublishWindow mMinPub maxPub mPrice candidates
+
+lookupOracleUpdateIdsByMaxPublishTimes
+  :: Connection
+  -> [Integer]
+  -> IO (Map.Map Integer [OraclePayloadCandidate])
+lookupOracleUpdateIdsByMaxPublishTimes conn rawMaxTimes = do
+  let uniqueTimes = nub rawMaxTimes
+  if null uniqueTimes
+    then pure Map.empty
+    else do
+      mRows <-
+        observeIoNamed "lookup_oracle_updates_by_max_publish_times" $
+          query
+            conn
+            "SELECT id, min_publish_time, max_publish_time, basket_price \
+            \FROM perps_pyth_update_payloads \
+            \WHERE max_publish_time IN ? \
+            \ORDER BY max_publish_time DESC, id DESC"
+            (Only (In uniqueTimes))
+            :: IO (Maybe [(Integer, Integer, Integer, Maybe Integer)])
+      pure $
+        foldr
+          ( \(pid, mn, mx, bp) acc ->
+              Map.insertWith (++) mx [OraclePayloadCandidate pid mn mx bp] acc
+          )
+          Map.empty
+          (fromMaybe [] mRows)
+
+lookupOracleUpdateIdNearTimestamp
+  :: Connection
+  -> Integer
+  -> Maybe Integer
+  -> Maybe Int
+  -> Maybe Text
+  -> IO (Maybe Integer)
+lookupOracleUpdateIdNearTimestamp conn targetTs mPrice mSide mAct = do
+  mRows <-
+    observeIoNamed "lookup_oracle_update_near_timestamp" $
+      query
+        conn
+        "SELECT id, min_publish_time, max_publish_time, basket_price \
+        \FROM perps_pyth_update_payloads \
+        \WHERE basket_price IS NOT NULL \
+        \  AND max_publish_time <= ? \
+        \ORDER BY max_publish_time DESC, id DESC \
+        \LIMIT 15"
+        (Only targetTs)
+        :: IO (Maybe [(Integer, Integer, Integer, Maybe Integer)])
+  let candidates =
+        [ OraclePayloadCandidate pid mn mx bp
+        | (pid, mn, mx, bp) <- fromMaybe [] mRows
+        ]
+  pure $ selectBestOraclePayload targetTs mPrice mSide mAct candidates
+
+resolveOracleUpdateId
+  :: Connection
+  -> Maybe Integer
+  -> Maybe Integer
+  -> Maybe Integer
+  -> Integer
+  -> Maybe Integer
+  -> Maybe Int
+  -> Maybe Text
+  -> IO (Maybe Integer)
+resolveOracleUpdateId conn mMinPub mMaxPub mOraclePrice targetTs mExecPrice mSide mAct = do
+  let mPrice = mOraclePrice <|> mExecPrice
+  mExact <- case mMaxPub of
+    Just maxPub -> lookupOracleUpdateIdByPublishWindow conn mMinPub maxPub mPrice
+    Nothing -> pure Nothing
+  case mExact of
+    Just pid -> pure (Just pid)
+    Nothing ->
+      if targetTs > 0
+        then lookupOracleUpdateIdNearTimestamp conn targetTs mPrice mSide mAct
+        else pure Nothing
 
 -- | Fetch both 1h and 24h admitted buckets in a single index-only range scan
 -- over idx_perps_pyth_update_payloads_fetched_at.

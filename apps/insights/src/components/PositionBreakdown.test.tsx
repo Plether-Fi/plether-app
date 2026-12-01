@@ -4,10 +4,13 @@ import { rebate } from '../test/receiptEconomics'
 import type { TradeExecution, WalletActivity } from '../api/types'
 import { PositionBreakdown } from './PositionBreakdown'
 
-function item(execution: TradeExecution | null = rebate.execution as TradeExecution): WalletActivity {
+function item(
+  execution: TradeExecution | null = rebate.execution as TradeExecution,
+  oracleUpdateId: string | null = '2068030',
+): WalletActivity {
   return { id: 'close', type: 'Close', occurredAt: '2026-09-15T02:27:59Z', market: 'DXY', side: 'long',
-    size: '2166132764800', sizeDelta: '2194400000000000000000000', price: '1.01315', pnl: '4586170150',
-    executionFee: '0', vpi: '-1755484993', txHash: rebate.receipt.transactionHash, execution }
+    size: '2166132764800', sizeDelta: '2194400000000000000000000', price: '1.01315', oracleUpdateId,
+    pnl: '4586170150', executionFee: '0', vpi: '-1755484993', txHash: rebate.receipt.transactionHash, execution }
 }
 
 describe('position breakdown', () => {
@@ -43,7 +46,8 @@ describe('position breakdown', () => {
     expect(dialog.textContent).toContain('−866.453105 USDG')
     expect(dialog.textContent).toContain('+5,474.976305 USDG')
     const links = within(dialog).getAllByRole('link')
-    expect(links.some((link) => link.getAttribute('href') === '/oracle/updates/latest')).toBe(true)
+    expect(links.some((link) => link.getAttribute('href') === '/oracle/updates/2068030')).toBe(true)
+    expect(links.some((link) => link.getAttribute('href') === '/oracle/updates/latest')).toBe(false)
     expect(
       links.some(
         (link) =>
@@ -74,6 +78,15 @@ describe('position breakdown', () => {
     expect(screen.getByText(/Breakdown unavailable/)).toBeInTheDocument()
     expect(screen.queryByText('Fully closed')).not.toBeInTheDocument()
     expect(screen.queryByText('0.000000 USDG')).not.toBeInTheDocument()
+  })
+
+  it('renders plain price text without linking to /latest when oracleUpdateId is unavailable', () => {
+    render(<PositionBreakdown item={item(rebate.execution as TradeExecution, null)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'View breakdown' }))
+    const dialog = screen.getByRole('dialog', { name: 'Position breakdown' })
+    const links = within(dialog).getAllByRole('link')
+    expect(links.some((link) => link.getAttribute('href')?.startsWith('/oracle/updates/'))).toBe(false)
+    expect(within(dialog).getByText('1.01315')).toBeInTheDocument()
   })
 
   it('closes when clicking outside the modal content on the backdrop', () => {

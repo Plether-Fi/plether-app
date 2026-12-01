@@ -8,6 +8,7 @@ import Plether.Database.Schema (classifyOracleAdmissionError)
 import Plether.Handlers.InsightsOracle
   ( AdmittedBucketAgg (..)
   , OracleHealthBucket (..)
+  , OraclePayloadCandidate (..)
   , RejectionBucketAgg (..)
   , buildOracleHealthBuckets
   , classifyOracleSliceStatus
@@ -17,6 +18,8 @@ import Plether.Handlers.InsightsOracle
   , computeDisplayDeltaBps
   , computeEffectiveShareBps
   , parseOracleUpdateIdParam
+  , selectBestOraclePayload
+  , selectBestOraclePayloadForPublishWindow
   , settledOrderSideLabel
   )
 import Test.Hspec
@@ -110,3 +113,89 @@ spec = describe "Plether.Handlers.InsightsOracle" $ do
     settledOrderSideLabel (Just 1) `shouldBe` Just "short"
     settledOrderSideLabel (Just 2) `shouldBe` Nothing
     settledOrderSideLabel Nothing `shouldBe` Nothing
+
+  it "resolves trace-derived orders whose min/max publish times collapse to maxPublishTime against multi-second spread payloads" $ do
+    let spreadPayload = OraclePayloadCandidate 2068050 1796119098 1796119100 (Just 94371125)
+        otherPayload = OraclePayloadCandidate 2068051 1796119100 1796119100 (Just 94389999)
+    -- Trace-derived order records (1796119100, 1796119100) for a spread payload (1796119098, 1796119100):
+    -- exact basketPrice breaks the tie and picks the spread payload.
+    selectBestOraclePayloadForPublishWindow
+      (Just 1796119100)
+      1796119100
+      (Just 94371125)
+      [spreadPayload, otherPayload]
+      `shouldBe` Just 2068050
+    -- Single spread payload still resolves even when only maxPublishTime matches.
+    selectBestOraclePayloadForPublishWindow
+      (Just 1796119100)
+      1796119100
+      Nothing
+      [spreadPayload]
+      `shouldBe` Just 2068050
+    -- Never matches a payload with a different maxPublishTime.
+    selectBestOraclePayloadForPublishWindow
+      (Just 1796119099)
+      1796119099
+      (Just 94371125)
+      [spreadPayload]
+      `shouldBe` Nothing
+
+  it "resolves the exact oracle update for on-chain liquidations, excluding future payloads and matching adverse confidence direction" $ do
+    let prevPayload = OraclePayloadCandidate 2068118 1796119553 1796119553 (Just 94405077)
+        actualPayload = OraclePayloadCandidate 2068119 1796119558 1796119558 (Just 94409640)
+        futurePayload = OraclePayloadCandidate 2068120 1796119563 1796119563 (Just 94412259)
+    -- Long liquidation at 1796119562 with price 94410358 (+718 raw adverse conf above 94409640)
+    selectBestOraclePayload
+      1796119562
+      (Just 94410358)
+      (Just 0)
+      (Just "Liquidated")
+      [futurePayload, actualPayload, prevPayload]
+      `shouldBe` Just 2068119
+    -- Race condition: a newer Hermes poll landed 1s before tx confirmation with a moved price,
+    -- while the liquidation actually executed against the 5s-earlier payload.
+    let newerMoved = OraclePayloadCandidate 2068121 1796119561 1796119561 (Just 94450000)
+    selectBestOraclePayload
+      1796119562
+      (Just 94410358)
+      (Just 0)
+      (Just "Liquidated")
+      [newerMoved, actualPayload, prevPayload]
+      `shouldBe` Just 2068119
+    -- Coincidental price match 50s earlier loses to the fresh <=20s liquidation payload.
+    let oldCoincidence = OraclePayloadCandidate 2068109 1796119510 1796119510 (Just 94410000)
+    selectBestOraclePayload
+      1796119562
+      (Just 94410358)
+      (Just 0)
+      (Just "Liquidated")
+      [actualPayload, oldCoincidence]
+      `shouldBe` Just 2068119
+
+  it "resolves weekend frozen-oracle stored marks when price matches and returns Nothing when unrelated" $ do
+    let fridayClose = OraclePayloadCandidate 2050000 1795900000 1795900000 (Just 94250000)
+        saturdayTs = 1795900000 + 86400
+    -- Frozen close 24h later at the stored Friday mark resolves to Friday's exact update
+    selectBestOraclePayload
+      saturdayTs
+      (Just 94250000)
+      (Just 0)
+      (Just "Close")
+      [fridayClose]
+      `shouldBe` Just 2050000
+    -- Unrelated historical price does NOT falsely match an arbitrary payload
+    selectBestOraclePayload
+      saturdayTs
+      (Just 98000000)
+      (Just 0)
+      (Just "Close")
+      [fridayClose]
+      `shouldBe` Nothing
+    -- Weeks-old payload outside frozen lookback does NOT falsely match
+    selectBestOraclePayload
+      (1795900000 + 10 * 86400)
+      (Just 94250000)
+      (Just 0)
+      (Just "Close")
+      [fridayClose]
+      `shouldBe` Nothing

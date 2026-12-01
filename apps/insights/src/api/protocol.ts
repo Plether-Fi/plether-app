@@ -42,6 +42,7 @@ export interface ProtocolSafetyStatus {
   phase: string | null
   lastMarkPrice: string | null
   lastMarkTime: string | null
+  lastMarkOracleUpdateId?: string | null
   tradingActive: boolean | null
   withdrawalLive: boolean | null
   lpEpochSettlementPaused: boolean | null

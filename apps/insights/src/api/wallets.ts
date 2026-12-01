@@ -50,6 +50,7 @@ export interface AccountActivityRecord {
   orderId?: string | null
   side?: 'long' | 'short' | 'unknown' | null
   price?: string | null
+  oracleUpdateId?: string | null
   sizeDelta?: string | null
   amountAssets?: string | null
   pnlAssets?: string | null
@@ -272,6 +273,7 @@ export function accountActivityToWalletActivity(row: AccountActivityRecord): Wal
     size: row.amountAssets ?? null,
     sizeDelta: row.sizeDelta ?? null,
     price: row.price ?? null,
+    oracleUpdateId: row.oracleUpdateId ?? null,
     pnl: row.pnlAssets ?? null,
     execution: row.execution ?? null,
     executionFee: row.execution?.receipt.executionFeeAssets ?? null,
@@ -291,6 +293,7 @@ export function accountActivityToProtocolTrade(
     orderId: row.orderId ?? null,
     side: row.side ?? null,
     price: row.price ?? null,
+    oracleUpdateId: row.oracleUpdateId ?? null,
     sizeDelta: row.sizeDelta ?? null,
     amountAssets: row.amountAssets ?? null,
     pnlAssets: row.pnlAssets ?? null,
