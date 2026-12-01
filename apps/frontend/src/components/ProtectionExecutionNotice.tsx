@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { PositionProtection } from '../contracts/positionProtection'
 import { PERPS_TERMINAL_REASON_LABELS } from '../contracts/perpsOrderV3'
 import { currentProtectionObservation, PROTECTION_EXECUTION_COPY, type ProtectionExecutionReport } from '../utils/protectionExecution'
-import { PERPS_ARBITRUM_SEPOLIA_CHAIN_ID } from '../contracts/perpsAddresses'
+import { PERPS_CHAIN_ID } from '../contracts/perpsAddresses'
 import { getExplorerTxUrl } from '../utils/explorer'
 import { InsightsLinkButton } from './ui'
 
@@ -69,7 +69,7 @@ export function ProtectionExecutionNotice({ protection, report, loading, error, 
       {observation.outcomeReason !== undefined ? <p>Last close outcome: {PERPS_TERMINAL_REASON_LABELS[observation.outcomeReason] ?? 'Unknown failure'}</p> : null}
       <p>Last worker check: <time dateTime={observation.checkedAt} className="tabular-nums">{new Date(observation.checkedAt).toLocaleTimeString()}</time> · advisory, not an execution guarantee</p>
       {transaction ? (
-        <InsightsLinkButton href={getExplorerTxUrl(PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, transaction)} size="xs" className="mt-1">
+        <InsightsLinkButton href={getExplorerTxUrl(PERPS_CHAIN_ID, transaction)} size="xs" className="mt-1">
           View pending transaction
         </InsightsLinkButton>
       ) : null}

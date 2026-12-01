@@ -19,7 +19,7 @@ import {
   type UserOperation,
   type UserOperationReceipt,
 } from 'viem/account-abstraction'
-import { PERPS_ARBITRUM_SEPOLIA, PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, PERPS_RELEASE } from '../contracts/perpsAddresses'
+import { PERPS_ARBITRUM_SEPOLIA, PERPS_CHAIN_ID, PERPS_RELEASE } from '../contracts/perpsAddresses'
 import { observeDeadlineResponse } from './deadlineClock'
 import { encodeKernelCalls, type KernelAccountPins } from './kernelAccount'
 import {
@@ -29,7 +29,7 @@ import {
 } from './kernelDeploymentPins'
 
 export const PERPS_KERNEL_RPC_PATH = '/api/perps/v1/aa/kernel/rpc'
-const chainId: 421614 | 42161 = PERPS_ARBITRUM_SEPOLIA_CHAIN_ID
+const chainId: 421614 | 42161 = PERPS_CHAIN_ID
 const entryPoint = entryPoint09Address.toLowerCase() as Address
 const operationTopic = keccak256(toBytes('UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)'))
 const executionTopic = keccak256(toBytes('BeforeExecution()'))

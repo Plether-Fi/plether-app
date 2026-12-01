@@ -20,6 +20,7 @@ import { WagmiProvider } from '@privy-io/wagmi'
 import { WalletsDialog, usePletherWalletPickerClose } from '@privy-io/react-auth/ui'
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { useAccount, WagmiProvider as ReadOnlyWagmiProvider } from 'wagmi'
+import { arbitrum, arbitrumSepolia } from 'wagmi/chains'
 import { config, walletChains } from '../config/wagmi'
 import { isSepoliaDeployment } from '../utils/deployment'
 import { WalletActionsContext, type WalletActions } from './useWalletActions'
@@ -43,8 +44,10 @@ const appId = publicId(import.meta.env.VITE_PRIVY_APP_ID)
 const clientId = publicId(import.meta.env.VITE_PRIVY_CLIENT_ID)
 const selectionKey = `plether.privy.${appId ?? 'unconfigured'}.owner`
 const configuredChainId = Number(import.meta.env.VITE_DEFAULT_CHAIN_ID)
+const fallbackChainId = isSepoliaDeployment() ? arbitrumSepolia.id : arbitrum.id
 const defaultChain = walletChains.find(chain => chain.id === configuredChainId)
-  ?? walletChains[isSepoliaDeployment() ? 2 : 3]
+  ?? walletChains.find(chain => chain.id === fallbackChainId)
+  ?? walletChains[0]
 
 const privyConfig: PrivyClientConfig = {
   loginMethods: ['email', 'google', 'passkey'],
