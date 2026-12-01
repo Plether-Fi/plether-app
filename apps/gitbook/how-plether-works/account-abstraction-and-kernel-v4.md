@@ -8,7 +8,7 @@ Separating the **owner signer** from the **Trading Account** lets Plether bundle
 
 ## Stack overview
 
-Kernel v4 (`kernel-sepolia-direct-v1`) is the sole active account-abstraction stack for Plether Perps; legacy SimpleAccount (EntryPoint v0.8) support has been retired.
+Kernel v4 (`kernel-sepolia-direct-v1`) powers every Plether Perps Trading Account:
 
 | Layer | Component | Role |
 | --- | --- | --- |
