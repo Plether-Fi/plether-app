@@ -3800,6 +3800,11 @@ describe('perps lifecycle labels', () => {
     )
 
     expect(screen.getByText('Intraday leverage')).toBeInTheDocument()
+    const insightsLink = screen.getByRole('link', { name: 'Inspect position on Plether Insights' })
+    expect(insightsLink).toHaveAttribute(
+      'href',
+      `https://insights.plether.com/wallets/${identityMocks.accountAddress.toLowerCase()}?tab=exposure`
+    )
     const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent('Intraday leverage active — liquidatable at close-only')
     expect(alert).toHaveTextContent('Close-only (FAD) in')

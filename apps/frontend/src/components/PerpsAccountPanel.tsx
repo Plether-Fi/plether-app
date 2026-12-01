@@ -7,6 +7,7 @@ import { KernelObservedPendingError } from '../perps-aa/errors'
 import { usePerpsIdentity } from '../perps-aa'
 import { PERPS_SETTLEMENT_TOKEN_LABEL, PERPS_ARBITRUM_SEPOLIA_CHAIN_ID } from '../contracts/perpsAddresses'
 import { getExplorerTxUrl } from '../utils/explorer'
+import { getInsightsWalletUrl } from '../utils/insights'
 import { formatDisplayDxyPrice, formatPerpsNumber, formatPerpsPositionSize, formatPerpsSummaryAssets, formatPerpsAssets, formatSignedPerpsSummaryAssets, parsePerpsAssets, perpsSideLabel } from '../utils/perps'
 import { formatPercent } from '../utils/formatters'
 import { DOCS_LINKS } from '../config/docs'
@@ -416,7 +417,11 @@ function OpenPositionView({
   onClosePosition,
 }: Omit<PositionViewProps, 'position' | 'isConnected' | 'isLoading'> & { position: PerpsPosition }) {
   const { addPositionMargin } = usePerpsTrading()
+  const { accountAddress } = usePerpsIdentity()
   const gasReview = usePerpsGasReview()
+  const positionInsightsUrl = accountAddress
+    ? getInsightsWalletUrl(accountAddress, 'exposure')
+    : undefined
   const gasApproval = useKernelGasApproval(gasReview)
   const [isPositionMarginModalOpen, setIsPositionMarginModalOpen] = useState(
     initialPositionMarginModalOpen ?? false
@@ -578,18 +583,31 @@ function OpenPositionView({
               </span>
             ) : null}
           </div>
-          {onClosePosition ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="danger"
-              analyticsId="close_position_from_panel"
-              analyticsProperties={{ direction: position.direction }}
-              onClick={onClosePosition}
-              disabled={positionProtection !== undefined}
-            >
-              Close position
-            </Button>
+          {positionInsightsUrl || onClosePosition ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {positionInsightsUrl ? (
+                <InsightsLinkButton
+                  href={positionInsightsUrl}
+                  size="md"
+                  ariaLabel="Inspect position on Plether Insights"
+                  title="Inspect position details on Plether Insights"
+                  className="h-[34px] px-3"
+                />
+              ) : null}
+              {onClosePosition ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="danger"
+                  analyticsId="close_position_from_panel"
+                  analyticsProperties={{ direction: position.direction }}
+                  onClick={onClosePosition}
+                  disabled={positionProtection !== undefined}
+                >
+                  Close position
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </div>
