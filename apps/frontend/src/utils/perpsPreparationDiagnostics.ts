@@ -1,4 +1,5 @@
 import { COMMIT_UNDECODED_FALLBACK_MESSAGE, getPerpsContractErrorCode } from './perpsErrors'
+import { transactionFailureCode } from './transactionFailure'
 
 export type PreparationStage = 'preflight' | 'deployment_verification' | 'context_read'
   | 'max_size_quote' | 'margin_quote' | 'order_assessment' | 'review_validation' | 'funding_check'
@@ -82,8 +83,16 @@ export function getPreparationFailureProperties(error: unknown): { error_code: s
   } catch {
     // Telemetry must not turn malformed third-party errors into a UI failure.
   }
+  const structuredTxCode = (() => {
+    try {
+      const txCode = transactionFailureCode(error)
+      return txCode !== 'UNKNOWN' && txCode !== 'CONTRACT_REVERTED' ? txCode : undefined
+    } catch {
+      return undefined
+    }
+  })()
   return { ...(location?.contract_function ? { contract_function: location.contract_function } : {}),
     ...(location?.debug ? { assessment_point: location.debug.assessmentPoint } : {}), stage: location?.stage ?? 'preflight',
     error_code: code ?? (location?.stage === 'preparation_timeout' ? 'timeout'
-      : location?.stage === 'review_freshness' ? 'review_expired' : fallbackCode ?? 'unknown') }
+      : location?.stage === 'review_freshness' ? 'review_expired' : fallbackCode ?? structuredTxCode ?? 'unknown') }
 }
