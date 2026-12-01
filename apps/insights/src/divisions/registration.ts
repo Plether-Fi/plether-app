@@ -55,6 +55,11 @@ export async function completeDivisionsRegistration(session: DivisionsRegistrati
   })).registration
 }
 
+const ALLOWED_DISCORD_CALLBACK_URIS = new Set([
+  'https://insights.plether.com/api/insights/v1/divisions/registrations/discord/callback',
+  'https://insights.sepolia.plether.com/api/insights/v1/divisions/registrations/discord/callback',
+])
+
 export function safeDiscordAuthorizationUrl(value: string): string {
   const url = new URL(value)
   const allowed = ['response_type', 'client_id', 'redirect_uri', 'scope', 'state']
@@ -67,7 +72,7 @@ export function safeDiscordAuthorizationUrl(value: string): string {
     && [...params.keys()].every((key) => allowed.includes(key))
     && params.get('response_type') === 'code'
     && /^\d{17,22}$/.test(params.get('client_id') ?? '')
-    && params.get('redirect_uri') === 'https://insights.plether.com/api/insights/v1/divisions/registrations/discord/callback'
+    && ALLOWED_DISCORD_CALLBACK_URIS.has(params.get('redirect_uri') ?? '')
     && params.get('scope') === 'identify'
     && /^[A-Za-z0-9_-]{43}$/.test(params.get('state') ?? '')
   if (!valid) throw new Error('Discord returned an invalid authorization address.')
