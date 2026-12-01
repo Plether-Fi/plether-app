@@ -986,19 +986,19 @@ describe('perps lifecycle labels', () => {
     expect(finalResultQueries.queryByText('Estimated protocol execution fee')).not.toBeInTheDocument()
     expect(finalResultQueries.queryByText('Estimated execution reward')).not.toBeInTheDocument()
 
-    const positionQuantityLabel = screen.getAllByText('Order quantity').find((label) =>
+    const positionExposureCard = screen.getAllByText('plDXY Perp exposure').find((label) =>
       label.parentElement?.classList.contains('uppercase')
-    )
-    expect(positionQuantityLabel).toBeDefined()
-    expect(positionQuantityLabel?.closest('div')?.parentElement).toHaveTextContent('2 000')
-    expect(positionQuantityLabel?.closest('div')?.parentElement).toHaveTextContent('plDXY')
+    )?.closest('div')?.parentElement
+    expect(positionExposureCard).toBeDefined()
+    expect(positionExposureCard).toHaveTextContent('2 000')
+    expect(positionExposureCard).toHaveTextContent('plDXY')
     expect(screen.getByText('Entry price')).toBeInTheDocument()
+    expect(screen.getByText('Position margin')).toBeInTheDocument()
     expect(screen.getByText('1.0170')).toBeInTheDocument()
     expect(screen.queryByText('0.9830')).not.toBeInTheDocument()
     expect(screen.getAllByText('Unrealized PnL').length).toBeGreaterThan(0)
     expect(screen.getByText('Cost of carry')).toBeInTheDocument()
     expect(screen.getByText('1.25')).toBeInTheDocument()
-    expect(screen.getByText(/Order quantity stays fixed between size-changing trades\. plDXY Perp exposure moves with the current price\./)).toBeInTheDocument()
   })
 
   it.each([
@@ -1191,8 +1191,8 @@ describe('perps lifecycle labels', () => {
     fireEvent.change(leverageInput, { target: { value: '99' } })
     fireEvent.blur(leverageInput)
 
-    expect(leverageInput).toHaveValue(33)
-    expect((leverageSlider as HTMLInputElement).value).toBe('33')
+    expect(leverageInput).toHaveValue(50)
+    expect((leverageSlider as HTMLInputElement).value).toBe('50')
   })
 
   it('keeps advanced preview rows behind a show-more control', () => {
@@ -1713,7 +1713,7 @@ describe('perps lifecycle labels', () => {
           unrealizedPnlAssets: 0n, maintenanceMarginAssets: 0n, liquidatable: false,
         }} />)
       expect(screen.queryByLabelText('Leverage')).not.toBeInTheDocument()
-      expect(screen.queryByLabelText('Margin Call Simulator')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Intraday leverage')).not.toBeInTheDocument()
       expect(screen.getByText('Current leverage').closest('div')).toHaveTextContent('5x')
       const dialog = screen.getByRole('dialog')
       await waitFor(() => {
@@ -2329,40 +2329,51 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByRole('button', { name: 'Review Close' })).toBeEnabled()
   })
 
-  it('requires confirmation before enabling the margin call simulator', () => {
+  it('requires confirmation before enabling intraday leverage', () => {
     render(
       <PerpsTradeTicket
         initialOrderQuantity="1 000"
         maintenanceMarginBps={10n}
-        initialMarginBps={20n}
+        fadMarginBps={200n}
+        initialMarginBps={30n}
         executionFeeBps={4n}
       />
     )
 
-    const simulatorCheckbox = screen.getByLabelText('Margin Call Simulator')
+    const intradayCheckbox = screen.getByLabelText('Intraday leverage')
 
-    expect(simulatorCheckbox).not.toBeChecked()
-    expect(screen.getByText('33x')).toBeInTheDocument()
+    expect(intradayCheckbox).not.toBeChecked()
+    expect(screen.getByText('50x')).toBeInTheDocument()
 
-    fireEvent.click(simulatorCheckbox)
+    fireEvent.click(intradayCheckbox)
 
-    expect(simulatorCheckbox).not.toBeChecked()
-    expect(screen.getByText('Enable Margin Call Simulator?')).toBeInTheDocument()
+    expect(intradayCheckbox).not.toBeChecked()
+    expect(screen.getByText('Enable Intraday Leverage?')).toBeInTheDocument()
+    expect(screen.getByText('Max leverage')).toBeInTheDocument()
+    expect(screen.getByText('Maintenance at close-only')).toBeInTheDocument()
+    expect(screen.getByText('Current order impact')).toBeInTheDocument()
+    expect(screen.getByText('Contract notional')).toBeInTheDocument()
+    expect(screen.getByText('Base equity (50x → 294x)')).toBeInTheDocument()
+    expect(screen.getByText('Maintenance (live → close-only)')).toBeInTheDocument()
+    expect(screen.getByText(/When scheduled close-only \(FAD\) begins, maintenance margin increases/i)).toBeInTheDocument()
+    expect(screen.getAllByText('294x').length).toBeGreaterThan(0)
+    expect(screen.queryByText('floor(10 000 / max(10, 30 + 4))')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Show formula & parameters/i }))
+
     expect(screen.getByText('Maintenance boundary (not an entry cap)')).toBeInTheDocument()
     expect(screen.getByText('Initial-margin boundary')).toBeInTheDocument()
-    expect(screen.getByText('Estimated simulator entry cap')).toBeInTheDocument()
-    expect(screen.getByText(/When the market closes, this setting may expire or become stricter/i)).toBeInTheDocument()
+    expect(screen.getByText('Estimated intraday entry cap')).toBeInTheDocument()
     expect(screen.getByText('1000x')).toBeInTheDocument()
-    expect(screen.getByText('500x')).toBeInTheDocument()
-    expect(screen.getAllByText('416x').length).toBeGreaterThan(0)
-    expect(screen.getByText('floor(10 000 / max(10, 20 + 4))')).toBeInTheDocument()
+    expect(screen.getByText('333x')).toBeInTheDocument()
+    expect(screen.getByText('floor(10 000 / max(10, 30 + 4))')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enable Simulator' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enable Intraday Leverage' }))
 
-    expect(simulatorCheckbox).toBeChecked()
-    expect(screen.queryByText('Enable Margin Call Simulator?')).not.toBeInTheDocument()
-    expect(screen.getByText('416x')).toBeInTheDocument()
-    expect(screen.getByLabelText('Leverage slider')).toHaveAttribute('max', '416')
+    expect(intradayCheckbox).toBeChecked()
+    expect(screen.queryByText('Enable Intraday Leverage?')).not.toBeInTheDocument()
+    expect(screen.getByText('294x')).toBeInTheDocument()
+    expect(screen.getByLabelText('Leverage slider')).toHaveAttribute('max', '294')
   })
 
   it('opens the edit position margin modal from the leverage pencil', () => {
@@ -2557,6 +2568,138 @@ describe('perps lifecycle labels', () => {
       sizeDelta: positionSize,
       isClose: true,
     })
+  })
+
+  it('enables one-sweep close position when TP/SL is armed and blocks it once triggered or latched', async () => {
+    mockIsConnected = true
+    const positionSize = 2_000n * 10n ** 18n
+    const priceCap = 200_000_000n
+    const oraclePrice = 98_300_000n
+    const position = {
+      exists: true,
+      side: 0,
+      direction: 'long' as const,
+      size: positionSize,
+      entryPrice: oraclePrice,
+      marginAssets: 400_000_000n,
+      unrealizedPnlAssets: 48_250_000n,
+      maintenanceMarginAssets: 20_000_000n,
+      liquidatable: false,
+      estimatedNotionalAssets: (positionSize * oraclePrice) / 10n ** 20n,
+      entryNotionalAssets: 1_966_000_000n,
+      dxyExposureAssets: (positionSize * (priceCap - oraclePrice)) / 10n ** 20n,
+      displayDxyPrice: priceCap - oraclePrice,
+      pendingCarryAssets: 1_250_000n,
+    }
+    const armedProtection = {
+      protectionId: 7n,
+      parentOrderId: 12n,
+      linkedOrderId: 0n,
+      account: '0x1111111111111111111111111111111111111111' as const,
+      side: 0,
+      size: positionSize,
+      takeProfitTriggerPrice: 90_000_000n,
+      stopLossTriggerPrice: 110_000_000n,
+      triggerBountyAssets: 250_000n,
+      armedAt: 1_700_000_000n,
+      armedBlock: 100n,
+      triggerMarkPrice: 0n,
+      triggerPublishTime: 0n,
+      triggeredLeg: 0,
+      status: 2,
+    }
+
+    const reviewed = await perpsTradingMocks.prepareOrder() as PreparedPerpsOrderV3
+    perpsTradingMocks.prepareOrder.mockReset().mockResolvedValue({
+      ...reviewed,
+      request: { ...reviewed.request, sizeDelta: positionSize, isClose: true, marginDelta: 0n },
+      cancelPositionProtection: {
+        book: '0x0000000000000000000000000000000000000019' as const,
+        protectionId: 7n,
+        triggerBountyAssets: 250_000n,
+        takeProfitTriggerPrice: 90_000_000n,
+        stopLossTriggerPrice: 110_000_000n,
+      },
+    })
+    wagmiMocks.readContractsData = [{
+      status: 'success',
+      result: {
+        valid: true,
+        invalidReason: 0,
+        executionPrice: oraclePrice,
+        sizeDelta: positionSize,
+        realizedPnlAssets: 48_250_000n,
+        executionFeeAssets: 200_000n,
+        remainingSize: 0n,
+        remainingMargin: 0n,
+      },
+    }]
+    perpsTradingMocks.commitOrder.mockResolvedValue({
+      hash: '0xc105e00000000000000000000000000000000000000000000000000000000000',
+      orderId: 42n,
+      cancelledProtectionId: 7n,
+    })
+
+    function ArmedCloseFlow({ status }: { status: number }) {
+      const [requestId, setRequestId] = useState(0)
+      const protection = { ...armedProtection, status }
+      return (
+        <>
+          <PerpsAccountPanel
+            isConnected
+            position={position}
+            positionProtection={protection}
+            protectionCapPrice={priceCap}
+            protectionContent={<div>TP/SL panel</div>}
+            onClosePosition={() => setRequestId((currentRequestId) => currentRequestId + 1)}
+          />
+          <PerpsTradeTicket
+            enableLiveTrading
+            closePositionRequestId={requestId}
+            currentPosition={position}
+            activePositionProtectionId={protection.protectionId}
+            activePositionProtection={protection}
+            protectionCapPrice={priceCap}
+            oraclePriceRaw={oraclePrice}
+            oraclePublishTime={1_784_705_538}
+            availableToTradeRaw={0n}
+            availableToTradeAmount="0"
+          />
+        </>
+      )
+    }
+
+    const view = render(<ArmedCloseFlow status={2} />)
+    expect(screen.getByRole('button', { name: 'Close position' })).toBeEnabled()
+    expect(screen.getByText('Closing the full position removes active TP/SL automatically.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close position' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+    })
+    expect(screen.getByRole('dialog')).toHaveTextContent('Active TP/SL will be removed')
+    expect(screen.getByRole('dialog')).toHaveTextContent('cancels TP/SL #7 and commits your full close in one transaction')
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+
+    await waitFor(() => {
+      expect(perpsTradingMocks.commitOrder).toHaveBeenCalledOnce()
+    })
+    expect(perpsTradingMocks.prepareOrder).toHaveBeenCalledWith(expect.objectContaining({
+      isClose: true,
+      sizeDelta: positionSize,
+      cancelProtectionId: 7n,
+    }))
+
+    // Once triggered or latched, manual close is disabled again.
+    view.rerender(<ArmedCloseFlow status={3} />)
+    expect(screen.getByRole('button', { name: 'Close position' })).toBeDisabled()
+    view.rerender(<ArmedCloseFlow status={8} />)
+    expect(screen.getByRole('button', { name: 'Close position' })).toBeDisabled()
   })
 
   it('uses the short accent color for a short current-position badge', () => {
@@ -3146,12 +3289,17 @@ describe('perps lifecycle labels', () => {
     })
     const finalResult = screen.getByText('Final Result').closest('div')?.parentElement
     expect(finalResult).toBeInTheDocument()
-    const vpiRow = within(finalResult!).getByText('VPI charge').closest('div')
-    expect(vpiRow?.querySelector('dd')).toHaveTextContent('-182.82')
+    const insightsLink = within(finalResult!).getByRole('link', {
+      name: 'View closed position details on Plether Insights',
+    })
+    expect(insightsLink).toHaveAttribute(
+      'href',
+      `https://insights.plether.com/wallets/${V2_ACCOUNT.toLowerCase()}/positions/73`
+    )
+    expect(within(finalResult!).queryByText('VPI charge')).not.toBeInTheDocument()
     expect(onAccountRefresh).toHaveBeenCalledTimes(1)
 
     await waitFor(() => {
-      expect(vpiRow?.querySelector('dd')).toHaveTextContent('-182.82')
       expect(perpsTradingMocks.waitForPerpsOrderTerminal).toHaveBeenCalledTimes(2)
     }, { timeout: 4_000 })
     expect(onAccountRefresh).toHaveBeenCalledTimes(1)
@@ -3177,9 +3325,16 @@ describe('perps lifecycle labels', () => {
     )
 
     await waitFor(() => {
-      expect(vpiRow?.querySelector('dd')).toHaveTextContent('-182.82')
+      expect(onAccountRefresh).toHaveBeenCalledTimes(2)
     })
-    expect(onAccountRefresh).toHaveBeenCalledTimes(2)
+    expect(
+      within(finalResult!).getByRole('link', {
+        name: 'View closed position details on Plether Insights',
+      })
+    ).toHaveAttribute(
+      'href',
+      `https://insights.plether.com/wallets/${V2_ACCOUNT.toLowerCase()}/positions/73`
+    )
   })
 
   it('keeps the execution-evidence deadline bounded across history rerenders', async () => {
@@ -3759,6 +3914,130 @@ describe('perps lifecycle labels', () => {
     rerender(<PerpsTradeTicket settlementBalanceAssetsRaw={1_000_000_000n} />)
     expect(screen.queryByText('Position equity')).not.toBeInTheDocument()
     expect(screen.getByText('USDG balance')).toBeVisible()
+  })
+
+  it('highlights intraday leverage and near-FAD positions with countdown and margin shortfall actions', () => {
+    const basePosition = {
+      exists: true,
+      side: 0,
+      direction: 'long' as const,
+      size: 100_000n * 10n ** 18n,
+      entryPrice: 100_000_000n,
+      marginAssets: 920_000_000n,
+      estimatedNotionalAssets: 100_000_000_000n,
+      unrealizedPnlAssets: 0n,
+      maintenanceMarginAssets: 100_000_000n,
+      liquidatable: false,
+      riskStatus: 'ready' as const,
+      pendingCarryAssets: 0n,
+    }
+    const { rerender } = render(
+      <PerpsAccountPanel
+        isConnected
+        position={basePosition}
+        equityAssets={920_000_000n}
+        freeBuyingPowerAssets={5_000_000_000n}
+        fadMarginBps={200n}
+        marketPhase="open"
+        marketCurrentDuration="2h 18m"
+      />
+    )
+
+    expect(screen.getByText('Intraday leverage')).toBeInTheDocument()
+    const insightsLink = screen.getByRole('link', { name: 'Inspect position on Plether Insights' })
+    expect(insightsLink).toHaveAttribute(
+      'href',
+      `https://insights.plether.com/wallets/${identityMocks.accountAddress.toLowerCase()}?tab=exposure`
+    )
+    const alert = screen.getByRole('alert')
+
+    rerender(
+      <PerpsAccountPanel
+        isConnected
+        position={basePosition}
+        equityAssets={920_000_000n}
+        freeBuyingPowerAssets={5_000_000_000n}
+        fadMarginBps={200n}
+        marketPhase="open"
+        marketCurrentDuration="2h 18m"
+        orderHistory={[
+          {
+            orderId: 42n,
+            time: '12:00',
+            market: 'plDXY Perp',
+            side: 'Long',
+            type: 'Open',
+            price: '1.0000',
+            size: '100 000',
+            status: 'Executed',
+            account: identityMocks.accountAddress,
+            clientOrderId: `0x${'11'.repeat(32)}`,
+          },
+          {
+            orderId: 40n,
+            time: '11:00',
+            market: 'plDXY Perp',
+            side: 'Short',
+            type: 'Close',
+            price: '1.0000',
+            size: '50 000',
+            status: 'Executed',
+            account: identityMocks.accountAddress,
+            clientOrderId: `0x${'10'.repeat(32)}`,
+            receiptEconomics: { postPositionSize: '0' },
+          },
+        ]}
+      />
+    )
+    expect(screen.getByRole('link', { name: 'Inspect position on Plether Insights' })).toHaveAttribute(
+      'href',
+      `https://insights.plether.com/wallets/${identityMocks.accountAddress.toLowerCase()}/positions/42`
+    )
+    expect(alert).toHaveTextContent('Intraday leverage active — liquidatable at close-only')
+    expect(alert).toHaveTextContent('Close-only (FAD) in')
+    expect(alert).toHaveTextContent('2h 18m')
+    expect(alert).toHaveTextContent('2%')
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Add margin' }))
+    expect(screen.getByText('Edit Position Margin')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Cover close-only:/ }))
+    expect(screen.getByRole('textbox')).toHaveValue('1 080.000001')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    rerender(
+      <PerpsAccountPanel
+        isConnected
+        position={{ ...basePosition, marginAssets: 2_450_000_000n }}
+        equityAssets={2_450_000_000n}
+        freeBuyingPowerAssets={5_000_000_000n}
+        fadMarginBps={200n}
+        marketPhase="open"
+        marketCurrentDuration="2h 18m"
+      />
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('Near close-only limit')).toBeInTheDocument()
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('Approaching close-only (FAD) margin limit')
+    expect(status).toHaveTextContent('Close-only in')
+    expect(status).toHaveTextContent('2h 18m')
+    expect(status).toHaveTextContent('0.45% of notional')
+
+    rerender(
+      <PerpsAccountPanel
+        isConnected
+        position={{ ...basePosition, marginAssets: 10_000_000_000n }}
+        equityAssets={10_000_000_000n}
+        freeBuyingPowerAssets={5_000_000_000n}
+        fadMarginBps={200n}
+        marketPhase="open"
+        marketCurrentDuration="2h 18m"
+      />
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.queryByText('Intraday leverage')).not.toBeInTheDocument()
+    expect(screen.queryByText('Near close-only limit')).not.toBeInTheDocument()
   })
 
 })

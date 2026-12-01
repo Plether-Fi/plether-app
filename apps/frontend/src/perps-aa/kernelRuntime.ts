@@ -6,7 +6,7 @@ import { deadlineNow, refreshDeadlineClock } from './deadlineClock'
 import { BundlerRequestError, isExplicitSignatureRejection, SponsorRequestError } from './errors'
 import type { ExecuteSponsoredPerpsActionInput, ExecuteSponsoredPerpsActionResult } from './execution'
 import { readGasPaymentPreference, type GasPaymentMode } from './gasPaymentPreference'
-import { createKernelTradingAccount, encodeKernelCalls, verifyKernelTradingAccountAtBlock, type VerifiedKernelTradingAccount } from './kernelAccount'
+import { createKernelTradingAccount, encodeKernelCalls, verifyKernelAccountAndStateAtBlock, verifyKernelTradingAccountAtBlock, type VerifiedKernelTradingAccount } from './kernelAccount'
 import { kernelSepoliaCanaryPaymaster } from './kernelDeploymentPins'
 import {
   getActiveKernelAttempt, getKernelAttempt, recordKernelWalletResponse, refreshKernelAttempt, saveKernelSignedAttempt, submitKernelAttempt, withKernelOperationLane,
@@ -30,10 +30,31 @@ export interface KernelActionQuote {
   readonly expiresAt: number
 }
 
+export interface KernelReviewContext {
+  readonly deployed: boolean
+  readonly factory?: { factory: Address; factoryData: Hex }
+  readonly expectedNonce: bigint
+  readonly reviewedState: string
+  readonly blockNumber: bigint
+  readonly blockTimestamp?: bigint
+  readonly maxExecutionWindowSeconds?: bigint
+}
+
 export interface KernelRuntime {
   scope: KernelAttemptScope
   verifyAccount: () => Promise<VerifiedKernelTradingAccount & { blockHash: Hex }>
-  quoteAction(action: PerpsActionPlan, signal?: AbortSignal, clientOrderId?: Hex): Promise<KernelActionQuote>
+  readReviewContext?: (input: {
+    action: PerpsActionPlan['kind']
+    clientOrderId?: Hex
+    block?: { number: bigint; hash: Hex; timestamp: bigint }
+    includeExecutionWindow?: boolean
+  }) => Promise<KernelReviewContext>
+  quoteAction(
+    action: PerpsActionPlan,
+    signal?: AbortSignal,
+    clientOrderId?: Hex,
+    prefetchedContext?: KernelReviewContext,
+  ): Promise<KernelActionQuote>
   execute(input: ExecuteSponsoredPerpsActionInput): Promise<ExecuteSponsoredPerpsActionResult>
   isObservationReorged?: KernelObservationReorgCheck
   readWalletOutcome?: KernelWalletOutcomeReader
@@ -140,14 +161,32 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
   const accountKey = JSON.stringify([profile, manifest.kernel.paymaster, ownerAddress.toLowerCase(), account.address.toLowerCase(), payEthFromWallet])
 
   const verifyAccount = async () => verifyAt(await latestBlock(), scope.sender)
-  const readDeploymentAndNonce = async () => {
-    const block = await latestBlock()
-    const [verified, expectedNonce] = await Promise.all([
-      verifyKernelTradingAccountAtBlock(publicClient, profile, ownerAddress, block.number, scope.sender),
-      account.getNonce({ blockNumber: block.number }),
-    ])
-    await checkBlock(block)
-    return { factory: verified.deployed ? undefined : account.factoryArgs, expectedNonce }
+  const readReviewContext: NonNullable<KernelRuntime['readReviewContext']> = async ({
+    action: actionKind,
+    clientOrderId,
+    block: pinnedBlock,
+    includeExecutionWindow,
+  }) => {
+    const block = pinnedBlock ?? await latestBlock()
+    if (pinnedBlock) requireRecentTimestamp(block.timestamp)
+    const verified = await verifyKernelAccountAndStateAtBlock(
+      publicClient,
+      profile,
+      manifest,
+      ownerAddress,
+      scope.sender,
+      block.number,
+      { action: actionKind, clientOrderId, includeExecutionWindow },
+    )
+    return {
+      deployed: verified.deployed,
+      factory: verified.deployed ? undefined : account.factoryArgs,
+      expectedNonce: verified.expectedNonce,
+      reviewedState: verified.reviewedState,
+      blockNumber: block.number,
+      blockTimestamp: block.timestamp,
+      maxExecutionWindowSeconds: verified.maxExecutionWindowSeconds,
+    }
   }
   const assertConnectedOwner = async () => {
     const [addresses, chainId] = await Promise.all([walletClient.getAddresses(), walletClient.getChainId()])
@@ -180,10 +219,11 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
   const kernel: KernelRuntime = {
     scope,
     verifyAccount,
+    readReviewContext,
     isObservationReorged,
     readWalletOutcome,
     readBundledInclusion,
-    quoteAction: async (action, signal, clientOrderId) => {
+    quoteAction: async (action, signal, clientOrderId, prefetchedContext) => {
       if (!isAddressEqual(action.account, scope.sender)) throw new Error('The action belongs to a different Trading Account')
       const { mode, revision } = readGasPaymentPreference(preferenceScope)
       if (!readiness[mode]) {
@@ -194,10 +234,10 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
         throw error
       }
       const callData = encodeKernelCalls(action.calls)
-      const [{ factory, expectedNonce }, reviewedState] = await Promise.all([
-        readDeploymentAndNonce(),
-        readReviewedActionState(publicClient, manifest, scope.sender, { action: action.kind, clientOrderId }),
-      ])
+      const { factory, expectedNonce, reviewedState } = prefetchedContext ?? await readReviewContext({
+        action: action.kind,
+        clientOrderId,
+      })
       if (await getActiveKernelAttempt(scope, { mode, nonce: expectedNonce })) {
         throw new Error('Resolve the pending operation in Trading Account activity before getting a new gas quote')
       }
@@ -207,7 +247,7 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
         const intent = { mode, sender: scope.sender, callData, preparationId: newPreparationId(), expectedNonce, ...factory }
         prepared = mode === 'eth' && payEthFromWallet
           ? await quoteKernelWalletPayment(publicClient, ownerAddress, intent,
-            action.kind === 'place-order' || action.kind === 'place-protected-order')
+            action.kind === 'place-order' || action.kind === 'place-protected-order' || action.kind === 'cancel-protection-and-close')
           : await prepareKernelOperation(manifest.kernel, intent, signal)
       } catch (error) {
         if (!signal?.aborted) trackPerpsKernelOutcome({ mode, outcome: 'quote_failed', error })
@@ -375,7 +415,7 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
     },
     quoteCancellation: async (original, originalSignature) => {
       if (!isAddressEqual(original.operation.sender, scope.sender)) throw new Error('The pending operation belongs to a different Trading Account')
-      const { factory, expectedNonce } = await readDeploymentAndNonce()
+      const { factory, expectedNonce } = await readReviewContext({ action: 'settle-claim' })
       if (expectedNonce !== original.operation.nonce) throw new Error('The original operation nonce has changed. Check Activity before requesting cancellation.')
       const response = await prepareKernelCancellation(manifest.kernel, original, { preparationId: newPreparationId(), originalSignature, ...factory })
       const quote = Object.freeze({ ...response, operation: Object.freeze(response.operation) })

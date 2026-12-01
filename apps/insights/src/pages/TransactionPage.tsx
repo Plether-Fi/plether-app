@@ -19,6 +19,12 @@ import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { BreadcrumbActionLink, PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
 import { OraclePriceLink } from '../components/OraclePriceLink'
 import { TraderIdentity } from '../components/TraderIdentity'
+import { LiquidationBreakdownDetails } from '../components/LiquidationBreakdown'
+import { LiquidationTimingTimelinePanel } from '../components/LiquidationTimingTimeline'
+import {
+  MarginActionBreakdownPanel,
+  MarginActionHeroPanel,
+} from '../components/MarginActionPanels'
 import { OrderProtectionsChecklistPanel } from '../components/OrderProtectionsChecklist'
 import { OrderTimingTimelinePanel } from '../components/OrderTimingTimeline'
 import { ShareCardModal } from '../components/ShareCardModal'
@@ -29,6 +35,13 @@ import {
   ProtocolEventTracePanel,
   TxLpSettlementPanel,
 } from '../components/TransactionBatchInspector'
+import {
+  CommittedOrdersPanel,
+  LpVaultActivityPanel,
+  OrderFailureDiagnosisPanel,
+  SponsoredOperationPanel,
+  TxProtectionActionsPanel,
+} from '../components/TransactionContextPanels'
 import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
@@ -65,10 +78,11 @@ function ExactPlDxy({ value }: { value: bigint | null }) {
 
 function activityTone(activityType: string): StatusTone {
   const lower = activityType.toLowerCase()
-  if (lower === 'open') return 'live'
+  if (lower === 'open' || lower === 'add margin') return 'live'
   if (lower === 'close') return 'unknown'
   if (lower === 'liquidated') return 'blocked'
   if (lower === 'deposit') return 'ready'
+  if (lower === 'withdraw' || lower === 'cleaned up expired order') return 'degraded'
   return 'unknown'
 }
 
@@ -143,14 +157,21 @@ export function TransactionPage() {
   }
 
   const finalizedOrders = txData?.finalizedOrders ?? []
+  const committedOrders = txData?.committedOrders ?? []
+  const protectionActions = txData?.protectionActions ?? []
+  const lpVaultActions = txData?.lpVaultActions ?? []
   const protocolEvents = txData?.protocolEvents ?? []
   const batchSummary = txData?.batchSummary ?? null
+  const liquidationBatch = txData?.liquidationBatch ?? null
   const latencyBenchmark = txData?.latencyBenchmark ?? null
   const lpSettlement = txData?.lpSettlement ?? null
   const sponsoredOperation = txData?.sponsoredOperation ?? null
   const hasAnyProtocolData =
     events.length > 0 ||
     finalizedOrders.length > 0 ||
+    committedOrders.length > 0 ||
+    protectionActions.length > 0 ||
+    lpVaultActions.length > 0 ||
     protocolEvents.length > 0 ||
     lpSettlement != null ||
     sponsoredOperation != null
@@ -232,22 +253,48 @@ export function TransactionPage() {
         ? `Batch Finalization (${String(finalizedOrders.length)} orders)`
         : txData?.txKind === 'order_finalization'
           ? 'Order Finalization'
-          : txData?.txKind === 'lp_settlement'
-            ? 'LP Epoch Settlement'
-            : txData?.txKind === 'lp_vault_tx'
-              ? 'LP Vault Activity'
-              : txData?.txKind === 'protection_tx'
-                ? 'TP/SL Protection'
-                : txData?.txKind === 'sponsored_tx'
-                  ? 'Sponsored UserOperation'
-                  : 'Protocol Transaction'
+          : txData?.txKind === 'order_commit'
+            ? committedOrders.length > 1
+              ? `Order Commits (${String(committedOrders.length)} orders)`
+              : 'Order Commit'
+            : txData?.txKind === 'lp_settlement'
+              ? 'LP Epoch Settlement'
+              : txData?.txKind === 'lp_vault_tx'
+                ? 'LP Vault Activity'
+                : txData?.txKind === 'protection_tx'
+                  ? 'TP/SL Protection'
+                  : txData?.txKind === 'sponsored_tx'
+                    ? 'Sponsored UserOperation'
+                    : 'Protocol Transaction'
+
+    const hasAllFailedOrders =
+      finalizedOrders.length > 0 &&
+      finalizedOrders.every((o) => o.terminalStatus.toLowerCase() !== 'executed')
+    const hasTriggeredProtection = protectionActions.some(
+      (a) => a.eventName === 'PositionProtectionTriggered',
+    )
+    const nonTradeBannerTone: StatusTone = lpSettlement
+      ? 'ready'
+      : hasTriggeredProtection
+        ? 'blocked'
+        : hasAllFailedOrders
+          ? 'degraded'
+          : finalizedOrders.length > 0 || committedOrders.length > 0
+            ? 'live'
+            : lpVaultActions.length > 0
+              ? 'ready'
+              : sponsoredOperation
+                ? sponsoredOperation.success
+                  ? 'live'
+                  : 'blocked'
+                : 'unknown'
 
     return (
       <div className="space-y-6">
         <PageBreadcrumbBar items={txCrumbs} />
 
         <DataFreshnessBanner
-          tone={lpSettlement ? 'ready' : finalizedOrders.length > 0 ? 'live' : 'unknown'}
+          tone={nonTradeBannerTone}
           statusLabel={kindLabel}
           networkName={chain.name}
           isTestnet={chain.isTestnet}
@@ -301,39 +348,16 @@ export function TransactionPage() {
         </Panel>
 
         {lpSettlement ? <TxLpSettlementPanel settlement={lpSettlement} /> : null}
-        {sponsoredOperation ? (
-          <Panel className="space-y-3 p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-content-secondary">
-                Sponsored UserOperation
-              </h2>
-              <StatusPill
-                tone={sponsoredOperation.success ? 'live' : 'blocked'}
-                label={sponsoredOperation.success ? 'Succeeded' : 'Reverted'}
-              />
-            </div>
-            <dl className="text-xs">
-              <DetailRow label="UserOperation hash">
-                <Link
-                  to={`/sponsored?op=${encodeURIComponent(sponsoredOperation.userOpHash)}`}
-                  className="font-mono text-brand-peach hover:underline"
-                  title={sponsoredOperation.userOpHash}
-                >
-                  {shortAddress(sponsoredOperation.userOpHash)}
-                </Link>
-              </DetailRow>
-              <DetailRow label="Trading Account">
-                <Link
-                  to={`/wallets/${sponsoredOperation.sender.toLowerCase()}`}
-                  className="inline-flex items-center gap-1.5 font-mono text-brand-peach hover:underline"
-                >
-                  <AddressAvatar address={sponsoredOperation.sender} size={16} />
-                  {shortAddress(sponsoredOperation.sender)}
-                </Link>
-              </DetailRow>
-            </dl>
-          </Panel>
+        {lpVaultActions.length > 0 ? <LpVaultActivityPanel actions={lpVaultActions} /> : null}
+        {protectionActions.length > 0 ? (
+          <TxProtectionActionsPanel actions={protectionActions} />
         ) : null}
+        {committedOrders.length > 0 ? <CommittedOrdersPanel orders={committedOrders} /> : null}
+        <OrderFailureDiagnosisPanel
+          finalizedOrders={finalizedOrders}
+          fallbackOracleUpdateId={batchSummary?.oracleUpdateId}
+        />
+        {sponsoredOperation ? <SponsoredOperationPanel op={sponsoredOperation} /> : null}
         {finalizedOrders.length > 0 ? (
           <OrderTimingTimelinePanel
             finalizedOrders={finalizedOrders}
@@ -370,9 +394,18 @@ export function TransactionPage() {
   }
 
   const walletActivity = tradeToWalletActivity(selectedEvent)
-  const isClose = selectedEvent.activityType.toLowerCase() === 'close'
-  const isOpen = selectedEvent.activityType.toLowerCase() === 'open'
-  const isLiquidation = selectedEvent.activityType.toLowerCase() === 'liquidated'
+  const lowerActivityType = selectedEvent.activityType.toLowerCase()
+  const isClose = lowerActivityType === 'close'
+  const isOpen = lowerActivityType === 'open'
+  const isLiquidation = lowerActivityType === 'liquidated'
+  const isMarginOrFunding =
+    lowerActivityType === 'add margin' ||
+    lowerActivityType === 'deposit' ||
+    lowerActivityType === 'withdraw' ||
+    lowerActivityType === 'cleaned up expired order'
+  const addMarginAction =
+    selectedEvent.marginAction?.kind === 'add_margin' ? selectedEvent.marginAction : null
+  const liquidation = isLiquidation ? selectedEvent.liquidation ?? null : null
   const validReceipt = deriveTradeBreakdown(walletActivity.execution, walletActivity.type) !== null
   const receipt = validReceipt ? walletActivity.execution?.receipt : undefined
 
@@ -380,8 +413,20 @@ export function TransactionPage() {
   const margin = unsigned(receipt?.postPositionMarginAssets)
   const notional = unsigned(receipt?.executionNotionalAssets)
   const quantityDelta = unsigned(selectedEvent.sizeDelta)
-  const positionStatus =
-    remaining === null
+  const liquidationNotional =
+    unsigned(liquidation?.position.liquidationNotionalAssets) ??
+    (isLiquidation &&
+    quantityDelta !== null &&
+    selectedEvent.price != null &&
+    /^\d+$/.test(selectedEvent.price)
+      ? (quantityDelta * BigInt(selectedEvent.price)) / 10n ** 20n
+      : null)
+  const effectiveNotional = notional ?? liquidationNotional
+  const effectivePnlAssets =
+    selectedEvent.pnlAssets ?? liquidation?.settlement.directionalPnlAssets ?? null
+  const positionStatus = isLiquidation
+    ? 'Liquidated (Flat)'
+    : remaining === null
       ? 'Unavailable'
       : isClose
         ? remaining === 0n
@@ -403,16 +448,53 @@ export function TransactionPage() {
     effectiveOrderId != null
       ? finalizedOrders.find((order) => order.orderId === effectiveOrderId) ?? null
       : null
+  const selectedOracleUpdateId =
+    selectedEvent.oracleUpdateId ??
+    liquidation?.timing.oracleUpdateId ??
+    matchedFinalizedOrder?.oracleUpdateId ??
+    batchSummary?.oracleUpdateId ??
+    null
   const selectedOrderProtections =
     selectedEvent.orderProtections ??
     (isOpen ? matchedFinalizedOrder?.orderProtections ?? null : null)
+  const liquidationTotalCharge = unsigned(liquidation?.feeShare.totalChargeAssets)
+  const liquidationKeeperBounty =
+    unsigned(liquidation?.feeShare.keeperBountyAssets) ??
+    unsigned(selectedEvent.keeperBountyAssets)
+  const liquidationLpFee = unsigned(liquidation?.feeShare.lpFeeShareAssets)
+  const liquidationProtoFee = unsigned(liquidation?.feeShare.protocolTreasuryFeeAssets)
+  const liquidationCarry = unsigned(liquidation?.settlement.carryRealizedAssets)
+  const liquidationReturnedFree = unsigned(liquidation?.settlement.returnedToFreeBalanceAssets)
+  const liquidationBadDebt = unsigned(liquidation?.settlement.badDebtAssets)
+  const liquidationEntryLev =
+    liquidation?.position.entryLeverageX100 != null && liquidation.position.entryLeverageX100 > 0
+      ? `${(liquidation.position.entryLeverageX100 / 100).toFixed(
+          liquidation.position.entryLeverageX100 >= 10000 ? 1 : 2,
+        )}×`
+      : null
 
-  const bannerTone: StatusTone = validReceipt ? 'ready' : isLiquidation ? 'blocked' : 'live'
+  const bannerTone: StatusTone = validReceipt
+    ? 'ready'
+    : isLiquidation
+      ? 'blocked'
+      : lowerActivityType === 'deposit'
+        ? 'ready'
+        : lowerActivityType === 'withdraw' || lowerActivityType === 'cleaned up expired order'
+          ? 'degraded'
+          : 'live'
   const bannerLabel = validReceipt
     ? 'Verified execution receipt'
     : isLiquidation
       ? 'On-chain liquidation'
-      : 'Indexed transaction'
+      : lowerActivityType === 'add margin'
+        ? 'Position margin top-up'
+        : lowerActivityType === 'deposit'
+          ? 'Clearinghouse deposit'
+          : lowerActivityType === 'withdraw'
+            ? 'Clearinghouse withdrawal'
+            : lowerActivityType === 'cleaned up expired order'
+              ? 'Expired order cleanup'
+              : 'Indexed transaction'
 
   const matchedPosition = matchPositionForTrade(exposureQuery.data, {
     id: selectedEvent.id,
@@ -569,9 +651,49 @@ export function TransactionPage() {
             </div>
           </div>
           <div>
-            <span className="text-content-tertiary">Order ID</span>
+            <span className="text-content-tertiary">
+              {isLiquidation
+                ? liquidation?.timing.positionOpenTxHash
+                  ? 'Origin Position'
+                  : 'Execution Mode'
+                : addMarginAction
+                  ? 'Origin Position'
+                  : lowerActivityType === 'deposit' || lowerActivityType === 'withdraw'
+                    ? 'Settlement Asset'
+                    : 'Order ID'}
+            </span>
             <div className="mt-1 font-mono text-sm text-content-primary">
-              {selectedEvent.orderId ?? (validReceipt ? walletActivity.execution?.orderId : '—')}
+              {isLiquidation ? (
+                liquidation?.timing.positionOpenTxHash ? (
+                  <Link
+                    to={`/tx/${liquidation.timing.positionOpenTxHash.toLowerCase()}`}
+                    className="text-brand-peach hover:underline"
+                    title={liquidation.timing.positionOpenTxHash}
+                  >
+                    {liquidation.timing.positionOpenOrderId
+                      ? `Opened #${liquidation.timing.positionOpenOrderId}`
+                      : shortAddress(liquidation.timing.positionOpenTxHash)}
+                  </Link>
+                ) : liquidation?.batch?.isBatch ? (
+                  `Batch (${String(liquidation.batch.liquidatedCount)}/${String(liquidation.batch.totalItems)})`
+                ) : (
+                  'Permissionless'
+                )
+              ) : addMarginAction ? (
+                <Link
+                  to={`/tx/${addMarginAction.openTxHash.toLowerCase()}`}
+                  className="text-brand-peach hover:underline"
+                  title={addMarginAction.openTxHash}
+                >
+                  {addMarginAction.openOrderId
+                    ? `Opened #${addMarginAction.openOrderId}`
+                    : shortAddress(addMarginAction.openTxHash)}
+                </Link>
+              ) : lowerActivityType === 'deposit' || lowerActivityType === 'withdraw' ? (
+                'USDG'
+              ) : (
+                selectedEvent.orderId ?? (validReceipt ? walletActivity.execution?.orderId : '—')
+              )}
             </div>
           </div>
           <div>
@@ -627,38 +749,59 @@ export function TransactionPage() {
         </section>
       ) : null}
 
-      {/* Unified Execution Fill Summary Panel */}
+      {/* Unified Execution Fill Summary Panel (or dedicated Margin/Funding Hero) */}
+      {isMarginOrFunding ? (
+        <MarginActionHeroPanel event={selectedEvent} />
+      ) : (
       <Panel className="overflow-hidden">
         <div className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
-              Executed Exposure
+              {isLiquidation ? 'Liquidated Exposure' : 'Executed Exposure'}
             </p>
             <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
-              {notional !== null
-                ? formatAssets(notional.toString())
-                : selectedEvent.amountAssets
+              {effectiveNotional !== null
+                ? formatAssets(effectiveNotional.toString())
+                : !isLiquidation && selectedEvent.amountAssets
                   ? formatCompactAssets(selectedEvent.amountAssets)
                   : 'Unavailable'}
             </p>
             <p className="mt-1 font-mono text-xs text-content-tertiary">
-              {selectedEvent.latencySeconds != null
-                ? `Commit → fill: ${String(selectedEvent.latencySeconds)}s${
-                    matchedFinalizedOrder?.latencyPercentile != null
-                      ? ` (P${String(matchedFinalizedOrder.latencyPercentile)})`
-                      : ''
-                  }`
-                : 'Settled in USDG'}
+              {isLiquidation
+                ? [
+                    liquidation?.timing.oracleToLiquidationSeconds != null
+                      ? `Oracle → liquidate: ${String(liquidation.timing.oracleToLiquidationSeconds)}s${
+                          liquidation.timing.liquidationStalenessLimitSeconds != null
+                            ? ` / ${String(liquidation.timing.liquidationStalenessLimitSeconds)}s cap`
+                            : ''
+                        }`
+                      : null,
+                    liquidation?.timing.holdDurationSeconds != null
+                      ? `Held ${formatDurationCompact(liquidation.timing.holdDurationSeconds)}`
+                      : null,
+                    liquidationTotalCharge !== null
+                      ? `Penalty: ${formatCompactAssets(liquidationTotalCharge.toString())}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || 'Permissionless on-chain liquidation'
+                : selectedEvent.latencySeconds != null
+                  ? `Commit → fill: ${String(selectedEvent.latencySeconds)}s${
+                      matchedFinalizedOrder?.latencyPercentile != null
+                        ? ` (P${String(matchedFinalizedOrder.latencyPercentile)})`
+                        : ''
+                    }`
+                  : 'Settled in USDG'}
             </p>
           </div>
 
           <div className="text-left font-mono sm:text-right">
-            <p className="text-xs text-content-tertiary">Execution Price</p>
+            <p className="text-xs text-content-tertiary">
+              {isLiquidation ? 'Liquidation Price' : 'Execution Price'}
+            </p>
             <p className="mt-1 text-2xl font-bold tabular-nums text-content-primary">
               {selectedEvent.price ? (
-                <OraclePriceLink
-                  updateId={matchedFinalizedOrder?.oracleUpdateId ?? batchSummary?.oracleUpdateId}
-                >
+                <OraclePriceLink updateId={selectedOracleUpdateId}>
                   {formatPrice(selectedEvent.price)}
                 </OraclePriceLink>
               ) : (
@@ -666,9 +809,15 @@ export function TransactionPage() {
               )}
             </p>
             <p className="mt-0.5 text-xs text-content-tertiary">
-              {selectedEvent.oracleFrozen
-                ? 'Executed with frozen oracle mark'
-                : 'Final verified plDXY mark'}
+              {isLiquidation && liquidation?.position.entryPrice
+                ? `Entry ${formatPrice(liquidation.position.entryPrice)}${
+                    liquidation.position.priceMoveBps != null
+                      ? ` (${liquidation.position.priceMoveBps > 0 ? '+' : ''}${liquidation.position.priceMoveBps.toFixed(1)} bps)`
+                      : ''
+                  }`
+                : selectedEvent.oracleFrozen
+                  ? 'Executed with frozen oracle mark'
+                  : 'Final verified plDXY mark'}
             </p>
           </div>
         </div>
@@ -676,57 +825,102 @@ export function TransactionPage() {
         <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
           <div className="px-4 py-3.5 sm:px-6">
             <dt className="text-xs text-content-tertiary">
-              {isClose ? 'Quantity closed' : isOpen ? 'Quantity added' : 'Quantity'}
+              {isClose
+                ? 'Quantity closed'
+                : isOpen
+                  ? 'Quantity added'
+                  : isLiquidation
+                    ? 'Quantity liquidated'
+                    : 'Quantity'}
             </dt>
             <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-content-primary">
               {quantityDelta !== null ? formatPlDxyQuantity(selectedEvent.sizeDelta) : 'Unavailable'}
             </dd>
             <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
-              {selectedEvent.side ? `${selectedEvent.side.toUpperCase()} exposure` : 'Position size delta'}
+              {selectedEvent.side
+                ? `${selectedEvent.side.toUpperCase()} exposure${
+                    liquidationEntryLev ? ` · ${liquidationEntryLev} entry lev` : ''
+                  }`
+                : 'Position size delta'}
             </p>
           </div>
 
           <div className="px-4 py-3.5 sm:px-6">
-            {selectedEvent.pnlAssets != null ? (
+            {effectivePnlAssets != null ? (
               <>
                 <dt className="text-xs text-content-tertiary">Directional realized PnL</dt>
                 <dd
                   className={`mt-1 font-mono text-lg font-bold tabular-nums ${
-                    selectedEvent.pnlAssets.startsWith('-')
+                    effectivePnlAssets.startsWith('-')
                       ? 'text-brand-orange'
-                      : selectedEvent.pnlAssets === '0'
+                      : effectivePnlAssets === '0'
                         ? 'text-content-primary'
                         : 'text-positive'
                   }`}
                 >
-                  {formatSignedAssets(selectedEvent.pnlAssets)}
+                  {formatSignedAssets(effectivePnlAssets)}
                 </dd>
                 <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
-                  {isLiquidation && selectedEvent.keeperBountyAssets
-                    ? `Keeper bounty: ${formatCompactAssets(selectedEvent.keeperBountyAssets)}`
+                  {isLiquidation
+                    ? [
+                        liquidationTotalCharge !== null
+                          ? `Penalty: ${formatCompactAssets(liquidationTotalCharge.toString())}`
+                          : selectedEvent.keeperBountyAssets
+                            ? `Keeper bounty: ${formatCompactAssets(selectedEvent.keeperBountyAssets)}`
+                            : null,
+                        liquidationReturnedFree !== null
+                          ? `Returned: ${formatCompactAssets(liquidationReturnedFree.toString())}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || 'Before carry & liquidation penalty'
                     : 'Before fees, VPI & adjustments'}
                 </p>
               </>
             ) : (
               <>
-                <dt className="text-xs text-content-tertiary">Position after fill</dt>
+                <dt className="text-xs text-content-tertiary">
+                  {isLiquidation ? 'Position after liquidation' : 'Position after fill'}
+                </dt>
                 <dd
                   className={`mt-1 font-mono text-lg font-bold ${
-                    positionStatus === 'Open' ? 'text-positive' : 'text-content-primary'
+                    positionStatus === 'Open'
+                      ? 'text-positive'
+                      : isLiquidation
+                        ? 'text-brand-orange'
+                        : 'text-content-primary'
                   }`}
                 >
                   {positionStatus}
                 </dd>
                 <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
-                  {margin !== null
-                    ? `Margin: ${formatAssets(margin.toString())}`
-                    : 'Post-execution position state'}
+                  {isLiquidation && liquidationReturnedFree !== null
+                    ? `Returned to free balance: ${formatAssets(liquidationReturnedFree.toString())}`
+                    : isLiquidation && selectedEvent.keeperBountyAssets
+                      ? `Keeper bounty: ${formatCompactAssets(selectedEvent.keeperBountyAssets)}`
+                      : margin !== null
+                        ? `Margin: ${formatAssets(margin.toString())}`
+                        : 'Post-execution position state'}
                 </p>
               </>
             )}
           </div>
         </dl>
       </Panel>
+      )}
+
+      {isLiquidation && liquidation ? (
+        <LiquidationTimingTimelinePanel
+          liquidation={liquidation}
+          side={selectedEvent.side}
+          executionPrice={selectedEvent.price}
+          oracleUpdateId={selectedOracleUpdateId}
+          oracleFrozen={selectedEvent.oracleFrozen}
+          occurredAt={selectedEvent.occurredAt}
+          blockNumber={selectedEvent.blockNumber}
+          executorAddress={executorAddress}
+        />
+      ) : null}
 
       {finalizedOrders.length > 0 ? (
         <OrderTimingTimelinePanel
@@ -749,18 +943,31 @@ export function TransactionPage() {
         />
       ) : null}
 
+      <OrderFailureDiagnosisPanel
+        finalizedOrders={finalizedOrders}
+        fallbackOracleUpdateId={batchSummary?.oracleUpdateId}
+      />
+
+      {isMarginOrFunding ? (
+        <MarginActionBreakdownPanel event={selectedEvent} positionHref={positionHref} />
+      ) : (
       <div className="grid gap-6 lg:grid-cols-12">
         <Panel className="p-5 sm:p-6 lg:col-span-7">
           <h2 className="text-base font-semibold text-content-primary">
-            Execution result &amp; account change
+            {isLiquidation
+              ? 'Liquidation fee share & account settlement'
+              : 'Execution result & account change'}
           </h2>
           <p className="mt-1 text-xs leading-5 text-content-secondary">
-            Full 6-decimal USDG reconciliation for this single execution. Other opens, increases,
-            and closes appear on their own transaction events.
+            {isLiquidation
+              ? 'Exact 6-decimal USDG penalty split across keeper, HousePool LPs, and protocol treasury, plus collateral settlement reconciliation.'
+              : 'Full 6-decimal USDG reconciliation for this single execution. Other opens, increases, and closes appear on their own transaction events.'}
           </p>
           <div className="mt-5">
             {isOpen || isClose ? (
               <TradeBreakdownDetails item={walletActivity} />
+            ) : isLiquidation && liquidation ? (
+              <LiquidationBreakdownDetails liquidation={liquidation} />
             ) : (
               <dl className="text-sm">
                 <DetailRow label="Event type">{selectedEvent.activityType}</DetailRow>
@@ -787,36 +994,141 @@ export function TransactionPage() {
             <h2 className="text-base font-semibold text-content-primary">Execution details</h2>
             <dl className="mt-3 text-sm">
               <DetailRow label="Action">
-                {isClose ? 'Close' : isOpen ? 'Open / increase' : selectedEvent.activityType}
+                {isClose
+                  ? 'Close'
+                  : isOpen
+                    ? 'Open / increase'
+                    : isLiquidation
+                      ? 'Forced liquidation'
+                      : selectedEvent.activityType}
               </DetailRow>
               <DetailRow label="Market">plDXY-PERP</DetailRow>
               <DetailRow label="Position side">
                 {selectedEvent.side?.toUpperCase() ?? 'Unavailable'}
               </DetailRow>
-              <DetailRow label="Order ID">
-                <span className="font-mono">
-                  {selectedEvent.orderId ?? (validReceipt ? walletActivity.execution?.orderId : 'Unavailable')}
-                </span>
-              </DetailRow>
-              <DetailRow label="Final plDXY price">
+              {isLiquidation ? (
+                <>
+                  <DetailRow label="Execution path">
+                    {liquidation?.batch?.isBatch
+                      ? `Permissionless batch (#${String((liquidation.batch.batchIndex ?? 0) + 1)} of ${String(liquidation.batch.totalItems)})`
+                      : 'Permissionless (keeper)'}
+                  </DetailRow>
+                  {liquidation?.timing.positionOpenTxHash ? (
+                    <DetailRow label="Origin open tx">
+                      <Link
+                        to={`/tx/${liquidation.timing.positionOpenTxHash.toLowerCase()}`}
+                        className="font-mono text-brand-peach hover:underline"
+                      >
+                        {liquidation.timing.positionOpenOrderId
+                          ? `Order #${liquidation.timing.positionOpenOrderId}`
+                          : shortAddress(liquidation.timing.positionOpenTxHash)}
+                      </Link>
+                    </DetailRow>
+                  ) : null}
+                </>
+              ) : (
+                <DetailRow label="Order ID">
+                  <span className="font-mono">
+                    {selectedEvent.orderId ?? (validReceipt ? walletActivity.execution?.orderId : 'Unavailable')}
+                  </span>
+                </DetailRow>
+              )}
+              {isLiquidation && liquidation?.position.entryPrice ? (
+                <DetailRow label="Entry plDXY price">
+                  <span className="font-mono">
+                    {formatPrice(liquidation.position.entryPrice)}
+                    {liquidation.position.priceMoveBps != null ? (
+                      <span
+                        className={`ml-1.5 text-xs ${
+                          liquidation.position.priceMoveBps < 0
+                            ? 'text-brand-orange'
+                            : 'text-positive'
+                        }`}
+                      >
+                        ({liquidation.position.priceMoveBps > 0 ? '+' : ''}
+                        {liquidation.position.priceMoveBps.toFixed(1)} bps)
+                      </span>
+                    ) : null}
+                  </span>
+                </DetailRow>
+              ) : null}
+              <DetailRow label={isLiquidation ? 'Liquidation plDXY price' : 'Final plDXY price'}>
                 {selectedEvent.price ? (
-                  <OraclePriceLink
-                    updateId={matchedFinalizedOrder?.oracleUpdateId ?? batchSummary?.oracleUpdateId}
-                    className="font-mono"
-                  >
+                  <OraclePriceLink updateId={selectedOracleUpdateId} className="font-mono">
                     {formatPrice(selectedEvent.price)}
                   </OraclePriceLink>
                 ) : (
                   <span className="font-mono">—</span>
                 )}
               </DetailRow>
-              <DetailRow label={isClose ? 'Quantity closed' : 'Quantity added'}>
+              <DetailRow
+                label={
+                  isClose
+                    ? 'Quantity closed'
+                    : isLiquidation
+                      ? 'Quantity liquidated'
+                      : 'Quantity added'
+                }
+              >
                 <ExactPlDxy value={quantityDelta} />
               </DetailRow>
-              <DetailRow label="Executed exposure">
-                {notional === null ? 'Unavailable' : <ExactUsdgAmount value={notional} />}
+              <DetailRow label={isLiquidation ? 'Liquidated exposure' : 'Executed exposure'}>
+                {effectiveNotional === null ? (
+                  'Unavailable'
+                ) : (
+                  <ExactUsdgAmount value={effectiveNotional} />
+                )}
               </DetailRow>
-              {selectedEvent.latencySeconds != null ? (
+              {isLiquidation && liquidationTotalCharge !== null ? (
+                <DetailRow label="Total liquidation charge">
+                  <span className="inline-flex flex-wrap items-baseline justify-end gap-1.5">
+                    <ExactUsdgAmount value={liquidationTotalCharge} />
+                    {liquidation?.feeShare.effectiveChargeBps != null ? (
+                      <span className="font-mono text-xs text-content-tertiary">
+                        ({liquidation.feeShare.effectiveChargeBps.toFixed(2)} bps)
+                      </span>
+                    ) : null}
+                  </span>
+                </DetailRow>
+              ) : null}
+              {isLiquidation && liquidationKeeperBounty !== null ? (
+                <DetailRow label="Keeper bounty">
+                  <ExactUsdgAmount value={liquidationKeeperBounty} />
+                </DetailRow>
+              ) : null}
+              {isLiquidation && liquidationLpFee !== null ? (
+                <DetailRow label="HousePool LP fee share">
+                  <ExactUsdgAmount value={liquidationLpFee} />
+                </DetailRow>
+              ) : null}
+              {isLiquidation && liquidationProtoFee !== null ? (
+                <DetailRow label="Protocol treasury share">
+                  <ExactUsdgAmount value={liquidationProtoFee} />
+                </DetailRow>
+              ) : null}
+              {isLiquidation && liquidationCarry !== null ? (
+                <DetailRow label="Accrued carry realized">
+                  <ExactUsdgAmount value={liquidationCarry} />
+                </DetailRow>
+              ) : null}
+              {isLiquidation && liquidation?.timing.oracleToLiquidationSeconds != null ? (
+                <DetailRow label="Oracle → liquidate lag">
+                  <span className="font-mono">
+                    {String(liquidation.timing.oracleToLiquidationSeconds)}s
+                    {liquidation.timing.liquidationStalenessLimitSeconds != null
+                      ? ` / ${String(liquidation.timing.liquidationStalenessLimitSeconds)}s cap`
+                      : ''}
+                  </span>
+                </DetailRow>
+              ) : null}
+              {isLiquidation && liquidation?.timing.holdDurationSeconds != null ? (
+                <DetailRow label="Position hold duration">
+                  <span className="font-mono">
+                    {formatDurationCompact(liquidation.timing.holdDurationSeconds)}
+                  </span>
+                </DetailRow>
+              ) : null}
+              {!isLiquidation && selectedEvent.latencySeconds != null ? (
                 <DetailRow label="Execution latency">
                   {`${String(selectedEvent.latencySeconds)}s`}
                 </DetailRow>
@@ -830,7 +1142,30 @@ export function TransactionPage() {
             </h2>
             <dl className="mt-3 text-sm">
               <DetailRow label="Status">{positionStatus}</DetailRow>
-              {remaining !== null && remaining > 0n ? (
+              {isLiquidation ? (
+                <>
+                  <DetailRow label="Post-liquidation size">
+                    <ExactPlDxy value={0n} />
+                  </DetailRow>
+                  <DetailRow label="Post-liquidation margin">
+                    <ExactUsdgAmount value={0n} />
+                  </DetailRow>
+                  {liquidationReturnedFree !== null ? (
+                    <DetailRow label="Returned to free balance">
+                      <ExactUsdgAmount value={liquidationReturnedFree} signed />
+                    </DetailRow>
+                  ) : null}
+                  {liquidationBadDebt !== null ? (
+                    <DetailRow label="HousePool bad debt">
+                      {liquidationBadDebt === 0n ? (
+                        <span className="font-mono text-positive">None (0.00 USDG)</span>
+                      ) : (
+                        <ExactUsdgAmount value={-liquidationBadDebt} signed tone="total" />
+                      )}
+                    </DetailRow>
+                  ) : null}
+                </>
+              ) : remaining !== null && remaining > 0n ? (
                 <>
                   <DetailRow label="Position quantity">
                     <ExactPlDxy value={remaining} />
@@ -868,6 +1203,83 @@ export function TransactionPage() {
           </Panel>
         </div>
       </div>
+      )}
+
+      {sponsoredOperation ? <SponsoredOperationPanel op={sponsoredOperation} /> : null}
+      {protectionActions.length > 0 ? (
+        <TxProtectionActionsPanel actions={protectionActions} />
+      ) : null}
+      {committedOrders.length > 0 ? <CommittedOrdersPanel orders={committedOrders} /> : null}
+      {lpVaultActions.length > 0 ? <LpVaultActivityPanel actions={lpVaultActions} /> : null}
+
+      {liquidationBatch && liquidationBatch.totalItems > 1 ? (
+        <section aria-labelledby="tx-liq-batch-title" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 id="tx-liq-batch-title" className="text-lg font-semibold text-content-primary">
+                Liquidation batch manifest ({String(liquidationBatch.totalItems)} accounts evaluated)
+              </h2>
+              <p className="mt-0.5 text-xs text-content-tertiary">
+                OrderRouter permissionless executeLiquidationBatch results across evaluated accounts
+              </p>
+            </div>
+            <StatusPill
+              tone={liquidationBatch.failedCount > 0 ? 'degraded' : 'ready'}
+              label={`${String(liquidationBatch.liquidatedCount)}/${String(liquidationBatch.totalItems)} liquidated`}
+            />
+          </div>
+          <Panel className="overflow-x-auto">
+            <table className="w-full min-w-[620px] text-left text-xs">
+              <thead className="border-b border-brand-border/25 bg-app-bg/40 text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+                <tr>
+                  <th scope="col" className="px-4 py-3">Index</th>
+                  <th scope="col" className="px-4 py-3">Account</th>
+                  <th scope="col" className="px-4 py-3">Outcome</th>
+                  <th scope="col" className="px-4 py-3 text-right">Keeper Bounty</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-brand-border/15">
+                {liquidationBatch.items.map((item) => {
+                  const isCurrent = item.account.toLowerCase() === selectedEvent.account.toLowerCase()
+                  return (
+                    <tr
+                      key={`${String(item.index)}-${item.account}`}
+                      className={isCurrent ? 'bg-brand-orange/10' : 'hover:bg-app-bg/35'}
+                    >
+                      <td className="px-4 py-2.5 font-mono text-content-secondary">
+                        #{String(item.index + 1)}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono">
+                        <Link
+                          to={`/wallets/${item.account.toLowerCase()}`}
+                          className="text-brand-peach hover:underline"
+                        >
+                          {shortAddress(item.account)}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <StatusPill
+                          tone={
+                            item.result === 'Liquidated'
+                              ? 'blocked'
+                              : item.result === 'Failed'
+                                ? 'degraded'
+                                : 'unknown'
+                          }
+                          label={item.result}
+                        />
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums text-content-primary">
+                        {formatAssets(item.keeperBountyAssets)}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </Panel>
+        </section>
+      ) : null}
 
       {lpSettlement ? <TxLpSettlementPanel settlement={lpSettlement} /> : null}
 

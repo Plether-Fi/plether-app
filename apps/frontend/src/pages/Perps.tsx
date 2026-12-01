@@ -302,6 +302,7 @@ function LivePerps() {
             ordersIndexedThroughBlockRaw={perpsHistory.ordersIndexedThroughBlockRaw}
             pendingOrderCount={perpsAccount.pendingOrders.length}
             activePositionProtectionId={perpsAccount.activePositionProtectionId}
+            activePositionProtection={perpsAccount.activePositionProtection}
             protectionConfiguration={protectionConfiguration}
             protectionCapPrice={perpsAccount.capPrice}
             maxPendingOrders={perpsAccount.maxPendingOrders}
@@ -312,6 +313,7 @@ function LivePerps() {
             minOpenNotionalAssets={perpsMarket.raw.minOpenNotionalAssets}
             minNewPositionNotionalAssets={perpsMarket.raw.minNewPositionNotionalAssets}
             maintenanceMarginBps={perpsMarket.raw.maintenanceMarginBps}
+            fadMarginBps={perpsMarket.raw.fadMarginBps}
             initialMarginBps={perpsMarket.raw.initialMarginBps}
             executionFeeBps={perpsMarket.raw.executionFeeBps}
             marketPhase={perpsMarket.marketPhase}
@@ -342,6 +344,9 @@ function LivePerps() {
             equityAssets={perpsAccount.positionEquityAssets}
             freeBuyingPowerAssets={perpsAccount.freeBuyingPowerAssets}
             traderClaimBalanceAssets={perpsAccount.traderClaimBalanceAssets}
+            fadMarginBps={perpsMarket.raw.fadMarginBps}
+            marketPhase={perpsMarket.marketPhase}
+            marketCurrentDuration={marketSchedule.currentDuration}
             pendingOrders={perpsAccount.pendingOrders}
             orderHistory={perpsHistory.orderHistory}
             tradeHistory={perpsHistory.tradeHistory}

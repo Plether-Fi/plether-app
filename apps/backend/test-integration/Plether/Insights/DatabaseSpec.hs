@@ -434,7 +434,7 @@ insightsDatabaseSpec databaseUrl =
           Just (Array entries) -> either (fail . T.unpack) pure $ traverse parseReplayLogEntry (toList entries)
           _ -> fail "Missing logs"
         let finalized = [(entry, oid, account, receiptHash, economics, payload)
-              | entry <- logs, Just (ParsedOrderFinalized oid account _ receiptHash _ _ _ _ _ economics payload) <- [parsePerpsLog entry]]
+              | entry <- logs, Just (ParsedOrderFinalized oid account _ receiptHash _ _ _ _ _ _ _ economics payload) <- [parsePerpsLog entry]]
         -- Fail at the ABI boundary rather than silently seeding an empty database.
         length finalized `shouldBe` 1
         beforeScores <- withDb pool $ \conn -> do

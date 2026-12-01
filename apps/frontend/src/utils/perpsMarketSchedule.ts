@@ -2,10 +2,11 @@ export type PerpsMarketPhase = 'open' | 'close-only' | 'closed' | 'degraded' | '
 
 const FRIDAY = 5
 const DAY_MS = 86_400_000
-// Match MarketCalendarLib: Friday 16:30 and Sunday 17:15 New York time,
-// using the post-2007 US DST rules independently at each boundary.
-const FAD_LEAD_MS = 30 * 60_000
-const FAD_LAG_MS = 15 * 60_000
+// Match Core v2.1.0 MarketCalendarLib: Friday 16:50 and Sunday 17:05 New York time
+// (fadLeadSeconds = 600, fadLagSeconds = 300), using the post-2007 US DST rules
+// independently at each boundary.
+const FAD_LEAD_MS = 10 * 60_000
+const FAD_LAG_MS = 5 * 60_000
 
 export function formatPerpsMarketDuration(ms: number): string {
   if (ms > 0 && ms < 60_000) return '<1m'

@@ -769,6 +769,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                         <ActivePositionRiskStrip
                           address={address}
                           exposure={exposure.activeExposure}
+                          markOracleUpdateId={exposure.currentMarkOracleUpdateId}
                         />
                       ) : null}
                     </>

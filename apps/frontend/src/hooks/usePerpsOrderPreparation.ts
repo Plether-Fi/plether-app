@@ -5,7 +5,7 @@ import { captureAnalyticsEvent } from '../analytics/client'
 import { getPreparationFailureProperties, preparationFailure } from '../utils/perpsPreparationDiagnostics'
 import { isPerpsOracleSyncError } from '../utils/perpsErrors'
 
-export const PREPARATION_IDLE_MS = 500
+export const PREPARATION_IDLE_MS = 200
 export const PREPARATION_REUSE_MS = 10_000
 export const PREPARATION_TIMEOUT_MS = 30_000
 export const ORACLE_RECOVERY_RETRY_MS = 2_000

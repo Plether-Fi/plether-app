@@ -730,7 +730,7 @@ describe('Perps trade preview debounce', () => {
     expect(within(previewPanel!).getAllByText('Loading').length).toBeGreaterThan(0)
 
     await act(async () => {
-      vi.advanceTimersByTime(299)
+      vi.advanceTimersByTime(149)
     })
 
     const editOptions = wagmiMocks.useReadContracts.mock.calls

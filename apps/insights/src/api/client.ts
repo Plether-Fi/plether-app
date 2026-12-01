@@ -126,6 +126,7 @@ interface WireActivity {
   sizeDelta?: string | null
   amountAssets?: string | null
   price?: string | null
+  oracleUpdateId?: string | null
   pnl?: string | null
   pnlAssets?: string | null
   executionFee?: string | null
@@ -521,6 +522,7 @@ function normalizeActivity(raw: WireActivity): WalletActivity {
     size: raw.size ?? sizeDeltaToNotionalAssets(sizeDelta, priceRaw) ?? raw.amountAssets ?? null,
     sizeDelta,
     price: normalizePrice(priceRaw),
+    oracleUpdateId: raw.oracleUpdateId ?? null,
     pnl: raw.pnl ?? raw.pnlAssets ?? null,
     execution: raw.execution ?? null,
     executionFee:
