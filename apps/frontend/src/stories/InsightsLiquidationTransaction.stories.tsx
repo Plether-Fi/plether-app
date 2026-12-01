@@ -295,10 +295,11 @@ const MATCHED_WALLET_EXPOSURE: WalletExposureResponse = {
   },
   account: TRADER_ADDR,
   observedAt: '2026-12-01T10:06:10Z',
-  identity: { discordUsername: null },
   currentMarkPrice: '94410358',
   currentMarkOracleUpdateId: '2068119',
   markObservedAt: '2026-12-01T10:05:58Z',
+  maintenanceMarginBps: 10,
+  activeExposure: null,
   summary: {
     totalPositions: 1,
     openPositions: 0,
