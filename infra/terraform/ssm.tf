@@ -102,6 +102,15 @@ locals {
     ? "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${trimspace(var.oracle_updater_private_key_ssm_parameter_name)}"
     : aws_ssm_parameter.oracle_updater_private_key[0].arn
   )
+  alb_origin_secret_parameter_arn = (
+    trimspace(var.alb_origin_secret_ssm_parameter_name) != ""
+    ? "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${trimspace(var.alb_origin_secret_ssm_parameter_name)}"
+    : null
+  )
+  alb_origin_secret_env = local.alb_origin_secret_parameter_arn == null ? [] : [{
+    name      = "ALB_ORIGIN_SECRET"
+    valueFrom = local.alb_origin_secret_parameter_arn
+  }]
   liquidation_keeper_private_key_parameter_arn = (
     local.liquidation_keeper_external
     ? "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${trimspace(var.liquidation_keeper_private_key_ssm_parameter_name)}"

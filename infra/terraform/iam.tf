@@ -424,6 +424,7 @@ resource "aws_iam_role_policy" "ecs_execution_ssm" {
           local.perps_rpc_auth_token_parameter_arn,
           local.keeper_private_key_parameter_arn,
           local.oracle_updater_private_key_parameter_arn,
+          local.alb_origin_secret_parameter_arn,
           local.lp_settlement_private_key_parameter_arn,
         ],
         [for secret in local.pyth_api_key_secret : secret.valueFrom],

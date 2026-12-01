@@ -60,6 +60,7 @@ protection_worker_private_key_ssm_parameter_name     = "/plether/mainnet/protect
 database_url_ssm_parameter_name                      = "/plether/mainnet/database-url"
 posthog_otlp_authorization_header_ssm_parameter_name = "/plether/mainnet/posthog-otlp-authorization-header"
 aa_proxy_origin_token_ssm_parameter_name             = "/plether/mainnet/aa-proxy-origin-token"
+alb_origin_secret_ssm_parameter_name                 = "/plether/mainnet/alb-origin-secret"
 posthog_otlp_host                                    = "eu.i.posthog.com"
 
 # Chain & canonical Arbitrum One release bindings.

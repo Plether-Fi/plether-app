@@ -13,7 +13,7 @@ locals {
   ]
   alto_entrypoint_address_v9       = "0x433709009b8330fda32311df1c2afa402ed8d009"
   self_hosted_aa_resource_count    = var.provision_self_hosted_aa && contains(["sepolia", "mainnet"], var.environment) ? 1 : 0
-  kernel_aa_backend_configured     = var.environment == "sepolia" && local.self_hosted_aa_resource_count == 1 && var.aa_kernel_profile_json != ""
+  kernel_aa_backend_configured     = contains(["sepolia", "mainnet"], var.environment) && local.self_hosted_aa_resource_count == 1 && var.aa_kernel_profile_json != ""
   kernel_aa_sponsorship_configured = local.kernel_aa_backend_configured && var.aa_kernel_sponsorship_json != ""
   kernel_aa_sponsorship_enabled    = local.kernel_aa_sponsorship_configured && var.enable_kernel_aa_sponsorship
   aa_gateway_enabled               = local.kernel_aa_backend_configured

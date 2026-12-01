@@ -178,7 +178,7 @@ jobs:
           fi
 
       - name: Validate reconciler secondary RPC encryption boundary
-        if: inputs.environment == 'sepolia' && inputs.bootstrap != true
+        if: inputs.bootstrap != true
         env:
           AWS_MAX_ATTEMPTS: '3'
           AWS_PAGER: ''
@@ -281,15 +281,15 @@ jobs:
             execution_roles+=("$(jq -er '.executionRoleArn' "$definition_file")")
           }
 
-          inspect_consumer plether-sepolia plether-api false
-          inspect_consumer plether-sepolia-aa-reconciler plether-aa-reconciler true
+          inspect_consumer "plether-${TARGET_ENV}" plether-api false
+          inspect_consumer "plether-${TARGET_ENV}-aa-reconciler" plether-aa-reconciler true
 
           if [ "$api_uses_secondary_rpc" = true ] && [ "$reconciler_exists" != true ]; then
             echo "::error title=Incomplete native AA topology::The API consumes the secondary RPC but the reconciler task definition is missing."
             exit 1
           fi
           if [ "${#parameter_refs[@]}" -eq 0 ]; then
-            echo "No deployed Sepolia API/reconciler task currently consumes the external secondary RPC; skipping its metadata gate."
+            echo "No deployed ${TARGET_ENV} API/reconciler task currently consumes the external secondary RPC; skipping its metadata gate."
             exit 0
           fi
 
@@ -301,6 +301,10 @@ jobs:
           fi
           echo "AA verification mode: ${unique_modes[0]}"
           if [ "${unique_modes[0]}" = single-provider-sepolia ]; then
+            if [ "$TARGET_ENV" = "mainnet" ]; then
+              echo "::error title=Unsafe mainnet AA RPC mode::Mainnet requires dual-independent RPC verification."
+              exit 1
+            fi
             echo "::warning::Single-provider Sepolia canary: repeated RPC reads are not independent verification."
           fi
           if [ "${#unique_refs[@]}" -ne 1 ]; then
@@ -309,12 +313,13 @@ jobs:
           fi
           parameter_ref=${unique_refs[0]}
           parameter_prefix="$partition:ssm:$AWS_REGION:$account_id:parameter"
-          if [[ "$parameter_ref" != "$parameter_prefix/plether/sepolia/"* ]]; then
-            echo "::error title=Unsafe secondary RPC reference::The external parameter must be an exact same-account, same-region ARN under /plether/sepolia/."
+          if [[ "$parameter_ref" != "$parameter_prefix/plether/${TARGET_ENV}/"* ]]; then
+            echo "::error title=Unsafe secondary RPC reference::The external parameter must be an exact same-account, same-region ARN under /plether/${TARGET_ENV}/."
             exit 1
           fi
           parameter_name=${parameter_ref#"$parameter_prefix"}
-          if [[ ! "$parameter_name" =~ ^/plether/sepolia/[A-Za-z0-9_./-]+$ ]] \
+          if [[ ! "$parameter_name" =~ ^/plether/(sepolia|mainnet)/[A-Za-z0-9_./-]+$ ]] \
+              || [[ "$parameter_name" != "/plether/${TARGET_ENV}/"* ]] \
               || [[ "$parameter_name" == *//* ]]; then
             echo "::error title=Unsafe secondary RPC name::The external parameter name contains unsupported characters or an empty path segment."
             exit 1
@@ -379,7 +384,7 @@ jobs:
           for role_arn in "${unique_roles[@]}"; do
             role_name=${role_arn##*/}
             case "$role_name" in
-              plether-sepolia-api-execution|plether-sepolia-aa-reconciler-execution) ;;
+              "plether-${TARGET_ENV}-api-execution"|"plether-${TARGET_ENV}-aa-reconciler-execution") ;;
               *)
                 echo "::error title=Unsafe secondary RPC role::A deployed consumer uses an unexpected ECS execution role."
                 exit 1
@@ -1025,9 +1030,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/plether-dist-cache
-          key: plether-backend-docker-dist-arm64-v1-${{ hashFiles('apps/backend/plether-api.cabal', 'apps/backend/cabal.project', 'apps/backend/cabal.project.freeze') }}-${{ github.sha }}
+          key: plether-backend-docker-dist-${{ inputs.environment }}-arm64-v1-${{ hashFiles('apps/backend/plether-api.cabal', 'apps/backend/cabal.project', 'apps/backend/cabal.project.freeze') }}-${{ github.sha }}
           restore-keys: |
-            plether-backend-docker-dist-arm64-v1-${{ hashFiles('apps/backend/plether-api.cabal', 'apps/backend/cabal.project', 'apps/backend/cabal.project.freeze') }}-
+            plether-backend-docker-dist-${{ inputs.environment }}-arm64-v1-${{ hashFiles('apps/backend/plether-api.cabal', 'apps/backend/cabal.project', 'apps/backend/cabal.project.freeze') }}-
 
       - name: Restore ARM64 Cabal dependency store
         id: cabal_store
@@ -1067,6 +1072,8 @@ jobs:
           platforms: linux/arm64
           push: true
           tags: ${{ steps.images.outputs.image }}
+          build-args: |
+            PLETHER_PERPS_RELEASE_MANIFEST=${{ inputs.environment == 'mainnet' && (vars.MAINNET_PERPS_CORE_MANIFEST || 'config/perps/arbitrum-one-v1.json') || 'config/perps/arbitrum-sepolia-v2.1.0.json' }}
           build-contexts: |
             distcache=${{ runner.temp }}/plether-dist-cache
             cabalstore=${{ runner.temp }}/plether-cabal-store
@@ -1077,8 +1084,8 @@ jobs:
             io.plether.build.attempt=${{ github.run_attempt }}
           cache-from: |
             type=gha,scope=plether-backend-toolchain-linux-arm64
-            type=gha,scope=plether-backend-runtime-linux-arm64
-          cache-to: type=gha,mode=min,scope=plether-backend-runtime-linux-arm64,ignore-error=true
+            type=gha,scope=plether-backend-runtime-${{ inputs.environment }}-linux-arm64
+          cache-to: type=gha,mode=min,scope=plether-backend-runtime-${{ inputs.environment }}-linux-arm64,ignore-error=true
 
       - name: Export Haskell Docker build caches
         id: export_haskell_cache
@@ -1090,6 +1097,8 @@ jobs:
           file: apps/backend/Dockerfile
           platforms: linux/arm64
           target: build-cache-export
+          build-args: |
+            PLETHER_PERPS_RELEASE_MANIFEST=${{ inputs.environment == 'mainnet' && (vars.MAINNET_PERPS_CORE_MANIFEST || 'config/perps/arbitrum-one-v1.json') || 'config/perps/arbitrum-sepolia-v2.1.0.json' }}
           build-contexts: |
             distcache=${{ runner.temp }}/plether-dist-cache
             cabalstore=${{ runner.temp }}/plether-cabal-store
@@ -1435,7 +1444,7 @@ jobs:
                     "implementation", "implementationCodeHash", "validator", "validatorCodeHash"
                   ] | sort)
                 and (.deployment | type == "string" and test("^[a-z0-9._-]{1,96}$"))
-                and .chainId == 421614
+                and .chainId == ($expected_chain_id | tonumber)
                 and .entryPointVersion == "0.9"
                 and (.entryPoint | canonical_nonzero_address)
                 and (.entryPoint | ascii_downcase) == "0x433709009b8330fda32311df1c2afa402ed8d009"
@@ -1461,7 +1470,7 @@ jobs:
                     ] | sort)
                 and $environment.HOME == "/tmp"
                 and $environment.TMPDIR == "/tmp"
-                and $environment.PERPS_CHAIN_ID == "421614"
+                and $environment.PERPS_CHAIN_ID == $expected_chain_id
                 and ($environment.AA_KERNEL_RECONCILER_POLL_SECONDS | canonical_positive_decimal and (tonumber <= 60))
                 and ($environment.AA_KERNEL_RECONCILER_BATCH_BLOCKS | canonical_positive_decimal and (tonumber <= ([2000, $max_log_range] | min)))
                 and ($environment.AA_KERNEL_MAX_SAFE_LAG_SECONDS | canonical_positive_decimal and (tonumber >= 60) and (tonumber <= 1800))

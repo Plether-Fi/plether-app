@@ -364,8 +364,14 @@ export function validatePythPayload(payload) {
   }
 }
 
+function backendRequestHeaders() {
+  const originSecret = process.env.ALB_ORIGIN_SECRET?.trim()
+  return originSecret ? { 'X-Plether-Origin-Secret': originSecret } : undefined
+}
+
 async function fetchCachedPythUpdate(backendUrl) {
   const response = await fetch(new URL('/api/perps/pyth/cached-latest', backendUrl), {
+    headers: backendRequestHeaders(),
     signal: AbortSignal.timeout(10_000),
   })
   if (!response.ok) throw new Error(`Cached Pyth request failed with HTTP ${response.status}`)
@@ -377,6 +383,7 @@ async function fetchFreshPythUpdate(backendUrl) {
   // its short single-flight cache and provider rate-limit cooldown. The worker
   // never accepts a raw/unvalidated Hermes response as repair evidence.
   const response = await fetch(new URL('/api/perps/pyth/update', backendUrl), {
+    headers: backendRequestHeaders(),
     signal: AbortSignal.timeout(10_000),
   })
   if (!response.ok) throw new Error(`Fresh Pyth request failed with HTTP ${response.status}`)

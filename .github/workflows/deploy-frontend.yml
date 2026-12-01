@@ -134,6 +134,7 @@ jobs:
           VITE_ARBITRUM_SEPOLIA_RPC_URL: ${{ vars.VITE_ARBITRUM_SEPOLIA_RPC_URL }}
           VITE_TRADINGVIEW_CHARTS_ENABLED: 'true'
           POSTHOG_SOURCEMAPS: '1'
+          PERPS_CORE_MANIFEST: ${{ steps.target.outputs.core_manifest }}
         run: npm run build
 
       - name: Upload private application source maps
@@ -268,6 +269,7 @@ jobs:
           compatibility_date = "2026-06-22"
 
           [vars]
+          PERPS_BACKEND_URL = "$BACKEND_URL"
           SEPOLIA_BACKEND_URL = "$BACKEND_URL"
           MAINNET_BACKEND_URL = "$BACKEND_URL"
           EOF

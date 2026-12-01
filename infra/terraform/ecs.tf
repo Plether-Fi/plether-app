@@ -1214,7 +1214,7 @@ resource "aws_ecs_task_definition" "workers" {
           name      = "PERPS_ORACLE_UPDATER_PRIVATE_KEY"
           valueFrom = local.oracle_updater_private_key_parameter_arn
         }
-      ], local.perps_rpc_auth_token_secret)
+      ], local.perps_rpc_auth_token_secret, local.alb_origin_secret_env)
 
       environment = [
         {

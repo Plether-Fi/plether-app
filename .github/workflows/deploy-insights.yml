@@ -54,17 +54,20 @@ jobs:
         env:
           MAINNET_BACKEND_URL: ${{ vars.MAINNET_BACKEND_URL }}
           SEPOLIA_BACKEND_URL: ${{ vars.SEPOLIA_BACKEND_URL }}
+          ARBITRUM_MAINNET_RPC_URL: ${{ vars.VITE_ARBITRUM_MAINNET_RPC_URL }}
         run: |
           if [ "$TARGET_ENV" = "mainnet" ]; then
             echo "backend_url=$MAINNET_BACKEND_URL" >> "$GITHUB_OUTPUT"
-            echo "rpc_url=https://arb1.arbitrum.io/rpc" >> "$GITHUB_OUTPUT"
+            echo "default_chain_id=42161" >> "$GITHUB_OUTPUT"
+            echo "rpc_url=${ARBITRUM_MAINNET_RPC_URL:-https://arb1.arbitrum.io/rpc}" >> "$GITHUB_OUTPUT"
             echo "project=plether-insights" >> "$GITHUB_OUTPUT"
             echo "domain=insights.plether.com" >> "$GITHUB_OUTPUT"
           else
             echo "backend_url=$SEPOLIA_BACKEND_URL" >> "$GITHUB_OUTPUT"
+            echo "default_chain_id=421614" >> "$GITHUB_OUTPUT"
             echo "rpc_url=https://sepolia-rollup.arbitrum.io/rpc" >> "$GITHUB_OUTPUT"
-            echo "project=plether-insights" >> "$GITHUB_OUTPUT"
-            echo "domain=insights.plether.com" >> "$GITHUB_OUTPUT"
+            echo "project=plether-insights-sepolia" >> "$GITHUB_OUTPUT"
+            echo "domain=insights.sepolia.plether.com" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Validate backend origin
@@ -146,9 +149,11 @@ jobs:
           VITE_TURNSTILE_SITE_KEY: ${{ vars.INSIGHTS_TURNSTILE_SITE_KEY }}
           VITE_PRIVY_APP_ID: ${{ vars.PRIVY_APP_ID }}
           VITE_PRIVY_CLIENT_ID: ${{ vars.PRIVY_INSIGHTS_CLIENT_ID }}
-          # Keep this origin aligned with the exact connect-src entry in the
+          VITE_DEFAULT_CHAIN_ID: ${{ steps.target.outputs.default_chain_id }}
+          # Keep these origins aligned with the exact connect-src entries in the
           # Pages Worker CSP. Do not substitute a credential-bearing RPC URL.
-          VITE_ARBITRUM_SEPOLIA_RPC_URL: ${{ steps.target.outputs.rpc_url }}
+          VITE_ARBITRUM_ONE_RPC_URL: ${{ env.TARGET_ENV == 'mainnet' && steps.target.outputs.rpc_url || 'https://arb1.arbitrum.io/rpc' }}
+          VITE_ARBITRUM_SEPOLIA_RPC_URL: ${{ env.TARGET_ENV == 'sepolia' && steps.target.outputs.rpc_url || 'https://sepolia-rollup.arbitrum.io/rpc' }}
         run: npm run build
 
       - name: Configure Pages bindings
@@ -178,11 +183,30 @@ jobs:
           wranglerVersion: 4.103.0
           command: pages project create ${{ steps.target.outputs.project }} --production-branch=master --compatibility-date=2026-07-17
 
-      - name: Configure registration proxy secret
+      - name: Configure ALB origin secret on Pages
         working-directory: apps/insights
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ALB_ORIGIN_SECRET: ${{ secrets.ALB_ORIGIN_SECRET }}
+          PROJECT_NAME: ${{ steps.target.outputs.project }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ALB_ORIGIN_SECRET" ]; then
+            echo "ALB_ORIGIN_SECRET is not configured for $PROJECT_NAME; skipping Pages origin secret sync."
+            exit 0
+          fi
+          printf '%s\n' "$ALB_ORIGIN_SECRET" |
+            npx --yes wrangler@4.103.0 pages secret put ALB_ORIGIN_SECRET \
+              --project-name="$PROJECT_NAME"
+
+      - name: Configure registration proxy secret
+        if: env.TARGET_ENV == 'sepolia'
+        working-directory: apps/insights
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT_NAME: ${{ steps.target.outputs.project }}
           REGISTRATION_ORIGIN_TOKEN_SLOT: ${{ vars.INSIGHTS_REGISTRATION_ORIGIN_TOKEN_SLOT || 'current' }}
           REGISTRATION_ORIGIN_TOKEN_CURRENT: ${{ secrets.INSIGHTS_REGISTRATION_ORIGIN_TOKEN }}
           REGISTRATION_ORIGIN_TOKEN_NEXT: ${{ secrets.INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT }}
@@ -229,7 +253,7 @@ jobs:
 
           printf '%s\n' "$SENDER_TOKEN" |
             npx --yes wrangler@4.103.0 pages secret put INSIGHTS_REGISTRATION_ORIGIN_TOKEN \
-              --project-name=plether-insights
+              --project-name="$PROJECT_NAME"
 
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
@@ -238,16 +262,16 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: 4.103.0
           workingDirectory: apps/insights
-          command: pages deploy dist --project-name=plether-insights --branch=master
+          command: pages deploy dist --project-name=${{ steps.target.outputs.project }} --branch=master
 
       - name: Attach custom domain
         id: custom-domain
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DOMAIN: ${{ steps.target.outputs.domain }}
+          PROJECT: ${{ steps.target.outputs.project }}
         run: |
-          DOMAIN="insights.plether.com"
-          PROJECT="plether-insights"
           API_BASE="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJECT/domains"
 
           if curl --fail --silent --show-error \
@@ -270,10 +294,11 @@ jobs:
         if: steps.custom-domain.outputs.dns_configuration_needed == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          DOMAIN: ${{ steps.target.outputs.domain }}
+          PROJECT: ${{ steps.target.outputs.project }}
         run: |
           ZONE="plether.com"
-          DOMAIN="insights.plether.com"
-          TARGET="plether-insights.pages.dev"
+          TARGET="${PROJECT}.pages.dev"
           API_BASE="https://api.cloudflare.com/client/v4"
 
           ZONE_ID=$(curl --fail --silent --show-error \
@@ -305,6 +330,8 @@ jobs:
           fi
 
       - name: Verify custom domain
+        env:
+          DOMAIN: ${{ steps.target.outputs.domain }}
         run: |
           set -euo pipefail
           HTML=$(curl --fail --silent --show-error \
@@ -312,7 +339,7 @@ jobs:
             --retry-all-errors \
             --retry-delay 5 \
             --max-time 20 \
-            https://insights.plether.com/)
+            "https://${DOMAIN}/")
 
           ASSETS=$(printf '%s\n' "$HTML" | grep -oE '/assets/[^"'\'' >]+\.(js|css)' | sort -u)
           test -n "$ASSETS" || {
@@ -327,7 +354,7 @@ jobs:
             fi
             ok=0
             for attempt in 1 2 3 4 5 6; do
-              headers=$(curl --silent --show-error --head --max-time 20 "https://insights.plether.com${asset}" || true)
+              headers=$(curl --silent --show-error --head --max-time 20 "https://${DOMAIN}${asset}" || true)
               status=$(printf '%s\n' "$headers" | awk 'toupper($1) ~ /^HTTP\// { code=$2 } END { print code }')
               ctype=$(printf '%s\n' "$headers" | awk -F': ' 'tolower($1) == "content-type" { val=tolower($2) } END { gsub(/\r/, "", val); print val }')
               if [ "$status" = "200" ] && [[ "$ctype" == *"$expected_mime"* ]]; then
