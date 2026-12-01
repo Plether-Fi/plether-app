@@ -280,6 +280,7 @@ run "mainnet_kernel_aa_passes_self_hosted_aa_guard_and_requires_deployed_manifes
   command = plan
   variables {
     alto_entrypoint_simulation_contract_v9 = "0x1111111111111111111111111111111111111111"
+    alto_pimlico_simulation_contract       = "0x2222222222222222222222222222222222222222"
     alto_desired_count                     = 1
     aa_reconciler_desired_count            = 1
     aa_kernel_public_admission             = true
