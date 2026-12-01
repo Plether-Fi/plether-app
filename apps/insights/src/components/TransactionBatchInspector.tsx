@@ -361,7 +361,13 @@ export function ProtocolEventTracePanel({
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 font-mono text-content-secondary">
-                    <span title={ev.contractAddress}>{shortAddress(ev.contractAddress)}</span>
+                    <Link
+                      to={`/protocol/contracts/${ev.contractAddress.toLowerCase()}`}
+                      title={ev.contractAddress}
+                      className="text-brand-peach hover:underline"
+                    >
+                      {shortAddress(ev.contractAddress)}
+                    </Link>
                   </td>
                   <td className="px-4 py-3 font-mono">
                     {ev.account ? (
