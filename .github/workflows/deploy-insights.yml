@@ -178,6 +178,23 @@ jobs:
           wranglerVersion: 4.103.0
           command: pages project create ${{ steps.target.outputs.project }} --production-branch=master --compatibility-date=2026-07-17
 
+      - name: Configure ALB origin secret on Pages
+        working-directory: apps/insights
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ALB_ORIGIN_SECRET: ${{ secrets.ALB_ORIGIN_SECRET }}
+          PROJECT_NAME: ${{ steps.target.outputs.project }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ALB_ORIGIN_SECRET" ]; then
+            echo "ALB_ORIGIN_SECRET is not configured for $PROJECT_NAME; skipping Pages origin secret sync."
+            exit 0
+          fi
+          printf '%s\n' "$ALB_ORIGIN_SECRET" |
+            npx --yes wrangler@4.103.0 pages secret put ALB_ORIGIN_SECRET \
+              --project-name="$PROJECT_NAME"
+
       - name: Configure registration proxy secret
         working-directory: apps/insights
         env:
