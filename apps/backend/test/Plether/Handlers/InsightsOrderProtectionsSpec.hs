@@ -171,6 +171,8 @@ spec = describe "Plether.Handlers.InsightsOrderProtections" $ do
             , "takeProfitTriggerPrice" .= ("92500000" :: Text)
             , "stopLossTriggerPrice" .= ("96500000" :: Text)
             , "triggerBountyAssets" .= ("200000" :: Text)
+            , "triggerMarkPrice" .= ("92480000" :: Text)
+            , "triggerPublishTime" .= ("1795767100" :: Text)
             , "armedBlock" .= ("333100202" :: Text)
             ]
         mProt = parsePositionProtectionSnapshot "42" (Just "333100202") (Just "0xtx") protSnap
@@ -180,16 +182,20 @@ spec = describe "Plether.Handlers.InsightsOrderProtections" $ do
         lppStatus prot `shouldBe` "Armed"
         lppTakeProfitTriggerPrice prot `shouldBe` Just "92500000"
         lppStopLossTriggerPrice prot `shouldBe` Just "96500000"
-        let bundle =
+        lppTriggerPublishTime prot `shouldBe` Just 1_795_767_100
+        let hydratedProt = prot {lppTriggerOracleUpdateId = Just 2068119}
+            bundle =
               OrderProtectionsBundle
                 { opbIntents = Map.singleton 62301 intent
                 , opbOutcomes = Map.singleton 62301 outcome
-                , opbPositionProtections = Map.singleton 62301 prot
+                , opbPositionProtections = Map.singleton 62301 hydratedProt
                 }
         case buildOrderProtectionsForOrder bundle 62301 of
           Nothing -> expectationFailure "Expected orderProtections payload"
           Just val -> do
             let mSummary = lookupKey "summary" val
+                mPosProt = lookupKey "positionProtection" val
+            (mPosProt >>= lookupKey "triggerOracleUpdateId") `shouldBe` Just (String "2068119")
             (mSummary >>= lookupKey "v3EnforcedCount") `shouldBe` Just (Number 5)
             (mSummary >>= lookupKey "v3PassedCount") `shouldBe` Just (Number 5)
             (mSummary >>= lookupKey "v3FailedCount") `shouldBe` Just (Number 0)

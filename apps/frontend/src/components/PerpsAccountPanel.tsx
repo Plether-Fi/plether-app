@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { PerpsOrderHistoryRow, PerpsPendingOrder, PerpsPosition, PerpsTradeHistoryRow } from '../hooks'
 import { usePerpsTrading } from '../hooks'
 import { KernelGasApprovalButtons, PerpsGasReview } from './PerpsGasReview'
+import { AnimatedCarryAmount } from './AnimatedCarryAmount'
 import { KernelGasReviewCancelled, useKernelGasApproval, usePerpsGasReview } from '../hooks/usePerpsGasReview'
 import { KernelObservedPendingError } from '../perps-aa/errors'
 import { usePerpsIdentity } from '../perps-aa'
@@ -546,7 +547,18 @@ function OpenPositionView({
     leverage: riskUnavailable ? 'Unavailable' : formatPositionLeverage(position),
     liquidationPrice: liquidationPriceValue,
     pnl: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatSignedPerpsSummaryAssets(currentPnl)} wrap />,
-    costOfCarryAssets: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsSummaryAssets(position.pendingCarryAssets)} wrap />,
+    costOfCarryAssets: (
+      <TokenAmount
+        token={PERPS_SETTLEMENT_TOKEN_LABEL}
+        amount={
+          <AnimatedCarryAmount
+            pendingCarryAssets={position.pendingCarryAssets}
+            carryAccrual={position.carryAccrual}
+          />
+        }
+        wrap
+      />
+    ),
     tone: currentPnl < 0n ? 'negative' : currentPnl > 0n ? 'positive' : undefined,
   }
   const positionMarginDisplay = (
@@ -616,7 +628,7 @@ function OpenPositionView({
                   analyticsId="close_position_from_panel"
                   analyticsProperties={{ direction: position.direction }}
                   onClick={onClosePosition}
-                  disabled={positionProtection !== undefined}
+                  disabled={positionProtection !== undefined && positionProtection.status !== 2}
                 >
                   Close position
                 </Button>
@@ -758,7 +770,7 @@ function OpenPositionView({
           </div>
           <Button size="sm" variant="secondary" onClick={onManageProtection}>{positionProtection ? 'Manage TP/SL' : 'Add TP/SL'}</Button>
         </div>
-        {positionProtection ? <p className="text-xs leading-5 text-content-secondary">{[3, 8].includes(positionProtection.status) ? 'A TP/SL close has triggered. Open TP/SL to see its progress.' : 'To close manually, remove TP/SL first.'}</p> : null}
+        {positionProtection ? <p className="text-xs leading-5 text-content-secondary">{[3, 8].includes(positionProtection.status) ? 'A TP/SL close has triggered. Open TP/SL to see its progress.' : positionProtection.status === 2 ? 'Closing the full position removes active TP/SL automatically.' : 'To close manually, remove TP/SL first.'}</p> : null}
       </div> : null}
       <Modal
         isOpen={isPositionMarginModalOpen}

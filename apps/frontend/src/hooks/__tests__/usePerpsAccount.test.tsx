@@ -362,6 +362,24 @@ describe('usePerpsAccount', () => {
     const { result } = renderHook(() => usePerpsAccount(98_000_000n))
 
     expect(result.current.position?.pendingCarryAssets).toBe(3_056n)
+    expect(result.current.position?.carryAccrual).toEqual({
+      basePendingCarryAssets: 3_056n,
+      maxProfitAssets: 152_136_315_554n,
+      baseCarryBps: 500n,
+      lastCarryIndex: 5_287_315_765_581n,
+      unsettledCarryAssets: 0n,
+      anchorTimeMs: undefined,
+    })
+  })
+
+  it('omits live carry accrual metadata when dynamic riskParams fails without hiding pendingCarryAssets', () => {
+    mocks.primaryData = screenshotData()
+    mocks.primaryData[13] = failure('riskParams unavailable')
+
+    const { result } = renderHook(() => usePerpsAccount(98_000_000n))
+
+    expect(result.current.position?.pendingCarryAssets).toBe(3_056n)
+    expect(result.current.position?.carryAccrual).toBeUndefined()
   })
 
   it('keeps position data visible while pending-order details load', () => {
