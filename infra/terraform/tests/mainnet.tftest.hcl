@@ -269,7 +269,7 @@ run "mainnet_injects_alb_origin_secret_for_oracle_updater" {
   }
   assert {
     condition = (
-      strcontains(aws_ecs_task_definition.workers_consolidated[0].container_definitions, "ALB_ORIGIN_SECRET") &&
+      strcontains(aws_ecs_task_definition.workers[0].container_definitions, "ALB_ORIGIN_SECRET") &&
       strcontains(aws_iam_role_policy.ecs_execution_ssm.policy, "parameter/plether/mainnet/alb-origin-secret")
     )
     error_message = "Mainnet must inject ALB_ORIGIN_SECRET into the oracle updater and grant least-privilege SSM read permission."
