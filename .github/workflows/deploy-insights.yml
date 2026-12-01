@@ -306,9 +306,40 @@ jobs:
 
       - name: Verify custom domain
         run: |
-          curl --fail --silent --show-error \
+          set -euo pipefail
+          HTML=$(curl --fail --silent --show-error \
             --retry 5 \
             --retry-all-errors \
             --retry-delay 5 \
             --max-time 20 \
-            https://insights.plether.com/ >/dev/null
+            https://insights.plether.com/)
+
+          ASSETS=$(printf '%s\n' "$HTML" | grep -oE '/assets/[^"'\'' >]+\.(js|css)' | sort -u)
+          test -n "$ASSETS" || {
+            echo "::error title=Missing built assets::index.html did not reference any /assets/*.js or /assets/*.css bundles."
+            exit 1
+          }
+
+          for asset in $ASSETS; do
+            expected_mime="javascript"
+            if [[ "$asset" == *.css ]]; then
+              expected_mime="text/css"
+            fi
+            ok=0
+            for attempt in 1 2 3 4 5 6; do
+              headers=$(curl --silent --show-error --head --max-time 20 "https://insights.plether.com${asset}" || true)
+              status=$(printf '%s\n' "$headers" | awk 'toupper($1) ~ /^HTTP\// { code=$2 } END { print code }')
+              ctype=$(printf '%s\n' "$headers" | awk -F': ' 'tolower($1) == "content-type" { val=tolower($2) } END { gsub(/\r/, "", val); print val }')
+              if [ "$status" = "200" ] && [[ "$ctype" == *"$expected_mime"* ]]; then
+                echo "Verified ${asset} -> HTTP ${status} (${ctype})"
+                ok=1
+                break
+              fi
+              echo "Attempt ${attempt}: ${asset} returned HTTP ${status:-none} (${ctype:-none}); retrying..."
+              sleep 5
+            done
+            if [ "$ok" != "1" ]; then
+              echo "::error title=Asset MIME verification failed::${asset} did not serve HTTP 200 with ${expected_mime}."
+              exit 1
+            fi
+          done
