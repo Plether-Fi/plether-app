@@ -17,7 +17,7 @@ Both actions are gas-sponsored commitments that enter Plether’s global FIFO qu
 
 ### Before you start
 
-* **Remove active TP/SL first:** If your position has untriggered TP/SL, remove it in the **TP/SL** tab and wait for confirmation before submitting a manual reduce or close (removing TP/SL leaves the position open). Once TP/SL is **Close queued** or **Close delayed**, it cannot be removed; you can still add margin.
+* **Active TP/SL behavior:** If your position has active (untriggered) TP/SL, a **full close** (including `Close position` in the **Position** tab) cancels TP/SL and commits the full close in one atomic transaction, releasing the unpaid trigger reserve. For a **partial reduction**, remove TP/SL in the **TP/SL** tab first and wait for confirmation (removing TP/SL leaves the position open). Once TP/SL is **Close queued** or **Close delayed**, it cannot be removed; you can still add margin.
 * **Pending opens cannot be reduced yet:** Wait for an opening order to execute before reducing it.
 * **Available in every protective regime:** Reductions and closes remain available during live trading, close-only (FAD) windows, `oracleFrozen`, degraded mode, and router pauses (subject to eligible oracle data).
 

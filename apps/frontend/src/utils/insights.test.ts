@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   INSIGHTS_BASE_URL,
+  getInsightsPositionUrl,
   getInsightsProtocolContractUrl,
   getInsightsSponsoredOperationUrl,
   getInsightsTradingAccountUrl,
@@ -31,9 +32,15 @@ describe('Plether Insights URL builders', () => {
     )
   })
 
-  it('builds trading account, protocol contract, and sponsored UserOp links', () => {
+  it('builds trading account, position lifecycle, protocol contract, and sponsored UserOp links', () => {
     expect(getInsightsTradingAccountUrl(sampleAddress)).toBe(
       `${INSIGHTS_BASE_URL}/trading-accounts/${sampleAddress.toLowerCase()}`,
+    )
+    expect(getInsightsPositionUrl(sampleAddress, '13')).toBe(
+      `${INSIGHTS_BASE_URL}/wallets/${sampleAddress.toLowerCase()}/positions/13`,
+    )
+    expect(getInsightsPositionUrl(sampleAddress, 'pos-100:1')).toBe(
+      `${INSIGHTS_BASE_URL}/wallets/${sampleAddress.toLowerCase()}/positions/pos-100%3A1`,
     )
     expect(getInsightsProtocolContractUrl(sampleAddress)).toBe(
       `${INSIGHTS_BASE_URL}/protocol?contract=${sampleAddress.toLowerCase()}#contracts`,

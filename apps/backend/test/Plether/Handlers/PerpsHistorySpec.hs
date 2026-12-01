@@ -56,6 +56,9 @@ spec = do
       executionModeOracleFrozen "Frozen" `shouldBe` Just True
       executionModeOracleFrozen "Unknown(0)" `shouldBe` Nothing
       queryContains updatePerpsOrderLifecycleReceiptSql "execution_oracle_frozen = ?"
+      queryContains updatePerpsOrderLifecycleReceiptSql "execution_oracle_price = COALESCE(perps_orders.execution_oracle_price, ?)"
+      queryContains updatePerpsOrderLifecycleReceiptSql "oracle_min_publish_time = COALESCE(perps_orders.oracle_min_publish_time, ?)"
+      queryContains updatePerpsOrderLifecycleReceiptSql "oracle_max_publish_time = COALESCE(perps_orders.oracle_max_publish_time, ?)"
 
     it "calculates lane sizes and contains recent/backlog SQL ordering" $ do
       perpsExecutionEvidenceLaneLimits 5 `shouldBe` (2, 3)

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { calculatePriceRisk, findLiquidationThreshold, formatLiquidationPrice, projectCarry, type PerpsPriceRiskInputs } from '../perpsRisk'
+import {
+  assessPositionFadRisk,
+  calculatePriceRisk,
+  findLiquidationThreshold,
+  formatLiquidationPrice,
+  projectCarry,
+  type PerpsPriceRiskInputs,
+} from '../perpsRisk'
 import fixtures from './fixtures/perpsRisk.v1.2.2.json'
 
 describe('canonical price risk (unchanged Solidity vectors from v1.2.2)', () => {
@@ -38,5 +45,51 @@ describe('canonical price risk (unchanged Solidity vectors from v1.2.2)', () => 
     expect(projectCarry(250n, 750n, 1007n)).toEqual({
       positionMarginAssets: 0n, freeSettlementAssets: 0n, uncoveredCarryAssets: 7n,
     })
+  })
+})
+
+describe('assessPositionFadRisk', () => {
+  const notional = 100_000_000_000n // 100,000 USDG
+  const fadMarginBps = 200n // 2.00% -> 2,000 USDG FAD maintenance
+
+  it('flags positions at or below the FAD maintenance boundary as intraday', () => {
+    expect(assessPositionFadRisk({ notionalAssets: notional, equityAssets: 920_000_000n, fadMarginBps })).toEqual({
+      status: 'intraday',
+      fadMarginBps: 200n,
+      fadMaintenanceMarginAssets: 2_000_000_000n,
+      marginShortfallAssets: 1_080_000_001n,
+      bufferAssets: 0n,
+      bufferBps: 0n,
+    })
+    // Equality triggers liquidation onchain (equity <= maintenance).
+    expect(assessPositionFadRisk({ notionalAssets: notional, equityAssets: 2_000_000_000n, fadMarginBps })).toEqual({
+      status: 'intraday',
+      fadMarginBps: 200n,
+      fadMaintenanceMarginAssets: 2_000_000_000n,
+      marginShortfallAssets: 1n,
+      bufferAssets: 0n,
+      bufferBps: 0n,
+    })
+  })
+
+  it('flags positions strictly above FAD maintenance up to 1.5x as approaching', () => {
+    expect(assessPositionFadRisk({ notionalAssets: notional, equityAssets: 2_450_000_000n, fadMarginBps })).toEqual({
+      status: 'approaching',
+      fadMarginBps: 200n,
+      fadMaintenanceMarginAssets: 2_000_000_000n,
+      marginShortfallAssets: 0n,
+      bufferAssets: 450_000_000n,
+      bufferBps: 45n,
+    })
+    expect(assessPositionFadRisk({ notionalAssets: notional, equityAssets: 3_000_000_000n, fadMarginBps })?.status)
+      .toBe('approaching')
+  })
+
+  it('marks positions above 1.5x FAD maintenance as safe and handles missing inputs', () => {
+    expect(assessPositionFadRisk({ notionalAssets: notional, equityAssets: 3_000_000_001n, fadMarginBps })?.status)
+      .toBe('safe')
+    expect(assessPositionFadRisk({ notionalAssets: notional, equityAssets: undefined, fadMarginBps })).toBeUndefined()
+    expect(assessPositionFadRisk({ notionalAssets: 0n, equityAssets: 1_000_000n, fadMarginBps })).toBeUndefined()
+    expect(assessPositionFadRisk({ notionalAssets: notional, equityAssets: 1_000_000n, fadMarginBps: 0n })).toBeUndefined()
   })
 })

@@ -131,11 +131,11 @@ There is no onchain margin call or grace period. Once liquidatable, any permissi
 | **Costs** | `0.04%` execution fee, signed VPI, carry, `50 bps` frozen spread (if frozen); `0` close reward | Carry, VPI clawback (if negative), `0.10%` liquidation charge (`50%` keeper / `50%` LPs; min `1.00 USDG`) |
 | **Pending orders** | Unaffected | All failed; opening rewards forfeited to treasury |
 
-## Margin Call Simulator
+## Intraday leverage
 
-**Margin Call Simulator** removes the normal UI leverage cap so advanced users can test closer to onchain bounds. Its entry cap equals `floor(10,000 / max(activeMaintenanceBps, initialMarginBps + executionFeeBps))` — **`294x`** under current `30 bps` initial margin and `4 bps` execution fee (and lower whenever FAD `200 bps` applies).
+**Intraday leverage** removes the normal `50x` UI leverage cap while the market is open so experienced traders can access live-session leverage closer to onchain bounds. Its entry cap equals `floor(10,000 / max(activeMaintenanceBps, initialMarginBps + executionFeeBps))` — **`294x`** under current `30 bps` initial margin and `4 bps` execution fee (and lower whenever FAD `200 bps` applies).
 
-Despite the name, there is still **no margin call or grace period** — liquidation remains full and immediate, and tiny price ticks, VPI, carry or fees can liquidate an extreme-leverage position almost instantly. Treat it strictly as a testing control.
+There is **no margin call or grace period** — liquidation remains full and immediate. Tiny price ticks, VPI, carry, fees, or the jump to `2.00%` maintenance margin at Friday `16:50` NY close-only can liquidate a high-leverage position immediately, so add margin or reduce before market close-only.
 
 [^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
 [^vpi]: Virtual Price Impact, a separate USDG charge or rebate based on how a trade changes pool directional imbalance.

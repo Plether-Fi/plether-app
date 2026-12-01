@@ -1,5 +1,10 @@
 import { Link, useParams } from 'react-router-dom'
-import { InsightsApiError, isValidOracleUpdateId, useOracleUpdateDetail } from '../api'
+import {
+  InsightsApiError,
+  formatPlDxyQuantity,
+  isValidOracleUpdateId,
+  useOracleUpdateDetail,
+} from '../api'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
 import { OracleBasketPieChart } from '../components/OracleBasketPieChart'
@@ -11,6 +16,7 @@ import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
 import {
+  formatAssets,
   formatPrice,
   formatTimeSecondsUtc,
   formatUtcWithSeconds,
@@ -782,123 +788,239 @@ export function OracleUpdateDetailPage() {
             </Panel>
           </section>
 
-          <section aria-labelledby="update-orders-title" className="space-y-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div>
-                <h2 id="update-orders-title" className="text-xl font-semibold">
-                  Orders Settled With This Price Update
-                </h2>
-                <p className="mt-1 text-xs text-content-tertiary">
-                  Perps orders finalized on-chain using this exact Pyth publish window (
-                  {formatTimeSecondsUtc(data.update.minPublishTime)} →{' '}
-                  {formatTimeSecondsUtc(data.update.maxPublishTime)} UTC)
-                </p>
-              </div>
-              <span className="font-mono text-xs text-content-tertiary">
-                {data.settledOrders.length.toLocaleString('en-US')} order
-                {data.settledOrders.length === 1 ? '' : 's'}
-              </span>
-            </div>
+          {(() => {
+            const settledLiquidations = data.settledLiquidations ?? []
+            const hasOrders = data.settledOrders.length > 0
+            const hasLiquidations = settledLiquidations.length > 0
+            const summaryParts: string[] = []
+            if (hasOrders) {
+              summaryParts.push(
+                `${data.settledOrders.length.toLocaleString('en-US')} order${data.settledOrders.length === 1 ? '' : 's'}`,
+              )
+            }
+            if (hasLiquidations) {
+              summaryParts.push(
+                `${settledLiquidations.length.toLocaleString('en-US')} liquidation${settledLiquidations.length === 1 ? '' : 's'}`,
+              )
+            }
+            const summaryLabel = summaryParts.length > 0 ? summaryParts.join(' · ') : '0 executions'
 
-            <Panel>
-              {data.settledOrders.length > 0 ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[780px] text-left text-sm">
-                    <caption className="sr-only">
-                      Perps orders settled with oracle price update #{data.update.id}
-                    </caption>
-                    <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
-                      <tr>
-                        <th scope="col" className="px-4 py-3.5">Order</th>
-                        <th scope="col" className="px-4 py-3.5">Trader</th>
-                        <th scope="col" className="px-4 py-3.5">Side</th>
-                        <th scope="col" className="px-4 py-3.5">Status</th>
-                        <th scope="col" className="px-4 py-3.5">Execution Price</th>
-                        <th scope="col" className="px-4 py-3.5">Oracle Mark</th>
-                        <th scope="col" className="px-4 py-3.5">Finalized (UTC)</th>
-                        <th scope="col" className="px-4 py-3.5">Transaction</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.settledOrders.map((order) => {
-                        const sideLower = order.side?.toLowerCase()
-                        const isLong = sideLower === 'long' || sideLower === 'bull'
-                        const isShort = sideLower === 'short' || sideLower === 'bear'
-                        return (
-                          <tr
-                            key={order.orderId}
-                            className="border-b border-brand-border/15 last:border-0"
-                          >
-                            <td className="px-4 py-3.5 font-mono text-xs font-semibold text-content-primary">
-                              #{order.orderId}
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-xs">
-                              {order.account ? (
-                                <Link
-                                  to={`/wallets/${order.account}`}
-                                  className="text-brand-peach hover:underline"
-                                >
-                                  {shortAddress(order.account)}
-                                </Link>
-                              ) : (
-                                <span className="text-content-tertiary">—</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-xs font-semibold uppercase">
-                              <span
-                                className={
-                                  isLong
-                                    ? 'text-positive'
-                                    : isShort
-                                      ? 'text-brand-orange'
-                                      : 'text-content-secondary'
-                                }
-                              >
-                                {order.side ?? '—'}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3.5">
-                              <StatusPill
-                                tone={order.status === 'Executed' ? 'live' : 'degraded'}
-                                label={order.status}
-                              />
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-primary">
-                              {order.executionPrice
-                                ? `${formatPrice(order.executionPrice)} plDXY`
-                                : '—'}
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-secondary">
-                              {order.executionOraclePrice
-                                ? `${formatPrice(order.executionOraclePrice)} plDXY`
-                                : '—'}
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-xs text-content-secondary">
-                              {order.terminalTimestamp
-                                ? formatUtcWithSeconds(order.terminalTimestamp)
-                                : '—'}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs">
-                              {order.txHash ? (
-                                <TxHashLink txHash={order.txHash} />
-                              ) : (
-                                <span className="text-content-tertiary">—</span>
-                              )}
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
+            return (
+              <section aria-labelledby="update-orders-title" className="space-y-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <h2 id="update-orders-title" className="text-xl font-semibold">
+                      Orders &amp; Liquidations Settled With This Price Update
+                    </h2>
+                    <p className="mt-1 text-xs text-content-tertiary">
+                      Perps orders and permissionless liquidations executed on-chain using this
+                      exact Pyth publish window ({formatTimeSecondsUtc(data.update.minPublishTime)}{' '}
+                      → {formatTimeSecondsUtc(data.update.maxPublishTime)} UTC)
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs text-content-tertiary">{summaryLabel}</span>
                 </div>
-              ) : (
-                <EmptyState
-                  title="No orders settled on this oracle update"
-                  message="BasketWorker continuously caches admitted Pyth updates every few seconds; orders only appear here when an on-chain keeper execution consumed this exact publish window."
-                />
-              )}
-            </Panel>
-          </section>
+
+                {hasLiquidations ? (
+                  <Panel>
+                    <div className="border-b border-brand-border/20 bg-app-bg/40 px-4 py-2.5 flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach">
+                        On-chain Liquidations ({settledLiquidations.length})
+                      </span>
+                      <StatusPill tone="blocked" label="Permissionless liquidation" />
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[780px] text-left text-sm">
+                        <caption className="sr-only">
+                          Liquidations settled with oracle price update #{data.update.id}
+                        </caption>
+                        <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
+                          <tr>
+                            <th scope="col" className="px-4 py-3.5">Event</th>
+                            <th scope="col" className="px-4 py-3.5">Account</th>
+                            <th scope="col" className="px-4 py-3.5">Side</th>
+                            <th scope="col" className="px-4 py-3.5">Size Liquidated</th>
+                            <th scope="col" className="px-4 py-3.5">Liquidation Price</th>
+                            <th scope="col" className="px-4 py-3.5">Keeper Bounty</th>
+                            <th scope="col" className="px-4 py-3.5">Executed (UTC)</th>
+                            <th scope="col" className="px-4 py-3.5">Transaction</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {settledLiquidations.map((liq) => {
+                            const sideLower = liq.side?.toLowerCase()
+                            const isLong = sideLower === 'long' || sideLower === 'bull'
+                            const isShort = sideLower === 'short' || sideLower === 'bear'
+                            const eventId = `${liq.txHash}:${String(liq.logIndex)}`
+                            return (
+                              <tr
+                                key={eventId}
+                                className="border-b border-brand-border/15 last:border-0"
+                              >
+                                <td className="px-4 py-3.5">
+                                  <StatusPill tone="blocked" label="Liquidated" />
+                                </td>
+                                <td className="px-4 py-3.5 font-mono text-xs">
+                                  <Link
+                                    to={`/wallets/${liq.account.toLowerCase()}`}
+                                    className="text-brand-peach hover:underline"
+                                  >
+                                    {shortAddress(liq.account)}
+                                  </Link>
+                                </td>
+                                <td className="px-4 py-3.5 font-mono text-xs font-semibold uppercase">
+                                  <span
+                                    className={
+                                      isLong
+                                        ? 'text-positive'
+                                        : isShort
+                                          ? 'text-brand-orange'
+                                          : 'text-content-secondary'
+                                    }
+                                  >
+                                    {liq.side ?? '—'}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-primary">
+                                  {liq.sizeDelta ? formatPlDxyQuantity(liq.sizeDelta) : '—'}
+                                </td>
+                                <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-primary">
+                                  {liq.liquidationPrice
+                                    ? `${formatPrice(liq.liquidationPrice)} plDXY`
+                                    : '—'}
+                                </td>
+                                <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-secondary">
+                                  {liq.keeperBountyAssets
+                                    ? formatAssets(liq.keeperBountyAssets)
+                                    : '—'}
+                                </td>
+                                <td className="px-4 py-3.5 font-mono text-xs text-content-secondary">
+                                  {formatUtcWithSeconds(liq.occurredAt)}
+                                </td>
+                                <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs">
+                                  <TxHashLink txHash={liq.txHash} eventId={eventId} />
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Panel>
+                ) : null}
+
+                {hasOrders ? (
+                  <Panel>
+                    {hasLiquidations ? (
+                      <div className="border-b border-brand-border/20 bg-app-bg/40 px-4 py-2.5">
+                        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach">
+                          Orders Finalized ({data.settledOrders.length})
+                        </span>
+                      </div>
+                    ) : null}
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[780px] text-left text-sm">
+                        <caption className="sr-only">
+                          Perps orders settled with oracle price update #{data.update.id}
+                        </caption>
+                        <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
+                          <tr>
+                            <th scope="col" className="px-4 py-3.5">Order</th>
+                            <th scope="col" className="px-4 py-3.5">Trader</th>
+                            <th scope="col" className="px-4 py-3.5">Side</th>
+                            <th scope="col" className="px-4 py-3.5">Status</th>
+                            <th scope="col" className="px-4 py-3.5">Execution Price</th>
+                            <th scope="col" className="px-4 py-3.5">Oracle Mark</th>
+                            <th scope="col" className="px-4 py-3.5">Finalized (UTC)</th>
+                            <th scope="col" className="px-4 py-3.5">Transaction</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {data.settledOrders.map((order) => {
+                            const sideLower = order.side?.toLowerCase()
+                            const isLong = sideLower === 'long' || sideLower === 'bull'
+                            const isShort = sideLower === 'short' || sideLower === 'bear'
+                            return (
+                              <tr
+                                key={order.orderId}
+                                className="border-b border-brand-border/15 last:border-0"
+                              >
+                                <td className="px-4 py-3.5 font-mono text-xs font-semibold text-content-primary">
+                                  #{order.orderId}
+                                </td>
+                                <td className="px-4 py-3.5 font-mono text-xs">
+                                  {order.account ? (
+                                    <Link
+                                      to={`/wallets/${order.account}`}
+                                      className="text-brand-peach hover:underline"
+                                    >
+                                      {shortAddress(order.account)}
+                                    </Link>
+                                  ) : (
+                                    <span className="text-content-tertiary">—</span>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3.5 font-mono text-xs font-semibold uppercase">
+                                  <span
+                                    className={
+                                      isLong
+                                        ? 'text-positive'
+                                        : isShort
+                                          ? 'text-brand-orange'
+                                          : 'text-content-secondary'
+                                    }
+                                  >
+                                    {order.side ?? '—'}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3.5">
+                                  <StatusPill
+                                    tone={order.status === 'Executed' ? 'live' : 'degraded'}
+                                    label={order.status}
+                                  />
+                                </td>
+                                <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-primary">
+                                  {order.executionPrice
+                                    ? `${formatPrice(order.executionPrice)} plDXY`
+                                    : '—'}
+                                </td>
+                                <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-secondary">
+                                  {order.executionOraclePrice
+                                    ? `${formatPrice(order.executionOraclePrice)} plDXY`
+                                    : '—'}
+                                </td>
+                                <td className="px-4 py-3.5 font-mono text-xs text-content-secondary">
+                                  {order.terminalTimestamp
+                                    ? formatUtcWithSeconds(order.terminalTimestamp)
+                                    : '—'}
+                                </td>
+                                <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs">
+                                  {order.txHash ? (
+                                    <TxHashLink txHash={order.txHash} />
+                                  ) : (
+                                    <span className="text-content-tertiary">—</span>
+                                  )}
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Panel>
+                ) : null}
+
+                {!hasOrders && !hasLiquidations ? (
+                  <Panel>
+                    <EmptyState
+                      title="No orders or liquidations settled on this oracle update"
+                      message="BasketWorker continuously caches admitted Pyth updates every few seconds; executions appear here when an on-chain order finalization or liquidation consumed this exact publish window."
+                    />
+                  </Panel>
+                ) : null}
+              </section>
+            )
+          })()}
         </>
       ) : null}
     </div>

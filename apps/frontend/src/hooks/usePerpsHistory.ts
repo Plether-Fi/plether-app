@@ -466,7 +466,7 @@ async function fetchJson<T>(url: URL, signal?: AbortSignal): Promise<T> {
 export async function waitForPerpsOrderTerminal({
   accountAddress,
   orderId,
-  timeoutSeconds = 60,
+  timeoutSeconds = 55,
   afterExecution,
   signal,
 }: {
