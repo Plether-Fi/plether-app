@@ -87,13 +87,16 @@ import {
   perpsChainState,
   perpsConnectedState,
   perpsErrorCategory,
+  perpsErrorProperties,
   perpsSizeBucket,
   trackPerpsButtonClicked,
   trackPerpsMarginLifecycle,
   trackPerpsOrderLifecycle,
   trackPerpsValidationBlocked,
+  trackPerpsValidationState,
   type PerpsAnalyticsProperties,
 } from '../analytics/perps'
+import { getPreparationFailureProperties } from '../utils/perpsPreparationDiagnostics'
 import {
   getPerpsCloseInvalidReasonMessage,
   getPerpsOpenRevertMessage,
@@ -1712,17 +1715,72 @@ function isNumericInput(value: string): boolean {
   return /^[0-9., ]*$/.test(value)
 }
 
+interface PerpsValidationIssue {
+  reason: string
+  message: string
+  reasonCode?: string
+}
+
+function openRevertValidationReason(code: number | undefined): string {
+  switch (code) {
+    case 1: return 'opposing_position'
+    case 2: return 'market_degraded'
+    case 3: return 'size_or_capacity'
+    case 4: return 'market_skew_cap'
+    case 5:
+    case 6:
+    case 9: return 'margin_shortfall'
+    case 7: return 'pool_liquidity_insufficient'
+    case 8: return 'invalid_size_quantum'
+    case 10: return 'vpi_reserve_underfunded'
+    default: return 'open_preview_invalid'
+  }
+}
+
+function closeInvalidValidationReason(reason: number | undefined): string {
+  switch (reason) {
+    case 1: return 'no_position'
+    case 2:
+    case 4: return 'size_or_capacity'
+    case 3: return 'partial_close_unhealthy'
+    case 5: return 'invalid_size_quantum'
+    case 6: return 'vpi_reserve_underfunded'
+    default: return 'close_preview_invalid'
+  }
+}
+
+function preparationValidationReason(error: unknown): string {
+  const properties = getPreparationFailureProperties(error)
+  if (properties.error_code === 'funding_shortfall') return 'margin_shortfall'
+  if (properties.error_code === 'review_leverage') return 'leverage_limit'
+  if (properties.error_code === 'review_validation') return 'review_validation'
+  if (properties.error_code === 'MUST_CLOSE_OPPOSING') return 'opposing_position'
+  if (properties.error_code === 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight') return 'slippage'
+  if (properties.error_code === 'timeout') return 'timeout_or_expired'
+  if (properties.error_code === 'review_expired') return 'timeout_or_expired'
+  if (properties.error_code === 'network_failure') return 'network_or_chain'
+  const category = perpsErrorCategory(error)
+  return category !== 'unknown' ? category : 'review_preparation_failed'
+}
+
 function validationReasonCategory(message: string): string {
   const normalized = message.toLowerCase()
   if (normalized.includes('connect wallet')) return 'connect_wallet'
   if (normalized.includes('switch to')) return 'wrong_chain'
+  if (normalized.includes('trading account action')) return 'trading_account_operation_pending'
+  if (normalized.includes('confirm the plether trading account')) return 'trading_account_not_ready'
+  if (normalized.includes('gas sponsorship') || normalized.includes('paying gas with eth')) return 'gas_mode_unavailable'
+  if (normalized.includes('position protection #')) return 'active_position_protection'
+  if (normalized.includes('tp/sl')) return 'invalid_protection_triggers'
+  if (normalized.includes('100 pldxy')) return 'invalid_size_quantum'
+  if (normalized.includes('slippage')) return 'slippage'
   if (normalized.includes('price') || normalized.includes('oracle')) return 'oracle_unavailable'
-  if (normalized.includes('order size') || normalized.includes('minimum') || normalized.includes('max')) return 'size_or_capacity'
-  if (normalized.includes('pending order') || normalized.includes('expired')) return 'pending_order_limit'
-  if (normalized.includes('deposit')) return 'margin_shortfall'
+  if (normalized.includes('order size') || normalized.includes('minimum') || normalized.includes('max') || normalized.includes('available to reduce')) return 'size_or_capacity'
+  if (normalized.includes('pending order') || normalized.includes('expired') || normalized.includes('already closing the full current position')) return 'pending_order_limit'
+  if (normalized.includes('deposit') || normalized.includes('margin') || normalized.includes('leverage')) return 'margin_shortfall'
   if (normalized.includes('no current position')) return 'no_position'
   if (normalized.includes('one-step flips')) return 'one_step_flip'
-  if (normalized.includes('preview')) return 'preview_unavailable'
+  if (normalized.includes('preview') || normalized.includes('margin quote')) return 'preview_unavailable'
   return 'unknown'
 }
 
@@ -3174,37 +3232,63 @@ export function PerpsTradeTicket({
       return { params: protectionParamsFromInputs({ ...protectionDraft, ...protectionPriceContext, rawMark: oraclePriceRaw, cap: protectionCapPrice }) }
     } catch (error) { return { error: error instanceof Error ? error.message : 'Invalid TP/SL triggers' } }
   })()
-  const liveValidationError = (() => {
+  const liveValidation: PerpsValidationIssue | undefined = (() => {
     if (!enableLiveTrading) return undefined
-    if (!isConnected) return 'Connect wallet to trade.'
+    if (!isConnected) return { reason: 'connect_wallet', message: 'Connect wallet to trade.' }
     if (isSponsoredAccountConfigured && identity.status !== 'ready') {
-      return identity.error?.message ??
-        'Confirm the Plether Trading Account before trading.'
+      return {
+        reason: 'trading_account_not_ready',
+        message: identity.error?.message ??
+          'Confirm the Plether Trading Account before trading.',
+      }
     }
-    if (!isCorrectChain) return 'Switch to Arbitrum Sepolia.'
-    if (kernelOperationPending) return `${kernelPendingMessage} Check activity before reviewing a new order.`
-    if (sponsorshipPauseMessage) return sponsorshipPauseMessage
-    if (protectionInput.error) return protectionInput.error
+    if (!isCorrectChain) return { reason: 'wrong_chain', message: 'Switch to Arbitrum Sepolia.' }
+    if (kernelOperationPending) {
+      return {
+        reason: 'trading_account_operation_pending',
+        message: `${kernelPendingMessage} Check activity before reviewing a new order.`,
+      }
+    }
+    if (sponsorshipPauseMessage) {
+      return {
+        reason: sponsorshipBlocker ? 'readiness_blocked' : 'gas_mode_unavailable',
+        reasonCode: sponsorshipBlocker?.reason,
+        message: sponsorshipPauseMessage,
+      }
+    }
+    if (protectionInput.error) return { reason: 'invalid_protection_triggers', message: protectionInput.error }
     if (
       isReviewOpen &&
       reviewSnapshot?.cancelProtectionId !== undefined &&
       (!hasArmedPositionProtection || effectiveActivePositionProtectionId !== reviewSnapshot.cancelProtectionId)
     ) {
-      return 'Active TP/SL changed after review. Close and review your order again.'
+      return {
+        reason: 'protection_changed_after_review',
+        message: 'Active TP/SL changed after review. Close and review your order again.',
+      }
     }
     if (effectiveActivePositionProtectionId > 0n && !canCancelProtectionOnFullClose) {
       if (activePositionProtection && [3, 8].includes(activePositionProtection.status)) {
-        return `Position protection #${effectiveActivePositionProtectionId.toString()} has already triggered a close. Open the TP/SL tab to monitor its progress.`
+        return {
+          reason: 'active_position_protection',
+          message: `Position protection #${effectiveActivePositionProtectionId.toString()} has already triggered a close. Open the TP/SL tab to monitor its progress.`,
+        }
       }
       if (hasArmedPositionProtection) {
-        return isReducingCurrentPosition && !isZeroSize
-          ? `Position protection #${effectiveActivePositionProtectionId.toString()} is active. Close the full position to remove TP/SL in one transaction, or remove TP/SL first for a partial reduction.`
-          : `Position protection #${effectiveActivePositionProtectionId.toString()} is active. Close the full position to remove TP/SL in one transaction, or remove TP/SL first before placing another order.`
+        return {
+          reason: 'active_position_protection',
+          message: isReducingCurrentPosition && !isZeroSize
+            ? `Position protection #${effectiveActivePositionProtectionId.toString()} is active. Close the full position to remove TP/SL in one transaction, or remove TP/SL first for a partial reduction.`
+            : `Position protection #${effectiveActivePositionProtectionId.toString()} is active. Close the full position to remove TP/SL in one transaction, or remove TP/SL first before placing another order.`,
+        }
       }
-      return `Position protection #${effectiveActivePositionProtectionId.toString()} is active. Cancel or finalize it before placing a discretionary order.`
+      return {
+        reason: 'active_position_protection',
+        message: `Position protection #${effectiveActivePositionProtectionId.toString()} is active. Cancel or finalize it before placing a discretionary order.`,
+      }
     }
-    if (!oraclePriceRaw || oraclePriceRaw <= 0n) return 'plDXY Perp price is not available.'
-    if (isZeroSize) return 'Enter an order quantity.'
+    if (!oraclePriceRaw || oraclePriceRaw <= 0n) return { reason: 'oracle_unavailable', message: 'plDXY Perp price is not available.' }
+    if (isZeroSize) return { reason: 'zero_size', message: 'Enter an order quantity.' }
     if (
       isReducingCurrentPosition &&
       currentPosition?.size !== undefined &&
@@ -3212,17 +3296,23 @@ export function PerpsTradeTicket({
       availableCloseSizeRaw <= 0n &&
       pendingCloseSizeRaw >= currentPosition.size
     ) {
-      return isSponsoredAccountConfigured
-        ? `${pendingCloseContext} is already closing the full current position.${pendingCloseExpiryContext} Wait for keeper finalization or cleanup before submitting another reduce order.`
-        : `${pendingCloseContext} is already closing the full current position.${pendingCloseExpiryContext} Execute it or clean it up before submitting another reduce order.`
+      return {
+        reason: 'pending_close_covers_position',
+        message: isSponsoredAccountConfigured
+          ? `${pendingCloseContext} is already closing the full current position.${pendingCloseExpiryContext} Wait for keeper finalization or cleanup before submitting another reduce order.`
+          : `${pendingCloseContext} is already closing the full current position.${pendingCloseExpiryContext} Execute it or clean it up before submitting another reduce order.`,
+      }
     }
-    if (orderQuantityValidationError) return orderQuantityValidationError
+    if (orderQuantityValidationError) return { reason: 'invalid_size_quantum', message: orderQuantityValidationError }
     if (
       isOppositePositionDirection &&
       currentPosition.size > 0n &&
       orderSizeDelta > currentPosition.size
     ) {
-      return 'One-step flips are not supported yet. Reduce or close the current position first, then open the other side.'
+      return {
+        reason: 'one_step_flip',
+        message: 'One-step flips are not supported yet. Reduce or close the current position first, then open the other side.',
+      }
     }
     if (
       !isReducingCurrentPosition &&
@@ -3231,11 +3321,14 @@ export function PerpsTradeTicket({
       effectiveMinOpenDxyExposureAssets !== undefined &&
       selectedOpenDxyCapacityAssets < effectiveMinOpenDxyExposureAssets
     ) {
-      return getOpenCapacityUnavailableMessage({
-        direction,
-        isOpeningFromZero,
-        minimumDxyExposureAssets: effectiveMinOpenDxyExposureAssets,
-      })
+      return {
+        reason: 'size_or_capacity',
+        message: getOpenCapacityUnavailableMessage({
+          direction,
+          isOpeningFromZero,
+          minimumDxyExposureAssets: effectiveMinOpenDxyExposureAssets,
+        }),
+      }
     }
     if (
       !isReducingCurrentPosition &&
@@ -3244,20 +3337,29 @@ export function PerpsTradeTicket({
       orderDxyExposureAssets < effectiveMinOpenDxyExposureAssets
     ) {
       const minimumLabel = isOpeningFromZero ? 'Minimum new position' : 'Minimum order size'
-      return `${minimumLabel} is ${formatPerpsAssets(effectiveMinOpenDxyExposureAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}.`
+      return {
+        reason: 'size_or_capacity',
+        message: `${minimumLabel} is ${formatPerpsAssets(effectiveMinOpenDxyExposureAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}.`,
+      }
     }
     if (!isReducingCurrentPosition && !isReduceOnly && selectedOpenDxyCapacityAssets !== undefined && orderDxyExposureAssets > selectedOpenDxyCapacityAssets) {
-      return `Max ${directionLabel(direction)} plDXY Perp exposure is ${formatPerpsAssets(selectedOpenDxyCapacityAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL} before hitting the market skew cap.`
+      return {
+        reason: 'size_or_capacity',
+        message: `Max ${directionLabel(direction)} plDXY Perp exposure is ${formatPerpsAssets(selectedOpenDxyCapacityAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL} before hitting the market skew cap.`,
+      }
     }
-    if (isReduceOnly && !currentPosition?.exists) return 'No current position to reduce.'
+    if (isReduceOnly && !currentPosition?.exists) return { reason: 'no_position', message: 'No current position to reduce.' }
     if (
       isReducingCurrentPosition &&
       availableCloseSizeRaw > 0n &&
       orderSizeDelta > availableCloseSizeRaw
     ) {
-      return pendingCloseSizeRaw > 0n
-        ? `Only ${formatPerpsPositionSize(availableCloseSizeRaw, 0)} plDXY is available to reduce because ${formatPerpsPositionSize(reservedCloseSizeRaw, 0)} plDXY is already reserved by pending close orders.`
-        : `Only ${formatPerpsPositionSize(availableCloseSizeRaw, 0)} plDXY is available to reduce.`
+      return {
+        reason: 'size_or_capacity',
+        message: pendingCloseSizeRaw > 0n
+          ? `Only ${formatPerpsPositionSize(availableCloseSizeRaw, 0)} plDXY is available to reduce because ${formatPerpsPositionSize(reservedCloseSizeRaw, 0)} plDXY is already reserved by pending close orders.`
+          : `Only ${formatPerpsPositionSize(availableCloseSizeRaw, 0)} plDXY is available to reduce.`,
+      }
     }
     if (
       isReducingCurrentPosition &&
@@ -3266,9 +3368,12 @@ export function PerpsTradeTicket({
       orderSizeDelta < minPartialCloseSizeRaw
     ) {
       const minimumLabel = `Minimum partial reduction is ${formatPerpsAssets(minNewPositionDxyExposureAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}.`
-      return hasPendingOrderDependencies
-        ? `${minimumLabel} Finalize or clean up earlier pending orders before closing a smaller projected remainder.`
-        : `${minimumLabel} Use Max to close the full position.`
+      return {
+        reason: 'size_or_capacity',
+        message: hasPendingOrderDependencies
+          ? `${minimumLabel} Finalize or clean up earlier pending orders before closing a smaller projected remainder.`
+          : `${minimumLabel} Use Max to close the full position.`,
+      }
     }
     if (
       pendingOrderCount !== undefined &&
@@ -3283,38 +3388,86 @@ export function PerpsTradeTicket({
             : `Oldest pending order expired ${formatDuration(Math.abs(oldestPendingOrderSecondsToExpiry))} ago.`
           : `Oldest pending order expires in ${formatDuration(oldestPendingOrderSecondsToExpiry)}.`
 
-      return isSponsoredAccountConfigured
-        ? `You already have ${pendingOrderCount.toString()} pending orders, which is the current account limit. ${expiryContext} Wait for the keeper to finalize or clean up an order before committing a new one.`
-        : `You already have ${pendingOrderCount.toString()} pending orders, which is the current account limit. ${expiryContext} Execute or clean up an expired order before committing a new one.`
-    }
-    if (openMarginQuote.error) return 'Margin quote failed. Refresh market data and retry before reviewing this order.'
-    if (!isOpenMarginBlocking && effectiveOpenMarginPreview) {
-      if (!effectiveOpenMarginPreview.valid) return getPerpsOpenRevertMessage(effectiveOpenMarginPreview.invalidReason)
-      const leverageBps = openPreviewLeverageBps(effectiveOpenMarginPreview, effectiveOpenMarginPreview.executionPrice)
-      if (leverageBps === undefined || leverageBps > BigInt(Math.round(activeLeverage * 10_000))) {
-        return 'Available margin cannot fund this order at the selected leverage. Reduce size or deposit more margin.'
+      return {
+        reason: 'pending_order_limit',
+        message: isSponsoredAccountConfigured
+          ? `You already have ${pendingOrderCount.toString()} pending orders, which is the current account limit. ${expiryContext} Wait for the keeper to finalize or clean up an order before committing a new one.`
+          : `You already have ${pendingOrderCount.toString()} pending orders, which is the current account limit. ${expiryContext} Execute or clean up an expired order before committing a new one.`,
       }
     }
-    if (marginShortfall > 0n && !isOpenMarginBlocking) return `Deposit ${formatPerpsAssets(marginShortfall)} ${PERPS_SETTLEMENT_TOKEN_LABEL} more before committing this order.`
+    if (openMarginQuote.error) {
+      return {
+        reason: 'preview_unavailable',
+        message: 'Margin quote failed. Refresh market data and retry before reviewing this order.',
+      }
+    }
+    if (!isOpenMarginBlocking && effectiveOpenMarginPreview) {
+      if (!effectiveOpenMarginPreview.valid) {
+        return {
+          reason: openRevertValidationReason(effectiveOpenMarginPreview.invalidReason),
+          message: getPerpsOpenRevertMessage(effectiveOpenMarginPreview.invalidReason),
+        }
+      }
+      const leverageBps = openPreviewLeverageBps(effectiveOpenMarginPreview, effectiveOpenMarginPreview.executionPrice)
+      if (leverageBps === undefined || leverageBps > BigInt(Math.round(activeLeverage * 10_000))) {
+        return {
+          reason: 'margin_shortfall',
+          message: 'Available margin cannot fund this order at the selected leverage. Reduce size or deposit more margin.',
+        }
+      }
+    }
+    if (marginShortfall > 0n && !isOpenMarginBlocking) {
+      return {
+        reason: 'margin_shortfall',
+        message: `Deposit ${formatPerpsAssets(marginShortfall)} ${PERPS_SETTLEMENT_TOKEN_LABEL} more before committing this order.`,
+      }
+    }
     if (hasTradePreviewInputs && !isReducingCurrentPosition && previewPublishTime <= 0n) {
-      return 'Waiting for fresh oracle publish time before previewing this order.'
+      return {
+        reason: 'oracle_unavailable',
+        message: 'Waiting for fresh oracle publish time before previewing this order.',
+      }
     }
     // Every size must pass the exact funded preview before opening review.
     if (shouldReadTradePreview) {
       if (tradePreviewFailure) {
-        return 'Trade preview failed. Refresh market data and retry before reviewing this order.'
+        return {
+          reason: 'preview_unavailable',
+          message: 'Trade preview failed. Refresh market data and retry before reviewing this order.',
+        }
       }
       if (isTradePreviewPending) return undefined
       if (isReducingCurrentPosition) {
-        if (closePreview === undefined) return 'Trade preview is unavailable. Refresh market data and retry.'
-        if (!closePreview.valid) return getPerpsCloseInvalidReasonMessage(closePreview.invalidReason)
+        if (closePreview === undefined) {
+          return {
+            reason: 'preview_unavailable',
+            message: 'Trade preview is unavailable. Refresh market data and retry.',
+          }
+        }
+        if (!closePreview.valid) {
+          return {
+            reason: closeInvalidValidationReason(closePreview.invalidReason),
+            message: getPerpsCloseInvalidReasonMessage(closePreview.invalidReason),
+          }
+        }
       } else {
-        if (openPreview === undefined) return 'Trade preview is unavailable. Refresh market data and retry.'
-        if (!openPreview.valid) return getPerpsOpenRevertMessage(openPreview.invalidReason)
+        if (openPreview === undefined) {
+          return {
+            reason: 'preview_unavailable',
+            message: 'Trade preview is unavailable. Refresh market data and retry.',
+          }
+        }
+        if (!openPreview.valid) {
+          return {
+            reason: openRevertValidationReason(openPreview.invalidReason),
+            message: getPerpsOpenRevertMessage(openPreview.invalidReason),
+          }
+        }
       }
     }
     return undefined
   })()
+  const liveValidationError = liveValidation?.message
   const preparationIdentityKey = orderPreparationKey([
     identity.ownerAddress?.toLowerCase(), address?.toLowerCase(), chainId, identity.manifest,
   ])
@@ -3449,14 +3602,24 @@ export function PerpsTradeTicket({
   const canConfirmGasReview = !gasReview || (gasReview.available && reviewedGasQuote !== undefined && !gasQuoteExpired)
   const reviewFooterError = executionProtectionsError ?? sponsorshipPauseMessage ?? (gasQuoteExpired
     ? 'The network gas quote expired. Retry review before confirming.' : undefined)
-  const reviewValidationError = enableLiveTrading
-    ? fundingShortfallMessage ?? executionProtectionsError ?? liveValidationError
+  const reviewValidation: PerpsValidationIssue | undefined = enableLiveTrading
+    ? fundingShortfallMessage
+      ? { reason: 'margin_shortfall', message: fundingShortfallMessage }
+      : executionProtectionsError
+        ? { reason: preparationValidationReason(preparationError), message: executionProtectionsError }
+        : liveValidation
     : orderQuantityValidationError
+      ? { reason: 'invalid_size_quantum', message: orderQuantityValidationError }
+      : undefined
+  const reviewValidationError = reviewValidation?.message
   const reviewBodyValidationError = !isExecutionProtectionsLoading && reviewValidationError === reviewFooterError
     ? undefined : reviewValidationError
-  const displayedValidationError = reviewValidationError ?? (
-    enableLiveTrading ? undefined : validationErrorFixture
+  const displayedValidation: PerpsValidationIssue | undefined = reviewValidation ?? (
+    enableLiveTrading || !validationErrorFixture
+      ? undefined
+      : { reason: validationReasonCategory(validationErrorFixture), message: validationErrorFixture }
   )
+  const displayedValidationError = displayedValidation?.message
   const displayedExecutionProtections = enableLiveTrading
     ? preparedOrder
     : executionProtectionsFixture
@@ -3997,14 +4160,34 @@ export function PerpsTradeTicket({
     orderDxyExposureNumber,
   ])
 
-  useEffect(() => {
-    if (!liveValidationError || isZeroSize) return
+  const commonAnalyticsPropertiesRef = useRef(commonAnalyticsProperties)
+  useLayoutEffect(() => {
+    commonAnalyticsPropertiesRef.current = commonAnalyticsProperties
+  }, [commonAnalyticsProperties])
+  const lastTrackedValidationStateRef = useRef<string | undefined>(undefined)
+  const liveValidationReason = liveValidation?.reason
+  const liveValidationReasonCode = liveValidation?.reasonCode
 
-    trackPerpsValidationBlocked(validationReasonCategory(liveValidationError), commonAnalyticsProperties)
+  useEffect(() => {
+    if (lifecycleState !== 'preview' || !liveValidationReason || isZeroSize) {
+      lastTrackedValidationStateRef.current = undefined
+      return
+    }
+    const stateKey = liveValidationReasonCode
+      ? `${liveValidationReason}:${liveValidationReasonCode}`
+      : liveValidationReason
+    if (lastTrackedValidationStateRef.current === stateKey) return
+
+    lastTrackedValidationStateRef.current = stateKey
+    trackPerpsValidationState(liveValidationReason, {
+      ...commonAnalyticsPropertiesRef.current,
+      reason_code: liveValidationReasonCode,
+    })
   }, [
-    commonAnalyticsProperties,
     isZeroSize,
-    liveValidationError,
+    lifecycleState,
+    liveValidationReason,
+    liveValidationReasonCode,
   ])
 
   useEffect(() => {
@@ -4051,8 +4234,22 @@ export function PerpsTradeTicket({
   }, [clearMarginActionRequest, marginActionRequest, openMarginAction])
 
   async function handleMarginActionSubmit() {
-    if (!marginAction || isMarginActionPending || kernelOperationPending) return
-    if (sponsorshipPauseMessage) return
+    if (!marginAction || isMarginActionPending) return
+    if (kernelOperationPending) {
+      trackPerpsValidationBlocked('trading_account_operation_pending', {
+        ...commonAnalyticsProperties,
+        action_kind: marginAction,
+      })
+      return
+    }
+    if (sponsorshipPauseMessage) {
+      trackPerpsValidationBlocked(sponsorshipBlocker ? 'readiness_blocked' : 'gas_mode_unavailable', {
+        ...commonAnalyticsProperties,
+        action_kind: marginAction,
+        reason_code: sponsorshipBlocker?.reason,
+      })
+      return
+    }
     if (enableLiveTrading && !isConnected) {
       connect()
       return
@@ -4062,7 +4259,10 @@ export function PerpsTradeTicket({
       return
     }
     if (isMarginActionInvalid) {
-      trackPerpsValidationBlocked('margin_amount_invalid', commonAnalyticsProperties)
+      trackPerpsValidationBlocked('margin_amount_invalid', {
+        ...commonAnalyticsProperties,
+        action_kind: marginAction,
+      })
       return
     }
 
@@ -4131,7 +4331,7 @@ export function PerpsTradeTicket({
       })
       trackPerpsMarginLifecycle(`${marginAction}_failed`, {
         ...commonAnalyticsProperties,
-        error_category: perpsErrorCategory(error),
+        ...perpsErrorProperties(error),
       })
     }
   }
@@ -4146,6 +4346,14 @@ export function PerpsTradeTicket({
     if (enableLiveTrading && (!preparation.ready || !preparedOrder ||
       document.visibilityState === 'hidden' || preparedOrder.account.toLowerCase() !== address?.toLowerCase() ||
       !canConfirmGasReview || (reviewedGasQuote && !kernelQuoteIsFresh(reviewedGasQuote)))) {
+      trackPerpsValidationBlocked(
+        reviewValidation?.reason ?? (gasQuoteExpired ? 'gas_quote_expired' : 'review_not_ready'),
+        {
+          ...commonAnalyticsProperties,
+          action_kind: 'commit_order',
+          reason_code: reviewValidation?.reasonCode,
+        }
+      )
       setFlowError('Wait for a fresh order review before confirming.')
       return
     }
@@ -4183,12 +4391,16 @@ export function PerpsTradeTicket({
       oraclePriceRaw,
       slippageNumber,
     })
-    if (reviewValidationError) {
+    if (reviewValidation) {
       debugPerpsCommit('ticket:blocked-by-validation', {
-        reviewValidationError,
+        reviewValidationError: reviewValidation.message,
       })
-      trackPerpsValidationBlocked(validationReasonCategory(reviewValidationError), commonAnalyticsProperties)
-      setFlowError(reviewValidationError)
+      trackPerpsValidationBlocked(reviewValidation.reason, {
+        ...commonAnalyticsProperties,
+        action_kind: 'commit_order',
+        reason_code: reviewValidation.reasonCode,
+      })
+      setFlowError(reviewValidation.message)
       return
     }
     if (!enableLiveTrading) {
@@ -4388,7 +4600,7 @@ export function PerpsTradeTicket({
       setLifecycleState('failed')
       trackPerpsOrderLifecycle('commit_failed', {
         ...commonAnalyticsProperties,
-        error_category: perpsErrorCategory(error),
+        ...perpsErrorProperties(error),
       })
     }
   }
@@ -4443,7 +4655,7 @@ export function PerpsTradeTicket({
       setLifecycleState(isRetryableSelfExecuteMessage(message) ? 'selfExecuteAvailable' : 'selfExecuteFailed')
       trackPerpsOrderLifecycle('reveal_failed', {
         ...commonAnalyticsProperties,
-        error_category: perpsErrorCategory(error),
+        ...perpsErrorProperties(error),
       })
       void onAccountRefresh?.()
     }
@@ -4941,9 +5153,13 @@ export function PerpsTradeTicket({
               void switchToArbitrumSepolia()
               return
             }
-            if (displayedValidationError) {
-              trackPerpsValidationBlocked(validationReasonCategory(displayedValidationError), commonAnalyticsProperties)
-              setFlowError(displayedValidationError)
+            if (displayedValidation) {
+              trackPerpsValidationBlocked(displayedValidation.reason, {
+                ...commonAnalyticsProperties,
+                action_kind: 'review_order',
+                reason_code: displayedValidation.reasonCode,
+              })
+              setFlowError(displayedValidation.message)
               return
             }
             if (canPrepare) setReviewSnapshot({ ...draftSnapshot, preparationKey: draftPreparationKey, identityKey: preparationIdentityKey })
