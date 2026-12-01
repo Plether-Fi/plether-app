@@ -277,7 +277,7 @@ function messageForDecodedError(name: string | undefined, args: readonly unknown
     case 'OrderRouter__ImpossibleExecutionRequest':
       return 'The order request cannot satisfy its execution bounds at any valid price. Refresh and review a fresh order.'
     case 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight':
-      return 'Slippage tolerance is too tight for an opening order. Increase max slippage to at least 0.25% and try again.'
+      return 'Max slippage is too tight against the protocol\'s on-chain mark price, which can differ from the live oracle quote. Increase max slippage above the current setting or refresh the review and try again.'
     case 'CfdEngine__PendingOrdersExist':
       return 'Wait for pending orders to finish before settling your claim.'
     case 'HousePool__UnassignedAssetsUnderbacked':

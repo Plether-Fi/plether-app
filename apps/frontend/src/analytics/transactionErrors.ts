@@ -20,11 +20,26 @@ const referenceCodes = new Map<string, string>()
 export const isTransactionReference = (value: string | undefined): value is string =>
   value !== undefined && /^(?:tx-)?[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
 
+export function getReportedTransactionFailure(error: unknown): TransactionFailure | undefined {
+  for (const record of transactionErrorRecords(error)) {
+    const existing = references.get(record)
+    if (existing) return existing
+  }
+  return undefined
+}
+
+export function getTransactionFailureCode(error: unknown): string {
+  const existing = getReportedTransactionFailure(error)
+  if (existing && existing.errorCode !== 'UNKNOWN') return existing.errorCode
+  return getPerpsContractErrorCode(error) ?? transactionFailureCode(error)
+}
+
 export function reportTransactionFailure(error: unknown, message: string | undefined, context: TransactionFailureContext): TransactionFailure {
   const records = [...transactionErrorRecords(error)]
   const existing = records.map(record => references.get(record)).find(value => value !== undefined)
   const reference = existing?.supportReference ?? (isTransactionReference(context.attemptId) ? context.attemptId : `tx-${crypto.randomUUID()}`)
-  const classifiedCode = existing?.errorCode ?? getPerpsContractErrorCode(error) ?? transactionFailureCode(error)
+  const existingCode = existing?.errorCode && existing.errorCode !== 'UNKNOWN' ? existing.errorCode : undefined
+  const classifiedCode = existingCode ?? getPerpsContractErrorCode(error) ?? transactionFailureCode(error)
   const code = classifiedCode === 'UNKNOWN' ? referenceCodes.get(reference) ?? classifiedCode : classifiedCode
   referenceCodes.set(reference, code)
   const oldestReference = referenceCodes.keys().next().value
