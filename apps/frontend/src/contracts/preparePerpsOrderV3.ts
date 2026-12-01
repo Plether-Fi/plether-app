@@ -8,7 +8,6 @@ import {
   isHex,
   zeroAddress,
   type Address,
-  type CallParameters,
   type Hex,
   type PublicClient,
 } from 'viem'
@@ -47,7 +46,6 @@ import { preparationFailure, withPreparationStep } from '../utils/perpsPreparati
 
 const ZERO_HASH: Hex = `0x${'0'.repeat(64)}`
 const UINT32_MAX = 0xffff_ffff
-const REVIEW_CALL_BUDGET = { gas: 10_000_000n } satisfies Pick<CallParameters, 'gas'>
 const DEADLINE_CLOCK_MAX_AGE_MS = 15_000
 
 const REVIEW_HELPER_ABI = [
@@ -420,7 +418,6 @@ export async function reviewPerpsOrderV3(
       const { data } = await client.call({
         data: deployData,
         blockNumber: block.number,
-        ...REVIEW_CALL_BUDGET,
       })
       if (!data || data === '0x') {
         throw new Error('Order review helper returned empty data')

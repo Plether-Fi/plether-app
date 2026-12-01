@@ -38,7 +38,7 @@ describe('single-RPC funded opening margin', () => {
     const call = request.mock.calls[0]![0] as unknown as { method: string; params: [{ to?: string; data: Hex; gas?: Hex }, string] }
     expect(call.method).toBe('eth_call')
     expect(call.params[0].to).toBeUndefined()
-    expect(call.params[0].gas).toBe('0x989680')
+    expect(call.params[0].gas).toBeUndefined()
     expect(call.params[1]).toBe('latest')
     expect(call.params[0].data).toContain(PERPS_MAX_OPEN_QUOTER_BYTECODE.slice(2))
     expect(call.params[0].data).toContain(encodeFunctionData({
@@ -64,7 +64,7 @@ describe('single-RPC funded opening margin', () => {
     expect(request).toHaveBeenCalledOnce()
     const call = request.mock.calls[0]![0] as unknown as { method: string; params: [{ gas?: Hex }, string] }
     expect(call.method).toBe('eth_call')
-    expect(call.params[0].gas).toBe('0x989680')
+    expect(call.params[0].gas).toBeUndefined()
     expect(call.params[1]).toBe('0x7b')
   })
 
