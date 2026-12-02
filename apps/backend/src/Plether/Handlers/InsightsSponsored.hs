@@ -619,10 +619,14 @@ fetchKernelDbTelemetry pool KernelScope {..} paymasterAddr = do
         conn
         "SELECT \
         \  s.terminal_evidence->>'blockTimestamp', \
-        \  (SELECT e.timestamp FROM perps_events e \
-        \    WHERE e.chain_id = s.chain_id \
-        \      AND LOWER(e.tx_hash) = LOWER(COALESCE(s.terminal_evidence->>'transactionHash', '')) \
-        \    LIMIT 1), \
+        \  CASE WHEN s.terminal_evidence->>'blockTimestamp' IS NOT NULL \
+        \         OR COALESCE(s.terminal_evidence->>'transactionHash', '') = '' \
+        \       THEN NULL \
+        \       ELSE (SELECT e.timestamp FROM perps_events e \
+        \              WHERE e.chain_id = s.chain_id \
+        \                AND e.tx_hash = LOWER(s.terminal_evidence->>'transactionHash') \
+        \              LIMIT 1) \
+        \  END, \
         \  s.created_at, \
         \  s.settled_at \
         \FROM aa_kernel_sponsorships s \
@@ -704,10 +708,14 @@ fetchKernelOperations conn KernelScope {..} paymasterAddr limitCount mSuccessFil
       \  COALESCE(s.actual_gas_cost, 0)::TEXT, \
       \  s.max_cost_wei::TEXT, \
       \  s.terminal_evidence->>'blockTimestamp', \
-      \  (SELECT e.timestamp FROM perps_events e \
-      \    WHERE e.chain_id = s.chain_id \
-      \      AND LOWER(e.tx_hash) = LOWER(COALESCE(s.terminal_evidence->>'transactionHash', '')) \
-      \    LIMIT 1), \
+      \  CASE WHEN s.terminal_evidence->>'blockTimestamp' IS NOT NULL \
+      \         OR COALESCE(s.terminal_evidence->>'transactionHash', '') = '' \
+      \       THEN NULL \
+      \       ELSE (SELECT e.timestamp FROM perps_events e \
+      \              WHERE e.chain_id = s.chain_id \
+      \                AND e.tx_hash = LOWER(s.terminal_evidence->>'transactionHash') \
+      \              LIMIT 1) \
+      \  END, \
       \  s.created_at, \
       \  s.settled_at, \
       \  s.terminal_evidence->>'revertSelector', \
