@@ -50,6 +50,8 @@ Select **Explore Senior Vault** or **Explore Junior Vault** and review:
 * **Shared pool status** (check for any pause, shortfall, degraded safety restrictions, or frozen pricing)
 * For Junior, **Market exposure** (shows trader skew and ±1% USD index impact on Junior capital)
 
+[![Plether Insights banner: Check live pool state before depositing — live Senior and Junior backing, utilization, and hourly settlements at insights.plether.com/liquidity](.gitbook/assets/banners/insights-lp-quickstart-liquidity.svg)](https://insights.plether.com/liquidity)
+
 ### 3. Queue your first deposit
 
 1. Confirm your connected owner wallet is on **Arbitrum Sepolia** and holds MockUSDG + ETH for gas.

@@ -25,6 +25,8 @@ Plether's regular calendar follows **America/New_York** (with US daylight saving
 
 The contracts call the wider Friday 16:50 – Sunday 17:05 window the **FAD window** (Friday Afternoon Deleverage); the UI labels the entire window **Close-only**. Starting close-only 10 minutes before FX stops publishing gives traders a live-priced runway to add margin or reduce leverage before weekend gaps and closure margin take full effect.
 
+[![Plether Insights banner: Check live market state and next freeze — live FX session calendar and countdown at insights.plether.com/oracle#fx-calendar](../.gitbook/assets/banners/insights-closures-calendar.svg)](https://insights.plether.com/oracle#fx-calendar)
+
 ## Action matrix
 
 Assuming the protocol is active and all account, capacity and acceptable-price checks pass:

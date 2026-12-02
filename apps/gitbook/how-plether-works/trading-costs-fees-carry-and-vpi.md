@@ -121,6 +121,8 @@ During opens, live/FAD voluntary closes and liquidations, Plether shifts the fil
 
 Once LP revenue enters the pool, it follows the Senior–Junior waterfall (restoring any Senior impairment first, then accruing to Junior while Junior funds Senior's target coupon). See [Understand LP returns and share value](../providing-liquidity/understand-lp-returns-and-share-value.md).
 
+[![Plether Insights banner: Audit live protocol fees and treasury — fee revenue and treasury balance sheet at insights.plether.com/treasury](../.gitbook/assets/banners/insights-costs-treasury.svg)](https://insights.plether.com/treasury)
+
 [^oracle]: A service that supplies external market data to smart contracts; Plether uses Pyth price feeds.
 [^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
 [^useroperation]: A signed smart-account instruction sent to a bundler for onchain inclusion.

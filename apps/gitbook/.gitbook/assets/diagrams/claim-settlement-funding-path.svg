@@ -2,11 +2,11 @@
 <title id="claim-settlement-funding-path-title">Where settled claim funds go</title>
 <desc id="claim-settlement-funding-path-desc">Covered liquidity pool cash is sent to the Margin Clearinghouse, which credits PnL pledge for a live position or free USDG otherwise. </desc>
 <style>text{font-family:'Uncut Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif}</style>
-<rect width="640" height="668" rx="16" fill="#250917" stroke="#3B212D" stroke-width="2"/>
+<rect width="640" height="668" fill="#250917" stroke="#3B212D" stroke-width="2"/>
 <text x="32" y="54" font-size="22" font-weight="700" fill="#FFAB96" data-max-width="576">PLETHER · FUNDING PATH</text>
 <text x="32" y="106" font-size="34" font-weight="700" fill="#FFF5F9" data-max-width="576">Where settled claim funds go</text>
 <path d="M32 136 L608 136" stroke="#3B212D" stroke-width="2" fill="none"/>
-<path d="M32 136 h72" stroke="#FF512F" stroke-width="4" stroke-linecap="round" fill="none"/>
+<path d="M32 136 h72" stroke="#FF512F" stroke-width="4" stroke-linecap="butt" fill="none"/>
 <circle cx="47" cy="177" r="13" fill="#3B212D" stroke="#9A8890" stroke-width="2.5"/>
 <circle cx="47" cy="177" r="5" fill="#9A8890"/>
 <text x="78" y="186" font-size="24" font-weight="700" fill="#FFF5F9" data-max-width="530">Liquidity pool</text>
@@ -18,16 +18,16 @@
 <text x="78" y="305" font-size="24" font-weight="700" fill="#FFAB96" data-max-width="530">Margin Clearinghouse</text>
 <text x="78" y="338" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">Receives USDG for the claim-owning Trading</text>
 <text x="78" y="368" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">Account.</text>
-<rect x="32" y="392" width="278" height="242" rx="12" fill="#3B212D" stroke="#FFAB96" stroke-width="1.5"/>
-<rect x="44" y="395" width="254" height="5" rx="3" fill="#FFAB96" stroke="none"/>
+<rect x="32" y="392" width="278" height="242" fill="#3B212D" stroke="#FFAB96" stroke-width="1.5"/>
+<rect x="32" y="392" width="278" height="5" fill="#FFAB96" stroke="none"/>
 <text x="48" y="434" font-size="24" font-weight="700" fill="#FFAB96" data-max-width="246">Position still open</text>
 <path d="M48 451 L294 451" stroke="#9A8890" stroke-width="1" fill="none"/>
 <text x="48" y="477" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Credit PnL pledge</text>
 <text x="48" y="513" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">The funded price</text>
 <text x="48" y="543" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">payout backs the</text>
 <text x="48" y="573" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">remaining position.</text>
-<rect x="330" y="392" width="278" height="242" rx="12" fill="#3B212D" stroke="#00FF99" stroke-width="1.5"/>
-<rect x="342" y="395" width="254" height="5" rx="3" fill="#00FF99" stroke="none"/>
+<rect x="330" y="392" width="278" height="242" fill="#3B212D" stroke="#00FF99" stroke-width="1.5"/>
+<rect x="330" y="392" width="278" height="5" fill="#00FF99" stroke="none"/>
 <text x="346" y="434" font-size="24" font-weight="700" fill="#00FF99" data-max-width="246">No open position</text>
 <path d="M346 451 L592 451" stroke="#9A8890" stroke-width="1" fill="none"/>
 <text x="346" y="477" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Credit settlement</text>

@@ -10,9 +10,9 @@ afterEach(() => {
 describe('PerpsMarketStatePanel', () => {
   it('updates the countdown and waits for the reported phase at the Friday boundary', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-07-17T20:29:00Z'))
+    vi.setSystemTime(new Date('2026-07-17T20:49:00Z'))
     const { container, rerender } = render(<PerpsMarketStatePanel currentPhase="open" />)
-    expect(container).toHaveTextContent('Market is open for another 1m. Then close-only for 2d 0h 45m.')
+    expect(container).toHaveTextContent('Market is open for another 1m. Then close-only for 2d 0h 15m.')
 
     act(() => { vi.advanceTimersByTime(30_000) })
     expect(screen.getByText('<1m')).toBeInTheDocument()
@@ -23,7 +23,7 @@ describe('PerpsMarketStatePanel', () => {
     expect(container).not.toHaveTextContent('Then')
 
     rerender(<PerpsMarketStatePanel currentPhase="close-only" />)
-    expect(container).toHaveTextContent('Market is close-only for another 2d 0h 45m. Then open for 4d 23h 15m.')
+    expect(container).toHaveTextContent('Market is close-only for another 2d 0h 15m. Then open for 4d 23h 45m.')
   })
 
   it.each(['closed', 'degraded', 'paused', 'close-only'] as const)(

@@ -1,16 +1,19 @@
-import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react'
+import { useContext, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react'
+import { QueryClientContext } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
+import type { ProtocolManifestResponse } from '../api'
 import { isTxHash, isWalletAddress } from '../utils/format'
 
 /**
- * Compact header search bar that routes complete 0x addresses straight to
- * /wallets/:address, 66-char tx hashes to /tx/:txHash, and Discord handles or
- * partial queries to /accounts?q=...
+ * Compact header search bar that routes known protocol contract addresses to
+ * /protocol/contracts/:key, other 0x addresses to /wallets/:address, 66-char
+ * tx hashes to /tx/:txHash, and Discord handles or partial queries to /divisions?q=...
  *
  * Focusable from anywhere via `/` or `Cmd/Ctrl + K`.
  */
 export function GlobalSearch({ className = '' }: { className?: string }) {
   const navigate = useNavigate()
+  const queryClient = useContext(QueryClientContext)
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const [value, setValue] = useState('')
@@ -50,9 +53,22 @@ export function GlobalSearch({ className = '' }: { className?: string }) {
     if (!trimmed) return
 
     if (isWalletAddress(trimmed)) {
+      const normalized = trimmed.toLowerCase()
+      const cachedManifest = queryClient?.getQueryData<ProtocolManifestResponse>([
+        'insights',
+        'protocol',
+        'manifest',
+      ])
+      const matchedContract = cachedManifest?.contracts.find(
+        (c) => c.address.toLowerCase() === normalized,
+      )
       setValue('')
       inputRef.current?.blur()
-      void navigate(`/wallets/${trimmed}`)
+      if (matchedContract) {
+        void navigate(`/protocol/contracts/${matchedContract.key}`)
+      } else {
+        void navigate(`/wallets/${trimmed}`)
+      }
       return
     }
     if (isTxHash(trimmed)) {

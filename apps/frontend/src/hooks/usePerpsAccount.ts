@@ -15,7 +15,7 @@ import { PERPS_ARBITRUM_SEPOLIA, PERPS_ARBITRUM_SEPOLIA_CHAIN_ID } from '../cont
 import { usePerpsIdentity } from '../perps-aa'
 import { findLiquidationThreshold, projectCarry, type LiquidationThreshold } from '../utils/perpsRisk'
 import { useInvalidatePerpsSnapshot, usePerpsSnapshotInvalidated } from './usePerpsSnapshotInvalidated'
-import { calculatePendingCarryAssets } from '../utils/perpsCarry'
+import { calculatePendingCarryAssets, type PerpsCarryAccrual } from '../utils/perpsCarry'
 import { formatDisplayDxyPrice, formatPerpsAssets, formatSignedPerpsAssets, oraclePriceToDisplayDxyPrice, perpsSideToDirection, sizeDeltaToNotionalAssets } from '../utils/perps'
 
 interface ContractResult {
@@ -63,6 +63,7 @@ export interface PerpsPosition {
   uncoveredCarryAssets?: bigint
   vpiReserveUnderfunded?: boolean
   pendingCarryAssets?: bigint
+  carryAccrual?: PerpsCarryAccrual
   /** Signed net VPI accumulated over the position lifecycle. Positive is net paid; negative is provisional credit. */
   vpiAccrued?: bigint
 }
@@ -148,17 +149,47 @@ function readBigInt(value: unknown, index: number, key: string): bigint | undefi
   return undefined
 }
 
-function readPendingCarryAssets(data: readonly ContractResult[] | undefined): bigint | undefined {
+function readCarrySnapshot(
+  data: readonly ContractResult[] | undefined,
+  anchorTimeMs?: number,
+): { pendingCarryAssets?: bigint; carryAccrual?: PerpsCarryAccrual } {
   const carryState = readResult(data, 11)
+  const maxProfitAssets = readBigInt(carryState, 0, 'maxProfitAssets')
+  const lastCarryIndex = readBigInt(carryState, 1, 'lastCarryIndex')
+  const unsettledCarryAssets = readResult(data, 12) as bigint | undefined
+  const currentCarryIndex = readResult(data, 14) as bigint | undefined
 
   // netEquityAssets is price-risk equity, not carry-adjusted account equity.
   // Subtracting it from settlement would incorrectly label free collateral as carry.
-  return calculatePendingCarryAssets({
-    maxProfitAssets: readBigInt(carryState, 0, 'maxProfitAssets'),
-    lastCarryIndex: readBigInt(carryState, 1, 'lastCarryIndex'),
-    unsettledCarryAssets: readResult(data, 12) as bigint | undefined,
-    currentCarryIndex: readResult(data, 14) as bigint | undefined,
+  const pendingCarryAssets = calculatePendingCarryAssets({
+    maxProfitAssets,
+    lastCarryIndex,
+    unsettledCarryAssets,
+    currentCarryIndex,
   })
+  const baseCarryBps = readBigInt(readResult(data, 13), 5, 'baseCarryBps')
+
+  if (
+    pendingCarryAssets === undefined ||
+    maxProfitAssets === undefined ||
+    lastCarryIndex === undefined ||
+    unsettledCarryAssets === undefined ||
+    baseCarryBps === undefined
+  ) {
+    return { pendingCarryAssets }
+  }
+
+  return {
+    pendingCarryAssets,
+    carryAccrual: {
+      basePendingCarryAssets: pendingCarryAssets,
+      maxProfitAssets,
+      baseCarryBps,
+      lastCarryIndex,
+      unsettledCarryAssets,
+      anchorTimeMs: anchorTimeMs && anchorTimeMs > 0 ? anchorTimeMs : undefined,
+    },
+  }
 }
 
 function createLastSuccessfulPositionStore() {
@@ -196,6 +227,7 @@ export function usePerpsAccount(markPrice?: bigint) {
 
   const {
     data: dynamicContractData,
+    dataUpdatedAt: dynamicDataUpdatedAt,
     isLoading: isDynamicContractsLoading,
     isFetching: isDynamicContractsFetching,
     error: dynamicContractsError,
@@ -512,7 +544,7 @@ export function usePerpsAccount(markPrice?: bigint) {
       ? readBigInt(riskParams, 4, 'fadMarginBps')
       : readBigInt(riskParams, 2, 'maintMarginBps')
     const vpiAccrued = readBigInt(enginePosition, 6, 'vpiAccrued')
-    const pendingCarryAssets = readPendingCarryAssets(dynamicContractData)
+    const { pendingCarryAssets, carryAccrual } = readCarrySnapshot(dynamicContractData, dynamicDataUpdatedAt)
     const entryCostAssetAtoms = readResult(dynamicContractData, 15) as bigint | undefined
     const vpiReserveAssets = readResult(dynamicContractData, 17) as bigint | undefined
     const snapshotCurrent = !snapshotInvalidated && !dynamicContractsError
@@ -536,6 +568,7 @@ export function usePerpsAccount(markPrice?: bigint) {
       riskStatus: riskReady && liquidationThreshold.status !== 'unavailable' ? 'ready' as const : 'unavailable' as const,
       positionEquityAssets: riskReady ? positionEquityAssets : undefined,
       pendingCarryAssets: snapshotCurrent ? pendingCarryAssets : undefined,
+      carryAccrual: snapshotCurrent ? carryAccrual : undefined,
       vpiAccrued,
       uncoveredCarryAssets: riskReady ? carryProjection?.uncoveredCarryAssets : undefined,
       vpiReserveUnderfunded: riskReady ? vpiAccrued < 0n && vpiReserveAssets < -vpiAccrued : undefined,
@@ -603,7 +636,7 @@ export function usePerpsAccount(markPrice?: bigint) {
       activePositionProtection: parsePositionProtection(activeProtection),
       capPrice,
       activePositionProtectionStatus:
-        Number(tupleValue(activeProtection, 15, 'status') ?? 0),
+        Number(tupleValue(activeProtection, 14, 'status') ?? 0),
       firstPendingOrderId,
       firstPendingOrderExpiryTime,
       accountHasOpenPosition,
@@ -622,7 +655,7 @@ export function usePerpsAccount(markPrice?: bigint) {
         pnl: formatSignedPerpsAssets(positionWithLiquidationPrice?.unrealizedPnlAssets),
       },
     }
-  }, [snapshotInvalidated, dynamicContractsError, accountAddress, basicPendingOrders, dynamicContractData, error, identityStatus, immutableContractData, isConnected, isLoading, isDynamicContractsFetching, ownerAddress, pendingOrderPoliciesData, pendingOrderPoliciesLoading, pendingOrderViewsData, pendingOrderViewsLoading, refetch, refreshDynamic, routerConfigurationData])
+  }, [snapshotInvalidated, dynamicContractsError, accountAddress, basicPendingOrders, dynamicContractData, dynamicDataUpdatedAt, error, identityStatus, immutableContractData, isConnected, isLoading, isDynamicContractsFetching, ownerAddress, pendingOrderPoliciesData, pendingOrderPoliciesLoading, pendingOrderViewsData, pendingOrderViewsLoading, refetch, refreshDynamic, routerConfigurationData])
 
   useEffect(() => {
     if (!isConnected || freshAccount.position === undefined) return
@@ -644,6 +677,7 @@ export function usePerpsAccount(markPrice?: bigint) {
             riskStatus: 'unavailable' as const,
             positionEquityAssets: undefined,
             pendingCarryAssets: undefined,
+            carryAccrual: undefined,
             uncoveredCarryAssets: undefined,
             vpiReserveUnderfunded: undefined,
           }

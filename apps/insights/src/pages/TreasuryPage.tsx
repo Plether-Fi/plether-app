@@ -204,8 +204,14 @@ export function TreasuryPage() {
             Treasury Wallet &amp; Revenue Ledger
           </h1>
           <p className="text-sm leading-6 text-content-secondary">
-            Live balance sheet for <code className="font-mono text-xs">CfdEngine.protocolTreasury()</code>,
-            cumulative protocol execution fees, LP maintenance fee policy, gas sponsorship &amp;
+            Live balance sheet for{' '}
+            <Link
+              to="/protocol/contracts/cfdEngine?tab=read"
+              className="font-mono text-xs text-brand-peach hover:underline"
+            >
+              CfdEngine.protocolTreasury()
+            </Link>
+            , cumulative protocol execution fees, LP maintenance fee policy, gas sponsorship &amp;
             close-assistance subsidies, and verifiable treasury cash flows.
           </p>
         </div>
@@ -471,8 +477,21 @@ export function TreasuryPage() {
                   <strong className="text-content-primary">Accounting basis:</strong> Execution fees
                   are assessed on every executed open and close in{' '}
                   <code className="font-mono text-[11px]">OrderFinalized</code> receipts and accrue
-                  to the treasury inside <code className="font-mono text-[11px]">MarginClearinghouse</code>{' '}
-                  (or via HousePool top-up on negative-VPI rebates).
+                  to the treasury inside{' '}
+                  <Link
+                    to="/protocol/contracts/marginClearinghouse"
+                    className="font-mono text-[11px] text-brand-peach hover:underline"
+                  >
+                    MarginClearinghouse
+                  </Link>{' '}
+                  (or via{' '}
+                  <Link
+                    to="/protocol/contracts/housePool"
+                    className="font-mono text-[11px] text-brand-peach hover:underline"
+                  >
+                    HousePool
+                  </Link>{' '}
+                  top-up on negative-VPI rebates).
                 </p>
                 <p>
                   <strong className="text-content-primary">Honest cost separation:</strong>{' '}

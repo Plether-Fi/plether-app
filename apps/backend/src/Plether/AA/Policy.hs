@@ -95,6 +95,8 @@ data ProxyFailure = ProxyFailure
   , pfMessage :: Text
   , pfReason :: Text
   , pfRetryable :: Bool
+  , pfContractError :: Maybe Text
+  , pfRevertSelector :: Maybe Text
   }
   deriving stock (Eq, Show)
 
@@ -143,6 +145,7 @@ orderSubmissionDeadlineForCalls calls = do
   orderDeadline call
     | BS.take 4 bytes == selectorCommitOrder = Just . bytesToInteger . (!! 6) <$> fixedWords selectorCommitOrder 19 bytes
     | BS.take 4 bytes == selectorProtectedOpen = Just . bytesToInteger . (!! 6) <$> fixedWords selectorProtectedOpen 25 bytes
+    | BS.take 4 bytes == selectorCancelProtectionAndClose = Just . bytesToInteger . (!! 7) <$> fixedWords selectorCancelProtectionAndClose 20 bytes
     | otherwise = pure Nothing
    where
     bytes = smartCallData call
@@ -163,6 +166,8 @@ validateSubmissionHeadroomForCalls now sponsorshipExpiry calls = do
         "Approval finished too late; this request was not forwarded. Check recovery for any earlier submission."
         "DEADLINE_TOO_CLOSE"
         False
+        Nothing
+        Nothing
 
 validateActionSequenceWithProtection
   :: Bool
@@ -299,6 +304,19 @@ validateActionSequenceWithProtection protectionCommitsEnabled cfg sender owner c
         protectionId <- decodeUintCall (decodeSelector "6f45144a") dataBytes
         unless (protectionId > 0 && protectionId <= maxUint64) $
           Left $ policyDenied "Protection ID is invalid"
+    | BS.take 4 dataBytes == selectorCancelProtectionAndClose = do
+        words' <- fixedWords selectorCancelProtectionAndClose 20 dataBytes
+        case words' of
+          (idWord : orderWords) -> do
+            let protectionId = bytesToInteger idWord
+            unless (protectionId > 0 && protectionId <= maxUint64) $
+              Left $ policyDenied "Protection ID is invalid"
+            validateOrder $ selectorCommitOrder <> BS.concat orderWords
+            unless (bytesToInteger (orderWords !! 5) == 1) $
+              Left $ policyDenied "Protection cancellation and close must close a position"
+            unless (bytesToInteger (orderWords !! 16) == 0) $
+              Left $ policyDenied "Protection cancellation and close requires a zero settlement balance floor"
+          _ -> Left $ policyDenied "Protection calldata shape is invalid"
     | otherwise = do
         unless protectionCommitsEnabled $
           Left $ policyDenied "New protection sponsorship is disabled"
@@ -399,14 +417,25 @@ respondFailure requestId failure = do
         | "DATABASE" `T.isInfixOf` reason || "LEASE" `T.isInfixOf` reason = "persistence"
         | otherwise = "gateway" :: Text
       logger = if expected then logWarn else logError
+  let diagLogFields =
+        [field "contract_error" err | Just err <- [pfContractError failure]]
+          <> [field "revert_selector" sel | Just sel <- [pfRevertSelector failure]]
+          <> if isJust (pfContractError failure) || isJust (pfRevertSelector failure)
+            then [field "revert_source" ("simulation" :: Text), field "onchain_included" False]
+            else []
+      diagJsonFields =
+        ["contractError" .= err | Just err <- [pfContractError failure]]
+          <> ["revertSelector" .= sel | Just sel <- [pfRevertSelector failure]]
   liftIO $
     logger
       "aa_request_failed"
       "AA request did not complete"
-      [ field "reason_code" reason
-      , field "stage" stage
-      , field "outcome" (if expected then "rejected" else "failure" :: Text)
-      ]
+      ( [ field "reason_code" reason
+        , field "stage" stage
+        , field "outcome" (if expected then "rejected" else "failure" :: Text)
+        ]
+          <> diagLogFields
+      )
   setHeader "Content-Type" "application/json"
   setHeader "Cache-Control" "no-store"
   status $ pfStatus failure
@@ -420,35 +449,37 @@ respondFailure requestId failure = do
             , "message" .= pfMessage failure
             , "data"
                 .= object
-                  [ "reason" .= pfReason failure
-                  , "retryable" .= pfRetryable failure
-                  ]
+                  ( [ "reason" .= pfReason failure
+                    , "retryable" .= pfRetryable failure
+                    ]
+                      <> diagJsonFields
+                  )
             ]
       ]
 
 invalidRequest :: Text -> ProxyFailure
 invalidRequest message =
-  ProxyFailure status400 (-32600) message "INVALID_REQUEST" False
+  ProxyFailure status400 (-32600) message "INVALID_REQUEST" False Nothing Nothing
 
 invalidParams :: Text -> ProxyFailure
 invalidParams message =
-  ProxyFailure status200 (-32602) message "POLICY_DENIED" False
+  ProxyFailure status200 (-32602) message "POLICY_DENIED" False Nothing Nothing
 
 policyDenied :: Text -> ProxyFailure
 policyDenied message =
-  ProxyFailure status200 (-32501) message "POLICY_DENIED" False
+  ProxyFailure status200 (-32501) message "POLICY_DENIED" False Nothing Nothing
 
 executionGasCapExceeded :: Text -> ProxyFailure
 executionGasCapExceeded message =
-  ProxyFailure status200 (-32501) message "EXECUTION_GAS_CAP_EXCEEDED" False
+  ProxyFailure status200 (-32501) message "EXECUTION_GAS_CAP_EXCEEDED" False Nothing Nothing
 
 unavailable :: Text -> Text -> ProxyFailure
 unavailable reason message =
-  ProxyFailure status200 (-32002) message reason True
+  ProxyFailure status200 (-32002) message reason True Nothing Nothing
 
 rateLimited :: ProxyFailure
 rateLimited =
-  ProxyFailure status200 (-32005) "Rate limit exceeded" "RATE_LIMITED" True
+  ProxyFailure status200 (-32005) "Rate limit exceeded" "RATE_LIMITED" True Nothing Nothing
 
 normalizeAddress :: Text -> Maybe Text
 normalizeAddress raw =
@@ -548,6 +579,9 @@ selectorCommitOrder = decodeSelector "e4275866"
 
 selectorProtectedOpen :: ByteString
 selectorProtectedOpen = decodeSelector "56f750f0"
+
+selectorCancelProtectionAndClose :: ByteString
+selectorCancelProtectionAndClose = decodeSelector "e92fd7a6"
 
 selectorAddMargin :: ByteString
 selectorAddMargin = decodeSelector "cf70cb69"

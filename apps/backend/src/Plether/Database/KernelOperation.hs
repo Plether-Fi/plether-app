@@ -22,6 +22,7 @@ module Plether.Database.KernelOperation
   , acceptKernelCancellationAnchor
   , acceptKernelCancellationAnchorAtNonce
   , getKernelOperationForClient
+  , recordKernelObservedInclusion
   , finalizeKernelOperation
   , retireKernelOperation
   , storeKernelCancellation
@@ -139,6 +140,9 @@ data KernelInclusion = KernelInclusion
   , kiBlockNumber :: Integer
   , kiExecutionSuccess :: Bool
   , kiActualGasCost :: Integer
+  , kiRevertSelector :: Maybe Text
+  , kiContractError :: Maybe Text
+  , kiRevertMessage :: Maybe Text
   } deriving stock (Eq, Show)
 
 data KernelRetirement = KernelNonceConsumed
@@ -242,6 +246,9 @@ ensureKernelOperationSchema conn = withTransaction conn $ do
   void $ execute_ conn
     "ALTER TABLE aa_kernel_operations ADD COLUMN IF NOT EXISTS cancellation_only BOOLEAN NOT NULL DEFAULT FALSE\
     \ CHECK (NOT cancellation_only OR mode='eth')"
+  void $ execute_ conn
+    "ALTER TABLE aa_kernel_operations ADD COLUMN IF NOT EXISTS observed_evidence JSONB\
+    \ CHECK (observed_evidence IS NULL OR jsonb_typeof(observed_evidence)='object')"
   void $ execute_ conn
     "CREATE UNIQUE INDEX IF NOT EXISTS aa_kernel_pending_nonce\
     \ ON aa_kernel_operations (deployment,chain_id,entry_point,sender,nonce) WHERE status='pending'"
@@ -492,6 +499,23 @@ hasSponsorAuthorization conn prepared operationHash now = case kpUnsignedOperati
     pure eligible
   _ -> pure False
 
+-- Non-authoritative dual-provider latest inclusion observation. Safe-chain
+-- finality still owns status transitions and economic budget settlement.
+recordKernelObservedInclusion :: Connection -> KernelScope -> Text -> KernelInclusion -> IO ()
+recordKernelObservedInclusion conn scope operationHash inclusion
+  | kiBlockNumber inclusion < 0 || kiActualGasCost inclusion < 0 = pure ()
+  | otherwise = do
+      let evidence = jsonText $ inclusionValue inclusion
+      void $ execute conn
+        "UPDATE aa_kernel_operations SET observed_evidence=?::jsonb\
+        \ WHERE deployment=? AND chain_id=? AND entry_point=? AND user_operation_hash=? AND sender=? AND nonce=?\
+        \ AND status='pending'\
+        \ AND ((mode='eth' AND ? IS NULL) OR (mode='sponsored' AND signed_operation->>'paymaster'=?))"
+        ([toField evidence] ++ scopeParams scope ++
+          [ toField operationHash, toField (kiSender inclusion), toField (kiNonce inclusion)
+          , toField (kiPaymaster inclusion), toField (kiPaymaster inclusion)
+          ])
+
 finalizeKernelOperation :: Connection -> KernelScope -> Text -> KernelInclusion -> IO Bool
 finalizeKernelOperation conn scope operationHash inclusion
   | kiBlockNumber inclusion < 0 || kiActualGasCost inclusion < 0 = pure False
@@ -500,7 +524,7 @@ finalizeKernelOperation conn scope operationHash inclusion
           -- A safe receipt can arrive after a nonce observation. Keep the richer
           -- evidence and never replace a previously recorded conflicting receipt.
       updated <- execute conn
-        "UPDATE aa_kernel_operations SET status='included',terminal_evidence=?::jsonb\
+        "UPDATE aa_kernel_operations SET status='included',terminal_evidence=?::jsonb,observed_evidence=NULL\
         \ WHERE deployment=? AND chain_id=? AND entry_point=? AND user_operation_hash=? AND sender=? AND nonce=?\
         \ AND ((mode='eth' AND ? IS NULL) OR (mode='sponsored' AND signed_operation->>'paymaster'=?))\
         \ AND (status='pending' OR (status='nonce_consumed' AND NOT jsonb_exists(terminal_evidence,'cancellationHash'))\
@@ -523,7 +547,7 @@ retireKernelOperation conn scope operationHash evidence
             , "blockHash" .= krBlockHash evidence
             ]
       updated <- execute conn
-        "UPDATE aa_kernel_operations SET status='nonce_consumed',terminal_evidence=?::jsonb\
+        "UPDATE aa_kernel_operations SET status='nonce_consumed',terminal_evidence=?::jsonb,observed_evidence=NULL\
         \ WHERE deployment=? AND chain_id=? AND entry_point=? AND user_operation_hash=? AND sender=? AND nonce=?\
         \ AND mode='eth'\
         \ AND (status='pending' OR (status='nonce_consumed' AND terminal_evidence=?::jsonb))"
@@ -625,7 +649,7 @@ finalizeKernelCancellation conn original cancellationHash inclusion
   | otherwise = do
       let evidence = jsonText $ object $ ("cancellationHash" .= cancellationHash) : inclusionFields inclusion
       updated <- execute conn
-        "UPDATE aa_kernel_operations o SET status='nonce_consumed',terminal_evidence=?::jsonb\
+        "UPDATE aa_kernel_operations o SET status='nonce_consumed',terminal_evidence=?::jsonb,observed_evidence=NULL\
         \ FROM aa_kernel_cancellations c\
         \ WHERE (o.deployment,o.chain_id,o.entry_point,o.user_operation_hash)=(c.deployment,c.chain_id,c.entry_point,c.original_hash)\
         \ AND c.deployment=? AND c.chain_id=? AND c.entry_point=? AND c.original_hash=? AND o.client_key=?\
@@ -808,7 +832,7 @@ expireKernelSponsorshipsThrough conn scope paymaster safeTimestamp = void $ exec
   \ WHERE deployment=? AND chain_id=? AND entry_point=? AND paymaster=?\
   \ AND status IN ('reserved','signed') AND valid_until<?\
   \ RETURNING deployment,chain_id,entry_point,preparation_id,user_operation_hash,paymaster,valid_until)\
-  \ UPDATE aa_kernel_operations operation SET status='sponsorship_expired',\
+  \ UPDATE aa_kernel_operations operation SET status='sponsorship_expired',observed_evidence=NULL,\
   \ terminal_evidence=jsonb_build_object('validUntil',expired.valid_until::text,'safeTimestamp',?::text)\
   \ FROM expired WHERE operation.deployment=expired.deployment AND operation.chain_id=expired.chain_id\
   \ AND operation.entry_point=expired.entry_point AND operation.preparation_id=expired.preparation_id\
@@ -850,6 +874,9 @@ inclusionFields evidence =
   , "executionSuccess" .= kiExecutionSuccess evidence
   , "actualGasCost" .= show (kiActualGasCost evidence)
   ]
+    <> ["revertSelector" .= sel | Just sel <- [kiRevertSelector evidence]]
+    <> ["contractError" .= err | Just err <- [kiContractError evidence]]
+    <> ["revertMessage" .= msg | Just msg <- [kiRevertMessage evidence]]
 
 scopeParams :: KernelScope -> [Action]
 scopeParams scope = [toField (ksDeployment scope), toField (ksChainId scope), toField (ksEntryPoint scope)]

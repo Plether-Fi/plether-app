@@ -426,6 +426,7 @@ export function usePerpsMarket() {
         shortOpenCapacityAssets,
         maxSkewRatio,
         maintenanceMarginBps,
+        fadMarginBps,
         initialMarginBps,
         minOpenNotionalAssets,
         minNewPositionNotionalAssets: minNewPositionNotionalAssets(minBountyAssets, bountyBps),

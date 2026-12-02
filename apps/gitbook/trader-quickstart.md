@@ -46,7 +46,7 @@ For this walkthrough:
 1. Select `Long plDXY Perp`.
 2. Enter `2000` in **Order quantity** (typed orders use `100 plDXY` increments).
 3. Set **Leverage** to `2x`.
-4. Leave **Reduce only**, **Take profit / stop loss**, and **Margin Call Simulator** unchecked.
+4. Leave **Reduce only**, **Take profit / stop loss**, and **Intraday leverage** unchecked.
 
 ![The example long order uses 2,000 plDXY and 2x leverage.](.gitbook/assets/screenshots/storybook-perps-trade-ticket--quickstart-order.png)
 
@@ -91,6 +91,8 @@ Closing releases margin and settles profit into your **Margin Account** (or reco
 ### 7. Withdraw to your owner wallet
 
 Select `Withdraw` in **Margin Account**, enter an amount within **Withdrawable**, review the verified owner recipient, and sign the sponsored action. Plether withdraws from your Margin Account and transfers the exact USDG to your connected owner wallet in one atomic sponsored batch.
+
+[![Plether Insights banner: Track your live Divisions ranking — automatic weekly percentage return leaderboard at insights.plether.com/divisions](.gitbook/assets/banners/insights-quickstart-divisions.svg)](https://insights.plether.com/divisions)
 
 ### Continue from here
 

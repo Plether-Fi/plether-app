@@ -16,6 +16,7 @@ import {
   PageBreadcrumbBar,
   WalletPerspectiveSwitcher,
 } from '../components/PageBreadcrumbBar'
+import { RevertReasonSummary } from '../components/RevertReasonSummary'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
@@ -58,6 +59,18 @@ function opStatusBadge(op: KernelAccountOperationItem): { label: string; classNa
     }
   }
   if (op.status === 'pending') {
+    if (op.observedStatus === 'observed_reverted') {
+      return {
+        label: 'Reverted (awaiting finality)',
+        className: 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange',
+      }
+    }
+    if (op.observedStatus === 'observed_succeeded') {
+      return {
+        label: 'Included (awaiting finality)',
+        className: 'border-positive/40 bg-positive/10 text-positive',
+      }
+    }
     return {
       label: 'Pending',
       className: 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow',
@@ -524,10 +537,53 @@ export function TradingAccountDetailPage() {
                     <tbody className="divide-y divide-brand-border/15 font-mono text-xs">
                       {data.pendingOperations.map((p) => (
                         <tr key={p.userOpHash} className="bg-brand-yellow/[0.03]">
-                          <td className="whitespace-nowrap py-2.5 pl-4 pr-2.5">
-                            <span title={p.userOpHash} className="text-content-primary">
-                              {shortAddress(p.userOpHash)}
-                            </span>
+                          <td className="py-2.5 pl-4 pr-2.5">
+                            <div className="whitespace-nowrap">
+                              <span title={p.userOpHash} className="text-content-primary">
+                                {shortAddress(p.userOpHash)}
+                              </span>
+                            </div>
+                            {p.observedStatus === 'observed_reverted' ? (
+                              <div className="mt-1 space-y-1">
+                                <span className="inline-block border border-brand-orange/40 bg-brand-orange/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-brand-orange">
+                                  Reverted (awaiting finality)
+                                </span>
+                                {p.observedTxHash ? (
+                                  <div>
+                                    <TxHashLink
+                                      txHash={p.observedTxHash}
+                                      state={{
+                                        from: `/trading-accounts/${normalizedAddress}`,
+                                        fromLabel: `Back to ${shortAddress(normalizedAddress)}`,
+                                      }}
+                                    />
+                                  </div>
+                                ) : null}
+                                <RevertReasonSummary
+                                  compact
+                                  contractError={p.contractError}
+                                  revertMessage={p.revertMessage}
+                                  revertSelector={p.revertSelector}
+                                />
+                              </div>
+                            ) : p.observedStatus === 'observed_succeeded' ? (
+                              <div className="mt-1 space-y-1">
+                                <span className="inline-block border border-positive/40 bg-positive/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-positive">
+                                  Included (awaiting finality)
+                                </span>
+                                {p.observedTxHash ? (
+                                  <div>
+                                    <TxHashLink
+                                      txHash={p.observedTxHash}
+                                      state={{
+                                        from: `/trading-accounts/${normalizedAddress}`,
+                                        fromLabel: `Back to ${shortAddress(normalizedAddress)}`,
+                                      }}
+                                    />
+                                  </div>
+                                ) : null}
+                              </div>
+                            ) : null}
                           </td>
                           <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-content-primary">
                             {p.nonce}
@@ -771,12 +827,20 @@ export function TradingAccountDetailPage() {
                                     : 'ETH-Paid'}
                               </span>
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-2.5">
+                            <td className="px-2.5 py-2.5">
                               <span
-                                className={`border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${badge.className}`}
+                                className={`inline-block whitespace-nowrap border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${badge.className}`}
                               >
                                 {badge.label}
                               </span>
+                              {(op.executionSuccess === false || op.observedStatus === 'observed_reverted') ? (
+                                <RevertReasonSummary
+                                  compact
+                                  contractError={op.contractError}
+                                  revertMessage={op.revertMessage}
+                                  revertSelector={op.revertSelector}
+                                />
+                              ) : null}
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums">
                               <div className="text-content-primary">

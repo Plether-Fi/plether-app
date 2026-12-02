@@ -19,7 +19,9 @@ import Plether.Database.VaultPerformance
   )
 import Plether.Handlers.InsightsExecution
   ( FinalizedOrderRow (..)
+  , fetchOracleUpdateIdsByOrderId
   , fetchOracleUpdateIdsForOrders
+  , fetchOracleUpdateIdsForTrades
   , fetchRecentTrades
   , fetchTransactionFinalizedOrders
   , fetchTransactionTrades
@@ -43,6 +45,7 @@ import Plether.Handlers.InsightsOracle
   , fetchLatestPayload
   , fetchNeighborPayload
   , fetchOrdersSettledWithUpdate
+  , fetchOrdersSettledWithUpdateForPayload
   , fetchPayloadDetailRow
   , fetchRecentAdmittedUpdates
   , fetchRecentRejectionEvents
@@ -277,8 +280,51 @@ spec = describe "Insights schema-backed PostgreSQL SQL smoke tests" $ do
       oracleIds <- fetchOracleUpdateIdsForOrders conn finalized
       Map.lookup (pubTime1, pubTime1) oracleIds `shouldBe` Just payloadId1
 
+      orderOracleIds <- fetchOracleUpdateIdsByOrderId conn finalized
+      Map.lookup 1001 orderOracleIds `shouldBe` Just payloadId1
+
       recentTrades <- fetchRecentTrades conn chainId router 10
       length recentTrades `shouldBe` 2
 
       txTrades <- fetchTransactionTrades conn chainId router txHash1
       length txTrades `shouldBe` 1
+
+      -- 8. Verify spread payload + liquidation oracleUpdateId resolution
+      let spreadPub = pubTime2 + 60
+          liqTxHash = "0x3333333333333333333333333333333333333333333333333333333333333333" :: Text
+      [Only spreadPayloadId] <-
+        query
+          conn
+          "INSERT INTO perps_pyth_update_payloads \
+          \(min_publish_time, max_publish_time, publish_times, update_data, source, fetched_at, basket_price, component_prices) \
+          \VALUES (?, ?, '{}'::jsonb, '[\"0x03\"]'::jsonb, 'backend_hermes_latest_v2', ?, 94409640, '[]'::jsonb) RETURNING id"
+          (spreadPub - 2, spreadPub, spreadPub + 1)
+          :: IO [Only Integer]
+      _ <-
+        execute
+          conn
+          "INSERT INTO perps_orders \
+          \(chain_id, order_router, order_id, account, side, commit_tx_hash, commit_block_number, commit_timestamp, \
+          \ terminal_tx_hash, terminal_block_number, terminal_timestamp, terminal_status, execution_price, \
+          \ execution_oracle_price, execution_oracle_frozen, oracle_min_publish_time, oracle_max_publish_time, receipt_economics) \
+          \VALUES (?, ?, 1003, ?, 0, ?, 103, ?, ?, 104, ?, 'Executed', 94409000, 94409640, FALSE, ?, ?, ?)"
+          (chainId, router, trader, txHash2, spreadPub - 2, txHash2, spreadPub + 2, spreadPub, spreadPub, receipt1)
+      _ <-
+        execute
+          conn
+          "INSERT INTO perps_account_activity \
+          \(chain_id, release_router, event_key, account, activity_type, order_id, side, price, size_delta, \
+          \ amount_assets, pnl_assets, tx_hash, block_number, block_hash, tx_index, log_index, timestamp, data) \
+          \VALUES (?, ?, 'ev-liq-long', ?, 'Liquidated', NULL, 0, 94410358, 100000000000000000000000, 5000000000, NULL, ?, 105, ?, 0, 15, ?, '{\"keeperBountyAssets\":\"5000000000\"}'::jsonb)"
+          (chainId, router, trader, liqTxHash, blockHash, spreadPub + 4)
+
+      spreadOrders <- fetchTransactionFinalizedOrders conn chainId router txHash2
+      spreadOrderIds <- fetchOracleUpdateIdsByOrderId conn spreadOrders
+      Map.lookup 1003 spreadOrderIds `shouldBe` Just spreadPayloadId
+
+      settledWithSpread <- fetchOrdersSettledWithUpdateForPayload conn chainId router (spreadPub - 2) spreadPub (Just 94409640)
+      map sorOrderId settledWithSpread `shouldBe` ["1003"]
+
+      liqTrades <- fetchTransactionTrades conn chainId router liqTxHash
+      liqOracleIds <- fetchOracleUpdateIdsForTrades conn Map.empty liqTrades
+      Map.lookup (liqTxHash, 15) liqOracleIds `shouldBe` Just spreadPayloadId

@@ -69,10 +69,10 @@ describe('order preparation lifecycle', () => {
 
   it('debounces edits and reuses a warm order immediately when review opens', async () => {
     const view = setup()
-    await advance(499)
+    await advance(199)
     expect(view.prepare).not.toHaveBeenCalled()
     view.update({ key: 'two' })
-    await advance(499)
+    await advance(199)
     expect(view.prepare).not.toHaveBeenCalled()
     await advance(1)
     const result = view.result.current.result

@@ -4810,11 +4810,13 @@ updatePerpsOrderLifecycleReceipt
   -> Text
   -> Text
   -> Maybe Text
+  -> Maybe Integer
+  -> Maybe Integer
   -> Value
   -> IO ()
 updatePerpsOrderLifecycleReceipt
   conn chainId orderRouter orderId account clientOrderId receiptHash terminalReason
-  executionMode failedConstraint economics = do
+  executionMode failedConstraint neutralMarkPrice oraclePublishTime economics = do
   let normalizedAccount = T.toLower account
       executionOracleFrozen = executionModeOracleFrozen executionMode
   affected <- execute conn
@@ -4825,6 +4827,9 @@ updatePerpsOrderLifecycleReceipt
     , terminalReason
     , executionMode
     , executionOracleFrozen
+    , neutralMarkPrice
+    , oraclePublishTime
+    , oraclePublishTime
     , failedConstraint
     , encode economics
     , chainId
@@ -4841,6 +4846,9 @@ updatePerpsOrderLifecycleReceiptSql =
   \account = COALESCE(perps_orders.account, ?), client_order_id = ?, \
   \receipt_hash = ?, terminal_reason = ?, pending_reason = NULL, \
   \execution_mode = ?, execution_oracle_frozen = ?, \
+  \execution_oracle_price = COALESCE(perps_orders.execution_oracle_price, ?), \
+  \oracle_min_publish_time = COALESCE(perps_orders.oracle_min_publish_time, ?), \
+  \oracle_max_publish_time = COALESCE(perps_orders.oracle_max_publish_time, ?), \
   \failed_constraint = ?, receipt_economics = ?, \
   \execution_economics_version = 2, updated_at = NOW() \
   \WHERE chain_id = ? AND order_router = ? AND order_id = ? \
@@ -5085,8 +5093,11 @@ updatePerpsOrderOracleEvidence
   executionOraclePrice executionOracleFrozen oracleMinPublishTime
   oracleMaxPublishTime derivationVersion = do
     _ <- execute conn
-      "UPDATE perps_orders SET execution_oracle_price = ?, execution_oracle_frozen = ?, \
-      \oracle_min_publish_time = ?, oracle_max_publish_time = ?, \
+      "UPDATE perps_orders SET \
+      \execution_oracle_price = COALESCE(?, execution_oracle_price), \
+      \execution_oracle_frozen = COALESCE(?, execution_oracle_frozen), \
+      \oracle_min_publish_time = COALESCE(?, oracle_min_publish_time), \
+      \oracle_max_publish_time = COALESCE(?, oracle_max_publish_time), \
       \oracle_derivation_version = ?, updated_at = NOW() \
       \WHERE chain_id = ? AND order_router = ? AND order_id = ? \
       \  AND terminal_status = 'Executed' AND terminal_tx_hash = ? AND terminal_block_number = ? \

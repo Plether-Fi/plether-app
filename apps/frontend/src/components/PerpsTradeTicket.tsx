@@ -36,7 +36,6 @@ import type { BasketLatest } from '../api'
 import type { PerpsMarketPhase } from '../utils/perpsMarketSchedule'
 import type {
   PerpsOrderHistoryRow,
-  PerpsOrderReceiptEconomics,
   PerpsPendingOrder,
   PerpsPosition,
 } from '../hooks'
@@ -45,7 +44,12 @@ import type { PerpsKeeperExecutionProgress } from '../hooks/usePerpsHistory'
 import { KeeperExecutionReorgedError } from '../utils/keeperExecutionCanonicality'
 import { economicsFromVerifiedOrderReceipt } from '../utils/verifiedOrderEconomics'
 import { getExplorerTxUrl } from '../utils/explorer'
-import { getInsightsSponsoredOperationUrl } from '../utils/insights'
+import {
+  getInsightsPositionUrl,
+  getInsightsSponsoredOperationUrl,
+  getInsightsTxUrl,
+  getInsightsWalletUrl,
+} from '../utils/insights'
 import { usePerpsUiStore } from '../stores/perpsUiStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { isSepoliaDeployment } from '../utils/deployment'
@@ -83,26 +87,27 @@ import {
   perpsChainState,
   perpsConnectedState,
   perpsErrorCategory,
+  perpsErrorProperties,
   perpsSizeBucket,
   trackPerpsButtonClicked,
   trackPerpsMarginLifecycle,
   trackPerpsOrderLifecycle,
   trackPerpsValidationBlocked,
+  trackPerpsValidationState,
   type PerpsAnalyticsProperties,
 } from '../analytics/perps'
+import { getPreparationFailureProperties } from '../utils/perpsPreparationDiagnostics'
 import {
   getPerpsCloseInvalidReasonMessage,
   getPerpsOpenRevertMessage,
 } from '../utils/perpsErrors'
 import { getOpenCapacityUnavailableMessage } from '../utils/perpsTradeTicketMessages'
 import { getPerpsOrderFailureContext } from '../utils/perpsOrderFailure'
-import { derivePerpsCloseReconciliation } from '../utils/perpsCloseReconciliation'
 import { DOCS_LINKS } from '../config/docs'
 import { formatLiquidationPrice } from '../utils/perpsRisk'
 import { PerpsFinalizationConfetti } from './PerpsFinalizationConfetti'
-import { PerpsCloseReconciliationDisclosure } from './PerpsCloseReconciliationDetails'
 import { ProtectionInputs, ProtectionPriceSummary } from './ProtectionInputs'
-import { EMPTY_PROTECTION_DRAFT, protectionParamsFromInputs, validateProtectionParams, type PositionProtectionParams } from '../contracts/positionProtection'
+import { EMPTY_PROTECTION_DRAFT, protectionParamsFromInputs, validateProtectionParams, type PositionProtection, type PositionProtectionParams } from '../contracts/positionProtection'
 import type { ProtectionConfiguration } from '../hooks/useProtectionConfiguration'
 import { Button, INFO_TOOLTIP_PANEL_CLASS_NAME, InfoTooltip, InsightsLinkButton, Input, Modal, SuccessIcon, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from './ui'
 import { PRESET_BUTTON_CLASS, PRESET_BUTTON_SELECTED_CLASS, PRESET_BUTTON_UNSELECTED_CLASS } from './ui/presetButtonStyles'
@@ -127,6 +132,7 @@ interface PerpsOrderReviewSnapshot {
   preparationKey?: string
   identityKey?: string
   positionProtection?: PositionProtectionParams
+  cancelProtectionId?: bigint
   maxSize?: boolean
   direction: Direction
   notionalAssets: bigint
@@ -234,7 +240,7 @@ interface PerpsTradeTicketProps {
   initialLeverage?: number
   initialMarginAction?: MarginAction
   initialMarginActionAmount?: string
-  initialMarginCallSimulatorConfirmationOpen?: boolean
+  initialIntradayLeverageConfirmationOpen?: boolean
   initialOrderId?: bigint
   initialCommitTxHash?: string
   initialExecuteTxHash?: string
@@ -248,8 +254,6 @@ interface PerpsTradeTicketProps {
   initialFinalExecutionOraclePrice?: bigint
   initialFinalExecutionOracleFrozen?: boolean
   initialFinalExecutionEconomicsVersion?: number
-  /** Static receipt evidence for deterministic finalized stories and tests. */
-  initialFinalReceiptEconomics?: PerpsOrderReceiptEconomics
   /** Static exact VPI evidence for deterministic stories and tests. */
   initialFinalVpiAssets?: bigint
   /** Static committed VPI estimate for deterministic stories and tests. */
@@ -261,8 +265,6 @@ interface PerpsTradeTicketProps {
   initialCommittedSizeDelta?: bigint
   /** Static submitted position side for deterministic finalized stories and tests. */
   initialCommittedDirection?: PerpsDirection
-  /** Static execution-bound position-margin snapshot for deterministic stories and tests. */
-  initialCommittedPrePositionMarginAssets?: bigint
   initialFlowError?: string
   /** Static terminal failure evidence for non-live stories and design review. */
   initialFailedOrder?: PerpsOrderHistoryRow
@@ -299,12 +301,14 @@ interface PerpsTradeTicketProps {
   ownerWalletAssetsRaw?: bigint
   tradingAccountAssetsRaw?: bigint
   marginAllowanceAssets?: bigint
+  accountError?: Error | null
   currentPosition?: PerpsPosition
   pendingOrders?: PerpsPendingOrder[]
   orderHistory?: PerpsOrderHistoryRow[]
   ordersIndexedThroughBlockRaw?: bigint
   pendingOrderCount?: number
   activePositionProtectionId?: bigint
+  activePositionProtection?: PositionProtection
   protectionConfiguration?: ProtectionConfiguration
   protectionCapPrice?: bigint
   maxPendingOrders?: bigint
@@ -315,6 +319,7 @@ interface PerpsTradeTicketProps {
   minOpenNotionalAssets?: bigint
   minNewPositionNotionalAssets?: bigint
   maintenanceMarginBps?: bigint
+  fadMarginBps?: bigint
   initialMarginBps?: bigint
   executionFeeBps?: bigint
   marketPhase?: PerpsMarketPhase
@@ -323,7 +328,7 @@ interface PerpsTradeTicketProps {
 }
 
 const MOCK_PREVIEW_PRICE = 0.9909
-const TRADE_PREVIEW_DEBOUNCE_MS = 300
+const TRADE_PREVIEW_DEBOUNCE_MS = 150
 const PREVIEW_MARKET_REFRESH_INTERVAL_MS = 10_000
 const AVAILABLE_TO_TRADE_AMOUNT = '18 420'
 const CURRENT_POSITION_AMOUNT = '8 200'
@@ -364,7 +369,7 @@ const MIN_OPEN_BOUNTY_ASSETS_RAW = 10_000n
 const MAX_OPEN_BOUNTY_ASSETS_RAW = 250_000n
 const SUMMARY_CLOSE_DUST_ASSETS_RAW = 10_000n
 const ORACLE_PRICE_FRESH_SECONDS = 60
-const DEFAULT_MAX_LEVERAGE = 33
+const DEFAULT_MAX_LEVERAGE = 50
 const PREVIEW_LOADING_VALUE = 'Loading'
 const PREVIEW_UNAVAILABLE_VALUE = 'Unavailable'
 const COMPACT_PREVIEW_ROW_LABELS = new Set([
@@ -408,7 +413,9 @@ const MANUAL_FINALIZATION_TOOLTIP =
 const KEEPER_REVEAL_GRACE_MS = 20_000
 const KEEPER_REVEAL_PROGRESS_MS = 250
 const FINALIZATION_MESSAGE_ROTATE_MS = 4_000
-const ORDER_TERMINAL_WAIT_SECONDS = 60
+// Keep 5s headroom below CloudFront's 60s origin_read_timeout so long-poll
+// expirations return a clean JSON { timedOut: true } instead of a 504.
+const ORDER_TERMINAL_WAIT_SECONDS = 55
 const ORDER_TERMINAL_RETRY_DELAY_MS = 2_000
 const ORDER_EXECUTION_EVIDENCE_POLL_MS = 60_000
 const FINALIZATION_LOADING_MESSAGES = [
@@ -611,7 +618,7 @@ function hasCompleteExecutionEvidence(order: PerpsOrderHistoryRow): boolean {
 
   if (
     historyOrderIsClose(order) === true &&
-    derivePerpsCloseReconciliation(order.receiptEconomics) === undefined
+    historyPostPositionSize(order) === undefined
   ) {
     return false
   }
@@ -1608,7 +1615,11 @@ function SuccessStateCard({
 
 function FailedStateCard({ title, description, referenceSource = description }: { title: string; description: string; referenceSource?: string }) {
   const reference = /Support reference: ((?:tx-)?[0-9a-f-]{36})/i.exec(referenceSource)?.[1]
-  const explanation = description.replace(/\s*Support reference: (?:tx-)?[0-9a-f-]{36}/i, '')
+  const txHash = /Transaction: (0x[0-9a-f]{64})/i.exec(description)?.[1]
+  const explanation = description
+    .replace(/\s*Support reference: (?:tx-)?[0-9a-f-]{36}/i, '')
+    .replace(/\s*Transaction: 0x[0-9a-f]{64}/i, '')
+    .trim()
   return (
     <div className="flex min-h-52 min-w-0 flex-col items-center justify-center border border-brand-orange/40 bg-brand-orange/10 px-6 py-8 text-center">
       <div className="flex h-14 w-14 items-center justify-center border border-brand-orange/40 bg-brand-orange/15 text-brand-orange">
@@ -1616,7 +1627,18 @@ function FailedStateCard({ title, description, referenceSource = description }: 
       </div>
       <div className="mt-5 text-xl font-semibold text-brand-orange">{title}</div>
       <div className="mt-2 w-full min-w-0 max-w-xl whitespace-pre-line [overflow-wrap:anywhere] text-left text-sm leading-6 text-content-secondary">{explanation}</div>
-      {reference && <p className="mt-4 w-full min-w-0 text-left text-xs text-content-secondary">Support reference: <code className="select-all [overflow-wrap:anywhere]">{reference}</code></p>}
+      {txHash && (
+        <div className="mt-3 flex w-full min-w-0 max-w-xl flex-wrap items-center gap-2 text-left text-xs text-content-secondary">
+          <span>Transaction:</span>
+          <code className="select-all [overflow-wrap:anywhere]" title={txHash}>{`${txHash.slice(0, 10)}…${txHash.slice(-8)}`}</code>
+          <InsightsLinkButton
+            href={getInsightsTxUrl(txHash)}
+            size="xs"
+            ariaLabel="View failed transaction on Plether Insights"
+          />
+        </div>
+      )}
+      {reference && <p className="mt-3 w-full min-w-0 max-w-xl text-left text-xs text-content-secondary">Support reference: <code className="select-all [overflow-wrap:anywhere]">{reference}</code></p>}
     </div>
   )
 }
@@ -1709,17 +1731,72 @@ function isNumericInput(value: string): boolean {
   return /^[0-9., ]*$/.test(value)
 }
 
+interface PerpsValidationIssue {
+  reason: string
+  message: string
+  reasonCode?: string
+}
+
+function openRevertValidationReason(code: number | undefined): string {
+  switch (code) {
+    case 1: return 'opposing_position'
+    case 2: return 'market_degraded'
+    case 3: return 'size_or_capacity'
+    case 4: return 'market_skew_cap'
+    case 5:
+    case 6:
+    case 9: return 'margin_shortfall'
+    case 7: return 'pool_liquidity_insufficient'
+    case 8: return 'invalid_size_quantum'
+    case 10: return 'vpi_reserve_underfunded'
+    default: return 'open_preview_invalid'
+  }
+}
+
+function closeInvalidValidationReason(reason: number | undefined): string {
+  switch (reason) {
+    case 1: return 'no_position'
+    case 2:
+    case 4: return 'size_or_capacity'
+    case 3: return 'partial_close_unhealthy'
+    case 5: return 'invalid_size_quantum'
+    case 6: return 'vpi_reserve_underfunded'
+    default: return 'close_preview_invalid'
+  }
+}
+
+function preparationValidationReason(error: unknown): string {
+  const properties = getPreparationFailureProperties(error)
+  if (properties.error_code === 'funding_shortfall') return 'margin_shortfall'
+  if (properties.error_code === 'review_leverage') return 'leverage_limit'
+  if (properties.error_code === 'review_validation') return 'review_validation'
+  if (properties.error_code === 'MUST_CLOSE_OPPOSING') return 'opposing_position'
+  if (properties.error_code === 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight') return 'slippage'
+  if (properties.error_code === 'timeout') return 'timeout_or_expired'
+  if (properties.error_code === 'review_expired') return 'timeout_or_expired'
+  if (properties.error_code === 'network_failure') return 'network_or_chain'
+  const category = perpsErrorCategory(error)
+  return category !== 'unknown' ? category : 'review_preparation_failed'
+}
+
 function validationReasonCategory(message: string): string {
   const normalized = message.toLowerCase()
   if (normalized.includes('connect wallet')) return 'connect_wallet'
   if (normalized.includes('switch to')) return 'wrong_chain'
+  if (normalized.includes('trading account action')) return 'trading_account_operation_pending'
+  if (normalized.includes('confirm the plether trading account')) return 'trading_account_not_ready'
+  if (normalized.includes('gas sponsorship') || normalized.includes('paying gas with eth')) return 'gas_mode_unavailable'
+  if (normalized.includes('position protection #')) return 'active_position_protection'
+  if (normalized.includes('tp/sl')) return 'invalid_protection_triggers'
+  if (normalized.includes('100 pldxy')) return 'invalid_size_quantum'
+  if (normalized.includes('slippage')) return 'slippage'
   if (normalized.includes('price') || normalized.includes('oracle')) return 'oracle_unavailable'
-  if (normalized.includes('order size') || normalized.includes('minimum') || normalized.includes('max')) return 'size_or_capacity'
-  if (normalized.includes('pending order') || normalized.includes('expired')) return 'pending_order_limit'
-  if (normalized.includes('deposit')) return 'margin_shortfall'
+  if (normalized.includes('order size') || normalized.includes('minimum') || normalized.includes('max') || normalized.includes('available to reduce')) return 'size_or_capacity'
+  if (normalized.includes('pending order') || normalized.includes('expired') || normalized.includes('already closing the full current position')) return 'pending_order_limit'
+  if (normalized.includes('deposit') || normalized.includes('margin') || normalized.includes('leverage')) return 'margin_shortfall'
   if (normalized.includes('no current position')) return 'no_position'
   if (normalized.includes('one-step flips')) return 'one_step_flip'
-  if (normalized.includes('preview')) return 'preview_unavailable'
+  if (normalized.includes('preview') || normalized.includes('margin quote')) return 'preview_unavailable'
   return 'unknown'
 }
 
@@ -1733,7 +1810,7 @@ export function PerpsTradeTicket({
   initialLeverage = 5,
   initialMarginAction,
   initialMarginActionAmount = '',
-  initialMarginCallSimulatorConfirmationOpen = false,
+  initialIntradayLeverageConfirmationOpen = false,
   initialOrderId,
   initialCommitTxHash,
   initialExecuteTxHash,
@@ -1744,14 +1821,12 @@ export function PerpsTradeTicket({
   initialFinalExecutionOraclePrice,
   initialFinalExecutionOracleFrozen,
   initialFinalExecutionEconomicsVersion,
-  initialFinalReceiptEconomics,
   initialFinalVpiAssets,
   initialCommittedVpiAssets,
   initialCommittedPositionVpiAccrued,
   initialCommittedIsFullClose,
   initialCommittedSizeDelta,
   initialCommittedDirection,
-  initialCommittedPrePositionMarginAssets,
   initialFlowError,
   initialFailedOrder,
   initialCommittedTargetPrice,
@@ -1781,12 +1856,14 @@ export function PerpsTradeTicket({
   ownerWalletAssetsRaw,
   tradingAccountAssetsRaw,
   marginAllowanceAssets,
+  accountError,
   currentPosition,
   pendingOrders = [],
   orderHistory = [],
   ordersIndexedThroughBlockRaw,
   pendingOrderCount,
   activePositionProtectionId = 0n,
+  activePositionProtection,
   protectionConfiguration,
   protectionCapPrice,
   maxPendingOrders,
@@ -1797,6 +1874,7 @@ export function PerpsTradeTicket({
   minOpenNotionalAssets,
   minNewPositionNotionalAssets,
   maintenanceMarginBps,
+  fadMarginBps,
   initialMarginBps,
   executionFeeBps,
   marketPhase = 'open',
@@ -1851,10 +1929,11 @@ export function PerpsTradeTicket({
   const clearMarginActionRequest = usePerpsUiStore((s) => s.clearMarginActionRequest)
   const [direction, setDirection] = useState<Direction>(initialDirection)
   const [isReduceOnly, setIsReduceOnly] = useState(initialReduceOnly)
-  const [isMarginCallSimulatorEnabled, setIsMarginCallSimulatorEnabled] = useState(false)
-  const [isMarginCallSimulatorConfirmationOpen, setIsMarginCallSimulatorConfirmationOpen] = useState(
-    initialMarginCallSimulatorConfirmationOpen
+  const [isIntradayLeverageEnabled, setIsIntradayLeverageEnabled] = useState(false)
+  const [isIntradayLeverageConfirmationOpen, setIsIntradayLeverageConfirmationOpen] = useState(
+    initialIntradayLeverageConfirmationOpen
   )
+  const [isIntradayLeverageDetailsOpen, setIsIntradayLeverageDetailsOpen] = useState(false)
   const [orderQuantity, setOrderQuantity] = useState(initialOrderQuantity)
   const [isFullCloseIntent, setIsFullCloseIntent] = useState(false)
   const [isMaxOpenIntent, setIsMaxOpenIntent] = useState(false)
@@ -1890,9 +1969,6 @@ export function PerpsTradeTicket({
   )
   const [finalExecutionEconomicsVersion, setFinalExecutionEconomicsVersion] =
     useState<number | undefined>(initialFinalExecutionEconomicsVersion)
-  const [finalReceiptEconomics, setFinalReceiptEconomics] = useState<PerpsOrderReceiptEconomics | undefined>(
-    initialFinalReceiptEconomics
-  )
   const [finalPostPositionSize, setFinalPostPositionSize] = useState<bigint | undefined>()
   const [finalVpiAssets, setFinalVpiAssets] = useState<bigint | undefined>(initialFinalVpiAssets)
   const [committedVpiAssets, setCommittedVpiAssets] = useState<bigint | undefined>(initialCommittedVpiAssets)
@@ -1903,9 +1979,6 @@ export function PerpsTradeTicket({
     initialCommittedPositionVpiAccrued !== undefined
   )
   const [committedSizeDelta, setCommittedSizeDelta] = useState<bigint | undefined>(initialCommittedSizeDelta)
-  const [committedPrePositionMarginAssets, setCommittedPrePositionMarginAssets] = useState<bigint | undefined>(
-    initialCommittedPrePositionMarginAssets
-  )
   const [committedDirection, setCommittedDirection] = useState<PerpsDirection | undefined>(initialCommittedDirection)
   const [committedMarginDelta, setCommittedMarginDelta] = useState<bigint | undefined>()
   const [committedExecutionBountyAssets, setCommittedExecutionBountyAssets] = useState<bigint | undefined>()
@@ -1987,22 +2060,23 @@ export function PerpsTradeTicket({
   const terminalLifecycleTrackedRef = useRef<TradeLifecycleState | undefined>(undefined)
   const finalizationShownTitlesRef = useRef<Set<string>>(new Set([FINALIZATION_LOADING_MESSAGES[0].title]))
   const maintenanceBoundaryLeverage = leverageBoundaryFromMarginBps(maintenanceMarginBps)
+  const fadBoundaryLeverage = leverageBoundaryFromMarginBps(fadMarginBps)
   const initialMarginBoundaryLeverage = leverageBoundaryFromMarginBps(initialMarginBps)
-  const simulatorEntryMaxLeverage = estimatedEntryMaxLeverage({
+  const intradayEntryMaxLeverage = estimatedEntryMaxLeverage({
     maintenanceMarginBps,
     initialMarginBps,
     executionFeeBps,
   })
-  const simulatorMaxLeverage = simulatorEntryMaxLeverage ?? DEFAULT_MAX_LEVERAGE
-  const canEnableMarginCallSimulator = simulatorEntryMaxLeverage !== undefined &&
-    simulatorEntryMaxLeverage > DEFAULT_MAX_LEVERAGE
-  const effectiveMarginCallSimulatorEnabled = canEnableMarginCallSimulator && isMarginCallSimulatorEnabled
-  const maxLeverage = effectiveMarginCallSimulatorEnabled ? simulatorMaxLeverage : DEFAULT_MAX_LEVERAGE
+  const intradayMaxLeverage = intradayEntryMaxLeverage ?? DEFAULT_MAX_LEVERAGE
+  const canEnableIntradayLeverage = intradayEntryMaxLeverage !== undefined &&
+    intradayEntryMaxLeverage > DEFAULT_MAX_LEVERAGE
+  const effectiveIntradayLeverageEnabled = canEnableIntradayLeverage && isIntradayLeverageEnabled
+  const maxLeverage = effectiveIntradayLeverageEnabled ? intradayMaxLeverage : DEFAULT_MAX_LEVERAGE
   const activeLeverage = isReviewOpen && reviewSnapshot ? reviewSnapshot.selectedMaxLeverageBps / 10_000 : Math.min(leverage, maxLeverage)
   const leverageInputValue = leverageInputDraft?.base === activeLeverage ? leverageInputDraft.text : activeLeverage.toString()
   const latestKernelOrderAttempt = useMemo(
     () => kernelAttempts.find((attempt) =>
-      attempt.action === 'place-order' || attempt.action === 'place-protected-order'
+      attempt.action === 'place-order' || attempt.action === 'place-protected-order' || attempt.action === 'cancel-protection-and-close'
     ),
     [kernelAttempts]
   )
@@ -2208,11 +2282,6 @@ export function PerpsTradeTicket({
           ? current
           : order.executionEconomicsVersion
       ))
-      setFinalReceiptEconomics((current) => (
-        isSameTerminalOrder && order.receiptEconomics === undefined
-          ? current
-          : order.receiptEconomics
-      ))
       const indexedPostPositionSize = historyPostPositionSize(order)
       setFinalPostPositionSize((current) => (
         isSameTerminalOrder && indexedPostPositionSize === undefined
@@ -2224,7 +2293,6 @@ export function PerpsTradeTicket({
       setFinalExecutionOraclePrice(undefined)
       setFinalExecutionOracleFrozen(undefined)
       setFinalExecutionEconomicsVersion(undefined)
-      setFinalReceiptEconomics(undefined)
       setFinalPostPositionSize(undefined)
       setFinalVpiAssets(undefined)
     }
@@ -2260,7 +2328,17 @@ export function PerpsTradeTicket({
         })()
       }
     } else {
-      setFlowError(reportedTransactionError({ reason: 'CONTRACT_REVERTED' }, terminalOrderFailureMessage(order), { surface: 'perps', action: 'order_execution', stage: 'finalization' }).message)
+      setFlowError(
+        reportedTransactionError(
+          {
+            reason: 'CONTRACT_REVERTED',
+            onchainIncluded: true,
+            ...(order.revealTxHash ? { transactionHash: order.revealTxHash } : {}),
+          },
+          terminalOrderFailureMessage(order),
+          { surface: 'perps', action: 'order_execution', stage: 'finalization' }
+        ).message
+      )
       setLifecycleState('selfExecuteFailed')
       void onAccountRefreshRef.current?.()
     }
@@ -2290,7 +2368,6 @@ export function PerpsTradeTicket({
     setFinalExecutionOraclePrice(undefined)
     setFinalExecutionOracleFrozen(undefined)
     setFinalExecutionEconomicsVersion(undefined)
-    setFinalReceiptEconomics(undefined)
     setFinalPostPositionSize(undefined)
     setFinalVpiAssets(undefined)
     setFailedOrder(undefined)
@@ -2377,7 +2454,6 @@ export function PerpsTradeTicket({
       setFinalExecutionOraclePrice(undefined)
       setFinalExecutionOracleFrozen(undefined)
       setFinalExecutionEconomicsVersion(undefined)
-      setFinalReceiptEconomics(undefined)
       setFinalPostPositionSize(undefined)
       setFinalVpiAssets(undefined)
       setFailedOrder(undefined)
@@ -2855,14 +2931,17 @@ export function PerpsTradeTicket({
       : effectiveOpenMarginPreview?.marginDeltaAssets ?? (isMaxOpenIntent ? maxOpenQuote.marginDelta ?? 0n
         : activeLeverage > 0 ? quoteContractNotionalAssets / BigInt(activeLeverage) : 0n
       )
-  const defaultMaxLeverageMarginAssets = contractNotionalAssets > 0n
-    ? contractNotionalAssets / BigInt(DEFAULT_MAX_LEVERAGE)
+  const defaultMaxLeverageEquityAssets = contractNotionalAssets > 0n
+    ? (contractNotionalAssets + BigInt(DEFAULT_MAX_LEVERAGE) - 1n) / BigInt(DEFAULT_MAX_LEVERAGE)
     : 0n
-  const simulatorEntryCapMarginAssets = contractNotionalAssets > 0n && simulatorEntryMaxLeverage !== undefined
-    ? contractNotionalAssets / BigInt(simulatorMaxLeverage)
+  const intradayEntryCapEquityAssets = contractNotionalAssets > 0n && intradayEntryMaxLeverage !== undefined
+    ? (contractNotionalAssets + BigInt(intradayMaxLeverage) - 1n) / BigInt(intradayMaxLeverage)
     : 0n
   const estimatedMaintenanceMarginAssets = maintenanceMarginBps !== undefined && contractNotionalAssets > 0n
     ? (contractNotionalAssets * maintenanceMarginBps) / 10_000n
+    : undefined
+  const estimatedFadMaintenanceMarginAssets = fadMarginBps !== undefined && contractNotionalAssets > 0n
+    ? (contractNotionalAssets * fadMarginBps) / 10_000n
     : undefined
   const executionFeeBpsRaw = executionFeeBps ?? BigInt(EXECUTION_FEE_BPS)
   const protocolExecutionFeeRaw = executionFeeAssetsRaw(contractNotionalAssets, executionFeeBpsRaw)
@@ -3149,7 +3228,10 @@ export function PerpsTradeTicket({
     oldestPendingOrderSecondsToExpiry !== undefined &&
     oldestPendingOrderSecondsToExpiry <= 0
   const protectionCommitsEnabled = identity.manifest === null || identity.manifest.kernel.protectionCommitsEnabled
-  const canAttachProtection = protectionCommitsEnabled && !isReduceOnly && !currentPosition?.exists && !isReducingCurrentPosition && activePositionProtectionId === 0n
+  const effectiveActivePositionProtectionId = activePositionProtection?.protectionId ?? activePositionProtectionId
+  const hasArmedPositionProtection = activePositionProtection?.status === 2 && effectiveActivePositionProtectionId > 0n
+  const canCancelProtectionOnFullClose = hasArmedPositionProtection && isFullCloseOrder
+  const canAttachProtection = protectionCommitsEnabled && !isReduceOnly && !currentPosition?.exists && !isReducingCurrentPosition && effectiveActivePositionProtectionId === 0n
   const protectionPriceContext = {
     direction: effectiveOrderDirection,
     rawMark: oraclePriceRaw,
@@ -3177,22 +3259,63 @@ export function PerpsTradeTicket({
       return { params: protectionParamsFromInputs({ ...protectionDraft, ...protectionPriceContext, rawMark: oraclePriceRaw, cap: protectionCapPrice }) }
     } catch (error) { return { error: error instanceof Error ? error.message : 'Invalid TP/SL triggers' } }
   })()
-  const liveValidationError = (() => {
+  const liveValidation: PerpsValidationIssue | undefined = (() => {
     if (!enableLiveTrading) return undefined
-    if (!isConnected) return 'Connect wallet to trade.'
+    if (!isConnected) return { reason: 'connect_wallet', message: 'Connect wallet to trade.' }
     if (isSponsoredAccountConfigured && identity.status !== 'ready') {
-      return identity.error?.message ??
-        'Confirm the Plether Trading Account before trading.'
+      return {
+        reason: 'trading_account_not_ready',
+        message: identity.error?.message ??
+          'Confirm the Plether Trading Account before trading.',
+      }
     }
-    if (!isCorrectChain) return 'Switch to Arbitrum Sepolia.'
-    if (kernelOperationPending) return `${kernelPendingMessage} Check activity before reviewing a new order.`
-    if (sponsorshipPauseMessage) return sponsorshipPauseMessage
-    if (protectionInput.error) return protectionInput.error
-    if (activePositionProtectionId > 0n) {
-      return `Position protection #${activePositionProtectionId.toString()} is active. Cancel or finalize it before placing a discretionary order.`
+    if (!isCorrectChain) return { reason: 'wrong_chain', message: 'Switch to Arbitrum Sepolia.' }
+    if (kernelOperationPending) {
+      return {
+        reason: 'trading_account_operation_pending',
+        message: `${kernelPendingMessage} Check activity before reviewing a new order.`,
+      }
     }
-    if (!oraclePriceRaw || oraclePriceRaw <= 0n) return 'plDXY Perp price is not available.'
-    if (isZeroSize) return 'Enter an order quantity.'
+    if (sponsorshipPauseMessage) {
+      return {
+        reason: sponsorshipBlocker ? 'readiness_blocked' : 'gas_mode_unavailable',
+        reasonCode: sponsorshipBlocker?.reason,
+        message: sponsorshipPauseMessage,
+      }
+    }
+    if (protectionInput.error) return { reason: 'invalid_protection_triggers', message: protectionInput.error }
+    if (
+      isReviewOpen &&
+      reviewSnapshot?.cancelProtectionId !== undefined &&
+      (!hasArmedPositionProtection || effectiveActivePositionProtectionId !== reviewSnapshot.cancelProtectionId)
+    ) {
+      return {
+        reason: 'protection_changed_after_review',
+        message: 'Active TP/SL changed after review. Close and review your order again.',
+      }
+    }
+    if (effectiveActivePositionProtectionId > 0n && !canCancelProtectionOnFullClose) {
+      if (activePositionProtection && [3, 8].includes(activePositionProtection.status)) {
+        return {
+          reason: 'active_position_protection',
+          message: `Position protection #${effectiveActivePositionProtectionId.toString()} has already triggered a close. Open the TP/SL tab to monitor its progress.`,
+        }
+      }
+      if (hasArmedPositionProtection) {
+        return {
+          reason: 'active_position_protection',
+          message: isReducingCurrentPosition && !isZeroSize
+            ? `Position protection #${effectiveActivePositionProtectionId.toString()} is active. Close the full position to remove TP/SL in one transaction, or remove TP/SL first for a partial reduction.`
+            : `Position protection #${effectiveActivePositionProtectionId.toString()} is active. Close the full position to remove TP/SL in one transaction, or remove TP/SL first before placing another order.`,
+        }
+      }
+      return {
+        reason: 'active_position_protection',
+        message: `Position protection #${effectiveActivePositionProtectionId.toString()} is active. Cancel or finalize it before placing a discretionary order.`,
+      }
+    }
+    if (!oraclePriceRaw || oraclePriceRaw <= 0n) return { reason: 'oracle_unavailable', message: 'plDXY Perp price is not available.' }
+    if (isZeroSize) return { reason: 'zero_size', message: 'Enter an order quantity.' }
     if (
       isReducingCurrentPosition &&
       currentPosition?.size !== undefined &&
@@ -3200,17 +3323,23 @@ export function PerpsTradeTicket({
       availableCloseSizeRaw <= 0n &&
       pendingCloseSizeRaw >= currentPosition.size
     ) {
-      return isSponsoredAccountConfigured
-        ? `${pendingCloseContext} is already closing the full current position.${pendingCloseExpiryContext} Wait for keeper finalization or cleanup before submitting another reduce order.`
-        : `${pendingCloseContext} is already closing the full current position.${pendingCloseExpiryContext} Execute it or clean it up before submitting another reduce order.`
+      return {
+        reason: 'pending_close_covers_position',
+        message: isSponsoredAccountConfigured
+          ? `${pendingCloseContext} is already closing the full current position.${pendingCloseExpiryContext} Wait for keeper finalization or cleanup before submitting another reduce order.`
+          : `${pendingCloseContext} is already closing the full current position.${pendingCloseExpiryContext} Execute it or clean it up before submitting another reduce order.`,
+      }
     }
-    if (orderQuantityValidationError) return orderQuantityValidationError
+    if (orderQuantityValidationError) return { reason: 'invalid_size_quantum', message: orderQuantityValidationError }
     if (
       isOppositePositionDirection &&
       currentPosition.size > 0n &&
       orderSizeDelta > currentPosition.size
     ) {
-      return 'One-step flips are not supported yet. Reduce or close the current position first, then open the other side.'
+      return {
+        reason: 'one_step_flip',
+        message: 'One-step flips are not supported yet. Reduce or close the current position first, then open the other side.',
+      }
     }
     if (
       !isReducingCurrentPosition &&
@@ -3219,11 +3348,14 @@ export function PerpsTradeTicket({
       effectiveMinOpenDxyExposureAssets !== undefined &&
       selectedOpenDxyCapacityAssets < effectiveMinOpenDxyExposureAssets
     ) {
-      return getOpenCapacityUnavailableMessage({
-        direction,
-        isOpeningFromZero,
-        minimumDxyExposureAssets: effectiveMinOpenDxyExposureAssets,
-      })
+      return {
+        reason: 'size_or_capacity',
+        message: getOpenCapacityUnavailableMessage({
+          direction,
+          isOpeningFromZero,
+          minimumDxyExposureAssets: effectiveMinOpenDxyExposureAssets,
+        }),
+      }
     }
     if (
       !isReducingCurrentPosition &&
@@ -3232,20 +3364,29 @@ export function PerpsTradeTicket({
       orderDxyExposureAssets < effectiveMinOpenDxyExposureAssets
     ) {
       const minimumLabel = isOpeningFromZero ? 'Minimum new position' : 'Minimum order size'
-      return `${minimumLabel} is ${formatPerpsAssets(effectiveMinOpenDxyExposureAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}.`
+      return {
+        reason: 'size_or_capacity',
+        message: `${minimumLabel} is ${formatPerpsAssets(effectiveMinOpenDxyExposureAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}.`,
+      }
     }
     if (!isReducingCurrentPosition && !isReduceOnly && selectedOpenDxyCapacityAssets !== undefined && orderDxyExposureAssets > selectedOpenDxyCapacityAssets) {
-      return `Max ${directionLabel(direction)} plDXY Perp exposure is ${formatPerpsAssets(selectedOpenDxyCapacityAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL} before hitting the market skew cap.`
+      return {
+        reason: 'size_or_capacity',
+        message: `Max ${directionLabel(direction)} plDXY Perp exposure is ${formatPerpsAssets(selectedOpenDxyCapacityAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL} before hitting the market skew cap.`,
+      }
     }
-    if (isReduceOnly && !currentPosition?.exists) return 'No current position to reduce.'
+    if (isReduceOnly && !currentPosition?.exists) return { reason: 'no_position', message: 'No current position to reduce.' }
     if (
       isReducingCurrentPosition &&
       availableCloseSizeRaw > 0n &&
       orderSizeDelta > availableCloseSizeRaw
     ) {
-      return pendingCloseSizeRaw > 0n
-        ? `Only ${formatPerpsPositionSize(availableCloseSizeRaw, 0)} plDXY is available to reduce because ${formatPerpsPositionSize(reservedCloseSizeRaw, 0)} plDXY is already reserved by pending close orders.`
-        : `Only ${formatPerpsPositionSize(availableCloseSizeRaw, 0)} plDXY is available to reduce.`
+      return {
+        reason: 'size_or_capacity',
+        message: pendingCloseSizeRaw > 0n
+          ? `Only ${formatPerpsPositionSize(availableCloseSizeRaw, 0)} plDXY is available to reduce because ${formatPerpsPositionSize(reservedCloseSizeRaw, 0)} plDXY is already reserved by pending close orders.`
+          : `Only ${formatPerpsPositionSize(availableCloseSizeRaw, 0)} plDXY is available to reduce.`,
+      }
     }
     if (
       isReducingCurrentPosition &&
@@ -3254,9 +3395,12 @@ export function PerpsTradeTicket({
       orderSizeDelta < minPartialCloseSizeRaw
     ) {
       const minimumLabel = `Minimum partial reduction is ${formatPerpsAssets(minNewPositionDxyExposureAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}.`
-      return hasPendingOrderDependencies
-        ? `${minimumLabel} Finalize or clean up earlier pending orders before closing a smaller projected remainder.`
-        : `${minimumLabel} Use Max to close the full position.`
+      return {
+        reason: 'size_or_capacity',
+        message: hasPendingOrderDependencies
+          ? `${minimumLabel} Finalize or clean up earlier pending orders before closing a smaller projected remainder.`
+          : `${minimumLabel} Use Max to close the full position.`,
+      }
     }
     if (
       pendingOrderCount !== undefined &&
@@ -3271,38 +3415,86 @@ export function PerpsTradeTicket({
             : `Oldest pending order expired ${formatDuration(Math.abs(oldestPendingOrderSecondsToExpiry))} ago.`
           : `Oldest pending order expires in ${formatDuration(oldestPendingOrderSecondsToExpiry)}.`
 
-      return isSponsoredAccountConfigured
-        ? `You already have ${pendingOrderCount.toString()} pending orders, which is the current account limit. ${expiryContext} Wait for the keeper to finalize or clean up an order before committing a new one.`
-        : `You already have ${pendingOrderCount.toString()} pending orders, which is the current account limit. ${expiryContext} Execute or clean up an expired order before committing a new one.`
-    }
-    if (openMarginQuote.error) return 'Margin quote failed. Refresh market data and retry before reviewing this order.'
-    if (!isOpenMarginBlocking && effectiveOpenMarginPreview) {
-      if (!effectiveOpenMarginPreview.valid) return getPerpsOpenRevertMessage(effectiveOpenMarginPreview.invalidReason)
-      const leverageBps = openPreviewLeverageBps(effectiveOpenMarginPreview, effectiveOpenMarginPreview.executionPrice)
-      if (leverageBps === undefined || leverageBps > BigInt(Math.round(activeLeverage * 10_000))) {
-        return 'Available margin cannot fund this order at the selected leverage. Reduce size or deposit more margin.'
+      return {
+        reason: 'pending_order_limit',
+        message: isSponsoredAccountConfigured
+          ? `You already have ${pendingOrderCount.toString()} pending orders, which is the current account limit. ${expiryContext} Wait for the keeper to finalize or clean up an order before committing a new one.`
+          : `You already have ${pendingOrderCount.toString()} pending orders, which is the current account limit. ${expiryContext} Execute or clean up an expired order before committing a new one.`,
       }
     }
-    if (marginShortfall > 0n && !isOpenMarginBlocking) return `Deposit ${formatPerpsAssets(marginShortfall)} ${PERPS_SETTLEMENT_TOKEN_LABEL} more before committing this order.`
+    if (openMarginQuote.error) {
+      return {
+        reason: 'preview_unavailable',
+        message: 'Margin quote failed. Refresh market data and retry before reviewing this order.',
+      }
+    }
+    if (!isOpenMarginBlocking && effectiveOpenMarginPreview) {
+      if (!effectiveOpenMarginPreview.valid) {
+        return {
+          reason: openRevertValidationReason(effectiveOpenMarginPreview.invalidReason),
+          message: getPerpsOpenRevertMessage(effectiveOpenMarginPreview.invalidReason),
+        }
+      }
+      const leverageBps = openPreviewLeverageBps(effectiveOpenMarginPreview, effectiveOpenMarginPreview.executionPrice)
+      if (leverageBps === undefined || leverageBps > BigInt(Math.round(activeLeverage * 10_000))) {
+        return {
+          reason: 'margin_shortfall',
+          message: 'Available margin cannot fund this order at the selected leverage. Reduce size or deposit more margin.',
+        }
+      }
+    }
+    if (marginShortfall > 0n && !isOpenMarginBlocking) {
+      return {
+        reason: 'margin_shortfall',
+        message: `Deposit ${formatPerpsAssets(marginShortfall)} ${PERPS_SETTLEMENT_TOKEN_LABEL} more before committing this order.`,
+      }
+    }
     if (hasTradePreviewInputs && !isReducingCurrentPosition && previewPublishTime <= 0n) {
-      return 'Waiting for fresh oracle publish time before previewing this order.'
+      return {
+        reason: 'oracle_unavailable',
+        message: 'Waiting for fresh oracle publish time before previewing this order.',
+      }
     }
     // Every size must pass the exact funded preview before opening review.
     if (shouldReadTradePreview) {
       if (tradePreviewFailure) {
-        return 'Trade preview failed. Refresh market data and retry before reviewing this order.'
+        return {
+          reason: 'preview_unavailable',
+          message: 'Trade preview failed. Refresh market data and retry before reviewing this order.',
+        }
       }
       if (isTradePreviewPending) return undefined
       if (isReducingCurrentPosition) {
-        if (closePreview === undefined) return 'Trade preview is unavailable. Refresh market data and retry.'
-        if (!closePreview.valid) return getPerpsCloseInvalidReasonMessage(closePreview.invalidReason)
+        if (closePreview === undefined) {
+          return {
+            reason: 'preview_unavailable',
+            message: 'Trade preview is unavailable. Refresh market data and retry.',
+          }
+        }
+        if (!closePreview.valid) {
+          return {
+            reason: closeInvalidValidationReason(closePreview.invalidReason),
+            message: getPerpsCloseInvalidReasonMessage(closePreview.invalidReason),
+          }
+        }
       } else {
-        if (openPreview === undefined) return 'Trade preview is unavailable. Refresh market data and retry.'
-        if (!openPreview.valid) return getPerpsOpenRevertMessage(openPreview.invalidReason)
+        if (openPreview === undefined) {
+          return {
+            reason: 'preview_unavailable',
+            message: 'Trade preview is unavailable. Refresh market data and retry.',
+          }
+        }
+        if (!openPreview.valid) {
+          return {
+            reason: openRevertValidationReason(openPreview.invalidReason),
+            message: getPerpsOpenRevertMessage(openPreview.invalidReason),
+          }
+        }
       }
     }
     return undefined
   })()
+  const liveValidationError = liveValidation?.message
   const preparationIdentityKey = orderPreparationKey([
     identity.ownerAddress?.toLowerCase(), address?.toLowerCase(), chainId, identity.manifest,
   ])
@@ -3324,21 +3516,30 @@ export function PerpsTradeTicket({
     isClose: isReducingCurrentPosition,
     selectedMaxLeverageBps: Math.round(activeLeverage * 10_000),
     positionProtection: protectionInput.params,
+    cancelProtectionId: canCancelProtectionOnFullClose ? effectiveActivePositionProtectionId : undefined,
     maxSize: isMaxOpenIntent && !isReducingCurrentPosition
       ? true : undefined,
   }), [effectiveOrderDirection, contractNotionalAssets, orderSizeDelta, marginAssets, oraclePriceRaw,
-    slippageNumber, isReducingCurrentPosition, activeLeverage, protectionInput.params, isMaxOpenIntent])
+    slippageNumber, isReducingCurrentPosition, activeLeverage, protectionInput.params,
+    canCancelProtectionOnFullClose, effectiveActivePositionProtectionId, isMaxOpenIntent])
+  const stableCurrentPositionKey = currentPosition && [
+    currentPosition.exists,
+    currentPosition.side,
+    currentPosition.size,
+    currentPosition.entryPrice,
+    currentPosition.marginAssets,
+    currentPosition.vpiAccrued,
+  ]
   const preparationAccountContextKey = orderPreparationKey([
     oraclePriceRaw,
     availableToTradeRaw,
-    currentPosition && [currentPosition.exists, currentPosition.side, currentPosition.size,
-      currentPosition.entryPrice, currentPosition.marginAssets, currentPosition.vpiAccrued],
+    stableCurrentPositionKey,
     pendingOrders.map(order => [order.orderId, order.sizeDelta, order.isReduceOnly, order.status]),
-    pendingOrderCount, activePositionProtectionId, protectionConfiguration, oracleFrozen, marketPhase,
+    pendingOrderCount, effectiveActivePositionProtectionId, activePositionProtection?.status, protectionConfiguration, oracleFrozen, marketPhase,
   ])
   const draftPreparationKey = orderPreparationKey([
     preparationIdentityKey, draftSnapshot, availableToTradeRaw,
-    currentPosition, pendingOrders, pendingOrderCount, activePositionProtectionId,
+    stableCurrentPositionKey, pendingOrders, pendingOrderCount, effectiveActivePositionProtectionId, activePositionProtection?.status,
     protectionConfiguration, marketPhase,
   ])
   // Market/position polling must invalidate stale terms without scheduling a
@@ -3428,17 +3629,29 @@ export function PerpsTradeTicket({
   const canConfirmGasReview = !gasReview || (gasReview.available && reviewedGasQuote !== undefined && !gasQuoteExpired)
   const reviewFooterError = executionProtectionsError ?? sponsorshipPauseMessage ?? (gasQuoteExpired
     ? 'The network gas quote expired. Retry review before confirming.' : undefined)
-  const reviewValidationError = enableLiveTrading
-    ? fundingShortfallMessage ?? executionProtectionsError ?? liveValidationError
+  const reviewValidation: PerpsValidationIssue | undefined = enableLiveTrading
+    ? fundingShortfallMessage
+      ? { reason: 'margin_shortfall', message: fundingShortfallMessage }
+      : executionProtectionsError
+        ? { reason: preparationValidationReason(preparationError), message: executionProtectionsError }
+        : liveValidation
     : orderQuantityValidationError
+      ? { reason: 'invalid_size_quantum', message: orderQuantityValidationError }
+      : undefined
+  const reviewValidationError = reviewValidation?.message
   const reviewBodyValidationError = !isExecutionProtectionsLoading && reviewValidationError === reviewFooterError
     ? undefined : reviewValidationError
-  const displayedValidationError = reviewValidationError ?? (
-    enableLiveTrading ? undefined : validationErrorFixture
+  const displayedValidation: PerpsValidationIssue | undefined = reviewValidation ?? (
+    enableLiveTrading || !validationErrorFixture
+      ? undefined
+      : { reason: validationReasonCategory(validationErrorFixture), message: validationErrorFixture }
   )
+  const displayedValidationError = displayedValidation?.message
   const displayedExecutionProtections = enableLiveTrading
     ? preparedOrder
     : executionProtectionsFixture
+  const displayedCancelledProtection = displayedExecutionProtections?.cancelPositionProtection
+    ?? (canCancelProtectionOnFullClose ? activePositionProtection : undefined)
   const shouldShowExecutionProtections = enableLiveTrading ||
     displayedExecutionProtections !== undefined
   const previewInitialMarginAssets = !isReducingCurrentPosition &&
@@ -3807,12 +4020,19 @@ export function PerpsTradeTicket({
     displayedCommittedSizeDelta
   )
   const finalProtocolExecutionFee = executionFeeAssetsRaw(finalExecutedNotionalAssets ?? contractNotionalAssets, executionFeeBpsRaw)
-  const finalCloseReconciliation = finalIsClose
-    ? derivePerpsCloseReconciliation(
-        executedOrderHistoryRow?.receiptEconomics ?? finalReceiptEconomics,
-        { preExecutionPositionMarginAssets: committedPrePositionMarginAssets }
-      )
-    : undefined
+  const finalAccountAddress = executedOrderHistoryRow?.account ?? address
+  const finalPositionLookupId = orderId !== undefined
+    ? orderId.toString()
+    : displayExecuteTx
+  const closedPositionInsightsUrl = !finalIsClose
+    ? undefined
+    : finalAccountAddress && finalPositionLookupId
+      ? getInsightsPositionUrl(finalAccountAddress, finalPositionLookupId)
+      : finalAccountAddress
+        ? getInsightsWalletUrl(finalAccountAddress, 'exposure')
+        : displayExecuteTx
+          ? getInsightsTxUrl(displayExecuteTx)
+          : undefined
   const finalExecutionEconomicsComplete = finalExecutionEconomicsVersion !== undefined
   const finalVpiValue = !finalExecutionEconomicsComplete || finalVpiAssets === undefined
     ? 'Unavailable'
@@ -3967,14 +4187,34 @@ export function PerpsTradeTicket({
     orderDxyExposureNumber,
   ])
 
-  useEffect(() => {
-    if (!liveValidationError || isZeroSize) return
+  const commonAnalyticsPropertiesRef = useRef(commonAnalyticsProperties)
+  useLayoutEffect(() => {
+    commonAnalyticsPropertiesRef.current = commonAnalyticsProperties
+  }, [commonAnalyticsProperties])
+  const lastTrackedValidationStateRef = useRef<string | undefined>(undefined)
+  const liveValidationReason = liveValidation?.reason
+  const liveValidationReasonCode = liveValidation?.reasonCode
 
-    trackPerpsValidationBlocked(validationReasonCategory(liveValidationError), commonAnalyticsProperties)
+  useEffect(() => {
+    if (lifecycleState !== 'preview' || !liveValidationReason || isZeroSize) {
+      lastTrackedValidationStateRef.current = undefined
+      return
+    }
+    const stateKey = liveValidationReasonCode
+      ? `${liveValidationReason}:${liveValidationReasonCode}`
+      : liveValidationReason
+    if (lastTrackedValidationStateRef.current === stateKey) return
+
+    lastTrackedValidationStateRef.current = stateKey
+    trackPerpsValidationState(liveValidationReason, {
+      ...commonAnalyticsPropertiesRef.current,
+      reason_code: liveValidationReasonCode,
+    })
   }, [
-    commonAnalyticsProperties,
     isZeroSize,
-    liveValidationError,
+    lifecycleState,
+    liveValidationReason,
+    liveValidationReasonCode,
   ])
 
   useEffect(() => {
@@ -4021,8 +4261,22 @@ export function PerpsTradeTicket({
   }, [clearMarginActionRequest, marginActionRequest, openMarginAction])
 
   async function handleMarginActionSubmit() {
-    if (!marginAction || isMarginActionPending || kernelOperationPending) return
-    if (sponsorshipPauseMessage) return
+    if (!marginAction || isMarginActionPending) return
+    if (kernelOperationPending) {
+      trackPerpsValidationBlocked('trading_account_operation_pending', {
+        ...commonAnalyticsProperties,
+        action_kind: marginAction,
+      })
+      return
+    }
+    if (sponsorshipPauseMessage) {
+      trackPerpsValidationBlocked(sponsorshipBlocker ? 'readiness_blocked' : 'gas_mode_unavailable', {
+        ...commonAnalyticsProperties,
+        action_kind: marginAction,
+        reason_code: sponsorshipBlocker?.reason,
+      })
+      return
+    }
     if (enableLiveTrading && !isConnected) {
       connect()
       return
@@ -4032,7 +4286,10 @@ export function PerpsTradeTicket({
       return
     }
     if (isMarginActionInvalid) {
-      trackPerpsValidationBlocked('margin_amount_invalid', commonAnalyticsProperties)
+      trackPerpsValidationBlocked('margin_amount_invalid', {
+        ...commonAnalyticsProperties,
+        action_kind: marginAction,
+      })
       return
     }
 
@@ -4101,7 +4358,7 @@ export function PerpsTradeTicket({
       })
       trackPerpsMarginLifecycle(`${marginAction}_failed`, {
         ...commonAnalyticsProperties,
-        error_category: perpsErrorCategory(error),
+        ...perpsErrorProperties(error),
       })
     }
   }
@@ -4116,6 +4373,14 @@ export function PerpsTradeTicket({
     if (enableLiveTrading && (!preparation.ready || !preparedOrder ||
       document.visibilityState === 'hidden' || preparedOrder.account.toLowerCase() !== address?.toLowerCase() ||
       !canConfirmGasReview || (reviewedGasQuote && !kernelQuoteIsFresh(reviewedGasQuote)))) {
+      trackPerpsValidationBlocked(
+        reviewValidation?.reason ?? (gasQuoteExpired ? 'gas_quote_expired' : 'review_not_ready'),
+        {
+          ...commonAnalyticsProperties,
+          action_kind: 'commit_order',
+          reason_code: reviewValidation?.reasonCode,
+        }
+      )
       setFlowError('Wait for a fresh order review before confirming.')
       return
     }
@@ -4134,11 +4399,6 @@ export function PerpsTradeTicket({
     setCommittedVpiAssets(previewVpiAssets)
     setCommittedPositionVpiAccrued(previewPositionVpiAccrued)
     setCommittedShowsPositionVpiBalance(!isOpeningFromZero)
-    setCommittedPrePositionMarginAssets(
-      isReducingCurrentPosition && !hasPendingOrderDependencies
-        ? currentPosition?.marginAssets
-        : undefined
-    )
     debugPerpsCommit('ticket:confirm-click', {
       enableLiveTrading,
       isConnected,
@@ -4158,12 +4418,16 @@ export function PerpsTradeTicket({
       oraclePriceRaw,
       slippageNumber,
     })
-    if (reviewValidationError) {
+    if (reviewValidation) {
       debugPerpsCommit('ticket:blocked-by-validation', {
-        reviewValidationError,
+        reviewValidationError: reviewValidation.message,
       })
-      trackPerpsValidationBlocked(validationReasonCategory(reviewValidationError), commonAnalyticsProperties)
-      setFlowError(reviewValidationError)
+      trackPerpsValidationBlocked(reviewValidation.reason, {
+        ...commonAnalyticsProperties,
+        action_kind: 'commit_order',
+        reason_code: reviewValidation.reasonCode,
+      })
+      setFlowError(reviewValidation.message)
       return
     }
     if (!enableLiveTrading) {
@@ -4200,7 +4464,6 @@ export function PerpsTradeTicket({
       setFinalExecutionOraclePrice(undefined)
       setFinalExecutionOracleFrozen(undefined)
       setFinalExecutionEconomicsVersion(undefined)
-      setFinalReceiptEconomics(undefined)
       setFinalPostPositionSize(undefined)
       setFinalVpiAssets(undefined)
       let includedDraftHandled = false
@@ -4244,7 +4507,6 @@ export function PerpsTradeTicket({
             setFinalExecutionOraclePrice(undefined)
             setFinalExecutionOracleFrozen(undefined)
             setFinalExecutionEconomicsVersion(undefined)
-            setFinalReceiptEconomics(undefined)
             setFinalPostPositionSize(undefined)
             setFinalVpiAssets(undefined)
             setKeeperRevealDeadlineMs(Date.now() + KEEPER_REVEAL_GRACE_MS)
@@ -4355,7 +4617,6 @@ export function PerpsTradeTicket({
         setFinalExecutionOraclePrice(undefined)
         setFinalExecutionOracleFrozen(undefined)
         setFinalExecutionEconomicsVersion(undefined)
-        setFinalReceiptEconomics(undefined)
         setFinalPostPositionSize(undefined)
         setFinalVpiAssets(undefined)
       }
@@ -4366,7 +4627,7 @@ export function PerpsTradeTicket({
       setLifecycleState('failed')
       trackPerpsOrderLifecycle('commit_failed', {
         ...commonAnalyticsProperties,
-        error_category: perpsErrorCategory(error),
+        ...perpsErrorProperties(error),
       })
     }
   }
@@ -4421,7 +4682,7 @@ export function PerpsTradeTicket({
       setLifecycleState(isRetryableSelfExecuteMessage(message) ? 'selfExecuteAvailable' : 'selfExecuteFailed')
       trackPerpsOrderLifecycle('reveal_failed', {
         ...commonAnalyticsProperties,
-        error_category: perpsErrorCategory(error),
+        ...perpsErrorProperties(error),
       })
       void onAccountRefresh?.()
     }
@@ -4445,14 +4706,12 @@ export function PerpsTradeTicket({
     setFinalExecutionOraclePrice(undefined)
     setFinalExecutionOracleFrozen(undefined)
     setFinalExecutionEconomicsVersion(undefined)
-    setFinalReceiptEconomics(undefined)
     setFinalPostPositionSize(undefined)
     setFinalVpiAssets(undefined)
     setCommittedSizeDelta(undefined)
     setCommittedDirection(undefined)
     setCommittedMarginDelta(undefined)
     setCommittedExecutionBountyAssets(undefined)
-    setCommittedPrePositionMarginAssets(undefined)
     setCommittedSlippage(undefined)
     setCommittedTargetPrice(undefined)
     setCommittedIsClose(undefined)
@@ -4686,7 +4945,7 @@ export function PerpsTradeTicket({
             </label>
             {!canAttachProtection ? <Tooltip
               content={protectionCommitsEnabled
-                ? `Manage ${activePositionProtectionId > 0n ? 'your active protection' : 'protection for your existing position'} in the TP/SL tab.`
+                ? `Manage ${effectiveActivePositionProtectionId > 0n ? 'your active protection' : 'protection for your existing position'} in the TP/SL tab.`
                 : 'New TP/SL protections are currently unavailable for this Trading Account.'}
               position="top"
               className={INFO_TOOLTIP_PANEL_CLASS_NAME}
@@ -4706,16 +4965,16 @@ export function PerpsTradeTicket({
 
           {!isReduceOnly && !isReducingCurrentPosition ? <div className="flex items-center gap-3 py-0.5 text-content-primary">
             <input
-              id="perps-margin-call-simulator"
+              id="perps-intraday-leverage"
               type="checkbox"
-              checked={effectiveMarginCallSimulatorEnabled}
+              checked={effectiveIntradayLeverageEnabled}
               onChange={(event) => {
-                trackPerpsButtonClicked('toggle_margin_call_simulator', commonAnalyticsProperties)
+                trackPerpsButtonClicked('toggle_intraday_leverage', commonAnalyticsProperties)
                 if (event.target.checked) {
-                  setIsMarginCallSimulatorConfirmationOpen(true)
+                  setIsIntradayLeverageConfirmationOpen(true)
                 } else {
-                  setIsMarginCallSimulatorEnabled(false)
-                  setIsMarginCallSimulatorConfirmationOpen(false)
+                  setIsIntradayLeverageEnabled(false)
+                  setIsIntradayLeverageConfirmationOpen(false)
                   setLeverage((currentLeverage) => Math.min(currentLeverage, DEFAULT_MAX_LEVERAGE))
                 }
               }}
@@ -4724,18 +4983,18 @@ export function PerpsTradeTicket({
             <span className="inline-flex items-center gap-1.5">
               <label
                 className="cursor-pointer text-sm font-semibold transition-colors hover:text-[#FFAB96]"
-                htmlFor="perps-margin-call-simulator"
+                htmlFor="perps-intraday-leverage"
               >
-                Margin Call Simulator
+                Intraday leverage
               </label>
               <Tooltip
-                content="Entry-aware high-leverage mode. The order preview can lower the usable maximum further."
+                content={`Live-session leverage above the normal ${formatLeverage(DEFAULT_MAX_LEVERAGE)} cap. Add margin or reduce before market close-only.`}
                 position="top"
                 className={INFO_TOOLTIP_PANEL_CLASS_NAME}
-                docsLink={DOCS_LINKS.marginCallSimulator}
+                docsLink={DOCS_LINKS.intradayLeverage}
               >
                 <span
-                  aria-label="Margin Call Simulator info"
+                  aria-label="Intraday leverage info"
                   className="inline-flex h-3.5 w-3.5 shrink-0 cursor-help items-center justify-center rounded-full border border-current text-[9px] font-semibold leading-none text-content-secondary/80 transition-colors hover:text-[#FFAB96]"
                   tabIndex={0}
                 >
@@ -4921,9 +5180,13 @@ export function PerpsTradeTicket({
               void switchToArbitrumSepolia()
               return
             }
-            if (displayedValidationError) {
-              trackPerpsValidationBlocked(validationReasonCategory(displayedValidationError), commonAnalyticsProperties)
-              setFlowError(displayedValidationError)
+            if (displayedValidation) {
+              trackPerpsValidationBlocked(displayedValidation.reason, {
+                ...commonAnalyticsProperties,
+                action_kind: 'review_order',
+                reason_code: displayedValidation.reasonCode,
+              })
+              setFlowError(displayedValidation.message)
               return
             }
             if (canPrepare) setReviewSnapshot({ ...draftSnapshot, preparationKey: draftPreparationKey, identityKey: preparationIdentityKey })
@@ -4947,6 +5210,22 @@ export function PerpsTradeTicket({
 
         <div className="border border-brand-border/20 bg-app-bg p-3 sm:p-4">
           <div className="mb-3 text-xs font-medium uppercase text-content-secondary">Margin Account</div>
+          {enableLiveTrading && isConnected && accountError && settlementBalanceAssetsRaw === undefined ? (
+            <div role="status" className="mb-3 flex items-center justify-between gap-2 border border-brand-orange/30 bg-brand-orange/10 px-2.5 py-2 text-xs text-brand-orange">
+              <span>Could not load account balances from the network.</span>
+              {onAccountRefresh ? (
+                <button
+                  type="button"
+                  className="shrink-0 font-semibold underline underline-offset-2 hover:text-[#FFF5F9]"
+                  onClick={() => {
+                    void onAccountRefresh()
+                  }}
+                >
+                  Retry
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           <div className="space-y-2">
             <AccountSummaryRow label="USDG balance" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(settlementBalanceAssetsRaw)} />} tooltipDocsLink={DOCS_LINKS.withdrawable} tooltip={`${PERPS_SETTLEMENT_TOKEN_LABEL} held in the clearinghouse, including locked margin and reserves. Excludes unrealized PnL and unsettled trader claims.`} />
             {currentPosition?.exists ? <AccountSummaryRow label="Position equity" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(positionEquityAssetsRaw)} />} tooltipDocsLink={DOCS_LINKS.liquidationPrice} tooltip="Position margin after carry plus same-account claims and exact price PnL. Free USDG and dedicated reserves do not increase this price buffer." /> : null}
@@ -5240,6 +5519,14 @@ export function PerpsTradeTicket({
                 <ProtectionPriceSummary params={displayedExecutionProtections.positionProtection.params} cap={protectionCapPrice} />
                 <p className="text-xs leading-5 text-content-secondary">Applies to 100% of your position after the opening order fills. The first trigger reached queues a close and cancels the other; the fill price may differ.</p>
                 <p className="text-xs text-content-secondary">Additional execution reserve: <span className="text-content-primary">{formatPerpsAssets(displayedExecutionProtections.positionProtection.triggerBountyAssets + displayedExecutionProtections.positionProtection.executionBountyAssets)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span></p>
+              </section> : null}
+
+              {displayedCancelledProtection ? <section className="space-y-3 border border-brand-border/20 bg-app-bg p-4">
+                <h3 className="text-sm font-semibold text-content-primary">Active TP/SL will be removed</h3>
+                <ProtectionPriceSummary params={displayedCancelledProtection} cap={protectionCapPrice} />
+                <p className="text-xs leading-5 text-content-secondary">
+                  Confirming cancels TP/SL #{displayedCancelledProtection.protectionId.toString()} and commits your full close in one transaction, releasing the unpaid <span className="text-content-primary">{formatPerpsAssets(displayedCancelledProtection.triggerBountyAssets)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span> trigger reserve back to free margin.
+                </p>
               </section> : null}
 
               {shouldShowExecutionProtections ? (
@@ -5663,15 +5950,22 @@ export function PerpsTradeTicket({
                     Execution plDXY Perp exposure is the committed Order quantity valued at the final displayed price.
                   </p>
                 ) : null}
-                {finalIsClose ? (
+                {finalIsClose && closedPositionInsightsUrl ? (
                   <div className="mt-4 border-t border-brand-border/20 pt-4">
-                    {finalCloseReconciliation ? (
-                      <PerpsCloseReconciliationDisclosure reconciliation={finalCloseReconciliation} />
-                    ) : (
-                      <div className="border border-brand-border/20 bg-surface-panel p-3 text-sm text-content-secondary">
-                        Detailed close accounting unavailable
-                      </div>
-                    )}
+                    <InsightsLinkButton
+                      href={closedPositionInsightsUrl}
+                      size="md"
+                      className="w-full"
+                      ariaLabel={
+                        finalIsFullClose
+                          ? 'View closed position details on Plether Insights'
+                          : 'View position details on Plether Insights'
+                      }
+                    >
+                      {finalIsFullClose
+                        ? 'View closed position on Insights'
+                        : 'View position details on Insights'}
+                    </InsightsLinkButton>
                   </div>
                 ) : null}
               </div>
@@ -5690,13 +5984,14 @@ export function PerpsTradeTicket({
       </Modal>
 
       <Modal
-        isOpen={isMarginCallSimulatorConfirmationOpen}
+        isOpen={isIntradayLeverageConfirmationOpen}
         onClose={() => {
-          setIsMarginCallSimulatorConfirmationOpen(false)
+          setIsIntradayLeverageConfirmationOpen(false)
+          setIsIntradayLeverageDetailsOpen(false)
         }}
-        title="Enable Margin Call Simulator?"
+        title="Enable Intraday Leverage?"
         size="lg"
-        analyticsId="margin_call_simulator"
+        analyticsId="intraday_leverage"
         analyticsProperties={commonAnalyticsProperties}
         footer={
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -5704,10 +5999,11 @@ export function PerpsTradeTicket({
               type="button"
               variant="secondary"
               className={DARK_CANCEL_BUTTON_CLASS}
-              analyticsId="cancel_margin_call_simulator"
+              analyticsId="cancel_intraday_leverage"
               analyticsProperties={commonAnalyticsProperties}
               onClick={() => {
-                setIsMarginCallSimulatorConfirmationOpen(false)
+                setIsIntradayLeverageConfirmationOpen(false)
+                setIsIntradayLeverageDetailsOpen(false)
               }}
             >
               Cancel
@@ -5715,94 +6011,188 @@ export function PerpsTradeTicket({
             <Button
               type="button"
               className={LIGHT_ORANGE_ACTION_BUTTON_CLASS}
-              disabled={!canEnableMarginCallSimulator}
-              analyticsId="enable_margin_call_simulator"
+              disabled={!canEnableIntradayLeverage}
+              analyticsId="enable_intraday_leverage"
               analyticsProperties={commonAnalyticsProperties}
               onClick={() => {
-                setIsMarginCallSimulatorEnabled(true)
-                setIsMarginCallSimulatorConfirmationOpen(false)
+                setIsIntradayLeverageEnabled(true)
+                setIsIntradayLeverageConfirmationOpen(false)
+                setIsIntradayLeverageDetailsOpen(false)
               }}
             >
-              Enable Simulator
+              Enable Intraday Leverage
             </Button>
           </div>
         }
       >
-        <div className="space-y-5">
-          <div className="border border-[#FFAB96]/40 bg-[#250917] p-4">
-            <p className="text-sm leading-6 text-content-secondary">
-              This mode removes the normal {formatLeverage(DEFAULT_MAX_LEVERAGE)} UI cap and lets the leverage control
-              reach an estimated entry cap. The cap uses the stricter of maintenance margin and initial margin plus the
-              execution fee; it does not treat the maintenance boundary as openable leverage. VPI, carry, execution rewards,
-              minimum-bounty rules, and rounding can lower the usable maximum further, so the order preview remains authoritative.
-            </p>
-            <p className="mt-3 text-sm leading-6 text-[#FFAB96]">
-              The current maintenance margin can be temporary.
-              {marketPhase === 'open' && marketCurrentDuration ? (
-                <> Market is open for another <span className="font-semibold text-content-primary">{marketCurrentDuration}</span>.</>
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="border border-brand-border/20 bg-app-bg p-4">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-content-secondary">
+                Max leverage
+              </div>
+              <div className="mt-1.5 flex items-baseline gap-2 font-mono text-2xl font-semibold tabular-nums">
+                <span className="text-content-secondary">{formatLeverage(DEFAULT_MAX_LEVERAGE)}</span>
+                <span className="text-base text-content-secondary/60" aria-hidden="true">→</span>
+                <span className="text-[#FFAB96]">
+                  {intradayEntryMaxLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(intradayEntryMaxLeverage)}
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs leading-5 text-content-secondary">
+                Live-session entry cap. Order preview remains authoritative.
+              </p>
+            </div>
+
+            <div className="border border-[#FFAB96]/35 bg-app-bg p-4">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-content-secondary">
+                Maintenance at close-only
+              </div>
+              <div className="mt-1.5 flex items-baseline gap-2 font-mono text-2xl font-semibold tabular-nums">
+                <span className="text-content-primary">{formatBpsPercent(maintenanceMarginBps)}</span>
+                {fadMarginBps !== undefined ? (
+                  <>
+                    <span className="text-base text-content-secondary/60" aria-hidden="true">→</span>
+                    <span className="text-[#FFAB96]">{formatBpsPercent(fadMarginBps)}</span>
+                  </>
+                ) : null}
+              </div>
+              <p className="mt-1.5 text-xs leading-5 text-content-secondary">
+                {marketPhase === 'open' && marketCurrentDuration ? (
+                  <>Market open for <span className="font-semibold text-content-primary">{marketCurrentDuration}</span>.</>
+                ) : fadBoundaryLeverage !== undefined ? (
+                  <>Close-only boundary: <span className="font-semibold text-content-primary">{formatLeverage(fadBoundaryLeverage)}</span>.</>
+                ) : (
+                  <>Applies when scheduled close-only (FAD) starts.</>
+                )}
+              </p>
+            </div>
+          </div>
+
+          <div className="border border-[#FFAB96]/40 bg-[#250917] px-4 py-3">
+            <p className="text-sm leading-6 text-[#FFAB96]">
+              When scheduled close-only (FAD) begins, maintenance margin increases
+              {maintenanceMarginBps !== undefined && fadMarginBps !== undefined ? (
+                <> from <span className="font-semibold text-content-primary">{formatBpsPercent(maintenanceMarginBps)}</span> to <span className="font-semibold text-content-primary">{formatBpsPercent(fadMarginBps)}</span>{fadBoundaryLeverage !== undefined ? ` (${formatLeverage(fadBoundaryLeverage)} boundary)` : ''}</>
               ) : null}
-              {' '}
-              When the market closes, this setting may expire or become stricter, so add margin or reduce the position
-              before that time if you keep a simulator-level position open.
+              . Liquidation is immediate and full with no grace period — add margin or reduce before close-only.
             </p>
           </div>
 
-          <div className="border border-brand-border/20 bg-app-bg p-4">
-            <div className="mb-3 text-xs font-medium uppercase text-content-secondary">Leverage rule</div>
-            <div className="space-y-2">
-              <AccountSummaryRow label="Normal max leverage" value={formatLeverage(DEFAULT_MAX_LEVERAGE)} />
-              <AccountSummaryRow
-                label="Maintenance boundary (not an entry cap)"
-                value={maintenanceBoundaryLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(maintenanceBoundaryLeverage)}
-              />
-              <AccountSummaryRow
-                label="Initial-margin boundary"
-                value={initialMarginBoundaryLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(initialMarginBoundaryLeverage)}
-              />
-              <AccountSummaryRow
-                label="Estimated simulator entry cap"
-                value={simulatorEntryMaxLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(simulatorEntryMaxLeverage)}
-              />
-              <AccountSummaryRow label="Maintenance margin" value={formatBpsPercent(maintenanceMarginBps)} />
-              <AccountSummaryRow label="Initial margin" value={formatBpsPercent(initialMarginBps)} />
-              <AccountSummaryRow label="Execution fee" value={formatBpsPercent(executionFeeBps)} />
-              <AccountSummaryRow
-                label="Estimated entry-cap formula"
-                value={
-                  maintenanceMarginBps === undefined ||
-                  initialMarginBps === undefined ||
-                  executionFeeBps === undefined
-                    ? PREVIEW_UNAVAILABLE_VALUE
-                    : `floor(10 000 / max(${maintenanceMarginBps.toString()}, ${initialMarginBps.toString()} + ${executionFeeBps.toString()}))`
-                }
-              />
+          {orderSizeDelta > 0n ? (
+            <div className="border border-brand-border/20 bg-app-bg p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <span className="text-xs font-medium uppercase tracking-wider text-content-secondary">
+                  Current order impact
+                </span>
+                <span className="text-xs font-medium text-content-primary">
+                  {formatOrderQuantity(orderSizeDelta)}
+                </span>
+              </div>
+              <div className="space-y-2.5">
+                <AccountSummaryRow label="Contract notional" value={formatAssetsRaw(contractNotionalAssets)} />
+                <AccountSummaryRow
+                  label={`Base equity (${formatLeverage(DEFAULT_MAX_LEVERAGE)} → ${intradayEntryMaxLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(intradayEntryMaxLeverage)})`}
+                  value={
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                      <span className="text-content-secondary">{formatAssetsRaw(defaultMaxLeverageEquityAssets)}</span>
+                      <span className="text-content-secondary/60" aria-hidden="true">→</span>
+                      <span>{intradayEntryMaxLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatAssetsRaw(intradayEntryCapEquityAssets)}</span>
+                    </span>
+                  }
+                />
+                <AccountSummaryRow
+                  label={fadMarginBps !== undefined ? 'Maintenance (live → close-only)' : 'Maintenance (live)'}
+                  value={
+                    fadMarginBps !== undefined ? (
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <span className="text-content-secondary">
+                          {estimatedMaintenanceMarginAssets === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatAssetsRaw(estimatedMaintenanceMarginAssets)}
+                        </span>
+                        <span className="text-content-secondary/60" aria-hidden="true">→</span>
+                        <span className="text-[#FFAB96]">
+                          {estimatedFadMaintenanceMarginAssets === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatAssetsRaw(estimatedFadMaintenanceMarginAssets)}
+                        </span>
+                      </span>
+                    ) : (
+                      estimatedMaintenanceMarginAssets === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatAssetsRaw(estimatedMaintenanceMarginAssets)
+                    )
+                  }
+                />
+              </div>
+              <p className="mt-3 border-t border-brand-border/15 pt-2.5 text-xs leading-5 text-content-secondary">
+                Quoted margin at {formatLeverage(activeLeverage)}:{' '}
+                <span className="font-medium text-content-primary">{formatAssetsRaw(marginAssets)}</span>
+                {' '}(includes execution fee &amp; VPI). Base equity excludes fee &amp; VPI.
+              </p>
             </div>
+          ) : null}
+
+          <div className="border border-brand-border/20 bg-app-bg">
+            <button
+              type="button"
+              aria-expanded={isIntradayLeverageDetailsOpen}
+              aria-controls="perps-intraday-leverage-details"
+              className="flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-xs font-semibold text-[#FFAB96] transition-colors hover:text-content-primary"
+              onClick={() => {
+                setIsIntradayLeverageDetailsOpen((isOpen) => !isOpen)
+              }}
+            >
+              <span>{isIntradayLeverageDetailsOpen ? 'Hide formula & parameters' : 'Show formula & parameters'}</span>
+              <span aria-hidden="true" className="text-[10px] leading-none">
+                {isIntradayLeverageDetailsOpen ? '▲' : '▼'}
+              </span>
+            </button>
+            {isIntradayLeverageDetailsOpen ? (
+              <div id="perps-intraday-leverage-details" className="space-y-3 border-t border-brand-border/20 px-4 py-3">
+                <p className="text-xs leading-5 text-content-secondary">
+                  The entry cap uses the stricter of active maintenance margin and initial margin plus the execution fee;
+                  it does not treat the maintenance boundary as openable leverage. VPI, carry, opening execution rewards,
+                  the minimum liquidation charge floor, and rounding can lower the usable maximum further.
+                </p>
+                <div className="space-y-2">
+                  <AccountSummaryRow label="Normal max leverage" value={formatLeverage(DEFAULT_MAX_LEVERAGE)} />
+                  <AccountSummaryRow
+                    label="Maintenance boundary (not an entry cap)"
+                    value={maintenanceBoundaryLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(maintenanceBoundaryLeverage)}
+                  />
+                  <AccountSummaryRow
+                    label="Initial-margin boundary"
+                    value={initialMarginBoundaryLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(initialMarginBoundaryLeverage)}
+                  />
+                  <AccountSummaryRow
+                    label="Estimated intraday entry cap"
+                    value={intradayEntryMaxLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(intradayEntryMaxLeverage)}
+                  />
+                  <AccountSummaryRow label="Maintenance margin (live)" value={formatBpsPercent(maintenanceMarginBps)} />
+                  {fadMarginBps !== undefined ? (
+                    <AccountSummaryRow label="Maintenance margin (close-only)" value={formatBpsPercent(fadMarginBps)} />
+                  ) : null}
+                  <AccountSummaryRow label="Initial margin" value={formatBpsPercent(initialMarginBps)} />
+                  <AccountSummaryRow label="Execution fee" value={formatBpsPercent(executionFeeBps)} />
+                  <AccountSummaryRow
+                    label="Estimated entry-cap formula"
+                    value={
+                      maintenanceMarginBps === undefined ||
+                      initialMarginBps === undefined ||
+                      executionFeeBps === undefined
+                        ? PREVIEW_UNAVAILABLE_VALUE
+                        : `floor(10 000 / max(${maintenanceMarginBps.toString()}, ${initialMarginBps.toString()} + ${executionFeeBps.toString()}))`
+                    }
+                  />
+                  {orderSizeDelta > 0n ? (
+                    <>
+                      <AccountSummaryRow label="Order exposure" value={formatAssetsRaw(orderDxyExposureAssets)} />
+                      <AccountSummaryRow label="Quoted margin at selected leverage" value={formatAssetsRaw(marginAssets)} />
+                    </>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </div>
 
-          <div className="border border-brand-border/20 bg-app-bg p-4">
-            <div className="mb-3 text-xs font-medium uppercase text-content-secondary">Current order math</div>
-            <div className="space-y-2">
-              <AccountSummaryRow label="Selected leverage" value={formatLeverage(activeLeverage)} />
-              <AccountSummaryRow label="Order quantity" value={formatOrderQuantity(orderSizeDelta)} />
-              <AccountSummaryRow label="Order exposure" value={formatAssetsRaw(orderDxyExposureAssets)} />
-              <AccountSummaryRow label="Position margin at selected leverage" value={formatAssetsRaw(marginAssets)} />
-              <AccountSummaryRow label={`Position margin at ${formatLeverage(DEFAULT_MAX_LEVERAGE)}`} value={formatAssetsRaw(defaultMaxLeverageMarginAssets)} />
-              <AccountSummaryRow
-                label={simulatorEntryMaxLeverage === undefined
-                  ? 'Position margin at estimated entry cap'
-                  : `Position margin at estimated ${formatLeverage(simulatorEntryMaxLeverage)} entry cap`}
-                value={simulatorEntryMaxLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatAssetsRaw(simulatorEntryCapMarginAssets)}
-              />
-              <AccountSummaryRow
-                label="Estimated maintenance margin"
-                value={estimatedMaintenanceMarginAssets === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatAssetsRaw(estimatedMaintenanceMarginAssets)}
-              />
-            </div>
-          </div>
-
-          {!canEnableMarginCallSimulator ? (
+          {!canEnableIntradayLeverage ? (
             <div className="border border-[#FFAB96]/40 bg-[#FF572D]/10 p-3 text-sm leading-5 text-[#FFAB96]">
-              The simulator cannot unlock additional leverage because its maintenance-margin, initial-margin, or execution-fee
+              Intraday leverage cannot unlock additional leverage because its maintenance-margin, initial-margin, or execution-fee
               setting is unavailable, or the estimated entry cap is at or below {formatLeverage(DEFAULT_MAX_LEVERAGE)}.
             </div>
           ) : null}

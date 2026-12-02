@@ -85,8 +85,8 @@ export function renderDiagram(spec) {
     }
     return lines.length * leading
   }
-  const rect = (x, top, w, h, fill, radius = 12, stroke = 'none', strokeWidth = 1.5) =>
-    parts.push(`<rect x="${x}" y="${top}" width="${w}" height="${h}" rx="${radius}" fill="${fill}" stroke="${stroke}"${stroke !== 'none' ? ` stroke-width="${strokeWidth}"` : ''}/>`)
+  const rect = (x, top, w, h, fill, _radius = 0, stroke = 'none', strokeWidth = 1.5) =>
+    parts.push(`<rect x="${x}" y="${top}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}"${stroke !== 'none' ? ` stroke-width="${strokeWidth}"` : ''}/>`)
   const line = (x1, y1, x2, y2, stroke = C.line, strokeWidth = 1.5, dash = '') =>
     parts.push(`<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${stroke}" stroke-width="${strokeWidth}"${dash ? ` stroke-dasharray="${dash}"` : ''} fill="none"/>`)
   const arrowDown = (x, top, bottom, color = C.line) =>
@@ -117,8 +117,8 @@ export function renderDiagram(spec) {
   // Bespoke visual 1: 3-tier architecture node-and-arrow map (plether-system-overview)
   function renderSystemMap(block) {
     const topH = 114
-    rect(M, y, INNER, topH, P.panel, 12, P.peach, 1.5)
-    rect(M + 12, y + 3, INNER - 24, 5, P.peach, 3)
+    rect(M, y, INNER, topH, P.panel, 0, P.peach, 1.5)
+    rect(M, y, INNER, 5, P.peach)
     text(block.oracleTitle, M + 20, y + 18, INNER - 40, 24, P.peach, 700)
     text(block.oracleBody, M + 20, y + 52, INNER - 40, FONT, P.mutedInk)
     y += topH
@@ -235,8 +235,8 @@ export function renderDiagram(spec) {
 
     // Left card: Losses eat Junior first, then Senior
     const lx = M
-    rect(lx, y, cardW, boxH, P.panel, 12, P.orange, 1.5)
-    rect(lx + 12, y + 3, cardW - 24, 5, P.orange, 3)
+    rect(lx, y, cardW, boxH, P.panel, 0, P.orange, 1.5)
+    rect(lx, y, cardW, 5, P.orange)
     text('Loss order', lx + 18, y + 18, cardW - 36, 24, P.peach, 700)
     // Junior block on top (hit 1st)
     rect(lx + 18, y + 60, cardW - 36, 72, P.orange, 8)
@@ -249,8 +249,8 @@ export function renderDiagram(spec) {
 
     // Right card: Gains restore Senior HWM first, then Junior
     const rx = M + cardW + gap
-    rect(rx, y, cardW, boxH, P.panel, 12, P.green, 1.5)
-    rect(rx + 12, y + 3, cardW - 24, 5, P.green, 3)
+    rect(rx, y, cardW, boxH, P.panel, 0, P.green, 1.5)
+    rect(rx, y, cardW, 5, P.green)
     text('Recovery order', rx + 18, y + 18, cardW - 36, 24, P.green, 700)
     // Senior restore block first
     rect(rx + 18, y + 60, cardW - 36, 72, P.green, 8)
@@ -312,8 +312,8 @@ export function renderDiagram(spec) {
       const row = Math.floor(idx / 2)
       const px = M + col * (colW + gap)
       const py = y + row * (rowH + gap)
-      rect(px, py, colW, rowH, P.panel, 10, ph.color, 1.5)
-      rect(px + 10, py + 3, colW - 20, 4, ph.color, 2)
+      rect(px, py, colW, rowH, P.panel, 0, ph.color, 1.5)
+      rect(px, py, colW, 4, ph.color)
       text(ph.n, px + 16, py + 16, colW - 32, 22, P.cream, 700)
       text(ph.sub, px + 16, py + 48, colW - 32, 22, P.mutedInk, 400)
     })
@@ -325,7 +325,7 @@ export function renderDiagram(spec) {
   y += text(`PLETHER · ${spec.category}`, M, y, INNER, 22, P.peach, 700) + 10
   y += text(spec.title, M, y, INNER, 34, P.cream, 700) + 20
   line(M, y, W - M, y, P.panel, 2)
-  parts.push(`<path d="M${M} ${y} h72" stroke="${P.orange}" stroke-width="4" stroke-linecap="round" fill="none"/>`)
+  parts.push(`<path d="M${M} ${y} h72" stroke="${P.orange}" stroke-width="4" stroke-linecap="butt" fill="none"/>`)
   y += 26
 
   for (const block of spec.blocks) {
@@ -348,8 +348,8 @@ export function renderDiagram(spec) {
     } else if (block.type === 'note') {
       const noteTextW = INNER - 44
       const height = wrap(block.text, noteTextW, FONT).length * LINE + 28
-      rect(M, y, INNER, height, P.panel, 10, P.gray, 1)
-      rect(M + 4, y + 10, 5, height - 20, P.orange, 3)
+      rect(M, y, INNER, height, P.panel, 0, P.gray, 1)
+      rect(M, y, 5, height, P.orange)
       text(block.text, M + 24, y + 12, noteTextW, FONT, P.cream)
       y += height + 20
     } else if (block.type === 'lanes') {
@@ -369,8 +369,8 @@ export function renderDiagram(spec) {
         const x = M + i * (laneW + gap)
         const barColor = C[`${item.tone}Bar`] ?? P.gray
         const titleColor = C[item.tone] ?? P.cream
-        rect(x, y, laneW, height, P.panel, 12, barColor, 1.5)
-        rect(x + 12, y + 3, laneW - 24, 5, barColor, 3)
+        rect(x, y, laneW, height, P.panel, 0, barColor, 1.5)
+        rect(x, y, laneW, 5, barColor)
         let cursor = y + 18
         cursor += text(item.title, x + 16, cursor, innerW, 24, titleColor, 700) + 14
         line(x + 16, cursor - 4, x + laneW - 16, cursor - 4, P.gray, 1)
@@ -394,8 +394,8 @@ export function renderDiagram(spec) {
       y += text(block.title, M, y, INNER, 24, P.peach, 700) + 14
       for (const item of block.items) {
         const h = wrap(item, INNER - 44, FONT).length * LINE + 22
-        rect(M, y, INNER, h, P.panel, 8, P.peach, 1)
-        rect(M + 4, y + 8, 4, h - 16, P.peach, 2)
+        rect(M, y, INNER, h, P.panel, 0, P.peach, 1)
+        rect(M, y, 4, h, P.peach)
         text(item, M + 22, y + 9, INNER - 44, FONT, P.cream)
         y += h + 10
       }
@@ -409,7 +409,7 @@ export function renderDiagram(spec) {
 <title id="${spec.id}-title">${esc(spec.title)}</title>
 <desc id="${spec.id}-desc">${esc(description)}</desc>
 <style>text{font-family:'Uncut Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif}</style>
-<rect width="${W}" height="${height}" rx="16" fill="${C.paper}" stroke="${P.panel}" stroke-width="2"/>
+<rect width="${W}" height="${height}" fill="${C.paper}" stroke="${P.panel}" stroke-width="2"/>
 ${parts.join('\n')}
 </svg>\n`
 }

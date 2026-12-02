@@ -98,11 +98,15 @@ export interface KernelOperationItem {
   cancellationOnly: boolean
   nonce: string
   status: 'pending' | 'included' | 'nonce_consumed' | 'sponsorship_expired'
+  observedStatus?: KernelObservedStatus | null
   executionSuccess: boolean | null
   txHash: string | null
   blockNumber: string | null
   actualGasCostWei: string | null
   cancellationHash: string | null
+  revertSelector?: string | null
+  contractError?: string | null
+  revertMessage?: string | null
   createdAt: string
 }
 
@@ -194,6 +198,8 @@ export interface KernelAccountDetailSummary {
   oldestPendingAgeSeconds: number | null
 }
 
+export type KernelObservedStatus = 'observed_succeeded' | 'observed_reverted'
+
 export interface KernelAccountPendingOp {
   userOpHash: string
   preparationId: string
@@ -208,6 +214,13 @@ export interface KernelAccountPendingOp {
   cancellationPrepared: boolean
   cancellationHash: string | null
   createdAt: string
+  observedStatus?: KernelObservedStatus | null
+  observedTxHash?: string | null
+  observedBlockNumber?: string | null
+  observedGasCostWei?: string | null
+  revertSelector?: string | null
+  contractError?: string | null
+  revertMessage?: string | null
 }
 
 export interface KernelAccountOperationItem {
@@ -217,12 +230,16 @@ export interface KernelAccountOperationItem {
   cancellationOnly: boolean
   nonce: string
   status: 'pending' | 'included' | 'nonce_consumed' | 'sponsorship_expired'
+  observedStatus?: KernelObservedStatus | null
   executionSuccess: boolean | null
   reservedMaxCostWei: string | null
   actualGasCostWei: string | null
   txHash: string | null
   blockNumber: string | null
   cancellationHash: string | null
+  revertSelector?: string | null
+  contractError?: string | null
+  revertMessage?: string | null
   createdAt: string
 }
 

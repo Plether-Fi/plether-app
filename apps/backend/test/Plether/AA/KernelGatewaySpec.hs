@@ -34,8 +34,11 @@ import qualified Plether.AA.Paymaster as Paymaster
 import Plether.AA.Policy (SmartCall (..))
 import qualified Plether.AA.Policy as Policy
 import qualified Plether.Database.KernelOperation as Db
+import Plether.Config (Config (..), LpSettlementMode (..), PerpsCandleReadMode (..), PerpsCandleWriteMode (..))
 import Plether.Ethereum.Abi (encodeAddress, encodeCall, encodeUint256, keccak256)
 import Plether.Ethereum.Client (newClient)
+import Plether.Insights.Competition (CompetitionReleaseManifest (..), july2026Competition)
+import qualified Plether.Perps.Manifest as Manifest
 import System.Timeout (timeout)
 import Test.Hspec
 
@@ -217,9 +220,50 @@ spec = do
       let order = SmartCall (address '7') 0 $ encodeCall
             "commitOrder((bytes32,uint8,uint256,uint256,uint256,bool,(uint64,uint32,uint8,bytes32,uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint32)))"
             (replicate 6 (encodeUint256 0) <> [encodeUint256 130] <> replicate 12 (encodeUint256 0))
+          cancelAndClose = SmartCall Manifest.positionProtectionBookAddress 0 $ encodeCall
+            "cancelPositionProtectionAndCommitClose(uint64,(bytes32,uint8,uint256,uint256,uint256,bool,(uint64,uint32,uint8,bytes32,uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint32)))"
+            ([encodeUint256 7] <> replicate 6 (encodeUint256 0) <> [encodeUint256 130] <> replicate 12 (encodeUint256 0))
       kernelOperationDeadline 99 [order] `shouldBe` Right (Just 130)
       either Policy.pfReason (const "accepted") (kernelOperationDeadline 100 [order]) `shouldBe` "DEADLINE_TOO_CLOSE"
+      kernelOperationDeadline 99 [cancelAndClose] `shouldBe` Right (Just 130)
+      either Policy.pfReason (const "accepted") (kernelOperationDeadline 100 [cancelAndClose]) `shouldBe` "DEADLINE_TOO_CLOSE"
       kernelOperationDeadline 100 [] `shouldBe` Right Nothing
+
+  describe "Protection cancel-and-close policy" $ do
+    it "allows valid cancelPositionProtectionAndCommitClose even when new protection commits are disabled" $ do
+      let validWords =
+            [ encodeUint256 7
+            , encodeUint256 1 -- clientOrderId
+            , encodeUint256 0 -- side
+            , encodeUint256 (100 * (10 ^ (18 :: Int))) -- sizeDelta
+            , encodeUint256 0 -- marginDelta
+            , encodeUint256 100_000_000 -- targetPrice
+            , encodeUint256 1 -- isClose
+            , encodeUint256 1_700_000_120 -- submitBy
+            , encodeUint256 60 -- executionWindowSeconds
+            , encodeUint256 1 -- allowedExecutionModes
+            , encodeUint256 2 -- expectedConfigHash
+            , encodeUint256 0 -- maxExecutionBountyAssets
+            , encodeUint256 0 -- maxExecutionNotionalAssets
+            , encodeUint256 0 -- maxGrossAccountDebitAssets
+            , encodeUint256 0 -- maxActionChargeAssets
+            , encodeUint256 0 -- maxExplicitFeesAssets
+            , encodeUint256 0 -- maxPostPositionSize
+            , encodeUint256 0 -- minPostSettlementBalanceAssets
+            , encodeUint256 0 -- minPostPositionEquityAssets
+            , encodeUint256 100_000 -- maxPostLeverageBps
+            ]
+          sig = "cancelPositionProtectionAndCommitClose(uint64,(bytes32,uint8,uint256,uint256,uint256,bool,(uint64,uint32,uint8,bytes32,uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint32)))"
+          mkCall words' = SmartCall (T.toLower Manifest.positionProtectionBookAddress) 0 (encodeCall sig words')
+          replaceAt idx val xs = take idx xs <> [val] <> drop (idx + 1) xs
+          validate enabled words' =
+            Policy.validateActionSequenceWithProtection enabled policyTestConfig (address '6') owner [mkCall words']
+      validate True validWords `shouldBe` Right ()
+      validate False validWords `shouldBe` Right ()
+      validate True (replaceAt 0 (encodeUint256 0) validWords) `shouldSatisfy` isLeft
+      validate True (replaceAt 6 (encodeUint256 0) validWords) `shouldSatisfy` isLeft
+      validate True (replaceAt 4 (encodeUint256 1) validWords) `shouldSatisfy` isLeft
+      validate True (replaceAt 17 (encodeUint256 1) validWords) `shouldSatisfy` isLeft
 
   describe "Kernel nonce recovery" $ do
     it "finds the nonce transition beyond the old rolling block window" $ do
@@ -469,3 +513,86 @@ hash digit = "0x" <> T.replicate 64 (T.singleton digit)
 
 hexText :: ByteString -> Text
 hexText = ("0x" <>) . TE.decodeUtf8 . Base16.encode
+
+policyTestConfig :: Config
+policyTestConfig =
+  Config
+    { cfgRpcUrl = "https://eth-sepolia.example"
+    , cfgRpcAuthToken = Nothing
+    , cfgChainId = 11155111
+    , cfgPort = 3001
+    , cfgCorsOrigins = []
+    , cfgDeployments = []
+    , cfgDatabaseUrl = Nothing
+    , cfgIndexerStartBlock = 0
+    , cfgPythBenchmarksUrl = "https://benchmarks.pyth.network"
+    , cfgPythHistoryUrl = "https://pyth.dourolabs.app/v1"
+    , cfgPythHermesUrl = "https://hermes.pyth.network"
+    , cfgPythApiKey = Nothing
+    , cfgPythBackfillDays = 7
+    , cfgPythSampleIntervalSeconds = 60
+    , cfgPythLatestMaxAgeSeconds = 10
+    , cfgPythIngestionEnabled = False
+    , cfgPerpsCandleWriteMode = PerpsCandleWritesOff
+    , cfgPerpsCandleReadMode = PerpsCandleReadsLegacy
+    , cfgPerpsCandleReadIntervals = []
+    , cfgPerpsCandleShadowSampleBps = 0
+    , cfgPerpsCandleStrictCoverage = True
+    , cfgPerpsCandleLatenessSeconds = 120
+    , cfgPerpsCandleFinalizationGraceSeconds = 15
+    , cfgPerpsRpcUrl = "https://arb-sepolia.example"
+    , cfgPerpsRpcAuthToken = Nothing
+    , cfgPerpsChainId = 421614
+    , cfgPerpsSettlementToken = address '1'
+    , cfgPerpsOrderRouter = address '2'
+    , cfgPerpsOrderLifecycleBook = Nothing
+    , cfgPerpsCfdEngine = address '3'
+    , cfgPerpsCfdEngineLens = address '4'
+    , cfgPerpsCfdEngineSettlementSidecar = address '5'
+    , cfgPerpsMarginClearinghouse = address '6'
+    , cfgPerpsPletherOracle = address '7'
+    , cfgPerpsAccountLens = address '8'
+    , cfgPerpsHousePool = address '9'
+    , cfgPerpsSettlementMonitorLens = address 'a'
+    , cfgPerpsIndexerStartBlock = 0
+    , cfgVaultHistoryHousePoolAddress = address '1'
+    , cfgVaultHistorySeniorVaultAddress = address '2'
+    , cfgVaultHistoryJuniorVaultAddress = address '3'
+    , cfgVaultHistoryDeploymentBlock = 0
+    , cfgVaultHistoryConfirmations = 12
+    , cfgInsightsCompetitionRules = july2026Competition
+    , cfgInsightsCompetitionReleaseManifest =
+        CompetitionReleaseManifest
+          { crmReleaseId = "kernel-gateway-test"
+          , crmChainId = 421614
+          , crmSettlementToken = address '1'
+          , crmOrderRouter = address '2'
+          , crmMarginClearinghouse = address '6'
+          , crmAccountLens = address '8'
+          , crmCfdEngine = address '3'
+          , crmCfdEngineLens = address '4'
+          , crmSettlementSidecar = address '5'
+          , crmPletherOracle = address '7'
+          , crmIndexerStartBlock = 0
+          }
+    , cfgRegistrationConfig = Nothing
+    , cfgFaucetGuardConfig = Nothing
+    , cfgFaucetPrivateKey = Nothing
+    , cfgTestnetMarginFundingEnabled = False
+    , cfgKeeperPrivateKey = Nothing
+    , cfgKeeperPollSeconds = 1
+    , cfgKeeperIdlePollSeconds = 5
+    , cfgKeeperMaxBatchSize = 20
+    , cfgKeeperConfirmations = 1
+    , cfgKeeperGasBufferBps = 2000
+    , cfgKeeperFeeBufferBps = 2500
+    , cfgLpSettlementMode = LpSettlementOff
+    , cfgLpSettlementPrivateKey = Nothing
+    , cfgLpSettlementSeniorVault = address '1'
+    , cfgLpSettlementJuniorVault = address '2'
+    , cfgLpSettlementPollSeconds = 15
+    , cfgLpSettlementMaxDrainTransactions = 4
+    , cfgLpSettlementPendingReplacementSeconds = 60
+    , cfgLpSettlementMaxReplacements = 3
+    , cfgLpSettlementMaxTxCostWei = 0
+    }

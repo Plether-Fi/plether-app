@@ -22,6 +22,8 @@ module Plether.Handlers.InsightsExecution
   , fetchTransactionTrades
   , fetchTransactionFinalizedOrders
   , fetchOracleUpdateIdsForOrders
+  , fetchOracleUpdateIdsByOrderId
+  , fetchOracleUpdateIdsForTrades
   , isValidTxHash
   , classifyTxKind
   , classifyTransactionKind
@@ -51,6 +53,7 @@ import Data.Either (isRight)
 import Data.Int (Int64)
 import Data.List (nub, sort, sortOn)
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import Data.Maybe (catMaybes, fromMaybe, listToMaybe, mapMaybe)
 import Data.Ord (Down (..))
 import Data.Text (Text)
@@ -68,6 +71,7 @@ import Database.PostgreSQL.Simple.Transaction
   , withTransactionMode
   )
 import Numeric (readHex)
+import Plether.AA.ContractErrors (explainContractErrorName)
 import Plether.Cache
   ( SingleFlightCache
   , newConcurrentRefreshingSingleFlightCache
@@ -81,6 +85,47 @@ import Plether.Ethereum.Abi (decodeUint256, encodeAddress, encodeCall)
 import Plether.Ethereum.Client (EthClient, rpcCall)
 import qualified Plether.Ethereum.Contracts.Perps as Perps
 import qualified Plether.Ethereum.Multicall as Multicall
+import Plether.Handlers.InsightsLiquidation
+  ( DecodedLiquidationReceipt (..)
+  , DecodedReceiptEvent (..)
+  , LiquidationContractConfig (..)
+  , LiquidationEventInput (..)
+  , LiquidationForensics
+  , LiveLiquidationPolicy (..)
+  , buildLiquidationForensics
+  , decodeLiquidationReceipt
+  , fetchCachedLiquidationReceipt
+  , fetchLiquidationFirstBreach
+  , fetchLiquidationOraclePayloads
+  , fetchLiquidationPositionLifecycles
+  , getCachedLiquidationPolicy
+  , liquidationBatchSummaryToJson
+  , liquidationForensicsToJson
+  )
+import Plether.Handlers.InsightsOracle
+  ( lookupOracleUpdateIdNearTimestamp
+  , lookupOracleUpdateIdsByMaxPublishTimes
+  , selectBestOraclePayloadForPublishWindow
+  )
+import Plether.Handlers.InsightsTreasury (extractManifestTreasuryAddress)
+import Plether.Handlers.InsightsTxContext
+  ( CommittedOrderRow (..)
+  , MarginActionContext
+  , TxLpVaultAction (..)
+  , TxLpVaultSnapshot
+  , buildLpVaultRequestAction
+  , buildLpVaultTransferAction
+  , committedOrderToJson
+  , computeGasUtilizationBps
+  , fetchTransactionCommittedOrders
+  , fetchTransactionLpVaultSnapshot
+  , fetchTransactionMarginActions
+  , fetchTransactionProtectionActions
+  , marginActionToJson
+  , txLpVaultActionToJson
+  , txLpVaultSnapshotToJson
+  , txProtectionActionToJson
+  )
 import Plether.Handlers.InsightsOrderProtections
   ( OrderProtectionsBundle
   , buildOrderProtectionsForOrder
@@ -213,6 +258,9 @@ data RecentTradeRow = RecentTradeRow
   , rtrLogIndex :: Integer
   , rtrTimestamp :: Integer
   , rtrExecution :: Maybe Value
+  , rtrOraclePrice :: Maybe Integer
+  , rtrOracleMinPublishTime :: Maybe Integer
+  , rtrOracleMaxPublishTime :: Maybe Integer
   }
   deriving stock (Eq, Show)
 
@@ -235,6 +283,9 @@ instance FromRow RecentTradeRow where
       <*> field
       <*> field
       <*> field
+      <*> field
+      <*> field
+      <*> nullableNumericIntegerField
       <*> field
       <*> field
 
@@ -315,6 +366,8 @@ instance FromRow ProtocolEventRow where
 data TxLpSettlementRow = TxLpSettlementRow
   { tlsEpoch :: Integer
   , tlsStatus :: Text
+  , tlsSignerAddress :: Maybe Text
+  , tlsConfirmationDepth :: Maybe Int
   , tlsReceiptBlock :: Maybe Integer
   , tlsConfirmedAt :: Maybe UTCTime
   , tlsCreatedAt :: UTCTime
@@ -332,6 +385,8 @@ instance FromRow TxLpSettlementRow where
   fromRow =
     TxLpSettlementRow
       <$> field
+      <*> field
+      <*> field
       <*> field
       <*> field
       <*> field
@@ -454,7 +509,7 @@ computeExecutionTradesResponse pool cfg limit = do
   let chainId = cfgPerpsChainId cfg
       router = T.toLower $ T.strip $ cfgPerpsOrderRouter cfg
       protBook = T.toLower Manifest.positionProtectionBookAddress
-  (rows, protBundle) <- withDb pool $ \conn ->
+  (rows, protBundle, tradeOracleIds) <- withDb pool $ \conn ->
     withReadSnapshot conn $ do
       fetched <- fetchRecentTrades conn chainId router limit
       let openOrderIds =
@@ -462,14 +517,15 @@ computeExecutionTradesResponse pool cfg limit = do
               (\r -> rtrOrderId r <|> extractExecutionOrderId (rtrExecution r))
               (filter (\r -> rtrActivityType r == "Open") fetched)
       bundle <- fetchOrderProtectionsBundle conn chainId router protBook openOrderIds
-      pure (fetched, bundle)
+      tOracleIds <- fetchOracleUpdateIdsForTrades conn Map.empty fetched
+      pure (fetched, bundle, tOracleIds)
   let latestBlock = maximum (0 : map rtrBlockNumber rows)
   pure $
     Right $
       mkResponse latestBlock chainId $
         object
           [ "network" .= networkMetaJson cfg
-          , "trades" .= map (recentTradeToJson protBundle) rows
+          , "trades" .= map (recentTradeToJson tradeOracleIds protBundle Map.empty Map.empty) rows
           ]
 
 isValidTxHash :: Text -> Bool
@@ -507,35 +563,73 @@ computeTransactionResponse pool client cfg txHash = do
       let chainId = cfgPerpsChainId cfg
           router = T.toLower $ T.strip $ cfgPerpsOrderRouter cfg
           protBook = T.toLower Manifest.positionProtectionBookAddress
-      (rows, finalizedOrders, protocolEvents, mLpSettlement, cachedSender, baseProtBundle, oracleUpdateMap) <- withDb pool $ \conn ->
+          housePool = T.toLower Manifest.housePoolAddress
+      (rows, finalizedOrders, committedOrders, protocolEvents, mLpSettlement, cachedSender, baseProtBundle, orderOracleIds, tradeOracleIds, liqOraclePayloads, liqPositionLifecycles, marginActionsMap) <- withDb pool $ \conn ->
         withReadSnapshot conn $ do
           txRows <- fetchTransactionTrades conn chainId router txHash
           orders <- fetchTransactionFinalizedOrders conn chainId router txHash
+          committed <- fetchTransactionCommittedOrders conn chainId router txHash
           protoEvs <- fetchTransactionProtocolEvents conn chainId router txHash
           lpRow <- fetchTransactionLpSettlement conn chainId txHash
           senders <- fetchCachedTxSenders conn chainId [txHash]
           let txOrderIds =
                 mapMaybe (\r -> rtrOrderId r <|> extractExecutionOrderId (rtrExecution r)) txRows
                   <> map forOrderId orders
+                  <> map corOrderId committed
           bundle <- fetchOrderProtectionsBundle conn chainId router protBook txOrderIds
-          oracleIds <- fetchOracleUpdateIdsForOrders conn orders
-          pure (txRows, orders, protoEvs, lpRow, Map.lookup txHash senders, bundle, oracleIds)
-      (vaultReqEvents, vaultXferEvents, protEvents, mSponsoredOp) <-
+          ordOracleIds <- fetchOracleUpdateIdsByOrderId conn orders
+          commitOracleIds <- fetchOracleUpdateIdsForCommittedOrders conn committed
+          let allOrderOracleIds = Map.union ordOracleIds commitOracleIds
+          trOracleIds <- fetchOracleUpdateIdsForTrades conn allOrderOracleIds txRows
+          let liqRows = filter (\r -> rtrActivityType r == "Liquidated") txRows
+              liqPayloadIds =
+                mapMaybe (\r -> Map.lookup (rtrTxHash r, rtrLogIndex r) trOracleIds) liqRows
+              liqTargets =
+                [(rtrAccount r, rtrBlockNumber r, rtrLogIndex r, rtrTxHash r) | r <- liqRows]
+              marginActionTargets =
+                [ (rtrActivityType r, rtrAccount r, rtrOrderId r, rtrAmountAssets r, rtrTxHash r, rtrBlockNumber r, rtrLogIndex r, rtrTimestamp r)
+                | r <- txRows
+                , rtrActivityType r `elem` ["Add margin", "Deposit", "Withdraw", "Cleaned up expired order"]
+                ]
+          liqPayloads <-
+            if null liqPayloadIds
+              then pure Map.empty
+              else fetchLiquidationOraclePayloads conn liqPayloadIds
+          liqLifecycles <-
+            if null liqTargets
+              then pure Map.empty
+              else fetchLiquidationPositionLifecycles conn chainId router liqTargets
+          marginActions <-
+            if null marginActionTargets
+              then pure Map.empty
+              else fetchTransactionMarginActions conn chainId router marginActionTargets
+          pure (txRows, orders, committed, protoEvs, lpRow, Map.lookup txHash senders, bundle, allOrderOracleIds, trOracleIds, liqPayloads, liqLifecycles, marginActions)
+      (vaultReqPairs, vaultXferPairs, protEvents, protectionActions, mSponsoredOp, mLpVaultSnapshot) <-
         runConcurrently $
-          (,,,)
+          (,,,,,)
             <$> Concurrently (safeTxRead [] $ withDb pool (\conn -> fetchTransactionVaultRequestEvents conn chainId txHash))
             <*> Concurrently (safeTxRead [] $ withDb pool (\conn -> fetchTransactionVaultTransferEvents conn chainId txHash))
             <*> Concurrently (safeTxRead [] $ withDb pool (\conn -> fetchTransactionProtectionEvents conn chainId protBook txHash))
+            <*> Concurrently (safeTxRead [] $ withDb pool (\conn -> fetchTransactionProtectionActions conn chainId router protBook txHash))
             <*> Concurrently (safeTxRead Nothing $ withDb pool (\conn -> fetchTransactionSponsoredOp conn chainId txHash))
-      let vaultEvents = vaultReqEvents <> vaultXferEvents
-          allProtocolEvents = sortOn perLogIndex (protocolEvents <> vaultEvents <> protEvents)
-      if null rows && null finalizedOrders && null allProtocolEvents && maybe True (const False) mLpSettlement && maybe True (const False) mSponsoredOp
+            <*> Concurrently
+              ( case mLpSettlement of
+                  Nothing -> pure Nothing
+                  Just lp ->
+                    safeTxRead Nothing $
+                      withDb pool (\conn -> fetchTransactionLpVaultSnapshot conn chainId housePool (fromMaybe 0 (tlsReceiptBlock lp)))
+              )
+      let vaultEvents = map fst vaultReqPairs <> map fst vaultXferPairs
+          lpVaultActions = sortOn tlvaLogIndex (map snd vaultReqPairs <> map snd vaultXferPairs)
+          baseProtocolEvents = sortOn perLogIndex (protocolEvents <> vaultEvents <> protEvents)
+          hasLiquidationRows = any (\r -> rtrActivityType r == "Liquidated") rows
+      if null rows && null finalizedOrders && null committedOrders && null baseProtocolEvents && maybe True (const False) mLpSettlement && maybe True (const False) mSponsoredOp
         then
           pure $ Left $ E.notFound ("No indexed Plether Perps activity found for transaction " <> txHash)
         else do
-          (executorAddr, protBundle, mLatencyBenchmark) <-
+          (executorAddr, protBundle, mLatencyBenchmark, mLiqReceipt, mLiqPolicy) <-
             runConcurrently $
-              (,,)
+              (,,,,)
                 <$> Concurrently
                   ( case cachedSender of
                       Just addr -> pure (Just addr)
@@ -554,32 +648,141 @@ computeTransactionResponse pool client cfg txHash = do
                       then pure Nothing
                       else getCachedProtocolLatencyBenchmark pool chainId router
                   )
+                <*> Concurrently
+                  ( if hasLiquidationRows
+                      then fetchCachedLiquidationReceipt client txHash
+                      else pure Nothing
+                  )
+                <*> Concurrently
+                  ( if hasLiquidationRows
+                      then Just <$> getCachedLiquidationPolicy client
+                      else pure Nothing
+                  )
           let blockNum =
                 fromMaybe 0 $
                   (rtrBlockNumber <$> listToMaybe rows)
                     <|> (listToMaybe finalizedOrders >>= forTerminalBlock)
-                    <|> (perBlockNumber <$> listToMaybe allProtocolEvents)
+                    <|> (listToMaybe committedOrders >>= corCommitBlock)
+                    <|> (perBlockNumber <$> listToMaybe baseProtocolEvents)
                     <|> (mLpSettlement >>= tlsReceiptBlock)
                     <|> (tsoBlockNumber <$> mSponsoredOp)
               occurredTs =
                 fromMaybe 0 $
                   (rtrTimestamp <$> listToMaybe rows)
                     <|> (listToMaybe finalizedOrders >>= forTerminalTimestamp)
-                    <|> (perTimestamp <$> listToMaybe (filter (\e -> perTimestamp e > 0) allProtocolEvents))
+                    <|> (listToMaybe committedOrders >>= corCommitTimestamp)
+                    <|> (perTimestamp <$> listToMaybe (filter (\e -> perTimestamp e > 0) baseProtocolEvents))
                     <|> ((\lp -> floor (utcTimeToPOSIXSeconds (fromMaybe (tlsCreatedAt lp) (tlsConfirmedAt lp)))) <$> mLpSettlement)
                     <|> ((\sp -> floor (utcTimeToPOSIXSeconds (tsoOccurredAt sp))) <$> mSponsoredOp)
-              txKind =
+              baseTxKind =
                 classifyTransactionKind
                   (length finalizedOrders)
                   (maybe False (const True) mLpSettlement)
-                  (any (\r -> rtrActivityType r == "Liquidated") rows)
+                  hasLiquidationRows
                   (not (null vaultEvents))
                   (not (null protEvents))
                   (maybe False (const True) mSponsoredOp)
+              txKind =
+                if baseTxKind `elem` ["protocol_tx", "sponsored_tx"] && not (null committedOrders)
+                  then "order_commit"
+                  else baseTxKind
               mBatchSummary =
                 if null finalizedOrders
                   then Nothing
-                  else Just (batchSummaryToJson oracleUpdateMap finalizedOrders)
+                  else Just (batchSummaryToJson orderOracleIds finalizedOrders)
+              liqPolicy =
+                fromMaybe
+                  ( LiveLiquidationPolicy
+                      Nothing
+                      Nothing
+                      Nothing
+                      Nothing
+                      Nothing
+                      Nothing
+                      Nothing
+                      (T.toLower <$> extractManifestTreasuryAddress Manifest.manifestValue)
+                  )
+                  mLiqPolicy
+              liqContractCfg =
+                LiquidationContractConfig
+                  { lccMarginClearinghouse = T.toLower (T.strip (cfgPerpsMarginClearinghouse cfg))
+                  , lccCfdEngine = T.toLower (T.strip (cfgPerpsCfdEngine cfg))
+                  , lccHousePool = T.toLower (T.strip (cfgPerpsHousePool cfg))
+                  , lccOrderRouter = router
+                  , lccSettlementToken = T.toLower (T.strip (cfgPerpsSettlementToken cfg))
+                  , lccProtocolTreasury =
+                      llpProtocolTreasuryAddress liqPolicy
+                        <|> (T.toLower <$> extractManifestTreasuryAddress Manifest.manifestValue)
+                  }
+              mDecodedLiqReceipt =
+                decodeLiquidationReceipt liqContractCfg executorAddr <$> mLiqReceipt
+              liqBatchItems = maybe [] dlrBatchItems mDecodedLiqReceipt
+              liqRowInputs =
+                [ ( (rtrTxHash r, rtrLogIndex r)
+                  , LiquidationEventInput
+                      { leiAccount = rtrAccount r
+                      , leiSide = rtrSide r
+                      , leiPrice = rtrPrice r
+                      , leiSize = rtrSizeDelta r
+                      , leiKeeperBountyAssets = rtrKeeperBountyAssets r <|> rtrAmountAssets r
+                      , leiTxHash = rtrTxHash r
+                      , leiBlockNumber = rtrBlockNumber r
+                      , leiLogIndex = rtrLogIndex r
+                      , leiTimestamp = rtrTimestamp r
+                      , leiExecutorAddress = executorAddr
+                      }
+                  , Map.lookup (rtrTxHash r, rtrLogIndex r) tradeOracleIds >>= (`Map.lookup` liqOraclePayloads)
+                  , Map.lookup (rtrTxHash r, rtrLogIndex r) liqPositionLifecycles
+                  , mDecodedLiqReceipt >>= Map.lookup (rtrLogIndex r) . dlrSlicesByLogIndex
+                  )
+                | r <- rows
+                , rtrActivityType r == "Liquidated"
+                ]
+          liqFirstBreaches <-
+            if null liqRowInputs
+              then pure Map.empty
+              else
+                safeTxRead Map.empty $
+                  withDb pool $ \conn ->
+                    withReadSnapshot conn $ do
+                      pairs <-
+                        forM liqRowInputs $ \(key, evIn, mPay, mLc, mSl) -> do
+                          mBreach <- fetchLiquidationFirstBreach conn liqPolicy evIn mPay mLc mSl
+                          pure (fmap (key,) mBreach)
+                      pure (Map.fromList (catMaybes pairs))
+          let liqForensicsMap =
+                Map.fromList
+                  [ ( key
+                    , buildLiquidationForensics
+                        liqContractCfg
+                        liqPolicy
+                        evIn
+                        mPay
+                        (Map.lookup key liqFirstBreaches)
+                        mLc
+                        mSl
+                        liqBatchItems
+                    )
+                  | (key, evIn, mPay, mLc, mSl) <- liqRowInputs
+                  ]
+              existingLogIndices = Set.fromList (map perLogIndex baseProtocolEvents)
+              supplementalLiqEvents =
+                [ ProtocolEventRow
+                    { perLogIndex = dreLogIndex ev
+                    , perBlockNumber = dreBlockNumber ev
+                    , perTimestamp = occurredTs
+                    , perContractAddress = dreContractAddress ev
+                    , perEventName = dreEventName ev
+                    , perAccount = dreAccount ev
+                    , perOrderId = Nothing
+                    , perSide = Nothing
+                    , perData = dreData ev
+                    }
+                | ev <- maybe [] dlrSupplementalEvents mDecodedLiqReceipt
+                , Set.notMember (dreLogIndex ev) existingLogIndices
+                ]
+              allProtocolEvents = sortOn perLogIndex (baseProtocolEvents <> supplementalLiqEvents)
+              mLiquidationBatch = liquidationBatchSummaryToJson liqBatchItems
           pure $
             Right $
               mkResponse blockNum chainId $
@@ -591,12 +794,16 @@ computeTransactionResponse pool client cfg txHash = do
                   , "occurredAt" .= isoTimestamp occurredTs
                   , "executorAddress" .= executorAddr
                   , "batchSummary" .= mBatchSummary
+                  , "liquidationBatch" .= mLiquidationBatch
                   , "latencyBenchmark" .= (protocolLatencyBenchmarkToJson <$> mLatencyBenchmark)
-                  , "finalizedOrders" .= map (finalizedOrderToJson oracleUpdateMap protBundle mLatencyBenchmark) finalizedOrders
+                  , "finalizedOrders" .= map (finalizedOrderToJson orderOracleIds protBundle mLatencyBenchmark) finalizedOrders
+                  , "committedOrders" .= map (committedOrderToJson orderOracleIds protBundle) committedOrders
+                  , "protectionActions" .= map txProtectionActionToJson protectionActions
+                  , "lpVaultActions" .= map txLpVaultActionToJson lpVaultActions
                   , "protocolEvents" .= map protocolEventToJson allProtocolEvents
-                  , "lpSettlement" .= (txLpSettlementToJson <$> mLpSettlement)
+                  , "lpSettlement" .= (txLpSettlementToJson mLpVaultSnapshot <$> mLpSettlement)
                   , "sponsoredOperation" .= (txSponsoredOpToJson <$> mSponsoredOp)
-                  , "events" .= map (recentTradeToJson protBundle) rows
+                  , "events" .= map (recentTradeToJson tradeOracleIds protBundle liqForensicsMap marginActionsMap) rows
                   ]
 
 classifyTxKind :: Int -> Bool -> Bool -> Text
@@ -1716,12 +1923,19 @@ recentTradeSelectSql =
   \CASE WHEN o.commit_timestamp IS NOT NULL AND o.terminal_timestamp IS NOT NULL AND o.terminal_timestamp >= o.commit_timestamp \
   \  THEN o.terminal_timestamp - o.commit_timestamp ELSE NULL END, \
   \CASE WHEN a.data->>'keeperBountyAssets' ~ '^[0-9]+$' THEN (a.data->>'keeperBountyAssets')::NUMERIC ELSE NULL END, \
-  \a.tx_hash, a.block_number, a.log_index, a.timestamp, execution.payload \
+  \a.tx_hash, a.block_number, a.log_index, a.timestamp, execution.payload, \
+  \COALESCE(o.execution_oracle_price, execution.oracle_price), \
+  \COALESCE(o.oracle_min_publish_time, execution.oracle_min_publish_time), \
+  \COALESCE(o.oracle_max_publish_time, execution.oracle_max_publish_time) \
   \FROM perps_account_activity a \
   \LEFT JOIN perps_orders o \
   \  ON o.chain_id = a.chain_id AND o.order_router = a.release_router AND o.order_id = a.order_id \
   \LEFT JOIN LATERAL (\
-  \  SELECT CASE WHEN COUNT(*) = 1 THEN (jsonb_agg(candidate.payload))->0 ELSE NULL END AS payload \
+  \  SELECT \
+  \    CASE WHEN COUNT(*) = 1 THEN (jsonb_agg(candidate.payload))->0 ELSE NULL END AS payload, \
+  \    CASE WHEN COUNT(*) = 1 THEN MIN(candidate.execution_oracle_price) ELSE NULL END AS oracle_price, \
+  \    CASE WHEN COUNT(*) = 1 THEN MIN(candidate.oracle_min_publish_time) ELSE NULL END AS oracle_min_publish_time, \
+  \    CASE WHEN COUNT(*) = 1 THEN MIN(candidate.oracle_max_publish_time) ELSE NULL END AS oracle_max_publish_time \
   \  FROM (\
   \    SELECT jsonb_build_object(\
   \      'orderId', o2.order_id::text, 'protocolVersion', 'v1.2.3', \
@@ -1735,7 +1949,8 @@ recentTradeSelectSql =
   \          AND e.account = a.account AND e.order_id = o2.order_id \
   \          AND e.event_name IN ('ActionChargeSettled', 'ActionRebateSettled', 'FrozenCloseSpreadSettled')\
   \      ), '[]'::jsonb)\
-  \    ) AS payload \
+  \    ) AS payload, \
+  \    o2.execution_oracle_price, o2.oracle_min_publish_time, o2.oracle_max_publish_time \
   \    FROM perps_events terminal \
   \    JOIN perps_orders o2 ON o2.chain_id = terminal.chain_id AND o2.order_router = terminal.release_router \
   \      AND o2.order_id = terminal.order_id AND o2.terminal_status = 'Executed' \
@@ -1823,7 +2038,7 @@ fetchTransactionLpSettlement conn chainId txHash = do
   rows <-
     query
       conn
-      "SELECT epoch, status, receipt_block_number, confirmed_at, created_at, \
+      "SELECT epoch, status, signer_address, confirmation_depth, receipt_block_number, confirmed_at, created_at, \
       \  senior_deposit_assets, senior_redeem_assets, junior_deposit_assets, junior_redeem_assets, \
       \  senior_backlog, junior_backlog, entries_deferred \
       \FROM perps_lp_settlement_transactions \
@@ -1840,20 +2055,41 @@ data TxSponsoredOpRow = TxSponsoredOpRow
   , tsoActualGasCostWei :: Text
   , tsoMaxCostWei :: Text
   , tsoOccurredAt :: UTCTime
+  , tsoRevertSelector :: Maybe Text
+  , tsoContractError :: Maybe Text
+  , tsoRevertMessage :: Maybe Text
+  , tsoFinality :: Text
   }
   deriving stock (Eq, Show)
 
 txSponsoredOpToJson :: TxSponsoredOpRow -> Value
 txSponsoredOpToJson TxSponsoredOpRow {..} =
-  object
-    [ "userOpHash" .= tsoUserOpHash
-    , "sender" .= tsoSender
-    , "blockNumber" .= show tsoBlockNumber
-    , "success" .= tsoSuccess
-    , "actualGasCostWei" .= tsoActualGasCostWei
-    , "maxCostWei" .= tsoMaxCostWei
-    , "occurredAt" .= formatUtcTime tsoOccurredAt
-    ]
+  let mActualWei = readMaybe (T.unpack tsoActualGasCostWei) :: Maybe Integer
+      mMaxWei = readMaybe (T.unpack tsoMaxCostWei) :: Maybe Integer
+      mUtilBps = do
+        act <- mActualWei
+        mx <- mMaxWei
+        computeGasUtilizationBps act mx
+      mSavedWei = do
+        act <- mActualWei
+        mx <- mMaxWei
+        pure (max 0 (mx - act))
+      resolvedMsg = tsoRevertMessage <|> (tsoContractError >>= explainContractErrorName)
+   in object
+        [ "userOpHash" .= tsoUserOpHash
+        , "sender" .= tsoSender
+        , "blockNumber" .= show tsoBlockNumber
+        , "success" .= tsoSuccess
+        , "actualGasCostWei" .= tsoActualGasCostWei
+        , "maxCostWei" .= tsoMaxCostWei
+        , "gasUtilizationBps" .= mUtilBps
+        , "gasSavedWei" .= (show <$> mSavedWei)
+        , "occurredAt" .= formatUtcTime tsoOccurredAt
+        , "revertSelector" .= tsoRevertSelector
+        , "contractError" .= tsoContractError
+        , "revertMessage" .= resolvedMsg
+        , "finality" .= tsoFinality
+        ]
 
 safeTxRead :: a -> IO a -> IO a
 safeTxRead fallback action = do
@@ -1865,7 +2101,7 @@ safeTxRead fallback action = do
         Just asyncEx -> throwIO asyncEx
         Nothing -> pure fallback
 
-fetchTransactionVaultRequestEvents :: Connection -> Integer -> Text -> IO [ProtocolEventRow]
+fetchTransactionVaultRequestEvents :: Connection -> Integer -> Text -> IO [(ProtocolEventRow, TxLpVaultAction)]
 fetchTransactionVaultRequestEvents conn chainId txHash = do
   rows <-
     query
@@ -1878,28 +2114,32 @@ fetchTransactionVaultRequestEvents conn chainId txHash = do
       \LIMIT 100"
       (chainId, txHash)
       :: IO [(Text, Text, Text, Text, Text, Text, Integer, Integer, Integer)]
+  let seniorAddr = T.toLower Manifest.seniorVaultAddress
+      juniorAddr = T.toLower Manifest.juniorVaultAddress
   pure
-    [ ProtocolEventRow
-        { perLogIndex = logIdx
-        , perBlockNumber = blockNum
-        , perTimestamp = ts
-        , perContractAddress = T.toLower vaultAddr
-        , perEventName = evName
-        , perAccount = Just (T.toLower owner)
-        , perOrderId = Nothing
-        , perSide = Nothing
-        , perData =
-            object
-              [ "requestId" .= reqId
-              , "rawAmount" .= rawAmt
-              , "owner" .= T.toLower owner
-              , "controller" .= T.toLower controller
-              ]
-        }
+    [ ( ProtocolEventRow
+          { perLogIndex = logIdx
+          , perBlockNumber = blockNum
+          , perTimestamp = ts
+          , perContractAddress = T.toLower vaultAddr
+          , perEventName = evName
+          , perAccount = Just (T.toLower owner)
+          , perOrderId = Nothing
+          , perSide = Nothing
+          , perData =
+              object
+                [ "requestId" .= reqId
+                , "rawAmount" .= rawAmt
+                , "owner" .= T.toLower owner
+                , "controller" .= T.toLower controller
+                ]
+          }
+      , buildLpVaultRequestAction seniorAddr juniorAddr logIdx vaultAddr evName controller owner reqId rawAmt
+      )
     | (vaultAddr, evName, controller, owner, reqId, rawAmt, blockNum, logIdx, ts) <- rows
     ]
 
-fetchTransactionVaultTransferEvents :: Connection -> Integer -> Text -> IO [ProtocolEventRow]
+fetchTransactionVaultTransferEvents :: Connection -> Integer -> Text -> IO [(ProtocolEventRow, TxLpVaultAction)]
 fetchTransactionVaultTransferEvents conn chainId txHash = do
   rows <-
     query
@@ -1913,6 +2153,8 @@ fetchTransactionVaultTransferEvents conn chainId txHash = do
       (chainId, txHash)
       :: IO [(Text, Text, Text, Text, Integer, Integer, Integer)]
   let zeroAddr = "0x0000000000000000000000000000000000000000" :: Text
+      seniorAddr = T.toLower Manifest.seniorVaultAddress
+      juniorAddr = T.toLower Manifest.juniorVaultAddress
   pure
     [ let normFrom = T.toLower fromAddr
           normTo = T.toLower toAddr
@@ -1924,22 +2166,24 @@ fetchTransactionVaultTransferEvents conn chainId txHash = do
             | normFrom == zeroAddr = Just normTo
             | normTo == zeroAddr = Just normFrom
             | otherwise = Just normTo
-       in ProtocolEventRow
-            { perLogIndex = logIdx
-            , perBlockNumber = blockNum
-            , perTimestamp = ts
-            , perContractAddress = T.toLower vaultAddr
-            , perEventName = evName
-            , perAccount = primaryAccount
-            , perOrderId = Nothing
-            , perSide = Nothing
-            , perData =
-                object
-                  [ "from" .= normFrom
-                  , "to" .= normTo
-                  , "shares" .= amt
-                  ]
-            }
+       in ( ProtocolEventRow
+              { perLogIndex = logIdx
+              , perBlockNumber = blockNum
+              , perTimestamp = ts
+              , perContractAddress = T.toLower vaultAddr
+              , perEventName = evName
+              , perAccount = primaryAccount
+              , perOrderId = Nothing
+              , perSide = Nothing
+              , perData =
+                  object
+                    [ "from" .= normFrom
+                    , "to" .= normTo
+                    , "shares" .= amt
+                    ]
+              }
+          , buildLpVaultTransferAction seniorAddr juniorAddr logIdx vaultAddr fromAddr toAddr amt
+          )
     | (vaultAddr, fromAddr, toAddr, amt, blockNum, logIdx, ts) <- rows
     ]
 
@@ -1999,7 +2243,7 @@ fetchTransactionSponsoredOp conn chainId txHash = do
         :: IO [(Text, Text, Integer, Bool, Text, Text, UTCTime)]
   case nativeRows of
     ((uop, sender, blk, ok, gas, maxGas, ts) : _) ->
-      pure $ Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts)
+      pure $ Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts Nothing Nothing Nothing "finalized")
     [] -> do
       kernelRows <-
         safeTxRead [] $
@@ -2008,17 +2252,48 @@ fetchTransactionSponsoredOp conn chainId txHash = do
             "SELECT COALESCE(user_operation_hash, ''), sender, \
             \  COALESCE((terminal_evidence->>'blockNumber')::BIGINT, 0), \
             \  COALESCE((terminal_evidence->>'executionSuccess')::BOOLEAN, FALSE), \
-            \  COALESCE(actual_gas_cost, 0)::TEXT, max_cost_wei::TEXT, settled_at \
+            \  COALESCE(actual_gas_cost, 0)::TEXT, max_cost_wei::TEXT, settled_at, \
+            \  terminal_evidence->>'revertSelector', \
+            \  terminal_evidence->>'contractError', \
+            \  terminal_evidence->>'revertMessage' \
             \FROM aa_kernel_sponsorships \
             \WHERE chain_id = ? AND status = 'settled' \
             \  AND LOWER(COALESCE(terminal_evidence->>'transactionHash', '')) = ? \
             \ORDER BY settled_at DESC LIMIT 1"
             (chainId, txHash)
-            :: IO [(Text, Text, Integer, Bool, Text, Text, UTCTime)]
-      pure $ case kernelRows of
-        ((uop, sender, blk, ok, gas, maxGas, ts) : _) ->
-          Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts)
-        [] -> Nothing
+            :: IO [(Text, Text, Integer, Bool, Text, Text, UTCTime, Maybe Text, Maybe Text, Maybe Text)]
+      case kernelRows of
+        ((uop, sender, blk, ok, gas, maxGas, ts, mSel, mErr, mMsg) : _) ->
+          pure $ Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts mSel mErr mMsg "finalized")
+        [] -> do
+          opRows <-
+            safeTxRead [] $
+              query
+                conn
+                "SELECT o.user_operation_hash, o.sender, \
+                \  COALESCE((COALESCE(o.terminal_evidence, o.observed_evidence)->>'blockNumber')::BIGINT, 0), \
+                \  COALESCE((COALESCE(o.terminal_evidence, o.observed_evidence)->>'executionSuccess')::BOOLEAN, FALSE), \
+                \  COALESCE(COALESCE(o.terminal_evidence, o.observed_evidence)->>'actualGasCost', '0'), \
+                \  COALESCE(s.max_cost_wei::TEXT, '0'), \
+                \  o.created_at, \
+                \  COALESCE(o.terminal_evidence, o.observed_evidence)->>'revertSelector', \
+                \  COALESCE(o.terminal_evidence, o.observed_evidence)->>'contractError', \
+                \  COALESCE(o.terminal_evidence, o.observed_evidence)->>'revertMessage', \
+                \  CASE WHEN o.terminal_evidence IS NOT NULL THEN 'finalized' ELSE 'observed' END \
+                \FROM aa_kernel_operations o \
+                \LEFT JOIN aa_kernel_sponsorships s \
+                \  ON s.deployment = o.deployment AND s.chain_id = o.chain_id \
+                \  AND s.entry_point = o.entry_point AND s.preparation_id = o.preparation_id \
+                \WHERE o.chain_id = ? \
+                \  AND (LOWER(COALESCE(o.terminal_evidence->>'transactionHash', '')) = ? \
+                \    OR LOWER(COALESCE(o.observed_evidence->>'transactionHash', '')) = ?) \
+                \ORDER BY o.created_at DESC LIMIT 1"
+                (chainId, txHash, txHash)
+                :: IO [(Text, Text, Integer, Bool, Text, Text, UTCTime, Maybe Text, Maybe Text, Maybe Text, Text)]
+          pure $ case opRows of
+            ((uop, sender, blk, ok, gas, maxGas, ts, mSel, mErr, mMsg, finality) : _) ->
+              Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts mSel mErr mMsg finality)
+            [] -> Nothing
 
 fetchOracleUpdateIdsForOrders :: Connection -> [FinalizedOrderRow] -> IO (Map.Map (Integer, Integer) Integer)
 fetchOracleUpdateIdsForOrders conn orders = do
@@ -2029,29 +2304,178 @@ fetchOracleUpdateIdsForOrders conn orders = do
           , Just mn <- [forOracleMinPublishTime o]
           , Just mx <- [forOracleMaxPublishTime o]
           ]
-  pairs <-
-    forM windows $ \(mn, mx) -> do
-      rows <-
-        query
-          conn
-          "SELECT id FROM perps_pyth_update_payloads \
-          \WHERE min_publish_time = ? AND max_publish_time = ? \
-          \ORDER BY id DESC LIMIT 1"
-          (mn, mx)
-          :: IO [Only Integer]
-      pure $ case rows of
-        (Only pid : _) -> Just ((mn, mx), pid)
-        [] -> Nothing
-  pure $ Map.fromList (catMaybes pairs)
+      priceByWindow =
+        Map.fromList
+          [ ((mn, mx), p)
+          | o <- orders
+          , Just mn <- [forOracleMinPublishTime o]
+          , Just mx <- [forOracleMaxPublishTime o]
+          , Just p <- [forOraclePrice o <|> forExecutionPrice o]
+          ]
+  byMaxPub <- lookupOracleUpdateIdsByMaxPublishTimes conn (map snd windows)
+  pure $
+    Map.fromList
+      [ ((mn, mx), pid)
+      | (mn, mx) <- windows
+      , Just pid <-
+          [ selectBestOraclePayloadForPublishWindow
+              (Just mn)
+              mx
+              (Map.lookup (mn, mx) priceByWindow)
+              (Map.findWithDefault [] mx byMaxPub)
+          ]
+      ]
 
-lookupOrderOracleUpdateId :: Map.Map (Integer, Integer) Integer -> FinalizedOrderRow -> Maybe Integer
-lookupOrderOracleUpdateId updateMap order = do
-  mn <- forOracleMinPublishTime order
-  mx <- forOracleMaxPublishTime order
-  Map.lookup (mn, mx) updateMap
+fetchOracleUpdateIdsByOrderId :: Connection -> [FinalizedOrderRow] -> IO (Map.Map Integer Integer)
+fetchOracleUpdateIdsByOrderId conn orders = do
+  let maxPubTimes = mapMaybe forOracleMaxPublishTime orders
+  byMaxPub <- lookupOracleUpdateIdsByMaxPublishTimes conn maxPubTimes
+  let exactByOrder =
+        Map.fromList
+          [ (forOrderId o, pid)
+          | o <- orders
+          , Just mx <- [forOracleMaxPublishTime o]
+          , Just pid <-
+              [ selectBestOraclePayloadForPublishWindow
+                  (forOracleMinPublishTime o)
+                  mx
+                  (forOraclePrice o <|> forExecutionPrice o)
+                  (Map.findWithDefault [] mx byMaxPub)
+              ]
+          ]
+      unresolvedKeys =
+        nub
+          [ (termTs, forOraclePrice o <|> forExecutionPrice o, forSide o)
+          | o <- orders
+          , Map.notMember (forOrderId o) exactByOrder
+          , forTerminalStatus o == "Executed"
+          , Just termTs <- [forTerminalTimestamp o]
+          , termTs > 0
+          ]
+  fallbackPairs <-
+    forM unresolvedKeys $ \key@(termTs, mPrice, mSide) -> do
+      mPid <- lookupOracleUpdateIdNearTimestamp conn termTs mPrice mSide Nothing
+      pure $ fmap (key,) mPid
+  let fallbackMap = Map.fromList (catMaybes fallbackPairs)
+      fallbackByOrder =
+        Map.fromList
+          [ (forOrderId o, pid)
+          | o <- orders
+          , Map.notMember (forOrderId o) exactByOrder
+          , forTerminalStatus o == "Executed"
+          , Just termTs <- [forTerminalTimestamp o]
+          , Just pid <- [Map.lookup (termTs, forOraclePrice o <|> forExecutionPrice o, forSide o) fallbackMap]
+          ]
+  pure $ Map.union exactByOrder fallbackByOrder
 
-batchSummaryToJson :: Map.Map (Integer, Integer) Integer -> [FinalizedOrderRow] -> Value
-batchSummaryToJson updateMap orders =
+fetchOracleUpdateIdsForCommittedOrders :: Connection -> [CommittedOrderRow] -> IO (Map.Map Integer Integer)
+fetchOracleUpdateIdsForCommittedOrders conn orders = do
+  let maxPubTimes = mapMaybe corOracleMaxPublishTime orders
+  byMaxPub <-
+    if null maxPubTimes
+      then pure Map.empty
+      else lookupOracleUpdateIdsByMaxPublishTimes conn maxPubTimes
+  let exactByOrder =
+        Map.fromList
+          [ (corOrderId o, pid)
+          | o <- orders
+          , Just mx <- [corOracleMaxPublishTime o]
+          , Just pid <-
+              [ selectBestOraclePayloadForPublishWindow
+                  (corOracleMinPublishTime o)
+                  mx
+                  (corOraclePrice o <|> corExecutionPrice o)
+                  (Map.findWithDefault [] mx byMaxPub)
+              ]
+          ]
+      unresolvedKeys =
+        nub
+          [ (termTs, corOraclePrice o <|> corExecutionPrice o, corSide o)
+          | o <- orders
+          , Map.notMember (corOrderId o) exactByOrder
+          , corTerminalStatus o == "Executed"
+          , Just termTs <- [corTerminalTimestamp o]
+          , termTs > 0
+          ]
+  fallbackPairs <-
+    forM unresolvedKeys $ \key@(termTs, mPrice, mSide) -> do
+      mPid <- lookupOracleUpdateIdNearTimestamp conn termTs mPrice mSide Nothing
+      pure $ fmap (key,) mPid
+  let fallbackMap = Map.fromList (catMaybes fallbackPairs)
+      fallbackByOrder =
+        Map.fromList
+          [ (corOrderId o, pid)
+          | o <- orders
+          , Map.notMember (corOrderId o) exactByOrder
+          , corTerminalStatus o == "Executed"
+          , Just termTs <- [corTerminalTimestamp o]
+          , Just pid <- [Map.lookup (termTs, corOraclePrice o <|> corExecutionPrice o, corSide o) fallbackMap]
+          ]
+  pure $ Map.union exactByOrder fallbackByOrder
+
+fetchOracleUpdateIdsForTrades
+  :: Connection
+  -> Map.Map Integer Integer
+  -> [RecentTradeRow]
+  -> IO (Map.Map (Text, Integer) Integer)
+fetchOracleUpdateIdsForTrades conn orderOracleIds trades = do
+  let tradeKey r = (rtrTxHash r, rtrLogIndex r)
+      effectiveOrderId r = rtrOrderId r <|> extractExecutionOrderId (rtrExecution r)
+      fromOrderMap =
+        Map.fromList
+          [ (tradeKey r, pid)
+          | r <- trades
+          , Just oid <- [effectiveOrderId r]
+          , Just pid <- [Map.lookup oid orderOracleIds]
+          ]
+      needWindow =
+        [ r
+        | r <- trades
+        , Map.notMember (tradeKey r) fromOrderMap
+        , Just _ <- [rtrOracleMaxPublishTime r]
+        ]
+  byMaxPub <- lookupOracleUpdateIdsByMaxPublishTimes conn (mapMaybe rtrOracleMaxPublishTime needWindow)
+  let fromWindowMap =
+        Map.fromList
+          [ (tradeKey r, pid)
+          | r <- needWindow
+          , Just mx <- [rtrOracleMaxPublishTime r]
+          , Just pid <-
+              [ selectBestOraclePayloadForPublishWindow
+                  (rtrOracleMinPublishTime r)
+                  mx
+                  (rtrOraclePrice r <|> rtrPrice r)
+                  (Map.findWithDefault [] mx byMaxPub)
+              ]
+          ]
+      resolvedSoFar = Map.union fromOrderMap fromWindowMap
+      needFallback =
+        [ r
+        | r <- trades
+        , Map.notMember (tradeKey r) resolvedSoFar
+        , rtrActivityType r `elem` ["Open", "Close", "Liquidated"]
+        , rtrTimestamp r > 0
+        ]
+      fallbackKeys =
+        nub
+          [ (rtrTimestamp r, rtrOraclePrice r <|> rtrPrice r, rtrSide r, rtrActivityType r)
+          | r <- needFallback
+          ]
+  fallbackPairs <-
+    forM fallbackKeys $ \key@(ts, mPrice, mSide, act) -> do
+      mPid <- lookupOracleUpdateIdNearTimestamp conn ts mPrice mSide (Just act)
+      pure $ fmap (key,) mPid
+  let fallbackLookup = Map.fromList (catMaybes fallbackPairs)
+      fromFallbackMap =
+        Map.fromList
+          [ (tradeKey r, pid)
+          | r <- needFallback
+          , Just pid <- [Map.lookup (rtrTimestamp r, rtrOraclePrice r <|> rtrPrice r, rtrSide r, rtrActivityType r) fallbackLookup]
+          ]
+  pure $ Map.union resolvedSoFar fromFallbackMap
+
+batchSummaryToJson :: Map.Map Integer Integer -> [FinalizedOrderRow] -> Value
+batchSummaryToJson orderOracleIds orders =
   let totalOrders = length orders
       executedOrders = length $ filter (\o -> forTerminalStatus o == "Executed") orders
       failedOrders = totalOrders - executedOrders
@@ -2073,8 +2497,7 @@ batchSummaryToJson updateMap orders =
         xs -> Just (maximum xs)
       oraclePrice = listToMaybe $ mapMaybe forOraclePrice orders
       oracleUpdateId =
-        ((,) <$> oracleMin <*> oracleMax >>= (`Map.lookup` updateMap))
-          <|> listToMaybe (mapMaybe (lookupOrderOracleUpdateId updateMap) orders)
+        listToMaybe (mapMaybe (\o -> Map.lookup (forOrderId o) orderOracleIds) orders)
       oracleFrozen = any (== Just True) (map forOracleFrozen orders)
    in object
         [ "totalOrders" .= totalOrders
@@ -2093,8 +2516,8 @@ batchSummaryToJson updateMap orders =
         , "oracleFrozen" .= oracleFrozen
         ]
 
-finalizedOrderToJson :: Map.Map (Integer, Integer) Integer -> OrderProtectionsBundle -> Maybe ProtocolLatencyBenchmark -> FinalizedOrderRow -> Value
-finalizedOrderToJson updateMap protBundle mBench row@FinalizedOrderRow {..} =
+finalizedOrderToJson :: Map.Map Integer Integer -> OrderProtectionsBundle -> Maybe ProtocolLatencyBenchmark -> FinalizedOrderRow -> Value
+finalizedOrderToJson orderOracleIds protBundle mBench FinalizedOrderRow {..} =
   let latencySecs = (\t c -> max 0 (t - c)) <$> forTerminalTimestamp <*> forCommitTimestamp
       latencyBlks = (\t c -> max 0 (t - c)) <$> forTerminalBlock <*> forCommitBlock
       oracleSpread = (\mx mn -> max 0 (mx - mn)) <$> forOracleMaxPublishTime <*> forOracleMinPublishTime
@@ -2103,7 +2526,7 @@ finalizedOrderToJson updateMap protBundle mBench row@FinalizedOrderRow {..} =
       oracleToFinalize = (\t mx -> t - mx) <$> forTerminalTimestamp <*> forOracleMaxPublishTime
       mLatencyPct = latencySecs >>= \s -> mBench >>= \b -> computeLatencyPercentileRank (plbSamples b) s
       mOrderProtections = buildOrderProtectionsForOrder protBundle forOrderId
-      mOracleUpdateId = lookupOrderOracleUpdateId updateMap row
+      mOracleUpdateId = Map.lookup forOrderId orderOracleIds
    in object
         [ "orderId" .= show forOrderId
         , "account" .= forAccount
@@ -2148,19 +2571,39 @@ protocolEventToJson ProtocolEventRow {..} =
     , "data" .= perData
     ]
 
-txLpSettlementToJson :: TxLpSettlementRow -> Value
-txLpSettlementToJson TxLpSettlementRow {..} =
-  object
-    [ "epoch" .= tlsEpoch
-    , "status" .= tlsStatus
-    , "seniorDepositAssets" .= (show <$> tlsSeniorDepositAssets)
-    , "seniorRedeemAssets" .= (show <$> tlsSeniorRedeemAssets)
-    , "juniorDepositAssets" .= (show <$> tlsJuniorDepositAssets)
-    , "juniorRedeemAssets" .= (show <$> tlsJuniorRedeemAssets)
-    , "seniorBacklog" .= tlsSeniorBacklog
-    , "juniorBacklog" .= tlsJuniorBacklog
-    , "entriesDeferred" .= tlsEntriesDeferred
-    ]
+txLpSettlementToJson :: Maybe TxLpVaultSnapshot -> TxLpSettlementRow -> Value
+txLpSettlementToJson mSnapshot TxLpSettlementRow {..} =
+  let srDep = fromMaybe 0 tlsSeniorDepositAssets
+      srRed = fromMaybe 0 tlsSeniorRedeemAssets
+      jrDep = fromMaybe 0 tlsJuniorDepositAssets
+      jrRed = fromMaybe 0 tlsJuniorRedeemAssets
+      netSenior = srDep - srRed
+      netJunior = jrDep - jrRed
+      netTotal = netSenior + netJunior
+      grossTotal = srDep + srRed + jrDep + jrRed
+      mLatencySecs :: Maybe Integer
+      mLatencySecs = (\c -> max 0 (round (diffUTCTime c tlsCreatedAt))) <$> tlsConfirmedAt
+   in object
+        [ "epoch" .= tlsEpoch
+        , "status" .= tlsStatus
+        , "signerAddress" .= (T.toLower <$> tlsSignerAddress)
+        , "confirmationDepth" .= tlsConfirmationDepth
+        , "createdAt" .= formatUtcTime tlsCreatedAt
+        , "confirmedAt" .= (formatUtcTime <$> tlsConfirmedAt)
+        , "settlementLatencySeconds" .= mLatencySecs
+        , "seniorDepositAssets" .= (show <$> tlsSeniorDepositAssets)
+        , "seniorRedeemAssets" .= (show <$> tlsSeniorRedeemAssets)
+        , "juniorDepositAssets" .= (show <$> tlsJuniorDepositAssets)
+        , "juniorRedeemAssets" .= (show <$> tlsJuniorRedeemAssets)
+        , "netSeniorFlowAssets" .= show netSenior
+        , "netJuniorFlowAssets" .= show netJunior
+        , "netTotalFlowAssets" .= show netTotal
+        , "totalGrossFlowAssets" .= show grossTotal
+        , "seniorBacklog" .= tlsSeniorBacklog
+        , "juniorBacklog" .= tlsJuniorBacklog
+        , "entriesDeferred" .= tlsEntriesDeferred
+        , "vaultSnapshot" .= (txLpVaultSnapshotToJson <$> mSnapshot)
+        ]
 
 networkMetaJson :: Config -> Value
 networkMetaJson cfg =
@@ -2209,13 +2652,22 @@ latencyStatsToJson LatencyStats {..} =
     , "max" .= lsMax
     ]
 
-recentTradeToJson :: OrderProtectionsBundle -> RecentTradeRow -> Value
-recentTradeToJson protBundle RecentTradeRow {..} =
+recentTradeToJson
+  :: Map.Map (Text, Integer) Integer
+  -> OrderProtectionsBundle
+  -> Map.Map (Text, Integer) LiquidationForensics
+  -> Map.Map (Text, Integer) MarginActionContext
+  -> RecentTradeRow
+  -> Value
+recentTradeToJson tradeOracleIds protBundle liqForensicsMap marginActionsMap RecentTradeRow {..} =
   let effectiveOrderId = rtrOrderId <|> extractExecutionOrderId rtrExecution
       mOrderProtections =
         if rtrActivityType == "Open"
           then effectiveOrderId >>= buildOrderProtectionsForOrder protBundle
           else Nothing
+      mOracleUpdateId = Map.lookup (rtrTxHash, rtrLogIndex) tradeOracleIds
+      mLiquidation = Map.lookup (rtrTxHash, rtrLogIndex) liqForensicsMap
+      mMarginAction = Map.lookup (rtrTxHash, rtrLogIndex) marginActionsMap
    in object $
         catMaybes
           [ Just $ "id" .= (rtrTxHash <> ":" <> T.pack (show rtrLogIndex))
@@ -2224,6 +2676,7 @@ recentTradeToJson protBundle RecentTradeRow {..} =
           , ("orderId" .=) . show <$> effectiveOrderId
           , ("side" .=) <$> (sideText <$> rtrSide)
           , ("price" .=) . show <$> rtrPrice
+          , ("oracleUpdateId" .=) . show <$> mOracleUpdateId
           , ("sizeDelta" .=) . show <$> rtrSizeDelta
           , ("amountAssets" .=) . show <$> rtrAmountAssets
           , ("pnlAssets" .=) . show <$> rtrPnlAssets
@@ -2234,6 +2687,8 @@ recentTradeToJson protBundle RecentTradeRow {..} =
           , ("keeperBountyAssets" .=) . show <$> rtrKeeperBountyAssets
           , ("execution" .=) <$> rtrExecution
           , ("orderProtections" .=) <$> mOrderProtections
+          , ("liquidation" .=) . liquidationForensicsToJson <$> mLiquidation
+          , ("marginAction" .=) . marginActionToJson <$> mMarginAction
           , Just $ "txHash" .= rtrTxHash
           , Just $ "blockNumber" .= show rtrBlockNumber
           , Just $ "occurredAt" .= isoTimestamp rtrTimestamp

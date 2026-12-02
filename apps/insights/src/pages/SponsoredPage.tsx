@@ -19,6 +19,7 @@ import {
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
+import { RevertReasonSummary } from '../components/RevertReasonSummary'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
@@ -821,11 +822,21 @@ export function SponsoredPage() {
                               <span>{shortAddress(op.sender)}</span>
                             </Link>
                           </td>
-                          <td className="whitespace-nowrap px-3.5 py-3">
-                            <StatusPill
-                              tone={op.success ? 'live' : 'blocked'}
-                              label={op.success ? 'Succeeded' : 'Reverted'}
-                            />
+                          <td className="px-3.5 py-3">
+                            <div className="whitespace-nowrap">
+                              <StatusPill
+                                tone={op.success ? 'live' : 'blocked'}
+                                label={op.success ? 'Succeeded' : 'Reverted'}
+                              />
+                            </div>
+                            {!op.success ? (
+                              <RevertReasonSummary
+                                compact
+                                contractError={op.contractError}
+                                revertMessage={op.revertMessage}
+                                revertSelector={op.revertSelector}
+                              />
+                            ) : null}
                           </td>
                           <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums">
                             <div className="font-semibold text-content-primary">

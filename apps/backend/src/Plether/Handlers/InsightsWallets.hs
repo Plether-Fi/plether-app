@@ -28,6 +28,7 @@ module Plether.Handlers.InsightsWallets
 
 import Control.Applicative ((<|>))
 import Control.Concurrent.Async (Concurrently (..), concurrently)
+import Control.Monad (forM)
 import Data.Aeson (Value (..), decodeStrict', object, (.=))
 import qualified Data.Aeson.Key as Key
 import qualified Data.Aeson.KeyMap as KM
@@ -35,6 +36,8 @@ import qualified Data.ByteString.Char8 as BS8
 import Data.Either (isRight)
 import Data.Foldable (toList)
 import Data.Int (Int64)
+import Data.List (nub)
+import qualified Data.Map.Strict as Map
 import Data.Maybe (catMaybes, fromMaybe, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -60,6 +63,11 @@ import Plether.Ethereum.Contracts.CfdEngineAccountLens
   , getAccountLedgerSnapshot
   , getAccountLedgerSnapshotAtBlock
   , getPendingCarryAtBlock
+  )
+import Plether.Handlers.InsightsOracle
+  ( lookupOracleUpdateIdNearTimestamp
+  , lookupOracleUpdateIdsByMaxPublishTimes
+  , selectBestOraclePayloadForPublishWindow
   )
 import Plether.Handlers.InsightsOrderProtections
   ( OrderProtectionsBundle
@@ -123,6 +131,9 @@ data AccountActivityRow = AccountActivityRow
   , aarLogIndex :: Integer
   , aarTimestamp :: Integer
   , aarExecution :: Maybe Value
+  , aarOraclePrice :: Maybe Integer
+  , aarOracleMinPublishTime :: Maybe Integer
+  , aarOracleMaxPublishTime :: Maybe Integer
   }
   deriving stock (Eq, Show)
 
@@ -144,6 +155,9 @@ instance FromRow AccountActivityRow where
       <*> field
       <*> field
       <*> field
+      <*> field
+      <*> field
+      <*> nullableNumericIntegerField
       <*> field
       <*> field
 
@@ -336,6 +350,7 @@ computeWalletSummaryResponse pool client cfg account limit = do
                     (\r -> aarOrderId r <|> extractExecutionOrderId (aarExecution r))
                     (filter (\r -> aarActivityType r == "Open") activity)
             protBundle <- fetchOrderProtectionsBundle conn chainId router book openOrderIds
+            activityOracleIds <- fetchOracleUpdateIdsForActivity conn activity
             balanceEvents <- fetchAccountBalanceEvents conn chainId router account
             (protections, _) <- readProtectionHistoryPage conn chainId book account 30 Nothing
             protBlock <- fetchProtectionIndexedBlock conn chainId book
@@ -352,9 +367,9 @@ computeWalletSummaryResponse pool client cfg account limit = do
               if hasConfiguredVaults
                 then fetchAccountVaultRequestEventsForVaults conn chainId housePool deployBlock seniorVault juniorVault account
                 else fetchAccountVaultRequestEvents conn chainId housePool deployBlock account
-            pure (handle, kernelLink, stats, activity, protBundle, balanceEvents, protections, protBlock, divHistory, lpBalances, lpRequests, lpEvents)
+            pure (handle, kernelLink, stats, activity, protBundle, activityOracleIds, balanceEvents, protections, protBlock, divHistory, lpBalances, lpRequests, lpEvents)
       )
-  let (mHandle, (mSmartWallet, mOwnerAddr), stats, activity, protBundle, balanceEvents, protections, protBlock, divHistory, lpBalances, lpRequests, lpEvents) = dbTuple
+  let (mHandle, (mSmartWallet, mOwnerAddr), stats, activity, protBundle, activityOracleIds, balanceEvents, protections, protBlock, divHistory, lpBalances, lpRequests, lpEvents) = dbTuple
       mLedger = case mLedgerRes of
         Just (Right snap) -> Just snap
         _ -> Nothing
@@ -391,7 +406,7 @@ computeWalletSummaryResponse pool client cfg account limit = do
           , "ledger" .= (ledgerSnapshotToJson <$> mLedger)
           , "performance" .= releaseStatsToJson stats
           , "balanceHistory" .= map balanceHistoryPointToJson balanceHistory
-          , "activity" .= map (accountActivityToJson protBundle) activity
+          , "activity" .= map (accountActivityToJson activityOracleIds protBundle) activity
           , "protections"
               .= object
                 [ "indexedThroughBlock" .= show protBlock
@@ -627,12 +642,19 @@ fetchAccountActivity conn chainId router account limit =
     \CASE WHEN o.commit_timestamp IS NOT NULL AND o.terminal_timestamp IS NOT NULL AND o.terminal_timestamp >= o.commit_timestamp \
     \  THEN o.terminal_timestamp - o.commit_timestamp ELSE NULL END, \
     \CASE WHEN a.data->>'keeperBountyAssets' ~ '^[0-9]+$' THEN (a.data->>'keeperBountyAssets')::NUMERIC ELSE NULL END, \
-    \a.tx_hash, a.block_number, a.log_index, a.timestamp, execution.payload \
+    \a.tx_hash, a.block_number, a.log_index, a.timestamp, execution.payload, \
+    \COALESCE(o.execution_oracle_price, execution.oracle_price), \
+    \COALESCE(o.oracle_min_publish_time, execution.oracle_min_publish_time), \
+    \COALESCE(o.oracle_max_publish_time, execution.oracle_max_publish_time) \
     \FROM perps_account_activity a \
     \LEFT JOIN perps_orders o \
     \  ON o.chain_id = a.chain_id AND o.order_router = a.release_router AND o.order_id = a.order_id \
     \LEFT JOIN LATERAL (\
-    \  SELECT CASE WHEN COUNT(*) = 1 THEN (jsonb_agg(candidate.payload))->0 ELSE NULL END AS payload \
+    \  SELECT \
+    \    CASE WHEN COUNT(*) = 1 THEN (jsonb_agg(candidate.payload))->0 ELSE NULL END AS payload, \
+    \    CASE WHEN COUNT(*) = 1 THEN MIN(candidate.execution_oracle_price) ELSE NULL END AS oracle_price, \
+    \    CASE WHEN COUNT(*) = 1 THEN MIN(candidate.oracle_min_publish_time) ELSE NULL END AS oracle_min_publish_time, \
+    \    CASE WHEN COUNT(*) = 1 THEN MIN(candidate.oracle_max_publish_time) ELSE NULL END AS oracle_max_publish_time \
     \  FROM (\
     \    SELECT jsonb_build_object(\
     \      'orderId', o2.order_id::text, 'protocolVersion', 'v1.2.3', \
@@ -646,7 +668,8 @@ fetchAccountActivity conn chainId router account limit =
     \          AND e.account = a.account AND e.order_id = o2.order_id \
     \          AND e.event_name IN ('ActionChargeSettled', 'ActionRebateSettled', 'FrozenCloseSpreadSettled')\
     \      ), '[]'::jsonb)\
-    \    ) AS payload \
+    \    ) AS payload, \
+    \    o2.execution_oracle_price, o2.oracle_min_publish_time, o2.oracle_max_publish_time \
     \    FROM perps_events terminal \
     \    JOIN perps_orders o2 ON o2.chain_id = terminal.chain_id AND o2.order_router = terminal.release_router \
     \      AND o2.order_id = terminal.order_id AND o2.terminal_status = 'Executed' \
@@ -909,13 +932,57 @@ releaseStatsToJson AccountReleaseStats {..} =
     , "lastActivityAt" .= (isoTimestamp <$> arsLastActivityAt)
     ]
 
-accountActivityToJson :: OrderProtectionsBundle -> AccountActivityRow -> Value
-accountActivityToJson protBundle AccountActivityRow {..} =
+fetchOracleUpdateIdsForActivity :: Connection -> [AccountActivityRow] -> IO (Map.Map (Text, Integer) Integer)
+fetchOracleUpdateIdsForActivity conn activity = do
+  let rowKey r = (aarTxHash r, aarLogIndex r)
+      withWindow = [r | r <- activity, Just _ <- [aarOracleMaxPublishTime r]]
+  byMaxPub <- lookupOracleUpdateIdsByMaxPublishTimes conn (mapMaybe aarOracleMaxPublishTime withWindow)
+  let fromWindow =
+        Map.fromList
+          [ (rowKey r, pid)
+          | r <- withWindow
+          , Just mx <- [aarOracleMaxPublishTime r]
+          , Just pid <-
+              [ selectBestOraclePayloadForPublishWindow
+                  (aarOracleMinPublishTime r)
+                  mx
+                  (aarOraclePrice r <|> aarPrice r)
+                  (Map.findWithDefault [] mx byMaxPub)
+              ]
+          ]
+      needFallback =
+        [ r
+        | r <- activity
+        , Map.notMember (rowKey r) fromWindow
+        , aarActivityType r `elem` ["Open", "Close", "Liquidated"]
+        , aarTimestamp r > 0
+        ]
+      fallbackKeys =
+        nub
+          [ (aarTimestamp r, aarOraclePrice r <|> aarPrice r, aarSide r, aarActivityType r)
+          | r <- needFallback
+          ]
+  fallbackPairs <-
+    forM fallbackKeys $ \key@(ts, mPrice, mSide, act) -> do
+      mPid <- lookupOracleUpdateIdNearTimestamp conn ts mPrice mSide (Just act)
+      pure $ fmap (\pid -> (key, pid)) mPid
+  let fallbackLookup = Map.fromList (catMaybes fallbackPairs)
+      fromFallback =
+        Map.fromList
+          [ (rowKey r, pid)
+          | r <- needFallback
+          , Just pid <- [Map.lookup (aarTimestamp r, aarOraclePrice r <|> aarPrice r, aarSide r, aarActivityType r) fallbackLookup]
+          ]
+  pure $ Map.union fromWindow fromFallback
+
+accountActivityToJson :: Map.Map (Text, Integer) Integer -> OrderProtectionsBundle -> AccountActivityRow -> Value
+accountActivityToJson activityOracleIds protBundle AccountActivityRow {..} =
   let effectiveOrderId = aarOrderId <|> extractExecutionOrderId aarExecution
       mOrderProtections =
         if aarActivityType == "Open"
           then effectiveOrderId >>= buildOrderProtectionsForOrder protBundle
           else Nothing
+      mOracleUpdateId = Map.lookup (aarTxHash, aarLogIndex) activityOracleIds
    in object $
         catMaybes
           [ Just $ "id" .= (aarTxHash <> ":" <> T.pack (show aarLogIndex))
@@ -923,6 +990,7 @@ accountActivityToJson protBundle AccountActivityRow {..} =
           , ("orderId" .=) . show <$> effectiveOrderId
           , ("side" .=) <$> (sideTextInt <$> aarSide)
           , ("price" .=) . show <$> aarPrice
+          , ("oracleUpdateId" .=) . show <$> mOracleUpdateId
           , ("sizeDelta" .=) . show <$> aarSizeDelta
           , ("amountAssets" .=) . show <$> aarAmountAssets
           , ("pnlAssets" .=) . show <$> aarPnlAssets

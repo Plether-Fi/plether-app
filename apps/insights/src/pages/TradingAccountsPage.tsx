@@ -11,6 +11,7 @@ import {
 } from '../api'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
+import { RevertReasonSummary } from '../components/RevertReasonSummary'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TraderIdentity } from '../components/TraderIdentity'
 import { TxHashLink } from '../components/TxHashLink'
@@ -52,6 +53,18 @@ function opStatusBadge(op: KernelOperationItem): { label: string; className: str
     }
   }
   if (op.status === 'pending') {
+    if (op.observedStatus === 'observed_reverted') {
+      return {
+        label: 'Reverted (awaiting finality)',
+        className: 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange',
+      }
+    }
+    if (op.observedStatus === 'observed_succeeded') {
+      return {
+        label: 'Included (awaiting finality)',
+        className: 'border-positive/40 bg-positive/10 text-positive',
+      }
+    }
     return {
       label: 'Pending',
       className: 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow',
@@ -699,12 +712,20 @@ export function TradingAccountsPage() {
                             <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-content-secondary">
                               {op.nonce}
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-2.5">
+                            <td className="px-2.5 py-2.5">
                               <span
-                                className={`border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${badge.className}`}
+                                className={`inline-block whitespace-nowrap border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${badge.className}`}
                               >
                                 {badge.label}
                               </span>
+                              {(op.executionSuccess === false || op.observedStatus === 'observed_reverted') ? (
+                                <RevertReasonSummary
+                                  compact
+                                  contractError={op.contractError}
+                                  revertMessage={op.revertMessage}
+                                  revertSelector={op.revertSelector}
+                                />
+                              ) : null}
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-content-secondary">
                               {op.actualGasCostWei

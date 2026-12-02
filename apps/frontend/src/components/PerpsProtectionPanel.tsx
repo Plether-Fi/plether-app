@@ -174,45 +174,124 @@ export function PositionProtectionManager({ protection, position, rawMark, cap, 
     finally { setPending(false) }
   }
 
+  const hasPositionContext = protection !== undefined || Boolean(position?.exists)
+  const sideBadgeClass = direction === 'long'
+    ? 'border-positive/40 text-positive'
+    : 'border-brand-orange/40 text-brand-orange'
+  const statusBadgeClass = delayed
+    ? 'border-[#F7D977]/40 bg-[#F7D977]/10 text-[#F7D977]'
+    : protection?.status === 2
+      ? 'border-positive/35 bg-positive/10 text-positive'
+      : 'border-brand-border/30 bg-surface-muted text-content-secondary'
+
   return <div className="space-y-5 text-sm text-content-primary">
-    <section className="border border-brand-border/20 bg-app-bg">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-brand-border/20 panel-padding">
-        <div>
-          <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.16em] text-content-secondary">Position exits</p>
-          <h3 ref={heading} tabIndex={-1} className="text-lg font-semibold focus:outline-none">{view === 'edit' ? 'Set your TP/SL' : view === 'review' ? 'Review your TP/SL' : view === 'remove' ? 'Remove TP/SL?' : 'Take profit & stop loss'}</h3>
-          <p className="mt-1 text-xs text-content-secondary">{protection || position?.exists ? <>{direction === 'long' ? 'Long' : 'Short'} · plDXY Perp · {currentSize ? <><TokenAmount amount={formatPerpsPositionSize(currentSize)} token="plDXY" /> · </> : null}Full position</> : 'plDXY Perp · No open position'}</p>
+    <section className="border border-brand-border/20 bg-app-bg p-3 sm:p-4">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-brand-border/15 pb-3.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {hasPositionContext ? (
+            <span className={`border px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${sideBadgeClass}`}>
+              {direction === 'long' ? 'Long' : 'Short'}
+            </span>
+          ) : null}
+          <h3 ref={heading} tabIndex={-1} className="text-lg font-semibold leading-none text-content-primary focus:outline-none">
+            {view === 'edit' ? 'Set your TP/SL' : view === 'review' ? 'Review your TP/SL' : view === 'remove' ? 'Remove TP/SL?' : 'Take profit & stop loss'}
+          </h3>
+          <span className={`inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium leading-none ${statusBadgeClass}`}>
+            <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+            {protectionStatusLabel(protection?.status)}
+          </span>
+          {!hasPositionContext ? (
+            <span className="text-xs text-content-secondary">plDXY Perp · No open position</span>
+          ) : null}
         </div>
-        <span className={`inline-flex items-center gap-2 border px-2.5 py-1 text-xs ${delayed ? 'border-[#F7D977]/40 text-[#F7D977]' : protection?.status === 2 ? 'border-positive/30 text-positive' : 'border-brand-border/30 text-content-secondary'}`}>
-          <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />{protectionStatusLabel(protection?.status)}
-        </span>
+        {view === 'overview' && ((creatable || editable) && configuration.enabled || editable) ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {(creatable || editable) && configuration.enabled ? (
+              <Button size="sm" className={ACTION_CLASS} onClick={edit}>
+                {protection ? 'Edit TP/SL' : 'Add TP/SL'}
+              </Button>
+            ) : null}
+            {editable ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setReviewTarget(targetKey)
+                  setView('remove')
+                  setError(undefined)
+                  setSuccess(undefined)
+                }}
+              >
+                Remove TP/SL
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </header>
 
-      <div className="space-y-4 panel-padding">
+      <div className="space-y-4">
         {view === 'overview' ? <>
           {protection ? <>
             <ProtectionPriceSummary params={protection} {...priceContext} />
-            {protection.status === 1 ? <p className="text-sm leading-6 text-content-secondary">Your triggers will become active after opening order #{protection.parentOrderId.toString()} fills. They are not monitoring a position yet.</p> : null}
-            {protection.status === 2 ? <p className="text-sm leading-6 text-content-secondary">The first trigger reached queues a close for your full position. The other trigger is then cancelled.</p> : null}
-            {closing ? <div className={`border-l-2 p-3 ${delayed ? 'border-[#F7D977] bg-[#F7D977]/5' : 'border-[#FFAB96] bg-[#FFAB96]/5'}`}>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-brand-border/15 pt-4 sm:grid-cols-4">
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-content-secondary">Scope</div>
+                <div className="mt-1.5 text-base font-semibold text-content-primary sm:text-lg">Full position</div>
+                {currentSize ? (
+                  <div className="mt-1 text-xs font-medium tabular-nums text-content-secondary">
+                    <TokenAmount amount={formatPerpsPositionSize(currentSize)} token="plDXY" />
+                  </div>
+                ) : null}
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-content-secondary">Current mark</div>
+                <div className="mt-1.5 text-base font-semibold tabular-nums text-content-primary sm:text-lg">
+                  <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(rawMark, cap)} />
+                </div>
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-content-secondary">Execution reserve</div>
+                <div className="mt-1.5 text-base font-semibold tabular-nums text-content-primary sm:text-lg">
+                  <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(reserve)} />
+                </div>
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-content-secondary">Protection</div>
+                <div className="mt-1.5 text-base font-semibold tabular-nums text-content-primary sm:text-lg">
+                  #{protection.protectionId.toString()}
+                </div>
+                {protection.linkedOrderId > 0n ? (
+                  <div className="mt-1 text-xs font-medium tabular-nums text-content-secondary">
+                    Latest close #{protection.linkedOrderId.toString()}
+                  </div>
+                ) : protection.parentOrderId > 0n ? (
+                  <div className="mt-1 text-xs font-medium tabular-nums text-content-secondary">
+                    Order #{protection.parentOrderId.toString()}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+            {protection.status === 1 ? (
+              <p className="border border-brand-border/15 bg-[#250917]/30 px-3.5 py-2.5 text-xs leading-5 text-content-secondary">
+                Your triggers will become active after opening order #{protection.parentOrderId.toString()} fills. They are not monitoring a position yet.
+              </p>
+            ) : null}
+            {closing ? <div className={`border border-brand-border/20 border-l-2 p-3.5 ${delayed ? 'border-l-[#F7D977] bg-[#F7D977]/5' : 'border-l-[#FFAB96] bg-[#FFAB96]/5'}`}>
               <p className="font-semibold">{delayed ? 'Your position is still open' : `${protection.triggeredLeg === 1 ? 'Take profit' : 'Stop loss'} reached`}</p>
-              <p className="mt-1 text-sm leading-6 text-content-secondary">{delayed
+              <p className="mt-1 text-xs leading-5 text-content-secondary">{delayed
                 ? 'The triggered close did not complete. Your original trigger remains binding, even if the price moves back. TP/SL cannot be changed or removed while this close is unresolved.'
                 : `Close order #${protection.linkedOrderId.toString()} is waiting for execution. The final fill price may differ from your trigger. TP/SL can no longer be changed or removed.`}</p>
               {protection.triggerMarkPrice > 0n ? <p className="mt-2 text-xs text-content-secondary">{protection.triggeredLeg === 1 ? 'Take profit' : 'Stop loss'} triggered at <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(protection.triggerMarkPrice, cap)} />{delayed ? ` · latest close #${protection.linkedOrderId.toString()}` : ''}</p> : null}
-              <p className="mt-2 text-xs text-content-secondary">You can still add margin from the Position tab.</p>
+              <p className="mt-1.5 text-xs text-content-secondary">You can still add margin from the Position tab.</p>
             </div> : null}
-            {[4, 5, 6, 7].includes(protection.status) ? <p className="text-sm leading-6 text-content-secondary">{protectionStateDescription(protection.status)}</p> : null}
+            {[4, 5, 6, 7].includes(protection.status) ? <p className="text-xs leading-5 text-content-secondary">{protectionStateDescription(protection.status)}</p> : null}
             {[2, 8].includes(protection.status) ? <ProtectionExecutionNotice protection={protection} report={executionReport} loading={executionLoading} error={executionError} onRefresh={onRefreshExecution} /> : null}
-          </> : <div className="py-3">
-            <p className="font-medium">Choose when to exit</p>
-            <p className="mt-2 max-w-lg text-sm leading-6 text-content-secondary">Set a take-profit price, a stop-loss price, or both. Each applies to your full position.</p>
+          </> : <div className="border border-brand-border/15 bg-[#250917]/35 px-4 py-4">
+            <p className="font-semibold text-content-primary">Choose when to exit</p>
+            <p className="mt-1.5 max-w-lg text-xs leading-5 text-content-secondary">Set a take-profit price, a stop-loss price, or both. The first trigger reached queues a full close and cancels the other.</p>
             {!position?.exists ? <p className="mt-2 text-xs text-content-secondary">Open a position first, or add TP/SL to a new order in the trade ticket.</p> : pendingOrders > 0 ? <p className="mt-2 text-xs text-[#F7D977]">Wait for your pending orders to finish before adding TP/SL.</p> : null}
           </div>}
           {!configuration.enabled ? <p className="text-xs leading-5 text-content-secondary">Adding and editing TP/SL is temporarily unavailable.{editable ? ' You can still remove your existing triggers.' : ''}</p> : null}
-          <div className="flex flex-wrap gap-2">
-            {(creatable || editable) && configuration.enabled ? <Button size="sm" className={ACTION_CLASS} onClick={edit}>{protection ? 'Edit TP/SL' : 'Add TP/SL'}</Button> : null}
-            {editable ? <Button size="sm" variant="secondary" onClick={() => { setReviewTarget(targetKey); setView('remove'); setError(undefined); setSuccess(undefined) }}>Remove TP/SL</Button> : null}
-          </div>
         </> : view === 'edit' ? <>
           <ProtectionInputs value={draft} onChange={setDraft} disabled={pending || targetChanged} {...priceContext} />
           <p className="text-xs text-content-secondary">{protection ? 'Your current triggers stay in place until the update is confirmed.' : 'The execution reserve pays for triggering and executing the close. It is reserved from free margin when you add TP/SL.'}</p>
@@ -222,10 +301,10 @@ export function PositionProtectionManager({ protection, position, rawMark, cap, 
           </div>
         </> : view === 'review' && review ? <>
           <ProtectionPriceSummary params={review.params} cap={review.cap} rawMark={review.rawMark} position={review.position} direction={direction} />
-          <dl className="space-y-2 border-y border-brand-border/20 py-3 text-xs">
-            <div className="flex justify-between gap-4"><dt className="text-content-secondary">Amount to close</dt><dd>100% of the position</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-content-secondary">Execution reserve</dt><dd><TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatUnits(protection ? reserve : review.reward, 6)} /> {protection ? '· already reserved' : '· from free margin'}</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-content-secondary">Active from</dt><dd>{protection?.status === 1 ? 'Opening order execution' : 'Update confirmation'}</dd></div>
+          <dl className="space-y-2 border-y border-brand-border/15 py-3 text-xs">
+            <div className="flex justify-between gap-4"><dt className="text-content-secondary">Amount to close</dt><dd className="font-medium text-content-primary">100% of the position</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-content-secondary">Execution reserve</dt><dd className="font-medium text-content-primary"><TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatUnits(protection ? reserve : review.reward, 6)} /> {protection ? '· already reserved' : '· from free margin'}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-content-secondary">Active from</dt><dd className="font-medium text-content-primary">{protection?.status === 1 ? 'Opening order execution' : 'Update confirmation'}</dd></div>
           </dl>
           <p className="text-xs leading-5 text-content-secondary">These trigger prices are fixed for confirmation. Reaching one queues a close; it does not guarantee that fill price.</p>
           <PerpsGasReview gas={gasReview} quote={gasApproval.quote} error={error} showSettings={!pending} />
@@ -242,10 +321,10 @@ export function PositionProtectionManager({ protection, position, rawMark, cap, 
             <Button size="sm" variant="secondary" disabled={pending} onClick={() => { setView('overview'); setError(undefined) }}>Keep TP/SL</Button>
           </div>}
         </> : null}
-        {!protection && (creatable || view === 'edit' || view === 'review') ? <div className="space-y-2 border-t border-brand-border/20 pt-3 text-xs">
+        {!protection && (creatable || view === 'edit' || view === 'review') ? <div className="space-y-2 border-t border-brand-border/15 pt-3 text-xs">
           <dl className="space-y-2">
-            {view !== 'review' ? <div className="flex justify-between gap-4"><dt className="text-content-secondary">Execution reserve required</dt><dd><TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={rewardKnown ? formatUnits(reward, 6) : '—'} /></dd></div> : null}
-            <div className="flex justify-between gap-4"><dt className="text-content-secondary">Available free margin</dt><dd><TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={availableFreeSettlementAssets === undefined ? '—' : formatUnits(availableFreeSettlementAssets, 6)} /></dd></div>
+            {view !== 'review' ? <div className="flex justify-between gap-4"><dt className="text-content-secondary">Execution reserve required</dt><dd className="font-medium text-content-primary"><TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={rewardKnown ? formatUnits(reward, 6) : '—'} /></dd></div> : null}
+            <div className="flex justify-between gap-4"><dt className="text-content-secondary">Available free margin</dt><dd className="font-medium text-content-primary"><TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={availableFreeSettlementAssets === undefined ? '—' : formatUnits(availableFreeSettlementAssets, 6)} /></dd></div>
           </dl>
           {fundingError ? <p role="alert" className="leading-5 text-brand-orange">{fundingError}</p> : null}
         </div> : null}
@@ -255,17 +334,17 @@ export function PositionProtectionManager({ protection, position, rawMark, cap, 
         {view === 'review' && reviewPriceError ? <p role="alert" className="text-sm text-brand-orange">{reviewPriceError}</p> : null}
         {success ? <p role="status" className="text-xs text-positive">{success}</p> : null}
       </div>
-      {protection && view === 'overview' ? <details className="border-t border-brand-border/20 panel-padding-x py-3 text-xs text-content-secondary">
-        <summary className="cursor-pointer hover:text-content-primary">Execution details</summary>
-        <dl className="mt-3 space-y-2">
-          <div className="flex flex-wrap justify-between gap-2"><dt>Execution reserve remaining</dt><dd><TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(reserve)} /></dd></div>
-          <div className="flex flex-wrap justify-between gap-2"><dt>Protection reference</dt><dd>#{protection.protectionId.toString()}</dd></div>
-          {protection.linkedOrderId > 0n ? <div className="flex flex-wrap justify-between gap-2"><dt>Latest close order</dt><dd>#{protection.linkedOrderId.toString()}</dd></div> : null}
-        </dl>
-        <p className="mt-3 leading-5">You can still add margin. To place a discretionary order, remove TP/SL first if it has not triggered. Execution depends on the oracle and order queue.</p>
+      {protection && view === 'overview' ? <details className="group mt-4 border-t border-brand-border/15 pt-3 text-xs text-content-secondary">
+        <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-[#FFAB96] transition-colors hover:text-content-primary [&::-webkit-details-marker]:hidden">
+          <span>Execution details</span>
+          <span aria-hidden="true" className="text-[10px] leading-none transition-transform group-open:rotate-180">▼</span>
+        </summary>
+        <p className="mt-2.5 leading-5">
+          The first trigger reached queues a full close and cancels the other. You can still add margin{protection.status === 2 ? ' or close the full position directly (which removes active TP/SL in one transaction)' : ''}. To place a partial reduction or other discretionary order, remove TP/SL first if it has not triggered. Execution depends on the oracle and order queue.
+        </p>
       </details> : null}
     </section>
-    {history ? <section><h3 className="mb-3 text-sm font-semibold">TP/SL activity</h3>{history}</section> : null}
+    {history ? <section><h3 className="mb-2.5 text-xs font-medium uppercase tracking-wider text-content-secondary">TP/SL activity</h3>{history}</section> : null}
   </div>
 }
 
@@ -310,21 +389,42 @@ export function ProtectionHistoryRow({ row, events, pending, error, more, onTogg
     PositionProtectionTriggered: 'Exit price reached', PositionProtectionCloseAttemptQueued: 'Close order queued',
     PositionProtectionCloseAttemptFailed: 'Close did not complete', PositionProtectionTerminal: 'Protection finished',
   }
-  return <details open={expanded} className="border border-brand-border/20 bg-app-bg px-4 py-3" onToggle={event => { setExpanded(event.currentTarget.open); onToggle?.(event.currentTarget.open) }}>
-    <summary className="cursor-pointer text-sm">
-      <span className="font-medium">{protectionStatusLabel(row.status)}</span><span className="ml-2 text-xs text-content-secondary">{row.side === 0 ? 'Long' : 'Short'} · #{row.protectionId}</span>
+  const rowStatusClass = row.status === 2
+    ? 'border-positive/35 bg-positive/10 text-positive'
+    : row.status === 8
+      ? 'border-[#F7D977]/40 bg-[#F7D977]/10 text-[#F7D977]'
+      : 'border-brand-border/25 bg-surface-muted text-content-secondary'
+  return <details open={expanded} className="group border border-brand-border/20 bg-app-bg px-3.5 py-3 sm:px-4" onToggle={event => { setExpanded(event.currentTarget.open); onToggle?.(event.currentTarget.open) }}>
+    <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-sm [&::-webkit-details-marker]:hidden">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={`inline-flex items-center border px-2 py-0.5 text-xs font-medium leading-none ${rowStatusClass}`}>
+          {protectionStatusLabel(row.status)}
+        </span>
+        <span className="text-xs font-medium text-content-primary">{row.side === 0 ? 'Long' : 'Short'}</span>
+        <span className="text-xs tabular-nums text-content-secondary">#{row.protectionId}</span>
+      </div>
+      <div className="flex items-center gap-3 text-xs tabular-nums text-content-secondary">
+        <span>
+          TP {row.takeProfitTriggerPrice === '0' ? '—' : protectionPrice(BigInt(row.takeProfitTriggerPrice), 200_000_000n)}
+          {' · '}
+          SL {row.stopLossTriggerPrice === '0' ? '—' : protectionPrice(BigInt(row.stopLossTriggerPrice), 200_000_000n)}
+        </span>
+        <span aria-hidden="true" className="text-[10px] leading-none text-[#FFAB96] transition-transform group-open:rotate-180">▼</span>
+      </div>
     </summary>
-    <p className="mt-3 text-xs leading-5 text-content-secondary">{protectionStateDescription(row.status)}</p>
-    <p className="mt-2 text-xs text-content-secondary">{row.parentOrderId !== '0' ? `Opening order #${row.parentOrderId} · ` : ''}{row.linkedOrderId !== '0' ? `Latest close #${row.linkedOrderId}` : 'No close order queued'}{row.status === 5 ? ' · See Order history for the order outcome.' : ''}</p>
-    <p className="mt-3 text-xs text-content-secondary">TP {row.takeProfitTriggerPrice === '0' ? 'not set' : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(BigInt(row.takeProfitTriggerPrice), 200_000_000n)} />} · SL {row.stopLossTriggerPrice === '0' ? 'not set' : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(BigInt(row.stopLossTriggerPrice), 200_000_000n)} />}</p>
-    {pending ? <p className="mt-3 text-xs">Loading activity…</p> : error ? <p className="mt-3 text-xs text-content-secondary">Event details are temporarily unavailable.</p> : <ol className="mt-4 space-y-3 border-l border-brand-border/30 pl-4">
-      {events?.map(event => <li key={`${event.blockHash}:${event.logIndex}`} className="text-xs">
-        <a className="text-content-primary underline decoration-brand-border/40 underline-offset-4 hover:text-[#FFAB96]" href={getExplorerTxUrl(421614, event.transactionHash)} target="_blank" rel="noopener noreferrer">{event.event === 'PositionProtectionTerminal' ? `TP/SL ${protectionStatusLabel(Number(event.args.status ?? row.status)).toLowerCase()}` : event.event === 'PositionProtectionTriggered' ? `${Number(event.args.leg ?? row.triggeredLeg) === 1 ? 'Take profit' : 'Stop loss'} reached` : labels[event.event] ?? 'TP/SL update'} ↗</a>
-        <p className="mt-1 text-content-secondary">{event.args.linkedOrderId && event.args.linkedOrderId !== '0' ? `Close #${String(event.args.linkedOrderId)} · ` : ''}Block {event.blockNumber}</p>
-        {event.args.reason !== undefined ? <p className="mt-1 text-content-secondary">{PERPS_TERMINAL_REASON_LABELS[Number(event.args.reason)] ?? 'Execution needs review'}{event.args.relatched === true ? ' · the original trigger remained binding after this attempt' : ''}</p> : null}
-      </li>)}
-    </ol>}
-    {!pending && !error && events?.length === 0 ? <p className="mt-3 text-xs text-content-secondary">No event details are available yet. Recent updates may still be indexing.</p> : null}
-    {more}
+    <div className="mt-3 border-t border-brand-border/15 pt-3">
+      <p className="text-xs leading-5 text-content-secondary">{protectionStateDescription(row.status)}</p>
+      <p className="mt-1.5 text-xs tabular-nums text-content-secondary">{row.parentOrderId !== '0' ? `Opening order #${row.parentOrderId} · ` : ''}{row.linkedOrderId !== '0' ? `Latest close #${row.linkedOrderId}` : 'No close order queued'}{row.status === 5 ? ' · See Order history for the order outcome.' : ''}</p>
+      <p className="mt-2 text-xs tabular-nums text-content-secondary">TP {row.takeProfitTriggerPrice === '0' ? 'not set' : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(BigInt(row.takeProfitTriggerPrice), 200_000_000n)} />} · SL {row.stopLossTriggerPrice === '0' ? 'not set' : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(BigInt(row.stopLossTriggerPrice), 200_000_000n)} />}</p>
+      {pending ? <p className="mt-3 text-xs">Loading activity…</p> : error ? <p className="mt-3 text-xs text-content-secondary">Event details are temporarily unavailable.</p> : <ol className="mt-3 space-y-2.5 border-l border-brand-border/30 pl-4">
+        {events?.map(event => <li key={`${event.blockHash}:${event.logIndex}`} className="text-xs">
+          <a className="text-content-primary underline decoration-brand-border/40 underline-offset-4 hover:text-[#FFAB96]" href={getExplorerTxUrl(421614, event.transactionHash)} target="_blank" rel="noopener noreferrer">{event.event === 'PositionProtectionTerminal' ? `TP/SL ${protectionStatusLabel(Number(event.args.status ?? row.status)).toLowerCase()}` : event.event === 'PositionProtectionTriggered' ? `${Number(event.args.leg ?? row.triggeredLeg) === 1 ? 'Take profit' : 'Stop loss'} reached` : labels[event.event] ?? 'TP/SL update'} ↗</a>
+          <p className="mt-1 text-content-secondary">{event.args.linkedOrderId && event.args.linkedOrderId !== '0' ? `Close #${String(event.args.linkedOrderId)} · ` : ''}Block {event.blockNumber}</p>
+          {event.args.reason !== undefined ? <p className="mt-1 text-content-secondary">{PERPS_TERMINAL_REASON_LABELS[Number(event.args.reason)] ?? 'Execution needs review'}{event.args.relatched === true ? ' · the original trigger remained binding after this attempt' : ''}</p> : null}
+        </li>)}
+      </ol>}
+      {!pending && !error && events?.length === 0 ? <p className="mt-3 text-xs text-content-secondary">No event details are available yet. Recent updates may still be indexing.</p> : null}
+      {more}
+    </div>
   </details>
 }
