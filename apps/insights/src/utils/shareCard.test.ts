@@ -35,7 +35,11 @@ describe('shareCard SVG & social helpers', () => {
     expect(svg).not.toContain('$')
     expect(svg).toContain('CLOSED LONG')
     expect(svg).toContain('@alice_fx')
-    expect(svg).toContain('Arbitrum Sepolia · v2.0.0')
+    expect(svg).toContain('M48.96 36.67C48.96 52.97')
+    expect(svg).toContain('M57.75 33.8V57.97H52.6')
+    expect(svg).toContain('<text x="1140" y="76" text-anchor="end" fill="#ffab96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700" letter-spacing="1.6">CLOSED POSITION RECEIPT</text>')
+    expect(svg).toContain('<text x="1140" y="576" text-anchor="end" fill="#ffab96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">tx 0x1111…1111 · Arbitrum Sepolia · v2.0.0</text>')
+    expect(svg).not.toContain('insights.plether.com')
     expect(svg).toContain('26 Nov 2026, 12:00')
     expect(svg).not.toContain('26 Nov 2026, 12:00 UTC')
     expect(svg).toContain('font-size="19" font-weight="700">26 Nov 2026, 12:00</text>')
@@ -84,7 +88,8 @@ describe('shareCard SVG & social helpers', () => {
       provisional: false,
     })
     expect(svg).toContain('RANK #1')
-    expect(svg).toContain('GOLD DIVISION')
+    expect(svg).toContain('>GOLD</text>')
+    expect(svg).not.toContain('GOLD DIVISION')
     expect(svg).toContain('M82.9025 32.979L95.932 51.4464') // official gold.svg sunburst path
     expect(svg).toContain('+29.67% weekly return')
     expect(svg.match(/\+29\.67%/g)).toHaveLength(1) // never duplicate weekly return
@@ -92,6 +97,7 @@ describe('shareCard SVG & social helpers', () => {
     expect(svg).toContain('ACTIVE FX SESSIONS')
     expect(svg).toContain('4 / 5')
     expect(svg).not.toContain('TIER STANDING')
+    expect(svg).not.toContain('PLETHER DIVISIONS BADGE')
 
     const unrankedSvg = buildShareCardSvg({
       kind: 'division',
@@ -108,6 +114,7 @@ describe('shareCard SVG & social helpers', () => {
     expect(unrankedSvg).not.toContain('BADGE PENDING')
     expect(unrankedSvg).not.toContain('LIVE DIVISION')
     expect(unrankedSvg).not.toContain('stroke-dasharray')
+    expect(unrankedSvg).toContain('PLETHER DIVISIONS LIVE STANDING')
     expect(unrankedSvg).toContain('SCORING CUTOFF')
     expect(unrankedSvg).toContain('Fri 21:00 UTC')
     expect(unrankedSvg).toContain('Pending Monday')
@@ -216,7 +223,8 @@ describe('shareCard SVG & social helpers', () => {
     expect(svg).toContain('+18.40% ROI')
     expect(svg).toContain('7.4x')
     expect(svg).toContain('Held 3h 42m')
-    expect(svg).toContain('pos-0x1111:0 · insights.plether.com')
+    expect(svg).toContain('pos-0x1111:0 · Arbitrum Sepolia · v2.0.0')
+    expect(svg).not.toContain('insights.plether.com')
     expect(svg).not.toContain('$')
     expect(shareCardFilename(lifecycleData)).toBe('plether-position_lifecycle-alice_fx.png')
     const url = buildShareTweetUrl(
@@ -333,7 +341,8 @@ describe('shareCard SVG & social helpers', () => {
     expect(svg).toContain('53.44% APR')
     expect(svg).toContain('12.52 bps')
     expect(svg).toContain('Plether LP House Pool')
-    expect(svg).toContain('insights.plether.com/liquidity')
+    expect(svg).toContain('Arbitrum Sepolia · v2.0.0')
+    expect(svg).not.toContain('insights.plether.com')
     expect(svg).not.toContain('$')
     expect(shareCardFilename(effData)).toBe('plether-liquidity-efficiency.png')
     const tweetUrl = buildShareTweetUrl(effData, 'https://insights.plether.com/liquidity')
@@ -371,6 +380,13 @@ describe('shareCard SVG & social helpers', () => {
     expect(ogSvg).toContain('OI 84.5% OF POOL')
     expect(ogSvg).toContain('0.66×')
     expect(ogSvg).toContain('53.44% APR')
+    expect(ogSvg).toContain('M48.96 36.67C48.96 52.97')
+    expect(ogSvg).toContain('M57.75 33.8V57.97H52.6')
+    expect(ogSvg).toContain('x="1140" y="76" text-anchor="end"')
+    expect(ogSvg).toContain('>LP POOL CAPITAL EFFICIENCY</text>')
+    expect(ogSvg).toContain('x="1140" y="576" text-anchor="end"')
+    expect(ogSvg).toContain('>Arbitrum Sepolia · v2.0.0</text>')
+    expect(ogSvg).not.toContain('insights.plether.com')
     expect(ogSvg).not.toContain('$')
 
     expect(parseOgImageRoute('/og/liquidity.png')).toEqual({ kind: 'liquidity' })

@@ -918,7 +918,8 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     const divPng = await worker.fetch(new Request(`https://insights.plether.com/og/divisions/${wallet}.png`), env)
     expect(divPng.status).toBe(200)
     expect(renderedSvgs[3]).toContain('RANK #1')
-    expect(renderedSvgs[3]).toContain('GOLD DIVISION')
+    expect(renderedSvgs[3]).toContain('>GOLD</text>')
+    expect(renderedSvgs[3]).not.toContain('GOLD DIVISION')
 
     const headRes = await worker.fetch(
       new Request(`https://insights.plether.com/og/wallet/${wallet}.png`, { method: 'HEAD' }),
