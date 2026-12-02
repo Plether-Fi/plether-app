@@ -111,9 +111,23 @@ boundParams method params
             | isWalletOperationEstimate transaction = 6_000_000
             | otherwise = 2_000_000
       case KM.lookup "gas" transaction of
-        Nothing -> pure ()
-        Just gas -> unless (maybe False (<= gasLimit) $ quantity gas) $ Left "Call gas exceeds public limit"
-      pure $ params V.// [(0, Object $ KM.insert "gas" (maybe (String "0x1e8480") id $ KM.lookup "gas" transaction) transaction)]
+        Nothing
+          -- On Arbitrum Nitro, supplying an explicit gas field on eth_call enables
+          -- L1 poster calldata gas charging (gasForL1), which causes large read-only
+          -- Multicall3 and deployless calls to fail with "intrinsic gas too low" or
+          -- "out of gas" whenever Ethereum L1 base fees rise. Leaving gas omitted lets
+          -- Nitro skip L1 data-fee charging while still enforcing its node rpc.gascap
+          -- and evmtimeout.
+          | method == "eth_call" -> pure params
+          | otherwise ->
+              let defaultEstimateGas =
+                    if isWalletOperationEstimate transaction
+                      then String "0x5b8d80"
+                      else String "0x1e8480"
+               in pure $ params V.// [(0, Object $ KM.insert "gas" defaultEstimateGas transaction)]
+        Just gas -> do
+          unless (maybe False (<= gasLimit) $ quantity gas) $ Left "Call gas exceeds public limit"
+          pure params
   | method == "eth_getLogs" = do
       fields <- case toList params of [Object value] -> Right value; _ -> Left "One log filter required"
       unless (KM.member "address" fields) $ Left "Log address required"

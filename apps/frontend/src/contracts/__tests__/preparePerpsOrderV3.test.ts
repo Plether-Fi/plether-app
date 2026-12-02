@@ -162,7 +162,7 @@ describe('single-RPC preparePerpsOrderV3', () => {
     const call = request.mock.calls[0]![0] as unknown as { method: string; params: [{ to?: string; data: Hex; gas?: Hex }, string] }
     expect(call.method).toBe('eth_call')
     expect(call.params[0].to).toBeUndefined()
-    expect(call.params[0].gas).toBe('0x989680')
+    expect(call.params[0].gas).toBeUndefined()
     expect(call.params[1]).toBe(toHex(block.number))
     expect(call.params[0].data).toContain(PERPS_ORDER_REVIEW_HELPER_BYTECODE.slice(2))
     expect(simulateContract).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
@@ -185,8 +185,8 @@ describe('single-RPC preparePerpsOrderV3', () => {
     expect(call).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.stringContaining(PERPS_ORDER_REVIEW_HELPER_BYTECODE.slice(2)),
       blockNumber: block.number,
-      gas: 10_000_000n,
     }))
+    expect(call.mock.calls[0]?.[0]).not.toHaveProperty('gas')
     expect(simulateContract).not.toHaveBeenCalled()
     expect(prepared.reviewedBlockNumber).toBe(block.number)
   })

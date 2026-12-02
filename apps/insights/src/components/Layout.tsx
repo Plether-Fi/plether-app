@@ -5,6 +5,7 @@ import { useLiveDivisionsSummary } from '../divisions/query'
 import {
   NAV_PILLARS,
   resolveActivePillar,
+  resolveRouteTitle,
   resolveSectionSubNav,
 } from '../navigation/routes'
 import { resolvePerpsChain } from '../utils/chain'
@@ -32,7 +33,7 @@ function SectionSubNav() {
     <div className="border-b border-brand-border/30 bg-surface-panel/70">
       <nav
         aria-label={`${pillar.label} sections`}
-        className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-3 sm:px-6 lg:px-8"
+        className="scrollbar-none mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-3 sm:px-6 lg:px-8"
       >
         {pillar.tabs.map((tab) => {
           const isCurrent = activeTab?.to === tab.to
@@ -86,8 +87,12 @@ function Header() {
           >
             <img src="/logomark.svg" alt="" className="h-7 w-7 shrink-0" />
             <img src="/logotype.svg" alt="Plether" className="hidden h-5 w-auto sm:block" />
-            <span className="whitespace-nowrap border-l border-brand-border/35 pl-2.5 text-[15px] font-semibold text-brand-peach">
-              Insights
+            <span className="flex items-center border-l border-brand-border/35 pl-2.5">
+              <img
+                src="/insights-logotype.svg"
+                alt="Insights"
+                className="h-5 w-auto shrink-0"
+              />
             </span>
           </Link>
 
@@ -246,6 +251,12 @@ function Footer() {
 }
 
 export function Layout({ children }: { children: ReactNode }) {
+  const location = useLocation()
+
+  useEffect(() => {
+    document.title = resolveRouteTitle(location.pathname)
+  }, [location.pathname])
+
   return (
     <div className="flex min-h-screen min-h-dvh flex-col overflow-x-clip bg-app-bg text-content-primary">
       <Header />

@@ -26,6 +26,8 @@ import {
   getInsightsWalletUrl,
 } from '../utils/insights'
 import { usePerpsIdentity } from '../perps-aa'
+import { extractUserOpRevert } from '../perps-aa/userOpRevert'
+import { getUserOpRevertMessage } from '../utils/perpsErrors'
 import { sponsoredOperationActionLabel } from '../utils/sponsoredOperation'
 import { Badge, InsightsLinkButton, Modal } from './ui'
 
@@ -225,6 +227,22 @@ function KernelOperationHistoryItem({ attempt, manifest, runtime }: {
   }[attempt.phase]
   const orderCommitted = visibleReceipt?.success && !cancelled &&
     (attempt.action === 'place-order' || attempt.action === 'place-protected-order' || attempt.action === 'cancel-protection-and-close')
+  const revertedReceipt = !cancelled
+    ? (visibleReceipt?.success === false ? visibleReceipt : activeObservedReceipt?.success === false ? activeObservedReceipt : undefined)
+    : undefined
+  const revertAction = attempt.action === 'deposit' ? 'deposit'
+    : attempt.action === 'withdraw' || attempt.action === 'withdraw-to-owner' ? 'withdraw'
+    : attempt.action === 'add-margin' ? 'addPositionMargin'
+    : attempt.action === 'settle-claim' ? 'settleClaim'
+    : attempt.action === 'create-protection' || attempt.action === 'replace-protection' || attempt.action === 'cancel-protection' || attempt.action === 'amend-protection-close-limits' ? 'protection'
+    : 'commit'
+  const preparedOperation = prepared.operation as { callGasLimit?: bigint } | undefined
+  const revertExplanation = revertedReceipt
+    ? getUserOpRevertMessage(
+        extractUserOpRevert(revertedReceipt, { callGasLimit: preparedOperation?.callGasLimit }),
+        revertAction,
+      )
+    : undefined
   const book = manifest?.orderLifecycleBook
   const clientOrderId = attempt.orderRequestV3?.clientOrderId
   const registered = orderCommitted && book && clientOrderId && runtime?.readBundledInclusion
@@ -244,6 +262,9 @@ function KernelOperationHistoryItem({ attempt, manifest, runtime }: {
         <Badge variant={attempt.phase === 'wallet_failed' || (visibleReceipt?.success === false && !cancelled) ? 'danger' : visibleReceipt ? 'success' : 'default'}>{status}</Badge>
         <span className="text-xs text-content-secondary">{sponsored ? 'Sponsored by Plether' : walletPaid ? 'Pay from wallet' : 'Pay with ETH'}</span>
       </div>
+      {revertExplanation && (
+        <p className="text-xs leading-5 text-content-secondary">{revertExplanation}</p>
+      )}
       {actualGasCost !== undefined && (
         <dl className="flex flex-wrap items-baseline gap-x-2 text-xs text-content-secondary">
           <dt>{cancelled ? 'Cancellation gas paid by Trading Account' : sponsored ? 'Network gas paid by Plether' : walletPaid ? 'Network gas paid by Owner Wallet' : 'Network gas paid by Trading Account'}</dt>

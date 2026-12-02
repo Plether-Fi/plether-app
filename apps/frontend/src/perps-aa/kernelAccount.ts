@@ -14,7 +14,6 @@ import {
   toHex,
   zeroAddress,
   type Address,
-  type CallParameters,
   type Hex,
   type PublicClient,
 } from 'viem'
@@ -192,7 +191,6 @@ export async function verifyKernelTradingAccountAtBlock(
   return { address, ownerAddress, deployed: true, blockNumber }
 }
 
-const KERNEL_REVIEW_CALL_BUDGET = { gas: 2_000_000n } satisfies Pick<CallParameters, 'gas'>
 const ZERO_CLIENT_ORDER_ID: Hex = `0x${'0'.repeat(64)}`
 
 function extractKernelReviewErrorName(error: unknown): string | undefined {
@@ -274,7 +272,6 @@ export async function verifyKernelAccountAndStateAtBlock(
           },
         ],
         blockNumber,
-        ...KERNEL_REVIEW_CALL_BUDGET,
       }),
       client.getStorageAt({ address: sender, slot: implementationSlot, blockNumber }),
       client.getStorageAt({ address: sender, slot: beaconSlot, blockNumber }),

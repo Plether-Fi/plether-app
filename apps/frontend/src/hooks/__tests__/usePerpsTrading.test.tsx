@@ -1077,7 +1077,7 @@ describe('usePerpsTrading', () => {
     const failure = await result.current.commitOrder(commitInput()).catch((error: unknown) => error)
     expect(failure).toBeInstanceOf(Error)
     expect((failure as Error).message).toMatch(
-      /^We could not determine why this transaction failed\. Check account activity before retrying, or contact support with your support reference\.\n\nSupport reference: tx-[0-9a-f-]{36}$/
+      /^Commit was not submitted, or the wallet\/RPC did not return a transaction hash\. No order was created\.\n\nSupport reference: tx-[0-9a-f-]{36}$/
     )
     expect(mocks.simulateContract).toHaveBeenCalledTimes(2)
 
@@ -1102,7 +1102,7 @@ describe('usePerpsTrading', () => {
     expect(failure).toBeInstanceOf(Error)
     const message = (failure as Error).message
     expect(message.split('\n\n')).toEqual([
-      `We could not determine why this transaction failed. Check account activity before retrying, or contact support with your support reference.\nTransaction: ${failedHash}`,
+      `The transaction reverted onchain without returning a specific contract reason. Market price or account state may have changed between review and confirmation. Refresh account state and review a fresh order.\nTransaction: ${failedHash}`,
       expect.stringMatching(/^Support reference: tx-[0-9a-f-]{36}$/),
     ])
     expect(message).not.toContain(diagnosticCanary)

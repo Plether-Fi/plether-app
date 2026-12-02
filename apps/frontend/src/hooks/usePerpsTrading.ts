@@ -28,7 +28,6 @@ import {
   PERPS_CFD_ENGINE_LENS_ABI,
   PERPS_ORDER_LIFECYCLE_BOOK_ABI,
   PERPS_ORDER_ROUTER_ABI,
-  PERPS_PUBLIC_LENS_ABI,
   PERPS_POSITION_PROTECTION_BOOK_ABI,
 } from '../contracts/abis'
 import { PERPS_ARBITRUM_SEPOLIA, PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, PERPS_ARBITRUM_SEPOLIA_DEPLOYMENT_BLOCK, PERPS_SETTLEMENT_TOKEN_LABEL, PERPS_RELEASE_IS_DEPLOYED } from '../contracts/perpsAddresses'
@@ -65,7 +64,6 @@ import {
 } from '../perps-aa'
 import {
   directionToPerpsSide,
-  formatPerpsAssets,
   notionalAssetsToQuantizedSizeDelta,
   quantizePerpsPositionSize,
   type PerpsDirection,
@@ -364,11 +362,6 @@ function readRecordValue(value: unknown, key: string, index: number): unknown {
   return undefined
 }
 
-function readArrayLength(value: unknown): number {
-  if (Array.isArray(value)) return value.length
-  return 0
-}
-
 function readBoolean(value: unknown, key: string, index: number): boolean | undefined {
   const rawValue = readRecordValue(value, key, index)
   return typeof rawValue === 'boolean' ? rawValue : undefined
@@ -382,14 +375,6 @@ function readNumber(value: unknown, key: string, index: number): number | undefi
   return undefined
 }
 
-function readBigInt(value: unknown, key: string, index: number): bigint | undefined {
-  const rawValue = readRecordValue(value, key, index)
-  if (typeof rawValue === 'bigint') return rawValue
-  if (typeof rawValue === 'number') return BigInt(rawValue)
-  if (typeof rawValue === 'string') return BigInt(rawValue)
-  return undefined
-}
-
 function findTransactionHash(value: unknown, depth = 0): Hex | undefined {
   if (depth > 6 || value === undefined || value === null) return undefined
   if (typeof value === 'string') {
@@ -398,8 +383,10 @@ function findTransactionHash(value: unknown, depth = 0): Hex | undefined {
   if (typeof value !== 'object') return undefined
 
   if (value instanceof Error) {
-    return findTransactionHash(value.message, depth + 1) ??
-      findTransactionHash((value as Error & { cause?: unknown }).cause, depth + 1)
+    const withHash = value as Error & { transactionHash?: unknown; cause?: unknown }
+    return findTransactionHash(withHash.transactionHash, depth + 1) ??
+      findTransactionHash(withHash.message, depth + 1) ??
+      findTransactionHash(withHash.cause, depth + 1)
   }
 
   for (const nestedValue of Object.values(value as Record<string, unknown>)) {
@@ -452,45 +439,9 @@ async function describeCommitFailure({
   marginDelta: bigint
   oraclePrice: bigint
   cancelProtection?: { book: Address; protectionId: bigint }
-}): Promise<string> {
-  const context: string[] = [
-    intro,
-    hash === undefined
-      ? 'No transaction hash was returned by the wallet/RPC, so no mined transaction could be checked.'
-      : `Failed tx: ${hash}`,
-  ]
+}): Promise<{ message: string; simulationError?: unknown }> {
   const hasTransactionHash = hash !== undefined
-
-  try {
-    const [pendingOrders, maxPendingOrders, accountView] = await Promise.all([
-      client.readContract({
-        address: PERPS_ARBITRUM_SEPOLIA.perpsPublicLens,
-        abi: PERPS_PUBLIC_LENS_ABI,
-        functionName: 'getPendingOrders',
-        args: [address],
-      }),
-      client.readContract({
-        address: PERPS_ARBITRUM_SEPOLIA.orderRouter,
-        abi: PERPS_ORDER_ROUTER_ABI,
-        functionName: 'maxPendingOrders',
-      }),
-      client.readContract({
-        address: PERPS_ARBITRUM_SEPOLIA.perpsPublicLens,
-        abi: PERPS_PUBLIC_LENS_ABI,
-        functionName: 'getTraderAccount',
-        args: [address],
-      }),
-    ])
-    const equityAssets = readBigInt(accountView, 'equityAssets', 0)
-    const withdrawableAssets = readBigInt(accountView, 'withdrawableAssets', 1)
-    const pendingMarginAssets = readBigInt(accountView, 'pendingOrderMarginAssets', 2)
-    const pendingBountyAssets = readBigInt(accountView, 'pendingExecutionBountyAssets', 3)
-    context.push(
-      `Current account state: ${readArrayLength(pendingOrders).toString()}/${maxPendingOrders.toString()} pending orders, equity ${formatPerpsAssets(equityAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}, free/withdrawable ${formatPerpsAssets(withdrawableAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}, pending margin ${formatPerpsAssets(pendingMarginAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}, pending bounty ${formatPerpsAssets(pendingBountyAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}.`
-    )
-  } catch {
-    context.push('Could not refresh account diagnostics after the failed commit.')
-  }
+  let previewFailure: string | undefined
 
   try {
     if (!isClose) {
@@ -501,9 +452,7 @@ async function describeCommitFailure({
         args: [address, side, sizeDelta, marginDelta, oraclePrice],
       })
       if (openRevertCode !== 0) {
-        context.push(`Latest open preview now fails: ${getPerpsOpenRevertMessage(openRevertCode)}`)
-      } else {
-        context.push('Latest open preview still passes.')
+        previewFailure = getPerpsOpenRevertMessage(openRevertCode)
       }
     } else {
       const closePreview = await client.readContract({
@@ -514,13 +463,11 @@ async function describeCommitFailure({
       })
       const isValidClose = readBoolean(closePreview, 'valid', 0)
       if (isValidClose === false) {
-        context.push(`Latest close preview now fails: ${getPerpsCloseInvalidReasonMessage(readNumber(closePreview, 'invalidReason', 1))}`)
-      } else {
-        context.push('Latest close preview still passes.')
+        previewFailure = getPerpsCloseInvalidReasonMessage(readNumber(closePreview, 'invalidReason', 1))
       }
     }
   } catch {
-    context.push('Could not rerun the order preview after the failed commit.')
+    // Best-effort diagnostic only.
   }
 
   try {
@@ -543,16 +490,33 @@ async function describeCommitFailure({
         gas: PERPS_COMMIT_SIMULATION_GAS,
       })
     }
-    if (hasTransactionHash) {
-      context.push('A fresh commit simulation still passes, so the mined revert likely came from state changing between simulation and confirmation or from RPC-hidden revert data.')
-    } else {
-      context.push('A fresh commit simulation still passes, so this looks like a wallet/RPC submission failure rather than a contract rejection. Retry the commit; if your wallet still shows a pending request, reject it first or reconnect the wallet.')
-    }
   } catch (simulationError) {
-    context.push(`A fresh commit simulation now fails: ${getPerpsErrorMessage(simulationError, 'commit')}`)
+    const simulationMessage = getPerpsErrorMessage(simulationError, 'commit')
+    if (simulationMessage && simulationMessage !== COMMIT_UNDECODED_FALLBACK_MESSAGE) {
+      return {
+        message: hasTransactionHash
+          ? `The transaction reverted onchain. ${simulationMessage}`
+          : simulationMessage,
+        simulationError,
+      }
+    }
   }
 
-  return context.join('\n')
+  if (previewFailure) {
+    return {
+      message: hasTransactionHash
+        ? `The transaction reverted onchain. ${previewFailure}`
+        : previewFailure,
+    }
+  }
+
+  if (hasTransactionHash) {
+    return {
+      message: 'The transaction reverted onchain without returning a specific contract reason. Market price or account state may have changed between review and confirmation. Refresh account state and review a fresh order.',
+    }
+  }
+
+  return { message: intro }
 }
 
 export function usePerpsTrading() {
@@ -1386,24 +1350,32 @@ export function usePerpsTrading() {
         diagnosticMarginDelta !== undefined
       ) {
         const failureHash = diagnosticHash ?? findTransactionHash(error)
+        const enriched = await describeCommitFailure({
+          client: diagnosticClient,
+          address,
+          hash: failureHash,
+          intro: failureHash === undefined
+            ? 'Commit was not submitted, or the wallet/RPC did not return a transaction hash. No order was created.'
+            : 'Commit failed before an order was created, and the RPC did not return a decodable contract error.',
+          args: diagnosticArgs,
+          isClose,
+          side: diagnosticSide,
+          sizeDelta: diagnosticSizeDelta,
+          marginDelta: diagnosticMarginDelta,
+          oraclePrice,
+          cancelProtection: preparedOrder.cancelPositionProtection
+            ? { book: preparedOrder.cancelPositionProtection.book, protectionId: preparedOrder.cancelPositionProtection.protectionId }
+            : undefined,
+        })
+        const reportSource = enriched.simulationError
+          ? Object.assign(new Error(enriched.message, { cause: error }), {
+              error: enriched.simulationError,
+              ...(failureHash ? { transactionHash: failureHash } : {}),
+            })
+          : error
         throw reportedTransactionError(
-          error, await describeCommitFailure({
-            client: diagnosticClient,
-            address,
-            hash: failureHash,
-            intro: failureHash === undefined
-              ? 'Commit was not submitted, or the wallet/RPC did not return a transaction hash. No order was created.'
-              : 'Commit failed before an order was created, and the RPC did not return a decodable contract error.',
-            args: diagnosticArgs,
-            isClose,
-            side: diagnosticSide,
-            sizeDelta: diagnosticSizeDelta,
-            marginDelta: diagnosticMarginDelta,
-            oraclePrice,
-            cancelProtection: preparedOrder.cancelPositionProtection
-              ? { book: preparedOrder.cancelPositionProtection.book, protectionId: preparedOrder.cancelPositionProtection.protectionId }
-              : undefined,
-          }),
+          reportSource,
+          enriched.message,
           { surface: 'perps', action: 'commit' }
         )
       }

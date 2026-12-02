@@ -21,6 +21,8 @@ import type { KernelPerpsAaSmartAccountRuntime } from './runtimeContext'
 import { hasKernelOrderSubmissionTime } from './kernelOrderDeadline'
 import { readKernelBundledInclusion, type KernelBundledInclusionReader } from './kernelBundledInclusion'
 import { hasPendingKernelOwnerDeposit } from './kernelMarginFunding'
+import { extractOuterTxRevert, extractUserOpRevert } from './userOpRevert'
+import { getPerpsContractErrorCode } from '../utils/perpsErrors'
 import { isTransactionFeeCapRejected } from '../utils/transactionFailure'
 
 export interface KernelActionQuote {
@@ -402,12 +404,36 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
       const receipt = settled.phase === 'included' ? settled.receipt : settled.observedReceipt
       if (!receipt?.success || receipt.receipt.status !== 'success') {
         const reverted = settled.phase === 'included' || settled.phase === 'wallet_failed' || settled.observedReceipt !== undefined
+        const transactionHash = receipt?.receipt.transactionHash ?? settled.outerReceipt?.transactionHash
+        let extracted = receipt && reverted
+          ? extractUserOpRevert(receipt, { callGasLimit: prepared.operation.callGasLimit })
+          : undefined
+        if (!extracted && settled.phase === 'wallet_failed' && settled.outerReceipt) {
+          extracted = await extractOuterTxRevert(publicClient, settled.outerReceipt)
+        }
+        const contractError = extracted?.revertData ? getPerpsContractErrorCode(extracted.revertData) : undefined
         throw new BundlerRequestError({
           message: reverted
-            ? 'The Trading Account operation reverted onchain. See its gas charge in Activity.'
+            ? extracted?.isOutOfGasLikely
+              ? 'The Trading Account operation ran out of gas onchain. Check Activity for its gas charge and review a fresh action.'
+              : 'The Trading Account operation reverted onchain. See its gas charge in Activity.'
             : 'The Trading Account operation closed without executing this action. Check Activity for the outcome.',
           terminalStatus: reverted ? 'execution-reverted' : settled.phase === 'sponsorship_expired' ? 'expired' : 'replaced',
           retryable: false,
+          ...(reverted ? {
+            onchainIncluded: true,
+            transactionHash,
+            userOperationHash: prepared.userOperationHash,
+            revertData: extracted?.revertData,
+            revertSelector: extracted?.revertSelector,
+            revertSource: extracted?.source,
+            contractError,
+            isOutOfGasLikely: extracted?.isOutOfGasLikely,
+            failedOpReason: extracted?.failedOpReason,
+          } : {
+            onchainIncluded: false,
+            userOperationHash: prepared.userOperationHash,
+          }),
         })
       }
       const result = { userOperationHash: prepared.userOperationHash, receipt, transactionHash: receipt.receipt.transactionHash }

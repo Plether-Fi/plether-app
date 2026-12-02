@@ -27,6 +27,8 @@ import {
   acquireSponsoredOperationBrowserRecoveryLock,
 } from './laneLock'
 import { SponsoredOperationLockedError } from './operationLockError'
+import { extractUserOpRevert } from './userOpRevert'
+import { getPerpsContractErrorCode } from '../utils/perpsErrors'
 
 export interface KernelAttemptScope {
   deployment: string
@@ -544,12 +546,23 @@ function reportKernelOutcome(resolved: KernelOperationAttempt) {
       // The canonical outcome and unlocked lane survive a local cleanup failure.
     }
   }
+  const reverted = phase === 'wallet_failed' || (phase === 'included' && !resolved.receipt?.success)
+  const extracted = reverted && resolved.receipt
+    ? extractUserOpRevert(resolved.receipt, { callGasLimit: resolved.prepared.operation.callGasLimit })
+    : undefined
+  const contractError = extracted?.revertData ? getPerpsContractErrorCode(extracted.revertData) : undefined
   trackPerpsKernelOutcome({
     mode: resolved.prepared.mode,
-    outcome: phase === 'wallet_failed' || (phase === 'included' && !resolved.receipt?.success) ? 'execution_reverted'
+    outcome: reverted ? 'execution_reverted'
       : phase === 'wallet_replaced' ? 'cancelled' : phase,
     maximum: resolved.phase === 'cancelled' ? resolved.cancellation?.prepared.maxNetworkGasWei : resolved.prepared.maxNetworkGasWei,
     actual: resolved.outerReceipt ? resolved.outerReceipt.gasUsed * resolved.outerReceipt.effectiveGasPrice : resolved.receipt?.actualGasCost,
+    ...(reverted ? {
+      ...(contractError ? { contractError } : {}),
+      ...(extracted?.revertSelector ? { revertSelector: extracted.revertSelector } : {}),
+      onchainIncluded: true,
+      revertSource: extracted?.source ?? (phase === 'wallet_failed' ? 'outer_tx' : 'user_op'),
+    } : {}),
   })
 }
 

@@ -238,4 +238,45 @@ describe('TradingAccountDetailPage (ZeroDev Kernel v4 Smart Wallet Inspector)', 
     renderPage('/trading-accounts/not-an-address')
     expect(screen.getByText('Invalid smart account address')).toBeInTheDocument()
   })
+
+  it('shows observed revert status and tx link before safe finality without cluttering list rows with revert copy', () => {
+    const revertedDetail: TradingAccountDetailResponse = {
+      ...SAMPLE_DETAIL,
+      pendingOperations: [
+        {
+          ...SAMPLE_DETAIL.pendingOperations[0],
+          observedStatus: 'observed_reverted',
+          observedTxHash: '0x0914b0508ba72c5aed5af135aad1959010fa52307cd721f1174813a95e138a0f',
+          contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+          revertSelector: '0x12345678',
+          revertMessage: 'Max slippage was too tight against the current onchain mark price.',
+        },
+      ],
+      operations: [
+        {
+          ...SAMPLE_DETAIL.operations[0],
+          observedStatus: 'observed_reverted',
+          txHash: '0x0914b0508ba72c5aed5af135aad1959010fa52307cd721f1174813a95e138a0f',
+          contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+          revertSelector: '0x12345678',
+          revertMessage: 'Max slippage was too tight against the current onchain mark price.',
+        },
+        ...SAMPLE_DETAIL.operations.slice(1),
+      ],
+    }
+    mockUseTradingAccountDetail.mockReturnValue({
+      data: revertedDetail,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: vi.fn(),
+    })
+
+    renderPage()
+    expect(screen.getAllByText('Reverted (awaiting finality)').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getAllByRole('link', { name: /0x0914/i }).length).toBeGreaterThanOrEqual(2)
+    expect(
+      screen.queryByText('CfdOrderPolicyEvaluator__SlippageToleranceTooTight'),
+    ).not.toBeInTheDocument()
+  })
 })
