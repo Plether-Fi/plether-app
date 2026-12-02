@@ -37,6 +37,9 @@ export function Footer() {
             <Link to="/privacy" className={footerLinkClass}>
               Privacy Policy
             </Link>
+            <Link to="/privacy#privacy-preferences" className={footerLinkClass}>
+              Privacy Choices
+            </Link>
             <Link to="/risk" className={footerLinkClass}>
               Risk Disclosure
             </Link>

@@ -6,11 +6,13 @@ import type {
   Properties,
 } from 'posthog-js'
 import { BUILD_COMMIT } from '../config/buildInfo'
+import { STORAGE_KEYS } from '../config/constants'
 import { sanitizedReactException } from './reactErrors'
 import { API_ENDPOINTS, API_RESPONSE_FORMATS, validCloudflareRayId } from '../api/diagnostics'
 
 type PostHogClient = typeof import('posthog-js')['default']
 
+export type AnalyticsConsentPreference = 'unset' | 'granted' | 'denied'
 export type AnalyticsPropertyValue = string | number | boolean | null | undefined
 export type AnalyticsProperties = Record<string, AnalyticsPropertyValue>
 
@@ -113,6 +115,54 @@ let initializationPromise: Promise<void> | undefined
 let initializationScheduled = false
 let initialized = false
 let pendingCaptures: PendingCapture[] = []
+let analyticsConsentPreference: AnalyticsConsentPreference | undefined
+
+function readPersistedAnalyticsConsent(): AnalyticsConsentPreference {
+  if (typeof globalThis === 'undefined' || !('localStorage' in globalThis)) return 'unset'
+  try {
+    const raw = globalThis.localStorage.getItem(STORAGE_KEYS.SETTINGS)
+    if (!raw) return 'unset'
+    const parsed = JSON.parse(raw) as { state?: { analyticsConsent?: unknown } } | null
+    const consent = parsed?.state?.analyticsConsent
+    if (consent === 'granted' || consent === 'denied') return consent
+    return 'unset'
+  } catch {
+    return 'unset'
+  }
+}
+
+export function getAnalyticsConsentPreference(): AnalyticsConsentPreference {
+  return analyticsConsentPreference ?? readPersistedAnalyticsConsent()
+}
+
+export function setAnalyticsConsentPreference(consent: 'granted' | 'denied'): void {
+  analyticsConsentPreference = consent
+
+  if (consent === 'denied') {
+    initializationScheduled = false
+    pendingCaptures = []
+    if (posthogClient) {
+      try {
+        posthogClient.stopSessionRecording()
+        posthogClient.opt_out_capturing()
+      } catch { /* Opt-out must never interrupt UI state updates. */ }
+    }
+    return
+  }
+
+  if (posthogClient) {
+    try {
+      posthogClient.opt_in_capturing()
+      const replaySampleRate = parseReplaySampleRate(envString('VITE_POSTHOG_REPLAY_SAMPLE_RATE'))
+      if (replaySampleRate > 0 && Math.random() < replaySampleRate) {
+        posthogClient.startSessionRecording({ sampling: true, linked_flag: true })
+      }
+    } catch { /* Opt-in must never interrupt UI state updates. */ }
+    return
+  }
+
+  scheduleAnalyticsInitialization()
+}
 
 function envString(name: string): string | undefined {
   const env = import.meta.env as Record<string, unknown>
@@ -304,6 +354,7 @@ function enqueueCapture(capture: PendingCapture): void {
 }
 
 export function initAnalytics(): Promise<void> {
+  if (getAnalyticsConsentPreference() !== 'granted') return Promise.resolve()
   if (initialized) return Promise.resolve()
   if (initializationPromise) return initializationPromise
 
@@ -315,6 +366,12 @@ export function initAnalytics(): Promise<void> {
   const logEnvironment = envString('VITE_DEPLOYMENT_ENV') ?? DEFAULT_LOG_ENVIRONMENT
 
   initializationPromise = import('posthog-js').then(({ default: posthog }) => {
+    if (getAnalyticsConsentPreference() !== 'granted') {
+      initializationPromise = undefined
+      initializationScheduled = false
+      pendingCaptures = []
+      return
+    }
     posthog.init(token, createAnalyticsConfig(replaySampleRate, logEnvironment))
     posthogClient = posthog
     initialized = true
@@ -333,11 +390,13 @@ export function initAnalytics(): Promise<void> {
 }
 
 export function scheduleAnalyticsInitialization(): void {
+  if (getAnalyticsConsentPreference() !== 'granted') return
   if (initializationScheduled || initialized || import.meta.env.MODE === 'test') return
   if (!envString('VITE_POSTHOG_KEY')) return
 
   initializationScheduled = true
   const scheduleImport = () => {
+    if (getAnalyticsConsentPreference() !== 'granted') return
     if (typeof window.requestIdleCallback === 'function') {
       window.requestIdleCallback(() => { void initAnalytics() }, { timeout: 3_000 })
     } else {
@@ -353,10 +412,11 @@ export function scheduleAnalyticsInitialization(): void {
 }
 
 export function isAnalyticsEnabled(): boolean {
-  return initialized
+  return initialized && getAnalyticsConsentPreference() === 'granted'
 }
 
 export function captureAnalyticsEvent(eventName: string, properties?: AnalyticsProperties): void {
+  if (getAnalyticsConsentPreference() !== 'granted') return
   const sanitizedProperties = sanitizeAnalyticsProperties({
     ...properties,
     ...((envString('VITE_DEPLOYMENT_ENV') ?? envString('VITE_AA_DIAGNOSTIC_DEPLOYMENT')) === 'sepolia'
@@ -374,6 +434,7 @@ export function captureFrontendLog(
   body: string,
   attributes?: Record<string, unknown>
 ): void {
+  if (getAnalyticsConsentPreference() !== 'granted') return
   const record = sanitizeFrontendLogRecord({
     body,
     level,
@@ -391,6 +452,7 @@ export function captureFrontendLog(
 }
 
 export function captureReactException(error: unknown, info: { componentStack?: string | null }, category: 'caught' | 'uncaught' | 'recoverable', supportReference?: string): void {
+  if (getAnalyticsConsentPreference() !== 'granted') return
   try {
     const safe = sanitizedReactException(error, info.componentStack)
     const properties = { component_stack: safe.componentStack, error_category: category,
@@ -411,4 +473,5 @@ export function resetAnalyticsForTests(): void {
   initializationScheduled = false
   initialized = false
   pendingCaptures = []
+  analyticsConsentPreference = undefined
 }

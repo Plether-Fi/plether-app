@@ -53,7 +53,10 @@ async function openApp(page: Page, selection = 'disconnected', hostname?: string
     localStorage.setItem('privy:refresh_token', JSON.stringify('public-offline-refresh-token'))
   }, mfaToken)
   await page.addInitScript(({ key, initialSelection }) => {
-    localStorage.setItem('plether_settings', JSON.stringify({ state: { riskAccepted: true, sepoliaWelcomeDismissed: true }, version: 0 }))
+    localStorage.setItem('plether_settings', JSON.stringify({
+      state: { riskAccepted: true, legalAcceptedVersion: '2026-12-mainnet-v1', analyticsConsent: 'denied', sepoliaWelcomeDismissed: true },
+      version: 0,
+    }))
     if (sessionStorage.getItem(key) === null) sessionStorage.setItem(key, initialSelection)
   }, { key: selectionKey, initialSelection: selection })
   // Keep the SDK and application real, but make this suite deterministic and

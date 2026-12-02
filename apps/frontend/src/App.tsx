@@ -17,6 +17,7 @@ const Privacy = lazy(() => import('./pages/Privacy'))
 const RiskDisclosurePage = lazy(() => import('./pages/RiskDisclosure'))
 const RiskDisclaimer = lazy(() => import('./components/RiskDisclaimer').then((module) => ({ default: module.RiskDisclaimer })))
 const TestnetWelcomeModal = lazy(() => import('./components/TestnetWelcomeModal').then((module) => ({ default: module.TestnetWelcomeModal })))
+const AnalyticsConsentBanner = lazy(() => import('./components/AnalyticsConsentBanner').then((module) => ({ default: module.AnalyticsConsentBanner })))
 
 function App() {
   const shouldDefaultToSpot = isPrimaryAppDeployment()
@@ -44,6 +45,7 @@ function App() {
       <TransactionModal />
       <Suspense fallback={null}>
         {isSepoliaDeployment() ? <TestnetWelcomeModal /> : <RiskDisclaimer />}
+        <AnalyticsConsentBanner />
       </Suspense>
     </BrowserRouter>
   )

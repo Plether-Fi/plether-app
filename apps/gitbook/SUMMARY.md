@@ -53,6 +53,7 @@
 
 * [AI trading agents](welcome/ai-trading-agents.md)
 * [Keepers and permissionless execution](how-plether-works/keepers-and-permissionless-execution.md)
+* [Direct onchain exit guide](reference/onchain-exit-guide.md)
 * [Deployments, contracts and live parameters](reference/deployments-and-parameters.md)
 * [Security, audits and governance](reference/security-and-governance.md)
 * [Glossary](reference/glossary.md)

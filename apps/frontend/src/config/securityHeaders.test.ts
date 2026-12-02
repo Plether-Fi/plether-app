@@ -15,4 +15,9 @@ describe('frontend security headers', () => {
 
     expect(scriptSources).toContain('https://eu-assets.i.posthog.com')
   })
+
+  it('self-hosts fonts without permitting Google Fonts external origins', () => {
+    expect(headers).not.toContain('fonts.googleapis.com')
+    expect(headers).not.toContain('fonts.gstatic.com')
+  })
 })

@@ -18,7 +18,7 @@ export const test = base.extend<WalletFixtures>({
     await page.addInitScript((address) => {
       localStorage.clear()
       localStorage.setItem('plether_settings', JSON.stringify({
-        state: { slippage: 0.5, maxPriceImpact: 2, riskAccepted: true, sepoliaWelcomeDismissed: true }, version: 0,
+        state: { slippage: 0.5, maxPriceImpact: 2, riskAccepted: true, legalAcceptedVersion: '2026-12-mainnet-v1', analyticsConsent: 'denied', sepoliaWelcomeDismissed: true }, version: 0,
       }))
       let authorized = false
       let chainId = '0x1'

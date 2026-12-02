@@ -17,7 +17,7 @@ test('missing Privy configuration keeps public pages readable and wallet actions
   await mockConnectedWallet()
   await page.addInitScript(() => {
     localStorage.setItem('plether_settings', JSON.stringify({
-      state: { riskAccepted: true, sepoliaWelcomeDismissed: true },
+      state: { riskAccepted: true, legalAcceptedVersion: '2026-12-mainnet-v1', analyticsConsent: 'denied', sepoliaWelcomeDismissed: true },
       version: 0,
     }))
   })

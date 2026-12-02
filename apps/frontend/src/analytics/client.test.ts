@@ -4,11 +4,14 @@ import {
   captureFrontendLog,
   captureReactException,
   createAnalyticsConfig,
+  getAnalyticsConsentPreference,
   initAnalytics,
+  isAnalyticsEnabled,
   resetAnalyticsForTests,
   sanitizeAnalyticsProperties,
   sanitizeFrontendLogAttributes,
   sanitizeFrontendLogRecord,
+  setAnalyticsConsentPreference,
 } from './client'
 
 const posthogMock = vi.hoisted(() => ({
@@ -16,7 +19,10 @@ const posthogMock = vi.hoisted(() => ({
   captureLog: vi.fn(),
   captureException: vi.fn(),
   init: vi.fn(),
+  opt_in_capturing: vi.fn(),
+  opt_out_capturing: vi.fn(),
   startSessionRecording: vi.fn(),
+  stopSessionRecording: vi.fn(),
 }))
 
 vi.mock('posthog-js', () => ({
@@ -27,6 +33,7 @@ describe('analytics client', () => {
   it('queues sanitized React exceptions while loading and includes component stack and release', async () => {
     resetAnalyticsForTests()
     vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test')
+    setAnalyticsConsentPreference('granted')
     const initialization = initAnalytics()
     const error = new Error('Cannot read properties of undefined')
     captureReactException(error, { componentStack: '\n    at Funding (/src/Funding.tsx:10:1)' }, 'uncaught')
@@ -80,6 +87,7 @@ describe('analytics client', () => {
   })
   it('starts analytics immediately for a startup crash and preserves its support reference', async () => {
     vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test')
+    setAnalyticsConsentPreference('granted')
     captureReactException(new TypeError('startup failed'), {}, 'caught', 'ui-test-reference')
     await initAnalytics()
     expect(posthogMock.captureException).toHaveBeenCalledOnce()
@@ -88,6 +96,7 @@ describe('analytics client', () => {
       .toEqual({ support_reference: 'ui-test-reference' })
   })
   beforeEach(() => {
+    localStorage.clear()
     vi.unstubAllEnvs()
     resetAnalyticsForTests()
     vi.clearAllMocks()
@@ -153,6 +162,7 @@ describe('analytics client', () => {
 
   it('flushes captures queued while the analytics bundle loads', async () => {
     vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test')
+    setAnalyticsConsentPreference('granted')
 
     const initialization = initAnalytics()
     captureAnalyticsEvent('perps button clicked', {
@@ -166,6 +176,43 @@ describe('analytics client', () => {
       button_id: 'review_trade',
       surface: 'perps',
     })
+  })
+
+  it('does not initialize PostHog or capture telemetry before explicit opt-in consent', async () => {
+    vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test')
+    expect(getAnalyticsConsentPreference()).toBe('unset')
+
+    await initAnalytics()
+    captureAnalyticsEvent('perps button clicked', { button_id: 'review_trade', surface: 'perps' })
+    captureFrontendLog('error', 'frontend failed', { component: 'react_root' })
+    captureReactException(new Error('blocked without consent'), {}, 'uncaught')
+
+    expect(posthogMock.init).not.toHaveBeenCalled()
+    expect(posthogMock.capture).not.toHaveBeenCalled()
+    expect(posthogMock.captureLog).not.toHaveBeenCalled()
+    expect(posthogMock.captureException).not.toHaveBeenCalled()
+    expect(isAnalyticsEnabled()).toBe(false)
+  })
+
+  it('stops recording and opts out immediately when a user revokes analytics consent', async () => {
+    vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test')
+    setAnalyticsConsentPreference('granted')
+    await initAnalytics()
+    expect(isAnalyticsEnabled()).toBe(true)
+
+    setAnalyticsConsentPreference('denied')
+    expect(posthogMock.stopSessionRecording).toHaveBeenCalledOnce()
+    expect(posthogMock.opt_out_capturing).toHaveBeenCalledOnce()
+    expect(isAnalyticsEnabled()).toBe(false)
+
+    captureAnalyticsEvent('perps button clicked', { button_id: 'review_trade', surface: 'perps' })
+    captureFrontendLog('error', 'should not send', { component: 'react_root' })
+    expect(posthogMock.capture).not.toHaveBeenCalled()
+    expect(posthogMock.captureLog).not.toHaveBeenCalled()
+
+    setAnalyticsConsentPreference('granted')
+    expect(posthogMock.opt_in_capturing).toHaveBeenCalledOnce()
+    expect(isAnalyticsEnabled()).toBe(true)
   })
 
   it('configures privacy-safe structured logs with deployment metadata', () => {
@@ -232,6 +279,7 @@ describe('analytics client', () => {
 
   it('keeps exporter exceptions out of the transaction lifecycle', async () => {
     vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test')
+    setAnalyticsConsentPreference('granted')
     await initAnalytics()
     posthogMock.capture.mockImplementationOnce(() => { throw new Error('export unavailable') })
     posthogMock.captureLog.mockImplementationOnce(() => { throw new Error('export unavailable') })
@@ -242,6 +290,7 @@ describe('analytics client', () => {
   it('adds the Sepolia diagnostic filter only to the explicitly selected profile', async () => {
     vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test')
     vi.stubEnv('VITE_DEPLOYMENT_ENV', 'sepolia')
+    setAnalyticsConsentPreference('granted')
     await initAnalytics()
     captureAnalyticsEvent('perps sponsored operation', { stage: 'submitting' })
     expect(posthogMock.capture).toHaveBeenCalledWith('perps sponsored operation', { stage: 'submitting', deployment_name: 'sepolia' })
