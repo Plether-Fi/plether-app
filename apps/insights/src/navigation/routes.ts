@@ -207,3 +207,74 @@ export function resolveSectionSubNav(pathname: string): {
   const activeTab = pillar.tabs.find((tab) => tab.to === p) ?? null
   return { pillar, activeTab, show: activeTab !== null }
 }
+
+function shortRouteId(raw: string): string {
+  const trimmed = raw.trim()
+  if (trimmed.length <= 14) return trimmed
+  return `${trimmed.slice(0, 6)}…${trimmed.slice(-4)}`
+}
+
+/**
+ * Resolves a route-specific browser document title so sub-routes never retain
+ * stale titles after client-side navigation.
+ */
+export function resolveRouteTitle(pathname: string): string {
+  const p = normalizePath(pathname)
+  const suffix = 'Plether Insights'
+
+  if (p === '/') return `${suffix} — Protocol Command Center`
+  if (p === '/execution') return `Execution & FAD Risk — ${suffix}`
+  if (p === '/oracle') return `Oracle & FX Calendar — ${suffix}`
+  if (p.startsWith('/oracle/updates/')) {
+    const id = decodeURIComponent(p.slice('/oracle/updates/'.length))
+    return `Oracle Update #${id} — ${suffix}`
+  }
+  if (p === '/liquidity') return `Solvency & LP Ops — ${suffix}`
+  if (p.startsWith('/liquidity/epochs/')) {
+    const epoch = decodeURIComponent(p.slice('/liquidity/epochs/'.length))
+    return `LP Epoch #${epoch} — ${suffix}`
+  }
+  if (p === '/treasury') return `Treasury & Revenue — ${suffix}`
+  if (p === '/protocol') return `Protocol & Contracts — ${suffix}`
+  if (p === '/keepers') return `Keepers — ${suffix}`
+  if (p.startsWith('/keepers/')) {
+    const addr = decodeURIComponent(p.slice('/keepers/'.length))
+    return `Keeper ${shortRouteId(addr)} — ${suffix}`
+  }
+  if (p === '/trading-accounts') return `Trading Accounts — ${suffix}`
+  if (p.startsWith('/trading-accounts/')) {
+    const addr = decodeURIComponent(p.slice('/trading-accounts/'.length))
+    return `Smart Account ${shortRouteId(addr)} — ${suffix}`
+  }
+  if (p === '/sponsored') return `Sponsored AA — ${suffix}`
+  if (p === '/infra') return `AWS Infrastructure — ${suffix}`
+  if (p.startsWith('/wallets/')) {
+    const parts = p.split('/').filter(Boolean)
+    const addr = decodeURIComponent(parts[1] ?? '')
+    if (parts[2] === 'positions' && parts[3]) {
+      return `Position ${decodeURIComponent(parts[3])} — ${suffix}`
+    }
+    return `Trading Account ${shortRouteId(addr)} — ${suffix}`
+  }
+  if (p.startsWith('/tx/')) {
+    const hash = decodeURIComponent(p.slice('/tx/'.length))
+    return `Transaction ${shortRouteId(hash)} — ${suffix}`
+  }
+  if (p === '/divisions') return `Divisions Leaderboard — ${suffix}`
+  if (p.startsWith('/divisions/wallets/')) {
+    const addr = decodeURIComponent(p.slice('/divisions/wallets/'.length))
+    return `Divisions ${shortRouteId(addr)} — ${suffix}`
+  }
+  if (p === '/results') return `Weekly Results — ${suffix}`
+  if (p === '/register') return `Link Discord & Wallet — ${suffix}`
+  if (p === '/methodology') return `Divisions Methodology — ${suffix}`
+  if (p === '/archive/september-2026') return `Sept 2026 Archive — ${suffix}`
+  if (p === '/archive/september-2026/methodology') return `Sept 2026 Methodology — ${suffix}`
+  if (p.startsWith('/competitions/')) {
+    const parts = p.split('/').filter(Boolean)
+    const addr = parts[3] ? decodeURIComponent(parts[3]) : ''
+    return addr ? `Competition ${shortRouteId(addr)} — ${suffix}` : `Competition Archive — ${suffix}`
+  }
+
+  return `Page Not Found — ${suffix}`
+}

@@ -841,7 +841,7 @@ export function PoolEfficiencySection({
 
               <div className="px-4 py-3.5">
                 <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-content-tertiary">
-                  7d Fee Velocity
+                  7d LP Fee Velocity
                 </dt>
                 <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-brand-peach">
                   {summary.annualizedFeeYield7dBps != null

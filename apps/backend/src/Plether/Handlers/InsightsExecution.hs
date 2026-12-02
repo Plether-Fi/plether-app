@@ -378,7 +378,7 @@ computeExecutionQualityResponse pool cfg = do
       book = T.toLower Manifest.positionProtectionBookAddress
       cohortEnd = now - 120
       since24h = now - 86400
-  (cohorts, timelineByWindow, pendingQueue, latencySecs, latencyBlks, protSummary, liqSummary, vol24h) <-
+  (cohorts, timelineByWindow, pendingQueue, latencySecs, latencyBlks, protSummary, liqSummary, (vol24h, orderVol24h, liqVol24h)) <-
     withDb pool $ \conn ->
       withReadSnapshot conn $ do
         rel <- readOrderReliability conn router cohortEnd
@@ -387,8 +387,8 @@ computeExecutionQualityResponse pool cfg = do
         (secs, blks) <- fetchOrderLatencies24h conn chainId router since24h
         prot <- fetchProtectionQuality conn chainId book since24h
         liq <- fetchLiquidationQuality conn chainId engine router since24h
-        vol <- getPerpsMarketVolumeSince conn chainId router since24h
-        pure (rel, tl, pending, secs, blks, prot, liq, vol)
+        volSplit <- fetchExecutionVolumeBreakdownSince conn chainId router since24h
+        pure (rel, tl, pending, secs, blks, prot, liq, volSplit)
   let secStats = computeLatencyPercentiles latencySecs
       blkStats = computeLatencyPercentiles latencyBlks
       (protBlock, protActive, protTriggered24h, protCreated24h, protCancelled24h, protExpired24h) = protSummary
@@ -402,6 +402,8 @@ computeExecutionQualityResponse pool cfg = do
           , "observedAt" .= isoTimestamp now
           , "cohortEndAt" .= isoTimestamp cohortEnd
           , "volume24hAssets" .= show vol24h
+          , "orderVolume24hAssets" .= show orderVol24h
+          , "liquidationVolume24hAssets" .= show liqVol24h
           , "pendingOrderQueue" .= pendingQueue
           , "orderReliability"
               .= map
@@ -1658,14 +1660,14 @@ fetchProtectionQuality conn chainId book _sinceUnix = do
       \  FROM perps_protection_events \
       \  WHERE chain_id = ? AND book = ? \
       \  ORDER BY protection_id, block_number DESC, log_index DESC\
-      \) latest WHERE event_name IN ('PositionProtectionCreated', 'PositionProtectionUpdated')"
+      \) latest WHERE event_name IN ('PositionProtectionCreated', 'PositionProtectionArmed', 'PositionProtectionUpdated')"
       (chainId, book) :: IO [Only Int64]
   eventRows <-
     query
       conn
       "SELECT \
       \  COUNT(*) FILTER (WHERE event_name = 'PositionProtectionTriggered'), \
-      \  COUNT(*) FILTER (WHERE event_name = 'PositionProtectionCreated'), \
+      \  COUNT(*) FILTER (WHERE event_name IN ('PositionProtectionCreated', 'PositionProtectionArmed')), \
       \  COUNT(*) FILTER (WHERE event_name = 'PositionProtectionCancelled'), \
       \  COUNT(*) FILTER (WHERE event_name = 'PositionProtectionExpired') \
       \FROM perps_protection_events \
@@ -1708,22 +1710,59 @@ fetchLiquidationQuality conn chainId engine router sinceUnix = do
       bounties = fromMaybe 0 $ readMaybe bountyStr
   pure (blockNum, updatedAt, candidates, liqCount, bounties)
 
+fetchExecutionVolumeBreakdownSince :: Connection -> Integer -> Text -> Integer -> IO (Integer, Integer, Integer)
+fetchExecutionVolumeBreakdownSince conn chainId router sinceUnix = do
+  rows <-
+    query
+      conn
+      "SELECT \
+      \  FLOOR(COALESCE(SUM(CASE WHEN activity_type IN ('Open', 'Close') THEN ABS(size_delta) * price / 100000000000000000000 ELSE 0 END), 0))::TEXT, \
+      \  FLOOR(COALESCE(SUM(CASE WHEN activity_type = 'Liquidated' THEN ABS(size_delta) * price / 100000000000000000000 ELSE 0 END), 0))::TEXT \
+      \FROM perps_account_activity \
+      \WHERE chain_id = ? AND release_router = ? AND timestamp >= ? \
+      \  AND activity_type IN ('Open', 'Close', 'Liquidated') \
+      \  AND size_delta IS NOT NULL AND price IS NOT NULL"
+      (chainId, router, sinceUnix) :: IO [(String, String)]
+  case rows of
+    ((ordStr, liqStr) : _) ->
+      let ordVol = fromMaybe 0 (readMaybe ordStr)
+          liqVol = fromMaybe 0 (readMaybe liqStr)
+       in pure (ordVol + liqVol, ordVol, liqVol)
+    [] -> do
+      total <- getPerpsMarketVolumeSince conn chainId router sinceUnix
+      pure (total, total, 0)
+
 recentTradeSelectSql :: Query
 recentTradeSelectSql =
-  "SELECT a.activity_type, a.account, a.order_id, a.side, a.price, a.size_delta, \
-  \a.amount_assets, a.pnl_assets, o.execution_vpi_assets, o.execution_frozen_close_spread_assets, \
-  \o.execution_oracle_frozen, \
-  \CASE WHEN o.commit_timestamp IS NOT NULL AND o.terminal_timestamp IS NOT NULL AND o.terminal_timestamp >= o.commit_timestamp \
-  \  THEN o.terminal_timestamp - o.commit_timestamp ELSE NULL END, \
+  "SELECT a.activity_type, a.account, COALESCE(a.order_id, execution.order_id), a.side, a.price, a.size_delta, \
+  \a.amount_assets, a.pnl_assets, \
+  \COALESCE(o.execution_vpi_assets, CASE WHEN o.receipt_economics->>'vpiAssets' ~ '^-{0,1}[0-9]+$' THEN (o.receipt_economics->>'vpiAssets')::NUMERIC ELSE NULL END, execution.vpi_assets), \
+  \COALESCE(o.execution_frozen_close_spread_assets, CASE WHEN o.receipt_economics->>'frozenSpreadAssets' ~ '^-{0,1}[0-9]+$' THEN (o.receipt_economics->>'frozenSpreadAssets')::NUMERIC ELSE NULL END, execution.frozen_spread_assets), \
+  \COALESCE(o.execution_oracle_frozen, execution.oracle_frozen), \
+  \COALESCE(CASE WHEN o.commit_timestamp IS NOT NULL AND o.terminal_timestamp IS NOT NULL AND o.terminal_timestamp >= o.commit_timestamp \
+  \  THEN o.terminal_timestamp - o.commit_timestamp ELSE NULL END, execution.latency_seconds), \
   \CASE WHEN a.data->>'keeperBountyAssets' ~ '^[0-9]+$' THEN (a.data->>'keeperBountyAssets')::NUMERIC ELSE NULL END, \
   \a.tx_hash, a.block_number, a.log_index, a.timestamp, execution.payload \
   \FROM perps_account_activity a \
   \LEFT JOIN perps_orders o \
   \  ON o.chain_id = a.chain_id AND o.order_router = a.release_router AND o.order_id = a.order_id \
   \LEFT JOIN LATERAL (\
-  \  SELECT CASE WHEN COUNT(*) = 1 THEN (jsonb_agg(candidate.payload))->0 ELSE NULL END AS payload \
+  \  SELECT \
+  \    CASE WHEN COUNT(*) = 1 THEN (jsonb_agg(candidate.payload))->0 ELSE NULL END AS payload, \
+  \    CASE WHEN COUNT(*) = 1 THEN (array_agg(candidate.order_id))[1] ELSE NULL END AS order_id, \
+  \    CASE WHEN COUNT(*) = 1 THEN (array_agg(candidate.vpi_assets))[1] ELSE NULL END AS vpi_assets, \
+  \    CASE WHEN COUNT(*) = 1 THEN (array_agg(candidate.frozen_spread_assets))[1] ELSE NULL END AS frozen_spread_assets, \
+  \    CASE WHEN COUNT(*) = 1 THEN (array_agg(candidate.oracle_frozen))[1] ELSE NULL END AS oracle_frozen, \
+  \    CASE WHEN COUNT(*) = 1 THEN (array_agg(candidate.latency_seconds))[1] ELSE NULL END AS latency_seconds \
   \  FROM (\
-  \    SELECT jsonb_build_object(\
+  \    SELECT \
+  \      o2.order_id AS order_id, \
+  \      COALESCE(o2.execution_vpi_assets, CASE WHEN o2.receipt_economics->>'vpiAssets' ~ '^-{0,1}[0-9]+$' THEN (o2.receipt_economics->>'vpiAssets')::NUMERIC ELSE NULL END) AS vpi_assets, \
+  \      COALESCE(o2.execution_frozen_close_spread_assets, CASE WHEN o2.receipt_economics->>'frozenSpreadAssets' ~ '^-{0,1}[0-9]+$' THEN (o2.receipt_economics->>'frozenSpreadAssets')::NUMERIC ELSE NULL END) AS frozen_spread_assets, \
+  \      o2.execution_oracle_frozen AS oracle_frozen, \
+  \      CASE WHEN o2.commit_timestamp IS NOT NULL AND o2.terminal_timestamp IS NOT NULL AND o2.terminal_timestamp >= o2.commit_timestamp \
+  \        THEN o2.terminal_timestamp - o2.commit_timestamp ELSE NULL END AS latency_seconds, \
+  \      jsonb_build_object(\
   \      'orderId', o2.order_id::text, 'protocolVersion', 'v1.2.3', \
   \      'status', CASE WHEN o2.settlement_evidence_version = 1 THEN 'complete' ELSE 'pending' END, \
   \      'receipt', o2.receipt_economics, \
@@ -1799,7 +1838,8 @@ fetchTransactionFinalizedOrders conn chainId router txHash =
     \  terminal_block_number, terminal_timestamp, terminal_status, terminal_reason, \
     \  failure_reason, failed_constraint, execution_mode, execution_price, execution_oracle_price, \
     \  execution_oracle_frozen, oracle_min_publish_time, oracle_max_publish_time, \
-    \  execution_vpi_assets, execution_frozen_close_spread_assets \
+    \  COALESCE(execution_vpi_assets, CASE WHEN receipt_economics->>'vpiAssets' ~ '^-{0,1}[0-9]+$' THEN (receipt_economics->>'vpiAssets')::NUMERIC ELSE NULL END), \
+    \  COALESCE(execution_frozen_close_spread_assets, CASE WHEN receipt_economics->>'frozenSpreadAssets' ~ '^-{0,1}[0-9]+$' THEN (receipt_economics->>'frozenSpreadAssets')::NUMERIC ELSE NULL END) \
     \FROM perps_orders \
     \WHERE chain_id = ? AND order_router = ? AND terminal_tx_hash = ? \
     \ORDER BY order_id ASC \

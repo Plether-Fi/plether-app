@@ -44,6 +44,8 @@ export interface ExecutionQualityResponse {
   observedAt: string
   cohortEndAt: string
   volume24hAssets: string
+  orderVolume24hAssets?: string
+  liquidationVolume24hAssets?: string
   pendingOrderQueue: number
   orderReliability: OrderReliabilityCohort[]
   executionLatency: {

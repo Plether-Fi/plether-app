@@ -358,7 +358,7 @@ export function TreasuryPage() {
                   </dd>
                   <p className="mt-0.5 text-[11px] tabular-nums text-content-tertiary">
                     {allTime.executedOrders.toLocaleString('en-US')} fills ·{' '}
-                    {formatCompactAssets(allTime.volumeAssets)} vol ·{' '}
+                    {formatCompactAssets(allTime.volumeAssets)} order vol ·{' '}
                     {allTime.effectiveFeeBps !== null ? `${allTime.effectiveFeeBps.toFixed(2)} bps eff.` : '—'}
                   </p>
                 </div>
@@ -449,7 +449,7 @@ export function TreasuryPage() {
                     <tr>
                       <th scope="col" className="whitespace-nowrap px-2.5 py-2">Window</th>
                       <th scope="col" className="whitespace-nowrap px-2.5 py-2">Fills</th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2">Volume</th>
+                      <th scope="col" className="whitespace-nowrap px-2.5 py-2">Order Volume</th>
                       <th scope="col" className="whitespace-nowrap px-2.5 py-2">Exec Fees</th>
                       <th scope="col" className="whitespace-nowrap px-2.5 py-2">Rate</th>
                       <th scope="col" className="whitespace-nowrap px-2.5 py-2">Subsidies</th>

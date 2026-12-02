@@ -53,7 +53,7 @@ import Plether.Config (Config (..))
 import Plether.Database (DbPool, withDb)
 import Plether.Database.KernelOperation (KernelScope (..))
 import Plether.Ethereum.Abi (decodeUint256, encodeAddress, encodeCall, encodeUint256)
-import Plether.Ethereum.Client (EthClient)
+import Plether.Ethereum.Client (EthClient, ethBlockNumber)
 import Plether.Ethereum.Contracts.CfdEngineAccountLens
   ( AccountLedgerSnapshot (..)
   , decodeAccountLedgerSnapshot
@@ -371,8 +371,7 @@ fetchOnChainTreasuryState client manifestTreasury = do
         , mk srVault (encodeCall "balanceOf(address)" [encodeAddress addr])
         ]
       round1BaseCalls =
-        [ mkNoArg Multicall.multicallAddress "getBlockNumber()"
-        , mkNoArg engine "protocolTreasury()"
+        [ mkNoArg engine "protocolTreasury()"
         , mkNoArg engine "pendingProtocolTreasury()"
         , mkNoArg engine "protocolTreasuryLockedUntil()"
         , mkNoArg engine "executionFeeBps()"
@@ -383,10 +382,18 @@ fetchOnChainTreasuryState client manifestTreasury = do
         ]
       round1Calls = round1BaseCalls ++ maybe [] balanceCallsFor manifestTreasury
 
-  mRound1 <- timeout 3000000 $ observeIo $ Multicall.multicall client round1Calls
-  case mRound1 of
-    Just (Just (Right (rBlk : rLiveTr : rPend : rLock : rExecFee : rRisk : rMaintApr : rMaintRecip : rPendMaintSh : restBal)))
-      | Just blk <- decU rBlk -> do
+  -- Use RPC eth_blockNumber (returns true Arbitrum L2 block) instead of
+  -- Multicall3.getBlockNumber() (which returns L1 block.number on Arbitrum).
+  (mL2Blk, mRound1) <-
+    runConcurrently $
+      (,)
+        <$> Concurrently (timeout 3000000 $ observeIo $ ethBlockNumber client)
+        <*> Concurrently (timeout 3000000 $ observeIo $ Multicall.multicall client round1Calls)
+  let mBlk = case mL2Blk of
+        Just (Just (Right b)) -> Just b
+        _ -> Nothing
+  case (mBlk, mRound1) of
+    (Just blk, Just (Just (Right (rLiveTr : rPend : rLock : rExecFee : rRisk : rMaintApr : rMaintRecip : rPendMaintSh : restBal)))) -> do
           let mOnChainTreasury = decBytes rLiveTr >>= decodeAddressWord
               (mTreasuryAddr, addrSource) = case mOnChainTreasury of
                 Just a -> (Just a, "onchain" :: Text)

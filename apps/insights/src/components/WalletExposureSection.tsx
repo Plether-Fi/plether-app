@@ -269,7 +269,7 @@ export function WalletExposureSection({
           label="Avg excursion (MFE / MAE)"
           value={
             summary.avgMfeAssets != null && summary.avgMaeAssets != null
-              ? `+${formatCompactAssets(summary.avgMfeAssets).replace(' USDG', '')} / ${formatCompactAssets(summary.avgMaeAssets)}`
+              ? `${BigInt(summary.avgMfeAssets) > 0n ? '+' : ''}${formatCompactAssets(summary.avgMfeAssets).replace(' USDG', '')} / ${formatCompactAssets(summary.avgMaeAssets)}`
               : '—'
           }
           tone="neutral"

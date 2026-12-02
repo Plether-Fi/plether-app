@@ -5,6 +5,7 @@ import { useLiveDivisionsSummary } from '../divisions/query'
 import {
   NAV_PILLARS,
   resolveActivePillar,
+  resolveRouteTitle,
   resolveSectionSubNav,
 } from '../navigation/routes'
 import { resolvePerpsChain } from '../utils/chain'
@@ -32,7 +33,7 @@ function SectionSubNav() {
     <div className="border-b border-brand-border/30 bg-surface-panel/70">
       <nav
         aria-label={`${pillar.label} sections`}
-        className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-3 sm:px-6 lg:px-8"
+        className="scrollbar-none mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-3 sm:px-6 lg:px-8"
       >
         {pillar.tabs.map((tab) => {
           const isCurrent = activeTab?.to === tab.to
@@ -246,6 +247,12 @@ function Footer() {
 }
 
 export function Layout({ children }: { children: ReactNode }) {
+  const location = useLocation()
+
+  useEffect(() => {
+    document.title = resolveRouteTitle(location.pathname)
+  }, [location.pathname])
+
   return (
     <div className="flex min-h-screen min-h-dvh flex-col overflow-x-clip bg-app-bg text-content-primary">
       <Header />

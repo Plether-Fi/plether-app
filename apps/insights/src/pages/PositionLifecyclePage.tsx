@@ -295,7 +295,8 @@ export function PositionLifecyclePage() {
               <div className="px-4 py-3.5 sm:px-6">
                 <dt className="text-xs text-content-tertiary">Excursion (MFE / MAE)</dt>
                 <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-content-primary">
-                  +{formatCompactAssets(pos.mfePnlAssets).replace(' USDG', '')} /{' '}
+                  {BigInt(pos.mfePnlAssets) > 0n ? '+' : ''}
+                  {formatCompactAssets(pos.mfePnlAssets).replace(' USDG', '')} /{' '}
                   {formatCompactAssets(pos.maePnlAssets)}
                 </dd>
                 <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
@@ -435,9 +436,26 @@ export function PositionLifecyclePage() {
                 </div>
                 <div className="flex items-center justify-between py-2">
                   <dt className="text-content-secondary">Net VPI impact / rebate</dt>
-                  <dd className="font-mono text-content-primary">
-                    {formatSignedAssets(pos.totalVpiAssets)}
-                  </dd>
+                  {(() => {
+                    const vpiRaw = /^-?\d+$/.test(pos.totalVpiAssets)
+                      ? BigInt(pos.totalVpiAssets)
+                      : 0n
+                    // Receipt convention: positive vpiAssets = charge paid by trader; negative = rebate received.
+                    const accountImpact = -vpiRaw
+                    const tone =
+                      accountImpact > 0n
+                        ? 'text-positive'
+                        : accountImpact < 0n
+                          ? 'text-brand-orange'
+                          : 'text-content-primary'
+                    return (
+                      <dd className={`font-mono ${tone}`}>
+                        {accountImpact === 0n
+                          ? formatAssets('0')
+                          : formatSignedAssets(accountImpact.toString())}
+                      </dd>
+                    )
+                  })()}
                 </div>
                 {BigInt(pos.totalKeeperBountyAssets) > 0n ? (
                   <div className="flex items-center justify-between py-2">

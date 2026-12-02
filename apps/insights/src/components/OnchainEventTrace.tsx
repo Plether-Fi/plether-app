@@ -233,7 +233,7 @@ export function OnchainEventTrace<TFilter extends string = string>({
                           {ev.occurredAt ? (
                             formatUtc(ev.occurredAt)
                           ) : (
-                            <span>#{Number(ev.blockNumber).toLocaleString('en-US')}</span>
+                            <span className="text-content-tertiary">Timestamp unavailable</span>
                           )}
                           <div className="mt-0.5 text-[10px] text-content-tertiary">
                             blk #{Number(ev.blockNumber).toLocaleString('en-US')} · log #{ev.logIndex}
@@ -288,9 +288,9 @@ export function OnchainEventTrace<TFilter extends string = string>({
                             )}
                           </td>
                         ) : null}
-                        <td className="px-4 py-3 font-mono text-[11px] text-content-secondary">
+                        <td className="max-w-md px-4 py-3 font-mono text-[11px] text-content-secondary">
                           <div className="flex items-start justify-between gap-2">
-                            <span className="break-all">{summarizeEventPayload(ev.data)}</span>
+                            <span className="min-w-0 break-all">{summarizeEventPayload(ev.data)}</span>
                             <button
                               type="button"
                               onClick={() => {
@@ -302,7 +302,7 @@ export function OnchainEventTrace<TFilter extends string = string>({
                             </button>
                           </div>
                           {isExpanded ? (
-                            <pre className="mt-2 max-h-56 overflow-auto border border-brand-border/20 bg-app-bg p-2.5 text-[11px] text-content-primary">
+                            <pre className="mt-2 max-h-56 max-w-full overflow-auto whitespace-pre-wrap break-all border border-brand-border/20 bg-app-bg p-2.5 text-[11px] text-content-primary">
                               {JSON.stringify(ev.data, null, 2)}
                             </pre>
                           ) : null}
