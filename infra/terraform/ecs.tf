@@ -1214,12 +1214,12 @@ resource "aws_ecs_task_definition" "workers" {
           name      = "PERPS_ORACLE_UPDATER_PRIVATE_KEY"
           valueFrom = local.oracle_updater_private_key_parameter_arn
         }
-      ], local.perps_rpc_auth_token_secret)
+      ], local.perps_rpc_auth_token_secret, local.alb_origin_secret_env)
 
       environment = [
         {
           name  = "PERPS_ORACLE_UPDATER_BACKEND_URL"
-          value = var.api_hostname != "" ? "https://${var.api_hostname}" : "http://${aws_lb.api.dns_name}"
+          value = var.enable_api_cloudfront ? local.api_cloudfront_url : (var.api_hostname != "" ? "https://${var.api_hostname}" : "http://${aws_lb.api.dns_name}")
         },
         { name = "PERPS_CHAIN_ID", value = var.perps_chain_id },
         { name = "PERPS_RELEASE_MANIFEST", value = local.runtime_perps_release_manifest_path },
