@@ -65,6 +65,35 @@ async function openApp(page: Page, selection = 'disconnected', hostname?: string
   await page.route('**/*', route => {
     const url = new URL(route.request().url())
     if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') {
+      if (url.pathname.endsWith('/legal/terms-acceptance')) {
+        if (route.request().method() === 'POST') {
+          const body = route.request().postDataJSON() as { walletAddress: string; termsVersion: string; signedAt: number }
+          const iso = new Date(body.signedAt * 1000).toISOString()
+          return route.fulfill({
+            json: {
+              walletAddress: body.walletAddress.toLowerCase(),
+              termsVersion: body.termsVersion,
+              currentTermsVersion: body.termsVersion,
+              accepted: true,
+              signedAt: iso,
+              acceptedAt: iso,
+            },
+          })
+        }
+        const walletAddress = (url.searchParams.get('walletAddress') ?? '').toLowerCase()
+        const termsVersion = url.searchParams.get('termsVersion') ?? '2026-12-mainnet-v1'
+        return route.fulfill({
+          json: {
+            walletAddress,
+            termsVersion,
+            currentTermsVersion: termsVersion,
+            accepted: true,
+            signedAt: '2026-12-02T12:20:00Z',
+            acceptedAt: '2026-12-02T12:20:00Z',
+          },
+        })
+      }
+
       if (url.pathname.endsWith('/user/passkey-names')) {
         expect(route.request().headers().authorization).toBe(`Bearer ${mfaToken}`)
         if (route.request().method() === 'PUT') {

@@ -10,8 +10,8 @@ export function Terms() {
         </p>
       </div>
 
-      <div className="border border-brand-orange/40 bg-brand-orange/10 p-4 text-xs text-content-primary space-y-1.5">
-        <p className="font-semibold uppercase tracking-wide text-brand-peach">
+      <div className="border border-brand-border/35 bg-surface-panel/70 p-4 text-xs text-content-primary space-y-1.5">
+        <p className="font-semibold uppercase tracking-wide text-content-primary">
           Important Notice — Arbitration, Class-Action Waiver &amp; Restricted Jurisdictions
         </p>
         <p className="text-content-secondary">
@@ -39,9 +39,9 @@ export function Terms() {
           &ldquo;Interfaces&rdquo; or &ldquo;Services&rdquo;).
         </p>
         <p>
-          By accessing or using any Interface, clicking &ldquo;Accept &amp; Proceed&rdquo;, connecting a
-          wallet, or submitting an onchain interaction through the Interfaces, you agree to be bound by these
-          Terms, our{' '}
+          By accessing or using any Interface, connecting a wallet, signing our offchain versioned Terms
+          acceptance message, or submitting an onchain interaction through the Interfaces, you agree to be bound
+          by these Terms, our{' '}
           <Link to="/privacy" className="text-brand-peach underline underline-offset-4 hover:text-content-primary">
             Privacy Policy
           </Link>
@@ -49,8 +49,9 @@ export function Terms() {
           <Link to="/risk" className="text-brand-peach underline underline-offset-4 hover:text-content-primary">
             Risk Disclosure
           </Link>
-          , each of which is incorporated into these Terms by reference. If you do not agree, do not access or
-          use the Interfaces.
+          , each of which is incorporated into these Terms by reference. Connecting a wallet requires confirming
+          and signing the current Terms version; if you decline, your wallet will be disconnected. If you do not
+          agree, do not access or use the Interfaces.
         </p>
       </section>
 
@@ -398,10 +399,13 @@ export function Terms() {
           language of the arbitration shall be <span className="text-content-primary">English</span>, and
           hearings may be conducted remotely by video conference unless the tribunal directs otherwise. There
           shall be one (1) arbitrator appointed in accordance with the BVI IAC Rules unless the parties agree
-          otherwise in writing. Judgment on any arbitral award may be entered in any court of competent
-          jurisdiction. Nothing in this Section prevents either party from seeking urgent interim or injunctive
-          relief from the Commercial Division of the High Court of the British Virgin Islands (or another court
-          of competent jurisdiction) to preserve rights pending arbitration.
+          otherwise in writing. The arbitration proceedings, pleadings, evidence, and award shall remain
+          strictly confidential, except to the extent disclosure is required by applicable law, necessary to
+          enforce or challenge an award, or made to professional advisers bound by confidentiality obligations.
+          Judgment on any arbitral award may be entered in any court of competent jurisdiction. Nothing in this
+          Section prevents either party from seeking urgent interim or injunctive relief from the Commercial
+          Division of the High Court of the British Virgin Islands (or another court of competent jurisdiction)
+          to preserve rights pending arbitration.
         </p>
         <p className="uppercase text-xs leading-relaxed">
           <span className="text-content-primary font-semibold">Class-Action &amp; Consolidation Waiver:</span>{' '}
@@ -410,7 +414,17 @@ export function Terms() {
           IN ANY PURPORTED CLASS, COLLECTIVE, CONSOLIDATED, MASS, OR REPRESENTATIVE PROCEEDING. UNLESS BOTH YOU
           AND PLETHER LABS LIMITED EXPRESSLY AGREE IN WRITING, THE ARBITRATOR MAY NOT CONSOLIDATE MORE THAN ONE
           PERSON&rsquo;S CLAIMS (NOTWITHSTANDING ANY DEFAULT CONSOLIDATION PROVISIONS IN THE BVI IAC RULES) AND
-          MAY NOT PRESIDE OVER ANY FORM OF REPRESENTATIVE OR CLASS PROCEEDING.
+          MAY NOT PRESIDE OVER ANY FORM OF REPRESENTATIVE OR CLASS PROCEEDING. IF THIS CLASS-ACTION WAIVER IS
+          HELD UNENFORCEABLE AS TO A PARTICULAR CLAIM OR REQUEST FOR RELIEF, THEN THAT CLAIM OR REQUEST FOR
+          RELIEF (AND ONLY THAT CLAIM OR REQUEST) SHALL BE SEVERED FROM ARBITRATION AND BROUGHT EXCLUSIVELY IN
+          THE COURTS OF THE BRITISH VIRGIN ISLANDS, AND IN NO EVENT SHALL CLASS, COLLECTIVE, OR REPRESENTATIVE
+          ARBITRATION BE PERMITTED.
+        </p>
+        <p>
+          <span className="text-content-primary font-medium">One-Year Limitation Period:</span> To the maximum
+          extent permitted by applicable law, any claim or cause of action arising out of or relating to these
+          Terms or the Interfaces must be commenced within one (1) year after the claim or cause of action
+          arose, or it is permanently barred.
         </p>
       </section>
 

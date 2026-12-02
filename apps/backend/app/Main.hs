@@ -32,6 +32,7 @@ import Plether.Handlers.InsightsRegistration (initializeInsightsRegistration)
 import Plether.Handlers.DivisionsRegistration (ensureDivisionsSchema, loadDiscordConfig)
 import Plether.Handlers.TestnetFaucetGuard (newFaucetGuardState)
 import Plether.Database.TestnetFunding (ensureMarginFundingSchema)
+import qualified Plether.Legal.TermsAcceptance as LegalTerms
 import qualified Plether.Passkeys.Names as PasskeyNames
 import Plether.Handlers.TestnetMarginFunding (startMarginFundingProcessor)
 import Plether.Indexer (IndexerConfig (..), startIndexer)
@@ -112,6 +113,7 @@ main = do
       mPool <- case cfgDatabaseUrl cfg of
         Just dbUrl -> do
           pool <- newDbPool dbUrl
+          withDb pool LegalTerms.ensureSchema
           when Manifest.releaseIsDeployed $ do
             withDb pool ensureBasketSnapshotSchema
             withDb pool ensurePerpsHistorySchema

@@ -23,6 +23,15 @@ export function Footer() {
             <a href="https://plether.com/discord" target="_blank" rel="noopener noreferrer" className={footerLinkClass}>
               Discord
             </a>
+            <Link to="/terms" className={footerLinkClass}>
+              Terms of Service
+            </Link>
+            <Link to="/privacy" className={footerLinkClass}>
+              Privacy Policy
+            </Link>
+            <Link to="/risk" className={footerLinkClass}>
+              Risk Disclosure
+            </Link>
             <a
               href="https://www.tradingview.com/"
               target="_blank"
@@ -31,18 +40,6 @@ export function Footer() {
             >
               Charts by TradingView
             </a>
-            <Link to="/terms" className={footerLinkClass}>
-              Terms of Service
-            </Link>
-            <Link to="/privacy" className={footerLinkClass}>
-              Privacy Policy
-            </Link>
-            <Link to="/privacy#privacy-preferences" className={footerLinkClass}>
-              Privacy Choices
-            </Link>
-            <Link to="/risk" className={footerLinkClass}>
-              Risk Disclosure
-            </Link>
             <button
               type="button"
               className={`font-mono tabular-nums ${footerLinkClass}`}

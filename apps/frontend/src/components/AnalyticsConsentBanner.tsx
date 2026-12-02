@@ -1,22 +1,16 @@
 import { Link, useLocation } from 'react-router-dom'
-import { hasAcceptedCurrentLegal, useSettingsStore } from '../stores/settingsStore'
-import { isSepoliaDeployment } from '../utils/deployment'
+import { isLegalTermsGateBlocking, useLegalTermsGateStore } from '../stores/legalTermsGateStore'
+import { useSettingsStore } from '../stores/settingsStore'
 import { Button } from './ui'
-
-const LEGAL_PATHS = new Set(['/terms', '/privacy', '/risk'])
 
 export function AnalyticsConsentBanner() {
   const location = useLocation()
   const analyticsConsent = useSettingsStore((s) => s.analyticsConsent)
-  const legalAccepted = useSettingsStore(hasAcceptedCurrentLegal)
+  const legalGateBlocking = useLegalTermsGateStore(isLegalTermsGateBlocking)
   const setAnalyticsConsent = useSettingsStore((s) => s.setAnalyticsConsent)
 
   if (analyticsConsent !== 'unset') return null
-  // Mainnet users choose their optional analytics preference inside the legal modal
-  // when opening non-legal routes, so avoid stacking a second prompt underneath it.
-  if (!isSepoliaDeployment() && !legalAccepted && !LEGAL_PATHS.has(location.pathname)) {
-    return null
-  }
+  if (legalGateBlocking) return null
   if (location.pathname === '/privacy') return null
 
   return (

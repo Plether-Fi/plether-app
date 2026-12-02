@@ -15,7 +15,9 @@ const History = lazy(() => import('./pages/History'))
 const Terms = lazy(() => import('./pages/Terms'))
 const Privacy = lazy(() => import('./pages/Privacy'))
 const RiskDisclosurePage = lazy(() => import('./pages/RiskDisclosure'))
-const RiskDisclaimer = lazy(() => import('./components/RiskDisclaimer').then((module) => ({ default: module.RiskDisclaimer })))
+const WalletTermsAcceptanceModal = lazy(() =>
+  import('./components/WalletTermsAcceptanceModal').then((module) => ({ default: module.WalletTermsAcceptanceModal }))
+)
 const TestnetWelcomeModal = lazy(() => import('./components/TestnetWelcomeModal').then((module) => ({ default: module.TestnetWelcomeModal })))
 const AnalyticsConsentBanner = lazy(() => import('./components/AnalyticsConsentBanner').then((module) => ({ default: module.AnalyticsConsentBanner })))
 
@@ -44,7 +46,8 @@ function App() {
       </Layout>
       <TransactionModal />
       <Suspense fallback={null}>
-        {isSepoliaDeployment() ? <TestnetWelcomeModal /> : <RiskDisclaimer />}
+        <WalletTermsAcceptanceModal />
+        {isSepoliaDeployment() ? <TestnetWelcomeModal /> : null}
         <AnalyticsConsentBanner />
       </Suspense>
     </BrowserRouter>

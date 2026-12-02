@@ -55,7 +55,7 @@ export function Privacy() {
 
       <section
         id="privacy-preferences"
-        className="space-y-3 border border-brand-border/35 bg-surface-panel/70 p-4 sm:p-5"
+        className="scroll-mt-28 space-y-3 border border-brand-border/35 bg-surface-panel/70 p-4 sm:p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-content-primary">
@@ -105,6 +105,12 @@ export function Privacy() {
             <span className="text-content-primary">Authentication &amp; Embedded Wallet Data (Privy):</span>{' '}
             Email addresses, Google OAuth identifiers, WebAuthn passkey credentials, MFA status, and
             authentication session tokens when you choose email, Google, or passkey sign-in through Privy.
+          </li>
+          <li>
+            <span className="text-content-primary">Signed Terms of Service Acceptances:</span> When you connect a
+            wallet and sign our offchain versioned Terms acceptance message, our backend verifies the EIP-191
+            signature and stores your owner-wallet address, accepted Terms version, canonical signed message,
+            cryptographic signature, and acceptance timestamps in our PostgreSQL database as a compliance record.
           </li>
           <li>
             <span className="text-content-primary">Passkey Labels:</span> If you name a registered passkey in
@@ -307,6 +313,11 @@ export function Privacy() {
           <li>
             <span className="text-content-primary">Registration Sessions &amp; Cookies:</span> Short-lived
             Divisions registration sessions and cookies expire automatically (typically within 30 minutes).
+          </li>
+          <li>
+            <span className="text-content-primary">Signed Terms Acceptance Records:</span> Retained for legal
+            compliance, version tracking, and dispute-resolution auditability while the Services operate and as
+            required by applicable law.
           </li>
           <li>
             <span className="text-content-primary">Passkey Labels &amp; Divisions Links:</span> Passkey labels
