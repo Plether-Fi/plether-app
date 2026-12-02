@@ -55,6 +55,8 @@ library
         Plether.AA.Paymaster
         Plether.Api
         Plether.Api.BackgroundWorkers
+        Plether.Legal.TermsAcceptance
+        Plether.Handlers.LegalTerms
         Plether.Passkeys.Auth
         Plether.Passkeys.Names
         Plether.Handlers.PasskeyNames
@@ -508,6 +510,7 @@ test-suite plether-api-test
         Plether.Vaults.ActivityIndexerSpec
         Plether.Types.ProtocolSpec
         Plether.Types.PerpsSpec
+        Plether.Legal.TermsAcceptanceSpec
     build-depends:
         base >= 4.17 && < 5,
         plether-api,

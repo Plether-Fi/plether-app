@@ -41,8 +41,12 @@ You can also inspect the active contracts and your connected Owner Wallet / Trad
 | **CfdOrderAdmissionValidator** | Pre-trade open admission & slippage band validator | `0x6F6eBb24C49a449e0Ec14208D883d0e4938b4a58` |
 | **PositionProtectionBook** | Onchain TP/SL records & trigger accounting | `0xc7C8ED1cb968F124D4faF01655AdEC222EaEFf02` |
 | **CfdClosePreview** | Onchain close-settlement preview helper | `0x2EAD91843fD8e161204B68CF518335BfFD514C58` |
+| **PerpsPublicLens** | Read-only lens for positions, orders, protocol status & LP queues | `0x3763AE4124B6b9d6E5caCFAd3b4f1d27f4b44f44` |
+| **CfdEngineAccountLens** | Read-only lens for Margin Account snapshots, claims & withdrawable USDG | `0x36144884f200811d0576b461F374CBe123733421` |
 | **EmergencyPauseCoordinator** | Coordinated emergency pause control | `0x59bb4dd58F9dd146F61A4aF8F7311ab2f4793056` |
 | **Pyth** | External Pyth Network contract on Arbitrum Sepolia | `0x0B73614636C855Bf23F342F307FB981A3e47f42B` |
+
+For step-by-step instructions on closing positions, settling claims, withdrawing Margin Account balances, and redeeming LP vault shares directly onchain without the hosted web app, see the [Direct onchain exit guide](onchain-exit-guide.md).
 
 ### Account Abstraction (Kernel v4) infrastructure
 
