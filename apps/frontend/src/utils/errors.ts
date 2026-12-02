@@ -1,3 +1,4 @@
+import { decodeErrorResult, type Hex } from 'viem'
 import { readableTransactionMessage } from './transactionFailure'
 import { TaggedError, matchErrorPartial } from 'better-result'
 
@@ -129,7 +130,24 @@ const ERROR_SELECTORS: Record<string, string> = {
 function decodeErrorSelector(data: string): string | null {
   if (!data || data.length < 10) return null
   const selector = data.slice(0, 10).toLowerCase()
-  return ERROR_SELECTORS[selector] ?? null
+  if (ERROR_SELECTORS[selector]) return ERROR_SELECTORS[selector]
+  if (/^0x(?:[0-9a-fA-F]{2}){4,}$/.test(data)) {
+    try {
+      const decoded = decodeErrorResult({ abi: [], data: data as Hex })
+      const decodedArgs = decoded.args as readonly unknown[] | undefined
+      if (decoded.errorName === 'Error' && typeof decodedArgs?.[0] === 'string' && decodedArgs[0].trim()) {
+        return readableTransactionMessage(decodedArgs[0].trim())
+      }
+      if (decoded.errorName === 'Panic') {
+        return decodedArgs?.[0] === 17n
+          ? 'The contract encountered an arithmetic error. Refresh and try again.'
+          : 'The contract encountered an internal error. Refresh and try again.'
+      }
+    } catch {
+      // Unknown custom selector.
+    }
+  }
+  return null
 }
 
 export function decodeContractError(error: unknown): string {

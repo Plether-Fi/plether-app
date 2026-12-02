@@ -522,6 +522,10 @@ export interface TxSponsoredOperationRecord {
   gasUtilizationBps?: number | null
   gasSavedWei?: string | null
   occurredAt: string
+  revertSelector?: string | null
+  contractError?: string | null
+  revertMessage?: string | null
+  finality?: 'finalized' | 'observed' | null
 }
 
 export interface TransactionDetailsResponse {

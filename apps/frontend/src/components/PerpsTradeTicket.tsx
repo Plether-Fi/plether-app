@@ -1615,7 +1615,11 @@ function SuccessStateCard({
 
 function FailedStateCard({ title, description, referenceSource = description }: { title: string; description: string; referenceSource?: string }) {
   const reference = /Support reference: ((?:tx-)?[0-9a-f-]{36})/i.exec(referenceSource)?.[1]
-  const explanation = description.replace(/\s*Support reference: (?:tx-)?[0-9a-f-]{36}/i, '')
+  const txHash = /Transaction: (0x[0-9a-f]{64})/i.exec(description)?.[1]
+  const explanation = description
+    .replace(/\s*Support reference: (?:tx-)?[0-9a-f-]{36}/i, '')
+    .replace(/\s*Transaction: 0x[0-9a-f]{64}/i, '')
+    .trim()
   return (
     <div className="flex min-h-52 min-w-0 flex-col items-center justify-center border border-brand-orange/40 bg-brand-orange/10 px-6 py-8 text-center">
       <div className="flex h-14 w-14 items-center justify-center border border-brand-orange/40 bg-brand-orange/15 text-brand-orange">
@@ -1623,7 +1627,18 @@ function FailedStateCard({ title, description, referenceSource = description }: 
       </div>
       <div className="mt-5 text-xl font-semibold text-brand-orange">{title}</div>
       <div className="mt-2 w-full min-w-0 max-w-xl whitespace-pre-line [overflow-wrap:anywhere] text-left text-sm leading-6 text-content-secondary">{explanation}</div>
-      {reference && <p className="mt-4 w-full min-w-0 text-left text-xs text-content-secondary">Support reference: <code className="select-all [overflow-wrap:anywhere]">{reference}</code></p>}
+      {txHash && (
+        <div className="mt-3 flex w-full min-w-0 max-w-xl flex-wrap items-center gap-2 text-left text-xs text-content-secondary">
+          <span>Transaction:</span>
+          <code className="select-all [overflow-wrap:anywhere]" title={txHash}>{`${txHash.slice(0, 10)}…${txHash.slice(-8)}`}</code>
+          <InsightsLinkButton
+            href={getInsightsTxUrl(txHash)}
+            size="xs"
+            ariaLabel="View failed transaction on Plether Insights"
+          />
+        </div>
+      )}
+      {reference && <p className="mt-3 w-full min-w-0 max-w-xl text-left text-xs text-content-secondary">Support reference: <code className="select-all [overflow-wrap:anywhere]">{reference}</code></p>}
     </div>
   )
 }
@@ -2313,7 +2328,17 @@ export function PerpsTradeTicket({
         })()
       }
     } else {
-      setFlowError(reportedTransactionError({ reason: 'CONTRACT_REVERTED' }, terminalOrderFailureMessage(order), { surface: 'perps', action: 'order_execution', stage: 'finalization' }).message)
+      setFlowError(
+        reportedTransactionError(
+          {
+            reason: 'CONTRACT_REVERTED',
+            onchainIncluded: true,
+            ...(order.revealTxHash ? { transactionHash: order.revealTxHash } : {}),
+          },
+          terminalOrderFailureMessage(order),
+          { surface: 'perps', action: 'order_execution', stage: 'finalization' }
+        ).message
+      )
       setLifecycleState('selfExecuteFailed')
       void onAccountRefreshRef.current?.()
     }

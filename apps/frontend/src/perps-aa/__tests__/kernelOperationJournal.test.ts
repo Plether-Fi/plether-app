@@ -199,6 +199,7 @@ describe('Kernel operation journal', () => {
     await expect(getActiveKernelAttempt(scope)).resolves.toBeUndefined()
     expect(trackPerpsKernelOutcome).toHaveBeenCalledExactlyOnceWith({
       mode: 'sponsored', outcome: 'execution_reverted', maximum: quote.maxNetworkGasWei, actual: receipt.actualGasCost,
+      onchainIncluded: true, revertSource: 'user_op',
     })
     await expect(save(prepared({ slot: 2 }))).resolves.toMatchObject({ phase: 'signed' })
   })
