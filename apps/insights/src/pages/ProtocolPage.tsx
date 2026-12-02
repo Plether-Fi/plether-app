@@ -110,12 +110,14 @@ function contractVerifyPill(verified: boolean | null): { tone: StatusTone; label
 function SafetyControlTile({
   label,
   source,
+  sourceTo,
   tone,
   statusLabel,
   detail,
 }: {
   label: string
   source: string
+  sourceTo?: string
   tone: StatusTone
   statusLabel: string
   detail: ReactNode
@@ -125,7 +127,16 @@ function SafetyControlTile({
       <div className="flex items-start justify-between gap-2.5">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-content-primary">{label}</p>
-          <p className="mt-0.5 break-all font-mono text-[11px] text-content-tertiary">{source}</p>
+          {sourceTo ? (
+            <Link
+              to={sourceTo}
+              className="mt-0.5 block break-all font-mono text-[11px] text-content-tertiary transition-colors hover:text-brand-peach hover:underline"
+            >
+              {source}
+            </Link>
+          ) : (
+            <p className="mt-0.5 break-all font-mono text-[11px] text-content-tertiary">{source}</p>
+          )}
         </div>
         <div className="shrink-0">
           <StatusPill tone={tone} label={statusLabel} />
@@ -185,9 +196,13 @@ function ParameterRow({ param }: { param: ProtocolParameterRecord }) {
       <td className="px-4 py-3.5 align-top">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold text-content-primary">{param.label}</span>
-          <span className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 font-mono text-[11px] text-content-tertiary">
+          <Link
+            to={`/protocol/contracts/${encodeURIComponent(param.contract)}`}
+            className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 font-mono text-[11px] text-content-tertiary transition-colors hover:border-brand-peach/50 hover:text-brand-peach"
+            title={`Inspect ${param.contract} contract page`}
+          >
             {param.contract}
-          </span>
+          </Link>
           {hint ? (
             <span className="font-mono text-[11px] text-brand-peach">{hint}</span>
           ) : null}
@@ -307,10 +322,22 @@ function ContractRow({
           <AddressAvatar address={contract.address} size={18} className="mt-0.5" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-content-primary">{contract.name}</span>
+              <Link
+                to={`/protocol/contracts/${contract.key}`}
+                className="font-semibold text-content-primary transition-colors hover:text-brand-peach hover:underline hover:underline-offset-4"
+              >
+                {contract.name}
+              </Link>
               <span className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 text-[11px] text-content-tertiary">
                 {CONTRACT_CATEGORY_LABEL[contract.category]}
               </span>
+              <Link
+                to={`/protocol/contracts/${contract.key}`}
+                className="inline-flex items-center gap-1 border border-brand-peach/35 bg-brand-peach/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/20"
+                aria-label={`Inspect ${contract.name} methods, state, and events`}
+              >
+                <span>Inspect →</span>
+              </Link>
               {github ? (
                 <a
                   href={github.url}
@@ -549,9 +576,12 @@ export function ProtocolPage() {
           <div className="min-w-0 max-w-full border border-brand-border/30 bg-surface-panel px-3.5 py-2.5 text-xs sm:px-4">
             <p className="text-content-tertiary">Canonical settlement asset</p>
             <div className="mt-1 flex flex-wrap items-center gap-2 font-mono">
-              <span className="font-semibold text-content-primary">
+              <Link
+                to="/protocol/contracts/settlementToken"
+                className="font-semibold text-content-primary transition-colors hover:text-brand-peach hover:underline"
+              >
                 {data.settlementToken.symbol ?? 'USDG'}
-              </span>
+              </Link>
               <span className="text-content-tertiary">
                 ({data.settlementToken.decimals ?? 6} decimals
                 {data.settlementToken.isMock ? ' · testnet mock' : ''})
@@ -831,7 +861,12 @@ export function ProtocolPage() {
                                     className="flex justify-between gap-2"
                                     title="Settled Senior & Junior LP liquidity held in HousePool (USDG.balanceOf)"
                                   >
-                                    <span>HousePool (settled)</span>
+                                    <Link
+                                      to="/protocol/contracts/housePool"
+                                      className="transition-colors hover:text-brand-peach hover:underline"
+                                    >
+                                      HousePool (settled)
+                                    </Link>
                                     <span className="text-content-secondary">
                                       {formatTvlAssetDisplay(data.tvl?.housePoolAssets)}
                                     </span>
@@ -840,7 +875,12 @@ export function ProtocolPage() {
                                     className="flex justify-between gap-2"
                                     title="Pending deposits & claimable redemptions held directly in Senior Vault (USDG.balanceOf)"
                                   >
-                                    <span>Senior Vault (escrow)</span>
+                                    <Link
+                                      to="/protocol/contracts/seniorVault"
+                                      className="transition-colors hover:text-brand-peach hover:underline"
+                                    >
+                                      Senior Vault (escrow)
+                                    </Link>
                                     <span className="text-content-secondary">
                                       {formatTvlAssetDisplay(data.tvl?.seniorVaultAssets)}
                                     </span>
@@ -849,7 +889,12 @@ export function ProtocolPage() {
                                     className="flex justify-between gap-2"
                                     title="Pending deposits & claimable redemptions held directly in Junior Vault (USDG.balanceOf)"
                                   >
-                                    <span>Junior Vault (escrow)</span>
+                                    <Link
+                                      to="/protocol/contracts/juniorVault"
+                                      className="transition-colors hover:text-brand-peach hover:underline"
+                                    >
+                                      Junior Vault (escrow)
+                                    </Link>
                                     <span className="text-content-secondary">
                                       {formatTvlAssetDisplay(data.tvl?.juniorVaultAssets)}
                                     </span>
@@ -888,9 +933,12 @@ export function ProtocolPage() {
                             >
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="font-semibold text-content-primary">
+                                  <Link
+                                    to={`/protocol/contracts/${holding.key}`}
+                                    className="font-semibold text-content-primary transition-colors hover:text-brand-peach hover:underline"
+                                  >
                                     {holding.name}
-                                  </span>
+                                  </Link>
                                   <span className="font-mono text-[11px] text-content-tertiary">
                                     {shortAddress(holding.address)}
                                   </span>
@@ -991,7 +1039,12 @@ export function ProtocolPage() {
               </div>
               {pauseCoordinator ? (
                 <div className="inline-flex items-center gap-1.5 font-mono text-xs text-content-secondary">
-                  <span>EmergencyPauseCoordinator</span>
+                  <Link
+                    to="/protocol/contracts/emergencyPauseCoordinator"
+                    className="transition-colors hover:text-brand-peach hover:underline"
+                  >
+                    EmergencyPauseCoordinator
+                  </Link>
                   <CopyableValue
                     value={pauseCoordinator.address}
                     display={shortAddress(pauseCoordinator.address)}
@@ -1012,6 +1065,7 @@ export function ProtocolPage() {
                 <SafetyControlTile
                   label="Perpetuals trading"
                   source="PerpsPublicLens.getProtocolStatus()"
+                  sourceTo="/protocol/contracts/perpsPublicLens?tab=read"
                   tone={
                     data.safety.tradingActive === true
                       ? 'live'
@@ -1038,6 +1092,7 @@ export function ProtocolPage() {
                 <SafetyControlTile
                   label="LP withdrawals"
                   source="PerpsPublicLens.getProtocolStatus()"
+                  sourceTo="/protocol/contracts/perpsPublicLens?tab=read"
                   tone={
                     data.safety.withdrawalLive === true
                       ? 'live'
@@ -1064,6 +1119,7 @@ export function ProtocolPage() {
                 <SafetyControlTile
                   label="LP epoch settlement"
                   source="PerpsPublicLens.getProtocolStatus()"
+                  sourceTo="/protocol/contracts/perpsPublicLens?tab=read"
                   tone={
                     data.safety.lpEpochSettlementPaused === false
                       ? 'live'
@@ -1090,6 +1146,7 @@ export function ProtocolPage() {
                 <SafetyControlTile
                   label="Pyth DXY oracle feed"
                   source="PerpsPublicLens.getProtocolStatus()"
+                  sourceTo="/protocol/contracts/perpsPublicLens?tab=read"
                   tone={
                     data.safety.oracleFrozen === false
                       ? 'live'
@@ -1108,7 +1165,11 @@ export function ProtocolPage() {
                     data.safety.lastMarkPrice ? (
                       <>
                         Last on-chain mark:{' '}
-                        <OraclePriceLink className="font-mono font-semibold">
+                        <OraclePriceLink
+                          updateId={data.safety.lastMarkOracleUpdateId}
+                          allowLatestFallback
+                          className="font-mono font-semibold"
+                        >
                           {formatPrice(data.safety.lastMarkPrice)}
                         </OraclePriceLink>
                         {data.safety.lastMarkTime ? ` · ${formatUtc(data.safety.lastMarkTime)}` : ''}
@@ -1122,6 +1183,7 @@ export function ProtocolPage() {
                 <SafetyControlTile
                   label="HousePool circuit breaker"
                   source="HousePool.paused()"
+                  sourceTo="/protocol/contracts/housePool?tab=read"
                   tone={
                     data.safety.housePoolPaused === false
                       ? 'live'
@@ -1148,6 +1210,7 @@ export function ProtocolPage() {
                 <SafetyControlTile
                   label="Engine mode & FX window"
                   source="CfdEngine.degradedMode() · fadWindow"
+                  sourceTo="/protocol/contracts/cfdEngine?tab=read"
                   tone={
                     data.safety.degradedMode === true
                       ? 'blocked'

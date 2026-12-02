@@ -236,6 +236,10 @@ export function resolveRouteTitle(pathname: string): string {
   }
   if (p === '/treasury') return `Treasury & Revenue — ${suffix}`
   if (p === '/protocol') return `Protocol & Contracts — ${suffix}`
+  if (p.startsWith('/protocol/contracts/')) {
+    const id = decodeURIComponent(p.slice('/protocol/contracts/'.length))
+    return `Contract ${id} — ${suffix}`
+  }
   if (p === '/keepers') return `Keepers — ${suffix}`
   if (p.startsWith('/keepers/')) {
     const addr = decodeURIComponent(p.slice('/keepers/'.length))

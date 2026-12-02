@@ -5,6 +5,7 @@ import { Panel } from './components/ui'
 import { AccountPage } from './pages/AccountPage'
 import { CompetitionArchivePage } from './pages/CompetitionArchivePage'
 import { CompetitionMethodologyPage } from './pages/CompetitionMethodologyPage'
+import { ContractDetailPage } from './pages/ContractDetailPage'
 import { DivisionsRegistrationPage } from './pages/DivisionsRegistrationPage'
 import { DivisionsWalletPage } from './pages/DivisionsWalletPage'
 import { ExecutionPage } from './pages/ExecutionPage'
@@ -98,6 +99,7 @@ export default function App() {
           <Route path="/trading-accounts/:address" element={<TradingAccountDetailPage />} />
           <Route path="/treasury" element={<TreasuryPage />} />
           <Route path="/protocol" element={<ProtocolPage />} />
+          <Route path="/protocol/contracts/:contractId" element={<ContractDetailPage />} />
           <Route path="/infra" element={<InfraPage />} />
           <Route path="/wallets/:address" element={<AccountPage />} />
           <Route

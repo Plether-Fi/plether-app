@@ -1,10 +1,11 @@
 module Plether.Ethereum.PublicRpcSpec (spec) where
 
+import Control.Concurrent.MVar (newEmptyMVar, putMVar, readMVar)
 import Data.Aeson (Value (..), object, toJSON, encode, eitherDecode, (.=))
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Lazy as LBS
 import Data.Either (isLeft)
-import Data.IORef (newIORef, modifyIORef', readIORef)
+import Data.IORef (newIORef, atomicModifyIORef', modifyIORef', readIORef)
 import qualified Data.Text as T
 import Plether.AA.Kernel (kernelEntryPoint)
 import Plether.Ethereum.PublicRpc
@@ -28,10 +29,12 @@ spec = describe "bounded browser execution RPC" $ do
     let upstream req respond = do
           modifyIORef' count (+1)
           bytes <- strictRequestBody req
-          let Right (Object fields) = eitherDecode bytes
-          KM.lookup "params" fields `shouldBe` Just (toJSON ([] :: [Value]))
-          respond $ responseLBS status200 [] $ encode $ object
-            ["jsonrpc" .= ("2.0" :: T.Text), "id" .= KM.lookup "id" fields, "result" .= ("0x66eee" :: T.Text)]
+          case eitherDecode bytes of
+            Right (Object fields) -> do
+              KM.lookup "params" fields `shouldBe` Just (toJSON ([] :: [Value]))
+              respond $ responseLBS status200 [] $ encode $ object
+                ["jsonrpc" .= ("2.0" :: T.Text), "id" .= KM.lookup "id" fields, "result" .= ("0x66eee" :: T.Text)]
+            other -> error $ "Expected JSON-RPC object, got: " <> show other
     testWithApplication (pure upstream) $ \upstreamPort -> do
       client <- newClient $ "http://127.0.0.1:" <> T.pack (show upstreamPort)
       limits <- newRateLimiter
@@ -61,6 +64,35 @@ spec = describe "bounded browser execution RPC" $ do
           ["jsonrpc" .= ("2.0" :: T.Text), "id" .= (3 :: Int), "method" .= ("eth_chainId" :: T.Text)]
         statusCode (HTTP.responseStatus omitted) `shouldBe` 200
         readIORef count `shouldReturn` 3
+  it "relays JSON-RPC batch items concurrently while preserving response order" $ do
+    inflight <- newIORef (0 :: Int)
+    bothArrived <- newEmptyMVar
+    let upstream req respond = do
+          bytes <- strictRequestBody req
+          case eitherDecode bytes of
+            Right (Object fields) -> do
+              arrived <- atomicModifyIORef' inflight (\n -> let n' = n + 1 in (n', n'))
+              if arrived >= 2 then putMVar bothArrived () else readMVar bothArrived
+              respond $ responseLBS status200 [] $ encode $ object
+                ["jsonrpc" .= ("2.0" :: T.Text), "id" .= KM.lookup "id" fields, "result" .= ("0x66eee" :: T.Text)]
+            other -> error $ "Expected JSON-RPC object, got: " <> show other
+    testWithApplication (pure upstream) $ \upstreamPort -> do
+      client <- newClient $ "http://127.0.0.1:" <> T.pack (show upstreamPort)
+      limits <- newRateLimiter
+      app <- scottyApp $ post "/rpc" $ handlePublicRpc 421614 (Just "private-origin-token") client limits
+      manager <- HTTP.newManager HTTP.defaultManagerSettings
+      testWithApplication (pure app) $ \port -> do
+        base <- HTTP.parseRequest $ "http://127.0.0.1:" <> show port <> "/rpc"
+        reply <- HTTP.httpLbs (base
+          { HTTP.method = "POST"
+          , HTTP.requestBody = HTTP.RequestBodyLBS $ encode $ toJSON
+              [call (String "first") "eth_chainId" [], call (String "second") "eth_chainId" []]
+          , HTTP.requestHeaders = [("X-Plether-AA-Proxy-Token", "private-origin-token"), ("CF-Connecting-IP", "192.0.2.2")]
+          }) manager
+        statusCode (HTTP.responseStatus reply) `shouldBe` 200
+        eitherDecode (HTTP.responseBody reply) `shouldBe` Right (toJSON
+          [object ["jsonrpc" .= ("2.0" :: T.Text), "id" .= String "first", "result" .= ("0x66eee" :: T.Text)],
+           object ["jsonrpc" .= ("2.0" :: T.Text), "id" .= String "second", "result" .= ("0x66eee" :: T.Text)]])
   it "accepts omitted params only for allowlisted zero-argument methods" $ do
     let omitted method = object ["jsonrpc" .= ("2.0" :: T.Text), "id" .= (1 :: Int), "method" .= (method :: T.Text)]
     mapM_ (\method -> fmap (map prcParams) (parsePublicRpc $ omitted method) `shouldBe` Right [toJSON ([] :: [Value])])
@@ -79,13 +111,13 @@ spec = describe "bounded browser execution RPC" $ do
   it "rejects signing, administration, traces and managed bundler methods before RPC" $ do
     mapM_ (\method -> parsePublicRpc (call (Number 1) method []) `shouldSatisfy` isLeft)
       ["eth_sendTransaction", "personal_sign", "admin_peers", "debug_traceCall", "debug_traceTransaction", "eth_getUserOperationReceipt"]
-  it "caps call gas and refuses state overrides" $ do
+  it "preserves omitted eth_call gas, caps explicit call gas, and refuses state overrides" $ do
     let tx = object ["to" .= ("0x123" :: T.Text)]
     fmap (map prcParams) (parsePublicRpc $ call (Number 1) "eth_call" [tx,String "latest"])
-      `shouldBe` Right [toJSON [object ["to" .= ("0x123" :: T.Text),"gas" .= ("0x1e8480" :: T.Text)],String "latest"]]
+      `shouldBe` Right [toJSON [tx,String "latest"]]
     parsePublicRpc (call (Number 1) "eth_call" [tx,String "latest",object []]) `shouldSatisfy` isLeft
     parsePublicRpc (call (Number 1) "eth_call" [object ["gas" .= ("0xffffff" :: T.Text)],String "latest"]) `shouldSatisfy` isLeft
-  it "admits explicitly budgeted deployless quotes while keeping ordinary call and estimate defaults" $ do
+  it "admits explicitly budgeted deployless quotes while keeping omitted eth_call and estimate defaults" $ do
     let tx gas = object ["data" .= ("0x60006000f3" :: T.Text), "gas" .= (gas :: T.Text)]
         quote = call (Number 1) "eth_call" [tx "0x989680", String "latest"]
     fmap (map prcParams) (parsePublicRpc quote)
@@ -126,6 +158,18 @@ spec = describe "bounded browser execution RPC" $ do
       , object $ allowedFields <> ["authorizationList" .= ([] :: [Value])]
       ]
     parsePublicRpc (call (Number 1) "eth_estimateGas" [allowed, String "latest", object []]) `shouldSatisfy` isLeft
+  it "defaults omitted gas for zero-value EntryPoint handleOps estimates to 6M while leaving Multicall3 eth_call gas omitted" $ do
+    let handleOpsPayload = "0x765e827f00000000" :: T.Text
+        handleOps = object ["to" .= kernelEntryPoint, "data" .= handleOpsPayload, "value" .= ("0x0" :: T.Text)]
+        multicall3 = object ["to" .= ("0xcA11bde05977b3631167028862bE2a173976CA11" :: T.Text), "data" .= ("0x82ad56cb00000000" :: T.Text)]
+    fmap (map prcParams) (parsePublicRpc $ call (Number 1) "eth_estimateGas" [handleOps, String "latest"])
+      `shouldBe` Right [toJSON [object ["to" .= kernelEntryPoint, "data" .= handleOpsPayload, "value" .= ("0x0" :: T.Text), "gas" .= ("0x5b8d80" :: T.Text)], String "latest"]]
+    fmap publicRpcCost (parsePublicRpc $ call (Number 1) "eth_estimateGas" [handleOps, String "latest"])
+      `shouldBe` Right 3
+    fmap (map prcParams) (parsePublicRpc $ call (Number 1) "eth_call" [multicall3, String "latest"])
+      `shouldBe` Right [toJSON [multicall3, String "latest"]]
+    fmap publicRpcCost (parsePublicRpc $ call (Number 1) "eth_call" [multicall3, String "latest"])
+      `shouldBe` Right 1
   it "requires addressed bounded log scans and bounds fee history" $ do
     let filterAt from to = object ["address" .= ("0x123" :: T.Text),"fromBlock" .= (from :: T.Text),"toBlock" .= (to :: T.Text)]
     parsePublicRpc (call (Number 1) "eth_getLogs" [filterAt "0x1" "0x3e8"]) `shouldBe` Right [PublicRpcCall (Number 1) "eth_getLogs" (toJSON [filterAt "0x1" "0x3e8"])]

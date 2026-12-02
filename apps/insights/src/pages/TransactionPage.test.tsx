@@ -5,6 +5,7 @@ import { InsightsApiError, type ProtocolTradeRecord, type TransactionDetailsResp
 import { TransactionPage } from './TransactionPage'
 
 const txQuery = vi.fn()
+const txTraceQuery = vi.fn()
 const walletExposureQuery = vi.fn()
 
 vi.mock('../api', async () => {
@@ -12,9 +13,16 @@ vi.mock('../api', async () => {
   return {
     ...actual,
     useTransaction: (...args: unknown[]) => txQuery(...args),
+    useTransactionTrace: (...args: unknown[]) => txTraceQuery(...args),
+    useProtocolManifest: () => ({ data: undefined, isLoading: false, isError: false }),
     useWalletExposure: (...args: unknown[]) => walletExposureQuery(...args),
   }
 })
+
+vi.mock('../contracts/registry', () => ({
+  useContractAbiBundle: () => ({ data: null, isLoading: false, isError: false }),
+  collectProtocolErrorAbi: () => [],
+}))
 
 vi.mock('../hooks/useProtocolContext', () => ({
   useProtocolContext: () => ({
@@ -116,6 +124,12 @@ beforeEach(() => {
   txQuery.mockReset()
   txQuery.mockReturnValue({
     data: sampleTxResponse,
+    isLoading: false,
+    isError: false,
+  })
+  txTraceQuery.mockReset()
+  txTraceQuery.mockReturnValue({
+    data: undefined,
     isLoading: false,
     isError: false,
   })
@@ -374,7 +388,7 @@ describe('TransactionPage', () => {
     renderTx(`/tx/${sampleTxHash}`)
     expect(screen.getByText('Batch finalization manifest (2 orders)')).toBeInTheDocument()
     expect(screen.getByText('1/2 executed')).toBeInTheDocument()
-    expect(screen.getByText('SLIPPAGE_OR_TTL')).toBeInTheDocument()
+    expect(screen.getAllByText('SLIPPAGE_OR_TTL').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('On-chain protocol event trace (1)')).toBeInTheDocument()
     expect(screen.getByText('OrderFinalized')).toBeInTheDocument()
 
@@ -498,5 +512,900 @@ describe('TransactionPage', () => {
       'href',
       `/sponsored?op=${encodeURIComponent(userOpHash)}`,
     )
+  })
+
+  it('links liquidation execution prices to the resolved oracle update ID instead of /latest', () => {
+    txQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+        txHash: sampleTxHash,
+        txKind: 'liquidation',
+        blockNumber: '334145757',
+        occurredAt: '2026-12-01T10:06:02Z',
+        executorAddress: sampleKeeper,
+        batchSummary: null,
+        finalizedOrders: [],
+        protocolEvents: [],
+        lpSettlement: null,
+        events: [
+          {
+            id: `${sampleTxHash}:15`,
+            activityType: 'Liquidated',
+            account: sampleAccount,
+            orderId: null,
+            side: 'long',
+            price: '94410358',
+            oracleUpdateId: '2068119',
+            sizeDelta: '19550700000000000000000000',
+            amountAssets: '9205359898',
+            pnlAssets: null,
+            keeperBountyAssets: '9205359898',
+            txHash: sampleTxHash,
+            blockNumber: '334145757',
+            occurredAt: '2026-12-01T10:06:02Z',
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    renderTx(`/tx/${sampleTxHash}`)
+
+    const priceLinks = screen.getAllByRole('link', { name: '1.0559' })
+    expect(priceLinks).toHaveLength(2)
+    for (const link of priceLinks) {
+      expect(link).toHaveAttribute('href', '/oracle/updates/2068119')
+    }
+  })
+
+  it('does not link historical execution prices to /oracle/updates/latest when oracleUpdateId is unresolved', () => {
+    txQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+        txHash: sampleTxHash,
+        txKind: 'liquidation',
+        blockNumber: '334145757',
+        occurredAt: '2026-12-01T10:06:02Z',
+        executorAddress: sampleKeeper,
+        batchSummary: null,
+        finalizedOrders: [],
+        protocolEvents: [],
+        lpSettlement: null,
+        events: [
+          {
+            id: `${sampleTxHash}:15`,
+            activityType: 'Liquidated',
+            account: sampleAccount,
+            orderId: null,
+            side: 'long',
+            price: '94410358',
+            oracleUpdateId: null,
+            sizeDelta: '19550700000000000000000000',
+            amountAssets: '9205359898',
+            pnlAssets: null,
+            keeperBountyAssets: '9205359898',
+            txHash: sampleTxHash,
+            blockNumber: '334145757',
+            occurredAt: '2026-12-01T10:06:02Z',
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    renderTx(`/tx/${sampleTxHash}`)
+
+    expect(screen.queryByRole('link', { name: '1.0559' })).not.toBeInTheDocument()
+    expect(screen.getAllByText('1.0559')).toHaveLength(2)
+  })
+
+  it('renders rich liquidation timing, fee-share split, maintenance breach, and 6-decimal settlement reconciliation', () => {
+    const openTxHash = `0x${'b'.repeat(64)}`
+    const treasuryAddr = `0x${'c'.repeat(40)}`
+    const housePoolAddr = `0x${'d'.repeat(40)}`
+    txQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+        txHash: sampleTxHash,
+        txKind: 'liquidation',
+        blockNumber: '334145757',
+        occurredAt: '2026-12-01T10:06:02Z',
+        executorAddress: sampleKeeper,
+        batchSummary: null,
+        liquidationBatch: {
+          totalItems: 2,
+          liquidatedCount: 1,
+          skippedSolventCount: 1,
+          skippedNoPositionCount: 0,
+          failedCount: 0,
+          totalKeeperBountyAssets: '9205359898',
+          items: [
+            {
+              index: 0,
+              account: sampleAccount,
+              result: 'Liquidated',
+              keeperBountyAssets: '9205359898',
+            },
+            {
+              index: 1,
+              account: `0x${'2'.repeat(40)}`,
+              result: 'SkippedSolvent',
+              keeperBountyAssets: '0',
+            },
+          ],
+        },
+        finalizedOrders: [],
+        protocolEvents: [],
+        lpSettlement: null,
+        events: [
+          {
+            id: `${sampleTxHash}:15`,
+            activityType: 'Liquidated',
+            account: sampleAccount,
+            orderId: null,
+            side: 'long',
+            price: '94410358',
+            oracleUpdateId: '2068119',
+            sizeDelta: '19550700000000000000000000',
+            amountAssets: '9205359898',
+            pnlAssets: null,
+            keeperBountyAssets: '9205359898',
+            liquidation: {
+              timing: {
+                positionOpenedAt: '2026-11-30T15:28:33Z',
+                positionOpenBlock: '333933827',
+                positionOpenTxHash: openTxHash,
+                positionOpenOrderId: '14',
+                holdDurationSeconds: 67049,
+                holdBlocks: 211930,
+                firstBreachOracleUpdateId: '2068119',
+                firstBreachMinPublishTime: '2026-12-01T10:05:58Z',
+                firstBreachMaxPublishTime: '2026-12-01T10:05:58Z',
+                firstBreachBasketPrice: '94409640',
+                firstBreachTriggerKind: 'basket_mark',
+                breachToExecutionOracleSeconds: 0,
+                breachToLiquidationSeconds: 4,
+                breachingUpdatesCount: 1,
+                priorSolventOracleUpdateId: '2068118',
+                priorSolventMaxPublishTime: '2026-12-01T10:05:53Z',
+                priorSolventBasketPrice: '94405077',
+                oracleUpdateId: '2068119',
+                oracleMinPublishTime: '2026-12-01T10:05:58Z',
+                oracleMaxPublishTime: '2026-12-01T10:05:58Z',
+                oracleFetchedAt: '2026-12-01T10:05:59Z',
+                oracleSpreadSeconds: 0,
+                oracleBasketPrice: '94409640',
+                oracleToLiquidationSeconds: 4,
+                publishToFetchSeconds: 1,
+                fetchToLiquidationSeconds: 3,
+                liquidationStalenessLimitSeconds: 15,
+                stalenessBudgetUsedBps: 2667,
+                adverseConfidenceDeltaRaw: '718',
+                adverseConfidenceBps: 0.07,
+                adverseConfidenceMultiplierBps: 2500,
+              },
+              position: {
+                entryPrice: '94169108',
+                entryNotionalAssets: '18410719797756',
+                liquidationNotionalAssets: '18457885861506',
+                liquidationThresholdPrice: '94407065',
+                entryMarginAssets: '99935519574',
+                entryLeverageX100: 18422,
+                priceMoveBps: -22.8,
+                maintenanceMarginBps: 10,
+                maintenanceMarginAssets: '18457885861',
+                preLiquidationEquityAssets: '17813336862',
+                maintenanceShortfallAssets: '644548999',
+                scaleInCount: 0,
+                partialCloseCount: 0,
+                marginAddCount: 0,
+              },
+              feeShare: {
+                source: 'receipt_verified',
+                totalChargeAssets: '18410719797',
+                effectiveChargeBps: 9.97,
+                keeperBountyAssets: '9205359898',
+                lpFeeShareAssets: '9205359899',
+                protocolTreasuryFeeAssets: '0',
+                keeperShareBps: 5000,
+                lpShareBps: 5000,
+                protocolShareBps: 0,
+                keeperAddress: sampleKeeper,
+                protocolTreasuryAddress: treasuryAddr,
+                housePoolAddress: housePoolAddr,
+                policyLiquidationChargeBps: 10,
+                policyMinimumChargeAssets: '1000000',
+                policyKeeperShareBps: 5000,
+                policyProtocolShareBps: 0,
+                policyLpShareBps: 5000,
+              },
+              settlement: {
+                receiptAvailable: true,
+                activeMarginUnlockedAssets: '66936561240',
+                liquidationReserveUnlockedAssets: '18410719797',
+                otherLockedMarginUnlockedAssets: '0',
+                totalMarginUnlockedAssets: '85347281037',
+                carryRealizedAssets: '1957160628',
+                carryFromFreeBalanceAssets: '0',
+                carryFromMarginAssets: '1957160628',
+                remainingUnsettledCarryAssets: '0',
+                directionalPnlAssets: '-47166063750',
+                housePoolTotalInflowAssets: '56371423649',
+                vpiOrOtherClawbackAssets: '0',
+                badDebtAssets: '0',
+                totalDebitedAssets: '67533944175',
+                netAccountChangeAssets: '-67533944175',
+                returnedToFreeBalanceAssets: '17813336862',
+                freeBalanceSeizedAssets: '0',
+              },
+              batch: {
+                isBatch: true,
+                batchIndex: 0,
+                totalItems: 2,
+                liquidatedCount: 1,
+                skippedSolventCount: 1,
+                skippedNoPositionCount: 0,
+                failedCount: 0,
+                result: 'Liquidated',
+              },
+            },
+            txHash: sampleTxHash,
+            blockNumber: '334145757',
+            occurredAt: '2026-12-01T10:06:02Z',
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    renderTx(`/tx/${sampleTxHash}?log=15`)
+
+    // Hero displays full liquidated notional (NOT the 9.21K USDG keeper bounty)
+    expect(screen.getByText('Liquidated Exposure')).toBeInTheDocument()
+    expect(screen.getByText('18,457,885.86 USDG')).toBeInTheDocument()
+    expect(screen.queryByText('9.21K USDG')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Quantity liquidated').length).toBeGreaterThanOrEqual(2)
+    expect(screen.queryByText('Quantity added')).not.toBeInTheDocument()
+    expect(screen.getByText('Liquidated (Flat)')).toBeInTheDocument()
+
+    // Timing timeline & staleness budget (first breaching oracle update -> execution mark -> liquidation)
+    expect(
+      screen.getByText('First Breach Mark → Execution Mark → Liquidated On-Chain'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Became Liquidatable')).toBeInTheDocument()
+    expect(screen.getByText('Same update')).toBeInTheDocument()
+    expect(screen.getAllByText('1st breach tick').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('Reaction 4s')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '1.05595 (-5s)' })).toHaveAttribute(
+      'href',
+      '/oracle/updates/2068118',
+    )
+    expect(screen.getByText(/Liquidation Oracle Staleness Budget/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Opened #14' })).toHaveAttribute(
+      'href',
+      `/tx/${openTxHash}`,
+    )
+
+    // Fee share split & 6-decimal reconciliation
+    expect(screen.getByText('Liquidation Penalty & Fee Share')).toBeInTheDocument()
+    expect(screen.getByText('Receipt verified')).toBeInTheDocument()
+    expect(screen.getByText('Keeper 50.00%')).toBeInTheDocument()
+    expect(screen.getByText('HousePool LPs 50.00%')).toBeInTheDocument()
+    expect(screen.getByText('Treasury 0.00%')).toBeInTheDocument()
+    expect(screen.getByText('Liquidation reserve unlocked (bucket #3)')).toBeInTheDocument()
+    expect(screen.getByText('Equity returned to free balance')).toBeInTheDocument()
+    expect(screen.getByText('None (0.00 USDG)')).toBeInTheDocument()
+
+    // Multi-account liquidation batch manifest
+    expect(
+      screen.getByText('Liquidation batch manifest (2 accounts evaluated)'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('SkippedSolvent')).toBeInTheDocument()
+  })
+
+  it('degrades liquidation settlement cleanly when on-chain receipt logs are unavailable', () => {
+    txQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+        txHash: sampleTxHash,
+        txKind: 'liquidation',
+        blockNumber: '334145757',
+        occurredAt: '2026-12-01T10:06:02Z',
+        executorAddress: sampleKeeper,
+        events: [
+          {
+            id: `${sampleTxHash}:15`,
+            activityType: 'Liquidated',
+            account: sampleAccount,
+            orderId: null,
+            side: 'long',
+            price: '94410358',
+            oracleUpdateId: '2068119',
+            sizeDelta: '19550700000000000000000000',
+            amountAssets: '9205359898',
+            pnlAssets: null,
+            keeperBountyAssets: '9205359898',
+            liquidation: {
+              timing: {
+                positionOpenedAt: null,
+                positionOpenBlock: null,
+                positionOpenTxHash: null,
+                positionOpenOrderId: null,
+                holdDurationSeconds: null,
+                holdBlocks: null,
+                oracleUpdateId: '2068119',
+                oracleMinPublishTime: '2026-12-01T10:05:58Z',
+                oracleMaxPublishTime: '2026-12-01T10:05:58Z',
+                oracleFetchedAt: null,
+                oracleSpreadSeconds: 0,
+                oracleBasketPrice: '94409640',
+                oracleToLiquidationSeconds: 4,
+                publishToFetchSeconds: null,
+                fetchToLiquidationSeconds: null,
+                liquidationStalenessLimitSeconds: 15,
+                stalenessBudgetUsedBps: 2667,
+                adverseConfidenceDeltaRaw: '718',
+                adverseConfidenceBps: 0.68,
+                adverseConfidenceMultiplierBps: 2500,
+              },
+              position: {
+                entryPrice: null,
+                entryNotionalAssets: null,
+                liquidationNotionalAssets: '18457885861506',
+                entryMarginAssets: null,
+                entryLeverageX100: null,
+                priceMoveBps: null,
+                maintenanceMarginBps: 10,
+                maintenanceMarginAssets: '18457885861',
+                preLiquidationEquityAssets: null,
+                maintenanceShortfallAssets: null,
+                scaleInCount: 0,
+                partialCloseCount: 0,
+                marginAddCount: 0,
+              },
+              feeShare: {
+                source: 'policy_derived',
+                totalChargeAssets: '18410719796',
+                effectiveChargeBps: 9.97,
+                keeperBountyAssets: '9205359898',
+                lpFeeShareAssets: '9205359898',
+                protocolTreasuryFeeAssets: '0',
+                keeperShareBps: 5000,
+                lpShareBps: 5000,
+                protocolShareBps: 0,
+                keeperAddress: sampleKeeper,
+                protocolTreasuryAddress: null,
+                housePoolAddress: `0x${'d'.repeat(40)}`,
+                policyLiquidationChargeBps: 10,
+                policyMinimumChargeAssets: '1000000',
+                policyKeeperShareBps: 5000,
+                policyProtocolShareBps: 0,
+                policyLpShareBps: 5000,
+              },
+              settlement: {
+                receiptAvailable: false,
+                activeMarginUnlockedAssets: null,
+                liquidationReserveUnlockedAssets: null,
+                otherLockedMarginUnlockedAssets: null,
+                totalMarginUnlockedAssets: null,
+                carryRealizedAssets: null,
+                carryFromFreeBalanceAssets: null,
+                carryFromMarginAssets: null,
+                remainingUnsettledCarryAssets: null,
+                directionalPnlAssets: null,
+                housePoolTotalInflowAssets: null,
+                vpiOrOtherClawbackAssets: null,
+                badDebtAssets: null,
+                totalDebitedAssets: null,
+                netAccountChangeAssets: null,
+                returnedToFreeBalanceAssets: null,
+                freeBalanceSeizedAssets: null,
+              },
+              batch: null,
+            },
+            txHash: sampleTxHash,
+            blockNumber: '334145757',
+            occurredAt: '2026-12-01T10:06:02Z',
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    renderTx(`/tx/${sampleTxHash}`)
+
+    expect(screen.getByText('18,457,885.86 USDG')).toBeInTheDocument()
+    expect(screen.getByText('Policy-derived split')).toBeInTheDocument()
+    expect(
+      screen.getByText(/Full on-chain receipt logs were unavailable for this request/i),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Liquidation reserve unlocked (bucket #3)')).not.toBeInTheDocument()
+  })
+
+  it('renders dedicated Margin Collateral Added hero and leverage reduction for Add margin without trade placeholders', () => {
+    const openTxHash = `0x${'c'.repeat(64)}`
+    txQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+        txHash: sampleTxHash,
+        txKind: 'protocol_tx',
+        blockNumber: '334200100',
+        occurredAt: '2026-12-01T11:00:00Z',
+        executorAddress: sampleAccount,
+        finalizedOrders: [],
+        protocolEvents: [],
+        lpSettlement: null,
+        events: [
+          {
+            id: `${sampleTxHash}:6`,
+            activityType: 'Add margin',
+            account: sampleAccount,
+            orderId: null,
+            side: 'long',
+            price: null,
+            sizeDelta: null,
+            amountAssets: '5000000000',
+            pnlAssets: null,
+            marginAction: {
+              kind: 'add_margin',
+              positionId: 'pos-14',
+              side: 'long',
+              positionSize: '100000000000000000000000',
+              entryPrice: '94000000',
+              entryNotionalAssets: '100000000000',
+              addedMarginAssets: '5000000000',
+              marginBeforeAssets: '5000000000',
+              marginAfterAssets: '10000000000',
+              leverageBeforeX100: 2000,
+              leverageAfterX100: 1000,
+              liquidationPriceBefore: '98500000',
+              liquidationPriceAfter: '103000000',
+              liquidationBufferBeforeBps: 425,
+              liquidationBufferAfterBps: 849,
+              liquidationBufferGainedBps: 424,
+              openTxHash,
+              openOrderId: '14',
+            },
+            txHash: sampleTxHash,
+            blockNumber: '334200100',
+            occurredAt: '2026-12-01T11:00:00Z',
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    renderTx(`/tx/${sampleTxHash}`)
+
+    expect(screen.getByText('Margin Collateral Added')).toBeInTheDocument()
+    expect(screen.getByText('+5,000.00 USDG')).toBeInTheDocument()
+    expect(screen.getAllByText('20.00×').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('10.00×').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('+4.24% (+424 bps)').length).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByText('Executed Exposure')).not.toBeInTheDocument()
+    expect(screen.queryByText('Execution Price')).not.toBeInTheDocument()
+  })
+
+  it('renders Clearinghouse Deposit hero AND Sponsored UserOperation gas utilization bar on mixed AA deposit tx', () => {
+    const userOpHash = `0x${'f'.repeat(64)}`
+    txQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+        txHash: sampleTxHash,
+        txKind: 'sponsored_tx',
+        blockNumber: '334200200',
+        occurredAt: '2026-12-01T11:05:00Z',
+        executorAddress: sampleKeeper,
+        finalizedOrders: [],
+        protocolEvents: [],
+        sponsoredOperation: {
+          userOpHash,
+          sender: sampleAccount,
+          blockNumber: '334200200',
+          success: true,
+          actualGasCostWei: '150000000000000',
+          maxCostWei: '300000000000000',
+          gasUtilizationBps: 5000,
+          gasSavedWei: '150000000000000',
+          occurredAt: '2026-12-01T11:05:00Z',
+        },
+        events: [
+          {
+            id: `${sampleTxHash}:3`,
+            activityType: 'Deposit',
+            account: sampleAccount,
+            orderId: null,
+            side: null,
+            price: null,
+            sizeDelta: null,
+            amountAssets: '25000000000',
+            pnlAssets: null,
+            marginAction: {
+              kind: 'funding',
+              direction: 'deposit',
+              amountAssets: '25000000000',
+              payer: sampleAccount,
+              asset: 'USDG',
+              totalDepositsThroughTxAssets: '50000000000',
+              totalWithdrawalsThroughTxAssets: '10000000000',
+              netDepositsThroughTxAssets: '40000000000',
+              fundingTxCount: 3,
+            },
+            txHash: sampleTxHash,
+            blockNumber: '334200200',
+            occurredAt: '2026-12-01T11:05:00Z',
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    renderTx(`/tx/${sampleTxHash}`)
+
+    expect(screen.getByText('Clearinghouse Deposit')).toBeInTheDocument()
+    expect(screen.getByText('+25,000.00 USDG')).toBeInTheDocument()
+    expect(screen.getByText('+40,000.00 USDG')).toBeInTheDocument()
+    expect(screen.getByText('Sponsored UserOperation')).toBeInTheDocument()
+    expect(screen.getByText('0.000150 ETH')).toBeInTheDocument()
+    expect(screen.getByText('50.0%')).toBeInTheDocument()
+    expect(screen.queryByText('Executed Exposure')).not.toBeInTheDocument()
+  })
+
+  it('renders Order Commit panel with forward finalization link and oracle link', () => {
+    const finTxHash = `0x${'d'.repeat(64)}`
+    txQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+        txHash: sampleTxHash,
+        txKind: 'order_commit',
+        blockNumber: '334200300',
+        occurredAt: '2026-12-01T11:10:00Z',
+        executorAddress: sampleAccount,
+        finalizedOrders: [],
+        committedOrders: [
+          {
+            orderId: '812',
+            account: sampleAccount,
+            side: 'long',
+            commitBlock: '334200300',
+            commitAt: '2026-12-01T11:10:00Z',
+            terminalTxHash: finTxHash,
+            terminalBlock: '334200308',
+            terminalAt: '2026-12-01T11:10:02Z',
+            terminalStatus: 'Executed',
+            terminalReason: 'Executed',
+            failureReason: null,
+            failedConstraint: null,
+            executionMode: 'live',
+            executionPrice: '94410000',
+            oraclePrice: '94410000',
+            oracleUpdateId: '2068119',
+            oracleFrozen: false,
+            latencySeconds: 2,
+            latencyBlocks: 8,
+            orderProtections: null,
+          },
+        ],
+        protocolEvents: [],
+        events: [],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    renderTx(`/tx/${sampleTxHash}`)
+
+    expect(screen.getAllByText('Order Commit').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('Order committed (#812)')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /1\.0559/i })).toHaveAttribute(
+      'href',
+      '/oracle/updates/2068119',
+    )
+  })
+
+  it('renders TP/SL Protection price ladder, trigger oracle link, and linked orders', () => {
+    const openTxHash = `0x${'a'.repeat(64)}`
+    const closeTxHash = `0x${'b'.repeat(64)}`
+    txQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+        txHash: sampleTxHash,
+        txKind: 'protection_tx',
+        blockNumber: '334200400',
+        occurredAt: '2026-12-01T11:15:00Z',
+        executorAddress: sampleKeeper,
+        finalizedOrders: [],
+        protectionActions: [
+          {
+            logIndex: 9,
+            eventName: 'PositionProtectionTriggered',
+            account: sampleAccount,
+            protectionId: '77',
+            status: 'Triggered',
+            triggeredLeg: 'TakeProfit',
+            takeProfitTriggerPrice: '93000000',
+            stopLossTriggerPrice: '96000000',
+            triggerMarkPrice: '92950000',
+            triggerPublishTime: '2026-12-01T11:14:58Z',
+            triggerOracleUpdateId: '2068250',
+            triggerBountyAssets: '2500000',
+            armedBlock: '334100000',
+            updatedBlock: '334200400',
+            parentOrderId: '501',
+            parentOrderTxHash: openTxHash,
+            parentEntryPrice: '94500000',
+            parentSide: 'long',
+            linkedOrderId: '599',
+            linkedOrderTxHash: closeTxHash,
+            linkedOrderStatus: 'Executed',
+            linkedExecutionPrice: '92950000',
+          },
+        ],
+        protocolEvents: [],
+        events: [],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    renderTx(`/tx/${sampleTxHash}`)
+
+    expect(screen.getByText('Protection #77')).toBeInTheDocument()
+    expect(screen.getByText('HIT')).toBeInTheDocument()
+    expect(screen.getByText('2.50 USDG')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /1\.0705/i })).toHaveAttribute(
+      'href',
+      '/oracle/updates/2068250',
+    )
+    expect(screen.getByRole('link', { name: 'Order #501' })).toHaveAttribute(
+      'href',
+      `/tx/${openTxHash}`,
+    )
+    expect(screen.getByRole('link', { name: 'Order #599' })).toHaveAttribute(
+      'href',
+      `/tx/${closeTxHash}`,
+    )
+  })
+
+  it('renders structured LP Vault Activity cards, enriched LP Epoch Settlement snapshot, and Expired Order failure diagnosis', () => {
+    txQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+        txHash: sampleTxHash,
+        txKind: 'lp_settlement',
+        blockNumber: '334200500',
+        occurredAt: '2026-12-01T11:20:00Z',
+        executorAddress: sampleKeeper,
+        lpSettlement: {
+          epoch: 18,
+          status: 'confirmed_success',
+          signerAddress: sampleKeeper,
+          confirmationDepth: 12,
+          createdAt: '2026-12-01T11:19:50Z',
+          confirmedAt: '2026-12-01T11:20:00Z',
+          settlementLatencySeconds: 10,
+          seniorDepositAssets: '50000000000',
+          seniorRedeemAssets: '10000000000',
+          juniorDepositAssets: '20000000000',
+          juniorRedeemAssets: '5000000000',
+          netSeniorFlowAssets: '40000000000',
+          netJuniorFlowAssets: '15000000000',
+          netTotalFlowAssets: '55000000000',
+          totalGrossFlowAssets: '85000000000',
+          seniorBacklog: false,
+          juniorBacklog: false,
+          entriesDeferred: false,
+          vaultSnapshot: {
+            blockNumber: '334200500',
+            observedAt: '2026-12-01T11:20:00Z',
+            markFresh: true,
+            seniorTotalAssets: '750000000000',
+            juniorTotalAssets: '250000000000',
+            totalPoolAssets: '1000000000000',
+            seniorShareBps: 7500,
+            seniorSharePriceWad: '1025000000000000000',
+            juniorSharePriceWad: '1084000000000000000',
+          },
+        },
+        lpVaultActions: [
+          {
+            logIndex: 4,
+            vaultAddress: '0x1111111111111111111111111111111111111111',
+            tranche: 'senior',
+            actionKind: 'deposit_request',
+            eventName: 'DepositRequest',
+            requestId: '18',
+            assetsAmount: '50000000000',
+            sharesAmount: null,
+            owner: sampleAccount,
+            controller: sampleAccount,
+            from: null,
+            to: null,
+          },
+          {
+            logIndex: 5,
+            vaultAddress: '0x2222222222222222222222222222222222222222',
+            tranche: 'junior',
+            actionKind: 'shares_minted',
+            eventName: 'SharesMinted',
+            requestId: null,
+            assetsAmount: null,
+            sharesAmount: '1250500000000',
+            owner: sampleAccount,
+            controller: null,
+            from: '0x0000000000000000000000000000000000000000',
+            to: sampleAccount,
+          },
+        ],
+        finalizedOrders: [
+          {
+            orderId: '905',
+            account: sampleAccount,
+            side: 'short',
+            commitTxHash: `0x${'e'.repeat(64)}`,
+            commitBlock: '334200450',
+            commitAt: '2026-12-01T11:19:40Z',
+            latencySeconds: 20,
+            latencyBlocks: 50,
+            terminalStatus: 'Expired',
+            terminalReason: 'Expired',
+            failureReason: 'SLIPPAGE_OR_TTL',
+            failedConstraint: 'SLIPPAGE_OR_TTL',
+            executionMode: 'live',
+            executionPrice: null,
+            oraclePrice: '94410000',
+            oracleUpdateId: '2068300',
+            oracleFrozen: false,
+            vpiAssets: null,
+            frozenCloseSpreadAssets: null,
+          },
+        ],
+        protocolEvents: [],
+        events: [],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    renderTx(`/tx/${sampleTxHash}`)
+
+    expect(screen.getByText('LP Epoch Settlement (#18)')).toBeInTheDocument()
+    expect(screen.getByText('HousePool Tranche State at Settlement')).toBeInTheDocument()
+    expect(screen.getByText('1,000,000.00 USDG')).toBeInTheDocument()
+    expect(screen.getByText('75.0% Sr / 25.0% Jr')).toBeInTheDocument()
+    expect(screen.getByText('senior Tranche')).toBeInTheDocument()
+    expect(screen.getByText('1,250.50 shares')).toBeInTheDocument()
+    expect(screen.getByText('Why Order #905 did not fill')).toBeInTheDocument()
+    expect(
+      screen.getByText('Oracle mark breached the order price or slippage bound'),
+    ).toBeInTheDocument()
+  })
+
+  it('renders both English explanation and original Solidity error for a reverted sponsored UserOperation', () => {
+    const userOpHash = `0x${'f'.repeat(64)}`
+    txQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+        txHash: sampleTxHash,
+        txKind: 'sponsored_tx',
+        blockNumber: '333100125',
+        occurredAt: '2026-12-01T20:43:28Z',
+        finalizedOrders: [],
+        protocolEvents: [],
+        sponsoredOperation: {
+          userOpHash,
+          sender: sampleAccount,
+          blockNumber: '333100125',
+          success: false,
+          actualGasCostWei: '87135752933240',
+          maxCostWei: '300000000000000',
+          occurredAt: '2026-12-01T20:43:28Z',
+          contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+          revertSelector: '0x12345678',
+          revertMessage: 'Max slippage was too tight against the current onchain mark price.',
+          finality: 'observed',
+        },
+        events: [],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    renderTx(`/tx/${sampleTxHash}`)
+
+    expect(screen.getByText('Reverted (awaiting finality)')).toBeInTheDocument()
+    expect(
+      screen.getByText('Max slippage was too tight against the current onchain mark price.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('CfdOrderPolicyEvaluator__SlippageToleranceTooTight'),
+    ).toBeInTheDocument()
+  })
+
+  it('auto-loads and renders Execution Call Trace with revert path for a reverted UserOperation', () => {
+    const userOpHash = `0x${'f'.repeat(64)}`
+    txQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+        txHash: sampleTxHash,
+        txKind: 'sponsored_tx',
+        blockNumber: '333100125',
+        occurredAt: '2026-12-01T20:43:28Z',
+        finalizedOrders: [],
+        protocolEvents: [],
+        sponsoredOperation: {
+          userOpHash,
+          sender: sampleAccount,
+          blockNumber: '333100125',
+          success: false,
+          actualGasCostWei: '87135752933240',
+          maxCostWei: '300000000000000',
+          occurredAt: '2026-12-01T20:43:28Z',
+          contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+          revertSelector: '0x37831a80',
+          revertMessage: "Max slippage is too tight against the protocol's on-chain mark price.",
+          finality: 'observed',
+        },
+        events: [],
+      },
+      isLoading: false,
+      isError: false,
+    })
+    txTraceQuery.mockReturnValue({
+      data: {
+        txHash: sampleTxHash,
+        available: true,
+        truncated: false,
+        frameCount: 2,
+        reason: null,
+        root: {
+          type: 'CALL',
+          from: sampleKeeper,
+          to: '0x433709009b8330fda32311df1c2afa402ed8d009',
+          value: '0x0',
+          gas: '0x100000',
+          gasUsed: '0x40000',
+          input: '0x765e827f',
+          output: null,
+          error: null,
+          revertReason: null,
+          contractError: null,
+          revertSelector: null,
+          revertMessage: null,
+          calls: [
+            {
+              type: 'STATICCALL',
+              from: sampleAccount,
+              to: '0x412266d9a467150dd0ec645d12e62e116c2109b8',
+              value: null,
+              gas: '0x40000',
+              gasUsed: '0x12000',
+              input: '0x03f52f09',
+              output: '0x37831a800000000000000000000000000000000000000000000000000000000005ee4d200000000000000000000000000000000000000000000000000000000005f21db0',
+              error: 'execution reverted',
+              revertReason: null,
+              contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+              revertSelector: '0x37831a80',
+              revertMessage: "Max slippage is too tight against the protocol's on-chain mark price.",
+              calls: [],
+            },
+          ],
+        },
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    renderTx(`/tx/${sampleTxHash}`)
+
+    expect(screen.getByText('Execution Call Trace')).toBeInTheDocument()
+    expect(screen.getByText('2 frames · Revert found')).toBeInTheDocument()
+    expect(screen.getByText('Revert Root Cause')).toBeInTheDocument()
   })
 })

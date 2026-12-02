@@ -48,6 +48,8 @@ Traders commit binding, non-cancellable orders before the fill price is known. D
 
 A reverted keeper transaction is **not** a failed order — always check onchain status in **Open Orders** and **Order History** (see [Why is my order pending or failed?](../trading-on-plether-perps/why-is-my-order-pending-or-failed.md)). Remember that a pending close leaves your full position exposed to PnL, carry and liquidation until it actually executes.
 
+[![Plether Insights banner: Watch live oracle guards and rejections — confidence checks and 24h rejected updates at insights.plether.com/oracle](../.gitbook/assets/banners/insights-oracle-guards.svg)](https://insights.plether.com/oracle)
+
 ## Scheduled frozen markets (`oracleFrozen`)
 
 **`oracleFrozen` is a calendar state, not an automatic fallback for a live oracle outage.** Unexpectedly missing live data never switches the protocol into frozen pricing, and scheduled FAD close-only shoulders still require live post-commit ticks.

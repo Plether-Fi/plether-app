@@ -1011,6 +1011,35 @@ variable "api_hostname" {
   description = "Public DNS hostname covered by alb_certificate_arn and pointed at the API ALB."
 }
 
+variable "enable_api_cloudfront" {
+  type        = bool
+  default     = false
+  description = "Provision a pass-through AWS CloudFront distribution in front of the HTTPS API ALB so edge-to-origin traffic rides the AWS global backbone instead of cross-continental public transit."
+}
+
+variable "restrict_alb_to_cloudfront" {
+  type        = bool
+  default     = false
+  description = "Restrict ALB HTTPS ingress exclusively to AWS's com.amazonaws.global.cloudfront.origin-facing managed prefix list and close port 80. Enable only after all callers route through CloudFront."
+}
+
+variable "api_cloudfront_aliases" {
+  type        = list(string)
+  default     = []
+  description = "Optional custom domain aliases for the API CloudFront distribution. Leave empty to use the default *.cloudfront.net HTTPS endpoint."
+
+  validation {
+    condition     = alltrue([for alias in var.api_cloudfront_aliases : trimspace(alias) != "" && trimspace(alias) == alias])
+    error_message = "api_cloudfront_aliases entries must be non-empty hostnames without leading or trailing whitespace."
+  }
+}
+
+variable "api_cloudfront_acm_certificate_arn" {
+  type        = string
+  default     = ""
+  description = "Optional us-east-1 ACM certificate ARN covering api_cloudfront_aliases. Leave empty when using the default *.cloudfront.net certificate."
+}
+
 variable "rpc_request_rate_warning_threshold" {
   type        = number
   default     = null

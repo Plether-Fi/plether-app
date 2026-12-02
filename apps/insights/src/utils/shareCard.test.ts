@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { buildOgCardSvg, selectLiquidityEfficiencyOgCardData } from '../og/ogCardSvg.js'
+import {
+  buildOgCardSvg,
+  selectDivisionOgCardData,
+  selectLiquidityEfficiencyOgCardData,
+  selectOracleUpdateOgCardData,
+  selectPositionLifecycleOgCardData,
+  selectTxOgCardData,
+} from '../og/ogCardSvg.js'
 import { parseOgImageRoute, resolveRouteOgMeta } from '../og/ogMeta.js'
 import {
   SHARE_CARD_HEIGHT,
@@ -35,7 +42,11 @@ describe('shareCard SVG & social helpers', () => {
     expect(svg).not.toContain('$')
     expect(svg).toContain('CLOSED LONG')
     expect(svg).toContain('@alice_fx')
-    expect(svg).toContain('Arbitrum Sepolia · v2.0.0')
+    expect(svg).toContain('M48.96 36.67C48.96 52.97')
+    expect(svg).toContain('M57.75 33.8V57.97H52.6')
+    expect(svg).toContain('<text x="1140" y="76" text-anchor="end" fill="#ffab96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700" letter-spacing="1.6">CLOSED POSITION RECEIPT</text>')
+    expect(svg).toContain('<text x="1140" y="576" text-anchor="end" fill="#ffab96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">tx 0x1111…1111 · Arbitrum Sepolia · v2.0.0</text>')
+    expect(svg).not.toContain('insights.plether.com')
     expect(svg).toContain('26 Nov 2026, 12:00')
     expect(svg).not.toContain('26 Nov 2026, 12:00 UTC')
     expect(svg).toContain('font-size="19" font-weight="700">26 Nov 2026, 12:00</text>')
@@ -84,7 +95,8 @@ describe('shareCard SVG & social helpers', () => {
       provisional: false,
     })
     expect(svg).toContain('RANK #1')
-    expect(svg).toContain('GOLD DIVISION')
+    expect(svg).toContain('>GOLD</text>')
+    expect(svg).not.toContain('GOLD DIVISION')
     expect(svg).toContain('M82.9025 32.979L95.932 51.4464') // official gold.svg sunburst path
     expect(svg).toContain('+29.67% weekly return')
     expect(svg.match(/\+29\.67%/g)).toHaveLength(1) // never duplicate weekly return
@@ -92,6 +104,7 @@ describe('shareCard SVG & social helpers', () => {
     expect(svg).toContain('ACTIVE FX SESSIONS')
     expect(svg).toContain('4 / 5')
     expect(svg).not.toContain('TIER STANDING')
+    expect(svg).not.toContain('PLETHER DIVISIONS BADGE')
 
     const unrankedSvg = buildShareCardSvg({
       kind: 'division',
@@ -108,6 +121,7 @@ describe('shareCard SVG & social helpers', () => {
     expect(unrankedSvg).not.toContain('BADGE PENDING')
     expect(unrankedSvg).not.toContain('LIVE DIVISION')
     expect(unrankedSvg).not.toContain('stroke-dasharray')
+    expect(unrankedSvg).toContain('PLETHER DIVISIONS LIVE STANDING')
     expect(unrankedSvg).toContain('SCORING CUTOFF')
     expect(unrankedSvg).toContain('Fri 21:00 UTC')
     expect(unrankedSvg).toContain('Pending Monday')
@@ -216,7 +230,8 @@ describe('shareCard SVG & social helpers', () => {
     expect(svg).toContain('+18.40% ROI')
     expect(svg).toContain('7.4x')
     expect(svg).toContain('Held 3h 42m')
-    expect(svg).toContain('pos-0x1111:0 · insights.plether.com')
+    expect(svg).toContain('pos-0x1111:0 · Arbitrum Sepolia · v2.0.0')
+    expect(svg).not.toContain('insights.plether.com')
     expect(svg).not.toContain('$')
     expect(shareCardFilename(lifecycleData)).toBe('plether-position_lifecycle-alice_fx.png')
     const url = buildShareTweetUrl(
@@ -333,7 +348,8 @@ describe('shareCard SVG & social helpers', () => {
     expect(svg).toContain('53.44% APR')
     expect(svg).toContain('12.52 bps')
     expect(svg).toContain('Plether LP House Pool')
-    expect(svg).toContain('insights.plether.com/liquidity')
+    expect(svg).toContain('Arbitrum Sepolia · v2.0.0')
+    expect(svg).not.toContain('insights.plether.com')
     expect(svg).not.toContain('$')
     expect(shareCardFilename(effData)).toBe('plether-liquidity-efficiency.png')
     const tweetUrl = buildShareTweetUrl(effData, 'https://insights.plether.com/liquidity')
@@ -371,10 +387,185 @@ describe('shareCard SVG & social helpers', () => {
     expect(ogSvg).toContain('OI 84.5% OF POOL')
     expect(ogSvg).toContain('0.66×')
     expect(ogSvg).toContain('53.44% APR')
+    expect(ogSvg).toContain('M48.96 36.67C48.96 52.97')
+    expect(ogSvg).toContain('M57.75 33.8V57.97H52.6')
+    expect(ogSvg).toContain('x="1140" y="76" text-anchor="end"')
+    expect(ogSvg).toContain('>LP POOL CAPITAL EFFICIENCY</text>')
+    expect(ogSvg).toContain('x="1140" y="576" text-anchor="end"')
+    expect(ogSvg).toContain('>Arbitrum Sepolia · v2.0.0</text>')
+    expect(ogSvg).not.toContain('insights.plether.com')
     expect(ogSvg).not.toContain('$')
 
     expect(parseOgImageRoute('/og/liquidity.png')).toEqual({ kind: 'liquidity' })
     const meta = resolveRouteOgMeta(new URL('https://insights.plether.com/liquidity'))
     expect(meta.imageUrl).toBe('https://insights.plether.com/og/liquidity.png')
+  })
+
+  it('selects Divisions OG card data from live weeklyReturnBps and cross-release wallet history', () => {
+    const mainnetLive = selectDivisionOgCardData(
+      account,
+      {
+        meta: { chainId: 42161 },
+        data: {
+          status: 'ready',
+          weekStartsAt: '2026-11-29T21:00:00Z',
+          standings: [
+            {
+              address: account,
+              discordUsername: 'alice_fx',
+              rank: 3,
+              weeklyReturnBps: -145,
+              activeDays: 2,
+            },
+          ],
+        },
+      },
+      null,
+      {
+        data: {
+          network: { chainId: 42161 },
+          identity: { discordUsername: 'alice_fx' },
+          history: [{ tier: 'Platinum', rank: 4, movement: 'promoted' }],
+        },
+      },
+    )
+    expect(mainnetLive).toMatchObject({
+      kind: 'division',
+      traderLabel: '@alice_fx',
+      networkName: 'Arbitrum One',
+      tier: 'Platinum',
+      rank: 3,
+      weeklyReturnLabel: '-1.45%',
+      activeDays: 2,
+      movement: null,
+      weekLabel: 'Week of 29 Nov 2026',
+      provisional: true,
+    })
+
+    const publishedOnly = selectDivisionOgCardData(
+      account,
+      { meta: { chainId: 421614 }, data: { status: 'pending', weekStartsAt: '2026-11-29T21:00:00Z' } },
+      null,
+      {
+        data: {
+          network: { chainId: 421614 },
+          identity: { discordUsername: 'stanislaw.plether' },
+          history: [
+            {
+              weekStartsAt: '2026-11-22T21:00:00.000Z',
+              weekClosesAt: '2026-11-27T21:00:00.000Z',
+              rank: 2404,
+              tier: 'Iron',
+              movement: 'unchanged',
+              weeklyPnlAssets: '0',
+              adjustedEquityAssets: '39721747276',
+              activeDays: 0,
+            },
+          ],
+        },
+      },
+    )
+    expect(publishedOnly).toMatchObject({
+      kind: 'division',
+      traderLabel: '@stanislaw.plether',
+      networkName: 'Arbitrum Sepolia',
+      tier: 'Iron',
+      rank: 2404,
+      weeklyReturnLabel: '0.00%',
+      activeDays: 0,
+      movement: 'unchanged',
+      weekLabel: 'Ended 27 Nov 2026',
+      provisional: false,
+    })
+
+    expect(
+      selectDivisionOgCardData(
+        account,
+        { data: { status: 'pending', weekStartsAt: '2026-11-29T21:00:00Z' } },
+        null,
+        { data: { network: { chainId: 421614 }, identity: { discordUsername: null }, history: [] } },
+      ),
+    ).toBeNull()
+  })
+
+  it('selects and parses OG routes for position lifecycles, transactions, and oracle updates', () => {
+    expect(parseOgImageRoute(`/og/position/${account}/pos-333903547-26.png`)).toEqual({
+      kind: 'position_lifecycle',
+      account,
+      positionId: 'pos-333903547-26',
+    })
+    expect(parseOgImageRoute(`/og/position/${account}/pos-0x1111%3A0.png`)).toEqual({
+      kind: 'position_lifecycle',
+      account,
+      positionId: 'pos-0x1111:0',
+    })
+    expect(parseOgImageRoute('/og/oracle.png')).toEqual({ kind: 'oracle', updateId: null })
+    expect(parseOgImageRoute('/og/oracle/2055427.png')).toEqual({ kind: 'oracle', updateId: '2055427' })
+
+    const posCard = selectPositionLifecycleOgCardData({
+      data: {
+        network: { chainId: 42161, releaseVersion: 'v2.1.0' },
+        account,
+        identity: { discordUsername: null },
+        currentMarkPrice: '94154049',
+        position: {
+          positionId: 'pos-333903547-26',
+          market: 'plDXY-PERP',
+          side: 'short',
+          status: 'liquidated',
+          netPnlAssets: '-500000000',
+          roiBps: -10000,
+          entryPrice: '94240442',
+          exitPrice: '95100000',
+          peakNotionalAssets: '50000000000',
+          maxLeverageX100: 1000,
+          mfePnlAssets: '100000000',
+          maePnlAssets: '-500000000',
+          closestLiquidationBps: 0,
+          durationSeconds: 3600,
+        },
+      },
+    })
+    expect(posCard).toMatchObject({
+      kind: 'position_lifecycle',
+      networkName: 'Arbitrum One',
+      liqBufferLabel: '0.00% (Liq)',
+      maxLeverageLabel: '10.0×',
+      durationLabel: '1h',
+    })
+    expect(buildOgCardSvg(posCard)).toContain('LIQUIDATED SHORT')
+
+    expect(
+      selectTxOgCardData({
+        data: {
+          network: { chainId: 421614 },
+          events: [{ id: '0x1:1', activityType: 'Deposit', account, amountAssets: '1000000' }],
+        },
+      }),
+    ).toBeNull()
+
+    const oracleCard = selectOracleUpdateOgCardData({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.1.0' },
+        update: {
+          id: '2055427',
+          basketPrice: '94150347',
+          status: 'admitted',
+          displayDeltaBps: 0.5,
+          displayChange24hBps: 25,
+          maxComponentConfidenceBps: 0.7,
+          spreadSeconds: 0,
+          vaaCount: 1,
+          maxPublishTime: '2026-11-30T15:15:54Z',
+        },
+        components: [],
+      },
+    })
+    expect(oracleCard).toMatchObject({
+      kind: 'oracle_price',
+      regime: 'Admitted',
+      statusTone: 'positive',
+      updateId: '2055427',
+    })
   })
 })

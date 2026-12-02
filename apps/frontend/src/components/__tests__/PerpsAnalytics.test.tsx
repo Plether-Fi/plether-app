@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { reportedTransactionError } from '../../analytics/transactionErrors'
 
 vi.mock('../../hooks/usePerpsOpenMargin', () => ({
   usePerpsOpenMargin: () => ({ preview: undefined, error: undefined, isPending: false }),
@@ -35,6 +36,17 @@ import { PerpsTradeTicket } from '../PerpsTradeTicket'
 
 let mockIsConnected = true
 let mockChainId = 421614
+let mockKernelOperationPending = false
+
+vi.mock('../../perps-aa/useKernelAttempts', () => ({
+  useKernelAttempts: () => ({
+    attempts: mockKernelOperationPending ? [{ id: 'pending-op' }] : [],
+  }),
+}))
+
+vi.mock('../../perps-aa/kernelOperationJournal', () => ({
+  kernelAttemptBlocksFollowUp: () => mockKernelOperationPending,
+}))
 
 const analyticsMocks = vi.hoisted(() => ({
   trackPerpsButtonClicked: vi.fn(),
@@ -43,6 +55,7 @@ const analyticsMocks = vi.hoisted(() => ({
   trackPerpsModalOpened: vi.fn(),
   trackPerpsOrderLifecycle: vi.fn(),
   trackPerpsValidationBlocked: vi.fn(),
+  trackPerpsValidationState: vi.fn(),
 }))
 
 const tradingMocks = vi.hoisted(() => ({
@@ -115,20 +128,20 @@ vi.mock('../../hooks', () => ({
   waitForPerpsOrderTerminal: tradingMocks.waitForPerpsOrderTerminal,
 }))
 
-vi.mock('../../analytics/perps', () => ({
-  perpsChainState: (isConnected: boolean, isCorrectChain: boolean) => (
-    !isConnected ? 'unknown' : isCorrectChain ? 'correct_chain' : 'wrong_chain'
-  ),
-  perpsConnectedState: (isConnected: boolean) => isConnected ? 'connected' : 'disconnected',
-  perpsErrorCategory: () => 'unknown',
-  perpsSizeBucket: () => '100_999',
-  trackPerpsButtonClicked: analyticsMocks.trackPerpsButtonClicked,
-  trackPerpsMarginLifecycle: analyticsMocks.trackPerpsMarginLifecycle,
-  trackPerpsModalClosed: analyticsMocks.trackPerpsModalClosed,
-  trackPerpsModalOpened: analyticsMocks.trackPerpsModalOpened,
-  trackPerpsOrderLifecycle: analyticsMocks.trackPerpsOrderLifecycle,
-  trackPerpsValidationBlocked: analyticsMocks.trackPerpsValidationBlocked,
-}))
+vi.mock('../../analytics/perps', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../analytics/perps')>()
+  return {
+    ...actual,
+    perpsSizeBucket: () => '100_999',
+    trackPerpsButtonClicked: analyticsMocks.trackPerpsButtonClicked,
+    trackPerpsMarginLifecycle: analyticsMocks.trackPerpsMarginLifecycle,
+    trackPerpsModalClosed: analyticsMocks.trackPerpsModalClosed,
+    trackPerpsModalOpened: analyticsMocks.trackPerpsModalOpened,
+    trackPerpsOrderLifecycle: analyticsMocks.trackPerpsOrderLifecycle,
+    trackPerpsValidationBlocked: analyticsMocks.trackPerpsValidationBlocked,
+    trackPerpsValidationState: analyticsMocks.trackPerpsValidationState,
+  }
+})
 
 function renderTicket(overrides: Partial<Parameters<typeof PerpsTradeTicket>[0]> = {}) {
   return render(
@@ -156,6 +169,7 @@ describe('Perps analytics', () => {
   beforeEach(() => {
     mockIsConnected = true
     mockChainId = 421614
+    mockKernelOperationPending = false
     Object.values(analyticsMocks).forEach((mock) => { mock.mockReset() })
     Object.values(tradingMocks).forEach((mock) => { mock.mockReset() })
     tradingMocks.prepareOrder.mockResolvedValue({
@@ -235,8 +249,13 @@ describe('Perps analytics', () => {
     })
   })
 
-  it('tracks commit failures without hashes or order ids', async () => {
-    tradingMocks.commitOrder.mockRejectedValue(new Error('wallet rejected 0x1111111111111111111111111111111111111111111111111111111111111111'))
+  it('tracks commit failures with structured error metadata and without hashes or order ids', async () => {
+    const reverted = reportedTransactionError(
+      { terminalStatus: 'execution-reverted', transactionHash: `0x${'11'.repeat(32)}` },
+      'The contract rejected this transaction. Refresh account state and review the action before trying again.',
+      { surface: 'perps', action: 'commit', stage: 'submission' }
+    )
+    tradingMocks.commitOrder.mockRejectedValue(reverted)
     renderTicket({
       enableLiveTrading: true,
       initialReviewOpen: true,
@@ -250,29 +269,63 @@ describe('Perps analytics', () => {
     await waitFor(() => {
       expect(analyticsMocks.trackPerpsOrderLifecycle).toHaveBeenCalledWith('commit_failed', expect.objectContaining({
         chain_state: 'correct_chain',
-        error_category: 'unknown',
+        error_category: 'contract_revert',
+        error_code: 'CONTRACT_REVERTED',
+        support_reference: expect.stringMatching(/^tx-[\da-f-]{36}$/),
       }))
     })
     for (const [event, properties] of analyticsMocks.trackPerpsOrderLifecycle.mock.calls) {
-      if (event === 'commit_failed') expectSafeTicketProperties(properties, ['error_category'])
+      if (event === 'commit_failed') expectSafeTicketProperties(properties, ['error_category', 'error_code', 'support_reference'])
     }
+    expect(JSON.stringify(analyticsMocks.trackPerpsOrderLifecycle.mock.calls)).not.toContain('11'.repeat(32))
   })
 
-  it('tracks validation blocked with a category instead of the display message', async () => {
-    renderTicket({
+  it('tracks passive validation state separately from blocked user actions and deduplicates repeated renders', async () => {
+    const { rerender } = renderTicket({
       enableLiveTrading: true,
       oraclePriceRaw: undefined,
     })
 
     await waitFor(() => {
-      expect(analyticsMocks.trackPerpsValidationBlocked).toHaveBeenCalledWith('oracle_unavailable', expect.objectContaining({
+      expect(analyticsMocks.trackPerpsValidationState).toHaveBeenCalledWith('oracle_unavailable', expect.objectContaining({
         chain_state: 'correct_chain',
       }))
     })
-    expect(analyticsMocks.trackPerpsValidationBlocked).not.toHaveBeenCalledWith(
+    expect(analyticsMocks.trackPerpsValidationState).toHaveBeenCalledTimes(1)
+    expect(analyticsMocks.trackPerpsValidationBlocked).not.toHaveBeenCalled()
+    expect(analyticsMocks.trackPerpsValidationState).not.toHaveBeenCalledWith(
       expect.stringContaining('plDXY'),
       expect.anything()
     )
+
+    rerender(
+      <PerpsTradeTicket
+        enableLiveTrading
+        initialOrderQuantity="300"
+        oraclePriceRaw={undefined}
+        oraclePublishTime={1_700_000_000}
+        availableToTradeRaw={1_000_000_000n}
+        marginAllowanceAssets={1_000_000_000n}
+        marketPhase="open"
+      />
+    )
+    expect(analyticsMocks.trackPerpsValidationState).toHaveBeenCalledTimes(1)
+    expect(analyticsMocks.trackPerpsValidationBlocked).not.toHaveBeenCalled()
+  })
+
+  it('classifies pending Trading Account operations instead of emitting unknown', async () => {
+    mockKernelOperationPending = true
+    renderTicket({
+      enableLiveTrading: true,
+    })
+
+    await waitFor(() => {
+      expect(analyticsMocks.trackPerpsValidationState).toHaveBeenCalledWith('trading_account_operation_pending', expect.objectContaining({
+        chain_state: 'correct_chain',
+      }))
+    })
+    expect(analyticsMocks.trackPerpsValidationState).not.toHaveBeenCalledWith('unknown', expect.anything())
+    expect(analyticsMocks.trackPerpsValidationBlocked).not.toHaveBeenCalled()
   })
 })
 

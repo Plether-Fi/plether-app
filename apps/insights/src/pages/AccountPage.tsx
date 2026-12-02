@@ -8,6 +8,7 @@ import {
   formatPlDxyQuantity,
   formatVaultShares,
   useMarketFadRisk,
+  useProtocolManifest,
   useEventCursorPagination,
   useWalletEvents,
   useWalletExposure,
@@ -102,6 +103,10 @@ function TradingAccountInspector({ address }: { address: string }) {
   const summaryQuery = useWalletSummary(address, 50)
   const exposureQuery = useWalletExposure(address)
   const fadRiskQuery = useMarketFadRisk()
+  const manifestQuery = useProtocolManifest()
+  const pinnedContract = manifestQuery.data?.contracts.find(
+    (c) => c.address.toLowerCase() === address.toLowerCase(),
+  )
   const [walletEventSource, setWalletEventSource] = useState<WalletEventSourceFilter>('all')
   const walletEventPagination = useEventCursorPagination(
     `${address.toLowerCase()}:${walletEventSource}`,
@@ -414,6 +419,25 @@ function TradingAccountInspector({ address }: { address: string }) {
         </div>
       </header>
 
+      {pinnedContract ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 border border-brand-peach/40 bg-brand-peach/10 px-4 py-3 text-sm"
+        >
+          <p className="text-content-primary">
+            <strong className="text-brand-peach">Pinned protocol contract:</strong>{' '}
+            <span className="font-mono font-semibold">{pinnedContract.name}</span> —{' '}
+            <span className="text-content-secondary">{pinnedContract.role}</span>
+          </p>
+          <Link
+            to={`/protocol/contracts/${pinnedContract.key}`}
+            className="shrink-0 border border-brand-peach bg-brand-peach px-3 py-1.5 font-mono text-xs font-semibold text-app-bg transition-colors hover:bg-brand-orange hover:text-content-primary"
+          >
+            Open Smart Contract Page →
+          </Link>
+        </div>
+      ) : null}
+
       {awaitingDeploy ? (
         <div
           role="status"
@@ -647,9 +671,12 @@ function TradingAccountInspector({ address }: { address: string }) {
               <h2 id="account-ledger-title" className="text-xl font-semibold">
                 On-chain margin &amp; position health
               </h2>
-              <span className="font-mono text-xs text-content-tertiary">
+              <Link
+                to="/protocol/contracts/cfdEngineAccountLens?tab=read"
+                className="font-mono text-xs text-content-tertiary transition-colors hover:text-brand-peach hover:underline"
+              >
                 CfdEngineAccountLens.getAccountLedgerSnapshot
-              </span>
+              </Link>
             </div>
 
             {summaryQuery.isLoading ? (
@@ -742,6 +769,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                         <ActivePositionRiskStrip
                           address={address}
                           exposure={exposure.activeExposure}
+                          markOracleUpdateId={exposure.currentMarkOracleUpdateId}
                         />
                       ) : null}
                     </>

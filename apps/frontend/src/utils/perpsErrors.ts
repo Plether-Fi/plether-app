@@ -1,6 +1,6 @@
 import { TRANSACTION_FAILURE_MESSAGES, transactionErrorRecords, errorField, isTransactionFeeCapRejected, readableTransactionMessage } from './transactionFailure'
 import { PERPS_SETTLEMENT_TOKEN_LABEL } from '../contracts/perpsAddresses'
-import { decodeErrorResult } from 'viem'
+import { decodeErrorResult, parseAbi, type Hex } from 'viem'
 import { PERPS_MAX_OPEN_QUOTER_ABI } from '../contracts/generated/perpsMaxOpenQuoter'
 import {
   PERPS_MARGIN_CLEARINGHOUSE_ABI,
@@ -8,8 +8,10 @@ import {
   PERPS_ORDER_LIFECYCLE_BOOK_ABI,
   PERPS_ORDER_POLICY_EVALUATOR_ABI,
   PERPS_CFD_ENGINE_ABI,
+  PERPS_CFD_ENGINE_ACCOUNT_LENS_ABI,
   PERPS_CFD_ENGINE_LENS_ABI,
   PERPS_CFD_CLOSE_PREVIEW_ABI,
+  PERPS_HOUSE_POOL_ABI,
   PERPS_PLETHER_ORACLE_ABI,
   PERPS_POSITION_PROTECTION_BOOK_ABI,
 } from '../contracts/abis'
@@ -18,19 +20,31 @@ type PerpsAction = 'approve' | 'fund' | 'deposit' | 'withdraw' | 'addPositionMar
 
 export const COMMIT_UNDECODED_FALLBACK_MESSAGE = 'Commit reverted before creating an order, but the RPC did not return a contract error. Refresh account state and check pending orders, free margin, market state, and slippage.'
 
+const STANDARD_CONTRACT_ERROR_ABI = parseAbi([
+  'error ERC20InsufficientBalance(address sender, uint256 balance, uint256 needed)',
+  'error ERC20InsufficientAllowance(address spender, uint256 allowance, uint256 needed)',
+  'error SafeERC20FailedOperation(address token)',
+  'error FailedOp(uint256 opIndex, string reason)',
+  'error FailedOpWithRevert(uint256 opIndex, string reason, bytes inner)',
+])
+
 // Decode exactly the current compiled selectors, including errors bubbled by
-// the Oracle, protection Book and supplemental close preview.
+// the Oracle, HousePool, protection Book, supplemental close preview, ERC-20,
+// and EntryPoint v0.9.
 const ALL_PERPS_ERROR_ABI = [
   ...PERPS_MARGIN_CLEARINGHOUSE_ABI.filter(item => item.type === 'error'),
   ...PERPS_ORDER_ROUTER_ABI.filter(item => item.type === 'error'),
   ...PERPS_ORDER_LIFECYCLE_BOOK_ABI.filter(item => item.type === 'error'),
   ...PERPS_ORDER_POLICY_EVALUATOR_ABI.filter(item => item.type === 'error'),
   ...PERPS_CFD_ENGINE_ABI.filter(item => item.type === 'error'),
+  ...PERPS_CFD_ENGINE_ACCOUNT_LENS_ABI.filter(item => item.type === 'error'),
   ...PERPS_CFD_ENGINE_LENS_ABI.filter(item => item.type === 'error'),
   ...PERPS_CFD_CLOSE_PREVIEW_ABI.filter(item => item.type === 'error'),
+  ...PERPS_HOUSE_POOL_ABI.filter(item => item.type === 'error'),
   ...PERPS_PLETHER_ORACLE_ABI.filter(item => item.type === 'error'),
   ...PERPS_POSITION_PROTECTION_BOOK_ABI.filter(item => item.type === 'error'),
   ...PERPS_MAX_OPEN_QUOTER_ABI.filter(item => item.type === 'error'),
+  ...STANDARD_CONTRACT_ERROR_ABI,
 ]
 
 const INVALID_SIZE_QUANTUM_MESSAGE = 'Order size must use 100 plDXY increments. Adjust the exposure and try again.'
@@ -125,36 +139,101 @@ function getNestedString(error: unknown, keys: string[]): string | undefined {
   }
 }
 
-interface DecodedPerpsError { name?: string; args?: readonly unknown[] }
+export interface DecodedPerpsErrorDetails {
+  readonly name?: string
+  readonly args?: readonly unknown[]
+  readonly selector?: Hex
+  readonly revertString?: string
+  readonly failedOpReason?: string
+}
 
-function decodeRevertData(value: unknown): DecodedPerpsError | undefined {
-  if (typeof value !== 'string' || !/^0x(?:[a-fA-F0-9]{2}){4,}$/.test(value)) return undefined
+function isRevertHex(value: unknown): value is Hex {
+  return typeof value === 'string' && /^0x(?:[a-fA-F0-9]{2}){4,}$/.test(value)
+}
+
+function decodeRevertData(value: unknown): DecodedPerpsErrorDetails | undefined {
+  if (!isRevertHex(value)) return undefined
+  const selector = value.slice(0, 10).toLowerCase() as Hex
   try {
-    const decoded = decodeErrorResult({ abi: ALL_PERPS_ERROR_ABI, data: value as `0x${string}` })
-    return { name: decoded.errorName, args: decoded.args }
+    const decoded = decodeErrorResult({ abi: ALL_PERPS_ERROR_ABI, data: value })
+    const errorName: string = decoded.errorName
+    const decodedArgs = decoded.args as readonly unknown[] | undefined
+    if (errorName === 'FailedOpWithRevert') {
+      const reason = argString(decodedArgs, 1)
+      const inner = decodedArgs?.[2]
+      if (isRevertHex(inner)) {
+        const innerDecoded = decodeRevertData(inner)
+        if (innerDecoded) return { ...innerDecoded, failedOpReason: reason }
+      }
+      return { name: errorName, args: decodedArgs, selector, failedOpReason: reason }
+    }
+    if (errorName === 'FailedOp') {
+      return { name: errorName, args: decodedArgs, selector, failedOpReason: argString(decodedArgs, 1) }
+    }
+    if (errorName === 'Error') {
+      return { name: 'Error', args: decodedArgs, selector, revertString: argString(decodedArgs, 0) }
+    }
+    return { name: errorName, args: decodedArgs, selector }
   } catch {
-    // An incomplete signature or unknown payload must not hide a later valid revert.
+    // Preserve unrecognized 4-byte selectors when no later record decodes cleanly.
     return undefined
   }
 }
 
-function decodePerpsError(error: unknown): DecodedPerpsError {
+export function decodePerpsErrorDetails(error: unknown): DecodedPerpsErrorDetails {
   const direct = decodeRevertData(error)
   if (direct) return direct
+  let fallbackSelector: Hex | undefined = isRevertHex(error) ? error.slice(0, 10).toLowerCase() as Hex : undefined
+  let fallbackContractError: string | undefined
+  let fallbackFailedOpReason: string | undefined
   // Prefer underlying RPC revert bytes over outer wrapper data. A viem decoding
   // error's signature is not revert data; its parent's raw field still is.
   for (const record of errorRecords(error)) {
-    for (const key of ['raw', 'data']) {
-      const decoded = decodeRevertData(errorProperty(record, key))
+    for (const key of ['raw', 'revertData', 'data']) {
+      const candidate = errorProperty(record, key)
+      const decoded = decodeRevertData(candidate)
       if (decoded) return decoded
+      if (!fallbackSelector && isRevertHex(candidate)) {
+        fallbackSelector = candidate.slice(0, 10).toLowerCase() as Hex
+      }
+    }
+    const sel = errorProperty(record, 'revertSelector')
+    if (!fallbackSelector && typeof sel === 'string' && /^0x[a-fA-F0-9]{8}$/.test(sel)) {
+      fallbackSelector = sel.toLowerCase() as Hex
+    }
+    const failedOp = errorProperty(record, 'failedOpReason')
+    if (!fallbackFailedOpReason && typeof failedOp === 'string' && failedOp) {
+      fallbackFailedOpReason = failedOp
+    }
+    const contractErr = errorProperty(record, 'contractError')
+    if (!fallbackContractError && typeof contractErr === 'string' && KNOWN_PERPS_ERROR_NAMES.has(contractErr)) {
+      fallbackContractError = contractErr
     }
     // viem may already have decoded the error. Keep each name paired with its args.
     const name = errorProperty(record, 'errorName')
     if (typeof name !== 'string' || (!KNOWN_PERPS_ERROR_NAMES.has(name) && name !== 'Panic' && name !== 'Error')) continue
     const args = errorProperty(record, 'args')
-    return { name, args: Array.isArray(args) ? args : undefined }
+    const typedArgs = Array.isArray(args) ? args : undefined
+    return {
+      name,
+      args: typedArgs,
+      ...(fallbackSelector ? { selector: fallbackSelector } : {}),
+      ...(name === 'Error' ? { revertString: argString(typedArgs, 0) } : {}),
+      ...(fallbackFailedOpReason ? { failedOpReason: fallbackFailedOpReason } : {}),
+    }
+  }
+  if (fallbackContractError || fallbackSelector || fallbackFailedOpReason) {
+    return {
+      ...(fallbackContractError ? { name: fallbackContractError } : {}),
+      ...(fallbackSelector ? { selector: fallbackSelector } : {}),
+      ...(fallbackFailedOpReason ? { failedOpReason: fallbackFailedOpReason } : {}),
+    }
   }
   return {}
+}
+
+function decodePerpsError(error: unknown): DecodedPerpsErrorDetails {
+  return decodePerpsErrorDetails(error)
 }
 
 const KNOWN_PERPS_ERROR_NAMES = new Set<string>(
@@ -164,7 +243,7 @@ const KNOWN_PERPS_ERROR_NAMES = new Set<string>(
 /** Only ABI-defined names may leave the app; never return error arguments or data. */
 export function getPerpsContractErrorCode(error: unknown): string | undefined {
   try {
-    const { name, args } = decodePerpsError(error)
+    const { name, args } = decodePerpsErrorDetails(error)
     if (name === 'Panic') return argNumber(args) === 17 ? 'arithmetic_panic' : 'solidity_panic'
     return name && KNOWN_PERPS_ERROR_NAMES.has(name) ? name : undefined
   } catch {
@@ -277,7 +356,13 @@ function messageForDecodedError(name: string | undefined, args: readonly unknown
     case 'OrderRouter__ImpossibleExecutionRequest':
       return 'The order request cannot satisfy its execution bounds at any valid price. Refresh and review a fresh order.'
     case 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight':
-      return 'Slippage tolerance is too tight for an opening order. Increase max slippage to at least 0.25% and try again.'
+      return 'Max slippage is too tight against the protocol\'s on-chain mark price, which can differ from the live oracle quote. Increase max slippage above the current setting or refresh the review and try again.'
+    case 'CfdOrderPolicyEvaluator__CommittedPolicyChanged':
+      return 'Order policy settings changed after review. Refresh and review a fresh order.'
+    case 'CfdOrderPolicyEvaluator__InvalidPlannerResult':
+      return 'The order could not be evaluated at the current market state. Refresh and review a fresh order.'
+    case 'CfdOrderPolicyEvaluator__ReservationMismatch':
+      return 'Margin reservation did not match the order requirements. Refresh account state and review again.'
     case 'CfdEngine__PendingOrdersExist':
       return 'Wait for pending orders to finish before settling your claim.'
     case 'HousePool__UnassignedAssetsUnderbacked':
@@ -375,9 +460,14 @@ function messageForDecodedError(name: string | undefined, args: readonly unknown
     case 'OrderRouter__InvalidProtectionPrices':
     case 'OrderRouter__ProtectionTriggerAlreadyMet':
       return 'The trigger price is no longer valid against the current market. Review fresh TP/SL prices.'
+    case 'OrderRouter__NotCloseOrder':
+      return 'Atomic TP/SL cancellation requires a full close order.'
     case 'OrderRouter__ProtectionNotFound':
     case 'OrderRouter__ProtectionNotArmed':
+    case 'OrderRouter__ProtectionNotLatched':
       return 'Protection state changed. Refresh the Protections tab before another action.'
+    case 'OrderRouter__SettlementFloorUnsupported':
+      return 'Close orders require a zero settlement balance floor.'
     case 'OrderRouter__ProtectionMarkTooStale':
       return 'The cached market price is too old to create or edit TP/SL. Wait for a fresh update.'
     case 'CfdOrderPolicyEvaluator__ExecutionModeDisallowed':
@@ -427,9 +517,100 @@ function messageForDecodedError(name: string | undefined, args: readonly unknown
       return 'The order queue is inconsistent. Refresh and contact the team if this persists.'
     case 'OrderRouter__Unauthorized':
       return 'This wallet is not authorized for that router action.'
+    case 'CfdMath__InvalidSizeQuantum':
+      return INVALID_SIZE_QUANTUM_MESSAGE
+    case 'CfdEngine__PartialCloseCarryUnfunded':
+      return 'This partial close cannot cover accrued position carry. Reduce less, close the full position, or add margin.'
+    case 'CfdEngine__PostOpSolvencyBreach':
+      return 'This action would exceed liquidity pool solvency limits. Reduce size or try again later.'
+    case 'CfdEngine__NoTraderClaim':
+      return 'There is no settled claim available for this Trading Account.'
+    case 'CfdEngine__AccountingMutationInProgress':
+      return 'Protocol settlement is in progress. Wait a moment and try again.'
+    case 'OrderRouter__MarkPriceUnavailable':
+      return 'The market price is temporarily unavailable. Wait a moment and try again.'
+    case 'OrderRouter__SettlementFloorFunding':
+      return 'Deposits are temporarily paused during protocol settlement.'
+    case 'OrderRouter__SettlementFloorWithdrawal':
+      return 'Withdrawals are temporarily paused during protocol settlement.'
+    case 'OrderRouter__SettlementFloorOrderPending':
+      return 'Wait for pending orders to finish during protocol settlement before continuing.'
+    case 'OrderRouter__OrderNotExpired':
+      return 'This order has not expired yet and cannot be cleaned up.'
+    case 'OrderRouter__ProtectedCloseBountyNonzero':
+      return 'Protected close orders cannot include a separate execution bounty. Refresh and review again.'
+    case 'OrderRouter__TriggerNotMet':
+      return 'The TP/SL trigger price has not been reached yet.'
+    case 'OrderRouter__SameBlockTrigger':
+      return 'Protection cannot trigger in the same block it was created. Try again shortly.'
+    case 'OrderLifecycleBook__CommitmentBoundExceeded':
+      return 'Execution exceeded the reviewed order bounds. Refresh and review a fresh order.'
+    case 'OrderLifecycleBook__OrderNotPending':
+      return 'This order is no longer pending. Refresh account state.'
+    case 'OrderLifecycleBook__InvalidCommitmentEffects':
+      return 'The order could not satisfy its reviewed execution bounds. Refresh and review again.'
+    case 'PositionProtectionBook__BountyMismatch':
+      return 'The TP/SL keeper reward changed. Refresh and review your TP/SL again.'
+    case 'PositionProtectionBook__OracleMarkAhead':
+      return 'The market price updated ahead of the protection check. Refresh and retry.'
+    case 'PletherOracle__BasketConfidenceTooWide':
+      return 'Market price confidence is currently too wide for safe execution. Wait a moment and try again.'
+    case 'PletherOracle__NoAcceptedBasket':
+      return 'No fresh market price is available yet. Wait a moment and retry.'
+    case 'PletherOracle__StoredFeedBehind':
+      return 'The onchain price feed is catching up. Wait a moment and retry.'
+    case 'HousePool__DegradedMode':
+      return 'The liquidity pool is in degraded mode. New positions cannot be opened right now.'
+    case 'HousePool__OracleFrozen':
+      return 'The market oracle is currently frozen. Wait for the market to reopen.'
+    case 'HousePool__MarkPriceStale':
+      return 'The liquidity pool mark price is stale. Wait a moment and try again.'
+    case 'HousePool__DepositTooSmall':
+      return 'Deposit amount is below the minimum allowed.'
+    case 'HousePool__ExceedsSeniorDepositCapacity':
+      return 'Senior vault deposit capacity is full right now. Try a smaller amount.'
+    case 'HousePool__ExceedsMaxSeniorWithdraw':
+      return 'Withdrawal exceeds currently available senior liquidity.'
+    case 'HousePool__ExceedsMaxJuniorWithdraw':
+      return 'Withdrawal exceeds currently available junior liquidity.'
+    case 'HousePool__SeniorImpaired':
+      return 'Senior vault impairment currently blocks this action.'
+    case 'HousePool__TradingActivationNotReady':
+      return 'Trading is not active yet.'
+    case 'ERC20InsufficientBalance':
+      return `Not enough ${PERPS_SETTLEMENT_TOKEN_LABEL} balance to complete this transaction.`
+    case 'ERC20InsufficientAllowance':
+      return `${PERPS_SETTLEMENT_TOKEN_LABEL} spending allowance is too low. Approve and try again.`
+    case 'SafeERC20FailedOperation':
+      return `The ${PERPS_SETTLEMENT_TOKEN_LABEL} token transfer failed. Check your balance and allowance.`
+    case 'ReentrancyGuardReentrantCall':
+      return 'Another contract operation is already in progress. Try again.'
     default:
       return undefined
   }
+}
+
+function messageForFailedOpReason(reason: string | undefined): string | undefined {
+  if (!reason) return undefined
+  const upper = reason.toUpperCase()
+  if (upper.includes('AA21')) return TRANSACTION_FAILURE_MESSAGES.INSUFFICIENT_GAS_ETH
+  if (upper.includes('AA22')) return 'This transaction authorization expired before inclusion. Review a fresh quote and try again.'
+  if (upper.includes('AA23') || upper.includes('AA24')) return 'Trading Account signature validation failed onchain. Refresh account state and review a fresh action.'
+  if (upper.includes('AA25')) return 'The Trading Account nonce changed before inclusion. Check Trading Account activity and review a fresh action.'
+  if (upper.includes('AA31') || upper.includes('AA32') || upper.includes('AA33')) return 'Gas sponsorship authorization expired or was rejected onchain. Check Gas settings or review a fresh quote.'
+  return undefined
+}
+
+function humanizeContractErrorName(name: string): string {
+  const short = name.includes('__') ? name.slice(name.indexOf('__') + 2) : name
+  const words = short
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/_/g, ' ')
+    .trim()
+    .toLowerCase()
+  return words
+    ? `The contract rejected this transaction (${words}). Refresh account state and review the action before trying again.`
+    : TRANSACTION_FAILURE_MESSAGES.CONTRACT_REVERTED
 }
 
 function fallbackMessage(action: PerpsAction): string {
@@ -504,14 +685,27 @@ export function getPerpsCloseInvalidReasonMessage(reason: number | undefined): s
   return CLOSE_INVALID_REASON_MESSAGES[reason ?? -1] ?? `This reduce/close order is invalid right now${codeSuffix(reason)}.`
 }
 
+const GENERIC_REVERT_REASONS = new Set([
+  'UNKNOWN',
+  'SUBMISSION_OUTCOME_UNKNOWN',
+  'SIMULATION_FAILED',
+  'CONTRACT_REVERTED',
+  'USER_OPERATION_REVERTED',
+])
+
 export function getPerpsErrorMessage(error: unknown, action: PerpsAction): string {
+  let genericReason: string | undefined
+  let isOutOfGasLikely = false
   for (const record of transactionErrorRecords(error)) {
+    if (errorField(record, 'isOutOfGasLikely') === true) isOutOfGasLikely = true
     const reason = errorField(record, 'reason') ?? errorField(record, 'diagnosticCode')
-    if (typeof reason === 'string' && Object.hasOwn(TRANSACTION_FAILURE_MESSAGES, reason)
-      && reason !== 'UNKNOWN' && reason !== 'SUBMISSION_OUTCOME_UNKNOWN') return TRANSACTION_FAILURE_MESSAGES[reason]
+    if (typeof reason === 'string' && Object.hasOwn(TRANSACTION_FAILURE_MESSAGES, reason)) {
+      if (!GENERIC_REVERT_REASONS.has(reason)) return TRANSACTION_FAILURE_MESSAGES[reason]
+      genericReason ??= reason
+    }
   }
   if (isTransactionFeeCapRejected(error)) return TRANSACTION_FAILURE_MESSAGES.FEE_CAP_TOO_LOW
-  const decoded = decodePerpsError(error)
+  const decoded = decodePerpsErrorDetails(error)
   if (decoded.name === 'Panic') {
     const reason = argNumber(decoded.args) === 17 ? 'an internal arithmetic error' : 'an internal error'
     return action === 'review'
@@ -520,6 +714,21 @@ export function getPerpsErrorMessage(error: unknown, action: PerpsAction): strin
   }
   const decodedMessage = messageForDecodedError(decoded.name, decoded.args, action)
   if (decodedMessage) return decodedMessage
+  if (decoded.name && decoded.name !== 'Error' && decoded.name !== 'FailedOp' && decoded.name !== 'FailedOpWithRevert') {
+    return humanizeContractErrorName(decoded.name)
+  }
+  const failedOpMessage = messageForFailedOpReason(decoded.failedOpReason)
+  if (failedOpMessage) return failedOpMessage
+  if (decoded.name === 'Error' && decoded.revertString) {
+    const safeRevert = readableTransactionMessage(decoded.revertString)
+    if (safeRevert !== TRANSACTION_FAILURE_MESSAGES.UNKNOWN) return safeRevert
+  }
+  if (isOutOfGasLikely) {
+    return 'The transaction ran out of gas onchain before completing. Check Trading Account activity and review a fresh action.'
+  }
+  if (genericReason && genericReason !== 'UNKNOWN' && genericReason !== 'SUBMISSION_OUTCOME_UNKNOWN') {
+    return TRANSACTION_FAILURE_MESSAGES[genericReason]
+  }
 
   const rawMessage = getNestedString(error, ['shortMessage', 'message']) ?? (typeof error === 'string' ? error : '')
   const lower = rawMessage.toLowerCase()
@@ -564,4 +773,41 @@ export function getPerpsErrorMessage(error: unknown, action: PerpsAction): strin
   }
 
   return rawMessage && rawMessage !== 'Transaction failed' ? readableTransactionMessage(rawMessage) : fallbackMessage(action)
+}
+
+/**
+ * Decode an extracted EntryPoint revert payload into a plain-English explanation
+ * for display in Trading Account activity or failure cards.
+ */
+export function getUserOpRevertMessage(
+  extracted: {
+    readonly revertData?: Hex
+    readonly isOutOfGasLikely?: boolean
+    readonly failedOpReason?: string
+  } | undefined,
+  action: PerpsAction = 'commit',
+): string | undefined {
+  if (!extracted) return undefined
+  if (extracted.revertData) {
+    const decoded = decodePerpsErrorDetails(extracted.revertData)
+    if (decoded.name === 'Panic') {
+      const reason = argNumber(decoded.args) === 17 ? 'an internal arithmetic error' : 'an internal error'
+      return `The protocol hit ${reason}. Refresh account activity before retrying.`
+    }
+    const known = messageForDecodedError(decoded.name, decoded.args, action)
+    if (known) return known
+    if (decoded.name && decoded.name !== 'Error' && decoded.name !== 'FailedOp' && decoded.name !== 'FailedOpWithRevert') {
+      return humanizeContractErrorName(decoded.name)
+    }
+    if (decoded.name === 'Error' && decoded.revertString) {
+      const safe = readableTransactionMessage(decoded.revertString)
+      if (safe !== TRANSACTION_FAILURE_MESSAGES.UNKNOWN) return safe
+    }
+  }
+  const failedOp = messageForFailedOpReason(extracted.failedOpReason)
+  if (failedOp) return failedOp
+  if (extracted.isOutOfGasLikely) {
+    return 'The operation ran out of gas onchain before completing. Review a fresh action.'
+  }
+  return undefined
 }

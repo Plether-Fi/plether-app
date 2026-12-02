@@ -117,6 +117,267 @@ export interface OrderProtectionsPayload {
   positionProtection: LinkedPositionProtection | null
 }
 
+export interface LiquidationTimingInfo {
+  positionOpenedAt: string | null
+  positionOpenBlock: string | null
+  positionOpenTxHash: string | null
+  positionOpenOrderId: string | null
+  holdDurationSeconds: number | null
+  holdBlocks: number | null
+  firstBreachOracleUpdateId?: string | null
+  firstBreachMinPublishTime?: string | null
+  firstBreachMaxPublishTime?: string | null
+  firstBreachBasketPrice?: string | null
+  firstBreachTriggerKind?: 'basket_mark' | 'adverse_confidence' | null
+  breachToExecutionOracleSeconds?: number | null
+  breachToLiquidationSeconds?: number | null
+  breachingUpdatesCount?: number | null
+  priorSolventOracleUpdateId?: string | null
+  priorSolventMaxPublishTime?: string | null
+  priorSolventBasketPrice?: string | null
+  oracleUpdateId: string | null
+  oracleMinPublishTime: string | null
+  oracleMaxPublishTime: string | null
+  oracleFetchedAt: string | null
+  oracleSpreadSeconds: number | null
+  oracleBasketPrice: string | null
+  oracleToLiquidationSeconds: number | null
+  publishToFetchSeconds: number | null
+  fetchToLiquidationSeconds: number | null
+  liquidationStalenessLimitSeconds: number | null
+  stalenessBudgetUsedBps: number | null
+  adverseConfidenceDeltaRaw: string | null
+  adverseConfidenceBps: number | null
+  adverseConfidenceMultiplierBps: number | null
+}
+
+export interface LiquidationPositionContext {
+  entryPrice: string | null
+  entryNotionalAssets: string | null
+  liquidationNotionalAssets: string | null
+  liquidationThresholdPrice?: string | null
+  entryMarginAssets: string | null
+  entryLeverageX100: number | null
+  priceMoveBps: number | null
+  maintenanceMarginBps: number | null
+  maintenanceMarginAssets: string | null
+  preLiquidationEquityAssets: string | null
+  maintenanceShortfallAssets: string | null
+  scaleInCount: number
+  partialCloseCount: number
+  marginAddCount: number
+}
+
+export interface LiquidationFeeShare {
+  source: 'receipt_verified' | 'receipt_reconciled' | 'policy_derived' | 'unavailable'
+  totalChargeAssets: string | null
+  effectiveChargeBps: number | null
+  keeperBountyAssets: string
+  lpFeeShareAssets: string | null
+  protocolTreasuryFeeAssets: string | null
+  keeperShareBps: number | null
+  lpShareBps: number | null
+  protocolShareBps: number | null
+  keeperAddress: string | null
+  protocolTreasuryAddress: string | null
+  housePoolAddress: string
+  policyLiquidationChargeBps: number | null
+  policyMinimumChargeAssets: string | null
+  policyKeeperShareBps: number | null
+  policyProtocolShareBps: number | null
+  policyLpShareBps: number | null
+}
+
+export interface LiquidationSettlementReconciliation {
+  receiptAvailable: boolean
+  activeMarginUnlockedAssets: string | null
+  liquidationReserveUnlockedAssets: string | null
+  otherLockedMarginUnlockedAssets: string | null
+  totalMarginUnlockedAssets: string | null
+  carryRealizedAssets: string | null
+  carryFromFreeBalanceAssets: string | null
+  carryFromMarginAssets: string | null
+  remainingUnsettledCarryAssets: string | null
+  directionalPnlAssets: string | null
+  housePoolTotalInflowAssets: string | null
+  vpiOrOtherClawbackAssets: string | null
+  badDebtAssets: string | null
+  totalDebitedAssets: string | null
+  netAccountChangeAssets: string | null
+  returnedToFreeBalanceAssets: string | null
+  freeBalanceSeizedAssets: string | null
+}
+
+export interface LiquidationBatchContext {
+  isBatch: boolean
+  batchIndex: number | null
+  totalItems: number
+  liquidatedCount: number
+  skippedSolventCount: number
+  skippedNoPositionCount: number
+  failedCount: number
+  result: string | null
+}
+
+export interface LiquidationForensics {
+  timing: LiquidationTimingInfo
+  position: LiquidationPositionContext
+  feeShare: LiquidationFeeShare
+  settlement: LiquidationSettlementReconciliation
+  batch: LiquidationBatchContext | null
+}
+
+export interface LiquidationBatchItemRecord {
+  index: number
+  account: string
+  result: string
+  keeperBountyAssets: string
+}
+
+export interface LiquidationBatchSummary {
+  totalItems: number
+  liquidatedCount: number
+  skippedSolventCount: number
+  skippedNoPositionCount: number
+  failedCount: number
+  totalKeeperBountyAssets: string
+  items: LiquidationBatchItemRecord[]
+}
+
+export interface AddMarginContext {
+  kind: 'add_margin'
+  positionId: string
+  side: string
+  positionSize: string
+  entryPrice: string
+  entryNotionalAssets: string
+  addedMarginAssets: string
+  marginBeforeAssets: string
+  marginAfterAssets: string
+  leverageBeforeX100: number
+  leverageAfterX100: number
+  liquidationPriceBefore: string | null
+  liquidationPriceAfter: string | null
+  liquidationBufferBeforeBps: number | null
+  liquidationBufferAfterBps: number | null
+  liquidationBufferGainedBps: number | null
+  openTxHash: string
+  openOrderId: string | null
+}
+
+export interface FundingActionContext {
+  kind: 'funding'
+  direction: 'deposit' | 'withdraw'
+  amountAssets: string
+  payer: string | null
+  asset: string
+  totalDepositsThroughTxAssets: string
+  totalWithdrawalsThroughTxAssets: string
+  netDepositsThroughTxAssets: string
+  fundingTxCount: number
+}
+
+export interface ExpiredOrderCleanupContext {
+  kind: 'expired_order_cleanup'
+  orderId: string | null
+  refundedAssets: string | null
+  cleanupActor: string | null
+  commitTxHash: string | null
+  commitBlock: string | null
+  commitAt: string | null
+  terminalTxHash: string | null
+  terminalAt: string | null
+  terminalStatus: string | null
+  failureReason: string | null
+  failedConstraint: string | null
+  commitToCleanupSeconds: number | null
+}
+
+export type MarginActionContext =
+  | AddMarginContext
+  | FundingActionContext
+  | ExpiredOrderCleanupContext
+
+export interface CommittedOrderRecord {
+  orderId: string
+  account: string | null
+  side: 'long' | 'short' | 'unknown' | null
+  commitBlock: string | null
+  commitAt: string | null
+  terminalTxHash: string | null
+  terminalBlock: string | null
+  terminalAt: string | null
+  terminalStatus: string
+  terminalReason: string | null
+  failureReason: string | null
+  failedConstraint: string | null
+  executionMode: string | null
+  executionPrice: string | null
+  oraclePrice: string | null
+  oracleUpdateId?: string | null
+  oracleFrozen: boolean | null
+  latencySeconds: number | null
+  latencyBlocks: number | null
+  orderProtections?: OrderProtectionsPayload | null
+}
+
+export interface TxProtectionActionRecord {
+  logIndex: number
+  eventName: string
+  account: string
+  protectionId: string
+  status: string
+  triggeredLeg: string | null
+  takeProfitTriggerPrice: string | null
+  stopLossTriggerPrice: string | null
+  triggerMarkPrice: string | null
+  triggerPublishTime: string | null
+  triggerOracleUpdateId?: string | null
+  triggerBountyAssets: string | null
+  armedBlock: string | null
+  updatedBlock: string | null
+  parentOrderId: string | null
+  parentOrderTxHash: string | null
+  parentEntryPrice: string | null
+  parentSide: 'long' | 'short' | 'unknown' | null
+  linkedOrderId: string | null
+  linkedOrderTxHash: string | null
+  linkedOrderStatus: string | null
+  linkedExecutionPrice: string | null
+}
+
+export interface TxLpVaultActionRecord {
+  logIndex: number
+  vaultAddress: string
+  tranche: 'senior' | 'junior' | 'unknown'
+  actionKind:
+    | 'deposit_request'
+    | 'redeem_request'
+    | 'shares_minted'
+    | 'shares_burned'
+    | 'share_transfer'
+  eventName: string
+  requestId: string | null
+  assetsAmount: string | null
+  sharesAmount: string | null
+  owner: string | null
+  controller: string | null
+  from: string | null
+  to: string | null
+}
+
+export interface TxLpVaultSnapshotRecord {
+  blockNumber: string
+  observedAt: string
+  markFresh: boolean
+  seniorTotalAssets: string
+  juniorTotalAssets: string
+  totalPoolAssets: string
+  seniorShareBps: number | null
+  seniorSharePriceWad: string
+  juniorSharePriceWad: string
+}
+
 export interface ProtocolTradeRecord {
   id: string
   activityType: string
@@ -124,6 +385,7 @@ export interface ProtocolTradeRecord {
   orderId?: string | null
   side?: 'long' | 'short' | 'unknown' | null
   price?: string | null
+  oracleUpdateId?: string | null
   sizeDelta?: string | null
   amountAssets?: string | null
   pnlAssets?: string | null
@@ -134,6 +396,8 @@ export interface ProtocolTradeRecord {
   keeperBountyAssets?: string | null
   execution?: TradeExecution | null
   orderProtections?: OrderProtectionsPayload | null
+  liquidation?: LiquidationForensics | null
+  marginAction?: MarginActionContext | null
   txHash: string
   blockNumber: string
   occurredAt: string
@@ -147,7 +411,11 @@ export interface ExecutionTradesResponse {
 export type TransactionKind =
   | 'batch_finalization'
   | 'order_finalization'
+  | 'order_commit'
   | 'lp_settlement'
+  | 'lp_vault_tx'
+  | 'protection_tx'
+  | 'sponsored_tx'
   | 'liquidation'
   | 'protocol_tx'
 
@@ -227,13 +495,23 @@ export interface ProtocolEventRecord {
 export interface TxLpSettlementRecord {
   epoch: number
   status: string
+  signerAddress?: string | null
+  confirmationDepth?: number | null
+  createdAt?: string | null
+  confirmedAt?: string | null
+  settlementLatencySeconds?: number | null
   seniorDepositAssets: string | null
   seniorRedeemAssets: string | null
   juniorDepositAssets: string | null
   juniorRedeemAssets: string | null
+  netSeniorFlowAssets?: string | null
+  netJuniorFlowAssets?: string | null
+  netTotalFlowAssets?: string | null
+  totalGrossFlowAssets?: string | null
   seniorBacklog: boolean | null
   juniorBacklog: boolean | null
   entriesDeferred: boolean | null
+  vaultSnapshot?: TxLpVaultSnapshotRecord | null
 }
 
 export interface TxSponsoredOperationRecord {
@@ -243,7 +521,13 @@ export interface TxSponsoredOperationRecord {
   success: boolean
   actualGasCostWei: string
   maxCostWei: string
+  gasUtilizationBps?: number | null
+  gasSavedWei?: string | null
   occurredAt: string
+  revertSelector?: string | null
+  contractError?: string | null
+  revertMessage?: string | null
+  finality?: 'finalized' | 'observed' | null
 }
 
 export interface TransactionDetailsResponse {
@@ -254,8 +538,12 @@ export interface TransactionDetailsResponse {
   occurredAt: string
   executorAddress?: string | null
   batchSummary?: TransactionBatchSummary | null
+  liquidationBatch?: LiquidationBatchSummary | null
   latencyBenchmark?: ProtocolLatencyBenchmark | null
   finalizedOrders?: FinalizedOrderRecord[]
+  committedOrders?: CommittedOrderRecord[]
+  protectionActions?: TxProtectionActionRecord[]
+  lpVaultActions?: TxLpVaultActionRecord[]
   protocolEvents?: ProtocolEventRecord[]
   lpSettlement?: TxLpSettlementRecord | null
   sponsoredOperation?: TxSponsoredOperationRecord | null
@@ -269,6 +557,32 @@ export interface TransactionRouteState {
   traderLabel?: string | null
   from?: string | null
   fromLabel?: string | null
+}
+
+export interface TxTraceCallFrame {
+  type: string
+  from: string | null
+  to: string | null
+  value: string | null
+  gas: string | null
+  gasUsed: string | null
+  input: string | null
+  output: string | null
+  error: string | null
+  revertReason: string | null
+  contractError: string | null
+  revertSelector: string | null
+  revertMessage: string | null
+  calls: TxTraceCallFrame[]
+}
+
+export interface TransactionTraceResponse {
+  txHash: string
+  available: boolean
+  truncated: boolean
+  frameCount: number
+  reason: string | null
+  root: TxTraceCallFrame | null
 }
 
 export type KeeperRoleId =
@@ -437,6 +751,7 @@ async function fetchTransactionWithFallback(
 
 export const txKeys = {
   detail: (txHash: string) => ['insights', 'tx', txHash.toLowerCase()] as const,
+  trace: (txHash: string) => ['insights', 'tx', txHash.toLowerCase(), 'trace'] as const,
 }
 
 export function useTransaction(txHash: string | undefined) {
@@ -451,6 +766,26 @@ export function useTransaction(txHash: string | undefined) {
     staleTime: staticPreview ? Infinity : 60_000,
     refetchInterval: false,
     retry: shouldRetryEndpoint,
+  })
+}
+
+export function useTransactionTrace(txHash: string | undefined, enabled: boolean) {
+  const queryClient = useQueryClient()
+  const staticPreview = queryClient.getDefaultOptions().queries?.refetchInterval === false
+  const normalized = txHash?.trim().toLowerCase() ?? ''
+  const valid = /^0x[0-9a-f]{64}$/.test(normalized)
+  const hasSeededData =
+    valid && queryClient.getQueryData(txKeys.trace(normalized)) !== undefined
+  return useQuery({
+    queryKey: txKeys.trace(normalized),
+    queryFn: ({ signal }) =>
+      fetchExecutionJson<TransactionTraceResponse>(`/tx/${normalized}/trace`, signal),
+    enabled: valid && enabled && (!staticPreview || hasSeededData),
+    staleTime: Infinity,
+    gcTime: 30 * 60_000,
+    refetchInterval: false,
+    refetchOnWindowFocus: false,
+    retry: staticPreview ? false : shouldRetryEndpoint,
   })
 }
 
@@ -631,6 +966,7 @@ export function tradeToWalletActivity(trade: ProtocolTradeRecord): WalletActivit
     size: trade.amountAssets ?? null,
     sizeDelta: trade.sizeDelta ?? null,
     price: trade.price ?? null,
+    oracleUpdateId: trade.oracleUpdateId ?? null,
     pnl: trade.pnlAssets ?? null,
     execution: trade.execution ?? null,
     executionFee: trade.execution?.receipt.executionFeeAssets ?? null,

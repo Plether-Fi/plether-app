@@ -43,6 +43,7 @@ import Database.PostgreSQL.Simple (Connection, Only (..), (:.) (..), query)
 import Database.PostgreSQL.Simple.FromRow (FromRow (..), field)
 import Network.HTTP.Client (Manager)
 import Numeric (readHex)
+import Plether.AA.ContractErrors (explainContractErrorName)
 import Plether.AA.Kernel (KernelProfile (..))
 import Plether.AA.KernelGateway (KernelGatewayConfig (..), KernelSponsorshipConfig (..), kernelScope)
 import Plether.AA.Readiness (Check (..), aggregateFunding)
@@ -136,6 +137,9 @@ data SponsoredOpRow = SponsoredOpRow
   , sorLatencySeconds :: Maybe Int
   , sorOccurredAt :: UTCTime
   , sorFinalizedAt :: UTCTime
+  , sorRevertSelector :: Maybe Text
+  , sorContractError :: Maybe Text
+  , sorRevertMessage :: Maybe Text
   }
 
 instance FromRow SponsoredOpRow where
@@ -148,6 +152,9 @@ instance FromRow SponsoredOpRow where
       <*> field
       <*> (parseIntegerOrZero <$> field)
       <*> (parseIntegerOrZero <$> field)
+      <*> field
+      <*> field
+      <*> field
       <*> field
       <*> field
       <*> field
@@ -702,7 +709,10 @@ fetchKernelOperations conn KernelScope {..} paymasterAddr limitCount mSuccessFil
       \      AND LOWER(e.tx_hash) = LOWER(COALESCE(s.terminal_evidence->>'transactionHash', '')) \
       \    LIMIT 1), \
       \  s.created_at, \
-      \  s.settled_at \
+      \  s.settled_at, \
+      \  s.terminal_evidence->>'revertSelector', \
+      \  s.terminal_evidence->>'contractError', \
+      \  s.terminal_evidence->>'revertMessage' \
       \FROM aa_kernel_sponsorships s \
       \WHERE s.deployment = ? AND s.chain_id = ? AND s.entry_point = ? AND s.paymaster = ? \
       \  AND s.status = 'settled' \
@@ -711,7 +721,7 @@ fetchKernelOperations conn KernelScope {..} paymasterAddr limitCount mSuccessFil
       \ORDER BY s.settled_at DESC \
       \LIMIT ?"
       (ksDeployment, ksChainId, ksEntryPoint, paymasterAddr, mSuccessFilter, mSuccessFilter, mOpFilter, mOpFilter, limitCount)
-      :: IO [(Text, Text, Text, Text, Bool, Text, Text, Maybe Text, Maybe Integer, UTCTime, UTCTime)]
+      :: IO [(Text, Text, Text, Text, Bool, Text, Text, Maybe Text, Maybe Integer, UTCTime, UTCTime, Maybe Text, Maybe Text, Maybe Text)]
   pure
     [ let submitEpoch = floor (utcTimeToPOSIXSeconds createdAt) :: Integer
           mIncEpoch = resolveInclusionEpoch mHexTs mPerpsTs
@@ -729,8 +739,11 @@ fetchKernelOperations conn KernelScope {..} paymasterAddr limitCount mSuccessFil
             , sorLatencySeconds = latSec
             , sorOccurredAt = occAt
             , sorFinalizedAt = settledAt
+            , sorRevertSelector = mRevSel
+            , sorContractError = mContractErr
+            , sorRevertMessage = mRevMsg
             }
-    | (opHash, txHash, sender, blkText, ok, gasTxt, maxTxt, mHexTs, mPerpsTs, createdAt, settledAt) <- rows
+    | (opHash, txHash, sender, blkText, ok, gasTxt, maxTxt, mHexTs, mPerpsTs, createdAt, settledAt, mRevSel, mContractErr, mRevMsg) <- rows
     ]
 
 evaluateReconcilerFreshness
@@ -928,19 +941,23 @@ closeAssistanceJson CloseAssistanceSummary {..} =
 
 opRowToJson :: SponsoredOpRow -> Value
 opRowToJson SponsoredOpRow {..} =
-  object
-    [ "userOpHash" .= T.toLower sorUserOpHash
-    , "txHash" .= T.toLower sorTxHash
-    , "sender" .= T.toLower sorSender
-    , "blockNumber" .= sorBlockNumber
-    , "success" .= sorSuccess
-    , "actualGasCostWei" .= T.pack (show sorActualGasCostWei)
-    , "maxCostWei" .= T.pack (show sorMaxCostWei)
-    , "efficiencyBps" .= computeUtilizationBps sorActualGasCostWei sorMaxCostWei
-    , "latencySeconds" .= sorLatencySeconds
-    , "occurredAt" .= formatUtcIso sorOccurredAt
-    , "finalizedAt" .= formatUtcIso sorFinalizedAt
-    ]
+  let resolvedMsg = sorRevertMessage <|> (sorContractError >>= explainContractErrorName)
+   in object
+        [ "userOpHash" .= T.toLower sorUserOpHash
+        , "txHash" .= T.toLower sorTxHash
+        , "sender" .= T.toLower sorSender
+        , "blockNumber" .= sorBlockNumber
+        , "success" .= sorSuccess
+        , "actualGasCostWei" .= T.pack (show sorActualGasCostWei)
+        , "maxCostWei" .= T.pack (show sorMaxCostWei)
+        , "efficiencyBps" .= computeUtilizationBps sorActualGasCostWei sorMaxCostWei
+        , "latencySeconds" .= sorLatencySeconds
+        , "occurredAt" .= formatUtcIso sorOccurredAt
+        , "finalizedAt" .= formatUtcIso sorFinalizedAt
+        , "revertSelector" .= sorRevertSelector
+        , "contractError" .= sorContractError
+        , "revertMessage" .= resolvedMsg
+        ]
 
 normalizeStatusFilter :: Maybe Text -> Maybe Bool
 normalizeStatusFilter (Just raw) = case T.toLower (T.strip raw) of
@@ -1083,6 +1100,10 @@ data KernelOpJournalRow = KernelOpJournalRow
   , kojrActualGasCostWei :: Maybe Text
   , kojrCancellationHash :: Maybe Text
   , kojrCreatedAt :: UTCTime
+  , kojrObservedSuccess :: Maybe Bool
+  , kojrRevertSelector :: Maybe Text
+  , kojrContractError :: Maybe Text
+  , kojrRevertMessage :: Maybe Text
   }
   deriving stock (Eq, Show)
 
@@ -1092,6 +1113,7 @@ instance FromRow KernelOpJournalRow where
       <$> field <*> field <*> field <*> field <*> field
       <*> field <*> field <*> field <*> field <*> field
       <*> field <*> field <*> field
+      <*> field <*> field <*> field <*> field
 
 getTradingAccountsOverviewResponse
   :: DbPool
@@ -1347,11 +1369,15 @@ fetchKernelTradingAccountsDb pool KernelScope {..} mPaymaster =
         \  o.nonce::TEXT, \
         \  o.status, \
         \  (o.terminal_evidence->>'executionSuccess')::BOOLEAN, \
-        \  o.terminal_evidence->>'transactionHash', \
-        \  o.terminal_evidence->>'blockNumber', \
-        \  o.terminal_evidence->>'actualGasCost', \
+        \  COALESCE(o.terminal_evidence->>'transactionHash', o.observed_evidence->>'transactionHash'), \
+        \  COALESCE(o.terminal_evidence->>'blockNumber', o.observed_evidence->>'blockNumber'), \
+        \  COALESCE(o.terminal_evidence->>'actualGasCost', o.observed_evidence->>'actualGasCost'), \
         \  o.terminal_evidence->>'cancellationHash', \
-        \  o.created_at \
+        \  o.created_at, \
+        \  (o.observed_evidence->>'executionSuccess')::BOOLEAN, \
+        \  COALESCE(o.terminal_evidence->>'revertSelector', o.observed_evidence->>'revertSelector'), \
+        \  COALESCE(o.terminal_evidence->>'contractError', o.observed_evidence->>'contractError'), \
+        \  COALESCE(o.terminal_evidence->>'revertMessage', o.observed_evidence->>'revertMessage') \
         \FROM aa_kernel_operations o \
         \JOIN aa_kernel_preparations p \
         \  USING (deployment, chain_id, entry_point, preparation_id) \
@@ -1415,21 +1441,26 @@ kernelSmartAccountToJson KernelSmartAccountRow {..} =
 
 kernelOpJournalToJson :: KernelOpJournalRow -> Value
 kernelOpJournalToJson KernelOpJournalRow {..} =
-  object
-    [ "userOpHash" .= T.toLower kojrUserOpHash
-    , "sender" .= T.toLower kojrSender
-    , "ownerAddress" .= T.toLower kojrOwner
-    , "mode" .= kojrMode
-    , "cancellationOnly" .= kojrCancellationOnly
-    , "nonce" .= kojrNonce
-    , "status" .= kojrStatus
-    , "executionSuccess" .= kojrExecutionSuccess
-    , "txHash" .= (T.toLower <$> kojrTxHash)
-    , "blockNumber" .= kojrBlockNumber
-    , "actualGasCostWei" .= kojrActualGasCostWei
-    , "cancellationHash" .= (T.toLower <$> kojrCancellationHash)
-    , "createdAt" .= formatUtcIso kojrCreatedAt
-    ]
+  let resolvedMsg = kojrRevertMessage <|> (kojrContractError >>= explainContractErrorName)
+   in object
+        [ "userOpHash" .= T.toLower kojrUserOpHash
+        , "sender" .= T.toLower kojrSender
+        , "ownerAddress" .= T.toLower kojrOwner
+        , "mode" .= kojrMode
+        , "cancellationOnly" .= kojrCancellationOnly
+        , "nonce" .= kojrNonce
+        , "status" .= kojrStatus
+        , "observedStatus" .= (if kojrStatus == "pending" then observedStatusText kojrObservedSuccess else Nothing)
+        , "executionSuccess" .= kojrExecutionSuccess
+        , "txHash" .= (T.toLower <$> kojrTxHash)
+        , "blockNumber" .= kojrBlockNumber
+        , "actualGasCostWei" .= kojrActualGasCostWei
+        , "cancellationHash" .= (T.toLower <$> kojrCancellationHash)
+        , "revertSelector" .= kojrRevertSelector
+        , "contractError" .= kojrContractError
+        , "revertMessage" .= resolvedMsg
+        , "createdAt" .= formatUtcIso kojrCreatedAt
+        ]
 
 -- ---------------------------------------------------------------------------
 -- ZeroDev Kernel v4 Per-Account Detail (/api/insights/v1/trading-accounts/:address)
@@ -1501,6 +1532,13 @@ data AccountPendingOpRow = AccountPendingOpRow
   , apoCancellationPrepared :: Bool
   , apoCancellationHash :: Maybe Text
   , apoCreatedAt :: UTCTime
+  , apoObservedSuccess :: Maybe Bool
+  , apoObservedTxHash :: Maybe Text
+  , apoObservedBlockNumber :: Maybe Text
+  , apoObservedGasCostWei :: Maybe Text
+  , apoRevertSelector :: Maybe Text
+  , apoContractError :: Maybe Text
+  , apoRevertMessage :: Maybe Text
   }
   deriving stock (Eq, Show)
 
@@ -1510,6 +1548,8 @@ instance FromRow AccountPendingOpRow where
       <$> field <*> field <*> field <*> field <*> field
       <*> field <*> field <*> field <*> field <*> field
       <*> field <*> field <*> field
+      <*> field <*> field <*> field <*> field <*> field
+      <*> field <*> field
 
 data AccountOpRow = AccountOpRow
   { aorUserOpHash :: Text
@@ -1525,6 +1565,10 @@ data AccountOpRow = AccountOpRow
   , aorBlockNumber :: Maybe Text
   , aorCancellationHash :: Maybe Text
   , aorCreatedAt :: UTCTime
+  , aorObservedSuccess :: Maybe Bool
+  , aorRevertSelector :: Maybe Text
+  , aorContractError :: Maybe Text
+  , aorRevertMessage :: Maybe Text
   }
   deriving stock (Eq, Show)
 
@@ -1534,6 +1578,7 @@ instance FromRow AccountOpRow where
       <$> field <*> field <*> field <*> field <*> field
       <*> field <*> field <*> field <*> field <*> field
       <*> field <*> field <*> field
+      <*> field <*> field <*> field <*> field
 
 data AccountCancelRow = AccountCancelRow
   { acrPrepId :: Text
@@ -1909,7 +1954,14 @@ fetchAccountKernelDb pool KernelScope {..} mPaymaster sender =
         \      AND c.cancellation_hash IS NOT NULL \
         \    LIMIT 1 \
         \  ), \
-        \  o.created_at \
+        \  o.created_at, \
+        \  (o.observed_evidence->>'executionSuccess')::BOOLEAN, \
+        \  o.observed_evidence->>'transactionHash', \
+        \  o.observed_evidence->>'blockNumber', \
+        \  o.observed_evidence->>'actualGasCost', \
+        \  o.observed_evidence->>'revertSelector', \
+        \  o.observed_evidence->>'contractError', \
+        \  o.observed_evidence->>'revertMessage' \
         \FROM aa_kernel_operations o \
         \JOIN aa_kernel_preparations p \
         \  USING (deployment, chain_id, entry_point, preparation_id) \
@@ -1934,11 +1986,15 @@ fetchAccountKernelDb pool KernelScope {..} mPaymaster sender =
         \  o.status, \
         \  (o.terminal_evidence->>'executionSuccess')::BOOLEAN, \
         \  s.max_cost_wei::TEXT, \
-        \  COALESCE(o.terminal_evidence->>'actualGasCost', s.actual_gas_cost::TEXT), \
-        \  o.terminal_evidence->>'transactionHash', \
-        \  o.terminal_evidence->>'blockNumber', \
+        \  COALESCE(o.terminal_evidence->>'actualGasCost', s.actual_gas_cost::TEXT, o.observed_evidence->>'actualGasCost'), \
+        \  COALESCE(o.terminal_evidence->>'transactionHash', o.observed_evidence->>'transactionHash'), \
+        \  COALESCE(o.terminal_evidence->>'blockNumber', o.observed_evidence->>'blockNumber'), \
         \  o.terminal_evidence->>'cancellationHash', \
-        \  o.created_at \
+        \  o.created_at, \
+        \  (o.observed_evidence->>'executionSuccess')::BOOLEAN, \
+        \  COALESCE(o.terminal_evidence->>'revertSelector', o.observed_evidence->>'revertSelector'), \
+        \  COALESCE(o.terminal_evidence->>'contractError', o.observed_evidence->>'contractError'), \
+        \  COALESCE(o.terminal_evidence->>'revertMessage', o.observed_evidence->>'revertMessage') \
         \FROM aa_kernel_operations o \
         \LEFT JOIN aa_kernel_sponsorships s \
         \  ON s.deployment = o.deployment AND s.chain_id = o.chain_id \
@@ -2015,41 +2071,59 @@ accountSummaryJson AccountKernelSummaryRow {..} =
     , "oldestPendingAgeSeconds" .= aksOldestPendingSec
     ]
 
+observedStatusText :: Maybe Bool -> Maybe Text
+observedStatusText (Just True) = Just "observed_succeeded"
+observedStatusText (Just False) = Just "observed_reverted"
+observedStatusText Nothing = Nothing
+
 accountPendingOpToJson :: AccountPendingOpRow -> Value
 accountPendingOpToJson AccountPendingOpRow {..} =
-  object
-    [ "userOpHash" .= T.toLower apoUserOpHash
-    , "preparationId" .= apoPrepId
-    , "mode" .= apoMode
-    , "cancellationOnly" .= apoCancellationOnly
-    , "nonce" .= apoNonce
-    , "ageSeconds" .= apoAgeSeconds
-    , "preparedSafeBlock" .= apoPreparedSafeBlock
-    , "nonceScanThroughBlock" .= apoNonceScanThroughBlock
-    , "sponsorshipValidUntil" .= (isoTimestamp <$> apoSponsorshipValidUntil)
-    , "reservedMaxCostWei" .= apoReservedMaxCostWei
-    , "cancellationPrepared" .= apoCancellationPrepared
-    , "cancellationHash" .= (T.toLower <$> apoCancellationHash)
-    , "createdAt" .= formatUtcIso apoCreatedAt
-    ]
+  let resolvedMsg = apoRevertMessage <|> (apoContractError >>= explainContractErrorName)
+   in object
+        [ "userOpHash" .= T.toLower apoUserOpHash
+        , "preparationId" .= apoPrepId
+        , "mode" .= apoMode
+        , "cancellationOnly" .= apoCancellationOnly
+        , "nonce" .= apoNonce
+        , "ageSeconds" .= apoAgeSeconds
+        , "preparedSafeBlock" .= apoPreparedSafeBlock
+        , "nonceScanThroughBlock" .= apoNonceScanThroughBlock
+        , "sponsorshipValidUntil" .= (isoTimestamp <$> apoSponsorshipValidUntil)
+        , "reservedMaxCostWei" .= apoReservedMaxCostWei
+        , "cancellationPrepared" .= apoCancellationPrepared
+        , "cancellationHash" .= (T.toLower <$> apoCancellationHash)
+        , "createdAt" .= formatUtcIso apoCreatedAt
+        , "observedStatus" .= observedStatusText apoObservedSuccess
+        , "observedTxHash" .= (T.toLower <$> apoObservedTxHash)
+        , "observedBlockNumber" .= apoObservedBlockNumber
+        , "observedGasCostWei" .= apoObservedGasCostWei
+        , "revertSelector" .= apoRevertSelector
+        , "contractError" .= apoContractError
+        , "revertMessage" .= resolvedMsg
+        ]
 
 accountOpToJson :: AccountOpRow -> Value
 accountOpToJson AccountOpRow {..} =
-  object
-    [ "userOpHash" .= T.toLower aorUserOpHash
-    , "preparationId" .= aorPrepId
-    , "mode" .= aorMode
-    , "cancellationOnly" .= aorCancellationOnly
-    , "nonce" .= aorNonce
-    , "status" .= aorStatus
-    , "executionSuccess" .= aorExecutionSuccess
-    , "reservedMaxCostWei" .= aorReservedMaxCostWei
-    , "actualGasCostWei" .= aorActualGasCostWei
-    , "txHash" .= (T.toLower <$> aorTxHash)
-    , "blockNumber" .= aorBlockNumber
-    , "cancellationHash" .= (T.toLower <$> aorCancellationHash)
-    , "createdAt" .= formatUtcIso aorCreatedAt
-    ]
+  let resolvedMsg = aorRevertMessage <|> (aorContractError >>= explainContractErrorName)
+   in object
+        [ "userOpHash" .= T.toLower aorUserOpHash
+        , "preparationId" .= aorPrepId
+        , "mode" .= aorMode
+        , "cancellationOnly" .= aorCancellationOnly
+        , "nonce" .= aorNonce
+        , "status" .= aorStatus
+        , "observedStatus" .= (if aorStatus == "pending" then observedStatusText aorObservedSuccess else Nothing)
+        , "executionSuccess" .= aorExecutionSuccess
+        , "reservedMaxCostWei" .= aorReservedMaxCostWei
+        , "actualGasCostWei" .= aorActualGasCostWei
+        , "txHash" .= (T.toLower <$> aorTxHash)
+        , "blockNumber" .= aorBlockNumber
+        , "cancellationHash" .= (T.toLower <$> aorCancellationHash)
+        , "revertSelector" .= aorRevertSelector
+        , "contractError" .= aorContractError
+        , "revertMessage" .= resolvedMsg
+        , "createdAt" .= formatUtcIso aorCreatedAt
+        ]
 
 accountCancelToJson :: AccountCancelRow -> Value
 accountCancelToJson AccountCancelRow {..} =

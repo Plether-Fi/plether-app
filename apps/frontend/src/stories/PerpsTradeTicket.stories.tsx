@@ -258,27 +258,6 @@ const documentationMarketArgs = {
   executionFeeBps: 4n,
 }
 
-const executedFrozenCloseReceipt = {
-  executionNotionalAssets: (8_062_240_000n).toString(),
-  executionBountyAssets: '0',
-  realizedPnlAssets: (390n * ASSETS).toString(),
-  vpiAssets: (12n * ASSETS).toString(),
-  carryAssets: (6n * ASSETS).toString(),
-  executionFeeAssets: (4n * ASSETS).toString(),
-  frozenSpreadAssets: (24n * ASSETS).toString(),
-  actionChargeAssessedAssets: (46n * ASSETS).toString(),
-  actionChargeCollectedAssets: '0',
-  grossAccountDebitAssets: '0',
-  preSettlementBalanceAssets: (2_450n * ASSETS).toString(),
-  postSettlementBalanceAssets: (2_450n * ASSETS).toString(),
-  preTraderClaimBalanceAssets: '0',
-  postTraderClaimBalanceAssets: (344n * ASSETS).toString(),
-  postPositionSize: '0',
-  postPositionMarginAssets: '0',
-  postPositionEquityAssets: '0',
-  postLeverageBps: '0',
-}
-
 const meta: Meta<typeof PerpsTradeTicket> = {
   title: 'Perps/Trade Ticket',
   component: PerpsTradeTicket,
@@ -302,7 +281,7 @@ function TicketFrame(args: React.ComponentProps<typeof PerpsTradeTicket>) {
   return (
     <div className="min-h-screen bg-app-bg p-4 md:p-8">
       <div className="ml-auto max-w-md">
-        <PerpsTradeTicket maintenanceMarginBps={10n} initialMarginBps={20n} executionFeeBps={4n} {...args} />
+        <PerpsTradeTicket maintenanceMarginBps={10n} fadMarginBps={200n} initialMarginBps={30n} executionFeeBps={4n} {...args} />
       </div>
     </div>
   )
@@ -764,7 +743,7 @@ export const ExpiredOrder: Story = {
 }
 
 export const Executed: Story = {
-  name: 'Close Long · Reconciled Frozen Close',
+  name: 'Close Long · Finalized Frozen Close',
   args: {
     ...documentationMarketArgs,
     initialLifecycleState: 'executed',
@@ -780,9 +759,7 @@ export const Executed: Story = {
     initialFinalExecutionOraclePrice: ORACLE_PRICE,
     initialFinalExecutionOracleFrozen: true,
     initialFinalExecutionEconomicsVersion: 2,
-    initialFinalReceiptEconomics: executedFrozenCloseReceipt,
     initialFinalVpiAssets: 12n * ASSETS,
-    initialCommittedPrePositionMarginAssets: currentLongPosition.marginAssets,
     currentPositionAmount: '0',
     oracleFrozen: true,
     marketPhase: 'close-only',
@@ -795,13 +772,6 @@ export const ExecutedWithVpiCharge: Story = {
   args: {
     ...Executed.args,
     initialFinalVpiAssets: 4_250_000n,
-    initialFinalReceiptEconomics: {
-      ...executedFrozenCloseReceipt,
-      vpiAssets: '4250000',
-      actionChargeAssessedAssets: '38250000',
-      actionChargeCollectedAssets: '0',
-      postTraderClaimBalanceAssets: '351750000',
-    },
   },
   render: (args) => <TicketFrame {...args} />,
 }
@@ -889,14 +859,15 @@ export const WithdrawExceedsAvailable: Story = {
   render: (args) => <TicketFrame {...args} />,
 }
 
-export const MarginCallSimulatorConfirmation: Story = {
+export const IntradayLeverageConfirmation: Story = {
   args: {
-    initialMarginCallSimulatorConfirmationOpen: true,
+    initialIntradayLeverageConfirmationOpen: true,
     initialDirection: 'long',
     initialOrderQuantity: '10 000',
-    initialLeverage: 33,
+    initialLeverage: 50,
     maintenanceMarginBps: 10n,
-    initialMarginBps: 20n,
+    fadMarginBps: 200n,
+    initialMarginBps: 30n,
     executionFeeBps: 4n,
     marketPhase: 'open',
     marketCurrentDuration: '2h 18m',

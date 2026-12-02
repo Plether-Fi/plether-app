@@ -4,8 +4,12 @@ module Plether.Perps.ExecutionTrace
   , processOrderTypedSelector
   , executeOpenSelector
   , executeCloseSelector
+  , executeOpenV2Selector
+  , executeCloseV2Selector
   , executeOracleSelector
   , executeFrozenOracleSelector
+  , executeBatchOracleV20Selector
+  , executeBatchOracleV21Selector
   , decodeTradeExecutionEvidence
   ) where
 
@@ -19,10 +23,11 @@ import qualified Data.ByteString.Base16 as Base16
 import Data.Foldable (toList)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
+import Data.Maybe (maybeToList)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Text
-import Plether.Ethereum.Abi (decodeInt256, decodeUint256)
+import Plether.Ethereum.Abi (decodeInt256, decodeUint256, selector)
 
 data TradeExecutionKind
   = TradeOpen
@@ -34,6 +39,7 @@ data TradeExecutionEvidence = TradeExecutionEvidence
   , teeVpiAssets :: Integer
   , teeFrozenCloseSpreadAssets :: Maybe Integer
   , teeExecutionOraclePrice :: Integer
+  , teeOracleMinPublishTime :: Maybe Integer
   , teeOraclePublishTime :: Integer
   , teeOracleFrozen :: Bool
   }
@@ -173,9 +179,15 @@ data ProcessTrace = ProcessTrace
 data OracleTrace = OracleTrace
   { otExecutionPrice :: Integer
   , otMarkPrice :: Integer
+  , otMinPublishTime :: Maybe Integer
   , otPublishTime :: Integer
   , otOracleFrozen :: Bool
   }
+
+data OracleCallShape
+  = OracleStatic9
+  | OracleBatchV20
+  | OracleBatchV21
 
 data TraceEvent
   = OracleEvent OracleTrace
@@ -210,9 +222,9 @@ collectTraceEvents
                   nodeSucceeded
                   node
             else
-              if nodeSucceeded && isOracleFrame expectedRouter expectedOracle node
-                then (: []) . OracleEvent <$> decodeOracleFrame node
-                else Right []
+              case if nodeSucceeded then oracleFrameShape expectedRouter expectedOracle node else Nothing of
+                Just shape -> map OracleEvent . maybeToList <$> decodeOracleFrame shape node
+                Nothing -> Right []
     descendants <-
       concat
         <$> traverse
@@ -266,6 +278,7 @@ pairTraceEvents = go [] Map.empty
                       , teeFrozenCloseSpreadAssets =
                           seFrozenCloseSpreadAssets settlement
                       , teeExecutionOraclePrice = otMarkPrice oracleTrace
+                      , teeOracleMinPublishTime = otMinPublishTime oracleTrace
                       , teeOraclePublishTime = otPublishTime oracleTrace
                       , teeOracleFrozen = otOracleFrozen oracleTrace
                       }
@@ -293,16 +306,22 @@ isProcessFrame expectedRouter expectedEngine TraceNode {..} =
     && addressMatches expectedRouter tnFrom
     && addressMatches expectedEngine tnTo
 
-isOracleFrame :: Text -> Text -> TraceNode -> Bool
-isOracleFrame expectedRouter expectedOracle TraceNode {..} =
-  maybe False (isOracleSelector . BS.take selectorLength) tnInput
-    && addressMatches expectedRouter tnFrom
-    && addressMatches expectedOracle tnTo
+oracleFrameShape :: Text -> Text -> TraceNode -> Maybe OracleCallShape
+oracleFrameShape expectedRouter expectedOracle TraceNode {..}
+  | addressMatches expectedRouter tnFrom && addressMatches expectedOracle tnTo =
+      tnInput >>= oracleSelectorShape . BS.take selectorLength
+  | otherwise = Nothing
 
-isOracleSelector :: ByteString -> Bool
-isOracleSelector actualSelector =
-  actualSelector == executeOracleSelector
-    || actualSelector == executeFrozenOracleSelector
+oracleSelectorShape :: ByteString -> Maybe OracleCallShape
+oracleSelectorShape actualSelector
+  | actualSelector == executeOracleSelector
+      || actualSelector == executeFrozenOracleSelector =
+      Just OracleStatic9
+  | actualSelector == executeBatchOracleV20Selector =
+      Just OracleBatchV20
+  | actualSelector == executeBatchOracleV21Selector =
+      Just OracleBatchV21
+  | otherwise = Nothing
 
 decodeProcessFrame
   :: Text
@@ -391,30 +410,27 @@ decodeProcessSettlement expectedEngine expectedSidecar expectedKind processFrame
           | BS.length calldata < selectorLength ->
               Left "direct Engine-to-Sidecar calldata is missing its selector"
           | actualSelector == executeOpenSelector ->
-              decodeIfSuccessful TradeOpen openWordCount calldata sidecarFrame
+              decodeIfSuccessful (decodeSidecarEvidence expectedEngine TradeOpen openWordCount) calldata sidecarFrame
           | actualSelector == executeCloseSelector ->
-              decodeIfSuccessful TradeClose closeWordCount calldata sidecarFrame
+              decodeIfSuccessful (decodeSidecarEvidence expectedEngine TradeClose closeWordCount) calldata sidecarFrame
+          | actualSelector == executeOpenV2Selector ->
+              decodeIfSuccessful (decodeSidecarEvidenceV2 TradeOpen openV2WordCount) calldata sidecarFrame
+          | actualSelector == executeCloseV2Selector ->
+              decodeIfSuccessful (decodeSidecarEvidenceV2 TradeClose closeV2WordCount) calldata sidecarFrame
           | otherwise -> Right Nothing
           where
             actualSelector = BS.take selectorLength calldata
 
     decodeIfSuccessful
-      :: TradeExecutionKind
-      -> Int
+      :: (ByteString -> Either Text SettlementEvidence)
       -> ByteString
       -> TraceNode
       -> Either Text (Maybe SettlementEvidence)
-    decodeIfSuccessful kind expectedWordCount calldata sidecarFrame = do
+    decodeIfSuccessful decoder calldata sidecarFrame = do
       requireCallType "settlement" sidecarFrame
       if not $ tnSucceeded sidecarFrame
         then Right Nothing
-        else
-          Just
-            <$> decodeSidecarEvidence
-              expectedEngine
-              kind
-              expectedWordCount
-              calldata
+        else Just <$> decoder calldata
 
 isSidecarRoute :: Text -> Text -> TraceNode -> Bool
 isSidecarRoute expectedEngine expectedSidecar TraceNode {..} =
@@ -457,55 +473,168 @@ decodeSidecarEvidence expectedEngine kind expectedWordCount calldata = do
       , seFrozenCloseSpreadAssets = frozenCloseSpread
       }
 
-decodeOracleFrame :: TraceNode -> Either Text OracleTrace
-decodeOracleFrame oracleFrame = do
+decodeSidecarEvidenceV2
+  :: TradeExecutionKind
+  -> Int
+  -> ByteString
+  -> Either Text SettlementEvidence
+decodeSidecarEvidenceV2 kind expectedWordCount calldata = do
+  arguments <- decodeWordArguments "settlement" expectedWordCount calldata
+  let (validIndex, revertIndex, vpiIndex) =
+        case kind of
+          TradeOpen -> (openV2ValidWordIndex, openV2RevertCodeWordIndex, openV2VpiWordIndex)
+          TradeClose -> (closeV2ValidWordIndex, closeV2RevertCodeWordIndex, closeV2VpiWordIndex)
+  validDelta <- wordAt "settlement valid delta" arguments validIndex
+  unless (validDelta == 1) $
+    Left "settlement delta is not marked valid"
+  revertCode <- wordAt "settlement revert code" arguments revertIndex
+  unless (revertCode == 0) $
+    Left "settlement delta has a nonzero revert code"
+  vpiWord <- byteWordAt "settlement VPI" arguments vpiIndex
+  frozenCloseSpread <-
+    case kind of
+      TradeOpen -> Right Nothing
+      TradeClose -> do
+        spread <-
+          wordAt
+            "settlement frozen-close spread"
+            arguments
+            closeV2FrozenSpreadWordIndex
+        pure $ Just spread
+  pure
+    SettlementEvidence
+      { seKind = kind
+      , seVpiAssets = decodeInt256 vpiWord
+      , seFrozenCloseSpreadAssets = frozenCloseSpread
+      }
+
+decodeOracleFrame :: OracleCallShape -> TraceNode -> Either Text (Maybe OracleTrace)
+decodeOracleFrame shape oracleFrame = do
   requireCallType "PletherOracle execution" oracleFrame
   output <-
     maybe
       (Left "successful PletherOracle execution frame is missing output")
       Right
       (tnOutput oracleFrame)
-  outputWords <- decodeExactWords "PletherOracle execution output" oracleOutputWordCount output
-  valid <- wordAt "PletherOracle valid result" outputWords oracleValidWordIndex
-  unless (valid == 1) $
-    Left "PletherOracle execution output is not marked valid"
-  executionPrice <-
+  outputWords <- decodeOracleOutputWords shape output
+  validWord <- wordAt "PletherOracle valid result" outputWords oracleValidWordIndex
+  valid <- decodeCanonicalBool "PletherOracle valid result" validWord
+  if not valid
+    then Right Nothing
+    else do
+      executionPrice <-
+        wordAt
+          "PletherOracle execution price"
+          outputWords
+          oracleExecutionPriceWordIndex
+      markPrice <-
+        wordAt
+          "PletherOracle mark price"
+          outputWords
+          oracleMarkPriceWordIndex
+      publishTime <-
+        wordAt
+          "PletherOracle publish time"
+          outputWords
+          oraclePublishTimeWordIndex
+      unless (publishTime <= maxUint64) $
+        Left "PletherOracle publish time is outside the uint64 range"
+      oracleFrozenWord <-
+        wordAt
+          "PletherOracle frozen flag"
+          outputWords
+          oracleFrozenWordIndex
+      oracleFrozen <-
+        decodeCanonicalBool "PletherOracle frozen flag" oracleFrozenWord
+      isFadWord <-
+        wordAt
+          "PletherOracle FAD flag"
+          outputWords
+          oracleFadWordIndex
+      _ <- decodeCanonicalBool "PletherOracle FAD flag" isFadWord
+      minPublishTime <- decodeBatchCacheMinPublishTime shape outputWords publishTime
+      pure $
+        Just
+          OracleTrace
+            { otExecutionPrice = executionPrice
+            , otMarkPrice = markPrice
+            , otMinPublishTime = minPublishTime
+            , otPublishTime = publishTime
+            , otOracleFrozen = oracleFrozen
+            }
+
+decodeOracleOutputWords :: OracleCallShape -> ByteString -> Either Text ByteString
+decodeOracleOutputWords OracleStatic9 output =
+  decodeExactWords "PletherOracle execution output" oracleOutputWordCount output
+decodeOracleOutputWords OracleBatchV20 output =
+  decodeExactWords "PletherOracle batch execution output" oracleBatchV20OutputWordCount output
+decodeOracleOutputWords OracleBatchV21 output = do
+  unless (BS.length output >= oracleBatchV21MinWordCount * abiWordLength) $
+    Left "PletherOracle batch execution output is truncated"
+  unless (BS.length output `mod` abiWordLength == 0) $
+    Left "PletherOracle batch execution output is not word-aligned"
+  cacheOffset <- wordAt "PletherOracle batch cache offset" output oracleBatchV21CacheOffsetWordIndex
+  unless (cacheOffset == toInteger (oracleBatchV21CacheStartWordIndex * abiWordLength)) $
+    Left "PletherOracle batch cache offset is non-canonical"
+  timesOffset <-
     wordAt
-      "PletherOracle execution price"
-      outputWords
-      oracleExecutionPriceWordIndex
-  markPrice <-
+      "PletherOracle batch component-times offset"
+      output
+      oracleBatchV21ComponentTimesOffsetWordIndex
+  unless (timesOffset == toInteger (oracleBatchV21ComponentTimesRelativeWords * abiWordLength)) $
+    Left "PletherOracle batch component-times offset is non-canonical"
+  timesLength <-
     wordAt
-      "PletherOracle mark price"
-      outputWords
-      oracleMarkPriceWordIndex
-  publishTime <-
-    wordAt
-      "PletherOracle publish time"
-      outputWords
-      oraclePublishTimeWordIndex
-  unless (publishTime <= maxUint64) $
-    Left "PletherOracle publish time is outside the uint64 range"
-  oracleFrozenWord <-
-    wordAt
-      "PletherOracle frozen flag"
-      outputWords
-      oracleFrozenWordIndex
-  oracleFrozen <-
-    decodeCanonicalBool "PletherOracle frozen flag" oracleFrozenWord
-  isFadWord <-
-    wordAt
-      "PletherOracle FAD flag"
-      outputWords
-      oracleFadWordIndex
-  _ <- decodeCanonicalBool "PletherOracle FAD flag" isFadWord
-  pure
-    OracleTrace
-      { otExecutionPrice = executionPrice
-      , otMarkPrice = markPrice
-      , otPublishTime = publishTime
-      , otOracleFrozen = oracleFrozen
-      }
+      "PletherOracle batch component-times length"
+      output
+      oracleBatchV21ComponentTimesLengthWordIndex
+  let expectedWords = toInteger oracleBatchV21MinWordCount + timesLength
+  unless (toInteger (BS.length output) == expectedWords * toInteger abiWordLength) $
+    Left "PletherOracle batch execution output length does not match componentPublishTimes"
+  pure output
+
+decodeBatchCacheMinPublishTime
+  :: OracleCallShape
+  -> ByteString
+  -> Integer
+  -> Either Text (Maybe Integer)
+decodeBatchCacheMinPublishTime OracleStatic9 _ _ = Right Nothing
+decodeBatchCacheMinPublishTime OracleBatchV20 outputWords publishTime =
+  decodeCacheBounds
+    outputWords
+    oracleBatchV20HasHistoricalWordIndex
+    oracleBatchV20CachePublishTimeWordIndex
+    oracleBatchV20CacheOldestPublishTimeWordIndex
+    publishTime
+decodeBatchCacheMinPublishTime OracleBatchV21 outputWords publishTime =
+  decodeCacheBounds
+    outputWords
+    oracleBatchV21HasHistoricalWordIndex
+    oracleBatchV21CachePublishTimeWordIndex
+    oracleBatchV21CacheOldestPublishTimeWordIndex
+    publishTime
+
+decodeCacheBounds
+  :: ByteString
+  -> Int
+  -> Int
+  -> Int
+  -> Integer
+  -> Either Text (Maybe Integer)
+decodeCacheBounds outputWords hasHistIdx cachePubIdx cacheOldestIdx publishTime = do
+  hasHistoricalWord <- wordAt "PletherOracle batch cache flag" outputWords hasHistIdx
+  hasHistorical <- decodeCanonicalBool "PletherOracle batch cache flag" hasHistoricalWord
+  cachePublishTime <- wordAt "PletherOracle batch cache publish time" outputWords cachePubIdx
+  cacheOldestPublishTime <-
+    wordAt "PletherOracle batch cache oldest publish time" outputWords cacheOldestIdx
+  unless (cachePublishTime <= maxUint64 && cacheOldestPublishTime <= maxUint64) $
+    Left "PletherOracle batch cache publish time is outside the uint64 range"
+  if hasHistorical
+    && cachePublishTime == publishTime
+    && cacheOldestPublishTime > 0
+    && cacheOldestPublishTime <= publishTime
+    then Right $ Just cacheOldestPublishTime
+    else Right Nothing
 
 decodeCanonicalBool :: Text -> Integer -> Either Text Bool
 decodeCanonicalBool label value =
@@ -603,20 +732,38 @@ processOrderTypedSelector = BS.pack [0xb7, 0x45, 0x4c, 0x3a]
 executeOpenSelector = BS.pack [0x41, 0xe3, 0x9b, 0xc7]
 executeCloseSelector = BS.pack [0x4e, 0x8e, 0x4f, 0xbc]
 
+executeOpenV2Selector, executeCloseV2Selector :: ByteString
+executeOpenV2Selector = BS.pack [0x3d, 0x75, 0x52, 0x70]
+executeCloseV2Selector = BS.pack [0x91, 0x19, 0x48, 0x3f]
+
 executeOracleSelector, executeFrozenOracleSelector :: ByteString
 executeOracleSelector = BS.pack [0x08, 0x83, 0x5e, 0x57]
 executeFrozenOracleSelector = BS.pack [0xb3, 0x69, 0xf2, 0xae]
+
+executeBatchOracleV20Selector, executeBatchOracleV21Selector :: ByteString
+executeBatchOracleV20Selector =
+  selector
+    "updateBatchOrderExecutionPrice(address,bytes[],(uint64,uint256,uint8,bool,bool),(bool,uint64,uint256,uint256,uint64,uint64))"
+executeBatchOracleV21Selector =
+  selector
+    "updateBatchOrderExecutionPrice(address,bytes[],(uint64,uint256,uint8,bool,bool),(bool,uint64,uint256,uint256,uint64,uint64,uint256[]))"
 
 selectorLength, abiWordLength, addressHexLength :: Int
 selectorLength = 4
 abiWordLength = 32
 addressHexLength = 40
 
-processWordCount, openWordCount, closeWordCount, oracleOutputWordCount :: Int
+processWordCount, openWordCount, closeWordCount, openV2WordCount, closeV2WordCount :: Int
 processWordCount = 12
 openWordCount = 45
 closeWordCount = 67
+openV2WordCount = 52
+closeV2WordCount = 84
+
+oracleOutputWordCount, oracleBatchV20OutputWordCount, oracleBatchV21MinWordCount :: Int
 oracleOutputWordCount = 9
+oracleBatchV20OutputWordCount = 15
+oracleBatchV21MinWordCount = 18
 
 orderIdWordIndex, isCloseWordIndex, processExecutionPriceWordIndex, processPublishTimeWordIndex :: Int
 orderIdWordIndex = 6
@@ -633,6 +780,17 @@ vpiWordIndex, frozenCloseSpreadWordIndex :: Int
 vpiWordIndex = 9
 frozenCloseSpreadWordIndex = 11
 
+openV2ValidWordIndex, openV2RevertCodeWordIndex, openV2VpiWordIndex :: Int
+openV2ValidWordIndex = 0
+openV2RevertCodeWordIndex = 1
+openV2VpiWordIndex = 9
+
+closeV2ValidWordIndex, closeV2RevertCodeWordIndex, closeV2VpiWordIndex, closeV2FrozenSpreadWordIndex :: Int
+closeV2ValidWordIndex = 3
+closeV2RevertCodeWordIndex = 4
+closeV2VpiWordIndex = 13
+closeV2FrozenSpreadWordIndex = 15
+
 oracleValidWordIndex, oracleExecutionPriceWordIndex, oracleMarkPriceWordIndex :: Int
 oracleValidWordIndex = 0
 oracleExecutionPriceWordIndex = 1
@@ -642,6 +800,25 @@ oraclePublishTimeWordIndex, oracleFrozenWordIndex, oracleFadWordIndex :: Int
 oraclePublishTimeWordIndex = 3
 oracleFrozenWordIndex = 7
 oracleFadWordIndex = 8
+
+oracleBatchV20HasHistoricalWordIndex, oracleBatchV20CachePublishTimeWordIndex, oracleBatchV20CacheOldestPublishTimeWordIndex :: Int
+oracleBatchV20HasHistoricalWordIndex = 9
+oracleBatchV20CachePublishTimeWordIndex = 13
+oracleBatchV20CacheOldestPublishTimeWordIndex = 14
+
+oracleBatchV21CacheOffsetWordIndex, oracleBatchV21CacheStartWordIndex :: Int
+oracleBatchV21CacheOffsetWordIndex = 9
+oracleBatchV21CacheStartWordIndex = 10
+
+oracleBatchV21HasHistoricalWordIndex, oracleBatchV21CachePublishTimeWordIndex, oracleBatchV21CacheOldestPublishTimeWordIndex :: Int
+oracleBatchV21HasHistoricalWordIndex = 10
+oracleBatchV21CachePublishTimeWordIndex = 14
+oracleBatchV21CacheOldestPublishTimeWordIndex = 15
+
+oracleBatchV21ComponentTimesOffsetWordIndex, oracleBatchV21ComponentTimesRelativeWords, oracleBatchV21ComponentTimesLengthWordIndex :: Int
+oracleBatchV21ComponentTimesOffsetWordIndex = 16
+oracleBatchV21ComponentTimesRelativeWords = 7
+oracleBatchV21ComponentTimesLengthWordIndex = 17
 
 maxUint64 :: Integer
 maxUint64 = 2 ^ (64 :: Integer) - 1

@@ -263,12 +263,13 @@ export function OnchainEventTrace<TFilter extends string = string>({
                           ) : null}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 font-mono">
-                          <span
-                            title={ev.contractAddress}
-                            className="font-medium text-content-primary"
+                          <Link
+                            to={`/protocol/contracts/${ev.contractAddress.toLowerCase()}`}
+                            title={`${ev.contractLabel} (${ev.contractAddress})`}
+                            className="font-medium text-content-primary transition-colors hover:text-brand-peach hover:underline"
                           >
                             {ev.contractLabel}
-                          </span>
+                          </Link>
                           <div className="mt-0.5 text-[10px] text-content-tertiary">
                             {shortAddress(ev.contractAddress)}
                           </div>

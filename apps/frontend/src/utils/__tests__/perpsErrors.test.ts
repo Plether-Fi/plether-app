@@ -131,6 +131,14 @@ describe('getPerpsErrorMessage', () => {
     expect(getPerpsErrorMessage(error, 'review')).toContain('internal arithmetic error')
   })
 
+  it('explains slippage tolerance rejection without telling users to meet the already-enforced 0.25% minimum', () => {
+    const message = encodedErrorMessage('CfdOrderPolicyEvaluator__SlippageToleranceTooTight', [99_500_000n, 99_250_000n], 'commit')
+    expect(message).toContain('on-chain mark price')
+    expect(message).toContain('live oracle quote')
+    expect(message).toContain('Increase max slippage')
+    expect(message).not.toContain('at least 0.25%')
+  })
+
   it('keeps bounty invariant failures distinct from ordinary funding failures', () => {
     const data = encodeErrorResult({ abi: parseAbi(['error CfdOrderPolicyEvaluator__InsufficientBountyBacking(uint256 settlementAssets,uint256 bountyAssets)']), errorName: 'CfdOrderPolicyEvaluator__InsufficientBountyBacking', args: [0n, 200_000n] })
     expect(getPerpsErrorMessage({ cause: { data } }, 'review')).toContain('inconsistent execution-bounty accounting')
@@ -387,5 +395,39 @@ describe('oracle synchronization error classification', () => {
     expect(isPerpsOracleSyncError(new Error('The oracle update is older than the stored mark.'))).toBe(false)
     expect(isPerpsOracleSyncError({ errorName: 'PletherOracle__StalePrice' })).toBe(false)
     expect(isPerpsOracleSyncError({ data: '0xabcd' })).toBe(false)
+  })
+
+  it('decodes CfdOrderPolicyEvaluator__SlippageToleranceTooTight from BundlerRequestError and KernelRpcError simulation diagnostics', () => {
+    const data = encodeErrorResult({
+      abi: PERPS_TEST_ERROR_ABI,
+      errorName: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      args: [99_500_000n, 99_750_000n],
+    })
+    const onchainMessage = getPerpsErrorMessage({ revertData: data, terminalStatus: 'execution-reverted' }, 'commit')
+    expect(onchainMessage).toContain('Max slippage is too tight')
+    expect(onchainMessage).not.toContain('CfdOrderPolicyEvaluator__')
+
+    const simMessage = getPerpsErrorMessage({
+      reason: 'SIMULATION_FAILED',
+      contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      revertSelector: data.slice(0, 10),
+    }, 'commit')
+    expect(simMessage).toContain('Max slippage is too tight')
+    expect(getPerpsContractErrorCode({
+      reason: 'SIMULATION_FAILED',
+      contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+    })).toBe('CfdOrderPolicyEvaluator__SlippageToleranceTooTight')
+  })
+
+  it('humanizes unmapped ABI errors into plain English without falling back to RPC-missing-error copy', () => {
+    const data = encodeErrorResult({
+      abi: PERPS_TEST_ERROR_ABI,
+      errorName: 'OrderRouter__OraclePolicyMismatch',
+      args: [],
+    })
+    const message = getPerpsErrorMessage({ cause: { raw: data } }, 'commit')
+    expect(message).toContain('oracle policy mismatch')
+    expect(message).not.toContain('RPC did not return a contract error')
+    expect(message).not.toContain('OrderRouter__')
   })
 })

@@ -121,7 +121,13 @@ export function PositionBreakdown({
             <Detail label="Executed at">{formatUtc(item.occurredAt)}</Detail>
             <Detail label="Order ID">{validReceipt ? item.execution?.orderId : 'Unavailable'}</Detail>
             <Detail label="Final plDXY price">
-              {item.price ? <OraclePriceLink>{formatPrice(item.price)}</OraclePriceLink> : '—'}
+              {item.price ? (
+                <OraclePriceLink updateId={item.oracleUpdateId}>
+                  {formatPrice(item.price)}
+                </OraclePriceLink>
+              ) : (
+                '—'
+              )}
             </Detail>
             <Detail label={isClose ? 'Quantity closed' : 'Quantity added'}>{quantity(unsigned(item.sizeDelta))}</Detail>
             <Detail label="Executed exposure">{notional === null ? 'Unavailable' : formatModalAssets(notional)}</Detail>

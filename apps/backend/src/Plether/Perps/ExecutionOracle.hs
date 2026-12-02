@@ -3,6 +3,7 @@ module Plether.Perps.ExecutionOracle
   , decodeExecutionUpdateData
   , deriveExecutionOracleSnapshot
   , executionOraclePublishTimeBounds
+  , executionOraclePublishTimeBoundsWithDelay
   ) where
 
 import Control.Monad (unless)
@@ -99,13 +100,22 @@ deriveExecutionOracleSnapshot pricePoints = do
 executionOraclePublishTimeBounds
   :: Integer
   -> Either Text (Integer, Integer)
-executionOraclePublishTimeBounds commitTimestamp
+executionOraclePublishTimeBounds =
+  executionOraclePublishTimeBoundsWithDelay 1
+
+executionOraclePublishTimeBoundsWithDelay
+  :: Integer
+  -> Integer
+  -> Either Text (Integer, Integer)
+executionOraclePublishTimeBoundsWithDelay minDelay commitTimestamp
+  | minDelay <= 0 =
+      Left "order settlement delay must be positive"
   | commitTimestamp < 0 =
       Left "order commit timestamp is negative"
-  | commitTimestamp >= maxUint64 =
+  | commitTimestamp > maxUint64 - minDelay =
       Left "order commit timestamp cannot be advanced within the uint64 range"
   | otherwise =
-      Right (commitTimestamp + 1, maxUint64)
+      Right (commitTimestamp + minDelay, maxUint64)
 
 decodeCanonicalBytesArray
   :: ByteString

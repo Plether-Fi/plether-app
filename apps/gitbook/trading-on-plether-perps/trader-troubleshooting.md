@@ -14,6 +14,8 @@ Plether actions can pause or fail at different stages — account deployment, ga
 
 > Do not submit a replacement order while the original order still appears under **Open Orders**. A second commit creates another binding FIFO[^fifo] order.
 
+[![Plether Insights banner: Check live RPC, bundler and worker health — live infrastructure status at insights.plether.com/infra](../.gitbook/assets/banners/insights-troubleshooting-infra.svg)](https://insights.plether.com/infra)
+
 ## Quick diagnostic table
 
 | What you see | Onchain state | Next step |
@@ -43,7 +45,7 @@ Plether actions can pause or fail at different stages — account deployment, ga
 Common blockers include:
 
 * **Active TP/SL protection:** An active TP/SL record can block discretionary orders. Remove untriggered protection in the **TP/SL** tab and wait for confirmation first. Triggered or latched exits cannot be removed while unresolved (see [Take profit and stop loss](take-profit-and-stop-loss.md#understand-every-protection-state)).
-* **Account or size checks:** Insufficient **Available to Trade** (must cover opening margin plus the `0.01–0.25 USDG` opening execution reward), order below the `1,000 USDG` minimum notional, leverage exceeding the initial-margin limit (`33x` normal UI cap / `294x` simulator cap), opposing position already open, or `5` pending orders already active.
+* **Account or size checks:** Insufficient **Available to Trade** (must cover opening margin plus the `0.01–0.25 USDG` opening execution reward), order below the `1,000 USDG` minimum notional, leverage exceeding the initial-margin limit (`50x` normal UI cap / `294x` intraday cap), opposing position already open, or `5` pending orders already active.
 * **Market or pool limits:** `40%` net-pool skew[^skew] cap reached, pool solvency capacity reached, **FAD close-only**, **Oracle frozen**, **Degraded** mode or paused risk commitments.
 
 A reverted commit rolls back atomically with no order or reservation created.

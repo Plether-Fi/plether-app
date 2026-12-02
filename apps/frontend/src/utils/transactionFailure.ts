@@ -48,6 +48,7 @@ export const TRANSACTION_FAILURE_MESSAGES: Record<string, string> = {
   SUBMISSION_OUTCOME_UNKNOWN: 'We could not confirm whether this transaction was received. Check account activity before trying again.',
   SUBMISSION_HASH_MISMATCH: 'The transaction response could not be verified. Check account activity before trying again.',
   USER_OPERATION_REVERTED: 'The transaction was included onchain but could not complete. Refresh account state and review the action.',
+  OUT_OF_GAS_OR_EMPTY_REVERT: 'The transaction ran out of gas onchain before completing. Check account activity and review a fresh action.',
   CONTRACT_REVERTED: 'The contract rejected this transaction. Refresh account state and review the action before trying again.',
   READINESS_UNAVAILABLE: 'Trading readiness could not be checked. Refresh the app and try again later.',
   OPEN_EXECUTION_UNAVAILABLE: 'Opening positions is currently unavailable. Refresh market status before trying again.',
@@ -123,6 +124,8 @@ export function transactionFailureCode(error: unknown): string {
     if (name === 'AbortError') fallback = 'REQUEST_ABORTED'
     if (name === 'HttpRequestError' || name === 'NetworkError') fallback = 'NETWORK_ERROR'
     if (name === 'InsufficientFundsError') return 'INSUFFICIENT_FUNDS'
+    if (name === 'PerpsOrderFundingShortfallError') return 'INSUFFICIENT_FREE_EQUITY'
+    if (name === 'PerpsOrderPositionConflictError') return 'MUST_CLOSE_OPPOSING'
     if (name === 'ContractRevertError' || name === 'TransactionRevertError' || errorField(record, 'terminalStatus') === 'execution-reverted') fallback = 'CONTRACT_REVERTED'
     const status = errorField(record, 'terminalStatus')
     if (status === 'receipt-timeout') fallback = 'RECEIPT_TIMEOUT'
@@ -137,11 +140,11 @@ export function transactionFailureCode(error: unknown): string {
     ? errorField(error, 'message') : undefined
   if (typeof text !== 'string') return fallback
   // Only output a closed classification; the provider's text never becomes telemetry.
-  if (/user (rejected|denied|cancelled|canceled)|rejected by user|signature declined/i.test(text)) return 'WALLET_DECLINED'
+  if (/user (rejected|denied|cancelled|canceled)|rejected by user|signature declined|declined the request in your wallet|rejected in wallet|wallet (?:transaction was )?(?:declined|rejected)/i.test(text)) return 'WALLET_DECLINED'
   if (/insufficient (funds|token|balance)|not enough.*(funds|balance|gas)/i.test(text)) return 'INSUFFICIENT_FUNDS'
   if (/timeout|timed out/i.test(text)) return 'REQUEST_TIMEOUT'
   if (/network|failed to fetch|http request failed/i.test(text)) return 'NETWORK_ERROR'
-  if (/revert/i.test(text)) return 'CONTRACT_REVERTED'
+  if (/revert|contract rejected|engine rejected/i.test(text)) return 'CONTRACT_REVERTED'
   return fallback
 }
 

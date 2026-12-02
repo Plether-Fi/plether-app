@@ -25,6 +25,7 @@ module Plether.Handlers.InsightsPositions
   , findLiquidationRawPrice
   , distanceToLiquidationBps
   , pickCandleIntervalSeconds
+  , matchesPositionIdentifier
   , reconstructPositionLifecycles
   , enrichPositionWithCandles
   , buildExposureTimeline
@@ -33,6 +34,7 @@ module Plether.Handlers.InsightsPositions
   , decodeMarketSideTuple
   , fetchOnChainMarketSides
   , reconcileGlobalMarketExposure
+  , fetchWalletPositionActivity
   , getWalletExposureResponse
   , getWalletPositionDetailResponse
   , getMarketExposureResponse
@@ -76,6 +78,7 @@ import Plether.Ethereum.Contracts.CfdEngineAccountLens
   ( AccountLedgerSnapshot (..)
   , getAccountLedgerSnapshot
   )
+import Plether.Handlers.InsightsOracle (resolveOracleUpdateId)
 import Plether.Handlers.InsightsOrderProtections
   ( OrderProtectionsBundle
   , buildOrderProtectionsForOrder
@@ -1312,6 +1315,11 @@ computeWalletExposureResponse pool client cfg account = do
           withReadSnapshot conn $ do
             rows <- fetchWalletPositionActivity conn chainId router account
             mMark <- fetchLatestBasketMark conn now
+            mMarkOracleUpdateId <-
+              case mMark of
+                Just (markRaw, markTs) ->
+                  resolveOracleUpdateId conn Nothing (Just markTs) (Just markRaw) markTs Nothing Nothing Nothing
+                Nothing -> pure Nothing
             let minTs = case map parTimestamp rows of
                   [] -> Nothing
                   (x : xs) -> Just (foldl min x xs)
@@ -1321,9 +1329,9 @@ computeWalletExposureResponse pool client cfg account = do
               Just startTs ->
                 let interval = pickCandleIntervalSeconds (max 0 (maxTs - startTs))
                  in fetchBasketCandlesForWindow conn now interval (startTs - interval) (maxTs + interval) 2400
-            pure (rows, mMark, candles)
+            pure (rows, mMark, mMarkOracleUpdateId, candles)
       )
-  let (rows, mMarkTuple, candles) = dbTuple
+  let (rows, mMarkTuple, mMarkOracleUpdateId, candles) = dbTuple
       mLedger = case mLedgerRes of
         Just (Right snap) -> Just snap
         _ -> Nothing
@@ -1348,6 +1356,7 @@ computeWalletExposureResponse pool client cfg account = do
           , "account" .= account
           , "observedAt" .= isoTimestamp now
           , "currentMarkPrice" .= (show <$> mMarkRaw)
+          , "currentMarkOracleUpdateId" .= (show <$> mMarkOracleUpdateId)
           , "markObservedAt" .= (isoTimestamp <$> mMarkTs)
           , "maintenanceMarginBps" .= defaultMaintenanceMarginBps
           , "activeExposure" .= (activeExposureToJson now mMarkRaw mLedger <$> activePos)
@@ -1379,6 +1388,23 @@ getWalletPositionDetailResponse pool client cfg rawAddress rawPositionId =
           isRight
           (computeWalletPositionDetailResponse pool client cfg account targetId)
 
+matchesPositionIdentifier :: Text -> PositionLifecycle -> Bool
+matchesPositionIdentifier rawTarget pos =
+  let target = T.strip rawTarget
+      normalized = T.toLower target
+   in not (T.null target)
+        && ( plPositionId pos == target
+               || fmap (T.pack . show) (plOpenOrderId pos) == Just target
+               || T.toLower (plOpenTxHash pos) == normalized
+               || fmap T.toLower (plCloseTxHash pos) == Just normalized
+               || any
+                 ( \ev ->
+                     fmap (T.pack . show) (pseOrderId ev) == Just target
+                       || T.toLower (pseTxHash ev) == normalized
+                 )
+                 (plEvents pos)
+           )
+
 computeWalletPositionDetailResponse
   :: DbPool
   -> EthClient
@@ -1400,9 +1426,14 @@ computeWalletPositionDetailResponse pool client cfg account targetId = do
             handle <- fetchDiscordHandle conn account
             rows <- fetchWalletPositionActivity conn chainId router account
             mMark <- fetchLatestBasketMark conn now
-            pure (handle, rows, mMark)
+            mMarkOracleUpdateId <-
+              case mMark of
+                Just (markRaw, markTs) ->
+                  resolveOracleUpdateId conn Nothing (Just markTs) (Just markRaw) markTs Nothing Nothing Nothing
+                Nothing -> pure Nothing
+            pure (handle, rows, mMark, mMarkOracleUpdateId)
       )
-  let (mHandle, rows, mMarkTuple) = dbInitial
+  let (mHandle, rows, mMarkTuple, mMarkOracleUpdateId) = dbInitial
       mLedger = case mLedgerRes of
         Just (Right snap) -> Just snap
         _ -> Nothing
@@ -1412,12 +1443,7 @@ computeWalletPositionDetailResponse pool client cfg account targetId = do
       rawPositions = reconstructPositionLifecycles now mMarkRaw mLedger rows
       matched =
         listToMaybe $
-          filter
-            ( \p ->
-                plPositionId p == targetId
-                  || fmap (T.pack . show) (plOpenOrderId p) == Just targetId
-            )
-            rawPositions
+          filter (matchesPositionIdentifier targetId) rawPositions
   case matched of
     Nothing ->
       pure $ Left $ E.notFound ("Position lifecycle not found: " <> targetId)
@@ -1460,6 +1486,7 @@ computeWalletPositionDetailResponse pool client cfg account targetId = do
                     [ "discordUsername" .= mHandle
                     ]
               , "currentMarkPrice" .= (show <$> mMarkRaw)
+              , "currentMarkOracleUpdateId" .= (show <$> mMarkOracleUpdateId)
               , "markObservedAt" .= (isoTimestamp <$> mMarkTs)
               , "maintenanceMarginBps" .= defaultMaintenanceMarginBps
               , "candleIntervalSeconds" .= interval
@@ -2098,6 +2125,11 @@ computeMarketExposureResponse pool mClient cfg = do
         withDb pool $ \conn ->
           withReadSnapshot conn $ do
             mMark <- fetchLatestBasketMark conn now
+            mMarkOracleUpdateId <-
+              case mMark of
+                Just (markRaw, markTs) ->
+                  resolveOracleUpdateId conn Nothing (Just markTs) (Just markRaw) markTs Nothing Nothing Nothing
+                Nothing -> pure Nothing
             -- Aggregate open position counts & net open sizes across ALL active
             -- accounts on this release (no LIMIT truncation).
             aggRows <-
@@ -2147,7 +2179,7 @@ computeMarketExposureResponse pool mClient cfg = do
                 (chainId, router) :: IO [Only Text]
             let accounts = map fromOnly topAcctRows
             if null accounts
-              then pure ([], mMark, mAgg, Map.empty, 0)
+              then pure ([], mMark, mMarkOracleUpdateId, mAgg, Map.empty, 0)
               else do
                 rows <-
                   query
@@ -2169,9 +2201,9 @@ computeMarketExposureResponse pool mClient cfg = do
                     (Only (In accounts)) :: IO [(Text, Text)]
                 let hMap = Map.fromList [(T.toLower a, T.strip h) | (a, h) <- handleRows, not (T.null (T.strip h))]
                     maxBlk = foldl max 0 (map atarBlockNumber rows)
-                pure (rows, mMark, mAgg, hMap, maxBlk)
+                pure (rows, mMark, mMarkOracleUpdateId, mAgg, hMap, maxBlk)
       fetchSides = maybe (pure Nothing) fetchOnChainMarketSides mClient
-  ((taggedRows, mMarkTuple, mAgg, handlesMap, latestBlock), mOnChainSides) <-
+  ((taggedRows, mMarkTuple, mMarkOracleUpdateId, mAgg, handlesMap, latestBlock), mOnChainSides) <-
     concurrently fetchDbData fetchSides
   let mMarkRaw = fst <$> mMarkTuple
       mMarkTs = snd <$> mMarkTuple
@@ -2215,6 +2247,7 @@ computeMarketExposureResponse pool mClient cfg = do
                 ]
           , "observedAt" .= isoTimestamp now
           , "currentMarkPrice" .= (show <$> mMarkRaw)
+          , "currentMarkOracleUpdateId" .= (show <$> mMarkOracleUpdateId)
           , "markObservedAt" .= (isoTimestamp <$> mMarkTs)
           , "summary"
               .= object

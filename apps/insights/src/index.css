@@ -19,6 +19,7 @@
 }
 
 :root {
+  color-scheme: dark;
   color: #fff5f9;
   background: #250917;
   font-family: 'Uncut Sans', ui-sans-serif, system-ui, sans-serif;

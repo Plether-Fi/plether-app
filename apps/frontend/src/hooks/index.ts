@@ -50,6 +50,7 @@ export {
 export { useMintFlow } from './useMintFlow'
 export { usePerpsMarket } from './usePerpsMarket'
 export { usePerpsAccount, type PerpsPendingOrder, type PerpsPosition } from './usePerpsAccount'
+export type { PerpsCarryAccrual } from '../utils/perpsCarry'
 export {
   usePerpsHistory,
   waitForPerpsOrderTerminal,

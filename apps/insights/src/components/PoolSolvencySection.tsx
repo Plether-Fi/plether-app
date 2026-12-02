@@ -5,6 +5,7 @@ import {
   type LiquiditySolvencyResponse,
 } from '../api/liquidity'
 import { formatDurationCompact } from '../api/positions'
+import { ContractLink } from './ContractLink'
 import { StatusPill, type StatusTone } from './StatusPill'
 import { EmptyState, ErrorState, LoadingState, Panel } from './ui'
 import { formatCompactAssets, formatSignedAssets } from '../utils/format'
@@ -206,8 +207,29 @@ export function PoolSolvencySection({
             Protocol Solvency, LP Waterfall &amp; Custody Parity
           </h2>
           <p className="mt-1 text-xs text-content-tertiary">
-            Atomic on-chain snapshot from CfdEngine, HousePool, TrancheVaults &amp;
-            SettlementMonitorLens
+            Atomic on-chain snapshot from{' '}
+            <ContractLink contractId="cfdEngine" className="text-brand-peach hover:underline">
+              CfdEngine
+            </ContractLink>
+            ,{' '}
+            <ContractLink contractId="housePool" className="text-brand-peach hover:underline">
+              HousePool
+            </ContractLink>
+            ,{' '}
+            <ContractLink contractId="seniorVault" className="text-brand-peach hover:underline">
+              SeniorVault
+            </ContractLink>
+            /
+            <ContractLink contractId="juniorVault" className="text-brand-peach hover:underline">
+              JuniorVault
+            </ContractLink>{' '}
+            &amp;{' '}
+            <ContractLink
+              contractId="settlementMonitorLens"
+              className="text-brand-peach hover:underline"
+            >
+              SettlementMonitorLens
+            </ContractLink>
             {data?.observedBlock
               ? ` at block ${Number(data.observedBlock).toLocaleString('en-US')}`
               : ''}
@@ -572,10 +594,27 @@ export function PoolSolvencySection({
                 </h3>
                 <p className="mt-0.5 text-xs text-content-tertiary">
                   Direct verification from{' '}
-                  <code className="font-mono text-[11px]">
+                  <ContractLink
+                    contractId="settlementMonitorLens"
+                    tab="read"
+                    className="font-mono text-[11px] text-brand-peach hover:underline"
+                  >
                     SettlementMonitorLens.getSettlementHealth()
-                  </code>{' '}
-                  comparing ERC-20 custody, tranche escrows, and TerminalNavBookV2 ↔ CfdEngine
+                  </ContractLink>{' '}
+                  comparing ERC-20 custody, tranche escrows, and{' '}
+                  <ContractLink
+                    contractId="terminalNavBookV2"
+                    className="font-mono text-[11px] text-brand-peach hover:underline"
+                  >
+                    TerminalNavBookV2
+                  </ContractLink>{' '}
+                  ↔{' '}
+                  <ContractLink
+                    contractId="cfdEngine"
+                    className="font-mono text-[11px] text-brand-peach hover:underline"
+                  >
+                    CfdEngine
+                  </ContractLink>
                 </p>
               </div>
               {audit ? (

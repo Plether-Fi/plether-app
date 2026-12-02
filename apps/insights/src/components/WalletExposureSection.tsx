@@ -107,9 +107,11 @@ export function ExcursionMiniBar({
 export function ActivePositionRiskStrip({
   address,
   exposure,
+  markOracleUpdateId,
 }: {
   address: string
   exposure: ActiveExposureSnapshot
+  markOracleUpdateId?: string | null
 }) {
   const buffer = classifyLiquidationBuffer(exposure.distanceToLiquidationBps)
   const bufferPctForBar =
@@ -144,7 +146,11 @@ export function ActivePositionRiskStrip({
             {formatLeverageX100(exposure.effectiveLeverageX100)}
           </span>
           <span className="font-mono text-[11px] text-content-secondary">
-            Mark <OraclePriceLink>{formatPrice(exposure.markPrice)}</OraclePriceLink> · Liq{' '}
+            Mark{' '}
+            <OraclePriceLink updateId={markOracleUpdateId} allowLatestFallback>
+              {formatPrice(exposure.markPrice)}
+            </OraclePriceLink>{' '}
+            · Liq{' '}
             {exposure.liquidationPrice ? formatPrice(exposure.liquidationPrice) : 'Out of range'}
           </span>
         </div>
@@ -321,7 +327,11 @@ export function WalletExposureSection({
               </span>
             </div>
           </div>
-          <ActivePositionRiskStrip address={address} exposure={activeExposure} />
+          <ActivePositionRiskStrip
+            address={address}
+            exposure={activeExposure}
+            markOracleUpdateId={data.currentMarkOracleUpdateId}
+          />
         </Panel>
       ) : null}
 
@@ -505,7 +515,12 @@ export function WalletExposureSection({
                             {pos.exitPrice ? (
                               formatPrice(pos.exitPrice)
                             ) : data.currentMarkPrice ? (
-                              <OraclePriceLink>{formatPrice(data.currentMarkPrice)} mark</OraclePriceLink>
+                              <OraclePriceLink
+                                updateId={data.currentMarkOracleUpdateId}
+                                allowLatestFallback
+                              >
+                                {formatPrice(data.currentMarkPrice)} mark
+                              </OraclePriceLink>
                             ) : (
                               'Open'
                             )}

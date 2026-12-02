@@ -169,7 +169,7 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
       withTransaction conn $ do
         lockKernelSponsorScope conn scope paymaster
         settleKernelSponsorship conn scope paymaster (hashOf 'a')
-          (KernelInclusion sender 0 (Just paymaster) (hashOf 'e') (hashOf 'f') 20 True 40) `shouldReturn` True
+          (KernelInclusion sender 0 (Just paymaster) (hashOf 'e') (hashOf 'f') 20 True 40 Nothing Nothing Nothing) `shouldReturn` True
       acceptAt 0 rewound (hashOf 'd') `shouldReturn` OperationLaneBusy
 
   it "anchors an ambiguous signed ETH operation after expiry and never allows its ordinary relay" $
@@ -186,7 +186,7 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
             Object op -> Object (KM.insert "callData" (String "0xaaaa") op)
             _ -> signed
           sponsoredSigned = signWith "0x2222" $ kpUnsignedOperation sponsored
-          included = KernelInclusion sender 5 Nothing (hashOf 'd') (hashOf 'e') 20 False 40
+          included = KernelInclusion sender 5 Nothing (hashOf 'd') (hashOf 'e') 20 False 40 Nothing Nothing Nothing
       storeKernelPreparation conn eth {kpExpiresAt = addUTCTime (-1) now} `shouldReturn` PreparationStored
       storeKernelPreparation conn competing `shouldReturn` PreparationStored
       storeKernelPreparation conn sponsored `shouldReturn` PreparationStored
@@ -243,7 +243,7 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
           quote = cancellationQuote prepared "cancel-1"
           alternateQuote = quote {kcPreparationId = "cancel-2"}
           cancellation = signWith "0x3333" $ kcUnsignedOperation quote
-          included = KernelInclusion sender 5 Nothing (hashOf 'd') (hashOf 'e') 19 False 40
+          included = KernelInclusion sender 5 Nothing (hashOf 'd') (hashOf 'e') 19 False 40 Nothing Nothing Nothing
       storeKernelPreparation conn prepared `shouldReturn` PreparationStored
       storeKernelPreparation conn subsequent `shouldReturn` PreparationStored
       acceptKernelOperation conn scope (kpId prepared) client originalHash signed `shouldReturn` OperationAccepted
@@ -304,7 +304,7 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
           quote = cancellationQuote prepared "cancel-1"
           expiredQuote = quote {kcPreparationId = "cancel-old"}
           cancellation = signWith "0x3333" $ kcUnsignedOperation quote
-          included = KernelInclusion sender 5 Nothing (hashOf 'd') (hashOf 'e') 19 True 40
+          included = KernelInclusion sender 5 Nothing (hashOf 'd') (hashOf 'e') 19 True 40 Nothing Nothing Nothing
       storeKernelPreparation conn prepared `shouldReturn` PreparationStored
       acceptKernelOperation conn scope (kpId prepared) client originalHash signed `shouldReturn` OperationAccepted
       Just original <- getKernelOperationForClient conn scope originalHash client
@@ -328,7 +328,7 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
       prepared <- preparation scope Sponsored "sponsored-2" 3
       let digest = hashOf 'a'
           signed = signWith "0x1111" $ kpUnsignedOperation prepared
-          included = KernelInclusion sender 3 (Just paymaster) (hashOf 'c') (hashOf 'd') 13 False 40
+          included = KernelInclusion sender 3 (Just paymaster) (hashOf 'c') (hashOf 'd') 13 False 40 Nothing Nothing Nothing
       storeKernelPreparation conn prepared `shouldReturn` PreparationStored
       acceptKernelOperation conn scope (kpId prepared) client digest signed `shouldReturn` OperationPreparationMismatch
       authorize conn prepared digest now
@@ -352,7 +352,7 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
       prepared <- preparation scope Sponsored "terminal-conflict" 3
       let digest = hashOf 'a'
           signed = signWith "0x1111" $ kpUnsignedOperation prepared
-          included = KernelInclusion sender 3 (Just paymaster) (hashOf 'c') (hashOf 'd') 13 True 40
+          included = KernelInclusion sender 3 (Just paymaster) (hashOf 'c') (hashOf 'd') 13 True 40 Nothing Nothing Nothing
           sponsorshipStatus = fmap (fmap kspStatus) $ getKernelSponsorshipForClient conn scope paymaster (kpId prepared) client
       storeKernelPreparation conn prepared `shouldReturn` PreparationStored
       authorize conn prepared digest now
@@ -374,7 +374,7 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
       prepared <- preparation scope Sponsored "elsewhere" 3
       let digest = hashOf 'a'
           signed = signWith "0x1111" $ kpUnsignedOperation prepared
-          included = KernelInclusion sender 3 (Just paymaster) (hashOf 'c') (hashOf 'd') 13 True 40
+          included = KernelInclusion sender 3 (Just paymaster) (hashOf 'c') (hashOf 'd') 13 True 40 Nothing Nothing Nothing
       storeKernelPreparation conn prepared `shouldReturn` PreparationStored
       authorize conn prepared digest now
       withTransaction conn $ do

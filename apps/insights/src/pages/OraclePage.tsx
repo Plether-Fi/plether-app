@@ -151,8 +151,13 @@ export function OraclePage() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-content-secondary">
             Live verification of the 6-currency Pyth Hermes basket feeding{' '}
-            <code className="font-mono text-xs text-content-primary">PletherOracle</code>,
-            chronological admission health blocks, and every value-rejection guard enforced before
+            <Link
+              to="/protocol/contracts/pletherOracle"
+              className="font-mono text-xs text-brand-peach hover:underline"
+            >
+              PletherOracle
+            </Link>
+            , chronological admission health blocks, and every value-rejection guard enforced before
             prices enter execution.
           </p>
         </div>
@@ -213,6 +218,7 @@ export function OraclePage() {
                   {data.live.basketPrice ? (
                     <OraclePriceLink
                       updateId={data.live.latestUpdateId}
+                      allowLatestFallback
                       preserveColor
                       className={`font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
                         data.regime === 'Live'
@@ -458,7 +464,12 @@ export function OraclePage() {
                     Derived from on-chain{' '}
                     <code className="font-mono text-[11px]">MarketCalendarLib</code> (17:00 New York{' '}
                     {fadData.calendar.isNewYorkDst ? 'EDT · 21:00 UTC' : 'EST · 22:00 UTC'}) plus{' '}
-                    <code className="font-mono text-[11px]">CfdEngine.marketClosures[]</code>
+                    <Link
+                      to="/protocol/contracts/cfdEngine?tab=read"
+                      className="font-mono text-[11px] text-brand-peach hover:underline"
+                    >
+                      CfdEngine.marketClosures[]
+                    </Link>
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

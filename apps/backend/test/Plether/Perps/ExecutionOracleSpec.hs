@@ -111,6 +111,14 @@ spec = do
       executionOraclePublishTimeBounds 1_785_437_833
         `shouldBe` Right (1_785_437_834, 18_446_744_073_709_551_615)
 
+    it "respects the on-chain minOrderSettlementDelay (e.g. 2s on Core v2.1.0)" $ do
+      executionOraclePublishTimeBoundsWithDelay 2 1_785_437_833
+        `shouldBe` Right (1_785_437_835, 18_446_744_073_709_551_615)
+      executionOraclePublishTimeBoundsWithDelay 0 1_785_437_833
+        `shouldSatisfy` isLeft
+      executionOraclePublishTimeBoundsWithDelay 2 18_446_744_073_709_551_614
+        `shouldSatisfy` isLeft
+
     it "rejects timestamps that cannot be represented as a post-commit uint64" $ do
       executionOraclePublishTimeBounds (-1) `shouldSatisfy` isLeft
       executionOraclePublishTimeBounds 18_446_744_073_709_551_615

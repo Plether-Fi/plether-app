@@ -4,9 +4,6 @@ import { entryPoint09Address } from 'viem/account-abstraction'
 import { PerpsTradeTicket } from '../PerpsTradeTicket'
 import { usePerpsUiStore } from '../../stores/perpsUiStore'
 import { DOCS_LINKS } from '../../config/docs'
-import type { PerpsOrderReceiptEconomics } from '../../hooks'
-import { closeOrder14Receipt } from '../../utils/__fixtures__/closeOrder14'
-import { closeSettlementAdjustmentReceipt } from '../../utils/__fixtures__/closeSettlementAdjustment'
 import type { ReadinessSnapshot } from '../../perps-aa/readiness'
 import { observeDeadlineResponse } from '../../perps-aa/deadlineClock'
 import { writeGasPaymentPreference } from '../../perps-aa/gasPaymentPreference'
@@ -213,10 +210,6 @@ function closeTicket({
   showCurrentPosition = true,
   size = '500',
   isFullClose = true,
-  postPositionSize = 0n,
-  postPositionMarginAssets = 0n,
-  includeMarginSnapshot = true,
-  receiptEconomics,
 }: {
   enableLiveTrading?: boolean
   lifecycleState?: 'executed' | 'preview'
@@ -228,50 +221,7 @@ function closeTicket({
   showCurrentPosition?: boolean
   size?: string
   isFullClose?: boolean
-  postPositionSize?: bigint
-  postPositionMarginAssets?: bigint
-  includeMarginSnapshot?: boolean
-  receiptEconomics?: PerpsOrderReceiptEconomics
 }) {
-  const frozenSpreadAssessedAssets = oracleFrozen ? 12_345_678n : 0n
-  const frozenSpreadPaidAssets = oracleFrozen ? 10_000_000n : 0n
-  const settledVpiAssets = finalVpiAssets ?? 0n
-  const realizedPnlAssets = oracleFrozen ? -30_000_000n : 30_000_000n
-  const carryAssets = 4_000_000n
-  const executionFeeAssets = 1_000_000n
-  const netAssessedAssets = carryAssets + executionFeeAssets + settledVpiAssets + frozenSpreadAssessedAssets
-  const actionChargeAssessedAssets = netAssessedAssets > 0n ? netAssessedAssets : 0n
-  const toCollectAssets = actionChargeAssessedAssets
-    - (realizedPnlAssets > 0n ? realizedPnlAssets : 0n)
-    - (frozenSpreadAssessedAssets - frozenSpreadPaidAssets)
-  const actionChargeCollectedAssets = toCollectAssets > 0n ? toCollectAssets : 0n
-  const netCloseResultAssets = realizedPnlAssets
-    - settledVpiAssets
-    - carryAssets
-    - executionFeeAssets
-    - frozenSpreadPaidAssets
-  const preSettlementBalanceAssets = 1_000_000_000n
-  const finalReceiptEconomics = {
-    executionNotionalAssets: '500000000',
-    executionBountyAssets: '0',
-    realizedPnlAssets: realizedPnlAssets.toString(),
-    vpiAssets: settledVpiAssets.toString(),
-    carryAssets: carryAssets.toString(),
-    executionFeeAssets: executionFeeAssets.toString(),
-    frozenSpreadAssets: frozenSpreadAssessedAssets.toString(),
-    actionChargeAssessedAssets: actionChargeAssessedAssets.toString(),
-    actionChargeCollectedAssets: actionChargeCollectedAssets.toString(),
-    grossAccountDebitAssets: (actionChargeCollectedAssets + (realizedPnlAssets < 0n ? -realizedPnlAssets : 0n)).toString(),
-    preSettlementBalanceAssets: preSettlementBalanceAssets.toString(),
-    postSettlementBalanceAssets: (preSettlementBalanceAssets + netCloseResultAssets).toString(),
-    preTraderClaimBalanceAssets: '0',
-    postTraderClaimBalanceAssets: '0',
-    postPositionSize: postPositionSize.toString(),
-    postPositionMarginAssets: postPositionMarginAssets.toString(),
-    postPositionEquityAssets: '0',
-    postLeverageBps: '0',
-  } satisfies PerpsOrderReceiptEconomics
-
   return (
     <PerpsTradeTicket
       enableLiveTrading={enableLiveTrading}
@@ -298,14 +248,6 @@ function closeTicket({
       }
       initialFinalExecutionEconomicsVersion={
         lifecycleState === 'executed' ? 1 : undefined
-      }
-      initialFinalReceiptEconomics={
-        lifecycleState === 'executed' ? (receiptEconomics ?? finalReceiptEconomics) : undefined
-      }
-      initialCommittedPrePositionMarginAssets={
-        lifecycleState === 'executed' && includeMarginSnapshot
-          ? currentPosition.marginAssets
-          : undefined
       }
       initialFinalVpiAssets={
         lifecycleState === 'executed' ? finalVpiAssets : undefined
@@ -712,7 +654,14 @@ describe('perps ticket oracle regime matrix', () => {
     expect(within(finalResult!).getByText('Order quantity')).toBeInTheDocument()
     expect(within(finalResult!).getByText('Closed position value')).toBeInTheDocument()
     expect(within(finalResult!).queryByText('Margin posted')).not.toBeInTheDocument()
-    expect(within(finalResult!).getByText('Detailed close accounting unavailable')).toBeInTheDocument()
+    expect(within(finalResult!).queryByText('Position fully closed')).not.toBeInTheDocument()
+    expect(within(finalResult!).queryByText('Detailed close accounting unavailable')).not.toBeInTheDocument()
+    expect(
+      within(finalResult!).getByRole('link', { name: 'View closed position details on Plether Insights' })
+    ).toHaveAttribute(
+      'href',
+      'https://insights.plether.com/wallets/0x5a71a4094ec81165ada48aa4c27da48ec27e0d6b/positions/42'
+    )
   })
 
   it('explains the dollar-oriented direction controls', () => {
@@ -852,93 +801,12 @@ describe('perps ticket oracle regime matrix', () => {
     expect(screen.getByRole('button', { name: /Max slippage/ })).toBeInTheDocument()
   })
 
-  it('shows the frozen spread instead of an oracle confidence spread after execution', () => {
-    mockReadContractsData = [{
-      status: 'success',
-      result: closePreviewTuple({
-        frozenSpreadAssets: 12_345_678n,
-        frozenSpreadPaidAssets: 10_000_000n,
-        frozenSpreadWaivedAssets: 2_345_678n,
-      }),
-    }]
-
-    renderCloseTicket({
-      lifecycleState: 'executed',
-      marketPhase: 'close-only',
-      oracleFrozen: true,
-    })
-
-    const finalResult = screen.getByText('Final Result').parentElement
-    expect(finalResult).not.toBeNull()
-    expect(within(finalResult!).getByTestId('close-reconciliation')).toBeVisible()
-    expect(within(finalResult!).queryByText(/Oracle confidence spread/i))
-      .not.toBeInTheDocument()
-    expect(within(finalResult!).getByText('Frozen spread charged'))
-      .toBeInTheDocument()
-    expect(within(finalResult!).queryByText(/Estimated/i)).not.toBeInTheDocument()
-    expect(within(finalResult!).getByText('Execution reward')).toBeInTheDocument()
-    expect(
-      within(finalResult!).getByText('Frozen spread charged').closest('div')?.querySelector('dd')
-    ).toHaveTextContent('-10')
-    expect(within(finalResult!).getByText('Frozen spread assessed')).toBeInTheDocument()
-    expect(within(finalResult!).getByText('Frozen spread waived')).toBeInTheDocument()
-  })
-
-  it('shows the actual account change and a neutral adjustment in the final result', () => {
+  it('links to closed position details on Plether Insights instead of rendering inline close accounting', () => {
     renderCloseTicket({
       lifecycleState: 'executed',
       marketPhase: 'open',
       oracleFrozen: false,
-      includeMarginSnapshot: false,
-      receiptEconomics: closeSettlementAdjustmentReceipt,
-    })
-    const summary = screen.getByTestId('close-reconciliation-summary')
-    expect(within(summary).getByText('Net result of this close')).toBeInTheDocument()
-    expect(summary).toHaveTextContent('-7 271.14')
-    expect(summary).not.toHaveTextContent('-13 228.1')
-    const details = within(screen.getByTestId('close-reconciliation'))
-    const amount = (label: string) => details.getByText(label).closest('div')?.querySelector('dd')
-    expect(amount('Close result before settlement adjustments')).toHaveTextContent('-13 228.1')
-    expect(amount('Settlement adjustment')).toHaveTextContent('+5 956.96')
-    expect(amount('Settlement adjustment')).toHaveClass('text-content-primary')
-    expect(within(screen.getByTestId('close-reconciliation-summary')).getByText('Net result of this close').closest('div')?.querySelector('dd')).toHaveTextContent('-7 271.14')
-    expect(details.queryByText('Uncovered loss (bad debt)')).not.toBeInTheDocument()
-    expect(screen.queryByText('Detailed close accounting unavailable')).not.toBeInTheDocument()
-  })
-
-  it('shows order 14 accounting instead of the unavailable fallback', () => {
-    renderCloseTicket({
-      lifecycleState: 'executed',
-      marketPhase: 'close-only',
-      oracleFrozen: true,
-      isFullClose: false,
-      includeMarginSnapshot: false,
-      receiptEconomics: closeOrder14Receipt,
-    })
-    expect(screen.queryByText('Detailed close accounting unavailable')).not.toBeInTheDocument()
-    expect(screen.getByTestId('close-reconciliation-summary')).toHaveTextContent('-4.73')
-    const details = within(screen.getByTestId('close-reconciliation'))
-    const amount = (label: string) => details.getByText(label).closest('div')?.querySelector('dd')
-    expect(amount('VPI rebate')).toHaveTextContent('+1.35')
-    expect(amount('Frozen spread charged')).toHaveTextContent('-5.46')
-    expect(amount('Close result before settlement adjustments')).toHaveTextContent('-4.73')
-    expect(amount('Margin Account balance change')).toHaveTextContent('-4.73')
-    expect(within(screen.getByTestId('close-reconciliation-summary')).getByText('Net result of this close').closest('div')?.querySelector('dd')).toHaveTextContent('-4.73')
-    expect(details.queryByText('Settlement adjustment')).not.toBeInTheDocument()
-    expect(details.queryByText('Frozen spread waived')).not.toBeInTheDocument()
-    expect(details.queryByText('Uncovered loss (bad debt)')).not.toBeInTheDocument()
-  })
-
-  it.each([
-    ['charge', 12_345_678n, 'VPI charge', '-12.35'],
-    ['credit', -12_345_678n, 'VPI rebate', '+12.35'],
-    ['zero adjustment', 0n, 'VPI', '0'],
-  ] as const)('shows settled close VPI as a %s', (_case, finalVpiAssets, label, expected) => {
-    renderCloseTicket({
-      lifecycleState: 'executed',
-      marketPhase: 'open',
-      oracleFrozen: false,
-      finalVpiAssets,
+      finalVpiAssets: -12_345_678n,
     })
 
     const finalResult = screen.getByText('Final Result').parentElement
@@ -950,32 +818,47 @@ describe('perps ticket oracle regime matrix', () => {
     expect(within(finalResult!).getByText('Order quantity')).toBeInTheDocument()
     expect(within(finalResult!).getByText('Closed position value')).toBeInTheDocument()
     expect(within(finalResult!).queryByText('Margin posted')).not.toBeInTheDocument()
-    const vpiRow = within(finalResult!).getByText(label).closest('div')
-    expect(vpiRow?.querySelector('dd')).toHaveTextContent(expected)
-    expect(within(finalResult!).getByText('Close result before settlement adjustments')).toBeInTheDocument()
+    expect(within(finalResult!).queryByTestId('close-reconciliation-summary')).not.toBeInTheDocument()
+    expect(within(finalResult!).queryByTestId('close-reconciliation')).not.toBeInTheDocument()
+    expect(within(finalResult!).queryByText('Position fully closed')).not.toBeInTheDocument()
+    expect(within(finalResult!).queryByText('This close')).not.toBeInTheDocument()
+    expect(within(finalResult!).queryByText('Detailed close accounting unavailable')).not.toBeInTheDocument()
+
+    const insightsLink = within(finalResult!).getByRole('link', {
+      name: 'View closed position details on Plether Insights',
+    })
+    expect(insightsLink).toHaveTextContent('View closed position on Insights')
+    expect(insightsLink).toHaveAttribute(
+      'href',
+      'https://insights.plether.com/wallets/0x5a71a4094ec81165ada48aa4c27da48ec27e0d6b/positions/42'
+    )
+    expect(insightsLink).toHaveAttribute('target', '_blank')
+    expect(insightsLink).toHaveAttribute('rel', 'noopener noreferrer')
   })
 
-  it('shows released and remaining margin only when the execution-bound snapshot exists', () => {
-    const input = {
-      lifecycleState: 'executed' as const,
-      marketPhase: 'open' as const,
-      oracleFrozen: false,
+  it('links to position details on Plether Insights for a partial close without inline close accounting', () => {
+    renderCloseTicket({
+      lifecycleState: 'executed',
+      marketPhase: 'close-only',
+      oracleFrozen: true,
       isFullClose: false,
-      postPositionSize: 500n * 10n ** 18n,
-      postPositionMarginAssets: 250_000_000n,
-    }
-    const { unmount } = renderCloseTicket(input)
+    })
 
-    expect(within(screen.getByTestId('close-reconciliation-summary')).getByText('Position margin released').closest('div')?.querySelector('dd'))
-      .toHaveTextContent('250')
-    expect(within(screen.getByTestId('close-reconciliation-summary')).getByText('Remaining position margin').closest('div')?.querySelector('dd'))
-      .toHaveTextContent('250')
+    const finalResult = screen.getByText('Final Result').parentElement
+    expect(finalResult).not.toBeNull()
+    expect(within(finalResult!).getByText('Reduced position value')).toBeInTheDocument()
+    expect(within(finalResult!).queryByText('Position partially closed')).not.toBeInTheDocument()
+    expect(within(finalResult!).queryByTestId('close-reconciliation-summary')).not.toBeInTheDocument()
+    expect(within(finalResult!).queryByTestId('close-reconciliation')).not.toBeInTheDocument()
 
-    unmount()
-    renderCloseTicket({ ...input, includeMarginSnapshot: false })
-
-    expect(within(screen.getByTestId('close-reconciliation-summary')).getByText('Position margin released').closest('div')?.querySelector('dd')).toHaveTextContent('Unavailable')
-    expect(within(screen.getByTestId('close-reconciliation-summary')).getByText('Remaining position margin')).toBeInTheDocument()
+    const insightsLink = within(finalResult!).getByRole('link', {
+      name: 'View position details on Plether Insights',
+    })
+    expect(insightsLink).toHaveTextContent('View position details on Insights')
+    expect(insightsLink).toHaveAttribute(
+      'href',
+      'https://insights.plether.com/wallets/0x5a71a4094ec81165ada48aa4c27da48ec27e0d6b/positions/42'
+    )
   })
 
   it('keeps the committed slippage and execution limit when the live regime changes', () => {
