@@ -177,8 +177,9 @@ describe('PoolPayoffCurveSection', () => {
     expect(screen.getByTestId('post-fad-curve-path')).toBeInTheDocument()
     expect(screen.getByText(/Post-FAD \(1 surviving\):/i)).toBeInTheDocument()
 
-    // Switch to Full range
-    fireEvent.click(screen.getByRole('button', { name: 'Full' }))
-    expect(screen.getByRole('button', { name: 'Full' })).toHaveAttribute('aria-pressed', 'true')
+    // Switch to ±2%, then click +5% shock preset -> expands to ±5% and selects +5.00% cleanly
+    fireEvent.click(screen.getByRole('button', { name: '±2%' }))
+    fireEvent.click(screen.getByRole('button', { name: '+5%' }))
+    expect(screen.getByText('+5.00%')).toBeInTheDocument()
   })
 })

@@ -5,6 +5,7 @@ import { useLiveDivisionsSummary } from '../divisions/query'
 import {
   NAV_PILLARS,
   resolveActivePillar,
+  resolveRouteTitle,
   resolveSectionSubNav,
 } from '../navigation/routes'
 import { resolvePerpsChain } from '../utils/chain'
@@ -32,7 +33,7 @@ function SectionSubNav() {
     <div className="border-b border-brand-border/30 bg-surface-panel/70">
       <nav
         aria-label={`${pillar.label} sections`}
-        className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-3 sm:px-6 lg:px-8"
+        className="scrollbar-none mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-3 sm:px-6 lg:px-8"
       >
         {pillar.tabs.map((tab) => {
           const isCurrent = activeTab?.to === tab.to
@@ -222,9 +223,18 @@ function Footer() {
     <footer className="mt-auto border-t border-brand-border/30 bg-surface-panel/50">
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 text-xs text-content-secondary sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span>© 2026 Plether</span>
+          <span>© 2026 Plether Labs Limited</span>
           <a href={chain.tradeAppUrl} className={linkClass}>
             Trade ({chain.shortName}) ↗
+          </a>
+          <a href={`${chain.tradeAppUrl}/terms`} target="_blank" rel="noopener noreferrer" className={linkClass}>
+            Terms
+          </a>
+          <a href={`${chain.tradeAppUrl}/privacy`} target="_blank" rel="noopener noreferrer" className={linkClass}>
+            Privacy
+          </a>
+          <a href={`${chain.tradeAppUrl}/risk`} target="_blank" rel="noopener noreferrer" className={linkClass}>
+            Risk Disclosure
           </a>
         </div>
         <div
@@ -250,6 +260,12 @@ function Footer() {
 }
 
 export function Layout({ children }: { children: ReactNode }) {
+  const location = useLocation()
+
+  useEffect(() => {
+    document.title = resolveRouteTitle(location.pathname)
+  }, [location.pathname])
+
   return (
     <div className="flex min-h-screen min-h-dvh flex-col overflow-x-clip bg-app-bg text-content-primary">
       <Header />

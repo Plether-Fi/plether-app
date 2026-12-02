@@ -32,6 +32,8 @@ module Plether.Handlers.InsightsLiquidity
   , computeAnnualizedYieldBps
   , efficiencyOrderBucketsSql
   , efficiencyOrderWindowTotalsSql
+  , efficiencyLiquidationBucketsSql
+  , efficiencyLiquidationWindowTotalsSql
   , priorOiSizesSql
   , oiDeltaBucketsSql
   , latestBasketMarkSql
@@ -740,11 +742,19 @@ computeLiquidityEfficiencyResponse pool cfg = do
     withReadSnapshot conn $ do
       s <- getVaultPerformanceSnapshots conn chainId housePool seniorVault juniorVault 721
       oBuckets <- fetchEfficiencyOrderBuckets conn chainId router startAll
-      wTotals <- fetchEfficiencyOrderWindowTotals conn chainId router since24h since7d since30d
+      lBuckets <- fetchEfficiencyLiquidationBuckets conn chainId router startAll
+      (ordV24, ordV7, ordV30, f24, f7) <- fetchEfficiencyOrderWindowTotals conn chainId router since24h since7d since30d
+      (liqV24, liqV7, liqV30) <- fetchEfficiencyLiquidationWindowTotals conn chainId router since24h since7d since30d
       pOi <- fetchPriorOiSizes conn chainId router startAll
       oDeltas <- fetchOiDeltaBuckets conn chainId router startAll
       mMark <- fetchLatestBasketMark conn
-      pure (s, oBuckets, wTotals, pOi, oDeltas, mMark)
+      let mergedBuckets =
+            Map.unionWith
+              (\a b -> OrderBucketAgg (obaTradesCount a + obaTradesCount b) (obaVolumeAssets a + obaVolumeAssets b) (obaFeesAssets a + obaFeesAssets b))
+              oBuckets
+              lBuckets
+          combinedTotals = (ordV24 + liqV24, ordV7 + liqV7, ordV30 + liqV30, f24, f7)
+      pure (s, mergedBuckets, combinedTotals, pOi, oDeltas, mMark)
 
   let (summary, series7d, series30d) =
         buildPoolEfficiencyAnalytics now snaps orderBuckets priorOi oiBuckets mLatestMark windowTotals
@@ -819,11 +829,11 @@ efficiencyOrderBucketsSql =
   \  ((terminal_timestamp / 21600) * 21600)::BIGINT, \
   \  COUNT(*)::INT, \
   \  COALESCE(SUM(CASE WHEN receipt_economics->>'executionNotionalAssets' ~ '^[0-9]+$' THEN (receipt_economics->>'executionNotionalAssets')::NUMERIC ELSE 0 END), 0)::TEXT, \
-  \  COALESCE(SUM( \
-  \    (CASE WHEN receipt_economics->>'executionFeeAssets' ~ '^[0-9]+$' THEN (receipt_economics->>'executionFeeAssets')::NUMERIC ELSE 0 END) + \
-  \    (CASE WHEN receipt_economics->>'vpiAssets' ~ '^[0-9]+$' THEN (receipt_economics->>'vpiAssets')::NUMERIC ELSE 0 END) + \
+  \  GREATEST(0, COALESCE(SUM( \
+  \    (CASE WHEN receipt_economics->>'vpiAssets' ~ '^-{0,1}[0-9]+$' THEN (receipt_economics->>'vpiAssets')::NUMERIC ELSE 0 END) + \
+  \    (CASE WHEN receipt_economics->>'frozenSpreadAssets' ~ '^[0-9]+$' THEN (receipt_economics->>'frozenSpreadAssets')::NUMERIC ELSE 0 END) + \
   \    (CASE WHEN receipt_economics->>'carryAssets' ~ '^-{0,1}[0-9]+$' THEN GREATEST(0, (receipt_economics->>'carryAssets')::NUMERIC) ELSE 0 END) \
-  \  ), 0)::TEXT \
+  \  ), 0))::TEXT \
   \FROM perps_orders \
   \WHERE chain_id = ? AND order_router = ? AND terminal_status = 'Executed' \
   \  AND terminal_timestamp IS NOT NULL AND terminal_timestamp >= ? \
@@ -844,22 +854,48 @@ fetchEfficiencyOrderBuckets conn chainId router sinceUnix = do
       | (ts, cnt, volT, feeT) <- rows
       ]
 
+efficiencyLiquidationBucketsSql :: Query
+efficiencyLiquidationBucketsSql =
+  "SELECT \
+  \  ((timestamp / 21600) * 21600)::BIGINT, \
+  \  COUNT(*)::INT, \
+  \  FLOOR(COALESCE(SUM(ABS(size_delta) * price / 100000000000000000000), 0))::TEXT \
+  \FROM perps_account_activity \
+  \WHERE chain_id = ? AND release_router = ? AND activity_type = 'Liquidated' \
+  \  AND size_delta IS NOT NULL AND price IS NOT NULL AND timestamp >= ? \
+  \GROUP BY 1 \
+  \ORDER BY 1 ASC"
+
+fetchEfficiencyLiquidationBuckets :: Connection -> Integer -> Text -> Integer -> IO (Map.Map Integer OrderBucketAgg)
+fetchEfficiencyLiquidationBuckets conn chainId router sinceUnix = do
+  rows <-
+    query
+      conn
+      efficiencyLiquidationBucketsSql
+      (chainId, router, sinceUnix)
+      :: IO [(Integer, Int, Text)]
+  pure $
+    Map.fromList
+      [ (ts, OrderBucketAgg cnt (parseIntText volT) 0)
+      | (ts, cnt, volT) <- rows
+      ]
+
 efficiencyOrderWindowTotalsSql :: Query
 efficiencyOrderWindowTotalsSql =
   "SELECT \
   \  COALESCE(SUM(CASE WHEN receipt_economics->>'executionNotionalAssets' ~ '^[0-9]+$' THEN (receipt_economics->>'executionNotionalAssets')::NUMERIC ELSE 0 END) FILTER (WHERE terminal_timestamp >= ?), 0)::TEXT, \
   \  COALESCE(SUM(CASE WHEN receipt_economics->>'executionNotionalAssets' ~ '^[0-9]+$' THEN (receipt_economics->>'executionNotionalAssets')::NUMERIC ELSE 0 END) FILTER (WHERE terminal_timestamp >= ?), 0)::TEXT, \
   \  COALESCE(SUM(CASE WHEN receipt_economics->>'executionNotionalAssets' ~ '^[0-9]+$' THEN (receipt_economics->>'executionNotionalAssets')::NUMERIC ELSE 0 END) FILTER (WHERE terminal_timestamp >= ?), 0)::TEXT, \
-  \  COALESCE(SUM( \
-  \    (CASE WHEN receipt_economics->>'executionFeeAssets' ~ '^[0-9]+$' THEN (receipt_economics->>'executionFeeAssets')::NUMERIC ELSE 0 END) + \
-  \    (CASE WHEN receipt_economics->>'vpiAssets' ~ '^[0-9]+$' THEN (receipt_economics->>'vpiAssets')::NUMERIC ELSE 0 END) + \
+  \  GREATEST(0, COALESCE(SUM( \
+  \    (CASE WHEN receipt_economics->>'vpiAssets' ~ '^-{0,1}[0-9]+$' THEN (receipt_economics->>'vpiAssets')::NUMERIC ELSE 0 END) + \
+  \    (CASE WHEN receipt_economics->>'frozenSpreadAssets' ~ '^[0-9]+$' THEN (receipt_economics->>'frozenSpreadAssets')::NUMERIC ELSE 0 END) + \
   \    (CASE WHEN receipt_economics->>'carryAssets' ~ '^-{0,1}[0-9]+$' THEN GREATEST(0, (receipt_economics->>'carryAssets')::NUMERIC) ELSE 0 END) \
-  \  ) FILTER (WHERE terminal_timestamp >= ?), 0)::TEXT, \
-  \  COALESCE(SUM( \
-  \    (CASE WHEN receipt_economics->>'executionFeeAssets' ~ '^[0-9]+$' THEN (receipt_economics->>'executionFeeAssets')::NUMERIC ELSE 0 END) + \
-  \    (CASE WHEN receipt_economics->>'vpiAssets' ~ '^[0-9]+$' THEN (receipt_economics->>'vpiAssets')::NUMERIC ELSE 0 END) + \
+  \  ) FILTER (WHERE terminal_timestamp >= ?), 0))::TEXT, \
+  \  GREATEST(0, COALESCE(SUM( \
+  \    (CASE WHEN receipt_economics->>'vpiAssets' ~ '^-{0,1}[0-9]+$' THEN (receipt_economics->>'vpiAssets')::NUMERIC ELSE 0 END) + \
+  \    (CASE WHEN receipt_economics->>'frozenSpreadAssets' ~ '^[0-9]+$' THEN (receipt_economics->>'frozenSpreadAssets')::NUMERIC ELSE 0 END) + \
   \    (CASE WHEN receipt_economics->>'carryAssets' ~ '^-{0,1}[0-9]+$' THEN GREATEST(0, (receipt_economics->>'carryAssets')::NUMERIC) ELSE 0 END) \
-  \  ) FILTER (WHERE terminal_timestamp >= ?), 0)::TEXT \
+  \  ) FILTER (WHERE terminal_timestamp >= ?), 0))::TEXT \
   \FROM perps_orders \
   \WHERE chain_id = ? AND order_router = ? AND terminal_status = 'Executed' \
   \  AND terminal_timestamp IS NOT NULL AND terminal_timestamp >= ?"
@@ -876,6 +912,28 @@ fetchEfficiencyOrderWindowTotals conn chainId router since24h since7d since30d =
     (v24, v7, v30, f24, f7) : _ ->
       (parseIntText v24, parseIntText v7, parseIntText v30, parseIntText f24, parseIntText f7)
     [] -> (0, 0, 0, 0, 0)
+
+efficiencyLiquidationWindowTotalsSql :: Query
+efficiencyLiquidationWindowTotalsSql =
+  "SELECT \
+  \  FLOOR(COALESCE(SUM(ABS(size_delta) * price / 100000000000000000000) FILTER (WHERE timestamp >= ?), 0))::TEXT, \
+  \  FLOOR(COALESCE(SUM(ABS(size_delta) * price / 100000000000000000000) FILTER (WHERE timestamp >= ?), 0))::TEXT, \
+  \  FLOOR(COALESCE(SUM(ABS(size_delta) * price / 100000000000000000000) FILTER (WHERE timestamp >= ?), 0))::TEXT \
+  \FROM perps_account_activity \
+  \WHERE chain_id = ? AND release_router = ? AND activity_type = 'Liquidated' \
+  \  AND size_delta IS NOT NULL AND price IS NOT NULL AND timestamp >= ?"
+
+fetchEfficiencyLiquidationWindowTotals :: Connection -> Integer -> Text -> Integer -> Integer -> Integer -> IO (Integer, Integer, Integer)
+fetchEfficiencyLiquidationWindowTotals conn chainId router since24h since7d since30d = do
+  rows <-
+    query
+      conn
+      efficiencyLiquidationWindowTotalsSql
+      (since24h, since7d, since30d, chainId, router, since30d)
+      :: IO [(Text, Text, Text)]
+  pure $ case rows of
+    (v24, v7, v30) : _ -> (parseIntText v24, parseIntText v7, parseIntText v30)
+    [] -> (0, 0, 0)
 
 priorOiSizesSql :: Query
 priorOiSizesSql =

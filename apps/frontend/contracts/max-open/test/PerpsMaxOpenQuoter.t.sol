@@ -10,10 +10,58 @@ interface Vm {
 
 contract MockMaxOpenConfiguration {
     uint256 public CAP_PRICE = 200_000_000;
+    uint256 public lastMarkPrice;
+    uint256 public minOpenSlippageToleranceBps;
+    bool public isFadWindow;
     uint256 public maxOpenOrderExecutionBountyAssets = 200_000;
+    uint256 public maintMarginBps;
+    uint256 public initMarginBps;
+    uint256 public fadMarginBps;
+    uint256 public minBountyAssets;
+    uint256 public bountyBps;
 
     function setBounty(uint256 bounty) external {
         maxOpenOrderExecutionBountyAssets = bounty;
+    }
+
+    function setRiskPolicy(
+        uint256 _maintMarginBps,
+        uint256 _initMarginBps,
+        uint256 _fadMarginBps,
+        uint256 _minBountyAssets,
+        uint256 _bountyBps,
+        bool _isFadWindow
+    ) external {
+        maintMarginBps = _maintMarginBps;
+        initMarginBps = _initMarginBps;
+        fadMarginBps = _fadMarginBps;
+        minBountyAssets = _minBountyAssets;
+        bountyBps = _bountyBps;
+        isFadWindow = _isFadWindow;
+    }
+
+    function setCommitBand(uint256 _lastMarkPrice, uint256 _toleranceBps) external {
+        lastMarkPrice = _lastMarkPrice;
+        minOpenSlippageToleranceBps = _toleranceBps;
+    }
+
+    function riskParams()
+        external
+        view
+        returns (
+            uint256,
+            uint256,
+            uint256,
+            uint256,
+            uint256,
+            uint256,
+            uint256,
+            uint256,
+            uint256,
+            uint256
+        )
+    {
+        return (0, 0, maintMarginBps, initMarginBps, fadMarginBps, 0, minBountyAssets, bountyBps, 0, 0);
     }
 }
 
@@ -25,6 +73,9 @@ contract MockMaxOpenLens is IPerpsMaxOpenLens {
     uint256 public existingSize;
     int256 public equity = 100e6;
     uint256 public feePerLot;
+    uint256 public executionFeeBps;
+    int256 public vpiPerLot;
+    bool public populateNotional;
     uint256 public invalidSize;
     uint256 public minimumSize;
     uint256 public expectedPrice;
@@ -39,6 +90,12 @@ contract MockMaxOpenLens is IPerpsMaxOpenLens {
         existingSize = existing;
         equity = baseEquity;
         feePerLot = fee;
+    }
+
+    function setStandaloneEconomics(uint256 _executionFeeBps, int256 _vpiPerLot) external {
+        populateNotional = true;
+        executionFeeBps = _executionFeeBps;
+        vpiPerLot = _vpiPerLot;
     }
 
     function setInvalidSize(uint256 size) external {
@@ -96,6 +153,12 @@ contract MockMaxOpenLens is IPerpsMaxOpenLens {
         preview.invalidReason = size < minimumSize ? 3 : size == invalidSize ? 6 : 0;
         preview.valid = preview.invalidReason == 0;
         preview.sizeDelta = size;
+        if (populateNotional) {
+            uint256 lots = size / QUANTUM;
+            preview.notionalAssets = lots * price;
+            preview.executionFeeAssets = (preview.notionalAssets * executionFeeBps) / 10_000;
+            preview.vpiAssets = int256(lots) * vpiPerLot;
+        }
         preview.postSize = fixedPostSize ? postSizeOverride : size + existingSize;
         preview.marginDeltaAssets = margin;
         preview.postEquityAssets = equity - int256(size / QUANTUM * feePerLot);
@@ -284,13 +347,99 @@ contract PerpsMaxOpenQuoterTest {
         uint256 next = result.maxSizeDelta / Q + 1;
         require((next + existing) * 80e6 * 10_000 > (100e6 - next * 100_000) * limit, "Next lot violates limit");
     }
+
+    function test_StandaloneOpenFundingCapsPositionIncreaseBelowLensMax() public {
+        config.setRiskPolicy(10, 30, 200, 1e6, 10, false);
+        lens.configure(7_188 * Q, 33_000 * Q, 106_000e6, 0);
+        lens.setStandaloneEconomics(4, 3_634);
+
+        uint256 marginBudget = 973_514_425;
+        uint256 price = 93_808_834;
+        IPerpsMaxOpenLens.MaxOpenQuote memory result =
+            helper.quoteWithMargin(address(lens), address(config), address(this), 0, marginBudget, price, 330_000);
+        require(result.maxSizeDelta > 0 && result.maxSizeDelta < 7_188 * Q, "Must cap increase by standalone funding");
+
+        uint256 chosenNotional = (result.maxSizeDelta / Q) * price;
+        uint256 chosenCost = (chosenNotional * 4) / 10_000 + (result.maxSizeDelta / Q) * 3_634;
+        uint256 chosenReserve = (chosenNotional * 10) / 10_000;
+        uint256 chosenIm = (chosenNotional * 30) / 10_000;
+        require(marginBudget - chosenCost - chosenReserve > chosenIm, "Chosen lot must satisfy standalone IM");
+
+        uint256 nextLots = result.maxSizeDelta / Q + 1;
+        uint256 nextNotional = nextLots * price;
+        uint256 nextCost = (nextNotional * 4) / 10_000 + nextLots * 3_634;
+        uint256 nextReserve = (nextNotional * 10) / 10_000;
+        uint256 nextIm = (nextNotional * 30) / 10_000;
+        require(
+            nextCost + nextReserve >= marginBudget || marginBudget - nextCost - nextReserve <= nextIm,
+            "Next lot must exceed standalone IM"
+        );
+    }
+
+    function test_StandaloneOpenFundingDoesNotCreditNegativeVpi() public {
+        config.setRiskPolicy(10, 30, 200, 1e6, 10, false);
+        lens.configure(500 * Q, 10_000 * Q, 50_000e6, 0);
+        lens.setStandaloneEconomics(4, -50_000);
+
+        IPerpsMaxOpenLens.MaxOpenQuote memory negativeVpi =
+            helper.quoteWithMargin(address(lens), address(config), address(this), 0, 100e6, 100_000_000, 330_000);
+        lens.setStandaloneEconomics(4, 0);
+        IPerpsMaxOpenLens.MaxOpenQuote memory zeroVpi =
+            helper.quoteWithMargin(address(lens), address(config), address(this), 0, 100e6, 100_000_000, 330_000);
+        require(negativeVpi.maxSizeDelta == zeroVpi.maxSizeDelta, "Negative VPI must not expand standalone capacity");
+    }
+
+    function test_CommitToleranceBandHighPriceCapsStandaloneSize() public {
+        config.setRiskPolicy(10, 30, 200, 1e6, 10, false);
+        lens.configure(5_000 * Q, 33_000 * Q, 106_000e6, 0);
+        lens.setStandaloneEconomics(4, 0);
+
+        uint256 price = 93_808_834;
+        uint256 marginBudget = 973_514_425;
+        IPerpsMaxOpenLens.MaxOpenQuote memory withoutBand =
+            helper.quoteWithMargin(address(lens), address(config), address(this), 0, marginBudget, price, 330_000);
+
+        config.setCommitBand(price, 25);
+        IPerpsMaxOpenLens.MaxOpenQuote memory withBand =
+            helper.quoteWithMargin(address(lens), address(config), address(this), 0, marginBudget, price, 330_000);
+        require(withBand.maxSizeDelta < withoutBand.maxSizeDelta, "25 bps tolerance band must trim max size");
+    }
+
+    function test_FadWindowAppliesFadMarginBpsToStandaloneFunding() public {
+        config.setRiskPolicy(10, 30, 200, 1e6, 10, true);
+        lens.configure(500 * Q, 10_000 * Q, 50_000e6, 0);
+        lens.setStandaloneEconomics(4, 0);
+
+        IPerpsMaxOpenLens.MaxOpenQuote memory result =
+            helper.quoteWithMargin(address(lens), address(config), address(this), 0, 100e6, 100_000_000, 330_000);
+        require(result.maxSizeDelta == 46 * Q, "FAD 200 bps must bound standalone capacity");
+    }
+
+    function test_ZeroStandaloneCapacityReportsInsufficientInitialMargin() public {
+        config.setRiskPolicy(10, 30, 200, 1e6, 10, false);
+        lens.configure(50 * Q, 10_000 * Q, 50_000e6, 0);
+        lens.setStandaloneEconomics(4, 0);
+
+        IPerpsMaxOpenLens.MaxOpenQuote memory result =
+            helper.quoteWithMargin(address(lens), address(config), address(this), 0, 2e6, 100_000_000, 330_000);
+        require(
+            result.maxSizeDelta == 0 && !result.preview.valid && result.preview.invalidReason == 6
+                && result.limitingReason == 6,
+            "Unfunded standalone capacity must surface INSUFFICIENT_INITIAL_MARGIN"
+        );
+    }
 }
 
 contract MockOpenMarginLens is IPerpsMaxOpenLens {
     uint256 public existingSize;
     int256 public existingEquity;
+    uint256 public highPriceThreshold;
+    int256 public highPriceExistingEquity;
     uint256 public reserve = 10_000_000;
     uint256 public fee = 500_000;
+    uint256 public feeBps;
+    int256 public vpi;
+    bool public populateStandalone;
     uint256 public cap = 200_000_000;
     uint8 public forcedInvalidReason;
     uint8 public intermediateInvalidReason;
@@ -304,6 +453,16 @@ contract MockOpenMarginLens is IPerpsMaxOpenLens {
         reserve = reserve_;
         fee = fee_;
         cap = cap_;
+    }
+
+    function setStandalone(uint256 feeBps_, int256 vpi_, uint256 highPriceThreshold_, int256 highPriceExistingEquity_)
+        external
+    {
+        populateStandalone = true;
+        feeBps = feeBps_;
+        vpi = vpi_;
+        highPriceThreshold = highPriceThreshold_;
+        highPriceExistingEquity = highPriceExistingEquity_;
     }
 
     function setForcedInvalidReason(uint8 reason) external {
@@ -339,14 +498,24 @@ contract MockOpenMarginLens is IPerpsMaxOpenLens {
             preview.invalidReason = intermediateInvalidReason;
             return preview;
         }
-        if (marginDelta < reserve + fee) {
+        uint256 notional = (sizeDelta / 1e20) * price + ((sizeDelta % 1e20) * price) / 1e20;
+        uint256 execFee = populateStandalone && feeBps > 0 ? (notional * feeBps) / 10_000 : fee;
+        uint256 posVpi = vpi > 0 ? uint256(vpi) : 0;
+        if (marginDelta < reserve + execFee + posVpi) {
             preview.valid = false;
             preview.invalidReason = 9;
             return preview;
         }
         preview.valid = true;
-        preview.postMarginAssets = marginDelta - reserve - fee;
-        preview.postEquityAssets = existingEquity + int256(marginDelta - reserve - fee);
+        if (populateStandalone) {
+            preview.notionalAssets = notional;
+            preview.executionFeeAssets = execFee;
+            preview.vpiAssets = vpi;
+        }
+        int256 baseEquity =
+            highPriceThreshold != 0 && price > highPriceThreshold ? highPriceExistingEquity : existingEquity;
+        preview.postMarginAssets = marginDelta - reserve - execFee - posVpi;
+        preview.postEquityAssets = baseEquity + int256(preview.postMarginAssets);
     }
 }
 
@@ -355,81 +524,163 @@ contract PerpsOpenMarginQuoterTest {
     uint256 private constant Q = 100e18;
     PerpsMaxOpenQuoter private helper;
     MockOpenMarginLens private lens;
+    MockMaxOpenConfiguration private config;
 
     function setUp() public {
         helper = new PerpsMaxOpenQuoter();
         lens = new MockOpenMarginLens();
+        config = new MockMaxOpenConfiguration();
     }
 
     function test_OpenMarginFundsReservesAndFees() public view {
-        IPerpsMaxOpenLens.OpenPreview memory preview =
-            helper.quoteOpenMargin(address(lens), address(this), 0, 10 * Q, 500_000_000, 100_000_000, 100_000);
+        IPerpsMaxOpenLens.OpenPreview memory preview = helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 10 * Q, 500_000_000, 100_000_000, 100_000, false
+        );
         require(preview.valid && preview.marginDeltaAssets == 110_500_000, "Exact funded margin");
     }
 
     function test_OpenMarginRequiresReserveEvenWhenExistingClaimsCoverLeverage() public {
         lens.configure(0, 1_000_000_000, 10_000_000, 500_000, 200_000_000);
-        IPerpsMaxOpenLens.OpenPreview memory preview =
-            helper.quoteOpenMargin(address(lens), address(this), 0, 10 * Q, 500_000_000, 100_000_000, 100_000);
+        IPerpsMaxOpenLens.OpenPreview memory preview = helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 10 * Q, 500_000_000, 100_000_000, 100_000, false
+        );
         require(preview.valid && preview.marginDeltaAssets == 10_500_000, "Bisects down to exact reserve + fee");
     }
 
     function test_OpenMarginCountsExistingPositionSizeAndEquity() public {
         lens.configure(20 * Q, 150_000_000, 10_000_000, 500_000, 200_000_000);
-        IPerpsMaxOpenLens.OpenPreview memory preview =
-            helper.quoteOpenMargin(address(lens), address(this), 0, 10 * Q, 500_000_000, 100_000_000, 100_000);
+        IPerpsMaxOpenLens.OpenPreview memory preview = helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 10 * Q, 500_000_000, 100_000_000, 100_000, false
+        );
         require(preview.valid && preview.marginDeltaAssets == 160_500_000, "Counts existing position");
     }
 
     function test_OpenMarginRoundsRequiredEquityUpwardWithCappedPrice() public {
         lens.configure(0, 0, 10_000_000, 500_000, 80_000_001);
-        IPerpsMaxOpenLens.OpenPreview memory preview =
-            helper.quoteOpenMargin(address(lens), address(this), 0, 10 * Q, 500_000_000, 100_000_000, 30_000);
+        IPerpsMaxOpenLens.OpenPreview memory preview = helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 10 * Q, 500_000_000, 100_000_000, 30_000, false
+        );
         require(preview.valid && preview.marginDeltaAssets == 277_166_670, "Matches JS bigint ceil rounding");
     }
 
     function test_OpenMarginRetainsUnfundableDiagnostic() public view {
-        IPerpsMaxOpenLens.OpenPreview memory preview =
-            helper.quoteOpenMargin(address(lens), address(this), 0, 10 * Q, 1_000_000, 100_000_000, 100_000);
+        IPerpsMaxOpenLens.OpenPreview memory preview = helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 10 * Q, 1_000_000, 100_000_000, 100_000, false
+        );
         require(!preview.valid && preview.invalidReason == 9 && preview.marginDeltaAssets == 1_000_000, "Keep failure");
     }
 
     function test_OpenMarginReturnsOverleveragedBudgetForCaller() public view {
-        IPerpsMaxOpenLens.OpenPreview memory preview =
-            helper.quoteOpenMargin(address(lens), address(this), 0, 10 * Q, 100_000_000, 100_000_000, 100_000);
+        IPerpsMaxOpenLens.OpenPreview memory preview = helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 10 * Q, 100_000_000, 100_000_000, 100_000, false
+        );
         require(preview.valid && preview.marginDeltaAssets == 100_000_000, "Return upper budget");
     }
 
     function test_OpenMarginPreservesNonFundingRejection() public {
         lens.setForcedInvalidReason(4);
-        IPerpsMaxOpenLens.OpenPreview memory preview =
-            helper.quoteOpenMargin(address(lens), address(this), 0, 10 * Q, 500_000_000, 100_000_000, 100_000);
+        IPerpsMaxOpenLens.OpenPreview memory preview = helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 10 * Q, 500_000_000, 100_000_000, 100_000, false
+        );
         require(!preview.valid && preview.invalidReason == 4, "Preserve non-funding rejection");
     }
 
     function test_OpenMarginReturnsIntermediateNonFundingRejection() public {
         lens.setIntermediateInvalid(200_000_000, 7);
-        IPerpsMaxOpenLens.OpenPreview memory preview =
-            helper.quoteOpenMargin(address(lens), address(this), 0, 10 * Q, 500_000_000, 100_000_000, 100_000);
+        IPerpsMaxOpenLens.OpenPreview memory preview = helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 10 * Q, 500_000_000, 100_000_000, 100_000, false
+        );
         require(!preview.valid && preview.invalidReason == 7, "Return non-collateral intermediate rejection");
     }
 
-    function test_OpenMarginAllowsZeroMarginBudgetWhenClaimsCover() public {
+    function test_OpenMarginRejectsZeroMarginBudgetUnderStandaloneFunding() public {
         lens.configure(0, 500_000_000, 0, 0, 200_000_000);
-        IPerpsMaxOpenLens.OpenPreview memory preview =
-            helper.quoteOpenMargin(address(lens), address(this), 0, 10 * Q, 0, 100_000_000, 100_000);
-        require(preview.valid && preview.marginDeltaAssets == 0, "Zero budget works when funded");
+        IPerpsMaxOpenLens.OpenPreview memory preview = helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 10 * Q, 0, 100_000_000, 100_000, false
+        );
+        require(!preview.valid && preview.invalidReason == 6, "Zero margin cannot pass standalone equity > 0");
+    }
+
+    function test_OpenMarginEnforcesStandaloneFundingOnPositionIncrease() public {
+        config.setRiskPolicy(15, 30, 200, 1_000_000, 10, false);
+        config.setCommitBand(93_808_834, 25);
+        lens.configure(33_000 * Q, 106_054_920_000, 73_238_153, 29_831_209, 200_000_000);
+        lens.setStandalone(0, 2_889_394, 0, 0);
+
+        IPerpsMaxOpenLens.OpenPreview memory preview = helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 795 * Q, 973_566_925, 93_808_834, 300_000, false
+        );
+        require(preview.valid && preview.marginDeltaAssets == 331_032_696, "Standalone floor on increase");
+    }
+
+    function test_OpenMarginCommitToleranceBandFundsHighPriceWithoutApplyingSlider() public {
+        config.setRiskPolicy(15, 30, 200, 1_000_000, 10, false);
+        config.setCommitBand(93_808_834, 25);
+        lens.configure(33_000 * Q, 106_054_920_000, 73_238_153, 0, 200_000_000);
+        lens.setStandalone(4, 2_889_394, 93_808_834, 98_465_000_000);
+
+        IPerpsMaxOpenLens.OpenPreview memory preview = helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 795 * Q, 973_566_925, 93_808_834, 300_000, true
+        );
+        uint256 highPrice = 94_043_357;
+        uint256 highNotional = 795 * highPrice;
+        uint256 expectedHighStandalone = (highNotional * 4) / 10_000 + 2_889_394 + (highNotional * 10) / 10_000
+            + (highNotional * 30) / 10_000 + 1;
+        require(preview.valid, "Band quote succeeds without enforcing slider at highPrice");
+        require(preview.executionPrice == 93_808_834, "Rechecked preview stays at oraclePrice");
+        require(preview.marginDeltaAssets == expectedHighStandalone, "Margin raised to highPrice standalone floor");
+    }
+
+    function test_OpenMarginDoesNotCreditNegativeVpiInStandaloneFloor() public {
+        config.setRiskPolicy(15, 30, 200, 1_000_000, 10, false);
+        lens.configure(20_000 * Q, 200_000_000_000, 1_000_000, 10_000_000, 200_000_000);
+        lens.setStandalone(0, -5_000_000, 0, 0);
+
+        IPerpsMaxOpenLens.OpenPreview memory preview = helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 500 * Q, 500_000_000, 100_000_000, 330_000, false
+        );
+        require(preview.valid && preview.marginDeltaAssets == 210_000_001, "Negative VPI does not lower floor");
+    }
+
+    function test_OpenMarginAppliesFadMarginBpsDuringFadWindow() public {
+        config.setRiskPolicy(15, 30, 200, 1_000_000, 10, true);
+        lens.configure(20_000 * Q, 200_000_000_000, 1_000_000, 10_000_000, 200_000_000);
+        lens.setStandalone(0, 0, 0, 0);
+
+        IPerpsMaxOpenLens.OpenPreview memory preview = helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 100 * Q, 500_000_000, 100_000_000, 330_000, false
+        );
+        require(preview.valid && preview.marginDeltaAssets == 220_000_001, "FAD 200 bps floor applied");
+    }
+
+    function test_OpenMarginReportsInsufficientInitialMarginBelowStandaloneFloor() public {
+        config.setRiskPolicy(15, 30, 200, 1_000_000, 10, false);
+        lens.configure(20_000 * Q, 200_000_000_000, 1_000_000, 10_000_000, 200_000_000);
+        lens.setStandalone(0, 0, 0, 0);
+
+        IPerpsMaxOpenLens.OpenPreview memory preview = helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 500 * Q, 210_000_000, 100_000_000, 330_000, false
+        );
+        require(!preview.valid && preview.invalidReason == 6, "Below standalone floor reports code 6");
     }
 
     function test_OpenMarginRejectsInvalidInputs() public {
         vm.expectRevert(PerpsMaxOpenQuoter.PerpsMaxOpenQuoter__InvalidMaxLeverage.selector);
-        helper.quoteOpenMargin(address(lens), address(this), 0, 10 * Q, 500_000_000, 100_000_000, 0);
+        helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 10 * Q, 500_000_000, 100_000_000, 0, false
+        );
         vm.expectRevert(PerpsMaxOpenQuoter.PerpsMaxOpenQuoter__InvalidOpenMarginInput.selector);
-        helper.quoteOpenMargin(address(lens), address(this), 2, 10 * Q, 500_000_000, 100_000_000, 100_000);
+        helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 2, 10 * Q, 500_000_000, 100_000_000, 100_000, false
+        );
         vm.expectRevert(PerpsMaxOpenQuoter.PerpsMaxOpenQuoter__InvalidOpenMarginInput.selector);
-        helper.quoteOpenMargin(address(lens), address(this), 0, 0, 500_000_000, 100_000_000, 100_000);
+        helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 0, 500_000_000, 100_000_000, 100_000, false
+        );
         vm.expectRevert(PerpsMaxOpenQuoter.PerpsMaxOpenQuoter__InvalidOpenMarginInput.selector);
-        helper.quoteOpenMargin(address(lens), address(this), 0, 10 * Q, 500_000_000, 0, 100_000);
+        helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 10 * Q, 500_000_000, 0, 100_000, false
+        );
     }
 
     function testFuzz_OpenMarginMinimalFundedMargin(uint16 reserveK, uint16 existingK, uint16 leverageBps) public {
@@ -437,12 +688,13 @@ contract PerpsOpenMarginQuoterTest {
         int256 existingEq = int256(uint256(existingK) * 10_000);
         uint256 limit = 10_000 + uint256(leverageBps) % 200_000;
         lens.configure(0, existingEq, reserve, 500_000, 200_000_000);
-        IPerpsMaxOpenLens.OpenPreview memory preview =
-            helper.quoteOpenMargin(address(lens), address(this), 0, 10 * Q, 2_000_000_000, 100_000_000, limit);
+        IPerpsMaxOpenLens.OpenPreview memory preview = helper.quoteOpenMargin(
+            address(lens), address(config), address(this), 0, 10 * Q, 2_000_000_000, 100_000_000, limit, false
+        );
         require(preview.valid, "Budget is large enough");
         uint256 notional = 1_000_000_000;
         require(notional * 10_000 <= uint256(preview.postEquityAssets) * limit, "Within leverage");
-        if (preview.marginDeltaAssets > 0) {
+        if (preview.marginDeltaAssets > 1) {
             IPerpsMaxOpenLens.OpenPreview memory oneLess =
                 lens.previewOpen(address(this), 0, 10 * Q, preview.marginDeltaAssets - 1, 100_000_000);
             bool oneLessFits = oneLess.valid && oneLess.postEquityAssets > 0

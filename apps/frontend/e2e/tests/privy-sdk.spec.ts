@@ -53,7 +53,10 @@ async function openApp(page: Page, selection = 'disconnected', hostname?: string
     localStorage.setItem('privy:refresh_token', JSON.stringify('public-offline-refresh-token'))
   }, mfaToken)
   await page.addInitScript(({ key, initialSelection }) => {
-    localStorage.setItem('plether_settings', JSON.stringify({ state: { riskAccepted: true, sepoliaWelcomeDismissed: true }, version: 0 }))
+    localStorage.setItem('plether_settings', JSON.stringify({
+      state: { riskAccepted: true, legalAcceptedVersion: 'december-2026', analyticsConsent: 'denied', sepoliaWelcomeDismissed: true },
+      version: 0,
+    }))
     if (sessionStorage.getItem(key) === null) sessionStorage.setItem(key, initialSelection)
   }, { key: selectionKey, initialSelection: selection })
   // Keep the SDK and application real, but make this suite deterministic and
@@ -62,6 +65,35 @@ async function openApp(page: Page, selection = 'disconnected', hostname?: string
   await page.route('**/*', route => {
     const url = new URL(route.request().url())
     if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') {
+      if (url.pathname.endsWith('/legal/terms-acceptance')) {
+        if (route.request().method() === 'POST') {
+          const body = route.request().postDataJSON() as { walletAddress: string; termsVersion: string; signedAt: number }
+          const iso = new Date(body.signedAt * 1000).toISOString()
+          return route.fulfill({
+            json: {
+              walletAddress: body.walletAddress.toLowerCase(),
+              termsVersion: body.termsVersion,
+              currentTermsVersion: body.termsVersion,
+              accepted: true,
+              signedAt: iso,
+              acceptedAt: iso,
+            },
+          })
+        }
+        const walletAddress = (url.searchParams.get('walletAddress') ?? '').toLowerCase()
+        const termsVersion = url.searchParams.get('termsVersion') ?? 'december-2026'
+        return route.fulfill({
+          json: {
+            walletAddress,
+            termsVersion,
+            currentTermsVersion: termsVersion,
+            accepted: true,
+            signedAt: '2026-12-02T12:20:00Z',
+            acceptedAt: '2026-12-02T12:20:00Z',
+          },
+        })
+      }
+
       if (url.pathname.endsWith('/user/passkey-names')) {
         expect(route.request().headers().authorization).toBe(`Bearer ${mfaToken}`)
         if (route.request().method() === 'PUT') {
@@ -338,12 +370,12 @@ async function signThroughBridge(page: Page) {
 }
 
 async function previousPage(page: Page) {
-  await page.getByRole('link', { name: 'Terms of Service', exact: true }).click()
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Terms of Service', exact: true }).click()
   await expect(page).toHaveURL(/\/terms$/)
   // The URL changes before React commits the route. Clicking the old Privacy
   // link during that gap can replace the Terms entry instead of pushing one.
   await expect(page.getByRole('heading', { name: 'Terms of Service', exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Privacy Policy', exact: true }).click()
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy Policy', exact: true }).click()
   await expect(page).toHaveURL(/\/privacy$/)
   await expect(page.getByRole('heading', { name: 'Privacy Policy', exact: true })).toBeVisible()
 }
@@ -464,7 +496,7 @@ test('normal Back and Forward navigation skips a closed modal entry', async ({ p
   await page.getByRole('button', { name: /^Build / }).click()
   await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
   await expect(page.getByRole('dialog')).not.toBeVisible()
-  await page.getByRole('link', { name: 'Terms of Service', exact: true }).click()
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Terms of Service', exact: true }).click()
   await expect(page).toHaveURL(/\/terms$/)
   await page.goBack()
   await expect(page).toHaveURL(/\/privacy$/)

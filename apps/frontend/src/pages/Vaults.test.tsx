@@ -1554,4 +1554,42 @@ describe('Vaults page', () => {
     expect(screen.queryByText(/Withdrawals below 1 USDG/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/Withdrawals are unavailable while the protocol is in degraded mode/i)).not.toBeInTheDocument()
   })
+
+  it('blocks zero-share quotes and explains when Junior deposits are closed at the entry floor or share cap', async () => {
+    mocks.account.address = '0x1111111111111111111111111111111111111111'
+    mocks.account.isConnected = true
+    mocks.readContractsData = liveReadFixture({
+      seniorHighWaterMark: 70_000_000,
+      juniorMaxRequestDeposit: 0,
+    })
+    mocks.quoteContractsData = [success(0n), success(0n)]
+
+    const closedView = renderVaults('/vaults/junior')
+    expect(screen.getByText(/share-price entry floor or share supply limit/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Review deposit' })).toBeDisabled()
+    closedView.unmount()
+
+    mocks.readContractsData = liveReadFixture({
+      seniorHighWaterMark: 70_000_000,
+      juniorMaxRequestDeposit: 10_000,
+    })
+    mocks.quoteContractsData = [success(0n), success(0n)]
+
+    renderVaults('/vaults/junior')
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '100' } })
+    expect(screen.getByText(/quotes 0 vault shares/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Review deposit' })).toBeDisabled()
+
+    // Even if an initial quote was nonzero, a zero-share refresh rejects opening the review dialog.
+    mocks.quoteContractsData = [success(shares(10)), success(shares(10))]
+    mocks.quoteRefetch.mockResolvedValueOnce({ data: [success(0n), success(0n)] })
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '101' } })
+    const reviewButton = screen.getByRole('button', { name: 'Review deposit' })
+    expect(reviewButton).toBeEnabled()
+    fireEvent.click(reviewButton)
+    await waitFor(() => {
+      expect(screen.getByText(/quotes 0 vault shares/i)).toBeInTheDocument()
+    })
+    expect(screen.queryByRole('dialog', { name: 'Deposit flow' })).not.toBeInTheDocument()
+  })
 })

@@ -182,6 +182,7 @@ import Plether.Handlers.InsightsRegistration
   , verifyOwnedTradingAccountForDeployment
   )
 import Plether.Handlers.DivisionsRegistration (DiscordConfig, registerDivisionsRegistrationRoutes)
+import Plether.Handlers.LegalTerms (registerLegalTermsRoutes)
 import Plether.Handlers.PasskeyNames (registerPasskeyNameRoutes)
 import Plether.Database (DbPool)
 import Plether.Database.ExecutionProgress (validExecutionVersion)
@@ -297,6 +298,10 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
       _ -> status status403 >> json (Aeson.object ["error" .= ("Forbidden" :: Text)])
   middleware $ corsMiddleware cfg
   middleware $ gzip defaultGzipSettings {gzipFiles = GzipCompress}
+
+  case mPool of
+    Just pool -> registerLegalTermsRoutes pool
+    Nothing -> pure ()
 
   case if deployed then mPool else Nothing of
     Just pool -> do

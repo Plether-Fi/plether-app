@@ -1,5 +1,4 @@
 import { Link, useLocation } from 'react-router-dom'
-import { isPrimaryAppDeployment } from '../../utils/deployment'
 import { INSIGHTS_BASE_URL } from '../../utils/insights'
 
 const navLinks = [
@@ -22,8 +21,6 @@ const colorStyles: Record<string, { active: string; hover: string }> = {
 
 export function MobileNav() {
   const location = useLocation()
-
-  if (isPrimaryAppDeployment()) return null
 
   return (
     <nav className="safe-area-bottom fixed inset-x-0 bottom-0 z-40 border-t border-brand-border/30 bg-surface-panel lg:hidden">

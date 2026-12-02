@@ -5,7 +5,7 @@ See `../../config/perps/ORDER_V3_TIMING.md` for provenance. The public AA manife
 binds the new MockUSDG market to the reviewed existing paymaster. Backend
 readiness remains authoritative for sponsored funding and order submission.
 
-React web application for trading plDXY-BEAR and plDXY-BULL tokens.
+React web application for trading plDXY perpetuals and providing liquidity in Plether vaults.
 
 ## Tech Stack
 
@@ -41,8 +41,6 @@ npm run build      # TypeScript check + production build
 npm run lint       # ESLint
 npm test           # Unit, wallet integration, worker, and diagnostic tests
 npm run test:wallet-integration # Actual Privy/Wagmi bridge and recoverable owner signatures
-npm run anvil      # Start Anvil fork (port 8546, requires SEPOLIA_RPC_URL)
-npm run test:integration  # Integration tests (requires Anvil)
 npm run test:e2e:wallet  # Offline signing and wallet-event browser checks
 npm run test:e2e:privy   # Read-only browsing with Privy deliberately unconfigured
 npm run test:e2e:privy-sdk # Actual Privy modal and Wagmi lifecycle with offline service fixtures
@@ -396,7 +394,7 @@ AGPL-3.0-only
 The frontend selects `config/perps/arbitrum-sepolia-v2.1.0.json`: canonical schema 4,
 order interface 3 and six-decimal MockUSDG metadata, with the complete deployed
 contract graph. AA trading/funding requires a separately configured paymaster
-and backend rollout. Spot remains separately configured. Historical USDC manifests are archived evidence; current perps
+and backend rollout. Historical USDC manifests are archived evidence; current perps
 consumers do not accept their keys or ABI.
 
 The breaking SDK 0.4.0 and current APIs use `settlementToken`, `Assets` and

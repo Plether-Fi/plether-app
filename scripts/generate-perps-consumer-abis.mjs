@@ -46,6 +46,7 @@ const consumers =
     "contract": "MarginClearinghouse",
     "functions": [
       "getOrderReservation",
+      "protectedTopUps",
       "vpiRebateReserveAssets",
       "depositMargin",
       "withdrawMargin",
@@ -176,6 +177,7 @@ const consumers =
       "orderAdmissionValidator",
       "quoteMaxOpen",
       "previewOpen",
+      "previewOpenCommitRevertCode",
       "previewOpenRevertCode",
       "previewOpenFailurePolicyCategory",
       "previewClose",

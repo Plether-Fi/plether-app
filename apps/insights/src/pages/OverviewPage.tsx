@@ -69,9 +69,6 @@ function formatCoverageMultiple(bps: number | null | undefined): string {
 }
 
 function resolveTradeNotionalAssets(row: ProtocolTradeRecord): string | null {
-  if (row.amountAssets && /^\d+$/.test(row.amountAssets) && row.amountAssets !== '0') {
-    return row.amountAssets
-  }
   const receiptNotional = row.execution?.receipt.executionNotionalAssets
   if (receiptNotional && /^\d+$/.test(receiptNotional) && receiptNotional !== '0') {
     return receiptNotional
@@ -82,8 +79,11 @@ function resolveTradeNotionalAssets(row: ProtocolTradeRecord): string | null {
       const notional = (absSize * BigInt(row.price)) / 100_000_000_000_000_000_000n
       if (notional > 0n) return notional.toString()
     } catch {
-      return null
+      return row.amountAssets ?? null
     }
+  }
+  if (row.amountAssets && /^\d+$/.test(row.amountAssets) && row.amountAssets !== '0') {
+    return row.amountAssets
   }
   return row.amountAssets ?? null
 }
@@ -216,9 +216,7 @@ export function OverviewPage() {
           : 'text-brand-orange'
   const custodyBalanced = solvency?.custodyAudit?.custodyBalanced ?? null
   const fees24hAssets =
-    treasury?.profitOverview.window24h.executionFeeAssessedAssets ??
-    efficiency?.summary.fees24hAssets ??
-    null
+    treasury?.profitOverview.window24h.executionFeeAssessedAssets ?? null
   const treasuryHoldingsAssets = treasury?.holdings.totalUsdgAssets ?? null
 
   // Band 4: Latest trades & Top 5 Divisions
@@ -660,8 +658,8 @@ export function OverviewPage() {
               </dd>
               <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
                 {treasury?.profitOverview.window24h.effectiveFeeBps != null
-                  ? `Eff. ${formatBpsRate(treasury.profitOverview.window24h.effectiveFeeBps)}`
-                  : 'Execution fees assessed'}
+                  ? `Eff. ${treasury.profitOverview.window24h.effectiveFeeBps.toFixed(2)} bps · orders`
+                  : 'Order execution fees'}
               </p>
             </div>
 
@@ -801,7 +799,7 @@ export function OverviewPage() {
                     Contracts →
                   </Link>
                   {overview ? (
-                    <StatusPill tone="live" label="Verified" />
+                    <StatusPill tone="ready" label="Pinned" />
                   ) : null}
                 </div>
                 <p className="mt-2 font-mono text-xl font-bold tabular-nums text-content-primary">

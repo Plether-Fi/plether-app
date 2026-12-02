@@ -34,6 +34,9 @@ jobs:
           cache: npm
           cache-dependency-path: apps/landing/package-lock.json
 
+      - name: Pin npm
+        run: npm install -g npm@11.6.2
+
       - name: Install dependencies
         working-directory: apps/landing
         run: npm ci
@@ -46,6 +49,7 @@ jobs:
         working-directory: apps/landing
         run: |
           test -s dist/index.html
+          test -s dist/exit/index.html
           test -s dist/manifesto/index.html
           test -s dist/media-kit/index.html
           test -s dist/404.html

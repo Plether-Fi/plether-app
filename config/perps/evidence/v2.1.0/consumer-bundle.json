@@ -8,7 +8,7 @@
     "config/perps/evidence/v2.1.0/runtime-verification.json": "19b6e8d2c78f3c18b208f1cc843719c4574f4570e71172b9c6227226ae0ddb1d",
     "apps/frontend/src/contracts/__tests__/fixtures/perps-canonical-source-abis.json": "faac7ab64c9a3a0539c7e5a0d1ab8d473e80e5a966e1d3a90918f7e94bc707ad",
     "apps/frontend/src/contracts/__tests__/fixtures/perps-canonical-source-abis.provenance.json": "63e3c83fb393f1da717efdf02bfb7e8173e997f07e865e297394dbce6fe2c3e4",
-    "apps/frontend/src/contracts/abis/Perps.ts": "2e15a01b4b153ded3c806575ccfca510ffbff3fb34512b8f24d92a7548db33a2",
+    "apps/frontend/src/contracts/abis/Perps.ts": "e17859d4e88ba26a82f85a1c57f54f78d64a1135aab8589bdc4d0bd4aac16ec4",
     "apps/frontend/src/contracts/abis/TrancheVault.ts": "287ff688d22dcb5b7466b6d861ee80d8209ad8efd4897899f94e32a2a3e4b6b1",
     "apps/frontend/src/contracts/abis/CfdClosePreview.ts": "efe90f34e6b23d942891fe9c4fe689d7845ff6a3ed4db6d05192175272cc8806",
     "apps/backend/protection-worker/abi.mjs": "bb98e06de39af93edc555695e468eae72583c13f31751cdb37d3e520064cf803",

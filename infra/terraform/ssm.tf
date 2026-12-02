@@ -408,3 +408,21 @@ resource "aws_ssm_parameter" "posthog_otlp_authorization_header" {
   type  = "SecureString"
   value = "Authorization Bearer ${var.posthog_project_token}"
 }
+
+resource "aws_ssm_parameter" "alb_origin_secret" {
+  count = nonsensitive(var.alb_origin_secret_header_value != "") ? 1 : 0
+
+  name  = "/plether/${local.deployment_name}/alb-origin-secret"
+  type  = "SecureString"
+  value = var.alb_origin_secret_header_value
+}
+
+locals {
+  alb_origin_secret_parameter_arn = nonsensitive(var.alb_origin_secret_header_value != "") ? aws_ssm_parameter.alb_origin_secret[0].arn : null
+  alb_origin_secret_env = local.alb_origin_secret_parameter_arn != null ? [
+    {
+      name      = "ALB_ORIGIN_SECRET"
+      valueFrom = local.alb_origin_secret_parameter_arn
+    }
+  ] : []
+}

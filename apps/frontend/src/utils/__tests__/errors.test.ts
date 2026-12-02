@@ -115,6 +115,16 @@ describe('parseTransactionError', () => {
       expect(error.reason).toBe('Unknown reason')
       expect(error.message).toContain('could not determine why')
     })
+
+    it('decodes Core v2.1.0 TrancheVault and HousePool custom error selectors from raw revert bytes', () => {
+      const supplyLimit = parseTransactionError({ cause: { raw: '0x54de5ac1' } })
+      expect(supplyLimit._tag).toBe('ContractRevertError')
+      expect(supplyLimit.message).toContain('vault share supply limit')
+
+      const unassignedUnderbacked = parseTransactionError({ data: '0x01840768' })
+      expect(unassignedUnderbacked._tag).toBe('ContractRevertError')
+      expect(unassignedUnderbacked.message).toContain('unassigned LP assets')
+    })
   })
 
   describe('NetworkError', () => {
