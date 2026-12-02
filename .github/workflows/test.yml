@@ -269,9 +269,10 @@ jobs:
         working-directory: .ci-core/packages/perps
         run: forge build --skip test --skip script
 
-      - name: Verify and test the deployless maximum-size quoter (no RPC)
+      - name: Verify and test the deployless quoters and review helpers (no RPC)
         run: |
           npm run verify:max-open-quoter
+          npm run verify:review-helpers
           npm run test:max-open-quoter
 
       - name: Verify generated v2 consumer ABIs

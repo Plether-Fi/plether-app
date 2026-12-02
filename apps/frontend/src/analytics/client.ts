@@ -44,16 +44,20 @@ const ALLOWED_PROPERTY_KEYS = new Set([
   'error_code',
   'gas_payment_mode',
   'gas_estimate_usage',
+  'contract_error',
   'contract_function',
   'assessment_point',
   'lifecycle_state',
   'manifest_version',
   'market_phase',
   'modal_id',
+  'onchain_included',
   'reason_code',
   'recovery_source',
   'reduce_only',
   'retry_count',
+  'revert_selector',
+  'revert_source',
   'size_bucket',
   'sponsorship_accepted',
   'sponsorship_status',
@@ -202,6 +206,10 @@ export function sanitizeFrontendLogBody(body: string): string {
   return sanitizeStringValue(body.trim()).slice(0, MAX_LOG_BODY_LENGTH)
 }
 
+const CONTRACT_ERROR_PATTERN = /^[A-Za-z][A-Za-z0-9_]{1,95}$/
+const REVERT_SELECTOR_PATTERN = /^0x[0-9a-fA-F]{8}$/
+const ALLOWED_REVERT_SOURCES = new Set(['simulation', 'user_op', 'post_op', 'outer_tx', 'direct_tx', 'unknown'])
+
 export function sanitizeFrontendLogAttributes(
   attributes?: Record<string, unknown>
 ): LogAttributes {
@@ -214,10 +222,14 @@ export function sanitizeFrontendLogAttributes(
     if (key === 'cf_ray' && !validCloudflareRayId(value)) continue
     if (key === 'support_reference' && (typeof value !== 'string' || !/^(?:ui-[a-z0-9-]{1,60}|(?:tx-)?[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.test(value))) continue
     if (key === 'attempt_id' && (typeof value !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value))) continue
+    if (key === 'contract_error' && (typeof value !== 'string' || !CONTRACT_ERROR_PATTERN.test(value))) continue
+    if (key === 'revert_selector' && (typeof value !== 'string' || !REVERT_SELECTOR_PATTERN.test(value))) continue
+    if (key === 'revert_source' && (typeof value !== 'string' || !ALLOWED_REVERT_SOURCES.has(value))) continue
+    if (key === 'onchain_included' && typeof value !== 'boolean') continue
     if (!ALLOWED_LOG_ATTRIBUTE_KEYS.has(key) || value === undefined || value === null) continue
 
     if (typeof value === 'string') {
-      sanitized[key] = sanitizeStringValue(value).slice(0, MAX_LOG_ATTRIBUTE_STRING_LENGTH)
+      sanitized[key] = (key === 'revert_selector' ? value.toLowerCase() : sanitizeStringValue(value)).slice(0, MAX_LOG_ATTRIBUTE_STRING_LENGTH)
     } else if (typeof value === 'number') {
       if (Number.isFinite(value)) sanitized[key] = value
     } else if (typeof value === 'boolean') {
@@ -246,10 +258,14 @@ export function sanitizeAnalyticsProperties(properties?: AnalyticsProperties): P
   for (const [key, value] of Object.entries(properties)) {
     if (key === 'support_reference' && (typeof value !== 'string' || !/^(?:ui-[a-z0-9-]{1,60}|(?:tx-)?[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.test(value))) continue
     if (key === 'attempt_id' && (typeof value !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value))) continue
+    if (key === 'contract_error' && (typeof value !== 'string' || !CONTRACT_ERROR_PATTERN.test(value))) continue
+    if (key === 'revert_selector' && (typeof value !== 'string' || !REVERT_SELECTOR_PATTERN.test(value))) continue
+    if (key === 'revert_source' && (typeof value !== 'string' || !ALLOWED_REVERT_SOURCES.has(value))) continue
+    if (key === 'onchain_included' && typeof value !== 'boolean') continue
     if (shouldDropProperty(key) || value === undefined || value === null) continue
 
     if (typeof value === 'string') {
-      sanitized[key] = sanitizeStringValue(value)
+      sanitized[key] = key === 'revert_selector' ? value.toLowerCase() : sanitizeStringValue(value)
     } else if (typeof value === 'number') {
       if (Number.isFinite(value)) sanitized[key] = value
     } else if (typeof value === 'boolean') {

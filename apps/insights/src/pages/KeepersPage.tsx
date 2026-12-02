@@ -24,6 +24,7 @@ interface RoleSurface {
   id: KeeperRoleId
   label: string
   contract: string
+  contractKey: string
   detectionRule: string
   indexingStatus: 'indexed' | 'pending'
 }
@@ -33,6 +34,7 @@ const ROLE_SURFACES: RoleSurface[] = [
     id: 'order_execution',
     label: 'Order execution',
     contract: 'OrderRouter',
+    contractKey: 'orderRouter',
     detectionRule: 'tx.from on executed V3 open/close order transactions',
     indexingStatus: 'indexed',
   },
@@ -40,6 +42,7 @@ const ROLE_SURFACES: RoleSurface[] = [
     id: 'lp_settlement',
     label: 'LP settlement',
     contract: 'HousePool',
+    contractKey: 'housePool',
     detectionRule:
       'tx.from on canonical HousePool LpEpochSettled logs (including external permissionless callers)',
     indexingStatus: 'indexed',
@@ -48,6 +51,7 @@ const ROLE_SURFACES: RoleSurface[] = [
     id: 'protection',
     label: 'TP/SL protection',
     contract: 'PositionProtectionBook',
+    contractKey: 'positionProtectionBook',
     detectionRule: 'tx.from on PositionProtectionTriggered executions',
     indexingStatus: 'indexed',
   },
@@ -55,6 +59,7 @@ const ROLE_SURFACES: RoleSurface[] = [
     id: 'liquidation',
     label: 'Liquidation',
     contract: 'CfdEngine',
+    contractKey: 'cfdEngine',
     detectionRule: 'tx.from on PositionLiquidated transactions + keeperBountyAssets',
     indexingStatus: 'indexed',
   },
@@ -62,6 +67,7 @@ const ROLE_SURFACES: RoleSurface[] = [
     id: 'oracle',
     label: 'Oracle updates',
     contract: 'PletherOracle',
+    contractKey: 'pletherOracle',
     detectionRule:
       'Standalone on-chain PletherOracle price-push tx indexing is pending; live Pyth feed freshness is tracked on /infra.',
     indexingStatus: 'pending',
@@ -501,12 +507,13 @@ export function KeepersPage() {
                 />
               </div>
               <div className="min-w-0">
-                <p
-                  className="truncate font-mono text-xs text-brand-peach"
-                  title={surface.contract}
+                <Link
+                  to={`/protocol/contracts/${surface.contractKey}`}
+                  className="block truncate font-mono text-xs text-brand-peach hover:underline"
+                  title={`Inspect ${surface.contract} smart contract`}
                 >
                   {surface.contract}
-                </p>
+                </Link>
                 <h3 className="mt-1 text-sm font-semibold">{surface.label}</h3>
               </div>
               <p className="text-xs leading-5 text-content-secondary">

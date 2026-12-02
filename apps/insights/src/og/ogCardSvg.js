@@ -195,6 +195,40 @@ function renderPletherLogo(x, y, scale) {
   </g>`;
 }
 
+function renderPletherLogotype(x, y, scale) {
+  return `<g transform="translate(${String(x)}, ${String(y)}) scale(${scale.toFixed(4)})">
+    <path d="M48.96 36.67C48.96 52.97 39.3 58.7 27.9 58.7C20.28 58.7 14.16 56.24 10.32 51.38V76.09H0V15.29H10.32V21.88C14.16 17.1 20.28 14.56 27.9 14.56C39.3 14.56 48.96 20.36 48.96 36.66V36.67ZM38.7 36.67C38.7 28.19 33.66 24.93 24.48 24.93C15.3 24.93 10.32 28.19 10.32 36.67C10.32 45.15 15.3 48.34 24.48 48.34C33.66 48.34 38.7 45.08 38.7 36.67Z" fill="#FFF5F9"/>
+    <path d="M63.42 0V57.97H53.16V0H63.42Z" fill="#FFF5F9"/>
+    <path d="M105.18 42.68H115.38C113.04 53.55 104.28 58.69 91.2 58.69C78.12 58.69 67.32 52.31 67.32 36.66C67.32 21.01 77.46 14.56 91.8 14.56C105.24 14.56 115.98 20.14 115.98 39.56H77.82C78.96 46.37 84.36 48.62 91.2 48.62C98.04 48.62 102.6 47.03 105.18 42.68ZM78.19 31.67H105.01C103.27 25.66 98.23 23.99 91.75 23.99C84.73 23.99 79.81 25.66 78.19 31.67Z" fill="#FFF5F9"/>
+    <path d="M136.33 25.65V37.97C136.33 46.23 137.65 48.33 143.89 48.33C147.13 48.33 148.93 48.33 153.07 47.61V57.61C149.65 58.33 145.75 58.7 141.01 58.7C131.89 58.7 126.01 54.57 126.01 45.15V25.66H116.71V15.3H123.37C124.83 15.3 126.01 14.12 126.01 12.66V2.91003H136.33V15.3H153.07V25.66H136.33V25.65Z" fill="#FFF5F9"/>
+    <path d="M206.47 34.35L206.35 57.97H196.03V39.06C196.03 30 193.51 25.29 185.05 25.29C178.15 25.29 170.71 29.57 167.53 34.06V57.97H157.27V0H167.53V22.75C172.57 17.97 179.53 14.56 188.11 14.56C197.53 14.56 206.35 18.62 206.47 34.34V34.35Z" fill="#FFF5F9"/>
+    <path d="M247.88 42.68H258.08C255.74 53.55 246.98 58.69 233.9 58.69C220.82 58.69 210.02 52.31 210.02 36.66C210.02 21.01 220.16 14.56 234.5 14.56C247.94 14.56 258.68 20.14 258.68 39.56H220.52C221.66 46.37 227.06 48.62 233.9 48.62C240.74 48.62 245.3 47.03 247.88 42.68ZM220.88 31.67H247.7C245.96 25.66 240.92 23.99 234.44 23.99C227.42 23.99 222.5 25.66 220.88 31.67Z" fill="#FFF5F9"/>
+    <path d="M296.5 17.02V27.38C293.14 26.37 290.44 25.93 287.44 25.93C283.92 25.93 279.08 26.52 272.84 32.39V57.97H262.58V15.29H272.84V22.54C278.12 16.82 282.24 15.57 286.96 15.57C291.16 15.57 294.1 16.29 296.5 17.02Z" fill="#FFF5F9"/>
+  </g>`;
+}
+
+function renderInsightsLogotype(x, y, scale) {
+  return `<g transform="translate(${String(x)}, ${String(y)}) scale(${scale.toFixed(4)})">
+    <path d="M0 15.29H5.15V57.97H0V15.29ZM0 0H5.15V5.5H0V0Z" fill="#FFAB96"/>
+    <path d="M57.75 33.8V57.97H52.6V34.6C52.6 23.4 47.55 19.6 36.75 19.6C27.35 19.6 20.15 23.6 16.5 29.5V57.97H11.35V15.29H16.5V22.9C21.15 17.5 28.25 14.56 37.55 14.56C49.55 14.56 57.75 19.6 57.75 33.8Z" fill="#FFAB96"/>
+    <path d="M62.15 44.6H67.4C68.35 50.6 74.25 53.75 84.55 53.75C94.95 53.75 101.35 51 101.35 45.8C101.35 41.2 97.55 39.6 83.95 38.4C69.15 37.1 63.45 33.7 63.45 26.4C63.45 18.6 71.45 14.56 84.05 14.56C96.35 14.56 104.25 18.4 105.45 26.6H100.2C99.15 21.3 93.45 19.5 84.05 19.5C74.45 19.5 68.7 21.8 68.7 26.1C68.7 30.4 72.65 32 86.05 33.2C100.95 34.5 106.65 37.9 106.65 45.6C106.65 54 98.55 58.7 84.55 58.7C71.15 58.7 63.15 54 62.15 44.6Z" fill="#FFAB96"/>
+    <path d="M111.85 15.29H117V57.97H111.85V15.29ZM111.85 0H117V5.5H111.85V0Z" fill="#FFAB96"/>
+    <path d="M163.35 15.29H168.5V55.2C168.5 70.6 159.8 76.7 145.4 76.7C132.5 76.7 124.8 72.1 123.4 63.4H128.65C129.9 69.2 135.6 71.8 145.4 71.8C156.8 71.8 163.35 67.6 163.35 55.6V48.8C159.4 55.2 152.4 58.7 143.6 58.7C131.6 58.7 122 52.6 122 36.66C122 20.7 131.6 14.56 143.6 14.56C152.4 14.56 159.4 18 163.35 24.4V15.29ZM127.25 36.66C127.25 48.8 134.1 53.75 144.8 53.75C155.6 53.75 163.35 48.8 163.35 36.66C163.35 24.5 155.6 19.55 144.8 19.55C134.1 19.55 127.25 24.5 127.25 36.66Z" fill="#FFAB96"/>
+    <path d="M221.1 33.8V57.97H215.95V34.6C215.95 23.4 210.9 19.6 200.1 19.6C190.7 19.6 183.5 23.6 179.85 29.5V57.97H174.7V0H179.85V22.9C184.5 17.5 191.6 14.56 200.9 14.56C212.9 14.56 221.1 19.6 221.1 33.8Z" fill="#FFAB96"/>
+    <path d="M237.75 20.3V42.4C237.75 51.2 240.2 53.75 247.7 53.75C251.1 53.75 253.7 53.6 256.9 52.9V57.8C253.6 58.4 250.4 58.7 246.7 58.7C236.9 58.7 232.6 54.4 232.6 43.4V20.3H223.3V15.29H230.4C231.61 15.29 232.6 14.3 232.6 13.09V2.91H237.75V15.29H256.9V20.3H237.75Z" fill="#FFAB96"/>
+    <path d="M259.5 44.6H264.75C265.7 50.6 271.6 53.75 281.9 53.75C292.3 53.75 298.7 51 298.7 45.8C298.7 41.2 294.9 39.6 281.3 38.4C266.5 37.1 260.8 33.7 260.8 26.4C260.8 18.6 268.8 14.56 281.4 14.56C293.7 14.56 301.6 18.4 302.8 26.6H297.55C296.5 21.3 290.8 19.5 281.4 19.5C271.8 19.5 266.05 21.8 266.05 26.1C266.05 30.4 270 32 283.4 33.2C298.3 34.5 304 37.9 304 45.6C304 54 295.9 58.7 281.9 58.7C268.5 58.7 260.5 54 259.5 44.6Z" fill="#FFAB96"/>
+  </g>`;
+}
+
+function renderBrandLockup() {
+  return `<g>
+    ${renderPletherLogo(60, 48, 0.21)}
+    ${renderPletherLogotype(120, 56, 0.41)}
+    <line x1="258" y1="53" x2="258" y2="88" stroke="#ffab96" stroke-opacity="0.35" stroke-width="1.5" />
+    ${renderInsightsLogotype(274, 56, 0.41)}
+  </g>`;
+}
+
 function pillWidth(label) {
   return Math.round(Math.max(104, label.length * 10.6 + 34));
 }
@@ -278,6 +312,132 @@ function renderFxSessionPips(activeDays, activeColor) {
   };
 }
 
+function renderExcursionMicroBar(mfeRaw, maeRaw, mfeText, maeText) {
+  const mfeMag = typeof mfeRaw === 'string' && /^-?\d+$/.test(mfeRaw) ? Math.abs(Number(BigInt(mfeRaw))) : 0;
+  const maeMag = typeof maeRaw === 'string' && /^-?\d+$/.test(maeRaw) ? Math.abs(Number(BigInt(maeRaw))) : 0;
+  const total = mfeMag + maeMag;
+  const mfeRatio = total > 0 ? Math.max(0.08, Math.min(0.92, mfeMag / total)) : 0.5;
+  return (x, y, w) => {
+    const barW = Math.max(80, w);
+    const greenW = Math.round(barW * mfeRatio);
+    const orangeW = Math.max(0, barW - greenW);
+    const combined = `${mfeText} / ${maeText}`;
+    const fontSize = fitStatFontSize(combined, w + 48, 17);
+    return `
+      <text x="${String(x)}" y="${String(y + 16)}" fill="#fff5f9" font-family="${MONO_FONT}" font-size="${String(fontSize)}" font-weight="700">${escapeXml(combined)}</text>
+      <rect x="${String(x)}" y="${String(y + 27)}" width="${String(barW)}" height="6" fill="#250917" stroke="#ffab96" stroke-opacity="0.22" stroke-width="0.8" />
+      <rect x="${String(x)}" y="${String(y + 27)}" width="${String(greenW)}" height="6" fill="#00ff99" fill-opacity="0.85" />
+      <rect x="${String(x + greenW)}" y="${String(y + 27)}" width="${String(orangeW)}" height="6" fill="#ff572d" fill-opacity="0.85" />
+    `;
+  };
+}
+
+const ORACLE_CURRENCY_COLORS = {
+  EUR: '#FFB78B',
+  JPY: '#7CC4FA',
+  GBP: '#6EE7B7',
+  CAD: '#FCD34D',
+  SEK: '#C4B5FD',
+  CHF: '#FB7185',
+};
+
+function formatOracleComponentPrice(comp) {
+  if (comp?.rawPrice && /^-?\d+$/.test(String(comp.rawPrice)) && comp.exponent != null) {
+    const num = Number(comp.rawPrice) * 10 ** Number(comp.exponent);
+    if (Number.isFinite(num) && num > 0) {
+      if (num >= 100) return num.toFixed(2);
+      if (num >= 10) return num.toFixed(3);
+      return num.toFixed(4);
+    }
+  }
+  if (comp?.price && /^\d+$/.test(String(comp.price))) {
+    const num = Number(comp.price) / 1e8;
+    if (Number.isFinite(num) && num > 0) {
+      if (num >= 100) return num.toFixed(2);
+      if (num >= 10) return num.toFixed(3);
+      return num.toFixed(4);
+    }
+  }
+  return '—';
+}
+
+function renderOracleBasketVisual(components) {
+  const items = Array.isArray(components) ? components.slice(0, 6) : [];
+  if (items.length === 0) return '';
+
+  const x = 672;
+  const y = 148;
+  const w = 468;
+  const totalWeight = items.reduce((acc, c) => acc + (Number(c?.weightBps) || 0), 0) || items.length * 1000;
+
+  let cursor = x;
+  const barSegments = items
+    .map((comp, idx) => {
+      const symbol = String(comp?.symbol ?? '');
+      const code = symbol.split('/')[0] ?? symbol;
+      const color = ORACLE_CURRENCY_COLORS[code] ?? '#ffab96';
+      const weight = Number(comp?.weightBps) || Math.round(totalWeight / items.length);
+      const segW =
+        idx === items.length - 1
+          ? Math.max(8, x + w - cursor)
+          : Math.max(8, Math.round((weight / totalWeight) * w));
+      const segX = cursor;
+      cursor += segW;
+      return `<rect x="${String(segX)}" y="${String(y + 28)}" width="${String(Math.max(2, segW - 2))}" height="10" fill="${color}" />`;
+    })
+    .join('');
+
+  const colW = 216;
+  const colGap = 36;
+  const rowH = 54;
+  const rowsSvg = items
+    .map((comp, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const cx = x + col * (colW + colGap);
+      const cy = y + 60 + row * rowH;
+      const symbol = String(comp?.symbol ?? '');
+      const code = symbol.split('/')[0] ?? symbol;
+      const pairLabel = String(comp?.feedSymbol ?? symbol);
+      const color = ORACLE_CURRENCY_COLORS[code] ?? '#ffab96';
+      const priceLabel = formatOracleComponentPrice(comp);
+      const priceColor = comp?.healthy === false ? '#ff572d' : '#fff5f9';
+      return `<g>
+        <line x1="${String(cx)}" y1="${String(cy + 42)}" x2="${String(cx + colW)}" y2="${String(cy + 42)}" stroke="#ffab96" stroke-opacity="0.14" stroke-width="1" />
+        <circle cx="${String(cx + 6)}" cy="${String(cy + 17)}" r="4.5" fill="${color}" />
+        <text x="${String(cx + 18)}" y="${String(cy + 22)}" fill="#d8cbd0" font-family="${MONO_FONT}" font-size="14" font-weight="700">${escapeXml(pairLabel)}</text>
+        <text x="${String(cx + colW)}" y="${String(cy + 22)}" text-anchor="end" fill="${priceColor}" font-family="${MONO_FONT}" font-size="17" font-weight="700">${escapeXml(priceLabel)}</text>
+      </g>`;
+    })
+    .join('');
+
+  return `<g>
+    <text x="${String(x)}" y="${String(y + 14)}" fill="#aa98a0" font-family="${SANS_FONT}" font-size="13" font-weight="700" letter-spacing="1.3">6-FEED FX BASKET PRICES</text>
+    <rect x="${String(x)}" y="${String(y + 28)}" width="${String(w)}" height="10" fill="#19040f" />
+    ${barSegments}
+    ${rowsSvg}
+  </g>`;
+}
+
+function renderOracleChangePill(x, y, change24hBps, accent) {
+  const absPct = `${(Math.abs(change24hBps) / 100).toFixed(2)}%`;
+  const hasArrow = change24hBps !== 0;
+  const width = Math.round(Math.max(104, (absPct.length + (hasArrow ? 2 : 0)) * 10.6 + 34));
+  const triX = x + 16;
+  const triSvg =
+    change24hBps > 0
+      ? `<polygon points="${String(triX)},${String(y + 21)} ${String(triX + 5)},${String(y + 12)} ${String(triX + 10)},${String(y + 21)}" fill="${accent}" />`
+      : change24hBps < 0
+        ? `<polygon points="${String(triX)},${String(y + 13)} ${String(triX + 10)},${String(y + 13)} ${String(triX + 5)},${String(y + 22)}" fill="${accent}" />`
+        : '';
+  const textX = hasArrow ? Math.round(x + width / 2 + 7) : Math.round(x + width / 2);
+  return `<g>
+    <rect x="${String(x)}" y="${String(y)}" width="${String(width)}" height="34" fill="${accent}22" stroke="${accent}88" stroke-width="1.2" />
+    ${triSvg}
+    <text x="${String(textX)}" y="${String(y + 22)}" text-anchor="middle" fill="${accent}" font-family="${MONO_FONT}" font-size="14" font-weight="700" letter-spacing="1.2">${escapeXml(absPct)}</text>
+  </g>`;
+}
+
 function renderTierBadge(tier, cx, cy) {
   const officialPaths = getOfficialBadgePaths(tier);
   if (!officialPaths || !tier) return '';
@@ -294,7 +454,7 @@ function renderTierBadge(tier, cx, cy) {
     <g transform="translate(${String(left)}, ${String(top)}) scale(${scale.toFixed(4)})">
       ${officialPaths}
     </g>
-    <text x="${String(cx)}" y="${String(cy + 126)}" text-anchor="middle" fill="${palette.primary}" font-family="${MONO_FONT}" font-size="16" font-weight="700" letter-spacing="2.4">${escapeXml(String(tier).toUpperCase())} DIVISION</text>
+    <text x="${String(cx)}" y="${String(cy + 130)}" text-anchor="middle" fill="${palette.primary}" font-family="${MONO_FONT}" font-size="18" font-weight="700" letter-spacing="3.2">${escapeXml(String(tier).toUpperCase())}</text>
   </g>`;
 }
 
@@ -534,7 +694,6 @@ function renderBauhausAvatar(address) {
 function renderFrame({
   accentGlow,
   eyebrow,
-  networkTag,
   footerLeftPrimary,
   footerLeftSecondary,
   footerAvatarAddress,
@@ -564,11 +723,8 @@ function renderFrame({
   <rect width="${String(OG_CARD_WIDTH)}" height="${String(OG_CARD_HEIGHT)}" fill="url(#ambient-glow)" />
   <rect x="20" y="20" width="1160" height="590" fill="none" stroke="#ffab96" stroke-opacity="0.28" stroke-width="1.5" />
 
-  ${renderPletherLogo(60, 48, 0.21)}
-  <text x="118" y="69" fill="#fff5f9" font-family="${SANS_FONT}" font-size="22" font-weight="700" letter-spacing="0.4">Plether Insights</text>
-  <text x="118" y="90" fill="#ffab96" font-family="${MONO_FONT}" font-size="13" font-weight="700" letter-spacing="1.6">${escapeXml(eyebrow.toUpperCase())}</text>
-
-  <text x="1140" y="75" text-anchor="end" fill="#d8cbd0" font-family="${MONO_FONT}" font-size="14" font-weight="700">${escapeXml(networkTag)}</text>
+  ${renderBrandLockup()}
+  ${eyebrow ? `<text x="1140" y="76" text-anchor="end" fill="#ffab96" font-family="${MONO_FONT}" font-size="14" font-weight="700" letter-spacing="1.6">${escapeXml(eyebrow.toUpperCase())}</text>` : ''}
 
   ${bodySvg}
 
@@ -598,10 +754,9 @@ export function buildDefaultOgSvg() {
   return renderFrame({
     accentGlow: '#ff572d',
     eyebrow: 'Protocol, Trader & LP Analytics',
-    networkTag: 'insights.plether.com',
     footerLeftPrimary: 'Plether Protocol',
     footerLeftSecondary: 'USDG Perpetuals',
-    footerRight: 'insights.plether.com',
+    footerRight: 'Arbitrum',
     bodySvg: body,
   });
 }
@@ -635,12 +790,11 @@ export function buildOgCardSvg(data) {
       ${renderMetricRibbon(stats, 412)}
     `;
     const footerRight = data.txHash
-      ? `tx ${shortAddress(data.txHash)} · insights.plether.com`
-      : 'insights.plether.com';
+      ? `tx ${shortAddress(data.txHash)} · ${networkTag}`
+      : networkTag;
     return renderFrame({
       accentGlow: color,
       eyebrow: 'Closed Position Receipt',
-      networkTag,
       footerLeftPrimary: data.traderLabel,
       footerLeftSecondary: shortAddress(data.account),
       footerAvatarAddress: data.account,
@@ -673,12 +827,11 @@ export function buildOgCardSvg(data) {
       ${renderMetricRibbon(stats, 412)}
     `;
     const footerRight = data.txHash
-      ? `tx ${shortAddress(data.txHash)} · insights.plether.com`
-      : 'insights.plether.com';
+      ? `tx ${shortAddress(data.txHash)} · ${networkTag}`
+      : networkTag;
     return renderFrame({
       accentGlow: sideFg,
       eyebrow: 'Opened Position Receipt',
-      networkTag,
       footerLeftPrimary: data.traderLabel,
       footerLeftSecondary: shortAddress(data.account),
       footerAvatarAddress: data.account,
@@ -716,11 +869,62 @@ export function buildOgCardSvg(data) {
     return renderFrame({
       accentGlow: color,
       eyebrow: 'Live Perpetual Position',
-      networkTag,
       footerLeftPrimary: data.traderLabel,
       footerLeftSecondary: shortAddress(data.account),
       footerAvatarAddress: data.account,
-      footerRight: 'CfdEngineAccountLens · insights.plether.com',
+      footerRight: `CfdEngineAccountLens · ${networkTag}`,
+      bodySvg: body,
+    });
+  }
+
+  if (data.kind === 'position_lifecycle') {
+    const netPnl = formatSignedUsdg(data.netPnlAssets);
+    const color = data.status === 'liquidated' ? '#ff572d' : toneHex(netPnl.tone);
+    const sideUpper = String(data.side || 'unknown').toUpperCase();
+    const statusUpper = String(data.status || 'open').toUpperCase();
+    const sideFg = data.side === 'short' ? '#ff572d' : '#00ff99';
+    const roiText =
+      data.roiBps != null && Number.isFinite(Number(data.roiBps))
+        ? `${Number(data.roiBps) > 0 ? '+' : ''}${(Number(data.roiBps) / 100).toFixed(2)}% ROI`
+        : null;
+    const subParts = [
+      `${formatPrice18(data.entryPrice)} → ${data.exitOrMarkPrice ? formatPrice18(data.exitOrMarkPrice) : 'Open'}`,
+      `Held ${String(data.durationLabel || '—')}`,
+    ];
+    if (roiText) subParts.unshift(roiText);
+    const mfeCompact = `+${formatCompactUsdg(data.mfePnlAssets).replace(' USDG', '')}`;
+    const maeCompact = formatCompactUsdg(data.maePnlAssets);
+    const stats = [
+      { label: 'Peak notional', value: formatCompactUsdg(data.peakNotionalAssets) },
+      { label: 'Max leverage', value: String(data.maxLeverageLabel || '—'), accent: '#ffab96' },
+      {
+        label: 'Excursion (MFE / MAE)',
+        value: `${mfeCompact} / ${maeCompact}`,
+        renderVisual: renderExcursionMicroBar(data.mfePnlAssets, data.maePnlAssets, mfeCompact, maeCompact),
+      },
+      {
+        label: data.status === 'open' ? 'Liq buffer' : 'Closest liq',
+        value: String(data.liqBufferLabel || '—'),
+        accent: data.status === 'liquidated' ? '#ff572d' : undefined,
+      },
+    ];
+    const pnlFontSize = netPnl.text.length <= 14 ? 70 : netPnl.text.length <= 18 ? 56 : 46;
+    const sidePillText = `${statusUpper} ${sideUpper}`;
+    const body = `
+      ${renderPill(60, 134, data.market || 'plDXY-PERP', '#3b212d', '#ffab9666', '#fff5f9')}
+      ${renderPill(218, 134, sidePillText, `${sideFg}22`, `${sideFg}88`, sideFg)}
+      <text x="60" y="220" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">${data.status === 'open' ? 'NET PNL (INCL. UNREALIZED)' : 'POSITION LIFECYCLE NET PNL'}</text>
+      <text x="60" y="304" fill="${color}" font-family="${MONO_FONT}" font-size="${String(pnlFontSize)}" font-weight="700">${escapeXml(netPnl.text)}</text>
+      <text x="60" y="356" fill="#d8cbd0" font-family="${MONO_FONT}" font-size="22" font-weight="700">${escapeXml(subParts.join(' · '))}</text>
+      ${renderMetricRibbon(stats, 412)}
+    `;
+    return renderFrame({
+      accentGlow: color,
+      eyebrow: 'Position Lifecycle Audit',
+      footerLeftPrimary: data.traderLabel,
+      footerLeftSecondary: shortAddress(data.account),
+      footerAvatarAddress: data.account,
+      footerRight: `${String(data.positionId)} · ${networkTag}`,
       bodySvg: body,
     });
   }
@@ -731,7 +935,9 @@ export function buildOgCardSvg(data) {
     const returnLabel = String(data.weeklyReturnLabel ?? '0.00%');
     const returnColor = returnLabel.startsWith('-') || returnLabel.startsWith('−')
       ? '#ff572d'
-      : '#00ff99';
+      : returnLabel === '—'
+        ? '#aa98a0'
+        : '#00ff99';
     const pnlText = data.weeklyPnlAssets ? formatSignedUsdg(data.weeklyPnlAssets).text : null;
     const activeDays = Number(data.activeDays ?? 0);
     const qualified = activeDays >= 1;
@@ -777,18 +983,17 @@ export function buildOgCardSvg(data) {
       <text x="60" y="226" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">PLETHER DIVISIONS</text>
       <text x="60" y="308" fill="#fff5f9" font-family="${MONO_FONT}" font-size="72" font-weight="700">${escapeXml(rankHeadline)}</text>
       <text x="60" y="358" fill="${returnColor}" font-family="${MONO_FONT}" font-size="28" font-weight="700">${escapeXml(returnLabel)} weekly return</text>
-      ${renderTierBadge(data.tier, 990, 244)}
+      ${renderTierBadge(data.tier, 990, 200)}
       ${renderMetricRibbon(stats, 412)}
     `;
-    const eyebrow = data.tier ? 'Plether Divisions Badge' : 'Plether Divisions Live Standing';
+    const eyebrow = data.tier ? '' : 'Plether Divisions Live Standing';
     return renderFrame({
       accentGlow: tierPalette.glow,
       eyebrow,
-      networkTag: data.networkName,
       footerLeftPrimary: data.traderLabel,
       footerLeftSecondary: shortAddress(data.account),
       footerAvatarAddress: data.account,
-      footerRight: 'insights.plether.com/divisions',
+      footerRight: data.networkName,
       bodySvg: body,
     });
   }
@@ -936,11 +1141,118 @@ export function buildOgCardSvg(data) {
     return renderFrame({
       accentGlow: '#ff572d',
       eyebrow: 'LP Pool Capital Efficiency',
-      networkTag,
       footerLeftPrimary: 'Plether LP House Pool',
       footerLeftSecondary: 'Senior & Junior Vaults',
       footerAvatarAddress: null,
-      footerRight: 'insights.plether.com/liquidity',
+      footerRight: networkTag,
+      bodySvg: body,
+    });
+  }
+
+  if (data.kind === 'oracle_price') {
+    const statusAccent =
+      data.statusTone === 'positive'
+        ? '#00ff99'
+        : data.statusTone === 'negative'
+          ? '#ff572d'
+          : data.statusTone === 'warning'
+            ? '#f2cf71'
+            : '#ffab96';
+    const change24hBps =
+      data.change24hBps != null && Number.isFinite(Number(data.change24hBps))
+        ? Number(data.change24hBps)
+        : null;
+    const has24hChange = change24hBps != null;
+    const isDown24h = change24hBps != null && change24hBps < 0;
+    const accent = has24hChange ? (isDown24h ? '#ff572d' : '#00ff99') : statusAccent;
+    const marketLabel = String(data.market || 'plDXY');
+    const regimeLabel = String(data.regime || 'Live');
+    const statusPillLabel = regimeLabel.toUpperCase();
+    const marketPillW = pillWidth(marketLabel);
+    const statusPillX = 60 + marketPillW + 12;
+    const statusPillW = pillWidth(statusPillLabel);
+    const payloadPillSvg = data.updateId
+      ? renderPill(statusPillX + statusPillW + 12, 134, `UPDATE #${String(data.updateId)}`, '#3b212d', '#ffab9644', '#d8cbd0')
+      : '';
+
+    const formattedPrice = formatPrice18(data.basketPrice);
+    const change24hPillX = Math.min(480, 60 + Math.round(formattedPrice.length * 50) + 18);
+    const change24hPillSvg =
+      change24hBps != null ? renderOracleChangePill(change24hPillX, 270, change24hBps, accent) : '';
+
+    const deltaBps =
+      data.displayDeltaBps != null && Number.isFinite(Number(data.displayDeltaBps))
+        ? Number(data.displayDeltaBps)
+        : null;
+    const deltaLabel =
+      deltaBps != null ? `${deltaBps > 0 ? '+' : ''}${deltaBps.toFixed(1)} bps vs prev` : null;
+    const deltaColor = has24hChange
+      ? accent
+      : deltaBps != null && deltaBps > 0
+        ? '#00ff99'
+        : deltaBps != null && deltaBps < 0
+          ? '#ff572d'
+          : '#d8cbd0';
+    const subLine = deltaLabel
+      ? `${deltaLabel} · 6-currency Pyth Hermes basket`
+      : 'Atomic 6-currency Pyth Hermes FX basket';
+
+    const stats = [
+      {
+        label: 'Oracle regime',
+        value: regimeLabel,
+        accent: statusAccent,
+        dotColor: statusAccent,
+      },
+      {
+        label: 'Max confidence',
+        value:
+          data.maxConfidenceBps != null && Number.isFinite(Number(data.maxConfidenceBps))
+            ? `±${Number(data.maxConfidenceBps).toFixed(1)} bps`
+            : '—',
+      },
+      data.admissionRateBps != null && Number.isFinite(Number(data.admissionRateBps))
+        ? {
+            label: '24h admission',
+            value: `${(Number(data.admissionRateBps) / 100).toFixed(2)}%`,
+            accent: Number(data.admissionRateBps) >= 9900 ? '#00ff99' : '#f2cf71',
+          }
+        : {
+            label: 'Publish spread',
+            value:
+              data.spreadSeconds != null && Number.isFinite(Number(data.spreadSeconds))
+                ? `${String(data.spreadSeconds)}s${data.vaaCount != null ? ` · ${String(data.vaaCount)} VAA` : ''}`
+                : '—',
+          },
+      {
+        label: 'Published (UTC)',
+        value: formatUtcShort(data.observedAt),
+      },
+    ];
+
+    const body = `
+      ${renderPill(60, 134, marketLabel, '#3b212d', '#ffab9666', '#fff5f9')}
+      ${renderPill(statusPillX, 134, statusPillLabel, `${statusAccent}22`, `${statusAccent}88`, statusAccent)}
+      ${payloadPillSvg}
+      <text x="60" y="222" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">${escapeXml(marketLabel.toUpperCase())} DISPLAY MARK</text>
+      <text x="60" y="314" fill="${accent}" font-family="${MONO_FONT}" font-size="80" font-weight="700">${escapeXml(formattedPrice)}</text>
+      ${change24hPillSvg}
+      <text x="60" y="362" fill="${deltaColor}" font-family="${SANS_FONT}" font-size="18" font-weight="700">${escapeXml(subLine)}</text>
+      ${renderOracleBasketVisual(data.components)}
+      ${renderMetricRibbon(stats, 412)}
+    `;
+
+    const eyebrow = data.updateId
+      ? `Oracle Price Snapshot · #${String(data.updateId)}`
+      : 'Pyth FX Basket Oracle Price';
+
+    return renderFrame({
+      accentGlow: accent,
+      eyebrow,
+      footerLeftPrimary: 'PletherOracle',
+      footerLeftSecondary: 'Pyth Hermes FX Basket',
+      footerAvatarAddress: null,
+      footerRight: networkTag,
       bodySvg: body,
     });
   }
@@ -981,11 +1293,10 @@ export function buildOgCardSvg(data) {
   return renderFrame({
     accentGlow: glowAccent,
     eyebrow: 'Trading Account Summary',
-    networkTag,
     footerLeftPrimary: data.traderLabel,
     footerLeftSecondary: shortAddress(data.account),
     footerAvatarAddress: data.account,
-    footerRight: 'insights.plether.com/wallets',
+    footerRight: networkTag,
     bodySvg: body,
   });
 }
@@ -1132,59 +1443,94 @@ export function selectWalletOgCardData(summaryPayload, { tradeId = null, cardMod
   };
 }
 
-function formatWeekLabel(isoOrUnix) {
-  if (!isoOrUnix) return 'Current Week';
+function formatUtcDayMonthYear(isoOrUnix) {
+  if (!isoOrUnix) return null;
   const date = typeof isoOrUnix === 'number' ? new Date(isoOrUnix * 1000) : new Date(isoOrUnix);
-  if (Number.isNaN(date.getTime())) return 'Current Week';
+  if (Number.isNaN(date.getTime())) return null;
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `Week of ${String(date.getUTCDate()).padStart(2, '0')} ${months[date.getUTCMonth()]} ${String(date.getUTCFullYear())}`;
+  return `${String(date.getUTCDate()).padStart(2, '0')} ${months[date.getUTCMonth()]} ${String(date.getUTCFullYear())}`;
+}
+
+function formatWeekLabel(isoOrUnix) {
+  const formatted = formatUtcDayMonthYear(isoOrUnix);
+  return formatted ? `Week of ${formatted}` : 'Current Week';
+}
+
+function formatEndedWeekLabel(closesAt, startsAtFallback) {
+  const ended = formatUtcDayMonthYear(closesAt);
+  if (ended) return `Ended ${ended}`;
+  return formatWeekLabel(startsAtFallback);
+}
+
+function formatReturnBps(bps) {
+  if (typeof bps !== 'number' || !Number.isFinite(bps)) return null;
+  const pct = bps / 100;
+  return `${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`;
 }
 
 function formatReturnPct(pnlRaw, equityRaw) {
-  if (typeof pnlRaw !== 'string' || typeof equityRaw !== 'string') return '0.00%';
-  if (!/^-?\d+$/.test(pnlRaw) || !/^\d+$/.test(equityRaw)) return '0.00%';
+  if (typeof pnlRaw !== 'string' || typeof equityRaw !== 'string') return null;
+  if (!/^-?\d+$/.test(pnlRaw) || !/^\d+$/.test(equityRaw)) return null;
   const eq = BigInt(equityRaw);
-  if (eq <= 0n) return '0.00%';
+  if (eq <= 0n) return null;
   const pct = (Number(BigInt(pnlRaw)) / Number(eq)) * 100;
-  if (!Number.isFinite(pct)) return '0.00%';
-  return `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
+  if (!Number.isFinite(pct)) return null;
+  return `${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`;
 }
 
-export function selectDivisionOgCardData(account, livePayload, publishedPayload, summaryPayload) {
+export function selectDivisionOgCardData(account, livePayload, publishedPayload, walletContextPayload) {
   const lower = String(account ?? '').toLowerCase();
   const live = livePayload?.data ?? livePayload;
   const pub = publishedPayload?.data ?? publishedPayload;
-  const summary = summaryPayload?.data ?? summaryPayload;
+  const walletContext = walletContextPayload?.data ?? walletContextPayload;
 
   const liveStandings = Array.isArray(live?.standings) ? live.standings : [];
   const pubStandings = Array.isArray(pub?.standings) ? pub.standings : [];
 
   const liveEntry = liveStandings.find((s) => typeof s?.address === 'string' && s.address.toLowerCase() === lower);
   const pubEntry = pubStandings.find((s) => typeof s?.address === 'string' && s.address.toLowerCase() === lower);
-  const summaryWeek = Array.isArray(summary?.divisionsHistory) ? summary.divisionsHistory[0] : null;
+  const historyWeek = Array.isArray(walletContext?.history)
+    ? walletContext.history[0] ?? null
+    : Array.isArray(walletContext?.divisionsHistory)
+      ? walletContext.divisionsHistory[0] ?? null
+      : null;
 
-  if (!liveEntry && !pubEntry && !summaryWeek) return null;
+  if (!liveEntry && !pubEntry && !historyWeek) return null;
 
   const rawHandle =
+    liveEntry?.discordUsername ||
     liveEntry?.displayName ||
     pubEntry?.displayName ||
-    summary?.identity?.discordUsername ||
-    summaryWeek?.displayName ||
+    walletContext?.identity?.discordUsername ||
+    historyWeek?.displayName ||
     null;
   const traderLabel = rawHandle && String(rawHandle).trim()
     ? (String(rawHandle).trim().startsWith('@') ? String(rawHandle).trim() : `@${String(rawHandle).trim()}`)
     : shortAddress(lower);
 
-  const chainId = live?.chainId ?? pub?.chainId ?? summary?.network?.chainId ?? 421614;
+  const chainId =
+    walletContext?.network?.chainId ??
+    livePayload?.meta?.chainId ??
+    publishedPayload?.meta?.chainId ??
+    walletContextPayload?.meta?.chainId ??
+    live?.chainId ??
+    pub?.chainId ??
+    null;
   const networkName = networkLabelForChain(chainId);
 
   // Awarded tier comes ONLY from published standings (never live provisional week).
-  const awardedTier = pubEntry?.tier ?? summaryWeek?.tier ?? null;
+  const awardedTier = pubEntry?.tier ?? historyWeek?.tier ?? null;
 
   if (liveEntry) {
-    const returnVal = typeof liveEntry.weeklyReturn === 'number' && Number.isFinite(liveEntry.weeklyReturn)
-      ? `${liveEntry.weeklyReturn >= 0 ? '+' : ''}${(liveEntry.weeklyReturn * 100).toFixed(2)}%`
-      : formatReturnPct(liveEntry.weeklyPnlAssets, liveEntry.adjustedEquityAssets);
+    const bridge = walletContext?.liveWeek?.equityBridge;
+    const returnVal =
+      formatReturnBps(liveEntry.weeklyReturnBps) ??
+      (typeof liveEntry.weeklyReturn === 'number' && Number.isFinite(liveEntry.weeklyReturn)
+        ? `${liveEntry.weeklyReturn > 0 ? '+' : ''}${(liveEntry.weeklyReturn * 100).toFixed(2)}%`
+        : null) ??
+      formatReturnPct(liveEntry.weeklyPnlAssets, liveEntry.adjustedEquityAssets) ??
+      formatReturnPct(bridge?.weeklyPnlAssets, bridge?.adjustedEquityAssets) ??
+      '—';
     return {
       kind: 'division',
       traderLabel,
@@ -1195,16 +1541,25 @@ export function selectDivisionOgCardData(account, livePayload, publishedPayload,
       weeklyReturnLabel: returnVal,
       weeklyPnlAssets: liveEntry.weeklyPnlAssets ?? null,
       activeDays: typeof liveEntry.activeDays === 'number' ? liveEntry.activeDays : 0,
-      movement: pubEntry?.movement ?? null,
-      weekLabel: formatWeekLabel(live?.week?.startsAt ?? live?.weekStart),
+      movement: null,
+      weekLabel: formatWeekLabel(
+        live?.weekStartsAt ??
+          live?.week?.startsAt ??
+          live?.weekStart ??
+          walletContext?.liveWeek?.weekStartsAt,
+      ),
       provisional: true,
     };
   }
 
-  const ref = pubEntry ?? summaryWeek;
-  const returnVal = typeof ref.weeklyReturn === 'number' && Number.isFinite(ref.weeklyReturn)
-    ? `${ref.weeklyReturn >= 0 ? '+' : ''}${(ref.weeklyReturn * 100).toFixed(2)}%`
-    : formatReturnPct(ref.weeklyPnlAssets, ref.adjustedEquityAssets);
+  const ref = pubEntry ?? historyWeek;
+  const returnVal =
+    (typeof ref.weeklyReturn === 'number' && Number.isFinite(ref.weeklyReturn)
+      ? `${ref.weeklyReturn > 0 ? '+' : ''}${(ref.weeklyReturn * 100).toFixed(2)}%`
+      : null) ??
+    formatReturnBps(ref.weeklyReturnBps) ??
+    formatReturnPct(ref.weeklyPnlAssets, ref.adjustedEquityAssets) ??
+    '—';
 
   return {
     kind: 'division',
@@ -1217,7 +1572,10 @@ export function selectDivisionOgCardData(account, livePayload, publishedPayload,
     weeklyPnlAssets: ref.weeklyPnlAssets ?? null,
     activeDays: typeof ref.activeDays === 'number' ? ref.activeDays : 0,
     movement: ref.movement ?? null,
-    weekLabel: formatWeekLabel(pub?.week?.startsAt ?? summaryWeek?.weekStartsAt ?? summaryWeek?.weekStart),
+    weekLabel: formatEndedWeekLabel(
+      pub?.week?.closesAt ?? historyWeek?.weekClosesAt,
+      pub?.week?.startsAt ?? historyWeek?.weekStartsAt ?? historyWeek?.weekStart,
+    ),
     provisional: false,
   };
 }
@@ -1256,5 +1614,237 @@ export function selectLiquidityEfficiencyOgCardData(efficiencyPayload) {
     netSkewToPoolBps: summary.netSkewToPoolBps ?? null,
     turnoverSeriesX100,
     observedAt: data.observedAt ?? null,
+  };
+}
+
+function formatLeverageX100(levX100) {
+  if (levX100 == null || !Number.isFinite(Number(levX100)) || Number(levX100) <= 0) return '—';
+  const val = Number(levX100) / 100;
+  return val >= 100 ? `${val.toFixed(0)}×` : `${val.toFixed(val < 10 ? 2 : 1)}×`;
+}
+
+function formatDurationCompact(seconds) {
+  if (seconds == null || !Number.isFinite(Number(seconds)) || Number(seconds) < 0) return '—';
+  const total = Math.floor(Number(seconds));
+  if (total < 60) return `${String(total)}s`;
+  const days = Math.floor(total / 86_400);
+  const hours = Math.floor((total % 86_400) / 3_600);
+  const mins = Math.floor((total % 3_600) / 60);
+  if (days > 0) return hours > 0 ? `${String(days)}d ${String(hours)}h` : `${String(days)}d`;
+  if (hours > 0) return mins > 0 ? `${String(hours)}h ${String(mins)}m` : `${String(hours)}h`;
+  return `${String(mins)}m`;
+}
+
+export function selectPositionLifecycleOgCardData(detailPayload) {
+  const data = detailPayload?.data ?? detailPayload;
+  const pos = data?.position;
+  if (!data || typeof data.account !== 'string' || !pos || typeof pos !== 'object') return null;
+
+  const account = data.account.toLowerCase();
+  const rawHandle = data.identity?.discordUsername;
+  const traderLabel =
+    typeof rawHandle === 'string' && rawHandle.trim()
+      ? `@${rawHandle.trim().replace(/^@/, '')}`
+      : shortAddress(account);
+  const chainId = data.network?.chainId ?? detailPayload?.meta?.chainId ?? null;
+  const networkName = networkLabelForChain(chainId);
+  const releaseVersion = data.network?.releaseVersion ?? null;
+  const status = pos.status === 'closed' || pos.status === 'liquidated' ? pos.status : 'open';
+  const liqBps =
+    status === 'open'
+      ? (pos.currentLiquidationBps ?? pos.closestLiquidationBps)
+      : pos.closestLiquidationBps;
+  const liqBufferLabel =
+    status === 'liquidated'
+      ? '0.00% (Liq)'
+      : liqBps != null && Number.isFinite(Number(liqBps))
+        ? `${(Number(liqBps) / 100).toFixed(2)}%`
+        : '—';
+
+  return {
+    kind: 'position_lifecycle',
+    traderLabel,
+    account,
+    networkName,
+    releaseVersion,
+    market: pos.market || 'plDXY-PERP',
+    side: pos.side === 'long' || pos.side === 'short' ? pos.side : 'unknown',
+    status,
+    positionId: String(pos.positionId || ''),
+    netPnlAssets: String(pos.netPnlAssets ?? '0'),
+    roiBps: pos.roiBps != null && Number.isFinite(Number(pos.roiBps)) ? Number(pos.roiBps) : null,
+    entryPrice: String(pos.entryPrice ?? '0'),
+    exitOrMarkPrice: pos.exitPrice ?? data.currentMarkPrice ?? null,
+    peakNotionalAssets: String(pos.peakNotionalAssets ?? '0'),
+    maxLeverageLabel: formatLeverageX100(pos.maxLeverageX100),
+    mfePnlAssets: String(pos.mfePnlAssets ?? '0'),
+    maePnlAssets: String(pos.maePnlAssets ?? '0'),
+    liqBufferLabel,
+    durationLabel: formatDurationCompact(pos.durationSeconds),
+  };
+}
+
+function extractEventLogIndex(ev) {
+  if (ev?.logIndex != null && /^\d+$/.test(String(ev.logIndex))) {
+    return String(ev.logIndex);
+  }
+  if (typeof ev?.id === 'string') {
+    const idx = ev.id.lastIndexOf(':');
+    if (idx >= 0) {
+      const suffix = ev.id.slice(idx + 1);
+      if (/^\d+$/.test(suffix)) return suffix;
+    }
+  }
+  return null;
+}
+
+export function selectTxOgCardData(txPayload, { logIndex = null } = {}) {
+  const data = txPayload?.data ?? txPayload;
+  const events = Array.isArray(data?.events) ? data.events : [];
+  if (events.length === 0) return null;
+
+  let selectedEvent = null;
+  if (logIndex != null && /^\d+$/.test(String(logIndex))) {
+    selectedEvent = events.find((ev) => extractEventLogIndex(ev) === String(logIndex)) ?? null;
+  }
+  if (!selectedEvent) {
+    selectedEvent =
+      events.find((ev) => ev?.execution != null && (ev.activityType === 'Open' || ev.activityType === 'Close')) ??
+      events.find((ev) => ev?.activityType === 'Open' || ev?.activityType === 'Close') ??
+      events[0];
+  }
+  if (!selectedEvent || typeof selectedEvent.account !== 'string') return null;
+
+  const account = selectedEvent.account.toLowerCase();
+  const rawHandle = selectedEvent.discordUsername;
+  const traderLabel =
+    typeof rawHandle === 'string' && rawHandle.trim()
+      ? `@${rawHandle.trim().replace(/^@/, '')}`
+      : shortAddress(account);
+  const chainId = data.network?.chainId ?? txPayload?.meta?.chainId ?? null;
+  const networkName = networkLabelForChain(chainId);
+  const releaseVersion = data.network?.releaseVersion ?? null;
+  const side = selectedEvent.side === 'long' || selectedEvent.side === 'short' ? selectedEvent.side : null;
+  const notionalAssets =
+    selectedEvent.execution?.receipt?.executionNotionalAssets ?? selectedEvent.amountAssets ?? null;
+
+  if (selectedEvent.activityType === 'Close' && selectedEvent.pnlAssets != null) {
+    return {
+      kind: 'trade',
+      traderLabel,
+      account,
+      networkName,
+      releaseVersion,
+      market: 'plDXY-PERP',
+      side,
+      realizedPnlAssets: String(selectedEvent.pnlAssets),
+      price: selectedEvent.price ?? null,
+      sizeDelta: selectedEvent.sizeDelta ?? null,
+      notionalAssets,
+      occurredAt: selectedEvent.occurredAt ?? '',
+      txHash: selectedEvent.txHash ?? data.txHash ?? null,
+    };
+  }
+
+  if (selectedEvent.activityType === 'Open') {
+    return {
+      kind: 'open_trade',
+      traderLabel,
+      account,
+      networkName,
+      releaseVersion,
+      market: 'plDXY-PERP',
+      side,
+      price: selectedEvent.price ?? null,
+      sizeDelta: selectedEvent.sizeDelta ?? null,
+      notionalAssets,
+      occurredAt: selectedEvent.occurredAt ?? '',
+      txHash: selectedEvent.txHash ?? data.txHash ?? null,
+    };
+  }
+
+  return null;
+}
+
+function mapOracleComponents(components) {
+  if (!Array.isArray(components)) return [];
+  return components.map((comp) => ({
+    symbol: String(comp?.symbol ?? ''),
+    feedSymbol: comp?.feedSymbol ?? null,
+    price: comp?.price ?? null,
+    rawPrice: comp?.rawPrice ?? null,
+    exponent: comp?.exponent != null ? Number(comp.exponent) : null,
+    weightBps: comp?.weightBps != null ? Number(comp.weightBps) : null,
+    confidenceBps: comp?.confidenceBps != null ? Number(comp.confidenceBps) : null,
+    healthy: !comp?.confidenceExceeded,
+  }));
+}
+
+export function selectOracleHealthOgCardData(healthPayload) {
+  const data = healthPayload?.data ?? healthPayload;
+  if (!data?.live?.basketPrice) return null;
+
+  const components = mapOracleComponents(data.components);
+  const maxObservedConfidenceBps = components.reduce((acc, comp) => {
+    if (comp.confidenceBps != null && Number.isFinite(comp.confidenceBps)) {
+      return acc == null ? comp.confidenceBps : Math.max(acc, comp.confidenceBps);
+    }
+    return acc;
+  }, null);
+  const regime = String(data.regime || 'Live');
+  const statusTone = regime === 'Live' ? 'positive' : regime === 'Frozen' ? 'negative' : 'warning';
+  const chainId = data.network?.chainId ?? healthPayload?.meta?.chainId ?? null;
+
+  return {
+    kind: 'oracle_price',
+    networkName: networkLabelForChain(chainId),
+    releaseVersion: data.network?.releaseVersion ?? null,
+    market: 'plDXY',
+    basketPrice: String(data.live.basketPrice),
+    updateId: data.live.latestUpdateId ?? null,
+    regime,
+    statusTone,
+    change24hBps: data.live.displayChange24hBps ?? null,
+    maxConfidenceBps: maxObservedConfidenceBps ?? data.live.maxComponentConfidenceBps ?? null,
+    spreadSeconds: data.live.spreadSeconds ?? null,
+    admissionRateBps: data.summary24h?.admissionRateBps ?? null,
+    observedAt: data.live.latestPublishTime ?? data.observedAt ?? '',
+    components,
+  };
+}
+
+export function selectOracleUpdateOgCardData(updatePayload) {
+  const data = updatePayload?.data ?? updatePayload;
+  const upd = data?.update;
+  if (!upd?.basketPrice) return null;
+
+  const regime =
+    upd.status === 'admitted'
+      ? 'Admitted'
+      : upd.status === 'warning'
+        ? 'Spread warning'
+        : upd.status === 'degraded'
+          ? 'Guard alert'
+          : 'Unknown';
+  const statusTone =
+    upd.status === 'admitted' ? 'positive' : upd.status === 'degraded' ? 'negative' : 'warning';
+  const chainId = data.network?.chainId ?? updatePayload?.meta?.chainId ?? null;
+
+  return {
+    kind: 'oracle_price',
+    networkName: networkLabelForChain(chainId),
+    releaseVersion: data.network?.releaseVersion ?? null,
+    market: 'plDXY',
+    basketPrice: String(upd.basketPrice),
+    updateId: upd.id != null ? String(upd.id) : null,
+    regime,
+    statusTone,
+    displayDeltaBps: upd.displayDeltaBps ?? null,
+    change24hBps: upd.displayChange24hBps ?? null,
+    maxConfidenceBps: upd.maxComponentConfidenceBps ?? null,
+    spreadSeconds: upd.spreadSeconds ?? null,
+    vaaCount: upd.vaaCount ?? null,
+    observedAt: upd.maxPublishTime ?? '',
+    components: mapOracleComponents(data.components),
   };
 }

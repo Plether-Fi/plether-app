@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { reportReadiness } from '../analytics/readiness'
+import { observeDeadlineResponse } from './deadlineClock'
 import { responseClock } from './responseClock'
 import { normalizeTransactionFailureCode, TRANSACTION_FAILURE_MESSAGES } from '../utils/transactionFailure'
 
@@ -104,6 +105,7 @@ export function refreshReadiness(force = false): Promise<void> {
       if (!response.ok) throw new Error('Readiness unavailable')
       const value: unknown = await response.json()
       const clock = responseClock(response, lastStarted)
+      try { observeDeadlineResponse(response, lastStarted) } catch { /* Readiness remains usable even if deadline clock helper is mocked. */ }
       snapshot = parseReadiness(value, clock.now())
       responseClocks.set(snapshot, clock)
       const remaining = snapshot.expiresAt - clock.now()

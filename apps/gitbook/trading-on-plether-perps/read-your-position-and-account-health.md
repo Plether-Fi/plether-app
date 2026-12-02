@@ -100,3 +100,5 @@ Because `1,500` active margin absorbs the `40 USDG` carry, free USDG stays `969.
 5. Before approaching maintenance, either **Add Margin** (to raise price-loss backing) or submit a reduction early enough to survive FIFO delay.
 
 For exact formulas, see [Margin, leverage and liquidation](../how-plether-works/margin-leverage-and-liquidation.md).
+
+[![Plether Insights banner: Monitor the live FAD watchlist — market state and positions near close-only maintenance thresholds at insights.plether.com/execution#fad-watchlist](../.gitbook/assets/banners/insights-health-fad-watchlist.svg)](https://insights.plether.com/execution#fad-watchlist)

@@ -72,6 +72,8 @@ Separately, the **withdrawal firewall** reserves physical pool USDG for maximum 
 
 Continue to [Read your LP position and pool health](read-your-lp-position-and-pool-health.md), [LP risks and safeguards](lp-risks-and-safeguards.md) or the full mechanics in [The liquidity pool and tranche waterfall](../how-plether-works/the-liquidity-pool-and-tranche-waterfall.md).
 
+[![Plether Insights banner: See live Junior return attribution — pool efficiency and return drivers at insights.plether.com/liquidity#pool-efficiency](../.gitbook/assets/banners/insights-lp-returns-efficiency.svg)](https://insights.plether.com/liquidity#pool-efficiency)
+
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.
 [^erc4626]: The Ethereum tokenized-vault standard used for Plether tranche shares.
 [^tranche]: A pool layer with its own loss priority, withdrawal priority and return profile.

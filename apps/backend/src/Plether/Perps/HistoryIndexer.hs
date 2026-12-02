@@ -121,12 +121,17 @@ import Plether.Database.Schema
   )
 import Plether.Ethereum.Abi (encodeAddress, encodeCall, encodeUint256)
 import Plether.Ethereum.Client
-  ( RpcClientOptions (..)
+  ( EthClient
+  , RpcClientOptions (..)
   , RpcError
   , newClientWithManager
   , rpcHttpExceptionText
   )
-import Plether.Ethereum.Contracts.Perps (parseUniquePythUpdateData)
+import Plether.Ethereum.Contracts.Perps
+  ( minOrderSettlementDelayAtBlock
+  , parsePythUpdateData
+  , parseUniquePythUpdateData
+  )
 import qualified Plether.Ethereum.Contracts.Perps as PerpsAbi
 import Plether.Indexer.Contracts (keccak256Text)
 import Plether.Logging (LogField, field, logError, logErrorEvery, logInfo, logInfoEvery, logWarn, logWarnEvery)
@@ -141,13 +146,13 @@ import Plether.Perps.ExecutionOracle
   ( ExecutionOracleSnapshot (..)
   , decodeExecutionUpdateData
   , deriveExecutionOracleSnapshot
-  , executionOraclePublishTimeBounds
+  , executionOraclePublishTimeBoundsWithDelay
   )
 import Plether.Perps.ExecutionTrace
   ( TradeExecutionEvidence (..)
   , decodeTradeExecutionEvidence
   )
-import Plether.Pyth.Basket (BasketComponent (..), basketComponents)
+import Plether.Pyth.Basket (BasketComponent (..), PythPricePoint, basketComponents)
 import Plether.Utils.Hex (hexToInteger, intToHex)
 import System.IO.Unsafe (unsafePerformIO)
 import System.Timeout (timeout)
@@ -342,7 +347,7 @@ data TransactionInfo = TransactionInfo
 data ParsedPerpsLog
   = ParsedOrderCommitted Integer Text Int Value
   | ParsedIntentRegistered Integer Text Text Int Value
-  | ParsedOrderFinalized Integer Text Text Text Text Text Text (Maybe Text) Integer Value Value
+  | ParsedOrderFinalized Integer Text Text Text Text Text Text (Maybe Text) Integer (Maybe Integer) (Maybe Integer) Value Value
   | ParsedOrderExecuted Integer Integer Value
   | ParsedOrderFailed Integer Int Text Value
   | ParsedPositionActivity Text Text Int (Maybe Integer) (Maybe Integer) (Maybe Integer) (Maybe Integer) Value
@@ -1239,7 +1244,7 @@ decodeSettlementReceipt addresses txHash blockNumber blockHash = \case
                        take 1 (rlTopics e) == [orderFinalizedTopic]] $ \e -> do
       validateReplayLogAbi e
       case parseOrderFinalized e of
-        Just (ParsedOrderFinalized oid account _ receiptHash terminalStatus' _ _ _ _ economics _) ->
+        Just (ParsedOrderFinalized oid account _ receiptHash terminalStatus' _ _ _ _ _ _ economics _) ->
           Right (e, oid, account, receiptHash, terminalStatus', economics)
         _ -> Left "Invalid finalized receipt"
     unless (not $ null finals) $ Left "No configured finalized receipt"
@@ -1326,6 +1331,7 @@ enrichPendingExecutionEvidence manager pool cfg reqIdRef = do
   transactionCacheRef <- newIORef Map.empty
   traceCacheRef <- newIORef Map.empty
   oracleCacheRef <- newIORef Map.empty
+  settlementDelayCacheRef <- newIORef Map.empty
   forM_ candidates $ \candidate -> do
     withDb pool $ \conn ->
       markPerpsExecutionEvidenceAttempt
@@ -1373,7 +1379,35 @@ enrichPendingExecutionEvidence manager pool cfg reqIdRef = do
                   teeVpiAssets
                   teeFrozenCloseSpreadAssets
                   executionEconomicsDerivationVersion
-            when needsOracle $
+            when needsOracle $ do
+              (oracleMinPublishTime, oracleMaxPublishTime) <-
+                case teeOracleMinPublishTime of
+                  Just minTime -> pure (minTime, teeOraclePublishTime)
+                  Nothing ->
+                    case peerCommitTimestamp candidate of
+                      Nothing -> pure (teeOraclePublishTime, teeOraclePublishTime)
+                      Just commitTimestamp -> do
+                        payloadResult <-
+                          cachedBy
+                            oracleCacheRef
+                            (normalizeHex $ peerTerminalTxHash candidate, commitTimestamp, Just teeOraclePublishTime)
+                            ( deriveOrderExecutionOracle
+                                manager
+                                cfg
+                                reqIdRef
+                                settlementDelayCacheRef
+                                candidate
+                                txInfo
+                                commitTimestamp
+                                (Just teeOraclePublishTime)
+                            )
+                        pure $
+                          case payloadResult of
+                            Right (Just snapshot)
+                              | eosMaxPublishTime snapshot == teeOraclePublishTime
+                                  && eosMinPublishTime snapshot <= teeOraclePublishTime ->
+                                  (eosMinPublishTime snapshot, eosMaxPublishTime snapshot)
+                            _ -> (teeOraclePublishTime, teeOraclePublishTime)
               withDb pool $ \conn ->
                 updatePerpsOrderOracleEvidence
                   conn
@@ -1385,8 +1419,8 @@ enrichPendingExecutionEvidence manager pool cfg reqIdRef = do
                   (peerTerminalBlockHash candidate)
                   (Just teeExecutionOraclePrice)
                   (Just teeOracleFrozen)
-                  (Just teeOraclePublishTime)
-                  (Just teeOraclePublishTime)
+                  (Just oracleMinPublishTime)
+                  (Just oracleMaxPublishTime)
                   executionOracleDerivationVersion
           Left traceErr -> do
             when needsEconomics $
@@ -1398,8 +1432,17 @@ enrichPendingExecutionEvidence manager pool cfg reqIdRef = do
                   Just commitTimestamp ->
                     cachedBy
                       oracleCacheRef
-                      (normalizeHex $ peerTerminalTxHash candidate, commitTimestamp)
-                      (deriveOrderExecutionOracle manager cfg reqIdRef candidate txInfo commitTimestamp)
+                      (normalizeHex $ peerTerminalTxHash candidate, commitTimestamp, Nothing)
+                      ( deriveOrderExecutionOracle
+                          manager
+                          cfg
+                          reqIdRef
+                          settlementDelayCacheRef
+                          candidate
+                          txInfo
+                          commitTimestamp
+                          Nothing
+                      )
               case oracleResult of
                 Left err ->
                   logExecutionEvidenceFailure candidate "oracle" err
@@ -1446,11 +1489,13 @@ deriveOrderExecutionOracle
   :: Manager
   -> PerpsIndexerConfig
   -> IORef Integer
+  -> IORef (Map.Map Integer Integer)
   -> PerpsExecutionEvidenceRow
   -> TransactionInfo
   -> Integer
+  -> Maybe Integer
   -> IO (Either Text (Maybe ExecutionOracleSnapshot))
-deriveOrderExecutionOracle manager cfg reqIdRef candidate txInfo commitTimestamp =
+deriveOrderExecutionOracle manager cfg reqIdRef settlementDelayCacheRef candidate txInfo commitTimestamp mExpectedPublishTime =
   case executionUpdateData
     cfg
     (peerTerminalTxHash candidate)
@@ -1460,16 +1505,61 @@ deriveOrderExecutionOracle manager cfg reqIdRef candidate txInfo commitTimestamp
       Left err -> pure $ Left err
       Right [] -> pure $ Right Nothing
       Right updateData -> do
-        case executionOraclePublishTimeBounds commitTimestamp of
+        minDelay <-
+          cachedBy
+            settlementDelayCacheRef
+            (peerTerminalBlockNumber candidate)
+            (fetchOrderSettlementDelay manager cfg reqIdRef $ peerTerminalBlockNumber candidate)
+        case executionOraclePublishTimeBoundsWithDelay minDelay commitTimestamp of
           Left err -> pure $ Left err
-          Right publishTimeBounds ->
-            fmap Just
-              <$> deriveExecutionOracleMidpoint
+          Right publishTimeBounds -> do
+            uniqueResult <-
+              deriveExecutionOracleMidpointWith
+                parseUniquePythUpdateData
                 manager
                 cfg
                 reqIdRef
                 updateData
                 publishTimeBounds
+            case (uniqueResult, mExpectedPublishTime) of
+              (Right snapshot, _) -> pure $ Right $ Just snapshot
+              (Left _, Just expectedPublishTime) | expectedPublishTime >= 0 -> do
+                nonUniqueResult <-
+                  deriveExecutionOracleMidpointWith
+                    parsePythUpdateData
+                    manager
+                    cfg
+                    reqIdRef
+                    updateData
+                    (0, expectedPublishTime)
+                pure $
+                  case nonUniqueResult of
+                    Right snapshot | eosMaxPublishTime snapshot == expectedPublishTime ->
+                      Right $ Just snapshot
+                    Right _ -> Left "Parsed Pyth payload max publish time does not match trace"
+                    Left err -> Left err
+              (Left err, _) -> pure $ Left err
+
+fetchOrderSettlementDelay
+  :: Manager
+  -> PerpsIndexerConfig
+  -> IORef Integer
+  -> Integer
+  -> IO Integer
+fetchOrderSettlementDelay manager cfg reqIdRef blockNumber =
+  tryRpcUrls (indexerRpcEndpoints cfg)
+  where
+    tryRpcUrls [] = pure 1
+    tryRpcUrls (RpcEndpoint {..} : remaining) = do
+      client <-
+        newClientWithManager
+          manager
+          reqIdRef
+          (RpcClientOptions reUrl reBearerToken "history-indexer")
+      result <- minOrderSettlementDelayAtBlock client (paPletherOracle $ picAddresses cfg) blockNumber
+      case result of
+        Right delay | delay > 0 -> pure delay
+        _ -> tryRpcUrls remaining
 
 deriveTransactionExecutionEconomics
   :: Manager
@@ -1616,7 +1706,7 @@ processParsedLog conn cfg blockInfo txFrom tradeCosts logEntry parsed
             releaseRouter
             oid
             clientOrderId
-        ParsedOrderFinalized oid account' clientOrderId receiptHash status terminalReason' mode failedConstraint executionPrice economics _ -> do
+        ParsedOrderFinalized oid account' clientOrderId receiptHash status terminalReason' mode failedConstraint executionPrice neutralMarkPrice oraclePublishTime economics _ -> do
           upsertPerpsOrderTerminal
             conn
             (picChainId cfg)
@@ -1640,6 +1730,8 @@ processParsedLog conn cfg blockInfo txFrom tradeCosts logEntry parsed
             terminalReason'
             mode
             failedConstraint
+            neutralMarkPrice
+            oraclePublishTime
             economics
         ParsedOrderExecuted _ _ _
           | isJust (paOrderLifecycleBook $ picAddresses cfg) -> pure ()
@@ -1942,6 +2034,12 @@ parseOrderFinalized logEntry = do
       terminalReasonCode = fromInteger (wordAt bytes 10) :: Int
       executionModeCode = fromInteger (wordAt bytes 11) :: Int
       executionPrice = wordAt bytes 14
+      neutralMarkPriceRaw = wordAt bytes 15
+      oraclePublishTimeRaw = wordAt bytes 17
+      neutralMarkPrice =
+        if neutralMarkPriceRaw > 0 then Just neutralMarkPriceRaw else Nothing
+      oraclePublishTime =
+        if oraclePublishTimeRaw > 0 then Just oraclePublishTimeRaw else Nothing
       failedConstraintCode = fromInteger (wordAt bytes 25) :: Int
       terminalReason = terminalReasonName terminalReasonCode
       status
@@ -1998,7 +2096,7 @@ parseOrderFinalized logEntry = do
   pure $
     ParsedOrderFinalized
       oid account clientOrderId receiptHash status terminalReason mode failedConstraint
-      executionPrice economics payload
+      executionPrice neutralMarkPrice oraclePublishTime economics payload
 
 parseOrderExecuted :: RpcLog -> Maybe ParsedPerpsLog
 parseOrderExecuted logEntry = do
@@ -2236,7 +2334,7 @@ parsedAccount :: ParsedPerpsLog -> Maybe Text
 parsedAccount = \case
   ParsedOrderCommitted _ account _ _ -> Just account
   ParsedIntentRegistered _ account _ _ _ -> Just account
-  ParsedOrderFinalized _ account _ _ _ _ _ _ _ _ _ -> Just account
+  ParsedOrderFinalized _ account _ _ _ _ _ _ _ _ _ _ _ -> Just account
   ParsedPositionActivity _ account _ _ _ _ _ _ -> Just account
   ParsedMarginActivity _ account _ _ -> Just account
   ParsedAssetTransfer _ toAddress _ _ -> Just toAddress
@@ -2246,7 +2344,7 @@ parsedOrderId :: ParsedPerpsLog -> Maybe Integer
 parsedOrderId = \case
   ParsedOrderCommitted oid _ _ _ -> Just oid
   ParsedIntentRegistered oid _ _ _ _ -> Just oid
-  ParsedOrderFinalized oid _ _ _ _ _ _ _ _ _ _ -> Just oid
+  ParsedOrderFinalized oid _ _ _ _ _ _ _ _ _ _ _ _ -> Just oid
   ParsedOrderExecuted oid _ _ -> Just oid
   ParsedOrderFailed oid _ _ _ -> Just oid
   _ -> Nothing
@@ -2262,7 +2360,7 @@ parsedPayload :: ParsedPerpsLog -> Value
 parsedPayload = \case
   ParsedOrderCommitted _ _ _ payload -> payload
   ParsedIntentRegistered _ _ _ _ payload -> payload
-  ParsedOrderFinalized _ _ _ _ _ _ _ _ _ _ payload -> payload
+  ParsedOrderFinalized _ _ _ _ _ _ _ _ _ _ _ _ payload -> payload
   ParsedOrderExecuted _ _ payload -> payload
   ParsedOrderFailed _ _ _ payload -> payload
   ParsedPositionActivity _ _ _ _ _ _ _ payload -> payload
@@ -2508,14 +2606,15 @@ executionUpdateData cfg expectedTxHash expectedBlockHash txInfo orderId = do
     else Left "Execution transaction target does not match the configured order router"
   decodeExecutionUpdateData orderId (tiInput txInfo)
 
-deriveExecutionOracleMidpoint
-  :: Manager
+deriveExecutionOracleMidpointWith
+  :: (EthClient -> Text -> [ByteString] -> [ByteString] -> Integer -> Integer -> IO (Either RpcError [PythPricePoint]))
+  -> Manager
   -> PerpsIndexerConfig
   -> IORef Integer
   -> [ByteString]
   -> (Integer, Integer)
   -> IO (Either Text ExecutionOracleSnapshot)
-deriveExecutionOracleMidpoint manager cfg reqIdRef updateData (minPublishTime, maxPublishTime) =
+deriveExecutionOracleMidpointWith parseUpdateData manager cfg reqIdRef updateData (minPublishTime, maxPublishTime) =
   case executionFeedIds of
     Left err -> pure $ Left err
     Right feedIds -> tryRpcUrls (indexerRpcEndpoints cfg) feedIds []
@@ -2532,7 +2631,7 @@ deriveExecutionOracleMidpoint manager cfg reqIdRef updateData (minPublishTime, m
           reqIdRef
           (RpcClientOptions reUrl reBearerToken "history-indexer")
       parsed <-
-        parseUniquePythUpdateData
+        parseUpdateData
           client
           (paPletherOracle $ picAddresses cfg)
           updateData

@@ -1,4 +1,4 @@
-import { buildProtectedOpenV3Action } from '../perps-aa/orderActionV3'
+import { buildCancelProtectionAndCloseV3Action, buildPlaceOrderV3Action, buildProtectedOpenV3Action } from '../perps-aa/orderActionV3'
 import { captureAnalyticsEvent } from '../analytics/client'
 import { reportedTransactionError } from '../analytics/transactionErrors'
 import { currentReadiness, readinessBlocker, readinessMessage, refreshReadiness } from '../perps-aa/readiness'
@@ -28,17 +28,18 @@ import {
   PERPS_CFD_ENGINE_LENS_ABI,
   PERPS_ORDER_LIFECYCLE_BOOK_ABI,
   PERPS_ORDER_ROUTER_ABI,
-  PERPS_PUBLIC_LENS_ABI,
   PERPS_POSITION_PROTECTION_BOOK_ABI,
 } from '../contracts/abis'
 import { PERPS_ARBITRUM_SEPOLIA, PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, PERPS_ARBITRUM_SEPOLIA_DEPLOYMENT_BLOCK, PERPS_SETTLEMENT_TOKEN_LABEL, PERPS_RELEASE_IS_DEPLOYED } from '../contracts/perpsAddresses'
 import { PERPS_COMMIT_SIMULATION_GAS } from '../contracts/perpsConstants'
 import {
   preparePerpsOrderV3,
+  simulateReviewedPerpsOrderV3,
   PerpsOrderFundingShortfallError,
   PerpsOrderReviewError,
 } from '../contracts/preparePerpsOrderV3'
 import {
+  generatePerpsClientOrderId,
   PERPS_CLIENT_INTENT_RESOLUTION,
   PERPS_LIFECYCLE_STATUS,
   persistPerpsOrderRequestV3,
@@ -63,19 +64,18 @@ import {
 } from '../perps-aa'
 import {
   directionToPerpsSide,
-  formatPerpsAssets,
   notionalAssetsToQuantizedSizeDelta,
   quantizePerpsPositionSize,
   type PerpsDirection,
 } from '../utils/perps'
 import { COMMIT_UNDECODED_FALLBACK_MESSAGE, getPerpsCloseInvalidReasonMessage, getPerpsErrorMessage, getPerpsOpenRevertMessage } from '../utils/perpsErrors'
-import { buildPlaceOrderV3Action } from '../perps-aa/orderActionV3'
 import { persistProtectionIntent, relaxedProtectionCloseLimits, PROTECTION_RELEASE_ENABLED, type PositionProtectionParams } from '../contracts/positionProtection'
 import { verifyPerpsV3DeploymentBindings, verifyProtectionDeployment } from '../contracts/verifyPerpsV3Bindings'
 import { readGasPaymentPreference } from '../perps-aa/gasPaymentPreference'
 import { estimateKernelOwnerTransactionFees } from '../perps-aa/kernelEthFunding'
 import { depositKernelMarginFromOwner } from '../perps-aa/kernelMarginFunding'
 import type { KernelActionQuote } from '../perps-aa/kernelRuntime'
+import { KernelRpcError } from '../perps-aa/kernelRpc'
 import type { KernelPerpsAaSmartAccountRuntime, PerpsAaSmartAccountRuntime } from '../perps-aa/runtimeContext'
 import { KernelGasReviewCancelled, kernelQuoteIsFresh } from './usePerpsGasReview'
 
@@ -89,6 +89,7 @@ interface PrepareOrderInput {
   isClose: boolean
   selectedMaxLeverageBps: number
   positionProtection?: PositionProtectionParams
+  cancelProtectionId?: bigint
   maxSize?: boolean
   signal?: AbortSignal
   reviewGas?: boolean
@@ -110,6 +111,7 @@ export interface CommitOrderResult {
   orderId: bigint
   replayed: boolean
   protectionId?: bigint
+  cancelledProtectionId?: bigint
 }
 
 interface ExecuteOrderResult {
@@ -191,6 +193,19 @@ type CommitOrderArgs = readonly [PerpsOrderRequestV3]
 // objects are replaced only by an explicit new review (with a new client order ID).
 const confirmationRequests = new WeakMap<PreparedPerpsOrderV3, Promise<PerpsOrderRequestV3>>()
 
+function finalizeOrderDeadlineFromReview(
+  prepared: PreparedPerpsOrderV3,
+  blockTimestamp: bigint,
+  maxExecutionWindow: bigint,
+): PerpsOrderRequestV3 {
+  const submitBy = blockTimestamp + 120n
+  const executionWindowSeconds = Number(maxExecutionWindow < 60n ? maxExecutionWindow : 60n)
+  if (maxExecutionWindow <= 0n || submitBy > (1n << 64n) - 1n) throw new Error('Invalid order deadline')
+  const finalized = { ...prepared.request, bounds: { ...prepared.request.bounds, submitBy, executionWindowSeconds } }
+  confirmationRequests.set(prepared, Promise.resolve(finalized))
+  return finalized
+}
+
 function finalizeOrderDeadline(client: PerpsPublicClient, prepared: PreparedPerpsOrderV3): Promise<PerpsOrderRequestV3> {
   const existing = confirmationRequests.get(prepared)
   if (existing) return existing
@@ -263,6 +278,7 @@ function commitOrderResult(
     orderLifecycleBook: Address
     clientOrderId: Hex
     positionProtectionBook?: Address
+    cancelledPositionProtection?: { book: Address; protectionId: bigint }
   }
 ): CommitOrderResult {
   const hash = requireIncludedTransactionHash(result)
@@ -317,6 +333,15 @@ function commitOrderResult(
   if (expected.positionProtectionBook && protectionEvents.length !== 1) {
     throw new Error('The protected open was included but its unique protection record could not be reconciled. Refresh activity before another submission.')
   }
+  const cancelledExpected = expected.cancelledPositionProtection
+  const cancelledProtectionEvents = cancelledExpected === undefined ? [] : parseEventLogs({
+    abi: PERPS_POSITION_PROTECTION_BOOK_ABI,
+    eventName: 'PositionProtectionCancelled',
+    logs: result.receipt.logs.filter(log => isAddressEqual(log.address, cancelledExpected.book)),
+  }).filter(event => isAddressEqual(event.args.account, expected.accountAddress) && event.args.protectionId === cancelledExpected.protectionId)
+  if (cancelledExpected && cancelledProtectionEvents.length !== 1) {
+    throw new Error('The close was included but its TP/SL cancellation could not be reconciled. Refresh protections and activity before another submission.')
+  }
   return {
     account: expected.accountAddress,
     clientOrderId: expected.clientOrderId,
@@ -325,6 +350,7 @@ function commitOrderResult(
     orderId: committed[0].args.orderId,
     replayed: false,
     protectionId: protectionEvents[0]?.args.protectionId,
+    cancelledProtectionId: cancelledProtectionEvents[0]?.args.protectionId,
   }
 }
 
@@ -334,11 +360,6 @@ function readRecordValue(value: unknown, key: string, index: number): unknown {
   }
   if (Array.isArray(value)) return value[index]
   return undefined
-}
-
-function readArrayLength(value: unknown): number {
-  if (Array.isArray(value)) return value.length
-  return 0
 }
 
 function readBoolean(value: unknown, key: string, index: number): boolean | undefined {
@@ -354,14 +375,6 @@ function readNumber(value: unknown, key: string, index: number): number | undefi
   return undefined
 }
 
-function readBigInt(value: unknown, key: string, index: number): bigint | undefined {
-  const rawValue = readRecordValue(value, key, index)
-  if (typeof rawValue === 'bigint') return rawValue
-  if (typeof rawValue === 'number') return BigInt(rawValue)
-  if (typeof rawValue === 'string') return BigInt(rawValue)
-  return undefined
-}
-
 function findTransactionHash(value: unknown, depth = 0): Hex | undefined {
   if (depth > 6 || value === undefined || value === null) return undefined
   if (typeof value === 'string') {
@@ -370,8 +383,10 @@ function findTransactionHash(value: unknown, depth = 0): Hex | undefined {
   if (typeof value !== 'object') return undefined
 
   if (value instanceof Error) {
-    return findTransactionHash(value.message, depth + 1) ??
-      findTransactionHash((value as Error & { cause?: unknown }).cause, depth + 1)
+    const withHash = value as Error & { transactionHash?: unknown; cause?: unknown }
+    return findTransactionHash(withHash.transactionHash, depth + 1) ??
+      findTransactionHash(withHash.message, depth + 1) ??
+      findTransactionHash(withHash.cause, depth + 1)
   }
 
   for (const nestedValue of Object.values(value as Record<string, unknown>)) {
@@ -379,6 +394,14 @@ function findTransactionHash(value: unknown, depth = 0): Hex | undefined {
     if (hash) return hash
   }
   return undefined
+}
+
+function isSimulationQuoteFailure(error: unknown): boolean {
+  if (error instanceof KernelRpcError) {
+    return error.reason === 'SIMULATION_FAILED'
+  }
+  const message = error instanceof Error ? error.message.toLowerCase() : ''
+  return message.includes('revert') || message.includes('simulation')
 }
 
 function shouldEnrichCommitFailure(message: string): boolean {
@@ -403,6 +426,7 @@ async function describeCommitFailure({
   sizeDelta,
   marginDelta,
   oraclePrice,
+  cancelProtection,
 }: {
   client: PerpsPublicClient
   address: Address
@@ -414,45 +438,10 @@ async function describeCommitFailure({
   sizeDelta: bigint
   marginDelta: bigint
   oraclePrice: bigint
-}): Promise<string> {
-  const context: string[] = [
-    intro,
-    hash === undefined
-      ? 'No transaction hash was returned by the wallet/RPC, so no mined transaction could be checked.'
-      : `Failed tx: ${hash}`,
-  ]
+  cancelProtection?: { book: Address; protectionId: bigint }
+}): Promise<{ message: string; simulationError?: unknown }> {
   const hasTransactionHash = hash !== undefined
-
-  try {
-    const [pendingOrders, maxPendingOrders, accountView] = await Promise.all([
-      client.readContract({
-        address: PERPS_ARBITRUM_SEPOLIA.perpsPublicLens,
-        abi: PERPS_PUBLIC_LENS_ABI,
-        functionName: 'getPendingOrders',
-        args: [address],
-      }),
-      client.readContract({
-        address: PERPS_ARBITRUM_SEPOLIA.orderRouter,
-        abi: PERPS_ORDER_ROUTER_ABI,
-        functionName: 'maxPendingOrders',
-      }),
-      client.readContract({
-        address: PERPS_ARBITRUM_SEPOLIA.perpsPublicLens,
-        abi: PERPS_PUBLIC_LENS_ABI,
-        functionName: 'getTraderAccount',
-        args: [address],
-      }),
-    ])
-    const equityAssets = readBigInt(accountView, 'equityAssets', 0)
-    const withdrawableAssets = readBigInt(accountView, 'withdrawableAssets', 1)
-    const pendingMarginAssets = readBigInt(accountView, 'pendingOrderMarginAssets', 2)
-    const pendingBountyAssets = readBigInt(accountView, 'pendingExecutionBountyAssets', 3)
-    context.push(
-      `Current account state: ${readArrayLength(pendingOrders).toString()}/${maxPendingOrders.toString()} pending orders, equity ${formatPerpsAssets(equityAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}, free/withdrawable ${formatPerpsAssets(withdrawableAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}, pending margin ${formatPerpsAssets(pendingMarginAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}, pending bounty ${formatPerpsAssets(pendingBountyAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}.`
-    )
-  } catch {
-    context.push('Could not refresh account diagnostics after the failed commit.')
-  }
+  let previewFailure: string | undefined
 
   try {
     if (!isClose) {
@@ -463,9 +452,7 @@ async function describeCommitFailure({
         args: [address, side, sizeDelta, marginDelta, oraclePrice],
       })
       if (openRevertCode !== 0) {
-        context.push(`Latest open preview now fails: ${getPerpsOpenRevertMessage(openRevertCode)}`)
-      } else {
-        context.push('Latest open preview still passes.')
+        previewFailure = getPerpsOpenRevertMessage(openRevertCode)
       }
     } else {
       const closePreview = await client.readContract({
@@ -476,34 +463,60 @@ async function describeCommitFailure({
       })
       const isValidClose = readBoolean(closePreview, 'valid', 0)
       if (isValidClose === false) {
-        context.push(`Latest close preview now fails: ${getPerpsCloseInvalidReasonMessage(readNumber(closePreview, 'invalidReason', 1))}`)
-      } else {
-        context.push('Latest close preview still passes.')
+        previewFailure = getPerpsCloseInvalidReasonMessage(readNumber(closePreview, 'invalidReason', 1))
       }
     }
   } catch {
-    context.push('Could not rerun the order preview after the failed commit.')
+    // Best-effort diagnostic only.
   }
 
   try {
-    await client.simulateContract({
-      account: address,
-      address: PERPS_ARBITRUM_SEPOLIA.orderRouter,
-      abi: PERPS_ORDER_ROUTER_ABI,
-      functionName: 'commitOrder',
-      args,
-      gas: PERPS_COMMIT_SIMULATION_GAS,
-    })
-    if (hasTransactionHash) {
-      context.push('A fresh commit simulation still passes, so the mined revert likely came from state changing between simulation and confirmation or from RPC-hidden revert data.')
+    if (cancelProtection) {
+      await client.simulateContract({
+        account: address,
+        address: cancelProtection.book,
+        abi: PERPS_POSITION_PROTECTION_BOOK_ABI,
+        functionName: 'cancelPositionProtectionAndCommitClose',
+        args: [cancelProtection.protectionId, args[0]],
+        gas: PERPS_COMMIT_SIMULATION_GAS,
+      })
     } else {
-      context.push('A fresh commit simulation still passes, so this looks like a wallet/RPC submission failure rather than a contract rejection. Retry the commit; if your wallet still shows a pending request, reject it first or reconnect the wallet.')
+      await client.simulateContract({
+        account: address,
+        address: PERPS_ARBITRUM_SEPOLIA.orderRouter,
+        abi: PERPS_ORDER_ROUTER_ABI,
+        functionName: 'commitOrder',
+        args,
+        gas: PERPS_COMMIT_SIMULATION_GAS,
+      })
     }
   } catch (simulationError) {
-    context.push(`A fresh commit simulation now fails: ${getPerpsErrorMessage(simulationError, 'commit')}`)
+    const simulationMessage = getPerpsErrorMessage(simulationError, 'commit')
+    if (simulationMessage && simulationMessage !== COMMIT_UNDECODED_FALLBACK_MESSAGE) {
+      return {
+        message: hasTransactionHash
+          ? `The transaction reverted onchain. ${simulationMessage}`
+          : simulationMessage,
+        simulationError,
+      }
+    }
   }
 
-  return context.join('\n')
+  if (previewFailure) {
+    return {
+      message: hasTransactionHash
+        ? `The transaction reverted onchain. ${previewFailure}`
+        : previewFailure,
+    }
+  }
+
+  if (hasTransactionHash) {
+    return {
+      message: 'The transaction reverted onchain without returning a specific contract reason. Market price or account state may have changed between review and confirmation. Refresh account state and review a fresh order.',
+    }
+  }
+
+  return { message: intro }
 }
 
 export function usePerpsTrading() {
@@ -916,6 +929,7 @@ export function usePerpsTrading() {
     isClose,
     selectedMaxLeverageBps,
     positionProtection,
+    cancelProtectionId,
     maxSize,
     signal,
     reviewGas = false,
@@ -953,9 +967,6 @@ export function usePerpsTrading() {
       }
       const sizeDelta = requestedSizeDelta
       const sponsored = requireTradingExecution()
-      await refreshReadiness()
-      const blocker = readinessBlocker(currentReadiness(), isClose ? 'close' : 'open', undefined, true)
-      if (blocker) throw new SponsorRequestError({ reason: blocker.reason, message: readinessMessage(blocker.reason), retryable: true })
       if (positionProtection && !PROTECTION_RELEASE_ENABLED) throw new Error('TP/SL is not enabled for this release yet')
       if (positionProtection && !sponsored.manifest.kernel.protectionCommitsEnabled) {
         throw new Error('New TP/SL protections are currently unavailable for this Trading Account.')
@@ -972,12 +983,39 @@ export function usePerpsTrading() {
         existingPrepared.request.side === side &&
         existingPrepared.request.isClose === isClose &&
         (maxSize === true || existingPrepared.request.sizeDelta === sizeDelta) &&
-        Boolean(existingPrepared.positionProtection) === Boolean(positionProtection)
+        Boolean(existingPrepared.positionProtection) === Boolean(positionProtection) &&
+        (existingPrepared.cancelPositionProtection?.protectionId ?? 0n) === (cancelProtectionId ?? 0n)
       )
       if (canReuseExistingPrepared) source = 'reused_review'
-      const prepared: PreparedPerpsOrderV3 = canReuseExistingPrepared && existingPrepared
-        ? { ...existingPrepared, kernelQuote: undefined }
-        : await preparePerpsOrderV3(client, sponsored.manifest, {
+      const readReviewContext = sponsored.runtime.kernel.readReviewContext
+      const actionKind = positionProtection
+        ? 'place-protected-order'
+        : cancelProtectionId !== undefined && cancelProtectionId > 0n
+          ? 'cancel-protection-and-close'
+          : 'place-order'
+      let sharedBlock: { number: bigint; hash: Hex; timestamp: bigint } | undefined
+      if (reviewGas && readReviewContext) {
+        const [, latest] = await Promise.all([
+          refreshReadiness(),
+          client.getBlock({ blockTag: 'latest' }),
+        ])
+        sharedBlock = latest
+      } else {
+        await refreshReadiness()
+      }
+      const blocker = readinessBlocker(currentReadiness(), isClose ? 'close' : 'open', undefined, true)
+      if (blocker) throw new SponsorRequestError({ reason: blocker.reason, message: readinessMessage(blocker.reason), retryable: true })
+      signal?.throwIfAborted()
+
+      let prepared: PreparedPerpsOrderV3
+      let prefetchedContext: Awaited<ReturnType<NonNullable<typeof readReviewContext>>> | undefined
+      let skippedCommitSimulation = false
+      if (canReuseExistingPrepared && existingPrepared) {
+        prepared = { ...existingPrepared, kernelQuote: undefined }
+      } else if (reviewGas && readReviewContext && sharedBlock) {
+        const clientOrderId = generatePerpsClientOrderId()
+        const [preparedOrder, reviewContext] = await Promise.all([
+          preparePerpsOrderV3(client, sponsored.manifest, {
             account: sponsored.accountAddress,
             direction,
             side,
@@ -986,30 +1024,90 @@ export function usePerpsTrading() {
             slippagePercent,
             isClose,
             selectedMaxLeverageBps,
+            clientOrderId,
             positionProtection,
             maxSize,
+            pinnedBlock: sharedBlock,
+            skipCommitSimulation: true,
             signal,
+          }),
+          readReviewContext({ action: actionKind, clientOrderId, block: sharedBlock }),
+        ])
+        signal?.throwIfAborted()
+        // Deployed accounts immediately simulate the exact Kernel execute(commitOrder)
+        // call inside quoteAction; counterfactual accounts still run commitOrder simulation here.
+        if (!reviewContext.deployed && preparedOrder.reviewSummary) {
+          await simulateReviewedPerpsOrderV3(client, {
+            preparedOrder,
+            reviewSummary: preparedOrder.reviewSummary,
           })
+        } else {
+          skippedCommitSimulation = true
+        }
+        prepared = preparedOrder
+        prefetchedContext = reviewContext
+      } else {
+        prepared = await preparePerpsOrderV3(client, sponsored.manifest, {
+          account: sponsored.accountAddress,
+          direction,
+          side,
+          sizeDelta,
+          marginDelta: isClose ? 0n : marginAssets,
+          slippagePercent,
+          isClose,
+          selectedMaxLeverageBps,
+          positionProtection,
+          maxSize,
+          signal,
+        })
+      }
       signal?.throwIfAborted()
       if (reviewGas) {
         finishStage('ready')
         stage = 'gas_quote'
         stageStartedAt = performance.now()
-        // Freshly prepared orders already verified latest block.timestamp and
-        // maxExecutionWindowSeconds; only refresh deadline when reusing a warm
-        // background preparation.
-        const request = canReuseExistingPrepared
-          ? await finalizeOrderDeadline(client, prepared)
-          : (() => {
-              confirmationRequests.set(prepared, Promise.resolve(prepared.request))
-              return prepared.request
-            })()
+        let request: PerpsOrderRequestV3
+        if (canReuseExistingPrepared) {
+          if (readReviewContext && sharedBlock) {
+            prefetchedContext = await readReviewContext({
+              action: actionKind,
+              clientOrderId: prepared.request.clientOrderId,
+              block: sharedBlock,
+              includeExecutionWindow: true,
+            })
+            request = finalizeOrderDeadlineFromReview(
+              prepared,
+              sharedBlock.timestamp,
+              prefetchedContext.maxExecutionWindowSeconds ?? BigInt(prepared.protection.executionWindowSeconds),
+            )
+          } else {
+            request = await finalizeOrderDeadline(client, prepared)
+          }
+        } else {
+          confirmationRequests.set(prepared, Promise.resolve(prepared.request))
+          request = prepared.request
+        }
         signal?.throwIfAborted()
         const protection = prepared.positionProtection
+        const cancelProtection = prepared.cancelPositionProtection
         const action = protection
           ? buildProtectedOpenV3Action({ account: address, book: protection.book, request, params: protection.params })
-          : buildPlaceOrderV3Action({ account: address, orderRouter: prepared.orderRouter, request })
-        prepared.kernelQuote = await sponsored.runtime.kernel.quoteAction(action, signal, request.clientOrderId)
+          : cancelProtection
+            ? buildCancelProtectionAndCloseV3Action({ account: address, book: cancelProtection.book, protectionId: cancelProtection.protectionId, request })
+            : buildPlaceOrderV3Action({ account: address, orderRouter: prepared.orderRouter, request })
+        try {
+          prepared.kernelQuote = prefetchedContext
+            ? await sponsored.runtime.kernel.quoteAction(action, signal, request.clientOrderId, prefetchedContext)
+            : await sponsored.runtime.kernel.quoteAction(action, signal, request.clientOrderId)
+        } catch (quoteError) {
+          if (skippedCommitSimulation && !signal?.aborted && prepared.reviewSummary && isSimulationQuoteFailure(quoteError)) {
+            await simulateReviewedPerpsOrderV3(client, {
+              preparedOrder: prepared,
+              reviewSummary: prepared.reviewSummary,
+            })
+          }
+          throw quoteError
+        }
       }
       finishStage('ready')
       return prepared
@@ -1067,6 +1165,10 @@ export function usePerpsTrading() {
       }
       let request = await (confirmationRequests.get(preparedOrder) ?? preparedOrder.request)
       const protection = preparedOrder.positionProtection
+      const cancelProtection = preparedOrder.cancelPositionProtection
+      if (protection && cancelProtection) {
+        throw new Error('An order cannot both create and cancel TP/SL in the same submission.')
+      }
       if (protection && !PROTECTION_RELEASE_ENABLED) throw new Error('TP/SL is not enabled for this release yet')
       const marginDelta = request.marginDelta
       if (
@@ -1154,7 +1256,9 @@ export function usePerpsTrading() {
       requireCurrentKernelQuote(sponsored.runtime, preparedOrder.kernelQuote)
       const action = protection
         ? buildProtectedOpenV3Action({ account: address, book: protection.book, request, params: protection.params })
-        : buildPlaceOrderV3Action({ account: address, orderRouter: sponsored.manifest.orderRouter, request })
+        : cancelProtection
+          ? buildCancelProtectionAndCloseV3Action({ account: address, book: cancelProtection.book, protectionId: cancelProtection.protectionId, request })
+          : buildPlaceOrderV3Action({ account: address, orderRouter: sponsored.manifest.orderRouter, request })
       if (protection) {
         if (!isAddressEqual(protection.book, sponsored.manifest.positionProtectionBook)) throw new Error('The reviewed protection deployment changed')
         await client.simulateContract({
@@ -1163,6 +1267,16 @@ export function usePerpsTrading() {
           abi: PERPS_POSITION_PROTECTION_BOOK_ABI,
           functionName: 'commitOpenOrderWithProtection',
           args: [request, protection.params],
+          gas: PERPS_COMMIT_SIMULATION_GAS,
+        })
+      } else if (cancelProtection) {
+        if (!isAddressEqual(cancelProtection.book, sponsored.manifest.positionProtectionBook)) throw new Error('The reviewed protection deployment changed')
+        await client.simulateContract({
+          account: address,
+          address: cancelProtection.book,
+          abi: PERPS_POSITION_PROTECTION_BOOK_ABI,
+          functionName: 'cancelPositionProtectionAndCommitClose',
+          args: [cancelProtection.protectionId, request],
           gas: PERPS_COMMIT_SIMULATION_GAS,
         })
       } else await client.simulateContract({
@@ -1180,6 +1294,9 @@ export function usePerpsTrading() {
         orderLifecycleBook: preparedOrder.orderLifecycleBook,
         clientOrderId: request.clientOrderId,
         positionProtectionBook: protection?.book,
+        cancelledPositionProtection: cancelProtection
+          ? { book: cancelProtection.book, protectionId: cancelProtection.protectionId }
+          : undefined,
       }
       requireCurrentKernelQuote(sponsored.runtime, preparedOrder.kernelQuote)
       const result = await executeSponsoredPerpsAction({
@@ -1189,7 +1306,15 @@ export function usePerpsTrading() {
         runtime: sponsored.runtime,
         kernelQuote: preparedOrder.kernelQuote,
         orderRequestV3: persistPerpsOrderRequestV3(address, request),
-        protectionIntent: protection ? persistProtectionIntent(protection.book, protection.params) : undefined,
+        protectionIntent: protection
+          ? persistProtectionIntent(protection.book, protection.params)
+          : cancelProtection
+            ? persistProtectionIntent(cancelProtection.book, {
+                takeProfitTriggerPrice: cancelProtection.takeProfitTriggerPrice,
+                stopLossTriggerPrice: cancelProtection.stopLossTriggerPrice,
+                closeLimits: relaxedProtectionCloseLimits(),
+              }, cancelProtection.protectionId)
+            : undefined,
         onStatus,
         onIncluded: (includedResult) => {
           const includedCommit = commitOrderResult(
@@ -1225,21 +1350,32 @@ export function usePerpsTrading() {
         diagnosticMarginDelta !== undefined
       ) {
         const failureHash = diagnosticHash ?? findTransactionHash(error)
+        const enriched = await describeCommitFailure({
+          client: diagnosticClient,
+          address,
+          hash: failureHash,
+          intro: failureHash === undefined
+            ? 'Commit was not submitted, or the wallet/RPC did not return a transaction hash. No order was created.'
+            : 'Commit failed before an order was created, and the RPC did not return a decodable contract error.',
+          args: diagnosticArgs,
+          isClose,
+          side: diagnosticSide,
+          sizeDelta: diagnosticSizeDelta,
+          marginDelta: diagnosticMarginDelta,
+          oraclePrice,
+          cancelProtection: preparedOrder.cancelPositionProtection
+            ? { book: preparedOrder.cancelPositionProtection.book, protectionId: preparedOrder.cancelPositionProtection.protectionId }
+            : undefined,
+        })
+        const reportSource = enriched.simulationError
+          ? Object.assign(new Error(enriched.message, { cause: error }), {
+              error: enriched.simulationError,
+              ...(failureHash ? { transactionHash: failureHash } : {}),
+            })
+          : error
         throw reportedTransactionError(
-          error, await describeCommitFailure({
-            client: diagnosticClient,
-            address,
-            hash: failureHash,
-            intro: failureHash === undefined
-              ? 'Commit was not submitted, or the wallet/RPC did not return a transaction hash. No order was created.'
-              : 'Commit failed before an order was created, and the RPC did not return a decodable contract error.',
-            args: diagnosticArgs,
-            isClose,
-            side: diagnosticSide,
-            sizeDelta: diagnosticSizeDelta,
-            marginDelta: diagnosticMarginDelta,
-            oraclePrice,
-          }),
+          reportSource,
+          enriched.message,
           { surface: 'perps', action: 'commit' }
         )
       }

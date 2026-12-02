@@ -71,6 +71,12 @@ insights_registration_privacy_version             = "2026-09-13"
 # insights_competition_release_id  = "testnet-trading-2026-09"
 alb_certificate_arn            = "arn:aws:acm:ap-southeast-1:932542905614:certificate/CERTIFICATE_ID"
 api_hostname                   = "api.sepolia.plether.com"
+# Optional AWS CloudFront transport accelerator in front of the HTTPS ALB.
+# Keeps Cloudflare edge-to-origin traffic on AWS's global backbone instead of
+# cross-continental public transit. Point SEPOLIA_BACKEND_URL at
+# api_cloudfront_url before setting restrict_alb_to_cloudfront = true.
+enable_api_cloudfront          = false
+restrict_alb_to_cloudfront     = false
 operations_alarm_sns_topic_arn = ""
 aa_ip_rate_limit_per_minute    = "120"
 aa_account_rate_limit_per_minute = "30"

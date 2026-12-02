@@ -85,6 +85,8 @@ If required onchain data is unavailable, metrics display `Unavailable` or `--` a
 
 When planning an exit, continue to [Withdraw liquidity](withdraw-liquidity.md). For anomalies, see [LP troubleshooting](lp-troubleshooting.md).
 
+[![Plether Insights banner: Inspect the live solvency envelope — custody parity and settlement continuity at insights.plether.com/liquidity#solvency](../.gitbook/assets/banners/insights-lp-health-solvency.svg)](https://insights.plether.com/liquidity#solvency)
+
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.
 [^tranche]: A pool layer with its own loss priority, withdrawal priority and return profile.
 [^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.

@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { HttpRequestError } from 'viem'
-import { asSponsorRequestError, sponsorReasonMessage } from '../perps-aa/errors'
-import { reportTransactionFailure, reportedTransactionError } from './transactionErrors'
+import { encodeErrorResult, HttpRequestError } from 'viem'
+import { PERPS_ORDER_POLICY_EVALUATOR_ABI } from '../contracts/abis'
+import { asSponsorRequestError, BundlerRequestError, sponsorReasonMessage } from '../perps-aa/errors'
+import {
+  getReportedTransactionFailure,
+  getTransactionFailureCode,
+  reportTransactionFailure,
+  reportedTransactionError,
+} from './transactionErrors'
 import { captureAnalyticsEvent, captureFrontendLog, sanitizeAnalyticsProperties } from './client'
 
 vi.mock('./client', async importOriginal => ({
@@ -94,5 +100,75 @@ describe('transaction failure reporting', () => {
     expect(sanitizeAnalyticsProperties({ support_reference, build_commit: 'abc123', signature: 'secret' }))
       .toEqual({ support_reference, build_commit: 'abc123' })
     expect(sanitizeAnalyticsProperties({ support_reference: 'https://private.example/key' })).toEqual({})
+  })
+
+  it('exposes structured failure metadata for wrapped wallet declines, contract reverts, and slippage errors', () => {
+    const declined = reportedTransactionError({ code: 4001 }, 'Declined', context)
+    expect(getTransactionFailureCode(declined)).toBe('WALLET_DECLINED')
+    expect(getReportedTransactionFailure(declined)).toMatchObject({ errorCode: 'WALLET_DECLINED' })
+
+    const reverted = reportedTransactionError({ terminalStatus: 'execution-reverted' }, 'The contract rejected this transaction.', context)
+    expect(getTransactionFailureCode(reverted)).toBe('CONTRACT_REVERTED')
+
+    const slippageData = encodeErrorResult({
+      abi: PERPS_ORDER_POLICY_EVALUATOR_ABI.filter(item => item.type === 'error'),
+      errorName: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      args: [99_500_000n, 99_250_000n],
+    })
+    const slippage = reportedTransactionError({ cause: { raw: slippageData } }, 'Slippage error', context)
+    expect(getTransactionFailureCode(slippage)).toBe('CfdOrderPolicyEvaluator__SlippageToleranceTooTight')
+
+    const fundingShortfall = Object.assign(new Error('shortfall'), { name: 'PerpsOrderFundingShortfallError' })
+    expect(getTransactionFailureCode(fundingShortfall)).toBe('INSUFFICIENT_FREE_EQUITY')
+
+    const opposingPosition = Object.assign(new Error('opposing'), { name: 'PerpsOrderPositionConflictError' })
+    expect(getTransactionFailureCode(opposingPosition)).toBe('MUST_CLOSE_OPPOSING')
+
+    expect(getTransactionFailureCode(new Error('The wallet transaction was declined.'))).toBe('WALLET_DECLINED')
+  })
+
+  it('reports decoded onchain contract error and inclusion status to PostHog while keeping tx hash local', () => {
+    const txHash = `0x${'09'.repeat(32)}` as const
+    const revertData = encodeErrorResult({
+      abi: PERPS_ORDER_POLICY_EVALUATOR_ABI,
+      errorName: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      args: [99_500_000n, 99_750_000n],
+    })
+    const revertSelector = revertData.slice(0, 10).toLowerCase() as `0x${string}`
+    const bundlerError = new BundlerRequestError({
+      message: 'The Trading Account operation reverted onchain.',
+      terminalStatus: 'execution-reverted',
+      retryable: false,
+      onchainIncluded: true,
+      transactionHash: txHash,
+      revertData,
+      revertSelector,
+      revertSource: 'user_op',
+      contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+    })
+
+    const wrapped = reportedTransactionError(
+      bundlerError,
+      'Max slippage was too tight against the current onchain mark price.',
+      { surface: 'perps', action: 'commit' },
+    )
+    expect(wrapped.message).toContain('Max slippage was too tight')
+    expect(wrapped.message).toContain(`Transaction: ${txHash}`)
+    expect(getReportedTransactionFailure(wrapped)).toMatchObject({
+      errorCode: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      revertSelector,
+      onchainIncluded: true,
+      revertSource: 'user_op',
+    })
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith('transaction failed', expect.objectContaining({
+      error_code: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      reason_code: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      contract_error: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      revert_selector: revertSelector,
+      onchain_included: true,
+      revert_source: 'user_op',
+    }))
+    expect(JSON.stringify(vi.mocked(captureAnalyticsEvent).mock.calls)).not.toContain(txHash)
   })
 })

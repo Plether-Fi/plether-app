@@ -131,6 +131,7 @@ import Plether.Handlers.InsightsExecution
   ( getExecutionQualityResponse
   , getExecutionTradesResponse
   , getTransactionResponse
+  , getTransactionTraceResponse
   , getKeeperDetailResponse
   , getKeepersActivityResponse
   , getKeepersStatusResponse
@@ -674,6 +675,14 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
       then handleError $ E.invalidAmount "txHash must be a 0x-prefixed 32-byte hex string"
       else case mPool of
         Just pool -> liftIO (getTransactionResponse pool perpsClient cfg txHash) >>= handleResult
+        Nothing -> insightsUnavailable
+
+  get "/api/insights/v1/tx/:txHash/trace" $ do
+    txHash <- pathParam "txHash"
+    if not (isValidTxHash txHash)
+      then handleError $ E.invalidAmount "txHash must be a 0x-prefixed 32-byte hex string"
+      else case mPool of
+        Just pool -> liftIO (getTransactionTraceResponse pool perpsClient cfg txHash) >>= handleResult
         Nothing -> insightsUnavailable
 
   get "/api/insights/v1/keepers/status" $

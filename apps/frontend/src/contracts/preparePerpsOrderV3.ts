@@ -1,44 +1,81 @@
 import { refreshDeadlineClock } from '../perps-aa/deadlineClock'
-import type { Address, Hex, PublicClient } from 'viem'
+import {
+  decodeAbiParameters,
+  decodeErrorResult,
+  encodeDeployData,
+  isAddress,
+  isAddressEqual,
+  isHex,
+  zeroAddress,
+  type Address,
+  type Hex,
+  type PublicClient,
+} from 'viem'
 import {
   PERPS_CFD_CLOSE_PREVIEW_ABI,
   PERPS_CFD_ENGINE_ABI,
-  PERPS_HOUSE_POOL_ABI,
-  PERPS_MARGIN_CLEARINGHOUSE_ABI,
+  PERPS_CFD_ENGINE_LENS_ABI,
   PERPS_ORDER_LIFECYCLE_BOOK_ABI,
   PERPS_ORDER_POLICY_EVALUATOR_ABI,
   PERPS_ORDER_ROUTER_ABI,
   PERPS_PLETHER_ORACLE_ABI,
   PERPS_POSITION_PROTECTION_BOOK_ABI,
-  PERPS_PUBLIC_LENS_ABI,
 } from './abis'
-import { PERPS_ARBITRUM_SEPOLIA, PERPS_RELEASE_IS_DEPLOYED } from './perpsAddresses'
-import { PERPS_COMMIT_SIMULATION_GAS } from './perpsConstants'
-import { constrainPerpsMaxOpen, perpsMaxOpenMarginBudget } from './perpsMaxOpen'
-import { quotePerpsMaxOpenWithMargin } from './perpsMaxOpenQuote'
-import { openPreviewLeverageBps, quotePerpsOpenMargin } from './perpsOpenMargin'
 import {
-  deriveAdditionalPerpsMarginForLeverage,
+  PERPS_ORDER_REVIEW_HELPER_ABI,
+  PERPS_ORDER_REVIEW_HELPER_BYTECODE,
+  PERPS_ORDER_REVIEW_HELPER_OUTPUT_ABI,
+} from './generated/perpsOrderReviewHelper'
+import { PERPS_ARBITRUM_SEPOLIA, PERPS_RELEASE as release, PERPS_RELEASE_IS_DEPLOYED } from './perpsAddresses'
+import { PERPS_COMMIT_SIMULATION_GAS } from './perpsConstants'
+import {
   derivePerpsExecutionBounds,
   generatePerpsClientOrderId,
-  permissivePerpsExecutionBounds,
-  relaxedWebPerpsExecutionBounds,
-  reviewedExecutionBountyMaximum,
   type PerpsExecutionAssessment,
-  type PerpsClosePreview,
+  type PerpsExecutionMode,
   type PerpsOrderReviewSummary,
   type PreparedPerpsOrderV3,
   type PerpsOrderRequestV3,
 } from './perpsOrderV3'
-import { verifyClosePreviewDeployment, verifyPerpsV3DeploymentBindings, verifyProtectionDeployment, type PerpsV3ReviewBlock } from './verifyPerpsV3Bindings'
+import { ORDER_V3_INTENT_TYPEHASH, type PerpsV3ReviewBlock } from './verifyPerpsV3Bindings'
 import type { PerpsAaDeploymentManifest } from '../perps-aa/manifest'
-import { getPerpsTargetPrice, type PerpsDirection } from '../utils/perps'
-import { PROTECTION_CONFIG_ABI, validateProtectionParams, type PositionProtectionParams } from './positionProtection'
+import type { PerpsDirection } from '../utils/perps'
+import { validateProtectionParams, type PositionProtectionParams } from './positionProtection'
 import { getPerpsOpenRevertMessage } from '../utils/perpsErrors'
 import { preparationFailure, withPreparationStep } from '../utils/perpsPreparationDiagnostics'
 
-const POSITION_SIZE_TO_ASSETS_SCALE = 10n ** 20n
-const ZERO_HASH = `0x${'0'.repeat(64)}`
+const ZERO_HASH: Hex = `0x${'0'.repeat(64)}`
+const UINT32_MAX = 0xffff_ffff
+const DEADLINE_CLOCK_MAX_AGE_MS = 15_000
+
+const REVIEW_HELPER_ABI = [
+  ...PERPS_ORDER_REVIEW_HELPER_ABI,
+  ...PERPS_CFD_ENGINE_LENS_ABI.filter(item => item.type === 'error'),
+  ...PERPS_ORDER_POLICY_EVALUATOR_ABI.filter(item => item.type === 'error'),
+  ...PERPS_CFD_CLOSE_PREVIEW_ABI.filter(item => item.type === 'error'),
+  ...PERPS_ORDER_ROUTER_ABI.filter(item => item.type === 'error'),
+  ...PERPS_CFD_ENGINE_ABI.filter(item => item.type === 'error'),
+  ...PERPS_PLETHER_ORACLE_ABI.filter(item => item.type === 'error'),
+  ...PERPS_ORDER_LIFECYCLE_BOOK_ABI.filter(item => item.type === 'error'),
+  ...PERPS_POSITION_PROTECTION_BOOK_ABI.filter(item => item.type === 'error'),
+] as const
+
+const BINDING_LABELS: Record<number, string> = {
+  1: 'Router Engine',
+  2: 'Router lifecycle Book',
+  3: 'Router policy evaluator',
+  4: 'Router position-protection Book',
+  5: 'Lifecycle Router',
+  6: 'Lifecycle Engine',
+  7: 'Lifecycle Clearinghouse',
+  8: 'Lifecycle HousePool',
+  9: 'Engine Clearinghouse',
+  10: 'Engine Pool',
+  11: 'Public lens Engine',
+  12: 'Public lens Router',
+  13: 'Public lens HousePool',
+  14: 'Position-protection Router',
+}
 
 export interface PreparePerpsOrderV3Input {
   account: Address
@@ -53,6 +90,11 @@ export interface PreparePerpsOrderV3Input {
   positionProtection?: PositionProtectionParams
   /** Refresh the maximum within selected leverage at the reviewed block. */
   maxSize?: boolean
+  /** Reuse a block header already fetched by the caller for single-block overlap. */
+  pinnedBlock?: PerpsV3ReviewBlock
+  /** Skip standalone commitOrder simulation when the caller immediately simulates
+   * the exact Kernel execute(commitOrder) batch (e.g. during gas quoting). */
+  skipCommitSimulation?: boolean
   signal?: AbortSignal
 }
 
@@ -92,70 +134,6 @@ export class PerpsOrderReviewError extends Error {
   }
 }
 
-interface PerpsOrderReviewContext {
-  closePreviewAddress?: Address
-  client: PublicClient
-  manifest: PerpsAaDeploymentManifest
-  orderLifecycleBook: Address
-  policyEvaluator: Address
-  blockNumber: bigint
-  blockHash: Hex
-  blockTimestamp: bigint
-  maxExecutionWindowSeconds: bigint
-  expectedConfigHash: Hex
-  openBountyBps: bigint
-  minimumOpenBounty: bigint
-  maximumOpenBounty: bigint
-  closeBounty: bigint
-  lastMarkPrice: bigint
-  capPrice: bigint
-  poolDepthAssets: bigint
-  currentPrice: bigint
-  freeBuyingPowerAssets: bigint
-}
-
-function exactExecutionBounty(input: {
-  isClose: boolean
-  sizeDelta: bigint
-  commitReferencePrice: bigint
-  openBountyBps: bigint
-  minimumOpenBounty: bigint
-  maximumOpenBounty: bigint
-  closeBounty: bigint
-}): bigint {
-  if (input.isClose) return input.closeBounty
-  const notionalAssets =
-    input.sizeDelta * input.commitReferencePrice /
-    POSITION_SIZE_TO_ASSETS_SCALE
-  const proportional = notionalAssets * input.openBountyBps / 10_000n
-  if (proportional < input.minimumOpenBounty) {
-    return input.minimumOpenBounty
-  }
-  return proportional > input.maximumOpenBounty
-    ? input.maximumOpenBounty
-    : proportional
-}
-
-function assessmentPrices(currentPrice: bigint, targetPrice: bigint): bigint[] {
-  const midpoint = currentPrice < targetPrice
-    ? currentPrice + (targetPrice - currentPrice) / 2n
-    : targetPrice + (currentPrice - targetPrice) / 2n
-  return [...new Set([currentPrice, midpoint, targetPrice])]
-}
-
-function asAssessment(value: unknown): PerpsExecutionAssessment {
-  return value as PerpsExecutionAssessment
-}
-
-function asClosePreview(value: unknown): PerpsClosePreview {
-  const preview = value as PerpsClosePreview
-  if (preview.replayOrderId !== 0n) {
-    throw new Error(`Close order #${preview.replayOrderId.toString()} already exists. Follow its status before preparing another close.`)
-  }
-  if (![1, 2, 3].includes(preview.assessment.mode)) throw new Error('Close review returned an invalid execution mode.')
-  return preview
-}
-
 function maximum(values: bigint[]): bigint {
   return values.reduce((result, value) => value > result ? value : result, 0n)
 }
@@ -165,434 +143,205 @@ function validateInput(input: PreparePerpsOrderV3Input): void {
   if (input.isClose && input.marginDelta !== 0n) {
     throw new Error('Close orders must use zero margin delta')
   }
+  if (input.positionProtection && input.isClose) {
+    throw new Error('Protection can only be attached to a fresh open')
+  }
   if (
     !input.isClose && (
       !Number.isInteger(input.selectedMaxLeverageBps) ||
       input.selectedMaxLeverageBps <= 0 ||
-      input.selectedMaxLeverageBps > 0xffff_ffff
+      input.selectedMaxLeverageBps > UINT32_MAX
     )
   ) {
     throw new Error('Selected maximum leverage is invalid')
   }
 }
 
-async function loadPerpsOrderReviewContext(
-  client: PublicClient,
-  manifest: PerpsAaDeploymentManifest,
-  input: PreparePerpsOrderV3Input
-): Promise<{
-  context: PerpsOrderReviewContext
-  position?: { exists: boolean; side: number }
-  protectionTriggerBountyAssets?: bigint
-}> {
-  const reviewedBlock = withPreparationStep('deployment_verification', undefined, () => {
-    if (!PERPS_RELEASE_IS_DEPLOYED) throw new Error('The perps release is prepared and unavailable.')
-    return client.getBlock({ blockTag: 'latest' })
-  })
-  // Start both sets of reads at one exact block so neither group waits for the
-  // other's RPC round trip. Binding and clock failures still take precedence.
-  const contextRead = Promise.allSettled([
-    reviewedBlock.then(block => readPerpsOrderReviewContext(client, manifest, input, block)),
-  ])
-  const [clockResult, verifiedResult] = await Promise.allSettled([
-    refreshDeadlineClock(input.signal),
-    reviewedBlock.then(block => withPreparationStep('deployment_verification', undefined, () => {
-      input.signal?.throwIfAborted()
-      return verifyPerpsV3DeploymentBindings(client, manifest, block)
-    })),
-  ])
-  if (verifiedResult.status === 'rejected') throw verifiedResult.reason
-  if (clockResult.status === 'rejected') throw clockResult.reason
-  const [contextResult] = await contextRead
-  if (contextResult.status === 'rejected') throw contextResult.reason
-  return contextResult.value
-}
-
-async function readPerpsOrderReviewContext(
-  client: PublicClient,
-  manifest: PerpsAaDeploymentManifest,
-  input: PreparePerpsOrderV3Input,
-  block: PerpsV3ReviewBlock,
-) {
-  input.signal?.throwIfAborted()
-  const account = input.account
-  const orderLifecycleBook = manifest.orderLifecycleBook
-  const policyEvaluator = manifest.policyEvaluator
-  const blockNumber = block.number
-  if (block.number > 0xffff_ffff_ffff_ffffn) {
-    throw new Error('The reviewed block number cannot fit the V3 order format')
-  }
-  if (input.positionProtection && input.isClose) {
-    throw new Error('Protection can only be attached to a fresh open')
-  }
-
-  const [
-    maxExecutionWindowSeconds,
-    expectedConfigHash,
-    openBountyBps,
-    minimumOpenBounty,
-    maximumOpenBounty,
-    closeBounty,
-    lastMarkPrice,
-    capPrice,
-    poolDepthAssets,
-    currentPrice,
-    activeProtectionId,
-    pendingOrders,
-    maxPendingOrders,
-    freeBuyingPowerAssets,
-    position,
-    closePreviewAddress,
-    ,
-    protectionTriggerBountyAssets,
-  ] = await Promise.all([
-    withPreparationStep('context_read', 'maxExecutionWindowSeconds', () => client.readContract({
-      address: manifest.orderRouter,
-      abi: PERPS_ORDER_ROUTER_ABI,
-      functionName: 'maxExecutionWindowSeconds',
-      blockNumber,
-    })),
-    withPreparationStep('context_read', 'currentExecutionConfigHash', () => client.readContract({
-      address: orderLifecycleBook,
-      abi: PERPS_ORDER_LIFECYCLE_BOOK_ABI,
-      functionName: 'currentExecutionConfigHash',
-      blockNumber,
-    })),
-    withPreparationStep('context_read', 'openOrderExecutionBountyBps', () => client.readContract({
-      address: manifest.orderRouter,
-      abi: PERPS_ORDER_ROUTER_ABI,
-      functionName: 'openOrderExecutionBountyBps',
-      blockNumber,
-    })),
-    withPreparationStep('context_read', 'minOpenOrderExecutionBountyAssets', () => client.readContract({
-      address: manifest.orderRouter,
-      abi: PERPS_ORDER_ROUTER_ABI,
-      functionName: 'minOpenOrderExecutionBountyAssets',
-      blockNumber,
-    })),
-    withPreparationStep('context_read', 'maxOpenOrderExecutionBountyAssets', () => client.readContract({
-      address: manifest.orderRouter,
-      abi: PERPS_ORDER_ROUTER_ABI,
-      functionName: 'maxOpenOrderExecutionBountyAssets',
-      blockNumber,
-    })),
-    // Ordinary and protected closes have no execution bounty in this release.
-    Promise.resolve(0n),
-    withPreparationStep('context_read', 'lastMarkPrice', () => client.readContract({
-      address: manifest.cfdEngine,
-      abi: PERPS_CFD_ENGINE_ABI,
-      functionName: 'lastMarkPrice',
-      blockNumber,
-    })),
-    withPreparationStep('context_read', 'CAP_PRICE', () => client.readContract({
-      address: manifest.cfdEngine,
-      abi: PERPS_CFD_ENGINE_ABI,
-      functionName: 'CAP_PRICE',
-      blockNumber,
-    })),
-    withPreparationStep('context_read', 'totalAssets', () => client.readContract({
-      address: PERPS_ARBITRUM_SEPOLIA.housePool,
-      abi: PERPS_HOUSE_POOL_ABI,
-      functionName: 'totalAssets',
-      blockNumber,
-    })),
-    withPreparationStep('context_read', 'getLatestPrice', () => client.readContract({
-      address: PERPS_ARBITRUM_SEPOLIA.pletherOracle,
-      abi: PERPS_PLETHER_ORACLE_ABI,
-      functionName: 'getLatestPrice',
-      args: [],
-      blockNumber,
-    })),
-    withPreparationStep('context_read', 'activePositionProtectionId', () => client.readContract({
-      address: manifest.positionProtectionBook,
-      abi: PERPS_POSITION_PROTECTION_BOOK_ABI,
-      functionName: 'activePositionProtectionId',
-      args: [account],
-      blockNumber,
-    })),
-    withPreparationStep('context_read', 'getPendingOrders', () => client.readContract({
-      address: PERPS_ARBITRUM_SEPOLIA.perpsPublicLens,
-      abi: PERPS_PUBLIC_LENS_ABI,
-      functionName: 'getPendingOrders',
-      args: [account],
-      blockNumber,
-    })),
-    withPreparationStep('context_read', 'maxPendingOrders', () => client.readContract({
-      address: manifest.orderRouter,
-      abi: PERPS_ORDER_ROUTER_ABI,
-      functionName: 'maxPendingOrders',
-      blockNumber,
-    })),
-    withPreparationStep('context_read', 'getFreeBuyingPowerAssets', () => client.readContract({
-      address: manifest.marginClearinghouse,
-      abi: PERPS_MARGIN_CLEARINGHOUSE_ABI,
-      functionName: 'getFreeBuyingPowerAssets',
-      args: [account],
-      blockNumber,
-    })),
-    !input.isClose
-      ? withPreparationStep('context_read', 'getPosition', () => client.readContract({
-          address: PERPS_ARBITRUM_SEPOLIA.perpsPublicLens,
-          abi: PERPS_PUBLIC_LENS_ABI,
-          functionName: 'getPosition',
-          args: [account],
-          blockNumber,
-        }))
-      : Promise.resolve(undefined),
-    input.isClose
-      ? withPreparationStep('deployment_verification', undefined, () => verifyClosePreviewDeployment(client, manifest, blockNumber))
-      : Promise.resolve(undefined),
-    input.positionProtection
-      ? withPreparationStep('deployment_verification', undefined, () => verifyProtectionDeployment(client, manifest, blockNumber))
-      : Promise.resolve(undefined),
-    input.positionProtection
-      ? withPreparationStep('context_read', 'positionProtectionTriggerBountyAssets', () => client.readContract({
-          address: manifest.orderRouter,
-          abi: PROTECTION_CONFIG_ABI,
-          functionName: 'positionProtectionTriggerBountyAssets',
-          blockNumber,
-        }))
-      : Promise.resolve(undefined),
-  ])
-
-  if (expectedConfigHash.toLowerCase() === ZERO_HASH) {
-    throw new Error('The execution configuration hash is unavailable')
-  }
-  if (activeProtectionId !== 0n) {
-    throw new Error(
-      `Position protection #${activeProtectionId.toString()} is active. Cancel or finalize it before placing a discretionary order.`
-    )
-  }
-  if (BigInt(pendingOrders.length) >= maxPendingOrders) {
-    throw new Error(
-      `This account already has ${pendingOrders.length.toString()} pending orders, which is the current limit.`
-    )
-  }
-  if (currentPrice <= 0n) throw new Error('The current plDXY price is unavailable')
-
-  return {
-    context: {
-      closePreviewAddress,
-      client,
-      manifest,
-      orderLifecycleBook,
-      policyEvaluator,
-      blockNumber,
-      blockHash: block.hash,
-      blockTimestamp: block.timestamp,
-      maxExecutionWindowSeconds,
-      expectedConfigHash,
-      openBountyBps,
-      minimumOpenBounty,
-      maximumOpenBounty,
-      closeBounty,
-      lastMarkPrice,
-      capPrice,
-      poolDepthAssets,
-      currentPrice,
-      freeBuyingPowerAssets,
-    },
-    position,
-    protectionTriggerBountyAssets,
+function requireSameAddress(label: string, actual: Address, expected: Address): void {
+  if (!isAddressEqual(actual, expected)) {
+    throw new Error(`${label} binding mismatch: expected ${expected}, received ${actual}`)
   }
 }
 
-async function reviewPerpsOrderWithContext(
-  context: PerpsOrderReviewContext,
-  input: PreparePerpsOrderV3Input
-): Promise<ReviewedPerpsOrderV3> {
-  validateInput(input)
-  const {
-    client,
-    manifest,
-    orderLifecycleBook,
-    policyEvaluator,
-    blockNumber,
-    blockHash,
-    blockTimestamp,
-  } = context
-  const submitBy = blockTimestamp + 120n
-  if (context.maxExecutionWindowSeconds <= 0n || context.maxExecutionWindowSeconds > 0xffff_ffffn) {
-    throw new Error('The deployment cannot support the reviewed execution window')
-  }
-  const executionWindowSeconds = Number(context.maxExecutionWindowSeconds)
-  const targetPrice = getPerpsTargetPrice({
-    direction: input.direction,
-    isClose: input.isClose,
-    oraclePrice: context.currentPrice,
-    slippagePercent: input.slippagePercent,
-  })
-  const commitReferencePrice = (context.lastMarkPrice === 0n ? 100_000_000n : context.lastMarkPrice) > context.capPrice
-    ? context.capPrice
-    : context.lastMarkPrice === 0n
-      ? 100_000_000n
-      : context.lastMarkPrice
-  let executionBountyAssets = exactExecutionBounty({
-    isClose: input.isClose,
-    sizeDelta: input.sizeDelta,
-    commitReferencePrice,
-    openBountyBps: context.openBountyBps,
-    minimumOpenBounty: context.minimumOpenBounty,
-    maximumOpenBounty: context.maximumOpenBounty,
-    closeBounty: context.closeBounty,
-  })
-  const permissiveBounds = permissivePerpsExecutionBounds({
-    submitBy,
-    executionWindowSeconds,
-    expectedConfigHash: context.expectedConfigHash,
-    executionBountyAssets,
-  })
-  let reviewedMarginDelta = input.marginDelta
-  let order = {
-    account: input.account,
-    sizeDelta: input.sizeDelta,
-    marginDelta: reviewedMarginDelta,
-    targetPrice,
-    commitTime: blockTimestamp,
-    commitBlock: blockNumber,
-    orderId: 0n,
-    side: input.side,
-    isClose: input.isClose,
-  }
-  const clientOrderId = input.clientOrderId ?? generatePerpsClientOrderId()
-  const prices = assessmentPrices(context.currentPrice, targetPrice)
-  let commitmentCarryAssets: bigint | undefined
-  const assessAtReviewedPrices = async (bounds = permissiveBounds) => {
-    input.signal?.throwIfAborted()
-    if (input.isClose) {
-      const closePreviewAddress = context.closePreviewAddress
-      if (!closePreviewAddress) throw new Error('Close review is unavailable: preview deployment is not verified.')
-      const previews = await Promise.all(prices.map(async price => {
-        return asClosePreview(await withPreparationStep('order_assessment', 'previewClose', () => client.readContract({
-          address: closePreviewAddress, abi: PERPS_CFD_CLOSE_PREVIEW_ABI, functionName: 'previewClose',
-          args: [manifest.cfdEngine, input.account,
-            { clientOrderId, side: input.side, sizeDelta: input.sizeDelta, marginDelta: 0n, targetPrice, isClose: true, bounds },
-            manifest.orderRouter, price], blockNumber,
-        }), { chainId: manifest.chainId, address: closePreviewAddress, account: input.account, blockNumber, blockHash, samplePrice: price,
-          assessmentPoint: price === context.currentPrice ? 'current' : price === targetPrice ? 'limit' : 'midpoint' }))
-      }))
-      input.signal?.throwIfAborted()
-      const current = previews[0]
-      if (previews.some(preview => preview.commitmentCarryAssets !== current.commitmentCarryAssets) ||
-        (commitmentCarryAssets !== undefined && commitmentCarryAssets !== current.commitmentCarryAssets)) {
-        throw preparationFailure(new Error('Close review changed at the reviewed block. Refresh and try again.'), 'order_assessment', 'previewClose')
-      }
-      executionBountyAssets = 0n
-      commitmentCarryAssets = current.commitmentCarryAssets
-      return previews.map(preview => preview.assessment)
+function resolvePinConfig(manifest: PerpsAaDeploymentManifest, input: PreparePerpsOrderV3Input): {
+  closePreview: Address
+  closePreviewCodeHash: Hex
+  protectionBookCodeHash: Hex
+  orderRouterCodeHash: Hex
+  orderLifecycleBookCodeHash: Hex
+} {
+  if (!PERPS_RELEASE_IS_DEPLOYED) throw new Error('The perps release is prepared and unavailable.')
+  let closePreview: Address = zeroAddress
+  let closePreviewCodeHash: Hex = ZERO_HASH
+  if (input.isClose) {
+    const pin = release.contracts.cfdClosePreview
+    if (!pin.address || !isAddress(pin.address) || !pin.runtimeCodeHash) {
+      throw preparationFailure(new Error('Close review deployment pins are missing.'), 'deployment_verification')
     }
-    const assessments = await Promise.all(prices.map(async (price) => asAssessment(await withPreparationStep('order_assessment', 'assessOrder', () => client.readContract({
-      address: policyEvaluator,
-      abi: PERPS_ORDER_POLICY_EVALUATOR_ABI,
-      functionName: 'assessOrder',
-      args: [
-        manifest.cfdEngine,
-        order,
-        manifest.orderRouter,
-        price,
-        context.poolDepthAssets,
-        bounds,
-        executionBountyAssets,
-      ],
-      blockNumber,
-    })))))
-    input.signal?.throwIfAborted()
-    return assessments
+    if (manifest.chainId !== release.network.chainId) {
+      throw preparationFailure(new Error('Close review requires Arbitrum Sepolia.'), 'deployment_verification')
+    }
+    requireSameAddress('Close preview Engine', manifest.cfdEngine, PERPS_ARBITRUM_SEPOLIA.cfdEngine)
+    requireSameAddress('Close preview Router', manifest.orderRouter, PERPS_ARBITRUM_SEPOLIA.orderRouter)
+    requireSameAddress('Close preview execution evaluator', manifest.policyEvaluator, PERPS_ARBITRUM_SEPOLIA.policyEvaluator)
+    if (isAddressEqual(pin.address, manifest.policyEvaluator)) {
+      throw preparationFailure(new Error('Close review is unavailable: preview aliases the execution evaluator.'), 'deployment_verification')
+    }
+    closePreview = pin.address
+    closePreviewCodeHash = pin.runtimeCodeHash
   }
-  let assessments = await assessAtReviewedPrices()
+  let protectionBookCodeHash: Hex = ZERO_HASH
+  let orderRouterCodeHash: Hex = ZERO_HASH
+  let orderLifecycleBookCodeHash: Hex = ZERO_HASH
+  if (input.positionProtection || input.isClose) {
+    if (manifest.chainId !== release.network.chainId) {
+      throw preparationFailure(new Error('TP/SL requires the reviewed Arbitrum Sepolia release'), 'deployment_verification')
+    }
+    const requirePinnedCodeHash = (
+      key: 'positionProtectionBook' | 'orderRouter' | 'orderLifecycleBook',
+      address: Address,
+    ): Hex => {
+      const contract = release.contracts[key]
+      if (!contract.address || !contract.runtimeCodeHash) {
+        throw preparationFailure(new Error('Protection deployment pins are missing.'), 'deployment_verification')
+      }
+      requireSameAddress(`TP/SL ${key}`, address, contract.address)
+      return contract.runtimeCodeHash
+    }
+    protectionBookCodeHash = requirePinnedCodeHash('positionProtectionBook', manifest.positionProtectionBook)
+    orderRouterCodeHash = requirePinnedCodeHash('orderRouter', manifest.orderRouter)
+    orderLifecycleBookCodeHash = requirePinnedCodeHash('orderLifecycleBook', manifest.orderLifecycleBook)
+  }
+  return {
+    closePreview,
+    closePreviewCodeHash,
+    protectionBookCodeHash,
+    orderRouterCodeHash,
+    orderLifecycleBookCodeHash,
+  }
+}
 
-  // Reserve funding can absorb a margin increase before it becomes position
-  // equity. Bound the retries and stop if equity no longer improves.
-  // Max keeps the margin budget fixed and adjusts size to fit selected leverage.
-  for (let attempt = 0; !input.isClose && !input.maxSize && attempt < 4; attempt += 1) {
-    const additionalMargin = deriveAdditionalPerpsMarginForLeverage({
-      selectedMaxLeverageBps: input.selectedMaxLeverageBps,
-      marginDelta: reviewedMarginDelta,
-      assessments,
-      prices,
-      capPrice: context.capPrice,
-    })
-    if (additionalMargin === 0n) break
-    const previousEquities = assessments.map((assessment) => assessment.postPositionEquityAssets)
-    reviewedMarginDelta += additionalMargin
-    order = { ...order, marginDelta: reviewedMarginDelta }
-    assessments = await assessAtReviewedPrices()
-    if (assessments.every((assessment, index) => assessment.postPositionEquityAssets <= previousEquities[index])) break
+function extractRevertData(error: unknown): { errorName?: string; args?: readonly unknown[] } | undefined {
+  let current: unknown = error
+  for (let depth = 0; depth < 6 && current && typeof current === 'object'; depth += 1) {
+    const record = current as {
+      data?: Hex | { errorName?: string; args?: readonly unknown[] }
+      errorName?: string
+      args?: readonly unknown[]
+      cause?: unknown
+    }
+    if (record.data && typeof record.data === 'object' && record.data.errorName) return record.data
+    if (typeof record.data === 'string' && isHex(record.data) && record.data.length >= 10) {
+      try {
+        const decoded = decodeErrorResult({ abi: REVIEW_HELPER_ABI, data: record.data })
+        return { errorName: decoded.errorName, args: decoded.args }
+      } catch {
+        // Not a known ABI custom error; continue walking cause chain.
+      }
+    }
+    if (typeof record.errorName === 'string') return { errorName: record.errorName, args: record.args }
+    current = record.cause
   }
+  return undefined
+}
 
-  const executionMode = assessments[0].mode
-  const bounds = relaxedWebPerpsExecutionBounds({
-    submitBy,
-    executionWindowSeconds,
-    expectedConfigHash: context.expectedConfigHash,
-    executionBountyAssets,
-    executionMode,
-  })
-  const request: PerpsOrderRequestV3 = {
-    clientOrderId,
-    side: input.side,
-    sizeDelta: input.sizeDelta,
-    marginDelta: reviewedMarginDelta,
-    targetPrice,
-    isClose: input.isClose,
-    bounds,
+function mapHelperError(error: unknown, isClose: boolean): unknown {
+  const revert = extractRevertData(error)
+  if (!revert?.errorName?.startsWith('ReviewHelper__')) return error
+  const args = revert.args ?? []
+  switch (revert.errorName) {
+    case 'ReviewHelper__BindingMismatch': {
+      const label = BINDING_LABELS[Number(args[0])] ?? 'Deployment'
+      return preparationFailure(
+        new Error(`${label} binding mismatch: expected ${String(args[1])}, received ${String(args[2])}`),
+        'deployment_verification',
+      )
+    }
+    case 'ReviewHelper__InvalidIntentTypehash':
+      return preparationFailure(
+        new Error('Lifecycle Book does not implement the V3 signed order interface'),
+        'deployment_verification',
+      )
+    case 'ReviewHelper__InvalidChainId':
+      return preparationFailure(
+        new Error(isClose ? 'Close review requires Arbitrum Sepolia.' : 'Order review requires Arbitrum Sepolia.'),
+        'deployment_verification',
+      )
+    case 'ReviewHelper__CodeHashMismatch': {
+      const code = Number(args[0])
+      if (code === 1) {
+        return preparationFailure(
+          new Error('Close review is unavailable: preview bytecode does not match the verified deployment.'),
+          'deployment_verification',
+        )
+      }
+      const key = code === 2 ? 'positionProtectionBook' : code === 3 ? 'orderRouter' : 'orderLifecycleBook'
+      return preparationFailure(
+        new Error(`TP/SL ${key} bytecode does not match ${release.release.version ?? 'the reviewed release'}`),
+        'deployment_verification',
+      )
+    }
+    case 'ReviewHelper__ConfigHashUnavailable':
+      return new Error('The execution configuration hash is unavailable')
+    case 'ReviewHelper__ActiveProtectionExists':
+      return new Error(
+        `Position protection #${String(args[0])} is active. Cancel or finalize it before placing a discretionary order.`
+      )
+    case 'ReviewHelper__ActiveProtectionTriggered':
+      return new Error(
+        `Position protection #${String(args[0])} has already triggered a close. Open the TP/SL tab to monitor its progress.`
+      )
+    case 'ReviewHelper__ActiveProtectionPendingOrders':
+      return new Error(
+        `Wait for pending orders to finish before closing a position with active TP/SL #${String(args[0])}.`
+      )
+    case 'ReviewHelper__CloseNoOpenPosition':
+      return new Error('There is no open position for this account.')
+    case 'ReviewHelper__CloseSideMismatch':
+      return new Error('Reduce-only side does not match your current position.')
+    case 'ReviewHelper__ActiveProtectionRequiresFullClose':
+      return new Error(
+        `Position protection #${String(args[0])} is active. Close the full position to remove TP/SL in one transaction, or remove TP/SL first for a partial reduction.`
+      )
+    case 'ReviewHelper__PendingOrderLimitReached':
+      return new Error(
+        `This account already has ${String(args[0])} pending orders, which is the current limit.`
+      )
+    case 'ReviewHelper__PriceUnavailable':
+      return new Error('The current plDXY price is unavailable')
+    case 'ReviewHelper__InvalidExecutionWindow':
+      return new Error('The deployment cannot support the reviewed execution window')
+    case 'ReviewHelper__ProtectedOpenHasPosition':
+      return new Error('Protected opens require an account with no position')
+    case 'ReviewHelper__PositionConflict':
+      return preparationFailure(new PerpsOrderPositionConflictError(), 'preflight', 'getPosition')
+    case 'ReviewHelper__InsufficientMarginBudget':
+      return new Error('Available margin cannot fund an opening order after execution rewards.')
+    case 'ReviewHelper__OpenPreviewInvalid':
+    case 'ReviewHelper__MaxSizeInvalid':
+      return new Error(getPerpsOpenRevertMessage(Number(args[0])))
+    case 'ReviewHelper__OpenLeverageExceeded':
+      return new Error('Available margin cannot fund this order at the selected leverage. Reduce size or deposit more margin.')
+    case 'ReviewHelper__MaxSizeZero':
+    case 'ReviewHelper__NoPositiveEquity':
+      return new Error('Available margin cannot fund an opening order at the selected leverage.')
+    case 'ReviewHelper__CloseReplayExists':
+      return new Error(`Close order #${String(args[0])} already exists. Follow its status before preparing another close.`)
+    case 'ReviewHelper__CloseInvalidMode':
+      return new Error('Close review returned an invalid execution mode.')
+    case 'ReviewHelper__CloseReviewChanged':
+      return preparationFailure(
+        new Error('Close review changed at the reviewed block. Refresh and try again.'),
+        'order_assessment',
+        'previewClose',
+      )
+    case 'ReviewHelper__InvalidExecutionMode':
+      return new Error('The policy evaluator returned an invalid execution mode')
+    case 'ReviewHelper__SearchLimitExceeded':
+      return new Error('Maximum size leverage search did not converge')
+    default:
+      return error
   }
-
-  const finalAssessments = await assessAtReviewedPrices(bounds)
-  const reviewSummary: PerpsOrderReviewSummary = {
-    ...(input.isClose ? { commitmentCarryAssets } : {}),
-    requiredMarginAssets: reviewedMarginDelta,
-    executionBountyAssets,
-    // Reserve for the reviewed maximum, while displaying the current quote
-    // separately. Never apply tolerance again to persisted/signed requests.
-    requiredFundingAssets: input.isClose ? 0n : reviewedMarginDelta + bounds.maxExecutionBountyAssets,
-    availableFundingAssets: context.freeBuyingPowerAssets,
-    worstPostLeverageBps: maximum(
-      finalAssessments.map((assessment) => assessment.postLeverageBps)
-    ),
-    reviewedBlockNumber: blockNumber,
-    reviewedBlockHash: blockHash,
-    reviewedPrice: context.currentPrice,
-    currentAssessment: finalAssessments[0],
-  }
-  try {
-    // Validate the same final assessments that the review displays. Reductions
-    // retain regime/equity/range checks, but do not inherit the opening slider.
-    derivePerpsExecutionBounds({
-      submitBy,
-    executionWindowSeconds,
-      expectedConfigHash: context.expectedConfigHash,
-      executionBountyAssets,
-      selectedMaxLeverageBps: permissiveBounds.maxPostLeverageBps,
-      assessments: finalAssessments,
-    })
-  } catch (error) {
-    throw new PerpsOrderReviewError(reviewSummary, error)
-  }
-  if (!input.isClose && reviewSummary.worstPostLeverageBps > BigInt(input.selectedMaxLeverageBps)) {
-    throw new PerpsOrderReviewError(reviewSummary, new Error(
-      `Highest reviewed leverage is ${(Number(reviewSummary.worstPostLeverageBps) / 10_000).toString()}x, above your selected ${(input.selectedMaxLeverageBps / 10_000).toString()}x limit.`
-    ), 'leverage')
-  }
-  const preparedOrder: PreparedPerpsOrderV3 = {
-    account: input.account,
-    manifestVersion: manifest.version,
-    orderRouter: manifest.orderRouter,
-    orderLifecycleBook,
-    request,
-    executionBountyAssets,
-    reviewedBlockNumber: blockNumber,
-    reviewedBlockHash: blockHash,
-    reviewedPrice: context.currentPrice,
-    protection: {
-      submitBy,
-    executionWindowSeconds,
-      executionMode,
-      executionBountyAssets,
-    },
-    reviewSummary,
-  }
-  return { preparedOrder, reviewSummary }
 }
 
 export async function reviewPerpsOrderV3(
@@ -602,109 +351,178 @@ export async function reviewPerpsOrderV3(
 ): Promise<ReviewedPerpsOrderV3> {
   input.signal?.throwIfAborted()
   validateInput(input)
-  const { context, position, protectionTriggerBountyAssets } = await withPreparationStep(
-    'context_read',
-    undefined,
-    () => loadPerpsOrderReviewContext(client, manifest, input)
-  )
+  const pins = resolvePinConfig(manifest, input)
+
+  // Obtain one coherent block header and ensure the server deadline clock is
+  // fresh in parallel. When the readiness poller already observed a fresh
+  // clock, refreshDeadlineClock resolves synchronously without a network call.
+  const [block] = await Promise.all([
+    input.pinnedBlock
+      ? Promise.resolve(input.pinnedBlock)
+      : withPreparationStep('deployment_verification', undefined, () => client.getBlock({ blockTag: 'latest' })),
+    refreshDeadlineClock(input.signal, { maxAgeMs: DEADLINE_CLOCK_MAX_AGE_MS }),
+  ])
   input.signal?.throwIfAborted()
-  if (!input.isClose && position) {
-    if (position.exists && input.positionProtection) throw new Error('Protected opens require an account with no position')
-    if (position.exists && position.side !== input.side) {
-      throw preparationFailure(new PerpsOrderPositionConflictError(), 'preflight', 'getPosition')
-    }
+  if (block.number > 0xffff_ffff_ffff_ffffn) {
+    throw new Error('The reviewed block number cannot fit the V3 order format')
   }
+
+  const clientOrderId = input.clientOrderId ?? generatePerpsClientOrderId()
+  const unlimitedSlippage = !Number.isFinite(input.slippagePercent)
+  const slippageBps = unlimitedSlippage ? 0n : BigInt(Math.round(input.slippagePercent * 100))
+  const targetPriceUp = input.isClose ? input.direction === 'long' : input.direction === 'short'
+
+  const deployData = encodeDeployData({
+    abi: PERPS_ORDER_REVIEW_HELPER_ABI,
+    bytecode: PERPS_ORDER_REVIEW_HELPER_BYTECODE,
+    args: [
+      {
+        expectedChainId: BigInt(manifest.chainId),
+        intentTypehash: ORDER_V3_INTENT_TYPEHASH,
+        orderRouter: manifest.orderRouter,
+        orderLifecycleBook: manifest.orderLifecycleBook,
+        cfdEngine: manifest.cfdEngine,
+        marginClearinghouse: manifest.marginClearinghouse,
+        housePool: PERPS_ARBITRUM_SEPOLIA.housePool,
+        policyEvaluator: manifest.policyEvaluator,
+        positionProtectionBook: manifest.positionProtectionBook,
+        perpsPublicLens: PERPS_ARBITRUM_SEPOLIA.perpsPublicLens,
+        cfdEngineLens: PERPS_ARBITRUM_SEPOLIA.cfdEngineLens,
+        pletherOracle: PERPS_ARBITRUM_SEPOLIA.pletherOracle,
+        closePreview: pins.closePreview,
+        closePreviewCodeHash: pins.closePreviewCodeHash,
+        protectionBookCodeHash: pins.protectionBookCodeHash,
+        orderRouterCodeHash: pins.orderRouterCodeHash,
+        orderLifecycleBookCodeHash: pins.orderLifecycleBookCodeHash,
+      },
+      {
+        account: input.account,
+        clientOrderId,
+        side: input.side,
+        sizeDelta: input.sizeDelta,
+        marginDelta: input.marginDelta,
+        slippageBps,
+        unlimitedSlippage,
+        targetPriceUp,
+        isClose: input.isClose,
+        hasProtection: Boolean(input.positionProtection),
+        maxSize: Boolean(input.maxSize),
+        selectedMaxLeverageBps: input.isClose ? 0 : input.selectedMaxLeverageBps,
+      },
+    ],
+  })
+
+  let output
+  try {
+    output = await withPreparationStep('order_assessment', 'reviewOrder', async () => {
+      const { data } = await client.call({
+        data: deployData,
+        blockNumber: block.number,
+      })
+      if (!data || data === '0x') {
+        throw new Error('Order review helper returned empty data')
+      }
+      const [decoded] = decodeAbiParameters(PERPS_ORDER_REVIEW_HELPER_OUTPUT_ABI, data)
+      return decoded
+    })
+  } catch (error) {
+    throw mapHelperError(error, input.isClose)
+  }
+  input.signal?.throwIfAborted()
+
   let protection: PreparedPerpsOrderV3['positionProtection']
   if (input.positionProtection) {
-    if (input.isClose) throw new Error('Protection can only be attached to a fresh open')
-    validateProtectionParams(input.positionProtection, input.direction, context.lastMarkPrice, context.capPrice)
+    validateProtectionParams(input.positionProtection, input.direction, output.lastMarkPrice, output.capPrice)
     protection = {
       book: manifest.positionProtectionBook,
       params: { ...input.positionProtection },
-      triggerBountyAssets: protectionTriggerBountyAssets ?? 0n,
-      executionBountyAssets: context.closeBounty,
+      triggerBountyAssets: output.protectionTriggerBountyAssets,
+      executionBountyAssets: 0n,
     }
   }
-  const review = async (candidate: PreparePerpsOrderV3Input) => {
-    input.signal?.throwIfAborted()
-    const reviewed = await reviewPerpsOrderWithContext(context, candidate)
-    if (protection) {
-      reviewed.preparedOrder.positionProtection = protection
-      reviewed.reviewSummary.requiredFundingAssets += protection.triggerBountyAssets + protection.executionBountyAssets
-    }
-    return reviewed
-  }
-  if (input.isClose) return review(input)
-  const commitReferencePrice = context.lastMarkPrice === 0n ? 100_000_000n : context.lastMarkPrice
-  const openBounty = input.maxSize ? context.maximumOpenBounty : exactExecutionBounty({
-    isClose: false, sizeDelta: input.sizeDelta,
-    commitReferencePrice: commitReferencePrice > context.capPrice ? context.capPrice : commitReferencePrice,
-    openBountyBps: context.openBountyBps, minimumOpenBounty: context.minimumOpenBounty,
-    maximumOpenBounty: context.maximumOpenBounty, closeBounty: context.closeBounty,
-  })
-  const marginDelta = perpsMaxOpenMarginBudget(
-    input.maxSize
-      ? context.freeBuyingPowerAssets > context.closeBounty ? context.freeBuyingPowerAssets - context.closeBounty : 0n
-      : context.freeBuyingPowerAssets,
-    reviewedExecutionBountyMaximum(openBounty),
-    protection ? protection.triggerBountyAssets + protection.executionBountyAssets : 0n
-  )
-  if (marginDelta <= 0n) {
-    throw new Error('Available margin cannot fund an opening order after execution rewards.')
-  }
-  if (!input.maxSize) {
-    const targetPrice = getPerpsTargetPrice({ direction: input.direction, isClose: false,
-      oraclePrice: context.currentPrice, slippagePercent: input.slippagePercent })
-    const margins = await Promise.all(assessmentPrices(context.currentPrice, targetPrice).map(async oraclePrice => {
-      const preview = await withPreparationStep('margin_quote', 'previewOpen', () => quotePerpsOpenMargin(client, {
-        account: input.account, side: input.side, sizeDelta: input.sizeDelta,
-        marginBudget: marginDelta, oraclePrice,
-        selectedMaxLeverageBps: input.selectedMaxLeverageBps, blockNumber: context.blockNumber, signal: input.signal,
-      }))
-      if (!preview.valid) throw new Error(getPerpsOpenRevertMessage(preview.invalidReason))
-      const leverage = openPreviewLeverageBps(preview, preview.executionPrice)
-      if (leverage === undefined || leverage > BigInt(input.selectedMaxLeverageBps)) {
-        throw new Error('Available margin cannot fund this order at the selected leverage. Reduce size or deposit more margin.')
+  const cancelPositionProtection = output.cancelProtectionId > 0n
+    ? {
+        book: manifest.positionProtectionBook,
+        protectionId: output.cancelProtectionId,
+        triggerBountyAssets: output.cancelProtectionTriggerBountyAssets,
+        takeProfitTriggerPrice: output.cancelProtectionTakeProfitTriggerPrice,
+        stopLossTriggerPrice: output.cancelProtectionStopLossTriggerPrice,
       }
-      return preview.marginDeltaAssets
-    }))
-    return review({ ...input, marginDelta: maximum(margins) })
-  }
-  input.signal?.throwIfAborted()
-  // The deployless helper applies selected leverage inside the same eth_call
-  // as the canonical lens quote. Adverse-price router review still follows.
-  const quote = await withPreparationStep('max_size_quote', 'quoteWithMargin', () => quotePerpsMaxOpenWithMargin(client, {
-    account: input.account,
+    : undefined
+
+  const finalAssessments = output.finalAssessments as unknown as PerpsExecutionAssessment[]
+  const executionMode = output.executionMode as PerpsExecutionMode
+  const request: PerpsOrderRequestV3 = {
+    clientOrderId,
     side: input.side,
-    marginDelta,
-    oraclePrice: context.currentPrice,
-    selectedMaxLeverageBps: input.selectedMaxLeverageBps,
-    blockNumber: context.blockNumber,
-    signal: input.signal,
-  }))
-  input.signal?.throwIfAborted()
-  if (!quote.preview.valid) {
-    throw new Error(getPerpsOpenRevertMessage(quote.preview.invalidReason || quote.limitingReason))
+    sizeDelta: output.reviewedSizeDelta,
+    marginDelta: output.reviewedMarginDelta,
+    targetPrice: output.targetPrice,
+    isClose: input.isClose,
+    bounds: output.bounds,
   }
-  if (quote.maxSizeDelta === 0n) {
-    throw new Error('Available margin cannot fund an opening order at the selected leverage.')
+  const requiredFundingAssets = input.isClose
+    ? 0n
+    : output.reviewedMarginDelta +
+      output.bounds.maxExecutionBountyAssets +
+      (protection ? protection.triggerBountyAssets + protection.executionBountyAssets : 0n)
+
+  const reviewSummary: PerpsOrderReviewSummary = {
+    ...(input.isClose ? { commitmentCarryAssets: output.commitmentCarryAssets } : {}),
+    requiredMarginAssets: output.reviewedMarginDelta,
+    executionBountyAssets: output.executionBountyAssets,
+    requiredFundingAssets,
+    availableFundingAssets: output.freeBuyingPowerAssets,
+    worstPostLeverageBps: maximum(finalAssessments.map((assessment) => assessment.postLeverageBps)),
+    reviewedBlockNumber: block.number,
+    reviewedBlockHash: block.hash,
+    reviewedPrice: output.currentPrice,
+    currentAssessment: finalAssessments[0],
   }
-  const constrained = await constrainPerpsMaxOpen({
-    maxSizeDelta: quote.maxSizeDelta,
-    selectedMaxLeverageBps: input.selectedMaxLeverageBps,
-    signal: input.signal,
-    assess: async (sizeDelta) => {
-      try {
-        const value = await review({ ...input, sizeDelta, marginDelta })
-        return { leverageBps: value.reviewSummary.worstPostLeverageBps, value }
-      } catch (error) {
-        if (!(error instanceof PerpsOrderReviewError) || error.reason !== 'leverage') throw error
-        return { leverageBps: error.reviewSummary.worstPostLeverageBps, value: undefined }
-      }
+
+  try {
+    derivePerpsExecutionBounds({
+      submitBy: output.bounds.submitBy,
+      executionWindowSeconds: output.executionWindowSeconds,
+      expectedConfigHash: output.expectedConfigHash,
+      executionBountyAssets: output.executionBountyAssets,
+      selectedMaxLeverageBps: UINT32_MAX,
+      assessments: finalAssessments,
+    })
+  } catch (error) {
+    throw new PerpsOrderReviewError(reviewSummary, error)
+  }
+  if (!input.isClose && reviewSummary.worstPostLeverageBps > BigInt(input.selectedMaxLeverageBps)) {
+    throw new PerpsOrderReviewError(
+      reviewSummary,
+      new Error(
+        `Highest reviewed leverage is ${(Number(reviewSummary.worstPostLeverageBps) / 10_000).toString()}x, above your selected ${(input.selectedMaxLeverageBps / 10_000).toString()}x limit.`
+      ),
+      'leverage',
+    )
+  }
+
+  const preparedOrder: PreparedPerpsOrderV3 = {
+    account: input.account,
+    manifestVersion: manifest.version,
+    orderRouter: manifest.orderRouter,
+    orderLifecycleBook: manifest.orderLifecycleBook,
+    request,
+    executionBountyAssets: output.executionBountyAssets,
+    reviewedBlockNumber: block.number,
+    reviewedBlockHash: block.hash,
+    reviewedPrice: output.currentPrice,
+    protection: {
+      submitBy: output.bounds.submitBy,
+      executionWindowSeconds: output.executionWindowSeconds,
+      executionMode,
+      executionBountyAssets: output.executionBountyAssets,
     },
-  })
-  if (!constrained?.value) throw new Error('Available margin cannot fund an opening order at the selected leverage.')
-  return constrained.value
+    ...(protection ? { positionProtection: protection } : {}),
+    ...(cancelPositionProtection ? { cancelPositionProtection } : {}),
+    reviewSummary,
+  }
+  return { preparedOrder, reviewSummary }
 }
 
 export async function simulateReviewedPerpsOrderV3(
@@ -719,6 +537,19 @@ export async function simulateReviewedPerpsOrderV3(
       abi: PERPS_POSITION_PROTECTION_BOOK_ABI,
       functionName: 'commitOpenOrderWithProtection',
       args: [reviewedOrder.preparedOrder.request, protection.params],
+      blockNumber: reviewedOrder.reviewSummary.reviewedBlockNumber,
+      gas: PERPS_COMMIT_SIMULATION_GAS,
+    }))
+    return
+  }
+  const cancelProtection = reviewedOrder.preparedOrder.cancelPositionProtection
+  if (cancelProtection) {
+    await withPreparationStep('commit_simulation', 'cancelPositionProtectionAndCommitClose', () => client.simulateContract({
+      account: reviewedOrder.preparedOrder.account,
+      address: cancelProtection.book,
+      abi: PERPS_POSITION_PROTECTION_BOOK_ABI,
+      functionName: 'cancelPositionProtectionAndCommitClose',
+      args: [cancelProtection.protectionId, reviewedOrder.preparedOrder.request],
       blockNumber: reviewedOrder.reviewSummary.reviewedBlockNumber,
       gas: PERPS_COMMIT_SIMULATION_GAS,
     }))
@@ -753,6 +584,8 @@ export async function preparePerpsOrderV3(
     ), 'funding_check')
   }
   input.signal?.throwIfAborted()
-  await simulateReviewedPerpsOrderV3(client, reviewedOrder)
+  if (!input.skipCommitSimulation) {
+    await simulateReviewedPerpsOrderV3(client, reviewedOrder)
+  }
   return reviewedOrder.preparedOrder
 }

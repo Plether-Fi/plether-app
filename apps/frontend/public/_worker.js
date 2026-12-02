@@ -1367,12 +1367,59 @@ const requestHandler = {
     }
 
     const response = await env.ASSETS.fetch(request);
+    // Pages serves index.html with 200 for missing files when no 404.html exists.
+    // Never return the SPA HTML fallback (or immutable /assets/* cache headers
+    // from _headers) for JS/CSS bundles, fonts, images, or other non-HTML static
+    // assets — otherwise strict MIME checks fail and poison edge/browser caches.
+    if (isNonHtmlStaticAssetPath(url.pathname)) {
+      if (response.ok && isHtmlResponse(response)) {
+        return missingStaticAssetResponse(response);
+      }
+      if (!response.ok) {
+        return uncacheableStaticAssetResponse(response);
+      }
+      return response;
+    }
     if (response.status === 404 && !url.pathname.includes('.')) {
       return env.ASSETS.fetch(new URL('/', request.url));
     }
     return response;
   },
 };
+
+const NON_HTML_ASSET_EXTENSION_PATTERN =
+  /\.(?:js|mjs|cjs|css|map|json|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|otf|wasm|txt|xml)$/i;
+
+function isHtmlResponse(response) {
+  return response.headers.get('Content-Type')?.toLowerCase().includes('text/html') ?? false;
+}
+
+function isNonHtmlStaticAssetPath(pathname) {
+  return (
+    pathname.startsWith('/assets/') ||
+    NON_HTML_ASSET_EXTENSION_PATTERN.test(pathname)
+  );
+}
+
+function missingStaticAssetResponse(sourceResponse) {
+  const headers = new Headers(sourceResponse.headers);
+  headers.delete('Content-Type');
+  headers.delete('Content-Length');
+  headers.delete('ETag');
+  headers.delete('Last-Modified');
+  headers.set('Cache-Control', 'no-store');
+  return new Response(null, { status: 404, headers });
+}
+
+function uncacheableStaticAssetResponse(sourceResponse) {
+  const headers = new Headers(sourceResponse.headers);
+  headers.set('Cache-Control', 'no-store');
+  return new Response(sourceResponse.body, {
+    status: sourceResponse.status,
+    statusText: sourceResponse.statusText,
+    headers,
+  });
+}
 
 export default {
   async fetch(request, env, context) {

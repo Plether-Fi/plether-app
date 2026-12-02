@@ -41,6 +41,7 @@
 * [Understanding the Plether Dollar Index](welcome/understanding-the-plether-dollar-index.md)
 * [Oracle & execution model](how-plether-works/oracle-and-execution-model.md)
 * [How orders execute](how-plether-works/how-orders-execute.md)
+* [Account abstraction & Kernel v4](how-plether-works/account-abstraction-and-kernel-v4.md)
 * [How PnL is calculated](how-plether-works/how-pnl-is-calculated.md)
 * [Margin, leverage and liquidation](how-plether-works/margin-leverage-and-liquidation.md)
 * [Trading costs: fees, carry and VPI](how-plether-works/trading-costs-fees-carry-and-vpi.md)

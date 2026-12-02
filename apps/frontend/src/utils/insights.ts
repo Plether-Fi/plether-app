@@ -21,6 +21,13 @@ export function getInsightsWalletUrl(
   return tab && tab !== 'overview' ? `${base}?tab=${tab}` : base
 }
 
+export function getInsightsPositionUrl(
+  address: string,
+  positionId: string,
+): string {
+  return `${INSIGHTS_BASE_URL}/wallets/${address.toLowerCase()}/positions/${encodeURIComponent(positionId)}`
+}
+
 export function getInsightsTradingAccountUrl(address: string): string {
   return `${INSIGHTS_BASE_URL}/trading-accounts/${address.toLowerCase()}`
 }

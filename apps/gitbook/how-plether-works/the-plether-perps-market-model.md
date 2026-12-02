@@ -128,6 +128,8 @@ Price-risk backing equals **position margin (after carry) + same-account trader 
 2. **The delayed FIFO queue defines execution.**
 3. **The liquidity pool underwrites the bounded outcome.**
 
+[![Plether Insights banner: See the market model running live — bounded liability, pool backing, and live fills at insights.plether.com](../.gitbook/assets/banners/insights-market-model-overview.svg)](https://insights.plether.com/)
+
 [^oracle]: A service that supplies external market data to smart contracts; Plether uses Pyth price feeds.
 [^notional]: The face value of a position’s market exposure, not the amount of collateral posted.
 [^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.

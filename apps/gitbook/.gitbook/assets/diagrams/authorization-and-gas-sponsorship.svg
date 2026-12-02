@@ -2,12 +2,12 @@
 <title id="authorization-and-gas-sponsorship-title">Sponsorship before the signature</title>
 <desc id="authorization-and-gas-sponsorship-desc">Prepare the Kernel v4 action, request paymaster data (or an ETH gas quote) before the owner signs. Then submit the signed operation and verify the result. You can switch between Sponsored by Plether and Pay with ETH while keeping the same Trading Account. Closes have zero keeper execution reward.</desc>
 <style>text{font-family:'Uncut Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif}</style>
-<rect width="640" height="854" rx="16" fill="#250917" stroke="#3B212D" stroke-width="2"/>
+<rect width="640" height="854" fill="#250917" stroke="#3B212D" stroke-width="2"/>
 <text x="32" y="54" font-size="22" font-weight="700" fill="#FFAB96" data-max-width="576">PLETHER · AUTHORIZATION</text>
 <text x="32" y="106" font-size="34" font-weight="700" fill="#FFF5F9" data-max-width="576">Sponsorship before the</text>
 <text x="32" y="150" font-size="34" font-weight="700" fill="#FFF5F9" data-max-width="576">signature</text>
 <path d="M32 180 L608 180" stroke="#3B212D" stroke-width="2" fill="none"/>
-<path d="M32 180 h72" stroke="#FF512F" stroke-width="4" stroke-linecap="round" fill="none"/>
+<path d="M32 180 h72" stroke="#FF512F" stroke-width="4" stroke-linecap="butt" fill="none"/>
 <circle cx="47" cy="221" r="13" fill="#3B212D" stroke="#9A8890" stroke-width="2.5"/>
 <circle cx="47" cy="221" r="5" fill="#9A8890"/>
 <text x="78" y="230" font-size="24" font-weight="700" fill="#FFF5F9" data-max-width="530">Review the action</text>
@@ -31,8 +31,8 @@
 <text x="78" y="587" font-size="24" font-weight="700" fill="#00FF99" data-max-width="530">Submit and verify</text>
 <text x="78" y="620" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">The paymaster (or ETH mode) covers network</text>
 <text x="78" y="650" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">gas. Verify onchain receipt.</text>
-<rect x="32" y="674" width="576" height="148" rx="10" fill="#3B212D" stroke="#9A8890" stroke-width="1"/>
-<rect x="36" y="684" width="5" height="128" rx="3" fill="#FF512F" stroke="none"/>
+<rect x="32" y="674" width="576" height="148" fill="#3B212D" stroke="#9A8890" stroke-width="1"/>
+<rect x="32" y="674" width="5" height="148" fill="#FF512F" stroke="none"/>
 <text x="56" y="708" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">You can switch between Sponsored by Plether</text>
 <text x="56" y="738" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">and Pay with ETH while keeping the same</text>
 <text x="56" y="768" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">Trading Account. Closes have zero keeper</text>

@@ -55,6 +55,8 @@ Recognized pool assets are the USDG physically held and admitted into pool accou
 * **Aggregate test, no queue:** Claims are not queued by creation time. If your claim is `600 USDG`, another trader's claim is `400 USDG` (total `1,000 USDG`), and recognized pool assets are `900 USDG`, **neither** claim can settle until recognized assets reach `1,000 USDG`. Once coverage returns, any claimant can settle immediately; paying your `600 USDG` leaves `400 USDG` in pool assets covering the remaining `400 USDG` claim.
 * **All-or-nothing:** Settlement always settles your entire current claim balance. There is no partial-settlement input.
 
+[![Plether Insights banner: Verify live pool cash versus claims — physical pool coverage and aggregate claim telemetry at insights.plether.com/liquidity#solvency](../.gitbook/assets/banners/insights-claims-solvency.svg)](https://insights.plether.com/liquidity#solvency)
+
 ## How to settle your claim
 
 1. **Connect the owner wallet** that controls the claim-owning Trading Account, and confirm the active Trading Account address in **Trading Account activity**.

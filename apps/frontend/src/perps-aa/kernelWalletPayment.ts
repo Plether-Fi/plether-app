@@ -80,7 +80,7 @@ export async function quoteKernelWalletPayment(
     // An existing account can simulate the exact atomic batch as EntryPoint
     // before the wallet signs. A counterfactual account is validated in the signed bundle.
     factory === undefined ? client.call({ account: profile.entryPoint, to: sender, data: callData, gas: executionGas }) : undefined,
-    refreshDeadlineClock().catch(() => undefined),
+    refreshDeadlineClock(undefined, { maxAgeMs: 15_000 }).catch(() => undefined),
   ])
   // Cover both signed gas limits, the EIP-150 forwarding margin, EntryPoint
   // overhead and a change in the L1 posting estimate between the two prompts.

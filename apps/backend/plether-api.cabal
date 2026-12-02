@@ -32,6 +32,8 @@ library
     exposed-modules:
         Plether.AA.ChainProof
         Plether.AA.ClientKey
+        Plether.AA.ContractErrors
+        Plether.AA.ContractErrorsGenerated
         Plether.AA.Kernel
         Plether.AA.KernelGateway
         Plether.AA.KernelReconciler
@@ -169,10 +171,12 @@ library
         Plether.Handlers.InsightsEvents
         Plether.Handlers.InsightsFadRisk
         Plether.Handlers.InsightsInfra
+        Plether.Handlers.InsightsLiquidation
         Plether.Handlers.InsightsLiquidity
         Plether.Handlers.InsightsOracle
         Plether.Handlers.InsightsOrderProtections
         Plether.Handlers.InsightsTreasury
+        Plether.Handlers.InsightsTxContext
         Plether.Handlers.InsightsPositions
         Plether.Handlers.InsightsProtocol
         Plether.Handlers.InsightsSponsored
@@ -411,6 +415,7 @@ test-suite plether-api-test
         Plether.Passkeys.AuthSpec
         Plether.Handlers.PasskeyNamesSpec
         Plether.Handlers.InsightsSqlSmokeSpec
+        Plether.AA.ContractErrorsSpec
         Plether.AA.KernelSpec
         Plether.AA.KernelGatewaySpec
         Plether.AA.KernelDeploymentFixture
@@ -448,10 +453,12 @@ test-suite plether-api-test
         Plether.Handlers.InsightsEventsSpec
         Plether.Handlers.InsightsFadRiskSpec
         Plether.Handlers.InsightsInfraSpec
+        Plether.Handlers.InsightsLiquidationSpec
         Plether.Handlers.InsightsLiquiditySpec
         Plether.Handlers.InsightsOracleSpec
         Plether.Handlers.InsightsOrderProtectionsSpec
         Plether.Handlers.InsightsTreasurySpec
+        Plether.Handlers.InsightsTxContextSpec
         Plether.Handlers.InsightsPositionsSpec
         Plether.Handlers.InsightsProtocolSpec
         Plether.Handlers.InsightsSponsoredSpec

@@ -42,6 +42,7 @@ import Network.HTTP.Client
   )
 import Network.HTTP.Types.Header (hRetryAfter)
 import Network.HTTP.Types.Status (status200, statusCode)
+import qualified Plether.AA.ContractErrors as ContractErrors
 import qualified Plether.AA.Paymaster as Paymaster
 import Plether.AA.Policy (ProxyFailure (..), unavailable)
 import Plether.Ethereum.Client (EthClient, rpcCall)
@@ -304,17 +305,28 @@ classifyAltoResult rpcMethod (Object fields)
   , Just (Object err) <- KM.lookup "error" fields
   , Just (Number code) <- KM.lookup "code" err
   , code `elem` map fromIntegral (-32521 : [-32507 .. -32500] :: [Int]) =
-      let (reason, message) = case (code, KM.lookup "message" err) of
-            (-32521, Just (String "UserOperation reverted during simulation with reason: 0x024ec6ee")) ->
-              ("INSUFFICIENT_FREE_EQUITY", "Not enough available trading collateral. Reduce the order size or add collateral.")
-            (-32521, Just (String "UserOperation reverted during simulation with reason: 0xe37e62c6")) ->
-              ("INVALID_ORDER_DEADLINE", "The order deadline is invalid. Refresh the order and review it again.")
-            -- Exact ABI encoding of OrderRouter__PredictableOpenInvalid(uint8),
-            -- MUST_CLOSE_OPPOSING (1). Unknown/malformed payloads stay generic.
-            (-32521, Just (String "UserOperation reverted during simulation with reason: 0x2ae052ed0000000000000000000000000000000000000000000000000000000000000001")) ->
-              ("MUST_CLOSE_OPPOSING", "Close your existing position before opening one in the opposite direction. Refresh account state and review the action.")
-            _ -> ("SIMULATION_FAILED", "The transaction was rejected during simulation. Refresh account state and review the action.")
-       in Left $ ProxyFailure status200 (truncate code) message reason False
+      let revertHex =
+            if code == (-32521)
+              then case KM.lookup "data" err of
+                Just (String rawData) | Just _ <- ContractErrors.extractRevertSelectorHex rawData -> Just rawData
+                _ -> case KM.lookup "message" err of
+                  Just (String msg) -> ContractErrors.extractRevertHexFromAltoMessage msg
+                  _ -> Nothing
+              else Nothing
+          (reason, message, mContractError, mSelector) = case revertHex >>= ContractErrors.decodeContractRevertHex of
+            Just decoded ->
+              ( ContractErrors.dceReasonCode decoded
+              , ContractErrors.dceMessage decoded
+              , Just (ContractErrors.dceErrorName decoded)
+              , Just (ContractErrors.dceSelector decoded)
+              )
+            Nothing ->
+              ( "SIMULATION_FAILED"
+              , "The transaction was rejected during simulation. Refresh account state and review the action."
+              , Nothing
+              , revertHex >>= ContractErrors.extractRevertSelectorHex
+              )
+       in Left $ ProxyFailure status200 (truncate code) message reason False mContractError mSelector
 classifyAltoResult _ _ = Left $ unavailable "BUNDLER_UNAVAILABLE" "Alto is temporarily unavailable"
 
 parseRpcQuantity :: Text -> Maybe Integer

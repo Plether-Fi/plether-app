@@ -332,10 +332,10 @@ handleKernelAaRpc gateway cfg pool ordinaryPrimary manager = do
           bounded <- liftIO $ Policy.readBoundedRequestBody 65_536 wai
           case bounded of
             Left () -> Policy.respondFailure Null $
-              Policy.ProxyFailure status413 (-32600) "Request body is too large" "INVALID_REQUEST" False
+              Policy.ProxyFailure status413 (-32600) "Request body is too large" "INVALID_REQUEST" False Nothing Nothing
             Right bytes -> case eitherDecode bytes of
               Left _ -> Policy.respondFailure Null $
-                Policy.ProxyFailure status400 (-32700) "Invalid JSON" "INVALID_REQUEST" False
+                Policy.ProxyFailure status400 (-32700) "Invalid JSON" "INVALID_REQUEST" False Nothing Nothing
               Right value -> case parseRequest value of
                 Left failure -> Policy.respondFailure Null failure
                 Right rpc -> do
@@ -388,7 +388,7 @@ dispatch gateway cfg db primary secondary manager client rpc =
         "plether_getKernelManifest","plether_prepareUserOperation", "plether_sendUserOperation","plether_getUserOperationStatus",
         "plether_prepareUserOperationCancellation", "plether_sendUserOperationCancellation"] ->
       throwE $ Policy.invalidParams "Invalid Kernel request parameters"
-    _ -> throwE $ Policy.ProxyFailure status200 (-32601) "Method not found" "METHOD_NOT_ALLOWED" False
+    _ -> throwE $ Policy.ProxyFailure status200 (-32601) "Method not found" "METHOD_NOT_ALLOWED" False Nothing Nothing
  where
   profile = kgcProfile gateway
   bundlerEntryPoint = do
@@ -487,8 +487,11 @@ prepare gateway cfg db primary secondary manager client intent = do
     Nothing -> case sponsor of
       Nothing -> do
         let expiry = min (now + 120) (maybe (now + 120) (subtract 30) deadline)
-        (nonce, fees) <- quoteInputs snapshot
-        (deposit, balance) <- readKernelFunds gateway primary secondary snapshot (piSender intent)
+        (quoteInResult, fundsResult) <- liftIO $ concurrently
+          (runExceptT $ quoteInputs snapshot)
+          (runExceptT $ readKernelFunds gateway primary secondary snapshot (piSender intent))
+        (nonce, fees) <- except quoteInResult
+        (deposit, balance) <- except fundsResult
         result <- liftIO $ runExceptT $ quoteKernelOperation gateway manager snapshot intent nonce fees Nothing expiry
         let adviceFor operation
               | max 0 (deposit - maxPrefund operation) >= kernelDepositWithdrawal profile owner calls =
@@ -510,7 +513,7 @@ prepare gateway cfg db primary secondary manager client intent = do
             Nothing -> do
               requireKernelFunds (maxPrefund operation) deposit balance (sum $ map Policy.smartCallValue calls)
                 (kernelDepositWithdrawal profile owner calls)
-              persistPreparation snapshot owner now expiry operation
+              persistPreparation snapshot owner now expiry operation Nothing
       Just s -> do
         reserved <- dbAction db $ \conn ->
           Db.getKernelSponsorshipForClient conn scope (kscPaymaster s) (piId intent) client
@@ -532,8 +535,14 @@ prepare gateway cfg db primary secondary manager client intent = do
         liveNonce <- attestBoth gateway primary secondary snapshot $ \rpc block ->
           readNonce profile rpc block (piSender intent)
         unless (liveNonce == reservedNonce) $ throwE kernelNonceChanged
-        (operation, expiresAt) <- signSponsorship gateway cfg db manager s owner intent authorization
-        persistPreparation snapshot owner now expiresAt operation
+        (signedResult, safeAnchor) <- liftIO $ concurrently
+          (runExceptT $ signSponsorship gateway cfg db manager s owner intent authorization)
+          (timeout 600_000 $ SecurityRpc.readAgreedRecoveryAnchor primary secondary snapshot)
+        (operation, expiresAt) <- except signedResult
+        let precomputedAnchor = case safeAnchor of
+              Just (Just safe) | safe <= SecurityRpc.sbhNumber snapshot -> Just safe
+              _ -> Nothing
+        persistPreparation snapshot owner now expiresAt operation (Just precomputedAnchor)
  where
   profile = kgcProfile gateway
   scope = kernelScope profile
@@ -542,22 +551,34 @@ prepare gateway cfg db primary secondary manager client intent = do
     Db.kpOwner stored == owner && operationMatchesIntent intent (Db.kpUnsignedOperation stored)
 
   quoteInputs snapshot = do
-    nonce <- attestBoth gateway primary secondary snapshot $ \rpc block ->
-      readNonce profile rpc block (piSender intent)
-    fees <- gasForPrepare gateway manager
+    (nonceResult, feesResult) <- liftIO $ concurrently
+      (runExceptT $ attestBoth gateway primary secondary snapshot $ \rpc block ->
+        readNonce profile rpc block (piSender intent))
+      (runExceptT $ gasForPrepare gateway manager)
+    nonce <- except nonceResult
+    fees <- except feesResult
     pure (nonce, fees)
 
-  persistPreparation snapshot owner now expiresAt operation = do
-    anchor <- case piMode intent of
-      Db.PayWithEth -> do
-        historical <- liftIO $ SecurityRpc.readAgreedRecoveryAnchor primary secondary snapshot
-        maybe (throwE profileUnavailable) (pure . Just) historical
-      Db.Sponsored -> do
-        safeAnchor <- liftIO $ timeout 600_000 $ SecurityRpc.readAgreedRecoveryAnchor primary secondary snapshot
-        pure $ case safeAnchor of
-          Just (Just safe) | safe <= SecurityRpc.sbhNumber snapshot -> Just safe
-          _ -> Nothing
-    revalidateSnapshot gateway primary secondary snapshot
+  persistPreparation snapshot owner now expiresAt operation maybePrecomputedAnchor = do
+    anchor <- case maybePrecomputedAnchor of
+      Just precomputed -> do
+        revalidateSnapshot gateway primary secondary snapshot
+        pure precomputed
+      Nothing -> case piMode intent of
+        Db.PayWithEth -> do
+          (historical, revalResult) <- liftIO $ concurrently
+            (SecurityRpc.readAgreedRecoveryAnchor primary secondary snapshot)
+            (runExceptT $ revalidateSnapshot gateway primary secondary snapshot)
+          except revalResult
+          maybe (throwE profileUnavailable) (pure . Just) historical
+        Db.Sponsored -> do
+          (safeAnchor, revalResult) <- liftIO $ concurrently
+            (timeout 600_000 $ SecurityRpc.readAgreedRecoveryAnchor primary secondary snapshot)
+            (runExceptT $ revalidateSnapshot gateway primary secondary snapshot)
+          except revalResult
+          pure $ case safeAnchor of
+            Just (Just safe) | safe <= SecurityRpc.sbhNumber snapshot -> Just safe
+            _ -> Nothing
     persistedAt <- seconds
     unless (expiresAt > persistedAt) $ throwE preparationExpired
     let prepared = Db.KernelPreparation scope (piSender intent) owner (Paymaster.puoNonce operation) (piId intent)
@@ -1196,7 +1217,7 @@ acceptedOperationStatus gateway db primary secondary manager saved = do
                                 pure $ if retired then consumed else pending
                   _ -> pure pending
           if Db.koState saved == "pending"
-            then observePendingKernelReceipt gateway primary secondary preparation expectedPaymaster operationHash locate statusResult
+            then observePendingKernelReceipt gateway db primary secondary preparation expectedPaymaster operationHash locate statusResult
             else pure statusResult
  where
   profile = kgcProfile gateway
@@ -1232,7 +1253,7 @@ unacceptedOperationStatus gateway db primary secondary manager client ident oper
             else fmap (const $ kernelStatus "nonce_consumed" Nothing) <$> verify paymaster foundHash foundLocator
         _ -> pure Nothing
       statusResult <- maybe (unacceptedOperationWithoutReceipt prepared operation) pure outcome
-      observePendingKernelReceipt gateway primary secondary prepared expectedPaymaster operationHash locator statusResult
+      observePendingKernelReceipt gateway db primary secondary prepared expectedPaymaster operationHash locator statusResult
  where
   profile = kgcProfile gateway
   scope = kernelScope profile
@@ -1272,9 +1293,9 @@ canonicalKernelReceipt gateway primary secondary prepared paymaster hash locator
 
 -- An agreed live inclusion is only a status observation. The safe receipt
 -- and nonce paths still own all final states, account fences, and accounting.
-observePendingKernelReceipt :: KernelGatewayConfig -> EthClient -> EthClient -> Db.KernelPreparation
+observePendingKernelReceipt :: KernelGatewayConfig -> DbPool -> EthClient -> EthClient -> Db.KernelPreparation
   -> Text -> Text -> Value -> Value -> Gateway Value
-observePendingKernelReceipt gateway primary secondary prepared paymaster hash locator pending
+observePendingKernelReceipt gateway db primary secondary prepared paymaster hash locator pending
   | locator == Null || pending /= kernelStatus "pending" Nothing = pure pending
   | otherwise = do
       observation <- liftIO $ runExceptT $ do
@@ -1284,7 +1305,7 @@ observePendingKernelReceipt gateway primary secondary prepared paymaster hash lo
         snapshot <- agreedSnapshot gateway primary secondary
         let readReceipt client = rpcCall client "eth_getTransactionReceipt" $ toJSON [String transactionHash]
         (left, right) <- liftIO $ concurrently (readReceipt primary) (readReceipt secondary)
-        (event, receipt) <- except $ case (left, right) of
+        (inc, event, receipt) <- except $ case (left, right) of
           (Right first, Right second) -> either (const $ Left profileUnavailable) Right $
             Reconciler.agreeKernelReceiptEvidence (Db.ksEntryPoint $ Db.kpScope prepared)
               (Db.kpSender prepared) (Db.kpNonce prepared) paymaster hash transactionHash first second
@@ -1293,6 +1314,12 @@ observePendingKernelReceipt gateway primary secondary prepared paymaster hash lo
         block <- liftIO $ SecurityRpc.readAgreedSecurityHeaderAt primary secondary (Chain.uoeBlockNumber event)
         unless (fmap SecurityRpc.sbhHash block == Right (Chain.uoeBlockHash event)) $ throwE profileUnavailable
         revalidateSnapshot gateway primary secondary snapshot
+        -- Record non-authoritative observed evidence for Insights visibility while
+        -- safe-chain reconciliation completes. Never fail the status response on DB error.
+        liftIO $ do
+          _ <- try @SomeException $ withDb db $ \conn ->
+            Db.recordKernelObservedInclusion conn (Db.kpScope prepared) hash inc
+          pure ()
         pure $ kernelStatus "observed" (Just receipt)
       pure $ either (const pending) id observation
 
@@ -1515,7 +1542,7 @@ kernelDepositWithdrawal _ _ _ = 0
 requireKernelFunds :: Integer -> Integer -> Integer -> Integer -> Integer -> Gateway ()
 requireKernelFunds prefund deposit liquid value withdrawal = do
   unless (max 0 (deposit - prefund) >= withdrawal) $ throwE $ Policy.ProxyFailure status400 (-32001)
-    "The EntryPoint deposit cannot cover this withdrawal after reserving network gas. Review a smaller amount." "INSUFFICIENT_ENTRYPOINT_DEPOSIT" False
+    "The EntryPoint deposit cannot cover this withdrawal after reserving network gas. Review a smaller amount." "INSUFFICIENT_ENTRYPOINT_DEPOSIT" False Nothing Nothing
   unless (kernelCanFund prefund liquid deposit value withdrawal) $ throwE insufficientGasEth
 
 kernelCanFund :: Integer -> Integer -> Integer -> Integer -> Integer -> Bool
@@ -1537,7 +1564,7 @@ kernelFundingAdvice prefund liquid deposit value
 
 insufficientGasEth :: Policy.ProxyFailure
 insufficientGasEth = Policy.ProxyFailure status400 (-32001)
-  "The Trading Account does not have enough native ETH for this operation" "INSUFFICIENT_GAS_ETH" False
+  "The Trading Account does not have enough native ETH for this operation" "INSUFFICIENT_GAS_ETH" False Nothing Nothing
 
 respondFundingAdvice :: Value -> Value -> ActionM ()
 respondFundingAdvice ident advice = do
@@ -1660,7 +1687,7 @@ kernelOperationDeadline :: Integer -> [Policy.SmartCall] -> Either Policy.ProxyF
 kernelOperationDeadline now calls = do
   deadline <- Policy.orderSubmissionDeadlineForCalls calls
   when (maybe False (<= now+30) deadline) $
-    Left $ Policy.ProxyFailure status400 (-32001) "The order deadline is too close. Review a fresh quote." "DEADLINE_TOO_CLOSE" False
+    Left $ Policy.ProxyFailure status400 (-32001) "The order deadline is too close. Review a fresh quote." "DEADLINE_TOO_CLOSE" False Nothing Nothing
   pure deadline
 
 data SnapshotBoundary = LatestSnapshot | SafeSnapshot
@@ -1887,7 +1914,7 @@ profileUnavailable = Policy.unavailable "KERNEL_EVIDENCE_UNAVAILABLE" "Kernel de
 gasQuoteUnavailable = Policy.unavailable "BUNDLER_UNAVAILABLE" "Alto did not return a valid gas quote"
 modeDisabled = Policy.unavailable "PAYMENT_MODE_UNAVAILABLE" "The selected gas payment mode is unavailable"
 preparationMismatch = Policy.invalidParams "UserOperation does not match its reviewed preparation"
-preparationExpired = Policy.ProxyFailure status400 (-32001) "The preparation has expired. Review a fresh quote." "PREPARATION_EXPIRED" False
+preparationExpired = Policy.ProxyFailure status400 (-32001) "The preparation has expired. Review a fresh quote." "PREPARATION_EXPIRED" False Nothing Nothing
 
 kernelNonceChanged, sponsorshipNotAuthorized :: Policy.ProxyFailure
 kernelNonceChanged = forbidden "NONCE_CHANGED" "The Trading Account nonce changed. Review a fresh quote."
@@ -1895,4 +1922,4 @@ sponsorshipNotAuthorized =
   forbidden "SPONSORSHIP_NOT_AUTHORIZED" "The signed UserOperation does not have a matching live sponsorship"
 
 forbidden :: Text -> Text -> Policy.ProxyFailure
-forbidden reason message = Policy.ProxyFailure status403 (-32001) message reason False
+forbidden reason message = Policy.ProxyFailure status403 (-32001) message reason False Nothing Nothing

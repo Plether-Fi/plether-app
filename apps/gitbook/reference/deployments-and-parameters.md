@@ -23,6 +23,8 @@ The active Plether Perps DEX release is **Core v2.1.0** on **Arbitrum Sepolia**.
 
 You can also inspect the active contracts and your connected Owner Wallet / Trading Account addresses at any time via the **Build** link in the application footer.
 
+[![Plether Insights banner: Verify live parameters and all 31 contracts — onchain risk parameters and verified contract manifest at insights.plether.com/protocol#contracts](../.gitbook/assets/banners/insights-deployments-protocol.svg)](https://insights.plether.com/protocol#contracts)
+
 ### Core contract addresses (Arbitrum Sepolia)
 
 | Contract | Role | Address |
@@ -47,6 +49,8 @@ You can also inspect the active contracts and your connected Owner Wallet / Trad
 For step-by-step instructions on closing positions, settling claims, withdrawing Margin Account balances, and redeeming LP vault shares directly onchain without the hosted web app, see the [Direct onchain exit guide](onchain-exit-guide.md).
 
 ### Account Abstraction (Kernel v4) infrastructure
+
+See [Account abstraction & Kernel v4](../how-plether-works/account-abstraction-and-kernel-v4.md) for deterministic derivation, gas payment modes, shared nonce lane and custody boundaries.
 
 | Component | Version / Policy | Address |
 | --- | --- | --- |
