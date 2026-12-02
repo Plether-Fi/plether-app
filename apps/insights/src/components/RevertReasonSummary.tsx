@@ -18,17 +18,17 @@ export function RevertReasonSummary({
   if (!contractError && !revertMessage && !revertSelector) return null
 
   return (
-    <div className={compact ? 'mt-1.5 max-w-sm space-y-1 whitespace-normal font-sans' : 'space-y-1.5'}>
+    <div className={compact ? 'space-y-1.5 whitespace-normal font-sans' : 'space-y-1.5 whitespace-normal font-sans'}>
       {revertMessage ? (
-        <p className={compact ? 'text-[11px] leading-4 text-content-secondary' : 'text-xs leading-5 text-content-secondary'}>
+        <p className="max-w-3xl text-xs leading-5 text-content-secondary">
           {revertMessage}
         </p>
       ) : null}
       {contractError || revertSelector ? (
-        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
           {contractError ? (
             <code
-              className="border border-brand-orange/35 bg-brand-orange/10 px-1.5 py-0.5 text-brand-orange [overflow-wrap:anywhere]"
+              className="border border-brand-orange/35 bg-brand-orange/10 px-1.5 py-0.5 text-brand-orange break-words"
               title={contractError}
             >
               {contractError}

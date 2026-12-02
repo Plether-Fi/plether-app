@@ -42,6 +42,7 @@ import {
   SponsoredOperationPanel,
   TxProtectionActionsPanel,
 } from '../components/TransactionContextPanels'
+import { TransactionTracePanel } from '../components/TransactionTracePanel'
 import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
@@ -358,6 +359,11 @@ export function TransactionPage() {
           fallbackOracleUpdateId={batchSummary?.oracleUpdateId}
         />
         {sponsoredOperation ? <SponsoredOperationPanel op={sponsoredOperation} /> : null}
+        <TransactionTracePanel
+          txHash={normalizedHash}
+          tradingAccountAddress={sponsoredOperation?.sender ?? null}
+          autoLoad={sponsoredOperation?.success === false}
+        />
         {finalizedOrders.length > 0 ? (
           <OrderTimingTimelinePanel
             finalizedOrders={finalizedOrders}
@@ -1206,6 +1212,11 @@ export function TransactionPage() {
       )}
 
       {sponsoredOperation ? <SponsoredOperationPanel op={sponsoredOperation} /> : null}
+      <TransactionTracePanel
+        txHash={normalizedHash}
+        tradingAccountAddress={sponsoredOperation?.sender ?? null}
+        autoLoad={sponsoredOperation?.success === false}
+      />
       {protectionActions.length > 0 ? (
         <TxProtectionActionsPanel actions={protectionActions} />
       ) : null}

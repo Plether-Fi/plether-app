@@ -557,6 +557,32 @@ export interface TransactionRouteState {
   fromLabel?: string | null
 }
 
+export interface TxTraceCallFrame {
+  type: string
+  from: string | null
+  to: string | null
+  value: string | null
+  gas: string | null
+  gasUsed: string | null
+  input: string | null
+  output: string | null
+  error: string | null
+  revertReason: string | null
+  contractError: string | null
+  revertSelector: string | null
+  revertMessage: string | null
+  calls: TxTraceCallFrame[]
+}
+
+export interface TransactionTraceResponse {
+  txHash: string
+  available: boolean
+  truncated: boolean
+  frameCount: number
+  reason: string | null
+  root: TxTraceCallFrame | null
+}
+
 export type KeeperRoleId =
   | 'order_execution'
   | 'lp_settlement'
@@ -723,6 +749,7 @@ async function fetchTransactionWithFallback(
 
 export const txKeys = {
   detail: (txHash: string) => ['insights', 'tx', txHash.toLowerCase()] as const,
+  trace: (txHash: string) => ['insights', 'tx', txHash.toLowerCase(), 'trace'] as const,
 }
 
 export function useTransaction(txHash: string | undefined) {
@@ -737,6 +764,26 @@ export function useTransaction(txHash: string | undefined) {
     staleTime: staticPreview ? Infinity : 60_000,
     refetchInterval: false,
     retry: shouldRetryEndpoint,
+  })
+}
+
+export function useTransactionTrace(txHash: string | undefined, enabled: boolean) {
+  const queryClient = useQueryClient()
+  const staticPreview = queryClient.getDefaultOptions().queries?.refetchInterval === false
+  const normalized = txHash?.trim().toLowerCase() ?? ''
+  const valid = /^0x[0-9a-f]{64}$/.test(normalized)
+  const hasSeededData =
+    valid && queryClient.getQueryData(txKeys.trace(normalized)) !== undefined
+  return useQuery({
+    queryKey: txKeys.trace(normalized),
+    queryFn: ({ signal }) =>
+      fetchExecutionJson<TransactionTraceResponse>(`/tx/${normalized}/trace`, signal),
+    enabled: valid && enabled && (!staticPreview || hasSeededData),
+    staleTime: Infinity,
+    gcTime: 30 * 60_000,
+    refetchInterval: false,
+    refetchOnWindowFocus: false,
+    retry: staticPreview ? false : shouldRetryEndpoint,
   })
 }
 
