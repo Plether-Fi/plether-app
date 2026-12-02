@@ -1,6 +1,179 @@
 const ROUTES = {
   '/api/perps/v1/': 'SEPOLIA_BACKEND_URL',
 };
+const TIER_1_SANCTIONED_COUNTRIES = new Set([
+  'CU', // Cuba
+  'IR', // Iran
+  'KP', // North Korea (DPRK)
+  'RU', // Russia
+  'BY', // Belarus
+  'MM', // Myanmar (Burma)
+  'SY', // Syria
+]);
+const TIER_1_SANCTIONED_UA_REGION_CODES = new Set([
+  '43', 'UA-43', // Autonomous Republic of Crimea
+  '40', 'UA-40', // Sevastopol
+  '14', 'UA-14', // Donetsk Oblast
+  '09', 'UA-09', // Luhansk Oblast
+  '65', 'UA-65', // Kherson Oblast
+  '23', 'UA-23', // Zaporizhzhia Oblast
+]);
+const TIER_1_SANCTIONED_UA_REGION_PATTERN =
+  /\b(?:crimea|sevastopol|donetsk|luhansk|lugansk|kherson|zaporizh)/i;
+const TIER_2_REGULATORY_COUNTRIES = new Set([
+  'US', // United States
+  'PR', // Puerto Rico
+  'VI', // U.S. Virgin Islands
+  'GU', // Guam
+  'AS', // American Samoa
+  'MP', // Northern Mariana Islands
+  'UM', // U.S. Minor Outlying Islands
+  'GB', // United Kingdom
+  'CA', // Canada
+  'VG', // British Virgin Islands (domestic SIBA / VASP exclusion)
+]);
+const ONCHAIN_EXIT_PAGE_URL = 'https://plether.com/exit';
+const SEPOLIA_TRADING_APP_URL = 'https://app.sepolia.plether.com';
+const GEO_UNRESTRICTED_TESTNET_HOSTS = new Set([
+  'app.sepolia.plether.com',
+  'sepolia.plether.com',
+  'plether-testnet.pages.dev',
+]);
+
+export function classifyGeoRestriction(cf, env, hostname = '') {
+  const normalizedHost = typeof hostname === 'string' ? hostname.trim().toLowerCase() : '';
+  if (GEO_UNRESTRICTED_TESTNET_HOSTS.has(normalizedHost)) return null;
+
+  const country = typeof cf?.country === 'string' ? cf.country.trim().toUpperCase() : '';
+  if (!country) return null;
+
+  if (TIER_1_SANCTIONED_COUNTRIES.has(country)) {
+    return { tier: 'sanctions', country };
+  }
+
+  if (country === 'UA') {
+    const regionCode = typeof cf?.regionCode === 'string' ? cf.regionCode.trim().toUpperCase() : '';
+    const region = typeof cf?.region === 'string' ? cf.region.trim() : '';
+    if (
+      TIER_1_SANCTIONED_UA_REGION_CODES.has(regionCode) ||
+      TIER_1_SANCTIONED_UA_REGION_PATTERN.test(region)
+    ) {
+      return { tier: 'sanctions', country, regionCode: regionCode || region };
+    }
+  }
+
+  if (env?.GEO_BLOCK_DISABLE_REGULATORY !== 'true' && TIER_2_REGULATORY_COUNTRIES.has(country)) {
+    return { tier: 'regulatory', country };
+  }
+
+  return null;
+}
+
+function isFrontendApiPath(pathname) {
+  return Object.keys(ROUTES).some(
+    (prefix) => pathname.startsWith(prefix) || pathname === prefix.slice(0, -1),
+  );
+}
+
+function renderSanctionsBlockedHtml() {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Access Unavailable — Plether</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #250917; color: #FFF5F9; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; line-height: 1.6; }
+    main { width: 100%; max-width: 640px; border: 1px solid rgba(255, 171, 150, 0.3); background: #3B212D; padding: 32px; }
+    .eyebrow { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #FFAB96; }
+    h1 { margin: 0 0 16px; font-size: 24px; line-height: 1.25; }
+    p { margin: 0 0 14px; font-size: 14px; color: #D8CBD0; }
+    a { color: #FFAB96; text-decoration: underline; text-underline-offset: 3px; }
+    a:hover { color: #FFF5F9; }
+    .meta { margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(255, 171, 150, 0.2); font-size: 12px; color: rgba(216, 203, 208, 0.8); }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Plether Labs Limited</p>
+    <h1>Access Unavailable</h1>
+    <p>Access to the Plether hosted interface, API, and gas sponsorship is unavailable from your location under applicable economic sanctions and export-control laws.</p>
+    <p>Circumventing geographic restrictions through VPNs, proxies, or similar technical workarounds is strictly prohibited under our Terms of Service.</p>
+    <p class="meta">If you believe your location has been misidentified, contact <a href="mailto:contact@plether.com">contact@plether.com</a>.</p>
+  </main>
+</body>
+</html>`;
+}
+
+export function createGeoBlockedResponse(request, url, restriction) {
+  const isApi = isFrontendApiPath(url.pathname);
+  const baseHeaders = {
+    'Cache-Control': 'no-store',
+    Pragma: 'no-cache',
+    Vary: 'CF-IPCountry',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+    'X-Plether-Geo-Restriction': restriction.tier,
+  };
+
+  if (isApi) {
+    const payload = restriction.tier === 'sanctions'
+      ? {
+          error: {
+            code: 'geo_restricted_sanctions',
+            tier: 'sanctions',
+            message:
+              'Access to the Plether interface, API, and gas sponsorship is not available in your jurisdiction under applicable sanctions laws.',
+          },
+        }
+      : {
+          error: {
+            code: 'geo_restricted_regulatory',
+            tier: 'regulatory',
+            message:
+              'Access to the Plether hosted mainnet interface, API, and gas sponsorship is not available in your jurisdiction. Visit https://plether.com/exit for direct permissionless onchain exit instructions or to use the unrestricted Sepolia testnet app.',
+            exitPageUrl: ONCHAIN_EXIT_PAGE_URL,
+            sepoliaAppUrl: SEPOLIA_TRADING_APP_URL,
+          },
+        };
+    return new Response(request.method === 'HEAD' ? null : JSON.stringify(payload), {
+      status: 451,
+      headers: {
+        ...baseHeaders,
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+      },
+    });
+  }
+
+  if (restriction.tier === 'regulatory') {
+    return new Response(null, {
+      status: 307,
+      headers: {
+        ...baseHeaders,
+        Location: ONCHAIN_EXIT_PAGE_URL,
+      },
+    });
+  }
+
+  return new Response(
+    request.method === 'HEAD' ? null : renderSanctionsBlockedHtml(),
+    {
+      status: 451,
+      headers: {
+        ...baseHeaders,
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy':
+          "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      },
+    },
+  );
+}
 const AA_PROXY_PATHS = new Set([
   '/api/perps/v1/readiness',
   '/api/perps/v1/rpc',
@@ -1018,6 +1191,10 @@ async function fetchPublicResponse(
 const requestHandler = {
   async fetch(request, env, context) {
     const url = new URL(request.url);
+    const geoRestriction = classifyGeoRestriction(request.cf, env, url.hostname);
+    if (geoRestriction) {
+      return createGeoBlockedResponse(request, url, geoRestriction);
+    }
 
     for (const [prefix, envKey] of Object.entries(ROUTES)) {
       if (url.pathname.startsWith(prefix) || url.pathname === prefix.slice(0, -1)) {

@@ -16,8 +16,13 @@ interface LayoutProps {
 
 export function Layout({ children }: LayoutProps) {
   const { isConnected } = useAccount()
-  const { pathname, key } = useLocation()
+  const { pathname, hash, key } = useLocation()
   useLayoutEffect(syncModalHistoryNavigation, [key])
+  useLayoutEffect(() => {
+    if (!hash) {
+      window.scrollTo(0, 0)
+    }
+  }, [pathname, hash])
   const fullWidth = pathname === '/'
   const cleanupOldTransactions = useTransactionStore((s) => s.cleanupOldTransactions)
 

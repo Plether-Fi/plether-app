@@ -2,10 +2,11 @@ import { PERPS_RELEASE_IS_DEPLOYED, PERPS_SETTLEMENT_TOKEN_LABEL } from '../cont
 import { useEffect, useRef, useState } from 'react'
 import { isAddress } from 'viem'
 import { useAccount } from 'wagmi'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { TestnetFaucetClaim } from '../api/types'
 import { useWalletActions } from '../wallet/useWalletActions'
 import { usePerpsUiStore } from '../stores/perpsUiStore'
+import { isLegalTermsGateBlocking, useLegalTermsGateStore } from '../stores/legalTermsGateStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { usePerpsIdentity } from '../perps-aa'
 import { useTestnetFunding, type TestnetFundingPhase } from '../hooks/useTestnetFunding'
@@ -248,7 +249,10 @@ function LiveTestnetWelcomeModal() {
   const faucetRecipient = perpsIdentity.isAaManifestConfigured
     ? perpsIdentity.accountAddress
     : connectedAddress
+  const location = useLocation()
   const navigate = useNavigate()
+  const legalGateBlocking = useLegalTermsGateStore(isLegalTermsGateBlocking)
+  const isLegalRoute = location.pathname === '/terms' || location.pathname === '/privacy' || location.pathname === '/risk'
   const dismissed = useSettingsStore((s) => s.sepoliaWelcomeDismissed)
   const dismiss = useSettingsStore((s) => s.dismissSepoliaWelcome)
   const requestMarginAction = usePerpsUiStore((s) => s.requestMarginAction)
@@ -300,7 +304,7 @@ function LiveTestnetWelcomeModal() {
 
   return (
     <TestnetWelcomeModalView
-      isOpen={!dismissed}
+      isOpen={!dismissed && !isLegalRoute && !legalGateBlocking}
       isWalletConnected={isConnected}
       isWalletConnectionReady={walletReady && walletConfigured}
       walletConnectionStatus={!walletConfigured ? 'Wallet connection is not configured for this deployment.' : !walletReady ? 'Preparing wallet connection…' : undefined}
