@@ -11,6 +11,7 @@ const ROUTES = [
   { pathname: '/', outputFile: 'index.html' },
   { pathname: '/manifesto', outputFile: path.join('manifesto', 'index.html') },
   { pathname: '/media-kit', outputFile: path.join('media-kit', 'index.html') },
+  { pathname: '/exit', outputFile: path.join('exit', 'index.html') },
   { pathname: '/404', outputFile: '404.html' },
 ]
 

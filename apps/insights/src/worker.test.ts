@@ -1339,4 +1339,37 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(keeperHtml).toContain('Keeper 0x5a71...0d6b — Plether Insights')
     expect(keeperHtml).toContain(`content="https://insights.plether.com/keepers/${keeperAddr}"`)
   })
+
+  it('keeps insights UI and API unrestricted across jurisdictions', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const env = {
+      INSIGHTS_BACKEND_URL: 'https://backend.example.com',
+      ASSETS: assets,
+    }
+    const reqWithCf = (url: string, cf: Record<string, string>) => {
+      const req = new Request(url)
+      Object.defineProperty(req, 'cf', { value: cf, configurable: true })
+      return req
+    }
+
+    for (const country of ['US', 'GB', 'CA', 'VG', 'CH']) {
+      const uiRes = await worker.fetch(reqWithCf('https://insights.plether.com/', { country }), env)
+      expect(uiRes.status).toBe(200)
+      expect(uiRes.headers.get('x-plether-geo-restriction')).toBeNull()
+    }
+
+    const apiRes = await worker.fetch(
+      reqWithCf('https://insights.plether.com/api/insights/v1/status', { country: 'US' }),
+      env,
+    )
+    expect(apiRes.status).toBe(200)
+    expect(apiRes.headers.get('x-plether-geo-restriction')).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
 })

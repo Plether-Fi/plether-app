@@ -77,10 +77,10 @@ export const AllVariants: Story = {
   render: () => (
     <div className="space-y-4">
       <Alert variant="info">
-        Mint equal amounts of plDXY-BEAR and plDXY-BULL from USDC.
+        Deposit USDG into a liquidity vault tranche to mint vault shares.
       </Alert>
       <Alert variant="warning" icon="info">
-        Redeem equal amounts of plDXY-BEAR and plDXY-BULL to get back USDC.
+        Redemption requests settle at the next vault epoch before shares can be claimed.
       </Alert>
       <Alert variant="success">
         Transaction confirmed successfully.
