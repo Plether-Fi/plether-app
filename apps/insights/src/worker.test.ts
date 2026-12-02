@@ -1340,8 +1340,13 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(keeperHtml).toContain(`content="https://insights.plether.com/keepers/${keeperAddr}"`)
   })
 
-  it('hard-blocks Tier 1 sanctions and Tier 2 regulatory jurisdictions at the edge', async () => {
-    const fetchMock = vi.fn()
+  it('keeps insights UI and API unrestricted across jurisdictions', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    )
     vi.stubGlobal('fetch', fetchMock)
     const env = {
       INSIGHTS_BACKEND_URL: 'https://backend.example.com',
@@ -1353,48 +1358,18 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
       return req
     }
 
-    const irUi = await worker.fetch(reqWithCf('https://insights.plether.com/', { country: 'IR' }), env)
-    expect(irUi.status).toBe(451)
-    expect(irUi.headers.get('x-plether-geo-restriction')).toBe('sanctions')
-    expect(await irUi.text()).not.toContain('Exiting an Existing Onchain Position')
+    for (const country of ['US', 'GB', 'CA', 'VG', 'CH']) {
+      const uiRes = await worker.fetch(reqWithCf('https://insights.plether.com/', { country }), env)
+      expect(uiRes.status).toBe(200)
+      expect(uiRes.headers.get('x-plether-geo-restriction')).toBeNull()
+    }
 
-    const crimeaApi = await worker.fetch(
-      reqWithCf('https://insights.plether.com/api/insights/v1/status', { country: 'UA', regionCode: '43' }),
+    const apiRes = await worker.fetch(
+      reqWithCf('https://insights.plether.com/api/insights/v1/status', { country: 'US' }),
       env,
     )
-    expect(crimeaApi.status).toBe(451)
-    await expect(crimeaApi.json()).resolves.toMatchObject({
-      error: { code: 'geo_restricted_sanctions', tier: 'sanctions' },
-    })
-
-    const usUi = await worker.fetch(reqWithCf('https://insights.plether.com/', { country: 'US' }), env)
-    expect(usUi.status).toBe(307)
-    expect(usUi.headers.get('location')).toBe('https://plether.com/exit')
-    expect(usUi.headers.get('x-plether-geo-restriction')).toBe('regulatory')
-    expect(usUi.headers.get('cache-control')).toBe('no-store')
-
-    const vgApi = await worker.fetch(
-      reqWithCf('https://insights.plether.com/api/insights/v1/divisions/registrations/session', { country: 'VG' }),
-      env,
-    )
-    expect(vgApi.status).toBe(451)
-    await expect(vgApi.json()).resolves.toMatchObject({
-      error: {
-        code: 'geo_restricted_regulatory',
-        tier: 'regulatory',
-        exitPageUrl: 'https://plether.com/exit',
-        sepoliaAppUrl: 'https://app.sepolia.plether.com',
-      },
-    })
-
-    const sepoliaUi = await worker.fetch(
-      reqWithCf('https://insights.sepolia.plether.com/', { country: 'US' }),
-      env,
-    )
-    expect(sepoliaUi.status).toBe(200)
-
-    const chUi = await worker.fetch(reqWithCf('https://insights.plether.com/', { country: 'CH' }), env)
-    expect(chUi.status).toBe(200)
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(apiRes.status).toBe(200)
+    expect(apiRes.headers.get('x-plether-geo-restriction')).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })
