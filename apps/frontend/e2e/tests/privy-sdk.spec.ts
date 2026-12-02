@@ -54,7 +54,7 @@ async function openApp(page: Page, selection = 'disconnected', hostname?: string
   }, mfaToken)
   await page.addInitScript(({ key, initialSelection }) => {
     localStorage.setItem('plether_settings', JSON.stringify({
-      state: { riskAccepted: true, legalAcceptedVersion: '2026-12-mainnet-v1', analyticsConsent: 'denied', sepoliaWelcomeDismissed: true },
+      state: { riskAccepted: true, legalAcceptedVersion: 'december-2026', analyticsConsent: 'denied', sepoliaWelcomeDismissed: true },
       version: 0,
     }))
     if (sessionStorage.getItem(key) === null) sessionStorage.setItem(key, initialSelection)
@@ -81,7 +81,7 @@ async function openApp(page: Page, selection = 'disconnected', hostname?: string
           })
         }
         const walletAddress = (url.searchParams.get('walletAddress') ?? '').toLowerCase()
-        const termsVersion = url.searchParams.get('termsVersion') ?? '2026-12-mainnet-v1'
+        const termsVersion = url.searchParams.get('termsVersion') ?? 'december-2026'
         return route.fulfill({
           json: {
             walletAddress,

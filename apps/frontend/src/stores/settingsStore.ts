@@ -6,7 +6,7 @@ import {
 } from '../analytics/client'
 import { STORAGE_KEYS, DEFAULT_SLIPPAGE, MAX_SLIPPAGE, DEFAULT_MAX_PRICE_IMPACT, MAX_PRICE_IMPACT } from '../config/constants'
 
-export const CURRENT_LEGAL_VERSION = '2026-12-mainnet-v1'
+export const CURRENT_LEGAL_VERSION = 'december-2026'
 
 interface SettingsState {
   slippage: number

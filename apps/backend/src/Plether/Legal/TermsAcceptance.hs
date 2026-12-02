@@ -25,7 +25,7 @@ import Plether.Insights.Registration.Wallet (recoverPersonalSignAddress)
 import Plether.Utils.Address (isValidAddress)
 
 currentTermsVersion :: Text
-currentTermsVersion = "2026-12-mainnet-v1"
+currentTermsVersion = "december-2026"
 
 maxSignatureClockSkewSeconds :: Integer
 maxSignatureClockSkewSeconds = 900

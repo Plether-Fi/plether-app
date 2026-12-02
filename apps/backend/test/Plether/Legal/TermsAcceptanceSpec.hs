@@ -190,7 +190,7 @@ sampleSignedAt = 1796214000
 
 sampleSignature :: Text
 sampleSignature =
-  "0x8eb8533c3848049938f45c1e470c9ab860ed95be4719fc2bcd16aa555c5c87206da0c4982e49714effa764457f44fa2c91700a10273e2633973942dd125835131b"
+  "0x5df4d86375aa1f67297e78ff1a567904eb869512a6d6e275f2dc2333392aa623458e758880f6f073a8f9af3f700f8271fa9ccc2985cca981116c84f09a9b67901b"
 
 expectedMessage :: Text
 expectedMessage =
@@ -199,7 +199,7 @@ expectedMessage =
     [ "Plether Terms of Service Acceptance"
     , ""
     , "Wallet: 0x7e5f4552091a69125d5dfcb7b8c2659029395bdf"
-    , "Terms Version: 2026-12-mainnet-v1"
+    , "Terms Version: december-2026"
     , "Terms of Service: https://app.plether.com/terms"
     , "Privacy Policy: https://app.plether.com/privacy"
     , "Risk Disclosure: https://app.plether.com/risk"
