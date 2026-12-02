@@ -1103,6 +1103,7 @@ function TradeHistoryView({ rows }: { rows: TradeRow[] }) {
 interface TraderClaimCardProps {
   amount?: bigint
   hasPosition?: boolean
+  hasPendingOrders?: boolean
   isConnected?: boolean
   onAccountRefresh?: () => void
 }
@@ -1113,7 +1114,7 @@ function TraderClaimCard({ amount, isConnected, ...props }: TraderClaimCardProps
 }
 
 function ClaimSettlementCard({
-  amount, hasPosition, onAccountRefresh,
+  amount, hasPosition, hasPendingOrders, onAccountRefresh,
 }: Omit<TraderClaimCardProps, 'amount' | 'isConnected'> & { amount: bigint }) {
   const { settleTraderClaim } = usePerpsTrading()
   const gasReview = usePerpsGasReview()
@@ -1122,7 +1123,7 @@ function ClaimSettlementCard({
   const [error, setError] = useState<Error>()
 
   async function handleSettleClaim() {
-    if (status === 'pending' || gasReview?.available === false) return
+    if (hasPendingOrders || status === 'pending' || gasReview?.available === false) return
     setStatus('pending')
     setError(undefined)
     try {
@@ -1154,14 +1155,18 @@ function ClaimSettlementCard({
             <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(amount)} />
           </div>
           <p className="mt-1 text-xs text-content-secondary">
-            {hasPosition ? 'This claim supports position equity. Settlement converts it to position margin while the position is open.' : 'Settle the claim into account funds before withdrawing it.'}
+            {hasPendingOrders
+              ? 'Wait for pending orders to finish before settling your claim.'
+              : hasPosition
+                ? 'This claim supports position equity. Settlement converts it to position margin while the position is open.'
+                : 'Settle the claim into account funds before withdrawing it.'}
           </p>
         </div>
         {!gasApproval.quote ? <Button
           size="sm"
           className={LIGHT_ORANGE_ACTION_BUTTON_CLASS}
           isLoading={status === 'pending'}
-          disabled={gasReview?.available === false}
+          disabled={Boolean(hasPendingOrders) || gasReview?.available === false}
           onClick={() => {
             void handleSettleClaim()
           }}
@@ -1275,6 +1280,7 @@ function AccountTabContent({
         <TraderClaimCard
           amount={traderClaimBalanceAssets}
           hasPosition={position?.exists}
+          hasPendingOrders={(pendingOrders?.length ?? 0) > 0}
           isConnected={isConnected}
           onAccountRefresh={onAccountRefresh}
         />

@@ -360,6 +360,13 @@ export function usePerpsAccount(markPrice?: bigint) {
         functionName: 'vpiRebateReserveAssets',
         args: [account],
       },
+      {
+        chainId: PERPS_ARBITRUM_SEPOLIA_CHAIN_ID,
+        address: PERPS_ARBITRUM_SEPOLIA.marginClearinghouse,
+        abi: PERPS_MARGIN_CLEARINGHOUSE_ABI,
+        functionName: 'protectedTopUps',
+        args: [account],
+      },
     ],
     query: {
       enabled: isConnected && accountAddress !== undefined,
@@ -391,6 +398,12 @@ export function usePerpsAccount(markPrice?: bigint) {
         address: PERPS_ARBITRUM_SEPOLIA.cfdEngine,
         abi: PERPS_CFD_ENGINE_ABI,
         functionName: 'executionFeeBps',
+      },
+      {
+        chainId: PERPS_ARBITRUM_SEPOLIA_CHAIN_ID,
+        address: PERPS_ARBITRUM_SEPOLIA.cfdEngine,
+        abi: PERPS_CFD_ENGINE_ABI,
+        functionName: 'minOpenSlippageToleranceBps',
       },
     ],
     query: {
@@ -547,15 +560,17 @@ export function usePerpsAccount(markPrice?: bigint) {
     const { pendingCarryAssets, carryAccrual } = readCarrySnapshot(dynamicContractData, dynamicDataUpdatedAt)
     const entryCostAssetAtoms = readResult(dynamicContractData, 15) as bigint | undefined
     const vpiReserveAssets = readResult(dynamicContractData, 17) as bigint | undefined
+    const protectedTopUps = readResult(dynamicContractData, 18)
+    const releasedTopUpAssets = readBigInt(protectedTopUps, 1, 'releasedAssets')
     const snapshotCurrent = !snapshotInvalidated && !dynamicContractsError
     const riskReady = snapshotCurrent && accountView !== undefined && accountLedgerSnapshot !== undefined &&
       accountMarkPrice !== undefined && accountMarkPrice > 0n && capPrice !== undefined && isFadWindow !== undefined &&
       maintenanceMarginBps !== undefined && entryCostAssetAtoms !== undefined &&
       traderClaimBalanceAssets !== undefined && positionEquityAssets !== undefined &&
       pendingCarryAssets !== undefined && freeSettlementAssets !== undefined &&
-      vpiAccrued !== undefined && vpiReserveAssets !== undefined
+      vpiAccrued !== undefined && vpiReserveAssets !== undefined && releasedTopUpAssets !== undefined
     const carryProjection = position && pendingCarryAssets !== undefined && freeSettlementAssets !== undefined
-      ? projectCarry(position.marginAssets, freeSettlementAssets, pendingCarryAssets)
+      ? projectCarry(position.marginAssets, freeSettlementAssets, pendingCarryAssets, releasedTopUpAssets ?? 0n)
       : undefined
     const liquidationThreshold = findLiquidationThreshold(position?.exists && riskReady && carryProjection ? {
       capPrice, entryCostAssetAtoms, maintenanceMarginBps, side: position.side,

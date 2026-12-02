@@ -20,7 +20,9 @@ const transferLog = (token, from, to, amount, logIndex) => ({
 function settlement(kind, extraDelta = {}) {
   const entry = settlementAbi.find(item => item.name === 'execute' + kind)
   const args = entry.inputs.map(defaults)
-  Object.assign(args[0], { account, price: 101n, sizeDelta: 10n ** 20n, posSize: 10n ** 20n, valid: true, liquidatable: true, ...extraDelta })
+  const { closeState, ...rest } = extraDelta
+  Object.assign(args[0], { account, price: 101n, sizeDelta: 10n ** 20n, posSize: 10n ** 20n, valid: true, liquidatable: true, ...rest })
+  if (closeState && args[0].closeState) Object.assign(args[0].closeState, closeState)
   if (kind === 'Liquidation') args[1] = 7n
   else args[2] = 7n
   return encodeFunctionData({ abi: settlementAbi, functionName: entry.name, args })
@@ -154,7 +156,7 @@ test('negative-VPI open binds trace payOut calls and Transfer receipts for fail-
   const [action] = decodeActions(e.trace, e.logs, release)
   assert.equal(action.openPoolOutflow, 54949619n)
   const sources = new EntryLedger().apply(action)
-  assert.equal(sources.netVpi, -54949619n)
+  assert.equal(sources.netVpi, 12697344n)
 
   // Verify the saved 12.697344 USDG equals the exact +0.000012355859 pp Sepolia residual at block 329855884.
   const uncreditedFee = -action.delta.posVpiAccruedDelta - action.openPoolOutflow
@@ -197,4 +199,59 @@ test('batch Close payout before PositionClosed does not bleed into a subsequent 
   assert.equal(actions[0].kind, 'Close')
   assert.equal(actions[1].kind, 'Open')
   assert.equal(actions[1].openPoolOutflow, 80n)
+})
+
+test('close binds trace payOut calls and Transfer receipts for fail-soft protocol fee top-up', () => {
+  const c = release.contracts
+  const closeWithTopUp = () => {
+    const e = evidence('Close', 'batchV210')
+    e.trace.calls[1].input = settlement('Close', {
+      sizeDelta: 10n ** 20n,
+      side: 0,
+      price: 101n,
+      posVpiAccruedReduction: 100n,
+      priceGainAssets: 50n,
+      pricePayoutAssets: 50n,
+      actionRebatePaidAssets: 20n,
+      executionFeeAssets: 0n,
+      actionProtocolFeeCreditedAssets: 0n,
+      protocolFeeTopUpAssets: 10n,
+      closeState: { vpiDeltaAssets: -30n, executionFeeAssets: 10n, frozenSpreadAssets: 0n },
+    })
+    e.trace.calls[1].calls = [
+      // Engine pays immediate trader price gain (from engine, excluded from sidecar top-up math)
+      payOutCall(c.cfdEngine.address, c.housePool.address, c.marginClearinghouse.address, 50n),
+      // Sidecar pays action rebate (20) + fail-soft fee top-up (4 of 10 requested)
+      payOutCall(c.cfdEngineSettlementSidecar.address, c.housePool.address, c.marginClearinghouse.address, 20n),
+      payOutCall(c.cfdEngineSettlementSidecar.address, c.housePool.address, c.marginClearinghouse.address, 4n),
+    ]
+    e.logs = [
+      transferLog(c.settlementToken.address, c.housePool.address, c.marginClearinghouse.address, 50n, 1),
+      transferLog(c.settlementToken.address, c.housePool.address, c.marginClearinghouse.address, 20n, 2),
+      transferLog(c.settlementToken.address, c.housePool.address, c.marginClearinghouse.address, 4n, 3),
+      { address: c.cfdEngine.address, topics: [TOPICS.close, data([10n])], data: data([0n, 10n ** 20n, 101n, 0n]), logIndex: '0x4' },
+    ]
+    return e
+  }
+  const e = closeWithTopUp()
+  const [action] = decodeActions(e.trace, e.logs, release)
+  assert.equal(action.closeProtocolFeeTopUp, 4n)
+
+  const ledger = new EntryLedger()
+  ledger.apply({
+    kind: 'Open', markPrice: 150n,
+    delta: { account, sizeDelta: 10n ** 20n, newPosSize: 10n ** 20n, posSide: 0n, posVpiAccruedDelta: 100n },
+  })
+  const sources = ledger.apply(action)
+  assert.equal(sources.settledTraderPnl, -50n)
+  assert.equal(sources.netVpi, 76n)
+
+  for (const mutate of [
+    x => { delete x.trace.calls[1].calls },
+    x => { x.logs[2].data = data([5n]) },
+    x => { x.trace.calls[1].calls[2] = payOutCall(c.cfdEngineSettlementSidecar.address, c.housePool.address, c.marginClearinghouse.address, 11n) },
+  ]) {
+    const mutated = closeWithTopUp(); mutate(mutated)
+    assert.throws(() => decodeActions(mutated.trace, mutated.logs, release))
+  }
 })

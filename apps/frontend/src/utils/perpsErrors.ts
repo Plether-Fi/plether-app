@@ -14,6 +14,7 @@ import {
   PERPS_HOUSE_POOL_ABI,
   PERPS_PLETHER_ORACLE_ABI,
   PERPS_POSITION_PROTECTION_BOOK_ABI,
+  TRANCHE_VAULT_READ_ABI,
 } from '../contracts/abis'
 
 type PerpsAction = 'approve' | 'fund' | 'deposit' | 'withdraw' | 'addPositionMargin' | 'settleClaim' | 'review' | 'commit' | 'execute' | 'protection'
@@ -41,6 +42,7 @@ const ALL_PERPS_ERROR_ABI = [
   ...PERPS_CFD_ENGINE_LENS_ABI.filter(item => item.type === 'error'),
   ...PERPS_CFD_CLOSE_PREVIEW_ABI.filter(item => item.type === 'error'),
   ...PERPS_HOUSE_POOL_ABI.filter(item => item.type === 'error'),
+  ...TRANCHE_VAULT_READ_ABI.filter(item => item.type === 'error'),
   ...PERPS_PLETHER_ORACLE_ABI.filter(item => item.type === 'error'),
   ...PERPS_POSITION_PROTECTION_BOOK_ABI.filter(item => item.type === 'error'),
   ...PERPS_MAX_OPEN_QUOTER_ABI.filter(item => item.type === 'error'),
@@ -61,10 +63,12 @@ const OPEN_REVERT_MESSAGES: Partial<Record<number, string>> = {
   8: INVALID_SIZE_QUANTUM_MESSAGE,
   9: 'The order margin cannot fund the required liquidation reserve. Lower leverage or reduce size.',
   10: 'The order cannot fully fund the required VPI rebate reserve. Reduce size or try again later.',
+  11: 'Order size or value exceeds protocol numeric limits. Reduce order size and try again.',
 }
 
 const COMMIT_VALIDATION_MESSAGES: Partial<Record<number, string>> = {
   11: 'Order size is below the minimum executable size.',
+  12: 'The protocol treasury account cannot commit trading orders.',
 }
 
 const CLOSE_REVERT_MESSAGES: Partial<Record<number, string>> = {
@@ -401,7 +405,7 @@ function messageForDecodedError(name: string | undefined, args: readonly unknown
     case 'OrderRouter__NoOpenPosition':
       return 'There is no open position for this account.'
     case 'CfdEngine__WithdrawBlockedByOpenPosition':
-      return 'Withdrawal is blocked while this account has an open position.'
+      return 'Withdrawal is blocked while this account has an open position or pending orders.'
     case 'CfdEngine__MarkPriceStale':
       return 'The engine mark price is stale. Refresh the oracle mark before committing.'
     case 'CfdEngine__MarkPriceOutOfOrder':
@@ -559,6 +563,8 @@ function messageForDecodedError(name: string | undefined, args: readonly unknown
       return 'No fresh market price is available yet. Wait a moment and retry.'
     case 'PletherOracle__StoredFeedBehind':
       return 'The onchain price feed is catching up. Wait a moment and retry.'
+    case 'PletherOracle__PoolEpochComponentTooOld':
+      return 'Oracle price data is older than the current pool epoch. Wait for a fresh price update and retry.'
     case 'HousePool__DegradedMode':
       return 'The liquidity pool is in degraded mode. New positions cannot be opened right now.'
     case 'HousePool__OracleFrozen':

@@ -151,6 +151,7 @@ function riskData(side = 0): ContractResult[] {
   data[15] = success(10_000_000_000n)
   data[16] = success(100_000_000n)
   data[17] = success(0n)
+  data[18] = success([0n, 0n])
   return data
 }
 
@@ -266,12 +267,14 @@ describe('usePerpsAccount', () => {
       'positionEntryCostAssetAtoms',
       'lastMarkPrice',
       'vpiRebateReserveAssets',
+      'protectedTopUps',
     ])
     expect(dynamicCall?.batchSize).toBe(0)
     expect(dynamicCall?.query).toMatchObject({ refetchInterval: 2_000 })
     expect(riskParamsCall?.contracts.map((contract: { functionName: string }) => contract.functionName)).toEqual([
       'riskParams',
       'executionFeeBps',
+      'minOpenSlippageToleranceBps',
     ])
     expect(riskParamsCall?.query).toMatchObject({
       staleTime: 300_000,
@@ -509,6 +512,17 @@ describe('usePerpsAccount', () => {
     expect(result.current.position?.vpiReserveUnderfunded).toBe(true)
   })
 
+  it('applies released protected top-ups before reporting uncovered carry', () => {
+    mocks.primaryData = riskData()
+    mocks.immutableData = [success(200_000_000n)]
+    mocks.primaryData[7] = success({ settlementBalanceAssets: 250_000_000n, freeSettlementAssets: 0n,
+      traderClaimBalanceAssets: 0n, netEquityAssets: 100_000_000n })
+    mocks.primaryData[12] = success(250_000_007n)
+    mocks.primaryData[18] = success([0n, 5n])
+    const { result } = renderHook(() => usePerpsAccount())
+    expect(result.current.position?.uncoveredCarryAssets).toBe(2n)
+  })
+
   it('exposes only free USDG remaining after carry consumes position margin', () => {
     mocks.primaryData = riskData()
     mocks.primaryData[12] = success(250_000_001n)
@@ -527,7 +541,7 @@ describe('usePerpsAccount', () => {
     expect(result.current.carryProjection).toBeUndefined()
   })
 
-  it.each([0, 1, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17])('does not present missing read %i as no liquidation risk', index => {
+  it.each([0, 1, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18])('does not present missing read %i as no liquidation risk', index => {
     mocks.primaryData = riskData()
     mocks.immutableData = [success(200_000_000n)]
     const { result, rerender } = renderHook(() => usePerpsAccount())

@@ -430,4 +430,18 @@ describe('oracle synchronization error classification', () => {
     expect(message).not.toContain('RPC did not return a contract error')
     expect(message).not.toContain('OrderRouter__')
   })
+
+  it('decodes raw TrancheVault__ShareSupplyLimitExceeded and HousePool__UnassignedAssetsUnderbacked bytes', () => {
+    expect(getPerpsErrorMessage({ cause: { raw: '0x54de5ac1' } }, 'deposit'))
+      .toBe('This deposit exceeds the vault share supply limit. Try a smaller amount.')
+    expect(getPerpsErrorMessage({ cause: { raw: '0x01840768' } }, 'deposit'))
+      .toBe('The pool cannot cover unassigned LP assets right now. Try again after the next settlement.')
+  })
+
+  it('maps Core v2.1.0 open code 11, commit validation 12, pending-order withdraw, and pool-epoch oracle errors', () => {
+    expect(getPerpsOpenRevertMessage(11)).toContain('protocol numeric limits')
+    expect(encodedErrorMessage('OrderRouter__CommitValidation', [12])).toContain('protocol treasury account')
+    expect(encodedErrorMessage('CfdEngine__WithdrawBlockedByOpenPosition', [], 'withdraw')).toContain('open position or pending orders')
+    expect(encodedErrorMessage('PletherOracle__PoolEpochComponentTooOld', [100n, 200n], 'execute')).toContain('older than the current pool epoch')
+  })
 })

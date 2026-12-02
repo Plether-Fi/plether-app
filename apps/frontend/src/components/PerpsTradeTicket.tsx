@@ -64,6 +64,7 @@ import {
   formatPerpsPositionSize,
   formatSignedPerpsAssets,
   formatPerpsAssets,
+  getOpenSlippageOptions,
   getPerpsTargetPrice,
   notionalAssetsToSizeDelta,
   oraclePriceToDisplayDxyPrice,
@@ -322,6 +323,7 @@ interface PerpsTradeTicketProps {
   fadMarginBps?: bigint
   initialMarginBps?: bigint
   executionFeeBps?: bigint
+  minOpenSlippageToleranceBps?: bigint
   marketPhase?: PerpsMarketPhase
   marketCurrentDuration?: string
   onAccountRefresh?: () => Promise<unknown>
@@ -353,7 +355,6 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
 
   return debouncedValue
 }
-const OPEN_SLIPPAGE_OPTIONS = [0.25, 0.5, 1, Infinity]
 const CLOSE_SLIPPAGE_OPTIONS = [0, 0.05, 0.1, 0.25, Infinity]
 const MIN_OPEN_SLIPPAGE_PERCENT = 0.25
 const DEFAULT_LIVE_SLIPPAGE = 0.25
@@ -1877,6 +1878,7 @@ export function PerpsTradeTicket({
   fadMarginBps,
   initialMarginBps,
   executionFeeBps,
+  minOpenSlippageToleranceBps,
   marketPhase = 'open',
   marketCurrentDuration,
   onAccountRefresh,
@@ -2945,10 +2947,17 @@ export function PerpsTradeTicket({
     : undefined
   const executionFeeBpsRaw = executionFeeBps ?? BigInt(EXECUTION_FEE_BPS)
   const protocolExecutionFeeRaw = executionFeeAssetsRaw(contractNotionalAssets, executionFeeBpsRaw)
-  const slippageOptions = isReducingCurrentPosition ? CLOSE_SLIPPAGE_OPTIONS : OPEN_SLIPPAGE_OPTIONS
+  const minOpenSlippagePercent = minOpenSlippageToleranceBps !== undefined
+    ? Number(minOpenSlippageToleranceBps) / 100
+    : MIN_OPEN_SLIPPAGE_PERCENT
+  const openSlippageOptions = useMemo(
+    () => getOpenSlippageOptions(minOpenSlippagePercent),
+    [minOpenSlippagePercent]
+  )
+  const slippageOptions = isReducingCurrentPosition ? CLOSE_SLIPPAGE_OPTIONS : openSlippageOptions
   const effectiveSlippage = isReducingCurrentPosition
     ? Math.max(slippage, 0)
-    : Math.max(slippage, MIN_OPEN_SLIPPAGE_PERCENT)
+    : Math.max(slippage, minOpenSlippagePercent)
   const slippageNumber = isOracleFrozenClose
     ? DEFAULT_ORACLE_FROZEN_SLIPPAGE
     : isReviewOpen && reviewSnapshot ? reviewSnapshot.slippagePercent : effectiveSlippage
@@ -5244,7 +5253,7 @@ export function PerpsTradeTicket({
               tooltip={
                 <span>
                   Amount that can leave the protocol right now. It can be lower than available to trade because withdrawals
-                  use eligible mark data and must pass protocol state, carry-coverage, reserve-backing and position-equity checks.
+                  are blocked while orders are pending and must pass eligible mark, protocol state, carry-coverage, reserve-backing and position-equity checks.
                 </span>
               }
               tooltipDocsLink={DOCS_LINKS.withdrawable}
@@ -6421,6 +6430,12 @@ export function PerpsTradeTicket({
             setMarginAction(null)
             gasReview?.openActivity()
           }} />
+
+          {marginAction === 'withdraw' && hasPendingOrderDependencies && withdrawableAssetsRaw === 0n ? (
+            <div className="border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">
+              Withdrawals are unavailable while orders are pending. Wait for pending orders to execute or expire.
+            </div>
+          ) : null}
 
           {isMarginActionInsufficient ? (
             <div className="border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">
