@@ -47,6 +47,23 @@ function tradeTone(activityType: ProtocolTradeRecord['activityType']): StatusTon
   return 'unknown'
 }
 
+function resolveTradeNotionalAssets(row: ProtocolTradeRecord): string | null {
+  const receiptNotional = row.execution?.receipt.executionNotionalAssets
+  if (receiptNotional && /^\d+$/.test(receiptNotional) && receiptNotional !== '0') {
+    return receiptNotional
+  }
+  if (row.sizeDelta && row.price && /^-?\d+$/.test(row.sizeDelta) && /^\d+$/.test(row.price)) {
+    try {
+      const absSize = BigInt(row.sizeDelta) < 0n ? -BigInt(row.sizeDelta) : BigInt(row.sizeDelta)
+      const notional = (absSize * BigInt(row.price)) / 100_000_000_000_000_000_000n
+      if (notional > 0n) return notional.toString()
+    } catch {
+      // fall through to amountAssets
+    }
+  }
+  return row.amountAssets ?? null
+}
+
 const EXECUTION_EVENT_TABS: readonly { id: ExecutionEventCategory; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'protections', label: 'TP/SL Protections' },
@@ -183,6 +200,11 @@ export function ExecutionPage() {
                     </p>
                     <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
                       {formatCompactAssets(quality.volume24hAssets)}
+                    </p>
+                    <p className="mt-1 font-mono text-[11px] tabular-nums text-content-tertiary">
+                      {quality.orderVolume24hAssets != null && quality.liquidationVolume24hAssets != null
+                        ? `Orders ${formatCompactAssets(quality.orderVolume24hAssets)} · Liquidations ${formatCompactAssets(quality.liquidationVolume24hAssets)}`
+                        : 'All executed fills & liquidations'}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-brand-border/15 pt-2.5 font-mono text-xs tabular-nums text-content-tertiary">
@@ -423,7 +445,7 @@ export function ExecutionPage() {
                     <th scope="col" className="px-4 py-3.5">Type</th>
                     <th scope="col" className="px-4 py-3.5">Side</th>
                     <th scope="col" className="px-4 py-3.5">Trading Account</th>
-                    <th scope="col" className="px-4 py-3.5">Amount</th>
+                    <th scope="col" className="px-4 py-3.5">Notional</th>
                     <th scope="col" className="px-4 py-3.5">Realized PnL</th>
                     <th scope="col" className="px-4 py-3.5">VPI / Spread</th>
                     <th scope="col" className="px-4 py-3.5">Protections</th>
@@ -472,17 +494,42 @@ export function ExecutionPage() {
                           <TraderIdentity address={trade.account} avatarSize={16} showCopy />
                         </td>
                         <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
-                          {formatCompactAssets(trade.amountAssets)}
+                          {(() => {
+                            const notional = resolveTradeNotionalAssets(trade)
+                            return notional != null ? formatCompactAssets(notional) : '—'
+                          })()}
                         </td>
                         <td className="px-4 py-3.5 font-mono text-xs">
                           {trade.pnlAssets != null ? <Pnl value={trade.pnlAssets} /> : '—'}
                         </td>
                         <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
-                          {trade.vpiAssets != null
-                            ? formatCompactAssets(trade.vpiAssets)
-                            : trade.frozenCloseSpreadAssets != null
-                              ? `Spread ${formatCompactAssets(trade.frozenCloseSpreadAssets)}`
-                              : '—'}
+                          {(() => {
+                            if (trade.vpiAssets != null && /^-?\d+$/.test(trade.vpiAssets) && trade.vpiAssets !== '0') {
+                              // Receipt convention: positive vpiAssets = charge paid by trader; negative = rebate.
+                              const impact = -BigInt(trade.vpiAssets)
+                              const tone = impact > 0n ? 'text-positive' : 'text-brand-orange'
+                              const prefix = impact > 0n ? '+' : ''
+                              return (
+                                <span className={tone}>
+                                  {prefix}
+                                  {formatCompactAssets(impact.toString())}
+                                </span>
+                              )
+                            }
+                            if (
+                              trade.frozenCloseSpreadAssets != null &&
+                              trade.frozenCloseSpreadAssets !== '0'
+                            ) {
+                              return (
+                                <span className="text-brand-orange">
+                                  Spread {formatCompactAssets(trade.frozenCloseSpreadAssets)}
+                                </span>
+                              )
+                            }
+                            return trade.vpiAssets != null
+                              ? formatCompactAssets(trade.vpiAssets)
+                              : '—'
+                          })()}
                         </td>
                         <td className="px-4 py-3.5">
                           {trade.activityType === 'Open' ? (

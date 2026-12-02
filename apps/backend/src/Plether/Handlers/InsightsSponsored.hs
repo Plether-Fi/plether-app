@@ -32,12 +32,12 @@ import Data.Char (isAlphaNum, isAscii, isHexDigit)
 import Data.Either (isRight)
 import Data.IORef (newIORef)
 import Data.List (sort)
-import Data.Maybe (fromMaybe)
+import Data.Maybe (catMaybes, fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Time (UTCTime, defaultTimeLocale, diffUTCTime, formatTime)
-import Data.Time.Clock.POSIX (getPOSIXTime, posixSecondsToUTCTime)
+import Data.Time.Clock.POSIX (getPOSIXTime, posixSecondsToUTCTime, utcTimeToPOSIXSeconds)
 import qualified Data.Vector as V
 import Database.PostgreSQL.Simple (Connection, Only (..), (:.) (..), query)
 import Database.PostgreSQL.Simple.FromRow (FromRow (..), field)
@@ -469,24 +469,31 @@ unconfiguredStatusJson chainId nowSec =
     , "closeAssistance" .= closeAssistanceJson unavailableCloseAssistance
     ]
 
--- | Fetch head block, EntryPoint paymaster deposit, and paymaster paused() in
--- 1 atomic Multicall3 call with a bounded 3s timeout.
+-- | Fetch true L2 head block (via eth_blockNumber, since Multicall3.getBlockNumber
+-- returns L1 block.number on Arbitrum), EntryPoint paymaster deposit, and paymaster
+-- paused() in parallel with bounded 3s timeouts.
 fetchPaymasterOnchainMulticall :: EthClient -> Text -> Text -> IO (Maybe Integer, Maybe Integer, Maybe Bool)
 fetchPaymasterOnchainMulticall client entryPointAddr paymasterAddr = do
   let calls =
-        [ Multicall.Call Multicall.multicallAddress True (encodeCall "getBlockNumber()" [])
-        , Multicall.Call entryPointAddr True (encodeCall "balanceOf(address)" [encodeAddress paymasterAddr])
+        [ Multicall.Call entryPointAddr True (encodeCall "balanceOf(address)" [encodeAddress paymasterAddr])
         , Multicall.Call paymasterAddr True (encodeCall "paused()" [])
         ]
       dec f r = if Multicall.resultSuccess r then f (Multicall.resultData r) else Nothing
-  mRes <- timeout 3000000 $ observeIo $ Multicall.multicall client calls
-  pure $ case mRes of
-    Just (Just (Right [rBlk, rBal, rPaused])) ->
-      ( dec decodeEntryPointBalance rBlk
-      , dec decodeEntryPointBalance rBal
-      , dec decodePaymasterPaused rPaused
-      )
-    _ -> (Nothing, Nothing, Nothing)
+  (mL2Blk, mRes) <-
+    runConcurrently $
+      (,)
+        <$> Concurrently (timeout 3000000 $ observeIo $ ethBlockNumber client)
+        <*> Concurrently (timeout 3000000 $ observeIo $ Multicall.multicall client calls)
+  let mBlk = case mL2Blk of
+        Just (Just (Right b)) -> Just b
+        _ -> Nothing
+      (mBal, mPaused) = case mRes of
+        Just (Just (Right [rBal, rPaused])) ->
+          ( dec decodeEntryPointBalance rBal
+          , dec decodePaymasterPaused rPaused
+          )
+        _ -> (Nothing, Nothing)
+  pure (mBlk, mBal, mPaused)
 
 probeBundler :: Manager -> Text -> Text -> IO (Bool, Bool, Text)
 probeBundler manager altoUrl expectedEntryPoint
@@ -611,16 +618,27 @@ fetchKernelDbTelemetry pool KernelScope {..} paymasterAddr = do
       query
         conn
         "SELECT \
-        \  percentile_cont(0.50) WITHIN GROUP (ORDER BY GREATEST(0, EXTRACT(EPOCH FROM (settled_at - created_at))))::DOUBLE PRECISION, \
-        \  percentile_cont(0.95) WITHIN GROUP (ORDER BY GREATEST(0, EXTRACT(EPOCH FROM (settled_at - created_at))))::DOUBLE PRECISION \
-        \FROM aa_kernel_sponsorships \
-        \WHERE deployment = ? AND chain_id = ? AND entry_point = ? AND paymaster = ? \
-        \  AND status = 'settled' AND settled_at >= NOW() - interval '24 hours'"
+        \  s.terminal_evidence->>'blockTimestamp', \
+        \  (SELECT e.timestamp FROM perps_events e \
+        \    WHERE e.chain_id = s.chain_id \
+        \      AND LOWER(e.tx_hash) = LOWER(COALESCE(s.terminal_evidence->>'transactionHash', '')) \
+        \    LIMIT 1), \
+        \  s.created_at, \
+        \  s.settled_at \
+        \FROM aa_kernel_sponsorships s \
+        \WHERE s.deployment = ? AND s.chain_id = ? AND s.entry_point = ? AND s.paymaster = ? \
+        \  AND s.status = 'settled' AND s.settled_at >= NOW() - interval '24 hours'"
         (ksDeployment, ksChainId, ksEntryPoint, paymasterAddr)
-        :: IO [(Maybe Double, Maybe Double)]
-    let latencyPair = case latRows of
-          [(p50, p95)] -> (round <$> p50, round <$> p95)
-          _ -> (Nothing, Nothing)
+        :: IO [(Maybe Text, Maybe Integer, UTCTime, UTCTime)]
+    let latSamples =
+          catMaybes
+            [ let submitEpoch = floor (utcTimeToPOSIXSeconds createdAt) :: Integer
+                  mIncEpoch = resolveInclusionEpoch mHexTs mPerpsTs
+                  fallbackLat = max 0 (round (diffUTCTime settledAt createdAt) :: Int)
+               in computeInclusionLatencySeconds mIncEpoch submitEpoch <|> Just fallbackLat
+            | (mHexTs, mPerpsTs, createdAt, settledAt) <- latRows
+            ]
+        latencyPair = computeIntLatencyPercentiles latSamples
 
     funnelRows <-
       query
@@ -673,31 +691,60 @@ fetchKernelDbTelemetry pool KernelScope {..} paymasterAddr = do
       mRes
 
 fetchKernelOperations :: Connection -> KernelScope -> Text -> Int -> Maybe Bool -> Maybe Text -> IO [SponsoredOpRow]
-fetchKernelOperations conn KernelScope {..} paymasterAddr limitCount mSuccessFilter mOpFilter =
-  query
-    conn
-    "SELECT \
-    \  COALESCE(user_operation_hash, ''), \
-    \  COALESCE(terminal_evidence->>'transactionHash', ''), \
-    \  sender, \
-    \  COALESCE(terminal_evidence->>'blockNumber', '0'), \
-    \  COALESCE((terminal_evidence->>'executionSuccess')::BOOLEAN, FALSE), \
-    \  COALESCE(actual_gas_cost, 0)::TEXT, \
-    \  max_cost_wei::TEXT, \
-    \  ROUND(GREATEST(0, EXTRACT(EPOCH FROM (settled_at - created_at))))::INT, \
-    \  settled_at, \
-    \  settled_at, \
-    \  terminal_evidence->>'revertSelector', \
-    \  terminal_evidence->>'contractError', \
-    \  terminal_evidence->>'revertMessage' \
-    \FROM aa_kernel_sponsorships \
-    \WHERE deployment = ? AND chain_id = ? AND entry_point = ? AND paymaster = ? \
-    \  AND status = 'settled' \
-    \  AND (?::BOOLEAN IS NULL OR COALESCE((terminal_evidence->>'executionSuccess')::BOOLEAN, FALSE) = ?) \
-    \  AND (?::TEXT IS NULL OR LOWER(COALESCE(user_operation_hash, '')) = ?) \
-    \ORDER BY settled_at DESC \
-    \LIMIT ?"
-    (ksDeployment, ksChainId, ksEntryPoint, paymasterAddr, mSuccessFilter, mSuccessFilter, mOpFilter, mOpFilter, limitCount)
+fetchKernelOperations conn KernelScope {..} paymasterAddr limitCount mSuccessFilter mOpFilter = do
+  rows <-
+    query
+      conn
+      "SELECT \
+      \  COALESCE(s.user_operation_hash, ''), \
+      \  COALESCE(s.terminal_evidence->>'transactionHash', ''), \
+      \  s.sender, \
+      \  COALESCE(s.terminal_evidence->>'blockNumber', '0'), \
+      \  COALESCE((s.terminal_evidence->>'executionSuccess')::BOOLEAN, FALSE), \
+      \  COALESCE(s.actual_gas_cost, 0)::TEXT, \
+      \  s.max_cost_wei::TEXT, \
+      \  s.terminal_evidence->>'blockTimestamp', \
+      \  (SELECT e.timestamp FROM perps_events e \
+      \    WHERE e.chain_id = s.chain_id \
+      \      AND LOWER(e.tx_hash) = LOWER(COALESCE(s.terminal_evidence->>'transactionHash', '')) \
+      \    LIMIT 1), \
+      \  s.created_at, \
+      \  s.settled_at, \
+      \  s.terminal_evidence->>'revertSelector', \
+      \  s.terminal_evidence->>'contractError', \
+      \  s.terminal_evidence->>'revertMessage' \
+      \FROM aa_kernel_sponsorships s \
+      \WHERE s.deployment = ? AND s.chain_id = ? AND s.entry_point = ? AND s.paymaster = ? \
+      \  AND s.status = 'settled' \
+      \  AND (?::BOOLEAN IS NULL OR COALESCE((s.terminal_evidence->>'executionSuccess')::BOOLEAN, FALSE) = ?) \
+      \  AND (?::TEXT IS NULL OR LOWER(COALESCE(s.user_operation_hash, '')) = ?) \
+      \ORDER BY s.settled_at DESC \
+      \LIMIT ?"
+      (ksDeployment, ksChainId, ksEntryPoint, paymasterAddr, mSuccessFilter, mSuccessFilter, mOpFilter, mOpFilter, limitCount)
+      :: IO [(Text, Text, Text, Text, Bool, Text, Text, Maybe Text, Maybe Integer, UTCTime, UTCTime, Maybe Text, Maybe Text, Maybe Text)]
+  pure
+    [ let submitEpoch = floor (utcTimeToPOSIXSeconds createdAt) :: Integer
+          mIncEpoch = resolveInclusionEpoch mHexTs mPerpsTs
+          occAt = maybe settledAt (posixSecondsToUTCTime . fromIntegral) mIncEpoch
+          fallbackLat = max 0 (round (diffUTCTime settledAt createdAt) :: Int)
+          latSec = computeInclusionLatencySeconds mIncEpoch submitEpoch <|> Just fallbackLat
+       in SponsoredOpRow
+            { sorUserOpHash = opHash
+            , sorTxHash = txHash
+            , sorSender = sender
+            , sorBlockNumber = blkText
+            , sorSuccess = ok
+            , sorActualGasCostWei = parseIntegerOrZero gasTxt
+            , sorMaxCostWei = parseIntegerOrZero maxTxt
+            , sorLatencySeconds = latSec
+            , sorOccurredAt = occAt
+            , sorFinalizedAt = settledAt
+            , sorRevertSelector = mRevSel
+            , sorContractError = mContractErr
+            , sorRevertMessage = mRevMsg
+            }
+    | (opHash, txHash, sender, blkText, ok, gasTxt, maxTxt, mHexTs, mPerpsTs, createdAt, settledAt, mRevSel, mContractErr, mRevMsg) <- rows
+    ]
 
 evaluateReconcilerFreshness
   :: Maybe ReconcilerRow
@@ -1747,22 +1794,25 @@ fetchAccountOnchainState
   -> IO (Maybe Integer, Bool, Bool, Maybe Text, Maybe Bool, Maybe Integer, Maybe Integer)
 fetchAccountOnchainState client entryPointAddr sender expectedCodeHash = do
   let calls =
-        [ Multicall.Call Multicall.multicallAddress True (encodeCall "getBlockNumber()" [])
-        , Multicall.Call Multicall.multicallAddress True (encodeCall "getEthBalance(address)" [encodeAddress sender])
+        [ Multicall.Call Multicall.multicallAddress True (encodeCall "getEthBalance(address)" [encodeAddress sender])
         , Multicall.Call entryPointAddr True (encodeCall "getNonce(address,uint192)" [encodeAddress sender, encodeUint256 0])
         ]
       dec r = if Multicall.resultSuccess r then decodeEntryPointBalance (Multicall.resultData r) else Nothing
-  (codeRes, mcRes) <-
+  (blkRes, codeRes, mcRes) <-
     runConcurrently $
-      (,)
-        <$> Concurrently (timeout 3000000 $ observeIo (ethGetCode client sender))
+      (,,)
+        <$> Concurrently (timeout 3000000 $ observeIo (ethBlockNumber client))
+        <*> Concurrently (timeout 3000000 $ observeIo (ethGetCode client sender))
         <*> Concurrently (timeout 3000000 $ observeIo (Multicall.multicall client calls))
-  let mCode = case codeRes of
+  let mBlk = case blkRes of
+        Just (Just (Right b)) -> Just b
+        _ -> Nothing
+      mCode = case codeRes of
         Just (Just (Right bs)) -> Just bs
         _ -> Nothing
-      (mBlk, mBal, mNonce) = case mcRes of
-        Just (Just (Right [rBlk, rBal, rNonce])) -> (dec rBlk, dec rBal, dec rNonce)
-        _ -> (Nothing, Nothing, Nothing)
+      (mBal, mNonce) = case mcRes of
+        Just (Just (Right [rBal, rNonce])) -> (dec rBal, dec rNonce)
+        _ -> (Nothing, Nothing)
       (deployed, mCodeHash, mCodeMatch) = case mCode of
         Nothing -> (False, Nothing, Nothing)
         Just bs -> classifyAccountBytecode bs expectedCodeHash

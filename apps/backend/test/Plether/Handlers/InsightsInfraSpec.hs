@@ -30,6 +30,7 @@ spec = describe "Plether.Handlers.InsightsInfra" $ do
     classifyServiceHealth ecsHalf (Just 12) 120 (Just "ready") `shouldBe` "degraded"
     classifyServiceHealth ecsOk (Just 240) 120 (Just "ready") `shouldBe` "degraded"
     classifyServiceHealth ecsZero Nothing 120 Nothing `shouldBe` "scaled_zero"
+    classifyServiceHealth ecsZero (Just 5) 120 (Just "ready") `shouldBe` "healthy"
     classifyServiceHealth Nothing Nothing 120 Nothing `shouldBe` "unknown"
 
   it "classifies overall infra health across healthy, degraded, and down states" $ do

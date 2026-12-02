@@ -102,4 +102,27 @@ describe('published weekly results', () => {
     expect(historyQuery).toHaveBeenLastCalledWith(latestCursor)
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
+
+  it('paginates large weekly standings tables and searches across all pages', () => {
+    const manyAccounts = Array.from({ length: 120 }, (_, i) =>
+      account(i + 1, { displayName: `Trader${String(i + 1)}` }),
+    )
+    const bigPub = publishWeek(input(1, manyAccounts), first)
+    historyQuery.mockReturnValue({
+      data: { publication: bigPub, olderCursor: firstCursor, newerCursor: null },
+    })
+    show()
+
+    const table = screen.getByRole('table')
+    // Header + 50 rows on page 1
+    expect(within(table).getAllByRole('row')).toHaveLength(51)
+    expect(screen.getByText(/Showing 1–50 of 120/i)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+    expect(screen.getByText(/Showing 51–100 of 120/i)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Trader120' } })
+    expect(within(screen.getByRole('table')).getByText('@Trader120')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Standings pagination' })).not.toBeInTheDocument()
+  })
 })

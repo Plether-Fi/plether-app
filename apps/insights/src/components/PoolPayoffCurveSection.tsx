@@ -87,7 +87,9 @@ export function PoolPayoffCurveSection({
 }: PoolPayoffCurveSectionProps) {
   const headingId = useId()
   const [range, setRange] = useState<PayoffRangeId>('5pct')
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
+  const [selection, setSelection] = useState<
+    { kind: 'index'; index: number } | { kind: 'shock'; pct: number } | null
+  >(null)
   const [showPostFad, setShowPostFad] = useState(false)
 
   const awaitingDeploy = error instanceof InsightsApiError && error.status === 404
@@ -107,6 +109,13 @@ export function PoolPayoffCurveSection({
   }, [solvency, fadRisk, range])
 
   if (awaitingDeploy || (!isLoading && !isError && (!solvency || !fadRisk))) return null
+
+  const selectedIndex =
+    curve && selection
+      ? selection.kind === 'index'
+        ? selection.index
+        : nearestPointByShock(curve.points, selection.pct)
+      : null
 
   const activePoint: PayoffCurvePoint | null = curve
     ? selectedIndex != null && selectedIndex >= 0 && selectedIndex < curve.points.length
@@ -190,7 +199,7 @@ export function PoolPayoffCurveSection({
         bestIdx = i
       }
     }
-    setSelectedIndex(bestIdx)
+    setSelection({ kind: 'index', index: bestIdx })
   }
 
   const handleShockPreset = (pct: number) => {
@@ -199,10 +208,10 @@ export function PoolPayoffCurveSection({
       setRange('5pct')
     }
     if (pct === 0) {
-      setSelectedIndex(null)
+      setSelection(null)
       return
     }
-    setSelectedIndex(nearestPointByShock(curve.points, pct))
+    setSelection({ kind: 'shock', pct })
   }
 
   const onChainMaxLiabRaw = solvency?.solvency.maxDirectionalLiabilityAssets ?? null
@@ -261,7 +270,7 @@ export function PoolPayoffCurveSection({
                 type="button"
                 onClick={() => {
                   setRange(opt.id)
-                  setSelectedIndex(null)
+                  setSelection(null)
                 }}
                 aria-pressed={range === opt.id}
                 className={`px-2.5 py-1 transition-colors ${
@@ -422,7 +431,7 @@ export function PoolPayoffCurveSection({
                 handlePointerSelect(event.clientX, event.currentTarget.getBoundingClientRect())
               }}
               onPointerLeave={() => {
-                setSelectedIndex(null)
+                setSelection(null)
               }}
             >
               <defs>
