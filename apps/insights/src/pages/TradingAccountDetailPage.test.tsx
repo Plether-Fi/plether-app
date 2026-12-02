@@ -239,7 +239,7 @@ describe('TradingAccountDetailPage (ZeroDev Kernel v4 Smart Wallet Inspector)', 
     expect(screen.getByText('Invalid smart account address')).toBeInTheDocument()
   })
 
-  it('shows observed revert status, English explanation, and original Solidity error before safe finality', () => {
+  it('shows observed revert status and tx link before safe finality without cluttering list rows with revert copy', () => {
     const revertedDetail: TradingAccountDetailResponse = {
       ...SAMPLE_DETAIL,
       pendingOperations: [
@@ -274,11 +274,9 @@ describe('TradingAccountDetailPage (ZeroDev Kernel v4 Smart Wallet Inspector)', 
 
     renderPage()
     expect(screen.getAllByText('Reverted (awaiting finality)').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getAllByRole('link', { name: /0x0914/i }).length).toBeGreaterThanOrEqual(2)
     expect(
-      screen.getAllByText('Max slippage was too tight against the current onchain mark price.').length,
-    ).toBeGreaterThanOrEqual(2)
-    expect(
-      screen.getAllByText('CfdOrderPolicyEvaluator__SlippageToleranceTooTight').length,
-    ).toBeGreaterThanOrEqual(2)
+      screen.queryByText('CfdOrderPolicyEvaluator__SlippageToleranceTooTight'),
+    ).not.toBeInTheDocument()
   })
 })

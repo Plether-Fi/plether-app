@@ -11,6 +11,10 @@ module Plether.Handlers.InsightsExecution
   , getExecutionQualityResponse
   , getExecutionTradesResponse
   , getTransactionResponse
+  , getTransactionTraceResponse
+  , TxTraceCallFrame (..)
+  , parseCallTraceValue
+  , txTraceCallFrameToJson
   , getKeepersStatusResponse
   , getKeepersActivityResponse
   , getKeeperDetailResponse
@@ -50,6 +54,7 @@ import qualified Data.ByteString.Base16 as B16
 import qualified Data.ByteString.Char8 as BS8
 import Data.Char (isHexDigit)
 import Data.Either (isRight)
+import Data.Foldable (toList)
 import Data.Int (Int64)
 import Data.List (nub, sort, sortOn)
 import qualified Data.Map.Strict as Map
@@ -61,7 +66,7 @@ import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Time (UTCTime, defaultTimeLocale, diffUTCTime, formatTime)
 import Data.Time.Clock.POSIX (getPOSIXTime, posixSecondsToUTCTime, utcTimeToPOSIXSeconds)
-import Database.PostgreSQL.Simple (Connection, In (..), Only (..), Query, SqlError (sqlState), executeMany, execute_, query, query_)
+import Database.PostgreSQL.Simple ((:.) (..), Connection, In (..), Only (..), Query, SqlError (sqlState), executeMany, execute_, query, query_)
 import Database.PostgreSQL.Simple.FromField (ResultError (ConversionFailed), returnError)
 import Database.PostgreSQL.Simple.FromRow (FromRow (..), RowParser, field, fieldWith)
 import Database.PostgreSQL.Simple.Transaction
@@ -71,7 +76,12 @@ import Database.PostgreSQL.Simple.Transaction
   , withTransactionMode
   )
 import Numeric (readHex)
-import Plether.AA.ContractErrors (explainContractErrorName)
+import Plether.AA.ContractErrors
+  ( DecodedContractError (..)
+  , decodeContractRevertHex
+  , explainContractErrorName
+  , extractRevertSelectorHex
+  )
 import Plether.Cache
   ( SingleFlightCache
   , newConcurrentRefreshingSingleFlightCache
@@ -136,7 +146,7 @@ import Plether.Handlers.InsightsOrderProtections
 import Plether.Ethereum.Rpc (ethGetBalance)
 import Plether.Keeper.Reliability (OrderReliability (..), readOrderReliability)
 import qualified Plether.Perps.Manifest as Manifest
-import Plether.Types (ApiError, ApiResponse, mkResponse)
+import Plether.Types (ApiError, ApiResponse (..), mkResponse)
 import System.IO.Unsafe (unsafePerformIO)
 import System.Timeout (timeout)
 import qualified Plether.Types.Error as E
@@ -414,6 +424,11 @@ txDetailCache :: SingleFlightCache Text (Either ApiError (ApiResponse Value))
 txDetailCache =
   unsafePerformIO (newConcurrentRefreshingSingleFlightCache 256 (120 * 1000000000) (1800 * 1000000000))
 
+{-# NOINLINE txTraceCache #-}
+txTraceCache :: SingleFlightCache Text (Either ApiError (ApiResponse Value))
+txTraceCache =
+  unsafePerformIO (newConcurrentRefreshingSingleFlightCache 128 (600 * 1000000000) (3600 * 1000000000))
+
 getExecutionQualityResponse
   :: DbPool
   -> Config
@@ -552,6 +567,247 @@ getTransactionResponse pool client cfg rawTxHash = do
           txHash
           isRight
           (computeTransactionResponse pool client cfg txHash)
+
+data TxTraceCallFrame = TxTraceCallFrame
+  { ttfType :: Text
+  , ttfFrom :: Maybe Text
+  , ttfTo :: Maybe Text
+  , ttfValue :: Maybe Text
+  , ttfGas :: Maybe Text
+  , ttfGasUsed :: Maybe Text
+  , ttfInput :: Maybe Text
+  , ttfOutput :: Maybe Text
+  , ttfError :: Maybe Text
+  , ttfRevertReason :: Maybe Text
+  , ttfContractError :: Maybe Text
+  , ttfRevertSelector :: Maybe Text
+  , ttfRevertMessage :: Maybe Text
+  , ttfCalls :: [TxTraceCallFrame]
+  }
+  deriving stock (Eq, Show)
+
+maxTraceDepth :: Int
+maxTraceDepth = 16
+
+maxTraceFrames :: Int
+maxTraceFrames = 150
+
+maxTraceHexChars :: Int
+maxTraceHexChars = 4098
+
+capTraceHex :: Text -> Text
+capTraceHex raw =
+  let trimmed = T.strip raw
+   in if T.length trimmed > maxTraceHexChars
+        then T.take maxTraceHexChars trimmed
+        else trimmed
+
+parseCallTraceValue :: Value -> Maybe (TxTraceCallFrame, Int, Bool)
+parseCallTraceValue rootVal =
+  case go 0 maxTraceFrames rootVal of
+    Nothing -> Nothing
+    Just (frame, remaining, truncated) ->
+      Just (frame, maxTraceFrames - remaining, truncated)
+ where
+  go :: Int -> Int -> Value -> Maybe (TxTraceCallFrame, Int, Bool)
+  go depth budget (Object obj)
+    | budget <= 0 = Nothing
+    | otherwise =
+        let callType = fromMaybe "CALL" (lookupStr "type" obj)
+            fromAddr = T.toLower <$> lookupStr "from" obj
+            toAddr = T.toLower <$> lookupStr "to" obj
+            valHex = lookupStr "value" obj
+            gasHex = lookupStr "gas" obj
+            gasUsedHex = lookupStr "gasUsed" obj
+            rawInput = lookupStr "input" obj
+            rawOutput = lookupStr "output" obj
+            errText = lookupStr "error" obj
+            revReason = lookupStr "revertReason" obj
+            isFailedFrame = errText /= Nothing || revReason /= Nothing
+            decodedErr = if isFailedFrame then rawOutput >>= decodeContractRevertHex else Nothing
+            revSel =
+              if isFailedFrame
+                then (dceSelector <$> decodedErr) <|> (rawOutput >>= extractRevertSelectorHex)
+                else Nothing
+            contractErr = dceErrorName <$> decodedErr
+            revMsg = dceMessage <$> decodedErr
+            childVals = case KM.lookup (Key.fromText "calls") obj of
+              Just (Array arr) -> toList arr
+              _ -> []
+            (children, remAfter, childTrunc) =
+              if depth >= maxTraceDepth
+                then ([], budget - 1, not (null childVals))
+                else foldChildren (depth + 1) (budget - 1) childVals
+         in Just
+              ( TxTraceCallFrame
+                  { ttfType = callType
+                  , ttfFrom = fromAddr
+                  , ttfTo = toAddr
+                  , ttfValue = valHex
+                  , ttfGas = gasHex
+                  , ttfGasUsed = gasUsedHex
+                  , ttfInput = capTraceHex <$> rawInput
+                  , ttfOutput = capTraceHex <$> rawOutput
+                  , ttfError = errText
+                  , ttfRevertReason = revReason
+                  , ttfContractError = contractErr
+                  , ttfRevertSelector = revSel
+                  , ttfRevertMessage = revMsg
+                  , ttfCalls = children
+                  }
+              , remAfter
+              , childTrunc
+              )
+  go _ _ _ = Nothing
+
+  foldChildren :: Int -> Int -> [Value] -> ([TxTraceCallFrame], Int, Bool)
+  foldChildren _ budget [] = ([], budget, False)
+  foldChildren depth budget (v : vs)
+    | budget <= 0 = ([], 0, True)
+    | otherwise =
+        case go depth budget v of
+          Nothing -> foldChildren depth budget vs
+          Just (child, rem1, trunc1) ->
+            let (rest, rem2, trunc2) = foldChildren depth rem1 vs
+             in (child : rest, rem2, trunc1 || trunc2)
+
+  lookupStr :: Text -> KM.KeyMap Value -> Maybe Text
+  lookupStr k obj = case KM.lookup (Key.fromText k) obj of
+    Just (String t) | not (T.null (T.strip t)) -> Just (T.strip t)
+    _ -> Nothing
+
+txTraceCallFrameToJson :: TxTraceCallFrame -> Value
+txTraceCallFrameToJson TxTraceCallFrame {..} =
+  object
+    [ "type" .= ttfType
+    , "from" .= ttfFrom
+    , "to" .= ttfTo
+    , "value" .= ttfValue
+    , "gas" .= ttfGas
+    , "gasUsed" .= ttfGasUsed
+    , "input" .= ttfInput
+    , "output" .= ttfOutput
+    , "error" .= ttfError
+    , "revertReason" .= ttfRevertReason
+    , "contractError" .= ttfContractError
+    , "revertSelector" .= ttfRevertSelector
+    , "revertMessage" .= ttfRevertMessage
+    , "calls" .= map txTraceCallFrameToJson ttfCalls
+    ]
+
+isKnownInsightsTransaction :: Connection -> Integer -> Text -> IO Bool
+isKnownInsightsTransaction conn chainId txHash = do
+  rows <-
+    query
+      conn
+      "SELECT \
+      \  EXISTS (SELECT 1 FROM aa_kernel_operations WHERE chain_id = ? AND (LOWER(terminal_evidence->>'txHash') = ? OR LOWER(observed_evidence->>'txHash') = ?)) \
+      \  OR EXISTS (SELECT 1 FROM perps_events WHERE chain_id = ? AND LOWER(tx_hash) = ?) \
+      \  OR EXISTS (SELECT 1 FROM perps_orders WHERE chain_id = ? AND (LOWER(commit_tx_hash) = ? OR LOWER(terminal_tx_hash) = ?)) \
+      \  OR EXISTS (SELECT 1 FROM perps_lp_settlement_transactions WHERE chain_id = ? AND LOWER(receipt_transaction_hash) = ?) \
+      \  OR EXISTS (SELECT 1 FROM perps_protection_events WHERE chain_id = ? AND LOWER(tx_hash) = ?) \
+      \  OR EXISTS (SELECT 1 FROM vault_request_events WHERE chain_id = ? AND LOWER(tx_hash) = ?) \
+      \  OR EXISTS (SELECT 1 FROM vault_share_transfers WHERE chain_id = ? AND LOWER(tx_hash) = ?)"
+      ( (chainId, txHash, txHash, chainId, txHash, chainId, txHash, txHash)
+          :. (chainId, txHash, chainId, txHash, chainId, txHash, chainId, txHash)
+      )
+      :: IO [Only Bool]
+  pure $ case rows of
+    (Only True : _) -> True
+    _ -> False
+
+isAvailableTraceResponse :: Either ApiError (ApiResponse Value) -> Bool
+isAvailableTraceResponse (Right resp) =
+  case respData resp of
+    Object obj -> KM.lookup (Key.fromText "available") obj == Just (Bool True)
+    _ -> False
+isAvailableTraceResponse (Left _) = False
+
+getTransactionTraceResponse
+  :: DbPool
+  -> EthClient
+  -> Config
+  -> Text
+  -> IO (Either ApiError (ApiResponse Value))
+getTransactionTraceResponse pool client cfg rawTxHash = do
+  let txHash = T.toLower (T.strip rawTxHash)
+  if not (isValidTxHash txHash)
+    then pure $ Left $ E.invalidAmount "txHash must be a 0x-prefixed 32-byte hex string"
+    else
+      snd
+        <$> runSingleFlightCache
+          txTraceCache
+          txHash
+          isAvailableTraceResponse
+          (computeTransactionTraceResponse pool client cfg txHash)
+
+computeTransactionTraceResponse
+  :: DbPool
+  -> EthClient
+  -> Config
+  -> Text
+  -> IO (Either ApiError (ApiResponse Value))
+computeTransactionTraceResponse pool client cfg txHash = do
+  let chainId = cfgPerpsChainId cfg
+  known <- safeTxRead False $ withDb pool (\conn -> withReadSnapshot conn (isKnownInsightsTransaction conn chainId txHash))
+  if not known
+    then pure $ Left $ E.notFound "Transaction not found"
+    else do
+      mRpc <-
+        timeout (15 * 1000000) $
+          safeTxRead Nothing $ do
+            res <-
+              rpcCall
+                client
+                "debug_traceTransaction"
+                ( toJSON
+                    [ String txHash
+                    , object
+                        [ "tracer" .= ("callTracer" :: Text)
+                        , "timeout" .= ("12s" :: Text)
+                        ]
+                    ]
+                )
+            pure $ either (const Nothing) Just res
+      case mRpc of
+        Just (Just traceVal) ->
+          case parseCallTraceValue traceVal of
+            Just (rootFrame, frameCount, truncated) ->
+              pure $
+                Right $
+                  mkResponse 0 chainId $
+                    object
+                      [ "txHash" .= txHash
+                      , "available" .= True
+                      , "truncated" .= truncated
+                      , "frameCount" .= frameCount
+                      , "reason" .= (Nothing :: Maybe Text)
+                      , "root" .= txTraceCallFrameToJson rootFrame
+                      ]
+            Nothing ->
+              pure $
+                Right $
+                  mkResponse 0 chainId $
+                    object
+                      [ "txHash" .= txHash
+                      , "available" .= False
+                      , "truncated" .= False
+                      , "frameCount" .= (0 :: Int)
+                      , "reason" .= ("RPC returned an unsupported execution trace shape." :: Text)
+                      , "root" .= Null
+                      ]
+        _ ->
+          pure $
+            Right $
+              mkResponse 0 chainId $
+                object
+                  [ "txHash" .= txHash
+                  , "available" .= False
+                  , "truncated" .= False
+                  , "frameCount" .= (0 :: Int)
+                  , "reason" .= ("Execution trace is unavailable from the configured RPC provider." :: Text)
+                  , "root" .= Null
+                  ]
 
 computeTransactionResponse
   :: DbPool

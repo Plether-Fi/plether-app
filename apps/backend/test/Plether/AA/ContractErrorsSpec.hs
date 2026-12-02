@@ -20,6 +20,7 @@ import Plether.AA.Policy (ProxyFailure (..))
 import Plether.AA.SecurityRpc (classifyAltoResult)
 import Plether.Database.KernelOperation (KernelInclusion (..))
 import Plether.Ethereum.Abi (encodeUint256, keccak256, selector)
+import Plether.Handlers.InsightsExecution (TxTraceCallFrame (..), parseCallTraceValue)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 
 hexBytes :: BS.ByteString -> T.Text
@@ -181,3 +182,43 @@ spec = describe "Plether.AA.ContractErrors" $ do
         kiContractError inc `shouldBe` Just "CfdOrderPolicyEvaluator__SlippageToleranceTooTight"
         kiRevertSelector inc `shouldBe` Just (hexBytes $ BS.take 4 slippageBytes)
         kiRevertMessage inc `shouldSatisfy` maybe False (T.isInfixOf "Max slippage is too tight")
+
+  it "parses callTracer trees and decodes reverting leaf contract errors safely" $ do
+    let slippageHex =
+          hexBytes $
+            selector "CfdOrderPolicyEvaluator__SlippageToleranceTooTight(uint256,uint256)"
+              <> encodeUint256 99500000
+              <> encodeUint256 99750000
+        rawTrace =
+          object
+            [ "type" .= ("CALL" :: T.Text)
+            , "from" .= ("0x6E57819f6c3a4357b22d2d757e7b58ab54a26128" :: T.Text)
+            , "to" .= ("0x433709009b8330fda32311df1c2afa402ed8d009" :: T.Text)
+            , "gas" .= ("0x50000" :: T.Text)
+            , "gasUsed" .= ("0x21000" :: T.Text)
+            , "input" .= ("0x765e827f" :: T.Text)
+            , "calls"
+                .= [ object
+                      [ "type" .= ("STATICCALL" :: T.Text)
+                      , "from" .= ("0x1111111111111111111111111111111111111111" :: T.Text)
+                      , "to" .= ("0x2222222222222222222222222222222222222222" :: T.Text)
+                      , "gas" .= ("0x10000" :: T.Text)
+                      , "gasUsed" .= ("0x4200" :: T.Text)
+                      , "input" .= ("0xabcdef01" :: T.Text)
+                      , "output" .= slippageHex
+                      , "error" .= ("execution reverted" :: T.Text)
+                      ]
+                   ]
+            ]
+    case parseCallTraceValue rawTrace of
+      Nothing -> fail "expected callTracer tree to parse"
+      Just (rootFrame, frameCount, truncated) -> do
+        frameCount `shouldBe` 2
+        truncated `shouldBe` False
+        ttfFrom rootFrame `shouldBe` Just "0x6e57819f6c3a4357b22d2d757e7b58ab54a26128"
+        case ttfCalls rootFrame of
+          [leaf] -> do
+            ttfContractError leaf `shouldBe` Just "CfdOrderPolicyEvaluator__SlippageToleranceTooTight"
+            ttfRevertSelector leaf `shouldBe` Just (T.take 10 slippageHex)
+            ttfRevertMessage leaf `shouldSatisfy` maybe False (T.isInfixOf "Max slippage is too tight")
+          other -> fail $ "expected 1 child frame, got " <> show (length other)

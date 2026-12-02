@@ -5,6 +5,7 @@ import { InsightsApiError, type ProtocolTradeRecord, type TransactionDetailsResp
 import { TransactionPage } from './TransactionPage'
 
 const txQuery = vi.fn()
+const txTraceQuery = vi.fn()
 const walletExposureQuery = vi.fn()
 
 vi.mock('../api', async () => {
@@ -12,9 +13,16 @@ vi.mock('../api', async () => {
   return {
     ...actual,
     useTransaction: (...args: unknown[]) => txQuery(...args),
+    useTransactionTrace: (...args: unknown[]) => txTraceQuery(...args),
+    useProtocolManifest: () => ({ data: undefined, isLoading: false, isError: false }),
     useWalletExposure: (...args: unknown[]) => walletExposureQuery(...args),
   }
 })
+
+vi.mock('../contracts/registry', () => ({
+  useContractAbiBundle: () => ({ data: null, isLoading: false, isError: false }),
+  collectProtocolErrorAbi: () => [],
+}))
 
 vi.mock('../hooks/useProtocolContext', () => ({
   useProtocolContext: () => ({
@@ -116,6 +124,12 @@ beforeEach(() => {
   txQuery.mockReset()
   txQuery.mockReturnValue({
     data: sampleTxResponse,
+    isLoading: false,
+    isError: false,
+  })
+  txTraceQuery.mockReset()
+  txTraceQuery.mockReturnValue({
+    data: undefined,
     isLoading: false,
     isError: false,
   })
@@ -1312,5 +1326,86 @@ describe('TransactionPage', () => {
     expect(
       screen.getByText('CfdOrderPolicyEvaluator__SlippageToleranceTooTight'),
     ).toBeInTheDocument()
+  })
+
+  it('auto-loads and renders Execution Call Trace with revert path for a reverted UserOperation', () => {
+    const userOpHash = `0x${'f'.repeat(64)}`
+    txQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+        txHash: sampleTxHash,
+        txKind: 'sponsored_tx',
+        blockNumber: '333100125',
+        occurredAt: '2026-12-01T20:43:28Z',
+        finalizedOrders: [],
+        protocolEvents: [],
+        sponsoredOperation: {
+          userOpHash,
+          sender: sampleAccount,
+          blockNumber: '333100125',
+          success: false,
+          actualGasCostWei: '87135752933240',
+          maxCostWei: '300000000000000',
+          occurredAt: '2026-12-01T20:43:28Z',
+          contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+          revertSelector: '0x37831a80',
+          revertMessage: "Max slippage is too tight against the protocol's on-chain mark price.",
+          finality: 'observed',
+        },
+        events: [],
+      },
+      isLoading: false,
+      isError: false,
+    })
+    txTraceQuery.mockReturnValue({
+      data: {
+        txHash: sampleTxHash,
+        available: true,
+        truncated: false,
+        frameCount: 2,
+        reason: null,
+        root: {
+          type: 'CALL',
+          from: sampleKeeper,
+          to: '0x433709009b8330fda32311df1c2afa402ed8d009',
+          value: '0x0',
+          gas: '0x100000',
+          gasUsed: '0x40000',
+          input: '0x765e827f',
+          output: null,
+          error: null,
+          revertReason: null,
+          contractError: null,
+          revertSelector: null,
+          revertMessage: null,
+          calls: [
+            {
+              type: 'STATICCALL',
+              from: sampleAccount,
+              to: '0x412266d9a467150dd0ec645d12e62e116c2109b8',
+              value: null,
+              gas: '0x40000',
+              gasUsed: '0x12000',
+              input: '0x03f52f09',
+              output: '0x37831a800000000000000000000000000000000000000000000000000000000005ee4d200000000000000000000000000000000000000000000000000000000005f21db0',
+              error: 'execution reverted',
+              revertReason: null,
+              contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+              revertSelector: '0x37831a80',
+              revertMessage: "Max slippage is too tight against the protocol's on-chain mark price.",
+              calls: [],
+            },
+          ],
+        },
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    renderTx(`/tx/${sampleTxHash}`)
+
+    expect(screen.getByText('Execution Call Trace')).toBeInTheDocument()
+    expect(screen.getByText('2 frames · Revert found')).toBeInTheDocument()
+    expect(screen.getByText('Revert Root Cause')).toBeInTheDocument()
   })
 })
