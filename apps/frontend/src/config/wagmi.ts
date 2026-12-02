@@ -2,7 +2,6 @@ import { createConfig } from '@privy-io/wagmi'
 import { http, type Config } from 'wagmi'
 import { arbitrumSepolia, mainnet, sepolia } from 'wagmi/chains'
 import { defineChain } from 'viem'
-import { transactionManager } from '../services/transactionManager'
 
 function optionalRpcUrl(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined
@@ -56,5 +55,3 @@ declare module 'wagmi' {
     config: typeof config
   }
 }
-
-transactionManager.setConfig(config)

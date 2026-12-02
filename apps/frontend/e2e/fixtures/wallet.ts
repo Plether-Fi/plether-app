@@ -1,20 +1,20 @@
 import { test as base, expect, type Page } from '@playwright/test'
-import { installSpotApi, SPOT_WALLET_ADDRESS } from './spotApi'
+
+export const TEST_WALLET_ADDRESS = '0x1234567890123456789012345678901234567890'
 
 export interface WalletFixtures {
   /** Connect the injected test provider through the real wagmi action after navigation.
    * This establishes account state; it does not test the third-party wallet chooser.
    */
   mockConnectedWallet: () => Promise<void>
-  spotEnvironment: void
+  offlineEnvironment: void
 }
 
 export const test = base.extend<WalletFixtures>({
-  spotEnvironment: [async ({ page }, use) => {
+  offlineEnvironment: [async ({ page }, use) => {
     // Keep these UI tests deterministic and offline. Requests to the app itself
-    // still load its real source; only external services and HTTP API data are isolated.
+    // still load its real source; only external services are isolated.
     await page.route(/^https?:\/\/(?!127\.0\.0\.1(?::|\/))/, route => route.abort())
-    await installSpotApi(page)
     await page.route(/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/api\/.+\/legal\/terms-acceptance(?:\?|$)/, async route => {
       const url = new URL(route.request().url())
       if (route.request().method() === 'POST') {
@@ -31,7 +31,7 @@ export const test = base.extend<WalletFixtures>({
           },
         })
       }
-      const walletAddress = (url.searchParams.get('walletAddress') ?? SPOT_WALLET_ADDRESS).toLowerCase()
+      const walletAddress = (url.searchParams.get('walletAddress') ?? TEST_WALLET_ADDRESS).toLowerCase()
       const termsVersion = url.searchParams.get('termsVersion') ?? '2026-12-mainnet-v1'
       return route.fulfill({
         json: {
@@ -80,7 +80,7 @@ export const test = base.extend<WalletFixtures>({
           removeListener: (event: string, listener: (value: unknown) => void) => listeners.get(event)?.delete(listener),
         },
       })
-    }, SPOT_WALLET_ADDRESS)
+    }, TEST_WALLET_ADDRESS)
     await use()
   }, { auto: true }],
   mockConnectedWallet: async ({ page }, use) => {
@@ -104,7 +104,6 @@ export { expect }
 
 export async function waitForPageLoad(page: Page) {
   await expect(page.getByRole('main')).toBeVisible()
-  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible()
 }
 
 export async function clickConnectWallet(page: Page) {

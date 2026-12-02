@@ -142,10 +142,19 @@ jobs:
       - name: Recover the approved image and verify worker progress
         run: node scripts/recover-backend.mjs recover
       - name: Smoke check public API bindings
+        env:
+          BACKEND_URL: ${{ vars.SEPOLIA_BACKEND_URL }}
+          ALB_ORIGIN_SECRET: ${{ secrets.ALB_ORIGIN_SECRET }}
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --max-time 20 https://api.sepolia.plether.com/api/health >/dev/null
-          curl --fail --silent --show-error --max-time 20 https://api.sepolia.plether.com/api/aa/status > "$RUNNER_TEMP/recovery-aa-status.json"
+          api_origin="${BACKEND_URL:-https://api.sepolia.plether.com}"
+          api_origin="${api_origin%/}"
+          origin_header_args=()
+          if [ -n "$ALB_ORIGIN_SECRET" ]; then
+            origin_header_args=(--header "X-Plether-Origin-Secret: $ALB_ORIGIN_SECRET")
+          fi
+          curl --fail --silent --show-error --max-time 20 "${origin_header_args[@]}" "${api_origin}/api/health" >/dev/null
+          curl --fail --silent --show-error --max-time 20 "${origin_header_args[@]}" "${api_origin}/api/aa/status" > "$RUNNER_TEMP/recovery-aa-status.json"
           node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const x=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/recovery-aa-status.json')); assert.equal(x.chainId,421614); assert.equal(x.bindingsVerified,true);"
       - name: Preserve credential-free recovery evidence
         if: always()

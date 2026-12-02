@@ -37,6 +37,8 @@ import Plether.Handlers.InsightsLiquidity
   , dependencyLabel
   , efficiencyOrderBucketsSql
   , efficiencyOrderWindowTotalsSql
+  , efficiencyLiquidationBucketsSql
+  , efficiencyLiquidationWindowTotalsSql
   , executionPathLabel
   , healthStateLabel
   , latestBasketMarkSql
@@ -227,6 +229,8 @@ spec = describe "Plether.Handlers.InsightsLiquidity" $ do
     let countPlaceholders (Query bs) = BS8.count '?' bs
     countPlaceholders efficiencyOrderBucketsSql `shouldBe` 3
     countPlaceholders efficiencyOrderWindowTotalsSql `shouldBe` 8
+    countPlaceholders efficiencyLiquidationBucketsSql `shouldBe` 3
+    countPlaceholders efficiencyLiquidationWindowTotalsSql `shouldBe` 6
     countPlaceholders priorOiSizesSql `shouldBe` 3
     countPlaceholders oiDeltaBucketsSql `shouldBe` 3
     countPlaceholders latestBasketMarkSql `shouldBe` 0

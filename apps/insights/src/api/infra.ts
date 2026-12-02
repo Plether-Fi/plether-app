@@ -345,6 +345,7 @@ export function infraHealthTone(status: string | null | undefined): StatusTone {
     case 'ok':
       return 'live'
     case 'degraded':
+    case 'paused':
     case 'scaled_zero':
     case 'warning':
     case 'modifying':
@@ -373,6 +374,10 @@ export function infraHealthLabel(status: string | null | undefined): string {
       return 'Down'
     case 'blocked':
       return 'Blocked'
+    case 'paused':
+      return 'Paused'
+    case 'critical':
+      return 'Critical'
     case 'scaled_zero':
       return 'Scaled to 0'
     default:

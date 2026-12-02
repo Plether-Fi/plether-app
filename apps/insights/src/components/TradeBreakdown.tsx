@@ -132,27 +132,37 @@ function BreakdownWaterfall({ breakdown }: { breakdown: TradeBreakdown }) {
   )
 }
 
-function splitExactUsdg(value: bigint, signed: boolean): {
+function applyTradeAssetKind(formatted: string, assetKind?: 'mock'): string {
+  return assetKind === 'mock' ? formatted.replace(/ USDG$/, ' mock USDC') : formatted
+}
+
+function splitExactUsdg(value: bigint, signed: boolean, assetKind?: 'mock'): {
   primary: string
   subCents: string
   unit: string
 } {
   const full = formatTradeAssets(value, signed, true)
   const match = /^([+−]?\d[\d,]*\.\d{2})(\d{4})( USDG)$/.exec(full)
-  if (!match) return { primary: full, subCents: '', unit: '' }
-  return { primary: match[1], subCents: match[2], unit: match[3] }
+  if (!match) return { primary: applyTradeAssetKind(full, assetKind), subCents: '', unit: '' }
+  return {
+    primary: match[1],
+    subCents: match[2],
+    unit: assetKind === 'mock' ? ' mock USDC' : match[3],
+  }
 }
 
 export function ExactUsdgAmount({
   value,
   signed = false,
   tone = 'default',
+  assetKind,
 }: {
   value: bigint
   signed?: boolean
   tone?: 'default' | 'total'
+  assetKind?: 'mock'
 }) {
-  const { primary, subCents, unit } = splitExactUsdg(value, signed)
+  const { primary, subCents, unit } = splitExactUsdg(value, signed, assetKind)
   const isZero = value === 0n
   const primaryTone =
     tone === 'total'
@@ -176,12 +186,12 @@ export function ExactUsdgAmount({
   )
 }
 
-export function TradeFee({ item }: { item: WalletActivity }) {
+export function TradeFee({ item, assetKind }: { item: WalletActivity; assetKind?: 'mock' }) {
   const breakdown = deriveTradeBreakdown(item.execution, item.type)
-  return <>{breakdown ? formatTradeAssets(breakdown.fee) : '—'}</>
+  return <>{breakdown ? applyTradeAssetKind(formatTradeAssets(breakdown.fee), assetKind) : '—'}</>
 }
 
-export function TradeVpi({ item }: { item: WalletActivity }) {
+export function TradeVpi({ item, assetKind }: { item: WalletActivity; assetKind?: 'mock' }) {
   const breakdown = deriveTradeBreakdown(item.execution, item.type)
   const value = breakdown?.vpi
   if (value === undefined) return <>—</>
@@ -192,7 +202,7 @@ export function TradeVpi({ item }: { item: WalletActivity }) {
       }
     >
       {value < 0n ? 'Rebate ' : value > 0n ? 'Charge ' : ''}
-      {formatTradeAssets(value < 0n ? -value : value)}
+      {applyTradeAssetKind(formatTradeAssets(value < 0n ? -value : value), assetKind)}
     </span>
   )
 }
@@ -206,8 +216,9 @@ export function TradeNotice({ item }: { item: WalletActivity }) {
   )
 }
 
-export function TradeBreakdownDetails({ item }: { item: WalletActivity }) {
+export function TradeBreakdownDetails({ item, assetKind }: { item: WalletActivity; assetKind?: 'mock' }) {
   const breakdown = deriveTradeBreakdown(item.execution, item.type)
+  const unitName = assetKind === 'mock' ? 'mock USDC' : 'USDG'
   if (!breakdown) {
     return (
       <p className="text-content-secondary">
@@ -226,28 +237,28 @@ export function TradeBreakdownDetails({ item }: { item: WalletActivity }) {
               {line.label}
             </dt>
             <dd className="text-right">
-              <ExactUsdgAmount value={line.value} signed />
+              <ExactUsdgAmount value={line.value} signed assetKind={assetKind} />
             </dd>
           </div>
         ))}
         <div className="flex items-baseline justify-between gap-6 border-t border-brand-border/35 pt-3.5 pb-1 font-semibold">
           <dt className="text-content-primary">Actual account change</dt>
           <dd className="text-right text-base">
-            <ExactUsdgAmount value={breakdown.actual} signed tone="total" />
+            <ExactUsdgAmount value={breakdown.actual} signed tone="total" assetKind={assetKind} />
           </dd>
         </div>
         {breakdown.claimChange !== 0n ? (
           <>
             <div className="flex items-baseline justify-between gap-6 py-1.5 text-xs text-content-secondary">
-              <dt>USDG balance change</dt>
+              <dt>{unitName} balance change</dt>
               <dd>
-                <ExactUsdgAmount value={breakdown.settlementChange} signed />
+                <ExactUsdgAmount value={breakdown.settlementChange} signed assetKind={assetKind} />
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-6 py-1.5 text-xs text-content-secondary">
               <dt>Trader claim change</dt>
               <dd>
-                <ExactUsdgAmount value={breakdown.claimChange} signed />
+                <ExactUsdgAmount value={breakdown.claimChange} signed assetKind={assetKind} />
               </dd>
             </div>
           </>
@@ -255,13 +266,13 @@ export function TradeBreakdownDetails({ item }: { item: WalletActivity }) {
       </dl>
       {breakdown.effectiveFee !== null ? (
         <p className="mt-3 text-xs text-content-secondary">
-          Fee after waiver: {formatTradeAssets(breakdown.effectiveFee, false, true)}. Already
+          Fee after waiver: {applyTradeAssetKind(formatTradeAssets(breakdown.effectiveFee, false, true), assetKind)}. Already
           included above.
         </p>
       ) : null}
       {breakdown.netRebate !== null ? (
         <p className="mt-3 text-xs text-content-secondary">
-          Net rebate paid: {formatTradeAssets(breakdown.netRebate, false, true)}. This subtotal is
+          Net rebate paid: {applyTradeAssetKind(formatTradeAssets(breakdown.netRebate, false, true), assetKind)}. This subtotal is
           already included above; do not add it again.
         </p>
       ) : null}
@@ -289,7 +300,7 @@ export function TradeBreakdownDetails({ item }: { item: WalletActivity }) {
         </p>
       ) : null}
       <p className="mt-3 text-xs leading-5 text-content-tertiary">
-        Actual account change includes USDG balance and trader claims. Released position margin is
+        Actual account change includes {unitName} balance and trader claims. Released position margin is
         existing collateral, not additional profit.
         {item.type.toLowerCase() === 'open'
           ? ' This change covers the opening or increase, not the eventual position return.'

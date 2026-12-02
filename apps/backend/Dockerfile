@@ -128,9 +128,9 @@ COPY --chown=10001:10001 --from=oracle-worker /oracle /app/oracle
 COPY --chown=10001:10001 --from=protection-worker /protection /app/protection
 COPY --chown=10001:10001 --from=return-attribution /return-attribution /app/return-attribution
 COPY --chown=10001:10001 config/perps/ /app/config/perps/
-COPY --chown=10001:10001 apps/frontend/src/contracts/addresses.sepolia.json /app/config/addresses.sepolia.json
-COPY --chown=10001:10001 apps/frontend/src/contracts/addresses.arbitrum-sepolia.json /app/config/addresses.arbitrum-sepolia.json
-COPY --chown=10001:10001 apps/frontend/src/contracts/addresses.mainnet.json /app/config/addresses.mainnet.json
+COPY --chown=10001:10001 apps/backend/config/addresses.sepolia.json /app/config/addresses.sepolia.json
+COPY --chown=10001:10001 apps/backend/config/addresses.arbitrum-sepolia.json /app/config/addresses.arbitrum-sepolia.json
+COPY --chown=10001:10001 apps/backend/config/addresses.mainnet.json /app/config/addresses.mainnet.json
 COPY --chown=10001:10001 apps/backend/schema.sql /app/schema.sql
 COPY --chown=10001:10001 apps/backend/config/migrations/drop-simple-account-aa-v1.sql /app/config/migrations/drop-simple-account-aa-v1.sql
 COPY --chown=10001:10001 apps/backend/config/migrations/insights-integrity-epoch-v2.sql /app/config/migrations/insights-integrity-epoch-v2.sql

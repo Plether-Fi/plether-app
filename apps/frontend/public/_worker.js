@@ -1,6 +1,5 @@
 const ROUTES = {
   '/api/perps/v1/': 'SEPOLIA_BACKEND_URL',
-  '/api/spot/v1/': 'MAINNET_BACKEND_URL',
 };
 const TIER_1_SANCTIONED_COUNTRIES = new Set([
   'CU', // Cuba

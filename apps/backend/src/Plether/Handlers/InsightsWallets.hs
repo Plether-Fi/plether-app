@@ -618,7 +618,11 @@ fetchAccountReleaseStats conn chainId router account = do
       \  COUNT(*) FILTER (WHERE activity_type = 'Open'), \
       \  COUNT(*) FILTER (WHERE activity_type = 'Close'), \
       \  COUNT(*) FILTER (WHERE activity_type = 'Liquidated'), \
-      \  COALESCE(SUM(CASE WHEN activity_type IN ('Open', 'Close', 'Liquidated') THEN ABS(COALESCE(amount_assets, 0)) ELSE 0 END), 0)::TEXT, \
+      \  COALESCE(SUM(CASE WHEN activity_type IN ('Open', 'Close', 'Liquidated') THEN \
+      \    CASE WHEN size_delta IS NOT NULL AND price IS NOT NULL AND size_delta <> 0 AND price > 0 \
+      \      THEN FLOOR(ABS(size_delta) * price / 100000000000000000000) \
+      \      ELSE ABS(COALESCE(amount_assets, 0)) END \
+      \  ELSE 0 END), 0)::TEXT, \
       \  COALESCE(SUM(COALESCE(pnl_assets, 0)), 0)::TEXT, \
       \  COUNT(DISTINCT CASE WHEN activity_type IN ('Open', 'Close', 'Liquidated') THEN (to_timestamp(timestamp) AT TIME ZONE 'UTC')::date END), \
       \  MIN(timestamp), \
@@ -636,11 +640,13 @@ fetchAccountActivity :: Connection -> Integer -> Text -> Text -> Int -> IO [Acco
 fetchAccountActivity conn chainId router account limit =
   query
     conn
-    "SELECT a.activity_type, a.order_id, a.side, a.price, a.size_delta, \
-    \a.amount_assets, a.pnl_assets, o.execution_vpi_assets, o.execution_frozen_close_spread_assets, \
-    \o.execution_oracle_frozen, \
-    \CASE WHEN o.commit_timestamp IS NOT NULL AND o.terminal_timestamp IS NOT NULL AND o.terminal_timestamp >= o.commit_timestamp \
-    \  THEN o.terminal_timestamp - o.commit_timestamp ELSE NULL END, \
+    "SELECT a.activity_type, COALESCE(a.order_id, execution.order_id), a.side, a.price, a.size_delta, \
+    \a.amount_assets, a.pnl_assets, \
+    \COALESCE(o.execution_vpi_assets, CASE WHEN o.receipt_economics->>'vpiAssets' ~ '^-{0,1}[0-9]+$' THEN (o.receipt_economics->>'vpiAssets')::NUMERIC ELSE NULL END, execution.vpi_assets), \
+    \COALESCE(o.execution_frozen_close_spread_assets, CASE WHEN o.receipt_economics->>'frozenSpreadAssets' ~ '^-{0,1}[0-9]+$' THEN (o.receipt_economics->>'frozenSpreadAssets')::NUMERIC ELSE NULL END, execution.frozen_spread_assets), \
+    \COALESCE(o.execution_oracle_frozen, execution.oracle_frozen), \
+    \COALESCE(CASE WHEN o.commit_timestamp IS NOT NULL AND o.terminal_timestamp IS NOT NULL AND o.terminal_timestamp >= o.commit_timestamp \
+    \  THEN o.terminal_timestamp - o.commit_timestamp ELSE NULL END, execution.latency_seconds), \
     \CASE WHEN a.data->>'keeperBountyAssets' ~ '^[0-9]+$' THEN (a.data->>'keeperBountyAssets')::NUMERIC ELSE NULL END, \
     \a.tx_hash, a.block_number, a.log_index, a.timestamp, execution.payload, \
     \COALESCE(o.execution_oracle_price, execution.oracle_price), \
@@ -652,11 +658,23 @@ fetchAccountActivity conn chainId router account limit =
     \LEFT JOIN LATERAL (\
     \  SELECT \
     \    CASE WHEN COUNT(*) = 1 THEN (jsonb_agg(candidate.payload))->0 ELSE NULL END AS payload, \
+    \    CASE WHEN COUNT(*) = 1 THEN (array_agg(candidate.order_id))[1] ELSE NULL END AS order_id, \
+    \    CASE WHEN COUNT(*) = 1 THEN (array_agg(candidate.vpi_assets))[1] ELSE NULL END AS vpi_assets, \
+    \    CASE WHEN COUNT(*) = 1 THEN (array_agg(candidate.frozen_spread_assets))[1] ELSE NULL END AS frozen_spread_assets, \
+    \    CASE WHEN COUNT(*) = 1 THEN (array_agg(candidate.oracle_frozen))[1] ELSE NULL END AS oracle_frozen, \
+    \    CASE WHEN COUNT(*) = 1 THEN (array_agg(candidate.latency_seconds))[1] ELSE NULL END AS latency_seconds, \
     \    CASE WHEN COUNT(*) = 1 THEN MIN(candidate.execution_oracle_price) ELSE NULL END AS oracle_price, \
     \    CASE WHEN COUNT(*) = 1 THEN MIN(candidate.oracle_min_publish_time) ELSE NULL END AS oracle_min_publish_time, \
     \    CASE WHEN COUNT(*) = 1 THEN MIN(candidate.oracle_max_publish_time) ELSE NULL END AS oracle_max_publish_time \
     \  FROM (\
-    \    SELECT jsonb_build_object(\
+    \    SELECT \
+    \      o2.order_id AS order_id, \
+    \      COALESCE(o2.execution_vpi_assets, CASE WHEN o2.receipt_economics->>'vpiAssets' ~ '^-{0,1}[0-9]+$' THEN (o2.receipt_economics->>'vpiAssets')::NUMERIC ELSE NULL END) AS vpi_assets, \
+    \      COALESCE(o2.execution_frozen_close_spread_assets, CASE WHEN o2.receipt_economics->>'frozenSpreadAssets' ~ '^-{0,1}[0-9]+$' THEN (o2.receipt_economics->>'frozenSpreadAssets')::NUMERIC ELSE NULL END) AS frozen_spread_assets, \
+    \      o2.execution_oracle_frozen AS oracle_frozen, \
+    \      CASE WHEN o2.commit_timestamp IS NOT NULL AND o2.terminal_timestamp IS NOT NULL AND o2.terminal_timestamp >= o2.commit_timestamp \
+    \        THEN o2.terminal_timestamp - o2.commit_timestamp ELSE NULL END AS latency_seconds, \
+    \      jsonb_build_object(\
     \      'orderId', o2.order_id::text, 'protocolVersion', 'v1.2.3', \
     \      'status', CASE WHEN o2.settlement_evidence_version = 1 THEN 'complete' ELSE 'pending' END, \
     \      'receipt', o2.receipt_economics, \
@@ -1363,7 +1381,11 @@ fetchWeekActivityStats conn chainId router account baselineBlock cutoffBlock = d
       \  COUNT(*) FILTER (WHERE a.activity_type = 'Open'), \
       \  COUNT(*) FILTER (WHERE a.activity_type = 'Close'), \
       \  COUNT(*) FILTER (WHERE a.activity_type = 'Liquidated'), \
-      \  COALESCE(SUM(CASE WHEN a.activity_type IN ('Open', 'Close', 'Liquidated') THEN ABS(COALESCE(a.amount_assets, 0)) ELSE 0 END), 0)::TEXT, \
+      \  COALESCE(SUM(CASE WHEN a.activity_type IN ('Open', 'Close', 'Liquidated') THEN \
+      \    CASE WHEN a.size_delta IS NOT NULL AND a.price IS NOT NULL AND a.size_delta <> 0 AND a.price > 0 \
+      \      THEN FLOOR(ABS(a.size_delta) * a.price / 100000000000000000000) \
+      \      ELSE ABS(COALESCE(a.amount_assets, 0)) END \
+      \  ELSE 0 END), 0)::TEXT, \
       \  COALESCE(SUM(COALESCE(a.pnl_assets, 0)), 0)::TEXT, \
       \  COALESCE(SUM(CASE WHEN a.activity_type = 'Deposit' THEN ABS(COALESCE(a.amount_assets, 0)) ELSE 0 END), 0)::BIGINT, \
       \  COALESCE(SUM(CASE WHEN a.activity_type = 'Withdraw' THEN ABS(COALESCE(a.amount_assets, 0)) ELSE 0 END), 0)::BIGINT, \

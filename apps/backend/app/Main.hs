@@ -28,6 +28,7 @@ import Plether.Database.VaultActivity (ensureVaultActivitySchema)
 import Plether.Database.VaultPerformance (ensureVaultPerformanceSchema)
 import Plether.Ethereum.Client (RpcClientOptions (..), newClientWithOptions)
 import Plether.Handlers.InsightsExecution (ensureTxSenderCacheTable)
+import Plether.Handlers.InsightsInfra (initInfraStartTime)
 import Plether.Handlers.InsightsRegistration (initializeInsightsRegistration)
 import Plether.Handlers.DivisionsRegistration (ensureDivisionsSchema, loadDiscordConfig)
 import Plether.Handlers.TestnetFaucetGuard (newFaucetGuardState)
@@ -60,6 +61,7 @@ import Web.Scotty (middleware, scottyOpts)
 
 main :: IO ()
 main = do
+  initInfraStartTime
   eConfig <- loadConfig
 
   case eConfig of

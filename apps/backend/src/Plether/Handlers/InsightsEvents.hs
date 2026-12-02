@@ -617,8 +617,13 @@ getWalletEventsResponse pool cfg rawAddress mSource mBeforeBlock mBeforeLog rawL
                   conn
                   "SELECT p.protection_id::text, p.account, p.block_number, p.log_index, \
                   \  p.transaction_hash, p.event_name, p.event_data, p.snapshot, \
-                  \  (SELECT e.timestamp FROM perps_events e \
-                  \    WHERE e.chain_id = p.chain_id AND e.tx_hash = p.transaction_hash LIMIT 1) \
+                  \  COALESCE(\
+                  \    (SELECT e.timestamp FROM perps_events e WHERE e.chain_id = p.chain_id AND e.tx_hash = p.transaction_hash LIMIT 1), \
+                  \    CASE WHEN p.event_data->>'armedAt' ~ '^[0-9]+$' THEN (p.event_data->>'armedAt')::BIGINT ELSE NULL END, \
+                  \    (SELECT e2.timestamp FROM perps_events e2 WHERE e2.chain_id = p.chain_id AND e2.block_number = p.block_number LIMIT 1), \
+                  \    (SELECT EXTRACT(EPOCH FROM c.indexed_at)::BIGINT FROM perps_protection_checkpoints c WHERE c.chain_id = p.chain_id AND LOWER(c.book) = LOWER(p.book) AND c.block_number = p.block_number LIMIT 1), \
+                  \    (SELECT e3.timestamp FROM perps_events e3 WHERE e3.chain_id = p.chain_id AND e3.block_number BETWEEN p.block_number - 200 AND p.block_number + 200 ORDER BY ABS(e3.block_number - p.block_number) ASC LIMIT 1)\
+                  \  ) \
                   \FROM perps_protection_events p \
                   \WHERE p.chain_id = ? AND LOWER(p.book) = ? AND LOWER(p.account) = ? \
                   \ORDER BY p.block_number DESC, p.log_index DESC LIMIT ?"
@@ -629,8 +634,13 @@ getWalletEventsResponse pool cfg rawAddress mSource mBeforeBlock mBeforeLog rawL
                   conn
                   "SELECT p.protection_id::text, p.account, p.block_number, p.log_index, \
                   \  p.transaction_hash, p.event_name, p.event_data, p.snapshot, \
-                  \  (SELECT e.timestamp FROM perps_events e \
-                  \    WHERE e.chain_id = p.chain_id AND e.tx_hash = p.transaction_hash LIMIT 1) \
+                  \  COALESCE(\
+                  \    (SELECT e.timestamp FROM perps_events e WHERE e.chain_id = p.chain_id AND e.tx_hash = p.transaction_hash LIMIT 1), \
+                  \    CASE WHEN p.event_data->>'armedAt' ~ '^[0-9]+$' THEN (p.event_data->>'armedAt')::BIGINT ELSE NULL END, \
+                  \    (SELECT e2.timestamp FROM perps_events e2 WHERE e2.chain_id = p.chain_id AND e2.block_number = p.block_number LIMIT 1), \
+                  \    (SELECT EXTRACT(EPOCH FROM c.indexed_at)::BIGINT FROM perps_protection_checkpoints c WHERE c.chain_id = p.chain_id AND LOWER(c.book) = LOWER(p.book) AND c.block_number = p.block_number LIMIT 1), \
+                  \    (SELECT e3.timestamp FROM perps_events e3 WHERE e3.chain_id = p.chain_id AND e3.block_number BETWEEN p.block_number - 200 AND p.block_number + 200 ORDER BY ABS(e3.block_number - p.block_number) ASC LIMIT 1)\
+                  \  ) \
                   \FROM perps_protection_events p \
                   \WHERE p.chain_id = ? AND LOWER(p.book) = ? AND LOWER(p.account) = ? \
                   \  AND (p.block_number < ? OR (p.block_number = ? AND p.log_index < ?)) \
@@ -711,8 +721,13 @@ getExecutionEventsResponse pool cfg mCategory mBeforeBlock mBeforeLog rawLimit =
                   conn
                   "SELECT p.protection_id::text, p.account, p.block_number, p.log_index, \
                   \  p.transaction_hash, p.event_name, p.event_data, p.snapshot, \
-                  \  (SELECT e.timestamp FROM perps_events e \
-                  \    WHERE e.chain_id = p.chain_id AND e.tx_hash = p.transaction_hash LIMIT 1) \
+                  \  COALESCE(\
+                  \    (SELECT e.timestamp FROM perps_events e WHERE e.chain_id = p.chain_id AND e.tx_hash = p.transaction_hash LIMIT 1), \
+                  \    CASE WHEN p.event_data->>'armedAt' ~ '^[0-9]+$' THEN (p.event_data->>'armedAt')::BIGINT ELSE NULL END, \
+                  \    (SELECT e2.timestamp FROM perps_events e2 WHERE e2.chain_id = p.chain_id AND e2.block_number = p.block_number LIMIT 1), \
+                  \    (SELECT EXTRACT(EPOCH FROM c.indexed_at)::BIGINT FROM perps_protection_checkpoints c WHERE c.chain_id = p.chain_id AND LOWER(c.book) = LOWER(p.book) AND c.block_number = p.block_number LIMIT 1), \
+                  \    (SELECT e3.timestamp FROM perps_events e3 WHERE e3.chain_id = p.chain_id AND e3.block_number BETWEEN p.block_number - 200 AND p.block_number + 200 ORDER BY ABS(e3.block_number - p.block_number) ASC LIMIT 1)\
+                  \  ) \
                   \FROM perps_protection_events p \
                   \WHERE p.chain_id = ? AND LOWER(p.book) = ? \
                   \ORDER BY p.block_number DESC, p.log_index DESC LIMIT ?"
@@ -723,8 +738,13 @@ getExecutionEventsResponse pool cfg mCategory mBeforeBlock mBeforeLog rawLimit =
                   conn
                   "SELECT p.protection_id::text, p.account, p.block_number, p.log_index, \
                   \  p.transaction_hash, p.event_name, p.event_data, p.snapshot, \
-                  \  (SELECT e.timestamp FROM perps_events e \
-                  \    WHERE e.chain_id = p.chain_id AND e.tx_hash = p.transaction_hash LIMIT 1) \
+                  \  COALESCE(\
+                  \    (SELECT e.timestamp FROM perps_events e WHERE e.chain_id = p.chain_id AND e.tx_hash = p.transaction_hash LIMIT 1), \
+                  \    CASE WHEN p.event_data->>'armedAt' ~ '^[0-9]+$' THEN (p.event_data->>'armedAt')::BIGINT ELSE NULL END, \
+                  \    (SELECT e2.timestamp FROM perps_events e2 WHERE e2.chain_id = p.chain_id AND e2.block_number = p.block_number LIMIT 1), \
+                  \    (SELECT EXTRACT(EPOCH FROM c.indexed_at)::BIGINT FROM perps_protection_checkpoints c WHERE c.chain_id = p.chain_id AND LOWER(c.book) = LOWER(p.book) AND c.block_number = p.block_number LIMIT 1), \
+                  \    (SELECT e3.timestamp FROM perps_events e3 WHERE e3.chain_id = p.chain_id AND e3.block_number BETWEEN p.block_number - 200 AND p.block_number + 200 ORDER BY ABS(e3.block_number - p.block_number) ASC LIMIT 1)\
+                  \  ) \
                   \FROM perps_protection_events p \
                   \WHERE p.chain_id = ? AND LOWER(p.book) = ? \
                   \  AND (p.block_number < ? OR (p.block_number = ? AND p.log_index < ?)) \

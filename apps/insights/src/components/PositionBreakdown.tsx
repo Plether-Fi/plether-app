@@ -39,12 +39,18 @@ export function PositionBreakdown({
   chainId,
   compact = false,
   shareContext,
+  assetKind,
 }: {
   item: WalletActivity
   chainId?: number | null
   compact?: boolean
   shareContext?: PositionShareContext
+  assetKind?: 'mock'
 }) {
+  const formatModalAssets = (value: bigint) => {
+    const formatted = formatTradeAssets(value, false, true)
+    return assetKind === 'mock' ? formatted.replace(/ USDG$/, ' mock USDC') : formatted
+  }
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const [isOpen, setIsOpen] = useState(false)
@@ -124,13 +130,13 @@ export function PositionBreakdown({
               )}
             </Detail>
             <Detail label={isClose ? 'Quantity closed' : 'Quantity added'}>{quantity(unsigned(item.sizeDelta))}</Detail>
-            <Detail label="Executed exposure">{notional === null ? 'Unavailable' : formatTradeAssets(notional, false, true)}</Detail>
+            <Detail label="Executed exposure">{notional === null ? 'Unavailable' : formatModalAssets(notional)}</Detail>
             <Detail label="Execution transaction">{item.txHash ? <span className="inline-flex items-center gap-1.5 font-mono text-content-primary"><span title={item.txHash}>{shortAddress(item.txHash)}</span><ArbiscanButton kind="tx" value={item.txHash} chainId={chainId} /></span> : 'Unavailable'}</Detail>
           </dl>
         </section>
         <section className="border border-brand-border/20 bg-app-bg/45 p-4">
           <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-content-secondary">Execution result and account change</h3>
-          <TradeBreakdownDetails item={item} />
+          <TradeBreakdownDetails item={item} assetKind={assetKind} />
         </section>
         <section className="border border-brand-border/20 bg-app-bg/45 p-4">
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-content-secondary">Position after execution</h3>
@@ -138,7 +144,7 @@ export function PositionBreakdown({
             <Detail label="Status">{status}</Detail>
             {remaining !== null && remaining > 0n && <>
               <Detail label="Position quantity">{quantity(remaining)}</Detail>
-              <Detail label="Position margin">{margin === null ? 'Unavailable' : formatTradeAssets(margin, false, true)}</Detail>
+              <Detail label="Position margin">{margin === null ? 'Unavailable' : formatModalAssets(margin)}</Detail>
             </>}
           </dl>
         </section>

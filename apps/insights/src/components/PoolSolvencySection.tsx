@@ -105,6 +105,15 @@ function parseBigIntSafe(raw: string | null | undefined): bigint | null {
   }
 }
 
+// CfdEngine tracks entry notional as size(1e18) * price(1e8) = 1e26, whereas
+// TerminalNavBookV2 entry cost is stored in 6-decimal settlement asset atoms (1e6).
+const ENGINE_NOTIONAL_TO_ASSET_ATOMS_DIVISOR = 100_000_000_000_000_000_000n
+
+function engineNotionalToAssetAtoms(raw: bigint | null): bigint | null {
+  if (raw == null) return null
+  return raw / ENGINE_NOTIONAL_TO_ASSET_ATOMS_DIVISOR
+}
+
 function formatPlDxySizeCompact(raw18: bigint | null): string {
   if (raw18 == null) return '—'
   const val = Number(raw18) / 1e18
@@ -733,8 +742,12 @@ export function PoolSolvencySection({
                               : null
 
                           const bookEntryCost = parseBigIntSafe(p.bookTotalEntryCostAssetAtoms)
-                          const engLongNotional = parseBigIntSafe(p.engineLongEntryNotional)
-                          const engShortNotional = parseBigIntSafe(p.engineShortEntryNotional)
+                          const engLongNotional = engineNotionalToAssetAtoms(
+                            parseBigIntSafe(p.engineLongEntryNotional),
+                          )
+                          const engShortNotional = engineNotionalToAssetAtoms(
+                            parseBigIntSafe(p.engineShortEntryNotional),
+                          )
                           const engTotalNotional =
                             engLongNotional != null && engShortNotional != null
                               ? engLongNotional + engShortNotional
@@ -845,8 +858,15 @@ export function PoolSolvencySection({
                                           ? formatCompactAssets(engTotalNotional.toString())
                                           : '—'}{' '}
                                         <span className="text-content-tertiary">
-                                          ({formatCompactAssets(p.engineLongEntryNotional)} L +{' '}
-                                          {formatCompactAssets(p.engineShortEntryNotional)} S)
+                                          (
+                                          {engLongNotional != null
+                                            ? formatCompactAssets(engLongNotional.toString())
+                                            : '—'}{' '}
+                                          L +{' '}
+                                          {engShortNotional != null
+                                            ? formatCompactAssets(engShortNotional.toString())
+                                            : '—'}{' '}
+                                          S)
                                         </span>
                                       </td>
                                       <td className="py-2 text-right">

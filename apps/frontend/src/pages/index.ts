@@ -1,5 +1,2 @@
-export { Dashboard } from './Dashboard'
+export { Perps } from './Perps'
 export { Vaults } from './Vaults'
-export { Mint } from './Mint'
-export { Stake } from './Stake'
-export { History } from './History'

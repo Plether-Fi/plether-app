@@ -10,9 +10,8 @@ export default meta
 type Story = StoryObj
 
 const navLinks = [
-  { path: '/', label: 'Trade' },
-  { path: '/stake', label: 'Stake' },
-  { path: '/mint', label: 'Mint & Redeem' },
+  { path: '/', label: 'Perps' },
+  { path: '/vaults', label: 'Vaults' },
 ]
 
 function MockConnectButton() {
@@ -27,28 +26,13 @@ function MockConnectButton() {
 function MockConnectedButton() {
   return (
     <div className="flex items-center gap-2">
-      <span className="px-2 py-0.5 text-xs font-medium border bg-surface-muted text-content-secondary border-brand-border/30">
-        Mainnet
+      <span className="px-2 py-0.5 text-xs font-medium border bg-warning-bg text-warning border-warning/30">
+        Arbitrum Sepolia
       </span>
       <button className="flex items-center gap-2 bg-[#FF572D] text-[#FFF5F9] hover:bg-[#FF572D]/90 px-4 py-2 transition-colors border border-[#FF572D]/25 group">
         <div className="w-2 h-2 rounded-full bg-positive" />
         <span className="font-medium text-xs sm:text-sm">0x1234...5678</span>
       </button>
-      <button className="p-2 text-content-secondary transition-colors hover:text-[#FFAB96]" title="Disconnect">
-        <span className="material-symbols-outlined text-xl">logout</span>
-      </button>
-    </div>
-  )
-}
-
-function MockPriceDisplay() {
-  return (
-    <div className="flex items-center gap-3">
-      <div className="flex items-center gap-1.5">
-        <span className="text-content-secondary text-xs">plDXY</span>
-        <span className="text-content-primary font-medium">108.42</span>
-        <span className="text-positive text-xs">+0.12%</span>
-      </div>
     </div>
   )
 }
@@ -77,14 +61,15 @@ function MockHeader({ connected = false, pendingTx = 0 }: { connected?: boolean;
 
           <nav className="hidden md:flex items-center gap-1">
             {navLinks.map(({ path, label }) => {
-              const isActive = location.pathname === path ||
-                (path === '/' && ['/', '/leverage', '/lending'].includes(location.pathname))
+              const isActive = path === '/vaults'
+                ? location.pathname === '/vaults' || location.pathname.startsWith('/vaults/')
+                : location.pathname === path
               return (
                 <Link
                   key={path}
                   to={path}
                   className={`
-                    px-4 py-2  text-sm font-semibold transition-colors
+                    px-4 py-2 text-sm font-semibold transition-colors
                     ${
                       isActive
                         ? 'bg-[#FF572D] text-[#FFF5F9] border border-[#FF572D]/20'
@@ -100,9 +85,6 @@ function MockHeader({ connected = false, pendingTx = 0 }: { connected?: boolean;
         </div>
 
         <div className="flex items-center gap-4 text-sm">
-          <div className="hidden lg:flex items-center gap-4">
-            <MockPriceDisplay />
-          </div>
           <MockPendingTxBadge count={pendingTx} />
           {connected ? <MockConnectedButton /> : <MockConnectButton />}
         </div>
@@ -135,17 +117,9 @@ export const WithPendingTransactions: Story = {
   ),
 }
 
-export const OnStakePage: Story = {
+export const OnVaultsPage: Story = {
   render: () => (
-    <MemoryRouter initialEntries={['/stake']}>
-      <MockHeader connected />
-    </MemoryRouter>
-  ),
-}
-
-export const OnMintPage: Story = {
-  render: () => (
-    <MemoryRouter initialEntries={['/mint']}>
+    <MemoryRouter initialEntries={['/vaults']}>
       <MockHeader connected />
     </MemoryRouter>
   ),

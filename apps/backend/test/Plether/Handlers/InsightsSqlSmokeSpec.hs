@@ -204,9 +204,11 @@ spec = describe "Insights schema-backed PostgreSQL SQL smoke tests" $ do
       snaps <- getVaultPerformanceSnapshots conn chainId housePool seniorVault juniorVault 721
       length snaps `shouldBe` 1
 
+      -- Net LP fees exclude Treasury executionFeeAssets:
+      -- receipt1 (+4e9 VPI + 1e9 carry) + receipt2 (-2e9 VPI, negative carry clamped to 0) = 3e9
       orderBuckets <- fetchEfficiencyOrderBuckets conn chainId router bucketStart
       Map.lookup bucketStart orderBuckets
-        `shouldBe` Just (OrderBucketAgg 2 50000000000000 26000000000)
+        `shouldBe` Just (OrderBucketAgg 2 50000000000000 3000000000)
 
       windowTotals <-
         fetchEfficiencyOrderWindowTotals
@@ -216,7 +218,7 @@ spec = describe "Insights schema-backed PostgreSQL SQL smoke tests" $ do
           (nowTs - 86400)
           (nowTs - 7 * 86400)
           (nowTs - 30 * 86400)
-      windowTotals `shouldBe` (50000000000000, 50000000000000, 50000000000000, 26000000000, 26000000000)
+      windowTotals `shouldBe` (50000000000000, 50000000000000, 50000000000000, 3000000000, 3000000000)
 
       priorOi <- fetchPriorOiSizes conn chainId router bucketStart
       priorOi `shouldBe` (200000000000000000000000, 0)

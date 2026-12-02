@@ -465,7 +465,7 @@ export function LiquidityOpsPage() {
                     </dd>
                   </div>
                   <div className="flex items-baseline justify-between gap-3 sm:pl-4">
-                    <dt className="text-content-tertiary">Attribution head</dt>
+                    <dt className="text-content-tertiary">Return attribution block</dt>
                     <dd className="font-semibold tabular-nums text-content-primary">
                       {forensics?.attributionWorker.indexedThroughBlock
                         ? Number(forensics.attributionWorker.indexedThroughBlock).toLocaleString('en-US')
