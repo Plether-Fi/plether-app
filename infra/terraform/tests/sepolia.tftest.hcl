@@ -12,6 +12,10 @@ mock_provider "aws" {
     override_during = plan
     defaults        = { id = "E1234567890ABC", domain_name = "d111111abcdef8.cloudfront.net" }
   }
+  mock_resource "aws_ssm_parameter" {
+    override_during = plan
+    defaults        = { arn = "arn:aws:ssm:ap-southeast-1:932542905614:parameter/plether/sepolia/synthetic" }
+  }
   mock_resource "aws_iam_role" {
     override_during = plan
     defaults        = { arn = "arn:aws:iam::932542905614:role/synthetic-test-role" }
@@ -480,8 +484,9 @@ run "liquidation_backlog_monitoring" {
 run "api_cloudfront_pass_through_and_alb_lockdown" {
   command = plan
   variables {
-    enable_api_cloudfront      = true
-    restrict_alb_to_cloudfront = true
+    enable_api_cloudfront          = true
+    restrict_alb_to_cloudfront     = true
+    alb_origin_secret_header_value = "0123456789abcdef0123456789abcdef0123456789abcdef"
   }
 
   assert {
@@ -518,6 +523,33 @@ run "api_cloudfront_pass_through_and_alb_lockdown" {
       ])
     )
     error_message = "restrict_alb_to_cloudfront must close port 80 and restrict ALB port 443 exclusively to the CloudFront origin-facing managed prefix list."
+  }
+
+  assert {
+    condition = contains(
+      [
+        for container in jsondecode(aws_ecs_task_definition.workers[0].container_definitions) :
+        one([
+          for env in container.environment :
+          env.value if env.name == "PERPS_ORACLE_UPDATER_BACKEND_URL"
+        ])
+        if container.name == "plether-oracle-worker"
+      ],
+      "https://d111111abcdef8.cloudfront.net"
+    )
+    error_message = "plether-oracle-worker must route PERPS_ORACLE_UPDATER_BACKEND_URL through CloudFront when enable_api_cloudfront is enabled."
+  }
+
+  assert {
+    condition = contains(
+      flatten([
+        for container in jsondecode(aws_ecs_task_definition.workers[0].container_definitions) :
+        [for secret in container.secrets : secret.name]
+        if container.name == "plether-oracle-worker"
+      ]),
+      "ALB_ORIGIN_SECRET"
+    )
+    error_message = "plether-oracle-worker must receive ALB_ORIGIN_SECRET when alb_origin_secret_header_value is configured."
   }
 }
 
