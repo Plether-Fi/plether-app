@@ -210,8 +210,19 @@ export function KernelEthFunding({ runtime, manifest }: {
                   <span>ETH funding address on Arbitrum Sepolia</span>
                   <CopyButton
                     value={snapshot.address}
-                    ariaLabel="Copy verified ETH funding address"
+                    ariaLabel="Copy funding address"
                     size="xs"
+                    disabled={busy}
+                    onCopy={async () => {
+                      let copied = false
+                      await run(async () => {
+                        const recipient = await verifyKernelEthRecipient(runtime)
+                        await navigator.clipboard.writeText(recipient.address)
+                        setNotice({ message: 'Funding address copied.' })
+                        copied = true
+                      })
+                      return copied
+                    }}
                   />
                 </div>
                 <p className="break-all font-mono text-[11px] text-content-primary">
@@ -223,22 +234,6 @@ export function KernelEthFunding({ runtime, manifest }: {
               {!paysEthFromWallet && (
                 <Button size="sm" disabled={busy} onClick={() => { choose('topup') }}>
                   Add ETH
-                </Button>
-              )}
-              {!paysEthFromWallet && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    void run(async () => {
-                      const recipient = await verifyKernelEthRecipient(runtime)
-                      await navigator.clipboard.writeText(recipient.address)
-                      setNotice({ message: 'Funding address copied.' })
-                    })
-                  }}
-                >
-                  Copy funding address
                 </Button>
               )}
               {snapshot.account > 0n && (

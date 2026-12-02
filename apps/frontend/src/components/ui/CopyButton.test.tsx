@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CopyButton } from './CopyButton'
 
@@ -31,5 +31,19 @@ describe('CopyButton', () => {
     })
     expect(button).toHaveAttribute('title', 'Copy Trading Account address')
     expect(button).toHaveAttribute('aria-label', 'Copy Trading Account address')
+  })
+
+  it('delegates to onCopy and only shows copied feedback when it returns true', async () => {
+    const onCopy = vi.fn<() => Promise<boolean>>().mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    render(<CopyButton value="0x1234" ariaLabel="Copy funding address" onCopy={onCopy} />)
+
+    const button = screen.getByRole('button', { name: 'Copy funding address' })
+    fireEvent.click(button)
+    await waitFor(() => expect(onCopy).toHaveBeenCalledTimes(1))
+    expect(button).toHaveAttribute('title', 'Copy funding address')
+
+    fireEvent.click(button)
+    await waitFor(() => expect(button).toHaveAttribute('title', 'Copied'))
+    expect(onCopy).toHaveBeenCalledTimes(2)
   })
 })

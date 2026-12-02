@@ -54,18 +54,19 @@ describe('recovered order execution', () => {
     expect(screen.getByText(/Execution status is not available yet/)).toBeVisible()
   })
 
-  it('links executed orders to Plether Insights position and reveal tx, and pending orders to /execution', () => {
+  it('hides Insights links until a position or reveal tx exists, then links them explicitly', () => {
     history.orderHistory = [row]
     const view = render(<RecoveredOrderStatus accountAddress={accountAddress} transactionHash={transactionHash} />)
-    expect(screen.getByRole('link', { name: 'Open execution quality on Plether Insights' }))
-      .toHaveAttribute('href', 'https://insights.plether.com/execution')
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
 
     const revealTxHash = `0x${'c'.repeat(64)}` as Hex
     history.orderHistory = [{ ...row, status: 'Executed', revealTxHash }]
     view.rerender(<RecoveredOrderStatus accountAddress={accountAddress} transactionHash={transactionHash} />)
-    expect(screen.getByRole('link', { name: 'Inspect position on Plether Insights' }))
-      .toHaveAttribute('href', `https://insights.plether.com/wallets/${accountAddress.toLowerCase()}/positions/12`)
-    expect(screen.getByRole('link', { name: 'Open reveal transaction on Plether Insights' }))
-      .toHaveAttribute('href', `https://insights.plether.com/tx/${revealTxHash}`)
+    const positionLink = screen.getByRole('link', { name: 'Inspect position on Plether Insights' })
+    expect(positionLink).toHaveAttribute('href', `https://insights.plether.com/wallets/${accountAddress.toLowerCase()}/positions/12`)
+    expect(positionLink).toHaveTextContent('Position on Insights')
+    const revealLink = screen.getByRole('link', { name: 'Open reveal transaction on Plether Insights' })
+    expect(revealLink).toHaveAttribute('href', `https://insights.plether.com/tx/${revealTxHash}`)
+    expect(revealLink).toHaveTextContent('Reveal tx on Insights')
   })
 })

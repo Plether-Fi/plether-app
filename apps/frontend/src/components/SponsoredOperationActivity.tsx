@@ -915,21 +915,10 @@ export function SponsoredOperationHistoryButton() {
           ) : undefined
         }
         footer={
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-content-secondary">
-            <p className="min-w-0 flex-1 leading-5">
-              This activity is saved on this device for up to 24 hours and may not appear on another
-              device.
-            </p>
-            {identity.accountAddress ? (
-              <InsightsLinkButton
-                href={getInsightsTradingAccountUrl(identity.accountAddress)}
-                size="xs"
-                ariaLabel="Explore full Trading Account history on Plether Insights"
-              >
-                Full history on Insights
-              </InsightsLinkButton>
-            ) : null}
-          </div>
+          <p className="text-xs leading-5 text-content-secondary">
+            This activity is saved on this device for up to 24 hours and may not appear on another
+            device.
+          </p>
         }
       >
         <div className="space-y-5">

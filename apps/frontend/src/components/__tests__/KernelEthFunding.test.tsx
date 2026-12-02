@@ -264,4 +264,26 @@ describe('Kernel ETH funding', () => {
     expect(continueButton).toBeDisabled()
     expect(mocks.execute).not.toHaveBeenCalled()
   })
+
+  it('re-verifies the recipient via the single copy icon before copying the funding address', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+
+    renderPanel()
+    const copyButtons = await screen.findAllByRole('button', { name: /Copy funding address/i })
+    expect(copyButtons).toHaveLength(1)
+
+    fireEvent.click(copyButtons[0])
+    expect(await screen.findByText('Funding address copied.')).toBeVisible()
+    expect(mocks.verifyAccount).toHaveBeenCalledTimes(2)
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(sender)
+
+    mocks.verifyAccount.mockResolvedValueOnce({ ...verifiedAccount, ownerAddress: sender })
+    fireEvent.click(copyButtons[0])
+    expect(await screen.findByRole('alert')).toHaveTextContent('The verified Trading Account does not match this wallet.')
+    expect(writeText).toHaveBeenCalledTimes(1)
+  })
 })

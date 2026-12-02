@@ -4,11 +4,7 @@ import type { Address, Hex } from 'viem'
 import { PERPS_LIFECYCLE_STATUS } from '../contracts/perpsOrderV3'
 import { usePerpsHistory } from '../hooks/usePerpsHistory'
 import { usePerpsTrading } from '../hooks/usePerpsTrading'
-import {
-  getInsightsExecutionUrl,
-  getInsightsPositionUrl,
-  getInsightsTxUrl,
-} from '../utils/insights'
+import { getInsightsPositionUrl, getInsightsTxUrl } from '../utils/insights'
 import { Button, InsightsLinkButton } from './ui'
 
 type OrderOutcomeTone = 'executed' | 'failed' | 'pending'
@@ -79,33 +75,28 @@ export function RecoveredOrderStatus(props: {
           <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} aria-hidden="true" />
           <span>Order submitted</span>
         </p>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {showPositionLink ? (
-            <InsightsLinkButton
-              href={getInsightsPositionUrl(props.accountAddress, resolvedOrderId.toString())}
-              size="xs"
-              ariaLabel="Inspect position on Plether Insights"
-            >
-              {revealTxHash ? 'Position on Insights' : 'Insights'}
-            </InsightsLinkButton>
-          ) : null}
-          {revealTxHash ? (
-            <InsightsLinkButton
-              href={getInsightsTxUrl(revealTxHash)}
-              size="xs"
-              ariaLabel="Open reveal transaction on Plether Insights"
-            >
-              {showPositionLink ? 'Reveal tx on Insights' : 'Insights'}
-            </InsightsLinkButton>
-          ) : null}
-          {!showPositionLink && !revealTxHash ? (
-            <InsightsLinkButton
-              href={getInsightsExecutionUrl()}
-              size="xs"
-              ariaLabel="Open execution quality on Plether Insights"
-            />
-          ) : null}
-        </div>
+        {(showPositionLink || revealTxHash) ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {showPositionLink ? (
+              <InsightsLinkButton
+                href={getInsightsPositionUrl(props.accountAddress, resolvedOrderId.toString())}
+                size="xs"
+                ariaLabel="Inspect position on Plether Insights"
+              >
+                Position on Insights
+              </InsightsLinkButton>
+            ) : null}
+            {revealTxHash ? (
+              <InsightsLinkButton
+                href={getInsightsTxUrl(revealTxHash)}
+                size="xs"
+                ariaLabel="Open reveal transaction on Plether Insights"
+              >
+                Reveal tx on Insights
+              </InsightsLinkButton>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {showLiveOutcome ? (
