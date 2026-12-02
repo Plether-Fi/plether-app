@@ -20,6 +20,7 @@ assert.ok(execFileSync(solc, ['--version'], { encoding: 'utf8' }).includes(`Vers
 
 const sources = {
   'FullPrecisionMath.sol': { content: readFileSync(resolve(project, 'FullPrecisionMath.sol'), 'utf8') },
+  'PerpsStandaloneOpenFunding.sol': { content: readFileSync(resolve(project, 'PerpsStandaloneOpenFunding.sol'), 'utf8') },
   'PerpsMaxOpenQuoter.sol': { content: readFileSync(resolve(project, 'PerpsMaxOpenQuoter.sol'), 'utf8') },
   'PerpsOrderReviewHelper.sol': { content: readFileSync(resolve(project, 'PerpsOrderReviewHelper.sol'), 'utf8') },
   'KernelAccountReviewHelper.sol': { content: readFileSync(resolve(project, 'KernelAccountReviewHelper.sol'), 'utf8') },
@@ -76,7 +77,7 @@ checkInterfaceParity('IReviewLifecycleBook', 'PerpsOrderReviewHelper.sol', extra
   'ROUTER', 'ENGINE', 'CLEARINGHOUSE', 'HOUSE_POOL', 'INTENT_TYPEHASH', 'currentExecutionConfigHash',
 ])
 checkInterfaceParity('IReviewEngine', 'PerpsOrderReviewHelper.sol', extractAbi(perpsSource, 'PERPS_CFD_ENGINE_ABI'), [
-  'clearinghouse', 'pool', 'lastMarkPrice', 'CAP_PRICE',
+  'clearinghouse', 'pool', 'lastMarkPrice', 'CAP_PRICE', 'minOpenSlippageToleranceBps', 'isFadWindow', 'riskParams',
 ])
 checkInterfaceParity('IReviewPublicLens', 'PerpsOrderReviewHelper.sol', extractAbi(perpsSource, 'PERPS_PUBLIC_LENS_ABI'), [
   'ENGINE', 'ORDER_ROUTER', 'HOUSE_POOL', 'getPosition', 'getPendingOrders',
@@ -158,6 +159,7 @@ emitArtifact({
   outputFile: 'apps/frontend/src/contracts/generated/perpsOrderReviewHelper.ts',
   sourceSubset: {
     'FullPrecisionMath.sol': sources['FullPrecisionMath.sol'],
+    'PerpsStandaloneOpenFunding.sol': sources['PerpsStandaloneOpenFunding.sol'],
     'PerpsMaxOpenQuoter.sol': sources['PerpsMaxOpenQuoter.sol'],
     'PerpsOrderReviewHelper.sol': sources['PerpsOrderReviewHelper.sol'],
   },
