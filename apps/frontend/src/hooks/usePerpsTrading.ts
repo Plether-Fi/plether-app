@@ -199,8 +199,10 @@ function finalizeOrderDeadlineFromReview(
   maxExecutionWindow: bigint,
 ): PerpsOrderRequestV3 {
   const submitBy = blockTimestamp + 120n
-  const executionWindowSeconds = Number(maxExecutionWindow < 60n ? maxExecutionWindow : 60n)
-  if (maxExecutionWindow <= 0n || submitBy > (1n << 64n) - 1n) throw new Error('Invalid order deadline')
+  if (maxExecutionWindow <= 0n || maxExecutionWindow > 0xffff_ffffn || submitBy > (1n << 64n) - 1n) {
+    throw new Error('Invalid order deadline')
+  }
+  const executionWindowSeconds = Number(maxExecutionWindow)
   const finalized = { ...prepared.request, bounds: { ...prepared.request.bounds, submitBy, executionWindowSeconds } }
   confirmationRequests.set(prepared, Promise.resolve(finalized))
   return finalized
@@ -218,8 +220,10 @@ function finalizeOrderDeadline(client: PerpsPublicClient, prepared: PreparedPerp
       blockNumber: block.number,
     })
     const submitBy = block.timestamp + 120n
-    const executionWindowSeconds = Number(maxExecutionWindow < 60n ? maxExecutionWindow : 60n)
-    if (maxExecutionWindow <= 0n || submitBy > (1n << 64n) - 1n) throw new Error('Invalid order deadline')
+    if (maxExecutionWindow <= 0n || maxExecutionWindow > 0xffff_ffffn || submitBy > (1n << 64n) - 1n) {
+      throw new Error('Invalid order deadline')
+    }
+    const executionWindowSeconds = Number(maxExecutionWindow)
     return { ...prepared.request, bounds: { ...prepared.request.bounds, submitBy, executionWindowSeconds } }
   })()
   confirmationRequests.set(prepared, pending)
@@ -426,6 +430,7 @@ async function describeCommitFailure({
   sizeDelta,
   marginDelta,
   oraclePrice,
+  executionBountyAssets,
   cancelProtection,
 }: {
   client: PerpsPublicClient
@@ -438,6 +443,7 @@ async function describeCommitFailure({
   sizeDelta: bigint
   marginDelta: bigint
   oraclePrice: bigint
+  executionBountyAssets: bigint
   cancelProtection?: { book: Address; protectionId: bigint }
 }): Promise<{ message: string; simulationError?: unknown }> {
   const hasTransactionHash = hash !== undefined
@@ -448,8 +454,8 @@ async function describeCommitFailure({
       const openRevertCode = await client.readContract({
         address: PERPS_ARBITRUM_SEPOLIA.cfdEngineLens,
         abi: PERPS_CFD_ENGINE_LENS_ABI,
-        functionName: 'previewOpenRevertCode',
-        args: [address, side, sizeDelta, marginDelta, oraclePrice],
+        functionName: 'previewOpenCommitRevertCode',
+        args: [address, side, sizeDelta, marginDelta, oraclePrice, executionBountyAssets],
       })
       if (openRevertCode !== 0) {
         previewFailure = getPerpsOpenRevertMessage(openRevertCode)
@@ -1363,6 +1369,7 @@ export function usePerpsTrading() {
           sizeDelta: diagnosticSizeDelta,
           marginDelta: diagnosticMarginDelta,
           oraclePrice,
+          executionBountyAssets: preparedOrder.executionBountyAssets,
           cancelProtection: preparedOrder.cancelPositionProtection
             ? { book: preparedOrder.cancelPositionProtection.book, protectionId: preparedOrder.cancelPositionProtection.protectionId }
             : undefined,

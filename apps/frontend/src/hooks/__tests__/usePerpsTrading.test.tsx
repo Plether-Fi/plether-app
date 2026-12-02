@@ -334,6 +334,7 @@ describe('usePerpsTrading', () => {
             pendingOrderMarginAssets: 250_000_000n,
             pendingExecutionBountyAssets: 10_000n,
           }
+        case 'previewOpenCommitRevertCode':
         case 'previewOpenRevertCode':
           return 0
         case 'previewClose':
@@ -1318,6 +1319,47 @@ describe('usePerpsTrading', () => {
     simSpy.mockRejectedValueOnce(new Error('Decoded OrderRouter revert'))
     await expect(result.current.prepareOrder(input)).rejects.toThrow('Decoded OrderRouter revert')
     expect(simSpy).toHaveBeenCalledOnce()
+  })
+
+  it('forwards exact maxExecutionWindowSeconds above 60s and uses previewOpenCommitRevertCode on undecoded open failures', async () => {
+    mocks.identityReady = true
+    mocks.getBlock.mockResolvedValue({ number: 456n, timestamp: 1_700_000_600n })
+    mocks.readContract.mockImplementation(({ functionName }: { functionName: string }) => {
+      switch (functionName) {
+        case 'maxExecutionWindowSeconds':
+          return 90n
+        case 'resolveClientIntent':
+          return [mocks.intentResolution, mocks.resolvedOrderId, CONFIG_HASH]
+        case 'previewOpenCommitRevertCode':
+          return 11
+        default:
+          throw new Error(`Unexpected readContract call: ${functionName}`)
+      }
+    })
+    const { result } = renderHook(() => usePerpsTrading(), { wrapper })
+    const input = commitInput()
+    await expect(result.current.commitOrder(input)).resolves.toMatchObject({ orderId: 42n })
+    expect(mocks.simulateContract).toHaveBeenCalledWith(expect.objectContaining({
+      args: [expect.objectContaining({
+        bounds: expect.objectContaining({ executionWindowSeconds: 90 }),
+      })],
+    }))
+
+    // When commit reverts without decodable bytes, diagnostics call previewOpenCommitRevertCode with executionBountyAssets.
+    const failInput = commitInput()
+    mocks.simulateContract.mockRejectedValue(new Error('execution reverted'))
+    await expect(result.current.commitOrder(failInput)).rejects.toThrow('protocol numeric limits')
+    expect(mocks.readContract).toHaveBeenCalledWith(expect.objectContaining({
+      functionName: 'previewOpenCommitRevertCode',
+      args: [
+        ACCOUNT,
+        0,
+        failInput.sizeDelta,
+        failInput.marginAssets,
+        failInput.oraclePrice,
+        failInput.preparedOrder.executionBountyAssets,
+      ],
+    }))
   })
 
 })

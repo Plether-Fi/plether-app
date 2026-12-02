@@ -705,4 +705,37 @@ contract PerpsOrderReviewHelperTest {
         PerpsOrderReviewHelperCore.ReviewOutput memory wideOut = helper.reviewOrder(_cfg(), wideInput);
         require(wideOut.reviewedSizeDelta < narrowOut.reviewedSizeDelta, "Higher Short target price trims Max size");
     }
+
+    function test_OpenTargetPriceRespectsLastMarkToleranceBandWhenOracleTicksFavorably() public {
+        engine.setMarkAndTolerance(100_000_000, 25);
+
+        // Long: oracle ticked 10 ticks above lastMarkPrice; raw currentPrice - 25 bps would exceed lowPrice.
+        oracle.setLatestPrice(100_000_010);
+        PerpsOrderReviewHelperCore.OrderInput memory longInput = _openInput(false, false);
+        longInput.side = 0;
+        longInput.slippageBps = 25;
+        longInput.targetPriceUp = false;
+        PerpsOrderReviewHelperCore.ReviewOutput memory longOut = helper.reviewOrder(_cfg(), longInput);
+        require(longOut.targetPrice == 99_750_000, "Long targetPrice clamped to lastMark lowPrice");
+
+        // Short: oracle ticked 10 ticks below lastMarkPrice; raw currentPrice + 25 bps would fall below highPrice.
+        oracle.setLatestPrice(99_999_990);
+        PerpsOrderReviewHelperCore.OrderInput memory shortInput = _openInput(false, false);
+        shortInput.side = 1;
+        shortInput.slippageBps = 25;
+        shortInput.targetPriceUp = true;
+        PerpsOrderReviewHelperCore.ReviewOutput memory shortOut = helper.reviewOrder(_cfg(), shortInput);
+        require(shortOut.targetPrice == 100_250_000, "Short targetPrice clamped to lastMark highPrice");
+
+        // When oracle ticks adversely (Long oracle below lastMark), keep the wider currentPrice-derived target.
+        oracle.setLatestPrice(99_900_000);
+        PerpsOrderReviewHelperCore.ReviewOutput memory adverseLongOut = helper.reviewOrder(_cfg(), longInput);
+        require(adverseLongOut.targetPrice == 99_650_250, "Adverse Long targetPrice stays anchored to currentPrice");
+
+        // When caller passes slippage below minOpenSlippageToleranceBps, do not silently widen.
+        oracle.setLatestPrice(100_000_010);
+        longInput.slippageBps = 10;
+        PerpsOrderReviewHelperCore.ReviewOutput memory tightLongOut = helper.reviewOrder(_cfg(), longInput);
+        require(tightLongOut.targetPrice == 99_900_009, "Tight slippage below min is not silently widened");
+    }
 }

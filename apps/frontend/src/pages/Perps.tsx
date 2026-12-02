@@ -317,6 +317,7 @@ function LivePerps() {
             fadMarginBps={perpsMarket.raw.fadMarginBps}
             initialMarginBps={perpsMarket.raw.initialMarginBps}
             executionFeeBps={perpsMarket.raw.executionFeeBps}
+            minOpenSlippageToleranceBps={perpsMarket.raw.minOpenSlippageToleranceBps}
             marketPhase={perpsMarket.marketPhase}
             marketCurrentDuration={marketSchedule.currentDuration}
             onAccountRefresh={handleAccountRefresh}

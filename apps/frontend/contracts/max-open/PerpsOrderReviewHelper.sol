@@ -356,14 +356,34 @@ abstract contract PerpsOrderReviewHelperCore {
         ContextState memory ctx = _readContext(cfg, input);
 
         uint256 targetPrice = _targetPrice(ctx.currentPrice, input.slippageBps, input.unlimitedSlippage, input.targetPriceUp);
-        uint256[] memory prices = _assessmentPrices(ctx.currentPrice, targetPrice);
 
         if (input.isClose) {
-            return _reviewClose(cfg, ctx, input, targetPrice, prices);
+            uint256[] memory closePrices = _assessmentPrices(ctx.currentPrice, targetPrice);
+            return _reviewClose(cfg, ctx, input, targetPrice, closePrices);
         }
 
         uint256 refPrice = ctx.lastMarkPrice == 0 ? DEFAULT_MARK_PRICE : ctx.lastMarkPrice;
         if (refPrice > ctx.capPrice) refPrice = ctx.capPrice;
+
+        // OrderRecoverySidecar.validateOpenToleranceBand anchors its minimum slippage
+        // bound to cfdEngine.lastMarkPrice() (clamped to CAP_PRICE). When the caller's
+        // slippage meets the on-chain minimum, keep targetPrice outside the band even
+        // when pletherOracle.getLatestPrice() ticked favorably past lastMarkPrice.
+        if (
+            !input.unlimitedSlippage && ctx.minOpenSlippageToleranceBps != 0
+                && input.slippageBps >= ctx.minOpenSlippageToleranceBps
+        ) {
+            (, uint256 bandLow, uint256 bandHigh) = PerpsStandaloneOpenFunding.commitToleranceBounds(
+                refPrice, ctx.capPrice, ctx.minOpenSlippageToleranceBps
+            );
+            if (input.side == 0) {
+                if (targetPrice > bandLow) targetPrice = bandLow;
+            } else if (targetPrice < bandHigh) {
+                targetPrice = bandHigh;
+            }
+        }
+
+        uint256[] memory prices = _assessmentPrices(ctx.currentPrice, targetPrice);
 
         uint256 openBounty = input.maxSize
             ? ctx.maximumOpenBounty
