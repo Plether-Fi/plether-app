@@ -10,16 +10,10 @@ export {
   apiScopeToApiPath,
   createScopedApiClient,
   perpsApi,
-  spotApi,
   PlethApiClient,
   PlethApiError,
-  chainIdToApiPath,
-  getConfiguredApiBaseUrl,
-  getConfiguredApiSource,
-  getConfiguredApiWsUrl,
   getScopedApiBaseUrl,
   getScopedApiSource,
-  getScopedApiWsUrl,
   isUpstreamApiError,
   testnetFaucetErrorMessage,
   TESTNET_FAUCET_UPGRADE_REQUIRED_MESSAGE,
@@ -33,13 +27,8 @@ export type {
   ApiMeta,
   ApiError,
   ApiErrorCode,
-  // Protocol types
-  ProtocolStatus,
-  ProtocolState,
+  // Protocol & Perps types
   ProtocolConfig,
-  MarketConfig,
-  StakingStats,
-  ApyStats,
   BasketHistory,
   BasketHistoryPoint,
   BasketLatest,
@@ -66,69 +55,16 @@ export type {
   VaultActivityTrancheData,
   VaultActivityTrancheName,
   VaultRequestIdsPage,
-  // User types
-  UserDashboard,
-  UserBalances,
-  UserPositions,
-  UserAllowances,
-  LeveragePosition,
-  LendingPosition,
-  MorphoAuthorization,
-  // Quote types
-  MintQuote,
-  BurnQuote,
-  ZapQuote,
-  TradeQuote,
-  LeverageQuote,
-  // History types
-  TransactionHistory,
-  Transaction,
-  TransactionType,
-  TransactionData,
-  Pagination,
-  // WebSocket types
-  WebSocketMessage,
-  PricesMessage,
-  StatusMessage,
-  BalanceMessage,
-  PositionMessage,
-  BlockMessage,
-  // Parameter types
-  Side,
-  ZapDirection,
-  TradeFrom,
-  HistoryParams,
-  AllowancesParams,
 } from './types';
 
 // React Query hooks
 export {
-  // Protocol hooks
-  useProtocolStatus,
   useProtocolConfig,
   usePerpsBasketHistory,
   usePerpsBasketLatest,
   usePerpsBasketCurrentCandle,
   usePerpsMarketStats,
   usePerpsVaultHistory,
-  // User hooks
-  useUserDashboard,
-  useUserBalances,
-  useUserPositions,
-  useUserAllowances,
-  // Quote hooks
-  useMintQuote,
-  useBurnQuote,
-  useZapQuote,
-  useTradeQuote,
-  useLeverageQuote,
-  // History hooks
-  useTransactionHistory,
-  useLeverageHistory,
-  useLendingHistory,
-  // WebSocket hooks
-  useWebSocketPrices,
-  useWebSocketConnection,
   // Query keys
   apiQueryKeys,
   VAULT_HISTORY_QUERY_POLICY,

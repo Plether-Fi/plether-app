@@ -1,6 +1,4 @@
-type RequiredMode = 'FRONTEND_INTEGRATION_REQUIRED' | 'PERPS_FORK_REQUIRED'
-
-export const frontendIntegrationState = { anvilAvailable: false }
+type RequiredMode = 'PERPS_FORK_REQUIRED'
 
 /** Missing optional fixtures are skips; required jobs must fail before any skip. */
 export function integrationPrerequisitesAvailable(

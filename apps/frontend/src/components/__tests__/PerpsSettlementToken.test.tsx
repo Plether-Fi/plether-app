@@ -13,7 +13,7 @@ import { TokenAmount } from '../ui'
 const account = '0x6b72fE6CC52201a1eb7892A813C6C10cCe62745c'
 
 describe('USDG perps display', () => {
-  it('labels perps balances from configuration without changing shared spot token defaults', () => {
+  it('labels perps balances from configuration without changing default token labels', () => {
     expect(PERPS_SETTLEMENT_TOKEN.name).toBe('Mock USDG')
     expect(PERPS_SETTLEMENT_TOKEN_LABEL).toBe('USDG')
     const view = render(<PerpsClaimPanel claimAssets="25.00" status="waiting" tradingAccountAddress={account} />)

@@ -3,8 +3,6 @@ import { useChainId } from 'wagmi'
 import {
   getScopedApiBaseUrl,
   getScopedApiSource,
-  getScopedApiWsUrl,
-  useProtocolConfig,
   type ApiScope,
 } from '../../api'
 import { BUILD_COMMIT, DEV_API_PROXY_TARGET } from '../../config/buildInfo'
@@ -34,24 +32,20 @@ function displayValue(value: DetailValue): string {
   return String(value)
 }
 
-function workerBackendEnvKey(scope: ApiScope): string {
-  return scope === 'perps' ? 'SEPOLIA_BACKEND_URL' : 'MAINNET_BACKEND_URL'
-}
-
 function proxyMode(apiSource: string): string {
   if (apiSource === 'VITE_API_URL') return 'direct'
   return import.meta.env.DEV ? 'Vite dev proxy' : 'Cloudflare worker proxy'
 }
 
-function proxyUpstream(apiSource: string, scope: ApiScope): string {
+function proxyUpstream(apiSource: string): string {
   if (apiSource === 'VITE_API_URL') return 'not proxied'
   if (import.meta.env.DEV) return DEV_API_PROXY_TARGET
-  return `runtime env ${workerBackendEnvKey(scope)}`
+  return 'runtime env SEPOLIA_BACKEND_URL'
 }
 
 function proxyRewrite(apiSource: string, scope: ApiScope): string {
   if (apiSource === 'VITE_API_URL') return 'n/a'
-  const upstream = import.meta.env.DEV ? DEV_API_PROXY_TARGET : `$${workerBackendEnvKey(scope)}`
+  const upstream = import.meta.env.DEV ? DEV_API_PROXY_TARGET : '$SEPOLIA_BACKEND_URL'
   return `${getScopedApiBaseUrl(scope)}/* -> ${upstream}/api/*`
 }
 
@@ -81,16 +75,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 export function BuildDetailsModal({ isOpen, onClose }: BuildDetailsModalProps) {
   const chainId = useChainId()
-  const protocolConfig = useProtocolConfig()
   const perpsIdentity = usePerpsIdentity()
 
-  const spotApiBaseUrl = getScopedApiBaseUrl('spot')
   const perpsApiBaseUrl = getScopedApiBaseUrl('perps')
   const apiSource = getScopedApiSource()
-  const resolvedSpotApiBaseUrl = useMemo(() => resolveHttpUrl(spotApiBaseUrl), [spotApiBaseUrl])
   const resolvedPerpsApiBaseUrl = useMemo(() => resolveHttpUrl(perpsApiBaseUrl), [perpsApiBaseUrl])
-  const backendConfig = protocolConfig.data?.data
-  const backendMeta = protocolConfig.data?.meta
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Build Details" size="xl">
@@ -109,45 +98,14 @@ export function BuildDetailsModal({ isOpen, onClose }: BuildDetailsModalProps) {
           <DetailTable
             rows={{
               Source: apiSource,
-              'Spot API base': spotApiBaseUrl,
-              'Resolved spot API base': resolvedSpotApiBaseUrl,
-              'Spot WebSocket': getScopedApiWsUrl('spot'),
               'Perps API base': perpsApiBaseUrl,
               'Resolved perps API base': resolvedPerpsApiBaseUrl,
-              'Perps WebSocket': getScopedApiWsUrl('perps'),
               'Wallet chain': chainId,
               'Proxy mode': proxyMode(apiSource),
-              'Spot proxy upstream': proxyUpstream(apiSource, 'spot'),
-              'Spot proxy rewrite': proxyRewrite(apiSource, 'spot'),
-              'Perps proxy upstream': proxyUpstream(apiSource, 'perps'),
+              'Perps proxy upstream': proxyUpstream(apiSource),
               'Perps proxy rewrite': proxyRewrite(apiSource, 'perps'),
             }}
           />
-        </Section>
-
-        <Section title="Spot Backend Protocol Config">
-          {protocolConfig.isLoading ? (
-            <p className="text-sm text-content-secondary">Loading protocol config...</p>
-          ) : protocolConfig.isError ? (
-            <p className="text-sm text-content-secondary">
-              Protocol config unavailable from the selected backend.
-            </p>
-          ) : backendConfig ? (
-            <div className="space-y-4">
-              <DetailTable
-                rows={{
-                  'Config chain': backendConfig.chainId,
-                  'Meta chain': backendMeta?.chainId,
-                  'Meta block': backendMeta?.blockNumber,
-                  Cached: backendMeta?.cached,
-                  Stale: backendMeta?.stale,
-                }}
-              />
-              <DetailTable rows={backendConfig.contracts} />
-            </div>
-          ) : (
-            <p className="text-sm text-content-secondary">Protocol config returned no contract data.</p>
-          )}
         </Section>
 
         <Section title="Perps Contracts">
