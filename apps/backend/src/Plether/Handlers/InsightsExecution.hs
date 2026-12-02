@@ -66,7 +66,7 @@ import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Time (UTCTime, defaultTimeLocale, diffUTCTime, formatTime)
 import Data.Time.Clock.POSIX (getPOSIXTime, posixSecondsToUTCTime, utcTimeToPOSIXSeconds)
-import Database.PostgreSQL.Simple (Connection, In (..), Only (..), Query, SqlError (sqlState), executeMany, execute_, query, query_)
+import Database.PostgreSQL.Simple ((:.) (..), Connection, In (..), Only (..), Query, SqlError (sqlState), executeMany, execute_, query, query_)
 import Database.PostgreSQL.Simple.FromField (ResultError (ConversionFailed), returnError)
 import Database.PostgreSQL.Simple.FromRow (FromRow (..), RowParser, field, fieldWith)
 import Database.PostgreSQL.Simple.Transaction
@@ -146,7 +146,7 @@ import Plether.Handlers.InsightsOrderProtections
 import Plether.Ethereum.Rpc (ethGetBalance)
 import Plether.Keeper.Reliability (OrderReliability (..), readOrderReliability)
 import qualified Plether.Perps.Manifest as Manifest
-import Plether.Types (ApiError, ApiResponse, mkResponse)
+import Plether.Types (ApiError, ApiResponse (..), mkResponse)
 import System.IO.Unsafe (unsafePerformIO)
 import System.Timeout (timeout)
 import qualified Plether.Types.Error as E
@@ -705,12 +705,23 @@ isKnownInsightsTransaction conn chainId txHash = do
       \  OR EXISTS (SELECT 1 FROM perps_events WHERE chain_id = ? AND LOWER(tx_hash) = ?) \
       \  OR EXISTS (SELECT 1 FROM perps_orders WHERE chain_id = ? AND (LOWER(commit_tx_hash) = ? OR LOWER(terminal_tx_hash) = ?)) \
       \  OR EXISTS (SELECT 1 FROM perps_lp_settlement_transactions WHERE chain_id = ? AND LOWER(receipt_transaction_hash) = ?) \
-      \  OR EXISTS (SELECT 1 FROM vault_request_events WHERE chain_id = ? AND LOWER(tx_hash) = ?)"
-      (chainId, txHash, txHash, chainId, txHash, chainId, txHash, txHash, chainId, txHash, chainId, txHash)
+      \  OR EXISTS (SELECT 1 FROM perps_protection_events WHERE chain_id = ? AND LOWER(tx_hash) = ?) \
+      \  OR EXISTS (SELECT 1 FROM vault_request_events WHERE chain_id = ? AND LOWER(tx_hash) = ?) \
+      \  OR EXISTS (SELECT 1 FROM vault_share_transfers WHERE chain_id = ? AND LOWER(tx_hash) = ?)"
+      ( (chainId, txHash, txHash, chainId, txHash, chainId, txHash, txHash)
+          :. (chainId, txHash, chainId, txHash, chainId, txHash, chainId, txHash)
+      )
       :: IO [Only Bool]
   pure $ case rows of
     (Only True : _) -> True
     _ -> False
+
+isAvailableTraceResponse :: Either ApiError (ApiResponse Value) -> Bool
+isAvailableTraceResponse (Right resp) =
+  case respData resp of
+    Object obj -> KM.lookup (Key.fromText "available") obj == Just (Bool True)
+    _ -> False
+isAvailableTraceResponse (Left _) = False
 
 getTransactionTraceResponse
   :: DbPool
@@ -727,7 +738,7 @@ getTransactionTraceResponse pool client cfg rawTxHash = do
         <$> runSingleFlightCache
           txTraceCache
           txHash
-          isRight
+          isAvailableTraceResponse
           (computeTransactionTraceResponse pool client cfg txHash)
 
 computeTransactionTraceResponse

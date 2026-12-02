@@ -295,8 +295,10 @@ export function decodeTraceTree(
   function decodeNode(frame: TxTraceCallFrame, pathId: string, depth: number): DecodedTraceCallFrame {
     const resolved = resolveAddress(frame.to)
     const preferredAbi =
-      resolved.contractKey && options.abiBundle
-        ? (options.abiBundle.contracts[resolved.contractKey].abi as Abi | undefined) ?? null
+      resolved.contractKey &&
+      options.abiBundle &&
+      Object.prototype.hasOwnProperty.call(options.abiBundle.contracts, resolved.contractKey)
+        ? options.abiBundle.contracts[resolved.contractKey].abi
         : null
     const decodedCall = tryDecodeCallInput(frame.input, preferredAbi, allFnAbi)
     const isError = Boolean(frame.error ?? frame.revertReason ?? frame.contractError)

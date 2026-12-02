@@ -679,7 +679,7 @@ export const RevertedSponsoredOperation: Story = {
             value: '0x0',
             gas: '0xc0000',
             gasUsed: '0x98200',
-            input: '0x0042dc53',
+            input: '0x73195fa1',
             output: null,
             error: null,
             revertReason: null,

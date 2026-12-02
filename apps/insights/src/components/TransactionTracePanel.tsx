@@ -205,6 +205,17 @@ function TraceFrameRow({
                   </div>
                 ) : null}
 
+                {node.decodedInputs.length === 0 && node.input && node.input !== '0x' ? (
+                  <div>
+                    <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-content-tertiary">
+                      Raw Calldata
+                    </p>
+                    <code className="block break-all border border-brand-border/25 bg-surface-panel/60 px-2 py-1 font-mono text-[10px] text-content-secondary">
+                      {node.input.length > 260 ? `${node.input.slice(0, 260)}…` : node.input}
+                    </code>
+                  </div>
+                ) : null}
+
                 {node.to ? (
                   <p className="font-mono text-[10px] text-content-tertiary">
                     Target: <span className="text-content-secondary">{node.to}</span>
