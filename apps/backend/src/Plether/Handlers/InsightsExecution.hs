@@ -71,6 +71,7 @@ import Database.PostgreSQL.Simple.Transaction
   , withTransactionMode
   )
 import Numeric (readHex)
+import Plether.AA.ContractErrors (explainContractErrorName)
 import Plether.Cache
   ( SingleFlightCache
   , newConcurrentRefreshingSingleFlightCache
@@ -2054,6 +2055,10 @@ data TxSponsoredOpRow = TxSponsoredOpRow
   , tsoActualGasCostWei :: Text
   , tsoMaxCostWei :: Text
   , tsoOccurredAt :: UTCTime
+  , tsoRevertSelector :: Maybe Text
+  , tsoContractError :: Maybe Text
+  , tsoRevertMessage :: Maybe Text
+  , tsoFinality :: Text
   }
   deriving stock (Eq, Show)
 
@@ -2069,6 +2074,7 @@ txSponsoredOpToJson TxSponsoredOpRow {..} =
         act <- mActualWei
         mx <- mMaxWei
         pure (max 0 (mx - act))
+      resolvedMsg = tsoRevertMessage <|> (tsoContractError >>= explainContractErrorName)
    in object
         [ "userOpHash" .= tsoUserOpHash
         , "sender" .= tsoSender
@@ -2079,6 +2085,10 @@ txSponsoredOpToJson TxSponsoredOpRow {..} =
         , "gasUtilizationBps" .= mUtilBps
         , "gasSavedWei" .= (show <$> mSavedWei)
         , "occurredAt" .= formatUtcTime tsoOccurredAt
+        , "revertSelector" .= tsoRevertSelector
+        , "contractError" .= tsoContractError
+        , "revertMessage" .= resolvedMsg
+        , "finality" .= tsoFinality
         ]
 
 safeTxRead :: a -> IO a -> IO a
@@ -2233,7 +2243,7 @@ fetchTransactionSponsoredOp conn chainId txHash = do
         :: IO [(Text, Text, Integer, Bool, Text, Text, UTCTime)]
   case nativeRows of
     ((uop, sender, blk, ok, gas, maxGas, ts) : _) ->
-      pure $ Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts)
+      pure $ Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts Nothing Nothing Nothing "finalized")
     [] -> do
       kernelRows <-
         safeTxRead [] $
@@ -2242,17 +2252,48 @@ fetchTransactionSponsoredOp conn chainId txHash = do
             "SELECT COALESCE(user_operation_hash, ''), sender, \
             \  COALESCE((terminal_evidence->>'blockNumber')::BIGINT, 0), \
             \  COALESCE((terminal_evidence->>'executionSuccess')::BOOLEAN, FALSE), \
-            \  COALESCE(actual_gas_cost, 0)::TEXT, max_cost_wei::TEXT, settled_at \
+            \  COALESCE(actual_gas_cost, 0)::TEXT, max_cost_wei::TEXT, settled_at, \
+            \  terminal_evidence->>'revertSelector', \
+            \  terminal_evidence->>'contractError', \
+            \  terminal_evidence->>'revertMessage' \
             \FROM aa_kernel_sponsorships \
             \WHERE chain_id = ? AND status = 'settled' \
             \  AND LOWER(COALESCE(terminal_evidence->>'transactionHash', '')) = ? \
             \ORDER BY settled_at DESC LIMIT 1"
             (chainId, txHash)
-            :: IO [(Text, Text, Integer, Bool, Text, Text, UTCTime)]
-      pure $ case kernelRows of
-        ((uop, sender, blk, ok, gas, maxGas, ts) : _) ->
-          Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts)
-        [] -> Nothing
+            :: IO [(Text, Text, Integer, Bool, Text, Text, UTCTime, Maybe Text, Maybe Text, Maybe Text)]
+      case kernelRows of
+        ((uop, sender, blk, ok, gas, maxGas, ts, mSel, mErr, mMsg) : _) ->
+          pure $ Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts mSel mErr mMsg "finalized")
+        [] -> do
+          opRows <-
+            safeTxRead [] $
+              query
+                conn
+                "SELECT o.user_operation_hash, o.sender, \
+                \  COALESCE((COALESCE(o.terminal_evidence, o.observed_evidence)->>'blockNumber')::BIGINT, 0), \
+                \  COALESCE((COALESCE(o.terminal_evidence, o.observed_evidence)->>'executionSuccess')::BOOLEAN, FALSE), \
+                \  COALESCE(COALESCE(o.terminal_evidence, o.observed_evidence)->>'actualGasCost', '0'), \
+                \  COALESCE(s.max_cost_wei::TEXT, '0'), \
+                \  o.created_at, \
+                \  COALESCE(o.terminal_evidence, o.observed_evidence)->>'revertSelector', \
+                \  COALESCE(o.terminal_evidence, o.observed_evidence)->>'contractError', \
+                \  COALESCE(o.terminal_evidence, o.observed_evidence)->>'revertMessage', \
+                \  CASE WHEN o.terminal_evidence IS NOT NULL THEN 'finalized' ELSE 'observed' END \
+                \FROM aa_kernel_operations o \
+                \LEFT JOIN aa_kernel_sponsorships s \
+                \  ON s.deployment = o.deployment AND s.chain_id = o.chain_id \
+                \  AND s.entry_point = o.entry_point AND s.preparation_id = o.preparation_id \
+                \WHERE o.chain_id = ? \
+                \  AND (LOWER(COALESCE(o.terminal_evidence->>'transactionHash', '')) = ? \
+                \    OR LOWER(COALESCE(o.observed_evidence->>'transactionHash', '')) = ?) \
+                \ORDER BY o.created_at DESC LIMIT 1"
+                (chainId, txHash, txHash)
+                :: IO [(Text, Text, Integer, Bool, Text, Text, UTCTime, Maybe Text, Maybe Text, Maybe Text, Text)]
+          pure $ case opRows of
+            ((uop, sender, blk, ok, gas, maxGas, ts, mSel, mErr, mMsg, finality) : _) ->
+              Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts mSel mErr mMsg finality)
+            [] -> Nothing
 
 fetchOracleUpdateIdsForOrders :: Connection -> [FinalizedOrderRow] -> IO (Map.Map (Integer, Integer) Integer)
 fetchOracleUpdateIdsForOrders conn orders = do

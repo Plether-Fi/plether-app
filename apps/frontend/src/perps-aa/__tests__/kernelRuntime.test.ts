@@ -1,8 +1,9 @@
 import type { PerpsActionPlan } from '@plether-fi/perps-aa-client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { keccak256, type Address, type PublicClient, type WalletClient } from 'viem'
+import { encodeAbiParameters, encodeErrorResult, encodeEventTopics, keccak256, parseAbiItem, type Address, type PublicClient, type WalletClient } from 'viem'
 import { entryPoint09Address } from 'viem/account-abstraction'
 import { arbitrumSepolia } from 'viem/chains'
+import { PERPS_ORDER_POLICY_EVALUATOR_ABI } from '../../contracts/abis'
 import { PERPS_ARBITRUM_SEPOLIA } from '../../contracts/perpsAddresses'
 import type { PersistedPerpsOrderRequestV3 } from '../../contracts/perpsOrderV3'
 import { writeGasPaymentPreference } from '../gasPaymentPreference'
@@ -341,5 +342,62 @@ describe('Kernel review execution', () => {
     expect(save.mock.invocationCallOrder[0]).toBeLessThan(sendTransaction.mock.invocationCallOrder[0]!)
     expect(submit).not.toHaveBeenCalled()
     expect(recordWallet).toHaveBeenCalledWith(expect.any(Object), hash)
+  })
+
+  it('extracts EntryPoint UserOperationRevertReason bytes and tx hash onto BundlerRequestError', async () => {
+    const runtime = await createRuntime()
+    const quote = await runtime.kernel.quoteAction(action)
+    sign.mockResolvedValue('0x01')
+    save.mockImplementation(async stored => stored)
+    getAttempt.mockResolvedValue({ phase: 'submitted' })
+    const revertData = encodeErrorResult({
+      abi: PERPS_ORDER_POLICY_EVALUATOR_ABI,
+      errorName: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      args: [99_500_000n, 99_750_000n],
+    })
+    const revertEvent = parseAbiItem(
+      'event UserOperationRevertReason(bytes32 indexed userOpHash, address indexed sender, uint256 nonce, bytes revertReason)'
+    )
+    const revertLog = {
+      address: entryPoint09Address,
+      topics: encodeEventTopics({ abi: [revertEvent], args: { userOpHash: hash, sender } }),
+      data: encodeAbiParameters(
+        [{ name: 'nonce', type: 'uint256' }, { name: 'revertReason', type: 'bytes' }],
+        [0n, revertData],
+      ),
+      blockHash: hash,
+      blockNumber: 105n,
+      logIndex: 1,
+      removed: false,
+      transactionHash: hash,
+      transactionIndex: 0,
+    }
+    refresh.mockResolvedValueOnce({
+      phase: 'included',
+      receipt: {
+        entryPoint: entryPoint09Address,
+        userOpHash: hash,
+        sender,
+        nonce: 0n,
+        success: false,
+        actualGasCost: 87_135_752_933_240n,
+        actualGasUsed: 871_357n,
+        logs: [revertLog],
+        receipt: { status: 'success', transactionHash: hash, blockNumber: 105n, blockHash: hash, logs: [revertLog] },
+      },
+    })
+
+    await expect(runtime.kernel.execute({ runtime, manifest, ownerAddress: owner, action, kernelQuote: quote }))
+      .rejects.toMatchObject({
+        name: 'BundlerRequestError',
+        terminalStatus: 'execution-reverted',
+        onchainIncluded: true,
+        transactionHash: hash,
+        userOperationHash: hash,
+        revertSource: 'user_op',
+        revertData: revertData.toLowerCase(),
+        revertSelector: revertData.slice(0, 10).toLowerCase(),
+        contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      })
   })
 })

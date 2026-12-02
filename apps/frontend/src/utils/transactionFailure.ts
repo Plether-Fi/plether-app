@@ -48,6 +48,7 @@ export const TRANSACTION_FAILURE_MESSAGES: Record<string, string> = {
   SUBMISSION_OUTCOME_UNKNOWN: 'We could not confirm whether this transaction was received. Check account activity before trying again.',
   SUBMISSION_HASH_MISMATCH: 'The transaction response could not be verified. Check account activity before trying again.',
   USER_OPERATION_REVERTED: 'The transaction was included onchain but could not complete. Refresh account state and review the action.',
+  OUT_OF_GAS_OR_EMPTY_REVERT: 'The transaction ran out of gas onchain before completing. Check account activity and review a fresh action.',
   CONTRACT_REVERTED: 'The contract rejected this transaction. Refresh account state and review the action before trying again.',
   READINESS_UNAVAILABLE: 'Trading readiness could not be checked. Refresh the app and try again later.',
   OPEN_EXECUTION_UNAVAILABLE: 'Opening positions is currently unavailable. Refresh market status before trying again.',

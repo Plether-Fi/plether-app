@@ -1272,4 +1272,45 @@ describe('TransactionPage', () => {
       screen.getByText('Oracle mark breached the order price or slippage bound'),
     ).toBeInTheDocument()
   })
+
+  it('renders both English explanation and original Solidity error for a reverted sponsored UserOperation', () => {
+    const userOpHash = `0x${'f'.repeat(64)}`
+    txQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+        txHash: sampleTxHash,
+        txKind: 'sponsored_tx',
+        blockNumber: '333100125',
+        occurredAt: '2026-12-01T20:43:28Z',
+        finalizedOrders: [],
+        protocolEvents: [],
+        sponsoredOperation: {
+          userOpHash,
+          sender: sampleAccount,
+          blockNumber: '333100125',
+          success: false,
+          actualGasCostWei: '87135752933240',
+          maxCostWei: '300000000000000',
+          occurredAt: '2026-12-01T20:43:28Z',
+          contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+          revertSelector: '0x12345678',
+          revertMessage: 'Max slippage was too tight against the current onchain mark price.',
+          finality: 'observed',
+        },
+        events: [],
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    renderTx(`/tx/${sampleTxHash}`)
+
+    expect(screen.getByText('Reverted (awaiting finality)')).toBeInTheDocument()
+    expect(
+      screen.getByText('Max slippage was too tight against the current onchain mark price.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('CfdOrderPolicyEvaluator__SlippageToleranceTooTight'),
+    ).toBeInTheDocument()
+  })
 })

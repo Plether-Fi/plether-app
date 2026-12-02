@@ -124,13 +124,27 @@ export class KernelRpcError extends Error {
   readonly reason: string
   readonly retryable: boolean
   readonly funding?: KernelGasFundingAdvice
+  readonly contractError?: string
+  readonly revertSelector?: Hex
+  readonly revertSource?: 'simulation'
+  readonly onchainIncluded?: boolean
 
-  constructor(reason: string, message: string, retryable = false, funding?: KernelGasFundingAdvice) {
+  constructor(
+    reason: string,
+    message: string,
+    retryable = false,
+    funding?: KernelGasFundingAdvice,
+    diagnostics?: { contractError?: string; revertSelector?: Hex; revertSource?: 'simulation'; onchainIncluded?: boolean },
+  ) {
     super(message)
     this.name = 'KernelRpcError'
     this.reason = reason
     this.retryable = retryable
     if (funding) this.funding = funding
+    if (diagnostics?.contractError) this.contractError = diagnostics.contractError
+    if (diagnostics?.revertSelector) this.revertSelector = diagnostics.revertSelector
+    if (diagnostics?.revertSource) this.revertSource = diagnostics.revertSource
+    if (diagnostics?.onchainIncluded !== undefined) this.onchainIncluded = diagnostics.onchainIncluded
   }
 }
 
@@ -459,7 +473,14 @@ async function rpc(method: string, params: unknown[], signal?: AbortSignal) {
     }
     const funding = details.funding !== undefined && details.reason === 'INSUFFICIENT_GAS_ETH' && method === 'plether_prepareUserOperation'
       ? parseFundingAdvice(details.funding) : undefined
-    throw new KernelRpcError(details.reason, error.message, details.retryable, funding)
+    const contractError = typeof details.contractError === 'string' && /^[A-Za-z][A-Za-z0-9_]{1,95}$/.test(details.contractError)
+      ? details.contractError : undefined
+    const revertSelector = typeof details.revertSelector === 'string' && /^0x[0-9a-fA-F]{8}$/.test(details.revertSelector)
+      ? details.revertSelector.toLowerCase() as Hex : undefined
+    const diagnostics = contractError || revertSelector
+      ? { contractError, revertSelector, revertSource: 'simulation' as const, onchainIncluded: false }
+      : undefined
+    throw new KernelRpcError(details.reason, error.message, details.retryable, funding, diagnostics)
   }
   if (!response.ok || body.id !== id || body.result === undefined || body.error !== undefined) return invalidResponse()
   return { result: body.result, now: clock ? clock.now() / 1000 : NaN }
