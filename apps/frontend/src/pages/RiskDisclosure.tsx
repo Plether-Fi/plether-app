@@ -26,10 +26,10 @@ export function RiskDisclosure() {
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-content-primary">2. Market Risk</h2>
         <p>
-          The value of plDXY-BEAR and plDXY-BULL tokens is derived from the U.S. Dollar Index
-          (DXY). These tokens are leveraged instruments whose value can fluctuate significantly.
-          You may lose a substantial portion or all of your invested capital. Past performance
-          is not indicative of future results.
+          The value of Plether perpetual positions and liquidity vault shares is derived from
+          the U.S. Dollar Index (DXY) market. Leveraged perpetual contracts can fluctuate
+          significantly in value, and you may lose a substantial portion or all of your
+          deposited capital. Past performance is not indicative of future results.
         </p>
       </section>
 

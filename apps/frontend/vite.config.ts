@@ -54,7 +54,7 @@ function apiProxyConfig(
     changeOrigin: true,
     rewrite: preserveProxyPath
       ? undefined
-      : (proxyPath) => proxyPath.replace(/^\/api\/(?:spot|perps)\/v1/, '/api'),
+      : (proxyPath) => proxyPath.replace(/^\/api\/perps\/v1/, '/api'),
     configure: authenticateProtectedRoutes
       ? (proxy) => {
           proxy.on('proxyReq', (proxyRequest, request) => {
@@ -152,7 +152,6 @@ export default defineConfig(({ mode }) => {
     watch: { ignored: ['**/.test-results/**', '**/test-results/**', '**/playwright-report/**'] },
     headers: parseHeadersFile(),
     proxy: {
-      '/api/spot/v1': apiProxyConfig(env),
       '/api/perps/v1': apiProxyConfig(env, true),
       '/pyth-hermes': pythHermesProxyConfig(env),
     },
@@ -205,7 +204,6 @@ export default defineConfig(({ mode }) => {
           include: ['src/**/*.test.{ts,tsx}'],
           exclude: [
             'src/**/*.stories.tsx',
-            'src/**/*.integration.test.{ts,tsx}',
             'src/**/*.wallet-integration.test.{ts,tsx}',
             'src/**/*.perps-integration.test.{ts,tsx}',
             'src/**/*.perps-fork.test.{ts,tsx}',
@@ -224,18 +222,6 @@ export default defineConfig(({ mode }) => {
           server: { deps: { inline: ['@privy-io/wagmi'] } },
           globals: true,
           testTimeout: 10000,
-        }
-      },
-      {
-        extends: true,
-        test: {
-          name: 'integration',
-          environment: 'happy-dom',
-          include: ['src/**/*.integration.test.{ts,tsx}'],
-          setupFiles: ['./src/test/setup.ts', './src/test/integration.setup.ts'],
-          globals: true,
-          testTimeout: 30000,
-          hookTimeout: 30000,
         }
       },
       {

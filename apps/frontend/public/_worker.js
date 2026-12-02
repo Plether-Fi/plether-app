@@ -1,6 +1,5 @@
 const ROUTES = {
   '/api/perps/v1/': 'SEPOLIA_BACKEND_URL',
-  '/api/spot/v1/': 'MAINNET_BACKEND_URL',
 };
 const AA_PROXY_PATHS = new Set([
   '/api/perps/v1/readiness',

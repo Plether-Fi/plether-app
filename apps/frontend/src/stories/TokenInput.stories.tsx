@@ -107,7 +107,7 @@ export const Disabled: Story = {
 export const CustomBalanceLabel: Story = {
   args: {
     label: 'Amount to redeem',
-    token: { symbol: 'PAIR', decimals: 18 },
+    token: { symbol: 'psLP', decimals: 18 },
     balance: 500000000000000000000n,
     balanceLabel: 'Max:',
   },
@@ -118,18 +118,18 @@ export const DifferentTokens: Story = {
   render: () => (
     <div className="space-y-4">
       <TokenInputWithState
-        label="USDC Amount"
-        token={{ symbol: 'USDC', decimals: 6 }}
+        label="USDG Amount"
+        token={{ symbol: 'USDG', decimals: 6 }}
         balance={1000000000n}
       />
       <TokenInputWithState
-        label="plDXY-BEAR Amount"
-        token={{ symbol: 'plDXY-BEAR', decimals: 18 }}
+        label="Senior Vault Share Amount"
+        token={{ symbol: 'psLP', decimals: 18 }}
         balance={500000000000000000000n}
       />
       <TokenInputWithState
-        label="plDXY-BULL Amount"
-        token={{ symbol: 'plDXY-BULL', decimals: 18 }}
+        label="Junior Vault Share Amount"
+        token={{ symbol: 'pjLP', decimals: 18 }}
         balance={750000000000000000000n}
       />
     </div>
