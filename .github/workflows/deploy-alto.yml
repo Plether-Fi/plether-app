@@ -2461,6 +2461,7 @@ jobs:
           API_HOSTNAME: ${{ inputs.api_hostname }}
           ALTO_ENTRYPOINT: ${{ steps.preflight.outputs.entrypoint }}
           ALTO_SMOKE_PATH: ${{ steps.preflight.outputs.smoke_path }}
+          ALB_ORIGIN_SECRET: ${{ secrets.ALB_ORIGIN_SECRET }}
         run: |
           set -euo pipefail
           umask 077
@@ -2528,6 +2529,10 @@ jobs:
           unset masked_origin_token
 
           smoke_url="https://${API_HOSTNAME}${ALTO_SMOKE_PATH}"
+          origin_header_args=()
+          if [ -n "${ALB_ORIGIN_SECRET:-}" ]; then
+            origin_header_args=(--header "X-Plether-Origin-Secret: $ALB_ORIGIN_SECRET")
+          fi
           request_body='{"jsonrpc":"2.0","id":1,"method":"eth_supportedEntryPoints","params":[]}'
           gas_price_request_body='{"jsonrpc":"2.0","id":2,"method":"pimlico_getUserOperationGasPrice","params":[]}'
           unauthenticated_body="$RUNNER_TEMP/alto-unauthenticated-smoke.json"
@@ -2542,6 +2547,7 @@ jobs:
             --max-time 30 \
             --output "$unauthenticated_body" \
             --write-out '%{http_code}' \
+            "${origin_header_args[@]}" \
             --header 'Content-Type: application/json' \
             --header 'CF-Connecting-IP: 203.0.113.10' \
             --data "$request_body" \
@@ -2559,6 +2565,7 @@ jobs:
             --max-time 30 \
             --output "$authenticated_body" \
             --write-out '%{http_code}' \
+            "${origin_header_args[@]}" \
             --header 'Content-Type: application/json' \
             --header 'CF-Connecting-IP: 203.0.113.10' \
             --header "X-Plether-AA-Proxy-Token: $origin_token" \
@@ -2582,6 +2589,7 @@ jobs:
             --max-time 30 \
             --output "$gas_price_body" \
             --write-out '%{http_code}' \
+            "${origin_header_args[@]}" \
             --header 'Content-Type: application/json' \
             --header 'CF-Connecting-IP: 203.0.113.10' \
             --header "X-Plether-AA-Proxy-Token: $origin_token" \
