@@ -154,7 +154,7 @@ describe('Kernel ETH funding', () => {
     expect(await screen.findByText('You declined the ETH transfer in your wallet.')).toBeVisible()
     expect(screen.getByRole('textbox', { name: 'ETH to add' })).toHaveValue('.01')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'View ETH transfer' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /View ETH transfer/i })).not.toBeInTheDocument()
     expect(mocks.waitForTransactionReceipt).not.toHaveBeenCalled()
   })
 

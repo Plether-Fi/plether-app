@@ -17,7 +17,7 @@ import type { KernelPerpsAaDeploymentManifest } from '../perps-aa/manifest'
 import type { KernelPerpsAaSmartAccountRuntime } from '../perps-aa/runtimeContext'
 import { getExplorerTxUrl } from '../utils/explorer'
 import { errorField, transactionErrorRecords, transactionFailureCode } from '../utils/transactionFailure'
-import { Button, InsightsLinkButton, Input } from './ui'
+import { Button, CopyButton, InsightsLinkButton, Input } from './ui'
 
 type FundingAction = 'topup' | KernelEthWithdrawalSource
 
@@ -159,72 +159,243 @@ export function KernelEthFunding({ runtime, manifest }: {
   }
 
   return (
-    <section aria-labelledby={`${id}-title`} aria-busy={busy} className="space-y-3 border border-brand-border/30 bg-app-bg/30 p-4">
-      <h3 id={`${id}-title`} className="text-sm font-semibold text-content-primary">{paysEthFromWallet ? 'Trading Account balances' : 'ETH for gas'}</h3>
-      {snapshot ? <>
-        {balances.isError && <p role="status" className="text-sm text-warning">Showing the last verified balances. Wait for verification to resume before continuing.</p>}
-        <dl className="space-y-1 text-sm text-content-secondary">
-          <div className="flex justify-between gap-3"><dt>Trading Account ETH</dt><dd>{formatEther(snapshot.account)} ETH</dd></div>
-          {snapshot.entrypoint > 0n && <div className="flex justify-between gap-3"><dt>EntryPoint ETH deposit</dt><dd>{formatEther(snapshot.entrypoint)} ETH</dd></div>}
-          <div className="flex justify-between gap-3"><dt>Perps margin</dt><dd>{snapshot.margin === undefined ? 'Unavailable' : `${formatUnits(snapshot.margin, 6)} ${PERPS_SETTLEMENT_TOKEN_LABEL}`}</dd></div>
-        </dl>
-        {!paysEthFromWallet && <div className="space-y-1 border-t border-brand-border/20 pt-3 text-sm text-content-secondary">
-          <p>ETH funding address on Arbitrum Sepolia</p>
-          <p className="break-all font-mono text-xs text-content-primary">{snapshot.address}</p>
-        </div>}
-        <div className="flex flex-wrap gap-2">
-          {!paysEthFromWallet && <Button size="sm" disabled={busy} onClick={() => { choose('topup') }}>Add ETH</Button>}
-          {!paysEthFromWallet && <Button size="sm" variant="secondary" disabled={busy} onClick={() => {
-            void run(async () => {
-              const recipient = await verifyKernelEthRecipient(runtime)
-              await navigator.clipboard.writeText(recipient.address)
-              setNotice({ message: 'Funding address copied.' })
-            })
-          }}>Copy funding address</Button>}
-          {snapshot.account > 0n && <Button size="sm" variant="secondary" disabled={busy} onClick={() => { choose('account') }}>Withdraw ETH</Button>}
-          {snapshot.entrypoint > 0n && <Button size="sm" variant="secondary" disabled={busy} onClick={() => { choose('entrypoint') }}>Withdraw EntryPoint deposit</Button>}
+    <section
+      aria-labelledby={`${id}-title`}
+      aria-busy={busy}
+      className="flex flex-col justify-between space-y-3 border border-brand-border/25 bg-app-bg p-4"
+    >
+      <div className="space-y-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-peach">
+            {paysEthFromWallet ? 'Account funds' : 'Gas & margin'}
+          </p>
+          <h3 id={`${id}-title`} className="mt-0.5 text-sm font-semibold text-content-primary">
+            {paysEthFromWallet ? 'Trading Account balances' : 'ETH for gas'}
+          </h3>
         </div>
-        {form !== undefined && <div className="space-y-3 border-t border-brand-border/20 pt-3">
-          <Input label={form === 'topup' ? 'ETH to add' : 'ETH to withdraw'} inputMode="decimal" maxLength={80} value={amountText} disabled={busy}
-            onChange={event => { setAmountText(event.target.value); setReviewedWithdrawal(undefined); setNotice(undefined) }} />
-          {form === 'topup'
-            ? <p className="text-xs text-content-secondary">Your Owner Wallet pays for the transfer. The ETH goes to the Trading Account address above.</p>
-            : <p className="text-xs text-content-secondary">
-                The withdrawal goes to your Owner Wallet. {mode === 'eth' && (paysEthFromWallet ? 'Your Owner Wallet pays for gas.' : form === 'entrypoint'
-                  ? 'Leave enough in the EntryPoint deposit for the maximum gas charge.'
-                  : 'Leave enough ETH for gas if the EntryPoint deposit cannot cover the maximum.')}
-              </p>}
-          {quote && amount !== undefined && <dl className="space-y-1 text-sm text-content-secondary">
-            <div className="flex justify-between gap-3"><dt>Withdraw to Owner Wallet</dt><dd>{formatEther(amount)} ETH</dd></div>
-            <div className="flex flex-wrap justify-between gap-x-3"><dt>Recipient</dt><dd className="break-all font-mono text-xs">{runtime.ownerAddress}</dd></div>
-            <div className="flex justify-between gap-3"><dt>Network gas</dt><dd>Up to {formatEther(quote.maxNetworkGasWei)} ETH</dd></div>
-          </dl>}
-          {withdrawal && !readyForWithdrawal && <p role="status" className="text-sm text-warning">{mode === 'sponsored'
-            ? 'Turn off Gas sponsorship in Trading Account activity to withdraw ETH.'
-            : 'ETH payments are currently unavailable.'}</p>}
-          {!isCorrectChain && <div className="space-y-2">
-            <p role="status" className="text-sm text-warning">Use Arbitrum Sepolia to {form === 'topup' ? 'send' : 'withdraw'} ETH.</p>
-            <Button size="sm" variant="secondary" disabled={busy || isSwitching} onClick={() => { void switchToArbitrumSepolia() }}>Switch to Arbitrum Sepolia</Button>
-            {switchError && <p role="alert" className="text-sm text-warning">{switchError}</p>}
-          </div>}
-          <div className="flex flex-wrap gap-2">
-            {form === 'topup'
-              ? <Button size="sm" disabled={busy || !canContinue || !walletClient || amount === undefined} onClick={requestTopUp}>Send ETH from Owner Wallet</Button>
-              : <Button size="sm" disabled={busy || !canContinue || !readyForWithdrawal || amount === undefined || amount > snapshot[form]} onClick={requestWithdrawal}>
-                  {paysEthFromWallet ? 'Withdraw to Owner Wallet' : quote ? 'Continue to wallet' : 'Review withdrawal'}
-                </Button>}
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => { choose() }}>Cancel</Button>
-          </div>
-        </div>}
-      </> : <p role="status" className="text-sm text-content-secondary">{balances.isError
-        ? 'Trading Account ETH balances are temporarily unavailable.'
-        : 'Verifying the Trading Account funding address…'}</p>}
-      {busy && <p role="status" className="text-sm text-content-secondary">Check your wallet if approval is requested.</p>}
-      {notice && <p role={notice.error ? 'alert' : 'status'} className={`text-sm ${notice.error ? 'text-warning' : 'text-content-secondary'}`}>{notice.message}</p>}
-      {topUpHash && (
-        <InsightsLinkButton href={getExplorerTxUrl(scope.chainId, topUpHash)} size="sm">
-          View ETH transfer
-        </InsightsLinkButton>
+        {snapshot ? (
+          <>
+            {balances.isError && (
+              <p role="status" className="border border-warning/35 bg-warning-bg px-3 py-2 text-xs text-warning">
+                Showing the last verified balances. Wait for verification to resume before continuing.
+              </p>
+            )}
+            <dl className="divide-y divide-brand-border/15 border-y border-brand-border/15 text-xs">
+              <div className="flex items-baseline justify-between gap-3 py-2">
+                <dt className="text-content-secondary">Trading Account ETH</dt>
+                <dd className="font-mono font-semibold tabular-nums text-content-primary">
+                  {formatEther(snapshot.account)} ETH
+                </dd>
+              </div>
+              {snapshot.entrypoint > 0n && (
+                <div className="flex items-baseline justify-between gap-3 py-2">
+                  <dt className="text-content-secondary">EntryPoint ETH deposit</dt>
+                  <dd className="font-mono font-semibold tabular-nums text-content-primary">
+                    {formatEther(snapshot.entrypoint)} ETH
+                  </dd>
+                </div>
+              )}
+              <div className="flex items-baseline justify-between gap-3 py-2">
+                <dt className="text-content-secondary">Perps margin</dt>
+                <dd className="font-mono font-semibold tabular-nums text-content-primary">
+                  {snapshot.margin === undefined
+                    ? 'Unavailable'
+                    : `${formatUnits(snapshot.margin, 6)} ${PERPS_SETTLEMENT_TOKEN_LABEL}`}
+                </dd>
+              </div>
+            </dl>
+            {!paysEthFromWallet && (
+              <div className="space-y-1.5 border border-brand-border/20 bg-surface-panel/45 p-2.5 text-xs text-content-secondary">
+                <div className="flex items-center justify-between gap-2">
+                  <span>ETH funding address on Arbitrum Sepolia</span>
+                  <CopyButton
+                    value={snapshot.address}
+                    ariaLabel="Copy verified ETH funding address"
+                    size="xs"
+                  />
+                </div>
+                <p className="break-all font-mono text-[11px] text-content-primary">
+                  {snapshot.address}
+                </p>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {!paysEthFromWallet && (
+                <Button size="sm" disabled={busy} onClick={() => { choose('topup') }}>
+                  Add ETH
+                </Button>
+              )}
+              {!paysEthFromWallet && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    void run(async () => {
+                      const recipient = await verifyKernelEthRecipient(runtime)
+                      await navigator.clipboard.writeText(recipient.address)
+                      setNotice({ message: 'Funding address copied.' })
+                    })
+                  }}
+                >
+                  Copy funding address
+                </Button>
+              )}
+              {snapshot.account > 0n && (
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => { choose('account') }}>
+                  Withdraw ETH
+                </Button>
+              )}
+              {snapshot.entrypoint > 0n && (
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => { choose('entrypoint') }}>
+                  Withdraw EntryPoint deposit
+                </Button>
+              )}
+            </div>
+            {form !== undefined && (
+              <div className="space-y-3 border border-brand-border/25 bg-surface-panel/45 p-3.5">
+                <Input
+                  label={form === 'topup' ? 'ETH to add' : 'ETH to withdraw'}
+                  inputMode="decimal"
+                  maxLength={80}
+                  value={amountText}
+                  disabled={busy}
+                  onChange={event => {
+                    setAmountText(event.target.value)
+                    setReviewedWithdrawal(undefined)
+                    setNotice(undefined)
+                  }}
+                />
+                {form === 'topup' ? (
+                  <p className="text-xs leading-5 text-content-secondary">
+                    Your Owner Wallet pays for the transfer. The ETH goes to the Trading Account address above.
+                  </p>
+                ) : (
+                  <p className="text-xs leading-5 text-content-secondary">
+                    The withdrawal goes to your Owner Wallet.{' '}
+                    {mode === 'eth' &&
+                      (paysEthFromWallet
+                        ? 'Your Owner Wallet pays for gas.'
+                        : form === 'entrypoint'
+                          ? 'Leave enough in the EntryPoint deposit for the maximum gas charge.'
+                          : 'Leave enough ETH for gas if the EntryPoint deposit cannot cover the maximum.')}
+                  </p>
+                )}
+                {quote && amount !== undefined && (
+                  <dl className="divide-y divide-brand-border/15 border-y border-brand-border/15 text-xs text-content-secondary">
+                    <div className="flex justify-between gap-3 py-1.5">
+                      <dt>Withdraw to Owner Wallet</dt>
+                      <dd className="font-mono font-semibold tabular-nums text-content-primary">
+                        {formatEther(amount)} ETH
+                      </dd>
+                    </div>
+                    <div className="flex flex-wrap justify-between gap-x-3 py-1.5">
+                      <dt>Recipient</dt>
+                      <dd className="break-all font-mono text-[11px] text-content-primary">
+                        {runtime.ownerAddress}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-3 py-1.5">
+                      <dt>Network gas</dt>
+                      <dd className="font-mono font-semibold tabular-nums text-content-primary">
+                        Up to {formatEther(quote.maxNetworkGasWei)} ETH
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+                {withdrawal && !readyForWithdrawal && (
+                  <p role="status" className="border border-warning/35 bg-warning-bg px-3 py-2 text-xs text-warning">
+                    {mode === 'sponsored'
+                      ? 'Turn off Gas sponsorship in Trading Account activity to withdraw ETH.'
+                      : 'ETH payments are currently unavailable.'}
+                  </p>
+                )}
+                {!isCorrectChain && (
+                  <div className="space-y-2 border border-warning/35 bg-warning-bg p-3">
+                    <p role="status" className="text-xs text-warning">
+                      Use Arbitrum Sepolia to {form === 'topup' ? 'send' : 'withdraw'} ETH.
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy || isSwitching}
+                      onClick={() => {
+                        void switchToArbitrumSepolia()
+                      }}
+                    >
+                      Switch to Arbitrum Sepolia
+                    </Button>
+                    {switchError && <p role="alert" className="text-xs text-warning">{switchError}</p>}
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  {form === 'topup' ? (
+                    <Button
+                      size="sm"
+                      disabled={busy || !canContinue || !walletClient || amount === undefined}
+                      onClick={requestTopUp}
+                    >
+                      Send ETH from Owner Wallet
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      disabled={
+                        busy ||
+                        !canContinue ||
+                        !readyForWithdrawal ||
+                        amount === undefined ||
+                        amount > snapshot[form]
+                      }
+                      onClick={requestWithdrawal}
+                    >
+                      {paysEthFromWallet
+                        ? 'Withdraw to Owner Wallet'
+                        : quote
+                          ? 'Continue to wallet'
+                          : 'Review withdrawal'}
+                    </Button>
+                  )}
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => { choose() }}>
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          <p role="status" className="text-xs leading-5 text-content-secondary">
+            {balances.isError
+              ? 'Trading Account ETH balances are temporarily unavailable.'
+              : 'Verifying the Trading Account funding address…'}
+          </p>
+        )}
+      </div>
+      {(busy || notice !== undefined || topUpHash !== undefined) && (
+        <div className="space-y-2 border-t border-brand-border/15 pt-2.5">
+          {busy && (
+            <p role="status" className="text-xs text-content-secondary">
+              Check your wallet if approval is requested.
+            </p>
+          )}
+          {notice && (
+            <p
+              role={notice.error ? 'alert' : 'status'}
+              className={`text-xs leading-5 ${notice.error ? 'text-warning' : 'text-content-secondary'}`}
+            >
+              {notice.message}
+            </p>
+          )}
+          {topUpHash && (
+            <InsightsLinkButton
+              href={getExplorerTxUrl(scope.chainId, topUpHash)}
+              size="xs"
+              ariaLabel="View ETH transfer on Plether Insights"
+            >
+              View ETH transfer on Insights
+            </InsightsLinkButton>
+          )}
+        </div>
       )}
     </section>
   )
