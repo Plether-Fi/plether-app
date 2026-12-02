@@ -18,6 +18,25 @@ import { Button, Modal } from './ui'
 
 const LEGAL_PATHS = new Set(['/terms', '/privacy', '/risk'])
 
+function ExternalLegalLink({ href, children }: { href: string; children: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-baseline gap-0.5 text-brand-peach hover:text-content-primary"
+    >
+      <span className="underline underline-offset-4">{children}</span>
+      <span
+        aria-hidden="true"
+        className="material-symbols-outlined self-center !text-[13px] !leading-none"
+      >
+        open_in_new
+      </span>
+    </a>
+  )
+}
+
 function isUserRejectedSignatureError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false
   const record = error as { name?: unknown; code?: unknown; message?: unknown; shortMessage?: unknown }
@@ -264,33 +283,11 @@ function WalletTermsAcceptanceDialog({
             />
             <span>
               You acknowledge that you have read, understood, and agreed to the{' '}
-              <a
-                href="/terms"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-brand-peach underline underline-offset-4 hover:text-content-primary"
-              >
-                Terms of Service
-              </a>{' '}
+              <ExternalLegalLink href="/terms">Terms of Service</ExternalLegalLink>{' '}
               (including binding BVI IAC individual arbitration and class-action waiver),{' '}
-              <a
-                href="/privacy"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-brand-peach underline underline-offset-4 hover:text-content-primary"
-              >
-                Privacy Policy
-              </a>
-              , and{' '}
-              <a
-                href="/risk"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-brand-peach underline underline-offset-4 hover:text-content-primary"
-              >
-                Risk Disclosure
-              </a>
-              , and confirm you are not in a restricted jurisdiction or using a VPN or proxy.
+              <ExternalLegalLink href="/privacy">Privacy Policy</ExternalLegalLink>, and{' '}
+              <ExternalLegalLink href="/risk">Risk Disclosure</ExternalLegalLink>, and confirm you are not in a
+              restricted jurisdiction or using a VPN or proxy.
             </span>
           </label>
 

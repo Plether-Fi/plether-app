@@ -144,9 +144,15 @@ export function Terms() {
             href="https://plether.com/exit"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-brand-peach underline underline-offset-4 hover:text-content-primary"
+            className="inline-flex items-baseline gap-0.5 text-brand-peach hover:text-content-primary"
           >
-            plether.com/exit
+            <span className="underline underline-offset-4">plether.com/exit</span>
+            <span
+              aria-hidden="true"
+              className="material-symbols-outlined self-center !text-[13px] !leading-none"
+            >
+              open_in_new
+            </span>
           </a>
           .
         </p>
