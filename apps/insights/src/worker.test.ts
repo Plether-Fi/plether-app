@@ -985,7 +985,8 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(renderedSvgs[3]).toContain('+28.35% weekly return')
     expect(renderedSvgs[3]).toContain('Week of 29 Nov 2026')
     expect(renderedSvgs[3]).toContain('LIVE WEEK')
-    expect(renderedSvgs[3]).toContain('GOLD DIVISION')
+    expect(renderedSvgs[3]).toContain('>GOLD</text>')
+    expect(renderedSvgs[3]).not.toContain('GOLD DIVISION')
     expect(renderedSvgs[3]).toContain('@stan_trader')
 
     const headRes = await worker.fetch(
@@ -1070,7 +1071,8 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(renderedSvgs).toHaveLength(1)
     expect(renderedSvgs[0]).toContain('PLETHER DIVISIONS')
     expect(renderedSvgs[0]).toContain('RANK #2404')
-    expect(renderedSvgs[0]).toContain('IRON DIVISION')
+    expect(renderedSvgs[0]).toContain('>IRON</text>')
+    expect(renderedSvgs[0]).not.toContain('IRON DIVISION')
     expect(renderedSvgs[0]).toContain('0.00% weekly return')
     expect(renderedSvgs[0]).toContain('Ended 27 Nov 2026')
     expect(renderedSvgs[0]).toContain('PUBLISHED')

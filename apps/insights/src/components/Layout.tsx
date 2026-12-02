@@ -86,8 +86,12 @@ function Header() {
           >
             <img src="/logomark.svg" alt="" className="h-7 w-7 shrink-0" />
             <img src="/logotype.svg" alt="Plether" className="hidden h-5 w-auto sm:block" />
-            <span className="whitespace-nowrap border-l border-brand-border/35 pl-2.5 text-[15px] font-semibold text-brand-peach">
-              Insights
+            <span className="flex items-center border-l border-brand-border/35 pl-2.5">
+              <img
+                src="/insights-logotype.svg"
+                alt="Insights"
+                className="h-5 w-auto shrink-0"
+              />
             </span>
           </Link>
 
