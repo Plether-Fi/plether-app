@@ -175,6 +175,10 @@ describe('SponsoredOperationHistoryButton', () => {
     expect(within(dialog).getByText('No Trading Account activity saved on this device.')).toBeInTheDocument()
     expect(within(dialog).getByText('Sponsorship is currently unavailable.')).toBeInTheDocument()
     expect(within(dialog).getByTestId('trading-status')).toBeInTheDocument()
+    const headerButton = screen.getByRole('button', { name: 'Open Trading Account activity.' })
+    expect(headerButton).toHaveTextContent('history')
+    expect(within(headerButton).queryByTestId('sponsored-operation-sponsorship-off-icon')).not.toBeInTheDocument()
+
     const toggle = within(dialog).getByRole('switch', { name: 'Gas sponsorship' })
     expect(toggle).toBeChecked()
     expect(within(toggle).getByText('On')).toBeInTheDocument()
@@ -182,12 +186,21 @@ describe('SponsoredOperationHistoryButton', () => {
     expect(toggle).not.toBeChecked()
     expect(within(toggle).getByText('Off')).toBeInTheDocument()
     expect(within(dialog).getByText('Pay with ETH')).toBeInTheDocument()
+    expect(within(headerButton).getByTestId('sponsored-operation-sponsorship-off-icon')).toBeInTheDocument()
+    expect(headerButton).not.toHaveTextContent('history')
+    expect(headerButton).toHaveAttribute('title', 'Trading Account activity · Gas sponsorship off')
 
     unmount()
     render(activity)
     const persistedToggle = screen.getByRole('switch', { name: 'Gas sponsorship' })
     expect(persistedToggle).not.toBeChecked()
     expect(within(persistedToggle).getByText('Off')).toBeInTheDocument()
+    expect(screen.getByTestId('sponsored-operation-sponsorship-off-icon')).toBeInTheDocument()
+
+    fireEvent.click(persistedToggle)
+    expect(persistedToggle).toBeChecked()
+    expect(screen.queryByTestId('sponsored-operation-sponsorship-off-icon')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open Trading Account activity.' })).toHaveTextContent('history')
   })
 
   it('labels ETH mode as Pay from wallet when paysEthFromWallet is enabled', () => {

@@ -496,39 +496,58 @@ jobs:
           DOMAIN: ${{ steps.target.outputs.domain }}
         run: |
           set -euo pipefail
-          HTML=$(curl --fail --silent --show-error \
-            --retry 5 \
-            --retry-all-errors \
-            --retry-delay 5 \
-            --max-time 20 \
-            "https://${DOMAIN}/")
-
-          ASSETS=$(printf '%s\n' "$HTML" | grep -oE '/assets/[^"'\'' >]+\.(js|css)' | sort -u)
-          test -n "$ASSETS" || {
-            echo "::error title=Missing built assets::index.html did not reference any /assets/*.js or /assets/*.css bundles."
+          EXPECTED_ASSETS=$(grep -oE '/assets/[^"'\'' >]+\.(js|css)' apps/frontend/dist/index.html | sort -u || true)
+          test -n "$EXPECTED_ASSETS" || {
+            echo "::error title=Missing built assets::apps/frontend/dist/index.html did not reference any /assets/*.js or /assets/*.css bundles."
             exit 1
           }
 
-          for asset in $ASSETS; do
-            expected_mime="javascript"
-            if [[ "$asset" == *.css ]]; then
-              expected_mime="text/css"
+          verified=0
+          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            HTML=$(curl --fail --silent --show-error \
+              --header "Cache-Control: no-cache" \
+              --max-time 20 \
+              "https://${DOMAIN}/" || true)
+
+            LIVE_ASSETS=$(printf '%s\n' "$HTML" | grep -oE '/assets/[^"'\'' >]+\.(js|css)' | sort -u || true)
+            if [ -z "$LIVE_ASSETS" ]; then
+              echo "Attempt ${attempt}: https://${DOMAIN}/ did not return built asset references yet; retrying..."
+              sleep 5
+              continue
             fi
-            ok=0
-            for attempt in 1 2 3 4 5 6; do
+
+            if [ "$LIVE_ASSETS" != "$EXPECTED_ASSETS" ]; then
+              echo "Attempt ${attempt}: https://${DOMAIN}/ is still serving previous build assets; waiting for cutover..."
+              sleep 5
+              continue
+            fi
+
+            all_assets_ok=1
+            for asset in $LIVE_ASSETS; do
+              expected_mime="javascript"
+              if [[ "$asset" == *.css ]]; then
+                expected_mime="text/css"
+              fi
               headers=$(curl --silent --show-error --head --max-time 20 "https://${DOMAIN}${asset}" || true)
               status=$(printf '%s\n' "$headers" | awk 'toupper($1) ~ /^HTTP\// { code=$2 } END { print code }')
               ctype=$(printf '%s\n' "$headers" | awk -F': ' 'tolower($1) == "content-type" { val=tolower($2) } END { gsub(/\r/, "", val); print val }')
               if [ "$status" = "200" ] && [[ "$ctype" == *"$expected_mime"* ]]; then
                 echo "Verified ${asset} -> HTTP ${status} (${ctype})"
-                ok=1
+              else
+                echo "Attempt ${attempt}: ${asset} returned HTTP ${status:-none} (${ctype:-none}); retrying..."
+                all_assets_ok=0
                 break
               fi
-              echo "Attempt ${attempt}: ${asset} returned HTTP ${status:-none} (${ctype:-none}); retrying..."
-              sleep 5
             done
-            if [ "$ok" != "1" ]; then
-              echo "::error title=Asset MIME verification failed::${asset} did not serve HTTP 200 with ${expected_mime}."
-              exit 1
+
+            if [ "$all_assets_ok" = "1" ]; then
+              verified=1
+              break
             fi
+            sleep 5
           done
+
+          if [ "$verified" != "1" ]; then
+            echo "::error title=Asset verification failed::https://${DOMAIN}/ did not serve all newly built assets with HTTP 200 and expected MIME types."
+            exit 1
+          fi

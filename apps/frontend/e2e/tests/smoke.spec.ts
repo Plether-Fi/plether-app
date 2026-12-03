@@ -25,7 +25,7 @@ test.describe('Application smoke', () => {
     await expect(banner.getByRole('link', { name: 'Plether', exact: true })).toBeVisible()
     await expect(banner.getByRole('link', { name: 'Perps', exact: true })).toHaveAttribute('href', '/')
     await expect(banner.getByRole('link', { name: 'Vaults', exact: true })).toHaveAttribute('href', '/vaults')
-    await expect(banner.getByRole('link', { name: 'Leaderboard', exact: true })).toHaveAttribute('href', 'https://insights.plether.com')
+    await expect(banner.getByRole('link', { name: 'Leaderboard', exact: true })).toHaveAttribute('href', 'https://insights.plether.com/divisions')
   })
 
   test('shows wallet connection controls when disconnected', async ({ page }) => {

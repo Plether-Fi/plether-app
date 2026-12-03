@@ -67,3 +67,7 @@ export function getInsightsKeepersUrl(): string {
 export function getInsightsExecutionUrl(): string {
   return `${INSIGHTS_BASE_URL}/execution`
 }
+
+export function getInsightsDivisionsUrl(): string {
+  return `${INSIGHTS_BASE_URL}/divisions`
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   INSIGHTS_BASE_URL,
+  getInsightsDivisionsUrl,
   getInsightsExecutionUrl,
   getInsightsInfraUrl,
   getInsightsKeepersUrl,
@@ -67,5 +68,6 @@ describe('Plether Insights URL builders', () => {
     expect(getInsightsInfraUrl()).toBe(`${INSIGHTS_BASE_URL}/infra`)
     expect(getInsightsKeepersUrl()).toBe(`${INSIGHTS_BASE_URL}/keepers`)
     expect(getInsightsExecutionUrl()).toBe(`${INSIGHTS_BASE_URL}/execution`)
+    expect(getInsightsDivisionsUrl()).toBe(`${INSIGHTS_BASE_URL}/divisions`)
   })
 })
