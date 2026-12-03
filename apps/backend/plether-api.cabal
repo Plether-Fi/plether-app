@@ -35,6 +35,7 @@ library
         Plether.AA.ContractErrors
         Plether.AA.ContractErrorsGenerated
         Plether.AA.Kernel
+        Plether.AA.KernelAttestationHelperGenerated
         Plether.AA.KernelGateway
         Plether.AA.KernelReconciler
         Plether.AA.Policy

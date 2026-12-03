@@ -15,27 +15,32 @@ import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
-import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
+import Data.Time.Clock.POSIX (getPOSIXTime, posixSecondsToUTCTime)
 import Network.HTTP.Types (status200)
 import Network.Wai (responseLBS, strictRequestBody)
 import Network.Wai.Handler.Warp (testWithApplication)
 import Plether.AA.Kernel (KernelProfile (..), decodeKernelCalls, kernelEntryPoint, kernelFactoryArgs, kernelUserOperationHash)
+import Plether.AA.KernelAttestationHelperGenerated (kernelGatewayAttestationHelperBytecodeHex)
 import Plether.AA.KernelDeploymentFixture
   ( KernelDeploymentFixture (..), KernelGasFixture (..), loadKernelDeploymentFixture )
 import Plether.AA.KernelGateway
-  ( KernelSponsorshipConfig (..), PrepareIntent (..), attestSponsorAt, classifyKernelEstimate, kernelCanFund, kernelCancellationCallData
-  , kernelFundingAdvice, kernelScope, maxPrefund, kernelCanaryAllowsSponsoredFollowUp, kernelOwnerAdmitted
-  , kernelOwnerMaySubmit, kernelSponsorOwnerEligible, minimumKernelReplacementFee, parseKernelCancellationOriginal
-  , parseKernelPrepareIntent, kernelNonceScanRange, kernelOperationDeadline, locateKernelNonceTransition
-  , parseKernelMaxSafeLag, parseOwnerAdmission, sponsoredCallGasWithHeadroom, validateKernelEconomicCaps, validateKernelSponsorshipAdmission
-  , validateKernelWithdrawalMode
+  ( GatewayAttestation (..), GatewayAttestationQuery (..), KernelSponsorshipConfig (..), PrepareIntent (..)
+  , attestSponsorAt, classifyKernelEstimate, decodeGatewayAttestation, encodeGatewayAttestationCalldata
+  , kernelCanFund, kernelCancellationCallData, kernelFundingAdvice, kernelScope, maxPrefund
+  , kernelCanaryAllowsSponsoredFollowUp, kernelOwnerAdmitted, kernelOwnerMaySubmit, kernelSponsorOwnerEligible
+  , minimumKernelReplacementFee, parseKernelCancellationOriginal, parseKernelPrepareIntent
+  , kernelNonceScanRange, kernelOperationDeadline, locateKernelNonceTransition, parseKernelMaxSafeLag
+  , parseOwnerAdmission, readGatewayAttestationAtBlock, sponsoredCallGasWithHeadroom
+  , validateAccountAttestation, validateKernelEconomicCaps, validateKernelSponsorshipAdmission
+  , validateKernelWithdrawalMode, validateSponsorAttestation
   )
 import qualified Plether.AA.Paymaster as Paymaster
 import Plether.AA.Policy (SmartCall (..))
 import qualified Plether.AA.Policy as Policy
+import qualified Plether.AA.SecurityRpc as SecurityRpc
 import qualified Plether.Database.KernelOperation as Db
 import Plether.Config (Config (..), LpSettlementMode (..), PerpsCandleReadMode (..), PerpsCandleWriteMode (..))
-import Plether.Ethereum.Abi (encodeAddress, encodeCall, encodeUint256, keccak256)
+import Plether.Ethereum.Abi (encodeAddress, encodeBool, encodeCall, encodeUint256, keccak256)
 import Plether.Ethereum.Client (newClient)
 import Plether.Insights.Competition (CompetitionReleaseManifest (..), july2026Competition)
 import qualified Plether.Perps.Manifest as Manifest
@@ -361,6 +366,195 @@ spec = do
             case parseKernelCancellationOriginal profile (prepared { Db.kpMode = Db.Sponsored }) expected signed of
               Left _ -> pure ()
               Right _ -> expectationFailure "accepted a sponsored cancellation-only anchor"
+
+  describe "Kernel single-RTT gateway attestation helper" $ do
+    let sampleQuery = GatewayAttestationQuery
+          { gaqSender = address '6'
+          , gaqFactoryOwner = Nothing
+          , gaqAllowDeployedFactory = False
+          , gaqReadNonce = True
+          , gaqReadFunds = True
+          , gaqSponsor = Just sponsorConfig
+          }
+        encodeAttestationOutput att = BS.concat
+          [ encodeUint256 (gaAccountStatus att)
+          , encodeAddress (gaOwner att)
+          , encodeBool (gaDeployed att)
+          , encodeUint256 (gaNonce att)
+          , encodeUint256 (gaAccountDeposit att)
+          , encodeUint256 (gaAccountBalance att)
+          , encodeUint256 (gaSponsorStatus att)
+          , encodeUint256 (gaPaymasterPaused att)
+          , encodeUint256 (gaPaymasterMaxCost att)
+          , encodeUint256 (gaPaymasterMaxValidity att)
+          , encodeUint256 (gaPaymasterDeposit att)
+          ]
+        sampleAttestation = GatewayAttestation
+          { gaAccountStatus = 0
+          , gaOwner = owner
+          , gaDeployed = True
+          , gaNonce = 7
+          , gaAccountDeposit = 12_345
+          , gaAccountBalance = 99_999
+          , gaSponsorStatus = 1
+          , gaPaymasterPaused = 0
+          , gaPaymasterMaxCost = 10
+          , gaPaymasterMaxValidity = 330
+          , gaPaymasterDeposit = 100
+          }
+        validImplSlot = encodeAddress (kpImplementation profile)
+        zeroSlot = BS.replicate 32 0
+
+    it "encodes creation bytecode followed by 30 flat static ABI words (960 bytes)" $ do
+      case encodeGatewayAttestationCalldata profile sampleQuery of
+        Left failure -> expectationFailure $ show failure
+        Right calldataHex -> do
+          let prefix = "0x" <> kernelGatewayAttestationHelperBytecodeHex
+          T.isPrefixOf prefix calldataHex `shouldBe` True
+          T.length (T.drop (T.length prefix) calldataHex) `shouldBe` 30 * 64
+
+    it "decodes canonical 11-word outputs and rejects malformed payloads" $ do
+      let encoded = encodeAttestationOutput sampleAttestation
+      BS.length encoded `shouldBe` 11 * 32
+      decodeGatewayAttestation encoded `shouldBe` Right sampleAttestation
+      decodeGatewayAttestation (BS.init encoded) `shouldSatisfy` isLeft
+      -- Non-boolean deployed word (2)
+      let badBool = BS.take 64 encoded <> encodeUint256 2 <> BS.drop 96 encoded
+      decodeGatewayAttestation badBool `shouldSatisfy` isLeft
+      -- Nonzero upper padding on owner address word
+      let badAddr = BS.take 32 encoded <> (BS.singleton 1 <> BS.drop 1 (encodeAddress owner)) <> BS.drop 64 encoded
+      decodeGatewayAttestation badAddr `shouldSatisfy` isLeft
+      -- Out-of-range uint8 status
+      let badStatus = encodeUint256 256 <> BS.drop 32 encoded
+      decodeGatewayAttestation badStatus `shouldSatisfy` isLeft
+
+    it "enforces ERC-1967 storage slots for deployed accounts and maps helper status codes" $ do
+      validateAccountAttestation profile sampleQuery (sampleAttestation, validImplSlot, zeroSlot)
+        `shouldBe` Right (owner, 7, 12_345, 99_999)
+      -- Tampered implementation slot or nonzero beacon slot must reject deployed accounts
+      either Policy.pfReason (const "ok")
+        (validateAccountAttestation profile sampleQuery (sampleAttestation, encodeAddress (address 'f'), zeroSlot))
+        `shouldBe` "POLICY_DENIED"
+      either Policy.pfReason (const "ok")
+        (validateAccountAttestation profile sampleQuery (sampleAttestation, validImplSlot, encodeUint256 1))
+        `shouldBe` "POLICY_DENIED"
+      -- Counterfactual accounts accept empty storage slots
+      validateAccountAttestation profile sampleQuery (sampleAttestation { gaDeployed = False }, zeroSlot, zeroSlot)
+        `shouldBe` Right (owner, 7, 12_345, 99_999)
+      -- Status code mappings
+      let reasonFor code = either Policy.pfReason (const "ok") $
+            validateAccountAttestation profile sampleQuery (sampleAttestation { gaAccountStatus = code }, validImplSlot, zeroSlot)
+      reasonFor 1 `shouldBe` "KERNEL_ATTESTATION_FAILED"
+      reasonFor 2 `shouldBe` "KERNEL_EVIDENCE_UNAVAILABLE"
+      reasonFor 3 `shouldBe` "KERNEL_ATTESTATION_FAILED"
+      mapM_ (\code -> reasonFor code `shouldBe` "POLICY_DENIED") [4, 5, 6, 7, 8, 9, 10]
+      reasonFor 11 `shouldBe` "KERNEL_EVIDENCE_UNAVAILABLE"
+      reasonFor 12 `shouldBe` "KERNEL_EVIDENCE_UNAVAILABLE"
+
+    it "preserves sponsor error precedence (PAYMASTER_PAUSED before cap/deposit checks)" $ do
+      validateSponsorAttestation sponsorConfig sampleAttestation `shouldBe` Right ()
+      either Policy.pfReason (const "ok")
+        (validateSponsorAttestation sponsorConfig (sampleAttestation { gaSponsorStatus = 4, gaPaymasterPaused = 1, gaPaymasterMaxCost = 0, gaPaymasterDeposit = 0 }))
+        `shouldBe` "PAYMASTER_PAUSED"
+      either Policy.pfReason (const "ok")
+        (validateSponsorAttestation sponsorConfig (sampleAttestation { gaPaymasterMaxCost = 0 }))
+        `shouldBe` "KERNEL_EVIDENCE_UNAVAILABLE"
+      either Policy.pfReason (const "ok")
+        (validateSponsorAttestation sponsorConfig (sampleAttestation { gaPaymasterMaxValidity = 329 }))
+        `shouldBe` "KERNEL_EVIDENCE_UNAVAILABLE"
+      either Policy.pfReason (const "ok")
+        (validateSponsorAttestation sponsorConfig (sampleAttestation { gaPaymasterDeposit = 99 }))
+        `shouldBe` "PAYMASTER_UNDERFUNDED"
+
+    it "executes deployless eth_call and both ERC-1967 storage reads concurrently in a single RTT" $ do
+      let encodedOut = hexText (encodeAttestationOutput sampleAttestation)
+          implSlotKey = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc" :: Text
+          beaconSlotKey = "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50" :: Text
+      remainingRef <- newIORef (3 :: Int)
+      released <- newEmptyMVar
+      observedMethods <- newIORef ([] :: [Text])
+      let app request' respond = do
+            body <- strictRequestBody request'
+            let fields = case decode body of Just (Object values) -> values; _ -> KM.empty
+                method = case KM.lookup "method" fields of Just (String m) -> m; _ -> ""
+                params = KM.lookup "params" fields
+            atomicModifyIORef' observedMethods $ \seen -> (method : seen, ())
+            remaining <- atomicModifyIORef' remainingRef $ \n -> (n - 1, n - 1)
+            when (remaining == 0) $ do
+              _ <- tryPutMVar released ()
+              pure ()
+            ready <- isJust <$> timeout 2_000_000 (readMVar released)
+            let resultValue
+                  | not ready = Null
+                  | method == "eth_call" =
+                      case params of
+                        Just (Array xs) | length xs == 2 ->
+                          case head (foldr (:) [] xs) of
+                            Object callObj | not (KM.member "to" callObj) && KM.member "data" callObj -> String encodedOut
+                            _ -> Null
+                        _ -> Null
+                  | method == "eth_getStorageAt" =
+                      if params == Just (toJSON [address '6', implSlotKey, Paymaster.canonicalQuantity 42])
+                        then String (hexText validImplSlot)
+                        else if params == Just (toJSON [address '6', beaconSlotKey, Paymaster.canonicalQuantity 42])
+                          then String (hexText zeroSlot)
+                          else Null
+                  | otherwise = Null
+            respond $ responseLBS status200 [] $ encode $ object
+              [ "jsonrpc" .= ("2.0" :: Text)
+              , "id" .= fromMaybe Null (KM.lookup "id" fields)
+              , "result" .= resultValue
+              ]
+      testWithApplication (pure app) $ \port -> do
+        client <- newClient $ "http://127.0.0.1:" <> T.pack (show port)
+        result <- readGatewayAttestationAtBlock profile sampleQuery client 42
+        result `shouldBe` Right (sampleAttestation, validImplSlot, zeroSlot)
+        methods <- readIORef observedMethods
+        methods `shouldMatchList` ["eth_call", "eth_getStorageAt", "eth_getStorageAt"]
+
+  describe "SecurityRpc agreed snapshot fast path" $ do
+    it "completes in 1 RTT when both providers return identical latest headers, and falls back when heads differ" $ do
+      nowSec <- floor <$> getPOSIXTime
+      let mkHeader num h = object
+            [ "number" .= quantity num
+            , "hash" .= h
+            , "timestamp" .= quantity nowSec
+            , "baseFeePerGas" .= quantity 100_000_000
+            ]
+          serveHeader countRef latestHeader explicitHeaders req respond = do
+            body <- strictRequestBody req
+            let fields = case decode body of Just (Object values) -> values; _ -> KM.empty
+                tag = case KM.lookup "params" fields of
+                  Just (Array xs) -> case foldr (:) [] xs of (String t : _) -> t; _ -> ""
+                  _ -> ""
+            atomicModifyIORef' countRef $ \n -> (n + 1, ())
+            let res = if tag == "latest" then latestHeader else fromMaybe Null (lookup tag explicitHeaders)
+            respond $ responseLBS status200 [] $ encode $ object
+              [ "jsonrpc" .= ("2.0" :: Text), "id" .= fromMaybe Null (KM.lookup "id" fields), "result" .= res ]
+      -- Case 1: identical latest heads -> 1 call per provider
+      c1 <- newIORef (0 :: Int)
+      c2 <- newIORef (0 :: Int)
+      let h100 = mkHeader 100 (hash 'a')
+      testWithApplication (pure $ serveHeader c1 h100 []) $ \p1 ->
+        testWithApplication (pure $ serveHeader c2 h100 []) $ \p2 -> do
+          primary <- newClient $ "http://127.0.0.1:" <> T.pack (show p1)
+          secondary <- newClient $ "http://127.0.0.1:" <> T.pack (show p2)
+          agreed <- SecurityRpc.readAgreedLatestSecurityBlock primary secondary
+          fmap SecurityRpc.sbhNumber agreed `shouldBe` Right 100
+          readIORef c1 `shouldReturn` 1
+          readIORef c2 `shouldReturn` 1
+      -- Case 2: differing latest heads (101 vs 100) -> falls back to explicit 100 on both
+      c3 <- newIORef (0 :: Int)
+      c4 <- newIORef (0 :: Int)
+      let h101 = mkHeader 101 (hash 'b')
+      testWithApplication (pure $ serveHeader c3 h101 [(Paymaster.canonicalQuantity 100, h100)]) $ \p1 ->
+        testWithApplication (pure $ serveHeader c4 h100 [(Paymaster.canonicalQuantity 100, h100)]) $ \p2 -> do
+          primary <- newClient $ "http://127.0.0.1:" <> T.pack (show p1)
+          secondary <- newClient $ "http://127.0.0.1:" <> T.pack (show p2)
+          agreed <- SecurityRpc.readAgreedLatestSecurityBlock primary secondary
+          fmap SecurityRpc.sbhNumber agreed `shouldBe` Right 100
+          readIORef c3 `shouldReturn` 2
+          readIORef c4 `shouldReturn` 2
   where
     checkMode mode expected =
       case parseKernelPrepareIntent profile (request mode) of
