@@ -19,12 +19,18 @@ interface IReviewOrderRouter {
 }
 
 interface IReviewLifecycleBook {
+    struct ClientIntent {
+        uint64 orderId;
+        bytes32 intentHash;
+    }
+
     function ROUTER() external view returns (address);
     function ENGINE() external view returns (address);
     function CLEARINGHOUSE() external view returns (address);
     function HOUSE_POOL() external view returns (address);
     function INTENT_TYPEHASH() external view returns (bytes32);
     function currentExecutionConfigHash() external view returns (bytes32 configHash);
+    function clientIntent(address account, bytes32 clientOrderId) external view returns (ClientIntent memory intent);
 }
 
 interface IReviewEngine {
@@ -225,6 +231,14 @@ interface IReviewClosePreview {
         ReviewOrderRequestV3 memory request,
         address executor,
         uint256 executionPrice
+    ) external view returns (ClosePreview memory preview);
+
+    function previewClose(
+        address engineAddress,
+        IReviewPolicyEvaluator.PolicyOrder memory order,
+        address executor,
+        uint256 executionPrice,
+        ReviewExecutionBounds memory bounds
     ) external view returns (ClosePreview memory preview);
 }
 
@@ -561,16 +575,28 @@ abstract contract PerpsOrderReviewHelperCore {
         uint256 targetPrice,
         uint256[] memory prices
     ) private view returns (ReviewOutput memory output) {
+        if (ctx.cancelProtectionId != 0) {
+            IReviewLifecycleBook.ClientIntent memory existing =
+                IReviewLifecycleBook(cfg.orderLifecycleBook).clientIntent(input.account, input.clientOrderId);
+            if (existing.orderId != 0) revert ReviewHelper__CloseReplayExists(existing.orderId);
+        }
         uint64 submitBy = ctx.blockTimestamp + 120;
-        ReviewExecutionBounds memory permissive = _permissiveBounds(submitBy, ctx.executionWindowSeconds, ctx.expectedConfigHash, 0);
-        (uint256 carry, ReviewExecutionAssessment[] memory initial) =
-            _assessCloseAtPrices(cfg, input, targetPrice, prices, permissive, false, 0);
+        ReviewExecutionBounds memory permissive =
+            _permissiveBounds(submitBy, ctx.executionWindowSeconds, ctx.expectedConfigHash, 0);
+        IReviewClosePreview.ClosePreview memory initial =
+            _previewClosePoint(cfg, ctx, input, targetPrice, permissive, prices[0]);
+        uint256 carry = initial.commitmentCarryAssets;
+        uint8 mode = initial.assessment.mode;
 
-        uint8 mode = initial[0].mode;
         ReviewExecutionBounds memory bounds =
             _relaxedBounds(submitBy, ctx.executionWindowSeconds, ctx.expectedConfigHash, 0, mode);
-        (uint256 finalCarry, ReviewExecutionAssessment[] memory finalAssessments) =
-            _assessCloseAtPrices(cfg, input, targetPrice, prices, bounds, true, carry);
+        ReviewExecutionAssessment[] memory finalAssessments = new ReviewExecutionAssessment[](prices.length);
+        for (uint256 i; i < prices.length; i += 1) {
+            IReviewClosePreview.ClosePreview memory preview =
+                _previewClosePoint(cfg, ctx, input, targetPrice, bounds, prices[i]);
+            if (preview.commitmentCarryAssets != carry) revert ReviewHelper__CloseReviewChanged();
+            finalAssessments[i] = preview.assessment;
+        }
 
         output.reviewedBlockNumber = ctx.blockNumber;
         output.reviewedBlockTimestamp = ctx.blockTimestamp;
@@ -588,45 +614,64 @@ abstract contract PerpsOrderReviewHelperCore {
         output.reviewedSizeDelta = input.sizeDelta;
         output.reviewedMarginDelta = 0;
         output.executionBountyAssets = 0;
-        output.commitmentCarryAssets = finalCarry;
+        output.commitmentCarryAssets = carry;
         output.executionMode = mode;
         output.bounds = bounds;
         output.finalAssessments = finalAssessments;
     }
 
-    function _assessCloseAtPrices(
+    function _previewClosePoint(
         DeploymentConfig memory cfg,
+        ContextState memory ctx,
         OrderInput memory input,
         uint256 targetPrice,
-        uint256[] memory prices,
         ReviewExecutionBounds memory bounds,
-        bool checkCarry,
-        uint256 expectedCarry
-    ) private view returns (uint256 carry, ReviewExecutionAssessment[] memory assessments) {
-        assessments = new ReviewExecutionAssessment[](prices.length);
-        ReviewOrderRequestV3 memory req = ReviewOrderRequestV3({
-            clientOrderId: input.clientOrderId,
-            side: input.side,
-            sizeDelta: input.sizeDelta,
-            marginDelta: 0,
-            targetPrice: targetPrice,
-            isClose: true,
-            bounds: bounds
-        });
+        uint256 price
+    ) private view returns (IReviewClosePreview.ClosePreview memory preview) {
         IReviewClosePreview closePreview = IReviewClosePreview(cfg.closePreview);
-        for (uint256 i; i < prices.length; i += 1) {
-            IReviewClosePreview.ClosePreview memory preview =
-                closePreview.previewClose(cfg.cfdEngine, input.account, req, cfg.orderRouter, prices[i]);
-            if (preview.replayOrderId != 0) revert ReviewHelper__CloseReplayExists(preview.replayOrderId);
-            if (preview.assessment.mode < 1 || preview.assessment.mode > 3) revert ReviewHelper__CloseInvalidMode();
-            if (i == 0) {
-                carry = preview.commitmentCarryAssets;
-                if (checkCarry && carry != expectedCarry) revert ReviewHelper__CloseReviewChanged();
-            } else if (preview.commitmentCarryAssets != carry) {
-                revert ReviewHelper__CloseReviewChanged();
-            }
-            assessments[i] = preview.assessment;
+        // When cancelling armed TP/SL atomically, the OrderRequest overload of
+        // CfdClosePreview calls OrderRouterLiquidationBatchSidecar.previewCloseAdmission,
+        // which enforces the standalone protection lock and reverts with
+        // OrderRouter__ProtectionActive(). Use the PolicyOrder overload instead;
+        // atomic protection ownership, status, full-size match, pending orders,
+        // and client-intent freshness are verified above and in commit simulation.
+        if (ctx.cancelProtectionId != 0) {
+            preview = closePreview.previewClose(
+                cfg.cfdEngine,
+                IReviewPolicyEvaluator.PolicyOrder({
+                    account: input.account,
+                    sizeDelta: input.sizeDelta,
+                    marginDelta: 0,
+                    targetPrice: targetPrice,
+                    commitTime: ctx.blockTimestamp,
+                    commitBlock: ctx.blockNumber,
+                    orderId: 0,
+                    side: input.side,
+                    isClose: true
+                }),
+                cfg.orderRouter,
+                price,
+                bounds
+            );
+        } else {
+            preview = closePreview.previewClose(
+                cfg.cfdEngine,
+                input.account,
+                ReviewOrderRequestV3({
+                    clientOrderId: input.clientOrderId,
+                    side: input.side,
+                    sizeDelta: input.sizeDelta,
+                    marginDelta: 0,
+                    targetPrice: targetPrice,
+                    isClose: true,
+                    bounds: bounds
+                }),
+                cfg.orderRouter,
+                price
+            );
         }
+        if (preview.replayOrderId != 0) revert ReviewHelper__CloseReplayExists(preview.replayOrderId);
+        if (preview.assessment.mode < 1 || preview.assessment.mode > 3) revert ReviewHelper__CloseInvalidMode();
     }
 
     function _reviewOpenWithSizeAndMargin(

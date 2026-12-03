@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { concatHex, keccak256, encodeFunctionData, numberToHex, parseAbiItem, parseEventLogs, toHex, type Address, type Hex } from 'viem'
 import { getUserOperationHash, toPackedUserOperation, type UserOperation } from 'viem/account-abstraction'
-import { buildPlaceOrderV3Action, buildProtectedOpenAction } from '@plether-fi/perps-aa-client'
+import { buildCancelProtectionAndCloseAction, buildPlaceOrderV3Action, buildProtectedOpenAction } from '@plether-fi/perps-aa-client'
 import { relaxedProtectionCloseLimits } from '../../src/contracts/positionProtection'
 import { preparePerpsOrderV3 } from '../../src/contracts/preparePerpsOrderV3'
 import type { PerpsOrderRequestV3 } from '../../src/contracts/perpsOrderV3'
@@ -211,5 +211,30 @@ describe('local V3 signed approval → sponsorship → commitment → execution'
     await stack.execute(1n, committed.commitTimestamp + 1n)
     expect(await outcome()).toMatchObject({ status: 2, reason: 1 })
     expect(await read(stack.protection, 'activePositionProtectionId', [stack.account.address])).toBeGreaterThan(0n)
+  })
+
+  it('reviews and executes an atomic TP/SL cancellation and full close in one transaction', async () => {
+    const open = await review()
+    const openAction = buildProtectedOpenAction({ account: stack.account.address, book: stack.protection.address, request: open,
+      params: { takeProfitTriggerPrice: 90_000_000n, stopLossTriggerPrice: 110_000_000n, closeLimits: relaxedProtectionCloseLimits() } })
+    await submitLocalUserOperation(open, openAction)
+    await stack.execute(1n, (await timing()).commitTimestamp + 1n)
+    await stack.mark()
+    const protectionId = await read(stack.protection, 'activePositionProtectionId', [stack.account.address]) as bigint
+    expect(protectionId).toBeGreaterThan(0n)
+
+    const prepared = await preparePerpsOrderV3(client, manifest, { account: stack.account.address, direction: 'long', side: 0,
+      sizeDelta: 5000n * 10n ** 18n, marginDelta: 0n, slippagePercent: 1, isClose: true, selectedMaxLeverageBps: 0 })
+    expect(prepared.cancelPositionProtection?.protectionId).toBe(protectionId)
+    expect(prepared.reviewSummary?.requiredFundingAssets).toBe(0n)
+
+    const closeAction = buildCancelProtectionAndCloseAction({
+      account: stack.account.address, book: stack.protection.address, protectionId, request: prepared.request,
+    })
+    await submitLocalUserOperation(prepared.request, closeAction)
+    expect(await read(stack.protection, 'activePositionProtectionId', [stack.account.address])).toBe(0n)
+    await stack.execute(2n, (await timing(2n)).commitTimestamp + 1n)
+    expect(await outcome(2n)).toMatchObject({ status: 2, reason: 1 })
+    expect((await read(stack.engine, 'positions', [stack.account.address]) as readonly bigint[])[0]).toBe(0n)
   })
 })
