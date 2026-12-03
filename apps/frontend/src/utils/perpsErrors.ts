@@ -1,4 +1,4 @@
-import { TRANSACTION_FAILURE_MESSAGES, transactionErrorRecords, errorField, isTransactionFeeCapRejected, readableTransactionMessage } from './transactionFailure'
+import { TRANSACTION_FAILURE_MESSAGES, classifyTransportOrRpcError, transactionErrorRecords, errorField, isTransactionFeeCapRejected, readableTransactionMessage } from './transactionFailure'
 import { PERPS_SETTLEMENT_TOKEN_LABEL } from '../contracts/perpsAddresses'
 import { decodeErrorResult, parseAbi, type Hex } from 'viem'
 import { PERPS_MAX_OPEN_QUOTER_ABI } from '../contracts/generated/perpsMaxOpenQuoter'
@@ -699,6 +699,42 @@ const GENERIC_REVERT_REASONS = new Set([
   'USER_OPERATION_REVERTED',
 ])
 
+const OPAQUE_VIEM_CONTRACT_FUNCTION_ERROR =
+  /^an unknown error occurred while executing the contract function "[^"]+"\.?$/i
+
+const PERPS_NETWORK_ERROR_MESSAGE =
+  'The connection failed. Check Trading Account activity to see whether the transaction was received before trying again.'
+
+function messageForNestedRpcCause(error: unknown): string | undefined {
+  const transportCode = classifyTransportOrRpcError(error)
+  if (transportCode === 'WALLET_DECLINED') return 'Transaction rejected in wallet.'
+  if (transportCode === 'WALLET_DISCONNECTED') return TRANSACTION_FAILURE_MESSAGES.WALLET_DISCONNECTED
+  if (transportCode === 'RATE_LIMITED') return TRANSACTION_FAILURE_MESSAGES.RATE_LIMITED
+  if (transportCode === 'REQUEST_TIMEOUT') return TRANSACTION_FAILURE_MESSAGES.REQUEST_TIMEOUT
+  if (transportCode === 'REQUEST_ABORTED') return TRANSACTION_FAILURE_MESSAGES.REQUEST_ABORTED
+  if (transportCode === 'NETWORK_ERROR') return PERPS_NETWORK_ERROR_MESSAGE
+
+  let fallback: string | undefined
+  for (const record of transactionErrorRecords(error)) {
+    for (const field of ['details', 'shortMessage', 'message']) {
+      const value = errorField(record, field)
+      if (typeof value !== 'string' || !value) continue
+      const lower = value.toLowerCase()
+      const rawDecoded = messageForRawError(lower)
+      if (rawDecoded) return rawDecoded
+      if (/rpc rate limit|rate limit exceeded|too many requests/.test(lower)) {
+        return TRANSACTION_FAILURE_MESSAGES.RATE_LIMITED
+      }
+      if (lower.includes('request timed out')) {
+        fallback = TRANSACTION_FAILURE_MESSAGES.REQUEST_TIMEOUT
+      } else if (lower.includes('rpc unavailable')) {
+        fallback ??= PERPS_NETWORK_ERROR_MESSAGE
+      }
+    }
+  }
+  return fallback
+}
+
 export function getPerpsErrorMessage(error: unknown, action: PerpsAction): string {
   let genericReason: string | undefined
   let isOutOfGasLikely = false
@@ -736,9 +772,12 @@ export function getPerpsErrorMessage(error: unknown, action: PerpsAction): strin
     return TRANSACTION_FAILURE_MESSAGES[genericReason]
   }
 
+  const nestedRpcMessage = messageForNestedRpcCause(error)
+  if (nestedRpcMessage) return nestedRpcMessage
+
   const rawMessage = getNestedString(error, ['shortMessage', 'message']) ?? (typeof error === 'string' ? error : '')
   const lower = rawMessage.toLowerCase()
-  if (action === 'review' && /^an unknown error occurred while executing the contract function "[^"]+"\.?$/.test(lower)) {
+  if (action !== 'execute' && OPAQUE_VIEM_CONTRACT_FUNCTION_ERROR.test(rawMessage)) {
     return fallbackMessage(action)
   }
   if (lower.includes('commit reverted after wallet confirmation')) {

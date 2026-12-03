@@ -482,8 +482,8 @@ describe('usePerpsTrading', () => {
       address: PERPS_ARBITRUM_SEPOLIA.positionProtectionBook,
       functionName: 'commitOpenOrderWithProtection',
       args: [finalized, input.preparedOrder.positionProtection.params],
-      gas: 6_000_000n,
     }))
+    expect(mocks.simulateContract.mock.calls[0]?.[0]).not.toHaveProperty('gas')
     expect(mocks.executeSponsoredPerpsAction).toHaveBeenCalledWith(expect.objectContaining({ action: expect.objectContaining({ kind: 'place-protected-order' }), protectionIntent: expect.objectContaining({ takeProfitTriggerPrice: '90000000', stopLossTriggerPrice: '110000000' }) }))
   })
 
@@ -547,8 +547,8 @@ describe('usePerpsTrading', () => {
       address: PERPS_ARBITRUM_SEPOLIA.positionProtectionBook,
       functionName: 'cancelPositionProtectionAndCommitClose',
       args: [7n, finalized],
-      gas: 6_000_000n,
     }))
+    expect(mocks.simulateContract.mock.calls[0]?.[0]).not.toHaveProperty('gas')
     expect(mocks.executeSponsoredPerpsAction).toHaveBeenCalledWith(expect.objectContaining({
       action: expect.objectContaining({ kind: 'cancel-protection-and-close' }),
       protectionIntent: expect.objectContaining({ protectionId: '7' }),
@@ -973,8 +973,9 @@ describe('usePerpsTrading', () => {
       address: reviewed.orderRouter, functionName: 'maxExecutionWindowSeconds', blockNumber: 456n,
     }))
     expect(mocks.simulateContract).toHaveBeenCalledWith(expect.objectContaining({
-      functionName: 'commitOrder', args: [expected], gas: 6_000_000n,
+      functionName: 'commitOrder', args: [expected],
     }))
+    expect(mocks.simulateContract.mock.calls[0]?.[0]).not.toHaveProperty('gas')
     expect(mocks.executeSponsoredPerpsAction).toHaveBeenCalledWith(expect.objectContaining({
       orderRequestV3: orderV2.persistPerpsOrderRequestV3(ACCOUNT, expected),
     }))
@@ -1082,6 +1083,52 @@ describe('usePerpsTrading', () => {
     )
     expect(mocks.simulateContract).toHaveBeenCalledTimes(2)
 
+    expect(mocks.executeSponsoredPerpsAction).not.toHaveBeenCalled()
+  })
+
+  it('enriches opaque viem commitOrder simulation errors instead of surfacing raw viem copy', async () => {
+    mocks.identityReady = true
+    const opaqueViemError = Object.assign(
+      new Error('An unknown error occurred while executing the contract function "commitOrder".'),
+      {
+        shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+        cause: { code: -32000, details: 'intrinsic gas too low' },
+      },
+    )
+    mocks.simulateContract.mockRejectedValueOnce(opaqueViemError)
+    mocks.simulateContract.mockRejectedValueOnce(opaqueViemError)
+
+    const { result } = renderHook(() => usePerpsTrading(), { wrapper })
+
+    const failure = await result.current.commitOrder(commitInput()).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(Error)
+    expect((failure as Error).message).toMatch(
+      /^Commit was not submitted, or the wallet\/RPC did not return a transaction hash\. No order was created\.\n\nSupport reference: tx-[0-9a-f-]{36}$/
+    )
+    expect((failure as Error).message).not.toContain('executing the contract function')
+    expect(mocks.simulateContract).toHaveBeenCalledTimes(2)
+    expect(mocks.executeSponsoredPerpsAction).not.toHaveBeenCalled()
+  })
+
+  it('surfaces rate-limit and RPC-unavailable causes wrapped in viem commitOrder errors without extra simulation retries', async () => {
+    mocks.identityReady = true
+    const rateLimited = Object.assign(
+      new Error('An unknown error occurred while executing the contract function "commitOrder".'),
+      {
+        shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+        cause: { code: -32005, details: 'RPC rate limit exceeded' },
+      },
+    )
+    mocks.simulateContract.mockRejectedValueOnce(rateLimited)
+
+    const { result } = renderHook(() => usePerpsTrading(), { wrapper })
+
+    const rateFailure = await result.current.commitOrder(commitInput()).catch((error: unknown) => error)
+    expect(rateFailure).toBeInstanceOf(Error)
+    expect((rateFailure as Error).message).toMatch(
+      /^Too many requests are in progress\. Wait a moment, check account activity, and try again\.\n\nSupport reference: tx-[0-9a-f-]{36}$/
+    )
+    expect(mocks.simulateContract).toHaveBeenCalledTimes(1)
     expect(mocks.executeSponsoredPerpsAction).not.toHaveBeenCalled()
   })
 
@@ -1319,6 +1366,151 @@ describe('usePerpsTrading', () => {
     simSpy.mockRejectedValueOnce(new Error('Decoded OrderRouter revert'))
     await expect(result.current.prepareOrder(input)).rejects.toThrow('Decoded OrderRouter revert')
     expect(simSpy).toHaveBeenCalledOnce()
+  })
+
+  it('prefetches Kernel review context during background warming and reuses it on review without extra RPC RTTs', async () => {
+    mocks.identityReady = true
+    const serverTimeSeconds = 1_700_000_000n
+    observeDeadlineResponse(
+      new Response(null, { headers: { Date: new Date(Number(serverTimeSeconds) * 1_000).toUTCString() } }),
+      performance.now(),
+    )
+    const block = { number: 300_000_000n, timestamp: serverTimeSeconds, hash: REVIEWED_BLOCK_HASH }
+    const reviewContext = {
+      deployed: true,
+      expectedNonce: 7n,
+      reviewedState: 'v1:warm-prefetched',
+      blockNumber: block.number,
+      blockTimestamp: block.timestamp,
+    }
+    const base = preparedOrder()
+    const warmReviewed: PreparedPerpsOrderV3 = {
+      ...base,
+      request: {
+        ...base.request,
+        bounds: { ...base.request.bounds, submitBy: serverTimeSeconds + 120n },
+      },
+      reviewSummary: {
+        requiredMarginAssets: 200_000_000n,
+        executionBountyAssets: 10_000n,
+        requiredFundingAssets: 200_010_000n,
+        availableFundingAssets: 900_000_000n,
+        worstPostLeverageBps: 50_000n,
+        reviewedBlockNumber: block.number,
+        reviewedBlockHash: REVIEWED_BLOCK_HASH,
+        reviewedPrice: 98_500_000n,
+      },
+    }
+    mocks.getBlock.mockResolvedValue(block)
+    mocks.readReviewContext = vi.fn(async () => reviewContext)
+    const prepareSpy = vi.spyOn(orderPreparation, 'preparePerpsOrderV3').mockResolvedValue(warmReviewed)
+    const simSpy = vi.spyOn(orderPreparation, 'simulateReviewedPerpsOrderV3').mockResolvedValue()
+    const quote = freshKernelQuote()
+    mocks.quoteAction.mockResolvedValueOnce(quote)
+
+    const { result } = renderHook(() => usePerpsTrading(), { wrapper })
+    const input = {
+      direction: 'long' as const,
+      notionalAssets: 100_000_000n,
+      sizeDelta: 100_000_000_000_000_000_000n,
+      marginAssets: 200_000_000n,
+      oraclePrice: 98_500_000n,
+      slippagePercent: 0.5,
+      isClose: false,
+      selectedMaxLeverageBps: 50_000,
+    }
+
+    try {
+      // 1. Background warming overlaps order review + Kernel context and skips standalone commit sim
+      const warmed = await result.current.prepareOrder({ ...input, reviewGas: false })
+      expect(mocks.getBlock).toHaveBeenCalledTimes(1)
+      expect(mocks.readReviewContext).toHaveBeenCalledTimes(1)
+      expect(prepareSpy).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({
+        pinnedBlock: block,
+        skipCommitSimulation: true,
+      }))
+      expect(simSpy).not.toHaveBeenCalled()
+      expect(mocks.quoteAction).not.toHaveBeenCalled()
+
+      // 2. Opening Review reuses the prefetched context directly with 0 extra getBlock / readReviewContext calls
+      const reviewed = await result.current.prepareOrder({ ...input, reviewGas: true, existingPrepared: warmed })
+      expect(reviewed.kernelQuote).toBe(quote)
+      expect(mocks.getBlock).toHaveBeenCalledTimes(1)
+      expect(mocks.readReviewContext).toHaveBeenCalledTimes(1)
+      expect(prepareSpy).toHaveBeenCalledTimes(1)
+      expect(mocks.quoteAction).toHaveBeenCalledWith(
+        expect.anything(),
+        undefined,
+        warmed.request.clientOrderId,
+        reviewContext,
+      )
+
+      // 3. Simulation failure on the reused order still falls back to simulateReviewedPerpsOrderV3
+      mocks.quoteAction.mockRejectedValueOnce(new KernelRpcError('SIMULATION_FAILED', 'Transaction rejected during simulation'))
+      simSpy.mockRejectedValueOnce(new Error('Decoded OrderRouter revert'))
+      await expect(result.current.prepareOrder({ ...input, reviewGas: true, existingPrepared: warmed }))
+        .rejects.toThrow('Decoded OrderRouter revert')
+      expect(simSpy).toHaveBeenCalledOnce()
+    } finally {
+      prepareSpy.mockRestore()
+      simSpy.mockRestore()
+    }
+  })
+
+  it('refreshes block and review context on warm reuse when the prefetched deadline margin is tight', async () => {
+    mocks.identityReady = true
+    const serverTimeSeconds = 1_700_000_000n
+    observeDeadlineResponse(
+      new Response(null, { headers: { Date: new Date(Number(serverTimeSeconds) * 1_000).toUTCString() } }),
+      performance.now(),
+    )
+    const block = { number: 300_000_000n, timestamp: serverTimeSeconds, hash: REVIEWED_BLOCK_HASH }
+    const freshBlock = { number: 300_000_004n, timestamp: serverTimeSeconds + 1n, hash: REVIEWED_BLOCK_HASH }
+    const base = preparedOrder()
+    const tightDeadlineOrder: PreparedPerpsOrderV3 = {
+      ...base,
+      request: {
+        ...base.request,
+        // Only 40s left, below the 60s reuse floor
+        bounds: { ...base.request.bounds, submitBy: serverTimeSeconds + 40n },
+      },
+    }
+    mocks.getBlock.mockResolvedValueOnce(block).mockResolvedValueOnce(freshBlock)
+    mocks.readReviewContext = vi.fn(async ({ block: pinned }) => ({
+      deployed: true,
+      expectedNonce: 7n,
+      reviewedState: 'v1:fresh',
+      blockNumber: pinned?.number ?? freshBlock.number,
+      blockTimestamp: pinned?.timestamp ?? freshBlock.timestamp,
+      maxExecutionWindowSeconds: 60n,
+    }))
+    const prepareSpy = vi.spyOn(orderPreparation, 'preparePerpsOrderV3').mockResolvedValue(tightDeadlineOrder)
+    mocks.quoteAction.mockResolvedValueOnce(freshKernelQuote())
+
+    const { result } = renderHook(() => usePerpsTrading(), { wrapper })
+    const input = {
+      direction: 'long' as const,
+      notionalAssets: 100_000_000n,
+      sizeDelta: 100_000_000_000_000_000_000n,
+      marginAssets: 200_000_000n,
+      oraclePrice: 98_500_000n,
+      slippagePercent: 0.5,
+      isClose: false,
+      selectedMaxLeverageBps: 50_000,
+    }
+
+    try {
+      const warmed = await result.current.prepareOrder({ ...input, reviewGas: false })
+      await result.current.prepareOrder({ ...input, reviewGas: true, existingPrepared: warmed })
+      expect(mocks.getBlock).toHaveBeenCalledTimes(2)
+      expect(mocks.readReviewContext).toHaveBeenCalledTimes(2)
+      expect(mocks.readReviewContext).toHaveBeenLastCalledWith(expect.objectContaining({
+        block: freshBlock,
+        includeExecutionWindow: true,
+      }))
+    } finally {
+      prepareSpy.mockRestore()
+    }
   })
 
   it('forwards exact maxExecutionWindowSeconds above 60s and uses previewOpenCommitRevertCode on undecoded open failures', async () => {

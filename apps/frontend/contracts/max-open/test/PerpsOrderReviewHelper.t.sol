@@ -4,6 +4,7 @@ pragma solidity 0.8.39;
 import {IPerpsMaxOpenLens} from "../PerpsMaxOpenQuoter.sol";
 import {
     IReviewClosePreview,
+    IReviewLifecycleBook,
     IReviewPolicyEvaluator,
     IReviewProtectionBook,
     IReviewPublicLens,
@@ -54,6 +55,7 @@ contract MockReviewLifecycleBook {
     address public HOUSE_POOL;
     bytes32 public INTENT_TYPEHASH;
     bytes32 public currentExecutionConfigHash = bytes32(uint256(0x1111));
+    uint64 public existingOrderId;
 
     function wire(address router_, address engine_, address clearinghouse_, address pool_, bytes32 typehash_) external {
         ROUTER = router_;
@@ -61,6 +63,14 @@ contract MockReviewLifecycleBook {
         CLEARINGHOUSE = clearinghouse_;
         HOUSE_POOL = pool_;
         INTENT_TYPEHASH = typehash_;
+    }
+
+    function setExistingOrderId(uint64 orderId_) external {
+        existingOrderId = orderId_;
+    }
+
+    function clientIntent(address, bytes32) external view returns (IReviewLifecycleBook.ClientIntent memory intent) {
+        intent.orderId = existingOrderId;
     }
 }
 
@@ -346,22 +356,48 @@ contract MockReviewEvaluator is IReviewPolicyEvaluator {
 }
 
 contract MockReviewClosePreview is IReviewClosePreview {
+    error OrderRouter__ProtectionActive();
+
+    address public protectionBook;
     uint64 public replayId;
     uint256 public carry = 123_456;
+
+    function wire(address protectionBook_) external {
+        protectionBook = protectionBook_;
+    }
 
     function setReplayId(uint64 id) external {
         replayId = id;
     }
 
-    function previewClose(address, address, ReviewOrderRequestV3 memory req, address, uint256)
+    function previewClose(address, address account, ReviewOrderRequestV3 memory req, address, uint256)
         external
         view
         returns (ClosePreview memory p)
     {
+        if (protectionBook != address(0) && IReviewProtectionBook(protectionBook).activePositionProtectionId(account) != 0) {
+            revert OrderRouter__ProtectionActive();
+        }
         p.replayOrderId = replayId;
         p.commitmentCarryAssets = carry;
         p.assessment.mode = 1;
         p.assessment.postPositionSize = req.sizeDelta;
+        p.assessment.postPositionEquityAssets = 100_000_000;
+        p.assessment.postLeverageBps = 10_000;
+    }
+
+    function previewClose(
+        address,
+        IReviewPolicyEvaluator.PolicyOrder memory order,
+        address,
+        uint256,
+        ReviewExecutionBounds memory
+    ) external view returns (ClosePreview memory p) {
+        require(order.isClose && order.marginDelta == 0 && order.orderId == 0, "Invalid PolicyOrder close");
+        require(order.commitTime == uint64(block.timestamp) && order.commitBlock == uint64(block.number), "Commit stamp");
+        p.commitmentCarryAssets = carry;
+        p.assessment.mode = 1;
+        p.assessment.postPositionSize = order.sizeDelta;
         p.assessment.postPositionEquityAssets = 100_000_000;
         p.assessment.postLeverageBps = 10_000;
     }
@@ -406,6 +442,7 @@ contract PerpsOrderReviewHelperTest {
         engine.wire(address(clearinghouse), address(pool));
         publicLens.wire(address(engine), address(router), address(pool));
         protection.wire(address(router));
+        closePreview.wire(address(protection));
     }
 
     function _cfg() private view returns (PerpsOrderReviewHelperCore.DeploymentConfig memory) {
@@ -512,6 +549,20 @@ contract PerpsOrderReviewHelperTest {
         require(out.cancelProtectionTriggerBountyAssets == 250_000, "Cancel protection bounty");
         require(out.cancelProtectionTakeProfitTriggerPrice == 90_000_000, "Cancel protection TP");
         require(out.cancelProtectionStopLossTriggerPrice == 110_000_000, "Cancel protection SL");
+        require(out.commitmentCarryAssets == 123_456, "Reads close commitment carry");
+        require(out.finalAssessments.length == 3, "Three close prices assessed");
+    }
+
+    function test_CloseWithArmedProtectionRejectsReplayClientIntent() public {
+        publicLens.setPosition(true, 1, 5_000e18);
+        protection.setProtection(7, 2, 250_000, 90_000_000, 110_000_000);
+        lifecycle.setExistingOrderId(99);
+        PerpsOrderReviewHelperCore.OrderInput memory input = _openInput(false, false);
+        input.isClose = true;
+        vm.expectRevert(
+            abi.encodeWithSelector(PerpsOrderReviewHelperCore.ReviewHelper__CloseReplayExists.selector, uint64(99))
+        );
+        helper.reviewOrder(_cfg(), input);
     }
 
     function test_CloseWithArmedProtectionRejectsPartialClose() public {

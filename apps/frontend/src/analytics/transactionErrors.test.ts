@@ -171,4 +171,55 @@ describe('transaction failure reporting', () => {
     }))
     expect(JSON.stringify(vi.mocked(captureAnalyticsEvent).mock.calls)).not.toContain(txHash)
   })
+
+  it('classifies nested RPC rate-limit, availability, and simulation gas errors behind opaque viem wrappers', () => {
+    const rateLimited = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: { code: -32005, details: 'RPC rate limit exceeded' },
+    }
+    expect(getTransactionFailureCode(rateLimited)).toBe('RATE_LIMITED')
+    expect(reportTransactionFailure(rateLimited, rateLimited.shortMessage, context)).toMatchObject({
+      errorCode: 'RATE_LIMITED',
+      message: expect.stringContaining('Too many requests are in progress'),
+    })
+
+    const http429 = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: new HttpRequestError({ url: '/api/perps/v1/rpc', status: 429 }),
+    }
+    expect(getTransactionFailureCode(http429)).toBe('RATE_LIMITED')
+
+    const rpcUnavailable = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: { code: -32002, details: 'RPC unavailable; reconcile transaction hashes before retrying' },
+    }
+    expect(getTransactionFailureCode(rpcUnavailable)).toBe('NETWORK_ERROR')
+
+    const intrinsicGas = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: { code: -32000, details: 'intrinsic gas too low' },
+    }
+    expect(getTransactionFailureCode(intrinsicGas)).toBe('SIMULATION_FAILED')
+
+    const outOfGas = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: { code: -32000, details: 'out of gas' },
+    }
+    expect(getTransactionFailureCode(outOfGas)).toBe('OUT_OF_GAS_OR_EMPTY_REVERT')
+
+    const httpWrappedTimeout = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: new HttpRequestError({
+        url: '/api/perps/v1/rpc',
+        cause: Object.assign(new Error('The request took too long'), { name: 'TimeoutError' }),
+      }),
+    }
+    expect(getTransactionFailureCode(httpWrappedTimeout)).toBe('REQUEST_TIMEOUT')
+
+    const outerRevertWrappingRateLimit = {
+      message: 'execution reverted',
+      cause: { details: 'RPC rate limit exceeded' },
+    }
+    expect(getTransactionFailureCode(outerRevertWrappingRateLimit)).toBe('RATE_LIMITED')
+  })
 })

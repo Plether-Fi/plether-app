@@ -114,16 +114,18 @@ readAgreedTaggedSecurityBlock headTag primaryClient secondaryClient = do
   case (primaryHead, secondaryHead) of
     (Left err, _) -> pure $ Left $ "primary security RPC: " <> err
     (_, Left err) -> pure $ Left $ "secondary security RPC: " <> err
-    (Right firstHead, Right secondHead) -> do
-      let agreedNumber = min (sbhNumber firstHead) (sbhNumber secondHead)
-      agreed <- readAgreedSecurityHeaderAt primaryClient secondaryClient agreedNumber
-      pure $ do
-        header <- agreed
-        when (sbhNumber firstHead == agreedNumber && firstHead /= header) $
-          Left $ "primary " <> headTag <> " header disagrees with its explicit numeric header"
-        when (sbhNumber secondHead == agreedNumber && secondHead /= header) $
-          Left $ "secondary " <> headTag <> " header disagrees with its explicit numeric header"
-        Right header
+    (Right firstHead, Right secondHead)
+      | firstHead == secondHead -> pure $ Right firstHead
+      | otherwise -> do
+          let agreedNumber = min (sbhNumber firstHead) (sbhNumber secondHead)
+          agreed <- readAgreedSecurityHeaderAt primaryClient secondaryClient agreedNumber
+          pure $ do
+            header <- agreed
+            when (sbhNumber firstHead == agreedNumber && firstHead /= header) $
+              Left $ "primary " <> headTag <> " header disagrees with its explicit numeric header"
+            when (sbhNumber secondHead == agreedNumber && secondHead /= header) $
+              Left $ "secondary " <> headTag <> " header disagrees with its explicit numeric header"
+            Right header
 
 validateSecurityHeaderTime :: Integer -> Integer -> SecurityBlockHeader -> Either Text ()
 validateSecurityHeaderTime maxSafeLag now header = do

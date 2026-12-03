@@ -11,6 +11,7 @@ import Data.Time.Clock.POSIX (getPOSIXTime)
 import Database.PostgreSQL.Simple (Connection, Only (..), execute, execute_, withTransaction)
 import Numeric (showHex)
 import Plether.AA.KernelReconciler (ensureKernelReconcilerSchema)
+import Plether.Database.AaRateLimit (consumeAaRateLimit, consumeAaRateLimits)
 import Plether.Database.KernelOperation
 import Plether.Database.TestnetFunding (ensureMarginFundingSchema, requireKernelMarginFundingSchema)
 import Test.Hspec
@@ -417,6 +418,26 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
         \ ON testnet_margin_funding(chain_id, kernel_program, lower(owner_address))\
         \ WHERE kernel_program IS NULL"
       requireKernelMarginFundingSchema conn `shouldThrow` anyIOException
+  it "consumes multiple disjoint rate-limit buckets in one query with short-circuit semantics" $
+    withKernel $ \conn -> do
+      let clientKey = hashOf '1'
+          acctKey = hashOf '2'
+          rpcAcct = hashOf '3'
+          sponsorAcct = hashOf '4'
+          buckets =
+            [ ("kernel-rpc", clientKey, rpcAcct, 2)
+            , ("kernel-account-prepare", hashOf '0', acctKey, 3)
+            , ("kernel-sponsored-prepare", clientKey, sponsorAcct, 1)
+            ]
+      -- First call consumes 1 from every bucket
+      consumeAaRateLimits conn buckets `shouldReturn` True
+      -- Second call consumes 2nd from rpc and account-prepare, then fails on sponsored-prepare (limit 1)
+      consumeAaRateLimits conn buckets `shouldReturn` False
+      -- Third call fails on rpc (limit 2) and must NOT increment account-prepare (still at 2 of 3)
+      consumeAaRateLimits conn buckets `shouldReturn` False
+      consumeAaRateLimit conn "kernel-account-prepare" (hashOf '0') acctKey 3 `shouldReturn` True
+      consumeAaRateLimit conn "kernel-account-prepare" (hashOf '0') acctKey 3 `shouldReturn` False
+
  where
   withKernel action = withFixture $ \conn -> do
     ensureKernelOperationSchema conn
