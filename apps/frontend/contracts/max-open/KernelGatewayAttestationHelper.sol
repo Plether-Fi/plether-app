@@ -96,6 +96,7 @@ abstract contract KernelGatewayAttestationHelperCore {
     }
 
     struct AccountQueryInput {
+        bool checkAccount;
         address sender;
         address factoryOwner;
         bool allowDeployedFactory;
@@ -144,35 +145,37 @@ abstract contract KernelGatewayAttestationHelperCore {
             return out;
         }
 
-        uint8 accountCheck = _verifyAccount(stack, query, out);
-        if (accountCheck != ACCOUNT_OK) {
-            out.accountStatus = accountCheck;
-            return out;
-        }
-
-        if (query.readNonce) {
-            (bool nonceOk, uint256 nonceVal) = _staticUint256(
-                stack.entryPoint,
-                abi.encodeCall(IKernelGatewayEntryPoint.getNonce, (query.sender, 0))
-            );
-            if (!nonceOk) {
-                out.accountStatus = ACCOUNT_NONCE_UNAVAILABLE;
+        if (query.checkAccount) {
+            uint8 accountCheck = _verifyAccount(stack, query, out);
+            if (accountCheck != ACCOUNT_OK) {
+                out.accountStatus = accountCheck;
                 return out;
             }
-            out.nonce = nonceVal;
-        }
 
-        if (query.readFunds) {
-            (bool depOk, uint256 depVal) = _staticUint256(
-                stack.entryPoint,
-                abi.encodeCall(IKernelGatewayEntryPoint.balanceOf, (query.sender))
-            );
-            if (!depOk) {
-                out.accountStatus = ACCOUNT_FUNDS_UNAVAILABLE;
-                return out;
+            if (query.readNonce) {
+                (bool nonceOk, uint256 nonceVal) = _staticUint256(
+                    stack.entryPoint,
+                    abi.encodeCall(IKernelGatewayEntryPoint.getNonce, (query.sender, 0))
+                );
+                if (!nonceOk) {
+                    out.accountStatus = ACCOUNT_NONCE_UNAVAILABLE;
+                    return out;
+                }
+                out.nonce = nonceVal;
             }
-            out.accountDeposit = depVal;
-            out.accountBalance = query.sender.balance;
+
+            if (query.readFunds) {
+                (bool depOk, uint256 depVal) = _staticUint256(
+                    stack.entryPoint,
+                    abi.encodeCall(IKernelGatewayEntryPoint.balanceOf, (query.sender))
+                );
+                if (!depOk) {
+                    out.accountStatus = ACCOUNT_FUNDS_UNAVAILABLE;
+                    return out;
+                }
+                out.accountDeposit = depVal;
+                out.accountBalance = query.sender.balance;
+            }
         }
 
         if (sponsor.checkSponsor) {

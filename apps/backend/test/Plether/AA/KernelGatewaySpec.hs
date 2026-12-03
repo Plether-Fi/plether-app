@@ -30,9 +30,9 @@ import Plether.AA.KernelGateway
   , kernelCanaryAllowsSponsoredFollowUp, kernelOwnerAdmitted, kernelOwnerMaySubmit, kernelSponsorOwnerEligible
   , minimumKernelReplacementFee, parseKernelCancellationOriginal, parseKernelPrepareIntent
   , kernelNonceScanRange, kernelOperationDeadline, locateKernelNonceTransition, parseKernelMaxSafeLag
-  , parseOwnerAdmission, readGatewayAttestationAtBlock, sponsoredCallGasWithHeadroom
+  , parseOwnerAdmission, readGatewayAttestationAtBlock, readManifestAttestationAtBlock, sponsoredCallGasWithHeadroom
   , validateAccountAttestation, validateKernelEconomicCaps, validateKernelSponsorshipAdmission
-  , validateKernelWithdrawalMode, validateSponsorAttestation
+  , validateKernelWithdrawalMode, validateManifestAttestation, validateSponsorAttestation
   )
 import qualified Plether.AA.Paymaster as Paymaster
 import Plether.AA.Policy (SmartCall (..))
@@ -369,7 +369,8 @@ spec = do
 
   describe "Kernel single-RTT gateway attestation helper" $ do
     let sampleQuery = GatewayAttestationQuery
-          { gaqSender = address '6'
+          { gaqCheckAccount = True
+          , gaqSender = address '6'
           , gaqFactoryOwner = Nothing
           , gaqAllowDeployedFactory = False
           , gaqReadNonce = True
@@ -405,13 +406,13 @@ spec = do
         validImplSlot = encodeAddress (kpImplementation profile)
         zeroSlot = BS.replicate 32 0
 
-    it "encodes creation bytecode followed by 30 flat static ABI words (960 bytes)" $ do
+    it "encodes creation bytecode followed by 31 flat static ABI words (992 bytes)" $ do
       case encodeGatewayAttestationCalldata profile sampleQuery of
         Left failure -> expectationFailure $ show failure
         Right calldataHex -> do
           let prefix = "0x" <> kernelGatewayAttestationHelperBytecodeHex
           T.isPrefixOf prefix calldataHex `shouldBe` True
-          T.length (T.drop (T.length prefix) calldataHex) `shouldBe` 30 * 64
+          T.length (T.drop (T.length prefix) calldataHex) `shouldBe` 31 * 64
 
     it "decodes canonical 11-word outputs and rejects malformed payloads" $ do
       let encoded = encodeAttestationOutput sampleAttestation
@@ -450,6 +451,64 @@ spec = do
       mapM_ (\code -> reasonFor code `shouldBe` "POLICY_DENIED") [4, 5, 6, 7, 8, 9, 10]
       reasonFor 11 `shouldBe` "KERNEL_EVIDENCE_UNAVAILABLE"
       reasonFor 12 `shouldBe` "KERNEL_EVIDENCE_UNAVAILABLE"
+      -- validateAccountAttestation must refuse manifest-only queries (checkAccount = False)
+      either Policy.pfReason (const "ok")
+        (validateAccountAttestation profile (sampleQuery { gaqCheckAccount = False }) (sampleAttestation, validImplSlot, zeroSlot))
+        `shouldBe` "KERNEL_EVIDENCE_UNAVAILABLE"
+
+    it "validates manifest attestation status codes and reads manifest with a single deployless eth_call" $ do
+      let manifestAtt = sampleAttestation
+            { gaOwner = address '0'
+            , gaDeployed = False
+            , gaNonce = 0
+            , gaAccountDeposit = 0
+            , gaAccountBalance = 0
+            }
+          encodedOut = hexText (encodeAttestationOutput manifestAtt)
+      validateManifestAttestation manifestAtt `shouldBe` Right ()
+      either Policy.pfReason (const "ok") (validateManifestAttestation (manifestAtt { gaAccountStatus = 1 }))
+        `shouldBe` "KERNEL_ATTESTATION_FAILED"
+      either Policy.pfReason (const "ok") (validateManifestAttestation (manifestAtt { gaAccountStatus = 2 }))
+        `shouldBe` "KERNEL_EVIDENCE_UNAVAILABLE"
+      either Policy.pfReason (const "ok") (validateManifestAttestation (manifestAtt { gaAccountStatus = 3 }))
+        `shouldBe` "KERNEL_ATTESTATION_FAILED"
+      observedMethods <- newIORef ([] :: [Text])
+      observedCalldata <- newIORef ("" :: Text)
+      let app request' respond = do
+            body <- strictRequestBody request'
+            let fields = case decode body of Just (Object values) -> values; _ -> KM.empty
+                method = case KM.lookup "method" fields of Just (String m) -> m; _ -> ""
+                params = KM.lookup "params" fields
+            atomicModifyIORef' observedMethods $ \seen -> (method : seen, ())
+            resultValue <- case (method, params) of
+              ("eth_call", Just (Array xs)) | length xs == 2 ->
+                case head (foldr (:) [] xs) of
+                  Object callObj
+                    | not (KM.member "to" callObj)
+                    , Just (String callHex) <- KM.lookup "data" callObj -> do
+                        atomicModifyIORef' observedCalldata $ const (callHex, ())
+                        pure (String encodedOut)
+                  _ -> pure Null
+              _ -> pure Null
+            respond $ responseLBS status200 [] $ encode $ object
+              [ "jsonrpc" .= ("2.0" :: Text)
+              , "id" .= fromMaybe Null (KM.lookup "id" fields)
+              , "result" .= resultValue
+              ]
+      testWithApplication (pure app) $ \port -> do
+        client <- newClient $ "http://127.0.0.1:" <> T.pack (show port)
+        result <- readManifestAttestationAtBlock profile (Just sponsorConfig) client 42
+        result `shouldBe` Right manifestAtt
+        readIORef observedMethods `shouldReturn` ["eth_call"]
+        callHex <- readIORef observedCalldata
+        let prefix = "0x" <> kernelGatewayAttestationHelperBytecodeHex
+            argsHex = T.drop (T.length prefix) callHex
+            wordHex idx = T.take 64 (T.drop (idx * 64) argsHex)
+        T.isPrefixOf prefix callHex `shouldBe` True
+        T.length argsHex `shouldBe` 31 * 64
+        -- Word 20 = AccountQueryInput.checkAccount (False), word 26 = SponsorQueryInput.checkSponsor (True)
+        wordHex 20 `shouldBe` T.replicate 64 "0"
+        wordHex 26 `shouldBe` (T.replicate 63 "0" <> "1")
 
     it "preserves sponsor error precedence (PAYMASTER_PAUSED before cap/deposit checks)" $ do
       validateSponsorAttestation sponsorConfig sampleAttestation `shouldBe` Right ()

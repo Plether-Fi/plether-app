@@ -39,8 +39,10 @@ module Plether.AA.KernelGateway
   , encodeGatewayAttestationCalldata
   , decodeGatewayAttestation
   , validateAccountAttestation
+  , validateManifestAttestation
   , validateSponsorAttestation
   , readGatewayAttestationAtBlock
+  , readManifestAttestationAtBlock
   ) where
 
 import Control.Concurrent.Async (Async, concurrently, mapConcurrently, poll, wait, withAsync)
@@ -56,6 +58,7 @@ import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Base16 as B16
+import Data.Either (isRight)
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -415,20 +418,45 @@ dispatch gateway cfg db primary secondary manager client rpc =
         pure $ toJSON [Kernel.kpEntryPoint profile]
       _ -> throwE $ Policy.unavailable "ENTRY_POINT_UNAVAILABLE" "Alto does not support the pinned EntryPoint"
   manifest = do
-    readiness <- liftIO $ runExceptT $ do
-      _ <- bundlerEntryPoint
-      snapshot <- agreedSnapshot gateway primary secondary
-      attestBoth gateway primary secondary snapshot $ \rpcClient block ->
-        runExceptT $ do
-          ExceptT $ Kernel.attestKernelStackAtBlock profile rpcClient block
-          ExceptT $ verifyPerpsTargetsAtBlock rpcClient block
-      pure snapshot
-    sponsorReady <- case (readiness, kgcSponsorship gateway) of
-      (Right snapshot, Just sponsor) | kscEnabled sponsor -> do
-        result <- liftIO $ runExceptT $
-          verifySponsorAvailability gateway db primary secondary snapshot sponsor
-        pure $ either (const False) (const True) result
-      _ -> pure False
+    tStart <- liftIO getMonotonicTimeNSec
+    let enabledSponsor = case kgcSponsorship gateway of
+          Just s | kscEnabled s -> Just s
+          _ -> Nothing
+    -- Overlap Alto EntryPoint support check, dual-provider snapshot agreement,
+    -- and Postgres sponsorship reconciler readiness in Phase 1.
+    ((entryPointRes, snapshotRes), sponsorDbRes) <- liftIO $ concurrently
+      (concurrently
+        (runExceptT bundlerEntryPoint)
+        (runExceptT $ agreedSnapshot gateway primary secondary))
+      (case enabledSponsor of
+        Nothing -> pure (Right False)
+        Just s -> try @SomeException $ withDb db $ \conn ->
+          Db.kernelSponsorshipReady conn (kernelScope profile) (kscPaymaster s) 120)
+    tPreflight <- liftIO getMonotonicTimeNSec
+    let sponsorToAttest = case (enabledSponsor, sponsorDbRes) of
+          (Just s, Right True) -> Just s
+          _ -> Nothing
+    (stackReady, sponsorReady) <- case (entryPointRes, snapshotRes) of
+      (Right _, Right snapshot) -> do
+        attResult <- liftIO $ runExceptT $ attestBothRaw gateway primary secondary snapshot $
+          readManifestAttestationAtBlock profile sponsorToAttest
+        case attResult of
+          Right att | Right () <- validateManifestAttestation att -> do
+            let sponsorOk = case sponsorToAttest of
+                  Just s -> isRight (validateSponsorAttestation s att)
+                  Nothing -> False
+            pure (True, sponsorOk)
+          _ -> pure (False, False)
+      _ -> pure (False, False)
+    tDone <- liftIO getMonotonicTimeNSec
+    let ethReady = kgcEthModeEnabled gateway && stackReady
+    liftIO $ logInfo "kernel_manifest_timing" "Completed Kernel manifest check"
+      [ field "preflight_ms" (elapsedMs tStart tPreflight)
+      , field "attest_ms" (elapsedMs tPreflight tDone)
+      , field "total_ms" (elapsedMs tStart tDone)
+      , field "eth_ready" ethReady
+      , field "sponsored_ready" sponsorReady
+      ]
     pure $ object
       [ "version" .= (1 :: Int)
       , "profile" .= profile
@@ -441,7 +469,7 @@ dispatch gateway cfg db primary secondary manager client rpc =
       , "protectionCommitsEnabled" .= kgcProtectionCommitsEnabled gateway
       , "paymaster" .= fmap kscPaymaster (kgcSponsorship gateway)
       , "readiness" .= object
-          [ "eth" .= (kgcEthModeEnabled gateway && either (const False) (const True) readiness)
+          [ "eth" .= ethReady
           , "sponsored" .= sponsorReady
           ]
       ]
@@ -518,7 +546,8 @@ prepare gateway cfg db primary secondary manager client intent = do
   -- overlaps with attestation, Alto estimation, revalidation, and KMS signing.
   ExceptT $ withAsync (timeout 1_500_000 $ SecurityRpc.readAgreedRecoveryAnchor primary secondary snapshot) $ \anchorAsync -> runExceptT $ do
     let attQuery = GatewayAttestationQuery
-          { gaqSender = piSender intent
+          { gaqCheckAccount = True
+          , gaqSender = piSender intent
           , gaqFactoryOwner = factoryOwner
           , gaqAllowDeployedFactory = False
           , gaqReadNonce = True
@@ -950,7 +979,8 @@ submit gateway cfg db primary secondary manager client fields = do
     snapshot <- agreedSnapshot gateway primary secondary
     tSnapshot <- liftIO getMonotonicTimeNSec
     let attQuery = GatewayAttestationQuery
-          { gaqSender = sender
+          { gaqCheckAccount = True
+          , gaqSender = sender
           , gaqFactoryOwner = Kernel.koFactoryOwner parsed
           , gaqAllowDeployedFactory = alreadyAccepted
           , gaqReadNonce = not alreadyAccepted
@@ -1579,13 +1609,6 @@ locateKernelNonceTransition nonceAt preparationBlock upper nonce = do
         current <- nonceAt middle
         if current > nonce then findTransition lower middle else findTransition middle changed
 
-verifySponsorAvailability :: KernelGatewayConfig -> DbPool -> EthClient -> EthClient -> SecurityRpc.SecurityBlockHeader -> KernelSponsorshipConfig -> Gateway ()
-verifySponsorAvailability gateway db primary secondary snapshot sponsor = do
-  ready <- dbAction db $ \conn ->
-    Db.kernelSponsorshipReady conn (kernelScope $ kgcProfile gateway) (kscPaymaster sponsor) 120
-  unless ready $ throwE $ Policy.unavailable "SPONSORSHIP_RECONCILIATION_UNAVAILABLE" "Sponsorship settlement is unavailable"
-  attestBoth gateway primary secondary snapshot (attestSponsorAt (kgcProfile gateway) sponsor)
-
 attestSponsorAt :: Kernel.KernelProfile -> KernelSponsorshipConfig -> EthClient -> Integer -> IO (Either Policy.ProxyFailure ())
 attestSponsorAt profile sponsor client block = runExceptT $ do
   rpcCode <- liftIO $ rpcCall client "eth_getCode" $ toJSON
@@ -1782,7 +1805,8 @@ verifyPerpsAccountAtBlock profile sender factoryOwner client block = do
   pure (targets >> account)
 
 data GatewayAttestationQuery = GatewayAttestationQuery
-  { gaqSender :: Text
+  { gaqCheckAccount :: Bool
+  , gaqSender :: Text
   , gaqFactoryOwner :: Maybe Text
   , gaqAllowDeployedFactory :: Bool
   , gaqReadNonce :: Bool
@@ -1809,7 +1833,7 @@ kernelImplementationSlot, kernelBeaconSlot :: Text
 kernelImplementationSlot = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc"
 kernelBeaconSlot = "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50"
 
--- | Encode creation bytecode + 30 static ABI words for KernelGatewayAttestationHelper.
+-- | Encode creation bytecode + 31 static ABI words for KernelGatewayAttestationHelper.
 encodeGatewayAttestationCalldata :: Kernel.KernelProfile -> GatewayAttestationQuery -> Either Policy.ProxyFailure Text
 encodeGatewayAttestationCalldata profile query = do
   let hashWord label h = maybe (Left $ Policy.invalidParams $ "Invalid pinned hash: " <> label) Right (fixedHex 32 h)
@@ -1853,7 +1877,8 @@ encodeGatewayAttestationCalldata profile query = do
         , engineHash
         , encodeAddress Manifest.positionProtectionBookAddress
         , protHash
-          -- AccountQueryInput (5 words)
+          -- AccountQueryInput (6 words)
+        , encodeBool (gaqCheckAccount query)
         , encodeAddress (gaqSender query)
         , encodeAddress (fromMaybe zeroAddress (gaqFactoryOwner query))
         , encodeBool (gaqAllowDeployedFactory query)
@@ -1931,12 +1956,43 @@ readGatewayAttestationAtBlock profile query client block = runExceptT $ do
   beaconWord <- ExceptT $ pure beaconRes
   pure (att, implWord, beaconWord)
 
+-- | Execute KernelGatewayAttestationHelper in manifest mode (no account check,
+-- no ERC-1967 storage reads) in a single eth_call against one RPC provider.
+readManifestAttestationAtBlock
+  :: Kernel.KernelProfile
+  -> Maybe KernelSponsorshipConfig
+  -> EthClient
+  -> Integer
+  -> IO (Either Policy.ProxyFailure GatewayAttestation)
+readManifestAttestationAtBlock profile maybeSponsor client block = runExceptT $ do
+  let query = GatewayAttestationQuery
+        { gaqCheckAccount = False
+        , gaqSender = zeroAddress
+        , gaqFactoryOwner = Nothing
+        , gaqAllowDeployedFactory = False
+        , gaqReadNonce = False
+        , gaqReadFunds = False
+        , gaqSponsor = maybeSponsor
+        }
+  calldataHex <- except $ encodeGatewayAttestationCalldata profile query
+  rawBytes <- liftIO (ethCallDeploylessAtBlock client calldataHex block) >>= either (const $ throwE profileUnavailable) pure
+  except $ decodeGatewayAttestation rawBytes
+
+validateManifestAttestation :: GatewayAttestation -> Either Policy.ProxyFailure ()
+validateManifestAttestation att = case gaAccountStatus att of
+  0 -> Right ()
+  1 -> Left $ Policy.unavailable "KERNEL_ATTESTATION_FAILED" "Kernel RPC chain does not match the deployment profile"
+  2 -> Left profileUnavailable
+  3 -> Left $ Policy.unavailable "KERNEL_ATTESTATION_FAILED" "Kernel contract code does not match the deployment profile"
+  _ -> Left profileUnavailable
+
 validateAccountAttestation
   :: Kernel.KernelProfile
   -> GatewayAttestationQuery
   -> (GatewayAttestation, ByteString, ByteString)
   -> Either Policy.ProxyFailure (Text, Integer, Integer, Integer)
 validateAccountAttestation profile query (att, implWord, beaconWord) = do
+  unless (gaqCheckAccount query) $ Left profileUnavailable
   case gaAccountStatus att of
     0 -> Right ()
     1 -> Left $ Policy.unavailable "KERNEL_ATTESTATION_FAILED" "Kernel RPC chain does not match the deployment profile"
