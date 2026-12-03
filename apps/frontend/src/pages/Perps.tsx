@@ -18,7 +18,7 @@ import { DOCS_LINKS } from '../config/docs'
 import { useProtectionConfiguration } from '../hooks/useProtectionConfiguration'
 import { PerpsProtectionPanel } from '../components/PerpsProtectionPanel'
 import { PROTECTION_RELEASE_ENABLED } from '../contracts/positionProtection'
-import { useSettingsStore } from '../stores/settingsStore'
+import { hasAcceptedCurrentLegal, useSettingsStore } from '../stores/settingsStore'
 import { isSepoliaDeployment } from '../utils/deployment'
 
 function displayValue(value: string | undefined, isLoading: boolean): string {
@@ -59,7 +59,7 @@ function LivePerps() {
   const protocolConfig = useProtocolConfig()
   const perpsAccount = usePerpsAccount(perpsMarket.raw.markPrice)
   const onboardingDismissed = useSettingsStore(state => isSepoliaDeployment()
-    ? state.sepoliaWelcomeDismissed : state.riskAccepted)
+    ? state.sepoliaWelcomeDismissed : hasAcceptedCurrentLegal(state))
   const [isTransactionHistoryActive, setIsTransactionHistoryActive] = useState(false)
   const perpsHistory = usePerpsHistory({
     activityEnabled: isTransactionHistoryActive,
@@ -317,6 +317,7 @@ function LivePerps() {
             fadMarginBps={perpsMarket.raw.fadMarginBps}
             initialMarginBps={perpsMarket.raw.initialMarginBps}
             executionFeeBps={perpsMarket.raw.executionFeeBps}
+            minOpenSlippageToleranceBps={perpsMarket.raw.minOpenSlippageToleranceBps}
             marketPhase={perpsMarket.marketPhase}
             marketCurrentDuration={marketSchedule.currentDuration}
             onAccountRefresh={handleAccountRefresh}

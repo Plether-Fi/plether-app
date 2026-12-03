@@ -935,6 +935,27 @@ export const PERPS_MARGIN_CLEARINGHOUSE_ABI = [
   },
   {
     "type": "function",
+    "name": "protectedTopUps",
+    "inputs": [
+      {
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "pledgedAssets",
+        "type": "uint256"
+      },
+      {
+        "name": "releasedAssets",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "vpiRebateReserveAssets",
     "inputs": [
       {
@@ -5575,6 +5596,43 @@ export const PERPS_CFD_ENGINE_LENS_ABI = [
             "type": "uint256"
           }
         ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "previewOpenCommitRevertCode",
+    "inputs": [
+      {
+        "name": "account",
+        "type": "address"
+      },
+      {
+        "name": "side",
+        "type": "uint8"
+      },
+      {
+        "name": "sizeDelta",
+        "type": "uint256"
+      },
+      {
+        "name": "marginDelta",
+        "type": "uint256"
+      },
+      {
+        "name": "oraclePrice",
+        "type": "uint256"
+      },
+      {
+        "name": "executionBountyAssets",
+        "type": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "code",
+        "type": "uint8"
       }
     ],
     "stateMutability": "view"

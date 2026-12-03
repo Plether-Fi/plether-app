@@ -17,8 +17,12 @@ export function retryDecision({ protection, outcome, pendingCount, oracleAvailab
   if (outcome.reason !== 2 || outcome.status !== 3) return 'operator-required'
   if (pendingCount !== 0n) return 'pending-orders'
   if (!oracleAvailable) return 'oracle-unavailable'
+  if (maxExecutionWindowSeconds <= 0n) return 'queue-congested'
   const arrivalSeconds = (queueSize + BigInt(keeperBatchSize) - 1n) / BigInt(keeperBatchSize) * BigInt(keeperPollSeconds)
-  return arrivalSeconds <= maxExecutionWindowSeconds - 15n ? 'retry' : 'queue-congested'
+  // Scale the safety margin with shorter Core execution windows (e.g. 30s -> 7s margin)
+  // while keeping the 15s cap for 60s+ windows so small windows never underflow.
+  const safetyMarginSeconds = maxExecutionWindowSeconds / 4n < 15n ? maxExecutionWindowSeconds / 4n : 15n
+  return arrivalSeconds <= maxExecutionWindowSeconds - safetyMarginSeconds ? 'retry' : 'queue-congested'
 }
 
 export function admittedPayload(row, now, maxAge) {

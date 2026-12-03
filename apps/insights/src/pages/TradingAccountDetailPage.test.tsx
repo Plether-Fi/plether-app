@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import type { TradingAccountDetailResponse } from '../api'
@@ -278,5 +278,45 @@ describe('TradingAccountDetailPage (ZeroDev Kernel v4 Smart Wallet Inspector)', 
     expect(
       screen.queryByText('CfdOrderPolicyEvaluator__SlippageToleranceTooTight'),
     ).not.toBeInTheDocument()
+  })
+
+  it('filters operations by ?op= hash, highlights matching pending lanes, and clears cleanly', () => {
+    mockUseTradingAccountDetail.mockReturnValue({
+      data: SAMPLE_DETAIL,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: vi.fn(),
+    })
+
+    const ethOpHash = SAMPLE_DETAIL.operations[1].userOpHash
+    renderPage(`/trading-accounts/${SAMPLE_DETAIL.sender}?op=${ethOpHash.toUpperCase()}`)
+
+    expect(screen.getByText('Filtered UserOperation')).toBeInTheDocument()
+    const ledgerTable = screen.getByRole('table', {
+      name: 'Kernel v4 UserOperations for this smart account',
+    })
+    expect(within(ledgerTable).getByText('0x2c7d…b4c5')).toBeInTheDocument()
+    expect(within(ledgerTable).queryByText('0x7e3f…e6f7')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }))
+    expect(screen.queryByText('Filtered UserOperation')).not.toBeInTheDocument()
+    expect(within(ledgerTable).getByText('0x7e3f…e6f7')).toBeInTheDocument()
+  })
+
+  it('shows a clear empty state when ?op= does not match any indexed operation', () => {
+    mockUseTradingAccountDetail.mockReturnValue({
+      data: SAMPLE_DETAIL,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+      refetch: vi.fn(),
+    })
+
+    const unknownHash = `0x${'ab'.repeat(32)}`
+    renderPage(`/trading-accounts/${SAMPLE_DETAIL.sender}?op=${unknownHash}`)
+
+    expect(screen.getByText('Filtered UserOperation')).toBeInTheDocument()
+    expect(screen.getByText('UserOperation not found in ledger')).toBeInTheDocument()
   })
 })

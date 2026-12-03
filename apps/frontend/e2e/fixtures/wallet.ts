@@ -15,10 +15,39 @@ export const test = base.extend<WalletFixtures>({
     // Keep these UI tests deterministic and offline. Requests to the app itself
     // still load its real source; only external services are isolated.
     await page.route(/^https?:\/\/(?!127\.0\.0\.1(?::|\/))/, route => route.abort())
+    await page.route(/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/api\/.+\/legal\/terms-acceptance(?:\?|$)/, async route => {
+      const url = new URL(route.request().url())
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataJSON() as { walletAddress: string; termsVersion: string; signedAt: number }
+        const iso = new Date(body.signedAt * 1000).toISOString()
+        return route.fulfill({
+          json: {
+            walletAddress: body.walletAddress.toLowerCase(),
+            termsVersion: body.termsVersion,
+            currentTermsVersion: body.termsVersion,
+            accepted: true,
+            signedAt: iso,
+            acceptedAt: iso,
+          },
+        })
+      }
+      const walletAddress = (url.searchParams.get('walletAddress') ?? TEST_WALLET_ADDRESS).toLowerCase()
+      const termsVersion = url.searchParams.get('termsVersion') ?? 'december-2026'
+      return route.fulfill({
+        json: {
+          walletAddress,
+          termsVersion,
+          currentTermsVersion: termsVersion,
+          accepted: true,
+          signedAt: '2026-12-02T12:20:00Z',
+          acceptedAt: '2026-12-02T12:20:00Z',
+        },
+      })
+    })
     await page.addInitScript((address) => {
       localStorage.clear()
       localStorage.setItem('plether_settings', JSON.stringify({
-        state: { slippage: 0.5, maxPriceImpact: 2, riskAccepted: true, sepoliaWelcomeDismissed: true }, version: 0,
+        state: { slippage: 0.5, maxPriceImpact: 2, riskAccepted: true, legalAcceptedVersion: 'december-2026', analyticsConsent: 'denied', sepoliaWelcomeDismissed: true }, version: 0,
       }))
       let authorized = false
       let chainId = '0x1'

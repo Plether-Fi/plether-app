@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   InsightsApiError,
   formatBpsPercent,
@@ -101,8 +101,11 @@ function deploymentPill(
 
 export function TradingAccountDetailPage() {
   const { address = '' } = useParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const normalizedAddress = address.trim().toLowerCase()
   const validAddress = isWalletAddress(normalizedAddress)
+  const rawOpParam = searchParams.get('op')?.trim() ?? ''
+  const activeOpHash = /^0x[0-9a-f]{64}$/i.test(rawOpParam) ? rawOpParam.toLowerCase() : undefined
 
   const ctx = useProtocolContext()
   const query = useTradingAccountDetail(validAddress ? normalizedAddress : '')
@@ -125,6 +128,13 @@ export function TradingAccountDetailPage() {
   const filteredOperations = useMemo(() => {
     const ops = data?.operations ?? []
     return ops.filter((op) => {
+      if (
+        activeOpHash &&
+        op.userOpHash.toLowerCase() !== activeOpHash &&
+        op.cancellationHash?.toLowerCase() !== activeOpHash
+      ) {
+        return false
+      }
       if (modeFilter === 'sponsored' && op.mode !== 'sponsored') return false
       if (modeFilter === 'eth' && (op.mode !== 'eth' || op.cancellationOnly)) return false
       if (modeFilter === 'cancel' && !op.cancellationOnly && !op.cancellationHash) return false
@@ -139,7 +149,7 @@ export function TradingAccountDetailPage() {
       }
       return true
     })
-  }, [data?.operations, modeFilter, statusFilter])
+  }, [activeOpHash, data?.operations, modeFilter, statusFilter])
 
   if (
     data &&
@@ -147,7 +157,13 @@ export function TradingAccountDetailPage() {
     data.linkedSmartWalletAddress &&
     data.linkedSmartWalletAddress.toLowerCase() !== normalizedAddress
   ) {
-    return <Navigate to={`/trading-accounts/${data.linkedSmartWalletAddress.toLowerCase()}`} replace />
+    const redirectSearch = activeOpHash ? `?op=${encodeURIComponent(activeOpHash)}` : ''
+    return (
+      <Navigate
+        to={`/trading-accounts/${data.linkedSmartWalletAddress.toLowerCase()}${redirectSearch}`}
+        replace
+      />
+    )
   }
 
   if (!validAddress) {
@@ -502,7 +518,7 @@ export function TradingAccountDetailPage() {
           </section>
 
           {/* Active Pending Nonce Lanes */}
-          <section aria-labelledby="pending-lanes-title" className="space-y-3">
+          <section id="pending-lanes" aria-labelledby="pending-lanes-title" className="space-y-3 scroll-mt-24">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="pending-lanes-title" className="text-lg font-semibold">
                 Active Pending Nonce Lanes
@@ -534,6 +550,10 @@ export function TradingAccountDetailPage() {
                     </thead>
                     <tbody className="divide-y divide-brand-border/15 font-mono text-xs">
                       {data.pendingOperations.map((p) => {
+                        const isHighlighted =
+                          activeOpHash !== undefined &&
+                          (p.userOpHash.toLowerCase() === activeOpHash ||
+                            p.cancellationHash?.toLowerCase() === activeOpHash)
                         const statusBadge =
                           p.observedStatus === 'observed_reverted'
                             ? {
@@ -552,12 +572,15 @@ export function TradingAccountDetailPage() {
                         return (
                           <tr
                             key={p.userOpHash}
+                            data-highlighted={isHighlighted ? 'true' : undefined}
                             className={
-                              p.observedStatus === 'observed_reverted'
-                                ? 'bg-brand-orange/[0.04]'
-                                : p.observedStatus === 'observed_succeeded'
-                                  ? 'bg-positive/[0.03]'
-                                  : 'bg-brand-yellow/[0.03]'
+                              isHighlighted
+                                ? 'bg-brand-peach/10 ring-1 ring-inset ring-brand-peach/60'
+                                : p.observedStatus === 'observed_reverted'
+                                  ? 'bg-brand-orange/[0.04]'
+                                  : p.observedStatus === 'observed_succeeded'
+                                    ? 'bg-positive/[0.03]'
+                                    : 'bg-brand-yellow/[0.03]'
                             }
                           >
                             <td className="whitespace-nowrap py-2.5 pl-4 pr-2.5">
@@ -731,7 +754,29 @@ export function TradingAccountDetailPage() {
           ) : null}
 
           {/* Per-Account Kernel Operation & Sponsorship Journal */}
-          <section aria-labelledby="account-ops-title" className="space-y-3">
+          <section id="operations" aria-labelledby="account-ops-title" className="space-y-3 scroll-mt-24">
+            {activeOpHash ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 border border-brand-peach/35 bg-brand-peach/10 px-4 py-3 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-brand-peach">Filtered UserOperation</span>
+                  <span className="font-mono text-content-primary" title={activeOpHash}>
+                    {shortHash(activeOpHash)}
+                  </span>
+                  <CopyButton value={activeOpHash} ariaLabel={`Copy ${activeOpHash}`} />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = new URLSearchParams(searchParams)
+                    next.delete('op')
+                    setSearchParams(next)
+                  }}
+                  className="border border-brand-border/40 bg-surface-panel px-2.5 py-1 font-semibold text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
+                >
+                  Clear filter
+                </button>
+              </div>
+            ) : null}
             <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-end">
               <div>
                 <h2 id="account-ops-title" className="text-lg font-semibold">
@@ -891,8 +936,16 @@ export function TradingAccountDetailPage() {
                 </div>
               ) : (
                 <EmptyState
-                  title="No matching Kernel operations"
-                  message="Switch the payment mode or status filter to inspect other UserOperations for this smart account."
+                  title={
+                    activeOpHash
+                      ? 'UserOperation not found in ledger'
+                      : 'No matching Kernel operations'
+                  }
+                  message={
+                    activeOpHash
+                      ? `UserOperation ${shortHash(activeOpHash)} is not recorded for this smart account yet. If it was just signed or not yet submitted, refresh shortly or clear the filter.`
+                      : 'Switch the payment mode or status filter to inspect other UserOperations for this smart account.'
+                  }
                 />
               )}
             </Panel>

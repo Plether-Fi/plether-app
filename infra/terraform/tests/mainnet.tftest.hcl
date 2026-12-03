@@ -260,4 +260,31 @@ run "mainnet_supports_cloudfront_api_accelerator" {
     )
     error_message = "Mainnet CloudFront custom-domain mode must enforce TLSv1.2_2021 SNI and expose the custom alias URL."
   }
+
+  assert {
+    condition = contains(
+      [
+        for container in jsondecode(aws_ecs_task_definition.workers[0].container_definitions) :
+        one([
+          for env in container.environment :
+          env.value if env.name == "PERPS_ORACLE_UPDATER_BACKEND_URL"
+        ])
+        if container.name == "plether-oracle-worker"
+      ],
+      "https://edge-api.plether.com"
+    )
+    error_message = "Mainnet plether-oracle-worker must route PERPS_ORACLE_UPDATER_BACKEND_URL through the CloudFront custom alias when enable_api_cloudfront is enabled."
+  }
+
+  assert {
+    condition = contains(
+      flatten([
+        for container in jsondecode(aws_ecs_task_definition.workers[0].container_definitions) :
+        [for secret in container.secrets : secret.name]
+        if container.name == "plether-oracle-worker"
+      ]),
+      "ALB_ORIGIN_SECRET"
+    )
+    error_message = "Mainnet plether-oracle-worker must receive ALB_ORIGIN_SECRET when alb_origin_secret_header_value is configured."
+  }
 }

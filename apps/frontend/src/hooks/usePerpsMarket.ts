@@ -249,6 +249,12 @@ export function usePerpsMarket() {
         abi: PERPS_CFD_ENGINE_ABI,
         functionName: 'executionFeeBps',
       },
+      {
+        chainId: PERPS_ARBITRUM_SEPOLIA_CHAIN_ID,
+        address: PERPS_ARBITRUM_SEPOLIA.cfdEngine,
+        abi: PERPS_CFD_ENGINE_ABI,
+        functionName: 'minOpenSlippageToleranceBps',
+      },
     ],
     query: {
       staleTime: PERPS_CONFIG_STALE_TIME_MS,
@@ -310,6 +316,7 @@ export function usePerpsMarket() {
     const settlementBufferBps = readResult(capacityConfigurationData, 1) as bigint | undefined
     const riskParams = readResult(engineConfigurationData, 0)
     const executionFeeBps = readResult(engineConfigurationData, 1) as bigint | undefined
+    const minOpenSlippageToleranceBps = readResult(engineConfigurationData, 2) as bigint | undefined
     const minOpenNotionalAssets = readResult(routerConfigurationData, 0) as bigint | undefined
 
     const markPrice = tupleValue(protocolStatus, 1, 'lastMarkPrice') as bigint | undefined
@@ -432,6 +439,7 @@ export function usePerpsMarket() {
         minNewPositionNotionalAssets: minNewPositionNotionalAssets(minBountyAssets, bountyBps),
         baseCarryBps,
         executionFeeBps,
+        minOpenSlippageToleranceBps,
         basketComponents: latestBasket?.data.components,
       },
       oraclePrice: formatDisplayDxyPrice(markPrice) === '--' ? undefined : formatDisplayDxyPrice(markPrice),
