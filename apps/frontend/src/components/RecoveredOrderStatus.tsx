@@ -67,6 +67,7 @@ export function RecoveredOrderStatus(props: {
   const resolvedOrderId = order?.orderId ?? liveOrderId
   const showPositionLink = tone === 'executed' && resolvedOrderId !== undefined
   const revealTxHash = order?.revealTxHash
+  const showRefreshButton = tone === 'pending' || Boolean(history.orderHistoryError)
 
   return (
     <div className={`space-y-2.5 border p-3 text-xs ${toneClasses}`}>
@@ -131,18 +132,20 @@ export function RecoveredOrderStatus(props: {
         </p>
       )}
 
-      <div>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => {
-            void history.refetch()
-          }}
-        >
-          Refresh order status
-        </Button>
-      </div>
+      {showRefreshButton ? (
+        <div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              void history.refetch()
+            }}
+          >
+            Refresh order status
+          </Button>
+        </div>
+      ) : null}
     </div>
   )
 }
