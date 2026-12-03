@@ -1,4 +1,4 @@
-import { TRANSACTION_FAILURE_MESSAGES, transactionErrorRecords, errorField, isTransactionFeeCapRejected, readableTransactionMessage } from './transactionFailure'
+import { TRANSACTION_FAILURE_MESSAGES, classifyTransportOrRpcError, transactionErrorRecords, errorField, isTransactionFeeCapRejected, readableTransactionMessage } from './transactionFailure'
 import { PERPS_SETTLEMENT_TOKEN_LABEL } from '../contracts/perpsAddresses'
 import { decodeErrorResult, parseAbi, type Hex } from 'viem'
 import { PERPS_MAX_OPEN_QUOTER_ABI } from '../contracts/generated/perpsMaxOpenQuoter'
@@ -696,30 +696,20 @@ const GENERIC_REVERT_REASONS = new Set([
 const OPAQUE_VIEM_CONTRACT_FUNCTION_ERROR =
   /^an unknown error occurred while executing the contract function "[^"]+"\.?$/i
 
+const PERPS_NETWORK_ERROR_MESSAGE =
+  'The connection failed. Check Trading Account activity to see whether the transaction was received before trying again.'
+
 function messageForNestedRpcCause(error: unknown): string | undefined {
+  const transportCode = classifyTransportOrRpcError(error)
+  if (transportCode === 'WALLET_DECLINED') return 'Transaction rejected in wallet.'
+  if (transportCode === 'WALLET_DISCONNECTED') return TRANSACTION_FAILURE_MESSAGES.WALLET_DISCONNECTED
+  if (transportCode === 'RATE_LIMITED') return TRANSACTION_FAILURE_MESSAGES.RATE_LIMITED
+  if (transportCode === 'REQUEST_TIMEOUT') return TRANSACTION_FAILURE_MESSAGES.REQUEST_TIMEOUT
+  if (transportCode === 'REQUEST_ABORTED') return TRANSACTION_FAILURE_MESSAGES.REQUEST_ABORTED
+  if (transportCode === 'NETWORK_ERROR') return PERPS_NETWORK_ERROR_MESSAGE
+
   let fallback: string | undefined
   for (const record of transactionErrorRecords(error)) {
-    const code = errorField(record, 'code')
-    const httpStatus = errorField(record, 'status')
-    const name = errorField(record, '_tag') ?? errorField(record, 'name')
-    if (code === 4001 || name === 'UserRejectedError') return 'Transaction rejected in wallet.'
-    if (code === 4900 || code === 4901) return TRANSACTION_FAILURE_MESSAGES.WALLET_DISCONNECTED
-    if (code === -32005 || httpStatus === 429 || name === 'LimitExceededRpcError') {
-      return TRANSACTION_FAILURE_MESSAGES.RATE_LIMITED
-    }
-    if (name === 'TimeoutError' || httpStatus === 504) {
-      fallback ??= TRANSACTION_FAILURE_MESSAGES.REQUEST_TIMEOUT
-    } else if (name === 'AbortError') {
-      fallback ??= TRANSACTION_FAILURE_MESSAGES.REQUEST_ABORTED
-    } else if (
-      name === 'HttpRequestError' ||
-      name === 'NetworkError' ||
-      name === 'ResourceUnavailableRpcError' ||
-      code === -32002 ||
-      (typeof httpStatus === 'number' && httpStatus >= 500)
-    ) {
-      fallback ??= 'The connection failed. Check Trading Account activity to see whether the transaction was received before trying again.'
-    }
     for (const field of ['details', 'shortMessage', 'message']) {
       const value = errorField(record, field)
       if (typeof value !== 'string' || !value) continue
@@ -729,11 +719,10 @@ function messageForNestedRpcCause(error: unknown): string | undefined {
       if (/rpc rate limit|rate limit exceeded|too many requests/.test(lower)) {
         return TRANSACTION_FAILURE_MESSAGES.RATE_LIMITED
       }
-      if (lower.includes('rpc unavailable')) {
-        fallback ??= 'The connection failed. Check Trading Account activity to see whether the transaction was received before trying again.'
-      }
-      if (/request timed out|timed out/.test(lower)) {
-        fallback ??= TRANSACTION_FAILURE_MESSAGES.REQUEST_TIMEOUT
+      if (lower.includes('request timed out')) {
+        fallback = TRANSACTION_FAILURE_MESSAGES.REQUEST_TIMEOUT
+      } else if (lower.includes('rpc unavailable')) {
+        fallback ??= PERPS_NETWORK_ERROR_MESSAGE
       }
     }
   }

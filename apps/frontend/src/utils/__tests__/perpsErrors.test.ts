@@ -462,5 +462,21 @@ describe('oracle synchronization error classification', () => {
       cause: Object.assign(new Error('The request took too long'), { name: 'TimeoutError' }),
     }
     expect(getPerpsErrorMessage(timedOut, 'commit')).toContain('request timed out')
+
+    const httpWrappedTimeout = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: new HttpRequestError({
+        url: '/api/perps/v1/rpc',
+        cause: Object.assign(new Error('The request took too long'), { name: 'TimeoutError' }),
+      }),
+    }
+    expect(getPerpsErrorMessage(httpWrappedTimeout, 'commit')).toContain('request timed out')
+
+    const http400 = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: new HttpRequestError({ url: '/api/perps/v1/rpc', status: 400, details: 'Invalid public RPC request' }),
+    }
+    expect(getPerpsErrorMessage(http400, 'commit')).toContain('RPC did not return a contract error')
+    expect(getPerpsErrorMessage(http400, 'commit')).not.toContain('connection failed')
   })
 })

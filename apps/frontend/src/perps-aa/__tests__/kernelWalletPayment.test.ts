@@ -62,9 +62,11 @@ describe('wallet-paid Kernel order gas', () => {
     expect(prepared.maxNetworkGasWei).toBe(5_147_500n)
     await expect(estimateSignedKernelWalletPayment(rpc, ownerAddress, prepared, signature))
       .resolves.toMatchObject({ gas: 3_300_000n, maxFeePerGas: 1n, value: 0n })
-    const simulation = { account: entryPoint, to: sender, data: intent.callData, gas: 4_000_000n }
+    const simulation = { account: entryPoint, to: sender, data: intent.callData }
     expect(client.call).toHaveBeenNthCalledWith(2, simulation)
     expect(client.call).toHaveBeenNthCalledWith(3, simulation)
+    expect(client.call.mock.calls[1]?.[0]).not.toHaveProperty('gas')
+    expect(client.call.mock.calls[2]?.[0]).not.toHaveProperty('gas')
     expect(request).toHaveBeenCalledExactlyOnceWith({ method: 'eth_estimateGas', params: [{
       from: ownerAddress, to: entryPoint, gas: toHex(6_000_000n), value: '0x0',
       maxFeePerGas: '0x1', maxPriorityFeePerGas: '0x0',

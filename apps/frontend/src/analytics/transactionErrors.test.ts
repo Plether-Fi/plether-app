@@ -200,5 +200,26 @@ describe('transaction failure reporting', () => {
       cause: { code: -32000, details: 'intrinsic gas too low' },
     }
     expect(getTransactionFailureCode(intrinsicGas)).toBe('SIMULATION_FAILED')
+
+    const outOfGas = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: { code: -32000, details: 'out of gas' },
+    }
+    expect(getTransactionFailureCode(outOfGas)).toBe('OUT_OF_GAS_OR_EMPTY_REVERT')
+
+    const httpWrappedTimeout = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: new HttpRequestError({
+        url: '/api/perps/v1/rpc',
+        cause: Object.assign(new Error('The request took too long'), { name: 'TimeoutError' }),
+      }),
+    }
+    expect(getTransactionFailureCode(httpWrappedTimeout)).toBe('REQUEST_TIMEOUT')
+
+    const outerRevertWrappingRateLimit = {
+      message: 'execution reverted',
+      cause: { details: 'RPC rate limit exceeded' },
+    }
+    expect(getTransactionFailureCode(outerRevertWrappingRateLimit)).toBe('RATE_LIMITED')
   })
 })
