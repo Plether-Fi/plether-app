@@ -55,18 +55,20 @@ function checkInterfaceParity(localContract, localFile, canonicalAbi, functionNa
   const localAbi = compiled.contracts[localFile][localContract].abi
   for (const name of functionNames) {
     const candidates = canonicalAbi.filter(item => item.type === 'function' && item.name === name)
-    const actual = localAbi.find(item => item.type === 'function' && item.name === name)
-    assert.ok(candidates.length > 0 && actual, `Missing ABI function ${name} on ${localContract}`)
-    const strippedActual = stripInternalType(actual)
-    const matched = candidates.some(expected => {
-      try {
-        assert.deepEqual(strippedActual, stripInternalType(expected))
-        return true
-      } catch {
-        return false
-      }
-    })
-    assert.ok(matched, `Local ${localContract}.${name} differs from canonical ABI`)
+    const actuals = localAbi.filter(item => item.type === 'function' && item.name === name)
+    assert.ok(candidates.length > 0 && actuals.length > 0, `Missing ABI function ${name} on ${localContract}`)
+    for (const actual of actuals) {
+      const strippedActual = stripInternalType(actual)
+      const matched = candidates.some(expected => {
+        try {
+          assert.deepEqual(strippedActual, stripInternalType(expected))
+          return true
+        } catch {
+          return false
+        }
+      })
+      assert.ok(matched, `Local ${localContract}.${name} differs from canonical ABI`)
+    }
   }
 }
 
@@ -75,7 +77,7 @@ checkInterfaceParity('IReviewOrderRouter', 'PerpsOrderReviewHelper.sol', extract
   'openOrderExecutionBountyBps', 'minOpenOrderExecutionBountyAssets', 'maxOpenOrderExecutionBountyAssets', 'maxPendingOrders',
 ])
 checkInterfaceParity('IReviewLifecycleBook', 'PerpsOrderReviewHelper.sol', extractAbi(perpsSource, 'PERPS_ORDER_LIFECYCLE_BOOK_ABI'), [
-  'ROUTER', 'ENGINE', 'CLEARINGHOUSE', 'HOUSE_POOL', 'INTENT_TYPEHASH', 'currentExecutionConfigHash',
+  'ROUTER', 'ENGINE', 'CLEARINGHOUSE', 'HOUSE_POOL', 'INTENT_TYPEHASH', 'currentExecutionConfigHash', 'clientIntent',
 ])
 checkInterfaceParity('IReviewEngine', 'PerpsOrderReviewHelper.sol', extractAbi(perpsSource, 'PERPS_CFD_ENGINE_ABI'), [
   'clearinghouse', 'pool', 'lastMarkPrice', 'CAP_PRICE', 'minOpenSlippageToleranceBps', 'isFadWindow', 'riskParams',
