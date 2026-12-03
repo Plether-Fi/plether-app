@@ -106,6 +106,40 @@ export function isTransactionFeeCapRejected(error: unknown): boolean {
   return false
 }
 
+export type TransportOrRpcFailureCode =
+  | 'WALLET_DECLINED'
+  | 'WALLET_DISCONNECTED'
+  | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
+  | 'REQUEST_ABORTED'
+  | 'NETWORK_ERROR'
+
+export function classifyTransportOrRpcError(error: unknown): TransportOrRpcFailureCode | undefined {
+  let fallback: 'REQUEST_TIMEOUT' | 'REQUEST_ABORTED' | 'NETWORK_ERROR' | undefined
+  for (const record of transactionErrorRecords(error)) {
+    const code = errorField(record, 'code')
+    const httpStatus = errorField(record, 'status')
+    const name = errorField(record, '_tag') ?? errorField(record, 'name')
+    if (code === 4001 || name === 'UserRejectedError') return 'WALLET_DECLINED'
+    if (code === 4900 || code === 4901) return 'WALLET_DISCONNECTED'
+    if (code === -32005 || httpStatus === 429 || name === 'LimitExceededRpcError') return 'RATE_LIMITED'
+    if (name === 'TimeoutError' || httpStatus === 504) {
+      if (fallback === undefined || fallback === 'NETWORK_ERROR') fallback = 'REQUEST_TIMEOUT'
+    } else if (name === 'AbortError') {
+      if (fallback === undefined || fallback === 'NETWORK_ERROR') fallback = 'REQUEST_ABORTED'
+    } else if (
+      name === 'NetworkError' ||
+      name === 'ResourceUnavailableRpcError' ||
+      code === -32002 ||
+      (typeof httpStatus === 'number' && httpStatus >= 500) ||
+      (name === 'HttpRequestError' && (typeof httpStatus !== 'number' || httpStatus >= 500))
+    ) {
+      fallback ??= 'NETWORK_ERROR'
+    }
+  }
+  return fallback
+}
+
 export function transactionFailureCode(error: unknown): string {
   if (isTransactionFeeCapRejected(error)) return 'FEE_CAP_TOO_LOW'
   let fallback = 'UNKNOWN'
@@ -120,9 +154,6 @@ export function transactionFailureCode(error: unknown): string {
     const name = errorField(record, '_tag') ?? errorField(record, 'name')
     if (code === 4001 || name === 'UserRejectedError') return 'WALLET_DECLINED'
     if (code === 4900 || code === 4901) return 'WALLET_DISCONNECTED'
-    if (name === 'TimeoutError') fallback = 'REQUEST_TIMEOUT'
-    if (name === 'AbortError') fallback = 'REQUEST_ABORTED'
-    if (name === 'HttpRequestError' || name === 'NetworkError') fallback = 'NETWORK_ERROR'
     if (name === 'InsufficientFundsError') return 'INSUFFICIENT_FUNDS'
     if (name === 'PerpsOrderFundingShortfallError') return 'INSUFFICIENT_FREE_EQUITY'
     if (name === 'PerpsOrderPositionConflictError') return 'MUST_CLOSE_OPPOSING'
@@ -135,16 +166,34 @@ export function transactionFailureCode(error: unknown): string {
     if (status === 'replaced') fallback = 'OPERATION_REPLACED'
     if (status === 'submission-unknown' || status === 'signed-not-submitted') fallback = 'SUBMISSION_OUTCOME_UNKNOWN'
   }
+  if (fallback === 'UNKNOWN' || fallback === 'SUBMISSION_OUTCOME_UNKNOWN') {
+    const transportCode = classifyTransportOrRpcError(error)
+    if (transportCode) return transportCode
+  }
   if (fallback !== 'UNKNOWN') return fallback
-  const text = typeof error === 'string' ? error : error && typeof error === 'object'
-    ? errorField(error, 'message') : undefined
-  if (typeof text !== 'string') return fallback
+  const texts: string[] = []
+  if (typeof error === 'string') {
+    texts.push(error)
+  } else {
+    for (const record of transactionErrorRecords(error)) {
+      for (const field of ['details', 'shortMessage', 'message']) {
+        const value = errorField(record, field)
+        if (typeof value === 'string' && value) texts.push(value)
+      }
+    }
+  }
   // Only output a closed classification; the provider's text never becomes telemetry.
-  if (/user (rejected|denied|cancelled|canceled)|rejected by user|signature declined|declined the request in your wallet|rejected in wallet|wallet (?:transaction was )?(?:declined|rejected)/i.test(text)) return 'WALLET_DECLINED'
-  if (/insufficient (funds|token|balance)|not enough.*(funds|balance|gas)/i.test(text)) return 'INSUFFICIENT_FUNDS'
-  if (/timeout|timed out/i.test(text)) return 'REQUEST_TIMEOUT'
-  if (/network|failed to fetch|http request failed/i.test(text)) return 'NETWORK_ERROR'
-  if (/revert|contract rejected|engine rejected/i.test(text)) return 'CONTRACT_REVERTED'
+  // Test patterns across all records in specificity order so a generic outer wrapper
+  // never overrides a more specific inner cause.
+  const anyMatches = (pattern: RegExp) => texts.some(text => pattern.test(text))
+  if (anyMatches(/user (rejected|denied|cancelled|canceled)|rejected by user|signature declined|declined the request in your wallet|rejected in wallet|wallet (?:transaction was )?(?:declined|rejected)/i)) return 'WALLET_DECLINED'
+  if (anyMatches(/rpc rate limit|rate limit exceeded|too many requests/i)) return 'RATE_LIMITED'
+  if (anyMatches(/insufficient (funds|token|balance)|not enough.*(funds|balance|gas)/i)) return 'INSUFFICIENT_FUNDS'
+  if (anyMatches(/timeout|timed out/i)) return 'REQUEST_TIMEOUT'
+  if (anyMatches(/network|failed to fetch|http request failed|rpc unavailable/i)) return 'NETWORK_ERROR'
+  if (anyMatches(/intrinsic gas too low|gas required exceeds allowance/i)) return 'SIMULATION_FAILED'
+  if (anyMatches(/\bout of gas\b/i)) return 'OUT_OF_GAS_OR_EMPTY_REVERT'
+  if (anyMatches(/revert|contract rejected|engine rejected/i)) return 'CONTRACT_REVERTED'
   return fallback
 }
 

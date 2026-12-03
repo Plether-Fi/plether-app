@@ -27,7 +27,6 @@ import {
   PERPS_ORDER_REVIEW_HELPER_OUTPUT_ABI,
 } from './generated/perpsOrderReviewHelper'
 import { PERPS_ARBITRUM_SEPOLIA, PERPS_RELEASE as release, PERPS_RELEASE_IS_DEPLOYED } from './perpsAddresses'
-import { PERPS_COMMIT_SIMULATION_GAS } from './perpsConstants'
 import {
   derivePerpsExecutionBounds,
   generatePerpsClientOrderId,
@@ -529,6 +528,8 @@ export async function simulateReviewedPerpsOrderV3(
   client: PublicClient,
   reviewedOrder: ReviewedPerpsOrderV3,
 ): Promise<void> {
+  // Omit gas on read-only eth_call simulations so Arbitrum Nitro skips L1
+  // poster calldata gas charging (gasForL1) and enforces its node rpc.gascap.
   const protection = reviewedOrder.preparedOrder.positionProtection
   if (protection) {
     await withPreparationStep('commit_simulation', 'commitOpenOrderWithProtection', () => client.simulateContract({
@@ -538,7 +539,6 @@ export async function simulateReviewedPerpsOrderV3(
       functionName: 'commitOpenOrderWithProtection',
       args: [reviewedOrder.preparedOrder.request, protection.params],
       blockNumber: reviewedOrder.reviewSummary.reviewedBlockNumber,
-      gas: PERPS_COMMIT_SIMULATION_GAS,
     }))
     return
   }
@@ -551,7 +551,6 @@ export async function simulateReviewedPerpsOrderV3(
       functionName: 'cancelPositionProtectionAndCommitClose',
       args: [cancelProtection.protectionId, reviewedOrder.preparedOrder.request],
       blockNumber: reviewedOrder.reviewSummary.reviewedBlockNumber,
-      gas: PERPS_COMMIT_SIMULATION_GAS,
     }))
     return
   }
@@ -562,7 +561,6 @@ export async function simulateReviewedPerpsOrderV3(
     functionName: 'commitOrder',
     args: [reviewedOrder.preparedOrder.request],
     blockNumber: reviewedOrder.reviewSummary.reviewedBlockNumber,
-    gas: PERPS_COMMIT_SIMULATION_GAS,
   }))
 }
 
