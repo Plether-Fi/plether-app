@@ -70,10 +70,11 @@ import {
 import { COMMIT_UNDECODED_FALLBACK_MESSAGE, getPerpsCloseInvalidReasonMessage, getPerpsErrorMessage, getPerpsOpenRevertMessage } from '../utils/perpsErrors'
 import { persistProtectionIntent, relaxedProtectionCloseLimits, PROTECTION_RELEASE_ENABLED, type PositionProtectionParams } from '../contracts/positionProtection'
 import { verifyPerpsV3DeploymentBindings, verifyProtectionDeployment } from '../contracts/verifyPerpsV3Bindings'
+import { deadlineNow } from '../perps-aa/deadlineClock'
 import { readGasPaymentPreference } from '../perps-aa/gasPaymentPreference'
 import { estimateKernelOwnerTransactionFees } from '../perps-aa/kernelEthFunding'
 import { depositKernelMarginFromOwner } from '../perps-aa/kernelMarginFunding'
-import type { KernelActionQuote } from '../perps-aa/kernelRuntime'
+import type { KernelActionQuote, KernelReviewContext } from '../perps-aa/kernelRuntime'
 import { KernelRpcError } from '../perps-aa/kernelRpc'
 import type { KernelPerpsAaSmartAccountRuntime, PerpsAaSmartAccountRuntime } from '../perps-aa/runtimeContext'
 import { KernelGasReviewCancelled, kernelQuoteIsFresh } from './usePerpsGasReview'
@@ -192,14 +193,53 @@ type CommitOrderArgs = readonly [PerpsOrderRequestV3]
 // objects are replaced only by an explicit new review (with a new client order ID).
 const confirmationRequests = new WeakMap<PreparedPerpsOrderV3, Promise<PerpsOrderRequestV3>>()
 
+interface PrefetchedReviewEntry {
+  context: KernelReviewContext
+  actionKind: PerpsActionPlan['kind']
+  clientOrderId: Hex
+  capturedAt: number
+  skippedCommitSimulation: boolean
+}
+
+// Reuses the Kernel review context prefetched during background warming so
+// opening Review on a warm or joined preparation skips redundant getBlock +
+// readReviewContext RPC round trips before quoting gas.
+const prefetchedReviewContexts = new WeakMap<PreparedPerpsOrderV3, PrefetchedReviewEntry>()
+const PREFETCHED_REVIEW_CONTEXT_MAX_AGE_MS = 10_000
+const REUSED_ORDER_MIN_DEADLINE_SECONDS = 60n
+
+function getFreshPrefetchedReviewEntry(
+  prepared: PreparedPerpsOrderV3,
+  actionKind: PerpsActionPlan['kind'],
+): PrefetchedReviewEntry | undefined {
+  const entry = prefetchedReviewContexts.get(prepared)
+  if (entry?.actionKind !== actionKind || entry.clientOrderId !== prepared.request.clientOrderId) {
+    return undefined
+  }
+  if (performance.now() - entry.capturedAt >= PREFETCHED_REVIEW_CONTEXT_MAX_AGE_MS) {
+    return undefined
+  }
+  try {
+    const nowSeconds = BigInt(Math.ceil(deadlineNow() / 1_000))
+    if (prepared.request.bounds.submitBy < nowSeconds + REUSED_ORDER_MIN_DEADLINE_SECONDS) {
+      return undefined
+    }
+  } catch {
+    return undefined
+  }
+  return entry
+}
+
 function finalizeOrderDeadlineFromReview(
   prepared: PreparedPerpsOrderV3,
   blockTimestamp: bigint,
   maxExecutionWindow: bigint,
 ): PerpsOrderRequestV3 {
   const submitBy = blockTimestamp + 120n
-  const executionWindowSeconds = Number(maxExecutionWindow < 60n ? maxExecutionWindow : 60n)
-  if (maxExecutionWindow <= 0n || submitBy > (1n << 64n) - 1n) throw new Error('Invalid order deadline')
+  if (maxExecutionWindow <= 0n || maxExecutionWindow > 0xffff_ffffn || submitBy > (1n << 64n) - 1n) {
+    throw new Error('Invalid order deadline')
+  }
+  const executionWindowSeconds = Number(maxExecutionWindow)
   const finalized = { ...prepared.request, bounds: { ...prepared.request.bounds, submitBy, executionWindowSeconds } }
   confirmationRequests.set(prepared, Promise.resolve(finalized))
   return finalized
@@ -217,8 +257,10 @@ function finalizeOrderDeadline(client: PerpsPublicClient, prepared: PreparedPerp
       blockNumber: block.number,
     })
     const submitBy = block.timestamp + 120n
-    const executionWindowSeconds = Number(maxExecutionWindow < 60n ? maxExecutionWindow : 60n)
-    if (maxExecutionWindow <= 0n || submitBy > (1n << 64n) - 1n) throw new Error('Invalid order deadline')
+    if (maxExecutionWindow <= 0n || maxExecutionWindow > 0xffff_ffffn || submitBy > (1n << 64n) - 1n) {
+      throw new Error('Invalid order deadline')
+    }
+    const executionWindowSeconds = Number(maxExecutionWindow)
     return { ...prepared.request, bounds: { ...prepared.request.bounds, submitBy, executionWindowSeconds } }
   })()
   confirmationRequests.set(prepared, pending)
@@ -425,6 +467,7 @@ async function describeCommitFailure({
   sizeDelta,
   marginDelta,
   oraclePrice,
+  executionBountyAssets,
   cancelProtection,
 }: {
   client: PerpsPublicClient
@@ -437,6 +480,7 @@ async function describeCommitFailure({
   sizeDelta: bigint
   marginDelta: bigint
   oraclePrice: bigint
+  executionBountyAssets: bigint
   cancelProtection?: { book: Address; protectionId: bigint }
 }): Promise<{ message: string; simulationError?: unknown }> {
   const hasTransactionHash = hash !== undefined
@@ -447,8 +491,8 @@ async function describeCommitFailure({
       const openRevertCode = await client.readContract({
         address: PERPS_ARBITRUM_SEPOLIA.cfdEngineLens,
         abi: PERPS_CFD_ENGINE_LENS_ABI,
-        functionName: 'previewOpenRevertCode',
-        args: [address, side, sizeDelta, marginDelta, oraclePrice],
+        functionName: 'previewOpenCommitRevertCode',
+        args: [address, side, sizeDelta, marginDelta, oraclePrice, executionBountyAssets],
       })
       if (openRevertCode !== 0) {
         previewFailure = getPerpsOpenRevertMessage(openRevertCode)
@@ -992,8 +1036,12 @@ export function usePerpsTrading() {
         : cancelProtectionId !== undefined && cancelProtectionId > 0n
           ? 'cancel-protection-and-close'
           : 'place-order'
+      const reusablePrefetched = canReuseExistingPrepared && existingPrepared
+        ? getFreshPrefetchedReviewEntry(existingPrepared, actionKind)
+        : undefined
+      const needsSharedBlock = Boolean(readReviewContext) && !reusablePrefetched
       let sharedBlock: { number: bigint; hash: Hex; timestamp: bigint } | undefined
-      if (reviewGas && readReviewContext) {
+      if (needsSharedBlock) {
         const [, latest] = await Promise.all([
           refreshReadiness(),
           client.getBlock({ blockTag: 'latest' }),
@@ -1011,7 +1059,11 @@ export function usePerpsTrading() {
       let skippedCommitSimulation = false
       if (canReuseExistingPrepared && existingPrepared) {
         prepared = { ...existingPrepared, kernelQuote: undefined }
-      } else if (reviewGas && readReviewContext && sharedBlock) {
+        if (reusablePrefetched) {
+          prefetchedContext = reusablePrefetched.context
+          skippedCommitSimulation = reusablePrefetched.skippedCommitSimulation
+        }
+      } else if (readReviewContext && sharedBlock) {
         const clientOrderId = generatePerpsClientOrderId()
         const [preparedOrder, reviewContext] = await Promise.all([
           preparePerpsOrderV3(client, sponsored.manifest, {
@@ -1045,6 +1097,15 @@ export function usePerpsTrading() {
         }
         prepared = preparedOrder
         prefetchedContext = reviewContext
+        if (!reviewGas) {
+          prefetchedReviewContexts.set(prepared, {
+            context: reviewContext,
+            actionKind,
+            clientOrderId: prepared.request.clientOrderId,
+            capturedAt: performance.now(),
+            skippedCommitSimulation,
+          })
+        }
       } else {
         prepared = await preparePerpsOrderV3(client, sponsored.manifest, {
           account: sponsored.accountAddress,
@@ -1067,7 +1128,10 @@ export function usePerpsTrading() {
         stageStartedAt = performance.now()
         let request: PerpsOrderRequestV3
         if (canReuseExistingPrepared) {
-          if (readReviewContext && sharedBlock) {
+          if (reusablePrefetched && prefetchedContext) {
+            confirmationRequests.set(prepared, Promise.resolve(prepared.request))
+            request = prepared.request
+          } else if (readReviewContext && sharedBlock) {
             prefetchedContext = await readReviewContext({
               action: actionKind,
               clientOrderId: prepared.request.clientOrderId,
@@ -1361,6 +1425,7 @@ export function usePerpsTrading() {
           sizeDelta: diagnosticSizeDelta,
           marginDelta: diagnosticMarginDelta,
           oraclePrice,
+          executionBountyAssets: preparedOrder.executionBountyAssets,
           cancelProtection: preparedOrder.cancelPositionProtection
             ? { book: preparedOrder.cancelPositionProtection.book, protectionId: preparedOrder.cancelPositionProtection.protectionId }
             : undefined,

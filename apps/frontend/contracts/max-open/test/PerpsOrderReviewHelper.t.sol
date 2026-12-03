@@ -69,10 +69,57 @@ contract MockReviewEngine {
     address public pool;
     uint256 public lastMarkPrice = 100_000_000;
     uint256 public CAP_PRICE = 200_000_000;
+    uint256 public minOpenSlippageToleranceBps;
+    bool public isFadWindow;
+    uint256 public maintMarginBps;
+    uint256 public initMarginBps;
+    uint256 public fadMarginBps;
+    uint256 public minBountyAssets;
+    uint256 public bountyBps;
 
     function wire(address clearinghouse_, address pool_) external {
         clearinghouse = clearinghouse_;
         pool = pool_;
+    }
+
+    function setMarkAndTolerance(uint256 lastMarkPrice_, uint256 toleranceBps_) external {
+        lastMarkPrice = lastMarkPrice_;
+        minOpenSlippageToleranceBps = toleranceBps_;
+    }
+
+    function setRiskPolicy(
+        uint256 maintMarginBps_,
+        uint256 initMarginBps_,
+        uint256 fadMarginBps_,
+        uint256 minBountyAssets_,
+        uint256 bountyBps_,
+        bool isFadWindow_
+    ) external {
+        maintMarginBps = maintMarginBps_;
+        initMarginBps = initMarginBps_;
+        fadMarginBps = fadMarginBps_;
+        minBountyAssets = minBountyAssets_;
+        bountyBps = bountyBps_;
+        isFadWindow = isFadWindow_;
+    }
+
+    function riskParams()
+        external
+        view
+        returns (
+            uint256,
+            uint256,
+            uint256,
+            uint256,
+            uint256,
+            uint256,
+            uint256,
+            uint256,
+            uint256,
+            uint256
+        )
+    {
+        return (0, 0, maintMarginBps, initMarginBps, fadMarginBps, 0, minBountyAssets, bountyBps, 0, 0);
     }
 }
 
@@ -173,6 +220,10 @@ contract MockReviewHousePool {
 contract MockReviewOracle {
     uint256 public latestPrice = 100_000_000;
 
+    function setLatestPrice(uint256 price) external {
+        latestPrice = price;
+    }
+
     function getLatestPrice() external view returns (uint256) {
         return latestPrice;
     }
@@ -182,6 +233,36 @@ contract MockReviewEngineLens is IPerpsMaxOpenLens {
     uint256 public reserve = 1_200_000_000;
     uint256 public fee = 500_000;
     uint256 public maxSize = 5_000e18;
+    uint256 public existingSize;
+    int256 public existingEquity;
+    uint256 public highPriceThreshold;
+    int256 public highPriceExistingEquity;
+    uint256 public feeBps;
+    int256 public vpi;
+    bool public populateStandalone;
+
+    function configureStandalone(
+        uint256 maxSize_,
+        uint256 existingSize_,
+        int256 existingEquity_,
+        uint256 reserve_,
+        uint256 fee_,
+        uint256 feeBps_,
+        int256 vpi_,
+        uint256 highPriceThreshold_,
+        int256 highPriceExistingEquity_
+    ) external {
+        maxSize = maxSize_;
+        existingSize = existingSize_;
+        existingEquity = existingEquity_;
+        reserve = reserve_;
+        fee = fee_;
+        feeBps = feeBps_;
+        vpi = vpi_;
+        highPriceThreshold = highPriceThreshold_;
+        highPriceExistingEquity = highPriceExistingEquity_;
+        populateStandalone = true;
+    }
 
     function quoteMaxOpen(address, uint8, uint256 marginDelta, uint256 oraclePrice)
         external
@@ -208,21 +289,40 @@ contract MockReviewEngineLens is IPerpsMaxOpenLens {
         p.sizeDelta = sizeDelta;
         p.marginDeltaAssets = marginDelta;
         p.executionPrice = oraclePrice;
-        p.postSize = sizeDelta;
-        if (marginDelta <= reserve + fee) {
+        p.postSize = sizeDelta + existingSize;
+        uint256 notional = (sizeDelta / 1e20) * oraclePrice + ((sizeDelta % 1e20) * oraclePrice) / 1e20;
+        uint256 execFee = populateStandalone && feeBps > 0 ? (notional * feeBps) / 10_000 : fee;
+        uint256 posVpi = vpi > 0 ? uint256(vpi) : 0;
+        if (marginDelta <= reserve + execFee + posVpi) {
             p.valid = false;
             p.invalidReason = 9;
             return p;
         }
         p.valid = true;
-        p.postEquityAssets = int256(marginDelta - reserve - fee);
-        p.postMarginAssets = marginDelta - reserve - fee;
+        if (populateStandalone) {
+            p.notionalAssets = notional;
+            p.executionFeeAssets = execFee;
+            p.vpiAssets = vpi;
+        }
+        int256 baseEquity =
+            highPriceThreshold != 0 && oraclePrice > highPriceThreshold ? highPriceExistingEquity : existingEquity;
+        p.postMarginAssets = marginDelta - reserve - execFee - posVpi;
+        p.postEquityAssets = baseEquity + int256(p.postMarginAssets);
     }
 }
 
 contract MockReviewEvaluator is IReviewPolicyEvaluator {
     uint256 public reserve = 1_200_000_000;
     uint256 public extraDrag = 500_000;
+    uint256 public existingSize;
+    int256 public existingEquity;
+
+    function configure(uint256 existingSize_, int256 existingEquity_, uint256 reserve_, uint256 extraDrag_) external {
+        existingSize = existingSize_;
+        existingEquity = existingEquity_;
+        reserve = reserve_;
+        extraDrag = extraDrag_;
+    }
 
     function assessOrder(
         address,
@@ -234,11 +334,12 @@ contract MockReviewEvaluator is IReviewPolicyEvaluator {
         uint256
     ) external view returns (ReviewExecutionAssessment memory a) {
         a.mode = 1;
-        a.postPositionSize = order.sizeDelta;
+        a.postPositionSize = order.sizeDelta + existingSize;
         a.postPositionMarginAssets = order.marginDelta;
-        int256 eq = int256(order.marginDelta) - int256(reserve) - int256(extraDrag);
+        int256 eq = existingEquity + int256(order.marginDelta) - int256(reserve) - int256(extraDrag);
         a.postPositionEquityAssets = eq;
-        uint256 notional = order.sizeDelta * currentOraclePrice / 1e20;
+        uint256 notional = (a.postPositionSize / 1e20) * currentOraclePrice
+            + ((a.postPositionSize % 1e20) * currentOraclePrice) / 1e20;
         a.executionNotionalAssets = notional;
         a.postLeverageBps = eq > 0 ? (notional * 10_000 + uint256(eq) - 1) / uint256(eq) : type(uint256).max;
     }
@@ -508,5 +609,133 @@ contract PerpsOrderReviewHelperTest {
         require(decoded.reviewedMarginDelta == expected.reviewedMarginDelta, "Margin parity");
         require(decoded.executionMode == expected.executionMode, "Mode parity");
         require(decoded.finalAssessments.length == expected.finalAssessments.length, "Assessments parity");
+    }
+
+    function test_ManualIncreaseFundsStandaloneOpenMarginAcrossCommitToleranceBand() public {
+        uint256 existingSize = 3_300_000e18;
+        uint256 sizeDelta = 79_500e18;
+        uint256 currentPrice = 93_808_834;
+        uint256 highPrice = 94_043_357;
+
+        publicLens.setPosition(true, 0, existingSize);
+        oracle.setLatestPrice(currentPrice);
+        engine.setMarkAndTolerance(currentPrice, 25);
+        engine.setRiskPolicy(15, 30, 200, 1_000_000, 10, false);
+        clearinghouse.setFreeBuyingPower(973_566_925);
+        engineLens.configureStandalone(
+            7_188 * 100e18, existingSize, 106_054_920_000, 73_238_153, 0, 4, 2_889_394, currentPrice, 98_465_000_000
+        );
+        evaluator.configure(existingSize, 106_054_920_000, 73_238_153, 32_720_603);
+
+        PerpsOrderReviewHelperCore.OrderInput memory input = _openInput(false, false);
+        input.side = 0;
+        input.sizeDelta = sizeDelta;
+        input.slippageBps = 25;
+        input.targetPriceUp = false;
+        input.selectedMaxLeverageBps = 300_000;
+
+        PerpsOrderReviewHelperCore.ReviewOutput memory out = helper.reviewOrder(_cfg(), input);
+        uint256 highNotional = 795 * highPrice;
+        uint256 expectedHighStandalone = (highNotional * 4) / 10_000 + 2_889_394 + (highNotional * 10) / 10_000
+            + (highNotional * 30) / 10_000 + 1;
+        require(out.reviewedMarginDelta == expectedHighStandalone, "Must fund highPrice standalone floor");
+    }
+
+    function test_ManualOpenAppliesFadMarginBpsDuringFadWindow() public {
+        uint256 existingSize = 2_000_000e18;
+        publicLens.setPosition(true, 0, existingSize);
+        engine.setMarkAndTolerance(100_000_000, 0);
+        engine.setRiskPolicy(15, 30, 200, 1_000_000, 10, true);
+        clearinghouse.setFreeBuyingPower(500_000_000);
+        engineLens.configureStandalone(500 * 100e18, existingSize, 200_000_000_000, 1_000_000, 10_000_000, 0, 0, 0, 0);
+        evaluator.configure(existingSize, 200_000_000_000, 1_000_000, 10_000_000);
+
+        PerpsOrderReviewHelperCore.OrderInput memory input = _openInput(false, false);
+        input.side = 0;
+        input.sizeDelta = 10_000e18;
+        input.slippageBps = 0;
+        input.targetPriceUp = false;
+        input.selectedMaxLeverageBps = 330_000;
+
+        PerpsOrderReviewHelperCore.ReviewOutput memory out = helper.reviewOrder(_cfg(), input);
+        require(out.reviewedMarginDelta == 220_000_001, "FAD 200 bps floor applied");
+    }
+
+    function test_ManualOpenRevertsWithCode6WhenBudgetBelowStandaloneFloor() public {
+        uint256 existingSize = 2_000_000e18;
+        publicLens.setPosition(true, 0, existingSize);
+        engine.setMarkAndTolerance(100_000_000, 0);
+        engine.setRiskPolicy(15, 30, 200, 1_000_000, 10, false);
+        clearinghouse.setFreeBuyingPower(210_000_000);
+        engineLens.configureStandalone(500 * 100e18, existingSize, 200_000_000_000, 1_000_000, 10_000_000, 0, 0, 0, 0);
+        evaluator.configure(existingSize, 200_000_000_000, 1_000_000, 10_000_000);
+
+        PerpsOrderReviewHelperCore.OrderInput memory input = _openInput(false, false);
+        input.side = 0;
+        input.sizeDelta = 50_000e18;
+        input.slippageBps = 0;
+        input.targetPriceUp = false;
+        input.selectedMaxLeverageBps = 330_000;
+
+        vm.expectRevert(
+            abi.encodeWithSelector(PerpsOrderReviewHelperCore.ReviewHelper__OpenPreviewInvalid.selector, uint8(6))
+        );
+        helper.reviewOrder(_cfg(), input);
+    }
+
+    function test_MaxSizeOpenCapsByStandaloneFundingAcrossToleranceBandAndTargetPrice() public {
+        uint256 existingSize = 3_300_000e18;
+        publicLens.setPosition(true, 1, existingSize);
+        engine.setMarkAndTolerance(100_000_000, 25);
+        engine.setRiskPolicy(15, 30, 200, 1_000_000, 10, false);
+        clearinghouse.setFreeBuyingPower(100_202_000);
+        engineLens.configureStandalone(500 * 100e18, existingSize, 200_000_000_000, 1_000_000, 0, 4, 0, 0, 0);
+        evaluator.configure(existingSize, 200_000_000_000, 1_000_000, 0);
+
+        PerpsOrderReviewHelperCore.OrderInput memory narrowInput = _openInput(true, false);
+        narrowInput.side = 1;
+        narrowInput.slippageBps = 25;
+        narrowInput.targetPriceUp = true;
+        narrowInput.selectedMaxLeverageBps = 330_000;
+        PerpsOrderReviewHelperCore.ReviewOutput memory narrowOut = helper.reviewOrder(_cfg(), narrowInput);
+        require(narrowOut.reviewedSizeDelta > 0 && narrowOut.reviewedSizeDelta < 500 * 100e18, "Capped by standalone");
+
+        PerpsOrderReviewHelperCore.OrderInput memory wideInput = narrowInput;
+        wideInput.slippageBps = 200; // +2% target price > +0.25% commit tolerance band
+        PerpsOrderReviewHelperCore.ReviewOutput memory wideOut = helper.reviewOrder(_cfg(), wideInput);
+        require(wideOut.reviewedSizeDelta < narrowOut.reviewedSizeDelta, "Higher Short target price trims Max size");
+    }
+
+    function test_OpenTargetPriceRespectsLastMarkToleranceBandWhenOracleTicksFavorably() public {
+        engine.setMarkAndTolerance(100_000_000, 25);
+
+        // Long: oracle ticked 10 ticks above lastMarkPrice; raw currentPrice - 25 bps would exceed lowPrice.
+        oracle.setLatestPrice(100_000_010);
+        PerpsOrderReviewHelperCore.OrderInput memory longInput = _openInput(false, false);
+        longInput.side = 0;
+        longInput.slippageBps = 25;
+        longInput.targetPriceUp = false;
+        PerpsOrderReviewHelperCore.ReviewOutput memory longOut = helper.reviewOrder(_cfg(), longInput);
+        require(longOut.targetPrice == 99_750_000, "Long targetPrice clamped to lastMark lowPrice");
+
+        // Short: oracle ticked 10 ticks below lastMarkPrice; raw currentPrice + 25 bps would fall below highPrice.
+        oracle.setLatestPrice(99_999_990);
+        PerpsOrderReviewHelperCore.OrderInput memory shortInput = _openInput(false, false);
+        shortInput.side = 1;
+        shortInput.slippageBps = 25;
+        shortInput.targetPriceUp = true;
+        PerpsOrderReviewHelperCore.ReviewOutput memory shortOut = helper.reviewOrder(_cfg(), shortInput);
+        require(shortOut.targetPrice == 100_250_000, "Short targetPrice clamped to lastMark highPrice");
+
+        // When oracle ticks adversely (Long oracle below lastMark), keep the wider currentPrice-derived target.
+        oracle.setLatestPrice(99_900_000);
+        PerpsOrderReviewHelperCore.ReviewOutput memory adverseLongOut = helper.reviewOrder(_cfg(), longInput);
+        require(adverseLongOut.targetPrice == 99_650_250, "Adverse Long targetPrice stays anchored to currentPrice");
+
+        // When caller passes slippage below minOpenSlippageToleranceBps, do not silently widen.
+        oracle.setLatestPrice(100_000_010);
+        longInput.slippageBps = 10;
+        PerpsOrderReviewHelperCore.ReviewOutput memory tightLongOut = helper.reviewOrder(_cfg(), longInput);
+        require(tightLongOut.targetPrice == 99_900_009, "Tight slippage below min is not silently widened");
     }
 }

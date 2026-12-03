@@ -317,6 +317,16 @@ export function adverseConfidenceBasketPrice({
   return confidenceAdjustedBasketPrice(components, basketMode)
 }
 
+export function getOpenSlippageOptions(minOpenSlippagePercent: number): number[] {
+  const base = [0.25, 0.5, 1, Infinity]
+  if (!Number.isFinite(minOpenSlippagePercent) || minOpenSlippagePercent <= 0) return base
+  const filtered = base.filter((option) => !Number.isFinite(option) || option >= minOpenSlippagePercent)
+  if (!filtered.includes(minOpenSlippagePercent)) {
+    filtered.unshift(minOpenSlippagePercent)
+  }
+  return filtered
+}
+
 export function getPerpsTargetPrice({
   direction,
   isClose,

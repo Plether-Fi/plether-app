@@ -11,7 +11,7 @@ output "api_cloudfront_domain_name" {
 }
 
 output "api_cloudfront_url" {
-  value = var.enable_api_cloudfront ? "https://${length(local.api_cloudfront_normalized_aliases) > 0 ? local.api_cloudfront_normalized_aliases[0] : aws_cloudfront_distribution.api[0].domain_name}" : null
+  value = local.api_cloudfront_url
 }
 
 output "ecr_repository_url" {

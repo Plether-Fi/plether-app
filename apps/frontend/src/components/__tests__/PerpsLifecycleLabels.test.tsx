@@ -4139,6 +4139,38 @@ describe('perps lifecycle labels', () => {
     expect(onTicketRefresh).toHaveBeenCalledOnce()
   })
 
+  it('disables claim settlement and explains pending-order blocking while orders are pending', () => {
+    const pendingOrder = {
+      orderId: 9n,
+      side: 0,
+      direction: 'long' as const,
+      sizeDelta: 100n * 10n ** 18n,
+      marginDeltaAssets: 10_000_000n,
+      acceptablePrice: 100_000_000n,
+      isReduceOnly: false,
+      status: 0,
+      estimatedNotionalAssets: 100_000_000n,
+    }
+    const { rerender } = render(
+      <PerpsAccountPanel
+        isConnected
+        traderClaimBalanceAssets={50_000_000n}
+        pendingOrders={[pendingOrder]}
+      />
+    )
+    expect(screen.getByText('Wait for pending orders to finish before settling your claim.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Settle Claim' })).toBeDisabled()
+
+    rerender(
+      <PerpsAccountPanel
+        isConnected
+        traderClaimBalanceAssets={50_000_000n}
+        pendingOrders={[]}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'Settle Claim' })).toBeEnabled()
+  })
+
 })
 
 vi.mock('../../perps-aa/deadlineClock', () => ({ deadlineNow: () => Date.now(), refreshDeadlineClock: async () => ({ now: () => Date.now() }), observeDeadlineResponse: () => {} }))

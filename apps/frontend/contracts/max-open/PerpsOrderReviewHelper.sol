@@ -3,6 +3,7 @@ pragma solidity 0.8.39;
 
 import {FullPrecisionMath} from "./FullPrecisionMath.sol";
 import {IPerpsMaxOpenLens} from "./PerpsMaxOpenQuoter.sol";
+import {PerpsStandaloneOpenFunding} from "./PerpsStandaloneOpenFunding.sol";
 
 interface IReviewOrderRouter {
     function engine() external view returns (address);
@@ -31,6 +32,23 @@ interface IReviewEngine {
     function pool() external view returns (address);
     function lastMarkPrice() external view returns (uint256);
     function CAP_PRICE() external view returns (uint256);
+    function minOpenSlippageToleranceBps() external view returns (uint256);
+    function isFadWindow() external view returns (bool);
+    function riskParams()
+        external
+        view
+        returns (
+            uint256 vpiFactor,
+            uint256 maxSkewRatio,
+            uint256 maintMarginBps,
+            uint256 initMarginBps,
+            uint256 fadMarginBps,
+            uint256 baseCarryBps,
+            uint256 minBountyAssets,
+            uint256 bountyBps,
+            uint256 keeperShareBps,
+            uint256 protocolShareBps
+        );
 }
 
 interface IReviewPublicLens {
@@ -217,7 +235,6 @@ abstract contract PerpsOrderReviewHelperCore {
     uint256 internal constant SIZE_QUANTUM = 100e18;
     uint256 internal constant SIZE_TO_ASSETS_SCALE = 1e20;
     uint256 internal constant DEFAULT_MARK_PRICE = 100_000_000;
-    uint8 internal constant POSITION_TOO_SMALL = 3;
     uint8 internal constant EXEC_MODE_ALL = 7;
 
     error ReviewHelper__BindingMismatch(uint8 code, address expected, address actual);
@@ -325,6 +342,8 @@ abstract contract PerpsOrderReviewHelperCore {
         uint256 cancelProtectionTriggerBountyAssets;
         uint256 cancelProtectionTakeProfitTriggerPrice;
         uint256 cancelProtectionStopLossTriggerPrice;
+        uint256 minOpenSlippageToleranceBps;
+        PerpsStandaloneOpenFunding.Policy standalonePolicy;
     }
 
     function _reviewOrder(DeploymentConfig memory cfg, OrderInput memory input)
@@ -337,14 +356,34 @@ abstract contract PerpsOrderReviewHelperCore {
         ContextState memory ctx = _readContext(cfg, input);
 
         uint256 targetPrice = _targetPrice(ctx.currentPrice, input.slippageBps, input.unlimitedSlippage, input.targetPriceUp);
-        uint256[] memory prices = _assessmentPrices(ctx.currentPrice, targetPrice);
 
         if (input.isClose) {
-            return _reviewClose(cfg, ctx, input, targetPrice, prices);
+            uint256[] memory closePrices = _assessmentPrices(ctx.currentPrice, targetPrice);
+            return _reviewClose(cfg, ctx, input, targetPrice, closePrices);
         }
 
         uint256 refPrice = ctx.lastMarkPrice == 0 ? DEFAULT_MARK_PRICE : ctx.lastMarkPrice;
         if (refPrice > ctx.capPrice) refPrice = ctx.capPrice;
+
+        // OrderRecoverySidecar.validateOpenToleranceBand anchors its minimum slippage
+        // bound to cfdEngine.lastMarkPrice() (clamped to CAP_PRICE). When the caller's
+        // slippage meets the on-chain minimum, keep targetPrice outside the band even
+        // when pletherOracle.getLatestPrice() ticked favorably past lastMarkPrice.
+        if (
+            !input.unlimitedSlippage && ctx.minOpenSlippageToleranceBps != 0
+                && input.slippageBps >= ctx.minOpenSlippageToleranceBps
+        ) {
+            (, uint256 bandLow, uint256 bandHigh) = PerpsStandaloneOpenFunding.commitToleranceBounds(
+                refPrice, ctx.capPrice, ctx.minOpenSlippageToleranceBps
+            );
+            if (input.side == 0) {
+                if (targetPrice > bandLow) targetPrice = bandLow;
+            } else if (targetPrice < bandHigh) {
+                targetPrice = bandHigh;
+            }
+        }
+
+        uint256[] memory prices = _assessmentPrices(ctx.currentPrice, targetPrice);
 
         uint256 openBounty = input.maxSize
             ? ctx.maximumOpenBounty
@@ -363,18 +402,24 @@ abstract contract PerpsOrderReviewHelperCore {
                     input.sizeDelta,
                     marginBudget,
                     prices[i],
-                    uint256(input.selectedMaxLeverageBps)
+                    uint256(input.selectedMaxLeverageBps),
+                    ctx.standalonePolicy
                 );
                 if (!preview.valid) revert ReviewHelper__OpenPreviewInvalid(preview.invalidReason);
-                if (!_fitsOpenMargin(preview, preview.executionPrice, uint256(input.selectedMaxLeverageBps))) {
+                if (
+                    !_fitsOpenMargin(
+                        preview, preview.executionPrice, uint256(input.selectedMaxLeverageBps), 0, ctx.standalonePolicy
+                    )
+                ) {
                     revert ReviewHelper__OpenLeverageExceeded();
                 }
                 if (preview.marginDeltaAssets > maxMargin) maxMargin = preview.marginDeltaAssets;
             }
+            maxMargin = _applyCommitToleranceBandMargin(cfg, ctx, input, marginBudget, refPrice, prices, maxMargin);
             return _reviewOpenWithSizeAndMargin(cfg, ctx, input, input.sizeDelta, maxMargin, targetPrice, prices, false);
         }
 
-        return _reviewMaxSizeOpen(cfg, ctx, input, marginBudget, targetPrice, prices);
+        return _reviewMaxSizeOpen(cfg, ctx, input, marginBudget, refPrice, targetPrice, prices);
     }
 
     function _verifyBindings(DeploymentConfig memory cfg, OrderInput memory input) private view {
@@ -480,12 +525,32 @@ abstract contract PerpsOrderReviewHelperCore {
         ctx.openBountyBps = router.openOrderExecutionBountyBps();
         ctx.minimumOpenBounty = router.minOpenOrderExecutionBountyAssets();
         ctx.maximumOpenBounty = router.maxOpenOrderExecutionBountyAssets();
-        ctx.lastMarkPrice = IReviewEngine(cfg.cfdEngine).lastMarkPrice();
-        ctx.capPrice = IReviewEngine(cfg.cfdEngine).CAP_PRICE();
+        IReviewEngine engine = IReviewEngine(cfg.cfdEngine);
+        ctx.lastMarkPrice = engine.lastMarkPrice();
+        ctx.capPrice = engine.CAP_PRICE();
         ctx.poolDepthAssets = IReviewHousePool(cfg.housePool).totalAssets();
         ctx.freeBuyingPowerAssets = IReviewClearinghouse(cfg.marginClearinghouse).getFreeBuyingPowerAssets(input.account);
         if (input.hasProtection) {
             ctx.protectionTriggerBountyAssets = router.positionProtectionTriggerBountyAssets();
+        }
+        if (!input.isClose) {
+            ctx.minOpenSlippageToleranceBps = engine.minOpenSlippageToleranceBps();
+            (
+                ,,
+                uint256 maintMarginBps,
+                uint256 initMarginBps,
+                uint256 fadMarginBps,
+                ,
+                uint256 minBountyAssets,
+                uint256 bountyBps,
+                ,
+            ) = engine.riskParams();
+            ctx.standalonePolicy = PerpsStandaloneOpenFunding.Policy({
+                initMarginBps: initMarginBps,
+                activeMarginBps: engine.isFadWindow() ? fadMarginBps : maintMarginBps,
+                minBountyAssets: minBountyAssets,
+                bountyBps: bountyBps
+            });
         }
     }
 
@@ -701,19 +766,26 @@ abstract contract PerpsOrderReviewHelperCore {
         ContextState memory ctx,
         OrderInput memory input,
         uint256 marginBudget,
+        uint256 refPrice,
         uint256 targetPrice,
         uint256[] memory prices
     ) private view returns (ReviewOutput memory output) {
-        IPerpsMaxOpenLens.MaxOpenQuote memory quote =
-            _quoteMaxOpenWithMargin(cfg.cfdEngineLens, ctx.capPrice, input.account, input.side, marginBudget, ctx.currentPrice, uint256(input.selectedMaxLeverageBps));
+        IPerpsMaxOpenLens.MaxOpenQuote memory quote = _quoteMaxOpenWithMargin(
+            cfg.cfdEngineLens,
+            ctx,
+            input.account,
+            input.side,
+            marginBudget,
+            refPrice,
+            targetPrice,
+            uint256(input.selectedMaxLeverageBps)
+        );
         if (!quote.preview.valid) {
             revert ReviewHelper__MaxSizeInvalid(quote.preview.invalidReason != 0 ? quote.preview.invalidReason : quote.limitingReason);
         }
         if (quote.maxSizeDelta == 0) revert ReviewHelper__MaxSizeZero();
 
         uint64 submitBy = ctx.blockTimestamp + 120;
-        uint256 refPrice = ctx.lastMarkPrice == 0 ? DEFAULT_MARK_PRICE : ctx.lastMarkPrice;
-        if (refPrice > ctx.capPrice) refPrice = ctx.capPrice;
         uint256 maxLev = uint256(input.selectedMaxLeverageBps);
 
         (uint256 topBounty, uint8 topMode, uint256 topLeverage) = _assessOpenCandidatePermissive(
@@ -807,36 +879,137 @@ abstract contract PerpsOrderReviewHelperCore {
         }
     }
 
+    function _applyCommitToleranceBandMargin(
+        DeploymentConfig memory cfg,
+        ContextState memory ctx,
+        OrderInput memory input,
+        uint256 marginBudget,
+        uint256 refPrice,
+        uint256[] memory prices,
+        uint256 maxMargin
+    ) private view returns (uint256) {
+        (uint256 clampedCommit, uint256 lowPrice, uint256 highPrice) = PerpsStandaloneOpenFunding.commitToleranceBounds(
+            refPrice, ctx.capPrice, ctx.minOpenSlippageToleranceBps
+        );
+        uint256[3] memory extraPrices;
+        uint256 extraCount;
+        if (!_containsClampedPrice(prices, ctx.capPrice, highPrice)) {
+            extraPrices[extraCount++] = highPrice;
+        }
+        if (clampedCommit != highPrice && !_containsClampedPrice(prices, ctx.capPrice, clampedCommit)) {
+            extraPrices[extraCount++] = clampedCommit;
+        }
+        if (
+            lowPrice != highPrice && lowPrice != clampedCommit
+                && !_containsClampedPrice(prices, ctx.capPrice, lowPrice)
+        ) {
+            extraPrices[extraCount++] = lowPrice;
+        }
+        for (uint256 i; i < extraCount; i += 1) {
+            // OrderRecoverySidecar validates the commit tolerance band with the web
+            // relaxed maxPostLeverageBps (uint32.max), not the user's leverage slider.
+            IPerpsMaxOpenLens.OpenPreview memory preview = _quoteOpenMargin(
+                cfg.cfdEngineLens,
+                input.account,
+                input.side,
+                input.sizeDelta,
+                marginBudget,
+                extraPrices[i],
+                PerpsStandaloneOpenFunding.UINT32_MAX,
+                ctx.standalonePolicy
+            );
+            if (!preview.valid) revert ReviewHelper__OpenPreviewInvalid(preview.invalidReason);
+            if (
+                !_fitsOpenMargin(
+                    preview, preview.executionPrice, PerpsStandaloneOpenFunding.UINT32_MAX, 0, ctx.standalonePolicy
+                )
+            ) {
+                revert ReviewHelper__OpenPreviewInvalid(PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN);
+            }
+            if (preview.marginDeltaAssets > maxMargin) maxMargin = preview.marginDeltaAssets;
+        }
+        return maxMargin;
+    }
+
+    function _containsClampedPrice(uint256[] memory prices, uint256 capPrice, uint256 candidate)
+        private
+        pure
+        returns (bool)
+    {
+        for (uint256 i; i < prices.length; i += 1) {
+            uint256 clamped = prices[i] < capPrice ? prices[i] : capPrice;
+            if (clamped == candidate) return true;
+        }
+        return false;
+    }
+
     function _quoteMaxOpenWithMargin(
         address lensAddress,
-        uint256 capPrice,
+        ContextState memory ctx,
         address account,
         uint8 side,
         uint256 marginDelta,
-        uint256 oraclePrice,
+        uint256 refPrice,
+        uint256 targetPrice,
         uint256 maxLeverageBps
     ) private view returns (IPerpsMaxOpenLens.MaxOpenQuote memory quote) {
         IPerpsMaxOpenLens lens = IPerpsMaxOpenLens(lensAddress);
-        quote = lens.quoteMaxOpen(account, side, marginDelta, oraclePrice);
+        quote = lens.quoteMaxOpen(account, side, marginDelta, ctx.currentPrice);
         if (quote.maxSizeDelta == 0 || !quote.preview.valid) return quote;
-        uint256 price = oraclePrice < capPrice ? oraclePrice : capPrice;
-        if (_withinMaxOpenLeverage(quote.preview, price, maxLeverageBps)) return quote;
+
+        uint256 price = ctx.currentPrice < ctx.capPrice ? ctx.currentPrice : ctx.capPrice;
+        (uint256[4] memory extraPrices, uint256 extraCount) =
+            _maxOpenStandalonePrices(price, refPrice, targetPrice, ctx.capPrice, ctx.minOpenSlippageToleranceBps);
+
+        (bool initialTooSmall, bool initialWithinLev, bool initialWithinStandalone) = _evaluateMaxOpenCandidate(
+            lens,
+            account,
+            side,
+            quote.maxSizeDelta,
+            marginDelta,
+            price,
+            maxLeverageBps,
+            ctx.standalonePolicy,
+            extraPrices,
+            extraCount,
+            quote.preview
+        );
+        if (!initialTooSmall && initialWithinLev && initialWithinStandalone) return quote;
 
         uint256 lower;
         uint256 upper = quote.maxSizeDelta / SIZE_QUANTUM;
         if (quote.maxSizeDelta % SIZE_QUANTUM != 0) upper += 1;
         uint256 bestSize;
+        bool anyStandaloneValid = !initialTooSmall && initialWithinStandalone;
         for (uint256 attempt; lower + 1 < upper; attempt += 1) {
             if (attempt >= 64) revert ReviewHelper__SearchLimitExceeded();
             uint256 midpoint = (lower + upper) / 2;
             uint256 sizeDelta = midpoint * SIZE_QUANTUM;
             IPerpsMaxOpenLens.OpenPreview memory preview =
-                lens.previewOpen(account, side, sizeDelta, marginDelta, oraclePrice);
-            if (!preview.valid && preview.invalidReason == POSITION_TOO_SMALL) {
+                lens.previewOpen(account, side, sizeDelta, marginDelta, ctx.currentPrice);
+            if (!preview.valid && preview.invalidReason == PerpsStandaloneOpenFunding.POSITION_TOO_SMALL) {
                 lower = midpoint;
                 continue;
             }
-            if (_withinMaxOpenLeverage(preview, price, maxLeverageBps)) {
+            (bool tooSmall, bool withinLev, bool withinStandalone) = _evaluateMaxOpenCandidate(
+                lens,
+                account,
+                side,
+                sizeDelta,
+                marginDelta,
+                price,
+                maxLeverageBps,
+                ctx.standalonePolicy,
+                extraPrices,
+                extraCount,
+                preview
+            );
+            if (tooSmall) {
+                lower = midpoint;
+                continue;
+            }
+            if (withinStandalone) anyStandaloneValid = true;
+            if (withinLev && withinStandalone) {
                 lower = midpoint;
                 bestSize = sizeDelta;
                 quote.preview = preview;
@@ -845,6 +1018,83 @@ abstract contract PerpsOrderReviewHelperCore {
             }
         }
         quote.maxSizeDelta = bestSize;
+        if (bestSize == 0 && !anyStandaloneValid) {
+            quote.preview.valid = false;
+            quote.preview.invalidReason = PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN;
+            quote.limitingReason = PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN;
+        }
+    }
+
+    function _maxOpenStandalonePrices(
+        uint256 currentClamped,
+        uint256 refPrice,
+        uint256 targetPrice,
+        uint256 capPrice,
+        uint256 toleranceBps
+    ) private pure returns (uint256[4] memory extraPrices, uint256 extraCount) {
+        (uint256 clampedCommit, uint256 lowPrice, uint256 highPrice) =
+            PerpsStandaloneOpenFunding.commitToleranceBounds(refPrice, capPrice, toleranceBps);
+        uint256 clampedTarget = targetPrice == 0 ? 0 : (targetPrice < capPrice ? targetPrice : capPrice);
+        uint256[4] memory candidates = [highPrice, clampedTarget, clampedCommit, lowPrice];
+        for (uint256 i; i < 4; i += 1) {
+            uint256 p = candidates[i];
+            if (p == 0 || p == currentClamped) continue;
+            bool seen;
+            for (uint256 j; j < extraCount; j += 1) {
+                if (extraPrices[j] == p) {
+                    seen = true;
+                    break;
+                }
+            }
+            if (!seen) extraPrices[extraCount++] = p;
+        }
+    }
+
+    function _evaluateMaxOpenCandidate(
+        IPerpsMaxOpenLens lens,
+        address account,
+        uint8 side,
+        uint256 sizeDelta,
+        uint256 marginDelta,
+        uint256 price,
+        uint256 maxLeverageBps,
+        PerpsStandaloneOpenFunding.Policy memory policy,
+        uint256[4] memory extraPrices,
+        uint256 extraCount,
+        IPerpsMaxOpenLens.OpenPreview memory preview
+    ) private view returns (bool tooSmall, bool withinLev, bool withinStandalone) {
+        withinLev = _withinMaxOpenLeverage(preview, price, maxLeverageBps);
+        withinStandalone = PerpsStandaloneOpenFunding.isFunded(
+            preview.notionalAssets, preview.executionFeeAssets, preview.vpiAssets, marginDelta, policy
+        );
+        if (!withinStandalone) return (false, withinLev, false);
+
+        for (uint256 i; i < extraCount; i += 1) {
+            IPerpsMaxOpenLens.OpenPreview memory bandPreview =
+                lens.previewOpen(account, side, sizeDelta, marginDelta, extraPrices[i]);
+            if (!bandPreview.valid) {
+                if (bandPreview.invalidReason == PerpsStandaloneOpenFunding.POSITION_TOO_SMALL) {
+                    return (true, withinLev, false);
+                }
+                if (PerpsStandaloneOpenFunding.isOpenMarginFailure(bandPreview.invalidReason)) {
+                    return (false, withinLev, false);
+                }
+                revert ReviewHelper__OpenPreviewInvalid(bandPreview.invalidReason);
+            }
+            if (
+                bandPreview.postEquityAssets <= 0
+                    || !PerpsStandaloneOpenFunding.isFunded(
+                        bandPreview.notionalAssets,
+                        bandPreview.executionFeeAssets,
+                        bandPreview.vpiAssets,
+                        marginDelta,
+                        policy
+                    )
+            ) {
+                return (false, withinLev, false);
+            }
+        }
+        return (false, withinLev, true);
     }
 
     function _quoteOpenMargin(
@@ -854,16 +1104,26 @@ abstract contract PerpsOrderReviewHelperCore {
         uint256 sizeDelta,
         uint256 marginBudget,
         uint256 oraclePrice,
-        uint256 maxLeverageBps
+        uint256 maxLeverageBps,
+        PerpsStandaloneOpenFunding.Policy memory policy
     ) private view returns (IPerpsMaxOpenLens.OpenPreview memory best) {
         IPerpsMaxOpenLens lens = IPerpsMaxOpenLens(lensAddress);
         uint256 upper = marginBudget;
         best = lens.previewOpen(account, side, sizeDelta, upper, oraclePrice);
+        if (!best.valid) return best;
+        (bool fitsFloor, uint256 requiredFloor) = PerpsStandaloneOpenFunding.tryMinimumMarginAssets(
+            best.notionalAssets, best.executionFeeAssets, best.vpiAssets, policy
+        );
+        if (!fitsFloor || upper < requiredFloor) {
+            best.valid = false;
+            best.invalidReason = PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN;
+            return best;
+        }
         uint256 price = best.executionPrice;
-        if (!_fitsOpenMargin(best, price, maxLeverageBps)) return best;
+        if (!_fitsOpenMargin(best, price, maxLeverageBps, requiredFloor, policy)) return best;
 
-        bool hasLower;
-        uint256 lower;
+        bool hasLower = requiredFloor > 0;
+        uint256 lower = requiredFloor > 0 ? requiredFloor - 1 : 0;
         for (uint256 attempt; attempt < 64; attempt += 1) {
             if (!hasLower) {
                 if (upper == 0) break;
@@ -876,6 +1136,7 @@ abstract contract PerpsOrderReviewHelperCore {
             uint256 surplus = uint256(best.postEquityAssets) - requiredEquity;
             if (surplus == 0) break;
             uint256 projected = upper > surplus ? upper - surplus : 0;
+            if (projected < requiredFloor) projected = requiredFloor;
             uint256 candidate;
             if ((!hasLower || projected > lower) && projected < upper) {
                 candidate = projected;
@@ -886,11 +1147,13 @@ abstract contract PerpsOrderReviewHelperCore {
             }
             IPerpsMaxOpenLens.OpenPreview memory preview =
                 lens.previewOpen(account, side, sizeDelta, candidate, oraclePrice);
-            if (_fitsOpenMargin(preview, price, maxLeverageBps)) {
+            if (_fitsOpenMargin(preview, price, maxLeverageBps, requiredFloor, policy)) {
                 upper = candidate;
                 best = preview;
             } else {
-                if (!preview.valid && !_isOpenMarginFailure(preview.invalidReason)) return preview;
+                if (!preview.valid && !PerpsStandaloneOpenFunding.isOpenMarginFailure(preview.invalidReason)) {
+                    return preview;
+                }
                 hasLower = true;
                 lower = candidate;
             }
@@ -934,20 +1197,25 @@ abstract contract PerpsOrderReviewHelperCore {
         );
     }
 
-    function _fitsOpenMargin(IPerpsMaxOpenLens.OpenPreview memory preview, uint256 price, uint256 maxLeverageBps)
-        private
-        pure
-        returns (bool)
-    {
-        if (!preview.valid || preview.postEquityAssets <= 0) return false;
+    function _fitsOpenMargin(
+        IPerpsMaxOpenLens.OpenPreview memory preview,
+        uint256 price,
+        uint256 maxLeverageBps,
+        uint256 requiredFloor,
+        PerpsStandaloneOpenFunding.Policy memory policy
+    ) private pure returns (bool) {
+        if (!preview.valid || preview.postEquityAssets <= 0 || preview.marginDeltaAssets < requiredFloor) return false;
+        if (
+            !PerpsStandaloneOpenFunding.isFunded(
+                preview.notionalAssets, preview.executionFeeAssets, preview.vpiAssets, preview.marginDeltaAssets, policy
+            )
+        ) {
+            return false;
+        }
         uint256 notional = FullPrecisionMath.mulDiv(preview.postSize, price, SIZE_TO_ASSETS_SCALE);
         return FullPrecisionMath.productLessThanOrEqual(
             notional, 10_000, uint256(preview.postEquityAssets), maxLeverageBps
         );
-    }
-
-    function _isOpenMarginFailure(uint8 reason) private pure returns (bool) {
-        return reason == 5 || reason == 6 || reason == 9 || reason == 10;
     }
 
     function _worstLeverageBps(ReviewExecutionAssessment[] memory assessments) private pure returns (uint256 worst) {

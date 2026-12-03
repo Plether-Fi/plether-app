@@ -21,8 +21,9 @@ export function openPreviewLeverageBps(preview: PerpsOpenMarginPreview, price: b
 }
 
 /** Find a funded margin for an exact size using canonical reserve, fee, carry,
- * claim and position accounting inside one atomic deployless eth_call.
- * The upper budget is never exceeded and every returned margin is rechecked. */
+ * claim, position, and Core v2.1.0 standalone open-order funding accounting
+ * inside one atomic deployless eth_call. The upper budget is never exceeded
+ * and every returned margin is rechecked. */
 export async function quotePerpsOpenMargin(
   client: Pick<PublicClient, 'readContract'>,
   input: {
@@ -32,6 +33,7 @@ export async function quotePerpsOpenMargin(
     marginBudget: bigint
     oraclePrice: bigint
     selectedMaxLeverageBps: number
+    includeCommitToleranceBand?: boolean
     blockNumber?: bigint
     signal?: AbortSignal
   }
@@ -49,12 +51,14 @@ export async function quotePerpsOpenMargin(
     functionName: 'quoteOpenMargin',
     args: [
       PERPS_ARBITRUM_SEPOLIA.cfdEngineLens,
+      PERPS_ARBITRUM_SEPOLIA.cfdEngine,
       input.account,
       input.side,
       input.sizeDelta,
       input.marginBudget,
       input.oraclePrice,
       BigInt(input.selectedMaxLeverageBps),
+      Boolean(input.includeCommitToleranceBand),
     ],
     blockNumber: input.blockNumber,
   })

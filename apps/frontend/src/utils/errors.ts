@@ -9,12 +9,16 @@ const ERROR_SELECTORS: Record<string, string> = {
   '0xb94abeec': 'Exceeds maximum redeem amount - position may be locked or insufficient liquidity',
   '0xfe9cceec': 'Exceeds maximum withdraw amount',
 
-  // Plether tranche vault errors
+  // Plether tranche vault & house pool errors
+  '0x01840768': 'The pool cannot cover unassigned LP assets right now. Try again after the next settlement.',
   '0x053347a4': 'Vault shares are still in the one-hour deposit cooldown',
+  '0x0b08f6ec': 'Deposit exceeds the current vault deposit limit',
   '0x15fb1002': 'Vault deposits are currently unavailable',
   '0x1ac3a5cc': 'Cannot deposit for an existing holder from a different wallet',
   '0x470a09ff': 'Withdraw at least 1 USDG, or withdraw your full remaining balance',
+  '0x54de5ac1': 'This deposit exceeds the vault share supply limit. Try a smaller amount.',
   '0x5616d460': 'This tranche is terminally wiped and cannot accept deposits',
+  '0xadb193ba': 'Withdrawal exceeds the current vault withdrawal limit',
   '0xd88a5404': 'Deposit at least 1 USDG',
   '0xf563b79c': 'Vault trading lifecycle is not active',
   '0xf5afaf53': 'Senior impairment currently blocks tranche deposits',
@@ -218,9 +222,12 @@ function extractErrorData(error: unknown): string | null {
   const errorObj = err.error as Record<string, unknown> | undefined
   const candidates = [
     err.data,
+    err.raw,
     cause?.data,
+    cause?.raw,
     cause?.cause,
     nestedCause?.data,
+    nestedCause?.raw,
     err.error,
     errorObj?.data,
   ]

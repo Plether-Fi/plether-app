@@ -10,12 +10,12 @@
 
 ### Immutability boundaries
 
-Plether separates immutable core market logic from testnet account-abstraction plumbing:
+Plether separates immutable core market logic from user-owned account-abstraction smart accounts:
 
 | Component | Upgradeable? | Practical Implication |
 | --- | --- | --- |
 | **Core Perps & Vault contracts** (`CfdEngine`, `OrderRouter`, `HousePool`, `TrancheVault`, `MarginClearinghouse`, `PositionProtectionBook`, `PletherOracle`, `PletherKernelVerifyingPaymaster`) | **No** (non-upgradeable) | The protocol owner cannot hot-patch deployed logic; a material fix requires deploying a new stack and migrating. The `0.00–2.00` index settlement cap is an immutable constant. |
-| **Testnet Plether Trading Account (`Kernel v4` UUPS)** | **Yes** (ERC-1967 / UUPS proxy) | Explicitly **testnet-only** on Arbitrum Sepolia (`kernel-sepolia-direct-v1`, EntryPoint v0.9). Production requires an immutable or upgrade-locked account implementation, which derives different addresses with no automatic state migration. |
+| **Plether Trading Account (`Kernel v4` UUPS)** | **Owner-only** (ERC-1967 / UUPS proxy) | Upgradeable **solely by the user's own root owner wallet** — never by Plether Labs or protocol governance. Compromising the owner wallet allows an attacker to upgrade or drain the Trading Account, and user-initiated upgrades outside Plether's pinned profile are unsupported. |
 
 ### Governance powers and 72-hour timelocks
 
