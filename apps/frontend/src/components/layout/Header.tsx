@@ -1,14 +1,14 @@
 import { Link, useLocation } from 'react-router-dom'
 import { ConnectButton } from '../wallet/ConnectButton'
 import { PendingTxBadge } from '../PendingTxBadge'
-import { INSIGHTS_BASE_URL } from '../../utils/insights'
+import { getInsightsDivisionsUrl } from '../../utils/insights'
 
 const navLinks = [
   { path: '/', label: 'Perps' },
   { path: '/vaults', label: 'Vaults' },
 ]
 
-const leaderboardUrl = INSIGHTS_BASE_URL
+const leaderboardUrl = getInsightsDivisionsUrl()
 
 export function Header() {
   const location = useLocation()
