@@ -273,11 +273,27 @@ contract KernelGatewayAttestationHelperTest {
         returns (KernelGatewayAttestationHelperCore.AccountQueryInput memory)
     {
         return KernelGatewayAttestationHelperCore.AccountQueryInput({
+            checkAccount: true,
             sender: sender,
             factoryOwner: factoryOwner,
             allowDeployedFactory: allowDeployed,
             readNonce: readNonce,
             readFunds: readFunds
+        });
+    }
+
+    function _manifestQuery()
+        private
+        pure
+        returns (KernelGatewayAttestationHelperCore.AccountQueryInput memory)
+    {
+        return KernelGatewayAttestationHelperCore.AccountQueryInput({
+            checkAccount: false,
+            sender: address(0),
+            factoryOwner: address(0),
+            allowDeployedFactory: false,
+            readNonce: false,
+            readFunds: false
         });
     }
 
@@ -318,9 +334,9 @@ contract KernelGatewayAttestationHelperTest {
             _query(address(account), address(0), false, true, true);
         KernelGatewayAttestationHelperCore.SponsorQueryInput memory sponsor = _sponsor(true);
 
-        // Verify constructor args are 30 flat 32-byte words (960 bytes) with no dynamic offsets.
+        // Verify constructor args are 31 flat 32-byte words (992 bytes) with no dynamic offsets.
         bytes memory args = abi.encode(stack, targets, query, sponsor);
-        require(args.length == 30 * 32, "30 static words");
+        require(args.length == 31 * 32, "31 static words");
 
         address deployed = address(new KernelGatewayAttestationHelper(stack, targets, query, sponsor));
         bytes memory raw = deployed.code;
@@ -467,5 +483,43 @@ contract KernelGatewayAttestationHelperTest {
         KernelGatewayAttestationHelperCore.AttestationOutput memory outBroken =
             helper.attest(_stack(), _targets(), _query(address(account), address(0), false, true, false), brokenSponsor);
         require(outBroken.accountStatus == 0 && outBroken.sponsorStatus == 5, "invalid paymaster state");
+    }
+
+    function test_ManifestModeSkipsAccountAndChecksStackTargetsAndSponsorIndependently() public {
+        KernelGatewayAttestationHelperCore.AttestationOutput memory ok =
+            helper.attest(_stack(), _targets(), _manifestQuery(), _sponsor(true));
+        require(ok.accountStatus == 0, "manifest stack/targets ok");
+        require(ok.owner == address(0) && !ok.deployed && ok.nonce == 0, "account skipped");
+        require(ok.accountDeposit == 0 && ok.accountBalance == 0, "funds skipped");
+        require(ok.sponsorStatus == 1, "manifest sponsor ok");
+        require(ok.paymasterPaused == 0 && ok.paymasterMaxCost == 10_000_000_000_000_000, "manifest paymaster state");
+        require(ok.paymasterMaxValidity == 330 && ok.paymasterDeposit == 500_000_000_000_000_000, "manifest paymaster deposit");
+
+        // Deployless constructor path works identically in manifest mode.
+        address deployed = address(new KernelGatewayAttestationHelper(_stack(), _targets(), _manifestQuery(), _sponsor(true)));
+        bytes memory raw = deployed.code;
+        require(raw.length == 11 * 32, "manifest 11 output words");
+        KernelGatewayAttestationHelperCore.AttestationOutput memory decoded =
+            abi.decode(raw, (KernelGatewayAttestationHelperCore.AttestationOutput));
+        require(decoded.accountStatus == 0 && decoded.owner == address(0) && decoded.sponsorStatus == 1, "decoded manifest");
+
+        // Sponsor failure leaves accountStatus == 0 so eth readiness stays independent of sponsorship.
+        paymaster.setPaused(true);
+        KernelGatewayAttestationHelperCore.AttestationOutput memory paused =
+            helper.attest(_stack(), _targets(), _manifestQuery(), _sponsor(true));
+        require(paused.accountStatus == 0 && paused.sponsorStatus == 4 && paused.paymasterPaused == 1, "paused sponsor keeps stack ok");
+        paymaster.setPaused(false);
+
+        // Stack/target/chain failures fail closed before sponsor checks.
+        KernelGatewayAttestationHelperCore.PerpsTargetsInput memory badTargets = _targets();
+        badTargets.cfdEngineCodeHash = bytes32(uint256(5));
+        KernelGatewayAttestationHelperCore.AttestationOutput memory targetFail =
+            helper.attest(_stack(), badTargets, _manifestQuery(), _sponsor(true));
+        require(targetFail.accountStatus == 2 && targetFail.sponsorStatus == 0, "target mismatch skips sponsor");
+
+        // Explicit checkAccount=true still rejects address(0) sender.
+        KernelGatewayAttestationHelperCore.AttestationOutput memory zeroSender =
+            helper.attest(_stack(), _targets(), _query(address(0), address(0), false, false, false), _sponsor(false));
+        require(zeroSender.accountStatus == 8, "checkAccount=true rejects zero sender");
     }
 }

@@ -400,4 +400,38 @@ describe('Kernel review execution', () => {
         contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
       })
   })
+
+  it('overlaps pre-sign manifest, nonce, and paymaster bytecode checks on one verified block and preserves error precedence', async () => {
+    const runtime = await createRuntime()
+    const quote = await runtime.kernel.quoteAction(action)
+    getBlock.mockClear()
+    getBytecode.mockClear()
+    getNonce.mockClear()
+    fetchManifest.mockClear()
+
+    let releaseManifest!: (value: typeof manifest.kernel) => void
+    fetchManifest.mockImplementationOnce(() => new Promise(resolve => { releaseManifest = resolve }))
+    const walletDecline = new Error('Wallet declined')
+    sign.mockRejectedValueOnce(walletDecline)
+
+    const pending = runtime.kernel.execute({ runtime, manifest, ownerAddress: owner, action, kernelQuote: quote })
+    await vi.waitFor(() => {
+      expect(fetchManifest).toHaveBeenCalledOnce()
+      expect(getNonce).toHaveBeenCalledWith({ blockNumber: 100n })
+      expect(getBytecode).toHaveBeenCalledWith({ address: paymaster, blockNumber: 100n })
+    })
+    // Both nonce and paymaster bytecode share a single latestBlock + checkBlock pair before signing.
+    expect(getBlock).toHaveBeenCalledTimes(2)
+    expect(sign).not.toHaveBeenCalled()
+
+    releaseManifest(manifest.kernel)
+    await expect(pending).rejects.toBe(walletDecline)
+    expect(sign).toHaveBeenCalledOnce()
+
+    // Manifest unavailability takes precedence over paymaster bytecode mismatch.
+    fetchManifest.mockResolvedValueOnce({ ...manifest.kernel, readiness: { eth: true, sponsored: false } })
+    getBytecode.mockResolvedValueOnce('0x02')
+    await expect(runtime.kernel.execute({ runtime, manifest, ownerAddress: owner, action, kernelQuote: quote }))
+      .rejects.toMatchObject({ reason: 'PAYMENT_MODE_UNAVAILABLE' })
+  })
 })
