@@ -430,4 +430,37 @@ describe('oracle synchronization error classification', () => {
     expect(message).not.toContain('RPC did not return a contract error')
     expect(message).not.toContain('OrderRouter__')
   })
+
+  it('unwraps nested RPC transport causes and maps opaque viem commitOrder errors to safe fallbacks', () => {
+    const opaqueCommit = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: { code: -32000, details: 'intrinsic gas too low' },
+    }
+    expect(getPerpsErrorMessage(opaqueCommit, 'commit')).toContain('RPC did not return a contract error')
+    expect(getPerpsErrorMessage(opaqueCommit, 'protection')).toContain('TP/SL could not be updated')
+
+    const rateLimited = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: { code: -32005, details: 'RPC rate limit exceeded' },
+    }
+    expect(getPerpsErrorMessage(rateLimited, 'commit')).toContain('Too many requests are in progress')
+
+    const rpcUnavailable = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: { code: -32002, details: 'RPC unavailable; reconcile transaction hashes before retrying' },
+    }
+    expect(getPerpsErrorMessage(rpcUnavailable, 'commit')).toContain('The connection failed')
+
+    const httpRateLimited = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: new HttpRequestError({ url: '/api/perps/v1/rpc', status: 429 }),
+    }
+    expect(getPerpsErrorMessage(httpRateLimited, 'commit')).toContain('Too many requests are in progress')
+
+    const timedOut = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: Object.assign(new Error('The request took too long'), { name: 'TimeoutError' }),
+    }
+    expect(getPerpsErrorMessage(timedOut, 'commit')).toContain('request timed out')
+  })
 })

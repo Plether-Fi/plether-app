@@ -31,7 +31,6 @@ import {
   PERPS_POSITION_PROTECTION_BOOK_ABI,
 } from '../contracts/abis'
 import { PERPS_ARBITRUM_SEPOLIA, PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, PERPS_ARBITRUM_SEPOLIA_DEPLOYMENT_BLOCK, PERPS_SETTLEMENT_TOKEN_LABEL, PERPS_RELEASE_IS_DEPLOYED } from '../contracts/perpsAddresses'
-import { PERPS_COMMIT_SIMULATION_GAS } from '../contracts/perpsConstants'
 import {
   preparePerpsOrderV3,
   simulateReviewedPerpsOrderV3,
@@ -471,6 +470,8 @@ async function describeCommitFailure({
   }
 
   try {
+    // Omit gas on read-only eth_call simulations so Arbitrum Nitro skips L1
+    // poster calldata gas charging (gasForL1) and enforces its node rpc.gascap.
     if (cancelProtection) {
       await client.simulateContract({
         account: address,
@@ -478,7 +479,6 @@ async function describeCommitFailure({
         abi: PERPS_POSITION_PROTECTION_BOOK_ABI,
         functionName: 'cancelPositionProtectionAndCommitClose',
         args: [cancelProtection.protectionId, args[0]],
-        gas: PERPS_COMMIT_SIMULATION_GAS,
       })
     } else {
       await client.simulateContract({
@@ -487,7 +487,6 @@ async function describeCommitFailure({
         abi: PERPS_ORDER_ROUTER_ABI,
         functionName: 'commitOrder',
         args,
-        gas: PERPS_COMMIT_SIMULATION_GAS,
       })
     }
   } catch (simulationError) {
@@ -1259,6 +1258,8 @@ export function usePerpsTrading() {
         : cancelProtection
           ? buildCancelProtectionAndCloseV3Action({ account: address, book: cancelProtection.book, protectionId: cancelProtection.protectionId, request })
           : buildPlaceOrderV3Action({ account: address, orderRouter: sponsored.manifest.orderRouter, request })
+      // Omit gas on read-only eth_call simulations so Arbitrum Nitro skips L1
+      // poster calldata gas charging (gasForL1) and enforces its node rpc.gascap.
       if (protection) {
         if (!isAddressEqual(protection.book, sponsored.manifest.positionProtectionBook)) throw new Error('The reviewed protection deployment changed')
         await client.simulateContract({
@@ -1267,7 +1268,6 @@ export function usePerpsTrading() {
           abi: PERPS_POSITION_PROTECTION_BOOK_ABI,
           functionName: 'commitOpenOrderWithProtection',
           args: [request, protection.params],
-          gas: PERPS_COMMIT_SIMULATION_GAS,
         })
       } else if (cancelProtection) {
         if (!isAddressEqual(cancelProtection.book, sponsored.manifest.positionProtectionBook)) throw new Error('The reviewed protection deployment changed')
@@ -1277,7 +1277,6 @@ export function usePerpsTrading() {
           abi: PERPS_POSITION_PROTECTION_BOOK_ABI,
           functionName: 'cancelPositionProtectionAndCommitClose',
           args: [cancelProtection.protectionId, request],
-          gas: PERPS_COMMIT_SIMULATION_GAS,
         })
       } else await client.simulateContract({
         account: address,
@@ -1285,7 +1284,6 @@ export function usePerpsTrading() {
         abi: PERPS_ORDER_ROUTER_ABI,
         functionName: 'commitOrder',
         args,
-        gas: PERPS_COMMIT_SIMULATION_GAS,
       })
 
       const expectedCommit = {

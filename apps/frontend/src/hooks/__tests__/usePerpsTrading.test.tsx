@@ -481,8 +481,8 @@ describe('usePerpsTrading', () => {
       address: PERPS_ARBITRUM_SEPOLIA.positionProtectionBook,
       functionName: 'commitOpenOrderWithProtection',
       args: [finalized, input.preparedOrder.positionProtection.params],
-      gas: 6_000_000n,
     }))
+    expect(mocks.simulateContract.mock.calls[0]?.[0]).not.toHaveProperty('gas')
     expect(mocks.executeSponsoredPerpsAction).toHaveBeenCalledWith(expect.objectContaining({ action: expect.objectContaining({ kind: 'place-protected-order' }), protectionIntent: expect.objectContaining({ takeProfitTriggerPrice: '90000000', stopLossTriggerPrice: '110000000' }) }))
   })
 
@@ -546,8 +546,8 @@ describe('usePerpsTrading', () => {
       address: PERPS_ARBITRUM_SEPOLIA.positionProtectionBook,
       functionName: 'cancelPositionProtectionAndCommitClose',
       args: [7n, finalized],
-      gas: 6_000_000n,
     }))
+    expect(mocks.simulateContract.mock.calls[0]?.[0]).not.toHaveProperty('gas')
     expect(mocks.executeSponsoredPerpsAction).toHaveBeenCalledWith(expect.objectContaining({
       action: expect.objectContaining({ kind: 'cancel-protection-and-close' }),
       protectionIntent: expect.objectContaining({ protectionId: '7' }),
@@ -972,8 +972,9 @@ describe('usePerpsTrading', () => {
       address: reviewed.orderRouter, functionName: 'maxExecutionWindowSeconds', blockNumber: 456n,
     }))
     expect(mocks.simulateContract).toHaveBeenCalledWith(expect.objectContaining({
-      functionName: 'commitOrder', args: [expected], gas: 6_000_000n,
+      functionName: 'commitOrder', args: [expected],
     }))
+    expect(mocks.simulateContract.mock.calls[0]?.[0]).not.toHaveProperty('gas')
     expect(mocks.executeSponsoredPerpsAction).toHaveBeenCalledWith(expect.objectContaining({
       orderRequestV3: orderV2.persistPerpsOrderRequestV3(ACCOUNT, expected),
     }))
@@ -1081,6 +1082,52 @@ describe('usePerpsTrading', () => {
     )
     expect(mocks.simulateContract).toHaveBeenCalledTimes(2)
 
+    expect(mocks.executeSponsoredPerpsAction).not.toHaveBeenCalled()
+  })
+
+  it('enriches opaque viem commitOrder simulation errors instead of surfacing raw viem copy', async () => {
+    mocks.identityReady = true
+    const opaqueViemError = Object.assign(
+      new Error('An unknown error occurred while executing the contract function "commitOrder".'),
+      {
+        shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+        cause: { code: -32000, details: 'intrinsic gas too low' },
+      },
+    )
+    mocks.simulateContract.mockRejectedValueOnce(opaqueViemError)
+    mocks.simulateContract.mockRejectedValueOnce(opaqueViemError)
+
+    const { result } = renderHook(() => usePerpsTrading(), { wrapper })
+
+    const failure = await result.current.commitOrder(commitInput()).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(Error)
+    expect((failure as Error).message).toMatch(
+      /^Commit was not submitted, or the wallet\/RPC did not return a transaction hash\. No order was created\.\n\nSupport reference: tx-[0-9a-f-]{36}$/
+    )
+    expect((failure as Error).message).not.toContain('executing the contract function')
+    expect(mocks.simulateContract).toHaveBeenCalledTimes(2)
+    expect(mocks.executeSponsoredPerpsAction).not.toHaveBeenCalled()
+  })
+
+  it('surfaces rate-limit and RPC-unavailable causes wrapped in viem commitOrder errors without extra simulation retries', async () => {
+    mocks.identityReady = true
+    const rateLimited = Object.assign(
+      new Error('An unknown error occurred while executing the contract function "commitOrder".'),
+      {
+        shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+        cause: { code: -32005, details: 'RPC rate limit exceeded' },
+      },
+    )
+    mocks.simulateContract.mockRejectedValueOnce(rateLimited)
+
+    const { result } = renderHook(() => usePerpsTrading(), { wrapper })
+
+    const rateFailure = await result.current.commitOrder(commitInput()).catch((error: unknown) => error)
+    expect(rateFailure).toBeInstanceOf(Error)
+    expect((rateFailure as Error).message).toMatch(
+      /^Too many requests are in progress\. Wait a moment, check account activity, and try again\.\n\nSupport reference: tx-[0-9a-f-]{36}$/
+    )
+    expect(mocks.simulateContract).toHaveBeenCalledTimes(1)
     expect(mocks.executeSponsoredPerpsAction).not.toHaveBeenCalled()
   })
 

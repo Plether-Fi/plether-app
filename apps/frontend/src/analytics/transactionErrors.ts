@@ -99,7 +99,7 @@ export function reportTransactionFailure(error: unknown, message: string | undef
   const failure: TransactionFailure = {
     supportReference: reference,
     errorCode: code,
-    message: (safeMessage === TRANSACTION_FAILURE_MESSAGES.UNKNOWN || ['NETWORK_ERROR', 'REQUEST_TIMEOUT', 'RECEIPT_TIMEOUT', 'WALLET_DECLINED', 'WALLET_DISCONNECTED'].includes(code)) ? TRANSACTION_FAILURE_MESSAGES[code] ?? safeMessage : safeMessage,
+    message: (safeMessage === TRANSACTION_FAILURE_MESSAGES.UNKNOWN || ['NETWORK_ERROR', 'RATE_LIMITED', 'REQUEST_TIMEOUT', 'RECEIPT_TIMEOUT', 'WALLET_DECLINED', 'WALLET_DISCONNECTED'].includes(code)) ? TRANSACTION_FAILURE_MESSAGES[code] ?? safeMessage : safeMessage,
     ...(diagnostics.contractError ?? existing?.contractError ? { contractError: diagnostics.contractError ?? existing?.contractError } : {}),
     ...(diagnostics.revertSelector ?? existing?.revertSelector ? { revertSelector: diagnostics.revertSelector ?? existing?.revertSelector } : {}),
     ...((diagnostics.onchainIncluded ?? existing?.onchainIncluded) !== undefined ? { onchainIncluded: diagnostics.onchainIncluded ?? existing?.onchainIncluded } : {}),
