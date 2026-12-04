@@ -315,22 +315,48 @@ describe('DegradedModeRiskSection', () => {
     expect(screen.getByText(/No dangerous trigger positions/i)).toBeInTheDocument()
   })
 
-  it('switches to Liability Anchors tab, sorts by maxProfitAssets desc, and filters by side', () => {
-    renderSection()
+  it('switches to Liability Anchors tab, defaults to >=10% L anchors, and toggles smaller positions', () => {
+    const base = makeResponse()
+    const smallPos = makePosition({
+      account: '0x7777777777777777777777777777777777777777',
+      discordUsername: 'small_trader',
+      side: 'short',
+      maxProfitAssets: '2000000000',
+      maxProfitShareOfLiabilityBps: 200,
+      maxProfitShareOfSideBps: 210,
+      isLiabilityAnchor: false,
+      severity: 'safe',
+    })
+    renderSection({
+      data: {
+        ...base,
+        summary: { ...base.summary, totalOpenPositions: 4, anchorCount: 3 },
+        positions: [...base.positions, smallPos],
+      },
+    })
 
-    fireEvent.click(screen.getByRole('tab', { name: /Liability Anchors/i }))
+    fireEvent.click(screen.getByRole('tab', { name: /Liability Anchors \(3\)/i }))
 
     const table = screen.getByRole('table')
     const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(3)
     expect(within(rows[0]).getByText('@anchor_whale')).toBeInTheDocument()
     expect(within(rows[1]).getByText('@alice')).toBeInTheDocument()
     expect(within(rows[2]).getByText('@bob')).toBeInTheDocument()
+    expect(within(table).queryByText('@small_trader')).not.toBeInTheDocument()
+
+    // Opt-in to include <10% of L positions
+    fireEvent.click(screen.getByRole('checkbox', { name: /Include <10% of L/i }))
+    const allRows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    expect(allRows).toHaveLength(4)
+    expect(within(allRows[3]).getByText('@small_trader')).toBeInTheDocument()
 
     // Filter to SHORT only
-    fireEvent.click(screen.getByRole('button', { name: /SHORT \(1\)/i }))
+    fireEvent.click(screen.getByRole('button', { name: /SHORT \(2\)/i }))
     const shortRows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
-    expect(shortRows).toHaveLength(1)
+    expect(shortRows).toHaveLength(2)
     expect(within(shortRows[0]).getByText('@anchor_whale')).toBeInTheDocument()
+    expect(within(shortRows[1]).getByText('@small_trader')).toBeInTheDocument()
   })
 
   it('shows collective exhaustion banner when no single position triggers alone', () => {

@@ -287,7 +287,7 @@ export function DegradedModeRiskSection({
   const [triggerFilter, setTriggerFilter] = useState<TriggerSubFilter>('risky')
   const [degradedFilter, setDegradedFilter] = useState<DegradedSubFilter>('all')
   const [anchorSideFilter, setAnchorSideFilter] = useState<SideFilter>('all')
-  const [anchorsOnlyTenPct, setAnchorsOnlyTenPct] = useState(false)
+  const [showAllInAnchors, setShowAllInAnchors] = useState(false)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
 
@@ -330,7 +330,7 @@ export function DegradedModeRiskSection({
     const needle = search.trim().toLowerCase()
     const filtered = list.filter((pos) => {
       if (anchorSideFilter !== 'all' && pos.side !== anchorSideFilter) return false
-      if (anchorsOnlyTenPct && !pos.isLiabilityAnchor) return false
+      if (!showAllInAnchors && !pos.isLiabilityAnchor) return false
       if (!needle) return true
       return (
         pos.account.toLowerCase().includes(needle) ||
@@ -338,7 +338,7 @@ export function DegradedModeRiskSection({
       )
     })
     return [...filtered].sort((a, b) => parseNum(b.maxProfitAssets) - parseNum(a.maxProfitAssets))
-  }, [data?.positions, anchorSideFilter, anchorsOnlyTenPct, search])
+  }, [data?.positions, anchorSideFilter, showAllInAnchors, search])
 
   if (awaitingDeploy || (!isLoading && !isError && !data)) {
     return null
@@ -373,8 +373,12 @@ export function DegradedModeRiskSection({
   const worsensCount =
     data?.positions.filter((p) => parseNum(p.headroomDeltaAssets) < 0).length ?? 0
 
-  const longSideCount = data?.positions.filter((p) => p.side === 'long').length ?? 0
-  const shortSideCount = data?.positions.filter((p) => p.side === 'short').length ?? 0
+  const anchorScopePositions = showAllInAnchors
+    ? (data?.positions ?? [])
+    : (data?.positions ?? []).filter((p) => p.isLiabilityAnchor)
+
+  const longSideCount = anchorScopePositions.filter((p) => p.side === 'long').length
+  const shortSideCount = anchorScopePositions.filter((p) => p.side === 'short').length
 
   const triggerTotalPages = Math.max(1, Math.ceil(triggerPositions.length / POSITIONS_PAGE_SIZE))
   const safeTriggerPage = Math.min(page, triggerTotalPages)
@@ -838,7 +842,7 @@ export function DegradedModeRiskSection({
                         : 'border-brand-border/25 bg-app-bg text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
                     }`}
                   >
-                    Liability Anchors ({String(summary.anchorCount)} ≥10% L)
+                    Liability Anchors ({String(summary.anchorCount)})
                   </button>
                 </div>
 
@@ -927,7 +931,10 @@ export function DegradedModeRiskSection({
                   <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
                     {(
                       [
-                        { id: 'all', label: `All Sides (${String(summary.totalOpenPositions)})` },
+                        {
+                          id: 'all',
+                          label: `All Sides (${String(anchorScopePositions.length)})`,
+                        },
                         { id: 'long', label: `LONG (${String(longSideCount)})` },
                         { id: 'short', label: `SHORT (${String(shortSideCount)})` },
                       ] as const
@@ -951,14 +958,14 @@ export function DegradedModeRiskSection({
                     <label className="ml-2 inline-flex cursor-pointer items-center gap-1.5 text-content-secondary">
                       <input
                         type="checkbox"
-                        checked={anchorsOnlyTenPct}
+                        checked={showAllInAnchors}
                         onChange={(e) => {
-                          setAnchorsOnlyTenPct(e.target.checked)
+                          setShowAllInAnchors(e.target.checked)
                           setPage(1)
                         }}
                         className="accent-brand-peach"
                       />
-                      <span>Only ≥10% of L</span>
+                      <span>Include &lt;10% of L ({String(summary.totalOpenPositions)} total)</span>
                     </label>
                   </div>
                 )}
@@ -1183,8 +1190,8 @@ export function DegradedModeRiskSection({
                     <EmptyState
                       title="No matching liability anchors"
                       message={
-                        anchorsOnlyTenPct
-                          ? 'No open position currently holds ≥10% of protocol max liability L on the selected side.'
+                        !showAllInAnchors
+                          ? 'No open position currently holds ≥10% of protocol max liability L on the selected side. Enable "Include <10% of L" to view smaller positions.'
                           : 'Try switching side filters or clearing your search query.'
                       }
                     />
