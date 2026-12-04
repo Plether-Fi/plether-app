@@ -60,6 +60,7 @@ export interface TradingViewPineContext {
   symbol: { time: number }
   new_sym: (symbol: string, period: string) => void
   new_var: (value: number) => TradingViewPineSeries
+  new_unlimited_var: (value: number) => TradingViewPineSeries
   select_sym: (index: number) => void
 }
 
