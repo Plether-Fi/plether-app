@@ -338,7 +338,7 @@ handleKernelAaRpc gateway cfg pool ordinaryPrimary manager = do
     (_, Nothing) -> Policy.respondFailure Null $ Policy.invalidRequest "A trusted CF-Connecting-IP header is required"
     (Just db, Just trustedIp) -> do
       let client = ClientKey.pseudonymousClientKey (kgcOriginToken gateway) trustedIp
-      admitted <- liftIO $ runExceptT $ rateLimit gateway db "prebody" client "prebody" 120
+      admitted <- liftIO $ runExceptT $ rateLimit gateway db "prebody" client "prebody" 180
       case admitted of
         Left failure -> Policy.respondFailure Null failure
         Right () -> do
@@ -387,12 +387,12 @@ dispatch gateway cfg db primary secondary manager client rpc =
       case parseKernelPrepareIntent profile params of
         Right intent -> prepare gateway cfg db primary secondary manager client intent
         Left failure -> do
-          rateLimit gateway db "rpc" client "rpc" 90
+          rateLimit gateway db "rpc" client "rpc" 150
           throwE failure
     ("plether_sendUserOperation", [Object params]) | matchesPerpsRelease profile cfg ->
       KernelResult <$> submit gateway cfg db primary secondary manager client params
     _ -> do
-      rateLimit gateway db "rpc" client "rpc" 90
+      rateLimit gateway db "rpc" client "rpc" 150
       unless (matchesPerpsRelease profile cfg) $
         throwE $ Policy.unavailable "RELEASE_UNAVAILABLE" "Kernel trading is unavailable for this Perps release"
       case (krMethod rpc, krParams rpc) of
@@ -510,13 +510,13 @@ prepare gateway cfg db primary secondary manager client intent = do
         Right (sponsor, calls, factoryOwner)
   (sponsor, calls, factoryOwner) <- case parsed of
     Left failure -> do
-      rateLimit gateway db "rpc" client "rpc" 90
+      rateLimit gateway db "rpc" client "rpc" 150
       throwE failure
     Right ok -> pure ok
   rateLimits gateway db $
-    [ ("rpc", client, "rpc", 90)
-    , ("account-prepare", SecurityRpc.nativeAccountRateClientKey, piSender intent, 12)
-    ] <> maybe [] (\_ -> [("sponsored-prepare", client, "sponsorship", 6)]) sponsor
+    [ ("rpc", client, "rpc", 150)
+    , ("account-prepare", SecurityRpc.nativeAccountRateClientKey, piSender intent, 18)
+    ] <> maybe [] (\_ -> [("sponsored-prepare", client, "sponsorship", 10)]) sponsor
   tRateLimit <- liftIO getMonotonicTimeNSec
 
   -- Overlap dual-provider snapshot agreement, Alto gas price fetch, and
@@ -923,12 +923,12 @@ submit gateway cfg db primary secondary manager client fields = do
         Right (ident, mode, raw, parsed, sender, expectedHash)
   (ident, mode, raw, parsed, sender, expectedHash) <- case parsedReq of
     Left failure -> do
-      rateLimit gateway db "rpc" client "rpc" 90
+      rateLimit gateway db "rpc" client "rpc" 150
       throwE failure
     Right ok -> pure ok
   rateLimits gateway db
-    [ ("rpc", client, "rpc", 90)
-    , ("account-submit", SecurityRpc.nativeAccountRateClientKey, sender, 20)
+    [ ("rpc", client, "rpc", 150)
+    , ("account-submit", SecurityRpc.nativeAccountRateClientKey, sender, 30)
     ]
   tRateLimit <- liftIO getMonotonicTimeNSec
   now <- seconds
