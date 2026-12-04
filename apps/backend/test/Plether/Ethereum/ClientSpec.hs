@@ -19,12 +19,16 @@ spec =
         `shouldBe` RpcHttpError "statusCode = 400"
       decodeRpcHttpFailure 401 "{\"error\":\"log_range_requires_explicit_bounded_blocks\"}"
         `shouldBe` RpcHttpError "statusCode = 401"
-    it "pins Sepolia AA to direct primary and leaves unrelated providers unchanged" $ do
+    it "pins Sepolia and mainnet internal gateways to direct primary and leaves unrelated providers unchanged" $ do
       directSecurityRpcEndpoint "https://rpc-internal.sepolia.plether.com/" `shouldBe` "https://rpc-internal.sepolia.plether.com/primary"
       directSecurityRpcEndpoint "https://rpc-internal.sepolia.plether.com" `shouldBe` "https://rpc-internal.sepolia.plether.com/primary"
       directSecurityRpcEndpoint "https://rpc-internal.sepolia.plether.com/primary" `shouldBe` "https://rpc-internal.sepolia.plether.com/primary"
+      directSecurityRpcEndpoint "https://rpc-internal.mainnet.plether.com/" `shouldBe` "https://rpc-internal.mainnet.plether.com/primary"
+      directSecurityRpcEndpoint "https://rpc-internal.mainnet.plether.com" `shouldBe` "https://rpc-internal.mainnet.plether.com/primary"
+      directSecurityRpcEndpoint "https://rpc-internal.mainnet.plether.com/primary" `shouldBe` "https://rpc-internal.mainnet.plether.com/primary"
       directSecurityRpcEndpoint "https://other.invalid/" `shouldBe` "https://other.invalid/"
       directSecurityRpcEndpoint "https://rpc-internal.sepolia.plether.com.evil.invalid/" `shouldBe` "https://rpc-internal.sepolia.plether.com.evil.invalid/"
+      directSecurityRpcEndpoint "https://rpc-internal.mainnet.plether.com.evil.invalid/" `shouldBe` "https://rpc-internal.mainnet.plether.com.evil.invalid/"
     it "pins equivalent gateway origins regardless of DNS case, port spelling or path" $ do
       let primary = "https://rpc-internal.sepolia.plether.com/primary"
       directSecurityRpcEndpoint "https://RPC-Internal.sepolia.plether.com:443/" `shouldBe` primary

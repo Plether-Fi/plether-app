@@ -18,7 +18,7 @@ import { DOCS_LINKS } from '../config/docs'
 import { useProtectionConfiguration } from '../hooks/useProtectionConfiguration'
 import { PerpsProtectionPanel } from '../components/PerpsProtectionPanel'
 import { PROTECTION_RELEASE_ENABLED } from '../contracts/positionProtection'
-import { useSettingsStore } from '../stores/settingsStore'
+import { hasAcceptedCurrentLegal, useSettingsStore } from '../stores/settingsStore'
 import { isSepoliaDeployment } from '../utils/deployment'
 
 function displayValue(value: string | undefined, isLoading: boolean): string {
@@ -59,17 +59,21 @@ function LivePerps() {
   const protocolConfig = useProtocolConfig()
   const perpsAccount = usePerpsAccount(perpsMarket.raw.markPrice)
   const onboardingDismissed = useSettingsStore(state => isSepoliaDeployment()
-    ? state.sepoliaWelcomeDismissed : state.riskAccepted)
+    ? state.sepoliaWelcomeDismissed : hasAcceptedCurrentLegal(state))
   const [isTransactionHistoryActive, setIsTransactionHistoryActive] = useState(false)
   const perpsHistory = usePerpsHistory({
     activityEnabled: isTransactionHistoryActive,
   })
   const [nowSeconds, setNowSeconds] = useState(() => Math.floor(Date.now() / 1000))
   const [closePositionRequestId, setClosePositionRequestId] = useState(0)
+  const [openProtectionEditOnMount, setOpenProtectionEditOnMount] = useState(false)
   const trackedPageViewRef = useRef(false)
 
   const handleAccountTabChange = useCallback((activeTab: PerpsAccountTab) => {
     setIsTransactionHistoryActive(activeTab === 'tradeHistory')
+    if (activeTab !== 'protections') {
+      setOpenProtectionEditOnMount(false)
+    }
   }, [])
 
   const handleAccountRefresh = useCallback(async () => {
@@ -293,6 +297,7 @@ function LivePerps() {
             ownerWalletAssetsRaw={perpsAccount.ownerWalletAssets}
             tradingAccountAssetsRaw={perpsAccount.tradingAccountAssets}
             marginAllowanceAssets={perpsAccount.marginAllowanceAssets}
+            accountError={perpsAccount.error}
             currentPosition={perpsAccount.position}
             currentPositionSide={perpsAccount.position?.direction}
             currentPositionAmount={perpsAccount.display.positionNotional}
@@ -316,6 +321,7 @@ function LivePerps() {
             fadMarginBps={perpsMarket.raw.fadMarginBps}
             initialMarginBps={perpsMarket.raw.initialMarginBps}
             executionFeeBps={perpsMarket.raw.executionFeeBps}
+            minOpenSlippageToleranceBps={perpsMarket.raw.minOpenSlippageToleranceBps}
             marketPhase={perpsMarket.marketPhase}
             marketCurrentDuration={marketSchedule.currentDuration}
             onAccountRefresh={handleAccountRefresh}
@@ -339,7 +345,10 @@ function LivePerps() {
           <PerpsAccountPanel
             positionProtection={perpsAccount.activePositionProtection}
             protectionCapPrice={perpsAccount.capPrice}
-            protectionContent={PROTECTION_RELEASE_ENABLED || perpsAccount.activePositionProtection ? <PerpsProtectionPanel protection={perpsAccount.activePositionProtection} position={perpsAccount.position} rawMark={perpsMarket.raw.markPrice} cap={perpsAccount.capPrice} configuration={protectionConfiguration} pendingOrders={perpsAccount.pendingOrders.length} availableFreeSettlementAssets={perpsAccount.carryProjection?.freeSettlementAssets} onRefresh={() => void handleAccountRefresh()} /> : undefined}
+            onOpenProtectionEdit={() => {
+              setOpenProtectionEditOnMount(true)
+            }}
+            protectionContent={PROTECTION_RELEASE_ENABLED || perpsAccount.activePositionProtection ? <PerpsProtectionPanel protection={perpsAccount.activePositionProtection} position={perpsAccount.position} rawMark={perpsMarket.raw.markPrice} cap={perpsAccount.capPrice} configuration={protectionConfiguration} pendingOrders={perpsAccount.pendingOrders.length} availableFreeSettlementAssets={perpsAccount.carryProjection?.freeSettlementAssets} initialOpenEdit={openProtectionEditOnMount} onRefresh={() => void handleAccountRefresh()} /> : undefined}
             position={perpsAccount.position}
             equityAssets={perpsAccount.positionEquityAssets}
             freeBuyingPowerAssets={perpsAccount.freeBuyingPowerAssets}
@@ -351,7 +360,9 @@ function LivePerps() {
             orderHistory={perpsHistory.orderHistory}
             tradeHistory={perpsHistory.tradeHistory}
             isConnected={perpsAccount.isConnected}
-            isLoading={perpsAccount.isLoading}
+            isLoading={perpsAccount.isLoading || perpsIdentity.status === 'loading'}
+            accountError={perpsAccount.error}
+            accountStatus={perpsAccount.snapshotStatus}
             isOrderHistoryLoading={perpsHistory.isOrderHistoryLoading}
             isTradeHistoryLoading={perpsHistory.isTradeHistoryLoading}
             orderHistoryError={perpsHistory.orderHistoryError}

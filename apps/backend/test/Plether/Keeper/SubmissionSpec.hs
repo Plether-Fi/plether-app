@@ -43,15 +43,15 @@ spec = do
       outcome <- timeout 2_000_000 $ waitCatch worker
       outcome `shouldSatisfy` maybe False (either (const True) (const False))
       timeout 2_000_000 (takeMVar stopped) `shouldReturn` Just ()
-    it "reads fresh values for each preparation and retains sequential behavior outside Sepolia" $ do
+    it "reads fresh values for each preparation and retains sequential behavior outside Arbitrum" $ do
       calls <- newIORef ([] :: [Int])
       let readInput n = modifyIORef' calls (++ [n]) >> pure n
-      readPreparationInputs 42161 (readInput 1) (readInput 2) (readInput 3) (readInput 4) `shouldReturn` (1,2,3,4)
-      readPreparationInputs 42161 (readInput 1) (readInput 2) (readInput 3) (readInput 4) `shouldReturn` (1,2,3,4)
+      readPreparationInputs 1 (readInput 1) (readInput 2) (readInput 3) (readInput 4) `shouldReturn` (1,2,3,4)
+      readPreparationInputs 1 (readInput 1) (readInput 2) (readInput 3) (readInput 4) `shouldReturn` (1,2,3,4)
       readIORef calls `shouldReturn` [1,2,3,4,1,2,3,4]
   describe "receipt observation without changing receipt acceptance" $ do
-    it "observes a receipt available at 120ms at 150ms on Sepolia versus 250ms on mainnet" $ do
-      forM_ [(421614,150_000_000),(42161,250_000_000)] $ \(chain,expected) -> do
+    it "observes a receipt available at 120ms at 150ms on Arbitrum versus 250ms on non-Arbitrum chains" $ do
+      forM_ [(421614,150_000_000),(42161,150_000_000),(1,250_000_000)] $ \(chain,expected) -> do
         clock <- newIORef (0 :: Word64)
         let readReceipt = do
               now <- readIORef clock

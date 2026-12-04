@@ -13,7 +13,11 @@ import { PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
 import { arbiscanLinkKey } from '../utils/chain'
 import { calculatePnlBreakdown } from '../utils/pnl'
 
-function PositionPanel({ position }: { position: WalletPosition | null }) {
+function applyAssetKind(formatted: string, assetKind?: 'mock'): string {
+  return assetKind === 'mock' ? formatted.replace(/ USDG$/, ' mock USDC') : formatted
+}
+
+function PositionPanel({ position, assetKind }: { position: WalletPosition | null; assetKind?: 'mock' }) {
   return (
     <Panel>
       <div className="border-b border-brand-border/20 px-5 py-4">
@@ -26,10 +30,10 @@ function PositionPanel({ position }: { position: WalletPosition | null }) {
         <dl className="grid grid-cols-2 divide-x divide-y divide-brand-border/15 sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
           <Metric label="Market">{position.market}</Metric>
           <Metric label="Side">{position.side ? <span className={position.side === 'long' ? 'text-positive' : 'text-brand-orange'}>{position.side.toUpperCase()}</span> : '—'}</Metric>
-          <Metric label="Entry notional">{formatCompactAssets(position.size)}</Metric>
-          <Metric label="Margin">{formatAssets(position.margin)}</Metric>
+          <Metric label="Entry notional">{applyAssetKind(formatCompactAssets(position.size), assetKind)}</Metric>
+          <Metric label="Margin">{applyAssetKind(formatAssets(position.margin), assetKind)}</Metric>
           <Metric label="plDXY entry">{formatPrice(position.entryPrice)}</Metric>
-          <Metric label="Directional unrealized P&L"><Pnl value={position.unrealizedPnl} /></Metric>
+          <Metric label="Directional unrealized P&L"><Pnl value={position.unrealizedPnl} assetKind={assetKind} /></Metric>
         </dl>
       ) : <EmptyState title="No open position" message="This trader is currently flat." />}
     </Panel>
@@ -44,9 +48,10 @@ function isTradeCostActivity(type: string): boolean {
   return type.toLowerCase() === 'open' || type.toLowerCase() === 'close'
 }
 
-function ActivityTable({ activity, activityStatus }: {
+function ActivityTable({ activity, activityStatus, assetKind }: {
   activity: WalletActivity[] | null
   activityStatus: 'live' | 'omitted_after_finalization'
+  assetKind?: 'mock'
 }) {
   if (activityStatus === 'omitted_after_finalization') {
     return (
@@ -82,13 +87,13 @@ function ActivityTable({ activity, activityStatus }: {
                     <td className="whitespace-nowrap px-5 py-4 text-xs text-content-secondary">{formatUtc(item.occurredAt)}</td>
                     <td className="px-3 py-4"><div className="text-sm font-semibold">{activityLabel(item.type)}</div>{item.txHash ? <div className="mt-1 inline-flex items-center gap-1.5 font-mono text-xs text-content-secondary"><span title={item.txHash}>{shortAddress(item.txHash)}</span>{showArbiscan ? <ArbiscanButton kind="tx" value={item.txHash} /> : null}</div> : null}</td>
                     <td className="px-3 py-4 text-sm">{item.market ?? '—'}{item.side ? <span className={`ml-2 text-xs uppercase ${item.side === 'long' ? 'text-positive' : 'text-brand-orange'}`}>{item.side}</span> : null}</td>
-                    <td className="px-3 py-4 text-right text-sm tabular-nums text-content-secondary">{item.size ? formatCompactAssets(item.size) : '—'}</td>
+                    <td className="px-3 py-4 text-right text-sm tabular-nums text-content-secondary">{item.size ? applyAssetKind(formatCompactAssets(item.size), assetKind) : '—'}</td>
                     <td className="px-3 py-4 text-right text-sm tabular-nums">{formatPrice(item.price)}</td>
-                    <td className="px-3 py-4 text-right text-sm tabular-nums text-brand-orange">{showTradeCosts ? <><TradeFee item={item} /><TradeNotice item={item} /></> : '—'}</td>
-                    <td className="px-3 py-4 text-right text-sm font-semibold">{showTradeCosts ? <TradeVpi item={item} /> : '—'}</td>
-                    <td className="px-5 py-4 text-right text-sm font-semibold"><Pnl value={item.pnl} /></td>
+                    <td className="px-3 py-4 text-right text-sm tabular-nums text-brand-orange">{showTradeCosts ? <><TradeFee item={item} assetKind={assetKind} /><TradeNotice item={item} /></> : '—'}</td>
+                    <td className="px-3 py-4 text-right text-sm font-semibold">{showTradeCosts ? <TradeVpi item={item} assetKind={assetKind} /> : '—'}</td>
+                    <td className="px-5 py-4 text-right text-sm font-semibold"><Pnl value={item.pnl} assetKind={assetKind} /></td>
                   </tr>
-                  {showTradeCosts && <tr><td colSpan={8} className="px-5 py-3"><PositionBreakdown item={item} /></td></tr>}
+                  {showTradeCosts && <tr><td colSpan={8} className="px-5 py-3"><PositionBreakdown item={item} assetKind={assetKind} /></td></tr>}
                   </Fragment>
                 )
               })
@@ -101,15 +106,15 @@ function ActivityTable({ activity, activityStatus }: {
           const showTradeCosts = isTradeCostActivity(item.type)
           return (
             <div key={item.id} className="px-4 py-4">
-              <div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold">{activityLabel(item.type)}</p><p className="mt-1 text-xs text-content-tertiary">{formatUtc(item.occurredAt)}</p></div><Pnl value={item.pnl} className="text-sm font-semibold" /></div>
-              <div className="mt-3 flex items-center justify-between text-xs text-content-secondary"><span>{item.market ?? 'Account'}{item.side ? ` · ${item.side}` : ''}</span><span>{item.size ? formatCompactAssets(item.size) : ''}</span></div>
+              <div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold">{activityLabel(item.type)}</p><p className="mt-1 text-xs text-content-tertiary">{formatUtc(item.occurredAt)}</p></div><Pnl value={item.pnl} assetKind={assetKind} className="text-sm font-semibold" /></div>
+              <div className="mt-3 flex items-center justify-between text-xs text-content-secondary"><span>{item.market ?? 'Account'}{item.side ? ` · ${item.side}` : ''}</span><span>{item.size ? applyAssetKind(formatCompactAssets(item.size), assetKind) : ''}</span></div>
               {showTradeCosts ? (
                 <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-brand-border/15 pt-3 text-xs">
-                  <div><dt className="text-content-tertiary">Protocol fee assessed</dt><dd className="mt-1 font-semibold tabular-nums text-brand-orange"><TradeFee item={item} /><TradeNotice item={item} /></dd></div>
-                  <div className="text-right"><dt className="text-content-tertiary">VPI</dt><dd className="mt-1 font-semibold"><TradeVpi item={item} /></dd></div>
+                  <div><dt className="text-content-tertiary">Protocol fee assessed</dt><dd className="mt-1 font-semibold tabular-nums text-brand-orange"><TradeFee item={item} assetKind={assetKind} /><TradeNotice item={item} /></dd></div>
+                  <div className="text-right"><dt className="text-content-tertiary">VPI</dt><dd className="mt-1 font-semibold"><TradeVpi item={item} assetKind={assetKind} /></dd></div>
                 </dl>
               ) : null}
-              {showTradeCosts && <div className="mt-3"><PositionBreakdown item={item} /></div>}
+              {showTradeCosts && <div className="mt-3"><PositionBreakdown item={item} assetKind={assetKind} /></div>}
             </div>
           )
         })}
@@ -118,7 +123,7 @@ function ActivityTable({ activity, activityStatus }: {
   )
 }
 
-function PnlReconciliation({ wallet }: { wallet: WalletDetails }) {
+function PnlReconciliation({ wallet, assetKind }: { wallet: WalletDetails; assetKind?: 'mock' }) {
   const breakdown = calculatePnlBreakdown(wallet)
   if (!breakdown) return null
 
@@ -142,7 +147,7 @@ function PnlReconciliation({ wallet }: { wallet: WalletDetails }) {
         {items.map((item) => (
           <div key={item.label} className={`px-5 py-4 ${item.emphasized ? 'bg-brand-peach/5' : ''}`}>
             <dt className="text-[11px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">{item.label}</dt>
-            <dd className={`mt-2 font-semibold ${item.emphasized ? 'text-lg' : 'text-base'}`}><Pnl value={item.value} /></dd>
+            <dd className={`mt-2 font-semibold ${item.emphasized ? 'text-lg' : 'text-base'}`}><Pnl value={item.value} assetKind={assetKind} /></dd>
           </div>
         ))}
       </dl>
@@ -173,6 +178,7 @@ export function WalletPage() {
   }
 
   const { wallet, activity, activityStatus, competition } = query.data
+  const assetKind: 'mock' | undefined = competition.slug === 'testnet-trading-2026-09' ? 'mock' : undefined
   const eligibility = eligibilityPresentation(wallet, competition.status, competition.slug)
   const profileUrl = xProfileUrl(wallet.displayName)
   return (
@@ -245,22 +251,22 @@ export function WalletPage() {
 
       <Panel>
         <dl className="grid grid-cols-2 divide-x divide-y divide-brand-border/15 sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
-          <Metric label="Net competition P&L"><Pnl value={wallet.pnl} /></Metric>
+          <Metric label="Net competition P&L"><Pnl value={wallet.pnl} assetKind={assetKind} /></Metric>
           <Metric label="Net return"><span className={wallet.roiBps !== null && wallet.roiBps >= 0 ? 'text-positive' : 'text-brand-orange'}>{formatRoi(wallet.roiBps)}</span></Metric>
-          <Metric label="Current net equity">{formatAssets(wallet.equity)}</Metric>
-          <Metric label="Volume">{formatCompactAssets(wallet.volume)}</Metric>
+          <Metric label="Current net equity">{applyAssetKind(formatAssets(wallet.equity), assetKind)}</Metric>
+          <Metric label="Volume">{applyAssetKind(formatCompactAssets(wallet.volume), assetKind)}</Metric>
           <Metric label="Trades">{wallet.trades}</Metric>
           <Metric label={`Active days / ${String(competition.minActiveDays)}`}>{wallet.activeDays}</Metric>
         </dl>
       </Panel>
 
-      <PnlReconciliation wallet={wallet} />
+      <PnlReconciliation wallet={wallet} assetKind={assetKind} />
 
-      <PositionPanel position={wallet.position ?? null} />
+      <PositionPanel position={wallet.position ?? null} assetKind={assetKind} />
 
       <Panel>
         <div className="border-b border-brand-border/20 px-5 py-4"><h2 className="text-lg font-semibold">Competition activity</h2><p className="mt-1 text-xs text-content-tertiary">Finalized protocol events, newest first · realized values are directional price P&amp;L before account costs</p></div>
-        <ActivityTable activity={activity ?? null} activityStatus={activityStatus} />
+        <ActivityTable activity={activity ?? null} activityStatus={activityStatus} assetKind={assetKind} />
       </Panel>
     </div>
   )

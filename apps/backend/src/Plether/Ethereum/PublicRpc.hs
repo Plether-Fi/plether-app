@@ -111,9 +111,23 @@ boundParams method params
             | isWalletOperationEstimate transaction = 6_000_000
             | otherwise = 2_000_000
       case KM.lookup "gas" transaction of
-        Nothing -> pure ()
-        Just gas -> unless (maybe False (<= gasLimit) $ quantity gas) $ Left "Call gas exceeds public limit"
-      pure $ params V.// [(0, Object $ KM.insert "gas" (maybe (String "0x1e8480") id $ KM.lookup "gas" transaction) transaction)]
+        Nothing
+          -- On Arbitrum Nitro, supplying an explicit gas field on eth_call enables
+          -- L1 poster calldata gas charging (gasForL1), which causes large read-only
+          -- Multicall3 and deployless calls to fail with "intrinsic gas too low" or
+          -- "out of gas" whenever Ethereum L1 base fees rise. Leaving gas omitted lets
+          -- Nitro skip L1 data-fee charging while still enforcing its node rpc.gascap
+          -- and evmtimeout.
+          | method == "eth_call" -> pure params
+          | otherwise ->
+              let defaultEstimateGas =
+                    if isWalletOperationEstimate transaction
+                      then String "0x5b8d80"
+                      else String "0x1e8480"
+               in pure $ params V.// [(0, Object $ KM.insert "gas" defaultEstimateGas transaction)]
+        Just gas -> do
+          unless (maybe False (<= gasLimit) $ quantity gas) $ Left "Call gas exceeds public limit"
+          pure params
   | method == "eth_getLogs" = do
       fields <- case toList params of [Object value] -> Right value; _ -> Left "One log filter required"
       unless (KM.member "address" fields) $ Left "Log address required"
@@ -148,12 +162,12 @@ handlePublicRpc chainId expected client limits = do
   supplied <- fmap TL.toStrict <$> header "X-Plether-AA-Proxy-Token"
   ip <- fmap TL.toStrict <$> header "CF-Connecting-IP"
   let authenticated = maybe False (\secret -> maybe False (Policy.constantTimeTextEq secret) supplied) expected
-  if chainId /= 421614 || not authenticated
+  if chainId `notElem` ([421614, 42161] :: [Integer]) || not authenticated
     then status status403 >> json (rpcFailure Null (-32001) "Forbidden")
     else case (expected, ip >>= Policy.validateClientIp) of
       (Just secret, Just trustedIp) -> do
         now <- liftIO getCurrentTime
-        admitted <- liftIO $ Policy.checkRateLimit limits now ("public-rpc-body:" <> pseudonymousClientKey secret trustedIp) 1200
+        admitted <- liftIO $ Policy.checkRateLimit limits now ("public-rpc-body:" <> pseudonymousClientKey secret trustedIp) 1800
         if not admitted then limited else do
           req <- request
           body <- liftIO $ Policy.readBoundedRequestBody 65536 req
@@ -164,8 +178,8 @@ handlePublicRpc chainId expected client limits = do
               Right value -> case parsePublicRpc value of
                 Left _ -> invalid
                 Right calls -> do
-                  allowed <- liftIO $ and <$> replicateM (publicRpcCost calls) (Policy.checkRateLimit limits now ("public-rpc-call:" <> pseudonymousClientKey secret trustedIp) 600)
-                  global <- liftIO $ and <$> replicateM (publicRpcCost calls) (Policy.checkRateLimit limits now "public-rpc-global" 12000)
+                  allowed <- liftIO $ and <$> replicateM (publicRpcCost calls) (Policy.checkRateLimit limits now ("public-rpc-call:" <> pseudonymousClientKey secret trustedIp) 900)
+                  global <- liftIO $ and <$> replicateM (publicRpcCost calls) (Policy.checkRateLimit limits now "public-rpc-global" 18000)
                   if not (allowed && global) then limited else do
                     result <- liftIO $ timeout 15000000 $ mapConcurrently relay calls
                     case result of

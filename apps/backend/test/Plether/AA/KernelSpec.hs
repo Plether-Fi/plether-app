@@ -36,8 +36,11 @@ spec = do
                     KM.insert "stakerCodeHash" (String $ hash 'a') fields
               assertInvalidProfile $ Object legacy
             _ -> expectationFailure "expected an object for the deployment profile"
-    it "accepts only the reviewed chain, version, and EntryPoint" $ do
+    it "accepts only the reviewed Arbitrum chains, version, and EntryPoint" $ do
       fromJSON (toJSON profile) `shouldBe` Success profile
+      let mainnetProfile = profile {kpDeployment = "kernel-mainnet-direct-v1", kpChainId = 42161}
+      fromJSON (toJSON mainnetProfile) `shouldBe` Success mainnetProfile
+      assertInvalidProfile $ toJSON $ profile {kpChainId = 1}
       assertInvalidProfile $ toJSON $ profile {kpEntryPoint = address '1'}
 
   describe "Kernel factory initialization" $ do

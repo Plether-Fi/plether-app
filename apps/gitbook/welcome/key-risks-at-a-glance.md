@@ -35,7 +35,7 @@ Before you open a position or deposit into a vault, know what Plether's safeguar
 ### Shared platform risks
 
 * **Testnet & pre-audit status:** The active deployment is **Core v2.1.0 on Arbitrum Sepolia** using **MockUSDG** (no real-world value). Plether Perps completed a pre-audit security consultation, not a formal production audit.
-* **Smart accounts & infrastructure:** Core perps contracts are non-upgradeable, while the testnet Trading Account uses an upgradeable **Kernel v4** (EntryPoint v0.9) UUPS proxy (testnet-only). Execution relies on Pyth FX feeds, keepers, the self-hosted bundler/paymaster (or self-funded ETH fallback), and Arbitrum Sepolia finality.
+* **Smart accounts & infrastructure:** Core perps contracts are non-upgradeable, while your **Kernel v4** (EntryPoint v0.9) Trading Account is a UUPS proxy upgradeable solely by your owner wallet (never by Plether Labs). Execution relies on Pyth FX feeds, keepers, the self-hosted bundler/paymaster (or self-funded ETH fallback), and Arbitrum finality.
 * **Governance:** Risk-sensitive parameter changes use a **72-hour timelock**; emergency pauses can take effect immediately.
 
 For the exhaustive risk breakdown—covering basis risk, smart-account custody, oracle outages, degraded mode, and full checklists—read [Full risk disclosures](risks-you-should-understand-first.md) and [Security, audits and governance](../reference/security-and-governance.md).

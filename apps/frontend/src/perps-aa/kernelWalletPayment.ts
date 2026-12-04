@@ -79,7 +79,9 @@ export async function quoteKernelWalletPayment(
       args: [profile.entryPoint, false, data], account: ownerAddress }),
     // An existing account can simulate the exact atomic batch as EntryPoint
     // before the wallet signs. A counterfactual account is validated in the signed bundle.
-    factory === undefined ? client.call({ account: profile.entryPoint, to: sender, data: callData, gas: executionGas }) : undefined,
+    // Omit gas on read-only eth_call simulations so Arbitrum Nitro skips L1
+    // poster calldata gas charging (gasForL1) and enforces its node rpc.gascap.
+    factory === undefined ? client.call({ account: profile.entryPoint, to: sender, data: callData }) : undefined,
     refreshDeadlineClock(undefined, { maxAgeMs: 15_000 }).catch(() => undefined),
   ])
   // Cover both signed gas limits, the EIP-150 forwarding margin, EntryPoint
@@ -105,8 +107,9 @@ export async function estimateSignedKernelWalletPayment(
     client.getBalance({ address: ownerAddress }),
     // Re-simulate deployed inner calls before Prompt 2 because handleOps
     // catches inner reverts and would otherwise estimateGas cleanly.
+    // Omit gas so Arbitrum Nitro skips L1 poster calldata gas charging (gasForL1).
     prepared.operation.factory === undefined
-      ? client.call({ account: prepared.entryPoint, to: prepared.operation.sender, data: prepared.operation.callData, gas: prepared.operation.callGasLimit })
+      ? client.call({ account: prepared.entryPoint, to: prepared.operation.sender, data: prepared.operation.callData })
       : undefined,
   ])
   // viem's estimateGas omits the gas field from its RPC request. Send the

@@ -3003,6 +3003,8 @@ CREATE TABLE IF NOT EXISTS aa_kernel_operations (
 );
 ALTER TABLE aa_kernel_operations ADD COLUMN IF NOT EXISTS cancellation_only BOOLEAN NOT NULL DEFAULT FALSE
   CHECK (NOT cancellation_only OR mode='eth');
+ALTER TABLE aa_kernel_operations ADD COLUMN IF NOT EXISTS observed_evidence JSONB
+  CHECK (observed_evidence IS NULL OR jsonb_typeof(observed_evidence)='object');
 CREATE UNIQUE INDEX IF NOT EXISTS aa_kernel_pending_nonce
   ON aa_kernel_operations (deployment,chain_id,entry_point,sender,nonce) WHERE status='pending';
 DROP INDEX IF EXISTS aa_kernel_pending_account;
@@ -3126,4 +3128,15 @@ CREATE TABLE IF NOT EXISTS insights_tx_senders (
     sender_address VARCHAR(42) NOT NULL,
     resolved_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (chain_id, tx_hash)
+);
+
+-- Cryptographically signed versioned Terms of Service acceptances per owner wallet.
+CREATE TABLE IF NOT EXISTS legal_terms_acceptances (
+    wallet_address TEXT NOT NULL CHECK (wallet_address ~ '^0x[0-9a-f]{40}$'),
+    terms_version TEXT NOT NULL CHECK (length(terms_version) BETWEEN 1 AND 64),
+    signed_message TEXT NOT NULL CHECK (length(signed_message) BETWEEN 1 AND 4096),
+    signature TEXT NOT NULL CHECK (signature ~ '^0x[0-9a-f]{130}$'),
+    signed_at TIMESTAMPTZ NOT NULL,
+    accepted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (wallet_address, terms_version)
 );

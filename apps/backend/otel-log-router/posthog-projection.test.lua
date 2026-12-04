@@ -143,3 +143,14 @@ assert(failure.reason_code=='WALLET_DECLINED' and failure.failure_source=='brows
 assert(failure.signature==nil and failure.error==nil and failure.sender==nil and failure.operation==nil)
 local _,_,unsafe=project_posthog('test',0,{event='aa_browser_attempt_failure',failure_step='private_payload',reason_code='private_token',failure_source='backend'})
 assert(unsafe.failure_step==nil and unsafe.reason_code==nil and unsafe.failure_source==nil)
+
+local _,_,revert=project_posthog('test',0,{event='aa_request_failed',stage='estimation',reason_code='SIMULATION_FAILED',
+  contract_error='CfdOrderPolicyEvaluator__SlippageToleranceTooTight',revert_selector='0xABCDEF01',
+  onchain_included=false,revert_source='simulation',tx_hash='0x'..string.rep('a',64)})
+assert(revert.contract_error=='CfdOrderPolicyEvaluator__SlippageToleranceTooTight')
+assert(revert.revert_selector=='0xabcdef01' and revert.onchain_included==false and revert.revert_source=='simulation')
+assert(revert.tx_hash==nil)
+local _,_,badRevert=project_posthog('test',0,{event='aa_request_failed',
+  contract_error='0x1234567890abcdef',revert_selector='0x'..string.rep('a',64),
+  onchain_included='yes',revert_source='untrusted'})
+assert(badRevert.contract_error==nil and badRevert.revert_selector==nil and badRevert.onchain_included==nil and badRevert.revert_source==nil)

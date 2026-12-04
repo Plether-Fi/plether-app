@@ -1,4 +1,6 @@
+import type { Hex } from 'viem'
 import { normalizeTransactionFailureCode, transactionFailureCode, TRANSACTION_FAILURE_MESSAGES } from '../utils/transactionFailure'
+import type { UserOpRevertSource } from './userOpRevert'
 
 export type StableSponsorReason =
   | 'RESTART_ESTIMATION'
@@ -89,6 +91,16 @@ export class BundlerRequestError extends Error {
   readonly retryable: boolean
   readonly terminalStatus?: UserOperationTerminalStatus
   readonly replacementUserOperationHash?: string
+  readonly data?: Hex
+  readonly revertData?: Hex
+  readonly revertSelector?: Hex
+  readonly revertSource?: UserOpRevertSource | 'simulation'
+  readonly contractError?: string
+  readonly transactionHash?: Hex
+  readonly userOperationHash?: Hex
+  readonly onchainIncluded?: boolean
+  readonly isOutOfGasLikely?: boolean
+  readonly failedOpReason?: string
   override readonly cause: unknown
 
   constructor(input: {
@@ -97,6 +109,15 @@ export class BundlerRequestError extends Error {
     reason?: string
     terminalStatus?: UserOperationTerminalStatus
     replacementUserOperationHash?: string
+    revertData?: Hex
+    revertSelector?: Hex
+    revertSource?: UserOpRevertSource | 'simulation'
+    contractError?: string
+    transactionHash?: Hex
+    userOperationHash?: Hex
+    onchainIncluded?: boolean
+    isOutOfGasLikely?: boolean
+    failedOpReason?: string
     cause?: unknown
   }) {
     super(input.message)
@@ -105,6 +126,16 @@ export class BundlerRequestError extends Error {
     this.retryable = input.retryable
     this.terminalStatus = input.terminalStatus
     this.replacementUserOperationHash = input.replacementUserOperationHash
+    this.data = input.revertData
+    this.revertData = input.revertData
+    this.revertSelector = input.revertSelector
+    this.revertSource = input.revertSource
+    this.contractError = input.contractError
+    this.transactionHash = input.transactionHash
+    this.userOperationHash = input.userOperationHash
+    this.onchainIncluded = input.onchainIncluded
+    this.isOutOfGasLikely = input.isOutOfGasLikely
+    this.failedOpReason = input.failedOpReason
     this.cause = input.cause
   }
 }

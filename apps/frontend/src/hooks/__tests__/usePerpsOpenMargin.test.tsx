@@ -28,7 +28,8 @@ it('keeps review pending until a funded canonical quote arrives', async () => {
   await waitFor(() => expect(result.current).toMatchObject({ preview, isPending: false }))
   expect(mocks.quote).toHaveBeenCalledWith(mocks.client, expect.objectContaining({
     account: input.account, sizeDelta: input.sizeDelta, marginBudget: input.marginBudget,
-    oraclePrice: input.oraclePrice, selectedMaxLeverageBps: input.selectedMaxLeverageBps, signal: expect.any(AbortSignal),
+    oraclePrice: input.oraclePrice, selectedMaxLeverageBps: input.selectedMaxLeverageBps,
+    includeCommitToleranceBand: true, signal: expect.any(AbortSignal),
   }))
 })
 

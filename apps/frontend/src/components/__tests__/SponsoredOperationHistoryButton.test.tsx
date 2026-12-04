@@ -49,7 +49,12 @@ vi.mock('../../perps-aa', async (importOriginal) => {
       manifest: gasPreferenceMocks.status === 'ready' ? {
         version: 'perps-aa-kernel-v1:kernel-sepolia-direct-v1',
         smartAccountMode: 'kernel',
+        entryPoint: '0x433709009b8330fda32311df1c2afa402ed8d009' as Address,
         entryPointVersion: '0.9',
+        smartAccountFactory: '0x9999999999999999999999999999999999999999' as Address,
+        kernel: {
+          paymaster: '0x8888888888888888888888888888888888888888' as Address,
+        },
         userOperationExplorerUrlTemplate:
           'https://arbitrum-sepolia.blockscout.com/op/{userOperationHash}',
         transactionExplorerUrlTemplate:
@@ -140,6 +145,7 @@ function kernelAttempt(overrides: Partial<KernelOperationAttempt> & {
     observedReceipt: overrides.observedReceipt,
     outerReceipt: overrides.outerReceipt,
     walletSubmission: overrides.walletSubmission,
+    cancellation: overrides.cancellation,
   } as unknown as KernelOperationAttempt
 }
 
@@ -169,15 +175,32 @@ describe('SponsoredOperationHistoryButton', () => {
     expect(within(dialog).getByText('No Trading Account activity saved on this device.')).toBeInTheDocument()
     expect(within(dialog).getByText('Sponsorship is currently unavailable.')).toBeInTheDocument()
     expect(within(dialog).getByTestId('trading-status')).toBeInTheDocument()
+    const headerButton = screen.getByRole('button', { name: 'Open Trading Account activity.' })
+    expect(headerButton).toHaveTextContent('history')
+    expect(within(headerButton).queryByTestId('sponsored-operation-sponsorship-off-icon')).not.toBeInTheDocument()
+
     const toggle = within(dialog).getByRole('switch', { name: 'Gas sponsorship' })
     expect(toggle).toBeChecked()
+    expect(within(toggle).getByText('On')).toBeInTheDocument()
     fireEvent.click(toggle)
     expect(toggle).not.toBeChecked()
+    expect(within(toggle).getByText('Off')).toBeInTheDocument()
     expect(within(dialog).getByText('Pay with ETH')).toBeInTheDocument()
+    expect(within(headerButton).getByTestId('sponsored-operation-sponsorship-off-icon')).toBeInTheDocument()
+    expect(headerButton).not.toHaveTextContent('history')
+    expect(headerButton).toHaveAttribute('title', 'Trading Account activity · Gas sponsorship off')
 
     unmount()
     render(activity)
-    expect(screen.getByRole('switch', { name: 'Gas sponsorship' })).not.toBeChecked()
+    const persistedToggle = screen.getByRole('switch', { name: 'Gas sponsorship' })
+    expect(persistedToggle).not.toBeChecked()
+    expect(within(persistedToggle).getByText('Off')).toBeInTheDocument()
+    expect(screen.getByTestId('sponsored-operation-sponsorship-off-icon')).toBeInTheDocument()
+
+    fireEvent.click(persistedToggle)
+    expect(persistedToggle).toBeChecked()
+    expect(screen.queryByTestId('sponsored-operation-sponsorship-off-icon')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open Trading Account activity.' })).toHaveTextContent('history')
   })
 
   it('labels ETH mode as Pay from wallet when paysEthFromWallet is enabled', () => {
@@ -361,13 +384,137 @@ describe('SponsoredOperationHistoryButton', () => {
     expect(screen.queryByTestId('sponsored-operation-success-icon')).not.toBeInTheDocument()
   })
 
-  it('renders Account details with Plether Insights links for Owner Wallet and Trading Account', () => {
+  it('renders Account details with Plether Insights links for Owner Wallet, Trading Account, Wallet Ledger, and verified contracts', () => {
     render(<PerpsAaRuntimeContext value={kernelRuntime}><SponsoredOperationHistoryButton /></PerpsAaRuntimeContext>)
     fireEvent.click(screen.getByRole('button', { name: 'Open Trading Account activity.' }))
     const dialog = screen.getByRole('dialog', { name: 'Trading Account activity' })
+    expect(within(dialog).getByRole('link', { name: 'Open Trading Account Kernel v4 inspector on Plether Insights' }))
+      .toHaveAttribute('href', `https://insights.plether.com/trading-accounts/${identityMocks.accountAddress.toLowerCase()}`)
+    expect(within(dialog).getByRole('link', { name: 'Open Sponsored AA and Paymaster health on Plether Insights' }))
+      .toHaveAttribute('href', 'https://insights.plether.com/sponsored')
+    expect(within(dialog).getByRole('link', { name: 'Inspect Kernel v4 operations on Plether Insights' }))
+      .toHaveAttribute('href', `https://insights.plether.com/trading-accounts/${identityMocks.accountAddress.toLowerCase()}`)
+    expect(within(dialog).getByRole('link', { name: 'Inspect trade history on Plether Insights' }))
+      .toHaveAttribute('href', `https://insights.plether.com/wallets/${identityMocks.accountAddress.toLowerCase()}?tab=trades`)
     expect(within(dialog).getByRole('link', { name: 'View Owner Wallet on Plether Insights' }))
       .toHaveAttribute('href', `https://insights.plether.com/wallets/${identityMocks.ownerAddress.toLowerCase()}`)
     expect(within(dialog).getByRole('link', { name: 'View Trading Account on Plether Insights' }))
       .toHaveAttribute('href', `https://insights.plether.com/trading-accounts/${identityMocks.accountAddress.toLowerCase()}`)
+    expect(within(dialog).getByRole('link', { name: 'View Trading Account ledger on Plether Insights' }))
+      .toHaveAttribute('href', `https://insights.plether.com/wallets/${identityMocks.accountAddress.toLowerCase()}`)
+    expect(within(dialog).getByRole('link', { name: 'View EntryPoint v0.9 on Plether Insights' }))
+      .toHaveAttribute('href', `https://insights.plether.com/protocol?contract=${KERNEL_ENTRY_POINT}#contracts`)
+    expect(within(dialog).getByRole('link', { name: 'View Paymaster on Plether Insights' }))
+      .toHaveAttribute('href', 'https://insights.plether.com/protocol?contract=0x8888888888888888888888888888888888888888#contracts')
+  })
+
+  it('routes UserOperation deep links by gas mode and finality and exposes visible tx links', () => {
+    const ethUserOpHash = `0x${'aa'.repeat(32)}` as Hex
+    const pendingSponsoredHash = `0x${'bb'.repeat(32)}` as Hex
+    const cancelHash = `0x${'cc'.repeat(32)}` as Hex
+    kernelActivity.attempts = [
+      kernelAttempt({
+        phase: 'submitted',
+        mode: 'sponsored',
+        userOperationHash: pendingSponsoredHash,
+        cancellation: {
+          prepared: { userOperationHash: cancelHash },
+          signature: '0x1234',
+          phase: 'submitted',
+        } as unknown as KernelOperationAttempt['cancellation'],
+      }),
+      kernelAttempt({
+        phase: 'included',
+        mode: 'sponsored',
+        userOperationHash: USER_OPERATION_HASH,
+        receipt: {
+          success: true,
+          actualGasCost: 10n ** 14n,
+          logs: [],
+          receipt: { transactionHash: TRANSACTION_HASH },
+        } as unknown as KernelOperationAttempt['receipt'],
+      }),
+      kernelAttempt({
+        phase: 'included',
+        mode: 'eth',
+        userOperationHash: ethUserOpHash,
+        receipt: {
+          success: true,
+          actualGasCost: 2n * 10n ** 14n,
+          logs: [],
+          receipt: { transactionHash: TRANSACTION_HASH },
+        } as unknown as KernelOperationAttempt['receipt'],
+      }),
+    ]
+
+    render(<PerpsAaRuntimeContext value={kernelRuntime}><SponsoredOperationHistoryButton /></PerpsAaRuntimeContext>)
+    fireEvent.click(screen.getByRole('button', { name: /Open Trading Account activity\./ }))
+    const dialog = screen.getByRole('dialog', { name: 'Trading Account activity' })
+
+    const inProgress = within(within(dialog).getByRole('region', { name: 'In progress' }))
+    expect(inProgress.getByRole('link', { name: 'Open UserOperation on Plether Insights' }))
+      .toHaveAttribute(
+        'href',
+        `https://insights.plether.com/trading-accounts/${identityMocks.accountAddress.toLowerCase()}?op=${pendingSponsoredHash}#operations`,
+      )
+    expect(inProgress.getByRole('link', { name: 'Open Cancellation UserOp on Plether Insights' }))
+      .toHaveAttribute(
+        'href',
+        `https://insights.plether.com/trading-accounts/${identityMocks.accountAddress.toLowerCase()}?op=${cancelHash}#operations`,
+      )
+
+    const recent = within(within(dialog).getByRole('region', { name: 'Recent activity' }))
+    const userOpLinks = recent.getAllByRole('link', { name: 'Open UserOperation on Plether Insights' })
+    expect(userOpLinks[0]).toHaveAttribute('href', `https://insights.plether.com/sponsored?op=${USER_OPERATION_HASH}`)
+    expect(userOpLinks[1]).toHaveAttribute(
+      'href',
+      `https://insights.plether.com/trading-accounts/${identityMocks.accountAddress.toLowerCase()}?op=${ethUserOpHash}#operations`,
+    )
+    expect(recent.getAllByRole('link', { name: 'Open transaction on Plether Insights' }).length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('filters recent activity when more than three completed attempts exist', () => {
+    kernelActivity.attempts = [
+      kernelAttempt({
+        phase: 'included',
+        action: 'deposit',
+        userOperationHash: `0x${'01'.repeat(32)}` as Hex,
+        receipt: { success: true, actualGasCost: 1n, logs: [], receipt: { transactionHash: TRANSACTION_HASH } } as unknown as KernelOperationAttempt['receipt'],
+      }),
+      kernelAttempt({
+        phase: 'included',
+        action: 'place-order',
+        userOperationHash: `0x${'02'.repeat(32)}` as Hex,
+        receipt: { success: false, actualGasCost: 1n, logs: [], receipt: { transactionHash: TRANSACTION_HASH } } as unknown as KernelOperationAttempt['receipt'],
+      }),
+      kernelAttempt({
+        phase: 'sponsorship_expired',
+        action: 'withdraw',
+        userOperationHash: `0x${'03'.repeat(32)}` as Hex,
+      }),
+      kernelAttempt({
+        phase: 'included',
+        action: 'add-margin',
+        userOperationHash: `0x${'04'.repeat(32)}` as Hex,
+        receipt: { success: true, actualGasCost: 1n, logs: [], receipt: { transactionHash: TRANSACTION_HASH } } as unknown as KernelOperationAttempt['receipt'],
+      }),
+    ]
+
+    render(<PerpsAaRuntimeContext value={kernelRuntime}><SponsoredOperationHistoryButton /></PerpsAaRuntimeContext>)
+    fireEvent.click(screen.getByRole('button', { name: 'Open Trading Account activity.' }))
+    const recent = within(screen.getByRole('region', { name: 'Recent activity' }))
+
+    expect(recent.getByText('Deposit margin')).toBeInTheDocument()
+    expect(recent.getByText('Commit order')).toBeInTheDocument()
+    expect(recent.getByText('Withdraw margin')).toBeInTheDocument()
+
+    fireEvent.click(recent.getByRole('button', { name: 'Failed' }))
+    expect(recent.getByText('Commit order')).toBeInTheDocument()
+    expect(recent.queryByText('Deposit margin')).not.toBeInTheDocument()
+    expect(recent.queryByText('Withdraw margin')).not.toBeInTheDocument()
+
+    fireEvent.click(recent.getByRole('button', { name: 'Other' }))
+    expect(recent.getByText('Withdraw margin')).toBeInTheDocument()
+    expect(recent.queryByText('Commit order')).not.toBeInTheDocument()
   })
 })

@@ -30,12 +30,18 @@ export class EntryLedger {
       const lots = bigint(d.sizeDelta) / SIZE_QUANTUM
       if (lots <= 0n || lots * SIZE_QUANTUM !== bigint(d.sizeDelta)) throw new AttributionError('Invalid lot quantum')
       if (bigint(d.newPosSize) % SIZE_QUANTUM !== 0n || (old && old.side !== BigInt(d.posSide)) || (old?.lots ?? 0n) + lots !== bigint(d.newPosSize) / SIZE_QUANTUM) throw new AttributionError('Entry ledger prefix missing')
-      this.positions.set(account, { lots: (old?.lots ?? 0n) + lots, cost: (old?.cost ?? 0n) + lots * action.markPrice, side: BigInt(d.posSide) })
       const accruedVpi = bigint(d.posVpiAccruedDelta)
+      this.positions.set(account, {
+        lots: (old?.lots ?? 0n) + lots,
+        cost: (old?.cost ?? 0n) + lots * action.markPrice,
+        side: BigInt(d.posSide),
+        vpiAccrued: (old?.vpiAccrued ?? 0n) + accruedVpi,
+      })
       if (accruedVpi >= 0n) {
         if ((action.openPoolOutflow ?? 0n) !== 0n) throw new AttributionError('Positive-VPI open cannot pay out pool assets')
-        // Positive VPI collection on open has no fail-soft path.
-        sources.netVpi = accruedVpi
+        // Core v2.1.0 reserves positive open VPI in totalPositiveVpiAccruedAssets
+        // until close or liquidation, so LP distributable equity is unchanged on open.
+        sources.netVpi = 0n
       } else {
         if (typeof action.openPoolOutflow !== 'bigint') throw new AttributionError('Negative-VPI open missing pool outflow evidence')
         const minOutflow = bigint(d.poolRebatePayoutAssets)
@@ -43,10 +49,10 @@ export class EntryLedger {
         if (minOutflow > maxOutflow || action.openPoolOutflow < minOutflow || action.openPoolOutflow > maxOutflow) {
           throw new AttributionError('Negative-VPI open pool outflow out of bounds')
         }
-        // Negative-VPI opens pay poolRebatePayoutAssets to the trader plus a
-        // fail-soft protocol execution fee top-up bounded by free pool cash.
-        // Any uncredited treasury fee portion never leaves HousePool.
-        sources.netVpi = -action.openPoolOutflow
+        // Core v2.1.0 credits totalNegativeVpiAccruedAssets (+|posVpiAccruedDelta|)
+        // as a pool receivable while paying openPoolOutflow in cash. Full top-up is
+        // LP-neutral (0); any fail-soft treasury fee shortfall increases LP equity.
+        sources.netVpi = maxOutflow - action.openPoolOutflow
       }
       return sources
     }
@@ -68,19 +74,35 @@ export class EntryLedger {
     const recovered = bigint(d.actionChargeWithheldAssets) + bigint(d.actionChargeCollectedAssets)
     const remainingCarry = bigint(d.pendingCarryAssets) - bigint(d.realizedCarryAssets)
     if (remainingCarry < 0n) throw new AttributionError('Collected carry exceeds assessed carry')
+    let vpiReduction = old.vpiAccrued
     if (action.kind === 'Liquidation') {
       const clawback = bigint(d.actionChargeAssessedAssets) - remainingCarry
-      if (clawback < 0n) throw new AttributionError('Invalid liquidation action charges')
-      sources.netVpi = min(clawback, recovered)
-      sources.realizedCarry = min(remainingCarry, positive(recovered - sources.netVpi))
+      const expectedClawback = old.vpiAccrued < 0n ? -old.vpiAccrued : 0n
+      if (clawback < 0n || clawback !== expectedClawback) throw new AttributionError('Invalid liquidation action charges')
+      const clawbackRecovered = min(clawback, recovered)
+      // Deleting the position releases deferred positive VPI (+old.vpiAccrued)
+      // or removes the negative-VPI pool receivable (-clawback) against clawbackRecovered.
+      sources.netVpi = clawbackRecovered + old.vpiAccrued
+      sources.realizedCarry = min(remainingCarry, positive(recovered - clawbackRecovered))
       sources.liquidationFees = bigint(d.lpLiquidationFeeAssets)
     } else {
+      const expectedVpiReduction = (old.vpiAccrued * lots) / old.lots
+      vpiReduction = d.posVpiAccruedReduction !== undefined ? bigint(d.posVpiAccruedReduction) : expectedVpiReduction
+      if (vpiReduction !== expectedVpiReduction) throw new AttributionError('Close VPI accrual reduction mismatch')
       const vpi = bigint(d.closeState.vpiDeltaAssets)
       const protectedVpi = min(positive(vpi), bigint(d.vpiRebateReserveBeforeAssets) - bigint(d.vpiRebateReserveAfterAssets))
       const fee = bigint(d.executionFeeAssets)
       const unprotected = positive(recovered - protectedVpi - fee)
       sources.realizedCarry = min(remainingCarry, unprotected)
-      sources.netVpi = protectedVpi + min(positive(vpi - protectedVpi), positive(unprotected - sources.realizedCarry)) - bigint(d.actionRebatePaidAssets)
+      const closeActionVpi = protectedVpi + min(positive(vpi - protectedVpi), positive(unprotected - sources.realizedCarry)) - bigint(d.actionRebatePaidAssets)
+      const requestedTopUp = bigint(d.protocolFeeTopUpAssets ?? 0n)
+      const actualTopUp = action.closeProtocolFeeTopUp ?? requestedTopUp
+      if (actualTopUp < 0n || actualTopUp > requestedTopUp) throw new AttributionError('Close protocol fee top-up out of bounds')
+      const protocolFeeCredited = d.actionProtocolFeeCreditedAssets !== undefined ? bigint(d.actionProtocolFeeCreditedAssets) : fee
+      const protocolFeeOut = protocolFeeCredited + actualTopUp
+      // Release/settle deferred VPI accrual (+vpiReduction) and account for any
+      // difference between collected executionFeeAssets and actual treasury fee outflow.
+      sources.netVpi = closeActionVpi + vpiReduction + fee - protocolFeeOut
       // Mirrors the deployed sidecar's recovered-spread priority, including
       // negative-VPI offsets. Assessed/waived amounts are not earnings.
       const prior = bigint(d.closeState.executionFeeAssets) + remainingCarry + positive(vpi)
@@ -90,7 +112,7 @@ export class EntryLedger {
       sources.oracleSpread += paidSpread
     }
     if (lots === old.lots) this.positions.delete(account)
-    else this.positions.set(account, { ...old, lots: old.lots - lots, cost: old.cost - entry })
+    else this.positions.set(account, { ...old, lots: old.lots - lots, cost: old.cost - entry, vpiAccrued: old.vpiAccrued - vpiReduction })
     return sources
   }
 }

@@ -61,6 +61,13 @@ export function formatCompactAssets(value: string | null | undefined): string {
   return `${sign}${whole.toString()}.${fraction.toString().padStart(2, '0')}${threshold.suffix} USDG`
 }
 
+export function formatSignedCompactAssets(value: string | null | undefined): string {
+  const units = value == null ? null : parseUnits(value)
+  const formatted = formatCompactAssets(value)
+  if (units == null || units <= 0n) return formatted
+  return `+${formatted}`
+}
+
 export function formatRoi(roiBps: number | null | undefined): string {
   if (roiBps == null || !Number.isFinite(roiBps)) return '—'
   const percent = roiBps / 100

@@ -46,5 +46,6 @@ jobs:
           PERPS_RPC_AUTH_TOKEN: ${{ secrets.PERPS_RPC_AUTH_TOKEN }}
           PERPS_ORACLE_UPDATER_PRIVATE_KEY: ${{ secrets.PERPS_ORACLE_UPDATER_PRIVATE_KEY }}
           PERPS_ORACLE_UPDATER_BACKEND_URL: ${{ vars.SEPOLIA_BACKEND_URL }}
+          ALB_ORIGIN_SECRET: ${{ secrets.ALB_ORIGIN_SECRET }}
           PERPS_ORACLE_UPDATER_MAX_PAYLOAD_AGE_SECONDS: '120'
         run: node scripts/perps-oracle-worker.mjs

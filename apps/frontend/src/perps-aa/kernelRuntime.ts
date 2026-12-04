@@ -21,6 +21,8 @@ import type { KernelPerpsAaSmartAccountRuntime } from './runtimeContext'
 import { hasKernelOrderSubmissionTime } from './kernelOrderDeadline'
 import { readKernelBundledInclusion, type KernelBundledInclusionReader } from './kernelBundledInclusion'
 import { hasPendingKernelOwnerDeposit } from './kernelMarginFunding'
+import { extractOuterTxRevert, extractUserOpRevert } from './userOpRevert'
+import { getPerpsContractErrorCode } from '../utils/perpsErrors'
 import { isTransactionFeeCapRejected } from '../utils/transactionFailure'
 
 export interface KernelActionQuote {
@@ -206,9 +208,15 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
     return block.number === receipt.blockNumber && /^0x[0-9a-fA-F]{64}$/.test(block.hash) &&
       block.hash.toLowerCase() !== receipt.blockHash.toLowerCase()
   }
-  const sign = async (prepared: KernelActionPreparation, beforePrompt?: () => void) => {
+  const sign = async (
+    prepared: KernelActionPreparation,
+    beforePrompt?: () => void,
+    options?: { skipPreSignVerification?: boolean },
+  ) => {
     assertKernelActionPreparation(prepared)
-    await Promise.all([assertConnectedOwner(), requireNonce(prepared.operation.nonce)])
+    if (!options?.skipPreSignVerification) {
+      await Promise.all([assertConnectedOwner(), requireNonce(prepared.operation.nonce)])
+    }
     requireFresh(prepared)
     beforePrompt?.()
     return account.signUserOperation(prepared.operation)
@@ -310,20 +318,71 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
         }
       }
       const attempt = await withKernelOperationLane(scope, async () => {
-        await refreshReadiness()
+        requirePreference()
         const readinessAction = input.orderRequestV3 ? (input.orderRequestV3.isClose ? 'close' : 'open') : input.protectionIntent ? 'protection' : 'deposit'
+        const pinnedSponsoredPaymaster =
+          prepared.mode === 'sponsored' &&
+          kernelSepoliaCanaryPaymaster &&
+          prepared.operation.paymaster &&
+          isAddressEqual(prepared.operation.paymaster, kernelSepoliaCanaryPaymaster.address)
+            ? kernelSepoliaCanaryPaymaster
+            : undefined
+        // Run independent pre-sign checks concurrently and pin both nonce and
+        // paymaster bytecode verification to a single checked latest block.
+        const [readinessRes, reviewedStateRes, manifestRes, ownerRes, chainStateRes] = await Promise.allSettled([
+          refreshReadiness(),
+          requireReviewedState(),
+          fetchKernelManifest(),
+          assertConnectedOwner(),
+          (async () => {
+            const block = await latestBlock()
+            const [nonce, paymasterCode] = await Promise.all([
+              account.getNonce({ blockNumber: block.number }),
+              pinnedSponsoredPaymaster
+                ? publicClient.getBytecode({ address: pinnedSponsoredPaymaster.address, blockNumber: block.number })
+                : Promise.resolve(undefined),
+            ])
+            await checkBlock(block)
+            return { nonce, paymasterCode }
+          })(),
+        ])
+        if (readinessRes.status === 'rejected') throw readinessRes.reason
         const blocker = readinessBlocker(currentReadiness(), readinessAction, undefined, true)
         if (blocker) throw new SponsorRequestError({ reason: blocker.reason, message: readinessMessage(blocker.reason), retryable: true })
-        await requireReviewedState()
+        if (reviewedStateRes.status === 'rejected') throw reviewedStateRes.reason
         requirePreference()
-        await requireModeReady()
+        if (manifestRes.status === 'rejected') throw manifestRes.reason
+        const currentManifest = manifestRes.value
+        if (currentManifest.profile.deployment !== scope.deployment || !currentManifest.readiness[prepared.mode]) {
+          throw new KernelRpcError('PAYMENT_MODE_UNAVAILABLE', 'The reviewed gas payment mode is unavailable. Review the gas fee again.', true)
+        }
+        if (prepared.mode === 'sponsored') {
+          const { paymaster } = currentManifest
+          if (!paymaster || !pinnedSponsoredPaymaster || !isAddressEqual(paymaster, pinnedSponsoredPaymaster.address)) {
+            throw new Error('The sponsorship contract changed. Review a fresh quote to continue.')
+          }
+        }
+        if (chainStateRes.status === 'rejected') throw chainStateRes.reason
+        if (prepared.mode === 'sponsored') {
+          const { paymasterCode } = chainStateRes.value
+          if (!paymasterCode || keccak256(paymasterCode) !== pinnedSponsoredPaymaster?.codeHash) {
+            throw new Error('The sponsorship contract does not match this Kernel deployment.')
+          }
+        }
+        if (ownerRes.status === 'rejected') throw ownerRes.reason
+        if (chainStateRes.value.nonce !== prepared.operation.nonce) {
+          throw new Error('The Trading Account nonce changed. Review a fresh quote to continue.')
+        }
         const signature = await sign(prepared, () => {
           requirePreference()
           requireOrderSubmissionTime(deadlineNow())
           onStatus?.('awaiting-signature')
-        })
-        const clock = await refreshDeadlineClock()
-        await Promise.all([requireReviewedState(), requireNonce(prepared.operation.nonce)])
+        }, { skipPreSignVerification: true })
+        const [clock] = await Promise.all([
+          refreshDeadlineClock(),
+          requireReviewedState(),
+          requireNonce(prepared.operation.nonce),
+        ])
         const now = clock.now()
         requirePreference()
         requireFresh(prepared, now)
@@ -402,12 +461,36 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
       const receipt = settled.phase === 'included' ? settled.receipt : settled.observedReceipt
       if (!receipt?.success || receipt.receipt.status !== 'success') {
         const reverted = settled.phase === 'included' || settled.phase === 'wallet_failed' || settled.observedReceipt !== undefined
+        const transactionHash = receipt?.receipt.transactionHash ?? settled.outerReceipt?.transactionHash
+        let extracted = receipt && reverted
+          ? extractUserOpRevert(receipt, { callGasLimit: prepared.operation.callGasLimit })
+          : undefined
+        if (!extracted && settled.phase === 'wallet_failed' && settled.outerReceipt) {
+          extracted = await extractOuterTxRevert(publicClient, settled.outerReceipt)
+        }
+        const contractError = extracted?.revertData ? getPerpsContractErrorCode(extracted.revertData) : undefined
         throw new BundlerRequestError({
           message: reverted
-            ? 'The Trading Account operation reverted onchain. See its gas charge in Activity.'
+            ? extracted?.isOutOfGasLikely
+              ? 'The Trading Account operation ran out of gas onchain. Check Activity for its gas charge and review a fresh action.'
+              : 'The Trading Account operation reverted onchain. See its gas charge in Activity.'
             : 'The Trading Account operation closed without executing this action. Check Activity for the outcome.',
           terminalStatus: reverted ? 'execution-reverted' : settled.phase === 'sponsorship_expired' ? 'expired' : 'replaced',
           retryable: false,
+          ...(reverted ? {
+            onchainIncluded: true,
+            transactionHash,
+            userOperationHash: prepared.userOperationHash,
+            revertData: extracted?.revertData,
+            revertSelector: extracted?.revertSelector,
+            revertSource: extracted?.source,
+            contractError,
+            isOutOfGasLikely: extracted?.isOutOfGasLikely,
+            failedOpReason: extracted?.failedOpReason,
+          } : {
+            onchainIncluded: false,
+            userOperationHash: prepared.userOperationHash,
+          }),
         })
       }
       const result = { userOperationHash: prepared.userOperationHash, receipt, transactionHash: receipt.receipt.transactionHash }

@@ -17,6 +17,7 @@ import {
 } from './identityPersistence'
 import { usePerpsIdentity } from './usePerpsIdentity'
 import { UnsupportedEmbeddedOwnerError } from './embeddedOwner'
+import { KernelRpcError } from './kernelRpc'
 
 const ownerAddress =
   '0x1111111111111111111111111111111111111111' as Address
@@ -393,5 +394,47 @@ describe('PerpsIdentityProvider', () => {
       await vi.advanceTimersByTimeAsync(1)
     })
     expect(loadManifest).toHaveBeenCalledTimes(4)
+  })
+
+  it('preserves a verified ready identity on transient 429 refresh errors while still blocking on non-retryable manifest errors', async () => {
+    const loadManifest = vi.fn()
+      .mockResolvedValueOnce(validManifest())
+      .mockRejectedValueOnce(new KernelRpcError('RATE_LIMITED', 'Rate limited', true))
+      .mockRejectedValueOnce(new KernelRpcError('INVALID_RESPONSE', 'Malformed manifest', false))
+    const accountAddressResolver = kernelResolver()
+
+    function wrapper({ children }: { children: ReactNode }) {
+      return (
+        <PerpsIdentityProvider
+          ownerAddress={ownerAddress}
+          chainId={421614}
+          kernelDeployment={kernelSepoliaCanaryProfile.deployment}
+          loadManifest={loadManifest}
+          accountAddressResolver={accountAddressResolver}
+          refreshIntervalMs={false}
+        >
+          {children}
+        </PerpsIdentityProvider>
+      )
+    }
+
+    const { result } = renderHook(() => usePerpsIdentity(), { wrapper })
+    await waitFor(() => expect(result.current.status).toBe('ready'))
+
+    act(() => {
+      result.current.reloadIdentity()
+    })
+    await waitFor(() => expect(loadManifest).toHaveBeenCalledTimes(2))
+    expect(result.current).toMatchObject({
+      status: 'ready',
+      accountAddress,
+      sponsorshipEnabled: true,
+    })
+
+    act(() => {
+      result.current.reloadIdentity()
+    })
+    await waitFor(() => expect(result.current.status).toBe('blocked'))
+    expect(result.current.error?.code).toBe('MANIFEST_LOAD_FAILED')
   })
 })

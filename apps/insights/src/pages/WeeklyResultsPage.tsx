@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { Announcements, Standings } from '../divisions/PublishedResults'
@@ -10,9 +10,17 @@ export function WeeklyResultsPage() {
   const week = params.get('week')
   const query = useDivisionsHistory(week)
   const [search, setSearch] = useState('')
+  const deferredSearch = useDeferredValue(search)
   const history = query.data
   const publication = history?.publication
-  const standings = publication?.standings.filter((row) => `${row.address} ${row.displayName ? `@${row.displayName}` : ''}`.toLowerCase().includes(search.trim().toLowerCase())) ?? []
+  const standings = useMemo(() => {
+    const rows = publication?.standings ?? []
+    const needle = deferredSearch.trim().toLowerCase()
+    if (!needle) return rows
+    return rows.filter((row) =>
+      `${row.address} ${row.displayName ? `@${row.displayName}` : ''}`.toLowerCase().includes(needle),
+    )
+  }, [publication?.standings, deferredSearch])
   const assetKind = publication?.scoringRelease?.assetSymbol === 'USDC' ? 'mock' : undefined
   const pageLink = (cursor: string | null) => cursor === null ? '/results' : `/results?week=${cursor}`
   const buttonClass = 'border border-brand-border/40 px-4 py-2 text-sm font-semibold hover:bg-brand-peach/10'

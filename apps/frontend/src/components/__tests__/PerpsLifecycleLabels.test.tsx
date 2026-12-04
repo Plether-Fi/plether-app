@@ -4040,6 +4040,205 @@ describe('perps lifecycle labels', () => {
     expect(screen.queryByText('Near close-only limit')).not.toBeInTheDocument()
   })
 
+  it('shows an error with retry instead of No current position when account reads fail', () => {
+    const onAccountRefresh = vi.fn()
+    const { rerender } = render(
+      <PerpsAccountPanel
+        isConnected
+        position={undefined}
+        accountError={new Error('out of gas')}
+        accountStatus="unavailable"
+        onAccountRefresh={onAccountRefresh}
+      />
+    )
+    expect(screen.getByText('Could not load position data from the network.')).toBeVisible()
+    expect(screen.queryByText('No current position')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(onAccountRefresh).toHaveBeenCalledOnce()
+
+    rerender(
+      <PerpsAccountPanel
+        isConnected
+        position={undefined}
+        accountStatus="unavailable"
+        onAccountRefresh={onAccountRefresh}
+      />
+    )
+    expect(screen.getByText('Could not load position data from the network.')).toBeVisible()
+    expect(screen.queryByText('No current position')).not.toBeInTheDocument()
+
+    rerender(
+      <PerpsAccountPanel
+        isConnected
+        position={{
+          exists: false,
+          side: 0,
+          direction: 'long',
+          size: 0n,
+          entryPrice: 0n,
+          marginAssets: 0n,
+          unrealizedPnlAssets: 0n,
+          maintenanceMarginAssets: 0n,
+          liquidatable: false,
+        }}
+        accountStatus="ready"
+        onAccountRefresh={onAccountRefresh}
+      />
+    )
+    expect(screen.getByText('No current position')).toBeVisible()
+
+    rerender(
+      <PerpsAccountPanel
+        isConnected
+        position={{
+          exists: true,
+          side: 0,
+          direction: 'long',
+          size: 10_000n * 10n ** 18n,
+          entryPrice: 100_000_000n,
+          marginAssets: 250_000_000n,
+          unrealizedPnlAssets: 0n,
+          maintenanceMarginAssets: 10_000_000n,
+          liquidatable: false,
+        }}
+        accountError={new Error('transient refresh error')}
+        accountStatus="unavailable"
+        onAccountRefresh={onAccountRefresh}
+      />
+    )
+    expect(screen.getByText('plDXY Perp')).toBeVisible()
+    expect(screen.getByText('Long')).toBeVisible()
+    expect(screen.queryByText('Could not load position data from the network.')).not.toBeInTheDocument()
+  })
+
+  it('shows an error on open orders and margin account when account reads fail', () => {
+    const onAccountRefresh = vi.fn()
+    render(
+      <PerpsAccountPanel
+        initialTab="openOrders"
+        isConnected
+        pendingOrders={[]}
+        accountError={new Error('out of gas')}
+        onAccountRefresh={onAccountRefresh}
+      />
+    )
+    expect(screen.getByText('Could not load open orders from the network.')).toBeVisible()
+    expect(screen.queryByText('No open orders')).not.toBeInTheDocument()
+
+    const onTicketRefresh = vi.fn()
+    render(
+      <PerpsTradeTicket
+        enableLiveTrading
+        accountError={new Error('out of gas')}
+        settlementBalanceAssetsRaw={undefined}
+        onAccountRefresh={onTicketRefresh}
+      />
+    )
+    expect(screen.getByText('Could not load account balances from the network.')).toBeVisible()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[1])
+    expect(onTicketRefresh).toHaveBeenCalledOnce()
+  })
+
+  it('disables claim settlement and explains pending-order blocking while orders are pending', () => {
+    const pendingOrder = {
+      orderId: 9n,
+      side: 0,
+      direction: 'long' as const,
+      sizeDelta: 100n * 10n ** 18n,
+      marginDeltaAssets: 10_000_000n,
+      acceptablePrice: 100_000_000n,
+      isReduceOnly: false,
+      status: 0,
+      estimatedNotionalAssets: 100_000_000n,
+    }
+    const { rerender } = render(
+      <PerpsAccountPanel
+        isConnected
+        traderClaimBalanceAssets={50_000_000n}
+        pendingOrders={[pendingOrder]}
+      />
+    )
+    expect(screen.getByText('Wait for pending orders to finish before settling your claim.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Settle Claim' })).toBeDisabled()
+
+    rerender(
+      <PerpsAccountPanel
+        isConnected
+        traderClaimBalanceAssets={50_000_000n}
+        pendingOrders={[]}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'Settle Claim' })).toBeEnabled()
+  })
+
+  it('clears Reduce only when an open position closes to flat and normalizes leading zeros in order quantity', () => {
+    const openPosition = {
+      exists: true,
+      direction: 'long' as const,
+      size: 1_200n * 10n ** 18n,
+      entryPrice: 100_000_000n,
+      marginAssets: 225_000_000n,
+      estimatedNotionalAssets: 1_200_000_000n,
+      dxyExposureAssets: 1_200_000_000n,
+      unrealizedPnlAssets: 0n,
+      liquidationPrice: 88_000_000n,
+      leverageBps: 50_000,
+    }
+    const { rerender } = render(
+      <PerpsTradeTicket
+        enableLiveTrading
+        currentPosition={openPosition}
+        closePositionRequestId={1}
+      />
+    )
+    expect(screen.getByLabelText('Reduce only')).toBeChecked()
+
+    rerender(
+      <PerpsTradeTicket
+        enableLiveTrading
+        currentPosition={undefined}
+        closePositionRequestId={1}
+      />
+    )
+    expect(screen.getByLabelText('Reduce only')).not.toBeChecked()
+
+    const quantityInput = screen.getByLabelText('Order quantity')
+    fireEvent.change(quantityInput, { target: { value: '01200' } })
+    expect(quantityInput).toHaveValue('1200')
+  })
+
+  it('links ETH-paid UserOperations in the commit modal to the trading account insights page and avoids -0.0 VPI', () => {
+    identityMocks.isAaManifestConfigured = true
+    identityMocks.paysEthFromWallet = true
+    const sampleOpHash = `0x${'ab'.repeat(32)}`
+    const { unmount } = render(
+      <PerpsTradeTicket
+        enableLiveTrading
+        initialReviewOpen
+        initialLifecycleState="commitPending"
+        initialUserOperationHash={sampleOpHash}
+      />
+    )
+    const insightsLink = screen.getByRole('link', { name: 'Open UserOperation on Plether Insights' })
+    expect(insightsLink).toHaveAttribute(
+      'href',
+      `https://insights.plether.com/trading-accounts/${V2_ACCOUNT.toLowerCase()}?op=${sampleOpHash}#operations`
+    )
+    unmount()
+
+    render(
+      <PerpsTradeTicket
+        enableLiveTrading
+        initialReviewOpen
+        initialLifecycleState="executed"
+        initialFinalExecutionPrice={100_000_000n}
+        initialFinalExecutionEconomicsVersion={1}
+        initialFinalVpiAssets={-1n}
+      />
+    )
+    expect(screen.queryByText(/-0\.0/)).not.toBeInTheDocument()
+  })
+
 })
 
 vi.mock('../../perps-aa/deadlineClock', () => ({ deadlineNow: () => Date.now(), refreshDeadlineClock: async () => ({ now: () => Date.now() }), observeDeadlineResponse: () => {} }))

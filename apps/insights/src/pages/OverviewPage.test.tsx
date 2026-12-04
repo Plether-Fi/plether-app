@@ -13,6 +13,7 @@ const marketExposureQuery = vi.hoisted(() => vi.fn())
 const fadRiskQuery = vi.hoisted(() => vi.fn())
 const efficiencyQuery = vi.hoisted(() => vi.fn())
 const solvencyQuery = vi.hoisted(() => vi.fn())
+const degradedRiskQuery = vi.hoisted(() => vi.fn())
 const treasuryQuery = vi.hoisted(() => vi.fn())
 const tradesQuery = vi.hoisted(() => vi.fn())
 const liveQuery = vi.hoisted(() => vi.fn())
@@ -29,6 +30,7 @@ vi.mock('../api', async () => {
     useMarketFadRisk: fadRiskQuery,
     useLiquidityEfficiency: efficiencyQuery,
     useLiquiditySolvency: solvencyQuery,
+    useLiquidityDegradedRisk: degradedRiskQuery,
     useTreasuryOverview: treasuryQuery,
     useExecutionTrades: tradesQuery,
   }
@@ -57,6 +59,7 @@ beforeEach(() => {
   fadRiskQuery.mockReturnValue(idleEmpty)
   efficiencyQuery.mockReturnValue(idleEmpty)
   solvencyQuery.mockReturnValue(idleEmpty)
+  degradedRiskQuery.mockReturnValue(idleEmpty)
   treasuryQuery.mockReturnValue(idleEmpty)
   tradesQuery.mockReturnValue(idleEmpty)
   publicationQuery.mockReturnValue({

@@ -140,15 +140,26 @@ export function useTransactionSequence() {
         if (receipt.status === 'reverted') {
           const tx = await publicClient.getTransaction({ hash })
           if (tx.to) {
-            await publicClient.call({
-              to: tx.to,
-              data: tx.input,
-              account: tx.from,
-              value: tx.value,
-              blockNumber: receipt.blockNumber,
-            })
+            try {
+              await publicClient.call({
+                to: tx.to,
+                data: tx.input,
+                account: tx.from,
+                value: tx.value,
+                blockNumber: receipt.blockNumber,
+              })
+            } catch (callError) {
+              throw Object.assign(
+                callError instanceof Error ? callError : new TransactionRevertError('Transaction reverted'),
+                { transactionHash: hash, onchainIncluded: true, revertSource: 'direct_tx' as const },
+              )
+            }
           }
-          throw new TransactionRevertError('Transaction reverted')
+          throw Object.assign(new TransactionRevertError('Transaction reverted'), {
+            transactionHash: hash,
+            onchainIncluded: true,
+            revertSource: 'direct_tx' as const,
+          })
         }
 
       } catch (err) {

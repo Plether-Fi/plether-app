@@ -36,7 +36,8 @@ export function usePerpsOpenMargin(input: {
         throw new Error('Opening margin inputs are unavailable')
       }
       return quotePerpsOpenMargin(client, { account: input.account, side: input.side, sizeDelta: input.sizeDelta,
-        marginBudget: input.marginBudget, oraclePrice: input.oraclePrice, selectedMaxLeverageBps: input.selectedMaxLeverageBps, signal })
+        marginBudget: input.marginBudget, oraclePrice: input.oraclePrice, selectedMaxLeverageBps: input.selectedMaxLeverageBps,
+        includeCommitToleranceBand: true, signal })
     },
   })
   const displayPreview = enabled && !result.isError ? result.data : undefined

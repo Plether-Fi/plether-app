@@ -19,13 +19,17 @@ import {
   type UserOperation,
   type UserOperationReceipt,
 } from 'viem/account-abstraction'
-import { PERPS_ARBITRUM_SEPOLIA, PERPS_RELEASE } from '../contracts/perpsAddresses'
+import { PERPS_ARBITRUM_SEPOLIA, PERPS_CHAIN_ID, PERPS_RELEASE } from '../contracts/perpsAddresses'
 import { observeDeadlineResponse } from './deadlineClock'
 import { encodeKernelCalls, type KernelAccountPins } from './kernelAccount'
-import { kernelSepoliaCanaryPaymaster, kernelSepoliaCanaryProfile } from './kernelDeploymentPins'
+import {
+  getKernelProfileForChain,
+  kernelMainnetPaymaster,
+  kernelSepoliaCanaryPaymaster,
+} from './kernelDeploymentPins'
 
 export const PERPS_KERNEL_RPC_PATH = '/api/perps/v1/aa/kernel/rpc'
-const chainId = 421614
+const chainId: 421614 | 42161 = PERPS_CHAIN_ID
 const entryPoint = entryPoint09Address.toLowerCase() as Address
 const operationTopic = keccak256(toBytes('UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)'))
 const executionTopic = keccak256(toBytes('BeforeExecution()'))
@@ -124,13 +128,27 @@ export class KernelRpcError extends Error {
   readonly reason: string
   readonly retryable: boolean
   readonly funding?: KernelGasFundingAdvice
+  readonly contractError?: string
+  readonly revertSelector?: Hex
+  readonly revertSource?: 'simulation'
+  readonly onchainIncluded?: boolean
 
-  constructor(reason: string, message: string, retryable = false, funding?: KernelGasFundingAdvice) {
+  constructor(
+    reason: string,
+    message: string,
+    retryable = false,
+    funding?: KernelGasFundingAdvice,
+    diagnostics?: { contractError?: string; revertSelector?: Hex; revertSource?: 'simulation'; onchainIncluded?: boolean },
+  ) {
     super(message)
     this.name = 'KernelRpcError'
     this.reason = reason
     this.retryable = retryable
     if (funding) this.funding = funding
+    if (diagnostics?.contractError) this.contractError = diagnostics.contractError
+    if (diagnostics?.revertSelector) this.revertSelector = diagnostics.revertSelector
+    if (diagnostics?.revertSource) this.revertSource = diagnostics.revertSource
+    if (diagnostics?.onchainIncluded !== undefined) this.onchainIncluded = diagnostics.onchainIncluded
   }
 }
 
@@ -197,12 +215,15 @@ function recoveryToken(value: unknown, preparationId: Hex): string {
 export function parseKernelManifest(value: unknown): KernelManifest {
   const raw = record(value, ['version', 'profile', 'perpsRelease', ...tradingAddresses,
     'protectionCommitsEnabled', 'paymaster', 'readiness'])
-  const pins = Object.entries(kernelSepoliaCanaryProfile)
+  const activeProfile = getKernelProfileForChain(chainId)
+  if (!activeProfile) return invalidResponse()
+  const pins = Object.entries(activeProfile)
   const profile = record(raw.profile, pins.map(([key]) => key))
   const readiness = record(raw.readiness, ['eth', 'sponsored'])
   const expectedRelease = PERPS_RELEASE.release.version
   const paymaster = raw.paymaster === null ? null : address(raw.paymaster)
-  const pinnedPaymaster = kernelSepoliaCanaryPaymaster?.address.toLowerCase()
+  const activePaymaster = chainId === 421614 ? kernelSepoliaCanaryPaymaster : kernelMainnetPaymaster
+  const pinnedPaymaster = activePaymaster?.address.toLowerCase()
   const paymasterMatches = paymaster !== null && paymaster === pinnedPaymaster
   if (raw.version !== 1 || !PERPS_RELEASE.isDeployed || !expectedRelease || raw.perpsRelease !== expectedRelease ||
     !tradingAddresses.every(key => address(raw[key]) === PERPS_ARBITRUM_SEPOLIA[key].toLowerCase()) ||
@@ -214,7 +235,7 @@ export function parseKernelManifest(value: unknown): KernelManifest {
     (pinnedPaymaster !== undefined && paymaster !== null && !paymasterMatches)) return invalidResponse()
   return {
     version: 1,
-    profile: kernelSepoliaCanaryProfile,
+    profile: activeProfile,
     perpsRelease: expectedRelease,
     settlementToken: PERPS_ARBITRUM_SEPOLIA.settlementToken,
     marginClearinghouse: PERPS_ARBITRUM_SEPOLIA.marginClearinghouse,
@@ -447,22 +468,40 @@ async function rpc(method: string, params: unknown[], signal?: AbortSignal) {
   })
   let clock
   try { clock = observeDeadlineResponse(response, startedAt) } catch { /* Read-only status remains usable. */ }
-  const json: unknown = await response.json().catch(() => invalidResponse())
-  const body = record(json)
-  if (body.jsonrpc !== '2.0') return invalidResponse()
-  if (body.error !== undefined && body.result === undefined && (body.id === id || body.id === null)) {
-    const error = record(body.error)
-    const details = record(error.data)
-    if (typeof details.reason !== 'string' || !/^[A-Z0-9_]{1,64}$/.test(details.reason) ||
-      typeof details.retryable !== 'boolean' || typeof error.message !== 'string' || error.message.length > 300) {
-      return invalidResponse()
+  const json: unknown = await response.json().catch(() => undefined)
+  if (json !== undefined && typeof json === 'object' && json !== null && !Array.isArray(json)) {
+    const body = json as Record<string, unknown>
+    if (body.jsonrpc === '2.0') {
+      if (body.error !== undefined && body.result === undefined && (body.id === id || body.id === null)) {
+        const error = record(body.error)
+        const details = record(error.data)
+        if (typeof details.reason !== 'string' || !/^[A-Z0-9_]{1,64}$/.test(details.reason) ||
+          typeof details.retryable !== 'boolean' || typeof error.message !== 'string' || error.message.length > 300) {
+          return invalidResponse()
+        }
+        const funding = details.funding !== undefined && details.reason === 'INSUFFICIENT_GAS_ETH' && method === 'plether_prepareUserOperation'
+          ? parseFundingAdvice(details.funding) : undefined
+        const contractError = typeof details.contractError === 'string' && /^[A-Za-z][A-Za-z0-9_]{1,95}$/.test(details.contractError)
+          ? details.contractError : undefined
+        const revertSelector = typeof details.revertSelector === 'string' && /^0x[0-9a-fA-F]{8}$/.test(details.revertSelector)
+          ? details.revertSelector.toLowerCase() as Hex : undefined
+        const diagnostics = contractError || revertSelector
+          ? { contractError, revertSelector, revertSource: 'simulation' as const, onchainIncluded: false }
+          : undefined
+        throw new KernelRpcError(details.reason, error.message, details.retryable, funding, diagnostics)
+      }
+      if (response.ok && body.id === id && body.result !== undefined && body.error === undefined) {
+        return { result: body.result, now: clock ? clock.now() / 1000 : NaN }
+      }
     }
-    const funding = details.funding !== undefined && details.reason === 'INSUFFICIENT_GAS_ETH' && method === 'plether_prepareUserOperation'
-      ? parseFundingAdvice(details.funding) : undefined
-    throw new KernelRpcError(details.reason, error.message, details.retryable, funding)
   }
-  if (!response.ok || body.id !== id || body.result === undefined || body.error !== undefined) return invalidResponse()
-  return { result: body.result, now: clock ? clock.now() / 1000 : NaN }
+  if (response.status === 429) {
+    throw new KernelRpcError('RATE_LIMITED', 'The Trading Account service is temporarily rate-limited. Wait a moment and try again.', true)
+  }
+  if (response.status >= 500) {
+    throw new KernelRpcError('SERVICE_UNAVAILABLE', 'The Trading Account service is temporarily unavailable. Try again in a moment.', true)
+  }
+  return invalidResponse()
 }
 
 export async function fetchKernelManifest(signal?: AbortSignal): Promise<KernelManifest> {

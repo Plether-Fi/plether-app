@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCompactAssets, formatCountdown, formatPrice, formatRoi, formatSignedAssets, formatAssets, isTxHash, isWalletAddress, xProfileUrl } from './format'
+import { formatCompactAssets, formatCountdown, formatPrice, formatRoi, formatSignedAssets, formatSignedCompactAssets, formatAssets, isTxHash, isWalletAddress, xProfileUrl } from './format'
 
 describe('assets formatting', () => {
   it('keeps six-decimal integer units lossless and rounds for display', () => {
@@ -20,6 +20,9 @@ describe('assets formatting', () => {
     expect(formatCompactAssets('1250000000')).toBe('1.25K USDG')
     expect(formatCompactAssets('1200000000000')).toBe('1.20M USDG')
     expect(formatCompactAssets('999999999')).toBe('1,000.00 USDG')
+    expect(formatSignedCompactAssets('35000000000')).toBe('+35.00K USDG')
+    expect(formatSignedCompactAssets('-3500000000')).toBe('-3.50K USDG')
+    expect(formatSignedCompactAssets('0')).toBe('0.00 USDG')
   })
 })
 

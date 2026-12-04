@@ -99,22 +99,37 @@ test('trader gains are negative and uncollectible losses never become earnings',
   assert.equal(capped.settledTraderPnl, 20n); assert.equal(capped.oracleSpread, 0n)
 })
 test('only collected frozen spread/carry are recognized, excluding prior carry realization', () => {
-  const ledger = new EntryLedger(); ledger.apply(open(1n))
+  const ledger = new EntryLedger()
+  const opened = ledger.apply(open(1n))
+  assert.equal(opened.netVpi, 0n)
   const action = close(1n, 120n, { pendingCarryAssets: 10n, realizedCarryAssets: 4n,
     actionChargeCollectedAssets: 13n, actionChargeAssessedAssets: 19n, executionFeeAssets: 2n,
     closeState: { vpiDeltaAssets: 3n, executionFeeAssets: 2n, frozenSpreadAssets: 8n } })
   action.frozenSpreadPaid = 2n
   const sources = ledger.apply(action)
-  assert.equal(sources.realizedCarry, 6n); assert.equal(sources.netVpi, 3n)
+  assert.equal(sources.realizedCarry, 6n); assert.equal(sources.netVpi, 8n)
   assert.equal(sources.oracleSpread, 4n)
 })
-test('liquidations separate LP fees from recovered VPI/carry', () => {
-  const ledger = new EntryLedger(); ledger.apply(open(1n))
-  const action = close(1n); action.kind = 'Liquidation'; action.delta.posSize = action.delta.sizeDelta
-  Object.assign(action.delta, { pendingCarryAssets: 10n, realizedCarryAssets: 3n, actionChargeAssessedAssets: 12n,
+test('liquidations release deferred positive VPI and net negative-VPI clawback against pool receivable', () => {
+  const posLedger = new EntryLedger()
+  assert.equal(posLedger.apply(open(1n)).netVpi, 0n)
+  const posLiq = close(1n); posLiq.kind = 'Liquidation'; posLiq.delta.posSize = posLiq.delta.sizeDelta
+  Object.assign(posLiq.delta, { pendingCarryAssets: 10n, realizedCarryAssets: 3n, actionChargeAssessedAssets: 7n,
+    actionChargeCollectedAssets: 4n, lpLiquidationFeeAssets: 6n })
+  const posSources = posLedger.apply(posLiq)
+  assert.equal(posSources.liquidationFees, 6n); assert.equal(posSources.netVpi, 5n); assert.equal(posSources.realizedCarry, 4n)
+
+  const negLedger = new EntryLedger()
+  const negOpen = negLedger.apply({
+    kind: 'Open', markPrice: 100n, openPoolOutflow: 5n,
+    delta: { account, sizeDelta: 10n ** 20n, newPosSize: 10n ** 20n, posSide: 0n, posVpiAccruedDelta: -5n, poolRebatePayoutAssets: 5n },
+  })
+  assert.equal(negOpen.netVpi, 0n)
+  const negLiq = close(1n); negLiq.kind = 'Liquidation'; negLiq.delta.posSize = negLiq.delta.sizeDelta
+  Object.assign(negLiq.delta, { pendingCarryAssets: 10n, realizedCarryAssets: 3n, actionChargeAssessedAssets: 12n,
     actionChargeCollectedAssets: 9n, lpLiquidationFeeAssets: 6n })
-  const sources = ledger.apply(action)
-  assert.equal(sources.liquidationFees, 6n); assert.equal(sources.netVpi, 5n); assert.equal(sources.realizedCarry, 4n)
+  const negSources = negLedger.apply(negLiq)
+  assert.equal(negSources.liquidationFees, 6n); assert.equal(negSources.netVpi, 0n); assert.equal(negSources.realizedCarry, 4n)
 })
 
 test('stale intermediate pool fallbacks do not turn preview changes into trading income', () => {
@@ -182,9 +197,11 @@ test('multiple deposits in one block use their own observed valuation boundaries
   assert.deepEqual(result.notes, [])
 })
 
-test('negative-VPI open attributes actual pool outflow when protocol fee top-up fails soft', () => {
-  // Mirrors Arbitrum Sepolia order #9717 (block 329855884): -67.646963 USDG gross VPI rebate,
+test('negative-VPI open nets receivable against pool outflow and recognizes fail-soft fee savings', () => {
+  // Mirrors Arbitrum Sepolia order #9717: -67.646963 USDG gross VPI rebate,
   // 19.998032 USDG execution fee, 47.648931 USDG trader payout, 7.300688 USDG free-cash top-up.
+  // Under Core v2.1.0, totalNegativeVpiAccruedAssets increases by +67.646963 while cash decreases by
+  // 54.949619, leaving +12.697344 USDG net distributable gain from the forgone treasury fee top-up.
   const ledger = new EntryLedger()
   const sources = ledger.apply({
     kind: 'Open', markPrice: 94867329n, openPoolOutflow: 54949619n,
@@ -193,9 +210,19 @@ test('negative-VPI open attributes actual pool outflow when protocol fee top-up 
       posVpiAccruedDelta: -67646963n, poolRebatePayoutAssets: 47648931n,
     },
   })
-  assert.equal(sources.netVpi, -54949619n)
+  assert.equal(sources.netVpi, 12697344n)
 
-  // When |vpi| <= executionFee, poolRebatePayoutAssets is 0 and top-up can fail soft to 0.
+  // Full top-up on a negative-VPI open is LP-neutral (receivable offsets cash outflow).
+  const fullTopUp = new EntryLedger().apply({
+    kind: 'Open', markPrice: 94867329n, openPoolOutflow: 67646963n,
+    delta: {
+      account, sizeDelta: 527n * 10n ** 20n, newPosSize: 527n * 10n ** 20n, posSide: 1n,
+      posVpiAccruedDelta: -67646963n, poolRebatePayoutAssets: 47648931n,
+    },
+  })
+  assert.equal(fullTopUp.netVpi, 0n)
+
+  // When |vpi| <= executionFee and top-up fails soft to 0, LP equity rises by the full uncredited receivable.
   const zeroTopUp = new EntryLedger().apply({
     kind: 'Open', markPrice: 100n, openPoolOutflow: 0n,
     delta: {
@@ -203,7 +230,7 @@ test('negative-VPI open attributes actual pool outflow when protocol fee top-up 
       posVpiAccruedDelta: -14118532n, poolRebatePayoutAssets: 0n,
     },
   })
-  assert.equal(zeroTopUp.netVpi, 0n)
+  assert.equal(zeroTopUp.netVpi, 14118532n)
 
   // Fail closed on missing or out-of-bounds outflows.
   const negOpen = extra => ({
@@ -217,4 +244,56 @@ test('negative-VPI open attributes actual pool outflow when protocol fee top-up 
   assert.throws(() => new EntryLedger().apply(negOpen({ openPoolOutflow: 47648930n })), /out of bounds/)
   assert.throws(() => new EntryLedger().apply(negOpen({ openPoolOutflow: 67646964n })), /out of bounds/)
   assert.throws(() => new EntryLedger().apply({ ...open(1n), openPoolOutflow: 1n }), /cannot pay out/)
+})
+
+test('deferred positive VPI and close rebate fee top-ups reconcile across open and partial/full closes', () => {
+  const ledger = new EntryLedger()
+  const opened = ledger.apply({
+    kind: 'Open', markPrice: 100n,
+    delta: { account, sizeDelta: 10n * 10n ** 20n, newPosSize: 10n * 10n ** 20n, posSide: 0n, posVpiAccruedDelta: 100n },
+  })
+  assert.equal(opened.netVpi, 0n)
+
+  // Partial close of 4/10 lots releases +40 deferred VPI, pays -15 net close rebate and 5 protocol fee top-up (net +20).
+  const partial = ledger.apply(close(4n, 100n, {
+    pricePnlPledgeConsumedAssets: 0n,
+    posVpiAccruedReduction: 40n,
+    executionFeeAssets: 0n,
+    actionProtocolFeeCreditedAssets: 0n,
+    protocolFeeTopUpAssets: 5n,
+    actionRebatePaidAssets: 15n,
+    closeState: { vpiDeltaAssets: -20n, executionFeeAssets: 5n, frozenSpreadAssets: 0n },
+  }))
+  assert.equal(partial.netVpi, 20n)
+
+  // Remaining 6/10 lots close with 60 deferred VPI, -25 close VPI offsetting 10 execution fee + 20 carry:
+  // actionChargeAssessed = 5, fee = 5, credited = 5, requested top-up = 5, fail-soft actual top-up = 2 -> netVpi = 60 - 2 = 58.
+  const full = ledger.apply({
+    ...close(6n, 100n, {
+      pricePnlPledgeConsumedAssets: 0n,
+      posVpiAccruedReduction: 60n,
+      pendingCarryAssets: 20n,
+      realizedCarryAssets: 0n,
+      actionChargeAssessedAssets: 5n,
+      actionChargeCollectedAssets: 5n,
+      executionFeeAssets: 5n,
+      actionProtocolFeeCreditedAssets: 5n,
+      protocolFeeTopUpAssets: 5n,
+      actionRebatePaidAssets: 0n,
+      closeState: { vpiDeltaAssets: -25n, executionFeeAssets: 10n, frozenSpreadAssets: 0n },
+    }),
+    closeProtocolFeeTopUp: 2n,
+  })
+  assert.equal(full.realizedCarry, 0n)
+  assert.equal(full.netVpi, 58n)
+
+  // Reconcile end-to-end against HousePool distributable assets (start 999999 -> open +0 -> partial +20 -> full +58).
+  const result = report(snap(1, 999999n), [
+    { snapshot: snap(2, 999999n), events: [{ sources: opened }] },
+    { snapshot: snap(3, 1000019n), events: [{ sources: partial }] },
+    { snapshot: snap(4, 1000077n), events: [{ sources: full }] },
+  ])
+  assert.equal(result.components.netVpi.amountUsdg, '78')
+  assert.equal(result.netReturnUsdg, '78')
+  assert.deepEqual(result.notes, [])
 })

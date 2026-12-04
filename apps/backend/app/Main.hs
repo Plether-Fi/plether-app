@@ -8,7 +8,8 @@ import Data.Maybe (isJust)
 import qualified Data.Text as T
 import Network.HTTP.Client (newManager)
 import Network.HTTP.Client.TLS (tlsManagerSettings)
-import Plether.AA.KernelGateway (KernelGatewayConfig (kgcPrimaryRpcUrl), loadKernelGatewayConfig)
+import qualified Plether.AA.Kernel as Kernel
+import Plether.AA.KernelGateway (KernelGatewayConfig (kgcPrimaryRpcUrl, kgcProfile), loadKernelGatewayConfig)
 import Plether.AA.KernelReconciler (ensureKernelReconcilerSchema)
 import Plether.AA.Policy (newRateLimiter)
 import Plether.AA.Readiness (newReadiness)
@@ -21,17 +22,19 @@ import Plether.Database.AaRateLimit (ensureAaRateLimitSchema)
 import Plether.Database.Diagnostics (startDbDiagnostics)
 import Plether.Database.KernelOperation (ensureKernelOperationSchema)
 import Plether.Database.Insights (ensureInsightsSchema)
-import Plether.Insights.DivisionsLive (ensureDivisionsLiveSchema)
+import Plether.Insights.DivisionsLive (ensureDivisionsLiveSchemaForChain)
 import Plether.Database.Protection (ensureProtectionSchema)
 import Plether.Database.Schema (ensureBasketSnapshotSchema, ensurePerpsHistorySchema, ensureTestnetFaucetSchema, ensurePerpsExecutionProgressSchema)
 import Plether.Database.VaultActivity (ensureVaultActivitySchema)
 import Plether.Database.VaultPerformance (ensureVaultPerformanceSchema)
 import Plether.Ethereum.Client (RpcClientOptions (..), newClientWithOptions)
 import Plether.Handlers.InsightsExecution (ensureTxSenderCacheTable)
+import Plether.Handlers.InsightsInfra (initInfraStartTime)
 import Plether.Handlers.InsightsRegistration (initializeInsightsRegistration)
 import Plether.Handlers.DivisionsRegistration (ensureDivisionsSchema, loadDiscordConfig)
 import Plether.Handlers.TestnetFaucetGuard (newFaucetGuardState)
 import Plether.Database.TestnetFunding (ensureMarginFundingSchema)
+import qualified Plether.Legal.TermsAcceptance as LegalTerms
 import qualified Plether.Passkeys.Names as PasskeyNames
 import Plether.Handlers.TestnetMarginFunding (startMarginFundingProcessor)
 import Plether.Indexer (IndexerConfig (..), startIndexer)
@@ -59,6 +62,7 @@ import Web.Scotty (middleware, scottyOpts)
 
 main :: IO ()
 main = do
+  initInfraStartTime
   eConfig <- loadConfig
 
   case eConfig of
@@ -74,9 +78,11 @@ main = do
       startupPolicy <- either (ioError . userError) pure $
         resolveStartupPolicy workersFlag
       let backgroundWorkersEnabled = spBackgroundWorkersEnabled startupPolicy
-      for_ kernelAa $ \_ -> do
-        unless (Manifest.releaseIsDeployed && cfgPerpsChainId cfg == 421614) $
-          ioError $ userError "Kernel AA requires verified Arbitrum Sepolia Perps release bindings"
+      for_ kernelAa $ \gateway -> do
+        unless (Manifest.releaseIsDeployed && cfgPerpsChainId cfg == Manifest.releaseChainId
+          && cfgPerpsChainId cfg `elem` ([421614, 42161] :: [Integer])
+          && Kernel.kpChainId (kgcProfile gateway) == cfgPerpsChainId cfg) $
+          ioError $ userError "Kernel AA requires verified Arbitrum Perps release bindings matching PERPS_CHAIN_ID"
         unless (isJust (cfgDatabaseUrl cfg)) $
           ioError $ userError "Kernel AA requires DATABASE_URL"
       manager <- newManager tlsManagerSettings
@@ -86,7 +92,7 @@ main = do
           RpcClientOptions perpsRpcUrl (cfgPerpsRpcAuthToken cfg) "api-perps"
       when Manifest.releaseIsDeployed $ do
         case (cfgPerpsChainId cfg, cfgPerpsOrderLifecycleBook cfg) of
-          (421614, Just _) -> do
+          (chainId, Just _) | chainId `elem` ([421614, 42161] :: [Integer]) -> do
             releaseVerification <-
               verifyPerpsV3ReleaseBindings
                 perpsClient
@@ -112,6 +118,7 @@ main = do
       mPool <- case cfgDatabaseUrl cfg of
         Just dbUrl -> do
           pool <- newDbPool dbUrl
+          withDb pool LegalTerms.ensureSchema
           when Manifest.releaseIsDeployed $ do
             withDb pool ensureBasketSnapshotSchema
             withDb pool ensurePerpsHistorySchema
@@ -120,7 +127,7 @@ main = do
               Right (Just ()) -> pure ()
               Left (err :: SomeException) | Just cancellation <- (fromException err :: Maybe SomeAsyncException) -> throwIO cancellation
               _ -> logWarn "execution_progress_schema_unavailable" "Optional execution progress schema unavailable; canonical history continues" []
-            withDb pool ensureDivisionsLiveSchema
+            withDb pool $ ensureDivisionsLiveSchemaForChain (cfgPerpsChainId cfg)
             withDb pool ensureProtectionSchema
             withDb pool ensureTestnetFaucetSchema
             withDb pool ensureMarginFundingSchema

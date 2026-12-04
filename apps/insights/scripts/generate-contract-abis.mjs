@@ -676,6 +676,7 @@ writeFileSync(outputPath, serialized, 'utf8')
 console.log(
   `Wrote ${outputPath} (${payload.bundledContracts}/${payload.totalManifestContracts} contracts, mode=${payload.sourceMode})`,
 )
+console.log('Reminder: regenerate backend error selectors with `node ../../scripts/generate-backend-contract-errors.mjs`')
 if (loaded.missing.length > 0) {
   console.log(`Contracts without bundled ABI (${loaded.missing.length}): ${loaded.missing.join(', ')}`)
 }

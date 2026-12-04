@@ -5,20 +5,12 @@
  * automatic caching, refetching, and state management.
  */
 
-import { useQuery, useInfiniteQuery, type UseQueryResult } from '@tanstack/react-query';
-import { useEffect, useState, useCallback, useRef, useSyncExternalStore } from 'react';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Result } from 'better-result';
-import { perpsApi, spotApi, PlethApiError } from './client';
+import { perpsApi, PlethApiError } from './client';
 import { PERPS_CANDLE_CURRENT_POLL_INTERVAL_MS } from './candlePolicy';
 import type {
-  Side,
-  ZapDirection,
-  TradeFrom,
-  HistoryParams,
-  AllowancesParams,
   ApiResponse,
-  PricesMessage,
-  WebSocketMessage,
   BasketHistoryRange,
   PerpsCandleIntervalSeconds,
   VaultHistory,
@@ -29,13 +21,11 @@ import type {
 // Query Keys
 // =============================================================================
 
-const SPOT_API_SCOPE = 'spot';
 const PERPS_API_SCOPE = 'perps';
 
 export const apiQueryKeys = {
   protocol: {
-    all: () => ['protocol', SPOT_API_SCOPE] as const,
-    status: () => [...apiQueryKeys.protocol.all(), 'status'] as const,
+    all: () => ['protocol', PERPS_API_SCOPE] as const,
     config: () => [...apiQueryKeys.protocol.all(), 'config'] as const,
   },
   perps: {
@@ -51,31 +41,6 @@ export const apiQueryKeys = {
       [...apiQueryKeys.perps.basketCandlesAll(), 'current', intervalSeconds] as const,
     marketStats: () => [...apiQueryKeys.perps.all(), 'marketStats'] as const,
     vaultHistory: (range: VaultHistoryRange = '7d') => [...apiQueryKeys.perps.all(), 'vaultHistory', range, 3600] as const,
-  },
-  user: {
-    all: (address: string) => ['user', SPOT_API_SCOPE, address] as const,
-    dashboard: (address: string) => [...apiQueryKeys.user.all(address), 'dashboard'] as const,
-    balances: (address: string) => [...apiQueryKeys.user.all(address), 'balances'] as const,
-    positions: (address: string) => [...apiQueryKeys.user.all(address), 'positions'] as const,
-    allowances: (address: string, params?: AllowancesParams) =>
-      [...apiQueryKeys.user.all(address), 'allowances', params] as const,
-    history: (address: string, params?: HistoryParams) =>
-      [...apiQueryKeys.user.all(address), 'history', params] as const,
-    leverageHistory: (address: string, params?: { side?: Side }) =>
-      [...apiQueryKeys.user.all(address), 'leverageHistory', params] as const,
-    lendingHistory: (address: string, params?: { side?: Side }) =>
-      [...apiQueryKeys.user.all(address), 'lendingHistory', params] as const,
-  },
-  quotes: {
-    all: () => ['quotes', SPOT_API_SCOPE] as const,
-    mint: (amount: string) => [...apiQueryKeys.quotes.all(), 'mint', amount] as const,
-    burn: (amount: string) => [...apiQueryKeys.quotes.all(), 'burn', amount] as const,
-    zap: (direction: ZapDirection, amount: string) =>
-      [...apiQueryKeys.quotes.all(), 'zap', direction, amount] as const,
-    trade: (from: TradeFrom, amount: string) =>
-      [...apiQueryKeys.quotes.all(), 'trade', from, amount] as const,
-    leverage: (side: Side, principal: string, leverage: string) =>
-      [...apiQueryKeys.quotes.all(), 'leverage', side, principal, leverage] as const,
   },
 } as const;
 
@@ -97,23 +62,13 @@ function retryTransientFailureOnce(failureCount: number, error: unknown): boolea
 }
 
 // =============================================================================
-// Protocol Hooks
+// Protocol & Perps Hooks
 // =============================================================================
-
-export function useProtocolStatus() {
-  return useQuery({
-    queryKey: apiQueryKeys.protocol.status(),
-    queryFn: async () => unwrapResult(await spotApi.getProtocolStatus()),
-    staleTime: 30_000,
-    refetchInterval: (query) => query.state.status === 'error' ? false : 30_000,
-    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 10_000),
-  });
-}
 
 export function useProtocolConfig() {
   return useQuery({
     queryKey: apiQueryKeys.protocol.config(),
-    queryFn: async () => unwrapResult(await spotApi.getProtocolConfig()),
+    queryFn: async () => unwrapResult(await perpsApi.getProtocolConfig()),
     staleTime: 60 * 60 * 1000,
   });
 }
@@ -224,269 +179,4 @@ export function usePerpsVaultHistory(range: VaultHistoryRange = '7d', enabled = 
     retry: retryTransientFailureOnce,
     retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 10_000),
   });
-}
-
-// =============================================================================
-// User Hooks
-// =============================================================================
-
-export function useUserDashboard(address: string | undefined) {
-  return useQuery({
-    queryKey: apiQueryKeys.user.dashboard(address ?? ''),
-    queryFn: async () => {
-      if (!address) throw new Error('Address required');
-      return unwrapResult(await spotApi.getUserDashboard(address));
-    },
-    enabled: !!address,
-    staleTime: 12_000,
-    refetchInterval: 12_000,
-  });
-}
-
-export function useUserBalances(address: string | undefined) {
-  return useQuery({
-    queryKey: apiQueryKeys.user.balances(address ?? ''),
-    queryFn: async () => {
-      if (!address) throw new Error('Address required');
-      return unwrapResult(await spotApi.getUserBalances(address));
-    },
-    enabled: !!address,
-    staleTime: 12_000,
-    refetchInterval: 12_000,
-  });
-}
-
-export function useUserPositions(address: string | undefined) {
-  return useQuery({
-    queryKey: apiQueryKeys.user.positions(address ?? ''),
-    queryFn: async () => {
-      if (!address) throw new Error('Address required');
-      return unwrapResult(await spotApi.getUserPositions(address));
-    },
-    enabled: !!address,
-    staleTime: 12_000,
-    refetchInterval: 12_000,
-  });
-}
-
-export function useUserAllowances(address: string | undefined, params?: AllowancesParams) {
-  return useQuery({
-    queryKey: apiQueryKeys.user.allowances(address ?? '', params),
-    queryFn: async () => {
-      if (!address) throw new Error('Address required');
-      return unwrapResult(await spotApi.getUserAllowances(address, params));
-    },
-    enabled: !!address,
-    staleTime: 5 * 60 * 1000,
-  });
-}
-
-// =============================================================================
-// Quote Hooks
-// =============================================================================
-
-export function useMintQuote(amount: string | undefined) {
-  return useQuery({
-    queryKey: apiQueryKeys.quotes.mint(amount ?? ''),
-    queryFn: async () => {
-      if (!amount) throw new Error('Amount required');
-      return unwrapResult(await spotApi.getMintQuote(amount));
-    },
-    enabled: !!amount && amount !== '0',
-    staleTime: 5_000,
-  });
-}
-
-export function useBurnQuote(amount: string | undefined) {
-  return useQuery({
-    queryKey: apiQueryKeys.quotes.burn(amount ?? ''),
-    queryFn: async () => {
-      if (!amount) throw new Error('Amount required');
-      return unwrapResult(await spotApi.getBurnQuote(amount));
-    },
-    enabled: !!amount && amount !== '0',
-    staleTime: 5_000,
-  });
-}
-
-export function useZapQuote(direction: ZapDirection, amount: string | undefined) {
-  return useQuery({
-    queryKey: apiQueryKeys.quotes.zap(direction, amount ?? ''),
-    queryFn: async () => {
-      if (!amount) throw new Error('Amount required');
-      return unwrapResult(await spotApi.getZapQuote(direction, amount));
-    },
-    enabled: !!amount && amount !== '0',
-    staleTime: 5_000,
-  });
-}
-
-export function useTradeQuote(from: TradeFrom, amount: string | undefined) {
-  return useQuery({
-    queryKey: apiQueryKeys.quotes.trade(from, amount ?? ''),
-    queryFn: async () => {
-      if (!amount) throw new Error('Amount required');
-      return unwrapResult(await spotApi.getTradeQuote(from, amount));
-    },
-    enabled: !!amount && amount !== '0',
-    staleTime: 5_000,
-  });
-}
-
-export function useLeverageQuote(
-  side: Side,
-  principal: string | undefined,
-  leverage: string | undefined
-) {
-  return useQuery({
-    queryKey: apiQueryKeys.quotes.leverage(side, principal ?? '', leverage ?? ''),
-    queryFn: async () => {
-      if (!principal || !leverage) throw new Error('Principal and leverage required');
-      return unwrapResult(await spotApi.getLeverageQuote(side, principal, leverage));
-    },
-    enabled: !!principal && principal !== '0' && !!leverage,
-    staleTime: 5_000,
-  });
-}
-
-// =============================================================================
-// History Hooks (with infinite query for pagination)
-// =============================================================================
-
-export function useTransactionHistory(address: string | undefined, params?: HistoryParams) {
-  return useInfiniteQuery({
-    queryKey: apiQueryKeys.user.history(address ?? '', params),
-    queryFn: async ({ pageParam }) => {
-      if (!address) throw new Error('Address required');
-      const result = await spotApi.getTransactionHistory(address, {
-        ...params,
-        page: pageParam,
-      });
-      return unwrapResult(result);
-    },
-    getNextPageParam: (lastPage) => {
-      if (lastPage.data.pagination.hasMore) {
-        return lastPage.data.pagination.page + 1;
-      }
-      return undefined;
-    },
-    initialPageParam: 1,
-    enabled: !!address,
-    staleTime: 60_000,
-  });
-}
-
-export function useLeverageHistory(address: string | undefined, params?: { side?: Side }) {
-  return useInfiniteQuery({
-    queryKey: apiQueryKeys.user.leverageHistory(address ?? '', params),
-    queryFn: async ({ pageParam }) => {
-      if (!address) throw new Error('Address required');
-      const result = await spotApi.getLeverageHistory(address, {
-        ...params,
-        page: pageParam,
-      });
-      return unwrapResult(result);
-    },
-    getNextPageParam: (lastPage) => {
-      if (lastPage.data.pagination.hasMore) {
-        return lastPage.data.pagination.page + 1;
-      }
-      return undefined;
-    },
-    initialPageParam: 1,
-    enabled: !!address,
-    staleTime: 60_000,
-  });
-}
-
-export function useLendingHistory(address: string | undefined, params?: { side?: Side }) {
-  return useInfiniteQuery({
-    queryKey: apiQueryKeys.user.lendingHistory(address ?? '', params),
-    queryFn: async ({ pageParam }) => {
-      if (!address) throw new Error('Address required');
-      const result = await spotApi.getLendingHistory(address, {
-        ...params,
-        page: pageParam,
-      });
-      return unwrapResult(result);
-    },
-    getNextPageParam: (lastPage) => {
-      if (lastPage.data.pagination.hasMore) {
-        return lastPage.data.pagination.page + 1;
-      }
-      return undefined;
-    },
-    initialPageParam: 1,
-    enabled: !!address,
-    staleTime: 60_000,
-  });
-}
-
-// =============================================================================
-// WebSocket Hooks
-// =============================================================================
-
-export function useWebSocketPrices(enabled = true) {
-  const [prices, setPrices] = useState<PricesMessage['data'] | null>(null);
-
-  useEffect(() => {
-    if (!enabled) return;
-
-    spotApi.connectWebSocket();
-    const unsubscribe = spotApi.subscribeToPrices(setPrices);
-
-    return () => {
-      unsubscribe();
-    };
-  }, [enabled]);
-
-  return prices;
-}
-
-function subscribeToConnection(callback: () => void) {
-  return spotApi.onMessage(callback);
-}
-
-function getConnectionSnapshot() {
-  return spotApi.isWebSocketConnected;
-}
-
-export function useWebSocketConnection(address?: string) {
-  const isConnected = useSyncExternalStore(subscribeToConnection, getConnectionSnapshot);
-  const [lastMessage, setLastMessage] = useState<WebSocketMessage | null>(null);
-  const addressRef = useRef(address);
-
-  useEffect(() => {
-    addressRef.current = address;
-  }, [address]);
-
-  const connect = useCallback(() => {
-    spotApi.connectWebSocket(addressRef.current);
-  }, []);
-
-  const disconnect = useCallback(() => {
-    spotApi.disconnectWebSocket();
-  }, []);
-
-  const subscribe = useCallback((userAddress: string) => {
-    spotApi.subscribeToUser(userAddress);
-  }, []);
-
-  const unsubscribe = useCallback(() => {
-    spotApi.unsubscribeFromUser();
-  }, []);
-
-  useEffect(() => {
-    const unsub = spotApi.onMessage(setLastMessage);
-    return unsub;
-  }, []);
-
-  return {
-    isConnected,
-    lastMessage,
-    connect,
-    disconnect,
-    subscribe,
-    unsubscribe,
-  };
 }

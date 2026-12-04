@@ -25,3 +25,12 @@ export const kernelSepoliaCanaryPaymaster: Readonly<{ address: Address; codeHash
   address: '0x9ff288e30489c4e29b13d6ba960612b5d6db8d50',
   codeHash: '0x0ff0bb843a663a4a22dbcc64b2efda8654eca777298d867a812db9073cd8c115',
 })
+
+// Arbitrum One (42161) Kernel v4 direct-factory and paymaster pins.
+// Populate after on-chain attestation on Arbitrum One before enabling mainnet AA.
+export const kernelMainnetProfile: KernelDeploymentProfile | undefined = undefined
+export const kernelMainnetPaymaster: Readonly<{ address: Address; codeHash: Hex }> | undefined = undefined
+
+export function getKernelProfileForChain(chainId: 421614 | 42161): KernelDeploymentProfile | undefined {
+  return chainId === 421614 ? kernelSepoliaCanaryProfile : kernelMainnetProfile
+}

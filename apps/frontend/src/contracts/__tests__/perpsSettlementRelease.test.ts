@@ -39,4 +39,24 @@ describe('canonical perps settlement release', () => {
     Object.assign(release.contracts.settlementToken, deployed.contracts.settlementToken)
     expect(() => parsePerpsReleaseConfiguration(release)).toThrow('null deployment pins')
   })
+  it('accepts Arbitrum One (42161) non-mock USDG releases and rejects MockUSDG on mainnet', () => {
+    const mainnetDeployed = structuredClone(deployed)
+    mainnetDeployed.network.chainId = 42161
+    mainnetDeployed.settlementToken = {
+      name: 'Global Dollar',
+      symbol: 'USDG',
+      decimals: 6,
+      isMock: false,
+      supportsReceiveWithAuthorization: false,
+      supportsBridgeFunding: false,
+    }
+    const parsed = parsePerpsReleaseConfiguration(mainnetDeployed)
+    expect(parsed.isDeployed).toBe(true)
+    expect(parsed.network.chainId).toBe(42161)
+    expect(parsed.settlementToken.isMock).toBe(false)
+
+    const invalidMockMainnet = structuredClone(mainnetDeployed)
+    invalidMockMainnet.settlementToken.isMock = true
+    expect(() => parsePerpsReleaseConfiguration(invalidMockMainnet)).toThrow('metadata')
+  })
 })

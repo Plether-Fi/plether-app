@@ -1,4 +1,4 @@
-import { PERPS_SETTLEMENT_TOKEN_LABEL } from '../contracts/perpsAddresses'
+import { PERPS_CHAIN_ID, PERPS_SETTLEMENT_TOKEN_LABEL } from '../contracts/perpsAddresses'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { formatUnits } from 'viem'
 import { ProtectionInputs, ProtectionPriceSummary } from './ProtectionInputs'
@@ -28,6 +28,7 @@ interface ProtectionPanelProps {
   pendingOrders: number
   /** Free USDG remaining after pending carry, excluding position margin. */
   availableFreeSettlementAssets: bigint | undefined
+  initialOpenEdit?: boolean
   onRefresh: () => void
 }
 export interface ProtectionManagementRequest {
@@ -65,7 +66,7 @@ export function PerpsProtectionPanel(props: ProtectionPanelProps) {
 }
 
 /** The same stateful UI is used by the app and the transaction-free Storybook demo. */
-export function PositionProtectionManager({ protection, position, rawMark, cap, configuration, pendingOrders, availableFreeSettlementAssets, accountAddress, onManage, history, executionReport, executionLoading, executionError, onRefreshExecution }: Omit<ProtectionPanelProps, 'onRefresh'> & {
+export function PositionProtectionManager({ protection, position, rawMark, cap, configuration, pendingOrders, availableFreeSettlementAssets, initialOpenEdit, accountAddress, onManage, history, executionReport, executionLoading, executionError, onRefreshExecution }: Omit<ProtectionPanelProps, 'onRefresh'> & {
   accountAddress?: string
   onManage: (request: ProtectionManagementRequest, reviewGas?: ReviewKernelGas) => Promise<void>
   history?: ReactNode
@@ -75,8 +76,12 @@ export function PositionProtectionManager({ protection, position, rawMark, cap, 
   onRefreshExecution?: () => void
 }) {
   const gasReview = usePerpsGasReview()
-  const gasApproval = useKernelGasApproval(gasReview)
-  const [view, setView] = useState<'overview' | 'edit' | 'review' | 'remove'>('overview')
+  const gasApproval = useKernelGasApproval(gasReview, { autoConfirm: gasReview?.preference.mode === 'sponsored' })
+  const targetKey = [accountAddress, position?.exists, position?.direction, position?.size, position?.entryPrice, position?.marginAssets, protection?.protectionId, protection?.status, protection?.takeProfitTriggerPrice, protection?.stopLossTriggerPrice].join(':')
+  const editable = protection !== undefined && [1, 2].includes(protection.status)
+  const creatable = !protection && position?.exists && pendingOrders === 0
+  const startInEdit = Boolean(initialOpenEdit && creatable && configuration.enabled)
+  const [view, setView] = useState<'overview' | 'edit' | 'review' | 'remove'>(startInEdit ? 'edit' : 'overview')
   const [draft, setDraft] = useState<ProtectionDraft>(EMPTY_PROTECTION_DRAFT)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<Error>()
@@ -84,11 +89,8 @@ export function PositionProtectionManager({ protection, position, rawMark, cap, 
   const [review, setReview] = useState<ProtectionReview>()
   const heading = useRef<HTMLHeadingElement>(null)
   const previousView = useRef(view)
-  const targetKey = [accountAddress, position?.exists, position?.direction, position?.size, position?.entryPrice, position?.marginAssets, protection?.protectionId, protection?.status, protection?.takeProfitTriggerPrice, protection?.stopLossTriggerPrice].join(':')
-  const [reviewTarget, setReviewTarget] = useState<string>()
+  const [reviewTarget, setReviewTarget] = useState<string | undefined>(startInEdit ? targetKey : undefined)
   const targetChanged = reviewTarget !== undefined && reviewTarget !== targetKey
-  const editable = protection !== undefined && [1, 2].includes(protection.status)
-  const creatable = !protection && position?.exists && pendingOrders === 0
   const direction = position?.exists ? position.direction : perpsSideToDirection(protection?.side)
   const liquidationThreshold = position?.liquidationThreshold ?? (position?.liquidationPrice !== undefined ? { status: 'boundary' as const, price: position.liquidationPrice } : { status: 'unavailable' as const })
   const priceContext = { direction, rawMark, cap, liquidationThreshold, position: position?.exists ? position : undefined, liquidationPrice: position?.exists ? position.liquidationPrice : undefined }
@@ -324,12 +326,12 @@ export function PositionProtectionManager({ protection, position, rawMark, cap, 
         {!protection && (creatable || view === 'edit' || view === 'review') ? <div className="space-y-2 border-t border-brand-border/15 pt-3 text-xs">
           <dl className="space-y-2">
             {view !== 'review' ? <div className="flex justify-between gap-4"><dt className="text-content-secondary">Execution reserve required</dt><dd className="font-medium text-content-primary"><TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={rewardKnown ? formatUnits(reward, 6) : '—'} /></dd></div> : null}
-            <div className="flex justify-between gap-4"><dt className="text-content-secondary">Available free margin</dt><dd className="font-medium text-content-primary"><TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={availableFreeSettlementAssets === undefined ? '—' : formatUnits(availableFreeSettlementAssets, 6)} /></dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-content-secondary">Available free margin</dt><dd className="font-medium text-content-primary"><TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={availableFreeSettlementAssets === undefined ? '—' : formatPerpsAssets(availableFreeSettlementAssets)} /></dd></div>
           </dl>
           {fundingError ? <p role="alert" className="leading-5 text-brand-orange">{fundingError}</p> : null}
         </div> : null}
         {pending && !gasApproval.quote ? <p role="status" className="text-xs text-content-secondary">{gasReview ? 'Preparing your Trading Account action…' : 'Confirm in your wallet, then wait for the update.'}</p> : null}
-        {view !== 'overview' && (targetChanged || (view === 'review' && reviewChanged)) ? <p role="alert" className="text-xs text-brand-orange">{STATE_CHANGED}</p> : null}
+        {!pending && view !== 'overview' && (targetChanged || (view === 'review' && reviewChanged)) ? <p role="alert" className="text-xs text-brand-orange">{STATE_CHANGED}</p> : null}
         {error ? <p role="alert" className="whitespace-pre-line [overflow-wrap:anywhere] text-sm text-brand-orange">{error.message}</p> : null}
         {view === 'review' && reviewPriceError ? <p role="alert" className="text-sm text-brand-orange">{reviewPriceError}</p> : null}
         {success ? <p role="status" className="text-xs text-positive">{success}</p> : null}
@@ -418,7 +420,7 @@ export function ProtectionHistoryRow({ row, events, pending, error, more, onTogg
       <p className="mt-2 text-xs tabular-nums text-content-secondary">TP {row.takeProfitTriggerPrice === '0' ? 'not set' : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(BigInt(row.takeProfitTriggerPrice), 200_000_000n)} />} · SL {row.stopLossTriggerPrice === '0' ? 'not set' : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(BigInt(row.stopLossTriggerPrice), 200_000_000n)} />}</p>
       {pending ? <p className="mt-3 text-xs">Loading activity…</p> : error ? <p className="mt-3 text-xs text-content-secondary">Event details are temporarily unavailable.</p> : <ol className="mt-3 space-y-2.5 border-l border-brand-border/30 pl-4">
         {events?.map(event => <li key={`${event.blockHash}:${event.logIndex}`} className="text-xs">
-          <a className="text-content-primary underline decoration-brand-border/40 underline-offset-4 hover:text-[#FFAB96]" href={getExplorerTxUrl(421614, event.transactionHash)} target="_blank" rel="noopener noreferrer">{event.event === 'PositionProtectionTerminal' ? `TP/SL ${protectionStatusLabel(Number(event.args.status ?? row.status)).toLowerCase()}` : event.event === 'PositionProtectionTriggered' ? `${Number(event.args.leg ?? row.triggeredLeg) === 1 ? 'Take profit' : 'Stop loss'} reached` : labels[event.event] ?? 'TP/SL update'} ↗</a>
+          <a className="text-content-primary underline decoration-brand-border/40 underline-offset-4 hover:text-[#FFAB96]" href={getExplorerTxUrl(PERPS_CHAIN_ID, event.transactionHash)} target="_blank" rel="noopener noreferrer">{event.event === 'PositionProtectionTerminal' ? `TP/SL ${protectionStatusLabel(Number(event.args.status ?? row.status)).toLowerCase()}` : event.event === 'PositionProtectionTriggered' ? `${Number(event.args.leg ?? row.triggeredLeg) === 1 ? 'Take profit' : 'Stop loss'} reached` : labels[event.event] ?? 'TP/SL update'} ↗</a>
           <p className="mt-1 text-content-secondary">{event.args.linkedOrderId && event.args.linkedOrderId !== '0' ? `Close #${String(event.args.linkedOrderId)} · ` : ''}Block {event.blockNumber}</p>
           {event.args.reason !== undefined ? <p className="mt-1 text-content-secondary">{PERPS_TERMINAL_REASON_LABELS[Number(event.args.reason)] ?? 'Execution needs review'}{event.args.relatched === true ? ' · the original trigger remained binding after this attempt' : ''}</p> : null}
         </li>)}

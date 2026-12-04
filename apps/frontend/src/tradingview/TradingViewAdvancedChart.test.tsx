@@ -1,6 +1,7 @@
 import { act, render, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PERPS_RELEASE } from '../contracts/perpsAddresses'
 import { TradingViewAdvancedChart } from './TradingViewAdvancedChart'
 import type { OrderMarker } from './orderMarkers'
 import { PLETHER_DIRECTIONAL_VOLUME_STUDY_NAME } from './pletherDirectionalVolumeStudy'
@@ -103,7 +104,7 @@ function installReadyFakeTradingView() {
       subscribe: (_context, callback) => { dataLoadedCallback = callback },
       unsubscribe: vi.fn(),
     }),
-    dataReady: (callback) => { callback(); return true },
+    dataReady: () => Promise.resolve(true),
     createShape: vi.fn(async () => 'liquidation-line'),
     createStudy: vi.fn(async () => 'directional-volume-study'),
     removeEntity: vi.fn(),
@@ -132,9 +133,9 @@ describe('TradingViewAdvancedChart', () => {
   it('waits for candle data and reanchors markers after more history loads', async () => {
     const { chart } = installReadyFakeTradingView()
     datafeedHarness.barAvailable = false
-    let dataReadyCallback: (() => void) | undefined
+    const dataReady = deferred()
     let dataLoadedCallback: (() => void) | undefined
-    chart.dataReady = (callback) => { dataReadyCallback = callback; return false }
+    chart.dataReady = vi.fn(() => dataReady.promise.then(() => true))
     chart.onDataLoaded = () => ({
       subscribe: (_context, callback) => { dataLoadedCallback = callback },
       unsubscribe: vi.fn(),
@@ -147,10 +148,13 @@ describe('TradingViewAdvancedChart', () => {
         { key: 'account:1', time: 1_800_000_131, price: 1.0161, side: 'buy' },
       ]} />
     </QueryClientProvider>)
-    await waitFor(() => expect(dataReadyCallback).toBeDefined())
+    await waitFor(() => expect(chart.dataReady).toHaveBeenCalledTimes(1))
     expect(chart.createShape).not.toHaveBeenCalled()
 
-    act(() => { dataReadyCallback?.() })
+    await act(async () => {
+      dataReady.resolve()
+      await dataReady.promise
+    })
     expect(chart.createShape).not.toHaveBeenCalled()
     datafeedHarness.barAvailable = true
     act(() => { dataLoadedCallback?.() })
@@ -237,7 +241,9 @@ describe('TradingViewAdvancedChart', () => {
   })
 
   it('labels the fresh daily zero as a placeholder without claiming a verified total', async () => {
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-13T12:00:00Z'))
+    const releaseStartMs = (PERPS_RELEASE.integration.volumeHistoryStartTimestamp ?? 0) * 1000
+    const nextUtcMidnightMs = (Math.floor(releaseStartMs / 86_400_000) + 1) * 86_400_000
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(nextUtcMidnightMs - 60_000)
     const timers = vi.spyOn(window, 'setInterval')
     installReadyFakeTradingView()
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -252,7 +258,7 @@ describe('TradingViewAdvancedChart', () => {
     expect(view.getByText(/not a verified daily total/)).toBeInTheDocument()
     const tick = timers.mock.calls.find(([, delay]) => delay === 60_000)?.[0]
     expect(tick).toBeTypeOf('function')
-    clock.mockReturnValue(Date.parse('2026-10-14T00:00:00Z'))
+    clock.mockReturnValue(nextUtcMidnightMs + 86_400_000)
     act(() => { if (typeof tick === 'function') tick() })
     expect(view.queryByText('Daily volume: 0 USDG')).not.toBeInTheDocument()
     expect(view.getByText('Volume temporarily unavailable')).toBeInTheDocument()
@@ -383,7 +389,7 @@ describe('TradingViewAdvancedChart', () => {
       onIntervalChanged: () => subscription,
       onVisibleRangeChanged: () => visibleRangeSubscription,
       onDataLoaded: () => ({ subscribe: vi.fn(), unsubscribe: vi.fn() }),
-      dataReady: (callback) => { callback(); return true },
+      dataReady: () => Promise.resolve(true),
       createShape: vi.fn(async () => 'liquidation-line'),
       createStudy: vi.fn(async () => 'directional-volume-study'),
       removeEntity: vi.fn(),
