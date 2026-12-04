@@ -461,29 +461,40 @@ async function rpc(method: string, params: unknown[], signal?: AbortSignal) {
   })
   let clock
   try { clock = observeDeadlineResponse(response, startedAt) } catch { /* Read-only status remains usable. */ }
-  const json: unknown = await response.json().catch(() => invalidResponse())
-  const body = record(json)
-  if (body.jsonrpc !== '2.0') return invalidResponse()
-  if (body.error !== undefined && body.result === undefined && (body.id === id || body.id === null)) {
-    const error = record(body.error)
-    const details = record(error.data)
-    if (typeof details.reason !== 'string' || !/^[A-Z0-9_]{1,64}$/.test(details.reason) ||
-      typeof details.retryable !== 'boolean' || typeof error.message !== 'string' || error.message.length > 300) {
-      return invalidResponse()
+  const json: unknown = await response.json().catch(() => undefined)
+  if (json !== undefined && typeof json === 'object' && json !== null && !Array.isArray(json)) {
+    const body = json as Record<string, unknown>
+    if (body.jsonrpc === '2.0') {
+      if (body.error !== undefined && body.result === undefined && (body.id === id || body.id === null)) {
+        const error = record(body.error)
+        const details = record(error.data)
+        if (typeof details.reason !== 'string' || !/^[A-Z0-9_]{1,64}$/.test(details.reason) ||
+          typeof details.retryable !== 'boolean' || typeof error.message !== 'string' || error.message.length > 300) {
+          return invalidResponse()
+        }
+        const funding = details.funding !== undefined && details.reason === 'INSUFFICIENT_GAS_ETH' && method === 'plether_prepareUserOperation'
+          ? parseFundingAdvice(details.funding) : undefined
+        const contractError = typeof details.contractError === 'string' && /^[A-Za-z][A-Za-z0-9_]{1,95}$/.test(details.contractError)
+          ? details.contractError : undefined
+        const revertSelector = typeof details.revertSelector === 'string' && /^0x[0-9a-fA-F]{8}$/.test(details.revertSelector)
+          ? details.revertSelector.toLowerCase() as Hex : undefined
+        const diagnostics = contractError || revertSelector
+          ? { contractError, revertSelector, revertSource: 'simulation' as const, onchainIncluded: false }
+          : undefined
+        throw new KernelRpcError(details.reason, error.message, details.retryable, funding, diagnostics)
+      }
+      if (response.ok && body.id === id && body.result !== undefined && body.error === undefined) {
+        return { result: body.result, now: clock ? clock.now() / 1000 : NaN }
+      }
     }
-    const funding = details.funding !== undefined && details.reason === 'INSUFFICIENT_GAS_ETH' && method === 'plether_prepareUserOperation'
-      ? parseFundingAdvice(details.funding) : undefined
-    const contractError = typeof details.contractError === 'string' && /^[A-Za-z][A-Za-z0-9_]{1,95}$/.test(details.contractError)
-      ? details.contractError : undefined
-    const revertSelector = typeof details.revertSelector === 'string' && /^0x[0-9a-fA-F]{8}$/.test(details.revertSelector)
-      ? details.revertSelector.toLowerCase() as Hex : undefined
-    const diagnostics = contractError || revertSelector
-      ? { contractError, revertSelector, revertSource: 'simulation' as const, onchainIncluded: false }
-      : undefined
-    throw new KernelRpcError(details.reason, error.message, details.retryable, funding, diagnostics)
   }
-  if (!response.ok || body.id !== id || body.result === undefined || body.error !== undefined) return invalidResponse()
-  return { result: body.result, now: clock ? clock.now() / 1000 : NaN }
+  if (response.status === 429) {
+    throw new KernelRpcError('RATE_LIMITED', 'The Trading Account service is temporarily rate-limited. Wait a moment and try again.', true)
+  }
+  if (response.status >= 500) {
+    throw new KernelRpcError('SERVICE_UNAVAILABLE', 'The Trading Account service is temporarily unavailable. Try again in a moment.', true)
+  }
+  return invalidResponse()
 }
 
 export async function fetchKernelManifest(signal?: AbortSignal): Promise<KernelManifest> {

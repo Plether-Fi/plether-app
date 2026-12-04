@@ -47,6 +47,7 @@ import { getExplorerTxUrl } from '../utils/explorer'
 import {
   getInsightsPositionUrl,
   getInsightsSponsoredOperationUrl,
+  getInsightsTradingAccountUrl,
   getInsightsTxUrl,
   getInsightsWalletUrl,
 } from '../utils/insights'
@@ -698,9 +699,10 @@ function orderDetailRows(
 
 function formatSignedAssetsNoPlus(value: bigint | undefined): ReactNode {
   if (value === undefined) return 'Unavailable'
-  const sign = value < 0n ? '-' : ''
   const absolute = value < 0n ? -value : value
-  return <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={`${sign}${formatPreviewAssetsRaw(absolute)}`} />
+  const formatted = formatPreviewAssetsRaw(absolute)
+  const sign = value < 0n && !/^0(?:\.0+)?$/.test(formatted) ? '-' : ''
+  return <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={`${sign}${formatted}`} />
 }
 
 function formatTradeVpi(
@@ -1122,10 +1124,16 @@ function CopyableValue({
 
 function UserOperationHashActions({
   hash,
+  accountAddress,
+  mode,
 }: {
   hash: string
+  accountAddress?: string
+  mode?: 'sponsored' | 'eth'
 }) {
-  const explorerUrl = getInsightsSponsoredOperationUrl(hash)
+  const explorerUrl = mode === 'eth' && accountAddress
+    ? getInsightsTradingAccountUrl(accountAddress, { op: hash })
+    : getInsightsSponsoredOperationUrl(hash)
 
   return (
     <span className="inline-flex min-w-0 max-w-full items-center justify-end gap-1">
@@ -1980,6 +1988,7 @@ export function PerpsTradeTicket({
   const [committedShowsPositionVpiBalance, setCommittedShowsPositionVpiBalance] = useState(
     initialCommittedPositionVpiAccrued !== undefined
   )
+  const [committedClientOrderId, setCommittedClientOrderId] = useState<string | undefined>()
   const [committedSizeDelta, setCommittedSizeDelta] = useState<bigint | undefined>(initialCommittedSizeDelta)
   const [committedDirection, setCommittedDirection] = useState<PerpsDirection | undefined>(initialCommittedDirection)
   const [committedMarginDelta, setCommittedMarginDelta] = useState<bigint | undefined>()
@@ -2076,12 +2085,14 @@ export function PerpsTradeTicket({
   const maxLeverage = effectiveIntradayLeverageEnabled ? intradayMaxLeverage : DEFAULT_MAX_LEVERAGE
   const activeLeverage = isReviewOpen && reviewSnapshot ? reviewSnapshot.selectedMaxLeverageBps / 10_000 : Math.min(leverage, maxLeverage)
   const leverageInputValue = leverageInputDraft?.base === activeLeverage ? leverageInputDraft.text : activeLeverage.toString()
-  const latestKernelOrderAttempt = useMemo(
-    () => kernelAttempts.find((attempt) =>
-      attempt.action === 'place-order' || attempt.action === 'place-protected-order' || attempt.action === 'cancel-protection-and-close'
-    ),
-    [kernelAttempts]
-  )
+  const latestKernelOrderAttempt = useMemo(() => {
+    if (!committedClientOrderId) return undefined
+    const target = committedClientOrderId.toLowerCase()
+    return kernelAttempts.find((attempt) =>
+      (attempt.action === 'place-order' || attempt.action === 'place-protected-order' || attempt.action === 'cancel-protection-and-close') &&
+      attempt.orderRequestV3?.clientOrderId.toLowerCase() === target
+    )
+  }, [committedClientOrderId, kernelAttempts])
   const commitPendingTitle =
     commitExecutionStatus === 'journaling'
       ? 'Saving signed transaction'
@@ -2720,6 +2731,13 @@ export function PerpsTradeTicket({
   const hasCurrentPositionDisplayAmount = parseAmount(currentPositionExposureInputAmount) > 0
   const enteredOrderSizeRaw = parsePerpsPositionSize(orderQuantity)
   const hasCurrentPosition = Boolean(currentPosition?.exists && currentPositionDxyExposureRaw > 0n)
+  const prevHasCurrentPositionRef = useRef(hasCurrentPosition)
+  useEffect(() => {
+    if (prevHasCurrentPositionRef.current && !hasCurrentPosition) {
+      setIsReduceOnly(false)
+    }
+    prevHasCurrentPositionRef.current = hasCurrentPosition
+  }, [hasCurrentPosition])
   const isOppositePositionDirection = hasCurrentPosition && currentPosition !== undefined && direction !== currentPosition.direction
   const isReducingCurrentPosition = isReviewOpen && reviewSnapshot ? reviewSnapshot.isClose : hasCurrentPosition && (isReduceOnly || isOppositePositionDirection)
   const isOracleFrozenClose = oracleFrozen && isReducingCurrentPosition
@@ -3977,7 +3995,13 @@ export function PerpsTradeTicket({
   const displayUserOperationHash =
     initialUserOperationHash ?? latestKernelOrderAttempt?.prepared.userOperationHash
   const displayUserOperationHashValue = displayUserOperationHash
-    ? <UserOperationHashActions hash={displayUserOperationHash} />
+    ? (
+      <UserOperationHashActions
+        hash={displayUserOperationHash}
+        accountAddress={address}
+        mode={latestKernelOrderAttempt?.prepared.mode ?? kernelPaymentMode}
+      />
+    )
     : '--'
   const failureContext = failedOrder === undefined ? undefined : getPerpsOrderFailureContext(failedOrder, {
     direction: committedDirection ?? historyOrderDirection(failedOrder) ?? effectiveOrderDirection,
@@ -4464,6 +4488,7 @@ export function PerpsTradeTicket({
       trackPerpsOrderLifecycle('commit_started', commonAnalyticsProperties)
       setLifecycleState('commitPreparing')
       const sizeDelta = preparedOrder.request.sizeDelta
+      setCommittedClientOrderId(preparedOrder.request.clientOrderId)
       setCommittedSizeDelta(sizeDelta)
       setCommittedDirection(perpsSideToDirection(preparedOrder.request.side))
       setCommittedMarginDelta(preparedOrder.request.marginDelta)
@@ -4717,6 +4742,7 @@ export function PerpsTradeTicket({
     setFinalExecutionEconomicsVersion(undefined)
     setFinalPostPositionSize(undefined)
     setFinalVpiAssets(undefined)
+    setCommittedClientOrderId(undefined)
     setCommittedSizeDelta(undefined)
     setCommittedDirection(undefined)
     setCommittedMarginDelta(undefined)
@@ -4745,9 +4771,13 @@ export function PerpsTradeTicket({
 
   function closeReviewModal() {
     const shouldResetSize = lifecycleState === 'executed'
+    const shouldClearReduceOnly = shouldResetSize && finalIsFullClose
     resetReviewLifecycle()
     if (shouldResetSize) {
       resetOrderQuantity()
+    }
+    if (shouldClearReduceOnly) {
+      setIsReduceOnly(false)
     }
     setIsReviewOpen(false)
   }
@@ -4871,7 +4901,7 @@ export function PerpsTradeTicket({
               if (isNumericInput(event.target.value)) {
                 setIsFullCloseIntent(false)
                 setIsMaxOpenIntent(false)
-                setOrderQuantity(event.target.value)
+                setOrderQuantity(event.target.value.replace(/^0+(?=\d)/, ''))
               }
             }}
             rightElement={<TokenLabel token="plDXY" />}
@@ -5151,7 +5181,7 @@ export function PerpsTradeTicket({
         {sponsorshipPauseMessage && (
           <div className="space-y-2 border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">
             <p role="status">{sponsorshipPauseMessage}</p>
-            {gasReview ? <PerpsGasReview gas={gasReview} /> : null}
+            {gasReview ? <PerpsGasReview gas={gasReview} showAvailabilityNotice={false} /> : null}
           </div>
         )}
         {enableLiveTrading && kernelOperationPending && !isMarginActionPending && lifecycleState === 'preview' && gasReview ? (
@@ -5317,7 +5347,7 @@ export function PerpsTradeTicket({
               canConfirm={!reviewValidationError && (!enableLiveTrading || preparation.ready) &&
                 canConfirmGasReview}
               gasReview={gasReview ? (
-                <PerpsGasReview gas={gasReview} quote={reviewedGasQuote} error={preparationError} onOpenSettings={() => {
+                <PerpsGasReview gas={gasReview} quote={reviewedGasQuote} error={preparationError} showAvailabilityNotice={!sponsorshipPauseMessage} onOpenSettings={() => {
                   closeReviewModal()
                   gasReview.openActivity()
                 }} />
@@ -6426,7 +6456,7 @@ export function PerpsTradeTicket({
             </div>
           </div>
 
-          <PerpsGasReview gas={gasReview} error={marginActionError?.cause} showSettings={!isMarginActionPending} onOpenSettings={() => {
+          <PerpsGasReview gas={gasReview} error={marginActionError?.cause} showSettings={!isMarginActionPending} showAvailabilityNotice={!sponsorshipPauseMessage} onOpenSettings={() => {
             setMarginAction(null)
             gasReview?.openActivity()
           }} />

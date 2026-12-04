@@ -4,11 +4,12 @@ import type { KernelActionQuote } from '../perps-aa/kernelRuntime'
 import { findKernelGasFundingError } from '../perps-aa/kernelRpc'
 import { Button } from './ui'
 
-export function PerpsGasReview({ gas, quote, error, showSettings = true, onOpenSettings }: {
+export function PerpsGasReview({ gas, quote, error, showSettings = true, showAvailabilityNotice = true, onOpenSettings }: {
   gas: PerpsGasReviewView
   quote?: KernelActionQuote
   error?: unknown
   showSettings?: boolean
+  showAvailabilityNotice?: boolean
   onOpenSettings?: () => void
 }) {
   if (!gas) return null
@@ -50,7 +51,7 @@ export function PerpsGasReview({ gas, quote, error, showSettings = true, onOpenS
       </dl>
       {payFromWallet && quote && <p>Sign the Trading Account action, then confirm the gas payment in your Owner Wallet.</p>}
       {funding && <p role="status">Add at least {formatEther(funding.shortfallWei)} ETH, then review a fresh gas quote.</p>}
-      {!gas.available ? <p role="status">{mode === 'sponsored' ? 'Gas sponsorship is currently unavailable.' : 'Paying gas with ETH is currently unavailable.'}</p> : null}
+      {showAvailabilityNotice && !gas.available ? <p role="status">{mode === 'sponsored' ? 'Gas sponsorship is currently unavailable.' : 'Paying gas with ETH is currently unavailable.'}</p> : null}
       {showSettings && fundingError ? (
         <button type="button" className="font-semibold text-brand-peach underline underline-offset-4" onClick={onOpenSettings ?? gas.openActivity}>
           Add ETH

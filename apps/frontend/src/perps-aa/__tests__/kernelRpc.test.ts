@@ -333,6 +333,24 @@ describe('Kernel manifest and quotes', () => {
       fetcher.mockRestore()
     }
   })
+
+  it('classifies non-JSON-RPC 429 and 5xx HTTP responses as retryable transport errors instead of invalid responses', async () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('Too Many Requests', { status: 429 }))
+      .mockResolvedValueOnce(new Response('Service Unavailable', { status: 503 }))
+    try {
+      await expect(prepareKernelOperation(manifest, intent)).rejects.toMatchObject({
+        reason: 'RATE_LIMITED',
+        retryable: true,
+      })
+      await expect(prepareKernelOperation(manifest, intent)).rejects.toMatchObject({
+        reason: 'SERVICE_UNAVAILABLE',
+        retryable: true,
+      })
+    } finally {
+      fetcher.mockRestore()
+    }
+  })
 })
 
 describe('Kernel recovery evidence', () => {
