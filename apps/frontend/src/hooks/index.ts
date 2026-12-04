@@ -14,6 +14,11 @@ export {
   type VaultOverviewActivityItem,
 } from './useVaultActivity'
 export { usePerpsMarket } from './usePerpsMarket'
+export {
+  DEFAULT_DOCUMENT_TITLE,
+  formatPerpsDocumentTitle,
+  usePerpsDocumentTitle,
+} from './usePerpsDocumentTitle'
 export { usePerpsAccount, type PerpsPendingOrder, type PerpsPosition } from './usePerpsAccount'
 export type { PerpsCarryAccrual } from '../utils/perpsCarry'
 export {
