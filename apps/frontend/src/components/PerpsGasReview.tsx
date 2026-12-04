@@ -49,6 +49,7 @@ export function PerpsGasReview({ gas, quote, error, showSettings = true, showAva
           </>
         )}
       </dl>
+      {mode === 'eth' && quote && !funding ? <p className="text-xs text-content-secondary">Upper bound; actual Arbitrum gas paid is usually much lower.</p> : null}
       {payFromWallet && quote && <p>Sign the Trading Account action, then confirm the gas payment in your Owner Wallet.</p>}
       {funding && <p role="status">Add at least {formatEther(funding.shortfallWei)} ETH, then review a fresh gas quote.</p>}
       {showAvailabilityNotice && !gas.available ? <p role="status">{mode === 'sponsored' ? 'Gas sponsorship is currently unavailable.' : 'Paying gas with ETH is currently unavailable.'}</p> : null}

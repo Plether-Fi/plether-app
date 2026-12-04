@@ -577,7 +577,7 @@ function lifecycleOutcomeHistoryRow(
     orderId: outcome.orderId,
     time: outcome.terminalTime === 0n
       ? '--'
-      : new Date(Number(outcome.terminalTime) * 1_000).toLocaleString(),
+      : new Date(Number(outcome.terminalTime) * 1_000).toLocaleString('en-US'),
     market: 'plDXY Perp',
     side: '--',
     type: 'Order',
@@ -695,14 +695,6 @@ function orderDetailRows(
       tooltipDocsLink: DOCS_LINKS.orderExposure,
     },
   ]
-}
-
-function formatSignedAssetsNoPlus(value: bigint | undefined): ReactNode {
-  if (value === undefined) return 'Unavailable'
-  const absolute = value < 0n ? -value : value
-  const formatted = formatPreviewAssetsRaw(absolute)
-  const sign = value < 0n && !/^0(?:\.0+)?$/.test(formatted) ? '-' : ''
-  return <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={`${sign}${formatted}`} />
 }
 
 function formatTradeVpi(
@@ -4067,9 +4059,9 @@ export function PerpsTradeTicket({
           ? getInsightsTxUrl(displayExecuteTx)
           : undefined
   const finalExecutionEconomicsComplete = finalExecutionEconomicsVersion !== undefined
-  const finalVpiValue = !finalExecutionEconomicsComplete || finalVpiAssets === undefined
-    ? 'Unavailable'
-    : formatSignedAssetsNoPlus(finalVpiAssets)
+  const finalVpiAction = !finalExecutionEconomicsComplete || finalVpiAssets === undefined
+    ? { value: 'Unavailable' as ReactNode, tone: undefined }
+    : formatTradeVpi(finalVpiAssets, 'final')
   const committedVpiAction = formatTradeVpi(committedVpiAssets, 'estimate')
   const committedPositionVpiBalance = formatVpiBalance(committedPositionVpiAccrued)
   const committedVpiRows: PreviewRow[] = [
@@ -5974,7 +5966,8 @@ export function PerpsTradeTicket({
                       },
                       {
                         label: 'VPI',
-                        value: finalVpiValue,
+                        value: finalVpiAction.value,
+                        tone: finalVpiAction.tone,
                         tooltip: VPI_PRICE_IMPACT_TOOLTIP,
                         tooltipDocsLink: DOCS_LINKS.virtualPriceImpact,
                       },

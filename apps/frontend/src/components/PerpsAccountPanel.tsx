@@ -66,6 +66,7 @@ interface PerpsAccountPanelProps {
   protectionContent?: ReactNode
   positionProtection?: PositionProtection
   protectionCapPrice?: bigint
+  onOpenProtectionEdit?: () => void
   initialTab?: PerpsAccountTab
   initialPositionMarginModalOpen?: boolean
   position?: PerpsPosition
@@ -981,8 +982,8 @@ function OrdersView({
               <th className="py-3 font-medium">Market</th>
               <th className="py-3 font-medium">Side</th>
               <th className="py-3 font-medium">Type</th>
-              <th className="py-3 font-medium">Price</th>
-              <th className="py-3 font-medium">Size</th>
+              <th className="px-2 py-3 font-medium">Price</th>
+              <th className="px-2 py-3 font-medium" title="Contract notional value in USDG">Size</th>
               {includeStatus ? <th className="py-3 font-medium">Status</th> : null}
               {includeStatus ? <th className="py-3 text-right font-medium">Commit</th> : null}
               {includeStatus ? <th className="py-3 text-right font-medium">Reveal</th> : null}
@@ -1010,8 +1011,8 @@ function OrdersView({
                   <td className="py-4 font-semibold">{row.market}</td>
                   <td className="py-4">{row.side}</td>
                   <td className="py-4">{row.type}</td>
-                  <td className="py-4">{row.price}</td>
-                  <td className="py-4">{row.size}</td>
+                  <td className="px-2 py-4 whitespace-nowrap">{row.price}</td>
+                  <td className="px-2 py-4 whitespace-nowrap">{row.size}</td>
                   {includeStatus ? <td className="py-4">{row.status}</td> : null}
                   {includeStatus ? <td className="py-3 text-right"><TxLink hash={row.commitTxHash} /></td> : null}
                   {includeStatus ? <td className="py-3 text-right"><TxLink hash={row.revealTxHash} /></td> : null}
@@ -1069,28 +1070,28 @@ function TradeHistoryView({ rows }: { rows: TradeRow[] }) {
         aria-label="Transaction history table"
         tabIndex={0}
       >
-        <table className="w-full min-w-[640px] text-left sm:min-w-[720px]">
+        <table className="w-full min-w-[680px] text-left sm:min-w-[740px]">
           <thead className="text-xs uppercase text-content-secondary">
             <tr className="border-b border-brand-border/20">
-              <th className="py-3 font-medium">Time</th>
-              <th className="py-3 font-medium">Market</th>
-              <th className="py-3 font-medium">Action</th>
-              <th className="py-3 font-medium">Price</th>
-              <th className="py-3 font-medium">Size</th>
-              <th className="py-3 font-medium">Result</th>
-              <th className="py-3 text-right font-medium">Tx</th>
+              <th className="py-3 pr-2 font-medium whitespace-nowrap">Time</th>
+              <th className="px-2 py-3 font-medium whitespace-nowrap">Market</th>
+              <th className="px-2 py-3 font-medium whitespace-nowrap">Action</th>
+              <th className="px-2 py-3 font-medium whitespace-nowrap">Price</th>
+              <th className="px-2 py-3 font-medium whitespace-nowrap" title="Contract notional value in USDG">Size</th>
+              <th className="px-2 py-3 font-medium whitespace-nowrap">Result</th>
+              <th className="min-w-[2.5rem] py-3 pl-2 text-right font-medium whitespace-nowrap">Tx</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-brand-border/10 text-sm text-content-primary">
             {rows.map((row) => (
               <tr key={`${row.time}-${row.side}-${row.txHash ?? 'no-tx'}`}>
-                <td className="py-4">{row.time}</td>
-                <td className="py-4 font-semibold">{row.market}</td>
-                <td className="py-4">{row.side}</td>
-                <td className="py-4">{row.price}</td>
-                <td className="py-4">{row.size}</td>
-                <td className="py-4">{row.pnl ?? '--'}</td>
-                <td className="py-3 text-right"><TxLink hash={row.txHash} /></td>
+                <td className="py-4 pr-2 whitespace-nowrap">{row.time}</td>
+                <td className="px-2 py-4 font-semibold whitespace-nowrap">{row.market}</td>
+                <td className="px-2 py-4 whitespace-nowrap">{row.side}</td>
+                <td className="px-2 py-4 whitespace-nowrap">{row.price}</td>
+                <td className="px-2 py-4 whitespace-nowrap">{row.size}</td>
+                <td className="px-2 py-4 whitespace-nowrap">{row.pnl ?? '--'}</td>
+                <td className="py-3 pl-2 text-right whitespace-nowrap"><TxLink hash={row.txHash} /></td>
               </tr>
             ))}
           </tbody>
@@ -1431,7 +1432,10 @@ export function PerpsAccountPanel(props: PerpsAccountPanelProps) {
                 void handleCleanupExpiredOrder(orderId)
               }}
           {...props}
-          onManageProtection={props.protectionContent !== undefined ? () => { setActiveTab('protections') } : undefined}
+          onManageProtection={props.protectionContent !== undefined ? () => {
+            if (!props.positionProtection) props.onOpenProtectionEdit?.()
+            setActiveTab('protections')
+          } : undefined}
         />}
       </div>
     </section>
