@@ -148,6 +148,13 @@ export class KernelObservedPendingError extends Error {
   }
 }
 
+export class UnsupportedKernelOwnerError extends Error {
+  constructor() {
+    super('Connect an externally owned wallet with no deployed or delegated code to use this Trading Account.')
+    this.name = 'UnsupportedKernelOwnerError'
+  }
+}
+
 function causeOf(value: unknown): unknown {
   if (!value || typeof value !== 'object') return undefined
   return (value as { cause?: unknown }).cause

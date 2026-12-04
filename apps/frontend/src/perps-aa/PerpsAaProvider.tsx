@@ -212,7 +212,11 @@ export function PerpsAaProvider({
           'Smart-account runtime owner, chain, or deployment metadata does not match the reviewed manifest'
         )
       }
-      setResolvedRuntime({ connectionKey, runtime: nextRuntime })
+      setResolvedRuntime((previous) =>
+        previous?.connectionKey === connectionKey && previous.runtime === nextRuntime
+          ? previous
+          : { connectionKey, runtime: nextRuntime }
+      )
       return {
         accountAddress: nextRuntime.smartAccount.accountAddress,
         accountVersion: nextRuntime.accountVersion,

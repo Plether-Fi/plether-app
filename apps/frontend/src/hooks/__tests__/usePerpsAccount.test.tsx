@@ -203,7 +203,14 @@ describe('usePerpsAccount', () => {
         }
       }
 
-      if (firstFunctionName === 'orderTiming') return { data: mocks.timingData, isLoading: false, error: undefined, refetch: vi.fn() }
+      if (firstFunctionName === 'orderTiming') {
+        return {
+          data: mocks.timingData,
+          isLoading: mocks.timingData === undefined && mocks.pendingDetailsLoading,
+          error: undefined,
+          refetch: vi.fn(),
+        }
+      }
 
       if (firstFunctionName === 'CAP_PRICE') {
         return {

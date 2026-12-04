@@ -1,5 +1,6 @@
 import {
   Fragment,
+  memo,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -52,7 +53,6 @@ import {
   decodeTrancheQueueView,
   decodeTrancheView,
 } from '../contracts/vaultViewAdapters'
-import { PERPS_POSITION_SIZE_TO_ASSETS_SCALE } from '../contracts/perpsConstants'
 import {
   useSwitchToArbitrumSepolia,
   useVaultActivity,
@@ -64,6 +64,7 @@ import {
   type VaultOverviewActivityItem,
   type VaultRedeemRequest,
 } from '../hooks'
+import { useLiveNowSeconds } from '../hooks/useLiveNowSeconds'
 import { calculatePerpsPoolCapital } from '../utils/perpsPoolCapital'
 import { calculateSeniorDepositUsage } from '../utils/seniorDepositUsage'
 import { VAULT_TRANCHES as TRANCHES, type TrancheDefinition, type TrancheId } from './vaultTranches'
@@ -283,11 +284,8 @@ interface PoolSnapshot {
   seniorRateBps?: bigint
   seniorDepositCapacityAssets?: bigint
   reservedSeniorDepositAssets?: bigint
-  seniorReservationsWithinLimits?: boolean
   minTrancheDepositAssets?: bigint
   markPrice?: bigint
-  longOpenCapacityAssets?: bigint
-  shortOpenCapacityAssets?: bigint
 }
 
 interface TrancheLiveData {
@@ -354,7 +352,6 @@ const SEVEN_DAYS_SECONDS = 7 * 24 * 60 * 60
 const VAULT_EPOCH_DURATION_SECONDS = 60 * 60
 const VAULT_PERFORMANCE_CHART_COLOR = '#FFAB96'
 const DEPOSIT_PROBE_ACCOUNT = '0x000000000000000000000000000000000000dEaD' as Address
-const WAD = 10n ** 18n
 
 function getCurrentHourEpoch(): bigint {
   return BigInt(Math.floor(Date.now() / 3_600_000))
@@ -380,44 +377,6 @@ function tupleValue(value: unknown, index: number, key: string): unknown {
 
 function asBigInt(value: unknown): bigint | undefined {
   return typeof value === 'bigint' ? value : undefined
-}
-
-function asBoolean(value: unknown): boolean | undefined {
-  return typeof value === 'boolean' ? value : undefined
-}
-
-function openInterestNotionalAssets(
-  openInterest: bigint | undefined,
-  markPrice: bigint | undefined
-): bigint | undefined {
-  if (openInterest === undefined || markPrice === undefined) return undefined
-  return (openInterest * markPrice) / PERPS_POSITION_SIZE_TO_ASSETS_SCALE
-}
-
-function openCapacityAssets({
-  selectedOpenInterestAssets,
-  oppositeOpenInterestAssets,
-  poolAssets,
-  maxSkewRatio,
-}: {
-  selectedOpenInterestAssets: bigint | undefined
-  oppositeOpenInterestAssets: bigint | undefined
-  poolAssets: bigint | undefined
-  maxSkewRatio: bigint | undefined
-}): bigint | undefined {
-  if (
-    selectedOpenInterestAssets === undefined
-    || oppositeOpenInterestAssets === undefined
-    || poolAssets === undefined
-    || maxSkewRatio === undefined
-  ) {
-    return undefined
-  }
-
-  const maxSkewAssets = (poolAssets * maxSkewRatio) / WAD
-  return maxSkewAssets + oppositeOpenInterestAssets > selectedOpenInterestAssets
-    ? maxSkewAssets + oppositeOpenInterestAssets - selectedOpenInterestAssets
-    : 0n
 }
 
 function calculateSharePrice(
@@ -456,8 +415,9 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
     return () => { window.clearInterval(interval) }
   }, [])
   const { data, isLoading, refetch } = useReadContracts({
-    // Keep each multicall within the public RPC's default two-million-gas budget.
-    batchSize: 256,
+    // Fit the vault snapshot reads into a single Multicall3 eth_call rather than
+    // splitting across multiple RPC round-trips.
+    batchSize: 2048,
     contracts: [
       {
         chainId: PERPS_ARBITRUM_SEPOLIA_CHAIN_ID,
@@ -707,6 +667,7 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
     ],
     query: {
       refetchInterval: 60_000,
+      staleTime: 15_000,
     },
   })
 
@@ -733,7 +694,6 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
     const protocolStatus = decodeProtocolStatusView(readResult(results, 18))
     const bullSide = readResult(results, 19)
     const bearSide = readResult(results, 20)
-    const riskParams = readResult(results, 21)
     const seniorTranche = decodeTrancheView(readResult(results, 22))
     const juniorTranche = decodeTrancheView(readResult(results, 23))
     const seniorQueue = decodeTrancheQueueView(readResult(results, 24))
@@ -743,7 +703,6 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
     const maxSeniorShareBps = asBigInt(readResult(results, 28))
     const seniorDepositCapacityAssets = asBigInt(readResult(results, 29))
     const reservedSeniorDepositAssets = asBigInt(readResult(results, 30))
-    const seniorReservationsWithinLimits = asBoolean(readResult(results, 31))
     const minTrancheDepositAssets = asBigInt(readResult(results, 32))
     const seniorLastDepositTime = asBigInt(readResult(results, 33))
     const seniorWithdrawalCooldown = asBigInt(readResult(results, 34))
@@ -783,21 +742,6 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
       ?? juniorTranche?.maxWithdrawAssets
     const bullOpenInterest = asBigInt(tupleValue(bullSide, 1, 'openInterest'))
     const bearOpenInterest = asBigInt(tupleValue(bearSide, 1, 'openInterest'))
-    const maxSkewRatio = asBigInt(tupleValue(riskParams, 1, 'maxSkewRatio'))
-    const bullOpenInterestAssets = openInterestNotionalAssets(bullOpenInterest, markPrice)
-    const bearOpenInterestAssets = openInterestNotionalAssets(bearOpenInterest, markPrice)
-    const longOpenCapacityAssets = openCapacityAssets({
-      selectedOpenInterestAssets: bullOpenInterestAssets,
-      oppositeOpenInterestAssets: bearOpenInterestAssets,
-      poolAssets: totalAssets,
-      maxSkewRatio,
-    })
-    const shortOpenCapacityAssets = openCapacityAssets({
-      selectedOpenInterestAssets: bearOpenInterestAssets,
-      oppositeOpenInterestAssets: bullOpenInterestAssets,
-      poolAssets: totalAssets,
-      maxSkewRatio,
-    })
     const seniorImpaired = seniorPrincipalAssets !== undefined
       && seniorHighWaterMarkAssets !== undefined
       ? seniorPrincipalAssets < seniorHighWaterMarkAssets
@@ -867,11 +811,8 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
         seniorRateBps,
         seniorDepositCapacityAssets,
         reservedSeniorDepositAssets,
-        seniorReservationsWithinLimits,
         minTrancheDepositAssets,
         markPrice,
-        longOpenCapacityAssets,
-        shortOpenCapacityAssets,
       },
       walletAssets,
       hasLivePoolData,
@@ -887,7 +828,9 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
           maxRequestDeposit: seniorMaxRequestDeposit,
           maxRequestRedeem: seniorMaxRequestRedeem,
           withdrawalCooldownEndsAt: seniorLastDepositTime !== undefined
+            && seniorLastDepositTime > 0n
             && seniorWithdrawalCooldown !== undefined
+            && seniorWithdrawalCooldown > 0n
             ? seniorLastDepositTime + seniorWithdrawalCooldown
             : undefined,
           allowance: seniorAllowance,
@@ -922,7 +865,9 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
           maxRequestDeposit: juniorMaxRequestDeposit,
           maxRequestRedeem: juniorMaxRequestRedeem,
           withdrawalCooldownEndsAt: juniorLastDepositTime !== undefined
+            && juniorLastDepositTime > 0n
             && juniorWithdrawalCooldown !== undefined
+            && juniorWithdrawalCooldown > 0n
             ? juniorLastDepositTime + juniorWithdrawalCooldown
             : undefined,
           allowance: juniorAllowance,
@@ -954,22 +899,71 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
   }, [data, inferredCurrentEpoch, isLoading, refetch])
 }
 
+const COMPACT_NUMBER_FORMATTER = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumFractionDigits: 3,
+})
+const FULL_ASSETS_FORMATTERS = new Map<number, Intl.NumberFormat>()
+function getFullAssetsFormatter(maximumFractionDigits: number): Intl.NumberFormat {
+  let formatter = FULL_ASSETS_FORMATTERS.get(maximumFractionDigits)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: Math.min(2, maximumFractionDigits),
+      maximumFractionDigits,
+    })
+    FULL_ASSETS_FORMATTERS.set(maximumFractionDigits, formatter)
+  }
+  return formatter
+}
+const FULL_SHARES_FORMATTER = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 4,
+})
+const POSITION_EXACT_FORMATTER = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 2,
+})
+const ESTIMATED_SHARES_FORMATTER = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 6,
+})
+const HISTORY_SHARE_PRICE_FORMATTER = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 4,
+  maximumFractionDigits: 6,
+})
+const CHART_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+})
+const CHART_TIMESTAMP_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+const ACTIVITY_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+})
+const REOPEN_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+})
+
 function formatCompactAssets(amount: bigint | undefined): string {
   if (amount === undefined) return '--'
   const value = Number(formatUnits(amount, ASSETS_DECIMALS))
-  return new Intl.NumberFormat('en-US', {
-    notation: 'compact',
-    maximumFractionDigits: 3,
-  }).format(value)
+  return COMPACT_NUMBER_FORMATTER.format(value)
 }
 
 function formatFullAssets(amount: bigint | undefined, maximumFractionDigits = 2): string {
   if (amount === undefined) return '--'
   const value = Number(formatUnits(amount, ASSETS_DECIMALS))
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: Math.min(2, maximumFractionDigits),
-    maximumFractionDigits,
-  }).format(value)
+  return getFullAssetsFormatter(maximumFractionDigits).format(value)
 }
 
 function formatCompactUsd(amount: bigint | undefined): ReactNode {
@@ -1002,29 +996,11 @@ function formatEpochCountdown(totalSeconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
-function secondsUntilTimestamp(timestamp: bigint | undefined): number {
-  if (timestamp === undefined) return 0
-  return Math.max(0, Number(timestamp) - Math.floor(Date.now() / 1_000))
-}
-
 function useWithdrawalCooldownRemaining(endsAt: bigint | undefined): number {
-  const [remainingSeconds, setRemainingSeconds] = useState(() => secondsUntilTimestamp(endsAt))
-
-  useEffect(() => {
-    const update = () => {
-      setRemainingSeconds(secondsUntilTimestamp(endsAt))
-    }
-
-    update()
-    if (endsAt === undefined) return undefined
-
-    const interval = window.setInterval(update, 1_000)
-    return () => {
-      window.clearInterval(interval)
-    }
-  }, [endsAt])
-
-  return remainingSeconds
+  const stopAtSeconds = endsAt === undefined ? undefined : Number(endsAt)
+  const nowSeconds = useLiveNowSeconds(1_000, endsAt !== undefined, stopAtSeconds)
+  if (stopAtSeconds === undefined) return 0
+  return Math.max(0, stopAtSeconds - nowSeconds)
 }
 
 function WithdrawalCooldownCountdown({ remainingSeconds }: { remainingSeconds: number }) {
@@ -1042,27 +1018,19 @@ function WithdrawalCooldownCountdown({ remainingSeconds }: { remainingSeconds: n
 function formatShares(amount: bigint | undefined): string {
   if (amount === undefined) return '--'
   const value = Number(formatUnits(amount, SHARE_DECIMALS))
-  return new Intl.NumberFormat('en-US', {
-    maximumFractionDigits: 4,
-  }).format(value)
+  return FULL_SHARES_FORMATTER.format(value)
 }
 
 function formatCompactShares(amount: bigint | undefined): string {
   if (amount === undefined) return '--'
   const value = Number(formatUnits(amount, SHARE_DECIMALS))
-  return new Intl.NumberFormat('en-US', {
-    notation: 'compact',
-    maximumFractionDigits: 3,
-  }).format(value)
+  return COMPACT_NUMBER_FORMATTER.format(value)
 }
 
 function formatPositionValue(value: number | undefined): ReactNode {
   if (value === undefined) return '--'
-  const exactAmount = value.toLocaleString('en-US', { maximumFractionDigits: 2 })
-  const compactAmount = new Intl.NumberFormat('en-US', {
-    notation: 'compact',
-    maximumFractionDigits: 3,
-  }).format(value)
+  const exactAmount = POSITION_EXACT_FORMATTER.format(value)
+  const compactAmount = COMPACT_NUMBER_FORMATTER.format(value)
 
   return (
     <span title={`${exactAmount} ${PERPS_SETTLEMENT_TOKEN_LABEL}`} aria-label={`${exactAmount} ${PERPS_SETTLEMENT_TOKEN_LABEL}`}>
@@ -1109,11 +1077,7 @@ function formatSignedPercent(value: number): string {
 }
 
 function formatHistorySharePrice(value: number): ReactNode {
-  const formatted = new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 4,
-    maximumFractionDigits: 6,
-  }).format(value)
-  return <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatted} />
+  return <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={HISTORY_SHARE_PRICE_FORMATTER.format(value)} />
 }
 
 function performanceTone(value: number): 'default' | 'positive' | 'negative' {
@@ -1253,14 +1217,7 @@ function scheduledOracleReopenTime(now = Date.now()): number | undefined {
 }
 
 function formatReopenTime(timestamp: number): string {
-  return new Intl.DateTimeFormat('en-US', {
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  }).format(new Date(timestamp))
+  return REOPEN_TIME_FORMATTER.format(new Date(timestamp))
 }
 
 function getDepositUnavailableStatus(
@@ -1474,7 +1431,13 @@ function chartPointY(value: number, min: number, max: number, top: number, heigh
   return top + (1 - (value - min) / (max - min)) * height
 }
 
-function MiniPerformanceChart({
+const MINI_CHART_WIDTH = 600
+const MINI_CHART_HEIGHT = 132
+const MINI_CHART_PLOT = { left: 8, right: 60, top: 8, bottom: 26 } as const
+const MINI_CHART_PLOT_WIDTH = MINI_CHART_WIDTH - MINI_CHART_PLOT.left - MINI_CHART_PLOT.right
+const MINI_CHART_PLOT_HEIGHT = MINI_CHART_HEIGHT - MINI_CHART_PLOT.top - MINI_CHART_PLOT.bottom
+
+const MiniPerformanceChart = memo(function MiniPerformanceChart({
   trancheName,
   performance,
 }: {
@@ -1482,29 +1445,37 @@ function MiniPerformanceChart({
   performance: CompleteVaultPerformance
 }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
-  const width = 600
-  const height = 132
-  const plot = { left: 8, right: 60, top: 8, bottom: 26 }
-  const plotWidth = width - plot.left - plot.right
-  const plotHeight = height - plot.top - plot.bottom
-  const domainStart = performance.periodEnd - SEVEN_DAYS_SECONDS
-  const startingPrice = performance.points[0].sharePrice
-  const domain = chartReturnDomain(performance.points, startingPrice)
-  const coordinates = performance.points.map((point) => ({
-    point,
-    x: chartPointX(point.timestamp, domainStart, performance.periodEnd, plot.left, plotWidth),
-    y: chartPointY(point.sharePrice / startingPrice - 1, domain.min, domain.max, plot.top, plotHeight),
-  }))
-  const path = coordinates.map(({ x, y }, index) => (
-    `${index === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`
-  )).join(' ')
+  const width = MINI_CHART_WIDTH
+  const height = MINI_CHART_HEIGHT
+  const plot = MINI_CHART_PLOT
+  const plotWidth = MINI_CHART_PLOT_WIDTH
+  const plotHeight = MINI_CHART_PLOT_HEIGHT
+  const { domainStart, domain, coordinates, path, yTicks, xTicks } = useMemo(() => {
+    const start = performance.periodEnd - SEVEN_DAYS_SECONDS
+    const startPrice = performance.points[0].sharePrice
+    const nextDomain = chartReturnDomain(performance.points, startPrice)
+    const nextCoordinates = performance.points.map((point) => ({
+      point,
+      x: chartPointX(point.timestamp, start, performance.periodEnd, plot.left, plotWidth),
+      y: chartPointY(point.sharePrice / startPrice - 1, nextDomain.min, nextDomain.max, plot.top, plotHeight),
+    }))
+    const nextPath = nextCoordinates.map(({ x, y }, index) => (
+      `${index === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`
+    )).join(' ')
+    return {
+      domainStart: start,
+      domain: nextDomain,
+      coordinates: nextCoordinates,
+      path: nextPath,
+      yTicks: [nextDomain.max, (nextDomain.min + nextDomain.max) / 2, nextDomain.min],
+      xTicks: [start, start + SEVEN_DAYS_SECONDS / 2, performance.periodEnd],
+    }
+  }, [performance, plot.left, plot.top, plotHeight, plotWidth])
   const last = coordinates[coordinates.length - 1]
   const active = activeIndex === null ? undefined : coordinates[activeIndex]
   const activeTooltipPosition = active
     ? chartTooltipPosition(active.x, active.y, width, height)
     : undefined
-  const yTicks = [domain.max, (domain.min + domain.max) / 2, domain.min]
-  const xTicks = [domainStart, domainStart + SEVEN_DAYS_SECONDS / 2, performance.periodEnd]
 
   function selectNearestPoint(clientX: number, element: SVGSVGElement) {
     const bounds = element.getBoundingClientRect()
@@ -1591,7 +1562,7 @@ function MiniPerformanceChart({
             fontSize="9.5"
             textAnchor={index === 0 ? 'start' : index === xTicks.length - 1 ? 'end' : 'middle'}
           >
-            {new Date(tick * 1_000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+            {CHART_DATE_FORMATTER.format(new Date(tick * 1_000))}
           </text>
         ))}
         <path
@@ -1650,7 +1621,7 @@ function MiniPerformanceChart({
       ) : null}
     </div>
   )
-}
+})
 
 function TrancheCard({
   tranche,
@@ -1859,13 +1830,7 @@ function ActivityPager({
 function formatActivityDate(timestamp: string): string {
   const date = new Date(timestamp)
   if (Number.isNaN(date.getTime())) return '--'
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(date)
+  return ACTIVITY_DATE_FORMATTER.format(date)
 }
 
 function activityAmount(activity: VaultOverviewActivityItem): ReactNode {
@@ -2205,8 +2170,14 @@ export function VaultsOverview({
   epochCountdownSeconds?: number
 }) {
   const pool = snapshot.pool
-  const seniorPerformance = getCompleteVaultPerformance(history, 'senior')
-  const juniorPerformance = getCompleteVaultPerformance(history, 'junior')
+  const seniorPerformance = useMemo(
+    () => getCompleteVaultPerformance(history, 'senior'),
+    [history],
+  )
+  const juniorPerformance = useMemo(
+    () => getCompleteVaultPerformance(history, 'junior'),
+    [history],
+  )
   const poolCapital = calculatePerpsPoolCapital({
     juniorPrincipalAssets: pool.juniorPrincipalAssets,
     seniorPrincipalAssets: pool.seniorPrincipalAssets,
@@ -2845,12 +2816,7 @@ export function OverviewTab({
 }
 
 function formatChartTimestamp(timestamp: number): string {
-  return new Date(timestamp * 1_000).toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  return CHART_TIMESTAMP_FORMATTER.format(new Date(timestamp * 1_000))
 }
 
 type ChartTooltipPlacement = 'above' | 'below' | 'left' | 'right'
@@ -2913,7 +2879,11 @@ function chartTooltipPosition(
       }
 }
 
-function PerformanceChart({
+const PERFORMANCE_CHART_HEIGHT = 240
+const PERFORMANCE_CHART_PLOT = { left: 62, right: 18, top: 18, bottom: 38 } as const
+const PERFORMANCE_CHART_PLOT_HEIGHT = PERFORMANCE_CHART_HEIGHT - PERFORMANCE_CHART_PLOT.top - PERFORMANCE_CHART_PLOT.bottom
+
+const PerformanceChart = memo(function PerformanceChart({
   tranche,
   performance,
 }: {
@@ -2930,21 +2900,32 @@ function PerformanceChart({
   } | null>(null)
   const chartContainerRef = useRef<HTMLDivElement>(null)
   const chartSvgRef = useRef<SVGSVGElement>(null)
-  const height = 240
+  const height = PERFORMANCE_CHART_HEIGHT
   const [width, setWidth] = useState(640)
-  const plot = { left: 62, right: 18, top: 18, bottom: 38 }
+  const plot = PERFORMANCE_CHART_PLOT
   const plotWidth = width - plot.left - plot.right
-  const plotHeight = height - plot.top - plot.bottom
-  const domainStart = performance.periodEnd - SEVEN_DAYS_SECONDS
-  const domain = chartYDomain(performance.points)
-  const coordinates = performance.points.map((point) => ({
-    point,
-    x: chartPointX(point.timestamp, domainStart, performance.periodEnd, plot.left, plotWidth),
-    y: chartPointY(point.sharePrice, domain.min, domain.max, plot.top, plotHeight),
-  }))
-  const path = coordinates.map(({ x, y }, index) => (
-    `${index === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`
-  )).join(' ')
+  const plotHeight = PERFORMANCE_CHART_PLOT_HEIGHT
+  const { domainStart, domain, coordinates, path, startingPrice, yTicks, xTicks } = useMemo(() => {
+    const start = performance.periodEnd - SEVEN_DAYS_SECONDS
+    const nextDomain = chartYDomain(performance.points)
+    const nextCoordinates = performance.points.map((point) => ({
+      point,
+      x: chartPointX(point.timestamp, start, performance.periodEnd, plot.left, plotWidth),
+      y: chartPointY(point.sharePrice, nextDomain.min, nextDomain.max, plot.top, plotHeight),
+    }))
+    const nextPath = nextCoordinates.map(({ x, y }, index) => (
+      `${index === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`
+    )).join(' ')
+    return {
+      domainStart: start,
+      domain: nextDomain,
+      coordinates: nextCoordinates,
+      path: nextPath,
+      startingPrice: performance.points[0].sharePrice,
+      yTicks: [nextDomain.max, (nextDomain.min + nextDomain.max) / 2, nextDomain.min],
+      xTicks: [start, start + SEVEN_DAYS_SECONDS / 2, performance.periodEnd],
+    }
+  }, [performance, plot.left, plot.top, plotHeight, plotWidth])
   const active = activeIndex === null ? undefined : coordinates[activeIndex]
   const activeX = active?.x
   const activeY = active?.y
@@ -2959,10 +2940,7 @@ function PerformanceChart({
         measuredTooltipAnchor?.height ?? height,
       )
     : undefined
-  const startingPrice = performance.points[0].sharePrice
   const activeReturn = active ? active.point.sharePrice / startingPrice - 1 : undefined
-  const yTicks = [domain.max, (domain.min + domain.max) / 2, domain.min]
-  const xTicks = [domainStart, domainStart + SEVEN_DAYS_SECONDS / 2, performance.periodEnd]
 
   useLayoutEffect(() => {
     const updateViewBoxWidth = () => {
@@ -3030,7 +3008,7 @@ function PerformanceChart({
       window.removeEventListener('resize', updateTooltipAnchor)
       resizeObserver?.disconnect()
     }
-  }, [activeIndex, activeX, activeY, width])
+  }, [activeIndex, activeX, activeY, height, width])
 
   function selectNearestPoint(clientX: number, element: SVGSVGElement) {
     const bounds = element.getBoundingClientRect()
@@ -3162,7 +3140,7 @@ function PerformanceChart({
               fontSize="11"
               textAnchor={index === 0 ? 'start' : index === xTicks.length - 1 ? 'end' : 'middle'}
             >
-              {new Date(tick * 1_000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+              {CHART_DATE_FORMATTER.format(new Date(tick * 1_000))}
             </text>
           ))}
           <path
@@ -3236,7 +3214,7 @@ function PerformanceChart({
       </figcaption>
     </figure>
   )
-}
+})
 
 export function PerformanceTab({
   tranche,
@@ -3398,12 +3376,7 @@ export function ActivityTab({
   })
 
   function settlementLabel(timestamp: number): string {
-    return new Date(timestamp * 1_000).toLocaleString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
+    return CHART_TIMESTAMP_FORMATTER.format(new Date(timestamp * 1_000))
   }
 
   function openRequestAction(action: VaultRequestAction) {
@@ -4364,6 +4337,8 @@ export function VaultPreviewModal({
   onSubmit: () => void
   submissionError?: string | null
 }) {
+  if (!isOpen) return null
+
   const isRunning = transactionStatus === 'running'
   const lifecycleStep: VaultLifecycleStep = transactionStatus === 'idle'
     ? 'review'
@@ -4373,12 +4348,7 @@ export function VaultPreviewModal({
   const actionName = mode === 'deposit' ? 'deposit' : 'withdrawal'
   const targetSettlement = pendingActivationTimestamp === undefined
     ? 'Next processing time'
-    : new Date(pendingActivationTimestamp * 1_000).toLocaleString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
+    : CHART_TIMESTAMP_FORMATTER.format(new Date(pendingActivationTimestamp * 1_000))
 
   return (
     <Modal
@@ -4648,6 +4618,7 @@ function VaultActionPanel({
     ],
     query: {
       enabled: amountRaw > 0n,
+      staleTime: 5_000,
     },
   })
   const quoteResults = quoteData as readonly ContractResult[] | undefined
@@ -4892,7 +4863,7 @@ function VaultActionPanel({
                     ? '--'
                     : (
                       <TokenAmount
-                        amount={estimatedShares.toLocaleString('en-US', { maximumFractionDigits: 6 })}
+                        amount={ESTIMATED_SHARES_FORMATTER.format(estimatedShares)}
                         token={tranche.token}
                       />
                     )
@@ -4906,12 +4877,7 @@ function VaultActionPanel({
                   value={
                     pendingActivationTimestamp === undefined
                       ? 'Next processing time'
-                      : new Date(pendingActivationTimestamp * 1_000).toLocaleString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })
+                      : CHART_TIMESTAMP_FORMATTER.format(new Date(pendingActivationTimestamp * 1_000))
                   }
                 />
               </>
@@ -4921,7 +4887,7 @@ function VaultActionPanel({
                   label="Position value"
                   value={positionValue === undefined
                     ? '--'
-                    : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={positionValue.toLocaleString('en-US', { maximumFractionDigits: 2 })} />}
+                    : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={POSITION_EXACT_FORMATTER.format(positionValue)} />}
                 />
                 <PreviewRow
                   label={`Estimated ${PERPS_SETTLEMENT_TOKEN_LABEL} you’ll receive`}
@@ -5184,7 +5150,10 @@ export function VaultDetailView({
   const stickyElementTop = stickyHeaderHeight + STICKY_ELEMENT_GAP_PX
   const sectionScrollOffset = stickyElementTop + SECTION_NAV_HEIGHT_PX
   const liveData = snapshot.tranches[tranche.id]
-  const performance = getCompleteVaultPerformance(history, tranche.id)
+  const performance = useMemo(
+    () => getCompleteVaultPerformance(history, tranche.id),
+    [history, tranche.id],
+  )
   const hasPerformance = performance !== undefined
   const poolWithdrawCap = tranche.id === 'senior'
     ? snapshot.pool.seniorPoolWithdrawCapAssets
@@ -5240,7 +5209,7 @@ export function VaultDetailView({
         }
         nextSection = section
       }
-      setActiveSection(nextSection.id)
+      setActiveSection((current) => (current === nextSection.id ? current : nextSection.id))
     }
 
     const initialUpdateFrame = window.requestAnimationFrame(updateActiveSection)

@@ -16,7 +16,8 @@ function WalletMfaActions({ user, wallet, onAddPasskey }: {
   onAddPasskey?: () => void
 }) {
   const { getAccessToken } = usePrivy()
-  const labels = usePasskeyNames(user.id, getAccessToken)
+  const passkeys = user.linkedAccounts.filter(account => account.type === 'passkey')
+  const labels = usePasskeyNames(user.id, getAccessToken, passkeys.length > 0)
   const { promptMfa } = useMfa()
   const { refreshUser } = useUser()
   const { showMfaEnrollmentModal, initEnrollmentWithPasskey, submitEnrollmentWithPasskey } = useMfaEnrollment()
@@ -31,7 +32,6 @@ function WalletMfaActions({ user, wallet, onAddPasskey }: {
   // The keyed child unmounts on logout, owner changes, or modal dismissal.
   useLayoutEffect(() => () => { attempt.current += 1 }, [])
 
-  const passkeys = user.linkedAccounts.filter(account => account.type === 'passkey')
   const canUpdate = user.mfaMethods.includes('passkey') && passkeys.some(key => !key.enrolledInMfa)
 
   const openSettings = () => {

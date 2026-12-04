@@ -81,6 +81,7 @@ export function readinessWorkers(snapshot: ReadinessSnapshot | undefined, now = 
 }
 
 let snapshot: ReadinessSnapshot | undefined
+let lastPublishedExpired = true
 let inflight: Promise<void> | undefined
 let lastStarted = -Infinity
 let nextRefreshAt = -Infinity
@@ -91,7 +92,16 @@ const minimumRefreshInterval = 1_000
 let revision = 0
 const listeners = new Set<() => void>()
 let timer: ReturnType<typeof setInterval> | undefined
-function publish() { revision++; listeners.forEach(fn => { fn() }) }
+function isSnapshotExpired(current: ReadinessSnapshot | undefined): boolean {
+  if (!current) return true
+  const now = readinessNow(current)
+  return current.expiresAt <= now || current.observedAt > now + 5_000
+}
+function publish() {
+  lastPublishedExpired = isSnapshotExpired(snapshot)
+  revision++
+  listeners.forEach(fn => { fn() })
+}
 export function currentReadiness() { return snapshot }
 export function refreshReadiness(force = false): Promise<void> {
   if (inflight) return inflight
@@ -125,7 +135,10 @@ export function refreshReadiness(force = false): Promise<void> {
   })()
   return inflight
 }
-function tick() { publish(); if (document.visibilityState !== 'hidden') void refreshReadiness() }
+function tick() {
+  if (isSnapshotExpired(snapshot) !== lastPublishedExpired) publish()
+  if (document.visibilityState !== 'hidden') void refreshReadiness()
+}
 function subscribe(listener: () => void) {
   listeners.add(listener)
   if (!timer) {

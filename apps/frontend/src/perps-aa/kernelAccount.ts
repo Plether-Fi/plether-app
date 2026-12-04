@@ -31,7 +31,10 @@ import {
   KERNEL_ACCOUNT_REVIEW_HELPER_BYTECODE,
 } from '../contracts/generated/kernelAccountReviewHelper'
 import type { PerpsAaDeploymentManifest } from './manifest'
+import { UnsupportedKernelOwnerError } from './errors'
 import { actionTracksPosition, serializeReviewedActionState } from './reviewedActionState'
+
+export { UnsupportedKernelOwnerError }
 
 const factoryAbi = parseAbi([
   'struct Install { uint256 moduleType; address module; bytes moduleData; bytes internalData; }',
@@ -80,13 +83,6 @@ export interface VerifiedKernelTradingAccount {
   ownerAddress: Address
   deployed: boolean
   blockNumber: bigint
-}
-
-export class UnsupportedKernelOwnerError extends Error {
-  constructor() {
-    super('Connect an externally owned wallet with no deployed or delegated code to use this Trading Account.')
-    this.name = 'UnsupportedKernelOwnerError'
-  }
 }
 
 /** Encodes only the ERC-7579 atomic execution modes admitted by the gateway. */
