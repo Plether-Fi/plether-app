@@ -19,13 +19,17 @@ import {
   type UserOperation,
   type UserOperationReceipt,
 } from 'viem/account-abstraction'
-import { PERPS_ARBITRUM_SEPOLIA, PERPS_RELEASE } from '../contracts/perpsAddresses'
+import { PERPS_ARBITRUM_SEPOLIA, PERPS_CHAIN_ID, PERPS_RELEASE } from '../contracts/perpsAddresses'
 import { observeDeadlineResponse } from './deadlineClock'
 import { encodeKernelCalls, type KernelAccountPins } from './kernelAccount'
-import { kernelSepoliaCanaryPaymaster, kernelSepoliaCanaryProfile } from './kernelDeploymentPins'
+import {
+  getKernelProfileForChain,
+  kernelMainnetPaymaster,
+  kernelSepoliaCanaryPaymaster,
+} from './kernelDeploymentPins'
 
 export const PERPS_KERNEL_RPC_PATH = '/api/perps/v1/aa/kernel/rpc'
-const chainId = 421614
+const chainId: 421614 | 42161 = PERPS_CHAIN_ID
 const entryPoint = entryPoint09Address.toLowerCase() as Address
 const operationTopic = keccak256(toBytes('UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)'))
 const executionTopic = keccak256(toBytes('BeforeExecution()'))
@@ -211,12 +215,15 @@ function recoveryToken(value: unknown, preparationId: Hex): string {
 export function parseKernelManifest(value: unknown): KernelManifest {
   const raw = record(value, ['version', 'profile', 'perpsRelease', ...tradingAddresses,
     'protectionCommitsEnabled', 'paymaster', 'readiness'])
-  const pins = Object.entries(kernelSepoliaCanaryProfile)
+  const activeProfile = getKernelProfileForChain(chainId)
+  if (!activeProfile) return invalidResponse()
+  const pins = Object.entries(activeProfile)
   const profile = record(raw.profile, pins.map(([key]) => key))
   const readiness = record(raw.readiness, ['eth', 'sponsored'])
   const expectedRelease = PERPS_RELEASE.release.version
   const paymaster = raw.paymaster === null ? null : address(raw.paymaster)
-  const pinnedPaymaster = kernelSepoliaCanaryPaymaster?.address.toLowerCase()
+  const activePaymaster = chainId === 421614 ? kernelSepoliaCanaryPaymaster : kernelMainnetPaymaster
+  const pinnedPaymaster = activePaymaster?.address.toLowerCase()
   const paymasterMatches = paymaster !== null && paymaster === pinnedPaymaster
   if (raw.version !== 1 || !PERPS_RELEASE.isDeployed || !expectedRelease || raw.perpsRelease !== expectedRelease ||
     !tradingAddresses.every(key => address(raw[key]) === PERPS_ARBITRUM_SEPOLIA[key].toLowerCase()) ||
@@ -228,7 +235,7 @@ export function parseKernelManifest(value: unknown): KernelManifest {
     (pinnedPaymaster !== undefined && paymaster !== null && !paymasterMatches)) return invalidResponse()
   return {
     version: 1,
-    profile: kernelSepoliaCanaryProfile,
+    profile: activeProfile,
     perpsRelease: expectedRelease,
     settlementToken: PERPS_ARBITRUM_SEPOLIA.settlementToken,
     marginClearinghouse: PERPS_ARBITRUM_SEPOLIA.marginClearinghouse,

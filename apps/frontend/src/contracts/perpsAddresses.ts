@@ -14,13 +14,14 @@ export const PERPS_SETTLEMENT_TOKEN_CONTRACT = settlementTokenContract(PERPS_REL
 function contractAddress(name: string): Address { return PERPS_RELEASE.contracts[name].address ?? zeroAddress }
 export const PERPS_CLOSE_PREVIEW_ADDRESS = contractAddress('cfdClosePreview')
 
-export const PERPS_ARBITRUM_SEPOLIA_CHAIN_ID = 421614 as const
+export const PERPS_CHAIN_ID: 421614 | 42161 = PERPS_RELEASE.network.chainId
+export const PERPS_ARBITRUM_SEPOLIA_CHAIN_ID = PERPS_CHAIN_ID
 export const PERPS_ARBITRUM_SEPOLIA_DEPLOYMENT_BLOCK = PERPS_RELEASE.release.deploymentBlock ?? 0
 
 export type PerpsContractAddresses = typeof PERPS_ARBITRUM_SEPOLIA
 
 export const PERPS_ARBITRUM_SEPOLIA = {
-  pyth: PERPS_RELEASE.release.pyth,
+  pyth: PERPS_RELEASE.release.pyth ?? zeroAddress,
   settlementToken: contractAddress('settlementToken'),
   marginClearinghouse: contractAddress('marginClearinghouse'),
   cfdEngine: contractAddress('cfdEngine'),

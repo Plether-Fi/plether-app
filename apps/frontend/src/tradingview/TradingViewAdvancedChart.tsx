@@ -1,6 +1,5 @@
-import { PERPS_SETTLEMENT_TOKEN_LABEL } from '../contracts/perpsAddresses'
+import { PERPS_RELEASE, PERPS_SETTLEMENT_TOKEN_LABEL } from '../contracts/perpsAddresses'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import perpsRelease from '../../../../config/perps/arbitrum-sepolia-v3.json'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiQueryKeys, type PerpsCandleIntervalSeconds } from '../api'
 import { Alert } from '../components/ui'
@@ -663,7 +662,7 @@ export function TradingViewAdvancedChart({
   ) as PerpsCandleIntervalSeconds
   const volumeUnavailable =
     volumeCoverageByInterval[activeCandleInterval] === 'unavailable'
-  const releaseStart = perpsRelease.integration.volumeHistoryStartTimestamp
+  const releaseStart = PERPS_RELEASE.integration.volumeHistoryStartTimestamp ?? 0
   const freshDailyVolume = activeCandleInterval === 86400 &&
     nowSeconds >= releaseStart &&
     nowSeconds < Math.ceil(releaseStart / 86400) * 86400 + 86400

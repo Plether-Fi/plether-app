@@ -12,8 +12,9 @@ export interface ContractPin { address: Address | null; runtimeCodeHash: Hex | n
 export interface PerpsReleaseConfiguration {
   schemaVersion: 4
   isDeployed: boolean
-  network: { chainId: number }
-  release: { phase: string; deploymentBlock: number | null; pyth: Address; version: string | null }
+  network: { chainId: 421614 | 42161 }
+  release: { phase: string; deploymentBlock: number | null; pyth: Address | null; version: string | null }
+  integration: { volumeHistoryStartTimestamp: number | null }
   contracts: Record<string, ContractPin>
   settlementToken: SettlementTokenMetadata
 }
@@ -33,7 +34,8 @@ export function parsePerpsReleaseConfiguration(value: unknown): PerpsReleaseConf
   if (source.schemaVersion !== 4) throw new Error('Perps requires canonical release schema 4')
   if (source.orderInterfaceVersion !== 3) throw new Error('Perps release requires order interface version 3')
   const network = record(source.network, 'network')
-  if (network.chainId !== 421614) throw new Error('Perps release must use Arbitrum Sepolia')
+  if (network.chainId !== 421614 && network.chainId !== 42161) throw new Error('Perps release must use Arbitrum Sepolia (421614) or Arbitrum One (42161)')
+  const chainId = network.chainId
   const release = record(source.release, 'release')
   const prepared = release.phase === 'prepared'
   if (!prepared && !['deployed', 'seeded', 'active'].includes(String(release.phase))) throw new Error('Invalid perps release phase')
@@ -56,15 +58,31 @@ export function parsePerpsReleaseConfiguration(value: unknown): PerpsReleaseConf
     'settlementMonitorLensSidecar', 'emergencyPauseCoordinator']
   if (Object.keys(contracts).length !== expectedContracts.length) throw new Error('Perps contract graph has unsupported entries')
   for (const name of expectedContracts) if (!Object.hasOwn(contracts, name)) throw new Error(`Missing perps ${name} contract`)
-  if (record(source.contracts, 'contracts').settlementToken === undefined || record(record(source.contracts, 'contracts').settlementToken, 'settlementToken').artifact !== 'script/DeployPerpsArbitrumSepolia.s.sol:MockUSDG') throw new Error('Schema 4 requires the MockUSDG artifact')
   const metadata = record(source.settlementToken, 'USDG token metadata')
-  if (metadata.name !== 'Mock USDG' || metadata.symbol !== 'USDG' || metadata.decimals !== 6 ||
-      metadata.isMock !== true || metadata.supportsReceiveWithAuthorization !== false || metadata.supportsBridgeFunding !== false) throw new Error('Invalid MockUSDG metadata or capabilities')
+  if (chainId === 421614) {
+    if (record(source.contracts, 'contracts').settlementToken === undefined || record(record(source.contracts, 'contracts').settlementToken, 'settlementToken').artifact !== 'script/DeployPerpsArbitrumSepolia.s.sol:MockUSDG') throw new Error('Schema 4 on Arbitrum Sepolia requires the MockUSDG artifact')
+    if (metadata.name !== 'Mock USDG' || metadata.symbol !== 'USDG' || metadata.decimals !== 6 ||
+        metadata.isMock !== true || metadata.supportsReceiveWithAuthorization !== false || metadata.supportsBridgeFunding !== false) throw new Error('Invalid MockUSDG metadata or capabilities')
+  } else {
+    if (typeof metadata.name !== 'string' || metadata.name.trim() === '' || metadata.symbol !== 'USDG' || metadata.decimals !== 6 ||
+        metadata.isMock !== false || typeof metadata.supportsReceiveWithAuthorization !== 'boolean' || typeof metadata.supportsBridgeFunding !== 'boolean') {
+      throw new Error('Invalid Arbitrum One USDG metadata or capabilities')
+    }
+  }
+  const pythAddress = prepared && release.pyth === null ? null : address(release.pyth, 'Pyth')
+  const integrationRaw = source.integration && typeof source.integration === 'object' && !Array.isArray(source.integration)
+    ? source.integration as Record<string, unknown>
+    : undefined
+  const volumeHistoryStartTimestamp =
+    typeof integrationRaw?.volumeHistoryStartTimestamp === 'number' && Number.isSafeInteger(integrationRaw.volumeHistoryStartTimestamp)
+      ? integrationRaw.volumeHistoryStartTimestamp
+      : null
   return {
     schemaVersion: 4,
     isDeployed: !prepared,
-    network: { chainId: network.chainId },
-    release: { phase: String(release.phase), deploymentBlock: prepared ? null : Number(release.deploymentBlock), pyth: address(release.pyth, 'Pyth'), version: typeof release.version === 'string' ? release.version : null },
+    network: { chainId },
+    release: { phase: String(release.phase), deploymentBlock: prepared ? null : Number(release.deploymentBlock), pyth: pythAddress, version: typeof release.version === 'string' ? release.version : null },
+    integration: { volumeHistoryStartTimestamp },
     contracts,
     settlementToken: metadata as unknown as SettlementTokenMetadata,
   }

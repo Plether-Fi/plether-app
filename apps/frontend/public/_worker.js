@@ -1,5 +1,5 @@
 const ROUTES = {
-  '/api/perps/v1/': 'SEPOLIA_BACKEND_URL',
+  '/api/perps/v1/': ['PERPS_BACKEND_URL', 'SEPOLIA_BACKEND_URL'],
 };
 const TIER_1_SANCTIONED_COUNTRIES = new Set([
   'CU', // Cuba
@@ -1196,12 +1196,12 @@ const requestHandler = {
       return createGeoBlockedResponse(request, url, geoRestriction);
     }
 
-    for (const [prefix, envKey] of Object.entries(ROUTES)) {
+    for (const [prefix, envKeys] of Object.entries(ROUTES)) {
       if (url.pathname.startsWith(prefix) || url.pathname === prefix.slice(0, -1)) {
         const edgeValidationError = validatePublicPerpsEdgeRequest(request, url);
         if (edgeValidationError) return edgeValidationError;
 
-        const origin = env.BACKEND_URL ?? env[envKey];
+        const origin = env.BACKEND_URL ?? envKeys.map(key => env[key]).find(Boolean);
         if (!origin) return new Response('Backend not configured', { status: 502 });
 
         const backendPath = '/api' + url.pathname.slice(prefix.length - 1);

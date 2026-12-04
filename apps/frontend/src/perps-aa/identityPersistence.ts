@@ -210,7 +210,7 @@ export function parsePersistedPerpsIdentity(
   if (
     !kernelIdentityDeployment(manifestVersion) ||
     !isAddressEqual(entryPoint, entryPoint09Address) ||
-    value.chainId !== 421614 ||
+    (value.chainId !== 421614 && value.chainId !== 42161) ||
     accountVersion !== 'kernel-v4-uups' ||
     accountIndex !== '0'
   ) {

@@ -12,11 +12,10 @@ import { usePublicClient, useWalletClient } from 'wagmi'
 import { useWalletActions } from '../wallet/useWalletActions'
 import {
   PERPS_ARBITRUM_SEPOLIA,
-  PERPS_ARBITRUM_SEPOLIA_CHAIN_ID,
+  PERPS_CHAIN_ID,
   PERPS_RELEASE_IS_DEPLOYED,
 } from '../contracts/perpsAddresses'
-import { isSepoliaDeployment } from '../utils/deployment'
-import { kernelSepoliaCanaryProfile } from './kernelDeploymentPins'
+import { getKernelProfileForChain } from './kernelDeploymentPins'
 import {
   WagmiPerpsIdentityProvider,
   type PerpsAccountAddressResolver,
@@ -31,10 +30,12 @@ const KernelOperationRecovery = lazy(async () => {
 })
 
 function configuredKernelDeployment(): string | undefined {
-  if (!PERPS_RELEASE_IS_DEPLOYED || !isSepoliaDeployment()) return undefined
+  if (!PERPS_RELEASE_IS_DEPLOYED) return undefined
+  const activeProfile = getKernelProfileForChain(PERPS_CHAIN_ID)
+  if (!activeProfile) return undefined
   const value: unknown = import.meta.env.VITE_PERPS_KERNEL_AA_DEPLOYMENT
   if (typeof value === 'string' && value.trim() !== '') return value.trim()
-  return kernelSepoliaCanaryProfile.deployment
+  return activeProfile.deployment
 }
 
 function ConnectedPerpsAaRuntime({
@@ -181,7 +182,7 @@ export function PerpsAaProvider({
       if (
         nextRuntime.chainId !== chainId ||
         nextRuntime.chainId !== manifest.chainId ||
-        manifest.chainId !== PERPS_ARBITRUM_SEPOLIA_CHAIN_ID ||
+        manifest.chainId !== PERPS_CHAIN_ID ||
         !isAddressEqual(nextRuntime.ownerAddress, ownerAddress) ||
         !isAddressEqual(
           nextRuntime.factoryAddress,
