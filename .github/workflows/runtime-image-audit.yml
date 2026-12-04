@@ -14,7 +14,7 @@ on:
   schedule:
     - cron: '17 * * * *'
   workflow_run:
-    workflows: [Deploy Backend, Deploy Alto, Recover Sepolia backend image]
+    workflows: [Deploy Backend, Deploy Alto, Recover backend image]
     types: [completed]
     branches: [master]
 
