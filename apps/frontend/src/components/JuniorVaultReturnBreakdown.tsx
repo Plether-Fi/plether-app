@@ -1,30 +1,48 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { JuniorReturnAttribution, VaultHistory } from '../api/types'
 import { PERPS_ARBITRUM_SEPOLIA, PERPS_ARBITRUM_SEPOLIA_CHAIN_ID } from '../contracts/perpsAddresses'
 import { buildJuniorReturnBreakdown, juniorReturnPeriod, type JuniorReturnPeriod } from '../utils/juniorReturnAttribution'
 import { Spinner } from './ui/Spinner'
 
-const signed = (value: number, digits = 3) => new Intl.NumberFormat('en-US', {
-  minimumFractionDigits: digits, maximumFractionDigits: digits, signDisplay: 'exceptZero',
-}).format(value)
-const usdg = (raw: string | null) => raw === null ? 'Unavailable' : `${new Intl.NumberFormat('en-US', {
-  minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero',
-}).format(Number(raw) / 1e6)} USDG`
+const signedFormatters = new Map<number, Intl.NumberFormat>()
+function getSignedFormatter(digits: number): Intl.NumberFormat {
+  let formatter = signedFormatters.get(digits)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+      signDisplay: 'exceptZero',
+    })
+    signedFormatters.set(digits, formatter)
+  }
+  return formatter
+}
+const signed = (value: number, digits = 3) => getSignedFormatter(digits).format(value)
+const usdgFormatter = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  signDisplay: 'exceptZero',
+})
+const usdg = (raw: string | null) => raw === null ? 'Unavailable' : `${usdgFormatter.format(Number(raw) / 1e6)} USDG`
 
 /** Use the same seven-day response as the share-price chart and its metrics. */
-export function JuniorVaultReturnBreakdownSection({ history, isError }: { history?: VaultHistory; isError?: boolean }) {
+export const JuniorVaultReturnBreakdownSection = memo(function JuniorVaultReturnBreakdownSection({ history, isError }: { history?: VaultHistory; isError?: boolean }) {
   const matches = history?.range === '7d' && history.deployment.chainId === PERPS_ARBITRUM_SEPOLIA_CHAIN_ID
     && history.deployment.housePool.toLowerCase() === PERPS_ARBITRUM_SEPOLIA.housePool.toLowerCase()
     && history.deployment.juniorVault.toLowerCase() === PERPS_ARBITRUM_SEPOLIA.juniorVault.toLowerCase()
     && history.deployment.seniorVault.toLowerCase() === PERPS_ARBITRUM_SEPOLIA.seniorVault.toLowerCase()
+  const period = useMemo(
+    () => (matches ? juniorReturnPeriod(history) : undefined),
+    [history, matches],
+  )
   return <JuniorVaultReturnBreakdown
-    period={matches ? juniorReturnPeriod(history) : undefined}
+    period={period}
     attribution={matches ? history.junior.returnAttribution : undefined}
     isError={isError}
   />
-}
+})
 
-export function JuniorVaultReturnBreakdown({ period, attribution, isLoading, isError }: {
+export const JuniorVaultReturnBreakdown = memo(function JuniorVaultReturnBreakdown({ period, attribution, isLoading, isError }: {
   period?: JuniorReturnPeriod
   attribution?: JuniorReturnAttribution | null
   isLoading?: boolean
@@ -35,24 +53,27 @@ export function JuniorVaultReturnBreakdown({ period, attribution, isLoading, isE
   const [activeId, setActiveId] = useState<string | null>(null)
   const viewportRef = useRef<HTMLDivElement>(null)
   const [availableWidth, setAvailableWidth] = useState(0)
-  const data = buildJuniorReturnBreakdown(period, attribution)
+  const data = useMemo(() => buildJuniorReturnBreakdown(period, attribution), [attribution, period])
   const bars = data?.bars
   const hasBars = Boolean(bars)
-  const selected = bars?.find((bar) => bar.id === activeId)
+  const selected = useMemo(() => bars?.find((bar) => bar.id === activeId), [activeId, bars])
   // Keep labels readable on mobile, and grow the canvas width without scaling its height.
   const width = Math.max(880, (bars?.length ?? 9) * 88 + 72, Math.floor(availableWidth))
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current
     if (!hasBars || !viewport) return
-    const measure = () => { setAvailableWidth(viewport.getBoundingClientRect().width) }
+    const measure = () => {
+      const nextWidth = viewport.getBoundingClientRect().width
+      setAvailableWidth((current) => (current === nextWidth ? current : nextWidth))
+    }
     measure()
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure)
     observer?.observe(viewport)
-    window.addEventListener('resize', measure)
+    if (!observer) window.addEventListener('resize', measure)
     return () => {
       observer?.disconnect()
-      window.removeEventListener('resize', measure)
+      if (!observer) window.removeEventListener('resize', measure)
     }
   }, [hasBars])
 
@@ -60,11 +81,18 @@ export function JuniorVaultReturnBreakdown({ period, attribution, isLoading, isE
   const right = width - 20
   const top = 45
   const bottom = 280
-  const low = Math.min(0, ...bars?.flatMap((bar) => [bar.start, bar.end]) ?? [])
-  const high = Math.max(0, ...bars?.flatMap((bar) => [bar.start, bar.end]) ?? [])
-  const span = Math.max(high - low, 0.01)
-  const minimum = low < 0 ? low - span * 0.08 : 0
-  const maximum = high + span * 0.18
+  const { minimum, maximum, yTicks } = useMemo(() => {
+    const low = Math.min(0, ...bars?.flatMap((bar) => [bar.start, bar.end]) ?? [])
+    const high = Math.max(0, ...bars?.flatMap((bar) => [bar.start, bar.end]) ?? [])
+    const span = Math.max(high - low, 0.01)
+    const minVal = low < 0 ? low - span * 0.08 : 0
+    const maxVal = high + span * 0.18
+    return {
+      minimum: minVal,
+      maximum: maxVal,
+      yTicks: Array.from({ length: 6 }, (_, index) => minVal + (maxVal - minVal) * index / 5),
+    }
+  }, [bars])
   const y = (value: number) => bottom - (value - minimum) / (maximum - minimum) * (bottom - top)
   const step = (right - left) / (bars?.length ?? 9)
   const barWidth = step * 0.64
@@ -83,7 +111,7 @@ export function JuniorVaultReturnBreakdown({ period, attribution, isLoading, isE
           <svg viewBox={`0 0 ${String(width)} 350`} width={width} height={350} className="block" role="group" aria-label="Junior share-price return waterfall">
             <title>Junior return contributions in percentage points</title>
             <text x={left} y={17} className="fill-content-secondary" fontSize={11}>Return contribution (%)</text>
-            {Array.from({ length: 6 }, (_, index) => minimum + (maximum - minimum) * index / 5).map((value) => <g key={value}>
+            {yTicks.map((value) => <g key={value}>
               <line x1={left} x2={right} y1={y(value)} y2={y(value)} className="stroke-brand-border/15" />
               <text x={left - 10} y={y(value) + 4} textAnchor="end" className="fill-content-secondary" fontSize={11}>{signed(value, 2)}%</text>
             </g>)}
@@ -146,4 +174,4 @@ export function JuniorVaultReturnBreakdown({ period, attribution, isLoading, isE
     </div>}
     {isError && data && <p className="panel-padding-x pb-6 text-xs text-brand-orange">Refresh failed. Showing the last received reporting period.</p>}
   </figure>
-}
+})

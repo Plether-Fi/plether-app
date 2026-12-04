@@ -52,43 +52,12 @@ export function Perps() {
   return PERPS_RELEASE_IS_DEPLOYED ? <LivePerps /> : <PerpsDeploymentPending />
 }
 
-function LivePerps() {
-  const perpsIdentity = usePerpsIdentity()
-  const perpsMarket = usePerpsMarket()
-  usePerpsDocumentTitle(perpsMarket.oraclePrice)
-  const protectionConfiguration = useProtectionConfiguration()
-  const protocolConfig = useProtocolConfig()
-  const perpsAccount = usePerpsAccount(perpsMarket.raw.markPrice)
-  const onboardingDismissed = useSettingsStore(state => isSepoliaDeployment()
-    ? state.sepoliaWelcomeDismissed : hasAcceptedCurrentLegal(state))
-  const [isTransactionHistoryActive, setIsTransactionHistoryActive] = useState(false)
-  const perpsHistory = usePerpsHistory({
-    activityEnabled: isTransactionHistoryActive,
-  })
+function PerpsLiveInstrumentPanel({
+  perpsMarket,
+}: {
+  perpsMarket: ReturnType<typeof usePerpsMarket>
+}) {
   const [nowSeconds, setNowSeconds] = useState(() => Math.floor(Date.now() / 1000))
-  const [closePositionRequestId, setClosePositionRequestId] = useState(0)
-  const [openProtectionEditOnMount, setOpenProtectionEditOnMount] = useState(false)
-  const trackedPageViewRef = useRef(false)
-
-  const handleAccountTabChange = useCallback((activeTab: PerpsAccountTab) => {
-    setIsTransactionHistoryActive(activeTab === 'tradeHistory')
-    if (activeTab !== 'protections') {
-      setOpenProtectionEditOnMount(false)
-    }
-  }, [])
-
-  const handleAccountRefresh = useCallback(async () => {
-    const accountRefresh = perpsAccount.refetchDynamic()
-    void perpsMarket.refetchDynamic()
-    void perpsHistory.refetch()
-    await accountRefresh
-  }, [perpsAccount, perpsHistory, perpsMarket])
-
-  useEffect(() => {
-    if (trackedPageViewRef.current) return
-    trackedPageViewRef.current = true
-    trackPerpsPageViewed()
-  }, [])
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -112,11 +81,6 @@ function LivePerps() {
     perpsMarket.oracleFreshness,
     perpsMarket.oracleFreshnessTime,
   ])
-
-  const marketSchedule = useMemo(
-    () => getPerpsMarketSchedule(new Date(nowSeconds * 1000), perpsMarket.marketPhase),
-    [nowSeconds, perpsMarket.marketPhase]
-  )
 
   const instrumentStats = useMemo<PerpsInstrumentStat[]>(
     () => {
@@ -229,6 +193,74 @@ function LivePerps() {
     ]
   )
 
+  return <PerpsInstrumentPanel stats={instrumentStats} poolCapacity={perpsMarket.poolCapacity} />
+}
+
+function LivePerps() {
+  const perpsIdentity = usePerpsIdentity()
+  const perpsMarket = usePerpsMarket()
+  usePerpsDocumentTitle(perpsMarket.oraclePrice)
+  const protectionConfiguration = useProtectionConfiguration()
+  const protocolConfig = useProtocolConfig()
+  const perpsAccount = usePerpsAccount(perpsMarket.raw.markPrice)
+  const onboardingDismissed = useSettingsStore(state => isSepoliaDeployment()
+    ? state.sepoliaWelcomeDismissed : hasAcceptedCurrentLegal(state))
+  const [isTransactionHistoryActive, setIsTransactionHistoryActive] = useState(false)
+  const perpsHistory = usePerpsHistory({
+    activityEnabled: isTransactionHistoryActive,
+  })
+  const [scheduleClockSeconds, setScheduleClockSeconds] = useState(() => Math.floor(Date.now() / 1000))
+  const [closePositionRequestId, setClosePositionRequestId] = useState(0)
+  const [openProtectionEditOnMount, setOpenProtectionEditOnMount] = useState(false)
+  const trackedPageViewRef = useRef(false)
+
+  const handleAccountTabChange = useCallback((activeTab: PerpsAccountTab) => {
+    setIsTransactionHistoryActive(activeTab === 'tradeHistory')
+    if (activeTab !== 'protections') {
+      setOpenProtectionEditOnMount(false)
+    }
+  }, [])
+
+  const handleAccountRefresh = useCallback(async () => {
+    const accountRefresh = perpsAccount.refetchDynamic()
+    void perpsMarket.refetchDynamic()
+    void perpsHistory.refetch()
+    await accountRefresh
+  }, [perpsAccount, perpsHistory, perpsMarket])
+
+  const handleAccountRefreshVoid = useCallback(() => {
+    void handleAccountRefresh()
+  }, [handleAccountRefresh])
+
+  const handleOpenProtectionEdit = useCallback(() => {
+    setOpenProtectionEditOnMount(true)
+  }, [])
+
+  const handleClosePosition = useCallback(() => {
+    setClosePositionRequestId((requestId) => requestId + 1)
+  }, [])
+
+  useEffect(() => {
+    if (trackedPageViewRef.current) return
+    trackedPageViewRef.current = true
+    trackPerpsPageViewed()
+  }, [])
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setScheduleClockSeconds(Math.floor(Date.now() / 1000))
+    }, 30_000)
+
+    return () => {
+      window.clearInterval(interval)
+    }
+  }, [])
+
+  const marketSchedule = useMemo(
+    () => getPerpsMarketSchedule(new Date(scheduleClockSeconds * 1000), perpsMarket.marketPhase),
+    [scheduleClockSeconds, perpsMarket.marketPhase]
+  )
+
   return (
     <div className="space-y-4">
       {perpsIdentity.isAaManifestConfigured && (
@@ -263,7 +295,7 @@ function LivePerps() {
       ) : null}
       <div className="flex flex-col gap-4 sm:gap-6 xl:flow-root">
         <div className="min-w-0 xl:float-left xl:mb-6 xl:w-[calc(100%_-_clamp(340px,28vw,380px)_-_1.5rem)]">
-          <PerpsInstrumentPanel stats={instrumentStats} poolCapacity={perpsMarket.poolCapacity} />
+          <PerpsLiveInstrumentPanel perpsMarket={perpsMarket} />
         </div>
 
         <div className="min-w-0 xl:float-right xl:w-[clamp(340px,28vw,380px)]">
@@ -287,8 +319,6 @@ function LivePerps() {
             adverseConfidenceMultiplierBps={protocolConfig.data?.data.constants.adverseConfidenceMultiplierBps}
             oracleFrozen={perpsMarket.oracleFrozen}
             oracleFreshness={perpsMarket.oracleFreshness}
-            oracleFreshnessTooltip={dxyFreshnessTooltip}
-            oracleBasketComponents={perpsMarket.raw.basketComponents}
             availableToTradeRaw={perpsAccount.freeBuyingPowerAssets ?? perpsAccount.withdrawableAssets}
             availableToTradeAmount={perpsAccount.display.availableToTrade}
             settlementBalanceAssetsRaw={perpsAccount.settlementBalanceAssets}
@@ -346,10 +376,8 @@ function LivePerps() {
           <PerpsAccountPanel
             positionProtection={perpsAccount.activePositionProtection}
             protectionCapPrice={perpsAccount.capPrice}
-            onOpenProtectionEdit={() => {
-              setOpenProtectionEditOnMount(true)
-            }}
-            protectionContent={PROTECTION_RELEASE_ENABLED || perpsAccount.activePositionProtection ? <PerpsProtectionPanel protection={perpsAccount.activePositionProtection} position={perpsAccount.position} rawMark={perpsMarket.raw.markPrice} cap={perpsAccount.capPrice} configuration={protectionConfiguration} pendingOrders={perpsAccount.pendingOrders.length} availableFreeSettlementAssets={perpsAccount.carryProjection?.freeSettlementAssets} initialOpenEdit={openProtectionEditOnMount} onRefresh={() => void handleAccountRefresh()} /> : undefined}
+            onOpenProtectionEdit={handleOpenProtectionEdit}
+            protectionContent={PROTECTION_RELEASE_ENABLED || perpsAccount.activePositionProtection ? <PerpsProtectionPanel protection={perpsAccount.activePositionProtection} position={perpsAccount.position} rawMark={perpsMarket.raw.markPrice} cap={perpsAccount.capPrice} configuration={protectionConfiguration} pendingOrders={perpsAccount.pendingOrders.length} availableFreeSettlementAssets={perpsAccount.carryProjection?.freeSettlementAssets} initialOpenEdit={openProtectionEditOnMount} onRefresh={handleAccountRefreshVoid} /> : undefined}
             position={perpsAccount.position}
             equityAssets={perpsAccount.positionEquityAssets}
             freeBuyingPowerAssets={perpsAccount.freeBuyingPowerAssets}
@@ -369,12 +397,8 @@ function LivePerps() {
             orderHistoryError={perpsHistory.orderHistoryError}
             tradeHistoryError={perpsHistory.tradeHistoryError}
             onActiveTabChange={handleAccountTabChange}
-            onAccountRefresh={() => {
-              void handleAccountRefresh()
-            }}
-            onClosePosition={() => {
-              setClosePositionRequestId((requestId) => requestId + 1)
-            }}
+            onAccountRefresh={handleAccountRefreshVoid}
+            onClosePosition={handleClosePosition}
           />
         </div>
       </div>

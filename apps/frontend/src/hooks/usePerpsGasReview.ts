@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { readGasPaymentPreference, useGasPaymentPreference } from '../perps-aa/gasPaymentPreference'
 import { deadlineNow } from '../perps-aa/deadlineClock'
 import type { KernelActionQuote } from '../perps-aa/kernelRuntime'
@@ -10,22 +10,26 @@ export function usePerpsGasReview() {
   const payment = runtime?.gasPayment
   const preference = useGasPaymentPreference(payment?.scope)
   const ownerAddress = runtime?.ownerAddress
+  const kernelScope = runtime?.kernel.scope
+  const available = payment?.readiness[preference.mode]
+  const paysEthFromWallet = payment?.paysEthFromWallet
+  const paymentScope = payment?.scope
   const openActivity = useCallback(() => {
-    if (!payment || !ownerAddress) return
-    const { chainId, sender } = payment.scope
+    if (!paymentScope || !ownerAddress) return
+    const { chainId, sender } = paymentScope
     usePerpsUiStore.getState().requestActivity({ chainId, accountAddress: sender, ownerAddress })
-  }, [payment, ownerAddress])
-  return payment ? {
+  }, [paymentScope, ownerAddress])
+  return useMemo(() => (paymentScope && kernelScope && available !== undefined ? {
     preference,
-    paymentScope: payment.scope,
+    paymentScope,
     openActivity,
-    available: payment.readiness[preference.mode],
-    paysEthFromWallet: payment.paysEthFromWallet,
-    kernelScope: runtime.kernel.scope,
-    chainId: payment.scope.chainId,
-    deployment: payment.scope.deployment,
-    sender: payment.scope.sender,
-  } : undefined
+    available,
+    paysEthFromWallet,
+    kernelScope,
+    chainId: paymentScope.chainId,
+    deployment: paymentScope.deployment,
+    sender: paymentScope.sender,
+  } : undefined), [available, kernelScope, openActivity, paymentScope, paysEthFromWallet, preference])
 }
 
 export type PerpsGasReviewView = ReturnType<typeof usePerpsGasReview>
@@ -108,11 +112,11 @@ export function useKernelGasApproval(gas: PerpsGasReviewView, options?: { autoCo
       setPending(approval)
     })
   }, [autoConfirm, paysFromWallet, scope])
-  const confirm = () => {
+  const confirm = useCallback(() => {
     const approval = active.current
     if (!approval) return
-    const { gas, scope } = current.current
-    if (approval.scope !== scope || !approvalMatches(gas, approval.quote)) {
+    const { gas: currentGas, scope: currentScope } = current.current
+    if (approval.scope !== currentScope || !approvalMatches(currentGas, approval.quote)) {
       cancel()
       return
     }
@@ -125,8 +129,12 @@ export function useKernelGasApproval(gas: PerpsGasReviewView, options?: { autoCo
     active.current = undefined
     approval.resolve()
     setPending(undefined)
-  }
+  }, [cancel])
   const quote = pending && pending.scope === scope ? pending.quote : undefined
   const canConfirm = quote !== undefined && gas?.available === true && gas.preference.mode === quote.mode
-  return { quote, canConfirm, requiresConfirmation: gas !== undefined && !autoConfirm && !paysFromWallet, review, confirm, cancel }
+  const requiresConfirmation = gas !== undefined && !autoConfirm && !paysFromWallet
+  return useMemo(
+    () => ({ quote, canConfirm, requiresConfirmation, review, confirm, cancel }),
+    [quote, canConfirm, requiresConfirmation, review, confirm, cancel]
+  )
 }

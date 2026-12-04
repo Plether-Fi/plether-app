@@ -74,12 +74,12 @@ const store = create<TransactionModalState>()(devtools((set, get) => ({
   },
 
   getRetryCallback: (transactionId) => get().retryCallbacks[transactionId],
-}), { name: 'TransactionModal' }))
+}), { name: 'TransactionModal', enabled: import.meta.env.DEV }))
 
 export const useTransactionModal = store
 
 export function useCurrentTransaction() {
-  const { currentIndex } = useTransactionModal()
+  const currentIndex = useTransactionModal((s) => s.currentIndex)
   const transactions = useTransactionStore((s) => s.transactions)
 
   if (currentIndex >= 0 && currentIndex < transactions.length) {
@@ -94,7 +94,3 @@ export function useIsCurrentTransactionInProgress() {
 }
 
 export { isTransactionInProgress }
-
-if (typeof window !== 'undefined') {
-  (window as unknown as { __txModal: typeof store }).__txModal = store
-}

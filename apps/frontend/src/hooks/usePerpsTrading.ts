@@ -3,7 +3,7 @@ import { captureAnalyticsEvent } from '../analytics/client'
 import { reportedTransactionError } from '../analytics/transactionErrors'
 import { currentReadiness, readinessBlocker, readinessMessage, refreshReadiness } from '../perps-aa/readiness'
 import { KernelObservedPendingError, SponsorRequestError } from '../perps-aa/errors'
-import { useCallback, useLayoutEffect, useRef } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import type { PerpsKeeperExecutionProgress } from './usePerpsHistory'
 import { KeeperExecutionReorgedError } from '../utils/keeperExecutionCanonicality'
 import { useQueryClient } from '@tanstack/react-query'
@@ -703,11 +703,13 @@ export function usePerpsTrading() {
       }
 
       const sponsored = requireTradingExecution()
-      await refreshReadiness()
+      const client = requireClient(publicClient)
+      const [, ownerFees] = await Promise.all([
+        refreshReadiness(),
+        estimateKernelOwnerTransactionFees(client),
+      ])
       const blocker = readinessBlocker(currentReadiness(), 'deposit', undefined, true)
       if (blocker) throw new SponsorRequestError({ reason: blocker.reason, message: readinessMessage(blocker.reason), retryable: true })
-      const client = requireClient(publicClient)
-      const ownerFees = await estimateKernelOwnerTransactionFees(client)
       const hash = await writeContractAsync({
         account: sponsored.ownerAddress,
         chainId: PERPS_ARBITRUM_SEPOLIA_CHAIN_ID,
@@ -1557,10 +1559,15 @@ export function usePerpsTrading() {
     const event = events.find(log => !log.removed && log.args.receiptHash === terminal.receiptHash && log.args.account.toLowerCase() === terminal.account.toLowerCase())
     if (!event) return undefined
     if (confirmOnInclusion) {
-      const [canonicalHead, canonicalEvent] = await Promise.all([
-        client.getBlock({ blockNumber: head.number }), client.getBlock({ blockNumber: event.blockNumber }),
-      ])
-      if (canonicalHead.hash !== head.hash || canonicalEvent.hash !== event.blockHash) return undefined
+      if (event.blockNumber === head.number) {
+        const canonicalHead = await client.getBlock({ blockNumber: head.number })
+        if (canonicalHead.hash !== head.hash || canonicalHead.hash !== event.blockHash) return undefined
+      } else {
+        const [canonicalHead, canonicalEvent] = await Promise.all([
+          client.getBlock({ blockNumber: head.number }), client.getBlock({ blockNumber: event.blockNumber }),
+        ])
+        if (canonicalHead.hash !== head.hash || canonicalEvent.hash !== event.blockHash) return undefined
+      }
     }
     const verified = decodeVerifiedOrderFinalized({
       chainId: BigInt(sponsored.manifest.chainId), book: sponsored.manifest.orderLifecycleBook,
@@ -1664,8 +1671,10 @@ export function usePerpsTrading() {
       if (input.action !== 'cancel' && !sponsored.manifest.kernel.protectionCommitsEnabled) {
         throw new Error('New TP/SL protections are currently unavailable for this Trading Account.')
       }
-      await verifyPerpsV3DeploymentBindings(client, sponsored.manifest)
-      await verifyProtectionDeployment(client, sponsored.manifest)
+      await Promise.all([
+        verifyPerpsV3DeploymentBindings(client, sponsored.manifest),
+        verifyProtectionDeployment(client, sponsored.manifest),
+      ])
       const book = sponsored.manifest.positionProtectionBook
       const account = sponsored.accountAddress
       if (input.action !== 'create' && input.protectionId === undefined) throw new Error('Select a protection first')
@@ -1704,7 +1713,7 @@ export function usePerpsTrading() {
     }
   }, [approveKernelAction, invalidatePerpsReads, publicClient, requireTradingExecution])
 
-  return {
+  return useMemo(() => ({
     managePositionProtection,
     approveSettlementTokenForMargin,
     fundTradingAccount,
@@ -1720,5 +1729,21 @@ export function usePerpsTrading() {
     readOrderLifecycleOutcome,
     executeOrder,
     cleanupExpiredOrder,
-  }
+  }), [
+    managePositionProtection,
+    approveSettlementTokenForMargin,
+    fundTradingAccount,
+    depositMarginFromOwnerWallet,
+    depositMargin,
+    invalidatePerpsReads,
+    abandonDepositAuthorization,
+    withdrawMargin,
+    addPositionMargin,
+    prepareOrder,
+    commitOrder,
+    settleTraderClaim,
+    readOrderLifecycleOutcome,
+    executeOrder,
+    cleanupExpiredOrder,
+  ])
 }

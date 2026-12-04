@@ -34,10 +34,10 @@ export async function loadPasskeyNames(userId: string, token: string | null, sig
   return names
 }
 
-export function usePasskeyNames(userId: string, getAccessToken: () => Promise<string | null>) {
+export function usePasskeyNames(userId: string, getAccessToken: () => Promise<string | null>, enabled = true) {
   const client = useQueryClient()
   const queryKey = ['passkey-names', userId]
-  const query = useQuery({ queryKey, retry: false, staleTime: 0, refetchOnMount: 'always',
+  const query = useQuery({ queryKey, enabled, retry: false, staleTime: 0, refetchOnMount: 'always',
     queryFn: async ({ signal }) => loadPasskeyNames(userId, await getAccessToken(), signal) })
   const mutation = useMutation({
     mutationFn: async ({ credentialId, name }: { credentialId: string; name: string }) => {
@@ -47,11 +47,10 @@ export function usePasskeyNames(userId: string, getAccessToken: () => Promise<st
     },
     onSuccess: ({ credentialId, name }) => {
       client.setQueryData<PasskeyNames>(queryKey, previous => ({ ...previous, [credentialId]: name }))
-      void client.invalidateQueries({ queryKey })
     },
   })
   return {
-    names: query.data ?? {}, loading: query.isPending, error: query.error?.message ?? null,
+    names: query.data ?? {}, loading: enabled && query.isPending, error: query.error?.message ?? null,
     retry: () => { void query.refetch() }, saving: mutation.isPending,
     rename: async (credentialId: string, name: string) => {
       if (name.trim().length > MAX_PASSKEY_NAME_LENGTH) return 'Use 64 characters or fewer.'

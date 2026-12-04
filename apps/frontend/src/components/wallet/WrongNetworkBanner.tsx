@@ -1,7 +1,7 @@
 import { useChainId } from 'wagmi'
 import { arbitrumSepolia, mainnet, sepolia } from 'wagmi/chains'
 import { anvil } from '../../config/wagmi'
-import { useSwitchToArbitrumSepolia } from '../../hooks'
+import { useSwitchToArbitrumSepolia } from '../../hooks/useSwitchToArbitrumSepolia'
 
 const SUPPORTED_CHAIN_IDS: number[] = [mainnet.id, sepolia.id, arbitrumSepolia.id, anvil.id]
 

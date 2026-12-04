@@ -222,7 +222,6 @@ const meta: Meta<typeof PerpsInstrumentPanel> = {
     layout: 'fullscreen',
   },
   args: {
-    icon: 'token',
     name: 'PLXY Perp',
     description: 'PLXY Perpetual',
     stats: instrumentStats(),

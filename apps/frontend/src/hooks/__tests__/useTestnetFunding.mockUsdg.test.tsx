@@ -74,7 +74,7 @@ describe('direct margin funding', () => {
 
     mocks.identity.sponsorshipEnabled = true
     rerender()
-    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); await pending })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_500); await pending })
 
     expect(result.current.phase).toBe('deposited')
     expect(mocks.status).toHaveBeenCalledExactlyOnceWith(fundingId)
@@ -99,11 +99,11 @@ describe('direct margin funding', () => {
     await act(async () => { pending = result.current.requestFunds(account) })
     expect(mocks.start).toHaveBeenCalledExactlyOnceWith(mocks.identity.ownerAddress, account)
     expect(result.current.phase).toBe('claiming')
-    await act(async () => { await vi.advanceTimersByTimeAsync(5_000) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_500) })
     expect(result.current.phase).toBe('approving')
-    await act(async () => { await vi.advanceTimersByTimeAsync(5_000) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_500) })
     expect(result.current.phase).toBe('depositing')
-    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); await pending })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_500); await pending })
     expect(result.current.phase).toBe('deposited')
     expect(result.current.claim).toMatchObject({ destination: 'margin', status: 'margin_funded', txHash: hash })
     expect(mocks.refresh).toHaveBeenCalledOnce()
