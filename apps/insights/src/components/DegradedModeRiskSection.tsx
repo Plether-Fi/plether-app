@@ -17,9 +17,11 @@ import { TraderIdentity } from './TraderIdentity'
 import { EmptyState, ErrorState, LoadingState, Panel } from './ui'
 
 type MonitorTab = 'triggers' | 'anchors'
-type TriggerSubFilter = 'risky' | 'triggers_now' | 'near' | 'cluster' | 'all'
+type TriggerSubFilter = 'risky' | 'triggers_now' | 'near'
 type DegradedSubFilter = 'all' | 'restores' | 'worsens'
 type SideFilter = 'all' | 'long' | 'short'
+
+const POSITIONS_PAGE_SIZE = 10
 
 export interface DegradedModeRiskSectionProps {
   data: LiquidityDegradedRiskResponse | undefined
@@ -161,19 +163,24 @@ function triggerRiskBadge(
   return { tone: 'live', label: 'Safe' }
 }
 
+function isDangerousTriggerPosition(pos: DegradedPositionRiskRecord): boolean {
+  return (
+    pos.closeTriggersDegradedMode ||
+    pos.liquidationTriggersDegradedMode ||
+    pos.severity === 'critical' ||
+    pos.severity === 'high'
+  )
+}
+
 function matchesTriggerFilter(pos: DegradedPositionRiskRecord, filter: TriggerSubFilter): boolean {
   const isTrig = pos.closeTriggersDegradedMode || pos.liquidationTriggersDegradedMode
   switch (filter) {
     case 'risky':
-      return pos.severity !== 'safe'
+      return isDangerousTriggerPosition(pos)
     case 'triggers_now':
       return isTrig
     case 'near':
       return !isTrig && pos.severity === 'high'
-    case 'cluster':
-      return !isTrig && parseNum(pos.headroomConsumedAssets) > 0
-    case 'all':
-      return true
   }
 }
 
@@ -202,6 +209,73 @@ function SideBadge({ side }: { side: 'long' | 'short' }) {
   )
 }
 
+function TablePaginationFooter({
+  label,
+  page,
+  totalItems,
+  pageSize,
+  onPageChange,
+}: {
+  label: string
+  page: number
+  totalItems: number
+  pageSize: number
+  onPageChange: (nextPage: number) => void
+}) {
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
+  if (totalPages <= 1) return null
+
+  const currentPage = Math.min(Math.max(1, page), totalPages)
+  const rangeStart = (currentPage - 1) * pageSize + 1
+  const rangeEnd = Math.min(totalItems, currentPage * pageSize)
+
+  return (
+    <nav
+      aria-label={`${label} pagination`}
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-border/20 bg-app-bg/30 px-4 py-2.5 font-mono text-xs sm:px-5"
+    >
+      <span className="tabular-nums text-content-tertiary">
+        Showing {String(rangeStart)}–{String(rangeEnd)} of {String(totalItems)} · Page{' '}
+        <strong className="text-content-primary">{String(currentPage)}</strong> of{' '}
+        {String(totalPages)}
+      </span>
+      <div className="flex items-center gap-1.5">
+        {currentPage > 2 ? (
+          <button
+            type="button"
+            onClick={() => {
+              onPageChange(1)
+            }}
+            className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary"
+          >
+            First
+          </button>
+        ) : null}
+        <button
+          type="button"
+          disabled={currentPage <= 1}
+          onClick={() => {
+            onPageChange(currentPage - 1)
+          }}
+          className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          ← Prev
+        </button>
+        <button
+          type="button"
+          disabled={currentPage >= totalPages}
+          onClick={() => {
+            onPageChange(currentPage + 1)
+          }}
+          className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Next →
+        </button>
+      </div>
+    </nav>
+  )
+}
+
 export function DegradedModeRiskSection({
   data,
   isLoading,
@@ -210,11 +284,12 @@ export function DegradedModeRiskSection({
   onRetry,
 }: DegradedModeRiskSectionProps) {
   const [activeTab, setActiveTab] = useState<MonitorTab>('triggers')
-  const [triggerFilter, setTriggerFilter] = useState<TriggerSubFilter>('all')
+  const [triggerFilter, setTriggerFilter] = useState<TriggerSubFilter>('risky')
   const [degradedFilter, setDegradedFilter] = useState<DegradedSubFilter>('all')
   const [anchorSideFilter, setAnchorSideFilter] = useState<SideFilter>('all')
   const [anchorsOnlyTenPct, setAnchorsOnlyTenPct] = useState(false)
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
 
   const awaitingDeploy = error instanceof InsightsApiError && error.status === 404
 
@@ -294,15 +369,26 @@ export function DegradedModeRiskSection({
   const lFloorNum = Math.max(0, parseNum(pool?.liabilityFloorAssets))
   const floorPinnedPct = lNum > 0 ? Math.min(100, (lFloorNum / lNum) * 100) : 0
 
-  const riskyCount =
-    (summary?.singleTriggerCount ?? 0) +
-    (summary?.nearTriggerCount ?? 0) +
-    (data?.positions.filter((p) => p.severity === 'medium').length ?? 0)
+  const riskyCount = data?.positions.filter((p) => isDangerousTriggerPosition(p)).length ?? 0
   const worsensCount =
     data?.positions.filter((p) => parseNum(p.headroomDeltaAssets) < 0).length ?? 0
 
   const longSideCount = data?.positions.filter((p) => p.side === 'long').length ?? 0
   const shortSideCount = data?.positions.filter((p) => p.side === 'short').length ?? 0
+
+  const triggerTotalPages = Math.max(1, Math.ceil(triggerPositions.length / POSITIONS_PAGE_SIZE))
+  const safeTriggerPage = Math.min(page, triggerTotalPages)
+  const visibleTriggerPositions = triggerPositions.slice(
+    (safeTriggerPage - 1) * POSITIONS_PAGE_SIZE,
+    safeTriggerPage * POSITIONS_PAGE_SIZE,
+  )
+
+  const anchorTotalPages = Math.max(1, Math.ceil(anchorPositions.length / POSITIONS_PAGE_SIZE))
+  const safeAnchorPage = Math.min(page, anchorTotalPages)
+  const visibleAnchorPositions = anchorPositions.slice(
+    (safeAnchorPage - 1) * POSITIONS_PAGE_SIZE,
+    safeAnchorPage * POSITIONS_PAGE_SIZE,
+  )
 
   return (
     <section id="degraded-risk" aria-labelledby="degraded-risk-title" className="space-y-4">
@@ -724,6 +810,7 @@ export function DegradedModeRiskSection({
                     aria-controls="degraded-panel-triggers"
                     onClick={() => {
                       setActiveTab('triggers')
+                      setPage(1)
                     }}
                     className={`border px-3 py-1.5 font-mono text-xs transition-colors ${
                       activeTab === 'triggers'
@@ -731,8 +818,9 @@ export function DegradedModeRiskSection({
                         : 'border-brand-border/25 bg-app-bg text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
                     }`}
                   >
-                    {pool.degradedMode ? 'Recovery & Close Impact' : 'Trigger-Risk Positions'} (
-                    {String(summary.totalOpenPositions)})
+                    {pool.degradedMode
+                      ? `Recovery & Close Impact (${String(summary.totalOpenPositions)})`
+                      : `Trigger-Risk Positions (${String(riskyCount)})`}
                   </button>
                   <button
                     id="degraded-tab-anchors"
@@ -742,6 +830,7 @@ export function DegradedModeRiskSection({
                     aria-controls="degraded-panel-anchors"
                     onClick={() => {
                       setActiveTab('anchors')
+                      setPage(1)
                     }}
                     className={`border px-3 py-1.5 font-mono text-xs transition-colors ${
                       activeTab === 'anchors'
@@ -758,6 +847,7 @@ export function DegradedModeRiskSection({
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value)
+                    setPage(1)
                   }}
                   placeholder="Filter wallet or @handle…"
                   aria-label="Filter degraded risk monitor by wallet or Discord handle"
@@ -788,6 +878,7 @@ export function DegradedModeRiskSection({
                           type="button"
                           onClick={() => {
                             setDegradedFilter(opt.id)
+                            setPage(1)
                           }}
                           className={`border px-2 py-0.5 transition-colors ${
                             degradedFilter === opt.id
@@ -803,8 +894,7 @@ export function DegradedModeRiskSection({
                     <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
                       {(
                         [
-                          { id: 'all', label: `All Open (${String(summary.totalOpenPositions)})` },
-                          { id: 'risky', label: `At Risk (${String(riskyCount)})` },
+                          { id: 'risky', label: `All Dangerous (${String(riskyCount)})` },
                           {
                             id: 'triggers_now',
                             label: `Triggers Now (${String(summary.singleTriggerCount)})`,
@@ -813,10 +903,6 @@ export function DegradedModeRiskSection({
                             id: 'near',
                             label: `Near / ±1–2% (${String(summary.nearTriggerCount)})`,
                           },
-                          {
-                            id: 'cluster',
-                            label: `Cluster (${String(summary.clusterContributorCount)})`,
-                          },
                         ] as const
                       ).map((opt) => (
                         <button
@@ -824,6 +910,7 @@ export function DegradedModeRiskSection({
                           type="button"
                           onClick={() => {
                             setTriggerFilter(opt.id)
+                            setPage(1)
                           }}
                           className={`border px-2 py-0.5 transition-colors ${
                             triggerFilter === opt.id
@@ -850,6 +937,7 @@ export function DegradedModeRiskSection({
                         type="button"
                         onClick={() => {
                           setAnchorSideFilter(opt.id)
+                          setPage(1)
                         }}
                         className={`border px-2 py-0.5 transition-colors ${
                           anchorSideFilter === opt.id
@@ -866,6 +954,7 @@ export function DegradedModeRiskSection({
                         checked={anchorsOnlyTenPct}
                         onChange={(e) => {
                           setAnchorsOnlyTenPct(e.target.checked)
+                          setPage(1)
                         }}
                         className="accent-brand-peach"
                       />
@@ -893,48 +982,53 @@ export function DegradedModeRiskSection({
                       title={
                         summary.totalOpenPositions === 0
                           ? 'No open perpetual positions'
-                          : 'No matching positions for current filter'
+                          : !pool.degradedMode && triggerFilter === 'risky' && !search.trim()
+                            ? 'No dangerous trigger positions'
+                            : 'No matching positions for current filter'
                       }
                       message={
                         summary.totalOpenPositions === 0
                           ? 'All scanned Trading Accounts are currently flat on plDXY-PERP.'
-                          : 'Try switching to "All Open" or clearing your search filter.'
+                          : !pool.degradedMode && triggerFilter === 'risky' && !search.trim()
+                            ? `None of the ${String(summary.totalOpenPositions)} open position${summary.totalOpenPositions === 1 ? '' : 's'} can trigger degraded mode now or within ±1–2% stress / ≥50% headroom. Switch to Liability Anchors to inspect positions pinning L.`
+                            : 'Try switching sub-filters or clearing your search filter.'
                       }
                     />
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <caption className="sr-only">
-                        Open positions ranked by post-close and liquidation degraded-mode risk
-                      </caption>
-                      <thead className="border-b border-brand-border/25 bg-app-bg/50 text-[11px] font-medium text-content-secondary">
-                        <tr>
-                          <th scope="col" className="whitespace-nowrap py-2.5 pl-4 pr-2.5 sm:pl-5">
-                            Account
-                          </th>
-                          <th scope="col" className="whitespace-nowrap px-2.5 py-2.5">
-                            Side / Size
-                          </th>
-                          <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-right">
-                            Margin / uPnL (USDG)
-                          </th>
-                          <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-right">
-                            Outflow (USDG)
-                          </th>
-                          <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-right">
-                            Post-Close Headroom
-                          </th>
-                          <th
-                            scope="col"
-                            className="whitespace-nowrap py-2.5 pl-2.5 pr-4 text-right sm:pr-5"
-                          >
-                            Risk &amp; Action
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {triggerPositions.map((pos) => {
+                  <>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <caption className="sr-only">
+                          Open positions ranked by post-close and liquidation degraded-mode risk
+                        </caption>
+                        <thead className="border-b border-brand-border/25 bg-app-bg/50 text-[11px] font-medium text-content-secondary">
+                          <tr>
+                            <th scope="col" className="whitespace-nowrap py-2.5 pl-4 pr-2.5 sm:pl-5">
+                              Account
+                            </th>
+                            <th scope="col" className="whitespace-nowrap px-2.5 py-2.5">
+                              Side / Size
+                            </th>
+                            <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-right">
+                              Margin / uPnL (USDG)
+                            </th>
+                            <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-right">
+                              Outflow (USDG)
+                            </th>
+                            <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-right">
+                              Post-Close Headroom
+                            </th>
+                            <th
+                              scope="col"
+                              className="whitespace-nowrap py-2.5 pl-2.5 pr-4 text-right sm:pr-5"
+                            >
+                              Risk &amp; Action
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {visibleTriggerPositions.map((pos) => {
                           const badge = triggerRiskBadge(pos, pool.degradedMode)
                           const pnlNum = parseNum(pos.unrealizedPnlAssets)
                           const deferredNum = parseNum(pos.deferredPayoutAssets)
@@ -1064,9 +1158,17 @@ export function DegradedModeRiskSection({
                             </tr>
                           )
                         })}
-                      </tbody>
-                    </table>
-                  </div>
+                        </tbody>
+                      </table>
+                    </div>
+                    <TablePaginationFooter
+                      label={pool.degradedMode ? 'Recovery positions' : 'Trigger-risk positions'}
+                      page={safeTriggerPage}
+                      totalItems={triggerPositions.length}
+                      pageSize={POSITIONS_PAGE_SIZE}
+                      onPageChange={setPage}
+                    />
+                  </>
                 )}
               </div>
             ) : (
@@ -1088,38 +1190,39 @@ export function DegradedModeRiskSection({
                     />
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <caption className="sr-only">
-                        Open positions ranked by maxProfitAssets liability envelope
-                      </caption>
-                      <thead className="border-b border-brand-border/25 bg-app-bg/50 text-[11px] font-medium text-content-secondary">
-                        <tr>
-                          <th scope="col" className="whitespace-nowrap py-2.5 pl-4 pr-2.5 sm:pl-5">
-                            Account
-                          </th>
-                          <th scope="col" className="whitespace-nowrap px-2.5 py-2.5">
-                            Side
-                          </th>
-                          <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-right">
-                            Max Profit Env. (USDG)
-                          </th>
-                          <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-right">
-                            % of Side L
-                          </th>
-                          <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-right">
-                            Margin / uPnL (USDG)
-                          </th>
-                          <th
-                            scope="col"
-                            className="whitespace-nowrap py-2.5 pl-2.5 pr-4 text-right sm:pr-5"
-                          >
-                            Headroom if Closed
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {anchorPositions.map((pos) => {
+                  <>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <caption className="sr-only">
+                          Open positions ranked by maxProfitAssets liability envelope
+                        </caption>
+                        <thead className="border-b border-brand-border/25 bg-app-bg/50 text-[11px] font-medium text-content-secondary">
+                          <tr>
+                            <th scope="col" className="whitespace-nowrap py-2.5 pl-4 pr-2.5 sm:pl-5">
+                              Account
+                            </th>
+                            <th scope="col" className="whitespace-nowrap px-2.5 py-2.5">
+                              Side
+                            </th>
+                            <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-right">
+                              Max Profit Env. (USDG)
+                            </th>
+                            <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-right">
+                              % of Side L
+                            </th>
+                            <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-right">
+                              Margin / uPnL (USDG)
+                            </th>
+                            <th
+                              scope="col"
+                              className="whitespace-nowrap py-2.5 pl-2.5 pr-4 text-right sm:pr-5"
+                            >
+                              Headroom if Closed
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {visibleAnchorPositions.map((pos) => {
                           const pnlNum = parseNum(pos.unrealizedPnlAssets)
                           const headroomAfterNum = parseNum(pos.headroomAfterCloseAssets)
                           const headroomDeltaNum = parseNum(pos.headroomDeltaAssets)
@@ -1222,9 +1325,17 @@ export function DegradedModeRiskSection({
                             </tr>
                           )
                         })}
-                      </tbody>
-                    </table>
-                  </div>
+                        </tbody>
+                      </table>
+                    </div>
+                    <TablePaginationFooter
+                      label="Liability anchors"
+                      page={safeAnchorPage}
+                      totalItems={anchorPositions.length}
+                      pageSize={POSITIONS_PAGE_SIZE}
+                      onPageChange={setPage}
+                    />
+                  </>
                 )}
               </div>
             )}
