@@ -1335,10 +1335,13 @@ acceptedOperationStatus gateway db primary secondary manager saved = do
     ("nonce_consumed", Just (hash, locator)) ->
       verify zeroAddress hash locator >>= maybe (pure pending) (cancellationResult hash)
     _ -> do
-      locate <- case Db.koTerminalEvidence saved of
-        Just (Object evidence) | Just (String txHash) <- KM.lookup "transactionHash" evidence ->
-          pure $ kernelReceiptLocator txHash
-        _ -> altoKernelReceiptLocator gateway manager operationHash
+      locate <- case storedTxHash (Db.koTerminalEvidence saved) of
+        Just txHash -> pure $ kernelReceiptLocator txHash
+        Nothing -> do
+          altoLocate <- altoKernelReceiptLocator gateway manager operationHash
+          pure $ case (locatorTxHash altoLocate, storedTxHash (Db.koObservedEvidence saved)) of
+            (Nothing, Just txHash) -> kernelReceiptLocator txHash
+            _ -> altoLocate
       receipt <- verify expectedPaymaster operationHash locate
       case receipt of
         Just evidence -> inclusionResult evidence
@@ -1436,6 +1439,17 @@ kernelStatus state receipt = object ["state" .= state, "receipt" .= receipt]
 kernelReceiptLocator :: Text -> Value
 kernelReceiptLocator txHash = object ["receipt" .= object ["transactionHash" .= txHash]]
 
+storedTxHash :: Maybe Value -> Maybe Text
+storedTxHash (Just (Object fields))
+  | Right txHash <- readHash fields "transactionHash" = Just txHash
+storedTxHash _ = Nothing
+
+locatorTxHash :: Value -> Maybe Text
+locatorTxHash (Object fields)
+  | Just (Object receipt) <- KM.lookup "receipt" fields
+  , Right txHash <- readHash receipt "transactionHash" = Just txHash
+locatorTxHash _ = Nothing
+
 altoKernelReceiptLocator :: KernelGatewayConfig -> Manager -> Text -> Gateway Value
 altoKernelReceiptLocator gateway manager hash = do
   -- Give the status request time to check canonical evidence if Alto stalls.
@@ -1458,10 +1472,7 @@ observePendingKernelReceipt gateway db primary secondary prepared paymaster hash
   | locator == Null || pending /= kernelStatus "pending" Nothing = pure pending
   | otherwise = do
       observation <- liftIO $ runExceptT $ do
-        transactionHash <- case locator of
-          Object fields | Just (Object receipt) <- KM.lookup "receipt" fields -> except $ readHash receipt "transactionHash"
-          _ -> throwE profileUnavailable
-        snapshot <- agreedSnapshot gateway primary secondary
+        transactionHash <- maybe (throwE profileUnavailable) pure (locatorTxHash locator)
         let readReceipt client = rpcCall client "eth_getTransactionReceipt" $ toJSON [String transactionHash]
         (left, right) <- liftIO $ concurrently (readReceipt primary) (readReceipt secondary)
         (inc, event, receipt) <- except $ case (left, right) of
@@ -1469,10 +1480,12 @@ observePendingKernelReceipt gateway db primary secondary prepared paymaster hash
             Reconciler.agreeKernelReceiptEvidence (Db.ksEntryPoint $ Db.kpScope prepared)
               (Db.kpSender prepared) (Db.kpNonce prepared) paymaster hash transactionHash first second
           _ -> Left profileUnavailable
+        snapshot <- agreedSnapshot gateway primary secondary
         unless (Chain.uoeBlockNumber event <= SecurityRpc.sbhNumber snapshot) $ throwE profileUnavailable
         block <- liftIO $ SecurityRpc.readAgreedSecurityHeaderAt primary secondary (Chain.uoeBlockNumber event)
         unless (fmap SecurityRpc.sbhHash block == Right (Chain.uoeBlockHash event)) $ throwE profileUnavailable
-        revalidateSnapshot gateway primary secondary snapshot
+        when (Chain.uoeBlockNumber event == SecurityRpc.sbhNumber snapshot
+          && Chain.uoeBlockHash event /= SecurityRpc.sbhHash snapshot) $ throwE profileUnavailable
         -- Record non-authoritative observed evidence for Insights visibility while
         -- safe-chain reconciliation completes. Never fail the status response on DB error.
         liftIO $ do
