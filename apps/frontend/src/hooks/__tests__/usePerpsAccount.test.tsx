@@ -106,7 +106,7 @@ function primaryData({
   ]
 }
 
-// Arbitrum Sepolia block 306432516: the reported 192,000 plDXY position.
+// Arbitrum Sepolia block 306432516: the reported 192,000 PLXY position.
 function screenshotData(): ContractResult[] {
   const data = primaryData({
     positionResult: success({

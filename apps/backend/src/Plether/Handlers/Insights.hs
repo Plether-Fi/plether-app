@@ -668,7 +668,7 @@ walletPositionToJson LeaderboardRow {..}
   | otherwise =
       object $
         catMaybes
-          [ Just $ "market" .= ("plDXY Perp" :: Text)
+          [ Just $ "market" .= ("PLXY Perp" :: Text)
           , ("side" .=) <$> positionSide ilrPositionSide
           , ("sideCode" .=) <$> ilrPositionSide
           , ("sizeDelta" .=) <$> ilrPositionSizeDelta

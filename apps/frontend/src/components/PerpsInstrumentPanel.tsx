@@ -72,7 +72,7 @@ export interface PerpsInstrumentPanelProps {
 }
 
 const DEFAULT_STATS: PerpsInstrumentStat[] = [
-  { label: 'plDXY Perp price', value: '1.0091', freshness: 'fresh' },
+  { label: 'PLXY Perp price', value: '1.0091', freshness: 'fresh' },
   { label: '24h change', value: '-0.16%', tone: 'negative' },
   { label: '24h volume', value: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="2.4M" /> },
   {
@@ -682,7 +682,7 @@ function PoolCapacityDetails({ capacity }: { capacity: NonNullable<PerpsInstrume
                 {label}
               </dt>
               <dd className="min-w-0 text-right font-medium tabular-nums text-content-primary">
-                {amount !== undefined ? <TokenAmount token="plDXY" amount={amount} wrap /> : (
+                {amount !== undefined ? <TokenAmount token="PLXY" amount={amount} wrap /> : (
                   <span aria-label={capacity.isLoading ? `Loading ${label.toLowerCase()}` : `${label} unavailable`}>
                     {capacity.isLoading ? '...' : '--'}
                   </span>
@@ -697,7 +697,7 @@ function PoolCapacityDetails({ capacity }: { capacity: NonNullable<PerpsInstrume
 }
 
 export function PerpsInstrumentPanel({
-  name = 'plDXY Perp',
+  name = 'PLXY Perp',
   description = 'Dollar Index Perpetual',
   stats = DEFAULT_STATS,
   priceDetailsExpanded = false,

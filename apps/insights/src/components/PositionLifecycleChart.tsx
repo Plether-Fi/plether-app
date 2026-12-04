@@ -424,7 +424,7 @@ export function PositionLifecycleChart({
           </p>
           <p className="mt-1 text-xs text-content-tertiary">
             {mode === 'price'
-              ? 'Real indexed plDXY oracle mark curve with fill markers, entry level, and liquidation / TP-SL boundaries'
+              ? 'Real indexed PLXY oracle mark curve with fill markers, entry level, and liquidation / TP-SL boundaries'
               : mode === 'pnl'
                 ? 'Mark-to-market unrealized PnL progression (USDG) over the position lifespan'
                 : 'Effective position leverage (×) across scale-ins, margin additions, and price moves'}

@@ -391,7 +391,7 @@ export function OrderProtectionsChecklistPanel({
                     </p>
                     <p className="mt-0.5 text-[11px] text-content-tertiary">
                       {positionProtection?.takeProfitTriggerPrice
-                        ? `Triggers close at ${formatPrice(positionProtection.takeProfitTriggerPrice)} plDXY`
+                        ? `Triggers close at ${formatPrice(positionProtection.takeProfitTriggerPrice)} PLXY`
                         : 'No take-profit trigger attached to this open'}
                     </p>
                   </div>
@@ -423,7 +423,7 @@ export function OrderProtectionsChecklistPanel({
                     </p>
                     <p className="mt-0.5 text-[11px] text-content-tertiary">
                       {positionProtection?.stopLossTriggerPrice
-                        ? `Triggers close at ${formatPrice(positionProtection.stopLossTriggerPrice)} plDXY`
+                        ? `Triggers close at ${formatPrice(positionProtection.stopLossTriggerPrice)} PLXY`
                         : 'No stop-loss trigger attached to this open'}
                     </p>
                   </div>

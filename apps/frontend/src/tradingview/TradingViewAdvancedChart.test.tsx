@@ -91,7 +91,7 @@ function installReadyFakeTradingView() {
   const chart: TradingViewChart = {
     resetData: vi.fn(),
     resolution: () => resolution,
-    symbol: () => 'PLETHER:PLDXY.P',
+    symbol: () => 'PLETHER:PLXY.P',
     getVisibleRange: () => ({ from: 1_800_000_000, to: 1_800_432_000 }),
     getPanes: () => [mainPane, directionalVolumePane],
     setResolution: vi.fn(async (nextResolution) => {
@@ -375,7 +375,7 @@ describe('TradingViewAdvancedChart', () => {
     const chart: TradingViewChart = {
       resetData: vi.fn(),
       resolution: () => currentResolution,
-      symbol: () => 'PLETHER:PLDXY.P',
+      symbol: () => 'PLETHER:PLXY.P',
       getVisibleRange: vi.fn(() => ({
         from: 1_800_000_000,
         to: 1_800_432_000,
@@ -523,7 +523,7 @@ describe('TradingViewAdvancedChart', () => {
       headerReady.resolve()
       await Promise.resolve()
     })
-    expect(statusSymbol).toHaveBeenCalledWith('PLETHER:PLDXY.P')
+    expect(statusSymbol).toHaveBeenCalledWith('PLETHER:PLXY.P')
     expect(setColor).toHaveBeenLastCalledWith('#00FF99')
     expect(setTooltip).toHaveBeenLastCalledWith('Market open')
     expect(setDropDownContent).toHaveBeenLastCalledWith([

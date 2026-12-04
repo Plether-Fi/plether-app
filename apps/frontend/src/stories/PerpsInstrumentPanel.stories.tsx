@@ -187,7 +187,7 @@ function instrumentStats({
 } = {}): PerpsInstrumentStat[] {
   return [
     {
-      label: 'plDXY Perp price',
+      label: 'PLXY Perp price',
       value: price,
       freshness,
       freshnessTooltip,
@@ -223,8 +223,8 @@ const meta: Meta<typeof PerpsInstrumentPanel> = {
   },
   args: {
     icon: 'token',
-    name: 'plDXY Perp',
-    description: 'plDXY Perpetual',
+    name: 'PLXY Perp',
+    description: 'PLXY Perpetual',
     stats: instrumentStats(),
   },
 }
@@ -397,7 +397,7 @@ export const PriceHoverOverlayOnChart: Story = {
         data-testid="price-chart-surface"
         className="mt-6 h-64 overflow-hidden border border-brand-border/30 bg-surface-panel p-4"
       >
-        <div className="text-xs font-medium text-content-secondary">DXY basket chart</div>
+        <div className="text-xs font-medium text-content-secondary">PLXY basket chart</div>
         <div className="mt-4 grid h-44 grid-rows-4 border-x border-brand-border/15">
           {[0, 1, 2, 3].map((line) => (
             <div key={line} className="border-t border-brand-border/15" />
@@ -408,7 +408,7 @@ export const PriceHoverOverlayOnChart: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const trigger = canvas.getByRole('button', { name: 'plDXY Perp price basket components' })
+    const trigger = canvas.getByRole('button', { name: 'PLXY Perp price basket components' })
     const chart = canvas.getByTestId('price-chart-surface')
     const panel = trigger.closest('section')
     const detailsId = trigger.getAttribute('aria-controls')
@@ -459,7 +459,7 @@ export const HoverOverlayOnChart: Story = {
         data-testid="chart-surface"
         className="mt-6 h-64 overflow-hidden border border-brand-border/30 bg-surface-panel p-4"
       >
-        <div className="text-xs font-medium text-content-secondary">DXY basket chart</div>
+        <div className="text-xs font-medium text-content-secondary">PLXY basket chart</div>
         <div className="mt-4 grid h-44 grid-rows-4 border-x border-brand-border/15">
           {[0, 1, 2, 3].map((line) => (
             <div key={line} className="border-t border-brand-border/15" />

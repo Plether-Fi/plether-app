@@ -17,7 +17,7 @@ module Plether.Handlers.InsightsPositions
   , GlobalMarketExposure (..)
   , OnChainMarketSides (..)
   , GlobalOpenAggregate (..)
-  , plDxyCapPrice
+  , plxyCapPrice
   , defaultMaintenanceMarginBps
   , computeNotionalAssets
   , computeUnrealizedPnl
@@ -93,10 +93,10 @@ import System.IO.Unsafe (unsafePerformIO)
 import System.Timeout (timeout)
 import Text.Read (readMaybe)
 
--- | Canonical plDXY price cap in 1e8 precision (2.00000000).
--- Display price is (plDxyCapPrice - rawPrice) / 1e8.
-plDxyCapPrice :: Integer
-plDxyCapPrice = 200000000
+-- | Canonical PLXY price cap in 1e8 precision (2.00000000).
+-- Display price is (plxyCapPrice - rawPrice) / 1e8.
+plxyCapPrice :: Integer
+plxyCapPrice = 200000000
 
 -- | Size (1e18) * rawPrice (1e8) / 1e20 = USDG assets (1e6).
 sizeToAssetDivisor :: Integer
@@ -320,10 +320,10 @@ computeNotionalAssets :: Integer -> Integer -> Integer
 computeNotionalAssets size rawPrice
   | size <= 0 || rawPrice <= 0 = 0
   | otherwise =
-      let clamped = min plDxyCapPrice rawPrice
+      let clamped = min plxyCapPrice rawPrice
        in (size * clamped) `div` sizeToAssetDivisor
 
--- | Compute exact unrealized PnL in USDG 1e6 units using canonical inverted plDXY pricing.
+-- | Compute exact unrealized PnL in USDG 1e6 units using canonical inverted PLXY pricing.
 computeUnrealizedPnl :: Int -> Integer -> Integer -> Integer -> Integer
 computeUnrealizedPnl side size entryCostAssets rawPrice
   | size <= 0 = 0
@@ -352,10 +352,10 @@ findLiquidationRawPrice
 findLiquidationRawPrice side size entryCostAssets marginAssets claimAssets maintBps
   | size <= 0 || (side /= 0 && side /= 1) || entryCostAssets < 0 || marginAssets < 0 || claimAssets < 0 = Nothing
   | maintBps < 0 || maintBps > 10000 = Nothing
-  | not (if isLong then isLiq plDxyCapPrice else isLiq 0) = Nothing
-  | if isLong then isLiq 0 else isLiq plDxyCapPrice =
-      Just (if isLong then 0 else plDxyCapPrice)
-  | otherwise = Just (go 0 plDxyCapPrice)
+  | not (if isLong then isLiq plxyCapPrice else isLiq 0) = Nothing
+  | if isLong then isLiq 0 else isLiq plxyCapPrice =
+      Just (if isLong then 0 else plxyCapPrice)
+  | otherwise = Just (go 0 plxyCapPrice)
   where
     isLong = side == 0
     isLiq rawP =
@@ -377,8 +377,8 @@ findLiquidationRawPrice side size entryCostAssets marginAssets claimAssets maint
 distanceToLiquidationBps :: Int -> Integer -> Maybe Integer -> Maybe Integer
 distanceToLiquidationBps side markRaw mLiqRaw = do
   liqRaw <- mLiqRaw
-  let markDisplay = max 0 (plDxyCapPrice - min plDxyCapPrice (max 0 markRaw))
-      liqDisplay = max 0 (plDxyCapPrice - min plDxyCapPrice (max 0 liqRaw))
+  let markDisplay = max 0 (plxyCapPrice - min plxyCapPrice (max 0 markRaw))
+      liqDisplay = max 0 (plxyCapPrice - min plxyCapPrice (max 0 liqRaw))
   if markDisplay <= 0
     then Just 0
     else
@@ -925,11 +925,11 @@ reconstructPositionLifecycles nowUnix mMarkRaw mLedger rows =
 
 normalizeLedgerEntryPrice :: Integer -> Integer -> Integer
 normalizeLedgerEntryPrice raw fallback
-  | raw > 0 && raw <= plDxyCapPrice = raw
-  | raw > plDxyCapPrice =
+  | raw > 0 && raw <= plxyCapPrice = raw
+  | raw > plxyCapPrice =
       -- Handle 1e18-scaled prices if an older lens returns WAD precision
       let scaled = raw `div` 10000000000
-       in if scaled > 0 && scaled <= plDxyCapPrice then scaled else fallback
+       in if scaled > 0 && scaled <= plxyCapPrice then scaled else fallback
   | otherwise = fallback
 
 weightedRawPrice :: Integer -> Integer -> Integer -> Integer
@@ -1083,8 +1083,8 @@ enrichPositionWithCandles nowUnix mMarkRaw allCandles pos =
 -- Positive = favorable move, Negative = adverse move.
 priceMoveBps :: Int -> Integer -> Integer -> Integer
 priceMoveBps side entryRaw targetRaw =
-  let entryDisp = max 0 (plDxyCapPrice - min plDxyCapPrice (max 0 entryRaw))
-      targetDisp = max 0 (plDxyCapPrice - min plDxyCapPrice (max 0 targetRaw))
+  let entryDisp = max 0 (plxyCapPrice - min plxyCapPrice (max 0 entryRaw))
+      targetDisp = max 0 (plxyCapPrice - min plxyCapPrice (max 0 targetRaw))
    in if entryDisp <= 0
         then 0
         else
@@ -1633,7 +1633,7 @@ activeExposureToJson nowUnix mMarkRaw mLedger pos =
           _ -> Nothing
    in object
         [ "positionId" .= plPositionId pos
-        , "market" .= ("plDXY-PERP" :: Text)
+        , "market" .= ("PLXY-PERP" :: Text)
         , "side" .= sideText (plSide pos)
         , "size" .= show (plCurrentSize pos)
         , "notionalAssets" .= show notional
@@ -1713,7 +1713,7 @@ positionSummaryToJson nowUnix pos =
           else Nothing
    in object
         [ "positionId" .= plPositionId pos
-        , "market" .= ("plDXY-PERP" :: Text)
+        , "market" .= ("PLXY-PERP" :: Text)
         , "status" .= plStatus pos
         , "side" .= sideText (plSide pos)
         , "openedAt" .= isoTimestamp (plOpenedAt pos)
@@ -2271,7 +2271,7 @@ globalOpenPositionToJson GlobalOpenPosition {..} =
     [ "account" .= gopAccount
     , "discordUsername" .= gopDiscordUsername
     , "positionId" .= gopPositionId
-    , "market" .= ("plDXY-PERP" :: Text)
+    , "market" .= ("PLXY-PERP" :: Text)
     , "side" .= sideText gopSide
     , "size" .= show gopSize
     , "notionalAssets" .= show gopNotionalAssets

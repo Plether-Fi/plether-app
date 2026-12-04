@@ -1,4 +1,4 @@
-import { PLDXY_DIRECTIONAL_VOLUME_SYMBOL } from './pletherDatafeed'
+import { PLXY_DIRECTIONAL_VOLUME_SYMBOL } from './pletherDatafeed'
 import type {
   TradingViewCustomIndicator,
   TradingViewCustomIndicatorInstance,
@@ -22,7 +22,7 @@ export function createPletherDirectionalVolumeStudy(
 ): TradingViewCustomIndicator {
   class PletherDirectionalVolumeIndicator implements TradingViewCustomIndicatorInstance {
     init(context: TradingViewPineContext): void {
-      context.new_sym(PLDXY_DIRECTIONAL_VOLUME_SYMBOL, pineJs.Std.period(context))
+      context.new_sym(PLXY_DIRECTIONAL_VOLUME_SYMBOL, pineJs.Std.period(context))
     }
 
     main(context: TradingViewPineContext): number[] {

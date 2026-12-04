@@ -7,7 +7,7 @@ function makePosition(overrides: Partial<FadPositionRiskRecord> = {}): FadPositi
     account: '0x1111111111111111111111111111111111111111',
     discordUsername: 'alice',
     side: 'long',
-    size: '100000000000000000000000', // 100,000 plDXY
+    size: '100000000000000000000000', // 100,000 PLXY
     notionalAssets: '100000000000', // 100,000 USDG at raw 1.00
     marginAssets: '5000000000', // 5,000 USDG
     maxProfitAssets: '20000000000', // 20,000 USDG cap

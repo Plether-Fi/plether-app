@@ -3,7 +3,7 @@ import {
   accountActivityToWalletActivity,
   buildCumulativePnlSeries,
   enrichBalanceHistory,
-  formatPlDxyQuantity,
+  formatPlxyQuantity,
   formatVaultShares,
   sliceBalanceHistory,
 } from './wallets'
@@ -16,9 +16,9 @@ describe('wallets API helpers', () => {
     expect(formatVaultShares('not-a-number')).toBe('Unavailable')
   })
 
-  it('formats 18-decimal plDXY position quantities cleanly', () => {
-    expect(formatPlDxyQuantity('500250000000000000000')).toBe('500.25 plDXY')
-    expect(formatPlDxyQuantity(undefined)).toBe('Unavailable')
+  it('formats 18-decimal PLXY position quantities cleanly', () => {
+    expect(formatPlxyQuantity('500250000000000000000')).toBe('500.25 PLXY')
+    expect(formatPlxyQuantity(undefined)).toBe('Unavailable')
   })
 
   it('maps AccountActivityRecord to WalletActivity for PositionBreakdown', () => {
@@ -36,7 +36,7 @@ describe('wallets API helpers', () => {
       occurredAt: '2026-11-26T12:00:00Z',
       execution: null,
     })
-    expect(mapped.market).toBe('plDXY-PERP')
+    expect(mapped.market).toBe('PLXY-PERP')
     expect(mapped.side).toBe('short')
     expect(mapped.type).toBe('Close')
     expect(mapped.pnl).toBe('120000000')

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { PLDXY_DIRECTIONAL_VOLUME_SYMBOL } from './pletherDatafeed'
+import { PLXY_DIRECTIONAL_VOLUME_SYMBOL } from './pletherDatafeed'
 import {
   PLETHER_DIRECTIONAL_VOLUME_STUDY_NAME,
   createPletherDirectionalVolumeStudy,
@@ -32,7 +32,7 @@ describe('Plether directional-volume study', () => {
 
     indicator.init(context, () => undefined)
 
-    expect(newSymbol).toHaveBeenCalledWith(PLDXY_DIRECTIONAL_VOLUME_SYMBOL, '5')
+    expect(newSymbol).toHaveBeenCalledWith(PLXY_DIRECTIONAL_VOLUME_SYMBOL, '5')
     expect(indicator.main(context, () => undefined)).toEqual([12, -5])
     expect(newVar).not.toHaveBeenCalled()
     expect(newUnlimitedVar).toHaveBeenCalledTimes(4)

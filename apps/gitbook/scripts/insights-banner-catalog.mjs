@@ -168,7 +168,7 @@ export const insightsBanners = [
     href: `${INSIGHTS_BASE_URL}/oracle`,
     routeLabel: 'insights.plether.com/oracle',
     headline: 'Inspect all 6 Pyth FX feeds live',
-    body: 'See live component rates, effective basket weights, and the raw-to-plDXY transform.',
+    body: 'See live component rates, effective basket weights, and the raw-to-PLXY transform.',
     alt: 'Plether Insights banner: Inspect all 6 Pyth FX feeds live — live basket weights and prices at insights.plether.com/oracle',
   },
   {

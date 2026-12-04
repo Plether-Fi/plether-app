@@ -30,7 +30,7 @@ function MarketHeader({ freshness = 'fresh' }: { freshness?: 'fresh' | 'market-c
     <PerpsInstrumentPanel
       stats={[
         {
-          label: 'plDXY Perp price',
+          label: 'PLXY Perp price',
           value: '1.0170',
           freshness,
           freshnessTooltip: freshness === 'fresh'

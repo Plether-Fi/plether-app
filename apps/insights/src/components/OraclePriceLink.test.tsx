@@ -7,11 +7,11 @@ describe('OraclePriceLink', () => {
   it('links to a specific oracle publication when updateId is provided', () => {
     render(
       <MemoryRouter>
-        <OraclePriceLink updateId="48219">1.05256 plDXY</OraclePriceLink>
+        <OraclePriceLink updateId="48219">1.05256 PLXY</OraclePriceLink>
       </MemoryRouter>,
     )
 
-    const link = screen.getByRole('link', { name: '1.05256 plDXY' })
+    const link = screen.getByRole('link', { name: '1.05256 PLXY' })
     expect(link).toHaveAttribute('href', '/oracle/updates/48219')
     expect(link).toHaveAttribute('title', 'Inspect oracle publication #48219')
   })

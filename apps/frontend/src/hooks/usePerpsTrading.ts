@@ -1002,14 +1002,14 @@ export function usePerpsTrading() {
       if (notionalAssets <= 0n) {
         throw new Error('Order size must be greater than zero')
       }
-      if (oraclePrice <= 0n) throw new Error('plDXY Perp price is not available')
+      if (oraclePrice <= 0n) throw new Error('PLXY Perp price is not available')
       const requestedSizeDelta = sizeDeltaOverride ?? notionalAssetsToQuantizedSizeDelta(
         notionalAssets,
         oraclePrice
       )
       if (requestedSizeDelta <= 0n) throw new Error('Order size is too small')
       if (quantizePerpsPositionSize(requestedSizeDelta, 'down') !== requestedSizeDelta) {
-        throw new Error('Order size must use 100 plDXY increments')
+        throw new Error('Order size must use 100 PLXY increments')
       }
       const sizeDelta = requestedSizeDelta
       const sponsored = requireTradingExecution()
@@ -1227,7 +1227,7 @@ export function usePerpsTrading() {
         throw new Error('Order size is too small')
       }
       if (quantizePerpsPositionSize(sizeDelta, 'down') !== sizeDelta) {
-        throw new Error('Order size must use 100 plDXY increments')
+        throw new Error('Order size must use 100 PLXY increments')
       }
       let request = await (confirmationRequests.get(preparedOrder) ?? preparedOrder.request)
       const protection = preparedOrder.positionProtection

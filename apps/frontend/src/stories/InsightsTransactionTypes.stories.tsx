@@ -321,7 +321,7 @@ export const OrderCommitWithBounds: Story = {
                 status: 'passed',
                 limitValue: '1.0580',
                 actualValue: '1.0559',
-                unit: 'plDXY',
+                unit: 'PLXY',
                 detail: 'Executed 20 bps inside signed slippage cap',
               },
               {

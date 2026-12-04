@@ -333,7 +333,7 @@ function mapOrderRow(row: BackendOrderRow): PerpsOrderHistoryRow | undefined {
     orderId,
     time: shortTime(row.terminalTimestamp ?? row.commitTimestamp),
     terminalTimestampSeconds: row.terminalTimestamp,
-    market: 'plDXY Perp',
+    market: 'PLXY Perp',
     side: perpsSideLabel(row.side),
     type: orderKind(row),
     price: orderPrice(row),
@@ -370,7 +370,7 @@ function mapOrderRow(row: BackendOrderRow): PerpsOrderHistoryRow | undefined {
 
 function activityMarket(activityType: string | undefined): string {
   if (activityType === 'Deposit' || activityType === 'Withdraw') return 'Margin Account'
-  return 'plDXY Perp'
+  return 'PLXY Perp'
 }
 
 function activitySide(row: BackendActivityRow): string {

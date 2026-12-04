@@ -8,7 +8,7 @@ Plether is an oracle-priced perpetual market—not an order book and not an AMM.
 
 Plether combines six Pyth FX feeds—**EUR (57.6%), JPY (13.6%), GBP (11.9%), CAD (9.1%), SEK (4.2%), and CHF (3.6%)**—into a normalized basket centered at `1.00`.
 
-* The displayed **plDXY Perp price** rises when USD strengthens (**LONG USD** profits) and falls when USD weakens (**SHORT USD** profits).
+* The displayed **PLXY Perp price** rises when USD strengthens (**LONG USD** profits) and falls when USD weakens (**SHORT USD** profits).
 * Internally, contracts compute a raw foreign-currency basket `B` that moves opposite to USD, and the app displays `D = 2.00 − B`.
 * Settlement prices are permanently clamped between **`0.00` and `2.00`**. That fixed ceiling makes every position’s maximum possible payout knowable before the trade is accepted.
 

@@ -18,7 +18,7 @@ export function perpsReviewChanges(before?: PreparedPerpsOrderV3, after?: Prepar
     value => value === 'sponsored' ? 'Sponsored by Plether' : value === 'wallet' ? 'Pay from wallet' : 'Pay with ETH')
   add('Maximum network gas', before.kernelQuote?.mode === 'eth' ? before.kernelQuote.maxNetworkGasWei : undefined,
     after.kernelQuote?.mode === 'eth' ? after.kernelQuote.maxNetworkGasWei : undefined, value => `${formatUnits(BigInt(value), 18)} ETH`)
-  add('Order quantity', before.request.sizeDelta, after.request.sizeDelta, value => `${formatUnits(BigInt(value), 18)} plDXY`)
+  add('Order quantity', before.request.sizeDelta, after.request.sizeDelta, value => `${formatUnits(BigInt(value), 18)} PLXY`)
   add('Execution limit', before.request.targetPrice, after.request.targetPrice, price)
   add('Required margin', before.request.marginDelta, after.request.marginDelta, assets)
   add('Required funding', before.reviewSummary?.requiredFundingAssets, after.reviewSummary?.requiredFundingAssets, assets)

@@ -263,7 +263,7 @@ export function OverviewPage() {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-peach">
-                    plDXY Live Mark
+                    PLXY Live Mark
                   </span>
                   {oracleRegimeLabel ? (
                     <StatusPill tone={oraclePillTone} label={oracleRegimeLabel} />
@@ -445,7 +445,7 @@ export function OverviewPage() {
                       }`
                     : efficiency?.summary.grossOiToPoolBps != null
                       ? `${formatPoolBpsPercent(efficiency.summary.grossOiToPoolBps)} of pool TVL`
-                      : 'Active plDXY-PERP book'}
+                      : 'Active PLXY-PERP book'}
                 </p>
               </div>
             </dl>
@@ -911,7 +911,7 @@ export function OverviewPage() {
             <div>
               <h2 className="text-lg font-semibold text-content-primary">Latest executed trades</h2>
               <p className="mt-0.5 text-xs text-content-tertiary">
-                Most recent canonical plDXY-PERP fills and liquidations
+                Most recent canonical PLXY-PERP fills and liquidations
               </p>
             </div>
             <Link
@@ -931,7 +931,7 @@ export function OverviewPage() {
             ) : recentTrades.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[580px] text-left text-xs">
-                  <caption className="sr-only">Latest executed plDXY-PERP trades</caption>
+                  <caption className="sr-only">Latest executed PLXY-PERP trades</caption>
                   <thead className="border-b border-brand-border/25 bg-app-bg/40 text-[11px] font-medium text-content-secondary">
                     <tr>
                       <th scope="col" className="whitespace-nowrap px-2.5 py-3">Age</th>
@@ -1007,7 +1007,7 @@ export function OverviewPage() {
                 message={
                   tradesQuery.isError
                     ? 'Could not load recent protocol fills. Check the Execution page for details.'
-                    : 'Executed plDXY-PERP trades will stream here as soon as orders settle.'
+                    : 'Executed PLXY-PERP trades will stream here as soon as orders settle.'
                 }
               />
             )}

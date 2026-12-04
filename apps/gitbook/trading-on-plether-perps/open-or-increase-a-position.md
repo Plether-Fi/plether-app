@@ -1,6 +1,6 @@
 # Open or increase a position
 
-Use the trade ticket to open a **Long plDXY Perp** (LONG USD) or **Short plDXY Perp** (SHORT USD) position, or to add size to an existing position in the same direction.
+Use the trade ticket to open a **Long PLXY Perp** (LONG USD) or **Short PLXY Perp** (SHORT USD) position, or to add size to an existing position in the same direction.
 
 Both actions submit a gas-sponsored commitment that enters Plether’s global FIFO execution queue:
 
@@ -27,10 +27,10 @@ Each Trading Account holds **one live direction at a time**. To flip from LONG U
 
 | Ticket button | Market view | Profits when displayed price… |
 | --- | --- | --- |
-| **Long plDXY Perp** | USD strengthens against the basket | Rises |
-| **Short plDXY Perp** | USD weakens against the basket | Falls |
+| **Long PLXY Perp** | USD strengthens against the basket | Rises |
+| **Short PLXY Perp** | USD weakens against the basket | Falls |
 
-Enter the **Order quantity** to add in `plDXY` contracts (typed values must be multiples of **`100 plDXY`**; use `25%`, `50%`, `75%`, or `Max` for quick sizing).
+Enter the **Order quantity** to add in `PLXY` contracts (typed values must be multiples of **`100 PLXY`**; use `25%`, `50%`, `75%`, or `Max` for quick sizing).
 
 * **Order quantity** (`Q`) is fixed at commitment; minimum open notional is `1,000 USDG`.
 * **Order exposure** (`Q × displayed price D`) is the dollar-oriented estimate shown in the preview.
@@ -67,7 +67,7 @@ Max slippage constrains the **confidence-adjusted oracle execution price** (shif
 
 Select `Review Long` or `Review Short`. **Commit Preview** displays:
 
-* **plDXY Perp price**, **Order quantity**, and **Order exposure**
+* **PLXY Perp price**, **Order quantity**, and **Order exposure**
 * **Required margin**, **Maintenance margin**, **Highest reviewed leverage**, and **Liquidation price**
 * **Max slippage**, **Execution limit**, and **Adverse oracle confidence spread**
 * **Estimated fee**, **Position VPI balance** (on increases), **VPI** (shown as `Pay` or `Receive`), **Estimated execution reward**, and **Contract side capacity**
@@ -87,7 +87,7 @@ Entry price is weighted by **contract quantity**, not displayed USDG exposure:
 New entry price = (existing Q × existing entry + added Q × execution price) ÷ total Q
 ```
 
-Example: `10,000 plDXY` at `1.0500` + `5,000 plDXY` at `1.1000` produces `15,000 plDXY` at `1.0667`.
+Example: `10,000 PLXY` at `1.0500` + `5,000 PLXY` at `1.1000` produces `15,000 PLXY` at `1.0667`.
 
 ### 5. Confirm Commit and wait for execution
 
@@ -105,7 +105,7 @@ Track pending commitments under **Open Orders** (`Pending`, `Pending reveal`, or
 
 ### 6. Verify your executed position
 
-Once **Executed**, open the **Position** tab to verify direction, **plDXY Perp exposure**, **Order quantity**, **Entry price**, **Leverage**, **Liquidation price**, **Unrealized PnL**, and **Cost of carry**.
+Once **Executed**, open the **Position** tab to verify direction, **PLXY Perp exposure**, **Order quantity**, **Entry price**, **Leverage**, **Liquidation price**, **Unrealized PnL**, and **Cost of carry**.
 
 Because entry includes the adverse oracle confidence shift while account valuation uses the neutral mark, a brand-new position can immediately show a small unrealized loss even if the market hasn’t moved.
 
@@ -117,7 +117,7 @@ Because entry includes the adverse oracle confidence shift while account valuati
 | Active TP/SL on account | Remove untriggered TP/SL in the **TP/SL** tab first |
 | Insufficient **Available to Trade** | Margin + opening execution reward + pending carry |
 | Direction conflict | Close existing opposite-side position and wait for execution |
-| Below minimum size (`1,000 USDG` notional) or invalid increment | Enter a `100 plDXY` multiple meeting minimum notional |
+| Below minimum size (`1,000 USDG` notional) or invalid increment | Enter a `100 PLXY` multiple meeting minimum notional |
 | Skew or solvency capacity limit reached | Check **Directional limit used** and **Free pool liquidity** |
 | Max pending orders (`5`) reached | Wait for active orders in **Open Orders** to execute or clean up |
 

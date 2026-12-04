@@ -113,7 +113,7 @@ const SAMPLE_ORACLE_HEALTH: OracleHealthResponse = {
       threshold: '6/6 FX feeds verified',
       currentValue: '6/6 feeds',
       rejections24h: 1,
-      description: 'All 6 DXY FX feeds cryptographically verified via parsePythUpdateData',
+      description: 'All 6 PLXY FX feeds cryptographically verified via parsePythUpdateData',
     },
     {
       key: 'publish_time_divergence',

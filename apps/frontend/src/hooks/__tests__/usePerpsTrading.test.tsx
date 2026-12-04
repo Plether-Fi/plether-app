@@ -750,7 +750,7 @@ describe('usePerpsTrading', () => {
       marginAssets: 0n,
       isClose: true,
       preparedOrder: closePreparedOrder,
-    })).rejects.toThrow('Order size must use 100 plDXY increments')
+    })).rejects.toThrow('Order size must use 100 PLXY increments')
 
     expect(mocks.simulateContract).not.toHaveBeenCalled()
     expect(mocks.executeSponsoredPerpsAction).not.toHaveBeenCalled()
@@ -769,7 +769,7 @@ describe('usePerpsTrading', () => {
       slippagePercent: 0.1,
       isClose: true,
       selectedMaxLeverageBps: 50_000,
-    })).rejects.toThrow('Order size must use 100 plDXY increments')
+    })).rejects.toThrow('Order size must use 100 PLXY increments')
 
     expect(mocks.getBlock).not.toHaveBeenCalled()
     expect(mocks.simulateContract).not.toHaveBeenCalled()

@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 import {
   InsightsApiError,
-  formatPlDxyQuantity,
+  formatPlxyQuantity,
   isValidOracleUpdateId,
   useOracleUpdateDetail,
 } from '../api'
@@ -153,7 +153,7 @@ export function OracleUpdateDetailPage() {
               kind: 'oracle_price' as const,
               networkName: chain.name,
               releaseVersion,
-              market: 'plDXY',
+              market: 'PLXY',
               basketPrice: data.update.basketPrice,
               updateId: data.update.id,
               regime: statusLabel(data.update.status),
@@ -302,7 +302,7 @@ export function OracleUpdateDetailPage() {
 
               <div className="flex flex-wrap items-baseline gap-3">
                 <h1 className="font-mono text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">
-                  {data.update.basketPrice ? `${formatPrice(data.update.basketPrice)} plDXY` : 'plDXY —'}
+                  {data.update.basketPrice ? `${formatPrice(data.update.basketPrice)} PLXY` : 'PLXY —'}
                 </h1>
                 {data.update.displayDeltaBps != null ? (
                   <span
@@ -355,7 +355,7 @@ export function OracleUpdateDetailPage() {
             <div className="grid gap-5 p-4 sm:p-6 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-6 lg:border-r lg:border-brand-border/20 lg:pr-6">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
-                  plDXY Display Mark
+                  PLXY Display Mark
                 </p>
                 <div className="mt-1 flex flex-wrap items-center gap-3">
                   <p
@@ -525,7 +525,7 @@ export function OracleUpdateDetailPage() {
                     Immutable v1 Display Formula
                   </div>
                   <div className="mt-1 text-content-primary">
-                    plDXY = {formatEightDec(data.update.displayPriceCap, 5)} −{' '}
+                    PLXY = {formatEightDec(data.update.displayPriceCap, 5)} −{' '}
                     {formatEightDec(data.update.basketPrice)} ={' '}
                     <span className="font-semibold text-brand-peach">
                       {formatPrice(data.update.basketPrice)}
@@ -547,7 +547,7 @@ export function OracleUpdateDetailPage() {
                     </dd>
                   </div>
                   <div className="border border-brand-border/15 bg-surface-canvas/40 p-2.5">
-                    <dt className="text-[11px] text-content-tertiary">Previous plDXY</dt>
+                    <dt className="text-[11px] text-content-tertiary">Previous PLXY</dt>
                     <dd className="mt-0.5 font-semibold tabular-nums text-content-secondary">
                       {data.update.previousBasketPrice ? (
                         data.navigation.previousId ? (
@@ -882,11 +882,11 @@ export function OracleUpdateDetailPage() {
                                   </span>
                                 </td>
                                 <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-primary">
-                                  {liq.sizeDelta ? formatPlDxyQuantity(liq.sizeDelta) : '—'}
+                                  {liq.sizeDelta ? formatPlxyQuantity(liq.sizeDelta) : '—'}
                                 </td>
                                 <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-primary">
                                   {liq.liquidationPrice
-                                    ? `${formatPrice(liq.liquidationPrice)} plDXY`
+                                    ? `${formatPrice(liq.liquidationPrice)} PLXY`
                                     : '—'}
                                 </td>
                                 <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-secondary">
@@ -981,12 +981,12 @@ export function OracleUpdateDetailPage() {
                                 </td>
                                 <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-primary">
                                   {order.executionPrice
-                                    ? `${formatPrice(order.executionPrice)} plDXY`
+                                    ? `${formatPrice(order.executionPrice)} PLXY`
                                     : '—'}
                                 </td>
                                 <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-secondary">
                                   {order.executionOraclePrice
-                                    ? `${formatPrice(order.executionOraclePrice)} plDXY`
+                                    ? `${formatPrice(order.executionOraclePrice)} PLXY`
                                     : '—'}
                                 </td>
                                 <td className="px-4 py-3.5 font-mono text-xs text-content-secondary">

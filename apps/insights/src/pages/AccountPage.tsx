@@ -5,7 +5,7 @@ import {
   accountActivityToProtocolTrade,
   enrichBalanceHistory,
   formatDurationCompact,
-  formatPlDxyQuantity,
+  formatPlxyQuantity,
   formatVaultShares,
   useMarketFadRisk,
   useProtocolManifest,
@@ -231,7 +231,7 @@ function TradingAccountInspector({ address }: { address: string }) {
         account: address,
         networkName: chain.name,
         releaseVersion,
-        market: 'plDXY-PERP',
+        market: 'PLXY-PERP',
         side:
           latestClosedTrade.side === 'long' || latestClosedTrade.side === 'short'
             ? latestClosedTrade.side
@@ -502,7 +502,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                   >
                     {ledger
                       ? position
-                        ? `${position.side.toUpperCase()} · ${formatPlDxyQuantity(position.size)}`
+                        ? `${position.side.toUpperCase()} · ${formatPlxyQuantity(position.size)}`
                         : 'Flat'
                       : 'Unavailable'}
                   </p>
@@ -752,7 +752,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                     <>
                       <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 sm:divide-y-0">
                         <Metric label="Market">{position.market}</Metric>
-                        <Metric label="Size">{formatPlDxyQuantity(position.size)}</Metric>
+                        <Metric label="Size">{formatPlxyQuantity(position.size)}</Metric>
                         <Metric label="Entry price">{formatPrice(position.entryPrice)}</Metric>
                         <Metric label="Position margin">
                           {formatAssets(position.marginAssets)}
@@ -776,7 +776,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                   ) : (
                     <EmptyState
                       title="No open position"
-                      message="This Trading Account currently holds zero open plDXY-PERP exposure."
+                      message="This Trading Account currently holds zero open PLXY-PERP exposure."
                     />
                   )}
                 </Panel>

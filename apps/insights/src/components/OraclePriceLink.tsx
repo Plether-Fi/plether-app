@@ -24,7 +24,7 @@ const BASE_LINK_CLASS =
 const DEFAULT_COLOR_CLASS = 'text-brand-peach'
 
 /**
- * Links a displayed plDXY oracle price to its dedicated Oracle Publication
+ * Links a displayed PLXY oracle price to its dedicated Oracle Publication
  * detail page (`/oracle/updates/:id`). For historical prices without a resolved
  * publication ID, renders plain text unless `allowLatestFallback` is explicitly set.
  */

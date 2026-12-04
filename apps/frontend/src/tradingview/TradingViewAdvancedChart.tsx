@@ -6,7 +6,7 @@ import { Alert } from '../components/ui'
 import type { DxyBasketChartInterval } from '../components/dxyBasketChartConfig'
 import type { PerpsMarketPhase } from '../utils/perpsMarketSchedule'
 import {
-  PLDXY_TRADINGVIEW_SYMBOL,
+  PLXY_TRADINGVIEW_SYMBOL,
   PletherDxyDatafeed,
   TRADINGVIEW_FAVORITE_RESOLUTIONS,
   TRADINGVIEW_RESOLUTIONS,
@@ -476,7 +476,7 @@ export function TradingViewAdvancedChart({
           container,
           datafeed,
           interval: tradingViewResolutionForInterval(intervalRef.current),
-          symbol: PLDXY_TRADINGVIEW_SYMBOL,
+          symbol: PLXY_TRADINGVIEW_SYMBOL,
           library_path: libraryPath,
           locale: 'en',
           timezone: 'Etc/UTC',
@@ -671,7 +671,7 @@ export function TradingViewAdvancedChart({
     <div
       className="relative h-[450px] w-full overflow-hidden border border-brand-border/30 bg-app-bg sm:h-[580px]"
       role="region"
-      aria-label="Interactive TradingView chart for the plDXY perpetual market"
+      aria-label="Interactive TradingView chart for the PLXY perpetual market"
     >
       <div ref={containerRef} className="h-full w-full" />
       <div className="pointer-events-none absolute inset-0 -z-10 bg-app-bg" />

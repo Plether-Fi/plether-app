@@ -5,7 +5,7 @@ import type { LiquidityNetworkMeta } from './liquidity'
 import type { ApiErrorBody } from './types'
 
 const API_ROOT = '/api/insights/v1'
-const PLDXY_PRICE_CAP = 200_000_000
+const PLXY_PRICE_CAP = 200_000_000
 
 export type PositionStatus = 'open' | 'closed' | 'liquidated'
 export type PositionSide = 'long' | 'short' | 'unknown'
@@ -441,8 +441,8 @@ export function rawToDisplayPrice(raw: string | null | undefined): number | null
   const trimmed = raw.trim()
   if (!/^\d+$/.test(trimmed)) return null
   const num = Number(trimmed)
-  if (!Number.isFinite(num) || num <= 0 || num > PLDXY_PRICE_CAP) return null
-  return (PLDXY_PRICE_CAP - num) / 1e8
+  if (!Number.isFinite(num) || num <= 0 || num > PLXY_PRICE_CAP) return null
+  return (PLXY_PRICE_CAP - num) / 1e8
 }
 
 export function formatPositionBpsPercent(bps: number | null | undefined, signed = false): string {
