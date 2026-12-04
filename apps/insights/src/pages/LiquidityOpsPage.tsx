@@ -4,6 +4,7 @@ import {
   InsightsApiError,
   useEventCursorPagination,
   useLiquidityAttribution,
+  useLiquidityDegradedRisk,
   useLiquidityEfficiency,
   useLiquidityEvents,
   useLiquidityForensics,
@@ -19,6 +20,7 @@ import {
 } from '../api'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
+import { DegradedModeRiskSection } from '../components/DegradedModeRiskSection'
 import { JuniorReturnAttributionSection } from '../components/JuniorReturnAttributionSection'
 import { OnchainEventTrace } from '../components/OnchainEventTrace'
 import {
@@ -208,6 +210,7 @@ export function LiquidityOpsPage() {
   const forensicsQuery = useLiquidityForensics()
   const efficiencyQuery = useLiquidityEfficiency()
   const solvencyQuery = useLiquiditySolvency()
+  const degradedRiskQuery = useLiquidityDegradedRisk()
   const [attributionRange, setAttributionRange] = useState<LiquidityAttributionRange>('7d')
   const fadRiskQuery = useMarketFadRisk()
   const attributionQuery = useLiquidityAttribution(attributionRange)
@@ -495,6 +498,14 @@ export function LiquidityOpsPage() {
         isError={solvencyQuery.isError}
         error={solvencyQuery.error}
         onRetry={() => void solvencyQuery.refetch()}
+      />
+
+      <DegradedModeRiskSection
+        data={degradedRiskQuery.data}
+        isLoading={degradedRiskQuery.isLoading}
+        isError={degradedRiskQuery.isError}
+        error={degradedRiskQuery.error}
+        onRetry={() => void degradedRiskQuery.refetch()}
       />
 
       <PoolPayoffCurveSection
