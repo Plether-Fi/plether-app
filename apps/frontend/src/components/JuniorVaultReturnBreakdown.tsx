@@ -18,12 +18,13 @@ function getSignedFormatter(digits: number): Intl.NumberFormat {
   return formatter
 }
 const signed = (value: number, digits = 3) => getSignedFormatter(digits).format(value)
-const usdgFormatter = new Intl.NumberFormat('en-US', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-  signDisplay: 'exceptZero',
-})
-const usdg = (raw: string | null) => raw === null ? 'Unavailable' : `${usdgFormatter.format(Number(raw) / 1e6)} USDG`
+const usdg = (raw: string | null) => {
+  if (raw === null) return 'Unavailable'
+  const num = Number(raw) / 1e6
+  if (!Number.isFinite(num)) return 'Unavailable'
+  const digits = num !== 0 && Math.abs(num) < 0.01 ? 6 : 2
+  return `${getSignedFormatter(digits).format(num)} USDG`
+}
 
 /** Use the same seven-day response as the share-price chart and its metrics. */
 export const JuniorVaultReturnBreakdownSection = memo(function JuniorVaultReturnBreakdownSection({ history, isError }: { history?: VaultHistory; isError?: boolean }) {

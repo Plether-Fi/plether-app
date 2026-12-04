@@ -98,18 +98,89 @@ async function currentHistory(db, worker, staleIndices) {
     const assets = markFresh ? 999999n : 799999n
     return { block, blockHash: hash(block), timestamp: timestamp(block), assets, supply: 999999000n,
       rawSupply: 999999000n, sharePrice: (assets + 1n) * 10n ** 21n / 1000000000n, rawSenior: 0n,
-      rawJunior: assets, highWaterMark: 0n, couponCheckpoint: 0n, seniorRateBps: 0n, terminalPnl: 0n, markFresh }
+      rawJunior: assets, highWaterMark: 0n, couponCheckpoint: 0n, seniorRateBps: 0n, terminalPnl: 0n, markFresh,
+      seniorSupply: 0n, seniorSeedShareFloor: 0n }
   }
 }
 
 test('publishes a matching report across stale intermediate hours without attributing fallback losses', { skip: !url }, async () => fixture(async ({ db, worker }) => {
   await currentHistory(db, worker, [106, 107])
   assert.equal((await worker.run()).ready, true)
-  const [{ attribution }] = (await db.query('SELECT attribution FROM vault_return_reports')).rows
+  const [{ attribution, schema_version }] = (await db.query('SELECT attribution, schema_version FROM vault_return_reports')).rows
+  assert.equal(schema_version, 4)
   assert.equal(attribution.netReturnUsdg, '0')
   assert.ok(Object.values(attribution.components).every(component => component.amountUsdg === '0' && component.contributionPp === 0))
   assert.ok(attribution.notes.some(note => note.includes('temporarily stale')))
   assert.equal((await worker.run()).cached, true)
+}))
+
+test('snapshot samples senior supply and seed share floor under snapshot:v2 cache key (unit)', async () => {
+  const word = value => '0x' + BigInt(value).toString(16).padStart(64, '0')
+  const wordsOf = values => '0x' + values.map(v => BigInt(v).toString(16).padStart(64, '0')).join('')
+  const store = new Map([[`snapshot:5:${hash(5)}`, { block: '5' }]])
+  const db = {
+    query: async (sql, params) => {
+      if (sql.startsWith('SELECT payload')) {
+        const value = store.get(`${params[1]}:${params[2]}`)
+        return { rows: value ? [{ payload: value }] : [] }
+      }
+      if (sql.startsWith('INSERT INTO vault_return_evidence')) {
+        store.set(`${params[1]}:${params[2]}`, JSON.parse(params[3]))
+        return { rows: [] }
+      }
+      throw new Error(`Unexpected SQL: ${sql}`)
+    },
+  }
+  const calls = []
+  const client = {
+    getBlock: async ({ blockNumber }) => ({ number: blockNumber, hash: hash(blockNumber), timestamp: 1795802400n }),
+    call: async ({ to, data }) => {
+      calls.push({ to: to.toLowerCase(), selector: data.slice(0, 10) })
+      const index = calls.length - 1
+      if (index === 9) return { data: wordsOf([0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n]) }
+      if (index === 10) return { data: wordsOf([0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n, 1n, 0n, 0n]) }
+      if (index === 11) return { data: word(1_000_000_000n) }
+      if (index === 12) return { data: word(1_000_000_000n) }
+      return { data: word(index === 3 ? 10n ** 24n : 1_000_000n) }
+    },
+  }
+  const worker = new ReturnAttributionWorker({ db, client, release })
+  const snap = await worker.snapshot(5n)
+  assert.equal(calls.length, 13)
+  assert.equal(calls[11].to, worker.address.seniorVault)
+  assert.equal(calls[12].to, worker.address.seniorVault)
+  assert.equal(snap.seniorSupply, 1_000_000_000n)
+  assert.equal(snap.seniorSeedShareFloor, 1_000_000_000n)
+  assert.ok(store.has(`snapshot:v2:5:${hash(5)}`))
+  // Second call hits snapshot:v2 cache without extra RPC calls.
+  const cached = await worker.snapshot(5n)
+  assert.equal(calls.length, 13)
+  assert.equal(cached.seniorSupply, 1_000_000_000n)
+  assert.equal(cached.seniorSeedShareFloor, 1_000_000_000n)
+})
+
+test('snapshot samples senior supply and seed share floor under snapshot:v2 cache key', { skip: !url }, async () => fixture(async ({ db, worker }) => {
+  const word = value => '0x' + BigInt(value).toString(16).padStart(64, '0')
+  const wordsOf = values => '0x' + values.map(v => BigInt(v).toString(16).padStart(64, '0')).join('')
+  const calls = []
+  worker.client.call = async ({ to, data }) => {
+    calls.push({ to: to.toLowerCase(), selector: data.slice(0, 10) })
+    const index = calls.length - 1
+    if (index === 9) return { data: wordsOf([0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n]) }
+    if (index === 10) return { data: wordsOf([0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n, 1n, 0n, 0n]) }
+    if (index === 11) return { data: word(1_000_000_000n) }
+    if (index === 12) return { data: word(1_000_000_000n) }
+    return { data: word(index === 3 ? 10n ** 24n : 1_000_000n) }
+  }
+  await db.query('INSERT INTO vault_return_evidence VALUES($1,$2,$3,$4::jsonb)', [worker.key, 'snapshot:5', hash(5), '{"block":"5"}'])
+  const snap = await worker.snapshot(5n)
+  assert.equal(calls.length, 13)
+  assert.equal(calls[11].to, worker.address.seniorVault)
+  assert.equal(calls[12].to, worker.address.seniorVault)
+  assert.equal(snap.seniorSupply, 1_000_000_000n)
+  assert.equal(snap.seniorSeedShareFloor, 1_000_000_000n)
+  const keys = (await db.query('SELECT evidence_key FROM vault_return_evidence ORDER BY evidence_key')).rows.map(r => r.evidence_key)
+  assert.deepEqual(keys, ['snapshot:5', 'snapshot:v2:5'])
 }))
 
 for (const index of [0, 168]) test(`rejects a stale reporting endpoint at index ${index}`, { skip: !url }, async () => fixture(async ({ db, worker }) => {

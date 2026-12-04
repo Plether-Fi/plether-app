@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildAttribution, EntryLedger } from '../accounting.mjs'
+import { buildAttribution, effectiveSeniorRateBps, EntryLedger, isSeniorSeedOnly } from '../accounting.mjs'
 function snap(block, assets = 999999n, supply = 999999000n, extra = {}) {
   return { block: BigInt(block), timestamp: BigInt(block) * 3600n, assets, supply, rawSupply: supply,
     sharePrice: (assets + 1n) * 10n ** 21n / (supply + 1000n), rawSenior: 0n,
@@ -68,6 +68,81 @@ test('coupon accrual and checkpoint payment are not charged twice', () => {
   const result = report(start, [{ snapshot: pending, events: [] }, { snapshot: paid, events: [] }])
   assert.equal(result.components.seniorCoupon.amountUsdg, '-720')
   near(result.components.seniorCoupon.contributionPp, -0.072)
+})
+test('seed-only senior vault accrues zero coupon across bootstrap and activates cleanly on deposit', () => {
+  // Mirrors Sepolia v2.1.0 bootstrap: 1 USDG Junior & Senior seeds with 800 bps configured rate,
+  // 52h at 1 USDG Junior supply, Junior deposits to 401M USDG, then Senior exits seed-only at 40M USDG.
+  const seedFloor = 1_000_000_000n
+  const seedExtra = {
+    rawSenior: 1_000_000n, highWaterMark: 1_000_000n, seniorRateBps: 800n,
+    seniorSupply: seedFloor, seniorSeedShareFloor: seedFloor,
+  }
+  const t0 = 1795802400n
+  const tCkpt0 = 1795797523n
+  const t1 = 1795989615n
+  const t2 = 1796022015n
+  const t3 = 1796025600n
+  const expectedCoupon = 40_000_000_000_000n * 800n * (t3 - t2) / (10000n * 31536000n)
+  assert.equal(expectedCoupon, 363_774_733n)
+
+  const start = snap(1, 1_000_000n, 1_000_000_000n, { ...seedExtra, timestamp: t0, couponCheckpoint: tCkpt0 })
+  const juniorDeposit = snap(2, 401_000_001_000_000n, 401_000_001_000_000_000n, {
+    ...seedExtra, timestamp: t1, couponCheckpoint: t1,
+  })
+  const seniorDeposit = snap(3, 401_000_001_000_000n, 401_000_001_000_000_000n, {
+    ...seedExtra, timestamp: t2, couponCheckpoint: t2,
+    rawSenior: 40_000_000_000_000n, highWaterMark: 40_000_000_000_000n, seniorSupply: 40_000_000_000_000_000n,
+  })
+  const afterAccrual = snap(4, 401_000_001_000_000n - expectedCoupon, 401_000_001_000_000_000n, {
+    ...seedExtra, timestamp: t3, couponCheckpoint: t2,
+    rawSenior: 40_000_000_000_000n, highWaterMark: 40_000_000_000_000n, seniorSupply: 40_000_000_000_000_000n,
+    rawJunior: 401_000_001_000_000n,
+  })
+
+  const result = report(start, [
+    { snapshot: juniorDeposit, events: [{ shareDelta: 401_000_000_000_000_000n, assetDelta: 401_000_000_000_000n, terminalPnlBeforeFlow: 0n }] },
+    { snapshot: seniorDeposit, events: [] },
+    { snapshot: afterAccrual, events: [] },
+  ])
+  assert.equal(result.components.seniorCoupon.amountUsdg, (-expectedCoupon).toString())
+  assert.equal(result.netReturnUsdg, (-expectedCoupon).toString())
+  const observedPp = Number(afterAccrual.sharePrice - start.sharePrice) / Number(start.sharePrice) * 100
+  near(sumPp(result), observedPp)
+  assert.deepEqual(result.notes, [])
+})
+test('senior seed-only detection matches HousePool dust rule and return-to-seed redemptions', () => {
+  const floor = 1_000_000_000n
+  // Unburnable zero-payout dust: 1000 shares above floor at 1 USDG exposure ->
+  // floor(1000 * 1_000_001 / (1_000_001_000 + 1000)) === 0
+  const dustSnap = snap(1, 1_000_000n, 1_000_000_000n, {
+    rawSenior: 1_000_000n, highWaterMark: 1_000_000n, seniorRateBps: 800n,
+    seniorSupply: floor + 1000n, seniorSeedShareFloor: floor,
+  })
+  assert.equal(isSeniorSeedOnly(dustSnap), true)
+  assert.equal(effectiveSeniorRateBps(dustSnap), 0n)
+
+  // 1001 shares above floor yields 1 raw USDG payout -> active (not seed-only)
+  const activeSnap = { ...dustSnap, seniorSupply: floor + 1001n }
+  assert.equal(isSeniorSeedOnly(activeSnap), false)
+  assert.equal(effectiveSeniorRateBps(activeSnap), 800n)
+
+  // Returning to seed-only after Senior redemptions pays pre-redemption coupon once, then accrues 0.
+  const start = snap(1, 999999n, 999999000n, {
+    rawSenior: 315360000n, highWaterMark: 315360000n, seniorRateBps: 100n, couponCheckpoint: 3600n,
+    seniorSupply: 315360000000n, seniorSeedShareFloor: floor,
+  })
+  const redeemedToSeed = snap(2, 999639n, 999999000n, {
+    rawSenior: 1_000_000n, highWaterMark: 1_000_000n, seniorRateBps: 100n, couponCheckpoint: 7200n,
+    seniorSupply: floor, seniorSeedShareFloor: floor,
+  })
+  const laterSeedOnly = snap(3, 999639n, 999999000n, {
+    rawSenior: 1_000_000n, highWaterMark: 1_000_000n, seniorRateBps: 100n, couponCheckpoint: 7200n,
+    seniorSupply: floor, seniorSeedShareFloor: floor,
+  })
+  const result = report(start, [{ snapshot: redeemedToSeed, events: [] }, { snapshot: laterSeedOnly, events: [] }])
+  assert.equal(result.components.seniorCoupon.amountUsdg, '-360')
+  near(result.components.seniorCoupon.contributionPp, -0.036)
+  assert.deepEqual(result.notes, [])
 })
 test('impairment, stale period boundaries and missing boundaries fail closed', () => {
   const start = snap(1)
