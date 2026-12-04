@@ -1,7 +1,8 @@
 import type { PrivyClientConfig } from '@privy-io/react-auth'
 import { createConfig } from '@privy-io/wagmi'
 import { http } from 'wagmi'
-import { arbitrumSepolia } from 'wagmi/chains'
+import { arbitrum, arbitrumSepolia } from 'wagmi/chains'
+import { ARBITRUM_ONE_CHAIN_ID, getDefaultChainId } from '../utils/chain'
 
 function optionalValue(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined
@@ -11,13 +12,29 @@ export const privyAppId = optionalValue(import.meta.env.VITE_PRIVY_APP_ID)
 export const privyClientId = optionalValue(import.meta.env.VITE_PRIVY_CLIENT_ID)
 export const walletConnectionConfigured = Boolean(privyAppId)
 
-const rpcUrl = optionalValue(import.meta.env.VITE_ARBITRUM_SEPOLIA_RPC_URL)
-  ?? 'https://sepolia-rollup.arbitrum.io/rpc'
+export function resolveInsightsChain(
+  chainId = getDefaultChainId(),
+  rpcOverrides?: { arbitrumOneRpcUrl?: string; arbitrumSepoliaRpcUrl?: string },
+) {
+  const isMainnet = chainId === ARBITRUM_ONE_CHAIN_ID
+  const rpcUrl = isMainnet
+    ? optionalValue(rpcOverrides?.arbitrumOneRpcUrl ?? import.meta.env.VITE_ARBITRUM_ONE_RPC_URL)
+      ?? 'https://arb1.arbitrum.io/rpc'
+    : optionalValue(rpcOverrides?.arbitrumSepoliaRpcUrl ?? import.meta.env.VITE_ARBITRUM_SEPOLIA_RPC_URL)
+      ?? 'https://sepolia-rollup.arbitrum.io/rpc'
 
-export const insightsChain = {
-  ...arbitrumSepolia,
-  rpcUrls: { default: { http: [rpcUrl] } },
+  const baseChain = isMainnet ? arbitrum : arbitrumSepolia
+  return {
+    chain: {
+      ...baseChain,
+      rpcUrls: { default: { http: [rpcUrl] } },
+    },
+    rpcUrl,
+  }
 }
+
+const resolved = resolveInsightsChain()
+export const insightsChain = resolved.chain
 
 export const privyConfig = {
   loginMethods: ['email', 'google', 'passkey'],
@@ -36,9 +53,17 @@ export const privyConfig = {
   supportedChains: [insightsChain],
 } satisfies PrivyClientConfig
 
+const arbitrumOneRpcUrl =
+  optionalValue(import.meta.env.VITE_ARBITRUM_ONE_RPC_URL) ?? 'https://arb1.arbitrum.io/rpc'
+const arbitrumSepoliaRpcUrl =
+  optionalValue(import.meta.env.VITE_ARBITRUM_SEPOLIA_RPC_URL) ?? 'https://sepolia-rollup.arbitrum.io/rpc'
+
 export const wagmiConfig = createConfig({
   chains: [insightsChain],
-  transports: { [arbitrumSepolia.id]: http(rpcUrl) },
+  transports: {
+    [arbitrum.id]: http(arbitrumOneRpcUrl),
+    [arbitrumSepolia.id]: http(arbitrumSepoliaRpcUrl),
+  },
 })
 
 // The trading frontend declares wagmi's Register type; avoid a conflicting declaration here.

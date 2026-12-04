@@ -21,7 +21,10 @@ export function registrationErrorCodeMessage(code: string): string {
   return ERROR_MESSAGES[code] ?? 'X verification could not be completed. Please try again.'
 }
 
-const X_CALLBACK_URL = 'https://insights.plether.com/api/insights/v1/competitions/testnet-trading-2026-09/registrations/x/callback'
+const ALLOWED_X_CALLBACK_URLS = new Set([
+  'https://insights.plether.com/api/insights/v1/competitions/testnet-trading-2026-09/registrations/x/callback',
+  'https://insights.sepolia.plether.com/api/insights/v1/competitions/testnet-trading-2026-09/registrations/x/callback',
+])
 const X_OAUTH_PARAMETERS = [
   'response_type',
   'client_id',
@@ -52,7 +55,7 @@ export function safeXAuthorizationUrl(value: string): string {
   const validProtocol = url.searchParams.get('response_type') === 'code'
     && url.searchParams.get('code_challenge_method') === 'S256'
     && (url.searchParams.get('client_id')?.length ?? 0) > 0
-    && url.searchParams.get('redirect_uri') === X_CALLBACK_URL
+    && ALLOWED_X_CALLBACK_URLS.has(url.searchParams.get('redirect_uri') ?? '')
     && /^[A-Za-z0-9_-]{43}$/.test(state)
     && /^[A-Za-z0-9_-]{43}$/.test(challenge)
     && scopes.length === X_OAUTH_SCOPES.length

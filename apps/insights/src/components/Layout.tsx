@@ -59,6 +59,11 @@ function SectionSubNav() {
 
 function Header() {
   const location = useLocation()
+  const statusQuery = useInsightsStatus()
+  const chain = resolvePerpsChain(statusQuery.data?.chainId)
+  const visiblePillars = chain.isTestnet
+    ? NAV_PILLARS
+    : NAV_PILLARS.filter((pillar) => pillar.id !== 'divisions')
   const activePillar = resolveActivePillar(location.pathname)
   const [drawerOpenAtPath, setDrawerOpenAtPath] = useState<string | null>(null)
   const mobileOpen = drawerOpenAtPath === location.pathname
@@ -100,7 +105,7 @@ function Header() {
             className="hidden shrink-0 items-center gap-1.5 lg:flex"
             aria-label="Primary navigation"
           >
-            {NAV_PILLARS.map((pillar) => {
+            {visiblePillars.map((pillar) => {
               const isActive = activePillar.id === pillar.id
               return (
                 <Link
@@ -140,7 +145,7 @@ function Header() {
           className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-brand-border/25 bg-surface-panel px-4 py-4 lg:hidden"
         >
           <div className="mx-auto max-w-7xl space-y-4">
-            {NAV_PILLARS.map((pillar) => {
+            {visiblePillars.map((pillar) => {
               const isActivePillar = activePillar.id === pillar.id
               if (pillar.tabs.length === 0) {
                 return (

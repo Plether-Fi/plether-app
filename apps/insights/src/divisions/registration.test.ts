@@ -14,7 +14,10 @@ afterEach(() => { vi.unstubAllGlobals() })
 
 describe('Divisions Discord registration', () => {
   it('accepts only the intended Discord OAuth request', () => {
+    const sepoliaCallback = 'https://insights.sepolia.plether.com/api/insights/v1/divisions/registrations/discord/callback'
+    const validSepoliaUrl = validUrl.replace(encodeURIComponent(callback), encodeURIComponent(sepoliaCallback))
     expect(safeDiscordAuthorizationUrl(validUrl)).toBe(validUrl)
+    expect(safeDiscordAuthorizationUrl(validSepoliaUrl)).toBe(validSepoliaUrl)
     for (const unsafe of [
       validUrl.replace('discord.com', 'discord.com.attacker.example'),
       validUrl.replace('scope=identify', 'scope=identify%20guilds.join'),
