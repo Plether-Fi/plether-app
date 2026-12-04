@@ -18,7 +18,7 @@
     "deploymentTimeProtocolTreasury": "0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B",
     "pyth": "0x0B73614636C855Bf23F342F307FB981A3e47f42B",
     "manifestSha256": "c3bbe008ddf765525863abc52ccac3edd26e3f1c255b773692a47ae30d1820e3",
-    "bundleSha256": "c6ac1fbdc24078e4e6c39c172d0ce5aaa0a24fce3cb09d2fc8c47b2b74659843"
+    "bundleSha256": "c2dc7a7f21ec51a6526dfb2dc17543e7e301602825ff48e636666c1aefb7da1e"
   },
   "contracts": {
     "settlementToken": {

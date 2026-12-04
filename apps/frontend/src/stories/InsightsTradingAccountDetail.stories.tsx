@@ -345,3 +345,75 @@ export const CounterfactualNotYetDeployed: Story = {
     },
   },
 }
+
+export const WithRevertedOperation: Story = {
+  name: 'Reverted Sponsored Order (Awaiting Finality + History)',
+  args: {
+    data: {
+      ...SAMPLE_ACCOUNT_DETAIL,
+      network: {
+        chainId: 421614,
+        releaseVersion: 'v2.1.0',
+        settlementAssetSymbol: 'USDG',
+      },
+      sender: '0xc0234eb75d698b63a4a104ba5ab44a4a7f791ba6',
+      pendingOperations: [
+        {
+          ...SAMPLE_ACCOUNT_DETAIL.pendingOperations[0],
+          userOpHash: '0xf0b18057164126b1753baab0dc1770bbe11062f82bc573a56f16cde9459d54cc',
+          nonce: '19',
+          observedStatus: 'observed_reverted',
+          observedTxHash: '0x0914b0508ba72c5aed5af135aad1959010fa52307cd721f1174813a95e138a0f',
+          observedBlockNumber: '334269684',
+          revertSelector: '0x37831a80',
+          contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+          revertMessage:
+            "Max slippage is too tight against the protocol's on-chain mark price, which can differ from the live oracle quote. Increase max slippage above the current setting or refresh the review and try again.",
+        },
+      ],
+      operations: [
+        {
+          userOpHash: '0xf0b18057164126b1753baab0dc1770bbe11062f82bc573a56f16cde9459d54cc',
+          preparationId: 'prep-0019',
+          mode: 'sponsored',
+          cancellationOnly: false,
+          nonce: '19',
+          status: 'pending',
+          executionSuccess: null,
+          observedStatus: 'observed_reverted',
+          reservedMaxCostWei: '192118126200000',
+          actualGasCostWei: '87135752933240',
+          txHash: '0x0914b0508ba72c5aed5af135aad1959010fa52307cd721f1174813a95e138a0f',
+          blockNumber: '334269684',
+          cancellationHash: null,
+          revertSelector: '0x37831a80',
+          contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+          revertMessage:
+            "Max slippage is too tight against the protocol's on-chain mark price, which can differ from the live oracle quote. Increase max slippage above the current setting or refresh the review and try again.",
+          createdAt: '2026-12-01T20:43:21Z',
+        },
+        {
+          userOpHash: '0xa9c8b7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f09876',
+          preparationId: 'prep-0018',
+          mode: 'sponsored',
+          cancellationOnly: false,
+          nonce: '18',
+          status: 'included',
+          executionSuccess: false,
+          observedStatus: null,
+          reservedMaxCostWei: '140000000000000',
+          actualGasCostWei: '71200000000000',
+          txHash: '0x7f1157c1fe262b4d048ce8df2f5574c60dc575abfbbdaa83eb0b1d1c3c9965b7',
+          blockNumber: '334269572',
+          cancellationHash: null,
+          revertSelector: '0x024ec6ee',
+          contractError: 'MarginClearinghouse__InsufficientFreeEquity',
+          revertMessage:
+            'Not enough available trading collateral. Reduce the order size or add collateral.',
+          createdAt: '2026-12-01T20:42:47Z',
+        },
+        ...SAMPLE_ACCOUNT_DETAIL.operations.slice(1),
+      ],
+    },
+  },
+}

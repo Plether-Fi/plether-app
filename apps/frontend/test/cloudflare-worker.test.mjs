@@ -982,6 +982,159 @@ describe('Cloudflare API proxy origin timeout and retry resilience', () => {
   });
 });
 
+describe('Edge geo-blocking (Tier 1 sanctions & Tier 2 regulatory)', () => {
+  function requestWithCf(url, cf, init) {
+    const req = new Request(url, init);
+    Object.defineProperty(req, 'cf', { value: cf, configurable: true });
+    return req;
+  }
+
+  it('hard-blocks Tier 1 sanctioned countries on UI and AA/API without exit docs', async () => {
+    const fetchMock = mock.method(globalThis, 'fetch', async () => {
+      throw new Error('Blocked origin fetch must not execute');
+    });
+    const env = {
+      ...workerEnv(),
+      AA_PROXY_ORIGIN_TOKEN: 'trusted-origin-token',
+      GEO_BLOCK_DISABLE_REGULATORY: 'true', // Sanctions must never be bypassable
+    };
+
+    for (const country of ['CU', 'IR', 'KP', 'RU', 'BY', 'MM', 'SY']) {
+      const uiRes = await worker.fetch(requestWithCf('https://app.plether.com/', { country }), env);
+      assert.equal(uiRes.status, 451, `UI must block ${country}`);
+      assert.equal(uiRes.headers.get('X-Plether-Geo-Restriction'), 'sanctions');
+      assert.equal(uiRes.headers.get('Cache-Control'), 'no-store');
+      assert.equal(uiRes.headers.get('Vary'), 'CF-IPCountry');
+      const html = await uiRes.text();
+      assert.match(html, /Access Unavailable/);
+      assert.doesNotMatch(html, /Exiting an Existing Onchain Position/);
+
+      const aaRes = await worker.fetch(
+        requestWithCf(
+          'https://app.plether.com/api/perps/v1/aa/kernel/rpc',
+          { country },
+          { method: 'POST', body: '{}' },
+        ),
+        env,
+      );
+      assert.equal(aaRes.status, 451, `AA gas sponsorship must block ${country}`);
+      const json = await aaRes.json();
+      assert.equal(json.error.code, 'geo_restricted_sanctions');
+      assert.equal(json.error.exitPageUrl, undefined);
+    }
+
+    assert.equal(fetchMock.mock.callCount(), 0);
+  });
+
+  it('hard-blocks occupied Ukrainian regions while allowing non-occupied Ukraine', async () => {
+    const assetEnv = {
+      ...workerEnv(),
+      ASSETS: { fetch: async () => new Response('<html>app</html>', { status: 200 }) },
+    };
+
+    for (const cf of [
+      { country: 'UA', regionCode: '43' },
+      { country: 'UA', regionCode: 'UA-43' },
+      { country: 'UA', regionCode: '40' },
+      { country: 'UA', regionCode: '14' },
+      { country: 'UA', regionCode: '09' },
+      { country: 'UA', regionCode: '65' },
+      { country: 'UA', regionCode: '23' },
+      { country: 'UA', region: 'Crimea' },
+    ]) {
+      const res = await worker.fetch(requestWithCf('https://app.plether.com/', cf), assetEnv);
+      assert.equal(res.status, 451, `Expected 451 for ${JSON.stringify(cf)}`);
+      assert.equal(res.headers.get('X-Plether-Geo-Restriction'), 'sanctions');
+    }
+
+    const kyivRes = await worker.fetch(
+      requestWithCf('https://app.plether.com/', { country: 'UA', regionCode: '30', region: 'Kyiv' }),
+      assetEnv,
+    );
+    assert.equal(kyivRes.status, 200);
+  });
+
+  it('redirects Tier 2 regulatory UI traffic to plether.com/exit and hard-blocks API with 451', async () => {
+    const fetchMock = mock.method(globalThis, 'fetch', async () => {
+      throw new Error('Blocked origin fetch must not execute');
+    });
+    const env = { ...workerEnv(), AA_PROXY_ORIGIN_TOKEN: 'trusted-origin-token' };
+
+    for (const country of ['US', 'PR', 'VI', 'GU', 'AS', 'MP', 'UM', 'GB', 'CA', 'VG']) {
+      const uiRes = await worker.fetch(requestWithCf('https://app.plether.com/', { country }), env);
+      assert.equal(uiRes.status, 307, `UI must redirect ${country}`);
+      assert.equal(uiRes.headers.get('Location'), 'https://plether.com/exit');
+      assert.equal(uiRes.headers.get('X-Plether-Geo-Restriction'), 'regulatory');
+      assert.equal(uiRes.headers.get('Cache-Control'), 'no-store');
+      assert.equal(uiRes.headers.get('Vary'), 'CF-IPCountry');
+
+      const apiRes = await worker.fetch(
+        requestWithCf(
+          'https://app.plether.com/api/perps/v1/aa/kernel/rpc',
+          { country },
+          { method: 'POST', body: '{}' },
+        ),
+        env,
+      );
+      assert.equal(apiRes.status, 451, `AA API must block ${country}`);
+      const json = await apiRes.json();
+      assert.equal(json.error.code, 'geo_restricted_regulatory');
+      assert.equal(json.error.exitPageUrl, 'https://plether.com/exit');
+      assert.equal(json.error.sepoliaAppUrl, 'https://app.sepolia.plether.com');
+    }
+
+    assert.equal(fetchMock.mock.callCount(), 0);
+  });
+
+  it('imposes no geographic restrictions on Sepolia testnet hosts', async () => {
+    const fetchMock = mockOriginFetch(new Response('{}', { headers: { 'Cache-Control': 'no-store' } }), 1);
+    const env = {
+      ...workerEnv(),
+      AA_PROXY_ORIGIN_TOKEN: 'trusted-origin-token',
+      ASSETS: { fetch: async () => new Response('<html>sepolia</html>', { status: 200 }) },
+    };
+
+    for (const host of ['app.sepolia.plether.com', 'sepolia.plether.com', 'plether-testnet.pages.dev']) {
+      const uiRes = await worker.fetch(
+        requestWithCf(`https://${host}/`, { country: 'US' }),
+        env,
+      );
+      assert.equal(uiRes.status, 200, `Sepolia host ${host} must stay unrestricted`);
+    }
+
+    const aaRes = await worker.fetch(
+      requestWithCf(
+        'https://app.sepolia.plether.com/api/perps/v1/aa/kernel/rpc',
+        { country: 'US' },
+        { method: 'POST', body: '{}' },
+      ),
+      env,
+    );
+    assert.equal(aaRes.status, 200);
+    assert.equal(fetchMock.mock.callCount(), 1);
+  });
+
+  it('allows non-restricted jurisdictions and returns empty body on HEAD 451', async () => {
+    const assetEnv = {
+      ...workerEnv(),
+      ASSETS: { fetch: async () => new Response('<html>ok</html>', { status: 200 }) },
+    };
+
+    const chRes = await worker.fetch(
+      requestWithCf('https://app.plether.com/', { country: 'CH' }),
+      assetEnv,
+    );
+    assert.equal(chRes.status, 200);
+
+    const headBlocked = await worker.fetch(
+      requestWithCf('https://app.plether.com/', { country: 'IR' }, { method: 'HEAD' }),
+      assetEnv,
+    );
+    assert.equal(headBlocked.status, 451);
+    assert.equal(await headBlocked.text(), '');
+  });
+});
+
 describe('Static asset fallback and cache poisoning protection', () => {
   for (const assetPath of [
     '/assets/index-HASH.js',

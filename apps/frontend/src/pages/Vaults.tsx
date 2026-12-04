@@ -1320,6 +1320,13 @@ function getDepositUnavailableStatus(
     }
   }
 
+  if (tranche.id === 'junior' && liveData.maxRequestDeposit === 0n) {
+    return {
+      reason: 'The Junior vault is currently closed to new deposits due to the share-price entry floor or share supply limit.',
+      availability: 'When Junior share price recovers above the entry floor or additional share capacity is available.',
+    }
+  }
+
   if (liveData.maxRequestDeposit === undefined || liveData.depositEnabled === undefined) {
     return {
       reason: 'The app cannot currently verify the vault\'s live deposit limit.',
@@ -4689,7 +4696,8 @@ function VaultActionPanel({
   const depositUnavailableStatus = depositUnavailable
     ? getDepositUnavailableStatus(tranche, liveData, snapshot.pool)
     : undefined
-  const quoteUnavailable = amountRaw > 0n && !isQuotePending && estimatedShares === undefined
+  const zeroShareQuote = amountRaw > 0n && !isQuotePending && quotedSharesRaw === 0n
+  const quoteUnavailable = amountRaw > 0n && !isQuotePending && (estimatedShares === undefined || quotedSharesRaw === 0n)
   const actionBlocked = actionDataUnavailable || safetyBlocked || depositUnavailable
   const needsApproval = mode === 'deposit'
     && liveData.allowance !== undefined
@@ -4705,6 +4713,9 @@ function VaultActionPanel({
     && !isWrongNetwork
     && !formInvalid
     && (mode === 'withdraw' || depositMode === 'Open for deposits')
+  const zeroShareQuoteMessage = mode === 'deposit'
+    ? 'This amount quotes 0 vault shares right now. Increase the amount or wait until deposits reopen.'
+    : 'This amount quotes 0 vault shares. Increase the amount or withdraw your full balance.'
   const inputError = exceedsAvailable
     ? `Exceeds available ${mode === 'deposit' ? 'balance' : 'withdrawal limit'}.`
     : depositLimitExceeded
@@ -4713,7 +4724,9 @@ function VaultActionPanel({
         ? `The minimum vault deposit is ${formatFullAssets(snapshot.pool.minTrancheDepositAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}.`
         : redeemLimitExceeded
           ? 'Amount is above what you can currently withdraw.'
-          : undefined
+          : zeroShareQuote
+            ? zeroShareQuoteMessage
+            : undefined
 
   useEffect(() => {
     if (liveData.withdrawalCooldownEndsAt === undefined) return undefined
@@ -4765,6 +4778,10 @@ function VaultActionPanel({
         setQuoteRefreshError('The latest estimate could not be refreshed. Please try again.')
         return
       }
+      if (refreshedSharesRaw === 0n) {
+        setQuoteRefreshError(zeroShareQuoteMessage)
+        return
+      }
 
       setReviewQuote({
         estimatedShares: Number(formatUnits(refreshedSharesRaw, SHARE_DECIMALS)),
@@ -4786,7 +4803,7 @@ function VaultActionPanel({
     if (mode === 'deposit') {
       vaultTransactions.requestDeposit(amountRaw)
     } else {
-      if (reviewQuote?.estimatedSharesRaw === undefined) return
+      if (reviewQuote?.estimatedSharesRaw === undefined || reviewQuote.estimatedSharesRaw === 0n) return
       vaultTransactions.requestRedeem(reviewQuote.estimatedSharesRaw)
     }
   }

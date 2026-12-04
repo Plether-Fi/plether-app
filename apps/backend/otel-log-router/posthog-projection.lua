@@ -5,6 +5,7 @@ local categories = {
   action_kind=true, sponsorship_status=true, terminal_outcome=true,
   deployment_name=true, rpc_role=true, wallet_family=true,
   recovery_source=true, diagnostic_code=true, failure_step=true, failure_source=true,
+  revert_source=true,
 }
 local function set(words)
   local values = {}
@@ -49,6 +50,7 @@ api_started rpc_request_failed rpc_request_completed
 ]])
 local values = {
   failure_source=set('browser'),
+  revert_source=set('simulation user_op post_op outer_tx direct_tx unknown'),
   failure_step=set('preflight review_read preparation_journal review_clock review_deadline recovery_check sponsorship prepared_payload_check pre_sign_journal readiness_check review_revalidation signing_clock signing_deadline wallet_approval signed_payload_check signed_journal submission_clock submission_deadline submission_journal submission confirmation'),
   diagnostic_code=set('DEPENDENCY_FAILED JOURNAL_READ_FAILED JOURNAL_BOUND_EXCEEDED JOURNAL_DECODE_FAILED JOURNAL_IDENTITY_MISMATCH PENDING_LIABILITY_UNKNOWN RESERVE_EVIDENCE_INVALID SNAPSHOT_UNVERIFIED OBSERVATION_EXPIRED'),
   recovery_source=set('finalized_record transaction_hint'),
@@ -148,6 +150,19 @@ local function projection(record)
     end
   end
   if uuid(record.attempt_id) then output.attempt_id = record.attempt_id end
+  if type(record.contract_error) == 'string' and #record.contract_error <= 96
+    and record.contract_error:match('^[A-Za-z][A-Za-z0-9_]+$')
+    and not record.contract_error:find('0x[%da-fA-F]+')
+    and not record.contract_error:match('^ph[ctx]_') then
+    output.contract_error = record.contract_error
+  end
+  if type(record.revert_selector) == 'string' and #record.revert_selector == 10
+    and record.revert_selector:match('^0x[%da-fA-F]+$') then
+    output.revert_selector = record.revert_selector:lower()
+  end
+  if type(record.onchain_included) == 'boolean' then
+    output.onchain_included = record.onchain_included
+  end
   -- Server-generated monotonic-clock/unique-counter identifier, not a client
   -- identifier or arbitrary header. Retain only on preparation diagnostics.
   if event:match('^aa_preparation_') and type(record.request_id) == 'string'

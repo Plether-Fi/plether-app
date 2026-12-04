@@ -153,17 +153,20 @@ jobs:
         run: node scripts/recover-backend.mjs recover
       - name: Smoke check public API bindings
         env:
+          BACKEND_URL: ${{ inputs.environment == 'mainnet' && vars.MAINNET_BACKEND_URL || vars.SEPOLIA_BACKEND_URL }}
           ALB_ORIGIN_SECRET: ${{ secrets.ALB_ORIGIN_SECRET }}
-          API_HOSTNAME: ${{ inputs.environment == 'mainnet' && 'api.plether.com' || 'api.sepolia.plether.com' }}
+          DEFAULT_API_ORIGIN: ${{ inputs.environment == 'mainnet' && 'https://api.plether.com' || 'https://api.sepolia.plether.com' }}
           EXPECTED_CHAIN_ID: ${{ inputs.environment == 'mainnet' && '42161' || '421614' }}
         run: |
           set -euo pipefail
-          curl_args=(--fail --silent --show-error --max-time 20)
-          if [ -n "${ALB_ORIGIN_SECRET:-}" ]; then
-            curl_args+=(-H "X-Plether-Origin-Secret: ${ALB_ORIGIN_SECRET}")
+          api_origin="${BACKEND_URL:-$DEFAULT_API_ORIGIN}"
+          api_origin="${api_origin%/}"
+          origin_header_args=()
+          if [ -n "$ALB_ORIGIN_SECRET" ]; then
+            origin_header_args=(--header "X-Plether-Origin-Secret: $ALB_ORIGIN_SECRET")
           fi
-          curl "${curl_args[@]}" "https://${API_HOSTNAME}/api/health" >/dev/null
-          curl "${curl_args[@]}" "https://${API_HOSTNAME}/api/aa/status" > "$RUNNER_TEMP/recovery-aa-status.json"
+          curl --fail --silent --show-error --max-time 20 "${origin_header_args[@]}" "${api_origin}/api/health" >/dev/null
+          curl --fail --silent --show-error --max-time 20 "${origin_header_args[@]}" "${api_origin}/api/aa/status" > "$RUNNER_TEMP/recovery-aa-status.json"
           node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const x=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/recovery-aa-status.json')); assert.equal(x.chainId, Number(process.env.EXPECTED_CHAIN_ID)); assert.equal(x.bindingsVerified, true);"
       - name: Preserve credential-free recovery evidence
         if: always()

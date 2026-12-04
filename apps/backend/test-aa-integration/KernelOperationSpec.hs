@@ -11,6 +11,7 @@ import Data.Time.Clock.POSIX (getPOSIXTime)
 import Database.PostgreSQL.Simple (Connection, Only (..), execute, execute_, withTransaction)
 import Numeric (showHex)
 import Plether.AA.KernelReconciler (ensureKernelReconcilerSchema)
+import Plether.Database.AaRateLimit (consumeAaRateLimit, consumeAaRateLimits)
 import Plether.Database.KernelOperation
 import Plether.Database.TestnetFunding (ensureMarginFundingSchema, requireKernelMarginFundingSchema)
 import Test.Hspec
@@ -169,7 +170,7 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
       withTransaction conn $ do
         lockKernelSponsorScope conn scope paymaster
         settleKernelSponsorship conn scope paymaster (hashOf 'a')
-          (KernelInclusion sender 0 (Just paymaster) (hashOf 'e') (hashOf 'f') 20 True 40) `shouldReturn` True
+          (KernelInclusion sender 0 (Just paymaster) (hashOf 'e') (hashOf 'f') 20 True 40 Nothing Nothing Nothing) `shouldReturn` True
       acceptAt 0 rewound (hashOf 'd') `shouldReturn` OperationLaneBusy
 
   it "anchors an ambiguous signed ETH operation after expiry and never allows its ordinary relay" $
@@ -186,7 +187,7 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
             Object op -> Object (KM.insert "callData" (String "0xaaaa") op)
             _ -> signed
           sponsoredSigned = signWith "0x2222" $ kpUnsignedOperation sponsored
-          included = KernelInclusion sender 5 Nothing (hashOf 'd') (hashOf 'e') 20 False 40
+          included = KernelInclusion sender 5 Nothing (hashOf 'd') (hashOf 'e') 20 False 40 Nothing Nothing Nothing
       storeKernelPreparation conn eth {kpExpiresAt = addUTCTime (-1) now} `shouldReturn` PreparationStored
       storeKernelPreparation conn competing `shouldReturn` PreparationStored
       storeKernelPreparation conn sponsored `shouldReturn` PreparationStored
@@ -243,7 +244,7 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
           quote = cancellationQuote prepared "cancel-1"
           alternateQuote = quote {kcPreparationId = "cancel-2"}
           cancellation = signWith "0x3333" $ kcUnsignedOperation quote
-          included = KernelInclusion sender 5 Nothing (hashOf 'd') (hashOf 'e') 19 False 40
+          included = KernelInclusion sender 5 Nothing (hashOf 'd') (hashOf 'e') 19 False 40 Nothing Nothing Nothing
       storeKernelPreparation conn prepared `shouldReturn` PreparationStored
       storeKernelPreparation conn subsequent `shouldReturn` PreparationStored
       acceptKernelOperation conn scope (kpId prepared) client originalHash signed `shouldReturn` OperationAccepted
@@ -304,7 +305,7 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
           quote = cancellationQuote prepared "cancel-1"
           expiredQuote = quote {kcPreparationId = "cancel-old"}
           cancellation = signWith "0x3333" $ kcUnsignedOperation quote
-          included = KernelInclusion sender 5 Nothing (hashOf 'd') (hashOf 'e') 19 True 40
+          included = KernelInclusion sender 5 Nothing (hashOf 'd') (hashOf 'e') 19 True 40 Nothing Nothing Nothing
       storeKernelPreparation conn prepared `shouldReturn` PreparationStored
       acceptKernelOperation conn scope (kpId prepared) client originalHash signed `shouldReturn` OperationAccepted
       Just original <- getKernelOperationForClient conn scope originalHash client
@@ -328,7 +329,7 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
       prepared <- preparation scope Sponsored "sponsored-2" 3
       let digest = hashOf 'a'
           signed = signWith "0x1111" $ kpUnsignedOperation prepared
-          included = KernelInclusion sender 3 (Just paymaster) (hashOf 'c') (hashOf 'd') 13 False 40
+          included = KernelInclusion sender 3 (Just paymaster) (hashOf 'c') (hashOf 'd') 13 False 40 Nothing Nothing Nothing
       storeKernelPreparation conn prepared `shouldReturn` PreparationStored
       acceptKernelOperation conn scope (kpId prepared) client digest signed `shouldReturn` OperationPreparationMismatch
       authorize conn prepared digest now
@@ -352,12 +353,18 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
       prepared <- preparation scope Sponsored "terminal-conflict" 3
       let digest = hashOf 'a'
           signed = signWith "0x1111" $ kpUnsignedOperation prepared
-          included = KernelInclusion sender 3 (Just paymaster) (hashOf 'c') (hashOf 'd') 13 True 40
+          included = KernelInclusion sender 3 (Just paymaster) (hashOf 'c') (hashOf 'd') 13 True 40 Nothing Nothing Nothing
           sponsorshipStatus = fmap (fmap kspStatus) $ getKernelSponsorshipForClient conn scope paymaster (kpId prepared) client
       storeKernelPreparation conn prepared `shouldReturn` PreparationStored
       authorize conn prepared digest now
       acceptKernelOperation conn scope (kpId prepared) client digest signed `shouldReturn` OperationAccepted
+      recordKernelObservedInclusion conn scope digest included
+      Just observedOp <- getKernelOperationForClient conn scope digest client
+      (do Object fields <- koObservedEvidence observedOp
+          KM.lookup "transactionHash" fields) `shouldBe` Just (String $ kiTransactionHash included)
       finalizeKernelOperation conn scope digest included `shouldReturn` True
+      Just finalizedOp <- getKernelOperationForClient conn scope digest client
+      koObservedEvidence finalizedOp `shouldBe` Nothing
       withTransaction conn $ do
         lockKernelSponsorScope conn scope paymaster
         settleKernelSponsorship conn scope paymaster digest included {kiBlockHash = hashOf 'e'} `shouldReturn` False
@@ -374,7 +381,7 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
       prepared <- preparation scope Sponsored "elsewhere" 3
       let digest = hashOf 'a'
           signed = signWith "0x1111" $ kpUnsignedOperation prepared
-          included = KernelInclusion sender 3 (Just paymaster) (hashOf 'c') (hashOf 'd') 13 True 40
+          included = KernelInclusion sender 3 (Just paymaster) (hashOf 'c') (hashOf 'd') 13 True 40 Nothing Nothing Nothing
       storeKernelPreparation conn prepared `shouldReturn` PreparationStored
       authorize conn prepared digest now
       withTransaction conn $ do
@@ -417,6 +424,26 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
         \ ON testnet_margin_funding(chain_id, kernel_program, lower(owner_address))\
         \ WHERE kernel_program IS NULL"
       requireKernelMarginFundingSchema conn `shouldThrow` anyIOException
+  it "consumes multiple disjoint rate-limit buckets in one query with short-circuit semantics" $
+    withKernel $ \conn -> do
+      let clientKey = hashOf '1'
+          acctKey = hashOf '2'
+          rpcAcct = hashOf '3'
+          sponsorAcct = hashOf '4'
+          buckets =
+            [ ("kernel-rpc", clientKey, rpcAcct, 2)
+            , ("kernel-account-prepare", hashOf '0', acctKey, 3)
+            , ("kernel-sponsored-prepare", clientKey, sponsorAcct, 1)
+            ]
+      -- First call consumes 1 from every bucket
+      consumeAaRateLimits conn buckets `shouldReturn` True
+      -- Second call consumes 2nd from rpc and account-prepare, then fails on sponsored-prepare (limit 1)
+      consumeAaRateLimits conn buckets `shouldReturn` False
+      -- Third call fails on rpc (limit 2) and must NOT increment account-prepare (still at 2 of 3)
+      consumeAaRateLimits conn buckets `shouldReturn` False
+      consumeAaRateLimit conn "kernel-account-prepare" (hashOf '0') acctKey 3 `shouldReturn` True
+      consumeAaRateLimit conn "kernel-account-prepare" (hashOf '0') acctKey 3 `shouldReturn` False
+
  where
   withKernel action = withFixture $ \conn -> do
     ensureKernelOperationSchema conn

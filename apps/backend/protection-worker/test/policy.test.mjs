@@ -22,6 +22,14 @@ describe('protection trigger and retry policy', () => {
   it('retries only expiry within a conservatively projected FIFO window', () => {
     assert.equal(retryDecision(retry), 'retry')
     assert.equal(retryDecision({ ...retry, queueSize: 46n }), 'queue-congested')
+    // Core v2.1.0 30s execution window uses a proportional 7s safety margin (23s budget -> 4 keeper polls = 20 orders).
+    assert.equal(retryDecision({ ...retry, maxExecutionWindowSeconds: 30n, queueSize: 20n }), 'retry')
+    assert.equal(retryDecision({ ...retry, maxExecutionWindowSeconds: 30n, queueSize: 21n }), 'queue-congested')
+    // Short windows <= 15s keep a non-negative budget rather than blocking empty queues.
+    assert.equal(retryDecision({ ...retry, maxExecutionWindowSeconds: 12n, queueSize: 0n }), 'retry')
+    assert.equal(retryDecision({ ...retry, maxExecutionWindowSeconds: 12n, queueSize: 5n }), 'retry')
+    assert.equal(retryDecision({ ...retry, maxExecutionWindowSeconds: 12n, queueSize: 6n }), 'queue-congested')
+    assert.equal(retryDecision({ ...retry, maxExecutionWindowSeconds: 0n, queueSize: 0n }), 'queue-congested')
     assert.equal(retryDecision({ ...retry, pendingCount: 1n }), 'pending-orders')
     assert.equal(retryDecision({ ...retry, oracleAvailable: false }), 'oracle-unavailable')
     for (const reason of [0, 1, 3, 4, 5, 6, 7, 8, 9, 10]) assert.equal(retryDecision({ ...retry, outcome: { status: 3, reason } }), 'operator-required')

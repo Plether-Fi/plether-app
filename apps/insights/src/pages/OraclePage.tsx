@@ -384,10 +384,13 @@ export function OraclePage() {
                       if (!data.live.onChainMarkPrice || !data.live.basketPrice) return null
                       const onChain = Number(data.live.onChainMarkPrice)
                       const hermes = Number(data.live.basketPrice)
-                      if (!Number.isFinite(onChain) || !Number.isFinite(hermes) || hermes <= 0) {
+                      const cap = Number(data.thresholds.displayPriceCap)
+                      const displayBase =
+                        Number.isFinite(cap) && cap > hermes ? cap - hermes : hermes
+                      if (!Number.isFinite(onChain) || !Number.isFinite(hermes) || displayBase <= 0) {
                         return null
                       }
-                      const diffBps = (Math.abs(onChain - hermes) / hermes) * 10_000
+                      const diffBps = (Math.abs(onChain - hermes) / displayBase) * 10_000
                       return (
                         <span
                           className={`ml-2 font-normal ${
@@ -510,7 +513,7 @@ export function OraclePage() {
                 <div className="grid gap-5 border-b border-brand-border/20 p-5 lg:grid-cols-12 lg:items-center">
                   <div className="space-y-1.5 lg:col-span-5 lg:border-r lg:border-brand-border/20 lg:pr-6">
                     <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-peach">
-                      Next FAD Start (3.00% Margin)
+                      Next FAD Start ({formatRateBps(fadData.thresholds.fadMarginBps)} Margin)
                     </p>
                     <p className="font-mono text-xl font-bold tabular-nums text-content-primary sm:text-2xl">
                       {fadData.calendar.nextFadStartsAtUtc

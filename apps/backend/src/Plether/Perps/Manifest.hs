@@ -37,6 +37,8 @@ module Plether.Perps.Manifest
   , perpsPublicLensCodeHash
   , cfdEngineLensAddress
   , cfdEngineLensCodeHash
+  , cfdEngineProtocolLensAddress
+  , cfdEngineProtocolLensCodeHash
   , cfdEngineAccountLensAddress
   , cfdEngineAccountLensCodeHash
   , cfdEngineSettlementSidecarAddress
@@ -166,6 +168,12 @@ cfdEngineLensAddress = $(manifestText ["contracts", "cfdEngineLens", "address"])
 
 cfdEngineLensCodeHash :: Text
 cfdEngineLensCodeHash = $(manifestText ["contracts", "cfdEngineLens", "runtimeCodeHash"])
+
+cfdEngineProtocolLensAddress :: Text
+cfdEngineProtocolLensAddress = $(manifestText ["contracts", "cfdEngineProtocolLens", "address"])
+
+cfdEngineProtocolLensCodeHash :: Text
+cfdEngineProtocolLensCodeHash = $(manifestText ["contracts", "cfdEngineProtocolLens", "runtimeCodeHash"])
 
 cfdEngineAccountLensAddress :: Text
 cfdEngineAccountLensAddress = $(manifestText ["contracts", "cfdEngineAccountLens", "address"])

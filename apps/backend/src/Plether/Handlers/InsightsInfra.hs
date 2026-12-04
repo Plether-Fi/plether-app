@@ -1,6 +1,7 @@
 module Plether.Handlers.InsightsInfra
   ( getInfraStatusResponse
   , getOverviewResponse
+  , initInfraStartTime
   , classifyActionReadiness
   , classifyServiceHealth
   , classifyEventDrivenServiceHealth
@@ -62,6 +63,11 @@ import System.Timeout (timeout)
 {-# NOINLINE processStartedAtEpoch #-}
 processStartedAtEpoch :: Integer
 processStartedAtEpoch = unsafePerformIO (floor <$> getPOSIXTime)
+
+-- | Force processStartedAtEpoch during server startup so uptimeSeconds reflects
+-- actual process uptime rather than time since the first /infra request.
+initInfraStartTime :: IO ()
+initInfraStartTime = processStartedAtEpoch `seq` pure ()
 
 cacheFreshTtlNSec :: Word64
 cacheFreshTtlNSec = 20 * 1000000000 -- 20 seconds fresh
@@ -832,7 +838,7 @@ classifyServiceHealth mEcs mAgeSec thresholdSec mFundingState =
       hbStale = maybe False (> thresholdSec) mAgeSec
    in if ecsDown || fundingBlocked
         then "down"
-      else if ecsScaledZero
+      else if ecsScaledZero && not hbFresh
         then "scaled_zero"
       else if ecsDegraded || hbStale
         then "degraded"

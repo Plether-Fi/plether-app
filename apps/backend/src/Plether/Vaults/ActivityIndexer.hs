@@ -171,8 +171,8 @@ startVaultActivityIndexer client pool cfg =
 verifyVaultActivityBindings :: EthClient -> VaultActivityIndexerConfig -> IO ()
 verifyVaultActivityBindings client cfg = do
   chainId <- rpcOrFail "read vault activity chain ID" $ ethChainId client
-  unless (chainId == 421614) $
-    fail "Vault activity indexer is reviewed only for Arbitrum Sepolia chain ID 421614"
+  unless (chainId `elem` ([421614, 42161] :: [Integer])) $
+    fail "Vault activity indexer requires Arbitrum chain ID 421614 or 42161"
   unless (chainId == vadChainId deployment) $
     fail "Vault activity RPC chain ID does not match configuration"
   when (normalize (vadSeniorVault deployment) == normalize (vadJuniorVault deployment)) $

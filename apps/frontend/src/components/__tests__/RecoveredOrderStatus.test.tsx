@@ -6,7 +6,11 @@ import type { PerpsOrderHistoryRow } from '../../hooks/usePerpsHistory'
 import { RecoveredOrderStatus } from '../RecoveredOrderStatus'
 import { PERPS_LIFECYCLE_STATUS } from '../../contracts/perpsOrderV3'
 
-const history = vi.hoisted(() => ({ orderHistory: [] as PerpsOrderHistoryRow[], refetch: vi.fn() }))
+const history = vi.hoisted(() => ({
+  orderHistory: [] as PerpsOrderHistoryRow[],
+  orderHistoryError: null as string | null,
+  refetch: vi.fn(),
+}))
 const readOrderLifecycleOutcome = vi.hoisted(() => vi.fn())
 vi.mock('../../hooks/usePerpsHistory', () => ({ usePerpsHistory: () => history }))
 vi.mock('../../hooks/usePerpsTrading', () => ({ usePerpsTrading: () => ({ readOrderLifecycleOutcome }) }))
@@ -17,16 +21,30 @@ const row = { account: accountAddress, commitTxHash: transactionHash,
 } as PerpsOrderHistoryRow
 
 describe('recovered order execution', () => {
-  beforeEach(() => { history.orderHistory = [] })
+  beforeEach(() => {
+    history.orderHistory = []
+    history.orderHistoryError = null
+  })
   it('shows pending execution instead of treating a confirmed commit as a filled trade', () => {
     history.orderHistory = [row]
     render(<RecoveredOrderStatus accountAddress={accountAddress} transactionHash={transactionHash} />)
     expect(screen.getByText('Awaiting execution')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Refresh order status' })).toBeVisible()
   })
-  it('shows the matching terminal outcome directly', () => {
+  it('shows the matching terminal outcome directly without a refresh button unless history failed', () => {
     history.orderHistory = [{ ...row, status: 'Failed: Slippage' }]
-    render(<RecoveredOrderStatus accountAddress={accountAddress} transactionHash={transactionHash} />)
+    const view = render(<RecoveredOrderStatus accountAddress={accountAddress} transactionHash={transactionHash} />)
     expect(screen.getByText('Failed: Slippage')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Refresh order status' })).not.toBeInTheDocument()
+
+    history.orderHistory = [{ ...row, status: 'Executed' }]
+    view.rerender(<RecoveredOrderStatus accountAddress={accountAddress} transactionHash={transactionHash} />)
+    expect(screen.getByText('Executed')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Refresh order status' })).not.toBeInTheDocument()
+
+    history.orderHistoryError = 'Network error'
+    view.rerender(<RecoveredOrderStatus accountAddress={accountAddress} transactionHash={transactionHash} />)
+    expect(screen.getByRole('button', { name: 'Refresh order status' })).toBeVisible()
   })
   it('shows a matching live fill while indexed history still says the order is committed', async () => {
     history.orderHistory = [row]
@@ -52,5 +70,21 @@ describe('recovered order execution', () => {
     history.orderHistory = [row, { ...row, orderId: 13n }]
     view.rerender(<RecoveredOrderStatus accountAddress={accountAddress} transactionHash={transactionHash} />)
     expect(screen.getByText(/Execution status is not available yet/)).toBeVisible()
+  })
+
+  it('hides Insights links until a position or reveal tx exists, then links them explicitly', () => {
+    history.orderHistory = [row]
+    const view = render(<RecoveredOrderStatus accountAddress={accountAddress} transactionHash={transactionHash} />)
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+
+    const revealTxHash = `0x${'c'.repeat(64)}` as Hex
+    history.orderHistory = [{ ...row, status: 'Executed', revealTxHash }]
+    view.rerender(<RecoveredOrderStatus accountAddress={accountAddress} transactionHash={transactionHash} />)
+    const positionLink = screen.getByRole('link', { name: 'Inspect position on Plether Insights' })
+    expect(positionLink).toHaveAttribute('href', `https://insights.plether.com/wallets/${accountAddress.toLowerCase()}/positions/12`)
+    expect(positionLink).toHaveTextContent('Position on Insights')
+    const revealLink = screen.getByRole('link', { name: 'Open reveal transaction on Plether Insights' })
+    expect(revealLink).toHaveAttribute('href', `https://insights.plether.com/tx/${revealTxHash}`)
+    expect(revealLink).toHaveTextContent('Reveal tx on Insights')
   })
 })

@@ -35,22 +35,22 @@ const ORACLE_CALLS = new Map([
 const kindForTopic = value => value === TOPICS.open ? 'Open' : value === TOPICS.close ? 'Close' : value === TOPICS.liquidation ? 'Liquidation' : undefined
 const PAY_OUT = selector('payOut(address,uint256)')
 
-function decodeOpenPoolOutflow(openNode, sidecar, engine, housePool, marginClearinghouse) {
+function decodePoolPayOut(rootNode, callers, housePool, marginClearinghouse) {
   let outflow = 0n
   function walk(child) {
     if (!child || typeof child !== 'object') throw new AttributionError('Malformed call trace')
     if (child.error || child.failed) return
-    if (child.type === 'CALL' && (same(child.from, sidecar) || same(child.from, engine))
+    if (child.type === 'CALL' && callers.some(caller => same(child.from, caller))
       && same(child.to, housePool) && child.input?.slice(0, 10).toLowerCase() === PAY_OUT) {
       const [recipientWord, amount] = words('0x' + child.input.slice(10), 2)
-      if (recipientWord >= (1n << 160n)) throw new AttributionError('Malformed open pool payout recipient')
+      if (recipientWord >= (1n << 160n)) throw new AttributionError('Malformed pool payout recipient')
       const recipient = ('0x' + recipientWord.toString(16).padStart(40, '0')).toLowerCase()
-      if (!marginClearinghouse || !same(recipient, marginClearinghouse)) throw new AttributionError('Unexpected open pool payout recipient')
+      if (!marginClearinghouse || !same(recipient, marginClearinghouse)) throw new AttributionError('Unexpected pool payout recipient')
       outflow += amount
     }
     for (const nested of child.calls ?? []) walk(nested)
   }
-  for (const child of openNode.calls ?? []) walk(child)
+  for (const child of rootNode.calls ?? []) walk(child)
   return outflow
 }
 
@@ -66,6 +66,7 @@ export function decodeActions(trace, receiptLogs, release) {
   const settlementToken = release.contracts.settlementToken?.address
   const quotes = []
   const actions = []
+  const closeExpectedPoolOutflows = []
   function visit(node, succeeded = true) {
     if (!node || typeof node !== 'object') throw new AttributionError('Malformed call trace')
     if (!succeeded || node.error || node.failed) return
@@ -93,14 +94,27 @@ export function decodeActions(trace, receiptLogs, release) {
         if (!quote || quote.mark <= 0n) throw new AttributionError('Trade has no bound neutral oracle quote')
         if ((kind === 'Liquidation' && !delta.liquidatable) || (kind !== 'Liquidation' && (!delta.valid || Number(delta.revertCode) !== 0))) throw new AttributionError('Unsuccessful settlement delta')
         let openPoolOutflow = 0n
+        let closeProtocolFeeTopUp = 0n
+        let closeTotalPoolOutflow
         if (kind === 'Open') {
           if (BigInt(delta.posVpiAccruedDelta) < 0n) {
             if (!housePool || !marginClearinghouse || !settlementToken) throw new AttributionError('Negative-VPI open requires pool, clearinghouse and token bindings')
             if (!Array.isArray(node.calls)) throw new AttributionError('Negative-VPI open requires settlement payout trace evidence')
           }
-          openPoolOutflow = decodeOpenPoolOutflow(node, sidecar, engine, housePool, marginClearinghouse)
+          openPoolOutflow = decodePoolPayOut(node, [sidecar, engine], housePool, marginClearinghouse)
+        } else if (kind === 'Close' && BigInt(delta.protocolFeeTopUpAssets) > 0n) {
+          if (!housePool || !marginClearinghouse || !settlementToken) throw new AttributionError('Close protocol fee top-up requires pool, clearinghouse and token bindings')
+          if (!Array.isArray(node.calls)) throw new AttributionError('Close protocol fee top-up requires settlement payout trace evidence')
+          const sidecarOutflow = decodePoolPayOut(node, [sidecar], housePool, marginClearinghouse)
+          const rebatePaid = BigInt(delta.actionRebatePaidAssets)
+          if (sidecarOutflow < rebatePaid || sidecarOutflow > rebatePaid + BigInt(delta.protocolFeeTopUpAssets)) {
+            throw new AttributionError('Close protocol fee top-up out of bounds')
+          }
+          closeProtocolFeeTopUp = sidecarOutflow - rebatePaid
+          closeTotalPoolOutflow = decodePoolPayOut(node, [sidecar, engine], housePool, marginClearinghouse)
         }
-        actions.push({ kind, delta, markPrice: quote.mark, frozenSpreadPaid: 0n, openPoolOutflow })
+        closeExpectedPoolOutflows.push(closeTotalPoolOutflow)
+        actions.push({ kind, delta, markPrice: quote.mark, frozenSpreadPaid: 0n, openPoolOutflow, closeProtocolFeeTopUp })
       }
     }
     for (const child of node.calls ?? []) visit(child, true)
@@ -127,6 +141,18 @@ export function decodeActions(trace, receiptLogs, release) {
         receiptOutflow += words(transfer.data, 1)[0]
       }
       if (receiptOutflow !== action.openPoolOutflow) throw new AttributionError('Open pool outflow receipt/trace mismatch')
+    }
+    if (action.kind === 'Close' && closeExpectedPoolOutflows[index] !== undefined) {
+      if (!settlementToken || !housePool || !marginClearinghouse) throw new AttributionError('Close protocol fee top-up requires pool, clearinghouse and token bindings')
+      const transfers = receiptLogs.filter(log => same(log.address, settlementToken) && log.topics?.[0] === TOPICS.transfer
+        && log.topics.length === 3 && Number(BigInt(log.logIndex)) > previous && Number(BigInt(log.logIndex)) < action.logIndex
+        && addressTopic(log.topics[1]) === housePool.toLowerCase())
+      let receiptOutflow = 0n
+      for (const transfer of transfers) {
+        if (addressTopic(transfer.topics[2]) !== marginClearinghouse.toLowerCase()) throw new AttributionError('Unexpected close pool payout recipient')
+        receiptOutflow += words(transfer.data, 1)[0]
+      }
+      if (receiptOutflow !== closeExpectedPoolOutflows[index]) throw new AttributionError('Close pool outflow receipt/trace mismatch')
     }
     const spreads = receiptLogs.filter(log => same(log.address, sidecar) && log.topics[0] === TOPICS.frozen
       && Number(BigInt(log.logIndex)) > previous && Number(BigInt(log.logIndex)) < action.logIndex

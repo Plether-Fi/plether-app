@@ -14,11 +14,11 @@ log_router_image_digest = "sha256:REPLACE_WITH_REVIEWED_LOG_ROUTER_DIGEST"
 # Mandatory HTTPS ALB endpoint + zero-cost Cloudflare origin lock-down.
 api_hostname        = "api.plether.com"
 alb_certificate_arn = "arn:aws:acm:ap-southeast-1:000000000000:certificate/REPLACE_WITH_MAINNET_CERT_ID"
-# Optional AWS CloudFront pass-through accelerator in front of the HTTPS ALB.
-# Enable first, switch MAINNET_BACKEND_URL to api_cloudfront_url, then set
-# restrict_alb_to_cloudfront = true to lock ALB ingress to CloudFront PoPs only.
-enable_api_cloudfront      = false
-restrict_alb_to_cloudfront = false
+# AWS CloudFront pass-through accelerator in front of the HTTPS ALB.
+# Keeps Cloudflare edge-to-origin traffic on AWS's global backbone and locks
+# ALB port 443 ingress exclusively to AWS CloudFront origin-facing PoPs.
+enable_api_cloudfront      = true
+restrict_alb_to_cloudfront = true
 cors_origins        = "https://app.plether.com,https://insights.plether.com"
 # Restrict ALB ingress to published Cloudflare IPv4 edge ranges (https://www.cloudflare.com/ips-v4).
 alb_allowed_cidrs = [
@@ -60,7 +60,6 @@ protection_worker_private_key_ssm_parameter_name     = "/plether/mainnet/protect
 database_url_ssm_parameter_name                      = "/plether/mainnet/database-url"
 posthog_otlp_authorization_header_ssm_parameter_name = "/plether/mainnet/posthog-otlp-authorization-header"
 aa_proxy_origin_token_ssm_parameter_name             = "/plether/mainnet/aa-proxy-origin-token"
-alb_origin_secret_ssm_parameter_name                 = "/plether/mainnet/alb-origin-secret"
 posthog_otlp_host                                    = "eu.i.posthog.com"
 
 # Chain & canonical Arbitrum One release bindings.

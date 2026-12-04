@@ -5,11 +5,12 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { getAddress, isAddress, isAddressEqual, type Address } from 'viem'
+import { getAddress, HttpRequestError, isAddress, isAddressEqual, TimeoutError, type Address } from 'viem'
 import { useAccount, usePublicClient } from 'wagmi'
 import { useWalletActions } from '../wallet/useWalletActions'
 import { UnsupportedEmbeddedOwnerError } from './embeddedOwner'
 import { UnsupportedKernelOwnerError } from './kernelAccount'
+import { KernelRpcError } from './kernelRpc'
 import { verifyPerpsV3DeploymentBindings } from '../contracts/verifyPerpsV3Bindings'
 import { PERPS_ARBITRUM_SEPOLIA_CHAIN_ID } from '../contracts/perpsAddresses'
 import {
@@ -67,6 +68,7 @@ interface AsyncIdentityResolution {
   proposedIdentity: PersistedPerpsIdentity | null
   changedIdentityFields: readonly PerpsIdentityField[]
   error: PerpsIdentityError | null
+  transientFailure?: boolean
 }
 
 interface PerpsIdentityProviderProps {
@@ -102,10 +104,27 @@ function asyncInputIdentity(value: object | null | undefined): string {
   return identity.toString()
 }
 
+function isTransientIdentityRefreshError(error: unknown): boolean {
+  let current: unknown = error
+  for (let depth = 0; depth < 6 && current !== undefined && current !== null; depth += 1) {
+    if (current instanceof KernelRpcError) return current.retryable
+    if (current instanceof HttpRequestError) {
+      return current.status === 429 || (current.status !== undefined && current.status >= 500)
+    }
+    if (current instanceof TimeoutError || current instanceof TypeError) return true
+    if (typeof DOMException !== 'undefined' && current instanceof DOMException && current.name === 'TimeoutError') {
+      return true
+    }
+    current = current instanceof Error ? current.cause : undefined
+  }
+  return false
+}
+
 function blockedResolution(
   code: PerpsIdentityErrorCode,
   message: string,
-  manifest: PerpsAaDeploymentManifest | null = null
+  manifest: PerpsAaDeploymentManifest | null = null,
+  transientFailure = false,
 ): AsyncIdentityResolution {
   return {
     status: 'blocked',
@@ -114,6 +133,7 @@ function blockedResolution(
     proposedIdentity: null,
     changedIdentityFields: [],
     error: { code, message },
+    transientFailure,
   }
 }
 
@@ -140,10 +160,12 @@ async function resolveConfiguredIdentity(input: {
   let manifest: PerpsAaDeploymentManifest
   try {
     manifest = await input.loadManifest(input.signal)
-  } catch {
+  } catch (error) {
     return blockedResolution(
       'MANIFEST_LOAD_FAILED',
-      'The Trading Account deployment manifest could not be validated.'
+      'The Trading Account deployment manifest could not be validated.',
+      null,
+      isTransientIdentityRefreshError(error),
     )
   }
 
@@ -158,11 +180,12 @@ async function resolveConfiguredIdentity(input: {
   if (input.deploymentVerifier !== undefined) {
     try {
       await input.deploymentVerifier({ manifest, signal: input.signal })
-    } catch {
+    } catch (error) {
       return blockedResolution(
         'DEPLOYMENT_BINDING_MISMATCH',
         'Trading is blocked because the deployed Router, Engine, Clearinghouse, Pool, lifecycle book, or policy evaluator binding does not match the reviewed manifest.',
-        manifest
+        manifest,
+        isTransientIdentityRefreshError(error),
       )
     }
   }
@@ -355,7 +378,16 @@ export function PerpsIdentityProvider({
       signal: abortController.signal,
     }).then((value) => {
       if (!abortController.signal.aborted) {
-        setAsyncResolution({ identityKey, requestKey, value })
+        setAsyncResolution((previous) => {
+          if (
+            value.transientFailure &&
+            previous?.identityKey === identityKey &&
+            previous.value.status === 'ready'
+          ) {
+            return previous
+          }
+          return { identityKey, requestKey, value }
+        })
       }
     })
 

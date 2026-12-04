@@ -260,19 +260,32 @@ run "mainnet_supports_cloudfront_api_accelerator" {
     )
     error_message = "Mainnet CloudFront custom-domain mode must enforce TLSv1.2_2021 SNI and expose the custom alias URL."
   }
-}
 
-run "mainnet_injects_alb_origin_secret_for_oracle_updater" {
-  command = plan
-  variables {
-    alb_origin_secret_ssm_parameter_name = "/plether/mainnet/alb-origin-secret"
-  }
   assert {
-    condition = (
-      strcontains(aws_ecs_task_definition.workers[0].container_definitions, "ALB_ORIGIN_SECRET") &&
-      strcontains(aws_iam_role_policy.ecs_execution_ssm.policy, "parameter/plether/mainnet/alb-origin-secret")
+    condition = contains(
+      [
+        for container in jsondecode(aws_ecs_task_definition.workers[0].container_definitions) :
+        one([
+          for env in container.environment :
+          env.value if env.name == "PERPS_ORACLE_UPDATER_BACKEND_URL"
+        ])
+        if container.name == "plether-oracle-worker"
+      ],
+      "https://edge-api.plether.com"
     )
-    error_message = "Mainnet must inject ALB_ORIGIN_SECRET into the oracle updater and grant least-privilege SSM read permission."
+    error_message = "Mainnet plether-oracle-worker must route PERPS_ORACLE_UPDATER_BACKEND_URL through the CloudFront custom alias when enable_api_cloudfront is enabled."
+  }
+
+  assert {
+    condition = contains(
+      flatten([
+        for container in jsondecode(aws_ecs_task_definition.workers[0].container_definitions) :
+        [for secret in container.secrets : secret.name]
+        if container.name == "plether-oracle-worker"
+      ]),
+      "ALB_ORIGIN_SECRET"
+    )
+    error_message = "Mainnet plether-oracle-worker must receive ALB_ORIGIN_SECRET when alb_origin_secret_header_value is configured."
   }
 }
 

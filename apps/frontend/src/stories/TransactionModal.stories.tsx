@@ -26,28 +26,28 @@ const meta: Meta<typeof LoadingScreen> = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-const buySteps: LoadingStep[] = [
-  { label: 'Approve USDC', status: 'completed' },
+const depositSteps: LoadingStep[] = [
+  { label: 'Approve USDG', status: 'completed' },
   { label: 'Confirming approval', status: 'completed' },
-  { label: 'Buy plDXY-BEAR', status: 'in_progress' },
+  { label: 'Request Senior Vault deposit', status: 'in_progress' },
   { label: 'Awaiting confirmation', status: 'pending' },
 ]
 
 export const InProgress: Story = {
   render: () => (
     <LoadingScreen
-      title="Buying plDXY-BEAR"
-      steps={buySteps}
+      title="Depositing into Senior Vault"
+      steps={depositSteps}
     />
   ),
 }
 
-export const SwapInProgress: Story = {
+export const RedeemInProgress: Story = {
   render: () => (
     <LoadingScreen
-      title="Selling plDXY-BULL"
+      title="Requesting Junior Vault redemption"
       steps={[
-        { label: 'Sell plDXY-BULL', status: 'in_progress' },
+        { label: 'Request Junior Vault redemption', status: 'in_progress' },
         { label: 'Awaiting confirmation', status: 'pending' },
       ]}
     />
@@ -59,12 +59,12 @@ export const Success: Story = {
     <LoadingScreen
       title="Transaction complete!"
       steps={[
-        { label: 'Approve USDC', status: 'completed' },
+        { label: 'Approve USDG', status: 'completed' },
         { label: 'Confirming approval', status: 'completed' },
-        { label: 'Buy plDXY-BEAR', status: 'completed' },
+        { label: 'Request Senior Vault deposit', status: 'completed' },
         { label: 'Awaiting confirmation', status: 'completed' },
       ]}
-      transactionUrl="https://sepolia.etherscan.io/tx/0x1234567890abcdef"
+      transactionUrl="https://sepolia.arbiscan.io/tx/0x1234567890abcdef"
       onClose={() => {}}
     />
   ),
@@ -75,9 +75,9 @@ export const Error: Story = {
     <LoadingScreen
       title="Transaction failed"
       steps={[
-        { label: 'Approve USDC', status: 'completed' },
+        { label: 'Approve USDG', status: 'completed' },
         { label: 'Confirming approval', status: 'completed' },
-        { label: 'Buy plDXY-BEAR', status: 'error' },
+        { label: 'Request Senior Vault deposit', status: 'error' },
         { label: 'Awaiting confirmation', status: 'pending' },
       ]}
       errorMessage="Transaction reverted: insufficient liquidity in the pool."
@@ -87,43 +87,12 @@ export const Error: Story = {
   ),
 }
 
-export const StakingFlow: Story = {
+export const ClaimFlow: Story = {
   render: () => (
     <LoadingScreen
-      title="Staking plDXY-BEAR"
+      title="Claiming Senior Vault shares"
       steps={[
-        { label: 'Sign permit', status: 'completed' },
-        { label: 'Stake plDXY-BEAR', status: 'in_progress' },
-        { label: 'Awaiting confirmation', status: 'pending' },
-      ]}
-    />
-  ),
-}
-
-export const MintFlow: Story = {
-  render: () => (
-    <LoadingScreen
-      title="Minting token pairs"
-      steps={[
-        { label: 'Approve USDC', status: 'completed' },
-        { label: 'Confirming approval', status: 'completed' },
-        { label: 'Mint pairs', status: 'in_progress' },
-        { label: 'Awaiting confirmation', status: 'pending' },
-      ]}
-    />
-  ),
-}
-
-export const RedeemFlow: Story = {
-  render: () => (
-    <LoadingScreen
-      title="Redeeming token pairs"
-      steps={[
-        { label: 'Approve plDXY-BEAR', status: 'completed' },
-        { label: 'Confirming approval', status: 'completed' },
-        { label: 'Approve plDXY-BULL', status: 'in_progress' },
-        { label: 'Confirming approval', status: 'pending' },
-        { label: 'Redeem pairs', status: 'pending' },
+        { label: 'Claim psLP shares', status: 'in_progress' },
         { label: 'Awaiting confirmation', status: 'pending' },
       ]}
     />
@@ -146,7 +115,7 @@ function AnimatedDemo() {
   return <TransactionModal />
 }
 
-const animatedSteps = ['Approve USDC', 'Confirming approval', 'Buy plDXY-BEAR', 'Awaiting confirmation'] as const
+const animatedSteps = ['Approve USDG', 'Confirming approval', 'Request Senior Vault deposit', 'Awaiting confirmation'] as const
 
 async function expectStep(dialog: HTMLElement, index: number, status: 'pending' | 'in_progress' | 'completed' | 'error') {
   await waitFor(() => {
@@ -164,11 +133,11 @@ async function expectStep(dialog: HTMLElement, index: number, status: 'pending' 
 async function openAnimatedTransaction(ownerDocument: Document, onRetry?: () => void) {
   const transactionId = crypto.randomUUID()
   useTransactionStore.getState().addTransaction({
-    id: transactionId, type: 'swap', status: 'pending', title: 'Buying plDXY-BEAR', chainId: 1,
+    id: transactionId, type: 'supply', status: 'pending', title: 'Depositing into Senior Vault', chainId: 421614,
     steps: animatedSteps.map(label => ({ label, status: 'pending' })),
   })
   useTransactionModal.getState().open({ transactionId, onRetry })
-  const dialog = await within(ownerDocument.body).findByRole('dialog', { name: 'Buying plDXY-BEAR' })
+  const dialog = await within(ownerDocument.body).findByRole('dialog', { name: 'Depositing into Senior Vault' })
   await expect(dialog).toBeVisible()
   await expectStep(dialog, 0, 'pending')
   await expectStep(dialog, 3, 'pending')
@@ -216,7 +185,7 @@ export const AnimatedSuccess: Story = {
       expect(useTransactionStore.getState().transactions.find(tx => tx.id === transactionId)?.status).toBe('success')
       const link = within(dialog).getByRole('link', { name: /Show transaction/ })
       await expect(link).toBeVisible()
-      expect(link).toHaveAttribute('href', `https://etherscan.io/tx/${transactionHash}`)
+      expect(link).toHaveAttribute('href', `https://insights.plether.com/tx/${transactionHash}`)
       expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
       await userEvent.click(within(dialog).getByRole('button', { name: 'Close transaction' }))
       await waitFor(() => expect(page.queryByRole('dialog')).not.toBeInTheDocument())
@@ -239,7 +208,7 @@ export const AnimatedError: Story = {
     })
     const { transactionId, dialog } = animation
 
-    await step('Approve USDC', async () => {
+    await step('Approve USDG', async () => {
       txStore.setStepInProgress(transactionId, 0)
       await expectStep(dialog, 0, 'in_progress')
     })

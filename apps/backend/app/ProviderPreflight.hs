@@ -55,7 +55,10 @@ runProviderPreflight client cfg = do
   case chain of
     Left err -> pure $ Left $ "eth_chainId failed: " <> T.pack (show err)
     Right chainId
-      | chainId /= 421614 -> pure $ Left "PERPS_RPC_URL must report chain ID 421614"
+      | chainId `notElem` ([421614, 42161] :: [Integer]) ->
+          pure $ Left "PERPS_RPC_URL must report Arbitrum chain ID 421614 or 42161"
+      | chainId /= Manifest.releaseChainId ->
+          pure $ Left "PERPS_RPC_URL does not match the compiled Perps release manifest chain ID"
       | chainId /= cfgPerpsChainId cfg -> pure $ Left "PERPS_RPC_URL does not match PERPS_CHAIN_ID"
       | otherwise -> do
           historical <- traverse (verifyHistoricalVaultCall client cfg) configuredVaults

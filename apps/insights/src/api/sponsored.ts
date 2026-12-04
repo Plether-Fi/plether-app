@@ -136,6 +136,9 @@ export interface SponsoredOperationRecord {
   latencySeconds: number | null
   occurredAt: string
   finalizedAt: string
+  revertSelector?: string | null
+  contractError?: string | null
+  revertMessage?: string | null
 }
 
 export interface SponsoredControlEvent {

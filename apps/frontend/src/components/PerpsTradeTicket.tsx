@@ -47,6 +47,7 @@ import { getExplorerTxUrl } from '../utils/explorer'
 import {
   getInsightsPositionUrl,
   getInsightsSponsoredOperationUrl,
+  getInsightsTradingAccountUrl,
   getInsightsTxUrl,
   getInsightsWalletUrl,
 } from '../utils/insights'
@@ -64,6 +65,7 @@ import {
   formatPerpsPositionSize,
   formatSignedPerpsAssets,
   formatPerpsAssets,
+  getOpenSlippageOptions,
   getPerpsTargetPrice,
   notionalAssetsToSizeDelta,
   oraclePriceToDisplayDxyPrice,
@@ -301,6 +303,7 @@ interface PerpsTradeTicketProps {
   ownerWalletAssetsRaw?: bigint
   tradingAccountAssetsRaw?: bigint
   marginAllowanceAssets?: bigint
+  accountError?: Error | null
   currentPosition?: PerpsPosition
   pendingOrders?: PerpsPendingOrder[]
   orderHistory?: PerpsOrderHistoryRow[]
@@ -321,6 +324,7 @@ interface PerpsTradeTicketProps {
   fadMarginBps?: bigint
   initialMarginBps?: bigint
   executionFeeBps?: bigint
+  minOpenSlippageToleranceBps?: bigint
   marketPhase?: PerpsMarketPhase
   marketCurrentDuration?: string
   onAccountRefresh?: () => Promise<unknown>
@@ -352,7 +356,6 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
 
   return debouncedValue
 }
-const OPEN_SLIPPAGE_OPTIONS = [0.25, 0.5, 1, Infinity]
 const CLOSE_SLIPPAGE_OPTIONS = [0, 0.05, 0.1, 0.25, Infinity]
 const MIN_OPEN_SLIPPAGE_PERCENT = 0.25
 const DEFAULT_LIVE_SLIPPAGE = 0.25
@@ -574,7 +577,7 @@ function lifecycleOutcomeHistoryRow(
     orderId: outcome.orderId,
     time: outcome.terminalTime === 0n
       ? '--'
-      : new Date(Number(outcome.terminalTime) * 1_000).toLocaleString(),
+      : new Date(Number(outcome.terminalTime) * 1_000).toLocaleString('en-US'),
     market: 'plDXY Perp',
     side: '--',
     type: 'Order',
@@ -692,13 +695,6 @@ function orderDetailRows(
       tooltipDocsLink: DOCS_LINKS.orderExposure,
     },
   ]
-}
-
-function formatSignedAssetsNoPlus(value: bigint | undefined): ReactNode {
-  if (value === undefined) return 'Unavailable'
-  const sign = value < 0n ? '-' : ''
-  const absolute = value < 0n ? -value : value
-  return <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={`${sign}${formatPreviewAssetsRaw(absolute)}`} />
 }
 
 function formatTradeVpi(
@@ -1120,10 +1116,16 @@ function CopyableValue({
 
 function UserOperationHashActions({
   hash,
+  accountAddress,
+  mode,
 }: {
   hash: string
+  accountAddress?: string
+  mode?: 'sponsored' | 'eth'
 }) {
-  const explorerUrl = getInsightsSponsoredOperationUrl(hash)
+  const explorerUrl = mode === 'eth' && accountAddress
+    ? getInsightsTradingAccountUrl(accountAddress, { op: hash })
+    : getInsightsSponsoredOperationUrl(hash)
 
   return (
     <span className="inline-flex min-w-0 max-w-full items-center justify-end gap-1">
@@ -1614,7 +1616,11 @@ function SuccessStateCard({
 
 function FailedStateCard({ title, description, referenceSource = description }: { title: string; description: string; referenceSource?: string }) {
   const reference = /Support reference: ((?:tx-)?[0-9a-f-]{36})/i.exec(referenceSource)?.[1]
-  const explanation = description.replace(/\s*Support reference: (?:tx-)?[0-9a-f-]{36}/i, '')
+  const txHash = /Transaction: (0x[0-9a-f]{64})/i.exec(description)?.[1]
+  const explanation = description
+    .replace(/\s*Support reference: (?:tx-)?[0-9a-f-]{36}/i, '')
+    .replace(/\s*Transaction: 0x[0-9a-f]{64}/i, '')
+    .trim()
   return (
     <div className="flex min-h-52 min-w-0 flex-col items-center justify-center border border-brand-orange/40 bg-brand-orange/10 px-6 py-8 text-center">
       <div className="flex h-14 w-14 items-center justify-center border border-brand-orange/40 bg-brand-orange/15 text-brand-orange">
@@ -1622,7 +1628,18 @@ function FailedStateCard({ title, description, referenceSource = description }: 
       </div>
       <div className="mt-5 text-xl font-semibold text-brand-orange">{title}</div>
       <div className="mt-2 w-full min-w-0 max-w-xl whitespace-pre-line [overflow-wrap:anywhere] text-left text-sm leading-6 text-content-secondary">{explanation}</div>
-      {reference && <p className="mt-4 w-full min-w-0 text-left text-xs text-content-secondary">Support reference: <code className="select-all [overflow-wrap:anywhere]">{reference}</code></p>}
+      {txHash && (
+        <div className="mt-3 flex w-full min-w-0 max-w-xl flex-wrap items-center gap-2 text-left text-xs text-content-secondary">
+          <span>Transaction:</span>
+          <code className="select-all [overflow-wrap:anywhere]" title={txHash}>{`${txHash.slice(0, 10)}…${txHash.slice(-8)}`}</code>
+          <InsightsLinkButton
+            href={getInsightsTxUrl(txHash)}
+            size="xs"
+            ariaLabel="View failed transaction on Plether Insights"
+          />
+        </div>
+      )}
+      {reference && <p className="mt-3 w-full min-w-0 max-w-xl text-left text-xs text-content-secondary">Support reference: <code className="select-all [overflow-wrap:anywhere]">{reference}</code></p>}
     </div>
   )
 }
@@ -1840,6 +1857,7 @@ export function PerpsTradeTicket({
   ownerWalletAssetsRaw,
   tradingAccountAssetsRaw,
   marginAllowanceAssets,
+  accountError,
   currentPosition,
   pendingOrders = [],
   orderHistory = [],
@@ -1860,6 +1878,7 @@ export function PerpsTradeTicket({
   fadMarginBps,
   initialMarginBps,
   executionFeeBps,
+  minOpenSlippageToleranceBps,
   marketPhase = 'open',
   marketCurrentDuration,
   onAccountRefresh,
@@ -1961,6 +1980,7 @@ export function PerpsTradeTicket({
   const [committedShowsPositionVpiBalance, setCommittedShowsPositionVpiBalance] = useState(
     initialCommittedPositionVpiAccrued !== undefined
   )
+  const [committedClientOrderId, setCommittedClientOrderId] = useState<string | undefined>()
   const [committedSizeDelta, setCommittedSizeDelta] = useState<bigint | undefined>(initialCommittedSizeDelta)
   const [committedDirection, setCommittedDirection] = useState<PerpsDirection | undefined>(initialCommittedDirection)
   const [committedMarginDelta, setCommittedMarginDelta] = useState<bigint | undefined>()
@@ -1988,6 +2008,12 @@ export function PerpsTradeTicket({
   const [locallyConfirmedFundingBalances, setLocallyConfirmedFundingBalances] = useState<{
     ownerWallet: bigint
     tradingAccount: bigint
+  } | null>(null)
+  const [pendingMarginDisplaySnapshot, setPendingMarginDisplaySnapshot] = useState<{
+    address?: string
+    availableToTrade?: string
+    settlementBalance?: bigint
+    withdrawable?: bigint
   } | null>(null)
   const [cleanupStatus, setCleanupStatus] = useState<CleanupStatus>('idle')
   const [cleanupError, setCleanupError] = useState<string | undefined>()
@@ -2057,12 +2083,14 @@ export function PerpsTradeTicket({
   const maxLeverage = effectiveIntradayLeverageEnabled ? intradayMaxLeverage : DEFAULT_MAX_LEVERAGE
   const activeLeverage = isReviewOpen && reviewSnapshot ? reviewSnapshot.selectedMaxLeverageBps / 10_000 : Math.min(leverage, maxLeverage)
   const leverageInputValue = leverageInputDraft?.base === activeLeverage ? leverageInputDraft.text : activeLeverage.toString()
-  const latestKernelOrderAttempt = useMemo(
-    () => kernelAttempts.find((attempt) =>
-      attempt.action === 'place-order' || attempt.action === 'place-protected-order' || attempt.action === 'cancel-protection-and-close'
-    ),
-    [kernelAttempts]
-  )
+  const latestKernelOrderAttempt = useMemo(() => {
+    if (!committedClientOrderId) return undefined
+    const target = committedClientOrderId.toLowerCase()
+    return kernelAttempts.find((attempt) =>
+      (attempt.action === 'place-order' || attempt.action === 'place-protected-order' || attempt.action === 'cancel-protection-and-close') &&
+      attempt.orderRequestV3?.clientOrderId.toLowerCase() === target
+    )
+  }, [committedClientOrderId, kernelAttempts])
   const commitPendingTitle =
     commitExecutionStatus === 'journaling'
       ? 'Saving signed transaction'
@@ -2311,7 +2339,17 @@ export function PerpsTradeTicket({
         })()
       }
     } else {
-      setFlowError(reportedTransactionError({ reason: 'CONTRACT_REVERTED' }, terminalOrderFailureMessage(order), { surface: 'perps', action: 'order_execution', stage: 'finalization' }).message)
+      setFlowError(
+        reportedTransactionError(
+          {
+            reason: 'CONTRACT_REVERTED',
+            onchainIncluded: true,
+            ...(order.revealTxHash ? { transactionHash: order.revealTxHash } : {}),
+          },
+          terminalOrderFailureMessage(order),
+          { surface: 'perps', action: 'order_execution', stage: 'finalization' }
+        ).message
+      )
       setLifecycleState('selfExecuteFailed')
       void onAccountRefreshRef.current?.()
     }
@@ -2691,6 +2729,13 @@ export function PerpsTradeTicket({
   const hasCurrentPositionDisplayAmount = parseAmount(currentPositionExposureInputAmount) > 0
   const enteredOrderSizeRaw = parsePerpsPositionSize(orderQuantity)
   const hasCurrentPosition = Boolean(currentPosition?.exists && currentPositionDxyExposureRaw > 0n)
+  const prevHasCurrentPositionRef = useRef(hasCurrentPosition)
+  useEffect(() => {
+    if (prevHasCurrentPositionRef.current && !hasCurrentPosition) {
+      setIsReduceOnly(false)
+    }
+    prevHasCurrentPositionRef.current = hasCurrentPosition
+  }, [hasCurrentPosition])
   const isOppositePositionDirection = hasCurrentPosition && currentPosition !== undefined && direction !== currentPosition.direction
   const isReducingCurrentPosition = isReviewOpen && reviewSnapshot ? reviewSnapshot.isClose : hasCurrentPosition && (isReduceOnly || isOppositePositionDirection)
   const isOracleFrozenClose = oracleFrozen && isReducingCurrentPosition
@@ -2918,10 +2963,17 @@ export function PerpsTradeTicket({
     : undefined
   const executionFeeBpsRaw = executionFeeBps ?? BigInt(EXECUTION_FEE_BPS)
   const protocolExecutionFeeRaw = executionFeeAssetsRaw(contractNotionalAssets, executionFeeBpsRaw)
-  const slippageOptions = isReducingCurrentPosition ? CLOSE_SLIPPAGE_OPTIONS : OPEN_SLIPPAGE_OPTIONS
+  const minOpenSlippagePercent = minOpenSlippageToleranceBps !== undefined
+    ? Number(minOpenSlippageToleranceBps) / 100
+    : MIN_OPEN_SLIPPAGE_PERCENT
+  const openSlippageOptions = useMemo(
+    () => getOpenSlippageOptions(minOpenSlippagePercent),
+    [minOpenSlippagePercent]
+  )
+  const slippageOptions = isReducingCurrentPosition ? CLOSE_SLIPPAGE_OPTIONS : openSlippageOptions
   const effectiveSlippage = isReducingCurrentPosition
     ? Math.max(slippage, 0)
-    : Math.max(slippage, MIN_OPEN_SLIPPAGE_PERCENT)
+    : Math.max(slippage, minOpenSlippagePercent)
   const slippageNumber = isOracleFrozenClose
     ? DEFAULT_ORACLE_FROZEN_SLIPPAGE
     : isReviewOpen && reviewSnapshot ? reviewSnapshot.slippagePercent : effectiveSlippage
@@ -3941,7 +3993,13 @@ export function PerpsTradeTicket({
   const displayUserOperationHash =
     initialUserOperationHash ?? latestKernelOrderAttempt?.prepared.userOperationHash
   const displayUserOperationHashValue = displayUserOperationHash
-    ? <UserOperationHashActions hash={displayUserOperationHash} />
+    ? (
+      <UserOperationHashActions
+        hash={displayUserOperationHash}
+        accountAddress={address}
+        mode={latestKernelOrderAttempt?.prepared.mode ?? kernelPaymentMode}
+      />
+    )
     : '--'
   const failureContext = failedOrder === undefined ? undefined : getPerpsOrderFailureContext(failedOrder, {
     direction: committedDirection ?? historyOrderDirection(failedOrder) ?? effectiveOrderDirection,
@@ -4007,9 +4065,9 @@ export function PerpsTradeTicket({
           ? getInsightsTxUrl(displayExecuteTx)
           : undefined
   const finalExecutionEconomicsComplete = finalExecutionEconomicsVersion !== undefined
-  const finalVpiValue = !finalExecutionEconomicsComplete || finalVpiAssets === undefined
-    ? 'Unavailable'
-    : formatSignedAssetsNoPlus(finalVpiAssets)
+  const finalVpiAction = !finalExecutionEconomicsComplete || finalVpiAssets === undefined
+    ? { value: 'Unavailable' as ReactNode, tone: undefined }
+    : formatTradeVpi(finalVpiAssets, 'final')
   const committedVpiAction = formatTradeVpi(committedVpiAssets, 'estimate')
   const committedPositionVpiBalance = formatVpiBalance(committedPositionVpiAccrued)
   const committedVpiRows: PreviewRow[] = [
@@ -4121,6 +4179,18 @@ export function PerpsTradeTicket({
     marginActionStatus === 'funding' ||
     marginActionStatus === 'approving' ||
     marginActionStatus === 'depositing'
+  const activePendingMarginSnapshot =
+    isMarginActionPending && !accountError && pendingMarginDisplaySnapshot?.address === address
+      ? pendingMarginDisplaySnapshot
+      : null
+  const renderedAvailableToTradeAmount =
+    availableToTradeDisplayAmount !== '--'
+      ? availableToTradeDisplayAmount
+      : (activePendingMarginSnapshot?.availableToTrade ?? availableToTradeDisplayAmount)
+  const renderedSettlementBalanceAssets =
+    settlementBalanceAssetsRaw ?? activePendingMarginSnapshot?.settlementBalance
+  const renderedWithdrawableAssets =
+    withdrawableAssetsRaw ?? activePendingMarginSnapshot?.withdrawable
   const marginActionCtaLabel = enableLiveTrading && !isConnected
     ? 'Connect Wallet'
     : enableLiveTrading && !isCorrectChain
@@ -4267,6 +4337,12 @@ export function PerpsTradeTicket({
     }
 
     let ownerWalletTransferConfirmed = false
+    setPendingMarginDisplaySnapshot({
+      address,
+      availableToTrade: availableToTradeDisplayAmount !== '--' ? availableToTradeDisplayAmount : undefined,
+      settlementBalance: settlementBalanceAssetsRaw,
+      withdrawable: withdrawableAssetsRaw,
+    })
     try {
       trackPerpsMarginLifecycle(`${marginAction}_submitted`, commonAnalyticsProperties)
       setMarginActionError(undefined)
@@ -4428,6 +4504,7 @@ export function PerpsTradeTicket({
       trackPerpsOrderLifecycle('commit_started', commonAnalyticsProperties)
       setLifecycleState('commitPreparing')
       const sizeDelta = preparedOrder.request.sizeDelta
+      setCommittedClientOrderId(preparedOrder.request.clientOrderId)
       setCommittedSizeDelta(sizeDelta)
       setCommittedDirection(perpsSideToDirection(preparedOrder.request.side))
       setCommittedMarginDelta(preparedOrder.request.marginDelta)
@@ -4681,6 +4758,7 @@ export function PerpsTradeTicket({
     setFinalExecutionEconomicsVersion(undefined)
     setFinalPostPositionSize(undefined)
     setFinalVpiAssets(undefined)
+    setCommittedClientOrderId(undefined)
     setCommittedSizeDelta(undefined)
     setCommittedDirection(undefined)
     setCommittedMarginDelta(undefined)
@@ -4709,9 +4787,13 @@ export function PerpsTradeTicket({
 
   function closeReviewModal() {
     const shouldResetSize = lifecycleState === 'executed'
+    const shouldClearReduceOnly = shouldResetSize && finalIsFullClose
     resetReviewLifecycle()
     if (shouldResetSize) {
       resetOrderQuantity()
+    }
+    if (shouldClearReduceOnly) {
+      setIsReduceOnly(false)
     }
     setIsReviewOpen(false)
   }
@@ -4801,7 +4883,7 @@ export function PerpsTradeTicket({
         <div className="grid gap-2">
           <AccountContextRow
             label="Available to Trade"
-            value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={availableToTradeDisplayAmount} />}
+            value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={renderedAvailableToTradeAmount} />}
             disabled={!canUseAvailableToTrade}
             onClick={() => {
               if (canUseAvailableToTrade) {
@@ -4835,7 +4917,7 @@ export function PerpsTradeTicket({
               if (isNumericInput(event.target.value)) {
                 setIsFullCloseIntent(false)
                 setIsMaxOpenIntent(false)
-                setOrderQuantity(event.target.value)
+                setOrderQuantity(event.target.value.replace(/^0+(?=\d)/, ''))
               }
             }}
             rightElement={<TokenLabel token="plDXY" />}
@@ -5115,7 +5197,7 @@ export function PerpsTradeTicket({
         {sponsorshipPauseMessage && (
           <div className="space-y-2 border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">
             <p role="status">{sponsorshipPauseMessage}</p>
-            {gasReview ? <PerpsGasReview gas={gasReview} /> : null}
+            {gasReview ? <PerpsGasReview gas={gasReview} showAvailabilityNotice={false} /> : null}
           </div>
         )}
         {enableLiveTrading && kernelOperationPending && !isMarginActionPending && lifecycleState === 'preview' && gasReview ? (
@@ -5183,8 +5265,24 @@ export function PerpsTradeTicket({
 
         <div className="border border-brand-border/20 bg-app-bg p-3 sm:p-4">
           <div className="mb-3 text-xs font-medium uppercase text-content-secondary">Margin Account</div>
+          {enableLiveTrading && isConnected && accountError && settlementBalanceAssetsRaw === undefined ? (
+            <div role="status" className="mb-3 flex items-center justify-between gap-2 border border-brand-orange/30 bg-brand-orange/10 px-2.5 py-2 text-xs text-brand-orange">
+              <span>Could not load account balances from the network.</span>
+              {onAccountRefresh ? (
+                <button
+                  type="button"
+                  className="shrink-0 font-semibold underline underline-offset-2 hover:text-[#FFF5F9]"
+                  onClick={() => {
+                    void onAccountRefresh()
+                  }}
+                >
+                  Retry
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           <div className="space-y-2">
-            <AccountSummaryRow label="USDG balance" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(settlementBalanceAssetsRaw)} />} tooltipDocsLink={DOCS_LINKS.withdrawable} tooltip={`${PERPS_SETTLEMENT_TOKEN_LABEL} held in the clearinghouse, including locked margin and reserves. Excludes unrealized PnL and unsettled trader claims.`} />
+            <AccountSummaryRow label="USDG balance" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(renderedSettlementBalanceAssets)} />} tooltipDocsLink={DOCS_LINKS.withdrawable} tooltip={`${PERPS_SETTLEMENT_TOKEN_LABEL} held in the clearinghouse, including locked margin and reserves. Excludes unrealized PnL and unsettled trader claims.`} />
             {currentPosition?.exists ? <AccountSummaryRow label="Position equity" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(positionEquityAssetsRaw)} />} tooltipDocsLink={DOCS_LINKS.liquidationPrice} tooltip="Position margin after carry plus same-account claims and exact price PnL. Free USDG and dedicated reserves do not increase this price buffer." /> : null}
             <AccountSummaryRow
               label="Unrealized PnL"
@@ -5197,11 +5295,11 @@ export function PerpsTradeTicket({
             />
             <AccountSummaryRow
               label="Withdrawable"
-              value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(withdrawableAssetsRaw)} />}
+              value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(renderedWithdrawableAssets)} />}
               tooltip={
                 <span>
                   Amount that can leave the protocol right now. It can be lower than available to trade because withdrawals
-                  use eligible mark data and must pass protocol state, carry-coverage, reserve-backing and position-equity checks.
+                  are blocked while orders are pending and must pass eligible mark, protocol state, carry-coverage, reserve-backing and position-equity checks.
                 </span>
               }
               tooltipDocsLink={DOCS_LINKS.withdrawable}
@@ -5265,7 +5363,7 @@ export function PerpsTradeTicket({
               canConfirm={!reviewValidationError && (!enableLiveTrading || preparation.ready) &&
                 canConfirmGasReview}
               gasReview={gasReview ? (
-                <PerpsGasReview gas={gasReview} quote={reviewedGasQuote} error={preparationError} onOpenSettings={() => {
+                <PerpsGasReview gas={gasReview} quote={reviewedGasQuote} error={preparationError} showAvailabilityNotice={!sponsorshipPauseMessage} onOpenSettings={() => {
                   closeReviewModal()
                   gasReview.openActivity()
                 }} />
@@ -5892,7 +5990,8 @@ export function PerpsTradeTicket({
                       },
                       {
                         label: 'VPI',
-                        value: finalVpiValue,
+                        value: finalVpiAction.value,
+                        tone: finalVpiAction.tone,
                         tooltip: VPI_PRICE_IMPACT_TOOLTIP,
                         tooltipDocsLink: DOCS_LINKS.virtualPriceImpact,
                       },
@@ -6338,7 +6437,7 @@ export function PerpsTradeTicket({
                   {marginAction === 'deposit' ? (
                     <AccountSummaryRow
                       label="Available to trade"
-                      value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={availableToTradeDisplayAmount} />}
+                      value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={renderedAvailableToTradeAmount} />}
                       tooltip="Free margin already deposited in the Margin Account and available for orders."
                       tooltipDocsLink={DOCS_LINKS.withdrawable}
                     />
@@ -6374,10 +6473,16 @@ export function PerpsTradeTicket({
             </div>
           </div>
 
-          <PerpsGasReview gas={gasReview} error={marginActionError?.cause} showSettings={!isMarginActionPending} onOpenSettings={() => {
+          <PerpsGasReview gas={gasReview} error={marginActionError?.cause} showSettings={!isMarginActionPending} showAvailabilityNotice={!sponsorshipPauseMessage} onOpenSettings={() => {
             setMarginAction(null)
             gasReview?.openActivity()
           }} />
+
+          {marginAction === 'withdraw' && hasPendingOrderDependencies && withdrawableAssetsRaw === 0n ? (
+            <div className="border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">
+              Withdrawals are unavailable while orders are pending. Wait for pending orders to execute or expire.
+            </div>
+          ) : null}
 
           {isMarginActionInsufficient ? (
             <div className="border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">

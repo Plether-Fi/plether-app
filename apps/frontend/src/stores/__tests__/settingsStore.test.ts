@@ -7,13 +7,15 @@ import {
 } from '../../config/constants'
 
 let useSettingsStore: typeof import('../settingsStore')['useSettingsStore']
+let CURRENT_LEGAL_VERSION: typeof import('../settingsStore')['CURRENT_LEGAL_VERSION']
+let hasAcceptedCurrentLegal: typeof import('../settingsStore')['hasAcceptedCurrentLegal']
 
 describe('settingsStore', () => {
   beforeEach(async () => {
     // Observe the real initializer before any setter or test reset can hide it.
     localStorage.clear()
     vi.resetModules()
-    ;({ useSettingsStore } = await import('../settingsStore'))
+    ;({ useSettingsStore, CURRENT_LEGAL_VERSION, hasAcceptedCurrentLegal } = await import('../settingsStore'))
   })
 
   describe('initial state', () => {
@@ -182,6 +184,30 @@ describe('settingsStore', () => {
       openSepoliaWelcome()
 
       expect(useSettingsStore.getState().sepoliaWelcomeDismissed).toBe(false)
+    })
+
+    it('records the current legal version and requires re-acceptance for legacy booleans', () => {
+      expect(hasAcceptedCurrentLegal({ riskAccepted: true, legalAcceptedVersion: null })).toBe(false)
+      expect(hasAcceptedCurrentLegal({ riskAccepted: true, legalAcceptedVersion: '2026-03-legacy' })).toBe(false)
+
+      useSettingsStore.getState().acceptRisk()
+      const state = useSettingsStore.getState()
+      expect(state.legalAcceptedVersion).toBe(CURRENT_LEGAL_VERSION)
+      expect(state.legalAcceptedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+      expect(hasAcceptedCurrentLegal(state)).toBe(true)
+    })
+
+    it('persists PostHog analytics consent choices and defaults to unset', async () => {
+      expect(useSettingsStore.getState().analyticsConsent).toBe('unset')
+      useSettingsStore.getState().setAnalyticsConsent('granted')
+      expect(useSettingsStore.getState().analyticsConsent).toBe('granted')
+
+      vi.resetModules()
+      const { useSettingsStore: restored } = await import('../settingsStore')
+      expect(restored.getState().analyticsConsent).toBe('granted')
+
+      restored.getState().setAnalyticsConsent('denied')
+      expect(restored.getState().analyticsConsent).toBe('denied')
     })
   })
 })

@@ -956,21 +956,22 @@ enrichPositionWithCandles nowUnix mMarkRaw allCandles pos =
           , pcrRawClose c
           , pcrRawHigh c
           , pcrRawLow c
+          , False
           )
         | c <- relevant
         , pcrBucketStart c >= plOpenedAt pos - 60 && pcrBucketStart c <= endTs
         ]
       fillSamples =
-        [ (pseTimestamp ev, p, p, p)
+        [ (pseTimestamp ev, p, p, p, False)
         | ev <- plEvents pos
         , Just p <- [psePrice ev]
         , p > 0
         ]
       liveSample =
         case (plStatus pos, mMarkRaw) of
-          ("open", Just mk) | mk > 0 -> [(nowUnix, mk, mk, mk)]
+          ("open", Just mk) | mk > 0 -> [(nowUnix, mk, mk, mk, True)]
           _ -> []
-      mergedSamples = sortOn (\(t, _, _, _) -> t) (candleSamples <> fillSamples <> liveSample)
+      mergedSamples = sortOn (\(t, _, _, _, _) -> t) (candleSamples <> fillSamples <> liveSample)
       -- Active position state at timestamp t
       stateAt t =
         let prior = filter (\ev -> pseTimestamp ev <= t && pseResultingSize ev > 0) (plEvents pos)
@@ -989,7 +990,7 @@ enrichPositionWithCandles nowUnix mMarkRaw allCandles pos =
                 , plEntryPrice pos
                 , plLiquidationPrice pos
                 )
-      evalPoint (ts, rawClose, rawHigh, rawLow) =
+      evalPoint (ts, rawClose, rawHigh, rawLow, isLivePt) =
         let (stSize, stEntryCost, stMargin, stEntryRaw, stLiq) = stateAt ts
             side = plSide pos
             -- Long benefits from lower raw price (higher display price); Short benefits from higher raw price
@@ -997,11 +998,24 @@ enrichPositionWithCandles nowUnix mMarkRaw allCandles pos =
             worstRaw = if side == 0 then rawHigh else rawLow
             favPnl = computeUnrealizedPnl side stSize stEntryCost bestRaw
             advPnl = computeUnrealizedPnl side stSize stEntryCost worstRaw
-            closePnl = computeUnrealizedPnl side stSize stEntryCost rawClose
+            closePnl =
+              if isLivePt && plStatus pos == "open"
+                then plUnrealizedPnlAssets pos
+                else computeUnrealizedPnl side stSize stEntryCost rawClose
             notional = computeNotionalAssets stSize rawClose
-            levX100 = computeLeverageX100 notional stMargin
-            mDistWorst = distanceToLiquidationBps side worstRaw stLiq
-            mDistClose = distanceToLiquidationBps side rawClose stLiq
+            levX100 =
+              if isLivePt && plStatus pos == "open"
+                then plCurrentLeverageX100 pos
+                else computeLeverageX100 notional stMargin
+            effLiq =
+              if isLivePt && plStatus pos == "open"
+                then plLiquidationPrice pos
+                else stLiq
+            mDistWorst = distanceToLiquidationBps side worstRaw effLiq
+            mDistClose =
+              if isLivePt && plStatus pos == "open"
+                then plCurrentLiquidationBps pos
+                else distanceToLiquidationBps side rawClose effLiq
             pt =
               PositionPricePoint
                 { pppTimestamp = ts
@@ -1009,9 +1023,9 @@ enrichPositionWithCandles nowUnix mMarkRaw allCandles pos =
                 , pppRawHigh = rawHigh
                 , pppRawLow = rawLow
                 , pppUnrealizedPnlAssets = closePnl
-                , pppPositionSize = stSize
+                , pppPositionSize = if isLivePt && plStatus pos == "open" && plCurrentSize pos > 0 then plCurrentSize pos else stSize
                 , pppLeverageX100 = levX100
-                , pppLiquidationPrice = stLiq
+                , pppLiquidationPrice = effLiq
                 , pppDistanceToLiquidationBps = mDistClose
                 }
          in (pt, (favPnl, bestRaw, ts, stEntryRaw), (advPnl, worstRaw, ts, stEntryRaw), (mDistWorst, ts))

@@ -66,6 +66,7 @@ interface PerpsAccountPanelProps {
   protectionContent?: ReactNode
   positionProtection?: PositionProtection
   protectionCapPrice?: bigint
+  onOpenProtectionEdit?: () => void
   initialTab?: PerpsAccountTab
   initialPositionMarginModalOpen?: boolean
   position?: PerpsPosition
@@ -80,6 +81,8 @@ interface PerpsAccountPanelProps {
   marketCurrentDuration?: string
   isConnected?: boolean
   isLoading?: boolean
+  accountError?: Error | null
+  accountStatus?: 'ready' | 'unavailable'
   isHistoryLoading?: boolean
   isOrderHistoryLoading?: boolean
   isTradeHistoryLoading?: boolean
@@ -228,10 +231,15 @@ function LoadingState({ label }: { label: string }) {
   )
 }
 
-function ErrorState({ message }: { message: string }) {
+function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="flex min-h-[150px] items-center justify-center border border-brand-orange/30 bg-brand-orange/10 p-4">
+    <div className="flex min-h-[150px] flex-col items-center justify-center gap-3 border border-brand-orange/30 bg-brand-orange/10 p-4 text-center">
       <span className="text-sm text-brand-orange">{message}</span>
+      {onRetry ? (
+        <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
+          Retry
+        </Button>
+      ) : null}
     </div>
   )
 }
@@ -428,16 +436,34 @@ interface PositionViewProps {
   orderHistory?: PerpsOrderHistoryRow[]
   isConnected?: boolean
   isLoading?: boolean
+  accountError?: Error | null
+  accountStatus?: 'ready' | 'unavailable'
   initialPositionMarginModalOpen?: boolean
   onAccountRefresh?: () => void
   onClosePosition?: () => void
 }
 
-function PositionView({ position, isConnected, isLoading, ...props }: PositionViewProps) {
+function PositionView({
+  position,
+  isConnected,
+  isLoading,
+  accountError,
+  accountStatus,
+  onAccountRefresh,
+  ...props
+}: PositionViewProps) {
   if (isConnected === false) return <EmptyState label="connected wallet" />
   if (isLoading) return <LoadingState label="position data" />
-  if (!position?.exists) return <EmptyState label="current position" />
-  return <OpenPositionView {...props} position={position} />
+  if (position?.exists) return <OpenPositionView {...props} position={position} onAccountRefresh={onAccountRefresh} />
+  if (accountError || (isConnected && position === undefined && accountStatus === 'unavailable')) {
+    return (
+      <ErrorState
+        message="Could not load position data from the network."
+        onRetry={onAccountRefresh}
+      />
+    )
+  }
+  return <EmptyState label="current position" />
 }
 
 function OpenPositionView({
@@ -463,7 +489,7 @@ function OpenPositionView({
       ? getInsightsPositionUrl(accountAddress, activePositionOrderId)
       : getInsightsWalletUrl(accountAddress, 'exposure')
     : undefined
-  const gasApproval = useKernelGasApproval(gasReview)
+  const gasApproval = useKernelGasApproval(gasReview, { autoConfirm: gasReview?.preference.mode === 'sponsored' })
   const [isPositionMarginModalOpen, setIsPositionMarginModalOpen] = useState(
     initialPositionMarginModalOpen ?? false
   )
@@ -956,8 +982,8 @@ function OrdersView({
               <th className="py-3 font-medium">Market</th>
               <th className="py-3 font-medium">Side</th>
               <th className="py-3 font-medium">Type</th>
-              <th className="py-3 font-medium">Price</th>
-              <th className="py-3 font-medium">Size</th>
+              <th className="px-2 py-3 font-medium">Price</th>
+              <th className="px-2 py-3 font-medium" title="Contract notional value in USDG">Size</th>
               {includeStatus ? <th className="py-3 font-medium">Status</th> : null}
               {includeStatus ? <th className="py-3 text-right font-medium">Commit</th> : null}
               {includeStatus ? <th className="py-3 text-right font-medium">Reveal</th> : null}
@@ -985,8 +1011,8 @@ function OrdersView({
                   <td className="py-4 font-semibold">{row.market}</td>
                   <td className="py-4">{row.side}</td>
                   <td className="py-4">{row.type}</td>
-                  <td className="py-4">{row.price}</td>
-                  <td className="py-4">{row.size}</td>
+                  <td className="px-2 py-4 whitespace-nowrap">{row.price}</td>
+                  <td className="px-2 py-4 whitespace-nowrap">{row.size}</td>
                   {includeStatus ? <td className="py-4">{row.status}</td> : null}
                   {includeStatus ? <td className="py-3 text-right"><TxLink hash={row.commitTxHash} /></td> : null}
                   {includeStatus ? <td className="py-3 text-right"><TxLink hash={row.revealTxHash} /></td> : null}
@@ -1044,28 +1070,28 @@ function TradeHistoryView({ rows }: { rows: TradeRow[] }) {
         aria-label="Transaction history table"
         tabIndex={0}
       >
-        <table className="w-full min-w-[640px] text-left sm:min-w-[720px]">
+        <table className="w-full min-w-[680px] text-left sm:min-w-[740px]">
           <thead className="text-xs uppercase text-content-secondary">
             <tr className="border-b border-brand-border/20">
-              <th className="py-3 font-medium">Time</th>
-              <th className="py-3 font-medium">Market</th>
-              <th className="py-3 font-medium">Action</th>
-              <th className="py-3 font-medium">Price</th>
-              <th className="py-3 font-medium">Size</th>
-              <th className="py-3 font-medium">Result</th>
-              <th className="py-3 text-right font-medium">Tx</th>
+              <th className="py-3 pr-2 font-medium whitespace-nowrap">Time</th>
+              <th className="px-2 py-3 font-medium whitespace-nowrap">Market</th>
+              <th className="px-2 py-3 font-medium whitespace-nowrap">Action</th>
+              <th className="px-2 py-3 font-medium whitespace-nowrap">Price</th>
+              <th className="px-2 py-3 font-medium whitespace-nowrap" title="Contract notional value in USDG">Size</th>
+              <th className="px-2 py-3 font-medium whitespace-nowrap">Result</th>
+              <th className="min-w-[2.5rem] py-3 pl-2 text-right font-medium whitespace-nowrap">Tx</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-brand-border/10 text-sm text-content-primary">
             {rows.map((row) => (
               <tr key={`${row.time}-${row.side}-${row.txHash ?? 'no-tx'}`}>
-                <td className="py-4">{row.time}</td>
-                <td className="py-4 font-semibold">{row.market}</td>
-                <td className="py-4">{row.side}</td>
-                <td className="py-4">{row.price}</td>
-                <td className="py-4">{row.size}</td>
-                <td className="py-4">{row.pnl ?? '--'}</td>
-                <td className="py-3 text-right"><TxLink hash={row.txHash} /></td>
+                <td className="py-4 pr-2 whitespace-nowrap">{row.time}</td>
+                <td className="px-2 py-4 font-semibold whitespace-nowrap">{row.market}</td>
+                <td className="px-2 py-4 whitespace-nowrap">{row.side}</td>
+                <td className="px-2 py-4 whitespace-nowrap">{row.price}</td>
+                <td className="px-2 py-4 whitespace-nowrap">{row.size}</td>
+                <td className="px-2 py-4 whitespace-nowrap">{row.pnl ?? '--'}</td>
+                <td className="py-3 pl-2 text-right whitespace-nowrap"><TxLink hash={row.txHash} /></td>
               </tr>
             ))}
           </tbody>
@@ -1078,6 +1104,7 @@ function TradeHistoryView({ rows }: { rows: TradeRow[] }) {
 interface TraderClaimCardProps {
   amount?: bigint
   hasPosition?: boolean
+  hasPendingOrders?: boolean
   isConnected?: boolean
   onAccountRefresh?: () => void
 }
@@ -1088,16 +1115,16 @@ function TraderClaimCard({ amount, isConnected, ...props }: TraderClaimCardProps
 }
 
 function ClaimSettlementCard({
-  amount, hasPosition, onAccountRefresh,
+  amount, hasPosition, hasPendingOrders, onAccountRefresh,
 }: Omit<TraderClaimCardProps, 'amount' | 'isConnected'> & { amount: bigint }) {
   const { settleTraderClaim } = usePerpsTrading()
   const gasReview = usePerpsGasReview()
-  const gasApproval = useKernelGasApproval(gasReview)
+  const gasApproval = useKernelGasApproval(gasReview, { autoConfirm: gasReview?.preference.mode === 'sponsored' })
   const [status, setStatus] = useState<'idle' | 'pending' | 'failed'>('idle')
   const [error, setError] = useState<Error>()
 
   async function handleSettleClaim() {
-    if (status === 'pending' || gasReview?.available === false) return
+    if (hasPendingOrders || status === 'pending' || gasReview?.available === false) return
     setStatus('pending')
     setError(undefined)
     try {
@@ -1129,14 +1156,18 @@ function ClaimSettlementCard({
             <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(amount)} />
           </div>
           <p className="mt-1 text-xs text-content-secondary">
-            {hasPosition ? 'This claim supports position equity. Settlement converts it to position margin while the position is open.' : 'Settle the claim into account funds before withdrawing it.'}
+            {hasPendingOrders
+              ? 'Wait for pending orders to finish before settling your claim.'
+              : hasPosition
+                ? 'This claim supports position equity. Settlement converts it to position margin while the position is open.'
+                : 'Settle the claim into account funds before withdrawing it.'}
           </p>
         </div>
         {!gasApproval.quote ? <Button
           size="sm"
           className={LIGHT_ORANGE_ACTION_BUTTON_CLASS}
           isLoading={status === 'pending'}
-          disabled={gasReview?.available === false}
+          disabled={Boolean(hasPendingOrders) || gasReview?.available === false}
           onClick={() => {
             void handleSettleClaim()
           }}
@@ -1174,6 +1205,8 @@ function AccountTabContent({
   tradeHistory,
   isConnected,
   isLoading,
+  accountError,
+  accountStatus,
   isHistoryLoading,
   isOrderHistoryLoading,
   isTradeHistoryLoading,
@@ -1248,6 +1281,7 @@ function AccountTabContent({
         <TraderClaimCard
           amount={traderClaimBalanceAssets}
           hasPosition={position?.exists}
+          hasPendingOrders={(pendingOrders?.length ?? 0) > 0}
           isConnected={isConnected}
           onAccountRefresh={onAccountRefresh}
         />
@@ -1263,6 +1297,8 @@ function AccountTabContent({
           orderHistory={orderHistory}
           isConnected={isConnected}
           isLoading={isLoading}
+          accountError={accountError}
+          accountStatus={accountStatus}
           initialPositionMarginModalOpen={initialPositionMarginModalOpen}
           onAccountRefresh={onAccountRefresh}
           onClosePosition={onClosePosition}
@@ -1271,6 +1307,14 @@ function AccountTabContent({
     )
   }
   if (activeTab === 'openOrders') {
+    if (accountError && !pendingOrders?.length) {
+      return (
+        <ErrorState
+          message="Could not load open orders from the network."
+          onRetry={onAccountRefresh}
+        />
+      )
+    }
     return (
       <OrdersView
         rows={liveOpenOrders ?? OPEN_ORDERS}
@@ -1388,7 +1432,10 @@ export function PerpsAccountPanel(props: PerpsAccountPanelProps) {
                 void handleCleanupExpiredOrder(orderId)
               }}
           {...props}
-          onManageProtection={props.protectionContent !== undefined ? () => { setActiveTab('protections') } : undefined}
+          onManageProtection={props.protectionContent !== undefined ? () => {
+            if (!props.positionProtection) props.onOpenProtectionEdit?.()
+            setActiveTab('protections')
+          } : undefined}
         />}
       </div>
     </section>

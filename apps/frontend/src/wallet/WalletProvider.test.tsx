@@ -28,6 +28,8 @@ const mocks = vi.hoisted(() => {
     setNative: vi.fn(),
     nativeWallet: undefined as (MockWallet & { type: 'ethereum' }) | undefined,
     logout: vi.fn(),
+    getAccessToken: undefined as undefined | ReturnType<typeof vi.fn>,
+    privyConfig: undefined as undefined | Record<string, unknown>,
     exportWallet: vi.fn(),
     setRecovery: vi.fn(),
     callbacks: undefined as undefined | { onSuccess: (args: { wallet: { address: string } }) => void; onError: (code: string) => void },
@@ -41,9 +43,18 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock('@privy-io/react-auth', () => ({
-  PrivyProvider: ({ children }: { children: ReactNode }) => children,
+  PrivyProvider: ({ children, config }: { children: ReactNode; config?: Record<string, unknown> }) => {
+    mocks.privyConfig = config
+    return children
+  },
   useActiveWallet: () => ({ wallet: mocks.nativeWallet, connect: mocks.openNative, setActiveWallet: mocks.setNative }),
-  usePrivy: () => ({ ready: mocks.ready, authenticated: mocks.authenticated, logout: mocks.logout, error: mocks.initializationError }),
+  usePrivy: () => ({
+    ready: mocks.ready,
+    authenticated: mocks.authenticated,
+    logout: mocks.logout,
+    error: mocks.initializationError,
+    getAccessToken: mocks.getAccessToken,
+  }),
   useModalStatus: () => ({ isOpen: mocks.modalOpen }),
   useWallets: () => ({ ready: mocks.walletsReady, wallets: mocks.wallets }),
   useLinkAccount: () => ({ linkGoogle: vi.fn(), linkPasskey: vi.fn() }),
@@ -117,6 +128,8 @@ describe('Privy wallet actions', () => {
     mocks.openNative.mockResolvedValue({})
     mocks.closePicker.mockResolvedValue(undefined)
     mocks.logout.mockResolvedValue(undefined)
+    mocks.getAccessToken = undefined
+    mocks.privyConfig = undefined
     mocks.exportWallet.mockResolvedValue(undefined)
     mocks.setRecovery.mockResolvedValue(undefined)
   })
@@ -377,6 +390,7 @@ describe('Privy wallet actions', () => {
     mocks.activeAddress = ownerAddress
     const view = render(tree())
     act(() => { expect(mocks.selector?.({ wallets: mocks.wallets })?.address).toBe(ownerAddress) })
+    mocks.authenticated = true
     mocks.wallets = [other, owner]
     act(() => { mocks.callbacks?.onSuccess({ wallet: other }) })
     view.rerender(tree())
@@ -425,5 +439,42 @@ describe('Privy wallet actions', () => {
     expect(mocks.exportWallet).toHaveBeenCalledWith({ address: ownerAddress })
     await act(async () => { await actions.disconnect() })
     expect(mocks.logout).toHaveBeenCalledOnce()
+  })
+
+  it('disables Privy embedded wallet confirmation UIs so Plether review owns confirmation', () => {
+    render(tree())
+    expect(mocks.privyConfig).toMatchObject({
+      embeddedWallets: {
+        ethereum: { createOnLogin: 'users-without-wallets' },
+        showWalletUIs: false,
+      },
+    })
+  })
+
+  it('blocks an unauthenticated embedded Privy wallet from appearing ready to sign', () => {
+    const embedded = { address: ownerAddress, walletClientType: 'privy', meta: { name: 'Privy' }, disconnect: vi.fn() }
+    mocks.wallets = [embedded]
+    mocks.activeAddress = ownerAddress
+    mocks.authenticated = false
+    sessionStorage.setItem('plether.privy.test-privy-app.owner', ownerAddress)
+    render(tree())
+    expect(mocks.selector?.({ wallets: mocks.wallets })).toBeUndefined()
+    expect(actions.signerReady).toBe(false)
+  })
+
+  it('logs out and prompts re-authentication when getAccessToken returns null for an embedded wallet', async () => {
+    const embedded = { address: ownerAddress, walletClientType: 'privy', meta: { name: 'Privy' }, disconnect: vi.fn() }
+    mocks.wallets = [embedded]
+    mocks.activeAddress = ownerAddress
+    mocks.authenticated = true
+    mocks.getAccessToken = vi.fn().mockResolvedValue(null)
+    sessionStorage.setItem('plether.privy.test-privy-app.owner', ownerAddress)
+    render(tree())
+    await waitFor(() => {
+      expect(mocks.logout).toHaveBeenCalledOnce()
+    })
+    expect(actions.signerReady).toBe(false)
+    expect(actions.error).toBe('Your wallet session expired. Please sign in again.')
+    expect(sessionStorage.getItem('plether.privy.test-privy-app.owner')).toBe('disconnected')
   })
 })

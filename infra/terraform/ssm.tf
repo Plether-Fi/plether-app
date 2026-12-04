@@ -102,15 +102,6 @@ locals {
     ? "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${trimspace(var.oracle_updater_private_key_ssm_parameter_name)}"
     : aws_ssm_parameter.oracle_updater_private_key[0].arn
   )
-  alb_origin_secret_parameter_arn = (
-    trimspace(var.alb_origin_secret_ssm_parameter_name) != ""
-    ? "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${trimspace(var.alb_origin_secret_ssm_parameter_name)}"
-    : null
-  )
-  alb_origin_secret_env = local.alb_origin_secret_parameter_arn == null ? [] : [{
-    name      = "ALB_ORIGIN_SECRET"
-    valueFrom = local.alb_origin_secret_parameter_arn
-  }]
   liquidation_keeper_private_key_parameter_arn = (
     local.liquidation_keeper_external
     ? "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${trimspace(var.liquidation_keeper_private_key_ssm_parameter_name)}"
@@ -416,4 +407,22 @@ resource "aws_ssm_parameter" "posthog_otlp_authorization_header" {
   name  = "/plether/${local.deployment_name}/posthog-otlp-authorization-header"
   type  = "SecureString"
   value = "Authorization Bearer ${var.posthog_project_token}"
+}
+
+resource "aws_ssm_parameter" "alb_origin_secret" {
+  count = nonsensitive(var.alb_origin_secret_header_value != "") ? 1 : 0
+
+  name  = "/plether/${local.deployment_name}/alb-origin-secret"
+  type  = "SecureString"
+  value = var.alb_origin_secret_header_value
+}
+
+locals {
+  alb_origin_secret_parameter_arn = nonsensitive(var.alb_origin_secret_header_value != "") ? aws_ssm_parameter.alb_origin_secret[0].arn : null
+  alb_origin_secret_env = local.alb_origin_secret_parameter_arn != null ? [
+    {
+      name      = "ALB_ORIGIN_SECRET"
+      valueFrom = local.alb_origin_secret_parameter_arn
+    }
+  ] : []
 }

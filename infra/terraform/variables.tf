@@ -999,17 +999,6 @@ variable "alb_origin_secret_header_value" {
   }
 }
 
-variable "alb_origin_secret_ssm_parameter_name" {
-  type        = string
-  default     = ""
-  description = "Optional pre-provisioned SSM SecureString parameter name holding the ALB X-Plether-Origin-Secret so internal workers (e.g. perps-oracle-updater) can authenticate to the origin-locked API ALB."
-
-  validation {
-    condition     = trimspace(var.alb_origin_secret_ssm_parameter_name) == "" || startswith(trimspace(var.alb_origin_secret_ssm_parameter_name), "/plether/")
-    error_message = "alb_origin_secret_ssm_parameter_name must be empty or start with /plether/."
-  }
-}
-
 variable "alb_certificate_arn" {
   type        = string
   default     = ""

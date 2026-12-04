@@ -66,15 +66,25 @@ export function formatLiquidationPrice(rawPrice: bigint | undefined, capPrice: b
   return Number(formatUnits(display, 8)).toFixed(decimals)
 }
 
-/** MarginClearinghouseAccountingLib.projectCarryLoss: active margin, then free funds. */
-export function projectCarry(positionMarginAssets: bigint, freeAssets: bigint, carryAssets: bigint) {
+/**
+ * MarginClearinghouseAccountingLib.projectCarryLoss: active margin, then free
+ * settlement funds, then eligible released protected top-ups (reducing/liquidation paths).
+ */
+export function projectCarry(
+  positionMarginAssets: bigint,
+  freeAssets: bigint,
+  carryAssets: bigint,
+  eligibleReleasedAssets = 0n
+) {
   const fromMargin = carryAssets < positionMarginAssets ? carryAssets : positionMarginAssets
   const residual = carryAssets - fromMargin
   const fromFree = residual < freeAssets ? residual : freeAssets
+  const afterFree = residual - fromFree
+  const fromReleased = afterFree < eligibleReleasedAssets ? afterFree : eligibleReleasedAssets
   return {
     positionMarginAssets: positionMarginAssets - fromMargin,
     freeSettlementAssets: freeAssets - fromFree,
-    uncoveredCarryAssets: residual - fromFree,
+    uncoveredCarryAssets: afterFree - fromReleased,
   }
 }
 

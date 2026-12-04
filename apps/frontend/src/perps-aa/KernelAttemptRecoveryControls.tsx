@@ -78,18 +78,26 @@ export function KernelAttemptRecoveryControls({ attempt, quoteCancellation, sign
   }
 
   return (
-    <div className="space-y-3 border-t border-brand-border/20 pt-3" aria-busy={busy}>
+    <div className="space-y-3 border-t border-brand-border/15 pt-3" aria-busy={busy}>
       {reviewed && signPrepared ? (
-        <div className="space-y-2 bg-surface-muted p-3 text-sm text-content-secondary">
+        <div className="space-y-2.5 border border-brand-orange/35 bg-brand-orange/10 p-3.5 text-xs text-content-secondary">
           <p className="font-semibold text-content-primary">Review cancellation</p>
-          <dl className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+          <dl className="flex flex-wrap justify-between gap-x-3 gap-y-1 border-y border-brand-border/15 py-2">
             <dt>Maximum network gas</dt>
-            <dd className="font-semibold text-content-primary">{formatEther(reviewed.maxNetworkGasWei)} ETH</dd>
+            <dd className="font-mono font-semibold tabular-nums text-content-primary">
+              {formatEther(reviewed.maxNetworkGasWei)} ETH
+            </dd>
           </dl>
-          <p>Cancellation uses ETH from this Trading Account. The original operation may still confirm first.</p>
-          {reviewed.operation.factory && <p>The quote includes deployment of this Trading Account.</p>}
-          {quoteExpired && <p>This cancellation quote expired. Go back to review a fresh fee.</p>}
-          <div className="flex flex-wrap gap-2">
+          <p className="leading-5">
+            Cancellation uses ETH from this Trading Account. The original operation may still confirm first.
+          </p>
+          {reviewed.operation.factory && (
+            <p className="leading-5">The quote includes deployment of this Trading Account.</p>
+          )}
+          {quoteExpired && (
+            <p className="text-warning">This cancellation quote expired. Go back to review a fresh fee.</p>
+          )}
+          <div className="flex flex-wrap gap-2 pt-0.5">
             <Button type="button" size="sm" variant="danger" disabled={busy || now === undefined || quoteExpired} onClick={() => {
               void run(async () => {
                 await signAndSubmitKernelCancellation(attempt, reviewed, signPrepared)
