@@ -2,7 +2,7 @@
 
 > **The dollar has no standalone price — only exchange rates.** Plether combines six major FX[^fx] pairs into one onchain index for trading USD strength (**LONG USD**) or weakness (**SHORT USD**).
 
-The Plether Dollar Index (`plDXY`) is **DXY-inspired**[^dxy], not a raw tracker of ICE's DXY. It uses the same six currencies and starting weights, then calculates its own normalized, bounded arithmetic basket from six live Pyth feeds.
+The Plether Dollar Index (`PLXY`) is **DXY-inspired**[^dxy], not a raw tracker of ICE's DXY. It uses the same six currencies and starting weights, then calculates its own normalized, bounded arithmetic basket from six live Pyth feeds.
 
 ## What is inside the basket?
 
@@ -50,18 +50,18 @@ Inside a deployed oracle[^oracle], the configured coefficients never change, but
 Because each component measures foreign currency priced in USD, the raw basket moves **inversely** to USD strength. Plether names positions by your economic view on the dollar, and the trading interface displays the dollar-oriented complement:
 
 ```text
-Displayed plDXY price = 2.00 − bounded raw basket
+Displayed PLXY price = 2.00 − bounded raw basket
 ```
 
-| Dollar move | Raw basket move | Displayed `plDXY` price | Position that profits |
+| Dollar move | Raw basket move | Displayed `PLXY` price | Position that profits |
 | --- | --- | --- | --- |
 | **USD strengthens** | Falls | Rises | **LONG USD** |
 | **USD weakens** | Rises | Falls | **SHORT USD** |
 
-**LONG USD does not mean long the raw basket — it means long the dollar.** On a `10,000 plDXY` position entered at `1.00`:
+**LONG USD does not mean long the raw basket — it means long the dollar.** On a `10,000 PLXY` position entered at `1.00`:
 
-* If the raw basket falls from `1.00` to `0.96` (displayed `plDXY` rises `1.00 → 1.04`), **LONG USD** gains `400 USDG`[^usdg] gross before fees, carry[^carry] and VPI.
-* If the raw basket rises from `1.00` to `1.03` (displayed `plDXY` falls `1.00 → 0.97`), **SHORT USD** gains `300 USDG` gross before costs.
+* If the raw basket falls from `1.00` to `0.96` (displayed `PLXY` rises `1.00 → 1.04`), **LONG USD** gains `400 USDG`[^usdg] gross before fees, carry[^carry] and VPI.
+* If the raw basket rises from `1.00` to `1.03` (displayed `PLXY` falls `1.00 → 0.97`), **SHORT USD** gains `300 USDG` gross before costs.
 
 ## How Pyth feeds become the index
 
@@ -77,7 +77,7 @@ During live and FAD-only sessions, Plether shifts the execution price against th
 
 ## The mark and execution economics can differ
 
-The charted `plDXY` mark is the neutral oracle level. Your actual fill and USDG outcome can differ from that mark because of:
+The charted `PLXY` mark is the neutral oracle level. Your actual fill and USDG outcome can differ from that mark because of:
 
 * The `0.25×` adverse oracle confidence shift (or `50 bps` frozen-close spread)
 * Virtual Price Impact (VPI)

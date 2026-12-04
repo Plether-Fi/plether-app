@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="1028" viewBox="0 0 640 1028" role="img" aria-labelledby="plether-system-overview-title plether-system-overview-desc" focusable="false">
 <title id="plether-system-overview-title">How Plether Perps fits together</title>
-<desc id="plether-system-overview-desc">Pyth FX feeds set the bounded plDXY price. Traders commit LONG USD or SHORT USD orders via gas-sponsored Trading Accounts, while Senior and Junior LP vaults underwrite bounded payouts. The oracle sets the price. VPI, carry and bounded solvency limits price pool risk without peer-to-peer matching.</desc>
+<desc id="plether-system-overview-desc">Pyth FX feeds set the bounded PLXY price. Traders commit LONG USD or SHORT USD orders via gas-sponsored Trading Accounts, while Senior and Junior LP vaults underwrite bounded payouts. The oracle sets the price. VPI, carry and bounded solvency limits price pool risk without peer-to-peer matching.</desc>
 <style>text{font-family:'Uncut Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif}</style>
 <rect width="640" height="1028" fill="#250917" stroke="#3B212D" stroke-width="2"/>
 <text x="32" y="54" font-size="22" font-weight="700" fill="#FFAB96" data-max-width="576">PLETHER · OVERVIEW</text>
@@ -10,7 +10,7 @@
 <rect x="32" y="162" width="576" height="114" fill="#3B212D" stroke="#FFAB96" stroke-width="1.5"/>
 <rect x="32" y="162" width="576" height="5" fill="#FFAB96" stroke="none"/>
 <text x="52" y="204" font-size="24" font-weight="700" fill="#FFAB96" data-max-width="536">Pyth FX Oracle (6 currencies)</text>
-<text x="52" y="236" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="536">Produces the bounded 0.00 to 2.00 plDXY mark</text>
+<text x="52" y="236" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="536">Produces the bounded 0.00 to 2.00 PLXY mark</text>
 <text x="52" y="266" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="536">— no order book or AMM.</text>
 <path d="M320 282 V312 m-6 -6 6 6 6 -6" stroke="#FFAB96" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
 <rect x="32" y="320" width="576" height="82" fill="#3B212D" stroke="#FF512F" stroke-width="2"/>

@@ -24,7 +24,7 @@ function candle(overrides: Partial<PerpsBasketCandle> = {}): PerpsBasketCandle {
 }
 
 describe('perpsBasketCandleToChartCandle', () => {
-  it('inverts raw OHLC and swaps high and low for displayed plDXY', () => {
+  it('inverts raw OHLC and swaps high and low for displayed PLXY', () => {
     expect(perpsBasketCandleToChartCandle(candle(), '200000000')).toEqual({
       timestamp: 1_700_000_000,
       open: 1.02,

@@ -244,7 +244,7 @@ function Overview() {
       <section className="border border-brand-border/30 bg-surface-panel">
         <PanelHeader
           eyebrow="Current Position"
-          title="Long plDXY Perp"
+          title="Long PLXY Perp"
           status={<StatusBadge tone="neutral">4.92x leverage</StatusBadge>}
         />
         <div className="grid gap-3 panel-padding md:grid-cols-4">

@@ -203,7 +203,7 @@ export function PositionProtectionManager({ protection, position, rawMark, cap, 
             {protectionStatusLabel(protection?.status)}
           </span>
           {!hasPositionContext ? (
-            <span className="text-xs text-content-secondary">plDXY Perp · No open position</span>
+            <span className="text-xs text-content-secondary">PLXY Perp · No open position</span>
           ) : null}
         </div>
         {view === 'overview' && ((creatable || editable) && configuration.enabled || editable) ? (
@@ -241,7 +241,7 @@ export function PositionProtectionManager({ protection, position, rawMark, cap, 
                 <div className="mt-1.5 text-base font-semibold text-content-primary sm:text-lg">Full position</div>
                 {currentSize ? (
                   <div className="mt-1 text-xs font-medium tabular-nums text-content-secondary">
-                    <TokenAmount amount={formatPerpsPositionSize(currentSize)} token="plDXY" />
+                    <TokenAmount amount={formatPerpsPositionSize(currentSize)} token="PLXY" />
                   </div>
                 ) : null}
               </div>

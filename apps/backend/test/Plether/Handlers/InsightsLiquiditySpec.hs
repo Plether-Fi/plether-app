@@ -181,7 +181,7 @@ spec = describe "Plether.Handlers.InsightsLiquidity" $ do
             { vpsSeniorTotalAssets = 600000000000 -- 600k USDG
             , vpsJuniorTotalAssets = 200000000000 -- 200k USDG -> 800k total pool
             }
-        -- Prior OI: 200k plDXY long, 100k plDXY short @ raw price 1.00 (1e8)
+        -- Prior OI: 200k PLXY long, 100k PLXY short @ raw price 1.00 (1e8)
         priorOi = (200000000000000000000000, 100000000000000000000000)
         -- Last 6h bucket adds +100k long, +50k short -> 300k long, 150k short -> 450k gross, +150k net skew
         oiBuckets =

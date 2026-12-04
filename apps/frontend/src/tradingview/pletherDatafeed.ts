@@ -27,8 +27,8 @@ import type {
   TradingViewSymbolInfo,
 } from './types'
 
-export const PLDXY_TRADINGVIEW_SYMBOL = 'PLETHER:PLDXY.P'
-export const PLDXY_DIRECTIONAL_VOLUME_SYMBOL = 'PLETHER:PLDXY.DIRECTIONAL_VOLUME'
+export const PLXY_TRADINGVIEW_SYMBOL = 'PLETHER:PLXY.P'
+export const PLXY_DIRECTIONAL_VOLUME_SYMBOL = 'PLETHER:PLXY.DIRECTIONAL_VOLUME'
 export const TRADINGVIEW_RESOLUTIONS: TradingViewResolution[] = [
   '1',
   '3',
@@ -45,9 +45,9 @@ const ASSET_ATOMS_PER_ASSET = 1_000_000n
 const INITIAL_CURRENT_CANDLE_WAIT_MS = 250
 
 const SYMBOL_INFO: TradingViewSymbolInfo = {
-  name: 'plDXY.P',
-  ticker: PLDXY_TRADINGVIEW_SYMBOL,
-  description: 'plDXY Perpetual',
+  name: 'PLXY.P',
+  ticker: PLXY_TRADINGVIEW_SYMBOL,
+  description: 'PLXY Perpetual',
   type: 'futures',
   // The FX basket can publish partial Sunday buckets after the weekly market
   // opens. Saturday remains closed, and missing bars are never synthesized.
@@ -71,9 +71,9 @@ const SYMBOL_INFO: TradingViewSymbolInfo = {
 
 const DIRECTIONAL_VOLUME_SYMBOL_INFO: TradingViewSymbolInfo = {
   ...SYMBOL_INFO,
-  name: 'plDXY.DirectionalVolume',
-  ticker: PLDXY_DIRECTIONAL_VOLUME_SYMBOL,
-  description: 'plDXY Directional Volume',
+  name: 'PLXY.DirectionalVolume',
+  ticker: PLXY_DIRECTIONAL_VOLUME_SYMBOL,
+  description: 'PLXY Directional Volume',
   pricescale: 100,
 }
 
@@ -512,18 +512,18 @@ function microAssetsToHumanAssets(value: bigint): number {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Unable to load plDXY chart data'
+  return error instanceof Error ? error.message : 'Unable to load PLXY chart data'
 }
 
 function matchesSymbol(symbolName: string): boolean {
   const normalized = symbolName.trim().toUpperCase()
-  return normalized === PLDXY_TRADINGVIEW_SYMBOL || normalized === 'PLDXY.P' || normalized === 'PLDXY'
+  return normalized === PLXY_TRADINGVIEW_SYMBOL || normalized === 'PLXY.P' || normalized === 'PLXY'
 }
 
 function matchesDirectionalVolumeSymbol(symbolName: string | undefined): boolean {
   const normalized = symbolName?.trim().toUpperCase()
-  return normalized === PLDXY_DIRECTIONAL_VOLUME_SYMBOL ||
-    normalized === 'PLDXY.DIRECTIONALVOLUME'
+  return normalized === PLXY_DIRECTIONAL_VOLUME_SYMBOL ||
+    normalized === 'PLXY.DIRECTIONALVOLUME'
 }
 
 function seriesKindForSymbol(symbolInfo: TradingViewSymbolInfo): TradingViewSeriesKind {
@@ -536,7 +536,7 @@ function seriesKindForSymbol(symbolInfo: TradingViewSymbolInfo): TradingViewSeri
 function searchResult(): TradingViewSearchResult {
   return {
     symbol: SYMBOL_INFO.name,
-    full_name: PLDXY_TRADINGVIEW_SYMBOL,
+    full_name: PLXY_TRADINGVIEW_SYMBOL,
     description: SYMBOL_INFO.description,
     exchange: SYMBOL_INFO.exchange,
     ticker: SYMBOL_INFO.ticker,
@@ -629,7 +629,7 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
     onResult: (results: TradingViewSearchResult[]) => void
   ): void {
     const query = userInput.trim().toLowerCase()
-    const isMatch = !query || 'pldxy perpetual plether'.includes(query)
+    const isMatch = !query || 'plxy perpetual plether'.includes(query)
     setTimeout(() => {
       onResult(isMatch ? [searchResult()] : [])
     }, 0)

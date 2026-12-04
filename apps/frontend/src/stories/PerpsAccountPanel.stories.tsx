@@ -71,7 +71,7 @@ const failedOrderHistory = [
   {
     orderId: 69n,
     time: '14:31',
-    market: 'plDXY Perp',
+    market: 'PLXY Perp',
     side: 'Long',
     type: 'Open',
     price: 'Not executed',
@@ -86,7 +86,7 @@ const failedOrderHistory = [
   {
     orderId: 68n,
     time: '13:04',
-    market: 'plDXY Perp',
+    market: 'PLXY Perp',
     side: 'Short',
     type: 'Close',
     price: 'Not executed',
@@ -104,7 +104,7 @@ const closeTradeHistory = [
     orderId: 75n,
     activityType: 'Close',
     time: '15:22',
-    market: 'plDXY Perp',
+    market: 'PLXY Perp',
     side: 'Close Long',
     price: '1.0412',
     size: '650',
@@ -116,7 +116,7 @@ const closeTradeHistory = [
 const closeOrderHistory = [{
   orderId: 75n,
   time: '15:22',
-  market: 'plDXY Perp',
+  market: 'PLXY Perp',
   side: 'Long',
   type: 'Close',
   price: '1.0412',

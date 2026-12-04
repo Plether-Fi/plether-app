@@ -16,9 +16,9 @@ Before trusting any valuation or liquidation estimate, verify:
 
 | Field | Meaning |
 | --- | --- |
-| **Direction** | `Long` (LONG USD) or `Short` (SHORT USD) `plDXY Perp` |
-| **plDXY Perp exposure** | Current dollar-oriented exposure (`Order quantity × displayed price D`) |
-| **Order quantity** | Fixed contract size in `plDXY` (changes only when you increase or reduce) |
+| **Direction** | `Long` (LONG USD) or `Short` (SHORT USD) `PLXY Perp` |
+| **PLXY Perp exposure** | Current dollar-oriented exposure (`Order quantity × displayed price D`) |
+| **Order quantity** | Fixed contract size in `PLXY` (changes only when you increase or reduce) |
 | **Entry price** | Quantity-weighted average execution price of your remaining position |
 | **Leverage** | Position leverage (`contract notional ÷ position margin`); hover for **Equity leverage** (`contract notional ÷ Position equity`) and click the pencil icon to **Add Margin** |
 | **Liquidation price** | Estimated displayed price where Position equity reaches maintenance (plus `% away`), `Not in range` if outside `0.00–2.00`, or `Unavailable` if risk reads failed |

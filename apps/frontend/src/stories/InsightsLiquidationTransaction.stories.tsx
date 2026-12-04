@@ -332,7 +332,7 @@ const MATCHED_WALLET_EXPOSURE: WalletExposureResponse = {
   positions: [
     {
       positionId: 'pos-333933827-12',
-      market: 'plDXY-PERP',
+      market: 'PLXY-PERP',
       status: 'liquidated',
       side: 'long',
       openedAt: '2026-11-30T15:28:33Z',

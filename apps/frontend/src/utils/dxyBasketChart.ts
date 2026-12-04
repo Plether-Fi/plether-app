@@ -39,7 +39,7 @@ function rawOraclePriceToDisplay(rawPrice: bigint, displayPriceCap: bigint): num
 }
 
 /**
- * Converts a raw-domain backend OHLC candle to displayed plDXY OHLC.
+ * Converts a raw-domain backend OHLC candle to displayed PLXY OHLC.
  * The raw-to-display transform is decreasing, so raw low becomes display high
  * and raw high becomes display low.
  */

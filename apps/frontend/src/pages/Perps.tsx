@@ -134,7 +134,7 @@ function LivePerps() {
 
       return [
         {
-          label: 'plDXY Perp price',
+          label: 'PLXY Perp price',
           value: displayValue(perpsMarket.oraclePrice, perpsMarket.isLoading),
           freshness: perpsMarket.oracleFreshness,
           freshnessTooltip: dxyFreshnessTooltip,

@@ -67,7 +67,7 @@ import Plether.Handlers.InsightsFadRisk (openAccountsForFadRiskSql)
 import Plether.Handlers.InsightsPositions
   ( computeNotionalAssets
   , computeUnrealizedPnl
-  , plDxyCapPrice
+  , plxyCapPrice
   )
 import qualified Plether.Logging as Log
 import qualified Plether.Perps.Manifest as Manifest
@@ -329,7 +329,7 @@ computeSettlementBufferAssets maxLiability bufferBps
 computeStressBasketPrice :: Integer -> Integer -> Integer
 computeStressBasketPrice livePrice basketDeltaBps =
   let raw = (livePrice * (10000 + basketDeltaBps)) `div` 10000
-   in max 1 (min (plDxyCapPrice - 1) raw)
+   in max 1 (min (plxyCapPrice - 1) raw)
 
 computePoolRiskMetrics
   :: ProtocolAccountingSnapshot
@@ -749,7 +749,7 @@ computeLiquidityDegradedRiskResponse pool client cfg = do
       let (livePrice, priceSource, pricePubTime) =
             case mDbLiveMark of
               Just (rawP, pubT)
-                | normP > 0 && normP < plDxyCapPrice -> (normP, "pyth_hermes", Just pubT)
+                | normP > 0 && normP < plxyCapPrice -> (normP, "pyth_hermes", Just pubT)
                 where
                   normP = normalizeRawMark rawP
               _ ->
@@ -1196,9 +1196,9 @@ chunkList n xs
 
 normalizeRawMark :: Integer -> Integer
 normalizeRawMark raw
-  | raw > plDxyCapPrice =
+  | raw > plxyCapPrice =
       let scaled = raw `div` 10000000000
-       in if scaled > 0 && scaled < plDxyCapPrice then scaled else 100000000
+       in if scaled > 0 && scaled < plxyCapPrice then scaled else 100000000
   | raw > 0 = raw
   | otherwise = 100000000
 

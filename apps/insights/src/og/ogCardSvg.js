@@ -139,11 +139,11 @@ function formatPrice18(raw) {
   return Number.isFinite(parsed) ? parsed.toFixed(4) : '—';
 }
 
-function formatPlDxyQty(raw) {
+function formatPlxyQty(raw) {
   if (typeof raw !== 'string' || !/^-?\d+$/.test(raw)) return '—';
   const num = Math.abs(Number(BigInt(raw))) / 1e18;
   if (!Number.isFinite(num)) return '—';
-  return `${num.toFixed(num >= 100 ? 1 : 2)} plDXY`;
+  return `${num.toFixed(num >= 100 ? 1 : 2)} PLXY`;
 }
 
 function formatUtcShort(iso) {
@@ -777,12 +777,12 @@ export function buildOgCardSvg(data) {
     const sideFg = data.side === 'short' ? '#ff572d' : '#00ff99';
     const stats = [
       { label: 'Close price', value: data.price ? formatPrice18(data.price) : '—' },
-      { label: 'Quantity closed', value: data.sizeDelta ? formatPlDxyQty(data.sizeDelta) : '—' },
+      { label: 'Quantity closed', value: data.sizeDelta ? formatPlxyQty(data.sizeDelta) : '—' },
       { label: 'Notional', value: data.notionalAssets ? formatCompactUsdg(data.notionalAssets) : '—' },
       { label: 'Executed (UTC)', value: formatUtcShort(data.occurredAt) },
     ];
     const body = `
-      ${renderPill(60, 134, data.market || 'plDXY-PERP', '#3b212d', '#ffab9666', '#fff5f9')}
+      ${renderPill(60, 134, data.market || 'PLXY-PERP', '#3b212d', '#ffab9666', '#fff5f9')}
       ${renderPill(218, 134, `CLOSED ${sideText}`, sideBg, `${sideFg}88`, sideFg)}
       <text x="60" y="220" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">REALIZED PNL</text>
       <text x="60" y="308" fill="${color}" font-family="${MONO_FONT}" font-size="72" font-weight="700">${escapeXml(pnl.text)}</text>
@@ -810,16 +810,16 @@ export function buildOgCardSvg(data) {
     const heroText = data.notionalAssets
       ? formatUsdgAssets(data.notionalAssets)
       : data.sizeDelta
-        ? formatPlDxyQty(data.sizeDelta)
+        ? formatPlxyQty(data.sizeDelta)
         : 'Position Opened';
     const heroFontSize = heroText.length <= 15 ? 70 : heroText.length <= 20 ? 56 : 46;
     const stats = [
       { label: 'Entry price', value: data.price ? formatPrice18(data.price) : '—' },
-      { label: 'Quantity opened', value: data.sizeDelta ? formatPlDxyQty(data.sizeDelta) : '—' },
+      { label: 'Quantity opened', value: data.sizeDelta ? formatPlxyQty(data.sizeDelta) : '—' },
       { label: 'Executed (UTC)', value: formatUtcShort(data.occurredAt) },
     ];
     const body = `
-      ${renderPill(60, 134, data.market || 'plDXY-PERP', '#3b212d', '#ffab9666', '#fff5f9')}
+      ${renderPill(60, 134, data.market || 'PLXY-PERP', '#3b212d', '#ffab9666', '#fff5f9')}
       ${renderPill(218, 134, `OPENED ${sideText}`, sideBg, `${sideFg}88`, sideFg)}
       <text x="60" y="220" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">${data.notionalAssets ? 'NOTIONAL EXPOSURE' : 'OPENED POSITION'}</text>
       <text x="60" y="308" fill="${sideFg}" font-family="${MONO_FONT}" font-size="${String(heroFontSize)}" font-weight="700">${escapeXml(heroText)}</text>
@@ -848,7 +848,7 @@ export function buildOgCardSvg(data) {
     const sideFg = data.side === 'short' ? '#ff572d' : '#00ff99';
     const healthColor = data.liquidatable ? '#ff572d' : '#00ff99';
     const stats = [
-      { label: 'Position size', value: formatPlDxyQty(data.size) },
+      { label: 'Position size', value: formatPlxyQty(data.size) },
       { label: 'Entry price', value: formatPrice18(data.entryPrice) },
       { label: 'Margin posted', value: formatCompactUsdg(data.marginAssets) },
       {
@@ -859,7 +859,7 @@ export function buildOgCardSvg(data) {
       },
     ];
     const body = `
-      ${renderPill(60, 134, data.market || 'plDXY-PERP', '#3b212d', '#ffab9666', '#fff5f9')}
+      ${renderPill(60, 134, data.market || 'PLXY-PERP', '#3b212d', '#ffab9666', '#fff5f9')}
       ${renderPill(218, 134, `OPEN ${sideUpper}`, `${sideFg}22`, `${sideFg}88`, sideFg)}
       <text x="60" y="220" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">UNREALIZED PNL</text>
       <text x="60" y="308" fill="${color}" font-family="${MONO_FONT}" font-size="72" font-weight="700">${escapeXml(upnl.text)}</text>
@@ -911,7 +911,7 @@ export function buildOgCardSvg(data) {
     const pnlFontSize = netPnl.text.length <= 14 ? 70 : netPnl.text.length <= 18 ? 56 : 46;
     const sidePillText = `${statusUpper} ${sideUpper}`;
     const body = `
-      ${renderPill(60, 134, data.market || 'plDXY-PERP', '#3b212d', '#ffab9666', '#fff5f9')}
+      ${renderPill(60, 134, data.market || 'PLXY-PERP', '#3b212d', '#ffab9666', '#fff5f9')}
       ${renderPill(218, 134, sidePillText, `${sideFg}22`, `${sideFg}88`, sideFg)}
       <text x="60" y="220" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">${data.status === 'open' ? 'NET PNL (INCL. UNREALIZED)' : 'POSITION LIFECYCLE NET PNL'}</text>
       <text x="60" y="304" fill="${color}" font-family="${MONO_FONT}" font-size="${String(pnlFontSize)}" font-weight="700">${escapeXml(netPnl.text)}</text>
@@ -1165,7 +1165,7 @@ export function buildOgCardSvg(data) {
     const has24hChange = change24hBps != null;
     const isDown24h = change24hBps != null && change24hBps < 0;
     const accent = has24hChange ? (isDown24h ? '#ff572d' : '#00ff99') : statusAccent;
-    const marketLabel = String(data.market || 'plDXY');
+    const marketLabel = String(data.market || 'PLXY');
     const regimeLabel = String(data.regime || 'Live');
     const statusPillLabel = regimeLabel.toUpperCase();
     const marketPillW = pillWidth(marketLabel);
@@ -1323,7 +1323,7 @@ export function selectWalletOgCardData(summaryPayload, { tradeId = null, cardMod
         account,
         networkName,
         releaseVersion,
-        market: 'plDXY-PERP',
+        market: 'PLXY-PERP',
         side: closeMatch.side === 'long' || closeMatch.side === 'short' ? closeMatch.side : null,
         realizedPnlAssets: String(closeMatch.pnlAssets),
         price: closeMatch.price ?? null,
@@ -1343,7 +1343,7 @@ export function selectWalletOgCardData(summaryPayload, { tradeId = null, cardMod
         account,
         networkName,
         releaseVersion,
-        market: 'plDXY-PERP',
+        market: 'PLXY-PERP',
         side: openMatch.side === 'long' || openMatch.side === 'short' ? openMatch.side : null,
         price: openMatch.price ?? null,
         sizeDelta: openMatch.sizeDelta ?? null,
@@ -1362,7 +1362,7 @@ export function selectWalletOgCardData(summaryPayload, { tradeId = null, cardMod
       account,
       networkName,
       releaseVersion,
-      market: pos.market || 'plDXY-PERP',
+      market: pos.market || 'PLXY-PERP',
       side: pos.side || 'unknown',
       size: String(pos.size ?? '0'),
       entryPrice: String(pos.entryPrice ?? '0'),
@@ -1667,7 +1667,7 @@ export function selectPositionLifecycleOgCardData(detailPayload) {
     account,
     networkName,
     releaseVersion,
-    market: pos.market || 'plDXY-PERP',
+    market: pos.market || 'PLXY-PERP',
     side: pos.side === 'long' || pos.side === 'short' ? pos.side : 'unknown',
     status,
     positionId: String(pos.positionId || ''),
@@ -1735,7 +1735,7 @@ export function selectTxOgCardData(txPayload, { logIndex = null } = {}) {
       account,
       networkName,
       releaseVersion,
-      market: 'plDXY-PERP',
+      market: 'PLXY-PERP',
       side,
       realizedPnlAssets: String(selectedEvent.pnlAssets),
       price: selectedEvent.price ?? null,
@@ -1753,7 +1753,7 @@ export function selectTxOgCardData(txPayload, { logIndex = null } = {}) {
       account,
       networkName,
       releaseVersion,
-      market: 'plDXY-PERP',
+      market: 'PLXY-PERP',
       side,
       price: selectedEvent.price ?? null,
       sizeDelta: selectedEvent.sizeDelta ?? null,
@@ -1799,7 +1799,7 @@ export function selectOracleHealthOgCardData(healthPayload) {
     kind: 'oracle_price',
     networkName: networkLabelForChain(chainId),
     releaseVersion: data.network?.releaseVersion ?? null,
-    market: 'plDXY',
+    market: 'PLXY',
     basketPrice: String(data.live.basketPrice),
     updateId: data.live.latestUpdateId ?? null,
     regime,
@@ -1834,7 +1834,7 @@ export function selectOracleUpdateOgCardData(updatePayload) {
     kind: 'oracle_price',
     networkName: networkLabelForChain(chainId),
     releaseVersion: data.network?.releaseVersion ?? null,
-    market: 'plDXY',
+    market: 'PLXY',
     basketPrice: String(upd.basketPrice),
     updateId: upd.id != null ? String(upd.id) : null,
     regime,

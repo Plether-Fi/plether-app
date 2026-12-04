@@ -677,7 +677,7 @@ export const SelfExecuteFailed: Story = {
 const slippageFailedOrder: NonNullable<TicketProps['initialFailedOrder']> = {
   orderId: 10725n,
   time: '21 Sep, 09:16',
-  market: 'plDXY Perp',
+  market: 'PLXY Perp',
   side: 'Long',
   type: 'Open',
   price: '1.0206',

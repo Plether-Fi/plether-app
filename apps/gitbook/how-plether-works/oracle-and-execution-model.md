@@ -1,6 +1,6 @@
 # Oracle & execution model
 
-Plether derives its dollar index (`plDXY`) from six Pyth foreign-exchange price feeds. Its execution rules answer two questions: **is the oracle data valid for this action**, and **how does price uncertainty affect the execution price?**
+Plether derives its dollar index (`PLXY`) from six Pyth foreign-exchange price feeds. Its execution rules answer two questions: **is the oracle data valid for this action**, and **how does price uncertainty affect the execution price?**
 
 > **Stale or invalid oracle data blocks execution — it does not, by itself, mark a committed order as failed.** Accepted data can still carry uncertainty, which Plether prices conservatively through an adverse confidence shift.
 
@@ -20,14 +20,14 @@ Pyth reports a confidence interval alongside every price. Because the liquidity 
 
 During live and live-oracle close-only (FAD) execution, Plether shifts the execution price against the trader by **`0.25×` (`2,500 bps`)** of the raw basket confidence:
 
-| Action | Execution price relative to neutral `plDXY` mark |
+| Action | Execution price relative to neutral `PLXY` mark |
 | --- | --- |
 | **Open or increase LONG USD** | Shifted **higher** |
 | **Reduce or close LONG USD** | Shifted **lower** |
 | **Open or increase SHORT USD** | Shifted **lower** |
 | **Reduce or close SHORT USD** | Shifted **higher** |
 
-**Example:** If the neutral `plDXY` mark is `1.0000` and the `0.25×` confidence shift is `0.0002`, a LONG USD open executes at `1.0002`. An **Execution limit** of `1.0003` passes; a limit of `1.0001` fails the order.
+**Example:** If the neutral `PLXY` mark is `1.0000` and the `0.25×` confidence shift is `0.0002`, a LONG USD open executes at `1.0002`. An **Execution limit** of `1.0003` passes; a limit of `1.0001` fails the order.
 
 This shift is built into the execution price — not charged as a separate USDG fee. Because account valuation uses the neutral mark, a newly opened position can show a small immediate unrealized loss even if the central index has not moved. Separate USDG costs (fees, VPI, carry and execution rewards) are covered in [Trading costs: fees, carry and VPI](trading-costs-fees-carry-and-vpi.md).
 

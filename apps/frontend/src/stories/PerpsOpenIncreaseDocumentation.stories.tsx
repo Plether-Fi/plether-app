@@ -87,7 +87,7 @@ const executedIncreaseHistory = [
   {
     orderId: 72n,
     time: '14:42',
-    market: 'plDXY Perp',
+    market: 'PLXY Perp',
     side: 'Long',
     type: 'Increase',
     price: '1.0172',
@@ -182,7 +182,7 @@ function MarketHeader() {
     <PerpsInstrumentPanel
       stats={[
         {
-          label: 'plDXY Perp price',
+          label: 'PLXY Perp price',
           value: '1.0170',
           freshness: 'fresh',
           freshnessTooltip: 'validated oracle basket updated 18s ago',
@@ -302,7 +302,7 @@ function PositionSnapshot({
       <header className="flex items-center justify-between gap-4 border-b border-brand-border/20 px-5 py-4">
         <div>
           <div className="text-xs font-medium uppercase tracking-wide text-content-secondary">{label}</div>
-          <h2 className="mt-1 text-xl font-semibold text-content-primary">Long plDXY Perp</h2>
+          <h2 className="mt-1 text-xl font-semibold text-content-primary">Long PLXY Perp</h2>
         </div>
         <span className={`border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${badgeClass}`}>
           {badge}

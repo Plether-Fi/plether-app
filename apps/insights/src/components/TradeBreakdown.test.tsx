@@ -6,7 +6,7 @@ import type { TradeExecution, WalletActivity } from '../api/types'
 import { TradeBreakdownDetails, TradeFee, TradeVpi } from './TradeBreakdown'
 
 function item(execution?: TradeExecution): WalletActivity {
-  return { id: 'trade', type: 'Close', occurredAt: '', market: 'DXY', side: 'long', size: null, sizeDelta: null,
+  return { id: 'trade', type: 'Close', occurredAt: '', market: 'PLXY', side: 'long', size: null, sizeDelta: null,
     price: null, pnl: null, executionFee: '0', vpi: '0', txHash: null, execution }
 }
 describe('trade breakdown details', () => {

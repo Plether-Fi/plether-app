@@ -426,7 +426,7 @@ const BASE_MANIFEST: ProtocolManifestResponse = {
       key: 'pletherOracle',
       name: 'PletherOracle',
       category: 'oracle',
-      role: 'Verifies 6-component Pyth DXY basket updates, staleness bounds, and FAD windows.',
+      role: 'Verifies 6-component Pyth PLXY basket updates, staleness bounds, and FAD windows.',
       address: '0x4f2c62a0e03657f52c633c19c11f88d8f0897bb2',
       expectedCodeHash: '0x1ecb1ca760e7ba51d958697eeefe06ff7ba1a3ad162b3e7978af3df30393bc13',
       actualCodeHash: '0x1ecb1ca760e7ba51d958697eeefe06ff7ba1a3ad162b3e7978af3df30393bc13',

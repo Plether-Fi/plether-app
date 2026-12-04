@@ -464,7 +464,7 @@ spec = describe "Plether.Handlers.InsightsLiquidation" $ do
             , parTimestamp = 1700000000
             , parExecution = Nothing
             }
-        -- Price jumped from 90M to 96M raw -> 6,000 USDG directional loss on 100,000 plDXY
+        -- Price jumped from 90M to 96M raw -> 6,000 USDG directional loss on 100,000 PLXY
         liqRow =
           openRow
             { parActivityType = "Liquidated"

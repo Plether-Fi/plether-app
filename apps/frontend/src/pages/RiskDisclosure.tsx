@@ -42,7 +42,7 @@ export function RiskDisclosure() {
         <ul className="list-disc list-inside space-y-1.5 ml-2">
           <li>
             <span className="text-content-primary">Leverage &amp; Total Loss:</span>{' '}
-            <span className="font-mono">plDXY</span> LONG USD and SHORT USD perpetuals are leveraged derivative
+            <span className="font-mono">PLXY</span> LONG USD and SHORT USD perpetuals are leveraged derivative
             instruments. Small adverse FX movements can rapidly wipe out your entire assigned collateral. Even
             directionally correct trades can lose money after execution fees, VPI, carry, and confidence shifts.
           </li>
@@ -76,7 +76,7 @@ export function RiskDisclosure() {
           3. Index Construction, Bounded Payoff &amp; Basis Risk
         </h2>
         <p>
-          The <span className="font-mono">plDXY</span> index is a custom, non-rebalancing arithmetic basket of
+          The <span className="font-mono">PLXY</span> index is a custom, non-rebalancing arithmetic basket of
           six Pyth FX feeds (EUR 57.6%, JPY 13.6%, GBP 11.9%, CAD 9.1%, SEK 4.2%, CHF 3.6%), computed
           internally as an inverse foreign-currency basket and displayed as <span className="font-mono">2.00 &minus; B</span>,
           permanently clamped between <span className="font-mono">0.00</span> and{' '}

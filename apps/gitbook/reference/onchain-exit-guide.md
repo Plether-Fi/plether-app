@@ -208,7 +208,7 @@ Construct the `OrderRequestV3` tuple:
 | --- | --- |
 | `clientOrderId` | Random non-zero `bytes32` **not** starting with reserved prefix `0x504c455448455221` |
 | `side` | Exact live position `side` (`0` = LONG USD, `1` = SHORT USD) |
-| `sizeDelta` | Full live position `size` (18 decimals, `100 plDXY` quantum) |
+| `sizeDelta` | Full live position `size` (18 decimals, `100 PLXY` quantum) |
 | `marginDelta` | `0` (required for closes) |
 | `targetPrice` | Positive 8-decimal raw basket price limit from the table above |
 | `isClose` | `true` |

@@ -704,7 +704,7 @@ lowerBoundCheck key cat label constraintName unit lim mActual mFailedConstraint 
             _ -> "Floor committed"
        in CheckItem key cat label st (Just (showT lim)) (showT <$> mActual) unit detail
 
--- Raw plDXY prices are inverted (display = 2 - raw / 1e8).
+-- Raw PLXY prices are inverted (display = 2 - raw / 1e8).
 -- Long Open & Short Close: lower raw price = higher display price, so raw execPrice >= targetPrice.
 -- Short Open & Long Close: higher raw price = lower display price, so raw execPrice <= targetPrice.
 priceWithinTarget :: Int -> Bool -> Integer -> Integer -> Bool

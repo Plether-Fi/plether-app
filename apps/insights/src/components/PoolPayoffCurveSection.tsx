@@ -228,7 +228,7 @@ export function PoolPayoffCurveSection({
           </h2>
           <p className="mt-1 text-xs text-content-tertiary">
             LP pool PnL if open positions settled across hypothetical{' '}
-            <code className="font-mono text-[11px]">plDXY</code> prices.
+            <code className="font-mono text-[11px]">PLXY</code> prices.
           </p>
         </div>
 
@@ -307,7 +307,7 @@ export function PoolPayoffCurveSection({
         <Panel className="p-6">
           <EmptyState
             title="No open positions — flat LP exposure"
-            message="When traders hold open plDXY positions, this chart plots bounded LP payoff across mark prices."
+            message="When traders hold open PLXY positions, this chart plots bounded LP payoff across mark prices."
           />
         </Panel>
       ) : (
@@ -318,7 +318,7 @@ export function PoolPayoffCurveSection({
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono tabular-nums">
                 <span className="inline-flex items-baseline gap-1.5">
                   <span className="text-[11px] uppercase tracking-wider text-content-tertiary">
-                    plDXY
+                    PLXY
                   </span>
                   <strong className="text-base font-bold text-content-primary">
                     {formatDisplayMark(activePoint.displayPrice)}
@@ -633,7 +633,7 @@ export function PoolPayoffCurveSection({
                 fontSize="10"
                 fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
               >
-                ← plDXY drops · plDXY rises →
+                ← PLXY drops · PLXY rises →
               </text>
             </svg>
           </div>

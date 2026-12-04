@@ -135,7 +135,7 @@ decodePredictableOpenInvalid selHex payload
             5 -> ("SIMULATION_FAILED", "Fees and price impact would drain the margin for this order.")
             6 -> ("SIMULATION_FAILED", "Initial margin is too low for this order. Lower leverage or reduce size.")
             7 -> ("SIMULATION_FAILED", "The LP pool does not have enough solvency buffer for this order.")
-            8 -> ("SIMULATION_FAILED", "Order size must use 100 plDXY increments. Adjust the exposure and try again.")
+            8 -> ("SIMULATION_FAILED", "Order size must use 100 PLXY increments. Adjust the exposure and try again.")
             9 -> ("SIMULATION_FAILED", "The order margin cannot fund the required liquidation reserve. Lower leverage or reduce size.")
             10 -> ("SIMULATION_FAILED", "The order cannot fully fund the required VPI rebate reserve. Reduce size or try again later.")
             _ -> ("SIMULATION_FAILED", "This open order is invalid right now. Refresh account state and review the action.")
@@ -181,7 +181,7 @@ decodeTypedOrderFailure selHex payload
               then case code of
                 1 -> "Reduce size is larger than the current position."
                 2 -> "The remaining position would be too small. Reduce less or close the full position."
-                3 -> "Order size must use 100 plDXY increments. Adjust the exposure and try again."
+                3 -> "Order size must use 100 PLXY increments. Adjust the exposure and try again."
                 4 -> "This partial close would leave the position underwater. Reduce less or close the full position."
                 5 -> "The position's required VPI rebate reserve is underfunded. Refresh and try again."
                 _ -> "The engine rejected this close order. Refresh account state and review again."
@@ -193,7 +193,7 @@ decodeTypedOrderFailure selHex payload
                 5 -> "Fees and price impact would drain the margin for this order."
                 6 -> "Initial margin is too low for this order. Lower leverage or reduce size."
                 7 -> "The LP pool does not have enough solvency buffer for this order."
-                8 -> "Order size must use 100 plDXY increments. Adjust the exposure and try again."
+                8 -> "Order size must use 100 PLXY increments. Adjust the exposure and try again."
                 9 -> "The order margin cannot fund the required liquidation reserve. Lower leverage or reduce size."
                 10 -> "The order cannot fully fund the required VPI rebate reserve. Reduce size or try again later."
                 _ -> "The engine rejected this open order. Refresh account state and review again."
@@ -225,8 +225,8 @@ staticEntries =
   , ("MarginClearinghouse__InsufficientBalance()", ErrorSpec "MarginClearinghouse__InsufficientBalance" "SIMULATION_FAILED" "Your margin account balance is too low for this withdrawal.")
   , ("MarginClearinghouse__InsufficientAssetsForSettlement()", ErrorSpec "MarginClearinghouse__InsufficientAssetsForSettlement" "SIMULATION_FAILED" "The margin account does not have enough USDG.")
   , ("OrderRouter__ZeroSize()", ErrorSpec "OrderRouter__ZeroSize" "SIMULATION_FAILED" "Order size must be greater than zero.")
-  , ("OrderRouter__InvalidSizeQuantum()", ErrorSpec "OrderRouter__InvalidSizeQuantum" "SIMULATION_FAILED" "Order size must use 100 plDXY increments. Adjust the exposure and try again.")
-  , ("CfdMath__InvalidSizeQuantum()", ErrorSpec "CfdMath__InvalidSizeQuantum" "SIMULATION_FAILED" "Order size must use 100 plDXY increments. Adjust the exposure and try again.")
+  , ("OrderRouter__InvalidSizeQuantum()", ErrorSpec "OrderRouter__InvalidSizeQuantum" "SIMULATION_FAILED" "Order size must use 100 PLXY increments. Adjust the exposure and try again.")
+  , ("CfdMath__InvalidSizeQuantum()", ErrorSpec "CfdMath__InvalidSizeQuantum" "SIMULATION_FAILED" "Order size must use 100 PLXY increments. Adjust the exposure and try again.")
   , ("OrderRouter__ImpossibleExecutionRequest()", ErrorSpec "OrderRouter__ImpossibleExecutionRequest" "SIMULATION_FAILED" "The order request cannot satisfy its execution bounds at any valid price. Refresh and review a fresh order.")
   , ("OrderRouter__CloseWithPositiveMargin()", ErrorSpec "OrderRouter__CloseWithPositiveMargin" "SIMULATION_FAILED" "Close/reduce orders cannot add margin.")
   , ("OrderRouter__NoQueuedPosition()", ErrorSpec "OrderRouter__NoQueuedPosition" "SIMULATION_FAILED" "There is no queued or live position to reduce.")
@@ -288,7 +288,7 @@ staticEntries =
   , ("CfdEngine__PartialCloseCarryUnfunded(uint256)", ErrorSpec "CfdEngine__PartialCloseCarryUnfunded" "SIMULATION_FAILED" "This partial close cannot cover accrued position carry. Reduce less, close the full position, or add margin.")
   , ("CfdEngine__PostOpSolvencyBreach()", ErrorSpec "CfdEngine__PostOpSolvencyBreach" "SIMULATION_FAILED" "This action would exceed liquidity pool solvency limits. Reduce size or try again later.")
   , ("CfdEngine__AccountingMutationInProgress()", ErrorSpec "CfdEngine__AccountingMutationInProgress" "SIMULATION_FAILED" "Protocol settlement is in progress. Wait a moment and try again.")
-  , ("CfdEngine__InvalidCloseSizeQuantum()", ErrorSpec "CfdEngine__InvalidCloseSizeQuantum" "SIMULATION_FAILED" "Order size must use 100 plDXY increments. Adjust the exposure and try again.")
+  , ("CfdEngine__InvalidCloseSizeQuantum()", ErrorSpec "CfdEngine__InvalidCloseSizeQuantum" "SIMULATION_FAILED" "Order size must use 100 PLXY increments. Adjust the exposure and try again.")
   , ("CfdEngine__ZeroAmount()", ErrorSpec "CfdEngine__ZeroAmount" "SIMULATION_FAILED" "Order size must be greater than zero.")
   , ("HousePool__DegradedMode()", ErrorSpec "HousePool__DegradedMode" "SIMULATION_FAILED" "The liquidity pool is in degraded mode. New positions cannot be opened right now.")
   , ("HousePool__OracleFrozen()", ErrorSpec "HousePool__OracleFrozen" "SIMULATION_FAILED" "The market oracle is currently frozen. Wait for the market to reopen.")

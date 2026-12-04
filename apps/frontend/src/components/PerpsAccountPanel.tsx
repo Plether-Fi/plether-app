@@ -106,15 +106,15 @@ const LIGHT_ORANGE_ACTION_BUTTON_CLASS = '!border-[#FFAB96] !bg-[#FFAB96] !text-
 const DARK_CANCEL_BUTTON_CLASS = '!border-[#FFAB96]/40 !bg-[#250917] !text-[#FFF5F9] enabled:hover:!border-[#FFAB96] enabled:hover:!bg-[#3B212D] enabled:hover:underline enabled:hover:underline-offset-4'
 
 const OPEN_ORDERS: OrderRow[] = [
-  { market: 'plDXY Perp', side: 'Buy', type: 'Limit', price: '0.9880', size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="1 500" /> },
-  { market: 'plDXY Perp', side: 'Sell', type: 'Take profit', price: '1.0040', size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="3 000" /> },
+  { market: 'PLXY Perp', side: 'Buy', type: 'Limit', price: '0.9880', size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="1 500" /> },
+  { market: 'PLXY Perp', side: 'Sell', type: 'Take profit', price: '1.0040', size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="3 000" /> },
 ]
 
 const ORDER_HISTORY: OrderRow[] = [
   {
     orderId: 101n,
     time: '12:42',
-    market: 'plDXY Perp',
+    market: 'PLXY Perp',
     side: 'Long',
     type: 'Open',
     price: '0.9850',
@@ -126,7 +126,7 @@ const ORDER_HISTORY: OrderRow[] = [
   {
     orderId: 100n,
     time: '11:08',
-    market: 'plDXY Perp',
+    market: 'PLXY Perp',
     side: 'Short',
     type: 'Close',
     price: '0.9790',
@@ -139,7 +139,7 @@ const ORDER_HISTORY: OrderRow[] = [
 const TRADE_HISTORY: TradeRow[] = [
   {
     time: '12:42',
-    market: 'plDXY Perp',
+    market: 'PLXY Perp',
     side: 'Open Long',
     price: '0.9912',
     size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="1 000" />,
@@ -147,7 +147,7 @@ const TRADE_HISTORY: TradeRow[] = [
   },
   {
     time: '11:08',
-    market: 'plDXY Perp',
+    market: 'PLXY Perp',
     side: 'Close Long',
     price: '0.9931',
     size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="650" />,
@@ -576,7 +576,7 @@ function OpenPositionView({
   )
   const orderQuantityTooltip = (
     <span>
-      Order quantity is the number of plDXY Perp contracts held by this position. It changes only when the position is
+      Order quantity is the number of PLXY Perp contracts held by this position. It changes only when the position is
       increased or reduced.
     </span>
   )
@@ -602,10 +602,10 @@ function OpenPositionView({
       )
 
   const currentPosition: PositionRow = {
-    market: 'plDXY Perp',
+    market: 'PLXY Perp',
     side: perpsSideLabel(position.side),
     size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsSummaryAssets(position.dxyExposureAssets ?? position.estimatedNotionalAssets)} wrap />,
-    orderQuantity: <TokenAmount amount={formatPerpsPositionSize(position.size)} token="plDXY" wrap />,
+    orderQuantity: <TokenAmount amount={formatPerpsPositionSize(position.size)} token="PLXY" wrap />,
     entry: formatDisplayDxyPrice(position.entryPrice),
     leverage: riskUnavailable ? 'Unavailable' : formatPositionLeverage(position),
     liquidationPrice: liquidationPriceValue,
@@ -777,7 +777,7 @@ function OpenPositionView({
         />
         <AccountMetric
           variant="hero"
-          label="plDXY Perp exposure"
+          label="PLXY Perp exposure"
           value={currentPosition.size}
           subvalue={
             <span className="inline-flex items-center gap-1.5">
@@ -1245,7 +1245,7 @@ function AccountTabContent({
   }
   const liveOpenOrders = pendingOrders?.map((order) => ({
     orderId: order.orderId,
-    market: 'plDXY Perp',
+    market: 'PLXY Perp',
     side: perpsSideLabel(order.side),
     type: order.isReduceOnly ? 'Reduce' : 'Open',
     price: order.acceptablePrice === 0n ? 'Market' : formatDisplayDxyPrice(order.acceptablePrice),

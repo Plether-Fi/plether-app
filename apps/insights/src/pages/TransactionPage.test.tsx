@@ -139,7 +139,7 @@ beforeEach(() => {
       positions: [
         {
           positionId: `pos-${sampleTxHash}:8`,
-          market: 'plDXY-PERP',
+          market: 'PLXY-PERP',
           status: 'closed',
           side: 'long',
           openedAt: '2026-11-26T15:30:00Z',
