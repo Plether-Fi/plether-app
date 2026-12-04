@@ -167,7 +167,7 @@ handlePublicRpc chainId expected client limits = do
     else case (expected, ip >>= Policy.validateClientIp) of
       (Just secret, Just trustedIp) -> do
         now <- liftIO getCurrentTime
-        admitted <- liftIO $ Policy.checkRateLimit limits now ("public-rpc-body:" <> pseudonymousClientKey secret trustedIp) 1200
+        admitted <- liftIO $ Policy.checkRateLimit limits now ("public-rpc-body:" <> pseudonymousClientKey secret trustedIp) 1800
         if not admitted then limited else do
           req <- request
           body <- liftIO $ Policy.readBoundedRequestBody 65536 req
@@ -178,8 +178,8 @@ handlePublicRpc chainId expected client limits = do
               Right value -> case parsePublicRpc value of
                 Left _ -> invalid
                 Right calls -> do
-                  allowed <- liftIO $ and <$> replicateM (publicRpcCost calls) (Policy.checkRateLimit limits now ("public-rpc-call:" <> pseudonymousClientKey secret trustedIp) 600)
-                  global <- liftIO $ and <$> replicateM (publicRpcCost calls) (Policy.checkRateLimit limits now "public-rpc-global" 12000)
+                  allowed <- liftIO $ and <$> replicateM (publicRpcCost calls) (Policy.checkRateLimit limits now ("public-rpc-call:" <> pseudonymousClientKey secret trustedIp) 900)
+                  global <- liftIO $ and <$> replicateM (publicRpcCost calls) (Policy.checkRateLimit limits now "public-rpc-global" 18000)
                   if not (allowed && global) then limited else do
                     result <- liftIO $ timeout 15000000 $ mapConcurrently relay calls
                     case result of

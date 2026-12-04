@@ -313,6 +313,26 @@ describe('Kernel operation journal', () => {
     expect(trackPerpsKernelOutcome).not.toHaveBeenCalled()
   })
 
+  it('opens the sponsored canary lane after an observed reverted inclusion with a newer nonce', async () => {
+    const canary = { ...scope, deployment: kernelSepoliaCanaryProfile.deployment }
+    const quote = prepared({ mode: 'sponsored', nonce: 2n })
+    send.mockResolvedValueOnce(quote.userOperationHash)
+    const first = await save(quote, canary)
+    await submitKernelAttempt(first)
+
+    const revertedReceipt = {
+      success: false, actualGasCost: 12_345n,
+      receipt: { transactionHash: toHex(10n, { size: 32 }), blockHash: toHex(11n, { size: 32 }), blockNumber: 12n },
+    } as UserOperationReceipt<'0.9'>
+    await reconcileKernelAttempt(first, undefined, undefined, async () => revertedReceipt)
+    const nextLane = { mode: 'sponsored', nonce: 3n } as const
+    await expect(getActiveKernelAttempt(canary, { ...nextLane, nonce: 2n })).resolves.toMatchObject({ observedReceipt: revertedReceipt })
+    await expect(getActiveKernelAttempt(canary, { mode: 'eth', nonce: 3n })).resolves.toMatchObject({ observedReceipt: revertedReceipt })
+    await expect(getActiveKernelAttempt(canary, nextLane)).resolves.toBeUndefined()
+    await expect(withKernelOperationLane(canary, () => save(prepared({ mode: 'sponsored', slot: 2, nonce: 3n }), canary), nextLane))
+      .resolves.toMatchObject({ phase: 'signed' })
+  })
+
   it('retains the exact signed cancellation before sending and releases only after canonical status', async () => {
     const quote = prepared()
     send.mockResolvedValueOnce(quote.userOperationHash)

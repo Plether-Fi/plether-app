@@ -123,11 +123,12 @@ data KernelOperation = KernelOperation
   , koSignedOperation :: Value
   , koState :: Text
   , koTerminalEvidence :: Maybe Value
+  , koObservedEvidence :: Maybe Value
   , koCancellationOnly :: Bool
   }
 
 instance FromRow KernelOperation where
-  fromRow = KernelOperation <$> fromRow <*> field <*> field <*> field <*> field <*> field
+  fromRow = KernelOperation <$> fromRow <*> field <*> field <*> field <*> field <*> field <*> field
 
 -- Evidence is constructed only by chain-verifying callers. A bundled revert
 -- still consumes the nonce and settles actual gas cost.
@@ -451,7 +452,7 @@ findKernelOperation lock conn scope operationHash client = oneRow =<< query conn
 kernelOperationQuery :: Query
 kernelOperationQuery =
   "SELECT p.deployment,p.chain_id,p.entry_point,p.sender,p.owner_address,p.nonce,p.preparation_id,p.client_key,p.mode,p.unsigned_operation,p.expires_at,p.prepared_safe_block,\
-  \ o.user_operation_hash,o.signed_operation,o.status,o.terminal_evidence,o.cancellation_only FROM aa_kernel_operations o\
+  \ o.user_operation_hash,o.signed_operation,o.status,o.terminal_evidence,o.observed_evidence,o.cancellation_only FROM aa_kernel_operations o\
   \ JOIN aa_kernel_preparations p USING (deployment,chain_id,entry_point,preparation_id)\
   \ WHERE o.deployment=? AND o.chain_id=? AND o.entry_point=? AND o.user_operation_hash=? AND o.client_key=?"
 

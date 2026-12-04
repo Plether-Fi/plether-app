@@ -246,5 +246,21 @@ describe('position protection management', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm removal' }))
     await waitFor(() => expect(mocks.manage).toHaveBeenCalledWith({ action: 'cancel', protectionId: 7n }))
   })
+  it('opens directly into Set your TP/SL when requested and formats available free margin', () => {
+    render(<PerpsProtectionPanel {...props} protection={undefined} pendingOrders={0} availableFreeSettlementAssets={18_746_941_768n} initialOpenEdit />)
+    expect(screen.getByRole('heading', { name: 'Set your TP/SL' })).toBeVisible()
+    expect(screen.getByText('18 746.94')).toBeVisible()
+  })
+  it('does not flash the state-changed alert while removal is actively settling', async () => {
+    let finishRemoval!: () => void
+    mocks.manage.mockReturnValue(new Promise<void>(resolve => { finishRemoval = resolve }))
+    const { rerender } = render(<PerpsProtectionPanel {...props} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove TP/SL' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm removal' }))
+    rerender(<PerpsProtectionPanel {...props} protection={undefined} />)
+    expect(screen.queryByText(/Your account, position, or TP\/SL changed/)).not.toBeInTheDocument()
+    finishRemoval()
+    await waitFor(() => expect(screen.getByText(/TP\/SL removed/)).toBeVisible())
+  })
 
 })

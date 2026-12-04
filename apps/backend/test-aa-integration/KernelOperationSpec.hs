@@ -358,7 +358,13 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
       storeKernelPreparation conn prepared `shouldReturn` PreparationStored
       authorize conn prepared digest now
       acceptKernelOperation conn scope (kpId prepared) client digest signed `shouldReturn` OperationAccepted
+      recordKernelObservedInclusion conn scope digest included
+      Just observedOp <- getKernelOperationForClient conn scope digest client
+      (do Object fields <- koObservedEvidence observedOp
+          KM.lookup "transactionHash" fields) `shouldBe` Just (String $ kiTransactionHash included)
       finalizeKernelOperation conn scope digest included `shouldReturn` True
+      Just finalizedOp <- getKernelOperationForClient conn scope digest client
+      koObservedEvidence finalizedOp `shouldBe` Nothing
       withTransaction conn $ do
         lockKernelSponsorScope conn scope paymaster
         settleKernelSponsorship conn scope paymaster digest included {kiBlockHash = hashOf 'e'} `shouldReturn` False

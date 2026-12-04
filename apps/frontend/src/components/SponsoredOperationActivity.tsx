@@ -47,7 +47,7 @@ function abbreviatedHash(hash: string): string {
 }
 
 function formatOperationTime(timestamp: number): string {
-  return new Date(timestamp).toLocaleString(undefined, {
+  return new Date(timestamp).toLocaleString('en-US', {
     dateStyle: 'medium',
     timeStyle: 'short',
   })
