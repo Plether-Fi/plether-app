@@ -3,7 +3,7 @@ import { useTransactionModal } from '../hooks/useTransactionModal'
 
 export function PendingTxBadge() {
   const transactions = useTransactionStore((s) => s.transactions)
-  const { open } = useTransactionModal()
+  const open = useTransactionModal((s) => s.open)
 
   const activeTxs = transactions.filter(
     tx => tx.status === 'pending' || tx.status === 'confirming'

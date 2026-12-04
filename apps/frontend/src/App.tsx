@@ -2,8 +2,8 @@ import { Suspense } from 'react'
 import { lazyWithRetry as lazy } from './utils/lazyWithRetry'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { Layout } from './components/layout'
-import { TransactionModal } from './components/TransactionModal'
 import { Spinner } from './components/ui/Spinner'
+import { useTransactionModal } from './hooks/useTransactionModal'
 import { isSepoliaDeployment } from './utils/deployment'
 
 const Perps = lazy(() => import('./pages/Perps'))
@@ -11,11 +11,24 @@ const Vaults = lazy(() => import('./pages/Vaults'))
 const Terms = lazy(() => import('./pages/Terms'))
 const Privacy = lazy(() => import('./pages/Privacy'))
 const RiskDisclosurePage = lazy(() => import('./pages/RiskDisclosure'))
+const TransactionModal = lazy(() =>
+  import('./components/TransactionModal').then((module) => ({ default: module.TransactionModal }))
+)
 const WalletTermsAcceptanceModal = lazy(() =>
   import('./components/WalletTermsAcceptanceModal').then((module) => ({ default: module.WalletTermsAcceptanceModal }))
 )
 const TestnetWelcomeModal = lazy(() => import('./components/TestnetWelcomeModal').then((module) => ({ default: module.TestnetWelcomeModal })))
 const AnalyticsConsentBanner = lazy(() => import('./components/AnalyticsConsentBanner').then((module) => ({ default: module.AnalyticsConsentBanner })))
+
+function LazyTransactionModal() {
+  const isOpen = useTransactionModal((state) => state.isOpen)
+  if (!isOpen) return null
+  return (
+    <Suspense fallback={null}>
+      <TransactionModal />
+    </Suspense>
+  )
+}
 
 function App() {
   return (
@@ -32,7 +45,7 @@ function App() {
           </Routes>
         </Suspense>
       </Layout>
-      <TransactionModal />
+      <LazyTransactionModal />
       <Suspense fallback={null}>
         <WalletTermsAcceptanceModal />
         {isSepoliaDeployment() ? <TestnetWelcomeModal /> : null}
