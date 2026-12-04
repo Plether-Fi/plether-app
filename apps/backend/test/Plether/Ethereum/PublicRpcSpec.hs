@@ -64,6 +64,30 @@ spec = describe "bounded browser execution RPC" $ do
           ["jsonrpc" .= ("2.0" :: T.Text), "id" .= (3 :: Int), "method" .= ("eth_chainId" :: T.Text)]
         statusCode (HTTP.responseStatus omitted) `shouldBe` 200
         readIORef count `shouldReturn` 3
+  it "accepts Arbitrum One (42161) and rejects unsupported chains" $ do
+    let upstream _ respond = respond $ responseLBS status200 [] $ encode $ object
+          ["jsonrpc" .= ("2.0" :: T.Text), "id" .= (1 :: Int), "result" .= ("0xa4b1" :: T.Text)]
+    testWithApplication (pure upstream) $ \upstreamPort -> do
+      client <- newClient $ "http://127.0.0.1:" <> T.pack (show upstreamPort)
+      limits <- newRateLimiter
+      app42161 <- scottyApp $ post "/rpc" $ handlePublicRpc 42161 (Just "private-origin-token") client limits
+      app1 <- scottyApp $ post "/rpc" $ handlePublicRpc 1 (Just "private-origin-token") client limits
+      manager <- HTTP.newManager HTTP.defaultManagerSettings
+      let body = encode $ call (Number 1) "eth_chainId" []
+      testWithApplication (pure app42161) $ \port -> do
+        base <- HTTP.parseRequest $ "http://127.0.0.1:" <> show port <> "/rpc"
+        reply <- HTTP.httpLbs (base
+          { HTTP.method = "POST", HTTP.requestBody = HTTP.RequestBodyLBS body
+          , HTTP.requestHeaders = [("X-Plether-AA-Proxy-Token", "private-origin-token"), ("CF-Connecting-IP", "192.0.2.9")]
+          }) manager
+        statusCode (HTTP.responseStatus reply) `shouldBe` 200
+      testWithApplication (pure app1) $ \port -> do
+        base <- HTTP.parseRequest $ "http://127.0.0.1:" <> show port <> "/rpc"
+        denied <- HTTP.httpLbs (base
+          { HTTP.method = "POST", HTTP.requestBody = HTTP.RequestBodyLBS body
+          , HTTP.requestHeaders = [("X-Plether-AA-Proxy-Token", "private-origin-token"), ("CF-Connecting-IP", "192.0.2.9")]
+          }) manager
+        statusCode (HTTP.responseStatus denied) `shouldBe` 403
   it "relays JSON-RPC batch items concurrently while preserving response order" $ do
     inflight <- newIORef (0 :: Int)
     bothArrived <- newEmptyMVar

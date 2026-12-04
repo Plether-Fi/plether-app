@@ -1,5 +1,6 @@
 module Plether.Insights.DivisionsLive
   ( ensureDivisionsLiveSchema
+  , ensureDivisionsLiveSchemaForChain
   , runDivisionsLiveCycle
   , rankDivisions
   , LiveScore (..)
@@ -53,7 +54,10 @@ rankDivisions scores = map render (rankScores scores)
        in if numerator < 0 then negate magnitude else magnitude
 
 ensureDivisionsLiveSchema :: Connection -> IO ()
-ensureDivisionsLiveSchema conn = do
+ensureDivisionsLiveSchema = ensureDivisionsLiveSchemaForChain 421614
+
+ensureDivisionsLiveSchemaForChain :: Integer -> Connection -> IO ()
+ensureDivisionsLiveSchemaForChain chainId conn = do
   ensureDivisionsFundingSchema conn
   _ <- execute_ conn
     "CREATE TABLE IF NOT EXISTS divisions_live_snapshots (\
@@ -74,8 +78,9 @@ ensureDivisionsLiveSchema conn = do
     \release_version TEXT NOT NULL, asset_symbol TEXT NOT NULL CHECK (asset_symbol IN ('USDC','USDG')),\
     \CHECK (week_start>=1791752400 AND (week_start-1791752400)%604800=0),\
     \PRIMARY KEY (chain_id,week_start))"
-  now <- floor <$> getPOSIXTime
-  pinDivisionsWeekReleases conn now
+  when (chainId == 421614) $ do
+    now <- floor <$> getPOSIXTime
+    pinDivisionsWeekReleases conn now
 
 pinDivisionsWeekReleases :: Connection -> Integer -> IO ()
 pinDivisionsWeekReleases conn now = do

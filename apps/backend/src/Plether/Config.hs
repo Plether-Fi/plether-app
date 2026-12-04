@@ -505,7 +505,7 @@ loadConfig = do
         fromMaybe "15" <$> lookupEnv "PERPS_CANDLE_FINALIZATION_GRACE_SECONDS"
       perpsRpcUrl <- fromMaybe rpcUrl <$> lookupEnv "PERPS_RPC_URL"
       mPerpsRpcAuthToken <- lookupEnv "PERPS_RPC_AUTH_TOKEN"
-      perpsChainIdStr <- fromMaybe "421614" <$> lookupEnv "PERPS_CHAIN_ID"
+      perpsChainIdStr <- fromMaybe (show Manifest.releaseChainId) <$> lookupEnv "PERPS_CHAIN_ID"
       mPerpsAccountLens <- lookupEnv "PERPS_ACCOUNT_LENS"
       mPerpsSettlementToken <- lookupEnv "PERPS_SETTLEMENT_TOKEN"
       mPerpsOrderRouter <- lookupEnv "PERPS_ORDER_ROUTER"
@@ -563,7 +563,7 @@ loadConfig = do
           pythBackfillDays = fromMaybe 7 (readMaybe pythBackfillDaysStr)
           pythSampleIntervalSeconds = fromMaybe 60 (readMaybe pythSampleIntervalStr)
           pythIngestionEnabled = parseBool pythIngestionStr
-          perpsChainId = fromMaybe 421614 (readMaybe perpsChainIdStr)
+          perpsChainId = fromMaybe Manifest.releaseChainId (readMaybe perpsChainIdStr)
           perpsAccountLens = fromMaybe (T.unpack Manifest.cfdEngineAccountLensAddress) mPerpsAccountLens
           perpsSettlementToken = fromMaybe (T.unpack Manifest.settlementTokenAddress) mPerpsSettlementToken
           perpsOrderRouter = fromMaybe (T.unpack Manifest.orderRouterAddress) mPerpsOrderRouter

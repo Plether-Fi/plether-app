@@ -240,7 +240,7 @@ validatePerpsIndexerReleaseConfigWithPins
   -> Integer -> PerpsAddresses -> Text -> Integer
   -> Either Text ()
 validatePerpsIndexerReleaseConfigWithPins pins chainId addresses housePool startBlock
-  | chainId == 421614 =
+  | chainId `elem` ([421614, 42161] :: [Integer]) =
       validatePerpsV2ReleaseConfigWithPins pins
         chainId
         (paOrderRouter addresses)
