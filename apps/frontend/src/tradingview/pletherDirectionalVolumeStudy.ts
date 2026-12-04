@@ -26,30 +26,21 @@ export function createPletherDirectionalVolumeStudy(
     }
 
     main(context: TradingViewPineContext): number[] {
+      // Use unlimited-depth series (matching TradingView's built-in multi-symbol
+      // studies) so `adopt(sourceTime, mainTime, 1)` never runs past fixed
+      // ring-buffer depth on live bar updates when the secondary volume series
+      // trails the current in-progress price candle.
       context.select_sym(0)
-      const mainTimeValue = context.symbol.time
-      const mainTime = context.new_var(mainTimeValue)
+      const mainTime = context.new_unlimited_var(context.symbol.time)
 
       context.select_sym(1)
-      const sourceTimeValue = context.symbol.time
-      const sourceTime = context.new_var(sourceTimeValue)
-      const longSeries = context.new_var(pineJs.Std.close(context))
-      const shortSeries = context.new_var(pineJs.Std.volume(context))
-
-      // Live in-progress candles omit unfinalized directional volume, leaving
-      // the secondary series one bucket behind the price bar. Calling adopt()
-      // when sourceTime < mainTime cannot match in precise mode and triggers
-      // repeated TradingView "not enough depth" console errors on every tick.
-      const hasCoverageForBar =
-        Number.isFinite(mainTimeValue) &&
-        Number.isFinite(sourceTimeValue) &&
-        sourceTimeValue >= mainTimeValue
-      const longFlow = hasCoverageForBar
-        ? longSeries.adopt(sourceTime, mainTime, 1)
-        : Number.NaN
-      const shortFlow = hasCoverageForBar
-        ? shortSeries.adopt(sourceTime, mainTime, 1)
-        : Number.NaN
+      const sourceTime = context.new_unlimited_var(context.symbol.time)
+      const longFlow = context
+        .new_unlimited_var(pineJs.Std.close(context))
+        .adopt(sourceTime, mainTime, 1)
+      const shortFlow = context
+        .new_unlimited_var(pineJs.Std.volume(context))
+        .adopt(sourceTime, mainTime, 1)
 
       context.select_sym(0)
       return [longFlow, -shortFlow]
