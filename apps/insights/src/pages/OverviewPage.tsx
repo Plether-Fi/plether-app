@@ -9,6 +9,7 @@ import {
   infraHealthTone,
   useExecutionTrades,
   useInsightsStatus,
+  useLiquidityDegradedRisk,
   useLiquidityEfficiency,
   useLiquiditySolvency,
   useMarketExposure,
@@ -96,6 +97,7 @@ export function OverviewPage() {
   const fadRiskQuery = useMarketFadRisk()
   const efficiencyQuery = useLiquidityEfficiency()
   const solvencyQuery = useLiquiditySolvency()
+  const degradedRiskQuery = useLiquidityDegradedRisk()
   const treasuryQuery = useTreasuryOverview()
   const tradesQuery = useExecutionTrades(5)
   const liveQuery = useLiveDivisionsSummary()
@@ -107,6 +109,7 @@ export function OverviewPage() {
   const fadRisk = fadRiskQuery.data
   const efficiency = efficiencyQuery.data
   const solvency = solvencyQuery.data
+  const degradedRisk = degradedRiskQuery.data
   const treasury = treasuryQuery.data
 
   const chainId =
@@ -643,8 +646,8 @@ export function OverviewPage() {
             </div>
           </div>
 
-          {/* Hairline bottom Treasury & Fees strip */}
-          <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+          {/* Hairline bottom Treasury, Fees & Degraded Risk strip */}
+          <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             <div className="px-5 py-3.5">
               <dt className="text-[11px] text-content-tertiary">24h Protocol Fees</dt>
               <dd className="mt-1 font-mono text-base font-bold tabular-nums text-positive">
@@ -678,6 +681,45 @@ export function OverviewPage() {
                 <Link to="/treasury" className="font-mono text-brand-peach hover:underline">
                   Audit reserves →
                 </Link>
+              </p>
+            </div>
+
+            <div className="px-5 py-3.5">
+              <dt className="text-[11px] text-content-tertiary">Degraded Mode Risk</dt>
+              <dd className="mt-1 font-mono text-base font-bold tabular-nums">
+                {degradedRisk ? (
+                  <Link
+                    to="/liquidity#degraded-risk"
+                    className={
+                      degradedRisk.pool.degradedMode || degradedRisk.summary.singleTriggerCount > 0
+                        ? 'text-brand-orange hover:underline'
+                        : degradedRisk.summary.collectiveExceedsHeadroom ||
+                            degradedRisk.summary.nearTriggerCount > 0 ||
+                            degradedRisk.pool.status === 'buffer_constrained'
+                          ? 'text-brand-yellow hover:underline'
+                          : 'text-positive hover:underline'
+                    }
+                  >
+                    {degradedRisk.pool.degradedMode
+                      ? 'DEGRADED'
+                      : degradedRisk.summary.singleTriggerCount > 0
+                        ? `${String(degradedRisk.summary.singleTriggerCount)} trigger${degradedRisk.summary.singleTriggerCount === 1 ? '' : 's'}`
+                        : degradedRisk.summary.collectiveExceedsHeadroom
+                          ? 'Cluster risk'
+                          : degradedRisk.summary.nearTriggerCount > 0
+                            ? `${String(degradedRisk.summary.nearTriggerCount)} near`
+                            : '0 triggers'}
+                  </Link>
+                ) : (
+                  <span className="text-xs font-normal text-content-tertiary">Unavailable</span>
+                )}
+              </dd>
+              <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                {degradedRisk
+                  ? degradedRisk.pool.degradedMode
+                    ? `Shortfall ${formatCompactAssets(degradedRisk.pool.recapitalizationShortfallAssets)}`
+                    : `Headroom ${formatCompactAssets(degradedRisk.pool.headroomAssets)}`
+                  : 'Close solvency monitor'}
               </p>
             </div>
           </dl>

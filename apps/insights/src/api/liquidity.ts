@@ -550,8 +550,137 @@ export interface LiquidityAttributionResponse {
   junior: VaultHistoryTranche
 }
 
+export type DegradedPoolStatus = 'healthy' | 'buffer_constrained' | 'degraded'
+export type DegradedRiskSeverity = 'critical' | 'high' | 'medium' | 'safe'
+export type DegradedPositionActionType = 'close' | 'liquidation' | 'close_or_liquidation'
+
+export interface DegradedRiskPoolMetrics {
+  status: DegradedPoolStatus
+  degradedMode: boolean
+  poolAssets: string
+  effectiveSolvencyAssets: string
+  maxLiabilityAssets: string
+  totalTraderClaimsAssets: string
+  withdrawalReservedAssets: string
+  freeAssets: string
+  settlementBufferBps: number
+  settlementBufferAssets: string
+  headroomAssets: string
+  headroomPctOfLiabilityBps: number | null
+  recapitalizationShortfallAssets: string
+  longMaxProfitAssets: string
+  shortMaxProfitAssets: string
+  longOpenInterest: string
+  shortOpenInterest: string
+  longTotalMargin: string
+  shortTotalMargin: string
+  liabilityFloorAssets: string
+  dominantSide: 'long' | 'short' | 'balanced' | 'none'
+  livePrice: string
+  livePriceSource: 'pyth_hermes' | 'onchain_last_mark'
+  livePricePublishTime: number | null
+  livePricePublishTimeUtc: string | null
+  lastMarkPrice: string
+  markDriftBps: number | null
+}
+
+export interface DegradedRiskSummary {
+  totalOpenPositions: number
+  singleTriggerCount: number
+  closeTriggerCount: number
+  liquidationTriggerCount: number
+  nearTriggerCount: number
+  stress1PctTriggerCount: number
+  stress2PctTriggerCount: number
+  clusterContributorCount: number
+  anchorCount: number
+  recoveryCandidateCount: number
+  collectiveHeadroomConsumedAssets: string
+  collectiveLongHeadroomConsumedAssets: string
+  collectiveShortHeadroomConsumedAssets: string
+  collectiveLongContributorCount: number
+  collectiveShortContributorCount: number
+  collectiveExceedsHeadroom: boolean
+  collectiveLongExceedsHeadroom: boolean
+  collectiveShortExceedsHeadroom: boolean
+  minClosesToExhaustHeadroom: number | null
+  topExhaustionConsumedAssets: string
+  scannedLongMaxProfitAssets: string
+  scannedShortMaxProfitAssets: string
+  longLiabilityCoverageBps: number
+  shortLiabilityCoverageBps: number
+  completeLiabilityCoverage: boolean
+}
+
+export interface DegradedPositionStressCheck {
+  basketDeltaBps: number
+  stressPrice: string
+  valid: boolean
+  triggersDegradedMode: boolean
+  postOpDegradedMode: boolean
+  headroomAfterAssets: string
+  freshTraderPayoutAssets: string
+}
+
+export interface DegradedPositionRiskRecord {
+  account: string
+  discordUsername: string | null
+  side: 'long' | 'short'
+  size: string
+  notionalAssets: string
+  marginAssets: string
+  entryPrice: string
+  maxProfitAssets: string
+  maxProfitShareOfLiabilityBps: number
+  maxProfitShareOfSideBps: number
+  unrealizedPnlAssets: string
+  closePreviewValid: boolean
+  closePreviewInvalidReason: number | null
+  freshTraderPayoutAssets: string
+  immediatePayoutAssets: string
+  deferredPayoutAssets: string
+  closeTriggersDegradedMode: boolean
+  closePostOpDegradedMode: boolean
+  effectiveAssetsAfterClose: string
+  maxLiabilityAfterClose: string
+  headroomAfterCloseAssets: string
+  headroomDeltaAssets: string
+  headroomConsumedAssets: string
+  shareOfHeadroomConsumedBps: number
+  liquidatableNow: boolean
+  liquidationTriggersDegradedMode: boolean
+  liquidationPostOpDegradedMode: boolean
+  liquidationHeadroomAfterAssets: string | null
+  liquidationFreshPayoutAssets: string | null
+  actionType: DegradedPositionActionType
+  stressChecks: DegradedPositionStressCheck[]
+  triggersAtStress1Pct: boolean
+  triggersAtStress2Pct: boolean
+  resolvesDegradedMode: boolean
+  isLiabilityAnchor: boolean
+  severity: DegradedRiskSeverity
+}
+
+export interface LiquidityDegradedRiskResponse {
+  network: LiquidityNetworkMeta
+  observedAt: string
+  observedBlock: string
+  candidateAccountsScanned: number
+  stressPassTopN: number
+  stressPassEvaluated: number
+  pool: DegradedRiskPoolMetrics
+  summary: DegradedRiskSummary
+  positions: DegradedPositionRiskRecord[]
+}
+
 export function getLiquiditySolvency(signal?: AbortSignal): Promise<LiquiditySolvencyResponse> {
   return fetchInsightsJson<LiquiditySolvencyResponse>('/liquidity/solvency', signal)
+}
+
+export function getLiquidityDegradedRisk(
+  signal?: AbortSignal,
+): Promise<LiquidityDegradedRiskResponse> {
+  return fetchInsightsJson<LiquidityDegradedRiskResponse>('/liquidity/degraded-risk', signal)
 }
 
 export function getLiquidityAttribution(
@@ -569,6 +698,7 @@ export const liquidityKeys = {
   forensics: ['insights', 'liquidity', 'forensics'] as const,
   efficiency: ['insights', 'liquidity', 'efficiency'] as const,
   solvency: ['insights', 'liquidity', 'solvency'] as const,
+  degradedRisk: ['insights', 'liquidity', 'degraded-risk'] as const,
   attribution: (range: LiquidityAttributionRange = '7d') =>
     ['insights', 'liquidity', 'attribution', range] as const,
   epoch: (epoch: string | number) => ['insights', 'liquidity', 'epoch', String(epoch)] as const,
@@ -599,6 +729,23 @@ export function useLiquiditySolvency() {
   return useQuery({
     queryKey: liquidityKeys.solvency,
     queryFn: ({ signal }) => getLiquiditySolvency(signal),
+    enabled: !staticPreview || hasSeededData,
+    staleTime: staticPreview ? Infinity : 15_000,
+    refetchInterval: staticPreview ? false : 15_000,
+    refetchOnMount: !staticPreview,
+    refetchOnWindowFocus: !staticPreview,
+    refetchIntervalInBackground: false,
+    retry: shouldRetryEndpoint,
+  })
+}
+
+export function useLiquidityDegradedRisk() {
+  const queryClient = useQueryClient()
+  const staticPreview = queryClient.getDefaultOptions().queries?.refetchInterval === false
+  const hasSeededData = queryClient.getQueryData(liquidityKeys.degradedRisk) !== undefined
+  return useQuery({
+    queryKey: liquidityKeys.degradedRisk,
+    queryFn: ({ signal }) => getLiquidityDegradedRisk(signal),
     enabled: !staticPreview || hasSeededData,
     staleTime: staticPreview ? Infinity : 15_000,
     refetchInterval: staticPreview ? false : 15_000,

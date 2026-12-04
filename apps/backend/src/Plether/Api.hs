@@ -144,6 +144,9 @@ import Plether.Handlers.InsightsLiquidity
   , getLiquiditySettlementsResponse
   , getLiquiditySolvencyResponse
   )
+import Plether.Handlers.InsightsDegradedRisk
+  ( getLiquidityDegradedRiskResponse
+  )
 import Plether.Handlers.InsightsEvents
 import Plether.Handlers.InsightsFadRisk
   ( getMarketFadRiskResponse
@@ -627,6 +630,11 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
 
   get "/api/insights/v1/liquidity/solvency" $
     liftIO (getLiquiditySolvencyResponse perpsClient cfg) >>= handleResult
+
+  get "/api/insights/v1/liquidity/degraded-risk" $
+    case mPool of
+      Just pool -> liftIO (getLiquidityDegradedRiskResponse pool perpsClient cfg) >>= handleResult
+      Nothing -> insightsUnavailable
 
   get "/api/insights/v1/liquidity/attribution" $ do
     mRange <- queryParamMaybe "range"
