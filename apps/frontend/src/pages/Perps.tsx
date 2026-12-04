@@ -11,7 +11,7 @@ import { getPerpsMarketSchedule } from '../utils/perpsMarketSchedule'
 import { PerpsTradeTicket } from '../components/PerpsTradeTicket'
 import { INFO_TOOLTIP_PANEL_CLASS_NAME, TokenAmount } from '../components/ui'
 import { useProtocolConfig } from '../api'
-import { usePerpsAccount, usePerpsHistory, usePerpsMarket } from '../hooks'
+import { usePerpsAccount, usePerpsDocumentTitle, usePerpsHistory, usePerpsMarket } from '../hooks'
 import { trackPerpsPageViewed } from '../analytics/perps'
 import { usePerpsIdentity } from '../perps-aa'
 import { DOCS_LINKS } from '../config/docs'
@@ -199,6 +199,7 @@ function PerpsLiveInstrumentPanel({
 function LivePerps() {
   const perpsIdentity = usePerpsIdentity()
   const perpsMarket = usePerpsMarket()
+  usePerpsDocumentTitle(perpsMarket.oraclePrice)
   const protectionConfiguration = useProtectionConfiguration()
   const protocolConfig = useProtocolConfig()
   const perpsAccount = usePerpsAccount(perpsMarket.raw.markPrice)
