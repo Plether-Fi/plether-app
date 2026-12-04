@@ -52,6 +52,18 @@ function opStatusBadge(op: KernelOperationItem): { label: string; className: str
     }
   }
   if (op.status === 'pending') {
+    if (op.observedStatus === 'observed_reverted') {
+      return {
+        label: 'Reverted (awaiting finality)',
+        className: 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange',
+      }
+    }
+    if (op.observedStatus === 'observed_succeeded') {
+      return {
+        label: 'Included (awaiting finality)',
+        className: 'border-positive/40 bg-positive/10 text-positive',
+      }
+    }
     return {
       label: 'Pending',
       className: 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow',
@@ -701,7 +713,7 @@ export function TradingAccountsPage() {
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5">
                               <span
-                                className={`border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${badge.className}`}
+                                className={`inline-block whitespace-nowrap border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${badge.className}`}
                               >
                                 {badge.label}
                               </span>

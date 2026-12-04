@@ -1,13 +1,12 @@
 import { Link, useLocation } from 'react-router-dom'
-import { isPrimaryAppDeployment } from '../../utils/deployment'
-import { INSIGHTS_BASE_URL } from '../../utils/insights'
+import { getInsightsDivisionsUrl } from '../../utils/insights'
 
 const navLinks = [
   { path: '/', label: 'Perps', icon: 'trending_up', color: 'positive' },
   { path: '/vaults', label: 'Vaults', icon: 'account_balance', color: 'brand-peach' },
 ]
 
-const leaderboardUrl = INSIGHTS_BASE_URL
+const leaderboardUrl = getInsightsDivisionsUrl()
 
 const colorStyles: Record<string, { active: string; hover: string }> = {
   'brand-peach': {
@@ -22,8 +21,6 @@ const colorStyles: Record<string, { active: string; hover: string }> = {
 
 export function MobileNav() {
   const location = useLocation()
-
-  if (isPrimaryAppDeployment()) return null
 
   return (
     <nav className="safe-area-bottom fixed inset-x-0 bottom-0 z-40 border-t border-brand-border/30 bg-surface-panel lg:hidden">

@@ -20,6 +20,7 @@ import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Base16 as B16
 import Data.IORef (newIORef, readIORef, writeIORef)
+import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -28,12 +29,14 @@ import Data.Time.Clock.POSIX (getPOSIXTime)
 import qualified Data.Vector as V
 import Database.PostgreSQL.Simple (Connection, Only (..), execute, execute_, query, withTransaction)
 import Numeric (readHex)
+import qualified Plether.AA.ContractErrors as ContractErrors
 import qualified Plether.AA.Kernel as Kernel
 import Plether.AA.Paymaster (canonicalQuantity)
 import Plether.AA.ChainProof
-  ( BlockHeader (..), ProviderResult (..), UserOperationEvent (..)
-  , boundariesRemainCanonical, parseUserOperationEventAt, readAgreedBlock
+  ( BlockHeader (..), ProviderResult (..), UserOperationEvent (..), UserOperationRevert (..)
+  , boundariesRemainCanonical, parseUserOperationEventAt, parseUserOperationRevertAt, readAgreedBlock
   , readAgreedRuntimeCode, readAgreedSafeBoundary, readAgreedUserOperationLogsAt
+  , readAgreedUserOperationRevertsFor
   , readRpcChainId, targetReachesSafeBoundary, validateDeploymentAnchor
   , validateSafeHeadFreshness, validateTargetTimestamp, verifyEventBlockHeaders
   )
@@ -178,6 +181,15 @@ reconcileCycle pool primary secondary cfg =
     events <- if bhNumber target == bhNumber cursor
       then pure []
       else provider $ readAgreedUserOperationLogsAt primary secondary ep paymaster (bhNumber cursor + 1) (bhNumber target)
+    let revertedEvents = filter (not . uoeSuccess) events
+    reverts <- if null revertedEvents
+      then pure []
+      else liftIO $ readAgreedUserOperationRevertsFor primary secondary ep revertedEvents
+    let revertsByOp =
+          Map.fromList
+            [ ((T.toLower (uorHash r), T.toLower (uorTransactionHash r)), uorRevertReason r)
+            | r <- reverts
+            ]
     provider $ verifyEventBlockHeaders primary secondary events
     depositHealthy <- attestDeposit primary secondary cfg (bhNumber target)
     safeAgain <- safeBoundary
@@ -192,7 +204,7 @@ reconcileCycle pool primary secondary cfg =
     unless (safe == safeHeaderAgain && deployment == deploymentAgain) $
       throwE $ InconsistentEvidence "Kernel paymaster attestation blocks changed during reconciliation"
     liftIO $ do
-      publishProgress pool cfg cursor target events caughtUp depositHealthy
+      publishProgress pool cfg cursor target events revertsByOp caughtUp depositHealthy
       unless depositHealthy $
         logWarnEvery 30 "kernel_aa_paymaster_unavailable" "Kernel paymaster is paused or underfunded" []
       when (caughtUp && depositHealthy) $
@@ -297,8 +309,8 @@ initializeCursor pool cfg initial = withDb pool $ \conn -> withTransaction conn 
       setCursor conn cfg initial False False
       pure initial
 
-publishProgress :: DbPool -> KernelReconcilerConfig -> BlockHeader -> BlockHeader -> [UserOperationEvent] -> Bool -> Bool -> IO ()
-publishProgress pool cfg previous target events caughtUp depositHealthy = withDb pool $ \conn -> withTransaction conn $ do
+publishProgress :: DbPool -> KernelReconcilerConfig -> BlockHeader -> BlockHeader -> [UserOperationEvent] -> Map.Map (Text, Text) BS.ByteString -> Bool -> Bool -> IO ()
+publishProgress pool cfg previous target events revertsByOp caughtUp depositHealthy = withDb pool $ \conn -> withTransaction conn $ do
   lockKernelSponsorScope conn scope paymaster
   actual <- readCursor conn cfg
   unless (actual == Just previous) $ throwIO $ InconsistentEvidence "Kernel cursor changed before settlement"
@@ -310,7 +322,11 @@ publishProgress pool cfg previous target events caughtUp depositHealthy = withDb
   scope = krcScope cfg
   paymaster = krcPaymaster cfg
   settle conn event = do
-    matched <- settleKernelSponsorship conn scope paymaster (uoeHash event) $ inclusion paymaster event
+    let mRevert =
+          if uoeSuccess event
+            then Nothing
+            else Map.lookup (T.toLower (uoeHash event), T.toLower (uoeTransactionHash event)) revertsByOp
+    matched <- settleKernelSponsorship conn scope paymaster (uoeHash event) $ inclusion paymaster event mRevert
     unless matched $ throwIO $ InconsistentEvidence $
       "canonical Kernel sponsor event did not match its durable authorization and cost limit for " <> uoeHash event
 
@@ -365,17 +381,35 @@ isHexBytes len value = T.length value == len * 2 + 2
 zeroAddress :: Text
 zeroAddress = "0x0000000000000000000000000000000000000000"
 
-inclusion :: Text -> UserOperationEvent -> KernelInclusion
-inclusion paymaster event = KernelInclusion
-  { kiSender = uoeSender event
-  , kiNonce = uoeNonce event
-  , kiPaymaster = if paymaster == zeroAddress then Nothing else Just paymaster
-  , kiTransactionHash = uoeTransactionHash event
-  , kiBlockHash = uoeBlockHash event
-  , kiBlockNumber = uoeBlockNumber event
-  , kiExecutionSuccess = uoeSuccess event
-  , kiActualGasCost = uoeActualGasCost event
-  }
+inclusion :: Text -> UserOperationEvent -> Maybe BS.ByteString -> KernelInclusion
+inclusion paymaster event mRevertBytes =
+  let (mSel, mErr, mMsg) = case mRevertBytes of
+        Just bytes | BS.length bytes >= 4 ->
+          case ContractErrors.decodeContractRevertBytes bytes of
+            Just decoded ->
+              ( Just (ContractErrors.dceSelector decoded)
+              , Just (ContractErrors.dceErrorName decoded)
+              , Just (ContractErrors.dceMessage decoded)
+              )
+            Nothing ->
+              ( Just ("0x" <> TE.decodeUtf8 (B16.encode (BS.take 4 bytes)))
+              , Nothing
+              , Nothing
+              )
+        _ -> (Nothing, Nothing, Nothing)
+   in KernelInclusion
+        { kiSender = uoeSender event
+        , kiNonce = uoeNonce event
+        , kiPaymaster = if paymaster == zeroAddress then Nothing else Just paymaster
+        , kiTransactionHash = uoeTransactionHash event
+        , kiBlockHash = uoeBlockHash event
+        , kiBlockNumber = uoeBlockNumber event
+        , kiExecutionSuccess = uoeSuccess event
+        , kiActualGasCost = uoeActualGasCost event
+        , kiRevertSelector = mSel
+        , kiContractError = mErr
+        , kiRevertMessage = mMsg
+        }
 
 -- Use Alto's receipt only to locate a transaction. Both chain providers must
 -- agree on the relevant receipt logs and block at the shared safe boundary.
@@ -393,7 +427,7 @@ verifyKernelOperationReceipt scope ordinaryPrimary ordinarySecondary maxLag send
     (primaryReceipt, secondaryReceipt) <- liftIO $ concurrently (readReceipt primary tx) (readReceipt secondary tx)
     left <- available primaryReceipt
     right <- available secondaryReceipt
-    (event, rpcValue) <- consistent $ agreeKernelReceiptEvidence
+    (inc, event, rpcValue) <- consistent $ agreeKernelReceiptEvidence
       (ksEntryPoint scope) sender nonce paymaster operationHash tx left right
     when (uoeBlockNumber event > bhNumber safe) $
       throwE $ TemporarilyUnavailable "Kernel operation is awaiting the shared safe boundary"
@@ -407,7 +441,7 @@ verifyKernelOperationReceipt scope ordinaryPrimary ordinarySecondary maxLag send
     void $ consistent $ targetReachesSafeBoundary safe safeAgain
     when (uoeBlockNumber event == bhNumber safe && uoeBlockHash event /= bhHash safe) $
       throwE $ InconsistentEvidence "Kernel receipt block does not match the safe boundary"
-    pure (inclusion (T.toLower paymaster) event, rpcValue)
+    pure (inc, rpcValue)
   pure $ case result of
     Left (InconsistentEvidence err) -> Left err
     Left (TemporarilyUnavailable err) -> Left err
@@ -424,19 +458,19 @@ verifyKernelOperationReceipt scope ordinaryPrimary ordinarySecondary maxLag send
 -- Pure receipt reconstruction shared by canonical-provider validation and its
 -- tests. Posting a bundler-supplied receipt never creates inclusion evidence.
 agreeKernelReceiptEvidence
-  :: Text -> Text -> Integer -> Text -> Text -> Text -> Value -> Value -> Either Text (UserOperationEvent, Value)
+  :: Text -> Text -> Integer -> Text -> Text -> Text -> Value -> Value -> Either Text (KernelInclusion, UserOperationEvent, Value)
 agreeKernelReceiptEvidence entryPoint sender nonce paymaster operationHash tx left right = do
-  (event, leftLogs, rpcValue) <- receiptEvidence entryPoint sender nonce paymaster operationHash tx left
-  (rightEvent, rightLogs, _) <- receiptEvidence entryPoint sender nonce paymaster operationHash tx right
-  unless (event {uoeRaw = Null} == rightEvent {uoeRaw = Null} && leftLogs == rightLogs) $
+  (event, leftLogs, leftRevert, rpcValue) <- receiptEvidence entryPoint sender nonce paymaster operationHash tx left
+  (rightEvent, rightLogs, rightRevert, _) <- receiptEvidence entryPoint sender nonce paymaster operationHash tx right
+  unless (event {uoeRaw = Null} == rightEvent {uoeRaw = Null} && leftLogs == rightLogs && leftRevert == rightRevert) $
     Left "independent chain receipts disagree on the Kernel event or operation logs"
-  pure (event, rpcValue)
+  pure (inclusion (T.toLower paymaster) event leftRevert, event, rpcValue)
 
 reconstructKernelReceipt
   :: Text -> Text -> Integer -> Text -> Text -> Text -> Value -> Either Text (KernelInclusion, Value)
 reconstructKernelReceipt entryPoint sender nonce paymaster operationHash tx receipt = do
-  (event, _, rpcValue) <- receiptEvidence entryPoint sender nonce paymaster operationHash tx receipt
-  pure (inclusion (T.toLower paymaster) event, rpcValue)
+  (event, _, mRevert, rpcValue) <- receiptEvidence entryPoint sender nonce paymaster operationHash tx receipt
+  pure (inclusion (T.toLower paymaster) event mRevert, rpcValue)
 
 data ReceiptLog = ReceiptLog
   { rlIndex :: Integer
@@ -448,7 +482,7 @@ data ReceiptLog = ReceiptLog
 
 receiptEvidence
   :: Text -> Text -> Integer -> Text -> Text -> Text -> Value
-  -> Either Text (UserOperationEvent, [ReceiptLog], Value)
+  -> Either Text (UserOperationEvent, [ReceiptLog], Maybe BS.ByteString, Value)
 receiptEvidence entryPoint expectedSender expectedNonce paymaster expectedHash expectedTx receipt = do
   tx <- fixedText 32 "transactionHash" receipt
   height <- quantityMember "blockNumber" receipt
@@ -476,6 +510,24 @@ receiptEvidence entryPoint expectedSender expectedNonce paymaster expectedHash e
     index : _ -> Right index
     [] -> Left "Kernel bundle is missing the operation's execution boundary"
   let operationEntries = [(logEntry, value) | (logEntry, value) <- entries, rlIndex logEntry > start, rlIndex logEntry <= uoeLogIndex event]
+      extractRevert topic =
+        case
+          [ uorRevertReason parsed
+          | (logEntry, value) <- operationEntries
+          , isEntryPoint logEntry
+          , take 2 (rlTopics logEntry) == [topic, T.toLower expectedHash]
+          , Right parsed <- [parseUserOperationRevertAt entryPoint height height value]
+          , uorSender parsed == uoeSender event
+          , uorNonce parsed == uoeNonce event
+          ] of
+          reason : _ -> Just reason
+          [] -> Nothing
+      mRevert =
+        if uoeSuccess event
+          then Nothing
+          else case extractRevert revertTopic of
+            Just reason -> Just reason
+            Nothing -> extractRevert postOpRevertTopic
       rpcValue = object
         [ "userOpHash" .= uoeHash event, "sender" .= uoeSender event, "entryPoint" .= T.toLower entryPoint
         , "nonce" .= canonicalQuantity (uoeNonce event), "paymaster" .= T.toLower paymaster
@@ -483,9 +535,11 @@ receiptEvidence entryPoint expectedSender expectedNonce paymaster expectedHash e
         , "actualGasUsed" .= canonicalQuantity (uoeActualGasUsed event), "success" .= uoeSuccess event
         , "logs" .= map snd operationEntries, "receipt" .= receipt
         ]
-  pure (event, map fst operationEntries, rpcValue)
+  pure (event, map fst operationEntries, mRevert, rpcValue)
  where
   operationTopic = hashBytes "UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)"
+  revertTopic = hashBytes "UserOperationRevertReason(bytes32,address,uint256,bytes)"
+  postOpRevertTopic = hashBytes "PostOpRevertReason(bytes32,address,uint256,bytes)"
   executionTopic = hashBytes "BeforeExecution()"
 
 parseLog :: Text -> Integer -> Text -> Value -> Either Text ReceiptLog

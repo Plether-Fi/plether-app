@@ -63,18 +63,28 @@ export function trackPerpsKernelOutcome(input: {
   maximum?: bigint
   actual?: bigint
   error?: unknown
+  contractError?: string
+  revertSelector?: string
+  onchainIncluded?: boolean
+  revertSource?: string
 }): void {
   const reason = input.error instanceof Error && 'reason' in input.error ? input.error.reason : undefined
   const reasons = ['INSUFFICIENT_GAS_ETH', 'PAYMENT_MODE_UNAVAILABLE', 'SPONSORSHIP_INELIGIBLE',
     'SPONSORSHIP_BUDGET_UNAVAILABLE', 'SPONSORSHIP_RECONCILIATION_UNAVAILABLE', 'PAYMASTER_UNDERFUNDED',
     'PAYMASTER_PAUSED', 'BUNDLER_UNAVAILABLE', 'RATE_LIMITED', 'SIMULATION_FAILED']
   const category = typeof reason === 'string' && reasons.includes(reason) ? reason : undefined
+  const errorContractName = input.contractError ?? (input.error instanceof Error && 'contractError' in input.error && typeof input.error.contractError === 'string'
+    ? input.error.contractError : undefined)
+  const errorRevertSelector = input.revertSelector ?? (input.error instanceof Error && 'revertSelector' in input.error && typeof input.error.revertSelector === 'string'
+    ? input.error.revertSelector : undefined)
   const { actual, maximum } = input
   const usage = actual === undefined || maximum === undefined || maximum <= 0n ? undefined
     : actual > maximum ? 'above_maximum' : actual * 2n < maximum ? 'below_half' : 'half_to_maximum'
   captureAnalyticsEvent('perps kernel operation', compactProperties({
     surface: 'perps', account_mode: 'kernel', gas_payment_mode: input.mode,
-    lifecycle_state: input.outcome, reason_code: category, gas_estimate_usage: usage,
+    lifecycle_state: input.outcome, reason_code: errorContractName ?? category, gas_estimate_usage: usage,
+    contract_error: errorContractName, revert_selector: errorRevertSelector,
+    onchain_included: input.onchainIncluded, revert_source: input.revertSource,
   }))
 }
 
@@ -385,6 +395,10 @@ export function perpsErrorProperties(error: unknown): PerpsAnalyticsProperties {
     error_category: perpsErrorCategory(error),
     error_code: code !== 'UNKNOWN' ? code : undefined,
     support_reference: reported?.supportReference,
+    contract_error: reported?.contractError,
+    revert_selector: reported?.revertSelector,
+    onchain_included: reported?.onchainIncluded,
+    revert_source: reported?.revertSource,
   })
 }
 

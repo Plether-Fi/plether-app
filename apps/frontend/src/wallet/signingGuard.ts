@@ -20,14 +20,37 @@ function requiresSelectedOwner(method: string): boolean {
     || method === 'wallet_addEthereumChain'
 }
 
+export const EXPIRED_WALLET_SESSION_MESSAGE = 'Your wallet session expired. Please sign in again.'
+
+export function isMissingPrivyAuthTokenError(error: unknown): boolean {
+  let current: unknown = error
+  for (let depth = 0; depth < 6 && current !== undefined && current !== null; depth += 1) {
+    const message = typeof current === 'string'
+      ? current
+      : current instanceof Error
+        ? current.message
+        : typeof current === 'object' && 'message' in current && typeof current.message === 'string'
+          ? current.message
+          : undefined
+    if (message && /missing auth token/i.test(message)) return true
+    current = typeof current === 'object' && 'cause' in current ? current.cause : undefined
+  }
+  return false
+}
+
+export interface SigningGuardOptions {
+  onAuthTokenMissing?: () => void
+}
+
 // A bridge connector can finish initializing after its owner was deselected.
 // Check the selected owner on every write, outside the asynchronous connector
 // lifecycle. A cached provider becomes usable again only if its owner is
 // explicitly selected again and is available through the initialized SDK.
-export function createSigningGuard(initialOwner: WalletSelection) {
+export function createSigningGuard(initialOwner: WalletSelection, options?: SigningGuardOptions) {
   let owner = initialOwner?.toLowerCase() ?? initialOwner
   let ready = false
   let revision = 0
+  let onAuthTokenMissing = options?.onAuthTokenMissing
 
   const assertSelected = (address: string) => {
     if (!ready || owner !== address.toLowerCase()) {
@@ -40,6 +63,9 @@ export function createSigningGuard(initialOwner: WalletSelection) {
     get selection() { return owner },
     setReady(value: boolean) {
       ready = value
+    },
+    setOnAuthTokenMissing(handler: (() => void) | undefined) {
+      onAuthTokenMissing = handler
     },
     select(address: string | null) {
       const nextOwner = address?.toLowerCase() ?? null
@@ -65,9 +91,18 @@ export function createSigningGuard(initialOwner: WalletSelection) {
                 get(providerTarget, providerProperty) {
                   if (providerProperty === 'request') {
                     return async (args: Parameters<EIP1193Provider['request']>[0]) => {
-                      if (requiresSelectedOwner(args.method)) assertSelected(address)
-                      const result: unknown = await providerTarget.request(args)
-                      return result
+                      const requiresOwner = requiresSelectedOwner(args.method)
+                      if (requiresOwner) assertSelected(address)
+                      try {
+                        const result: unknown = await providerTarget.request(args)
+                        return result
+                      } catch (error) {
+                        if (requiresOwner && wallet.walletClientType === 'privy' && isMissingPrivyAuthTokenError(error)) {
+                          onAuthTokenMissing?.()
+                          throw new Error(EXPIRED_WALLET_SESSION_MESSAGE, { cause: error })
+                        }
+                        throw error
+                      }
                     }
                   }
                   return boundMember(providerTarget, providerProperty)

@@ -31,24 +31,13 @@ afterEach(() => {
 });
 
 describe('apiScopeToApiPath', () => {
-  it('pins spot to the spot API namespace', () => {
-    expect(apiScopeToApiPath('spot')).toBe('/api/spot/v1');
-  });
-
   it('pins perps to the perps API namespace', () => {
     expect(apiScopeToApiPath('perps')).toBe('/api/perps/v1');
   });
 });
 
 describe('getScopedApiBaseUrl', () => {
-  it('keeps spot on mainnet even when a testnet chain would route elsewhere', () => {
-    const expectedSpotBaseUrl = import.meta.env.VITE_API_URL as string | undefined ?? '/api/spot/v1';
-
-    expect(apiScopeToApiPath('spot')).toBe('/api/spot/v1');
-    expect(getScopedApiBaseUrl('spot')).toBe(expectedSpotBaseUrl);
-  });
-
-  it('keeps perps on the testnet backend scope', () => {
+  it('routes perps to the perps backend scope', () => {
     const expectedPerpsBaseUrl = import.meta.env.VITE_API_URL as string | undefined ?? '/api/perps/v1';
 
     expect(apiScopeToApiPath('perps')).toBe('/api/perps/v1');
@@ -95,14 +84,14 @@ describe('API failure diagnostics', () => {
     }
   });
 
-  it('identifies failures on order and quote routes without exporting their parameters', async () => {
+  it('identifies failures on order and funding routes without exporting their parameters', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => failure(503, 'text/plain')));
     const client = new PlethApiClient({ baseUrl: '/api' });
     await client.getPerpsRevealPayload('private-order', 1, 2);
     expect(lastFailure()).toMatchObject({ endpoint: 'get_perps_reveal_payload', response_format: 'text' });
-    await client.getMintQuote('private-amount');
-    expect(lastFailure()).toMatchObject({ endpoint: 'get_mint_quote' });
-    expect(JSON.stringify(analyticsMock.captureFrontendLog.mock.calls)).not.toMatch(/private-order|private-amount/);
+    await client.getMarginFunding('private-claim');
+    expect(lastFailure()).toMatchObject({ endpoint: 'get_margin_funding' });
+    expect(JSON.stringify(analyticsMock.captureFrontendLog.mock.calls)).not.toMatch(/private-order|private-claim/);
   });
 
   it('retains metadata for JSON errors and rejects arbitrary correlation-header content', async () => {
@@ -110,9 +99,9 @@ describe('API failure diagnostics', () => {
       error: { code: 'RPC_ERROR', message: 'private provider message', details: { secret: 'private payload' } },
     }), 'Bearer private-token')));
     const client = new PlethApiClient({ baseUrl: '/api' });
-    const result = await client.getProtocolStatus();
+    const result = await client.getProtocolConfig();
     expect(Result.isError(result)).toBe(true);
-    expect(lastFailure()).toMatchObject({ endpoint: 'get_protocol_status', response_format: 'json', http_status: 503 });
+    expect(lastFailure()).toMatchObject({ endpoint: 'get_protocol_config', response_format: 'json', http_status: 503 });
     expect(lastFailure()).not.toHaveProperty('cf_ray');
     expect(JSON.stringify(analyticsMock.captureFrontendLog.mock.calls)).not.toContain('private');
   });
@@ -127,8 +116,8 @@ describe('API failure diagnostics', () => {
   it('distinguishes a transport failure with no response', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('private transport error')));
     const client = new PlethApiClient({ baseUrl: '/api' });
-    await client.getUserDashboard('private-account');
-    expect(lastFailure()).toMatchObject({ endpoint: 'get_user_dashboard', response_format: 'none' });
+    await client.getPerpsMarketStats();
+    expect(lastFailure()).toMatchObject({ endpoint: 'get_perps_market_stats', response_format: 'none' });
     expect(lastFailure()?.http_status).toBeUndefined();
     expect(lastFailure()).not.toHaveProperty('cf_ray');
   });

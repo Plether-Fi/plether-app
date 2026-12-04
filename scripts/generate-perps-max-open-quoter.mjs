@@ -17,7 +17,7 @@ const svmCompiler = resolve(homedir(), '.svm/0.8.39/solc-0.8.39')
 const solc = process.env.SOLC_BINARY ?? (existsSync(svmCompiler) ? svmCompiler : 'solc')
 assert.ok(execFileSync(solc, ['--version'], { encoding: 'utf8' }).includes(`Version: ${compilerVersion}`),
   `Use solc ${compilerVersion}; set SOLC_BINARY to its executable`)
-const sourceNames = ['FullPrecisionMath.sol', 'PerpsMaxOpenQuoter.sol']
+const sourceNames = ['FullPrecisionMath.sol', 'PerpsStandaloneOpenFunding.sol', 'PerpsMaxOpenQuoter.sol']
 const sources = Object.fromEntries(sourceNames.map(name => [name, { content: readFileSync(resolve(project, name), 'utf8') }]))
 const settings = {
   optimizer: { enabled: true, runs: 200 }, viaIR: true, evmVersion: 'cancun',
@@ -35,14 +35,26 @@ const stripInternalType = value => Array.isArray(value) ? value.map(stripInterna
     ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'internalType').map(([key, child]) => [key, stripInternalType(child)]))
     : value
 const canonicalSource = readFileSync(resolve(root, 'apps/frontend/src/contracts/abis/Perps.ts'), 'utf8')
-const canonicalStart = canonicalSource.indexOf('export const PERPS_CFD_ENGINE_LENS_ABI = ') + 'export const PERPS_CFD_ENGINE_LENS_ABI = '.length
-assert.ok(canonicalStart >= 'export const PERPS_CFD_ENGINE_LENS_ABI = '.length)
-const canonical = JSON.parse(canonicalSource.slice(canonicalStart, canonicalSource.indexOf('] as const', canonicalStart) + 1))
+function extractAbi(exportName) {
+  const marker = `export const ${exportName} = `
+  const start = canonicalSource.indexOf(marker) + marker.length
+  assert.ok(start >= marker.length, `Missing ${exportName}`)
+  return JSON.parse(canonicalSource.slice(start, canonicalSource.indexOf('] as const', start) + 1))
+}
+const canonical = extractAbi('PERPS_CFD_ENGINE_LENS_ABI')
 const localLensAbi = compiled.contracts['PerpsMaxOpenQuoter.sol'].IPerpsMaxOpenLens.abi
 for (const name of ['quoteMaxOpen', 'previewOpen']) {
   const expected = canonical.find(item => item.type === 'function' && item.name === name)
   const actual = localLensAbi.find(item => item.type === 'function' && item.name === name)
   assert.ok(expected && actual, `Missing canonical lens function ${name}`)
+  assert.deepEqual(stripInternalType(actual), stripInternalType(expected), `Local ${name} interface differs from canonical ABI`)
+}
+const canonicalEngine = extractAbi('PERPS_CFD_ENGINE_ABI')
+const localEngineAbi = compiled.contracts['PerpsMaxOpenQuoter.sol'].IPerpsMaxOpenEngine.abi
+for (const name of ['CAP_PRICE', 'lastMarkPrice', 'minOpenSlippageToleranceBps', 'isFadWindow', 'riskParams']) {
+  const expected = canonicalEngine.find(item => item.type === 'function' && item.name === name)
+  const actual = localEngineAbi.find(item => item.type === 'function' && item.name === name)
+  assert.ok(expected && actual, `Missing canonical engine function ${name}`)
   assert.deepEqual(stripInternalType(actual), stripInternalType(expected), `Local ${name} interface differs from canonical ABI`)
 }
 const contract = compiled.contracts['PerpsMaxOpenQuoter.sol'].PerpsMaxOpenQuoter

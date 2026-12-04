@@ -396,4 +396,101 @@ describe('oracle synchronization error classification', () => {
     expect(isPerpsOracleSyncError({ errorName: 'PletherOracle__StalePrice' })).toBe(false)
     expect(isPerpsOracleSyncError({ data: '0xabcd' })).toBe(false)
   })
+
+  it('decodes CfdOrderPolicyEvaluator__SlippageToleranceTooTight from BundlerRequestError and KernelRpcError simulation diagnostics', () => {
+    const data = encodeErrorResult({
+      abi: PERPS_TEST_ERROR_ABI,
+      errorName: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      args: [99_500_000n, 99_750_000n],
+    })
+    const onchainMessage = getPerpsErrorMessage({ revertData: data, terminalStatus: 'execution-reverted' }, 'commit')
+    expect(onchainMessage).toContain('Max slippage is too tight')
+    expect(onchainMessage).not.toContain('CfdOrderPolicyEvaluator__')
+
+    const simMessage = getPerpsErrorMessage({
+      reason: 'SIMULATION_FAILED',
+      contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      revertSelector: data.slice(0, 10),
+    }, 'commit')
+    expect(simMessage).toContain('Max slippage is too tight')
+    expect(getPerpsContractErrorCode({
+      reason: 'SIMULATION_FAILED',
+      contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+    })).toBe('CfdOrderPolicyEvaluator__SlippageToleranceTooTight')
+  })
+
+  it('humanizes unmapped ABI errors into plain English without falling back to RPC-missing-error copy', () => {
+    const data = encodeErrorResult({
+      abi: PERPS_TEST_ERROR_ABI,
+      errorName: 'OrderRouter__OraclePolicyMismatch',
+      args: [],
+    })
+    const message = getPerpsErrorMessage({ cause: { raw: data } }, 'commit')
+    expect(message).toContain('oracle policy mismatch')
+    expect(message).not.toContain('RPC did not return a contract error')
+    expect(message).not.toContain('OrderRouter__')
+  })
+
+  it('unwraps nested RPC transport causes and maps opaque viem commitOrder errors to safe fallbacks', () => {
+    const opaqueCommit = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: { code: -32000, details: 'intrinsic gas too low' },
+    }
+    expect(getPerpsErrorMessage(opaqueCommit, 'commit')).toContain('RPC did not return a contract error')
+    expect(getPerpsErrorMessage(opaqueCommit, 'protection')).toContain('TP/SL could not be updated')
+
+    const rateLimited = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: { code: -32005, details: 'RPC rate limit exceeded' },
+    }
+    expect(getPerpsErrorMessage(rateLimited, 'commit')).toContain('Too many requests are in progress')
+
+    const rpcUnavailable = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: { code: -32002, details: 'RPC unavailable; reconcile transaction hashes before retrying' },
+    }
+    expect(getPerpsErrorMessage(rpcUnavailable, 'commit')).toContain('The connection failed')
+
+    const httpRateLimited = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: new HttpRequestError({ url: '/api/perps/v1/rpc', status: 429 }),
+    }
+    expect(getPerpsErrorMessage(httpRateLimited, 'commit')).toContain('Too many requests are in progress')
+
+    const timedOut = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: Object.assign(new Error('The request took too long'), { name: 'TimeoutError' }),
+    }
+    expect(getPerpsErrorMessage(timedOut, 'commit')).toContain('request timed out')
+
+    const httpWrappedTimeout = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: new HttpRequestError({
+        url: '/api/perps/v1/rpc',
+        cause: Object.assign(new Error('The request took too long'), { name: 'TimeoutError' }),
+      }),
+    }
+    expect(getPerpsErrorMessage(httpWrappedTimeout, 'commit')).toContain('request timed out')
+
+    const http400 = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: new HttpRequestError({ url: '/api/perps/v1/rpc', status: 400, details: 'Invalid public RPC request' }),
+    }
+    expect(getPerpsErrorMessage(http400, 'commit')).toContain('RPC did not return a contract error')
+    expect(getPerpsErrorMessage(http400, 'commit')).not.toContain('connection failed')
+  })
+
+  it('decodes raw TrancheVault__ShareSupplyLimitExceeded and HousePool__UnassignedAssetsUnderbacked bytes', () => {
+    expect(getPerpsErrorMessage({ cause: { raw: '0x54de5ac1' } }, 'deposit'))
+      .toBe('This deposit exceeds the vault share supply limit. Try a smaller amount.')
+    expect(getPerpsErrorMessage({ cause: { raw: '0x01840768' } }, 'deposit'))
+      .toBe('The pool cannot cover unassigned LP assets right now. Try again after the next settlement.')
+  })
+
+  it('maps Core v2.1.0 open code 11, commit validation 12, pending-order withdraw, and pool-epoch oracle errors', () => {
+    expect(getPerpsOpenRevertMessage(11)).toContain('protocol numeric limits')
+    expect(encodedErrorMessage('OrderRouter__CommitValidation', [12])).toContain('protocol treasury account')
+    expect(encodedErrorMessage('CfdEngine__WithdrawBlockedByOpenPosition', [], 'withdraw')).toContain('open position or pending orders')
+    expect(encodedErrorMessage('PletherOracle__PoolEpochComponentTooOld', [100n, 200n], 'execute')).toContain('older than the current pool epoch')
+  })
 })

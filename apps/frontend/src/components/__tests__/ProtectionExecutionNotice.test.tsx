@@ -55,4 +55,9 @@ describe('protection execution notice', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Unable to refresh execution status')
     expect(screen.queryByText('Preparing a retry')).not.toBeInTheDocument()
   })
+  it('avoids referring to a close attempt when an active TP/SL has not triggered yet', () => {
+    render(<ProtectionExecutionNotice protection={{ ...protection, status: 2 }} />)
+    expect(screen.getByRole('status')).toHaveTextContent('There is no recent worker check for this TP/SL yet.')
+    expect(screen.getByRole('status')).not.toHaveTextContent('matching this close attempt')
+  })
 })

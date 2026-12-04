@@ -38,7 +38,7 @@ describe('single-RPC funded opening margin', () => {
     const call = request.mock.calls[0]![0] as unknown as { method: string; params: [{ to?: string; data: Hex; gas?: Hex }, string] }
     expect(call.method).toBe('eth_call')
     expect(call.params[0].to).toBeUndefined()
-    expect(call.params[0].gas).toBe('0x989680')
+    expect(call.params[0].gas).toBeUndefined()
     expect(call.params[1]).toBe('latest')
     expect(call.params[0].data).toContain(PERPS_MAX_OPEN_QUOTER_BYTECODE.slice(2))
     expect(call.params[0].data).toContain(encodeFunctionData({
@@ -46,12 +46,38 @@ describe('single-RPC funded opening margin', () => {
       functionName: 'quoteOpenMargin',
       args: [
         PERPS_ARBITRUM_SEPOLIA.cfdEngineLens,
+        PERPS_ARBITRUM_SEPOLIA.cfdEngine,
         input.account,
         input.side,
         input.sizeDelta,
         input.marginBudget,
         input.oraclePrice,
         BigInt(input.selectedMaxLeverageBps),
+        false,
+      ],
+    }).slice(2))
+  })
+
+  it('forwards includeCommitToleranceBand when requested', async () => {
+    const { client, request } = rpcClient(encodeFunctionResult({
+      abi: PERPS_MAX_OPEN_QUOTER_ABI, functionName: 'quoteOpenMargin', result: previewFixture,
+    }))
+    await quotePerpsOpenMargin(client, { ...input, includeCommitToleranceBand: true })
+    expect(request).toHaveBeenCalledOnce()
+    const call = request.mock.calls[0]![0] as unknown as { method: string; params: [{ data: Hex }, string] }
+    expect(call.params[0].data).toContain(encodeFunctionData({
+      abi: PERPS_MAX_OPEN_QUOTER_ABI,
+      functionName: 'quoteOpenMargin',
+      args: [
+        PERPS_ARBITRUM_SEPOLIA.cfdEngineLens,
+        PERPS_ARBITRUM_SEPOLIA.cfdEngine,
+        input.account,
+        input.side,
+        input.sizeDelta,
+        input.marginBudget,
+        input.oraclePrice,
+        BigInt(input.selectedMaxLeverageBps),
+        true,
       ],
     }).slice(2))
   })
@@ -64,7 +90,7 @@ describe('single-RPC funded opening margin', () => {
     expect(request).toHaveBeenCalledOnce()
     const call = request.mock.calls[0]![0] as unknown as { method: string; params: [{ gas?: Hex }, string] }
     expect(call.method).toBe('eth_call')
-    expect(call.params[0].gas).toBe('0x989680')
+    expect(call.params[0].gas).toBeUndefined()
     expect(call.params[1]).toBe('0x7b')
   })
 

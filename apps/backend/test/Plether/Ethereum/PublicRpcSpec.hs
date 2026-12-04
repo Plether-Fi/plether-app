@@ -135,13 +135,13 @@ spec = describe "bounded browser execution RPC" $ do
   it "rejects signing, administration, traces and managed bundler methods before RPC" $ do
     mapM_ (\method -> parsePublicRpc (call (Number 1) method []) `shouldSatisfy` isLeft)
       ["eth_sendTransaction", "personal_sign", "admin_peers", "debug_traceCall", "debug_traceTransaction", "eth_getUserOperationReceipt"]
-  it "caps call gas and refuses state overrides" $ do
+  it "preserves omitted eth_call gas, caps explicit call gas, and refuses state overrides" $ do
     let tx = object ["to" .= ("0x123" :: T.Text)]
     fmap (map prcParams) (parsePublicRpc $ call (Number 1) "eth_call" [tx,String "latest"])
-      `shouldBe` Right [toJSON [object ["to" .= ("0x123" :: T.Text),"gas" .= ("0x1e8480" :: T.Text)],String "latest"]]
+      `shouldBe` Right [toJSON [tx,String "latest"]]
     parsePublicRpc (call (Number 1) "eth_call" [tx,String "latest",object []]) `shouldSatisfy` isLeft
     parsePublicRpc (call (Number 1) "eth_call" [object ["gas" .= ("0xffffff" :: T.Text)],String "latest"]) `shouldSatisfy` isLeft
-  it "admits explicitly budgeted deployless quotes while keeping ordinary call and estimate defaults" $ do
+  it "admits explicitly budgeted deployless quotes while keeping omitted eth_call and estimate defaults" $ do
     let tx gas = object ["data" .= ("0x60006000f3" :: T.Text), "gas" .= (gas :: T.Text)]
         quote = call (Number 1) "eth_call" [tx "0x989680", String "latest"]
     fmap (map prcParams) (parsePublicRpc quote)
@@ -182,6 +182,18 @@ spec = describe "bounded browser execution RPC" $ do
       , object $ allowedFields <> ["authorizationList" .= ([] :: [Value])]
       ]
     parsePublicRpc (call (Number 1) "eth_estimateGas" [allowed, String "latest", object []]) `shouldSatisfy` isLeft
+  it "defaults omitted gas for zero-value EntryPoint handleOps estimates to 6M while leaving Multicall3 eth_call gas omitted" $ do
+    let handleOpsPayload = "0x765e827f00000000" :: T.Text
+        handleOps = object ["to" .= kernelEntryPoint, "data" .= handleOpsPayload, "value" .= ("0x0" :: T.Text)]
+        multicall3 = object ["to" .= ("0xcA11bde05977b3631167028862bE2a173976CA11" :: T.Text), "data" .= ("0x82ad56cb00000000" :: T.Text)]
+    fmap (map prcParams) (parsePublicRpc $ call (Number 1) "eth_estimateGas" [handleOps, String "latest"])
+      `shouldBe` Right [toJSON [object ["to" .= kernelEntryPoint, "data" .= handleOpsPayload, "value" .= ("0x0" :: T.Text), "gas" .= ("0x5b8d80" :: T.Text)], String "latest"]]
+    fmap publicRpcCost (parsePublicRpc $ call (Number 1) "eth_estimateGas" [handleOps, String "latest"])
+      `shouldBe` Right 3
+    fmap (map prcParams) (parsePublicRpc $ call (Number 1) "eth_call" [multicall3, String "latest"])
+      `shouldBe` Right [toJSON [multicall3, String "latest"]]
+    fmap publicRpcCost (parsePublicRpc $ call (Number 1) "eth_call" [multicall3, String "latest"])
+      `shouldBe` Right 1
   it "requires addressed bounded log scans and bounds fee history" $ do
     let filterAt from to = object ["address" .= ("0x123" :: T.Text),"fromBlock" .= (from :: T.Text),"toBlock" .= (to :: T.Text)]
     parsePublicRpc (call (Number 1) "eth_getLogs" [filterAt "0x1" "0x3e8"]) `shouldBe` Right [PublicRpcCall (Number 1) "eth_getLogs" (toJSON [filterAt "0x1" "0x3e8"])]

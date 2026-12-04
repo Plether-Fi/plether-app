@@ -14,6 +14,7 @@ import { formatAssets, formatPrice, formatUtc, shortAddress } from '../utils/for
 import { AddressAvatar } from './AddressAvatar'
 import { OraclePriceLink } from './OraclePriceLink'
 import { OrderProtectionsChecklistPanel } from './OrderProtectionsChecklist'
+import { RevertReasonSummary } from './RevertReasonSummary'
 import { StatusPill, type StatusTone } from './StatusPill'
 import { TxHashLink } from './TxHashLink'
 import { Panel } from './ui'
@@ -634,7 +635,15 @@ export function SponsoredOperationPanel({ op }: { op: TxSponsoredOperationRecord
         </div>
         <StatusPill
           tone={op.success ? 'live' : 'blocked'}
-          label={op.success ? 'Succeeded' : 'Reverted'}
+          label={
+            op.finality === 'observed'
+              ? op.success
+                ? 'Included (awaiting finality)'
+                : 'Reverted (awaiting finality)'
+              : op.success
+                ? 'Succeeded'
+                : 'Reverted'
+          }
         />
       </div>
 
@@ -705,6 +714,17 @@ export function SponsoredOperationPanel({ op }: { op: TxSponsoredOperationRecord
             {shortAddress(op.sender)}
           </Link>
         </DetailRow>
+        {!op.success && (op.revertMessage || op.contractError || op.revertSelector) ? (
+          <DetailRow label="Onchain revert">
+            <div className="inline-block text-left">
+              <RevertReasonSummary
+                contractError={op.contractError}
+                revertMessage={op.revertMessage}
+                revertSelector={op.revertSelector}
+              />
+            </div>
+          </DetailRow>
+        ) : null}
       </dl>
     </Panel>
   )

@@ -11,6 +11,10 @@ module Plether.Handlers.InsightsExecution
   , getExecutionQualityResponse
   , getExecutionTradesResponse
   , getTransactionResponse
+  , getTransactionTraceResponse
+  , TxTraceCallFrame (..)
+  , parseCallTraceValue
+  , txTraceCallFrameToJson
   , getKeepersStatusResponse
   , getKeepersActivityResponse
   , getKeeperDetailResponse
@@ -50,6 +54,7 @@ import qualified Data.ByteString.Base16 as B16
 import qualified Data.ByteString.Char8 as BS8
 import Data.Char (isHexDigit)
 import Data.Either (isRight)
+import Data.Foldable (toList)
 import Data.Int (Int64)
 import Data.List (nub, sort, sortOn)
 import qualified Data.Map.Strict as Map
@@ -61,7 +66,7 @@ import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Time (UTCTime, defaultTimeLocale, diffUTCTime, formatTime)
 import Data.Time.Clock.POSIX (getPOSIXTime, posixSecondsToUTCTime, utcTimeToPOSIXSeconds)
-import Database.PostgreSQL.Simple (Connection, In (..), Only (..), Query, SqlError (sqlState), executeMany, execute_, query, query_)
+import Database.PostgreSQL.Simple ((:.) (..), Connection, In (..), Only (..), Query, SqlError (sqlState), executeMany, execute_, query, query_)
 import Database.PostgreSQL.Simple.FromField (ResultError (ConversionFailed), returnError)
 import Database.PostgreSQL.Simple.FromRow (FromRow (..), RowParser, field, fieldWith)
 import Database.PostgreSQL.Simple.Transaction
@@ -71,6 +76,12 @@ import Database.PostgreSQL.Simple.Transaction
   , withTransactionMode
   )
 import Numeric (readHex)
+import Plether.AA.ContractErrors
+  ( DecodedContractError (..)
+  , decodeContractRevertHex
+  , explainContractErrorName
+  , extractRevertSelectorHex
+  )
 import Plether.Cache
   ( SingleFlightCache
   , newConcurrentRefreshingSingleFlightCache
@@ -135,7 +146,7 @@ import Plether.Handlers.InsightsOrderProtections
 import Plether.Ethereum.Rpc (ethGetBalance)
 import Plether.Keeper.Reliability (OrderReliability (..), readOrderReliability)
 import qualified Plether.Perps.Manifest as Manifest
-import Plether.Types (ApiError, ApiResponse, mkResponse)
+import Plether.Types (ApiError, ApiResponse (..), mkResponse)
 import System.IO.Unsafe (unsafePerformIO)
 import System.Timeout (timeout)
 import qualified Plether.Types.Error as E
@@ -413,6 +424,11 @@ txDetailCache :: SingleFlightCache Text (Either ApiError (ApiResponse Value))
 txDetailCache =
   unsafePerformIO (newConcurrentRefreshingSingleFlightCache 256 (120 * 1000000000) (1800 * 1000000000))
 
+{-# NOINLINE txTraceCache #-}
+txTraceCache :: SingleFlightCache Text (Either ApiError (ApiResponse Value))
+txTraceCache =
+  unsafePerformIO (newConcurrentRefreshingSingleFlightCache 128 (600 * 1000000000) (3600 * 1000000000))
+
 getExecutionQualityResponse
   :: DbPool
   -> Config
@@ -432,7 +448,7 @@ computeExecutionQualityResponse pool cfg = do
       book = T.toLower Manifest.positionProtectionBookAddress
       cohortEnd = now - 120
       since24h = now - 86400
-  (cohorts, timelineByWindow, pendingQueue, latencySecs, latencyBlks, protSummary, liqSummary, vol24h) <-
+  (cohorts, timelineByWindow, pendingQueue, latencySecs, latencyBlks, protSummary, liqSummary, (vol24h, orderVol24h, liqVol24h)) <-
     withDb pool $ \conn ->
       withReadSnapshot conn $ do
         rel <- readOrderReliability conn router cohortEnd
@@ -441,8 +457,8 @@ computeExecutionQualityResponse pool cfg = do
         (secs, blks) <- fetchOrderLatencies24h conn chainId router since24h
         prot <- fetchProtectionQuality conn chainId book since24h
         liq <- fetchLiquidationQuality conn chainId engine router since24h
-        vol <- getPerpsMarketVolumeSince conn chainId router since24h
-        pure (rel, tl, pending, secs, blks, prot, liq, vol)
+        volSplit <- fetchExecutionVolumeBreakdownSince conn chainId router since24h
+        pure (rel, tl, pending, secs, blks, prot, liq, volSplit)
   let secStats = computeLatencyPercentiles latencySecs
       blkStats = computeLatencyPercentiles latencyBlks
       (protBlock, protActive, protTriggered24h, protCreated24h, protCancelled24h, protExpired24h) = protSummary
@@ -456,6 +472,8 @@ computeExecutionQualityResponse pool cfg = do
           , "observedAt" .= isoTimestamp now
           , "cohortEndAt" .= isoTimestamp cohortEnd
           , "volume24hAssets" .= show vol24h
+          , "orderVolume24hAssets" .= show orderVol24h
+          , "liquidationVolume24hAssets" .= show liqVol24h
           , "pendingOrderQueue" .= pendingQueue
           , "orderReliability"
               .= map
@@ -551,6 +569,247 @@ getTransactionResponse pool client cfg rawTxHash = do
           txHash
           isRight
           (computeTransactionResponse pool client cfg txHash)
+
+data TxTraceCallFrame = TxTraceCallFrame
+  { ttfType :: Text
+  , ttfFrom :: Maybe Text
+  , ttfTo :: Maybe Text
+  , ttfValue :: Maybe Text
+  , ttfGas :: Maybe Text
+  , ttfGasUsed :: Maybe Text
+  , ttfInput :: Maybe Text
+  , ttfOutput :: Maybe Text
+  , ttfError :: Maybe Text
+  , ttfRevertReason :: Maybe Text
+  , ttfContractError :: Maybe Text
+  , ttfRevertSelector :: Maybe Text
+  , ttfRevertMessage :: Maybe Text
+  , ttfCalls :: [TxTraceCallFrame]
+  }
+  deriving stock (Eq, Show)
+
+maxTraceDepth :: Int
+maxTraceDepth = 16
+
+maxTraceFrames :: Int
+maxTraceFrames = 150
+
+maxTraceHexChars :: Int
+maxTraceHexChars = 4098
+
+capTraceHex :: Text -> Text
+capTraceHex raw =
+  let trimmed = T.strip raw
+   in if T.length trimmed > maxTraceHexChars
+        then T.take maxTraceHexChars trimmed
+        else trimmed
+
+parseCallTraceValue :: Value -> Maybe (TxTraceCallFrame, Int, Bool)
+parseCallTraceValue rootVal =
+  case go 0 maxTraceFrames rootVal of
+    Nothing -> Nothing
+    Just (frame, remaining, truncated) ->
+      Just (frame, maxTraceFrames - remaining, truncated)
+ where
+  go :: Int -> Int -> Value -> Maybe (TxTraceCallFrame, Int, Bool)
+  go depth budget (Object obj)
+    | budget <= 0 = Nothing
+    | otherwise =
+        let callType = fromMaybe "CALL" (lookupStr "type" obj)
+            fromAddr = T.toLower <$> lookupStr "from" obj
+            toAddr = T.toLower <$> lookupStr "to" obj
+            valHex = lookupStr "value" obj
+            gasHex = lookupStr "gas" obj
+            gasUsedHex = lookupStr "gasUsed" obj
+            rawInput = lookupStr "input" obj
+            rawOutput = lookupStr "output" obj
+            errText = lookupStr "error" obj
+            revReason = lookupStr "revertReason" obj
+            isFailedFrame = errText /= Nothing || revReason /= Nothing
+            decodedErr = if isFailedFrame then rawOutput >>= decodeContractRevertHex else Nothing
+            revSel =
+              if isFailedFrame
+                then (dceSelector <$> decodedErr) <|> (rawOutput >>= extractRevertSelectorHex)
+                else Nothing
+            contractErr = dceErrorName <$> decodedErr
+            revMsg = dceMessage <$> decodedErr
+            childVals = case KM.lookup (Key.fromText "calls") obj of
+              Just (Array arr) -> toList arr
+              _ -> []
+            (children, remAfter, childTrunc) =
+              if depth >= maxTraceDepth
+                then ([], budget - 1, not (null childVals))
+                else foldChildren (depth + 1) (budget - 1) childVals
+         in Just
+              ( TxTraceCallFrame
+                  { ttfType = callType
+                  , ttfFrom = fromAddr
+                  , ttfTo = toAddr
+                  , ttfValue = valHex
+                  , ttfGas = gasHex
+                  , ttfGasUsed = gasUsedHex
+                  , ttfInput = capTraceHex <$> rawInput
+                  , ttfOutput = capTraceHex <$> rawOutput
+                  , ttfError = errText
+                  , ttfRevertReason = revReason
+                  , ttfContractError = contractErr
+                  , ttfRevertSelector = revSel
+                  , ttfRevertMessage = revMsg
+                  , ttfCalls = children
+                  }
+              , remAfter
+              , childTrunc
+              )
+  go _ _ _ = Nothing
+
+  foldChildren :: Int -> Int -> [Value] -> ([TxTraceCallFrame], Int, Bool)
+  foldChildren _ budget [] = ([], budget, False)
+  foldChildren depth budget (v : vs)
+    | budget <= 0 = ([], 0, True)
+    | otherwise =
+        case go depth budget v of
+          Nothing -> foldChildren depth budget vs
+          Just (child, rem1, trunc1) ->
+            let (rest, rem2, trunc2) = foldChildren depth rem1 vs
+             in (child : rest, rem2, trunc1 || trunc2)
+
+  lookupStr :: Text -> KM.KeyMap Value -> Maybe Text
+  lookupStr k obj = case KM.lookup (Key.fromText k) obj of
+    Just (String t) | not (T.null (T.strip t)) -> Just (T.strip t)
+    _ -> Nothing
+
+txTraceCallFrameToJson :: TxTraceCallFrame -> Value
+txTraceCallFrameToJson TxTraceCallFrame {..} =
+  object
+    [ "type" .= ttfType
+    , "from" .= ttfFrom
+    , "to" .= ttfTo
+    , "value" .= ttfValue
+    , "gas" .= ttfGas
+    , "gasUsed" .= ttfGasUsed
+    , "input" .= ttfInput
+    , "output" .= ttfOutput
+    , "error" .= ttfError
+    , "revertReason" .= ttfRevertReason
+    , "contractError" .= ttfContractError
+    , "revertSelector" .= ttfRevertSelector
+    , "revertMessage" .= ttfRevertMessage
+    , "calls" .= map txTraceCallFrameToJson ttfCalls
+    ]
+
+isKnownInsightsTransaction :: Connection -> Integer -> Text -> IO Bool
+isKnownInsightsTransaction conn chainId txHash = do
+  rows <-
+    query
+      conn
+      "SELECT \
+      \  EXISTS (SELECT 1 FROM aa_kernel_operations WHERE chain_id = ? AND (LOWER(terminal_evidence->>'txHash') = ? OR LOWER(observed_evidence->>'txHash') = ?)) \
+      \  OR EXISTS (SELECT 1 FROM perps_events WHERE chain_id = ? AND LOWER(tx_hash) = ?) \
+      \  OR EXISTS (SELECT 1 FROM perps_orders WHERE chain_id = ? AND (LOWER(commit_tx_hash) = ? OR LOWER(terminal_tx_hash) = ?)) \
+      \  OR EXISTS (SELECT 1 FROM perps_lp_settlement_transactions WHERE chain_id = ? AND LOWER(receipt_transaction_hash) = ?) \
+      \  OR EXISTS (SELECT 1 FROM perps_protection_events WHERE chain_id = ? AND LOWER(tx_hash) = ?) \
+      \  OR EXISTS (SELECT 1 FROM vault_request_events WHERE chain_id = ? AND LOWER(tx_hash) = ?) \
+      \  OR EXISTS (SELECT 1 FROM vault_share_transfers WHERE chain_id = ? AND LOWER(tx_hash) = ?)"
+      ( (chainId, txHash, txHash, chainId, txHash, chainId, txHash, txHash)
+          :. (chainId, txHash, chainId, txHash, chainId, txHash, chainId, txHash)
+      )
+      :: IO [Only Bool]
+  pure $ case rows of
+    (Only True : _) -> True
+    _ -> False
+
+isAvailableTraceResponse :: Either ApiError (ApiResponse Value) -> Bool
+isAvailableTraceResponse (Right resp) =
+  case respData resp of
+    Object obj -> KM.lookup (Key.fromText "available") obj == Just (Bool True)
+    _ -> False
+isAvailableTraceResponse (Left _) = False
+
+getTransactionTraceResponse
+  :: DbPool
+  -> EthClient
+  -> Config
+  -> Text
+  -> IO (Either ApiError (ApiResponse Value))
+getTransactionTraceResponse pool client cfg rawTxHash = do
+  let txHash = T.toLower (T.strip rawTxHash)
+  if not (isValidTxHash txHash)
+    then pure $ Left $ E.invalidAmount "txHash must be a 0x-prefixed 32-byte hex string"
+    else
+      snd
+        <$> runSingleFlightCache
+          txTraceCache
+          txHash
+          isAvailableTraceResponse
+          (computeTransactionTraceResponse pool client cfg txHash)
+
+computeTransactionTraceResponse
+  :: DbPool
+  -> EthClient
+  -> Config
+  -> Text
+  -> IO (Either ApiError (ApiResponse Value))
+computeTransactionTraceResponse pool client cfg txHash = do
+  let chainId = cfgPerpsChainId cfg
+  known <- safeTxRead False $ withDb pool (\conn -> withReadSnapshot conn (isKnownInsightsTransaction conn chainId txHash))
+  if not known
+    then pure $ Left $ E.notFound "Transaction not found"
+    else do
+      mRpc <-
+        timeout (15 * 1000000) $
+          safeTxRead Nothing $ do
+            res <-
+              rpcCall
+                client
+                "debug_traceTransaction"
+                ( toJSON
+                    [ String txHash
+                    , object
+                        [ "tracer" .= ("callTracer" :: Text)
+                        , "timeout" .= ("12s" :: Text)
+                        ]
+                    ]
+                )
+            pure $ either (const Nothing) Just res
+      case mRpc of
+        Just (Just traceVal) ->
+          case parseCallTraceValue traceVal of
+            Just (rootFrame, frameCount, truncated) ->
+              pure $
+                Right $
+                  mkResponse 0 chainId $
+                    object
+                      [ "txHash" .= txHash
+                      , "available" .= True
+                      , "truncated" .= truncated
+                      , "frameCount" .= frameCount
+                      , "reason" .= (Nothing :: Maybe Text)
+                      , "root" .= txTraceCallFrameToJson rootFrame
+                      ]
+            Nothing ->
+              pure $
+                Right $
+                  mkResponse 0 chainId $
+                    object
+                      [ "txHash" .= txHash
+                      , "available" .= False
+                      , "truncated" .= False
+                      , "frameCount" .= (0 :: Int)
+                      , "reason" .= ("RPC returned an unsupported execution trace shape." :: Text)
+                      , "root" .= Null
+                      ]
+        _ ->
+          pure $
+            Right $
+              mkResponse 0 chainId $
+                object
+                  [ "txHash" .= txHash
+                  , "available" .= False
+                  , "truncated" .= False
+                  , "frameCount" .= (0 :: Int)
+                  , "reason" .= ("Execution trace is unavailable from the configured RPC provider." :: Text)
+                  , "root" .= Null
+                  ]
 
 computeTransactionResponse
   :: DbPool
@@ -1864,14 +2123,14 @@ fetchProtectionQuality conn chainId book _sinceUnix = do
       \  FROM perps_protection_events \
       \  WHERE chain_id = ? AND book = ? \
       \  ORDER BY protection_id, block_number DESC, log_index DESC\
-      \) latest WHERE event_name IN ('PositionProtectionCreated', 'PositionProtectionUpdated')"
+      \) latest WHERE event_name IN ('PositionProtectionCreated', 'PositionProtectionArmed', 'PositionProtectionUpdated')"
       (chainId, book) :: IO [Only Int64]
   eventRows <-
     query
       conn
       "SELECT \
       \  COUNT(*) FILTER (WHERE event_name = 'PositionProtectionTriggered'), \
-      \  COUNT(*) FILTER (WHERE event_name = 'PositionProtectionCreated'), \
+      \  COUNT(*) FILTER (WHERE event_name IN ('PositionProtectionCreated', 'PositionProtectionArmed')), \
       \  COUNT(*) FILTER (WHERE event_name = 'PositionProtectionCancelled'), \
       \  COUNT(*) FILTER (WHERE event_name = 'PositionProtectionExpired') \
       \FROM perps_protection_events \
@@ -1914,13 +2173,37 @@ fetchLiquidationQuality conn chainId engine router sinceUnix = do
       bounties = fromMaybe 0 $ readMaybe bountyStr
   pure (blockNum, updatedAt, candidates, liqCount, bounties)
 
+fetchExecutionVolumeBreakdownSince :: Connection -> Integer -> Text -> Integer -> IO (Integer, Integer, Integer)
+fetchExecutionVolumeBreakdownSince conn chainId router sinceUnix = do
+  rows <-
+    query
+      conn
+      "SELECT \
+      \  FLOOR(COALESCE(SUM(CASE WHEN activity_type IN ('Open', 'Close') THEN ABS(size_delta) * price / 100000000000000000000 ELSE 0 END), 0))::TEXT, \
+      \  FLOOR(COALESCE(SUM(CASE WHEN activity_type = 'Liquidated' THEN ABS(size_delta) * price / 100000000000000000000 ELSE 0 END), 0))::TEXT \
+      \FROM perps_account_activity \
+      \WHERE chain_id = ? AND release_router = ? AND timestamp >= ? \
+      \  AND activity_type IN ('Open', 'Close', 'Liquidated') \
+      \  AND size_delta IS NOT NULL AND price IS NOT NULL"
+      (chainId, router, sinceUnix) :: IO [(String, String)]
+  case rows of
+    ((ordStr, liqStr) : _) ->
+      let ordVol = fromMaybe 0 (readMaybe ordStr)
+          liqVol = fromMaybe 0 (readMaybe liqStr)
+       in pure (ordVol + liqVol, ordVol, liqVol)
+    [] -> do
+      total <- getPerpsMarketVolumeSince conn chainId router sinceUnix
+      pure (total, total, 0)
+
 recentTradeSelectSql :: Query
 recentTradeSelectSql =
-  "SELECT a.activity_type, a.account, a.order_id, a.side, a.price, a.size_delta, \
-  \a.amount_assets, a.pnl_assets, o.execution_vpi_assets, o.execution_frozen_close_spread_assets, \
-  \o.execution_oracle_frozen, \
-  \CASE WHEN o.commit_timestamp IS NOT NULL AND o.terminal_timestamp IS NOT NULL AND o.terminal_timestamp >= o.commit_timestamp \
-  \  THEN o.terminal_timestamp - o.commit_timestamp ELSE NULL END, \
+  "SELECT a.activity_type, a.account, COALESCE(a.order_id, execution.order_id), a.side, a.price, a.size_delta, \
+  \a.amount_assets, a.pnl_assets, \
+  \COALESCE(o.execution_vpi_assets, CASE WHEN o.receipt_economics->>'vpiAssets' ~ '^-{0,1}[0-9]+$' THEN (o.receipt_economics->>'vpiAssets')::NUMERIC ELSE NULL END, execution.vpi_assets), \
+  \COALESCE(o.execution_frozen_close_spread_assets, CASE WHEN o.receipt_economics->>'frozenSpreadAssets' ~ '^-{0,1}[0-9]+$' THEN (o.receipt_economics->>'frozenSpreadAssets')::NUMERIC ELSE NULL END, execution.frozen_spread_assets), \
+  \COALESCE(o.execution_oracle_frozen, execution.oracle_frozen), \
+  \COALESCE(CASE WHEN o.commit_timestamp IS NOT NULL AND o.terminal_timestamp IS NOT NULL AND o.terminal_timestamp >= o.commit_timestamp \
+  \  THEN o.terminal_timestamp - o.commit_timestamp ELSE NULL END, execution.latency_seconds), \
   \CASE WHEN a.data->>'keeperBountyAssets' ~ '^[0-9]+$' THEN (a.data->>'keeperBountyAssets')::NUMERIC ELSE NULL END, \
   \a.tx_hash, a.block_number, a.log_index, a.timestamp, execution.payload, \
   \COALESCE(o.execution_oracle_price, execution.oracle_price), \
@@ -1932,11 +2215,23 @@ recentTradeSelectSql =
   \LEFT JOIN LATERAL (\
   \  SELECT \
   \    CASE WHEN COUNT(*) = 1 THEN (jsonb_agg(candidate.payload))->0 ELSE NULL END AS payload, \
+  \    CASE WHEN COUNT(*) = 1 THEN (array_agg(candidate.order_id))[1] ELSE NULL END AS order_id, \
+  \    CASE WHEN COUNT(*) = 1 THEN (array_agg(candidate.vpi_assets))[1] ELSE NULL END AS vpi_assets, \
+  \    CASE WHEN COUNT(*) = 1 THEN (array_agg(candidate.frozen_spread_assets))[1] ELSE NULL END AS frozen_spread_assets, \
+  \    CASE WHEN COUNT(*) = 1 THEN (array_agg(candidate.oracle_frozen))[1] ELSE NULL END AS oracle_frozen, \
+  \    CASE WHEN COUNT(*) = 1 THEN (array_agg(candidate.latency_seconds))[1] ELSE NULL END AS latency_seconds, \
   \    CASE WHEN COUNT(*) = 1 THEN MIN(candidate.execution_oracle_price) ELSE NULL END AS oracle_price, \
   \    CASE WHEN COUNT(*) = 1 THEN MIN(candidate.oracle_min_publish_time) ELSE NULL END AS oracle_min_publish_time, \
   \    CASE WHEN COUNT(*) = 1 THEN MIN(candidate.oracle_max_publish_time) ELSE NULL END AS oracle_max_publish_time \
   \  FROM (\
-  \    SELECT jsonb_build_object(\
+  \    SELECT \
+  \      o2.order_id AS order_id, \
+  \      COALESCE(o2.execution_vpi_assets, CASE WHEN o2.receipt_economics->>'vpiAssets' ~ '^-{0,1}[0-9]+$' THEN (o2.receipt_economics->>'vpiAssets')::NUMERIC ELSE NULL END) AS vpi_assets, \
+  \      COALESCE(o2.execution_frozen_close_spread_assets, CASE WHEN o2.receipt_economics->>'frozenSpreadAssets' ~ '^-{0,1}[0-9]+$' THEN (o2.receipt_economics->>'frozenSpreadAssets')::NUMERIC ELSE NULL END) AS frozen_spread_assets, \
+  \      o2.execution_oracle_frozen AS oracle_frozen, \
+  \      CASE WHEN o2.commit_timestamp IS NOT NULL AND o2.terminal_timestamp IS NOT NULL AND o2.terminal_timestamp >= o2.commit_timestamp \
+  \        THEN o2.terminal_timestamp - o2.commit_timestamp ELSE NULL END AS latency_seconds, \
+  \      jsonb_build_object(\
   \      'orderId', o2.order_id::text, 'protocolVersion', 'v1.2.3', \
   \      'status', CASE WHEN o2.settlement_evidence_version = 1 THEN 'complete' ELSE 'pending' END, \
   \      'receipt', o2.receipt_economics, \
@@ -2013,7 +2308,8 @@ fetchTransactionFinalizedOrders conn chainId router txHash =
     \  terminal_block_number, terminal_timestamp, terminal_status, terminal_reason, \
     \  failure_reason, failed_constraint, execution_mode, execution_price, execution_oracle_price, \
     \  execution_oracle_frozen, oracle_min_publish_time, oracle_max_publish_time, \
-    \  execution_vpi_assets, execution_frozen_close_spread_assets \
+    \  COALESCE(execution_vpi_assets, CASE WHEN receipt_economics->>'vpiAssets' ~ '^-{0,1}[0-9]+$' THEN (receipt_economics->>'vpiAssets')::NUMERIC ELSE NULL END), \
+    \  COALESCE(execution_frozen_close_spread_assets, CASE WHEN receipt_economics->>'frozenSpreadAssets' ~ '^-{0,1}[0-9]+$' THEN (receipt_economics->>'frozenSpreadAssets')::NUMERIC ELSE NULL END) \
     \FROM perps_orders \
     \WHERE chain_id = ? AND order_router = ? AND terminal_tx_hash = ? \
     \ORDER BY order_id ASC \
@@ -2054,6 +2350,10 @@ data TxSponsoredOpRow = TxSponsoredOpRow
   , tsoActualGasCostWei :: Text
   , tsoMaxCostWei :: Text
   , tsoOccurredAt :: UTCTime
+  , tsoRevertSelector :: Maybe Text
+  , tsoContractError :: Maybe Text
+  , tsoRevertMessage :: Maybe Text
+  , tsoFinality :: Text
   }
   deriving stock (Eq, Show)
 
@@ -2069,6 +2369,7 @@ txSponsoredOpToJson TxSponsoredOpRow {..} =
         act <- mActualWei
         mx <- mMaxWei
         pure (max 0 (mx - act))
+      resolvedMsg = tsoRevertMessage <|> (tsoContractError >>= explainContractErrorName)
    in object
         [ "userOpHash" .= tsoUserOpHash
         , "sender" .= tsoSender
@@ -2079,6 +2380,10 @@ txSponsoredOpToJson TxSponsoredOpRow {..} =
         , "gasUtilizationBps" .= mUtilBps
         , "gasSavedWei" .= (show <$> mSavedWei)
         , "occurredAt" .= formatUtcTime tsoOccurredAt
+        , "revertSelector" .= tsoRevertSelector
+        , "contractError" .= tsoContractError
+        , "revertMessage" .= resolvedMsg
+        , "finality" .= tsoFinality
         ]
 
 safeTxRead :: a -> IO a -> IO a
@@ -2233,7 +2538,7 @@ fetchTransactionSponsoredOp conn chainId txHash = do
         :: IO [(Text, Text, Integer, Bool, Text, Text, UTCTime)]
   case nativeRows of
     ((uop, sender, blk, ok, gas, maxGas, ts) : _) ->
-      pure $ Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts)
+      pure $ Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts Nothing Nothing Nothing "finalized")
     [] -> do
       kernelRows <-
         safeTxRead [] $
@@ -2242,17 +2547,48 @@ fetchTransactionSponsoredOp conn chainId txHash = do
             "SELECT COALESCE(user_operation_hash, ''), sender, \
             \  COALESCE((terminal_evidence->>'blockNumber')::BIGINT, 0), \
             \  COALESCE((terminal_evidence->>'executionSuccess')::BOOLEAN, FALSE), \
-            \  COALESCE(actual_gas_cost, 0)::TEXT, max_cost_wei::TEXT, settled_at \
+            \  COALESCE(actual_gas_cost, 0)::TEXT, max_cost_wei::TEXT, settled_at, \
+            \  terminal_evidence->>'revertSelector', \
+            \  terminal_evidence->>'contractError', \
+            \  terminal_evidence->>'revertMessage' \
             \FROM aa_kernel_sponsorships \
             \WHERE chain_id = ? AND status = 'settled' \
             \  AND LOWER(COALESCE(terminal_evidence->>'transactionHash', '')) = ? \
             \ORDER BY settled_at DESC LIMIT 1"
             (chainId, txHash)
-            :: IO [(Text, Text, Integer, Bool, Text, Text, UTCTime)]
-      pure $ case kernelRows of
-        ((uop, sender, blk, ok, gas, maxGas, ts) : _) ->
-          Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts)
-        [] -> Nothing
+            :: IO [(Text, Text, Integer, Bool, Text, Text, UTCTime, Maybe Text, Maybe Text, Maybe Text)]
+      case kernelRows of
+        ((uop, sender, blk, ok, gas, maxGas, ts, mSel, mErr, mMsg) : _) ->
+          pure $ Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts mSel mErr mMsg "finalized")
+        [] -> do
+          opRows <-
+            safeTxRead [] $
+              query
+                conn
+                "SELECT o.user_operation_hash, o.sender, \
+                \  COALESCE((COALESCE(o.terminal_evidence, o.observed_evidence)->>'blockNumber')::BIGINT, 0), \
+                \  COALESCE((COALESCE(o.terminal_evidence, o.observed_evidence)->>'executionSuccess')::BOOLEAN, FALSE), \
+                \  COALESCE(COALESCE(o.terminal_evidence, o.observed_evidence)->>'actualGasCost', '0'), \
+                \  COALESCE(s.max_cost_wei::TEXT, '0'), \
+                \  o.created_at, \
+                \  COALESCE(o.terminal_evidence, o.observed_evidence)->>'revertSelector', \
+                \  COALESCE(o.terminal_evidence, o.observed_evidence)->>'contractError', \
+                \  COALESCE(o.terminal_evidence, o.observed_evidence)->>'revertMessage', \
+                \  CASE WHEN o.terminal_evidence IS NOT NULL THEN 'finalized' ELSE 'observed' END \
+                \FROM aa_kernel_operations o \
+                \LEFT JOIN aa_kernel_sponsorships s \
+                \  ON s.deployment = o.deployment AND s.chain_id = o.chain_id \
+                \  AND s.entry_point = o.entry_point AND s.preparation_id = o.preparation_id \
+                \WHERE o.chain_id = ? \
+                \  AND (LOWER(COALESCE(o.terminal_evidence->>'transactionHash', '')) = ? \
+                \    OR LOWER(COALESCE(o.observed_evidence->>'transactionHash', '')) = ?) \
+                \ORDER BY o.created_at DESC LIMIT 1"
+                (chainId, txHash, txHash)
+                :: IO [(Text, Text, Integer, Bool, Text, Text, UTCTime, Maybe Text, Maybe Text, Maybe Text, Text)]
+          pure $ case opRows of
+            ((uop, sender, blk, ok, gas, maxGas, ts, mSel, mErr, mMsg, finality) : _) ->
+              Just (TxSponsoredOpRow (T.toLower uop) (T.toLower sender) blk ok gas maxGas ts mSel mErr mMsg finality)
+            [] -> Nothing
 
 fetchOracleUpdateIdsForOrders :: Connection -> [FinalizedOrderRow] -> IO (Map.Map (Integer, Integer) Integer)
 fetchOracleUpdateIdsForOrders conn orders = do

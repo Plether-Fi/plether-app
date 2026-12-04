@@ -32,7 +32,10 @@ library
     exposed-modules:
         Plether.AA.ChainProof
         Plether.AA.ClientKey
+        Plether.AA.ContractErrors
+        Plether.AA.ContractErrorsGenerated
         Plether.AA.Kernel
+        Plether.AA.KernelAttestationHelperGenerated
         Plether.AA.KernelGateway
         Plether.AA.KernelReconciler
         Plether.AA.Policy
@@ -53,6 +56,8 @@ library
         Plether.AA.Paymaster
         Plether.Api
         Plether.Api.BackgroundWorkers
+        Plether.Legal.TermsAcceptance
+        Plether.Handlers.LegalTerms
         Plether.Passkeys.Auth
         Plether.Passkeys.Names
         Plether.Handlers.PasskeyNames
@@ -163,6 +168,7 @@ library
         Plether.Handlers.TestnetMarginFunding
         Plether.Handlers.TestnetFaucetGuard
         Plether.Handlers.Insights
+        Plether.Handlers.InsightsDegradedRisk
         Plether.Handlers.InsightsExecution
         Plether.Handlers.InsightsEvents
         Plether.Handlers.InsightsFadRisk
@@ -411,6 +417,7 @@ test-suite plether-api-test
         Plether.Passkeys.AuthSpec
         Plether.Handlers.PasskeyNamesSpec
         Plether.Handlers.InsightsSqlSmokeSpec
+        Plether.AA.ContractErrorsSpec
         Plether.AA.KernelSpec
         Plether.AA.KernelGatewaySpec
         Plether.AA.KernelDeploymentFixture
@@ -444,6 +451,7 @@ test-suite plether-api-test
         Plether.Indexer.ContractsSpec
         Plether.Indexer.EventsSpec
         Plether.Handlers.InsightsRegistrationSpec
+        Plether.Handlers.InsightsDegradedRiskSpec
         Plether.Handlers.InsightsExecutionSpec
         Plether.Handlers.InsightsEventsSpec
         Plether.Handlers.InsightsFadRiskSpec
@@ -505,6 +513,7 @@ test-suite plether-api-test
         Plether.Vaults.ActivityIndexerSpec
         Plether.Types.ProtocolSpec
         Plether.Types.PerpsSpec
+        Plether.Legal.TermsAcceptanceSpec
     build-depends:
         base >= 4.17 && < 5,
         plether-api,

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   InsightsApiError,
   formatBpsPercent,
@@ -58,6 +58,18 @@ function opStatusBadge(op: KernelAccountOperationItem): { label: string; classNa
     }
   }
   if (op.status === 'pending') {
+    if (op.observedStatus === 'observed_reverted') {
+      return {
+        label: 'Reverted (awaiting finality)',
+        className: 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange',
+      }
+    }
+    if (op.observedStatus === 'observed_succeeded') {
+      return {
+        label: 'Included (awaiting finality)',
+        className: 'border-positive/40 bg-positive/10 text-positive',
+      }
+    }
     return {
       label: 'Pending',
       className: 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow',
@@ -89,8 +101,11 @@ function deploymentPill(
 
 export function TradingAccountDetailPage() {
   const { address = '' } = useParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const normalizedAddress = address.trim().toLowerCase()
   const validAddress = isWalletAddress(normalizedAddress)
+  const rawOpParam = searchParams.get('op')?.trim() ?? ''
+  const activeOpHash = /^0x[0-9a-f]{64}$/i.test(rawOpParam) ? rawOpParam.toLowerCase() : undefined
 
   const ctx = useProtocolContext()
   const query = useTradingAccountDetail(validAddress ? normalizedAddress : '')
@@ -113,6 +128,13 @@ export function TradingAccountDetailPage() {
   const filteredOperations = useMemo(() => {
     const ops = data?.operations ?? []
     return ops.filter((op) => {
+      if (
+        activeOpHash &&
+        op.userOpHash.toLowerCase() !== activeOpHash &&
+        op.cancellationHash?.toLowerCase() !== activeOpHash
+      ) {
+        return false
+      }
       if (modeFilter === 'sponsored' && op.mode !== 'sponsored') return false
       if (modeFilter === 'eth' && (op.mode !== 'eth' || op.cancellationOnly)) return false
       if (modeFilter === 'cancel' && !op.cancellationOnly && !op.cancellationHash) return false
@@ -127,7 +149,7 @@ export function TradingAccountDetailPage() {
       }
       return true
     })
-  }, [data?.operations, modeFilter, statusFilter])
+  }, [activeOpHash, data?.operations, modeFilter, statusFilter])
 
   if (
     data &&
@@ -135,7 +157,13 @@ export function TradingAccountDetailPage() {
     data.linkedSmartWalletAddress &&
     data.linkedSmartWalletAddress.toLowerCase() !== normalizedAddress
   ) {
-    return <Navigate to={`/trading-accounts/${data.linkedSmartWalletAddress.toLowerCase()}`} replace />
+    const redirectSearch = activeOpHash ? `?op=${encodeURIComponent(activeOpHash)}` : ''
+    return (
+      <Navigate
+        to={`/trading-accounts/${data.linkedSmartWalletAddress.toLowerCase()}${redirectSearch}`}
+        replace
+      />
+    )
   }
 
   if (!validAddress) {
@@ -490,7 +518,7 @@ export function TradingAccountDetailPage() {
           </section>
 
           {/* Active Pending Nonce Lanes */}
-          <section aria-labelledby="pending-lanes-title" className="space-y-3">
+          <section id="pending-lanes" aria-labelledby="pending-lanes-title" className="space-y-3 scroll-mt-24">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="pending-lanes-title" className="text-lg font-semibold">
                 Active Pending Nonce Lanes
@@ -505,79 +533,143 @@ export function TradingAccountDetailPage() {
             {data.pendingOperations.length > 0 ? (
               <Panel className="border-brand-yellow/40">
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[740px] text-left text-sm">
+                  <table className="w-full min-w-[680px] text-left text-sm">
                     <caption className="sr-only">
                       Currently pending Kernel UserOperations and nonce lane state
                     </caption>
                     <thead className="border-b border-brand-border/25 text-xs uppercase tracking-[0.08em] text-content-tertiary">
                       <tr>
                         <th scope="col" className="py-3 pl-4 pr-2.5">UserOp</th>
-                        <th scope="col" className="px-2.5 py-3 text-right">Nonce</th>
                         <th scope="col" className="px-2.5 py-3">Mode</th>
+                        <th scope="col" className="px-2.5 py-3">Status</th>
+                        <th scope="col" className="px-2.5 py-3">Tx / Blocks</th>
                         <th scope="col" className="px-2.5 py-3 text-right">Age</th>
-                        <th scope="col" className="px-2.5 py-3">Safe → Scan Block</th>
-                        <th scope="col" className="px-2.5 py-3 text-right">Reserved Max</th>
-                        <th scope="col" className="px-2.5 py-3">Cancel State</th>
-                        <th scope="col" className="py-3 pl-2.5 pr-4 text-right">Valid Until</th>
+                        <th scope="col" className="px-2.5 py-3 text-right">Reserved / Expiry</th>
+                        <th scope="col" className="py-3 pl-2.5 pr-4 text-right">Cancel</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-brand-border/15 font-mono text-xs">
-                      {data.pendingOperations.map((p) => (
-                        <tr key={p.userOpHash} className="bg-brand-yellow/[0.03]">
-                          <td className="whitespace-nowrap py-2.5 pl-4 pr-2.5">
-                            <span title={p.userOpHash} className="text-content-primary">
-                              {shortAddress(p.userOpHash)}
-                            </span>
-                          </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-content-primary">
-                            {p.nonce}
-                          </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5">
-                            <span
-                              className={`border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                                p.cancellationOnly
-                                  ? 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow'
+                      {data.pendingOperations.map((p) => {
+                        const isHighlighted =
+                          activeOpHash !== undefined &&
+                          (p.userOpHash.toLowerCase() === activeOpHash ||
+                            p.cancellationHash?.toLowerCase() === activeOpHash)
+                        const statusBadge =
+                          p.observedStatus === 'observed_reverted'
+                            ? {
+                                label: 'Reverted (awaiting finality)',
+                                className: 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange',
+                              }
+                            : p.observedStatus === 'observed_succeeded'
+                              ? {
+                                  label: 'Included (awaiting finality)',
+                                  className: 'border-positive/40 bg-positive/10 text-positive',
+                                }
+                              : {
+                                  label: 'Pending',
+                                  className: 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow',
+                                }
+                        return (
+                          <tr
+                            key={p.userOpHash}
+                            data-highlighted={isHighlighted ? 'true' : undefined}
+                            className={
+                              isHighlighted
+                                ? 'bg-brand-peach/10 ring-1 ring-inset ring-brand-peach/60'
+                                : p.observedStatus === 'observed_reverted'
+                                  ? 'bg-brand-orange/[0.04]'
+                                  : p.observedStatus === 'observed_succeeded'
+                                    ? 'bg-positive/[0.03]'
+                                    : 'bg-brand-yellow/[0.03]'
+                            }
+                          >
+                            <td className="whitespace-nowrap py-2.5 pl-4 pr-2.5">
+                              <div title={p.userOpHash} className="text-content-primary">
+                                {shortAddress(p.userOpHash)}
+                              </div>
+                              <div className="text-[10px] tabular-nums text-content-tertiary">
+                                Nonce #{p.nonce}
+                              </div>
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-2.5">
+                              <span
+                                className={`border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                  p.cancellationOnly
+                                    ? 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow'
+                                    : p.mode === 'sponsored'
+                                      ? 'border-positive/40 bg-positive/10 text-positive'
+                                      : 'border-brand-peach/40 bg-brand-peach/10 text-brand-peach'
+                                }`}
+                              >
+                                {p.cancellationOnly
+                                  ? 'ETH Cancel'
                                   : p.mode === 'sponsored'
-                                    ? 'border-positive/40 bg-positive/10 text-positive'
-                                    : 'border-brand-peach/40 bg-brand-peach/10 text-brand-peach'
-                              }`}
-                            >
-                              {p.cancellationOnly
-                                ? 'ETH Cancel'
-                                : p.mode === 'sponsored'
-                                  ? 'Sponsored'
-                                  : 'ETH-Paid'}
-                            </span>
-                          </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-brand-yellow">
-                            {formatDurationSeconds(p.ageSeconds)}
-                          </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5 tabular-nums text-content-secondary">
-                            {p.preparedSafeBlock ?? '—'} → {p.nonceScanThroughBlock ?? '—'}
-                          </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-content-secondary">
-                            {p.reservedMaxCostWei
-                              ? formatSponsoredEthWei(p.reservedMaxCostWei, 5)
-                              : '—'}
-                          </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5">
-                            {p.cancellationHash ? (
-                              <span className="border border-brand-peach/40 bg-brand-peach/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-brand-peach">
-                                Accepted
+                                    ? 'Sponsored'
+                                    : 'ETH-Paid'}
                               </span>
-                            ) : p.cancellationPrepared ? (
-                              <span className="border border-brand-yellow/40 bg-brand-yellow/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-brand-yellow">
-                                Prepared
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-2.5">
+                              <span
+                                className={`inline-block whitespace-nowrap border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${statusBadge.className}`}
+                              >
+                                {statusBadge.label}
                               </span>
-                            ) : (
-                              <span className="text-content-tertiary">None</span>
-                            )}
-                          </td>
-                          <td className="whitespace-nowrap py-2.5 pl-2.5 pr-4 text-right tabular-nums text-content-tertiary">
-                            {p.sponsorshipValidUntil ? formatUtc(p.sponsorshipValidUntil) : '—'}
-                          </td>
-                        </tr>
-                      ))}
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-2.5 tabular-nums">
+                              {p.observedTxHash ? (
+                                <>
+                                  <div>
+                                    <TxHashLink
+                                      txHash={p.observedTxHash}
+                                      state={{
+                                        from: `/trading-accounts/${normalizedAddress}`,
+                                        fromLabel: `Back to ${shortAddress(normalizedAddress)}`,
+                                      }}
+                                    />
+                                  </div>
+                                  {p.observedBlockNumber ? (
+                                    <div className="text-[10px] text-content-tertiary">
+                                      blk #{Number(p.observedBlockNumber).toLocaleString('en-US')}
+                                    </div>
+                                  ) : null}
+                                </>
+                              ) : (
+                                <span className="text-content-secondary">
+                                  {p.preparedSafeBlock ?? '—'} → {p.nonceScanThroughBlock ?? '—'}
+                                </span>
+                              )}
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-brand-yellow">
+                              {formatDurationSeconds(p.ageSeconds)}
+                            </td>
+                            <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums">
+                              <div className="text-content-primary">
+                                {p.reservedMaxCostWei
+                                  ? formatSponsoredEthWei(p.reservedMaxCostWei, 5)
+                                  : '—'}
+                              </div>
+                              {p.sponsorshipValidUntil ? (
+                                <div className="text-[10px] text-content-tertiary">
+                                  {formatUtc(p.sponsorshipValidUntil)}
+                                </div>
+                              ) : null}
+                            </td>
+                            <td className="whitespace-nowrap py-2.5 pl-2.5 pr-4 text-right">
+                              {p.cancellationHash ? (
+                                <span className="border border-brand-peach/40 bg-brand-peach/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-brand-peach">
+                                  Accepted
+                                </span>
+                              ) : p.cancellationPrepared ? (
+                                <span className="border border-brand-yellow/40 bg-brand-yellow/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-brand-yellow">
+                                  Prepared
+                                </span>
+                              ) : (
+                                <span className="text-content-tertiary">None</span>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -662,7 +754,29 @@ export function TradingAccountDetailPage() {
           ) : null}
 
           {/* Per-Account Kernel Operation & Sponsorship Journal */}
-          <section aria-labelledby="account-ops-title" className="space-y-3">
+          <section id="operations" aria-labelledby="account-ops-title" className="space-y-3 scroll-mt-24">
+            {activeOpHash ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 border border-brand-peach/35 bg-brand-peach/10 px-4 py-3 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-brand-peach">Filtered UserOperation</span>
+                  <span className="font-mono text-content-primary" title={activeOpHash}>
+                    {shortHash(activeOpHash)}
+                  </span>
+                  <CopyButton value={activeOpHash} ariaLabel={`Copy ${activeOpHash}`} />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = new URLSearchParams(searchParams)
+                    next.delete('op')
+                    setSearchParams(next)
+                  }}
+                  className="border border-brand-border/40 bg-surface-panel px-2.5 py-1 font-semibold text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
+                >
+                  Clear filter
+                </button>
+              </div>
+            ) : null}
             <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-end">
               <div>
                 <h2 id="account-ops-title" className="text-lg font-semibold">
@@ -725,19 +839,18 @@ export function TradingAccountDetailPage() {
             <Panel>
               {filteredOperations.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[740px] text-left text-sm">
+                  <table className="w-full min-w-[680px] text-left text-sm">
                     <caption className="sr-only">
                       Kernel v4 UserOperations for this smart account
                     </caption>
                     <thead className="border-b border-brand-border/25 text-xs uppercase tracking-[0.08em] text-content-tertiary">
                       <tr>
                         <th scope="col" className="py-3 pl-4 pr-2.5">UserOp</th>
-                        <th scope="col" className="px-2.5 py-3 text-right">Nonce</th>
                         <th scope="col" className="px-2.5 py-3">Mode</th>
                         <th scope="col" className="px-2.5 py-3">Status</th>
                         <th scope="col" className="px-2.5 py-3 text-right">Gas (Actual / Max)</th>
                         <th scope="col" className="px-2.5 py-3">Tx</th>
-                        <th scope="col" className="px-2.5 py-3">Cancel Hash</th>
+                        <th scope="col" className="px-2.5 py-3">Cancel</th>
                         <th scope="col" className="py-3 pl-2.5 pr-4 text-right">Created</th>
                       </tr>
                     </thead>
@@ -747,12 +860,12 @@ export function TradingAccountDetailPage() {
                         return (
                           <tr key={op.userOpHash} className="hover:bg-brand-peach/[0.03]">
                             <td className="whitespace-nowrap py-2.5 pl-4 pr-2.5">
-                              <span title={op.userOpHash} className="text-content-primary">
+                              <div title={op.userOpHash} className="text-content-primary">
                                 {shortAddress(op.userOpHash)}
-                              </span>
-                            </td>
-                            <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-content-secondary">
-                              {op.nonce}
+                              </div>
+                              <div className="text-[10px] tabular-nums text-content-tertiary">
+                                Nonce #{op.nonce}
+                              </div>
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5">
                               <span
@@ -773,7 +886,7 @@ export function TradingAccountDetailPage() {
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5">
                               <span
-                                className={`border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${badge.className}`}
+                                className={`inline-block whitespace-nowrap border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${badge.className}`}
                               >
                                 {badge.label}
                               </span>
@@ -823,8 +936,16 @@ export function TradingAccountDetailPage() {
                 </div>
               ) : (
                 <EmptyState
-                  title="No matching Kernel operations"
-                  message="Switch the payment mode or status filter to inspect other UserOperations for this smart account."
+                  title={
+                    activeOpHash
+                      ? 'UserOperation not found in ledger'
+                      : 'No matching Kernel operations'
+                  }
+                  message={
+                    activeOpHash
+                      ? `UserOperation ${shortHash(activeOpHash)} is not recorded for this smart account yet. If it was just signed or not yet submitted, refresh shortly or clear the filter.`
+                      : 'Switch the payment mode or status filter to inspect other UserOperations for this smart account.'
+                  }
                 />
               )}
             </Panel>

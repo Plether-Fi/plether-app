@@ -271,8 +271,8 @@ test('latest-head normalization respects authentication, stale probes and active
   let started = 0
   let allStarted
   const barrier = new Promise(resolve => { allStarted = resolve })
-  f.upstream.primary.onBlockNumber = () => { if (++started === 16) allStarted() }
-  const active = Array.from({ length: 16 }, () => f.send(latestLogs()))
+  f.upstream.primary.onBlockNumber = () => { if (++started === 24) allStarted() }
+  const active = Array.from({ length: 24 }, () => f.send(latestLogs()))
   try {
     await bounded(barrier)
     before = calls.length

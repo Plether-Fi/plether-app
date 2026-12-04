@@ -1,6 +1,7 @@
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { DEFAULT_COMPETITION_SLUG } from './api'
 import { Layout } from './components/Layout'
+import { Panel } from './components/ui'
 import { AccountPage } from './pages/AccountPage'
 import { CompetitionArchivePage } from './pages/CompetitionArchivePage'
 import { CompetitionMethodologyPage } from './pages/CompetitionMethodologyPage'
@@ -31,6 +32,53 @@ import { WeeklyResultsPage } from './pages/WeeklyResultsPage'
 function LegacyCompetitionWalletRedirect() {
   const { address = '' } = useParams()
   return <Navigate to={`/competitions/${DEFAULT_COMPETITION_SLUG}/wallets/${address}`} replace />
+}
+
+function NotFoundPage() {
+  const location = useLocation()
+  return (
+    <Panel className="mx-auto max-w-2xl p-8 text-center">
+      <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
+        404 · Not Found
+      </p>
+      <h1 className="mt-2 text-2xl font-semibold text-content-primary sm:text-3xl">
+        Page not found
+      </h1>
+      <p className="mt-3 text-sm leading-6 text-content-secondary">
+        No Insights view exists at{' '}
+        <code className="break-all border border-brand-border/25 bg-app-bg px-1.5 py-0.5 font-mono text-xs text-content-primary">
+          {location.pathname}
+        </code>
+        .
+      </p>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-sm font-semibold">
+        <Link
+          to="/"
+          className="border border-brand-orange bg-brand-orange px-4 py-2 text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg"
+        >
+          Overview
+        </Link>
+        <Link
+          to="/execution"
+          className="border border-brand-border/35 px-4 py-2 text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
+        >
+          Execution
+        </Link>
+        <Link
+          to="/liquidity"
+          className="border border-brand-border/35 px-4 py-2 text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
+        >
+          Liquidity
+        </Link>
+        <Link
+          to="/divisions"
+          className="border border-brand-border/35 px-4 py-2 text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
+        >
+          Divisions
+        </Link>
+      </div>
+    </Panel>
+  )
 }
 
 export default function App() {
@@ -69,7 +117,7 @@ export default function App() {
           <Route path="/competitions/:slug/wallets/:address" element={<WalletPage />} />
           <Route path="/archive/wallets/:address" element={<LegacyCompetitionWalletRedirect />} />
           <Route path="/methodology" element={<MethodologyPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Layout>
     </BrowserRouter>
