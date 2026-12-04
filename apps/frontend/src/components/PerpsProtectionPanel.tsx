@@ -76,7 +76,7 @@ export function PositionProtectionManager({ protection, position, rawMark, cap, 
   onRefreshExecution?: () => void
 }) {
   const gasReview = usePerpsGasReview()
-  const gasApproval = useKernelGasApproval(gasReview)
+  const gasApproval = useKernelGasApproval(gasReview, { autoConfirm: gasReview?.preference.mode === 'sponsored' })
   const targetKey = [accountAddress, position?.exists, position?.direction, position?.size, position?.entryPrice, position?.marginAssets, protection?.protectionId, protection?.status, protection?.takeProfitTriggerPrice, protection?.stopLossTriggerPrice].join(':')
   const editable = protection !== undefined && [1, 2].includes(protection.status)
   const creatable = !protection && position?.exists && pendingOrders === 0

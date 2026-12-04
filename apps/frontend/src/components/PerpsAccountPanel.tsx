@@ -489,7 +489,7 @@ function OpenPositionView({
       ? getInsightsPositionUrl(accountAddress, activePositionOrderId)
       : getInsightsWalletUrl(accountAddress, 'exposure')
     : undefined
-  const gasApproval = useKernelGasApproval(gasReview)
+  const gasApproval = useKernelGasApproval(gasReview, { autoConfirm: gasReview?.preference.mode === 'sponsored' })
   const [isPositionMarginModalOpen, setIsPositionMarginModalOpen] = useState(
     initialPositionMarginModalOpen ?? false
   )
@@ -1119,7 +1119,7 @@ function ClaimSettlementCard({
 }: Omit<TraderClaimCardProps, 'amount' | 'isConnected'> & { amount: bigint }) {
   const { settleTraderClaim } = usePerpsTrading()
   const gasReview = usePerpsGasReview()
-  const gasApproval = useKernelGasApproval(gasReview)
+  const gasApproval = useKernelGasApproval(gasReview, { autoConfirm: gasReview?.preference.mode === 'sponsored' })
   const [status, setStatus] = useState<'idle' | 'pending' | 'failed'>('idle')
   const [error, setError] = useState<Error>()
 

@@ -2009,6 +2009,12 @@ export function PerpsTradeTicket({
     ownerWallet: bigint
     tradingAccount: bigint
   } | null>(null)
+  const [pendingMarginDisplaySnapshot, setPendingMarginDisplaySnapshot] = useState<{
+    address?: string
+    availableToTrade?: string
+    settlementBalance?: bigint
+    withdrawable?: bigint
+  } | null>(null)
   const [cleanupStatus, setCleanupStatus] = useState<CleanupStatus>('idle')
   const [cleanupError, setCleanupError] = useState<string | undefined>()
   const [nowSeconds, setNowSeconds] = useState(() => Math.floor(Date.now() / 1000))
@@ -4173,6 +4179,18 @@ export function PerpsTradeTicket({
     marginActionStatus === 'funding' ||
     marginActionStatus === 'approving' ||
     marginActionStatus === 'depositing'
+  const activePendingMarginSnapshot =
+    isMarginActionPending && !accountError && pendingMarginDisplaySnapshot?.address === address
+      ? pendingMarginDisplaySnapshot
+      : null
+  const renderedAvailableToTradeAmount =
+    availableToTradeDisplayAmount !== '--'
+      ? availableToTradeDisplayAmount
+      : (activePendingMarginSnapshot?.availableToTrade ?? availableToTradeDisplayAmount)
+  const renderedSettlementBalanceAssets =
+    settlementBalanceAssetsRaw ?? activePendingMarginSnapshot?.settlementBalance
+  const renderedWithdrawableAssets =
+    withdrawableAssetsRaw ?? activePendingMarginSnapshot?.withdrawable
   const marginActionCtaLabel = enableLiveTrading && !isConnected
     ? 'Connect Wallet'
     : enableLiveTrading && !isCorrectChain
@@ -4319,6 +4337,12 @@ export function PerpsTradeTicket({
     }
 
     let ownerWalletTransferConfirmed = false
+    setPendingMarginDisplaySnapshot({
+      address,
+      availableToTrade: availableToTradeDisplayAmount !== '--' ? availableToTradeDisplayAmount : undefined,
+      settlementBalance: settlementBalanceAssetsRaw,
+      withdrawable: withdrawableAssetsRaw,
+    })
     try {
       trackPerpsMarginLifecycle(`${marginAction}_submitted`, commonAnalyticsProperties)
       setMarginActionError(undefined)
@@ -4859,7 +4883,7 @@ export function PerpsTradeTicket({
         <div className="grid gap-2">
           <AccountContextRow
             label="Available to Trade"
-            value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={availableToTradeDisplayAmount} />}
+            value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={renderedAvailableToTradeAmount} />}
             disabled={!canUseAvailableToTrade}
             onClick={() => {
               if (canUseAvailableToTrade) {
@@ -5258,7 +5282,7 @@ export function PerpsTradeTicket({
             </div>
           ) : null}
           <div className="space-y-2">
-            <AccountSummaryRow label="USDG balance" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(settlementBalanceAssetsRaw)} />} tooltipDocsLink={DOCS_LINKS.withdrawable} tooltip={`${PERPS_SETTLEMENT_TOKEN_LABEL} held in the clearinghouse, including locked margin and reserves. Excludes unrealized PnL and unsettled trader claims.`} />
+            <AccountSummaryRow label="USDG balance" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(renderedSettlementBalanceAssets)} />} tooltipDocsLink={DOCS_LINKS.withdrawable} tooltip={`${PERPS_SETTLEMENT_TOKEN_LABEL} held in the clearinghouse, including locked margin and reserves. Excludes unrealized PnL and unsettled trader claims.`} />
             {currentPosition?.exists ? <AccountSummaryRow label="Position equity" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(positionEquityAssetsRaw)} />} tooltipDocsLink={DOCS_LINKS.liquidationPrice} tooltip="Position margin after carry plus same-account claims and exact price PnL. Free USDG and dedicated reserves do not increase this price buffer." /> : null}
             <AccountSummaryRow
               label="Unrealized PnL"
@@ -5271,7 +5295,7 @@ export function PerpsTradeTicket({
             />
             <AccountSummaryRow
               label="Withdrawable"
-              value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(withdrawableAssetsRaw)} />}
+              value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(renderedWithdrawableAssets)} />}
               tooltip={
                 <span>
                   Amount that can leave the protocol right now. It can be lower than available to trade because withdrawals
@@ -6413,7 +6437,7 @@ export function PerpsTradeTicket({
                   {marginAction === 'deposit' ? (
                     <AccountSummaryRow
                       label="Available to trade"
-                      value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={availableToTradeDisplayAmount} />}
+                      value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={renderedAvailableToTradeAmount} />}
                       tooltip="Free margin already deposited in the Margin Account and available for orders."
                       tooltipDocsLink={DOCS_LINKS.withdrawable}
                     />
