@@ -1,0 +1,64 @@
+name: Deploy Mainnet Redirect
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: plether-frontend-deploy-mainnet
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: frontend-admin-mainnet
+    permissions:
+      contents: read
+      deployments: write
+
+    steps:
+      - name: Enforce master-only deployment
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/master" ]; then
+            echo "::error title=Unsupported workflow ref::Mainnet redirect deployments must be dispatched from master."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+
+      - name: Verify redirect worker tests
+        working-directory: apps/frontend
+        run: node --test test/mainnet-redirect-worker.test.mjs
+
+      - name: Deploy temporary redirect to Cloudflare Pages
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: 4.103.0
+          workingDirectory: apps/frontend
+          command: pages deploy mainnet-redirect --project-name=plether --branch=master
+
+      - name: Verify live 302 no-store redirect on app.plether.com
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5 6; do
+            headers=$(curl --silent --show-error --head --max-time 20 https://app.plether.com/ || true)
+            status=$(printf '%s\n' "$headers" | awk 'toupper($1) ~ /^HTTP\// { code=$2 } END { print code }')
+            location=$(printf '%s\n' "$headers" | awk -F': ' 'tolower($1) == "location" { val=$2 } END { gsub(/\r/, "", val); print val }')
+            cc=$(printf '%s\n' "$headers" | awk -F': ' 'tolower($1) == "cache-control" { val=tolower($2) } END { gsub(/\r/, "", val); print val }')
+            if [ "$status" = "302" ] && [ "$location" = "https://app.sepolia.plether.com/" ] && [[ "$cc" == *"no-store"* ]]; then
+              echo "Verified https://app.plether.com/ -> HTTP ${status}, Location: ${location}, Cache-Control: ${cc}"
+              exit 0
+            fi
+            echo "Attempt ${attempt}: HTTP ${status:-none}, Location: ${location:-none}, Cache-Control: ${cc:-none}; retrying..."
+            sleep 5
+          done
+          echo "::error title=Redirect verification failed::https://app.plether.com/ did not serve HTTP 302 with Cache-Control: no-store."
+          exit 1
