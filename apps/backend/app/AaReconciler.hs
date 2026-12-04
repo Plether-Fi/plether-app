@@ -41,8 +41,8 @@ runMain = do
 
 runKernel :: KernelProfile -> KernelSponsorshipConfig -> Integer -> IO ()
 runKernel profile sponsor safeLag = do
-  unless (Manifest.releaseChainId == 421614) $
-    fatal "aa_reconciler_configuration_invalid" "Kernel AA requires an Arbitrum Sepolia Perps release"
+  unless (Manifest.releaseChainId `elem` ([421614, 42161] :: [Integer]) && kpChainId profile == Manifest.releaseChainId) $
+    fatal "aa_reconciler_configuration_invalid" "Kernel AA requires a verified Arbitrum Perps release matching the Kernel profile chain ID"
   databaseUrl <- requireEnv "DATABASE_URL"
   (primary, secondary) <- loadKernelSecurityRpc >>= either (fatal "aa_reconciler_configuration_invalid") pure
   primaryAuth <- fmap T.pack <$> lookupEnv "PERPS_RPC_AUTH_TOKEN"

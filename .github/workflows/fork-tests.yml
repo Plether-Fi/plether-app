@@ -10,7 +10,7 @@ on:
         description: Deployed market to verify
         type: choice
         required: true
-        options: [spot, perps]
+        options: [perps]
       perps_account:
         description: Existing perps account with an open position (perps only)
         type: string
@@ -50,24 +50,6 @@ jobs:
       - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
         with:
           version: v1.5.1
-      - name: Run required spot integration on a private Anvil fork
-        if: inputs.suite == 'spot'
-        env:
-          FORK_RPC_URL: ${{ secrets.ETHEREUM_SEPOLIA_FORK_RPC_URL }}
-          FRONTEND_INTEGRATION_REQUIRED: '1'
-        run: |
-          set -euo pipefail
-          test -n "$FORK_RPC_URL" || { echo 'ETHEREUM_SEPOLIA_FORK_RPC_URL must be provisioned'; exit 1; }
-          anvil --fork-url "$FORK_RPC_URL" --chain-id 31337 --port 8546 > "$RUNNER_TEMP/spot-anvil.log" 2>&1 &
-          anvil_pid=$!
-          trap 'kill "$anvil_pid" 2>/dev/null || true' EXIT
-          for attempt in $(seq 1 30); do
-            if cast chain-id --rpc-url http://127.0.0.1:8546 >/dev/null 2>&1; then break; fi
-            if ! kill -0 "$anvil_pid" 2>/dev/null; then exit 1; fi
-            if [ "$attempt" -eq 30 ]; then echo 'Local fork did not become ready'; exit 1; fi
-            sleep 1
-          done
-          npm run test:integration
       - name: Run required deployed perps interface checks
         if: inputs.suite == 'perps'
         env:

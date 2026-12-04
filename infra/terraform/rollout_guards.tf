@@ -361,7 +361,8 @@ resource "terraform_data" "self_hosted_aa_guard" {
           ])
           && startswith(jsonencode(local.kernel_aa_profile_object.deployment), "\"")
           && can(regex("^[a-z0-9._-]{1,96}$", local.kernel_aa_profile_object.deployment))
-          && local.kernel_aa_profile_object.chainId == 421614
+          && contains([421614, 42161], local.kernel_aa_profile_object.chainId)
+          && local.kernel_aa_profile_object.chainId == tonumber(var.perps_chain_id)
           && local.kernel_aa_profile_object.entryPointVersion == "0.9"
           && lower(local.kernel_aa_profile_object.entryPoint) == local.alto_entrypoint_address_v9
           && local.kernel_aa_profile_object.accountVersion == "kernel-v4-uups"
@@ -382,7 +383,7 @@ resource "terraform_data" "self_hosted_aa_guard" {
           false
         )
       )
-      error_message = "Kernel requires the exact public direct-factory profile and valid contract bindings for Kernel v4 on EntryPoint v0.9 and Arbitrum Sepolia, and max safe-head lag in 60..1800 seconds."
+      error_message = "Kernel requires the exact public direct-factory profile and valid contract bindings for Kernel v4 on EntryPoint v0.9 matching perps_chain_id (421614 or 42161), and max safe-head lag in 60..1800 seconds."
     }
 
     precondition {

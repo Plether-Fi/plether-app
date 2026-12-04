@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { HttpRequestError, encodeErrorResult } from 'viem'
+import { encodeErrorResult, HttpRequestError } from 'viem'
 import { PERPS_ORDER_POLICY_EVALUATOR_ABI } from '../contracts/abis'
-import { asSponsorRequestError, sponsorReasonMessage } from '../perps-aa/errors'
+import { asSponsorRequestError, BundlerRequestError, sponsorReasonMessage } from '../perps-aa/errors'
 import {
   getReportedTransactionFailure,
   getTransactionFailureCode,
@@ -125,5 +125,101 @@ describe('transaction failure reporting', () => {
     expect(getTransactionFailureCode(opposingPosition)).toBe('MUST_CLOSE_OPPOSING')
 
     expect(getTransactionFailureCode(new Error('The wallet transaction was declined.'))).toBe('WALLET_DECLINED')
+  })
+
+  it('reports decoded onchain contract error and inclusion status to PostHog while keeping tx hash local', () => {
+    const txHash = `0x${'09'.repeat(32)}` as const
+    const revertData = encodeErrorResult({
+      abi: PERPS_ORDER_POLICY_EVALUATOR_ABI,
+      errorName: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      args: [99_500_000n, 99_750_000n],
+    })
+    const revertSelector = revertData.slice(0, 10).toLowerCase() as `0x${string}`
+    const bundlerError = new BundlerRequestError({
+      message: 'The Trading Account operation reverted onchain.',
+      terminalStatus: 'execution-reverted',
+      retryable: false,
+      onchainIncluded: true,
+      transactionHash: txHash,
+      revertData,
+      revertSelector,
+      revertSource: 'user_op',
+      contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+    })
+
+    const wrapped = reportedTransactionError(
+      bundlerError,
+      'Max slippage was too tight against the current onchain mark price.',
+      { surface: 'perps', action: 'commit' },
+    )
+    expect(wrapped.message).toContain('Max slippage was too tight')
+    expect(wrapped.message).toContain(`Transaction: ${txHash}`)
+    expect(getReportedTransactionFailure(wrapped)).toMatchObject({
+      errorCode: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      contractError: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      revertSelector,
+      onchainIncluded: true,
+      revertSource: 'user_op',
+    })
+    expect(captureAnalyticsEvent).toHaveBeenCalledWith('transaction failed', expect.objectContaining({
+      error_code: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      reason_code: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      contract_error: 'CfdOrderPolicyEvaluator__SlippageToleranceTooTight',
+      revert_selector: revertSelector,
+      onchain_included: true,
+      revert_source: 'user_op',
+    }))
+    expect(JSON.stringify(vi.mocked(captureAnalyticsEvent).mock.calls)).not.toContain(txHash)
+  })
+
+  it('classifies nested RPC rate-limit, availability, and simulation gas errors behind opaque viem wrappers', () => {
+    const rateLimited = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: { code: -32005, details: 'RPC rate limit exceeded' },
+    }
+    expect(getTransactionFailureCode(rateLimited)).toBe('RATE_LIMITED')
+    expect(reportTransactionFailure(rateLimited, rateLimited.shortMessage, context)).toMatchObject({
+      errorCode: 'RATE_LIMITED',
+      message: expect.stringContaining('Too many requests are in progress'),
+    })
+
+    const http429 = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: new HttpRequestError({ url: '/api/perps/v1/rpc', status: 429 }),
+    }
+    expect(getTransactionFailureCode(http429)).toBe('RATE_LIMITED')
+
+    const rpcUnavailable = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: { code: -32002, details: 'RPC unavailable; reconcile transaction hashes before retrying' },
+    }
+    expect(getTransactionFailureCode(rpcUnavailable)).toBe('NETWORK_ERROR')
+
+    const intrinsicGas = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: { code: -32000, details: 'intrinsic gas too low' },
+    }
+    expect(getTransactionFailureCode(intrinsicGas)).toBe('SIMULATION_FAILED')
+
+    const outOfGas = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: { code: -32000, details: 'out of gas' },
+    }
+    expect(getTransactionFailureCode(outOfGas)).toBe('OUT_OF_GAS_OR_EMPTY_REVERT')
+
+    const httpWrappedTimeout = {
+      shortMessage: 'An unknown error occurred while executing the contract function "commitOrder".',
+      cause: new HttpRequestError({
+        url: '/api/perps/v1/rpc',
+        cause: Object.assign(new Error('The request took too long'), { name: 'TimeoutError' }),
+      }),
+    }
+    expect(getTransactionFailureCode(httpWrappedTimeout)).toBe('REQUEST_TIMEOUT')
+
+    const outerRevertWrappingRateLimit = {
+      message: 'execution reverted',
+      cause: { details: 'RPC rate limit exceeded' },
+    }
+    expect(getTransactionFailureCode(outerRevertWrappingRateLimit)).toBe('RATE_LIMITED')
   })
 })

@@ -79,7 +79,7 @@ function formatRawPythPrice(raw: string, exponent: number | null): string {
   if (exponent == null || exponent === 0) return raw
   const num = Number(raw) * 10 ** exponent
   if (!Number.isFinite(num)) return raw
-  return num.toFixed(Math.min(6, Math.max(2, Math.abs(exponent) - 3)))
+  return num.toFixed(Math.min(6, Math.max(2, Math.abs(exponent))))
 }
 
 function formatSignedBps(bps: number | null | undefined): string {

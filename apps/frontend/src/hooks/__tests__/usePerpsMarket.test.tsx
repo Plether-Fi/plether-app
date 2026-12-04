@@ -83,6 +83,7 @@ describe('usePerpsMarket', () => {
               },
             },
             { status: 'success', result: 15n },
+            { status: 'success', result: 25n },
           ]
         : firstFunctionName === 'minOpenNotionalAssets'
           ? [
@@ -124,6 +125,7 @@ describe('usePerpsMarket', () => {
     expect(riskParamsCall?.contracts.map((contract: { functionName: string }) => contract.functionName)).toEqual([
       'riskParams',
       'executionFeeBps',
+      'minOpenSlippageToleranceBps',
     ])
     expect(riskParamsCall?.query).toMatchObject({
       staleTime: 300_000,
@@ -147,6 +149,7 @@ describe('usePerpsMarket', () => {
     expect(mocks.usePerpsBasketHistory).toHaveBeenCalledWith('24h', 3_600, true)
     expect(mocks.usePerpsBasketHistory).toHaveBeenCalledTimes(1)
     expect(result.current.raw.executionFeeBps).toBe(15n)
+    expect(result.current.raw.minOpenSlippageToleranceBps).toBe(25n)
     expect(result.current.raw.minOpenNotionalAssets).toBe(1_000_000n)
     expect(result.current.raw.maintenanceMarginBps).toBe(500n)
     expect(result.current.raw.initialMarginBps).toBe(750n)

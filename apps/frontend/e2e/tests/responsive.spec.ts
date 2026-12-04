@@ -17,10 +17,13 @@ const viewports = [
   { name: 'large desktop', width: 1440, height: 900 },
 ] as const
 
+const vaultsHeading = isPreparedRelease
+  ? `${release.settlementToken.symbol} perps are being prepared`
+  : 'Provide liquidity that keeps the market running.'
+
 const primaryRoutes = [
   { path: '/', heading: perpsHeading },
-  { path: '/vaults', heading: 'Provide liquidity that keeps the market running.' },
-  { path: '/history', heading: 'Transaction History' },
+  { path: '/vaults', heading: vaultsHeading },
   { path: '/terms', heading: 'Terms of Service' },
   { path: '/privacy', heading: 'Privacy Policy' },
   { path: '/risk', heading: 'Risk Disclosure' },

@@ -79,9 +79,9 @@ instance FromJSON KernelProfile where
     index <- fields .: "accountIndex"
     entryPointVersion <- fields .: "entryPointVersion"
     accountVersion <- fields .: "accountVersion"
-    unless (chain == 421614 && index == (0 :: Integer)
+    unless (chain `elem` ([421614, 42161] :: [Integer]) && index == (0 :: Integer)
         && entryPointVersion == ("0.9" :: Text) && accountVersion == ("kernel-v4-uups" :: Text)) $
-      fail "Kernel profile must use Arbitrum Sepolia, EntryPoint 0.9 and Kernel v4 UUPS index 0"
+      fail "Kernel profile must use Arbitrum (421614 or 42161), EntryPoint 0.9 and Kernel v4 UUPS index 0"
     let pinnedAddress label = do
           raw <- fields .: label
           maybe (fail $ "Invalid Kernel address: " <> Key.toString label) pure (normalizeAddress raw)

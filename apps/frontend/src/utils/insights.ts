@@ -44,14 +44,46 @@ export function getInsightsPositionUrl(
   return `${INSIGHTS_BASE_URL}/wallets/${address.toLowerCase()}/positions/${encodeURIComponent(positionId)}`
 }
 
-export function getInsightsTradingAccountUrl(address: string): string {
-  return `${INSIGHTS_BASE_URL}/trading-accounts/${address.toLowerCase()}`
+export interface InsightsTradingAccountUrlOptions {
+  op?: string
+  hash?: 'operations' | 'pending-lanes'
+}
+
+export function getInsightsTradingAccountUrl(
+  address: string,
+  options?: InsightsTradingAccountUrlOptions,
+): string {
+  const base = `${INSIGHTS_BASE_URL}/trading-accounts/${address.toLowerCase()}`
+  const op = options?.op?.trim()
+  const query = op ? `?op=${encodeURIComponent(op.toLowerCase())}` : ''
+  const hash = options?.hash ?? (op ? 'operations' : undefined)
+  return `${base}${query}${hash ? `#${hash}` : ''}`
 }
 
 export function getInsightsProtocolContractUrl(address: string): string {
   return `${INSIGHTS_BASE_URL}/protocol?contract=${encodeURIComponent(address.toLowerCase())}#contracts`
 }
 
+export function getInsightsSponsoredUrl(): string {
+  return `${INSIGHTS_BASE_URL}/sponsored`
+}
+
 export function getInsightsSponsoredOperationUrl(userOpHash: string): string {
   return `${INSIGHTS_BASE_URL}/sponsored?op=${userOpHash}`
+}
+
+export function getInsightsInfraUrl(): string {
+  return `${INSIGHTS_BASE_URL}/infra`
+}
+
+export function getInsightsKeepersUrl(): string {
+  return `${INSIGHTS_BASE_URL}/keepers`
+}
+
+export function getInsightsExecutionUrl(): string {
+  return `${INSIGHTS_BASE_URL}/execution`
+}
+
+export function getInsightsDivisionsUrl(): string {
+  return `${INSIGHTS_BASE_URL}/divisions`
 }

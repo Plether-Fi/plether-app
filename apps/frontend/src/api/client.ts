@@ -2,37 +2,17 @@
  * Plether API Client
  *
  * Typed client for interacting with the Plether backend API.
- * Handles HTTP requests, error parsing, and WebSocket connections.
+ * Handles HTTP requests and error parsing.
  */
 
 import { Result } from 'better-result';
 import { captureFrontendLog } from '../analytics/client';
-import { isSepoliaDeployment } from '../utils/deployment';
 import { validCloudflareRayId, type ApiEndpoint, type ApiResponseFormat } from './diagnostics';
 import type {
   ApiResponse,
   ApiError,
   ApiErrorCode,
-  ProtocolStatus,
   ProtocolConfig,
-  UserDashboard,
-  UserBalances,
-  UserPositions,
-  UserAllowances,
-  MintQuote,
-  BurnQuote,
-  ZapQuote,
-  TradeQuote,
-  LeverageQuote,
-  TransactionHistory,
-  WebSocketMessage,
-  WebSocketClientMessage,
-  Side,
-  ZapDirection,
-  TradeFrom,
-  HistoryParams,
-  AllowancesParams,
-  PricesMessage,
   BasketHistory,
   BasketLatest,
   BasketHistoryRange,
@@ -88,81 +68,28 @@ export function isUpstreamApiError(error: unknown): boolean {
 
 export interface PlethApiConfig {
   baseUrl: string;
-  wsUrl?: string;
   timeout?: number;
   onError?: (error: PlethApiError) => void;
 }
 
-function deriveWsUrl(baseUrl: string): string {
-  if (baseUrl.startsWith('http')) return baseUrl.replace(/^http/, 'ws');
-  if (typeof globalThis.location === 'undefined') return baseUrl;
-  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${location.host}${baseUrl}`;
-}
-
 const DEV_API_URL = import.meta.env.VITE_API_URL as string | undefined;
-const DEFAULT_API_CHAIN_ID = parseDefaultChainId(import.meta.env.VITE_DEFAULT_CHAIN_ID as string | undefined);
-const PERPS_API_CHAIN_IDS = new Set([11155111, 421614, 42161]);
-export type ApiScope = 'spot' | 'perps';
+export type ApiScope = 'perps';
 
-export function apiScopeToApiPath(scope: ApiScope): string {
-  return scope === 'perps' ? '/api/perps/v1' : '/api/spot/v1';
+export function apiScopeToApiPath(_scope: ApiScope = 'perps'): string {
+  return '/api/perps/v1';
 }
 
-export function chainIdToApiPath(chainId: number): string {
-  return apiScopeToApiPath(PERPS_API_CHAIN_IDS.has(chainId) ? 'perps' : 'spot');
-}
-
-function parseDefaultChainId(value: string | undefined): number {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) ? parsed : 1;
-}
-
-export function defaultApiBaseUrl(): string {
-  if (DEV_API_URL) return DEV_API_URL;
-  if (isSepoliaDeployment()) return apiScopeToApiPath('perps');
-  return chainIdToApiPath(DEFAULT_API_CHAIN_ID);
-}
-
-export function defaultApiChainId(): number {
-  if (isSepoliaDeployment()) return 421614;
-  return DEFAULT_API_CHAIN_ID;
-}
-
-export function getConfiguredApiBaseUrl(chainId: number): string {
-  if (DEV_API_URL) return DEV_API_URL;
-  if (isSepoliaDeployment()) return apiScopeToApiPath('perps');
-  return chainIdToApiPath(chainId);
-}
-
-export function getConfiguredApiWsUrl(chainId: number): string {
-  return deriveWsUrl(getConfiguredApiBaseUrl(chainId));
-}
-
-export function getScopedApiBaseUrl(scope: ApiScope): string {
+export function getScopedApiBaseUrl(scope: ApiScope = 'perps'): string {
   if (DEV_API_URL) return DEV_API_URL;
   return apiScopeToApiPath(scope);
-}
-
-export function getScopedApiWsUrl(scope: ApiScope): string {
-  return deriveWsUrl(getScopedApiBaseUrl(scope));
-}
-
-export function getConfiguredApiSource(): string {
-  return DEV_API_URL ? 'VITE_API_URL' : 'active chain route';
 }
 
 export function getScopedApiSource(): string {
   return DEV_API_URL ? 'VITE_API_URL' : 'fixed product scope';
 }
 
-function getInitialBaseUrl(): string {
-  return defaultApiBaseUrl();
-}
-
 const DEFAULT_CONFIG: Required<Omit<PlethApiConfig, 'onError'>> = {
-  baseUrl: getInitialBaseUrl(),
-  wsUrl: deriveWsUrl(getInitialBaseUrl()),
+  baseUrl: getScopedApiBaseUrl('perps'),
   timeout: 30000,
 };
 
@@ -431,43 +358,14 @@ async function fetchApi<T>(
 
 export class PlethApiClient {
   private config: PlethApiConfig;
-  private ws: WebSocket | null = null;
-  private wsReconnectAttempts = 0;
-  private readonly maxReconnectAttempts = 5;
-  private wsListeners = new Set<(message: WebSocketMessage) => void>();
-  private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
-  private chainId: number | undefined;
 
   constructor(config?: Partial<PlethApiConfig>) {
     this.config = { ...DEFAULT_CONFIG, ...config };
   }
 
-  setChainId(chainId: number): void {
-    if (DEV_API_URL || chainId === this.chainId) return;
-    this.chainId = chainId;
-    const baseUrl = getConfiguredApiBaseUrl(chainId);
-    this.config.baseUrl = baseUrl;
-    this.config.wsUrl = deriveWsUrl(baseUrl);
-    this.reconnectWebSocket();
-  }
-
-  private reconnectWebSocket(): void {
-    if (!this.ws && !this.reconnectTimeout) return;
-    const hadConnection = this.ws !== null || this.reconnectTimeout !== null;
-    this.disconnectWebSocket();
-    if (hadConnection) {
-      this.wsReconnectAttempts = 0;
-      this.connectWebSocket();
-    }
-  }
-
   // ===========================================================================
   // Protocol Endpoints
   // ===========================================================================
-
-  async getProtocolStatus(): Promise<Result<ApiResponse<ProtocolStatus>, PlethApiError>> {
-    return fetchApi<ProtocolStatus>(this.config, '/protocol/status', 'get_protocol_status');
-  }
 
   async getProtocolConfig(): Promise<Result<ApiResponse<ProtocolConfig>, PlethApiError>> {
     return fetchApi<ProtocolConfig>(this.config, '/protocol/config', 'get_protocol_config');
@@ -629,242 +527,17 @@ export class PlethApiClient {
       `/perps/orders/${orderId}/reveal-payload?${params.toString()}`, 'get_perps_reveal_payload'
     );
   }
-
-  // ===========================================================================
-  // User Endpoints
-  // ===========================================================================
-
-  async getUserDashboard(
-    address: string
-  ): Promise<Result<ApiResponse<UserDashboard>, PlethApiError>> {
-    return fetchApi<UserDashboard>(this.config, `/user/${address}/dashboard`, 'get_user_dashboard');
-  }
-
-  async getUserBalances(
-    address: string
-  ): Promise<Result<ApiResponse<UserBalances>, PlethApiError>> {
-    return fetchApi<UserBalances>(this.config, `/user/${address}/balances`, 'get_user_balances');
-  }
-
-  async getUserPositions(
-    address: string
-  ): Promise<Result<ApiResponse<UserPositions>, PlethApiError>> {
-    return fetchApi<UserPositions>(this.config, `/user/${address}/positions`, 'get_user_positions');
-  }
-
-  async getUserAllowances(
-    address: string,
-    params?: AllowancesParams
-  ): Promise<Result<ApiResponse<UserAllowances>, PlethApiError>> {
-    const searchParams = new URLSearchParams();
-    if (params?.spenders?.length) {
-      searchParams.set('spenders', params.spenders.join(','));
-    }
-    const query = searchParams.toString();
-    const path = `/user/${address}/allowances${query ? `?${query}` : ''}`;
-    return fetchApi<UserAllowances>(this.config, path, 'get_user_allowances');
-  }
-
-  // ===========================================================================
-  // Quote Endpoints
-  // ===========================================================================
-
-  async getMintQuote(amount: string): Promise<Result<ApiResponse<MintQuote>, PlethApiError>> {
-    return fetchApi<MintQuote>(this.config, `/quotes/mint?amount=${amount}`, 'get_mint_quote');
-  }
-
-  async getBurnQuote(amount: string): Promise<Result<ApiResponse<BurnQuote>, PlethApiError>> {
-    return fetchApi<BurnQuote>(this.config, `/quotes/burn?amount=${amount}`, 'get_burn_quote');
-  }
-
-  async getZapQuote(
-    direction: ZapDirection,
-    amount: string
-  ): Promise<Result<ApiResponse<ZapQuote>, PlethApiError>> {
-    return fetchApi<ZapQuote>(
-      this.config,
-      `/quotes/zap?direction=${direction}&amount=${amount}`, 'get_zap_quote'
-    );
-  }
-
-  async getTradeQuote(
-    from: TradeFrom,
-    amount: string
-  ): Promise<Result<ApiResponse<TradeQuote>, PlethApiError>> {
-    return fetchApi<TradeQuote>(this.config, `/quotes/trade?from=${from}&amount=${amount}`, 'get_trade_quote');
-  }
-
-  async getLeverageQuote(
-    side: Side,
-    principal: string,
-    leverage: string
-  ): Promise<Result<ApiResponse<LeverageQuote>, PlethApiError>> {
-    return fetchApi<LeverageQuote>(
-      this.config,
-      `/quotes/leverage?side=${side}&principal=${principal}&leverage=${leverage}`, 'get_leverage_quote'
-    );
-  }
-
-  // ===========================================================================
-  // History Endpoints
-  // ===========================================================================
-
-  async getTransactionHistory(
-    address: string,
-    params?: HistoryParams
-  ): Promise<Result<ApiResponse<TransactionHistory>, PlethApiError>> {
-    const searchParams = new URLSearchParams();
-    if (params?.page) searchParams.set('page', String(params.page));
-    if (params?.limit) searchParams.set('limit', String(params.limit));
-    if (params?.type) searchParams.set('type', params.type);
-    if (params?.side) searchParams.set('side', params.side);
-    const query = searchParams.toString();
-    const path = `/user/${address}/history${query ? `?${query}` : ''}`;
-    return fetchApi<TransactionHistory>(this.config, path, 'get_transaction_history');
-  }
-
-  async getLeverageHistory(
-    address: string,
-    params?: { side?: Side; page?: number; limit?: number }
-  ): Promise<Result<ApiResponse<TransactionHistory>, PlethApiError>> {
-    const searchParams = new URLSearchParams();
-    if (params?.page) searchParams.set('page', String(params.page));
-    if (params?.limit) searchParams.set('limit', String(params.limit));
-    if (params?.side) searchParams.set('side', params.side);
-    const query = searchParams.toString();
-    const path = `/user/${address}/history/leverage${query ? `?${query}` : ''}`;
-    return fetchApi<TransactionHistory>(this.config, path, 'get_leverage_history');
-  }
-
-  async getLendingHistory(
-    address: string,
-    params?: { side?: Side; page?: number; limit?: number }
-  ): Promise<Result<ApiResponse<TransactionHistory>, PlethApiError>> {
-    const searchParams = new URLSearchParams();
-    if (params?.page) searchParams.set('page', String(params.page));
-    if (params?.limit) searchParams.set('limit', String(params.limit));
-    if (params?.side) searchParams.set('side', params.side);
-    const query = searchParams.toString();
-    const path = `/user/${address}/history/lending${query ? `?${query}` : ''}`;
-    return fetchApi<TransactionHistory>(this.config, path, 'get_lending_history');
-  }
-
-  // ===========================================================================
-  // WebSocket
-  // ===========================================================================
-
-  connectWebSocket(address?: string): void {
-    if (this.ws?.readyState === WebSocket.OPEN) {
-      if (address) {
-        this.send({ type: 'subscribe', address });
-      }
-      return;
-    }
-
-    const wsUrl = this.config.wsUrl ?? DEFAULT_CONFIG.wsUrl;
-    const url = address ? `${wsUrl}/ws?address=${address}` : `${wsUrl}/ws`;
-
-    this.ws = new WebSocket(url);
-
-    this.ws.onopen = () => {
-      this.wsReconnectAttempts = 0;
-    };
-
-    this.ws.onmessage = (event) => {
-      try {
-        const message = JSON.parse(String(event.data)) as WebSocketMessage;
-
-        if (message.type === 'ping') {
-          this.send({ type: 'pong' });
-          return;
-        }
-
-        for (const listener of this.wsListeners) {
-          listener(message);
-        }
-      } catch {
-        // Ignore malformed messages
-      }
-    };
-
-    this.ws.onclose = () => {
-      this.ws = null;
-      this.attemptReconnect(address);
-    };
-
-    this.ws.onerror = () => {
-      this.ws?.close();
-    };
-  }
-
-  private attemptReconnect(address?: string): void {
-    if (this.wsReconnectAttempts >= this.maxReconnectAttempts) {
-      return;
-    }
-
-    const delay = Math.min(1000 * Math.pow(2, this.wsReconnectAttempts), 30000);
-    this.wsReconnectAttempts++;
-
-    this.reconnectTimeout = setTimeout(() => {
-      this.connectWebSocket(address);
-    }, delay);
-  }
-
-  disconnectWebSocket(): void {
-    if (this.reconnectTimeout) {
-      clearTimeout(this.reconnectTimeout);
-      this.reconnectTimeout = null;
-    }
-    this.wsReconnectAttempts = this.maxReconnectAttempts; // Prevent reconnection
-    this.ws?.close();
-    this.ws = null;
-  }
-
-  private send(message: WebSocketClientMessage): void {
-    if (this.ws?.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(message));
-    }
-  }
-
-  subscribeToUser(address: string): void {
-    this.send({ type: 'subscribe', address });
-  }
-
-  unsubscribeFromUser(): void {
-    this.send({ type: 'unsubscribe' });
-  }
-
-  onMessage(listener: (message: WebSocketMessage) => void): () => void {
-    this.wsListeners.add(listener);
-    return () => {
-      this.wsListeners.delete(listener);
-    };
-  }
-
-  subscribeToPrices(callback: (prices: PricesMessage['data']) => void): () => void {
-    return this.onMessage((message) => {
-      if (message.type === 'prices') {
-        callback(message.data);
-      }
-    });
-  }
-
-  get isWebSocketConnected(): boolean {
-    return this.ws?.readyState === WebSocket.OPEN;
-  }
 }
 
 // =============================================================================
 // Scoped Client Instances
 // =============================================================================
 
-export function createScopedApiClient(scope: ApiScope): PlethApiClient {
+export function createScopedApiClient(scope: ApiScope = 'perps'): PlethApiClient {
   const baseUrl = getScopedApiBaseUrl(scope);
   return new PlethApiClient({
     baseUrl,
-    wsUrl: deriveWsUrl(baseUrl),
   });
 }
 
-export const spotApi = createScopedApiClient('spot');
 export const perpsApi = createScopedApiClient('perps');

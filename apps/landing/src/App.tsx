@@ -13,7 +13,9 @@ const SolidityCodeBlock = lazy(() => import('./SolidityCodeBlock'))
 
 const SITE_ORIGIN = 'https://plether.com'
 const APP_URL = 'https://app.sepolia.plether.com'
+const SEPOLIA_APP_URL = 'https://app.sepolia.plether.com'
 const DOCS_URL = 'https://docs.plether.com'
+const ONCHAIN_EXIT_DOCS_URL = 'https://docs.plether.com/builders-and-reference/onchain-exit-guide'
 const X_URL = 'https://x.com/plether_fi'
 const DISCORD_URL = 'https://plether.com/discord'
 const BLOG_URL = 'https://blog.plether.com/'
@@ -73,6 +75,16 @@ export function getRouteMeta(pathname: string): RouteMeta {
     }
   }
 
+  if (normalized === '/exit') {
+    return {
+      title: 'Jurisdiction Notice & Onchain Exit — Plether',
+      description:
+        'The hosted Plether mainnet frontend does not serve restricted jurisdictions. Review direct onchain exit instructions or try the unrestricted Sepolia testnet app.',
+      canonicalUrl: `${SITE_ORIGIN}/exit`,
+      noindex: true,
+    }
+  }
+
   if (normalized !== '/') {
     return {
       title: 'Page Not Found — Plether',
@@ -96,7 +108,6 @@ const MOBILE_MENU_ITEMS = [
   { href: DISCORD_URL, label: 'Discord', opensInNewWindow: true },
   { href: BLOG_URL, label: 'Blog', opensInNewWindow: true },
   { href: DOCS_URL, label: 'Read Docs', opensInNewWindow: true },
-  { href: CORE_REPO_URL, label: 'GitHub', opensInNewWindow: true },
   { href: MANIFESTO_URL, label: 'Manifesto' },
   { href: AUDITS_URL, label: 'Audit Reports', opensInNewWindow: true },
 ]
@@ -290,11 +301,9 @@ const SiteFooter = memo(function SiteFooter({ footerRef }: { footerRef?: RefObje
       <div className="footer__inner">
         <FooterBrand />
         <div className="footer__bottom">
-          <p>© Plether 2026</p>
+          <p>© 2026 Plether Labs Limited</p>
           <nav className="footer__nav" aria-label="Footer navigation">
             <a href={X_URL} target="_blank" rel="noopener noreferrer">X</a>
-            <DividerDot />
-            <a href={CORE_REPO_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
             <DividerDot />
             <a href={DOCS_URL} target="_blank" rel="noopener noreferrer">Docs</a>
             <DividerDot />
@@ -439,7 +448,7 @@ const SiteHeader = memo(function SiteHeader({
           </nav>
           <div className="mobile-menu__bottom">
             <span className="mobile-menu__mark" aria-hidden="true" />
-            <p>© Plether 2026</p>
+            <p>© 2026 Plether Labs Limited</p>
           </div>
         </div>
       ) : null}
@@ -1048,16 +1057,15 @@ function ManifestoPage() {
           <div className="manifesto__copy">
             <p>
               We believe USD stablecoins already won.{' '}
-              While{' '}
-              <a href={STABLECOINS_URL} target="_blank" rel="noopener noreferrer">99% of stablecoins are already denominated in dollars</a>
-              , Christine Lagarde from the European Central Bank has called them{' '}
+              <a href={STABLECOINS_URL} target="_blank" rel="noopener noreferrer">99% of stablecoins are in dollars</a>
+              . Even the ECB isn&apos;t trying to compete—Christine Lagarde called stablecoins{' '}
               <a href={ECB_STABLECOIN_URL} target="_blank" rel="noopener noreferrer">&quot;not an efficient way to strengthen the international role of the euro.&quot;</a>{' '}
-              Stablecoins became the working balance sheet of onchain finance. That balance sheet is denominated in dollars.
+              Stablecoins became the working balance sheet of onchain finance. That balance sheet is dollars.
             </p>
             <p>That doesn&apos;t make the dollar fair. It makes it dominant.</p>
-            <p>We&apos;ve watched what happens when you treat dominant money as safe money. Japanese dollar holders lost half their yen purchasing power after the 1985 Plaza Accord. European dollar holders lost 45% of their euro purchasing power during the 2002-2008 DXY collapse. We lived outside the US in 2025, when the dollar index fell 10% and our USDC stayed flat while our rent went up.</p>
+            <p>We&apos;ve watched what happens when you treat dominant money as safe money. Japanese dollar holders lost half their yen purchasing power after the 1985 Plaza Accord. European dollar holders lost 45% of their euro purchasing power during the 2002–2008 DXY collapse. We lived outside the US in 2025, when the dollar index fell 10% and our USDC stayed flat while our rent cost 10% more.</p>
             <p>This isn&apos;t a case against the dollar. The point is that holding any currency you don&apos;t spend is a position, whether you opted in or not.</p>
-            <p>We want to give people the tools to hold the dollar without being silently long it. No investors. No roadmap to extract value from users we haven&apos;t earned.</p>
+            <p>We want to give people the tools to hold the dollar without being silently long it. No investors, no rent-seeking roadmap.</p>
             <p>The permissionless, self-custodial, and open-source layer above dollar stablecoins does not yet exist onchain. We are building it. The first instrument is a dollar index. One position to hedge or trade the dollar, powered by the largest stablecoin liquidity. Onchain FX starts here.</p>
           </div>
         </article>
@@ -1154,6 +1162,78 @@ function MediaKitPage() {
   )
 }
 
+function ExitPage() {
+  const headerRef = useRef<HTMLElement | null>(null)
+
+  return (
+    <div className="manifesto-shell">
+      <SkipLink />
+      <SiteHeader theme="light" headerRef={headerRef} />
+      <main id="main-content" className="exit-page" aria-labelledby="exit-title">
+        <article className="exit">
+          <p className="exit__eyebrow">Restricted Jurisdiction Notice</p>
+          <h1 id="exit-title">This frontend is not available in your region.</h1>
+          <div className="exit__copy">
+            <p>
+              The hosted Plether mainnet application (<strong>app.plether.com</strong>) and API operated by
+              Plether Labs Limited do not serve users located in or residents of restricted jurisdictions:
+            </p>
+            <ul className="exit__list">
+              <li>
+                <strong>Restricted regulatory jurisdictions:</strong> the United States (including Puerto Rico,
+                the U.S. Virgin Islands, Guam, American Samoa, the Northern Mariana Islands, and U.S. Minor
+                Outlying Islands), the United Kingdom, Canada, and the British Virgin Islands.
+              </li>
+              <li>
+                <strong>Sanctioned territories:</strong> Cuba, Iran, North Korea (DPRK), Russia, Belarus,
+                Myanmar (Burma), Syria, and the Crimea, Sevastopol, Donetsk, Luhansk, Kherson, and
+                Zaporizhzhia regions of Ukraine.
+              </li>
+            </ul>
+            <p>
+              Using VPNs, proxies, or other technical workarounds to circumvent geographic restrictions is
+              prohibited under our Terms of Service.
+            </p>
+            <p>
+              Plether&rsquo;s core smart contracts on Arbitrum One are permissionless and self-custodial. If
+              you already hold an open position, Margin Account balance, or LP vault shares, you can manage or
+              exit your position directly onchain outside of the hosted frontend. If you want to explore how
+              Plether works without real funds, the Arbitrum Sepolia testnet trading app is open with no
+              geographic restrictions.
+            </p>
+          </div>
+
+          <div className="exit__actions" aria-label="Available options">
+            <a
+              className="exit-button exit-button--primary"
+              href={SEPOLIA_APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span className="button-label">Launch Testnet</span>
+            </a>
+            <a
+              className="exit-button exit-button--secondary"
+              href={ONCHAIN_EXIT_DOCS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span className="button-label">Onchain Exit Guide</span>
+            </a>
+          </div>
+
+          <p className="exit__meta">
+            The Sepolia testnet app uses test USDG with no real-world value. If you believe your location was
+            misidentified, contact{' '}
+            <a href="mailto:contact@plether.com">contact@plether.com</a>.
+          </p>
+        </article>
+      </main>
+      <SiteFooter />
+    </div>
+  )
+}
+
 function NotFoundPage() {
   const headerRef = useRef<HTMLElement | null>(null)
 
@@ -1191,6 +1271,10 @@ export function App({ pathname }: { pathname?: string }) {
 
   if (resolvedPathname === '/media-kit') {
     return <MediaKitPage />
+  }
+
+  if (resolvedPathname === '/exit') {
+    return <ExitPage />
   }
 
   return <NotFoundPage />

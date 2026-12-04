@@ -180,4 +180,35 @@ describe('trading status panel', () => {
     expect(panel.open).toBe(false)
     await act(async () => { resolve(response()) })
   })
+
+  it('links to Plether Insights infrastructure health and keepers when worker warnings exist', async () => {
+    const now = epoch + performance.now()
+    const observedAt = epoch + Math.floor((now - epoch - 3_000) / 10_000) * 10_000
+    const readyCheck = { component: 'sponsorship', status: 'ready' as const, reason: 'READY' }
+    const workerWarning = { component: 'keeper', status: 'blocked' as const, reason: 'FUNDING_LOW' }
+    const snapshotWithWarning: ReadinessSnapshot = {
+      version: 1,
+      observedAt,
+      expiresAt: observedAt + 15_000,
+      enforcementEnabled: false,
+      actions: {
+        deposit: [readyCheck],
+        open: [readyCheck],
+        close: [readyCheck],
+        protection: [readyCheck],
+      },
+      workers: [workerWarning],
+    }
+    fetcher.mockImplementationOnce(async () => new Response(JSON.stringify(snapshotWithWarning), {
+      headers: { Date: new Date(now).toUTCString() },
+    }))
+    await refreshReadiness(true)
+
+    render(<TradingStatus />)
+    expect(screen.getByText('Trading status — ready (worker warnings)')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open infrastructure health on Plether Insights' }))
+      .toHaveAttribute('href', 'https://insights.plether.com/infra')
+    expect(screen.getByRole('link', { name: 'View permissionless keepers on Plether Insights' }))
+      .toHaveAttribute('href', 'https://insights.plether.com/keepers')
+  })
 })

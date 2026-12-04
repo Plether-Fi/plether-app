@@ -260,4 +260,49 @@ run "mainnet_supports_cloudfront_api_accelerator" {
     )
     error_message = "Mainnet CloudFront custom-domain mode must enforce TLSv1.2_2021 SNI and expose the custom alias URL."
   }
+
+  assert {
+    condition = contains(
+      [
+        for container in jsondecode(aws_ecs_task_definition.workers[0].container_definitions) :
+        one([
+          for env in container.environment :
+          env.value if env.name == "PERPS_ORACLE_UPDATER_BACKEND_URL"
+        ])
+        if container.name == "plether-oracle-worker"
+      ],
+      "https://edge-api.plether.com"
+    )
+    error_message = "Mainnet plether-oracle-worker must route PERPS_ORACLE_UPDATER_BACKEND_URL through the CloudFront custom alias when enable_api_cloudfront is enabled."
+  }
+
+  assert {
+    condition = contains(
+      flatten([
+        for container in jsondecode(aws_ecs_task_definition.workers[0].container_definitions) :
+        [for secret in container.secrets : secret.name]
+        if container.name == "plether-oracle-worker"
+      ]),
+      "ALB_ORIGIN_SECRET"
+    )
+    error_message = "Mainnet plether-oracle-worker must receive ALB_ORIGIN_SECRET when alb_origin_secret_header_value is configured."
+  }
+}
+
+run "mainnet_kernel_aa_passes_self_hosted_aa_guard_and_requires_deployed_manifest" {
+  command = plan
+  variables {
+    alto_entrypoint_simulation_contract_v9 = "0x1111111111111111111111111111111111111111"
+    alto_pimlico_simulation_contract       = "0x2222222222222222222222222222222222222222"
+    alto_desired_count                     = 1
+    aa_reconciler_desired_count            = 1
+    aa_kernel_public_admission             = true
+    enable_kernel_aa_eth                   = true
+    enable_kernel_aa_sponsorship           = true
+    aa_kernel_profile_json                 = "{\"deployment\":\"kernel-mainnet-direct-v1\",\"chainId\":42161,\"entryPoint\":\"0x433709009b8330fda32311df1c2afa402ed8d009\",\"entryPointVersion\":\"0.9\",\"entryPointCodeHash\":\"0x66104e61203e3b9cf29303ececd9367b6329f6caa2bb063361ea75b7b92a7678\",\"accountVersion\":\"kernel-v4-uups\",\"accountIndex\":0,\"accountCodeHash\":\"0xaaa52c8cc8a0e3fd27ce756cc6b4e70c51423e9b597b11f32d3e49f8b1fc890d\",\"factory\":\"0xa299a4efee7bbfb2ea5668b30218c45fff78356c\",\"factoryCodeHash\":\"0x0813fbfc2432a3ea3f7c06a1ac6a7a118faba748ab602aa711f567f212958426\",\"implementation\":\"0xc842fe2ac44046ae3cef033a16c67a9bc287cbd2\",\"implementationCodeHash\":\"0x0cf809e8e95a40ca07da3762911609871facd76a6d717e5a95b813ba03e6e5c0\",\"validator\":\"0x439cde78158d8d5249395e40467b44182d57e4ec\",\"validatorCodeHash\":\"0x9ceb47b953e8d105f632c46394c66b9a4498cbea889fd45feab855feed4608fe\"}"
+    aa_kernel_sponsorship_json             = "{\"paymaster\":\"0x9ff288e30489c4e29b13d6ba960612b5d6db8d50\",\"paymasterCodeHash\":\"0x0ff0bb843a663a4a22dbcc64b2efda8654eca777298d867a812db9073cd8c115\",\"policyId\":\"0x1111111111111111111111111111111111111111111111111111111111111111\",\"signerAddress\":\"0x2222222222222222222222222222222222222222\",\"deploymentBlock\":300000000,\"deploymentBlockHash\":\"0x3333333333333333333333333333333333333333333333333333333333333333\",\"minDepositWei\":\"100000000000000000\",\"verificationGasLimit\":150000,\"validitySeconds\":180,\"budget\":{\"maxCostWei\":\"5000000000000000\",\"accountOutstandingWei\":\"20000000000000000\",\"clientOutstandingWei\":\"20000000000000000\",\"globalOutstandingWei\":\"100000000000000000\",\"accountHourlyWei\":\"50000000000000000\",\"globalHourlyWei\":\"500000000000000000\",\"globalDailyWei\":\"1000000000000000000\"},\"canaryOwners\":[]}"
+  }
+  # Proves alto.tf and self_hosted_aa_guard accept chainId 42161 on mainnet while
+  # deployment_target_guard still blocks activation without a deployed mainnet Core manifest.
+  expect_failures = [terraform_data.deployment_target_guard]
 }

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { ContractFunctionExecutionError, ContractFunctionRevertedError, createPublicClient, createWalletClient, custom, encodeErrorResult, parseAbi, parseTransaction, toHex } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { arbitrumSepolia } from 'viem/chains'
-import { createOracleWakeupReceiver, createOracleWorker, loadOracleFeeds, resolveMarkRefreshGasLimit, validatePythPayload } from '../scripts/perps-oracle-worker.mjs'
+import { createOracleWakeupReceiver, createOracleWorker, fetchCachedPythUpdate, fetchFreshPythUpdate, loadOracleFeeds, resolveMarkRefreshGasLimit, validatePythPayload } from '../scripts/perps-oracle-worker.mjs'
 
 const release = JSON.parse(readFileSync(new URL('../../../config/perps/arbitrum-sepolia-v2.1.0.json', import.meta.url), 'utf8'))
 const feeds = { pyth: `0x${'11'.repeat(20)}`, feedIds: Array.from({ length: 6 }, (_, i) => `0x${String(i + 1).padStart(64, '0')}`) }
@@ -1009,4 +1009,27 @@ test('fork verification follows the canonical release instead of silently exerci
   for (const name of ['orderRouter', 'pletherOracle']) {
     assert.ok(source.includes(`hex'${release.contracts[name].runtimeCodeHash.slice(2)}'`), `${name} fork runtime hash is obsolete`)
   }
+})
+
+test('Pyth backend fetchers send X-Plether-Origin-Secret only when configured', async () => {
+  const seen = []
+  const fetchImpl = async (url, init) => {
+    seen.push({ pathname: url.pathname, headers: init?.headers })
+    return {
+      ok: true,
+      json: async () => ({
+        data: { updateData: ['0xabcd'], publishTimes: [1, 2, 3, 4, 5, 6], source: 'test' },
+      }),
+    }
+  }
+
+  await fetchCachedPythUpdate('https://d111111abcdef8.cloudfront.net', { fetchImpl, originSecret: '  secret-token-value  ' })
+  await fetchFreshPythUpdate('https://d111111abcdef8.cloudfront.net', { fetchImpl, originSecret: 'secret-token-value' })
+  await fetchCachedPythUpdate('https://d111111abcdef8.cloudfront.net', { fetchImpl, originSecret: '' })
+
+  assert.deepEqual(seen, [
+    { pathname: '/api/perps/pyth/cached-latest', headers: { 'X-Plether-Origin-Secret': 'secret-token-value' } },
+    { pathname: '/api/perps/pyth/update', headers: { 'X-Plether-Origin-Secret': 'secret-token-value' } },
+    { pathname: '/api/perps/pyth/cached-latest', headers: undefined },
+  ])
 })

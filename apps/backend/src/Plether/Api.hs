@@ -131,6 +131,7 @@ import Plether.Handlers.InsightsExecution
   ( getExecutionQualityResponse
   , getExecutionTradesResponse
   , getTransactionResponse
+  , getTransactionTraceResponse
   , getKeeperDetailResponse
   , getKeepersActivityResponse
   , getKeepersStatusResponse
@@ -142,6 +143,9 @@ import Plether.Handlers.InsightsLiquidity
   , getLiquidityForensicsResponse
   , getLiquiditySettlementsResponse
   , getLiquiditySolvencyResponse
+  )
+import Plether.Handlers.InsightsDegradedRisk
+  ( getLiquidityDegradedRiskResponse
   )
 import Plether.Handlers.InsightsEvents
 import Plether.Handlers.InsightsFadRisk
@@ -181,6 +185,7 @@ import Plether.Handlers.InsightsRegistration
   , verifyOwnedTradingAccountForDeployment
   )
 import Plether.Handlers.DivisionsRegistration (DiscordConfig, registerDivisionsRegistrationRoutes)
+import Plether.Handlers.LegalTerms (registerLegalTermsRoutes)
 import Plether.Handlers.PasskeyNames (registerPasskeyNameRoutes)
 import Plether.Database (DbPool)
 import Plether.Database.ExecutionProgress (validExecutionVersion)
@@ -296,6 +301,10 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
       _ -> status status403 >> json (Aeson.object ["error" .= ("Forbidden" :: Text)])
   middleware $ corsMiddleware cfg
   middleware $ gzip defaultGzipSettings {gzipFiles = GzipCompress}
+
+  case mPool of
+    Just pool -> registerLegalTermsRoutes pool
+    Nothing -> pure ()
 
   case if deployed then mPool else Nothing of
     Just pool -> do
@@ -622,6 +631,11 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
   get "/api/insights/v1/liquidity/solvency" $
     liftIO (getLiquiditySolvencyResponse perpsClient cfg) >>= handleResult
 
+  get "/api/insights/v1/liquidity/degraded-risk" $
+    case mPool of
+      Just pool -> liftIO (getLiquidityDegradedRiskResponse pool perpsClient cfg) >>= handleResult
+      Nothing -> insightsUnavailable
+
   get "/api/insights/v1/liquidity/attribution" $ do
     mRange <- queryParamMaybe "range"
     let requestedRange = maybe "7d" id mRange
@@ -669,6 +683,14 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
       then handleError $ E.invalidAmount "txHash must be a 0x-prefixed 32-byte hex string"
       else case mPool of
         Just pool -> liftIO (getTransactionResponse pool perpsClient cfg txHash) >>= handleResult
+        Nothing -> insightsUnavailable
+
+  get "/api/insights/v1/tx/:txHash/trace" $ do
+    txHash <- pathParam "txHash"
+    if not (isValidTxHash txHash)
+      then handleError $ E.invalidAmount "txHash must be a 0x-prefixed 32-byte hex string"
+      else case mPool of
+        Just pool -> liftIO (getTransactionTraceResponse pool perpsClient cfg txHash) >>= handleResult
         Nothing -> insightsUnavailable
 
   get "/api/insights/v1/keepers/status" $

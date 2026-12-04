@@ -45,6 +45,12 @@ describe('canonical price risk (unchanged Solidity vectors from v1.2.2)', () => 
     expect(projectCarry(250n, 750n, 1007n)).toEqual({
       positionMarginAssets: 0n, freeSettlementAssets: 0n, uncoveredCarryAssets: 7n,
     })
+    expect(projectCarry(250n, 750n, 1007n, 5n)).toEqual({
+      positionMarginAssets: 0n, freeSettlementAssets: 0n, uncoveredCarryAssets: 2n,
+    })
+    expect(projectCarry(250n, 750n, 1007n, 20n)).toEqual({
+      positionMarginAssets: 0n, freeSettlementAssets: 0n, uncoveredCarryAssets: 0n,
+    })
   })
 })
 

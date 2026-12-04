@@ -16,6 +16,7 @@ module Plether.Ethereum.Client
   , ethCallWithTransactionGas
   , ethCallWithTransactionGasAtBlock
   , ethCallAtBlock
+  , ethCallDeploylessAtBlock
   , ethBlockNumber
   , parseRpcQuantity
   , parseRpcData
@@ -56,6 +57,7 @@ import Network.HTTP.Client
   , HttpException (..)
   , HttpExceptionContent (..)
   , Manager
+  , ManagerSettings (..)
   , Request (..)
   , RequestBody (..)
   , brRead
@@ -175,7 +177,7 @@ newClient rpcUrl =
 
 newClientWithOptions :: RpcClientOptions -> IO EthClient
 newClientWithOptions options = do
-  manager <- newManager tlsManagerSettings
+  manager <- newManager tlsManagerSettings {managerConnCount = 32}
   reqId <- newIORef 1
   newClientWithManager manager reqId options
 
@@ -201,19 +203,23 @@ newClientWithManager manager reqId RpcClientOptions {..} = do
 withRpcObserver :: IO () -> EthClient -> EthClient
 withRpcObserver observer client = client {clientObserver = clientObserver client >> observer}
 
--- The Sepolia routing service has a separate, fail-closed security route.
--- Never let an ordinary failover alias turn AA verification into a different
--- provider halfway through an attestation. Other endpoints are unchanged.
+-- The internal Arbitrum RPC gateways expose a separate, fail-closed /primary
+-- security route. Never let an ordinary failover alias turn AA verification
+-- into a different provider halfway through an attestation.
 directSecurityRpcEndpoint :: Text -> Text
 directSecurityRpcEndpoint endpoint = case parseURI (T.unpack endpoint) of
   Just uri
     | T.toLower (T.pack $ uriScheme uri) == "https:"
     , Just auth <- uriAuthority uri
-    , gatewayHost == T.dropWhileEnd (== '.') (T.toLower $ T.pack $ unEscapeString $ uriRegName auth) ->
-        "https://" <> gatewayHost <> "/primary"
+    , let host = T.dropWhileEnd (== '.') (T.toLower $ T.pack $ unEscapeString $ uriRegName auth)
+    , host `elem` gatewayHosts ->
+        "https://" <> host <> "/primary"
   _ -> endpoint
  where
-  gatewayHost = "rpc-internal.sepolia.plether.com"
+  gatewayHosts =
+    [ "rpc-internal.sepolia.plether.com"
+    , "rpc-internal.mainnet.plether.com"
+    ]
 
 withoutRpcFallback :: EthClient -> EthClient
 withoutRpcFallback client = client {clientRpcUrl = directSecurityRpcEndpoint $ clientRpcUrl client}
@@ -503,6 +509,21 @@ ethCallAtTag client CallParams {..} maybeFrom maybeValue maybeGas blockTag =
 -- | Evaluate an @eth_call@ against the state at an exact block number.
 ethCallAtBlock :: EthClient -> CallParams -> Integer -> IO (Either RpcError ByteString)
 ethCallAtBlock client params = ethCallAt client params . BlockNumber
+
+-- | Evaluate a deployless @eth_call@ (creation bytecode + ABI-encoded constructor
+-- arguments, without a @to@ address) against the state at an exact block number.
+ethCallDeploylessAtBlock :: EthClient -> Text -> Integer -> IO (Either RpcError ByteString)
+ethCallDeploylessAtBlock client calldataHex blockNumber =
+  case renderBlockTag (BlockNumber blockNumber) of
+    Left err -> pure $ Left err
+    Right renderedBlockTag -> do
+      let callObject = object ["data" .= calldataHex]
+          params = Aeson.toJSON [callObject, String renderedBlockTag]
+      result <- rpcCall client "eth_call" params
+      pure $ case result of
+        Left err -> Left err
+        Right (String hex) -> parseRpcData "eth_call result" True hex
+        Right _ -> Left $ RpcJsonError "Expected hex string from eth_call"
 
 ethBlockNumber :: EthClient -> IO (Either RpcError Integer)
 ethBlockNumber client = do

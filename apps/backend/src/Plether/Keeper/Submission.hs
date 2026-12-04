@@ -13,7 +13,7 @@ import Data.Word (Word64)
 -- Other deployments keep their existing sequential preparation behavior.
 readPreparationInputs :: Integer -> IO a -> IO b -> IO c -> IO d -> IO (a, b, c, d)
 readPreparationInputs chainId nonce gas fee priority
-  | chainId == 421614 = runConcurrently $
+  | chainId `elem` ([421614, 42161] :: [Integer]) = runConcurrently $
       (,,,) <$> Concurrently nonce <*> Concurrently gas
         <*> Concurrently fee <*> Concurrently priority
   | otherwise = do
@@ -25,7 +25,7 @@ readPreparationInputs chainId nonce gas fee priority
 
 receiptPollDelayMicros :: Integer -> Word64 -> Int
 receiptPollDelayMicros chainId elapsedNs
-  | chainId == 421614 && elapsedNs < 1_000_000_000 = 50_000
+  | chainId `elem` ([421614, 42161] :: [Integer]) && elapsedNs < 1_000_000_000 = 50_000
   | elapsedNs < 5_000_000_000 = 250_000
   | otherwise = 1_000_000
 

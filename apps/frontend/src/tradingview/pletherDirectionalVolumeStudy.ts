@@ -26,16 +26,20 @@ export function createPletherDirectionalVolumeStudy(
     }
 
     main(context: TradingViewPineContext): number[] {
+      // Use unlimited-depth series (matching TradingView's built-in multi-symbol
+      // studies) so `adopt(sourceTime, mainTime, 1)` never runs past fixed
+      // ring-buffer depth on live bar updates when the secondary volume series
+      // trails the current in-progress price candle.
       context.select_sym(0)
-      const mainTime = context.new_var(context.symbol.time)
+      const mainTime = context.new_unlimited_var(context.symbol.time)
 
       context.select_sym(1)
-      const sourceTime = context.new_var(context.symbol.time)
+      const sourceTime = context.new_unlimited_var(context.symbol.time)
       const longFlow = context
-        .new_var(pineJs.Std.close(context))
+        .new_unlimited_var(pineJs.Std.close(context))
         .adopt(sourceTime, mainTime, 1)
       const shortFlow = context
-        .new_var(pineJs.Std.volume(context))
+        .new_unlimited_var(pineJs.Std.volume(context))
         .adopt(sourceTime, mainTime, 1)
 
       context.select_sym(0)

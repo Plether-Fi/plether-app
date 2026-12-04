@@ -10,6 +10,7 @@ locals {
   api_cloudfront_origin_id                    = "plether-${local.deployment_name}-alb"
   api_cloudfront_uses_custom_certificate      = trimspace(var.api_cloudfront_acm_certificate_arn) != ""
   api_cloudfront_normalized_aliases           = [for alias in var.api_cloudfront_aliases : trimspace(alias)]
+  api_cloudfront_url                          = var.enable_api_cloudfront ? "https://${length(local.api_cloudfront_normalized_aliases) > 0 ? local.api_cloudfront_normalized_aliases[0] : aws_cloudfront_distribution.api[0].domain_name}" : null
 }
 
 data "aws_ec2_managed_prefix_list" "cloudfront_origin_facing" {

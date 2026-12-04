@@ -593,10 +593,12 @@ export function TradingViewAdvancedChart({
             readyRef.current = true
             syncLiquidationLine(widget.activeChart(), liquidationPriceRef.current)
             syncPositionLines(widget.activeChart(), positionPricesRef.current)
-            chart.dataReady(() => {
-              if (cancelled) return
+            void chart.dataReady().then((ready) => {
+              if (cancelled || ready === false) return
               orderMarkerDataReadyRef.current = true
               syncOrderMarkers(chart, chart.resolution())
+            }).catch(() => {
+              // onDataLoaded also syncs order markers once candle data loads.
             })
 
             const desiredResolution = tradingViewResolutionForInterval(intervalRef.current)

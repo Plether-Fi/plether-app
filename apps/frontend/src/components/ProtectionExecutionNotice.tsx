@@ -25,9 +25,12 @@ export function ProtectionExecutionNotice({ protection, report, loading, error, 
   const title = transaction
     ? observation.transactionAction === 'prune' ? 'Queue cleanup awaiting confirmation' : observation.transactionAction === 'retry' ? 'Retry awaiting confirmation' : 'Trigger transaction awaiting confirmation'
     : copy?.title ?? unavailableTitle
+  const unavailableBody = protection.status === 2
+    ? 'There is no recent worker check for this TP/SL yet. We cannot confirm that automatic execution is running. Your on-chain TP/SL is shown above.'
+    : 'There is no recent worker check matching this close attempt. We cannot confirm that automatic execution is running. Your on-chain TP/SL is shown above.'
   const body = transaction
     ? 'The worker is waiting for this transaction to confirm. This does not yet mean your position has closed.'
-    : copy?.body ?? (loading ? 'Reading the latest worker check. Your on-chain TP/SL is shown above.' : 'There is no recent worker check matching this close attempt. We cannot confirm that automatic execution is running. Your on-chain TP/SL is shown above.')
+    : copy?.body ?? (loading ? 'Reading the latest worker check. Your on-chain TP/SL is shown above.' : unavailableBody)
   const isHealthyMonitoring = !loading && !error && !transaction && observation?.reason === 'monitoring'
   const isWarning = !observation || ['operator-required', 'execution-disabled', 'check-failed', 'oracle-unavailable'].includes(observation.reason)
 
@@ -41,7 +44,7 @@ export function ProtectionExecutionNotice({ protection, report, loading, error, 
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-positive" aria-hidden="true" />
           <span className="font-medium text-content-primary">{title}</span>
           <span>
-            · Checked <time dateTime={observation.checkedAt} className="tabular-nums text-content-primary">{new Date(observation.checkedAt).toLocaleTimeString()}</time> (advisory)
+            · Checked <time dateTime={observation.checkedAt} className="tabular-nums text-content-primary">{new Date(observation.checkedAt).toLocaleTimeString('en-US')}</time> (advisory)
           </span>
         </div>
         {onRefresh ? (
@@ -67,7 +70,7 @@ export function ProtectionExecutionNotice({ protection, report, loading, error, 
     </div>
     {observation ? <div className="mt-2 space-y-1 text-xs text-content-secondary">
       {observation.outcomeReason !== undefined ? <p>Last close outcome: {PERPS_TERMINAL_REASON_LABELS[observation.outcomeReason] ?? 'Unknown failure'}</p> : null}
-      <p>Last worker check: <time dateTime={observation.checkedAt} className="tabular-nums">{new Date(observation.checkedAt).toLocaleTimeString()}</time> · advisory, not an execution guarantee</p>
+      <p>Last worker check: <time dateTime={observation.checkedAt} className="tabular-nums">{new Date(observation.checkedAt).toLocaleTimeString('en-US')}</time> · advisory, not an execution guarantee</p>
       {transaction ? (
         <InsightsLinkButton href={getExplorerTxUrl(PERPS_CHAIN_ID, transaction)} size="xs" className="mt-1">
           View pending transaction

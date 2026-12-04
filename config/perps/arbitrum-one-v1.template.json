@@ -7,8 +7,11 @@
   },
   "release": {
     "id": "arbitrum-one-v1.0.0-template",
+    "version": null,
+    "sourceCommit": null,
     "phase": "prepared",
     "deploymentBlock": null,
+    "pyth": null,
     "deployer": null,
     "owner": null,
     "guardian": null,
@@ -17,6 +20,10 @@
     "juniorSeedReceiver": null,
     "juniorMaintenanceFeeRecipient": null,
     "notes": "Template only. Replace all null pins with verified Arbitrum One deployment addresses, code hashes, multisig governance addresses, and a passing authenticatedPythDryRun before setting phase to deployed/seeded/active."
+  },
+  "integration": {
+    "volumeHistoryStartTimestamp": null,
+    "aaManifestVersion": 1
   },
   "settlementToken": {
     "name": "Global Dollar",
@@ -43,6 +50,7 @@
     "cfdEngineAccountLens": { "address": null, "runtimeCodeHash": null },
     "cfdEngineLens": { "address": null, "runtimeCodeHash": null },
     "cfdEngineOpenQuoter": { "address": null, "runtimeCodeHash": null },
+    "cfdOrderAdmissionValidator": { "address": null, "runtimeCodeHash": null },
     "cfdOrderPolicyEvaluator": { "address": null, "runtimeCodeHash": null },
     "cfdClosePreview": { "address": null, "runtimeCodeHash": null },
     "orderRouterExecutionSidecar": { "address": null, "runtimeCodeHash": null },

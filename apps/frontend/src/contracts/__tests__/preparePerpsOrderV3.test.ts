@@ -162,15 +162,15 @@ describe('single-RPC preparePerpsOrderV3', () => {
     const call = request.mock.calls[0]![0] as unknown as { method: string; params: [{ to?: string; data: Hex; gas?: Hex }, string] }
     expect(call.method).toBe('eth_call')
     expect(call.params[0].to).toBeUndefined()
-    expect(call.params[0].gas).toBe('0x989680')
+    expect(call.params[0].gas).toBeUndefined()
     expect(call.params[1]).toBe(toHex(block.number))
     expect(call.params[0].data).toContain(PERPS_ORDER_REVIEW_HELPER_BYTECODE.slice(2))
     expect(simulateContract).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       functionName: 'commitOrder',
       args: [prepared.request],
       blockNumber: block.number,
-      gas: 6_000_000n,
     }))
+    expect(simulateContract.mock.calls[0]?.[0]).not.toHaveProperty('gas')
   })
 
   it('reuses a caller-supplied pinnedBlock without calling getBlock and can skip commit simulation', async () => {
@@ -185,8 +185,8 @@ describe('single-RPC preparePerpsOrderV3', () => {
     expect(call).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.stringContaining(PERPS_ORDER_REVIEW_HELPER_BYTECODE.slice(2)),
       blockNumber: block.number,
-      gas: 10_000_000n,
     }))
+    expect(call.mock.calls[0]?.[0]).not.toHaveProperty('gas')
     expect(simulateContract).not.toHaveBeenCalled()
     expect(prepared.reviewedBlockNumber).toBe(block.number)
   })
@@ -303,8 +303,8 @@ describe('single-RPC preparePerpsOrderV3', () => {
       functionName: 'cancelPositionProtectionAndCommitClose',
       args: [7n, prepared.request],
       blockNumber: block.number,
-      gas: 6_000_000n,
     }))
+    expect(simulateContract.mock.calls[0]?.[0]).not.toHaveProperty('gas')
   })
 
   it('maps deployless helper revert errors back to canonical domain errors and diagnostic stages', async () => {
@@ -406,17 +406,20 @@ describe('single-RPC preparePerpsOrderV3', () => {
       .rejects.toThrow('execution regime changed')
   })
 
-  it('sends the commit simulation gas allowance to the RPC at the reviewed block and respects abort signals', async () => {
+  it('omits gas on commit simulation eth_call at the reviewed block and respects abort signals', async () => {
     const request = vi.fn<(...args: unknown[]) => Promise<Hex>>(async () => toHex(1n, { size: 32 }))
     const rpc = createPublicClient({ transport: custom({ request }) })
     const { client } = mockClient()
 
     await preparePerpsOrderV3({ ...client, simulateContract: rpc.simulateContract }, manifest, openInput)
     expect(request).toHaveBeenCalledOnce()
-    expect(request.mock.calls[0]?.[0]).toMatchObject({
+    const call = request.mock.calls[0]?.[0] as { method: string; params: [{ to?: string; gas?: Hex }, string] }
+    expect(call).toMatchObject({
       method: 'eth_call',
-      params: [expect.objectContaining({ to: manifest.orderRouter, gas: toHex(6_000_000n) }), toHex(block.number)],
+      params: [expect.objectContaining({ to: manifest.orderRouter }), toHex(block.number)],
     })
+    // Omitting gas lets Arbitrum Nitro skip L1 poster calldata gas charging (gasForL1).
+    expect(call.params[0].gas).toBeUndefined()
 
     const controller = new AbortController()
     controller.abort()

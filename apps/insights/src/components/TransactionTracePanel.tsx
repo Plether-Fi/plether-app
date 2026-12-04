@@ -1,0 +1,437 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useProtocolManifest, useTransactionTrace } from '../api'
+import { useContractAbiBundle } from '../contracts/registry'
+import { shortAddress } from '../utils/format'
+import {
+  decodeTraceTree,
+  type DecodedTraceCallFrame,
+  type TraceKnownAddress,
+} from '../utils/traceDecode'
+import { RevertReasonSummary } from './RevertReasonSummary'
+import { StatusPill } from './StatusPill'
+import { Panel } from './ui'
+
+function callTypeBadgeClass(callType: string): string {
+  switch (callType.toUpperCase()) {
+    case 'STATICCALL':
+      return 'border-brand-border/40 bg-surface-panel text-content-secondary'
+    case 'DELEGATECALL':
+      return 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow'
+    case 'CREATE':
+    case 'CREATE2':
+      return 'border-positive/40 bg-positive/10 text-positive'
+    default:
+      return 'border-brand-peach/35 bg-brand-peach/10 text-brand-peach'
+  }
+}
+
+function collectDefaultExpanded(node: DecodedTraceCallFrame, set: Set<string>) {
+  if (node.depth === 0 || node.hasErrorInSubtree) {
+    set.add(node.id)
+    for (const child of node.calls) {
+      collectDefaultExpanded(child, set)
+    }
+  }
+}
+
+function collectAllIds(node: DecodedTraceCallFrame, set: Set<string>) {
+  set.add(node.id)
+  for (const child of node.calls) {
+    collectAllIds(child, set)
+  }
+}
+
+function TraceFrameRow({
+  node,
+  expandedTreeIds,
+  expandedDetailIds,
+  onToggleTree,
+  onToggleDetail,
+}: {
+  node: DecodedTraceCallFrame
+  expandedTreeIds: ReadonlySet<string>
+  expandedDetailIds: ReadonlySet<string>
+  onToggleTree: (id: string) => void
+  onToggleDetail: (id: string) => void
+}) {
+  const hasChildren = node.calls.length > 0
+  const isTreeOpen = expandedTreeIds.has(node.id)
+  const isDetailOpen = expandedDetailIds.has(node.id) || node.isDeepestError
+  const hasInspectableData =
+    node.decodedInputs.length > 0 ||
+    node.decodedRevertArgs.length > 0 ||
+    Boolean(node.revertMessage ?? node.contractError ?? node.input ?? node.output)
+
+  const methodLabel = node.functionName
+    ? `${node.functionName}(${node.decodedInputs.map((a) => `${a.name}: ${a.value}`).join(', ')})`
+    : node.functionSelector
+      ? `${node.functionSelector}(…)`
+      : 'fallback()'
+
+  return (
+    <div>
+      <div
+        className={`group flex flex-wrap items-start justify-between gap-2 border-b border-brand-border/15 py-2 pr-3 transition-colors ${
+          node.isDeepestError
+            ? 'bg-brand-orange/[0.08] border-l-2 border-l-brand-orange'
+            : node.isError
+              ? 'bg-brand-orange/[0.04] border-l-2 border-l-brand-orange/50'
+              : 'hover:bg-brand-peach/[0.03]'
+        }`}
+        style={{ paddingLeft: `${String(12 + node.depth * 18)}px` }}
+      >
+        <div className="flex min-w-0 flex-1 items-start gap-2">
+          {hasChildren ? (
+            <button
+              type="button"
+              onClick={() => {
+                onToggleTree(node.id)
+              }}
+              aria-label={isTreeOpen ? 'Collapse child calls' : 'Expand child calls'}
+              className="mt-0.5 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center border border-brand-border/35 bg-app-bg font-mono text-[10px] text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
+            >
+              {isTreeOpen ? '−' : '+'}
+            </button>
+          ) : (
+            <span className="mt-0.5 inline-block h-4 w-4 shrink-0 text-center font-mono text-[10px] text-content-tertiary">
+              ·
+            </span>
+          )}
+
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+              <span
+                className={`border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${callTypeBadgeClass(node.type)}`}
+              >
+                {node.type}
+              </span>
+
+              {node.toContractKey ? (
+                <Link
+                  to={`/protocol/contracts/${node.toContractKey}`}
+                  className="font-semibold text-brand-peach hover:underline"
+                  title={node.to ?? undefined}
+                >
+                  {node.toLabel}
+                </Link>
+              ) : (
+                <span className="font-semibold text-content-primary" title={node.to ?? undefined}>
+                  {node.toLabel}
+                </span>
+              )}
+
+              <span className="text-content-tertiary">.</span>
+
+              {hasInspectableData ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleDetail(node.id)
+                  }}
+                  className="min-w-0 max-w-full cursor-pointer truncate text-left text-content-primary hover:text-brand-peach"
+                  title={methodLabel}
+                >
+                  {node.functionName ? (
+                    <>
+                      <span className="text-content-primary">{node.functionName}</span>
+                      <span className="text-content-tertiary">
+                        ({node.decodedInputs.length > 0 ? `${String(node.decodedInputs.length)} args` : ''})
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-content-secondary">{node.functionSelector ?? 'fallback'}</span>
+                  )}
+                </button>
+              ) : (
+                <span className="text-content-secondary">{node.functionSelector ?? 'fallback'}</span>
+              )}
+
+              {node.isError ? (
+                <span className="border border-brand-orange/45 bg-brand-orange/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-brand-orange">
+                  Revert
+                </span>
+              ) : null}
+            </div>
+
+            {isDetailOpen ? (
+              <div className="mt-2 space-y-2 border-l border-brand-border/30 pl-3 text-xs">
+                {node.isDeepestError &&
+                (node.revertMessage || node.contractError || node.revertSelector) ? (
+                  <div className="space-y-2 border border-brand-orange/35 bg-brand-orange/[0.06] p-3">
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-brand-orange">
+                      Revert Root Cause
+                    </p>
+                    <RevertReasonSummary
+                      contractError={node.contractError}
+                      revertMessage={node.revertMessage}
+                      revertSelector={node.revertSelector}
+                    />
+                    {node.decodedRevertArgs.length > 0 ? (
+                      <div className="border-t border-brand-orange/20 pt-2">
+                        <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-content-tertiary">
+                          Decoded Revert Arguments
+                        </p>
+                        <dl className="grid gap-1 font-mono text-[11px]">
+                          {node.decodedRevertArgs.map((arg, idx) => (
+                            <div key={`${arg.name}-${String(idx)}`} className="flex flex-wrap gap-x-2">
+                              <dt className="text-content-tertiary">
+                                {arg.name} <span className="text-[10px]">({arg.type})</span>:
+                              </dt>
+                              <dd className="text-content-primary break-all">{arg.value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {node.decodedInputs.length > 0 ? (
+                  <div>
+                    <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-content-tertiary">
+                      Call Inputs
+                    </p>
+                    <dl className="grid gap-1 font-mono text-[11px]">
+                      {node.decodedInputs.map((arg, idx) => (
+                        <div key={`${arg.name}-${String(idx)}`} className="flex flex-wrap gap-x-2">
+                          <dt className="text-content-tertiary">
+                            {arg.name} <span className="text-[10px]">({arg.type})</span>:
+                          </dt>
+                          <dd className="text-content-secondary break-all">{arg.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                ) : null}
+
+                {node.decodedInputs.length === 0 && node.input && node.input !== '0x' ? (
+                  <div>
+                    <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-content-tertiary">
+                      Raw Calldata
+                    </p>
+                    <code className="block break-all border border-brand-border/25 bg-surface-panel/60 px-2 py-1 font-mono text-[10px] text-content-secondary">
+                      {node.input.length > 260 ? `${node.input.slice(0, 260)}…` : node.input}
+                    </code>
+                  </div>
+                ) : null}
+
+                {node.to ? (
+                  <p className="font-mono text-[10px] text-content-tertiary">
+                    Target: <span className="text-content-secondary">{node.to}</span>
+                    {node.from ? (
+                      <>
+                        {' '}· Caller: <span className="text-content-secondary">{shortAddress(node.from)}</span>
+                      </>
+                    ) : null}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="shrink-0 text-right font-mono text-[11px] tabular-nums text-content-tertiary">
+          {node.gasUsed != null ? `${node.gasUsed.toLocaleString('en-US')} gas` : '—'}
+        </div>
+      </div>
+
+      {hasChildren && isTreeOpen
+        ? node.calls.map((child) => (
+            <TraceFrameRow
+              key={child.id}
+              node={child}
+              expandedTreeIds={expandedTreeIds}
+              expandedDetailIds={expandedDetailIds}
+              onToggleTree={onToggleTree}
+              onToggleDetail={onToggleDetail}
+            />
+          ))
+        : null}
+    </div>
+  )
+}
+
+export function TransactionTracePanel({
+  txHash,
+  tradingAccountAddress,
+  autoLoad = false,
+}: {
+  txHash: string
+  tradingAccountAddress?: string | null
+  autoLoad?: boolean
+}) {
+  const [requested, setRequested] = useState(autoLoad)
+  const traceQuery = useTransactionTrace(txHash, requested || autoLoad)
+  const abiQuery = useContractAbiBundle()
+  const manifestQuery = useProtocolManifest()
+  const [customExpandedTreeIds, setCustomExpandedTreeIds] = useState<Set<string> | null>(null)
+  const [expandedDetailIds, setExpandedDetailIds] = useState<Set<string>>(() => new Set())
+
+  const knownAddresses = useMemo(() => {
+    const map = new Map<string, TraceKnownAddress>()
+    for (const c of manifestQuery.data?.contracts ?? []) {
+      map.set(c.address.toLowerCase(), { label: c.name, contractKey: c.key })
+    }
+    return map
+  }, [manifestQuery.data])
+
+  const decoded = useMemo(() => {
+    if (!traceQuery.data?.available || !traceQuery.data.root) return null
+    return decodeTraceTree(traceQuery.data.root, {
+      abiBundle: abiQuery.data ?? null,
+      knownAddresses,
+      tradingAccountAddress,
+    })
+  }, [traceQuery.data, abiQuery.data, knownAddresses, tradingAccountAddress])
+
+  const defaultExpandedIds = useMemo(() => {
+    const set = new Set<string>()
+    if (decoded) {
+      collectDefaultExpanded(decoded.root, set)
+    }
+    return set
+  }, [decoded])
+
+  const expandedTreeIds = customExpandedTreeIds ?? defaultExpandedIds
+
+  const handleToggleTree = (id: string) => {
+    setCustomExpandedTreeIds((prev) => {
+      const next = new Set(prev ?? defaultExpandedIds)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const handleToggleDetail = (id: string) => {
+    setExpandedDetailIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const handleExpandAll = () => {
+    if (!decoded) return
+    const all = new Set<string>()
+    collectAllIds(decoded.root, all)
+    setCustomExpandedTreeIds(all)
+  }
+
+  const handleFocusRevert = () => {
+    setCustomExpandedTreeIds(null)
+  }
+
+  return (
+    <Panel className="space-y-4 p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-content-secondary">
+            Execution Call Trace
+          </h2>
+          <p className="mt-0.5 text-xs text-content-tertiary">
+            Archive <code className="font-mono text-[11px]">debug_traceTransaction</code> call tree
+            decoded against pinned Core v2.1.0 contract ABIs
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {decoded ? (
+            <>
+              <StatusPill
+                tone={decoded.root.hasErrorInSubtree ? 'blocked' : 'live'}
+                label={
+                  decoded.root.hasErrorInSubtree
+                    ? `${String(traceQuery.data?.frameCount ?? 0)} frames · Revert found`
+                    : `${String(traceQuery.data?.frameCount ?? 0)} frames`
+                }
+              />
+              {decoded.root.hasErrorInSubtree ? (
+                <button
+                  type="button"
+                  onClick={handleFocusRevert}
+                  className="cursor-pointer border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-[11px] text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
+                >
+                  Revert path
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={handleExpandAll}
+                className="cursor-pointer border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-[11px] text-content-secondary hover:border-brand-peach/60 hover:text-content-primary"
+              >
+                Expand all
+              </button>
+            </>
+          ) : !requested && !autoLoad ? (
+            <button
+              type="button"
+              onClick={() => {
+                setRequested(true)
+              }}
+              className="cursor-pointer border border-brand-peach/45 bg-brand-peach/10 px-3 py-1.5 font-mono text-xs font-semibold text-brand-peach hover:bg-brand-peach/20"
+            >
+              Load execution trace
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {!requested && !autoLoad ? (
+        <p className="font-mono text-xs text-content-tertiary">
+          Replays this transaction on the archive node on demand to inspect internal contract calls
+          and decoded arguments.
+        </p>
+      ) : traceQuery.isLoading ? (
+        <p className="font-mono text-xs text-content-secondary">
+          Replaying transaction trace from archive RPC…
+        </p>
+      ) : traceQuery.isError ? (
+        <p className="font-mono text-xs text-content-tertiary">
+          Could not fetch execution trace right now.
+        </p>
+      ) : traceQuery.data && !traceQuery.data.available ? (
+        <p className="font-mono text-xs text-content-tertiary">
+          {traceQuery.data.reason ?? 'Execution trace is unavailable for this transaction.'}
+        </p>
+      ) : decoded ? (
+        <div className="space-y-3">
+          {decoded.revertPath.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5 border border-brand-orange/30 bg-brand-orange/[0.05] px-3 py-2 font-mono text-[11px]">
+              <span className="font-semibold uppercase tracking-[0.08em] text-brand-orange">
+                Failing path:
+              </span>
+              {decoded.revertPath.map((step, idx) => (
+                <span key={step.id} className="inline-flex items-center gap-1.5">
+                  {idx > 0 ? <span className="text-content-tertiary">→</span> : null}
+                  <span className={step.isDeepestError ? 'font-semibold text-brand-orange' : 'text-content-primary'}>
+                    {step.toLabel}
+                    {step.functionName ? `.${step.functionName}` : ''}
+                  </span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="overflow-x-auto border border-brand-border/25 bg-app-bg/60">
+            <TraceFrameRow
+              node={decoded.root}
+              expandedTreeIds={expandedTreeIds}
+              expandedDetailIds={expandedDetailIds}
+              onToggleTree={handleToggleTree}
+              onToggleDetail={handleToggleDetail}
+            />
+          </div>
+
+          {traceQuery.data?.truncated ? (
+            <p className="font-mono text-[11px] text-content-tertiary">
+              Trace output was truncated at the frame/depth safety limit.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </Panel>
+  )
+}

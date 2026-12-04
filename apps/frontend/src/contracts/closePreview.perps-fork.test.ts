@@ -3,6 +3,7 @@ import { createPublicClient, http, isAddress, type Address } from 'viem'
 import { arbitrumSepolia } from 'viem/chains'
 import { kernelSepoliaCanaryPaymaster, kernelSepoliaCanaryProfile } from '../perps-aa/kernelDeploymentPins'
 import type { PerpsAaDeploymentManifest } from '../perps-aa/manifest'
+import { PERPS_POSITION_PROTECTION_BOOK_ABI, PERPS_PUBLIC_LENS_ABI } from './abis'
 import { preparePerpsOrderV3 } from './preparePerpsOrderV3'
 import { verifyClosePreviewDeployment } from './verifyPerpsV3Bindings'
 import { PERPS_ARBITRUM_SEPOLIA, PERPS_RELEASE_IS_DEPLOYED, PERPS_CLOSE_PREVIEW_ADDRESS } from './perpsAddresses'
@@ -63,13 +64,33 @@ describe.skipIf(!configured)('deployed close-preview frontend compatibility', ()
     const client = createPublicClient({ chain: arbitrumSepolia, transport: http(url) })
     const block = await client.getBlock({ blockTag: 'latest' })
     await expect(verifyClosePreviewDeployment(client, manifest, block.number)).resolves.toBe(PERPS_CLOSE_PREVIEW_ADDRESS)
+    const [position, activeProtectionId] = await Promise.all([
+      client.readContract({
+        address: PERPS_ARBITRUM_SEPOLIA.perpsPublicLens,
+        abi: PERPS_PUBLIC_LENS_ABI,
+        functionName: 'getPosition',
+        args: [account],
+        blockNumber: block.number,
+      }),
+      client.readContract({
+        address: PERPS_ARBITRUM_SEPOLIA.positionProtectionBook,
+        abi: PERPS_POSITION_PROTECTION_BOOK_ABI,
+        functionName: 'activePositionProtectionId',
+        args: [account],
+        blockNumber: block.number,
+      }),
+    ])
+    const side = Number(position.side)
     const prepared = await preparePerpsOrderV3(client, manifest, {
-      account, direction: 'long', side: 0, isClose: true,
+      account, direction: side === 1 ? 'short' : 'long', side, isClose: true,
       sizeDelta: BigInt(size), marginDelta: 0n,
       slippagePercent: 0.1, selectedMaxLeverageBps: 0,
     })
     expect(prepared.account).toBe(account)
     expect(prepared.executionBountyAssets).toBe(0n)
     expect(prepared.request.isClose).toBe(true)
+    if (activeProtectionId > 0n) {
+      expect(prepared.cancelPositionProtection?.protectionId).toBe(activeProtectionId)
+    }
   })
 })
