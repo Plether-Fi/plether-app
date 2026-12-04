@@ -530,6 +530,89 @@ const SAMPLE_DEGRADED_RECOVERY: LiquidityDegradedRiskResponse = {
   ],
 }
 
+const SAMPLE_HEALTHY_EMPTY_TRIGGERS: LiquidityDegradedRiskResponse = {
+  ...SAMPLE_LIVE_TRIGGER,
+  candidateAccountsScanned: 14,
+  stressPassEvaluated: 14,
+  pool: {
+    ...SAMPLE_LIVE_TRIGGER.pool,
+    status: 'healthy',
+    degradedMode: false,
+    poolAssets: '440980000000000', // $440.98M
+    effectiveSolvencyAssets: '440980000000000',
+    maxLiabilityAssets: '12608000000000', // $12.61M
+    totalTraderClaimsAssets: '0',
+    withdrawalReservedAssets: '12640000000000',
+    freeAssets: '428340000000000',
+    settlementBufferBps: 25,
+    settlementBufferAssets: '31520000000',
+    headroomAssets: '428372000000000',
+    headroomPctOfLiabilityBps: 339762,
+    recapitalizationShortfallAssets: '0',
+    longMaxProfitAssets: '6486000000000',
+    shortMaxProfitAssets: '12608000000000',
+    liabilityFloorAssets: '6486000000000',
+    dominantSide: 'short',
+    livePrice: '93470471',
+    lastMarkPrice: '93471932',
+    markDriftBps: -1,
+  },
+  summary: {
+    totalOpenPositions: 14,
+    singleTriggerCount: 0,
+    closeTriggerCount: 0,
+    liquidationTriggerCount: 0,
+    nearTriggerCount: 0,
+    stress1PctTriggerCount: 0,
+    stress2PctTriggerCount: 0,
+    clusterContributorCount: 6,
+    anchorCount: 4,
+    recoveryCandidateCount: 0,
+    collectiveHeadroomConsumedAssets: '33700000000',
+    collectiveLongHeadroomConsumedAssets: '33700000000',
+    collectiveShortHeadroomConsumedAssets: '0',
+    collectiveLongContributorCount: 6,
+    collectiveShortContributorCount: 0,
+    collectiveExceedsHeadroom: false,
+    collectiveLongExceedsHeadroom: false,
+    collectiveShortExceedsHeadroom: false,
+    minClosesToExhaustHeadroom: null,
+    topExhaustionConsumedAssets: '0',
+    scannedLongMaxProfitAssets: '6486000000000',
+    scannedShortMaxProfitAssets: '12608000000000',
+    longLiabilityCoverageBps: 10000,
+    shortLiabilityCoverageBps: 10000,
+    completeLiabilityCoverage: true,
+  },
+  positions: Array.from({ length: 14 }, (_, idx) => {
+    const isLong = idx % 2 === 0
+    const maxProfit = (1_900_000 - idx * 90_000) * 1_000_000
+    return {
+      ...SAMPLE_LIVE_TRIGGER.positions[4],
+      account: `0x${String(idx + 1).padStart(40, '0')}`,
+      discordUsername: idx < 6 ? `desk_account_${String(idx + 1).padStart(2, '0')}` : null,
+      side: isLong ? ('long' as const) : ('short' as const),
+      marginAssets: String((95_000 - idx * 4_000) * 1_000_000),
+      maxProfitAssets: String(maxProfit),
+      maxProfitShareOfLiabilityBps: Math.round((maxProfit * 10_000) / 12_608_000_000_000),
+      maxProfitShareOfSideBps: Math.round(
+        (maxProfit * 10_000) / (isLong ? 6_486_000_000_000 : 12_608_000_000_000),
+      ),
+      unrealizedPnlAssets: isLong ? String((6_000 - idx * 400) * 1_000_000) : '-7200000000',
+      freshTraderPayoutAssets: isLong ? String((5_600 - idx * 400) * 1_000_000) : '0',
+      immediatePayoutAssets: isLong ? String((5_600 - idx * 400) * 1_000_000) : '0',
+      closeTriggersDegradedMode: false,
+      closePostOpDegradedMode: false,
+      headroomAfterCloseAssets: isLong ? '428366000000000' : '430100000000000',
+      headroomDeltaAssets: isLong ? '-5600000000' : '1728000000000',
+      headroomConsumedAssets: isLong ? '5600000000' : '0',
+      shareOfHeadroomConsumedBps: 0,
+      isLiabilityAnchor: idx < 4,
+      severity: isLong ? ('medium' as const) : ('safe' as const),
+    }
+  }),
+}
+
 const meta: Meta = {
   title: 'Insights/Degraded Mode Risk Monitor',
   parameters: {
@@ -579,6 +662,22 @@ export const DegradedRecoveryMode: StoryObj = {
         <div className="mx-auto max-w-6xl">
           <DegradedModeRiskSection
             data={SAMPLE_DEGRADED_RECOVERY}
+            isLoading={false}
+            isError={false}
+          />
+        </div>
+      </div>
+    </MemoryRouter>
+  ),
+}
+
+export const HealthyEmptyTriggers: StoryObj = {
+  render: () => (
+    <MemoryRouter>
+      <div className="min-h-screen bg-app-bg p-6 text-content-primary sm:p-10">
+        <div className="mx-auto max-w-6xl">
+          <DegradedModeRiskSection
+            data={SAMPLE_HEALTHY_EMPTY_TRIGGERS}
             isLoading={false}
             isError={false}
           />
