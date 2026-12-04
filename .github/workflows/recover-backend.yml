@@ -1,5 +1,5 @@
-name: Recover Sepolia backend image
-run-name: Recover ${{ inputs.service }} / ${{ inputs.release_id }} / ${{ github.sha }}
+name: Recover backend image
+run-name: Recover ${{ inputs.environment || 'sepolia' }} / ${{ inputs.service }} / ${{ inputs.release_id }} / ${{ github.sha }}
 
 on:
   pull_request:
@@ -8,9 +8,17 @@ on:
       - scripts/recover-backend*
       - scripts/backend-recovery-engine*
       - scripts/validate-perps-deployment.mjs
-      - config/operations/backend-recovery-releases.json
+      - config/operations/backend-recovery-releases*.json
   workflow_dispatch:
     inputs:
+      environment:
+        description: Target environment
+        required: true
+        default: sepolia
+        type: choice
+        options:
+          - sepolia
+          - mainnet
       service:
         description: Existing singleton service to recover
         required: true
@@ -20,7 +28,7 @@ on:
           - plether-liquidation-worker
           - plether-position-protection-worker
       release_id:
-        description: Reviewed release ID in config/operations/backend-recovery-releases.json
+        description: Reviewed release ID in the environment recovery catalog
         required: true
         type: string
       expected_task_definition:
@@ -36,13 +44,13 @@ on:
         required: true
         type: string
       confirmation:
-        description: Type RECOVER BACKEND ON SEPOLIA
+        description: Type RECOVER BACKEND ON SEPOLIA or RECOVER BACKEND ON MAINNET
         required: true
         type: string
 
 concurrency:
   # The same lock as normal backend/admin mutations; no overlapping promotions.
-  group: ${{ github.event_name == 'workflow_dispatch' && 'plether-backend-mutation-sepolia' || format('backend-recovery-tests-{0}', github.ref) }}
+  group: ${{ github.event_name == 'workflow_dispatch' && format('plether-backend-mutation-{0}', inputs.environment) || format('backend-recovery-tests-{0}', github.ref) }}
   cancel-in-progress: false
 
 permissions:
@@ -52,6 +60,8 @@ env:
   AWS_REGION: ap-southeast-1
   AWS_PAGER: ''
   AWS_MAX_ATTEMPTS: '3'
+  RECOVERY_ENVIRONMENT: ${{ inputs.environment || 'sepolia' }}
+  RECOVERY_CORE_MANIFEST: ${{ inputs.environment == 'mainnet' && (vars.MAINNET_PERPS_CORE_MANIFEST || 'config/perps/arbitrum-one-v1.json') || 'config/perps/arbitrum-sepolia-v2.1.0.json' }}
   RECOVERY_SERVICE: ${{ inputs.service }}
   RECOVERY_RELEASE: ${{ inputs.release_id }}
   EXPECTED_TASK_DEFINITION: ${{ inputs.expected_task_definition }}
@@ -110,7 +120,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    environment: backend-admin-sepolia
+    environment: backend-admin-${{ inputs.environment }}
     permissions:
       contents: read
       deployments: read
@@ -137,17 +147,19 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ap-southeast-1
-          allowed-account-ids: '932542905614'
+          allowed-account-ids: ${{ inputs.environment == 'mainnet' && '366562432386' || '932542905614' }}
           role-session-name: backend-recovery-${{ github.run_id }}
       - name: Recover the approved image and verify worker progress
         run: node scripts/recover-backend.mjs recover
       - name: Smoke check public API bindings
         env:
-          BACKEND_URL: ${{ vars.SEPOLIA_BACKEND_URL }}
+          BACKEND_URL: ${{ inputs.environment == 'mainnet' && vars.MAINNET_BACKEND_URL || vars.SEPOLIA_BACKEND_URL }}
           ALB_ORIGIN_SECRET: ${{ secrets.ALB_ORIGIN_SECRET }}
+          DEFAULT_API_ORIGIN: ${{ inputs.environment == 'mainnet' && 'https://api.plether.com' || 'https://api.sepolia.plether.com' }}
+          EXPECTED_CHAIN_ID: ${{ inputs.environment == 'mainnet' && '42161' || '421614' }}
         run: |
           set -euo pipefail
-          api_origin="${BACKEND_URL:-https://api.sepolia.plether.com}"
+          api_origin="${BACKEND_URL:-$DEFAULT_API_ORIGIN}"
           api_origin="${api_origin%/}"
           origin_header_args=()
           if [ -n "$ALB_ORIGIN_SECRET" ]; then
@@ -155,7 +167,7 @@ jobs:
           fi
           curl --fail --silent --show-error --max-time 20 "${origin_header_args[@]}" "${api_origin}/api/health" >/dev/null
           curl --fail --silent --show-error --max-time 20 "${origin_header_args[@]}" "${api_origin}/api/aa/status" > "$RUNNER_TEMP/recovery-aa-status.json"
-          node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const x=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/recovery-aa-status.json')); assert.equal(x.chainId,421614); assert.equal(x.bindingsVerified,true);"
+          node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const x=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/recovery-aa-status.json')); assert.equal(x.chainId, Number(process.env.EXPECTED_CHAIN_ID)); assert.equal(x.bindingsVerified, true);"
       - name: Preserve credential-free recovery evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

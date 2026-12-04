@@ -1,4 +1,4 @@
-// Protected Sepolia image recovery. No build, arbitrary override, signing or unpause capability.
+// Protected backend image recovery (Sepolia & Mainnet). No build, arbitrary override, signing or unpause capability.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -8,18 +8,69 @@ import { pathToFileURL } from 'node:url'
 import { validateBackendDeployment } from './validate-perps-deployment.mjs'
 import { runImageRecovery } from './backend-recovery-engine.mjs'
 
-export const ACCOUNT = '932542905614'
 export const REGION = 'ap-southeast-1'
-export const CLUSTER = 'plether-sepolia'
-const REGISTRY = `${ACCOUNT}.dkr.ecr.${REGION}.amazonaws.com`
+
+function servicesForPrefix(prefix) {
+  return {
+    'plether-aa-reconciler': { family: `${prefix}-aa-reconciler`, command: ['/usr/local/bin/plether-aa-reconciler'], init: 'aa-reconciler-tmp-init', progress: 'aa_reconciler_heartbeat', roles: ['aa-reconciler'] },
+    'plether-liquidation-worker': { family: `${prefix}-liquidation-worker`, command: ['plether-liquidation-worker'], progress: 'liquidation_sweep_finished', roles: ['ecs', 'api'] },
+    'plether-position-protection-worker': { family: `${prefix}-protection-worker`, command: ['node', '/app/protection/main.mjs'], progress: 'protection_worker_heartbeat', roles: ['ecs', 'api'] },
+  }
+}
+
+export const RECOVERY_TARGETS = Object.freeze({
+  sepolia: Object.freeze({
+    environment: 'sepolia',
+    accountId: '932542905614',
+    region: REGION,
+    cluster: 'plether-sepolia',
+    registry: `932542905614.dkr.ecr.${REGION}.amazonaws.com`,
+    environmentName: 'backend-admin-sepolia',
+    confirmation: 'RECOVER BACKEND ON SEPOLIA',
+    chainId: 421614,
+    logGroup: '/ecs/plether-sepolia',
+    applicationRepository: 'plether-api-sepolia',
+    routerRepository: 'plether-otel-log-router-sepolia',
+    rolePrefix: 'arn:aws:iam::932542905614:role/plether-sepolia-',
+    secretPrefix: `arn:aws:ssm:${REGION}:932542905614:parameter/plether/sepolia/`,
+    apiHostname: 'api.sepolia.plether.com',
+    coreManifestPath: 'config/perps/arbitrum-sepolia-v2.1.0.json',
+    catalogPath: 'config/operations/backend-recovery-releases.json',
+    services: servicesForPrefix('plether-sepolia'),
+  }),
+  mainnet: Object.freeze({
+    environment: 'mainnet',
+    accountId: '366562432386',
+    region: REGION,
+    cluster: 'plether-mainnet',
+    registry: `366562432386.dkr.ecr.${REGION}.amazonaws.com`,
+    environmentName: 'backend-admin-mainnet',
+    confirmation: 'RECOVER BACKEND ON MAINNET',
+    chainId: 42161,
+    logGroup: '/ecs/plether-mainnet',
+    applicationRepository: 'plether-api',
+    routerRepository: 'plether-otel-log-router',
+    rolePrefix: 'arn:aws:iam::366562432386:role/plether-mainnet-',
+    secretPrefix: `arn:aws:ssm:${REGION}:366562432386:parameter/plether/mainnet/`,
+    apiHostname: 'api.plether.com',
+    coreManifestPath: 'config/perps/arbitrum-one-v1.json',
+    catalogPath: 'config/operations/backend-recovery-releases-mainnet.json',
+    services: servicesForPrefix('plether-mainnet'),
+  }),
+})
+
+export function resolveRecoveryTarget(environment = 'sepolia') {
+  assert.ok(Object.hasOwn(RECOVERY_TARGETS, environment), `Unsupported recovery environment: ${String(environment)}`)
+  return RECOVERY_TARGETS[environment]
+}
+
+const DEFAULT_TARGET = RECOVERY_TARGETS.sepolia
+export const ACCOUNT = DEFAULT_TARGET.accountId
+export const CLUSTER = DEFAULT_TARGET.cluster
+export const SERVICES = DEFAULT_TARGET.services
 const DIGEST = /^sha256:[0-9a-f]{64}$/
 const SHA = /^[0-9a-f]{40}$/
 const SERVER_FIELDS = new Set(['taskDefinitionArn', 'revision', 'status', 'requiresAttributes', 'compatibilities', 'registeredAt', 'registeredBy', 'deregisteredAt'])
-export const SERVICES = {
-  'plether-aa-reconciler': { family: 'plether-sepolia-aa-reconciler', command: ['/usr/local/bin/plether-aa-reconciler'], init: 'aa-reconciler-tmp-init', progress: 'aa_reconciler_heartbeat', roles: ['aa-reconciler'] },
-  'plether-liquidation-worker': { family: 'plether-sepolia-liquidation-worker', command: ['plether-liquidation-worker'], progress: 'liquidation_sweep_finished', roles: ['ecs', 'api'] },
-  'plether-position-protection-worker': { family: 'plether-sepolia-protection-worker', command: ['node', '/app/protection/main.mjs'], progress: 'protection_worker_heartbeat', roles: ['ecs', 'api'] },
-}
 const clone = value => structuredClone(value)
 const sorted = value => Array.isArray(value) ? value.map(sorted) : value && typeof value === 'object'
   ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sorted(value[key])])) : value
@@ -31,23 +82,23 @@ export function normalizeTaskDefinition(task) {
   return Object.fromEntries(Object.entries(task).filter(([key]) => !SERVER_FIELDS.has(key)))
 }
 
-export function validateInputs(input) {
-  assert.ok(Object.hasOwn(SERVICES, input.service), 'Unknown recovery service')
+export function validateInputs(input, target = DEFAULT_TARGET) {
+  assert.ok(Object.hasOwn(target.services, input.service), 'Unknown recovery service')
   assert.match(input.releaseId, /^[a-z0-9][a-z0-9-]{0,79}$/)
-  assert.match(input.expectedTaskDefinition, new RegExp(`^arn:aws:ecs:${REGION}:${ACCOUNT}:task-definition/${SERVICES[input.service].family}:[1-9][0-9]*$`))
+  assert.match(input.expectedTaskDefinition, new RegExp(`^arn:aws:ecs:${target.region}:${target.accountId}:task-definition/${target.services[input.service].family}:[1-9][0-9]*$`))
   assert.match(input.expectedConfigurationSha256, /^[0-9a-f]{64}$/)
-  assert.equal(input.confirmation, 'RECOVER BACKEND ON SEPOLIA')
+  assert.equal(input.confirmation, target.confirmation)
   assert.ok(printable(input.operatorNote), 'A bounded non-secret incident note is required')
   return input
 }
 
-export function inputFingerprint(input, release) {
-  validateInputs(input)
+export function inputFingerprint(input, release, target = DEFAULT_TARGET) {
+  validateInputs(input, target)
   return hash({ schema: 1, ...input, release })
 }
 
-export function validateProtectionPolicy(environment, branches) {
-  assert.equal(environment.name, 'backend-admin-sepolia')
+export function validateProtectionPolicy(environment, branches, target = DEFAULT_TARGET) {
+  assert.equal(environment.name, target.environmentName)
   assert.equal(environment.can_admins_bypass, false)
   assert.equal(environment.deployment_branch_policy?.protected_branches, false)
   assert.equal(environment.deployment_branch_policy?.custom_branch_policies, true)
@@ -58,40 +109,40 @@ export function validateProtectionPolicy(environment, branches) {
   assert.deepEqual(branches.branch_policies.map(({ name, type }) => ({ name, type })), [{ name: 'master', type: 'branch' }])
 }
 
-export function qualifiedRelease(catalog, id, service, core) {
+export function qualifiedRelease(catalog, id, service, core, target = DEFAULT_TARGET) {
   assert.equal(catalog.schemaVersion, 1)
-  assert.equal(catalog.accountId, ACCOUNT)
-  assert.equal(catalog.region, REGION)
+  assert.equal(catalog.accountId, target.accountId)
+  assert.equal(catalog.region, target.region)
   assert.equal(new Set(catalog.releases.map(release => release.id)).size, catalog.releases.length, 'Duplicate release IDs')
   const release = one(catalog.releases.filter(value => value.id === id), 'Unknown qualified release')
   assert.ok(release.services.includes(service), 'Release is not qualified for this service')
-  assert.ok(release.services.every(name => Object.hasOwn(SERVICES, name)))
+  assert.ok(release.services.every(name => Object.hasOwn(target.services, name)))
   assert.match(release.sourceCommit, SHA)
   assert.match(release.routerSourceCommit, SHA)
   assert.equal(release.coreManifestSha256, core.release.manifestSha256, 'Recovery release belongs to another Core deployment')
-  assert.equal(core.network.chainId, 421614)
-  parseImage(release.applicationImage, 'plether-api-sepolia')
-  parseImage(release.routerImage, 'plether-otel-log-router-sepolia')
+  assert.equal(core.network.chainId, target.chainId)
+  parseImage(release.applicationImage, target.applicationRepository, target)
+  parseImage(release.routerImage, target.routerRepository, target)
   assert.ok(Array.isArray(release.qualificationEvidence) && release.qualificationEvidence.length > 0, 'Qualification evidence is required')
   return release
 }
 
-export function parseImage(image, repository) {
+export function parseImage(image, repository, target = DEFAULT_TARGET) {
   assert.equal(typeof image, 'string')
-  const prefix = `${REGISTRY}/${repository}@`
+  const prefix = `${target.registry}/${repository}@`
   assert.ok(image.startsWith(prefix), 'Image must be a digest in the expected Singapore repository')
   const digest = image.slice(prefix.length)
   assert.match(digest, DIGEST)
   return { repository, digest }
 }
 
-export function validateServiceSnapshot(response, input) {
+export function validateServiceSnapshot(response, input, target = DEFAULT_TARGET) {
   assert.deepEqual(response.failures, [], 'ECS service lookup failed')
   const service = one(response.services, 'Expected one service')
   assert.equal(service.serviceName, input.service)
   assert.equal(service.status, 'ACTIVE')
-  assert.equal(service.serviceArn, `arn:aws:ecs:${REGION}:${ACCOUNT}:service/${CLUSTER}/${input.service}`)
-  assert.equal(service.clusterArn, `arn:aws:ecs:${REGION}:${ACCOUNT}:cluster/${CLUSTER}`)
+  assert.equal(service.serviceArn, `arn:aws:ecs:${target.region}:${target.accountId}:service/${target.cluster}/${input.service}`)
+  assert.equal(service.clusterArn, `arn:aws:ecs:${target.region}:${target.accountId}:cluster/${target.cluster}`)
   assert.equal(service.taskDefinition, input.expectedTaskDefinition, 'Service changed since the approved recovery input')
   assert.equal(service.launchType, 'FARGATE')
   assert.equal(service.platformVersion, '1.4.0')
@@ -117,15 +168,14 @@ export function validateServiceSnapshot(response, input) {
   return service
 }
 
-export function validateTaskDefinition(task, service, core, canonicalTask) {
-  const policy = SERVICES[service]
+export function validateTaskDefinition(task, service, core, canonicalTask, target = DEFAULT_TARGET) {
+  const policy = target.services[service]
   assert.equal(task.family, policy.family)
   assert.equal(task.status, 'ACTIVE')
   assert.equal(task.networkMode, 'awsvpc')
   assert.ok(task.requiresCompatibilities.includes('FARGATE'))
   assert.deepEqual(task.runtimePlatform, { cpuArchitecture: 'ARM64', operatingSystemFamily: 'LINUX' })
-  const rolePrefix = `arn:aws:iam::${ACCOUNT}:role/plether-sepolia-`
-  assert.ok(policy.roles.some(role => task.executionRoleArn === `${rolePrefix}${role}-execution` && task.taskRoleArn === `${rolePrefix}${role}-task`), 'Unexpected capability roles')
+  assert.ok(policy.roles.some(role => task.executionRoleArn === `${target.rolePrefix}${role}-execution` && task.taskRoleArn === `${target.rolePrefix}${role}-task`), 'Unexpected capability roles')
   const names = [service, 'otel-log-router', ...(policy.init ? [policy.init] : [])].sort()
   assert.deepEqual(task.containerDefinitions.map(container => container.name).sort(), names, 'Unexpected containers')
   const main = one(task.containerDefinitions.filter(container => container.name === service), 'Missing main container')
@@ -135,8 +185,8 @@ export function validateTaskDefinition(task, service, core, canonicalTask) {
   for (const container of task.containerDefinitions) {
     assert.equal(new Set((container.environment ?? []).map(value => value.name)).size, (container.environment ?? []).length, 'Duplicate environment entries')
     assert.equal(new Set((container.secrets ?? []).map(value => value.name)).size, (container.secrets ?? []).length, 'Duplicate secret entries')
-    assert.ok(container.image.startsWith(`${REGISTRY}/`), 'Foreign image repository')
-    for (const secret of container.secrets ?? []) assert.ok(secret.valueFrom.startsWith(`arn:aws:ssm:${REGION}:${ACCOUNT}:parameter/plether/sepolia/`), 'Foreign secret reference')
+    assert.ok(container.image.startsWith(`${target.registry}/`), 'Foreign image repository')
+    for (const secret of container.secrets ?? []) assert.ok(secret.valueFrom.startsWith(target.secretPrefix), 'Foreign secret reference')
   }
   const router = task.containerDefinitions.find(container => container.name === 'otel-log-router')
   assert.equal(router.essential, true)
@@ -182,8 +232,8 @@ export function validateImageOnlyChange(before, after, service, release) {
   assert.deepEqual(normalizeTaskDefinition(after), expected, `Recovery changed configuration beyond ${service} image references and version metadata`)
 }
 
-export async function verifyImageGraph(image, repository, readManifest) {
-  const { digest } = parseImage(image, repository)
+export async function verifyImageGraph(image, repository, readManifest, target = DEFAULT_TARGET) {
+  const { digest } = parseImage(image, repository, target)
   const visited = new Set(), runtimeDigests = new Set([digest])
   let arm64 = false
   async function visit(current, platform, depth = 0) {
@@ -222,9 +272,9 @@ export function manifestFromBatchGetImage(response, digest) {
   return response.images[0].imageManifest
 }
 
-export function verifyRunningTask(task, service, selectedRevision, release, applicationGraph, routerGraph) {
-  assert.ok(Object.hasOwn(SERVICES, service), 'Unknown production recovery service')
-  return verifyRunningTaskForPolicy(task, service, selectedRevision, release, applicationGraph, routerGraph, SERVICES[service])
+export function verifyRunningTask(task, service, selectedRevision, release, applicationGraph, routerGraph, target = DEFAULT_TARGET) {
+  assert.ok(Object.hasOwn(target.services, service), 'Unknown production recovery service')
+  return verifyRunningTaskForPolicy(task, service, selectedRevision, release, applicationGraph, routerGraph, target.services[service])
 }
 
 export function verifyRunningTaskForPolicy(task, service, selectedRevision, release, applicationGraph, routerGraph, policy) {
@@ -266,19 +316,20 @@ export function aws(args) {
     }))
   } catch { throw Error(`AWS ${args[0]} ${args[1]} failed; inspect restricted operator evidence`) }
 }
-const responseService = name => aws(['ecs', 'describe-services', '--cluster', CLUSTER, '--services', name])
+const responseService = (cluster, name) => aws(['ecs', 'describe-services', '--cluster', cluster, '--services', name])
 const definition = arn => aws(['ecs', 'describe-task-definition', '--task-definition', arn]).taskDefinition
 const readJson = filename => JSON.parse(fs.readFileSync(filename, 'utf8'))
 
 async function main() {
   const [mode] = process.argv.slice(2)
+  const target = resolveRecoveryTarget(process.env.RECOVERY_ENVIRONMENT || 'sepolia')
   if (mode === 'environment') {
     assert.equal(process.env.GITHUB_REF, 'refs/heads/master')
     assert.equal(process.env.GITHUB_REPOSITORY, 'Plether-Fi/plether-app')
     const gh = endpoint => JSON.parse(execFileSync('gh', ['api', endpoint], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }))
-    const endpoint = 'repos/Plether-Fi/plether-app/environments/backend-admin-sepolia'
-    validateProtectionPolicy(gh(endpoint), gh(`${endpoint}/deployment-branch-policies?per_page=100`))
-    console.log('Protected master-only backend approval policy verified.')
+    const endpoint = `repos/Plether-Fi/plether-app/environments/${target.environmentName}`
+    validateProtectionPolicy(gh(endpoint), gh(`${endpoint}/deployment-branch-policies?per_page=100`), target)
+    console.log(`Protected master-only backend approval policy verified (${target.environmentName}).`)
     return
   }
   const input = {
@@ -287,41 +338,43 @@ async function main() {
     expectedConfigurationSha256: process.env.EXPECTED_CONFIGURATION_SHA256,
     confirmation: process.env.CONFIRMATION, operatorNote: process.env.OPERATOR_NOTE,
   }
-  const core = readJson('config/perps/arbitrum-sepolia-v2.1.0.json')
-  const catalog = readJson('config/operations/backend-recovery-releases.json')
+  const core = readJson(process.env.RECOVERY_CORE_MANIFEST || target.coreManifestPath)
+  const catalog = readJson(target.catalogPath)
   if (mode === 'inspect') {
-    assert.ok(Object.hasOwn(SERVICES, input.service))
-    assert.equal(aws(['sts', 'get-caller-identity']).Account, ACCOUNT)
-    const response = responseService(input.service)
+    assert.ok(Object.hasOwn(target.services, input.service))
+    assert.equal(aws(['sts', 'get-caller-identity']).Account, target.accountId)
+    const response = responseService(target.cluster, input.service)
     assert.deepEqual(response.failures, [])
     const service = one(response.services, 'Expected one service')
     const task = definition(service.taskDefinition)
-    console.log(JSON.stringify({ service: input.service, expectedTaskDefinition: service.taskDefinition, expectedConfigurationSha256: configurationFingerprint(service, task) }, null, 2))
+    console.log(JSON.stringify({ environment: target.environment, service: input.service, expectedTaskDefinition: service.taskDefinition, expectedConfigurationSha256: configurationFingerprint(service, task) }, null, 2))
     return
   }
-  validateInputs(input)
-  const release = qualifiedRelease(catalog, input.releaseId, input.service, core)
-  const fingerprint = inputFingerprint(input, release)
+  validateInputs(input, target)
+  const release = qualifiedRelease(catalog, input.releaseId, input.service, core, target)
+  const fingerprint = inputFingerprint(input, release, target)
   console.log(`Dispatch input fingerprint: sha256:${fingerprint}`)
   if (mode === 'fingerprint') return
   assert.equal(mode, 'recover', 'Usage: recover-backend.mjs inspect|fingerprint|recover')
   assert.equal(process.env.GITHUB_REF, 'refs/heads/master')
   assert.equal(process.env.EXPECTED_INPUT_FINGERPRINT, fingerprint, 'Inputs or qualification changed after preflight approval')
-  assert.equal(aws(['sts', 'get-caller-identity']).Account, ACCOUNT)
+  assert.equal(aws(['sts', 'get-caller-identity']).Account, target.accountId)
   const policy = Object.freeze({
-    name: 'production-backend-image-recovery', cluster: CLUSTER,
-    logGroup: '/ecs/plether-sepolia',
-    applicationRepository: 'plether-api-sepolia', routerRepository: 'plether-otel-log-router-sepolia',
-    validateSnapshot: validateServiceSnapshot,
+    name: 'production-backend-image-recovery', cluster: target.cluster,
+    logGroup: target.logGroup,
+    applicationRepository: target.applicationRepository, routerRepository: target.routerRepository,
+    validateSnapshot: (response, currentInput) => validateServiceSnapshot(response, currentInput, target),
     validateTask: task => {
-      const response = responseService('plether-api')
+      const response = responseService(target.cluster, 'plether-api')
       assert.deepEqual(response.failures, [])
       const api = one(response.services, 'Canonical API is unavailable')
-      validateTaskDefinition(task, input.service, core, definition(api.taskDefinition))
+      validateTaskDefinition(task, input.service, core, definition(api.taskDefinition), target)
     },
-    configurationFingerprint, manifestResponse: manifestFromBatchGetImage, verifyImageGraph,
-    render: renderRecoveredTaskDefinition, validateImageOnlyChange, verifyRunningTask,
-    registeredRevisionPattern: new RegExp(`^arn:aws:ecs:${REGION}:${ACCOUNT}:task-definition/${SERVICES[input.service].family}:[1-9][0-9]*$`),
+    configurationFingerprint, manifestResponse: manifestFromBatchGetImage,
+    verifyImageGraph: (img, repo, readManifest) => verifyImageGraph(img, repo, readManifest, target),
+    render: renderRecoveredTaskDefinition, validateImageOnlyChange,
+    verifyRunningTask: (task, svc, rev, rel, appGraph, routerGraph) => verifyRunningTask(task, svc, rev, rel, appGraph, routerGraph, target),
+    registeredRevisionPattern: new RegExp(`^arn:aws:ecs:${target.region}:${target.accountId}:task-definition/${target.services[input.service].family}:[1-9][0-9]*$`),
     logStream: taskArn => `firelens-cloudwatch.${input.service}-firelens-${taskArn.split('/').at(-1)}`,
     progressEvidence,
   })

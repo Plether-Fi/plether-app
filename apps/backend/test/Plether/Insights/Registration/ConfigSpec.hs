@@ -130,7 +130,25 @@ spec = do
             result <- loadRegistrationConfig
             result `shouldSatisfy` hasErrorContaining "canonical lowercase HTTPS origin"
 
-    it "pins the registration and Turnstile host to the reviewed production hostname" $ do
+    it "pins the registration and Turnstile host to reviewed Insights hostnames" $ do
+      let sepoliaEnvironment =
+            replaceEnv
+              "X_OAUTH_CALLBACK_URL"
+              "https://insights.sepolia.plether.com/api/insights/v1/competitions/testnet-trading-2026-09/registrations/x/callback"
+              $ replaceEnv "TURNSTILE_EXPECTED_HOSTNAME" "insights.sepolia.plether.com"
+              $ replaceEnv "INSIGHTS_REGISTRATION_PUBLIC_ORIGIN" "https://insights.sepolia.plether.com" validEnvironment
+      withRegistrationEnv sepoliaEnvironment $ do
+        result <- loadRegistrationConfig
+        case result of
+          Right (Just cfg) -> do
+            rcPublicOrigin cfg `shouldBe` "https://insights.sepolia.plether.com"
+            rcTurnstileExpectedHostname cfg `shouldBe` "insights.sepolia.plether.com"
+          other -> expectationFailure $ "expected Sepolia Insights registration config to load, got " <> show other
+      withRegistrationEnv
+        (replaceEnv "TURNSTILE_EXPECTED_HOSTNAME" "insights.sepolia.plether.com" validEnvironment)
+        $ do
+          result <- loadRegistrationConfig
+          result `shouldSatisfy` hasErrorContaining "must match INSIGHTS_REGISTRATION_PUBLIC_ORIGIN"
       withRegistrationEnv
         (replaceEnv "INSIGHTS_REGISTRATION_PUBLIC_ORIGIN" "https://preview.plether.com" validEnvironment)
         $ do

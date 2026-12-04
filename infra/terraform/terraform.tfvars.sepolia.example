@@ -34,20 +34,20 @@ enable_insights_registration                    = false
 enable_divisions_registration = false
 discord_oauth_client_id        = ""
 # Provision /plether/sepolia/discord-oauth-client-secret as an SSM SecureString outside Terraform.
-discord_oauth_callback_url     = "https://insights.plether.com/api/insights/v1/divisions/registrations/discord/callback"
+discord_oauth_callback_url     = "https://insights.sepolia.plether.com/api/insights/v1/divisions/registrations/discord/callback"
 insights_divisions_rules_version   = "divisions-2026-10"
 insights_divisions_privacy_version = "divisions-2026-10"
-insights_registration_public_origin             = "https://insights.plether.com"
+insights_registration_public_origin             = "https://insights.sepolia.plether.com"
 insights_registration_origin_token              = "REPLACE_WITH_A_RANDOM_32_BYTE_OR_LONGER_TOKEN"
 # Optional rotation overlap token. Keep empty outside an active rotation and
 # make it distinct from insights_registration_origin_token when set.
 insights_registration_origin_token_next         = ""
 turnstile_secret_key                            = "REPLACE_WITH_TURNSTILE_SECRET_KEY"
-turnstile_expected_hostname                     = "insights.plether.com"
+turnstile_expected_hostname                     = "insights.sepolia.plether.com"
 turnstile_expected_action                       = "competition_registration"
 x_oauth_client_id                               = "REPLACE_WITH_X_OAUTH_CLIENT_ID"
 x_oauth_client_secret                           = "REPLACE_WITH_X_OAUTH_CLIENT_SECRET"
-x_oauth_callback_url                            = "https://insights.plether.com/api/insights/v1/competitions/testnet-trading-2026-09/registrations/x/callback"
+x_oauth_callback_url                            = "https://insights.sepolia.plether.com/api/insights/v1/competitions/testnet-trading-2026-09/registrations/x/callback"
 x_target_user_id                                 = "123456789" # Replace with @plether_fi's stable numeric ID.
 x_target_handle                                  = "plether_fi"
 # Generate each key independently with: openssl rand -base64 32
@@ -120,7 +120,7 @@ pyth_latest_max_age_seconds     = "10"
 db_password                    = "CHANGE_ME_STRONG_PASSWORD"
 db_username                    = "plether"
 chain_id                       = "11155111"
-cors_origins                   = "https://plether-testnet.pages.dev https://sepolia.plether.com https://app.sepolia.plether.com https://insights.plether.com"
+cors_origins                   = "https://plether-testnet.pages.dev https://sepolia.plether.com https://app.sepolia.plether.com https://insights.sepolia.plether.com"
 indexer_start_block            = "10188700"
 perps_chain_id                 = "421614"
 # Prepared release: no deployment addresses or indexing boundary exist yet.

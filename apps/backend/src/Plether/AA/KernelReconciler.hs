@@ -90,9 +90,9 @@ ensureKernelReconcilerSchema conn = withTransaction conn $ do
 validateKernelReconcilerConfig :: KernelReconcilerConfig -> Either Text ()
 validateKernelReconcilerConfig cfg = do
   let scope = krcScope cfg
-  unless (not (T.null (ksDeployment scope)) && ksChainId scope == 421614
+  unless (not (T.null (ksDeployment scope)) && ksChainId scope `elem` ([421614, 42161] :: [Integer])
     && ksEntryPoint scope == "0x433709009b8330fda32311df1c2afa402ed8d009") $
-    Left "Kernel reconciliation requires the Arbitrum Sepolia EntryPoint 0.9 profile"
+    Left "Kernel reconciliation requires an Arbitrum (421614 or 42161) EntryPoint 0.9 profile"
   unless (isNonzeroCanonicalHex 20 (krcPaymaster cfg)
     && all (isNonzeroCanonicalHex 32) [krcPaymasterCodeHash cfg, krcEntryPointCodeHash cfg, krcStartBlockHash cfg]) $
     Left "Kernel reconciliation requires canonical nonzero contract and deployment pins"

@@ -247,11 +247,16 @@ kernelSponsorOwnerEligible :: Maybe [Text] -> [Text] -> Text -> Bool
 kernelSponsorOwnerEligible Nothing [] _ = True
 kernelSponsorOwnerEligible _ canaryOwners owner = owner `elem` canaryOwners
 
+isSupportedKernelDirectDeployment :: Kernel.KernelProfile -> Bool
+isSupportedKernelDirectDeployment profile =
+  (Kernel.kpChainId profile == 421614 && Kernel.kpDeployment profile == "kernel-sepolia-direct-v1")
+    || (Kernel.kpChainId profile == 42161 && Kernel.kpDeployment profile == "kernel-mainnet-direct-v1")
+
 kernelCanaryAllowsSponsoredFollowUp :: Kernel.KernelProfile -> Maybe [Text] -> [Text] -> Bool
 kernelCanaryAllowsSponsoredFollowUp profile Nothing _ =
-  Kernel.kpChainId profile == 421614 && Kernel.kpDeployment profile == "kernel-sepolia-direct-v1"
+  isSupportedKernelDirectDeployment profile
 kernelCanaryAllowsSponsoredFollowUp profile (Just owners@[_, _]) sponsors@[_, _] =
-  Kernel.kpChainId profile == 421614 && Kernel.kpDeployment profile == "kernel-sepolia-direct-v1" &&
+  isSupportedKernelDirectDeployment profile &&
   Set.size (Set.fromList owners) == 2 && Set.fromList owners == Set.fromList sponsors
 kernelCanaryAllowsSponsoredFollowUp _ _ _ = False
 
@@ -894,7 +899,7 @@ preparationResponseFields gateway now prepared operation =
   , "operation" .= Object (Paymaster.puoObject operation)
   , "expiresAt" .= fromUtc (Db.kpExpiresAt prepared)
   , "maxNetworkGasWei" .= Paymaster.canonicalQuantity (maxPrefund operation)
-  , "recoveryToken" .= Recovery.issue (kgcOriginToken gateway) (recoveryDomain profile)
+  , "recoveryToken" .= Recovery.issueForChain (Kernel.kpChainId profile) (kgcOriginToken gateway) (recoveryDomain profile)
       now (Db.kpId prepared) (Db.kpClientKey prepared)
   ]
  where profile = kgcProfile gateway
@@ -1283,7 +1288,7 @@ kernelRecoveryClient gateway now client ident fields =
 kernelRecoverySubject :: KernelGatewayConfig -> Integer -> Text -> KM.KeyMap Value -> Maybe Text
 kernelRecoverySubject gateway now ident fields = case KM.lookup "recoveryToken" fields of
   Just (String proof) | T.length proof <= 320 ->
-    Recovery.verify (kgcOriginToken gateway) (recoveryDomain $ kgcProfile gateway) now ident proof
+    Recovery.verifyForChain (Kernel.kpChainId $ kgcProfile gateway) (kgcOriginToken gateway) (recoveryDomain $ kgcProfile gateway) now ident proof
   _ -> Nothing
 
 cancellationUnavailable :: Policy.ProxyFailure

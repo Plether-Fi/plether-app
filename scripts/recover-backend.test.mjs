@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import {
-  ACCOUNT, REGION, CLUSTER, SERVICES, qualifiedRelease, validateInputs,
+  ACCOUNT, REGION, CLUSTER, SERVICES, resolveRecoveryTarget, qualifiedRelease, validateInputs,
   inputFingerprint, validateProtectionPolicy, validateServiceSnapshot,
   validateTaskDefinition, configurationFingerprint, renderRecoveredTaskDefinition,
   validateImageOnlyChange, verifyImageGraph, verifyRunningTask, progressEvidence,
@@ -249,12 +249,36 @@ test('worker progress must be fresh and caught-up heartbeat spans more than the 
 
 test('workflow retains exact-run approval and does not build, auto-approve, unpause or accept task overrides', () => {
   const source = fs.readFileSync(new URL('.github/workflows/recover-backend.yml', root), 'utf8')
-  assert.match(source, /environment: backend-admin-sepolia/)
-  assert.match(source, /plether-backend-mutation-sepolia/)
+  assert.match(source, /environment: backend-admin-\$\{\{ inputs\.environment \}\}/)
+  assert.match(source, /plether-backend-mutation-\{0\}/)
   assert.match(source, /EXPECTED_INPUT_FINGERPRINT: \$\{\{ needs.preflight.outputs.fingerprint \}\}/)
   const run = source.split('\n  recover:\n')[1]
   assert.ok(run.indexOf('Revalidate protected policy before credentials') < run.indexOf('Configure AWS credentials'))
   assert.doesNotMatch(source, /build-push-action|pending_deployments|resume-issuance|--overrides|ecr:BatchDeleteImage/)
+})
+
+test('mainnet recovery target pins account 366562432386, Arbitrum One 42161, and mainnet repositories', () => {
+  const mainnet = resolveRecoveryTarget('mainnet')
+  assert.equal(mainnet.accountId, '366562432386')
+  assert.equal(mainnet.cluster, 'plether-mainnet')
+  assert.equal(mainnet.chainId, 42161)
+  assert.equal(mainnet.applicationRepository, 'plether-api')
+  assert.equal(mainnet.routerRepository, 'plether-otel-log-router')
+  assert.equal(mainnet.environmentName, 'backend-admin-mainnet')
+  assert.equal(mainnet.confirmation, 'RECOVER BACKEND ON MAINNET')
+  const mainnetCatalog = JSON.parse(fs.readFileSync(new URL('config/operations/backend-recovery-releases-mainnet.json', root)))
+  assert.equal(mainnetCatalog.schemaVersion, 1)
+  assert.equal(mainnetCatalog.accountId, '366562432386')
+  assert.deepEqual(mainnetCatalog.releases, [])
+  validateInputs({
+    service: serviceName,
+    releaseId: 'mainnet-recovery-2026-12-01',
+    expectedTaskDefinition: `arn:aws:ecs:${REGION}:366562432386:task-definition/plether-mainnet-aa-reconciler:12`,
+    expectedConfigurationSha256: 'a'.repeat(64),
+    confirmation: 'RECOVER BACKEND ON MAINNET',
+    operatorNote: 'Mainnet image recovery dry-run verification',
+  }, mainnet)
+  assert.throws(() => validateInputs(input(), mainnet))
 })
 
 test('CLI policy refusals never print raw input values or task assertion diffs', () => {

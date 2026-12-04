@@ -2808,7 +2808,7 @@ submitKeeperTransactionTo cfg client target value callData gasLimitOverride obse
                         onAcknowledged txHash
                           (fromIntegral (acknowledgedAt - sendStarted) / 1_000_000)
                           (fromIntegral (acknowledgedAt - signStarted) / 1_000_000)
-                        when (cfgPerpsChainId cfg == 421614) $
+                        when (cfgPerpsChainId cfg `elem` ([421614, 42161] :: [Integer])) $
                           logInfo "keeper_submission_timing" "Keeper submission stages completed; receipt verification remains pending"
                             [ field "transaction_hash" txHash
                             , field "preparation_reads_ms" (fromIntegral (preparedAt - preparationStarted) / 1_000_000 :: Double)
@@ -2845,7 +2845,7 @@ waitForReceipt chainId client txHash = do
     Right (receipt, polls) -> do
       finished <- getMonotonicTimeNSec
       -- Optional timings cannot suppress receipt processing or cause a replay.
-      _ <- trySynchronous $ when (chainId == 421614) $
+      _ <- trySynchronous $ when (chainId `elem` ([421614, 42161] :: [Integer])) $
         logInfo "keeper_receipt_observed" "Keeper receipt retrieved; canonical order outcomes will be checked"
           [ field "transaction_hash" txHash
           , field "poll_count" polls

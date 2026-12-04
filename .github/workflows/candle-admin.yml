@@ -101,8 +101,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.action == 'finalizer-probe' && 90 || inputs.action == 'replay' && 90 || 360 }}
     # Both environments require an explicit approval and disable administrator
-    # bypass. Sepolia may be self-approved during the supervised rollout;
-    # mainnet still requires an independent reviewer and prevents self-review.
+    # bypass, allowing single-operator self-approval consistent with backend,
+    # Alto, and DB workflows.
     environment: candle-admin-${{ inputs.environment }}
     permissions:
       actions: read
@@ -137,8 +137,7 @@ jobs:
           fi
 
           case "$TARGET_ENV" in
-            sepolia) expected_prevent_self_review=false ;;
-            mainnet) expected_prevent_self_review=true ;;
+            sepolia|mainnet) expected_prevent_self_review=false ;;
             *)
               echo "::error title=Unsupported admin environment::The target environment is not allowlisted."
               exit 1

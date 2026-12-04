@@ -18,7 +18,7 @@ import Plether.Insights.SnapshotWorker
   ( parseSnapshotMulticallSize
   , runInsightsSnapshotCycle
   )
-import Plether.Insights.DivisionsLive (ensureDivisionsLiveSchema, runDivisionsLiveCycle)
+import Plether.Insights.DivisionsLive (ensureDivisionsLiveSchemaForChain, runDivisionsLiveCycle)
 import System.Environment (lookupEnv)
 import Text.Read (readMaybe)
 
@@ -39,7 +39,7 @@ main = do
               pool <- newDbPool databaseUrl
               withDb pool ensurePerpsHistorySchema
               withDb pool ensureTestnetFaucetSchema
-              withDb pool ensureDivisionsLiveSchema
+              withDb pool $ ensureDivisionsLiveSchemaForChain (cfgPerpsChainId cfg)
               withDb pool $ \conn ->
                 ensureInsightsSchema
                   conn

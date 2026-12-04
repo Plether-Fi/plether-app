@@ -298,6 +298,9 @@ spec = do
       kernelCanaryAllowsSponsoredFollowUp profile (Just owners) [owner, address '8'] `shouldBe` False
       kernelCanaryAllowsSponsoredFollowUp profile (Just [owner, owner]) [owner, owner] `shouldBe` False
       kernelCanaryAllowsSponsoredFollowUp profile { kpDeployment = "another-deployment" } (Just owners) owners `shouldBe` False
+      let mainnetProfile = profile { kpChainId = 42161, kpDeployment = "kernel-mainnet-direct-v1" }
+      kernelCanaryAllowsSponsoredFollowUp mainnetProfile Nothing [] `shouldBe` True
+      kernelCanaryAllowsSponsoredFollowUp mainnetProfile (Just owners) (reverse owners) `shouldBe` True
       kernelCanaryAllowsSponsoredFollowUp profile { kpChainId = 42161 } (Just owners) owners `shouldBe` False
     it "admits public sponsorship with empty canaryOwners while preserving canary scoping" $ do
       let baseBudget = Db.KernelSponsorBudget 1 2 2 10 3 10 25
