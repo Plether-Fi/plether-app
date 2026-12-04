@@ -259,6 +259,7 @@ export function useVaultRequests({
     query: {
       enabled: Boolean(controller) && contracts.length > 0,
       refetchInterval: 60_000,
+      staleTime: 15_000,
     },
   })
 
@@ -337,25 +338,37 @@ export function useVaultRequests({
   }, [currentEpoch, data, requestIds])
 
   useEffect(() => {
-    if (!controller || (depositRequests.length === 0 && redeemRequests.length === 0)) return
+    if (!controller) return
     const activeIds = [
       ...depositRequests.map(({ requestId }) => requestId),
       ...redeemRequests.map(({ requestId }) => requestId),
     ]
+    if (
+      discoveryStatus === 'success'
+      && !discoveryStale
+      && data !== undefined
+      && data.length >= requestIds.length
+    ) {
+      // Prune settled/claimed request IDs once authoritative on-chain lens reads complete
+      // so repeat visits do not poll dead epochs indefinitely.
+      writeCachedRequestIds(controller, isSenior, activeIds)
+      return
+    }
+    if (activeIds.length === 0) return
     writeCachedRequestIds(controller, isSenior, [...cachedRequestIds, ...eventRequestIds, ...activeIds])
-  }, [cachedRequestIds, controller, depositRequests, eventRequestIds, isSenior, redeemRequests])
+  }, [cachedRequestIds, controller, data, depositRequests, discoveryStale, discoveryStatus, eventRequestIds, isSenior, redeemRequests, requestIds.length])
 
   const refresh = useCallback(() => {
     setDiscoveryNonce((value) => value + 1)
     void refetch()
   }, [refetch])
 
-  return {
+  return useMemo(() => ({
     depositRequests,
     redeemRequests,
     isLoading: Boolean(controller) && (isLoading || discoveryStatus === 'loading'),
     discoveryError: discoveryStatus === 'error',
     discoveryStale,
     refresh,
-  }
+  }), [controller, depositRequests, discoveryStale, discoveryStatus, isLoading, redeemRequests, refresh])
 }

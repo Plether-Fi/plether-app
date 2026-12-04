@@ -57,7 +57,6 @@ export type PerpsInstrumentStat = PerpsInstrumentStatBase & (
 )
 
 export interface PerpsInstrumentPanelProps {
-  icon?: string
   name?: string
   description?: string
   stats?: PerpsInstrumentStat[]
@@ -212,7 +211,7 @@ function InstrumentDetailsOverlay({
   const [anchorLeft, setAnchorLeft] = useState<number>()
 
   useLayoutEffect(() => {
-    if (!compact || !anchorRef?.current || !resolvedOverlayRef.current) return
+    if (!compact || !isExpanded || !anchorRef?.current || !resolvedOverlayRef.current) return
     const anchor = anchorRef.current
     const overlay = resolvedOverlayRef.current
     const parent = overlay.offsetParent

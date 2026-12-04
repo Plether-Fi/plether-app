@@ -71,13 +71,16 @@ export async function sendKernelEthTopUp(
   runtime: KernelPerpsAaSmartAccountRuntime, client: PublicClient, walletClient: WalletClient, amount: bigint,
 ) {
   if (amount <= 0n) throw new Error('Enter an ETH amount above zero.')
-  const recipient = await verifyKernelEthRecipient(runtime)
-  const [addresses, chainId] = await Promise.all([walletClient.getAddresses(), walletClient.getChainId()])
+  const [recipient, addresses, chainId, fees] = await Promise.all([
+    verifyKernelEthRecipient(runtime),
+    walletClient.getAddresses(),
+    walletClient.getChainId(),
+    estimateKernelOwnerTransactionFees(client),
+  ])
   const selected = addresses.at(0)
   if (chainId !== arbitrumSepolia.id || selected === undefined || !isAddressEqual(selected, recipient.ownerAddress)) {
     throw new Error('Connect the Owner Wallet on Arbitrum Sepolia to send ETH.')
   }
-  const fees = await estimateKernelOwnerTransactionFees(client)
   return walletClient.sendTransaction({
     account: recipient.ownerAddress, chain: arbitrumSepolia, to: recipient.address, value: amount, ...fees,
   })

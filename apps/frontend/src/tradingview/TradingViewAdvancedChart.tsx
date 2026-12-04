@@ -1,8 +1,9 @@
 import { PERPS_RELEASE, PERPS_SETTLEMENT_TOKEN_LABEL } from '../contracts/perpsAddresses'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiQueryKeys, type PerpsCandleIntervalSeconds } from '../api'
 import { Alert } from '../components/ui'
+import { useLiveNowSeconds } from '../hooks/useLiveNowSeconds'
 import type { DxyBasketChartInterval } from '../components/dxyBasketChartConfig'
 import type { PerpsMarketPhase } from '../utils/perpsMarketSchedule'
 import {
@@ -230,7 +231,9 @@ export interface TradingViewAdvancedChartProps {
   orderMarkers?: OrderMarker[]
 }
 
-export function TradingViewAdvancedChart({
+const EMPTY_ORDER_MARKERS: OrderMarker[] = []
+
+export const TradingViewAdvancedChart = memo(function TradingViewAdvancedChart({
   interval,
   entryPrice,
   liquidationPrice,
@@ -239,10 +242,10 @@ export function TradingViewAdvancedChart({
   marketPhase = 'open',
   marketCurrentDuration,
   onIntervalChange,
-  orderMarkers = [],
+  orderMarkers = EMPTY_ORDER_MARKERS,
 }: TradingViewAdvancedChartProps) {
   const queryClient = useQueryClient()
-  const orderMarkerSignature = JSON.stringify(orderMarkers)
+  const orderMarkerSignature = useMemo(() => JSON.stringify(orderMarkers), [orderMarkers])
   const containerRef = useRef<HTMLDivElement | null>(null)
   const widgetRef = useRef<TradingViewWidget | null>(null)
   const marketStatusAdapterRef = useRef<TradingViewCustomSymbolStatusAdapter | null>(null)
@@ -267,14 +270,16 @@ export function TradingViewAdvancedChart({
   const orderMarkerDataReadyRef = useRef(false)
   const onIntervalChangeRef = useRef(onIntervalChange)
   const [unavailable, setUnavailable] = useState(false)
-  const [nowSeconds, setNowSeconds] = useState(() => Date.now() / 1000)
-  useEffect(() => {
-    const timer = window.setInterval(() => { setNowSeconds(Date.now() / 1000) }, 60_000)
-    return () => { window.clearInterval(timer) }
-  }, [])
   const [volumeCoverageByInterval, setVolumeCoverageByInterval] = useState<
     Partial<Record<PerpsCandleIntervalSeconds, PletherVolumeCoverageState>>
   >({})
+  const activeCandleInterval = secondsForTradingViewResolution(
+    tradingViewResolutionForInterval(interval)
+  ) as PerpsCandleIntervalSeconds
+  const volumeUnavailable =
+    volumeCoverageByInterval[activeCandleInterval] === 'unavailable'
+  const shouldTrackDailyVolumeWindow = activeCandleInterval === 86400 && volumeUnavailable
+  const nowSeconds = useLiveNowSeconds(60_000, shouldTrackDailyVolumeWindow)
 
   const syncLiquidationLine = useCallback((chart: TradingViewChart, price: number | undefined) => {
     const revision = ++liquidationLineRevisionRef.current
@@ -655,13 +660,8 @@ export function TradingViewAdvancedChart({
     const resolution = tradingViewResolutionForInterval(interval)
     if (widget.activeChart().resolution() === resolution) return
     void widget.activeChart().setResolution(resolution)
-  }, [interval, syncOrderMarkers])
+  }, [interval])
 
-  const activeCandleInterval = secondsForTradingViewResolution(
-    tradingViewResolutionForInterval(interval)
-  ) as PerpsCandleIntervalSeconds
-  const volumeUnavailable =
-    volumeCoverageByInterval[activeCandleInterval] === 'unavailable'
   const releaseStart = PERPS_RELEASE.integration.volumeHistoryStartTimestamp ?? 0
   const freshDailyVolume = activeCandleInterval === 86400 &&
     nowSeconds >= releaseStart &&
@@ -695,4 +695,4 @@ export function TradingViewAdvancedChart({
       ) : null}
     </div>
   )
-}
+})

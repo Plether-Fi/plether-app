@@ -198,9 +198,25 @@ function LiveAnimatedCarryAmount({
       Date.now(),
     )
 
-    let frameId = 0
+    let timeoutId: number | undefined
+    let cancelled = false
+
+    const scheduleNext = (delayMs: number) => {
+      if (cancelled) return
+      timeoutId = window.setTimeout(tick, delayMs)
+    }
+
+    const computeNextDelayMs = (decimals: number) => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return 2_000
+      }
+      const stepPeriodMs = ((10 ** -decimals) / ratePerSecondUsdg) * 1_000
+      if (!Number.isFinite(stepPeriodMs) || stepPeriodMs <= 0) return 500
+      return Math.max(50, Math.min(2_000, Math.floor(stepPeriodMs / 4)))
+    }
 
     const tick = () => {
+      if (cancelled) return
       const currentTracker = trackerRef.current
       if (!currentTracker) return
 
@@ -220,12 +236,22 @@ function LiveAnimatedCarryAmount({
         setRenderState((prev) => updateRenderState(prev, nextTracker.checkpointKey, nextDisplay))
       }
 
-      frameId = window.requestAnimationFrame(tick)
+      scheduleNext(computeNextDelayMs(nextDisplay.decimals))
     }
 
-    frameId = window.requestAnimationFrame(tick)
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        if (timeoutId !== undefined) window.clearTimeout(timeoutId)
+        tick()
+      }
+    }
+
+    scheduleNext(16)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => {
-      window.cancelAnimationFrame(frameId)
+      cancelled = true
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
   }, [
     basePendingCarryAssets,
@@ -234,6 +260,7 @@ function LiveAnimatedCarryAmount({
     lastCarryIndex,
     unsettledCarryAssets,
     anchorTimeMs,
+    ratePerSecondUsdg,
   ])
 
   const { display, slotsByRightIndex } = renderState

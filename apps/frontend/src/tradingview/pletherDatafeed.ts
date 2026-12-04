@@ -104,10 +104,10 @@ export interface PletherChartDataSource {
 interface Subscription {
   listenerGuid: string
   resolution: TradingViewResolution
+  intervalSeconds: PerpsCandleIntervalSeconds
   seriesKind: TradingViewSeriesKind
   onTick: (bar: TradingViewBar) => void
   onResetCacheNeeded: () => void
-  timer?: ReturnType<typeof setInterval>
   polling: boolean
   failureCount: number
   nextPollAt: number
@@ -552,6 +552,7 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
   private readonly onVolumeCoverageChange:
     ((update: PletherVolumeCoverageUpdate) => void) | undefined
   private readonly subscriptions = new Map<string, Subscription>()
+  private readonly intervalTimers = new Map<PerpsCandleIntervalSeconds, ReturnType<typeof setInterval>>()
   private readonly lastBars = new Map<TradingViewResolution, TradingViewBar>()
   private readonly loadedPriceBars = new Map<TradingViewResolution, Map<number, TradingViewBar>>()
   private readonly requestControllers = new Set<AbortController>()
@@ -559,16 +560,14 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
   private readonly visibilityPauseReason = new DOMException('Chart loading paused', 'AbortError')
   private readonly handleVisibilityChange = () => {
     if (document.visibilityState === 'hidden') {
-      for (const subscription of this.subscriptions.values()) {
-        this.stopSubscriptionTimer(subscription)
-      }
+      this.stopAllIntervalTimers()
       for (const controller of this.requestControllers) controller.abort(this.visibilityPauseReason)
       return
     }
 
     this.releaseVisibilityWaiters()
     for (const [listenerGuid, subscription] of this.subscriptions) {
-      this.startSubscriptionTimer(listenerGuid, subscription)
+      this.ensureIntervalTimer(subscription.intervalSeconds)
       void this.pollSubscription(listenerGuid)
     }
   }
@@ -689,9 +688,11 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
       ? this.consumePrimedCurrentCandle(resolution)
       : undefined
 
+    const intervalSeconds = candleIntervalForTradingViewResolution(resolution)
     const subscription: Subscription = {
       listenerGuid,
       resolution,
+      intervalSeconds,
       seriesKind,
       onTick,
       onResetCacheNeeded: onResetCacheNeededCallback,
@@ -705,7 +706,7 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
     }
     this.subscriptions.set(listenerGuid, subscription)
     if (this.isDocumentVisible()) {
-      this.startSubscriptionTimer(listenerGuid, subscription)
+      this.ensureIntervalTimer(intervalSeconds)
       if (!primedCurrent) void this.pollSubscription(listenerGuid)
     }
   }
@@ -714,10 +715,10 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
     const subscription = this.subscriptions.get(listenerGuid)
     if (!subscription) return
 
-    this.stopSubscriptionTimer(subscription)
     for (const controller of subscription.requestControllers) controller.abort()
     subscription.requestControllers.clear()
     this.subscriptions.delete(listenerGuid)
+    this.cleanupIntervalTimerIfUnused(subscription.intervalSeconds)
   }
 
   destroy(): void {
@@ -725,6 +726,7 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.handleVisibilityChange)
     }
+    this.stopAllIntervalTimers()
     for (const listenerGuid of [...this.subscriptions.keys()]) {
       this.unsubscribeBars(listenerGuid)
     }
@@ -1420,20 +1422,36 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
     throw new DOMException('Chart datafeed destroyed', 'AbortError')
   }
 
-  private startSubscriptionTimer(
-    listenerGuid: string,
-    subscription: Subscription
-  ): void {
-    if (subscription.timer !== undefined || !this.isDocumentVisible()) return
-    subscription.timer = setInterval(() => {
-      void this.pollSubscription(listenerGuid)
+  private ensureIntervalTimer(intervalSeconds: PerpsCandleIntervalSeconds): void {
+    if (this.intervalTimers.has(intervalSeconds) || !this.isDocumentVisible()) return
+    // Align all subscribers on the same interval (price + directional-volume study)
+    // to a single shared timer so their polls execute in the same tick and coalesce
+    // into one HTTP request via consumeSharedRequest.
+    const timer = setInterval(() => {
+      for (const [listenerGuid, subscription] of this.subscriptions) {
+        if (subscription.intervalSeconds === intervalSeconds) {
+          void this.pollSubscription(listenerGuid)
+        }
+      }
     }, this.pollIntervalMs)
+    this.intervalTimers.set(intervalSeconds, timer)
   }
 
-  private stopSubscriptionTimer(subscription: Subscription): void {
-    if (subscription.timer === undefined) return
-    clearInterval(subscription.timer)
-    subscription.timer = undefined
+  private cleanupIntervalTimerIfUnused(intervalSeconds: PerpsCandleIntervalSeconds): void {
+    for (const subscription of this.subscriptions.values()) {
+      if (subscription.intervalSeconds === intervalSeconds) return
+    }
+    const timer = this.intervalTimers.get(intervalSeconds)
+    if (timer === undefined) return
+    clearInterval(timer)
+    this.intervalTimers.delete(intervalSeconds)
+  }
+
+  private stopAllIntervalTimers(): void {
+    for (const timer of this.intervalTimers.values()) {
+      clearInterval(timer)
+    }
+    this.intervalTimers.clear()
   }
 
   private scheduleTick(subscription: Subscription, bar: TradingViewBar): void {

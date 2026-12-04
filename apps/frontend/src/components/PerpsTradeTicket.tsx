@@ -21,6 +21,7 @@ import {
 } from '../contracts/perpsOrderV3'
 import { usePerpsMaxOpenQuote } from '../hooks/usePerpsMaxOpenQuote'
 import { usePerpsOpenMargin } from '../hooks/usePerpsOpenMargin'
+import { useLiveNowSeconds } from '../hooks/useLiveNowSeconds'
 import { openPreviewLeverageBps } from '../contracts/perpsOpenMargin'
 import { perpsMaxOpenMarginBudget } from '../contracts/perpsMaxOpen'
 import { usePerpsOrderPreparation, orderPreparationKey } from '../hooks/usePerpsOrderPreparation'
@@ -75,7 +76,6 @@ import {
   quantizedDxyExposureFromContractNotional,
   quantizePerpsPositionSize,
   sizeDeltaToNotionalAssets,
-  type PerpsBasketComponentPrice,
   type PerpsDirection,
   type PerpsOracleFreshness,
 } from '../utils/perps'
@@ -293,7 +293,6 @@ interface PerpsTradeTicketProps {
   executionProtectionsFixture?: PreparedPerpsOrderV3
   oracleFreshness?: PerpsOracleFreshness
   oracleFreshnessTooltip?: string
-  oracleBasketComponents?: readonly PerpsBasketComponentPrice[]
   availableToTradeRaw?: bigint
   availableToTradeAmount?: string
   settlementBalanceAssetsRaw?: bigint
@@ -1002,17 +1001,18 @@ function formatOracleAge(ageSeconds: number): string {
 function DxyPricePreviewValue({
   value,
   publishTime,
-  nowSeconds,
   freshness: freshnessOverride,
   freshnessTooltip: freshnessTooltipOverride,
 }: {
   value: ReactNode
   publishTime?: number
-  nowSeconds: number
   freshness?: PerpsOracleFreshness
   freshnessTooltip?: string
 }) {
-  const ageSeconds = publishTime === undefined ? undefined : Math.max(0, nowSeconds - publishTime)
+  const needsLiveAge = publishTime !== undefined && (freshnessTooltipOverride === undefined || freshnessOverride === undefined)
+  const liveNowSeconds = useLiveNowSeconds(5_000, needsLiveAge)
+
+  const ageSeconds = publishTime === undefined ? undefined : Math.max(0, liveNowSeconds - publishTime)
   const inferredFreshness = ageSeconds === undefined ? undefined : ageSeconds <= ORACLE_PRICE_FRESH_SECONDS ? 'fresh' : 'stale'
   const freshness = freshnessOverride ?? inferredFreshness
   const dotClass = freshness === 'fresh'
@@ -1022,7 +1022,11 @@ function DxyPricePreviewValue({
       : freshness === 'stale'
         ? 'bg-brand-orange'
         : 'bg-[#FFAB96]'
-  const freshnessTooltip = freshnessTooltipOverride ?? (ageSeconds === undefined ? undefined : `updated ${formatOracleAge(ageSeconds)}`)
+  const freshnessTooltip = freshnessTooltipOverride ?? (
+    freshness === 'checking'
+      ? 'checking backend for a fresh update'
+      : ageSeconds === undefined ? undefined : `updated ${formatOracleAge(ageSeconds)}`
+  )
 
   return (
     <span className="inline-flex min-h-6 max-w-full flex-wrap items-center justify-end gap-2">
@@ -1801,6 +1805,9 @@ function validationReasonCategory(message: string): string {
   return 'unknown'
 }
 
+const EMPTY_PENDING_ORDERS: PerpsPendingOrder[] = []
+const EMPTY_ORDER_HISTORY: PerpsOrderHistoryRow[] = []
+
 export function PerpsTradeTicket({
   autoDepositOnConnect = false,
   initialLifecycleState = 'preview',
@@ -1859,8 +1866,8 @@ export function PerpsTradeTicket({
   marginAllowanceAssets,
   accountError,
   currentPosition,
-  pendingOrders = [],
-  orderHistory = [],
+  pendingOrders = EMPTY_PENDING_ORDERS,
+  orderHistory = EMPTY_ORDER_HISTORY,
   ordersIndexedThroughBlockRaw,
   pendingOrderCount,
   activePositionProtectionId = 0n,
@@ -2017,7 +2024,10 @@ export function PerpsTradeTicket({
   } | null>(null)
   const [cleanupStatus, setCleanupStatus] = useState<CleanupStatus>('idle')
   const [cleanupError, setCleanupError] = useState<string | undefined>()
-  const [nowSeconds, setNowSeconds] = useState(() => Math.floor(Date.now() / 1000))
+  const hasPendingExpiryTimer =
+    firstPendingOrderExpiryTime !== undefined ||
+    pendingOrders.some((order) => order.expiryTime !== undefined)
+  const nowSeconds = useLiveNowSeconds(1_000, hasPendingExpiryTimer)
   const [keeperRevealDeadlineMs, setKeeperRevealDeadlineMs] = useState<number | undefined>()
   const [keeperRevealNowMs, setKeeperRevealNowMs] = useState(() => Date.now())
   const [finalizationLoadingMessage, setFinalizationLoadingMessage] = useState<FinalizationLoadingMessage>(FINALIZATION_LOADING_MESSAGES[0])
@@ -2124,18 +2134,6 @@ export function PerpsTradeTicket({
   useEffect(() => {
     onAccountRefreshRef.current = onAccountRefresh
   }, [onAccountRefresh])
-
-  useEffect(() => {
-    if (firstPendingOrderExpiryTime === undefined && oraclePublishTime === undefined &&
-      (!isReviewOpen || kernelPaymentMode === undefined)) return undefined
-    const interval = window.setInterval(() => {
-      setNowSeconds(Math.floor(Date.now() / 1000))
-    }, 1_000)
-
-    return () => {
-      window.clearInterval(interval)
-    }
-  }, [firstPendingOrderExpiryTime, oraclePublishTime, isReviewOpen, kernelPaymentMode])
 
   useEffect(() => {
     if ((!enableLiveTrading && !showFinalizationProgress) || lifecycleState !== 'revealPending') return
@@ -2546,19 +2544,30 @@ export function PerpsTradeTicket({
     readOrderLifecycleOutcome,
   ])
 
+  const indexedOrderForWait = orderId === undefined
+    ? undefined
+    : orderHistory.find((row) => row.orderId === orderId)
+  const indexedOrderStatusForWait = indexedOrderForWait?.status
+  const indexedTerminalKeyForWait =
+    indexedOrderForWait !== undefined && indexedOrderForWait.status !== 'Committed'
+      ? terminalOrderKey(indexedOrderForWait)
+      : undefined
+  const hasCompleteIndexedOrderForWait =
+    indexedOrderForWait !== undefined &&
+    indexedTerminalKeyForWait !== undefined &&
+    hasCompleteExecutionEvidence(indexedOrderForWait)
+  const incompleteTerminalHistoryTrigger =
+    indexedTerminalKeyForWait !== undefined && !hasCompleteIndexedOrderForWait
+      ? orderHistory
+      : undefined
+
   useEffect(() => {
     if (!enableLiveTrading || orderId === undefined) return undefined
     const handledTerminalKey = handledTerminalOrderKeyRef.current
-    const indexedOrder = orderHistory.find((row) => row.orderId === orderId)
-    const indexedTerminalKey =
-      indexedOrder !== undefined && indexedOrder.status !== 'Committed'
-        ? terminalOrderKey(indexedOrder)
-        : undefined
     if (
       handledTerminalKey !== undefined
-      && indexedTerminalKey === handledTerminalKey
-      && indexedOrder !== undefined
-      && hasCompleteExecutionEvidence(indexedOrder)
+      && indexedTerminalKeyForWait === handledTerminalKey
+      && hasCompleteIndexedOrderForWait
     ) {
       return undefined
     }
@@ -2578,7 +2587,7 @@ export function PerpsTradeTicket({
 
     const activeOrderId = orderId
     orderWaitStartedForRef.current = orderId
-    const indexedIdentity = orderHistory.find(row => row.orderId === activeOrderId)
+    const indexedIdentity = orderHistoryRef.current.find(row => row.orderId === activeOrderId)
     const identity = includedCommitIdentityRef.current ?? indexedIdentity
     const expectedCommit = includedCommitIdentityRef.current?.hash ?? indexedIdentity?.commitTxHash ?? initialCommitTxHash
     const identityKey = [address?.toLowerCase(), activeOrderId.toString(), (identity?.clientOrderId ?? '').toLowerCase(),
@@ -2667,9 +2676,11 @@ export function PerpsTradeTicket({
     initialCommitTxHash,
     applyTerminalOrder,
     enableLiveTrading,
-    orderHistory,
+    hasCompleteIndexedOrderForWait,
+    incompleteTerminalHistoryTrigger,
+    indexedOrderStatusForWait,
+    indexedTerminalKeyForWait,
     orderId,
-    ordersIndexedThroughBlockRaw,
   ])
 
   useEffect(() => {
@@ -3811,7 +3822,6 @@ export function PerpsTradeTicket({
           <DxyPricePreviewValue
             value={oraclePriceDisplay ?? formatOptionalPrice(previewPrice)}
             publishTime={oraclePublishTime}
-            nowSeconds={nowSeconds}
             freshness={oracleFreshness}
             freshnessTooltip={oracleFreshnessTooltip}
           />
@@ -3925,7 +3935,6 @@ export function PerpsTradeTicket({
       oracleFreshness,
       oracleFreshnessTooltip,
       oraclePublishTime,
-      nowSeconds,
       previewPrice,
       previewExecutionFeeAssets,
       previewInitialMarginAssets,

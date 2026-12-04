@@ -46,6 +46,7 @@ export function KernelEthFunding({ runtime, manifest }: {
     queryFn: () => readKernelEthFunds(runtime, client),
     enabled: Boolean(client),
     retry: false,
+    staleTime: 10_000,
     refetchInterval: 10_000,
   })
   const snapshot = balances.data
