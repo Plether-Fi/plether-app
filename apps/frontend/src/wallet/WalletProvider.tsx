@@ -24,7 +24,11 @@ import { config, walletChains } from '../config/wagmi'
 import { isSepoliaDeployment } from '../utils/deployment'
 import { WalletActionsContext, type WalletActions } from './useWalletActions'
 import { loadWalletSelection, saveWalletSelection, selectedWallet, type WalletSelection } from './selection'
-import { createSigningGuard } from './signingGuard'
+import {
+  createSigningGuard,
+  EXPIRED_WALLET_SESSION_MESSAGE,
+  isMissingPrivyAuthTokenError,
+} from './signingGuard'
 import { EmailLoginOption } from './EmailLoginOption'
 import { WalletMfaSettings } from './WalletMfaSettings'
 import { isPasskeyOriginSupported } from './passkeyOrigin'
@@ -34,6 +38,10 @@ import { WalletModalHistory } from './WalletModalHistory'
 import { WalletConnectionError } from './WalletConnectionError'
 
 type LoginMethod = 'email' | 'google' | 'passkey'
+
+function optionalAccessTokenReader(value: unknown): (() => Promise<string | null>) | undefined {
+  return typeof value === 'function' ? (value as () => Promise<string | null>) : undefined
+}
 
 function publicId(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined
@@ -59,17 +67,22 @@ const privyConfig: PrivyClientConfig = {
   },
   supportedChains: [...walletChains],
   defaultChain,
-  embeddedWallets: { ethereum: { createOnLogin: 'users-without-wallets' } },
+  embeddedWallets: {
+    ethereum: { createOnLogin: 'users-without-wallets' },
+    showWalletUIs: false,
+  },
 }
 
 function SyncedWalletActions({
   actions,
   expectedAddress,
+  sessionVerified,
   onStaleConnection,
   children,
 }: {
   actions: WalletActions
   expectedAddress: string | undefined
+  sessionVerified: boolean
   onStaleConnection: () => void
   children: ReactNode
 }) {
@@ -81,7 +94,7 @@ function SyncedWalletActions({
   }, [actions.ready, address, expectedAddress, onStaleConnection])
   // The bridge updates its connector asynchronously. Keep wallet controls
   // disabled while it is still exposing the previous owner's signer.
-  const signerReady = actions.ready && expectedAddress !== undefined && !isConnecting && !isReconnecting
+  const signerReady = actions.ready && sessionVerified && expectedAddress !== undefined && !isConnecting && !isReconnecting
     && address?.toLowerCase() === expectedAddress.toLowerCase()
   const connectionPending = !actions.connectionError && (!actions.ready || isConnecting || isReconnecting
     || (expectedAddress !== undefined && !signerReady))
@@ -93,7 +106,7 @@ function SyncedWalletActions({
 }
 
 function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
-  const { ready: authReady, authenticated, user, logout, error: initializationError } = usePrivy()
+  const { ready: authReady, authenticated, user, logout, error: initializationError, getAccessToken } = usePrivy()
   const closeWalletPicker = usePletherWalletPickerClose()
   const { isOpen: authModalOpen } = useModalStatus()
   useModalBackButton(authModalOpen, () => {
@@ -117,6 +130,8 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
   const { setWalletRecovery } = useSetWalletRecovery()
   const [selection, setSelection] = useState<WalletSelection>(() => loadWalletSelection(selectionKey))
   const [signingGuard] = useState(() => createSigningGuard(selection))
+  const [freshLoginAddress, setFreshLoginAddress] = useState<string | null>(null)
+  const [verifiedTokenOwner, setVerifiedTokenOwner] = useState<string | null>(null)
   const [bridgeRevision, setBridgeRevision] = useState(0)
   const connectionIntent = useRef<number | undefined>(undefined)
   const [googleReturn] = useState(() => isGoogleLoginReturn(selectionKey, selection))
@@ -151,11 +166,28 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
   }, [connectionError, authModalOpen, closeWalletPicker])
   const session = useRef({ ready, authenticated, userId: user?.id })
   useLayoutEffect(() => { session.current = { ready, authenticated, userId: user?.id } }, [ready, authenticated, user?.id])
-  const availableOwner = selectedWallet(wallets, selection)?.address
+  const prevAuthenticatedRef = useRef(authenticated)
+  useEffect(() => {
+    if (prevAuthenticatedRef.current && !authenticated) {
+      setFreshLoginAddress(null)
+      setVerifiedTokenOwner(null)
+    }
+    prevAuthenticatedRef.current = authenticated
+  }, [authenticated])
+  const selectedOwnerWallet = selectedWallet(wallets, selection)
+  const isEmbeddedSelected = selectedOwnerWallet?.walletClientType === 'privy'
+  const embeddedSessionAuthorized = !isEmbeddedSelected
+    || authenticated
+    || (freshLoginAddress !== null && selectedOwnerWallet.address.toLowerCase() === freshLoginAddress.toLowerCase())
+  const availableOwner = embeddedSessionAuthorized ? selectedOwnerWallet?.address : undefined
+  const accessTokenReader = optionalAccessTokenReader(getAccessToken)
+  const requiresTokenCheck =
+    ready && isEmbeddedSelected && embeddedSessionAuthorized && availableOwner !== undefined && accessTokenReader !== undefined
+  const sessionVerified = !requiresTokenCheck || verifiedTokenOwner === availableOwner.toLowerCase()
   useLayoutEffect(() => {
-    signingGuard.setReady(ready && availableOwner !== undefined)
+    signingGuard.setReady(ready && availableOwner !== undefined && sessionVerified)
     return () => { signingGuard.setReady(false) }
-  }, [ready, availableOwner, signingGuard])
+  }, [ready, availableOwner, sessionVerified, signingGuard])
 
   const retryConnection = () => {
     // A pending SDK session request can survive a provider remount. Reload to
@@ -179,6 +211,64 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
     config.setState(state => ({ ...state, connections: new Map(), current: null, status: 'disconnected' }))
     setBridgeRevision(revision => revision + 1)
   }, [])
+
+  const handleExpiredEmbeddedSession = useCallback(() => {
+    connectionIntent.current = undefined
+    loginIntent.current = undefined
+    accountIntent.current = undefined
+    setAccountOpen(false)
+    loginVerified.current = false
+    setFreshLoginAddress(null)
+    setVerifiedTokenOwner(null)
+    clearGoogleLoginIntent(selectionKey)
+    updateSelection(null)
+    config.setState(state => ({ ...state, connections: new Map(), current: null, status: 'disconnected' }))
+    setError(EXPIRED_WALLET_SESSION_MESSAGE)
+    void logout().catch(() => { /* Session is already cleared locally. */ })
+  }, [logout, updateSelection])
+
+  useLayoutEffect(() => {
+    signingGuard.setOnAuthTokenMissing(handleExpiredEmbeddedSession)
+    return () => { signingGuard.setOnAuthTokenMissing(undefined) }
+  }, [handleExpiredEmbeddedSession, signingGuard])
+
+  useEffect(() => {
+    if (!ready || !isEmbeddedSelected || !embeddedSessionAuthorized || availableOwner === undefined || accessTokenReader === undefined) {
+      return undefined
+    }
+    const owner = availableOwner.toLowerCase()
+    const revision = signingGuard.revision
+    let cancelled = false
+
+    const verifyAccessToken = () => {
+      void Promise.resolve(accessTokenReader()).then(token => {
+        if (cancelled || signingGuard.revision !== revision) return
+        if (typeof token === 'string' && token.trim().length > 0) {
+          setVerifiedTokenOwner(owner)
+          return
+        }
+        handleExpiredEmbeddedSession()
+      }).catch((cause: unknown) => {
+        if (cancelled || signingGuard.revision !== revision) return
+        if (isMissingPrivyAuthTokenError(cause)) {
+          handleExpiredEmbeddedSession()
+        }
+      })
+    }
+
+    verifyAccessToken()
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') verifyAccessToken()
+    }
+    window.addEventListener('focus', verifyAccessToken)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => {
+      cancelled = true
+      window.removeEventListener('focus', verifyAccessToken)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, [ready, isEmbeddedSelected, embeddedSessionAuthorized, availableOwner, accessTokenReader, handleExpiredEmbeddedSession, signingGuard])
 
   const chooseWallet = useCallback((address: string) => {
     if (!ready || !wallets.some(wallet => wallet.address.toLowerCase() === address.toLowerCase())) return
@@ -230,6 +320,7 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
     loginVerified.current = false
     headlessLogin.current = null
     clearGoogleLoginIntent(selectionKey)
+    setFreshLoginAddress(address.toLowerCase())
     updateSelection(address)
     const close = passkeyPickerClose.current
     passkeyPickerClose.current = null
@@ -409,11 +500,16 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
   const selectForWagmi = useCallback(({ wallets: connectedWallets }: { wallets: ConnectedWallet[] }) => {
     if (!ready) return undefined
     const selected = selectedWallet(connectedWallets, bridgeSelection.owner)
+    if (selected?.walletClientType === 'privy'
+      && !authenticated
+      && selected.address.toLowerCase() !== freshLoginAddress?.toLowerCase()) {
+      return undefined
+    }
     if (selected && bridgeSelection.owner === undefined && signingGuard.selection === undefined) {
       updateSelection(selected.address)
     }
     return selected ? signingGuard.wrapWallet(selected) : undefined
-  }, [ready, bridgeSelection, signingGuard, updateSelection])
+  }, [ready, authenticated, freshLoginAddress, bridgeSelection, signingGuard, updateSelection])
 
   const actions: WalletActions = {
     configured: true,
@@ -473,6 +569,8 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
       accountIntent.current = undefined
       setAccountOpen(false)
       loginVerified.current = false
+      setFreshLoginAddress(null)
+      setVerifiedTokenOwner(null)
       clearGoogleLoginIntent(selectionKey)
       // Clear the active signer even when an injected wallet cannot revoke
       // its site permission programmatically. Persist that choice on reload.
@@ -511,6 +609,7 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
       <SyncedWalletActions
         actions={actions}
         expectedAddress={availableOwner}
+        sessionVerified={sessionVerified}
         onStaleConnection={resetStaleConnection}
       >
         <WalletsDialog networks={walletChains.filter(chain => chain.id !== 31337).map(chain => ({ id: chain.id }))}
