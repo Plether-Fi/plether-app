@@ -30,7 +30,7 @@ export interface ProtectionHistoryRecord {
 export interface ProtectionHistoryEvent {
   event: string; args: Partial<Record<string, string | number | boolean>>; blockNumber: string; logIndex: string; blockHash: string; transactionHash: string
 }
-export function useProtectionEvents(protectionId: string, enabled: boolean) {
+export function useProtectionEvents(protectionId: string, enabled: boolean, isTerminal = false) {
   const { manifest } = usePerpsIdentity()
   return useInfiniteQuery({
     queryKey: ['perps', 'protection-events', manifest?.positionProtectionBook, protectionId],
@@ -45,7 +45,10 @@ export function useProtectionEvents(protectionId: string, enabled: boolean) {
       return (await response.json() as { data: { events: ProtectionHistoryEvent[]; nextCursor?: string } }).data
     },
     getNextPageParam: page => page.nextCursor,
-    refetchInterval: 15_000,
+    staleTime: isTerminal ? 60_000 : 10_000,
+    refetchInterval: (query) => (
+      isTerminal && (query.state.data?.pages[0]?.events.length ?? 0) > 0 ? false : 15_000
+    ),
   })
 }
 export function useProtectionHistory(enabled: boolean) {
@@ -64,6 +67,7 @@ export function useProtectionHistory(enabled: boolean) {
       return body.data
     },
     getNextPageParam: page => page.nextCursor,
+    staleTime: 10_000,
     refetchInterval: 15_000,
   })
 }

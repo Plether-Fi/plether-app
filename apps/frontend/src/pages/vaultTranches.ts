@@ -11,20 +11,12 @@ export interface TrancheDefinition {
   shortDescription: string
   description: string
   returnModel: string
-  lossPriority: string
   withdrawalPriority: string
-  upside: string
-  primaryRisk: string
-  riskLabel: string
-  riskVariant: 'info' | 'warning'
   targetReturn: string
-  valueClassName: string
-  barClassName: string
   featureItems: {
     label: string
     text: string
   }[]
-  riskItems: string[]
   address: Address
 }
 
@@ -38,15 +30,8 @@ export const VAULT_TRANCHES: Record<TrancheId, TrancheDefinition> = {
     description:
       'Senior gives up some upside for greater protection. It receives a targeted return funded by Junior, recovers prior losses before Junior receives new earnings, and takes losses only after Junior is exhausted.',
     returnModel: 'Targeted return funded by Junior',
-    lossPriority: 'Second loss, after Junior',
     withdrawalPriority: 'Senior withdrawals are funded before Junior',
-    upside: 'Targeted return and recovery priority',
-    primaryRisk: 'The targeted return can stop and the vault can still lose value',
-    riskLabel: 'Lower relative risk',
-    riskVariant: 'info',
     targetReturn: 'Target return',
-    valueClassName: 'text-brand-peach',
-    barClassName: 'bg-brand-peach',
     featureItems: [
       {
         label: 'Loss order',
@@ -61,12 +46,6 @@ export const VAULT_TRANCHES: Record<TrancheId, TrancheDefinition> = {
         text: `Senior withdrawals are funded before Junior whenever ${PERPS_SETTLEMENT_TOKEN_LABEL} is available`,
       },
     ],
-    riskItems: [
-      'The targeted return is not guaranteed and is limited by available Junior capital.',
-      'Losses can reach Senior after Junior is fully exhausted.',
-      'Amounts owed to traders are paid before either vault can withdraw.',
-      'Positive share value does not guarantee immediate withdrawal liquidity.',
-    ],
     address: PERPS_ARBITRUM_SEPOLIA.seniorVault,
   },
   junior: {
@@ -78,15 +57,8 @@ export const VAULT_TRANCHES: Record<TrancheId, TrancheDefinition> = {
     description:
       'Junior funds the Senior targeted return and absorbs losses from the shared trading pool first. In exchange, it receives the trading earnings left after Senior is paid, including a share of fees from forced position closures.',
     returnModel: 'Variable return from trading activity',
-    lossPriority: 'First loss',
     withdrawalPriority: 'Available after Senior withdrawals and the required safety buffer',
-    upside: 'Variable return from trading activity',
-    primaryRisk: 'Can lose some or all of its value before Senior begins taking losses',
-    riskLabel: 'Higher relative risk',
-    riskVariant: 'warning',
     targetReturn: 'Variable return',
-    valueClassName: 'text-brand-orange',
-    barClassName: 'bg-brand-orange',
     featureItems: [
       {
         label: 'Loss order',
@@ -100,12 +72,6 @@ export const VAULT_TRANCHES: Record<TrancheId, TrancheDefinition> = {
         label: 'Withdrawals',
         text: 'Junior withdrawals use the cash remaining after Senior withdrawals and the required safety buffer; they may take longer',
       },
-    ],
-    riskItems: [
-      'Junior funds the Senior targeted return from its own capital.',
-      'Junior absorbs realized losses from the shared trading pool before Senior is affected.',
-      'Junior withdrawals can be unavailable even while its shares still have value.',
-      'A sufficiently large loss can wipe out the vault completely.',
     ],
     address: PERPS_ARBITRUM_SEPOLIA.juniorVault,
   },

@@ -89,23 +89,33 @@ function requireFresh(prepared: KernelActionPreparation, now = deadlineNow()) {
 }
 
 async function waitForAttemptOutcome(attempt: KernelOperationAttempt, isObservationReorged: KernelObservationReorgCheck, readWalletOutcome: KernelWalletOutcomeReader, readBundledInclusion: KernelBundledInclusionReader) {
-  const timeout = performance.now() + 75_000
+  const startedAt = performance.now()
+  const timeout = startedAt + 75_000
   while (performance.now() < timeout) {
     let resolved: KernelOperationAttempt | undefined
+    let observationVerified = false
     try {
       const saved = await getKernelAttempt(attempt.scope, attempt.prepared.userOperationHash, attempt.prepared.preparationId)
-      if (saved) resolved = saved.observedReceipt && !await isObservationReorged(saved.observedReceipt)
-        ? saved : await refreshKernelAttempt(saved, isObservationReorged, readWalletOutcome, readBundledInclusion)
+      if (saved) {
+        if (saved.observedReceipt && !await isObservationReorged(saved.observedReceipt)) {
+          resolved = saved
+          observationVerified = true
+        } else {
+          resolved = await refreshKernelAttempt(saved, isObservationReorged, readWalletOutcome, readBundledInclusion)
+        }
+      }
     } catch {
       // Loss of status connectivity leaves the signed operation unresolved.
     }
     if (resolved) {
       if (!['sending', 'submitted'].includes(resolved.phase)) return resolved
-      if (resolved.observedReceipt && !await isObservationReorged(resolved.observedReceipt).catch(() => true)) {
+      if (resolved.observedReceipt && (observationVerified || !await isObservationReorged(resolved.observedReceipt).catch(() => true))) {
         return resolved
       }
     }
-    await new Promise<void>(resolve => globalThis.setTimeout(resolve, 2_000))
+    const elapsed = performance.now() - startedAt
+    const pollDelayMs = elapsed < 6_000 ? 500 : elapsed < 20_000 ? 1_000 : 2_000
+    await new Promise<void>(resolve => globalThis.setTimeout(resolve, pollDelayMs))
   }
   throw new BundlerRequestError({
     message: 'Confirm the pending Trading Account operation in Activity before submitting another action.',
@@ -302,19 +312,6 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
         const current = await fetchKernelManifest()
         if (current.profile.deployment !== scope.deployment || !current.readiness[prepared.mode]) {
           throw new KernelRpcError('PAYMENT_MODE_UNAVAILABLE', 'The reviewed gas payment mode is unavailable. Review the gas fee again.', true)
-        }
-        if (prepared.mode === 'sponsored') {
-          const { paymaster } = current
-          if (!paymaster || !kernelSepoliaCanaryPaymaster || !prepared.operation.paymaster ||
-              !isAddressEqual(paymaster, kernelSepoliaCanaryPaymaster.address) || !isAddressEqual(paymaster, prepared.operation.paymaster)) {
-            throw new Error('The sponsorship contract changed. Review a fresh quote to continue.')
-          }
-          const block = await latestBlock()
-          const code = await publicClient.getBytecode({ address: paymaster, blockNumber: block.number })
-          await checkBlock(block)
-          if (!code || keccak256(code) !== kernelSepoliaCanaryPaymaster.codeHash) {
-            throw new Error('The sponsorship contract does not match this Kernel deployment.')
-          }
         }
       }
       const attempt = await withKernelOperationLane(scope, async () => {

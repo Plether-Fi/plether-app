@@ -168,7 +168,7 @@ export function WalletExposureChart({ points, releaseVersion }: WalletExposureCh
           </p>
           <p className="mt-1 text-xs text-content-tertiary">
             {mode === 'notional'
-              ? `Signed plDXY-PERP notional exposure (${releaseVersion ?? 'current'}): above zero is Long, below zero is Short`
+              ? `Signed PLXY-PERP notional exposure (${releaseVersion ?? 'current'}): above zero is Long, below zero is Short`
               : `Effective position leverage (notional ÷ locked margin) across every fill and margin top-up`}
           </p>
         </div>
@@ -204,7 +204,7 @@ export function WalletExposureChart({ points, releaseVersion }: WalletExposureCh
         <div className="mt-4">
           <EmptyState
             title="No exposure history yet"
-            message="This Trading Account has not opened a plDXY-PERP position on the active release."
+            message="This Trading Account has not opened a PLXY-PERP position on the active release."
           />
         </div>
       ) : (

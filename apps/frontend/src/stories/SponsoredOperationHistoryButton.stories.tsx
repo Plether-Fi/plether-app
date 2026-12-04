@@ -382,12 +382,16 @@ export const ActiveAndRecentOperations: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(
-      await canvas.findByRole('button', { name: /Open Trading Account activity/i }),
+      await canvas.findByRole('button', {
+        name: /Open Trading Account activity\. 1 action needs attention/i,
+      }),
     )
     const dialog = within(document.body).getByRole('dialog', {
       name: 'Trading Account activity',
     })
-    await expect(within(dialog).getByRole('region', { name: 'Needs attention' })).toBeInTheDocument()
+    await expect(
+      await within(dialog).findByRole('region', { name: 'Needs attention' }),
+    ).toBeInTheDocument()
     await expect(within(dialog).getByRole('region', { name: 'In progress' })).toBeInTheDocument()
     await expect(within(dialog).getByRole('region', { name: 'Recent activity' })).toBeInTheDocument()
   },

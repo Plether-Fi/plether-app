@@ -79,7 +79,7 @@ Each deployed `PletherOracle` fixes six Pyth FX feeds, their quote inversions, r
 | --- | --- | --- |
 | **USDG (settlement assets)** | `6` decimals | `1 USDG = 1,000,000` atomic units |
 | **Index / mark / execution price** | `8` decimals | Fixed settlement bounds `0.00` to `2.00` (`0` to `200,000,000`) |
-| **Position size (`plDXY`)** | `18` decimals | Canonical lot quantum: **`100 plDXY`** (`10^20` raw units) |
+| **Position size (`PLXY`)** | `18` decimals | Canonical lot quantum: **`100 PLXY`** (`10^20` raw units) |
 | **LP Vault shares (`psLP`, `pjLP`)** | `9` decimals | Virtual shares offset: `1,000` |
 
 ### Deployment-time economic & risk parameters (Core v2.1.0)

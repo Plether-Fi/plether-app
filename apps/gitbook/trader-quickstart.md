@@ -2,7 +2,7 @@
 
 > **Sign in or connect your wallet. Claim 100,000 test USDG. Place your first dollar trade in minutes.**
 
-Try Plether Perps DEX on **Arbitrum Sepolia** (`chainId: 421614`) with **MockUSDG**, a test token with no real-world value. This walkthrough uses the **100,000 USDG test allocation** and a **2,000 plDXY order at 2x leverage** to show every control. Live prices, fees and limits change—always check the live preview.
+Try Plether Perps DEX on **Arbitrum Sepolia** (`chainId: 421614`) with **MockUSDG**, a test token with no real-world value. This walkthrough uses the **100,000 USDG test allocation** and a **2,000 PLXY order at 2x leverage** to show every control. Live prices, fees and limits change—always check the live preview.
 
 Your connected wallet (or Privy social login) controls a separate **Plether Trading Account** that holds your margin and positions. Eligible trading actions and test funding are **gas-sponsored**—you do not need Arbitrum Sepolia ETH to claim test USDG or trade.
 
@@ -38,19 +38,19 @@ Choose your direction:
 
 | Button | Your view | Profits when the displayed price… |
 | --- | --- | --- |
-| **Long plDXY Perp** | USD strengthens against the basket | Rises |
-| **Short plDXY Perp** | USD weakens against the basket | Falls |
+| **Long PLXY Perp** | USD strengthens against the basket | Rises |
+| **Short PLXY Perp** | USD weakens against the basket | Falls |
 
 For this walkthrough:
 
-1. Select `Long plDXY Perp`.
-2. Enter `2000` in **Order quantity** (typed orders use `100 plDXY` increments).
+1. Select `Long PLXY Perp`.
+2. Enter `2000` in **Order quantity** (typed orders use `100 PLXY` increments).
 3. Set **Leverage** to `2x`.
 4. Leave **Reduce only**, **Take profit / stop loss**, and **Intraday leverage** unchecked.
 
-![The example long order uses 2,000 plDXY and 2x leverage.](.gitbook/assets/screenshots/storybook-perps-trade-ticket--quickstart-order.png)
+![The example long order uses 2,000 PLXY and 2x leverage.](.gitbook/assets/screenshots/storybook-perps-trade-ticket--quickstart-order.png)
 
-**Order quantity** is measured in `plDXY` contracts; **Order exposure** values those contracts in USDG at the current price. Review **Max slippage** (`0.1%` default live) to set your worst acceptable execution price—avoid `Infinity`, which removes price protection.
+**Order quantity** is measured in `PLXY` contracts; **Order exposure** values those contracts in USDG at the current price. Review **Max slippage** (`0.1%` default live) to set your worst acceptable execution price—avoid `Infinity`, which removes price protection.
 
 ### 4. Review and authorize
 

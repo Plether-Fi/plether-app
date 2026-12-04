@@ -60,7 +60,7 @@ describe('DxyBasketComponentsRail', () => {
     expect(screen.getByLabelText('Price fresh')).toBeInTheDocument()
     expect(screen.getByLabelText('Price stale')).toBeInTheDocument()
     expect(screen.getByText(
-      'These six Pyth FX feeds form the basket behind plDXY. Percentages are reference coefficients, not live weights. Green means the foreign currency strengthened against USD, which pushes the displayed dollar-oriented plDXY price down. Component values are not execution quotes.'
+      'These six Pyth FX feeds form the basket behind PLXY. Percentages are reference coefficients, not live weights. Green means the foreign currency strengthened against USD, which pushes the displayed dollar-oriented PLXY price down. Component values are not execution quotes.'
     )).toBeVisible()
     expect(screen.getByRole('link', {
       name: `Read: ${DOCS_LINKS.direction.title}`,

@@ -113,7 +113,7 @@ The links below assume Storybook is available at `http://localhost:6006`.
 | --- | --- | --- | --- |
 | `trader-quickstart.md:18` | Get 100,000 USDG directly in your Margin Account. Plether pays all funding gas. | [USDG component](http://localhost:6006/?path=/story/testnet-welcome-modal--request-funds) | Current production component, illustrative values |
 | `trader-quickstart.md:29` | A 10,000 USDG deposit from the Trading Account. | [USDG component](http://localhost:6006/?path=/story/perps-trade-ticket--deposit-margin) | Current production component, illustrative values |
-| `trader-quickstart.md:51` | The example long order uses 2,000 plDXY and 2x leverage. | [USDG component](http://localhost:6006/?path=/story/perps-trade-ticket--quickstart-order) | Current production component, illustrative values |
+| `trader-quickstart.md:51` | The example long order uses 2,000 PLXY and 2x leverage. | [USDG component](http://localhost:6006/?path=/story/perps-trade-ticket--quickstart-order) | Current production component, illustrative values |
 | `trader-quickstart.md:63` | Commit Preview shows the example order's margin, leverage, price limit and costs. | [USDG component](http://localhost:6006/?path=/story/perps-trade-ticket--quickstart-preview) | Current production component, illustrative values |
 | `trading-on-plether-perps/your-margin-account.md:30` | USDG balance and signed Position equity are separate account metrics. | [USDG component](http://localhost:6006/?path=/story/perps-trade-ticket--margin-account-summary) | Current production component, illustrative values |
 

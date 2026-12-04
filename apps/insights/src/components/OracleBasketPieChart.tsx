@@ -169,7 +169,7 @@ export function OracleBasketPieChart({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-content-primary sm:text-lg">
-            DXY Currency Basket Composition
+            PLXY Currency Basket Composition
           </h2>
           <p className="mt-0.5 text-xs text-content-tertiary">
             {activeMode === 'value'
@@ -221,8 +221,8 @@ export function OracleBasketPieChart({
             role="img"
             aria-label={
               activeMode === 'value'
-                ? 'Pie chart of effective DXY currency basket value shares'
-                : 'Pie chart of target DXY currency basket weights'
+                ? 'Pie chart of effective PLXY currency basket value shares'
+                : 'Pie chart of target PLXY currency basket weights'
             }
           >
             <circle
@@ -317,7 +317,7 @@ export function OracleBasketPieChart({
             ) : (
               <>
                 <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-content-tertiary">
-                  plDXY Mark
+                  PLXY Mark
                 </span>
                 <span className="mt-0.5 font-mono text-xl font-bold tabular-nums text-content-primary">
                   {displayMark}

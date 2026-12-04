@@ -8,7 +8,6 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Result } from 'better-result';
 import { perpsApi, PlethApiError } from './client';
-import { PERPS_CANDLE_CURRENT_POLL_INTERVAL_MS } from './candlePolicy';
 import type {
   ApiResponse,
   BasketHistoryRange,
@@ -130,20 +129,6 @@ export function usePerpsBasketLatest() {
     refetchInterval: (query) => query.state.status === 'error' ? 15 * 1000 : 5 * 1000,
     retry: retryTransientFailureOnce,
     retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 10_000),
-  });
-}
-
-export function usePerpsBasketCurrentCandle(intervalSeconds: PerpsCandleIntervalSeconds) {
-  return useQuery({
-    queryKey: apiQueryKeys.perps.basketCurrentCandle(intervalSeconds),
-    queryFn: async ({ signal }) => unwrapResult(
-      await perpsApi.getPerpsBasketCurrentCandle(intervalSeconds, signal)
-    ),
-    staleTime: 0,
-    refetchInterval: (query) => query.state.status === 'error'
-      ? 15 * 1000
-      : PERPS_CANDLE_CURRENT_POLL_INTERVAL_MS,
-    retry: retryTransientFailureOnce,
   });
 }
 

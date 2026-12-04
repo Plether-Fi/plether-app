@@ -35,7 +35,7 @@ const sampleExposure: WalletExposureResponse = {
   maintenanceMarginBps: 10,
   activeExposure: {
     positionId: 'pos-332900100-4',
-    market: 'plDXY-PERP',
+    market: 'PLXY-PERP',
     side: 'long',
     size: '25000000000000000000000',
     notionalAssets: '23685000000',
@@ -124,7 +124,7 @@ const sampleExposure: WalletExposureResponse = {
   positions: [
     {
       positionId: 'pos-332900100-4',
-      market: 'plDXY-PERP',
+      market: 'PLXY-PERP',
       status: 'open',
       side: 'long',
       openedAt: '2026-11-27T06:00:00Z',
@@ -169,7 +169,7 @@ const sampleExposure: WalletExposureResponse = {
     },
     {
       positionId: 'pos-332800000-2',
-      market: 'plDXY-PERP',
+      market: 'PLXY-PERP',
       status: 'closed',
       side: 'short',
       openedAt: '2026-11-26T08:00:00Z',
@@ -426,7 +426,7 @@ describe('PositionLifecyclePage', () => {
   it('renders full open-to-close trajectory, MFE/MAE anatomy, protections, and timeline without $ prefixes', () => {
     const { container } = show()
 
-    expect(screen.getByText(/plDXY-PERP/)).toBeInTheDocument()
+    expect(screen.getByText(/PLXY-PERP/)).toBeInTheDocument()
     expect(screen.getByText(/Captured 77\.10% of peak MFE/)).toBeInTheDocument()
     expect(screen.getByText(/#77 · ProtectionCreated/)).toBeInTheDocument()
     const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' })

@@ -551,7 +551,7 @@ ledgerSnapshotToJson AccountLedgerSnapshot {..} =
           then
             Just $
               object
-                [ "market" .= ("plDXY-PERP" :: Text)
+                [ "market" .= ("PLXY-PERP" :: Text)
                 , "side" .= sideTextInteger alsSide
                 , "size" .= show alsSize
                 , "marginAssets" .= show alsMargin

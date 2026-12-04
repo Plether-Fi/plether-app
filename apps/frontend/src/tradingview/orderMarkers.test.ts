@@ -6,7 +6,7 @@ const baseOrder: PerpsOrderHistoryRow = {
   orderId: 1n,
   time: '12 Nov, 14:00',
   terminalTimestampSeconds: 1_800_000_120,
-  market: 'plDXY Perp',
+  market: 'PLXY Perp',
   side: 'Long',
   type: 'Open',
   price: '1.0161',

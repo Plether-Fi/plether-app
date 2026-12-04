@@ -59,7 +59,7 @@ spec = describe "Plether.Handlers.InsightsFadRisk" $ do
     computeProjectedCarryAssets 365000000000 500 86400 `shouldBe` 49999999
 
   it "classifies 45x leveraged position as would_liquidate_at_fad with exact top-up needed" $ do
-    -- Size = 100,000 plDXY (1e23) at rawPrice 1.00 (1e8) -> notional = 100,000 USDG (100_000_000_000)
+    -- Size = 100,000 PLXY (1e23) at rawPrice 1.00 (1e8) -> notional = 100,000 USDG (100_000_000_000)
     -- Equity = 2,200 USDG (~45.45x leverage): safe under 10 bps maint (100 USDG req),
     -- but under 300 bps FAD (3,000 USDG req) it is short by 800 USDG (+ projected carry).
     let size = 100000 * 1000000000000000000

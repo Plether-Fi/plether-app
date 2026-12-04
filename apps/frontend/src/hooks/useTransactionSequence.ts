@@ -1,5 +1,5 @@
 import { reportTransactionFailure } from '../analytics/transactionErrors'
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useMemo, useRef } from 'react'
 import { usePublicClient } from 'wagmi'
 import { useTransactionModal } from './useTransactionModal'
 import { useTransactionStore, type TransactionType } from '../stores/transactionStore'
@@ -50,8 +50,6 @@ const initialState: SequenceState = {
 
 export function useTransactionSequence() {
   const publicClient = usePublicClient()
-  const txModal = useTransactionModal()
-  const txStore = useTransactionStore()
   const [state, setState] = useState<SequenceState>(initialState)
   const abortRef = useRef<{ aborted: boolean }>({ aborted: false })
 
@@ -64,6 +62,8 @@ export function useTransactionSequence() {
 
   const execute = useCallback(async (config: SequenceConfig) => {
     abortRef.current = { aborted: false }
+    const txModal = useTransactionModal.getState()
+    const txStore = useTransactionStore.getState()
     const { title, type, buildSteps, onSuccess, showModal = true } = config
     const transactionId = crypto.randomUUID()
     let preparationError: unknown
@@ -190,9 +190,9 @@ export function useTransactionSequence() {
       if (showModal) txStore.setStepSuccess(transactionId, lastHash)
       onSuccess?.(lastHash)
     }
-  }, [publicClient, txModal, txStore, reset])
+  }, [publicClient, reset])
 
-  return {
+  return useMemo(() => ({
     execute,
     reset,
     status: state.status,
@@ -205,5 +205,5 @@ export function useTransactionSequence() {
     isError: state.status === 'error',
     error: state.error,
     hash: state.hash,
-  }
+  }), [execute, reset, state])
 }

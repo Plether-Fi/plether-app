@@ -80,7 +80,7 @@ spec = describe "Plether.Handlers.InsightsOracle" $ do
     computeComponentConfidenceBps 100000000 0 `shouldBe` Just 0.0
     computeComponentConfidenceBps 0 100 `shouldBe` Nothing
 
-  it "computes DXY basket component contribution, effective share, and drift vs base" $ do
+  it "computes PLXY basket component contribution, effective share, and drift vs base" $ do
     -- At basePrice, EUR/USD (5760 bps) contributes exactly 57_600_000 (0.57600000)
     computeComponentContribution 117500000 5760 117500000 `shouldBe` Just 57600000
     -- If EUR/USD moves +10% above base, contribution rises by 10%
@@ -96,7 +96,7 @@ spec = describe "Plether.Handlers.InsightsOracle" $ do
     computeChangeFromBaseBps 105750000 117500000 `shouldBe` Just (-1000)
     computeChangeFromBaseBps 0 117500000 `shouldBe` Nothing
 
-  it "computes display plDXY price delta in basis points with 0.1 bps precision" $ do
+  it "computes display PLXY price delta in basis points with 0.1 bps precision" $ do
     -- raw 100_000_000 -> display 100_000_000; raw 99_000_000 -> display 101_000_000 (+100.0 bps)
     computeDisplayDeltaBps 99000000 100000000 `shouldBe` Just 100.0
     computeDisplayDeltaBps 99989000 100000000 `shouldBe` Just 1.1

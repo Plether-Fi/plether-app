@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
-import { formatPlDxyQuantity } from '../api/wallets'
+import { formatPlxyQuantity } from '../api/wallets'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { AddressAvatar } from '../components/AddressAvatar'
 import {
@@ -233,7 +233,7 @@ function CutoffContextBlock({
                     <span className={pos.side === 'short' ? 'text-brand-orange' : 'text-positive'}>
                       {pos.side.toUpperCase()}
                     </span>{' '}
-                    · {formatPlDxyQuantity(pos.size)}
+                    · {formatPlxyQuantity(pos.size)}
                   </Metric>
                   <Metric label="Entry price">{formatPrice(pos.entryPrice)}</Metric>
                   <Metric label="Locked position margin">

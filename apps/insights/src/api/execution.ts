@@ -961,7 +961,7 @@ export function tradeToWalletActivity(trade: ProtocolTradeRecord): WalletActivit
     id: trade.id,
     type: trade.activityType,
     occurredAt: trade.occurredAt,
-    market: 'plDXY-PERP',
+    market: 'PLXY-PERP',
     side: trade.side === 'long' || trade.side === 'short' ? trade.side : null,
     size: trade.amountAssets ?? null,
     sizeDelta: trade.sizeDelta ?? null,

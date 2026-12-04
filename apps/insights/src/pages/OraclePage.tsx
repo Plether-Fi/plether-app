@@ -93,12 +93,12 @@ export function OraclePage() {
       ? [
           {
             id: `oracle-${data.live.latestUpdateId ?? 'live'}`,
-            label: 'plDXY Oracle Mark',
+            label: 'PLXY Oracle Mark',
             data: {
               kind: 'oracle_price' as const,
               networkName: chain.name,
               releaseVersion,
-              market: 'plDXY',
+              market: 'PLXY',
               basketPrice: data.live.basketPrice,
               updateId: data.live.latestUpdateId ?? null,
               regime: data.regime,
@@ -193,11 +193,11 @@ export function OraclePage() {
         <>
           <Panel className="p-4 sm:p-6">
             <div className="grid gap-5 lg:grid-cols-12 lg:items-center">
-              {/* Left: Live plDXY Mark + 6-FX Feed Heartbeat Strip */}
+              {/* Left: Live PLXY Mark + 6-FX Feed Heartbeat Strip */}
               <div className="space-y-3 lg:col-span-6 lg:border-r lg:border-brand-border/20 lg:pr-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
-                    plDXY Live Mark
+                    PLXY Live Mark
                   </p>
                   <StatusPill
                     tone={
@@ -848,7 +848,7 @@ export function OraclePage() {
                       <tr>
                         <th scope="col" className="px-4 py-3.5">Payload</th>
                         <th scope="col" className="px-4 py-3.5">Published (UTC)</th>
-                        <th scope="col" className="px-4 py-3.5">plDXY Mark</th>
+                        <th scope="col" className="px-4 py-3.5">PLXY Mark</th>
                         <th scope="col" className="px-4 py-3.5">Spread / Lag</th>
                         <th scope="col" className="px-4 py-3.5">Source</th>
                         <th scope="col" className="px-4 py-3.5">Orders Settled</th>
@@ -875,7 +875,7 @@ export function OraclePage() {
                           <td className="px-4 py-3.5 font-mono text-xs font-semibold tabular-nums text-content-primary">
                             {upd.basketPrice ? (
                               <OraclePriceLink updateId={upd.id}>
-                                {formatPrice(upd.basketPrice)} plDXY
+                                {formatPrice(upd.basketPrice)} PLXY
                               </OraclePriceLink>
                             ) : (
                               '—'

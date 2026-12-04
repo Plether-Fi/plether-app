@@ -1,13 +1,19 @@
 import { PERPS_SETTLEMENT_TOKEN_LABEL } from '../contracts/perpsAddresses'
-import { useEffect, useId, useRef, useState } from 'react'
+import { memo, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { VaultHistory } from '../api'
 import { Spinner } from './ui/Spinner'
 
 const SEVEN_DAYS = 7 * 24 * 3600
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 })
 const compactUsd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 })
-const date = (timestamp: number) => new Date(timestamp * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-const timestampLabel = (timestamp: number) => `${new Date(timestamp * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`
+const utcDateFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const utcTimestampFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })
+const date = (timestamp: number) => utcDateFormatter.format(new Date(timestamp * 1000))
+const timestampLabel = (timestamp: number) => `${utcTimestampFormatter.format(new Date(timestamp * 1000))} UTC`
+
+function currentWindowEnd(): number {
+  return Math.floor((Date.now() / 1000 - 120) / 3600) * 3600
+}
 
 function assetValue(raw: string | null | undefined): number | null {
   if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return null
@@ -15,7 +21,7 @@ function assetValue(raw: string | null | undefined): number | null {
   return Number.isFinite(value) ? value : null
 }
 
-export function VaultAssetChart({ tranche, history, isLoading, isError }: {
+export const VaultAssetChart = memo(function VaultAssetChart({ tranche, history, isLoading, isError }: {
   tranche: 'senior' | 'junior'
   history?: VaultHistory
   isLoading?: boolean
@@ -24,48 +30,92 @@ export function VaultAssetChart({ tranche, history, isLoading, isError }: {
   const summaryId = useId()
   const svgRef = useRef<SVGSVGElement>(null)
   const [width, setWidth] = useState(720)
-  const [now, setNow] = useState(() => Date.now() / 1000)
+  const [end, setEnd] = useState(currentWindowEnd)
   const [activeTimestamp, setActiveTimestamp] = useState<number | null>(null)
-  const end = Math.floor((now - 120) / 3600) * 3600
   const start = end - SEVEN_DAYS
-  const points = history?.range === '7d' ? history[tranche].points.flatMap((point) => {
-    const total = assetValue(point.totalAssets)
-    const locked = point.markFresh ? assetValue(point.lockedAssets) : null
-    if (total === null || !Number.isFinite(point.timestamp) || point.timestamp < start || point.timestamp > end) return []
-    return [{ timestamp: point.timestamp, total, locked: locked !== null && locked <= total ? locked : null }]
-  }).sort((a, b) => a.timestamp - b.timestamp) : []
+  const points = useMemo(() => (
+    history?.range === '7d'
+      ? history[tranche].points.flatMap((point) => {
+          const total = assetValue(point.totalAssets)
+          const locked = point.markFresh ? assetValue(point.lockedAssets) : null
+          if (total === null || !Number.isFinite(point.timestamp) || point.timestamp < start || point.timestamp > end) return []
+          return [{ timestamp: point.timestamp, total, locked: locked !== null && locked <= total ? locked : null }]
+        }).sort((a, b) => a.timestamp - b.timestamp)
+      : []
+  ), [end, history, start, tranche])
   const hasPoints = points.length > 0
-  const selected = points.find((point) => point.timestamp === activeTimestamp) ?? points.at(-1)
+  const selected = useMemo(
+    () => points.find((point) => point.timestamp === activeTimestamp) ?? points.at(-1),
+    [activeTimestamp, points],
+  )
   const height = 260
   const left = 64
   const right = width - 16
   const top = 18
   const bottom = height - 34
-  const maximum = Math.max(1, ...points.map((point) => point.total)) * 1.1
+  const { maximum, totalPath, lockedPath, isolatedDots } = useMemo(() => {
+    const maxVal = Math.max(1, ...points.map((point) => point.total)) * 1.1
+    const calcX = (timestamp: number) => left + (timestamp - start) / SEVEN_DAYS * (right - left)
+    const calcY = (value: number) => bottom - value / maxVal * (bottom - top)
+    const buildPath = (series: 'total' | 'locked') => {
+      let previous: number | undefined
+      return points.map((point) => {
+        const value = point[series]
+        if (value === null) { previous = undefined; return '' }
+        const command = previous === undefined || point.timestamp - previous > 5400 ? 'M' : 'L'
+        previous = point.timestamp
+        return `${command}${calcX(point.timestamp).toFixed(2)},${calcY(value).toFixed(2)}`
+      }).join(' ')
+    }
+    const dots: { key: string; cx: number; cy: number; series: 'total' | 'locked' }[] = []
+    for (const series of ['total', 'locked'] as const) {
+      points.forEach((point, index) => {
+        const value = point[series]
+        const previous = index > 0 ? points[index - 1] : undefined
+        const next = points.at(index + 1)
+        const connectsBefore = previous?.[series] != null && point.timestamp - previous.timestamp <= 5400
+        const connectsAfter = next?.[series] != null && next.timestamp - point.timestamp <= 5400
+        if (value !== null && !connectsBefore && !connectsAfter) {
+          dots.push({
+            key: `${series}-${String(point.timestamp)}`,
+            cx: calcX(point.timestamp),
+            cy: calcY(value),
+            series,
+          })
+        }
+      })
+    }
+    return {
+      maximum: maxVal,
+      totalPath: buildPath('total'),
+      lockedPath: buildPath('locked'),
+      isolatedDots: dots,
+    }
+  }, [bottom, left, points, right, start, top])
   const x = (timestamp: number) => left + (timestamp - start) / SEVEN_DAYS * (right - left)
   const y = (value: number) => bottom - value / maximum * (bottom - top)
-  const path = (series: 'total' | 'locked') => {
-    let previous: number | undefined
-    return points.map((point) => {
-      const value = point[series]
-      if (value === null) { previous = undefined; return '' }
-      const command = previous === undefined || point.timestamp - previous > 5400 ? 'M' : 'L'
-      previous = point.timestamp
-      return `${command}${x(point.timestamp).toFixed(2)},${y(value).toFixed(2)}`
-    }).join(' ')
-  }
 
   useEffect(() => {
-    const timer = window.setInterval(() => { setNow(Date.now() / 1000) }, 60_000)
+    const timer = window.setInterval(() => {
+      const nextEnd = currentWindowEnd()
+      setEnd((current) => (current === nextEnd ? current : nextEnd))
+    }, 60_000)
     const measure = () => {
       const measured = svgRef.current?.getBoundingClientRect().width
-      if (measured && measured > 0) setWidth(Math.max(280, measured))
+      if (measured && measured > 0) {
+        const nextWidth = Math.max(280, measured)
+        setWidth((current) => (current === nextWidth ? current : nextWidth))
+      }
     }
     measure()
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure)
     if (svgRef.current) observer?.observe(svgRef.current)
-    window.addEventListener('resize', measure)
-    return () => { window.clearInterval(timer); observer?.disconnect(); window.removeEventListener('resize', measure) }
+    if (!observer) window.addEventListener('resize', measure)
+    return () => {
+      window.clearInterval(timer)
+      observer?.disconnect()
+      if (!observer) window.removeEventListener('resize', measure)
+    }
   }, [hasPoints])
 
   function selectPoint(clientX: number) {
@@ -134,18 +184,11 @@ export function VaultAssetChart({ tranche, history, isLoading, isError }: {
                 {[start, start + SEVEN_DAYS / 2, end].map((timestamp, index) => (
                   <text key={timestamp} x={x(timestamp)} y={height - 8} textAnchor={index === 0 ? 'start' : index === 2 ? 'end' : 'middle'} className="fill-content-secondary text-[11px]">{date(timestamp)}</text>
                 ))}
-                <path d={path('total')} fill="none" className="stroke-brand-peach" strokeWidth={2} />
-                <path d={path('locked')} fill="none" className="stroke-brand-orange" strokeWidth={2} strokeDasharray="6 4" />
-                {(['total', 'locked'] as const).map((series) => points.map((point, index) => {
-                  const value = point[series]
-                  const previous = index > 0 ? points[index - 1] : undefined
-                  const next = points.at(index + 1)
-                  const connectsBefore = previous?.[series] != null && point.timestamp - previous.timestamp <= 5400
-                  const connectsAfter = next?.[series] != null && next.timestamp - point.timestamp <= 5400
-                  return value !== null && !connectsBefore && !connectsAfter ? (
-                    <circle key={`${series}-${String(point.timestamp)}`} cx={x(point.timestamp)} cy={y(value)} r={3} className={series === 'total' ? 'fill-brand-peach' : 'fill-brand-orange'} />
-                  ) : null
-                }))}
+                <path d={totalPath} fill="none" className="stroke-brand-peach" strokeWidth={2} />
+                <path d={lockedPath} fill="none" className="stroke-brand-orange" strokeWidth={2} strokeDasharray="6 4" />
+                {isolatedDots.map((dot) => (
+                  <circle key={dot.key} cx={dot.cx} cy={dot.cy} r={3} className={dot.series === 'total' ? 'fill-brand-peach' : 'fill-brand-orange'} />
+                ))}
                 {selected && activeTimestamp !== null && (
                   <g>
                     <line x1={x(selected.timestamp)} x2={x(selected.timestamp)} y1={top} y2={bottom} className="stroke-content-secondary/50" strokeDasharray="3 4" />
@@ -193,4 +236,4 @@ export function VaultAssetChart({ tranche, history, isLoading, isError }: {
       </div>
     </figure>
   )
-}
+})

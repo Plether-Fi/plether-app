@@ -1,16 +1,30 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient } from '@tanstack/react-query'
-import '@fontsource/uncut-sans/latin.css'
+import '@fontsource/uncut-sans/latin-400.css'
+import '@fontsource/uncut-sans/latin-500.css'
+import '@fontsource/uncut-sans/latin-600.css'
+import '@fontsource/uncut-sans/latin-700.css'
 import './index.css'
 import App from './App'
 import { captureFrontendLog, captureReactException, scheduleAnalyticsInitialization } from './analytics/client'
-import { PerpsAaProvider } from './perps-aa'
+import { PerpsAaProvider } from './perps-aa/PerpsAaProvider'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { WalletProvider } from './wallet/WalletProvider'
 import { WalletTelemetry } from './wallet/WalletTelemetry'
 
 scheduleAnalyticsInitialization()
+
+// Start fetching the initial route chunk immediately alongside provider mount
+// instead of waiting for React to mount <Routes> first.
+if (typeof window !== 'undefined') {
+  const pathname = window.location.pathname
+  if (pathname === '/') {
+    void import('./pages/Perps')
+  } else if (pathname === '/vaults' || pathname.startsWith('/vaults/')) {
+    void import('./pages/Vaults')
+  }
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {

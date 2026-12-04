@@ -25,7 +25,7 @@ const DEMO_EXPOSURE: WalletExposureResponse = {
   maintenanceMarginBps: 10,
   activeExposure: {
     positionId: 'pos-333090210-4',
-    market: 'plDXY-PERP',
+    market: 'PLXY-PERP',
     side: 'long',
     size: '42000000000000000000000',
     notionalAssets: '39792320000',
@@ -210,7 +210,7 @@ const DEMO_EXPOSURE: WalletExposureResponse = {
   positions: [
     {
       positionId: 'pos-333090210-4',
-      market: 'plDXY-PERP',
+      market: 'PLXY-PERP',
       status: 'open',
       side: 'long',
       openedAt: '2026-11-27T04:10:00Z',
@@ -255,7 +255,7 @@ const DEMO_EXPOSURE: WalletExposureResponse = {
     },
     {
       positionId: 'pos-332760000-3',
-      market: 'plDXY-PERP',
+      market: 'PLXY-PERP',
       status: 'closed',
       side: 'long',
       openedAt: '2026-11-25T11:00:00Z',
@@ -300,7 +300,7 @@ const DEMO_EXPOSURE: WalletExposureResponse = {
     },
     {
       positionId: 'pos-332940000-1',
-      market: 'plDXY-PERP',
+      market: 'PLXY-PERP',
       status: 'closed',
       side: 'short',
       openedAt: '2026-11-26T12:00:00Z',
@@ -345,7 +345,7 @@ const DEMO_EXPOSURE: WalletExposureResponse = {
     },
     {
       positionId: 'pos-332580000-5',
-      market: 'plDXY-PERP',
+      market: 'PLXY-PERP',
       status: 'liquidated',
       side: 'short',
       openedAt: '2026-11-24T10:00:00Z',

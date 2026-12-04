@@ -2,7 +2,7 @@ import uncutSans600Url from '@fontsource/uncut-sans/files/uncut-sans-latin-600-n
 import uncutSans700Url from '@fontsource/uncut-sans/files/uncut-sans-latin-700-normal.woff2?inline'
 import { getOfficialBadgePaths } from '../divisions/badgeArtwork'
 import type { Tier } from '../divisions/rules'
-import { formatPlDxyQuantity } from '../api/wallets'
+import { formatPlxyQuantity } from '../api/wallets'
 import { buildAddressAvatarInnerSvg } from './addressAvatar'
 import { formatAssets, formatCompactAssets, formatPrice, formatUtc, shortAddress } from './format'
 
@@ -728,7 +728,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
     const sideFg = data.side === 'short' ? '#ff572d' : '#00ff99'
     const stats: RibbonItem[] = [
       { label: 'Close price', value: data.price ? formatPrice(data.price) : '—' },
-      { label: 'Quantity closed', value: data.sizeDelta ? formatPlDxyQuantity(data.sizeDelta) : '—' },
+      { label: 'Quantity closed', value: data.sizeDelta ? formatPlxyQuantity(data.sizeDelta) : '—' },
       { label: 'Notional', value: data.notionalAssets ? formatCompactAssets(data.notionalAssets) : '—' },
       { label: 'Executed (UTC)', value: formatShareCardUtc(data.occurredAt) },
     ]
@@ -751,12 +751,12 @@ export function buildShareCardSvg(data: ShareCardData): string {
     const heroText = data.notionalAssets
       ? formatAssets(data.notionalAssets)
       : data.sizeDelta
-        ? formatPlDxyQuantity(data.sizeDelta)
+        ? formatPlxyQuantity(data.sizeDelta)
         : 'Position Opened'
     const heroFontSize = heroText.length <= 15 ? 72 : heroText.length <= 20 ? 58 : 48
     const stats: RibbonItem[] = [
       { label: 'Entry price', value: data.price ? formatPrice(data.price) : '—' },
-      { label: 'Quantity opened', value: data.sizeDelta ? formatPlDxyQuantity(data.sizeDelta) : '—' },
+      { label: 'Quantity opened', value: data.sizeDelta ? formatPlxyQuantity(data.sizeDelta) : '—' },
       { label: 'Executed (UTC)', value: formatShareCardUtc(data.occurredAt) },
     ]
     const body = `
@@ -779,7 +779,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
     const sideFg = data.side === 'short' ? '#ff572d' : '#00ff99'
     const healthColor = data.liquidatable ? '#ff572d' : '#00ff99'
     const stats: RibbonItem[] = [
-      { label: 'Position size', value: formatPlDxyQuantity(data.size) },
+      { label: 'Position size', value: formatPlxyQuantity(data.size) },
       { label: 'Entry price', value: formatPrice(data.entryPrice) },
       { label: 'Margin posted', value: formatCompactAssets(data.marginAssets) },
       {

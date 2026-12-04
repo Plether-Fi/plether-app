@@ -10,16 +10,23 @@ export type KernelBundledInclusionReader = (attempt: KernelOperationAttempt) => 
 
 const MAX_LOG_RANGE_BLOCKS = 1_000n
 const MAX_INCLUSION_SCAN_CHUNKS = 6
+// One 1,000-block window spans ~4 minutes on Arbitrum Sepolia (~250ms blocks).
+const SINGLE_CHUNK_ATTEMPT_MAX_AGE_MS = 180_000
 
 export async function readKernelBundledInclusion(client: PublicClient, attempt: KernelOperationAttempt) {
   const { prepared, expectedPaymaster: paymaster } = attempt
   const { entryPoint, userOperationHash: userOpHash, operation: { sender, nonce } } = prepared
   const head = await client.getBlockNumber()
+  const attemptAgeMs = typeof attempt.createdAt === 'number' ? Date.now() - attempt.createdAt : undefined
+  const maxChunks =
+    attemptAgeMs !== undefined && attemptAgeMs >= 0 && attemptAgeMs < SINGLE_CHUNK_ATTEMPT_MAX_AGE_MS
+      ? 1
+      : MAX_INCLUSION_SCAN_CHUNKS
   // The public Sepolia RPC serves at most 1,000 blocks per log request (~4 min on Arbitrum Sepolia).
   // Scan backwards in bounded 1,000-block chunks so confirmed ops remain discoverable after Alto's
-  // 60s receipt cache expires, while stopping on the first chunk for the common immediate case.
+  // 60s receipt cache expires, while stopping on the first chunk for fresh pending operations.
   let locator: Awaited<ReturnType<typeof client.getLogs<typeof operationEvent, undefined, true>>>[number] | undefined
-  for (let chunk = 0; chunk < MAX_INCLUSION_SCAN_CHUNKS; chunk += 1) {
+  for (let chunk = 0; chunk < maxChunks; chunk += 1) {
     const toBlock = head - BigInt(chunk) * MAX_LOG_RANGE_BLOCKS
     if (toBlock < 0n) break
     const fromBlock = toBlock >= MAX_LOG_RANGE_BLOCKS ? toBlock - (MAX_LOG_RANGE_BLOCKS - 1n) : 0n

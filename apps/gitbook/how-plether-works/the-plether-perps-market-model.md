@@ -4,7 +4,7 @@
 
 Plether is an oracle-priced[^oracle], cash-settled perpetual market for leveraged **LONG USD** and **SHORT USD** exposure.
 
-Traders do not buy foreign currencies, receive a position token or borrow notional[^notional] dollars. Instead, they open a contract settled in USDG[^usdg] whose value tracks the Plether Dollar Index (`plDXY`). Realized PnL[^pnl], VPI[^vpi], execution fees, carry[^carry] and any frozen-close spread settle directly in USDG.
+Traders do not buy foreign currencies, receive a position token or borrow notional[^notional] dollars. Instead, they open a contract settled in USDG[^usdg] whose value tracks the Plether Dollar Index (`PLXY`). Realized PnL[^pnl], VPI[^vpi], execution fees, carry[^carry] and any frozen-close spread settle directly in USDG.
 
 | Function | Plether mechanism |
 | --- | --- |
@@ -23,7 +23,7 @@ The Plether Dollar Index starts from a normalized arithmetic basket of six forei
 Displayed dollar price = 2.00 − bounded raw basket
 ```
 
-| Position | Raw basket | Displayed `plDXY` price | Benefits when |
+| Position | Raw basket | Displayed `PLXY` price | Benefits when |
 | --- | --- | --- | --- |
 | **LONG USD** | Falls | Rises | USD strengthens |
 | **SHORT USD** | Rises | Falls | USD weakens |

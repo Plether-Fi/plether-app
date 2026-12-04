@@ -17,7 +17,7 @@ function quantity(value: bigint | null): string {
   const scale = 10n ** 18n
   // Keep at least six decimals, and retain any additional nonzero token precision.
   const fraction = (value % scale).toString().padStart(18, '0').replace(/0{1,12}$/, '')
-  return `${new Intl.NumberFormat('en-US').format(value / scale)}.${fraction} plDXY`
+  return `${new Intl.NumberFormat('en-US').format(value / scale)}.${fraction} PLXY`
 }
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
@@ -93,7 +93,7 @@ export function PositionBreakdown({
                     account: shareContext.account,
                     networkName: shareContext.networkName,
                     releaseVersion: shareContext.releaseVersion,
-                    market: item.market ?? 'plDXY-PERP',
+                    market: item.market ?? 'PLXY-PERP',
                     side: item.side,
                     realizedPnlAssets: item.pnl,
                     price: item.price,
@@ -120,7 +120,7 @@ export function PositionBreakdown({
             <Detail label="Position side">{item.side?.toUpperCase() ?? 'Unavailable'}</Detail>
             <Detail label="Executed at">{formatUtc(item.occurredAt)}</Detail>
             <Detail label="Order ID">{validReceipt ? item.execution?.orderId : 'Unavailable'}</Detail>
-            <Detail label="Final plDXY price">
+            <Detail label="Final PLXY price">
               {item.price ? (
                 <OraclePriceLink updateId={item.oracleUpdateId}>
                   {formatPrice(item.price)}

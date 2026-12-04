@@ -563,7 +563,7 @@ buildParameterSpecs econ LiveParameterReads {..} =
           "Max Pyth confidence ratio"
           "bps"
           "PletherOracle"
-          "Tightest acceptable Pyth confidence-to-price ratio across the 6 DXY basket components."
+          "Tightest acceptable Pyth confidence-to-price ratio across the 6 PLXY basket components."
           (mDef "basketMaxConfidenceRatioBps")
           (showM mBasketConf)
       , ParameterSpec
@@ -1147,7 +1147,7 @@ contractMetadata key = case key of
   "seniorVault" -> ("Senior Vault", "liquidity", "ERC-7540 async Senior LP tranche vault with protected priority coupon.")
   "juniorVault" -> ("Junior Vault", "liquidity", "ERC-7540 async Junior LP tranche vault absorbing trader PnL and fee revenue.")
   "housePoolRedemptionMathSidecar" -> ("HousePoolRedemptionMathSidecar", "liquidity", "Computes exact Senior/Junior epoch settlement shares and redemption math.")
-  "pletherOracle" -> ("PletherOracle", "oracle", "Verifies 6-component Pyth DXY basket updates, staleness bounds, and FAD windows.")
+  "pletherOracle" -> ("PletherOracle", "oracle", "Verifies 6-component Pyth PLXY basket updates, staleness bounds, and FAD windows.")
   "perpsPublicLens" -> ("PerpsPublicLens", "oracle", "Aggregated public read-only lens for protocol status and tranche metrics.")
   "cfdEngineLens" -> ("CfdEngineLens", "oracle", "Read-only lens exposing engine positions and market state.")
   "cfdEngineAccountLens" -> ("CfdEngineAccountLens", "oracle", "Read-only lens for Trading Account collateral buckets, equity, and position health.")

@@ -118,7 +118,7 @@ export function CommittedOrdersPanel({ orders }: { orders: CommittedOrderRecord[
                             : 'text-content-secondary'
                       }`}
                     >
-                      {order.side} · plDXY-PERP
+                      {order.side} · PLXY-PERP
                     </span>
                   ) : null}
                   {order.executionMode ? (
@@ -288,7 +288,7 @@ export function TxProtectionActionsPanel({
                             : 'text-content-secondary'
                       }`}
                     >
-                      {act.parentSide} · plDXY-PERP
+                      {act.parentSide} · PLXY-PERP
                     </span>
                   ) : null}
                   {act.triggeredLeg ? (
@@ -754,7 +754,7 @@ function explainOrderFailure(order: FinalizedOrderRecord): {
     return {
       headline: 'Oracle mark breached the order price or slippage bound',
       explanation:
-        'The verified plDXY oracle price moved outside the trader-signed acceptable price range before finalization, so the order did not fill.',
+        'The verified PLXY oracle price moved outside the trader-signed acceptable price range before finalization, so the order did not fill.',
     }
   }
   if (code.includes('TTL') || code.includes('EXPIR')) {

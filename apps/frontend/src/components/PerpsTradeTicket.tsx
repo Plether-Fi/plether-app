@@ -21,6 +21,7 @@ import {
 } from '../contracts/perpsOrderV3'
 import { usePerpsMaxOpenQuote } from '../hooks/usePerpsMaxOpenQuote'
 import { usePerpsOpenMargin } from '../hooks/usePerpsOpenMargin'
+import { useLiveNowSeconds } from '../hooks/useLiveNowSeconds'
 import { openPreviewLeverageBps } from '../contracts/perpsOpenMargin'
 import { perpsMaxOpenMarginBudget } from '../contracts/perpsMaxOpen'
 import { usePerpsOrderPreparation, orderPreparationKey } from '../hooks/usePerpsOrderPreparation'
@@ -75,7 +76,6 @@ import {
   quantizedDxyExposureFromContractNotional,
   quantizePerpsPositionSize,
   sizeDeltaToNotionalAssets,
-  type PerpsBasketComponentPrice,
   type PerpsDirection,
   type PerpsOracleFreshness,
 } from '../utils/perps'
@@ -293,7 +293,6 @@ interface PerpsTradeTicketProps {
   executionProtectionsFixture?: PreparedPerpsOrderV3
   oracleFreshness?: PerpsOracleFreshness
   oracleFreshnessTooltip?: string
-  oracleBasketComponents?: readonly PerpsBasketComponentPrice[]
   availableToTradeRaw?: bigint
   availableToTradeAmount?: string
   settlementBalanceAssetsRaw?: bigint
@@ -375,7 +374,7 @@ const DEFAULT_MAX_LEVERAGE = 50
 const PREVIEW_LOADING_VALUE = 'Loading'
 const PREVIEW_UNAVAILABLE_VALUE = 'Unavailable'
 const COMPACT_PREVIEW_ROW_LABELS = new Set([
-  'plDXY Perp price',
+  'PLXY Perp price',
   'Order exposure',
   'Required margin',
   'Estimated initial margin',
@@ -399,7 +398,7 @@ const FROZEN_CLOSE_SPREAD_TOOLTIP =
 const DIRECTION_TOOLTIP =
   'LONG USD benefits when the displayed price rises; SHORT USD benefits when it falls. The underlying FX basket moves in the opposite direction.'
 const ORDER_EXPOSURE_TOOLTIP =
-  'The entered Order quantity valued at the current plDXY Perp price. A full close uses the exact remaining quantity.'
+  'The entered Order quantity valued at the current PLXY Perp price. A full close uses the exact remaining quantity.'
 const REQUIRED_MARGIN_TOOLTIP =
   'Includes the collateral needed to keep the worst reviewed execution at or below your selected leverage after fees, charges, price movement, and protocol rounding.'
 const ESTIMATED_INITIAL_MARGIN_TOOLTIP =
@@ -578,7 +577,7 @@ function lifecycleOutcomeHistoryRow(
     time: outcome.terminalTime === 0n
       ? '--'
       : new Date(Number(outcome.terminalTime) * 1_000).toLocaleString('en-US'),
-    market: 'plDXY Perp',
+    market: 'PLXY Perp',
     side: '--',
     type: 'Order',
     price: outcome.executionPrice === 0n
@@ -676,7 +675,7 @@ function formatAssetsRaw(value: bigint | undefined): ReactNode {
 }
 
 function formatOrderQuantity(value: bigint | undefined): ReactNode {
-  return <TokenAmount amount={formatPerpsPositionSize(value)} token="plDXY" />
+  return <TokenAmount amount={formatPerpsPositionSize(value)} token="PLXY" />
 }
 
 function orderDetailRows(
@@ -965,7 +964,7 @@ function estimatedEntryMaxLeverage({
 }
 
 function directionLabel(direction: Direction): string {
-  return direction === 'long' ? 'Long plDXY Perp' : 'Short plDXY Perp'
+  return direction === 'long' ? 'Long PLXY Perp' : 'Short PLXY Perp'
 }
 
 function OrderSummaryRawAmount({ value }: { value: bigint }) {
@@ -1002,17 +1001,18 @@ function formatOracleAge(ageSeconds: number): string {
 function DxyPricePreviewValue({
   value,
   publishTime,
-  nowSeconds,
   freshness: freshnessOverride,
   freshnessTooltip: freshnessTooltipOverride,
 }: {
   value: ReactNode
   publishTime?: number
-  nowSeconds: number
   freshness?: PerpsOracleFreshness
   freshnessTooltip?: string
 }) {
-  const ageSeconds = publishTime === undefined ? undefined : Math.max(0, nowSeconds - publishTime)
+  const needsLiveAge = publishTime !== undefined && (freshnessTooltipOverride === undefined || freshnessOverride === undefined)
+  const liveNowSeconds = useLiveNowSeconds(5_000, needsLiveAge)
+
+  const ageSeconds = publishTime === undefined ? undefined : Math.max(0, liveNowSeconds - publishTime)
   const inferredFreshness = ageSeconds === undefined ? undefined : ageSeconds <= ORACLE_PRICE_FRESH_SECONDS ? 'fresh' : 'stale'
   const freshness = freshnessOverride ?? inferredFreshness
   const dotClass = freshness === 'fresh'
@@ -1022,14 +1022,18 @@ function DxyPricePreviewValue({
       : freshness === 'stale'
         ? 'bg-brand-orange'
         : 'bg-[#FFAB96]'
-  const freshnessTooltip = freshnessTooltipOverride ?? (ageSeconds === undefined ? undefined : `updated ${formatOracleAge(ageSeconds)}`)
+  const freshnessTooltip = freshnessTooltipOverride ?? (
+    freshness === 'checking'
+      ? 'checking backend for a fresh update'
+      : ageSeconds === undefined ? undefined : `updated ${formatOracleAge(ageSeconds)}`
+  )
 
   return (
     <span className="inline-flex min-h-6 max-w-full flex-wrap items-center justify-end gap-2">
       {freshness && freshnessTooltip ? (
         <Tooltip content={freshnessTooltip} position="top" className={INFO_TOOLTIP_PANEL_CLASS_NAME}>
           <span
-            aria-label={`plDXY Perp price ${freshness}`}
+            aria-label={`PLXY Perp price ${freshness}`}
             className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`}
             tabIndex={0}
           />
@@ -1253,9 +1257,9 @@ function buildOrderSummary({
 
   if (currentPositionDxyExposureAssets <= 0n) {
     if (isReduceOnly) {
-      return <>You are submitting a reduce-only {selectedDirection} order with {orderAmount} plDXY Perp exposure.</>
+      return <>You are submitting a reduce-only {selectedDirection} order with {orderAmount} PLXY Perp exposure.</>
     }
-    return <>You are opening a {selectedDirection} position with {orderAmount} plDXY Perp exposure at up to {formatLeverage(leverage)} leverage.</>
+    return <>You are opening a {selectedDirection} position with {orderAmount} PLXY Perp exposure at up to {formatLeverage(leverage)} leverage.</>
   }
 
   if (isReduceOnly) {
@@ -1275,7 +1279,7 @@ function buildOrderSummary({
     return <>You are closing your {currentDirection} position.</>
   }
 
-  return <>You are closing your {currentDirection} position and opening a {directionLabel(oppositeDirection(currentPositionSide))} position with <OrderSummaryRawAmount value={dxyExposureAssets - currentPositionDxyExposureAssets} /> plDXY Perp exposure.</>
+  return <>You are closing your {currentDirection} position and opening a {directionLabel(oppositeDirection(currentPositionSide))} position with <OrderSummaryRawAmount value={dxyExposureAssets - currentPositionDxyExposureAssets} /> PLXY Perp exposure.</>
 }
 
 function OrderLifecycleSteps({
@@ -1789,7 +1793,7 @@ function validationReasonCategory(message: string): string {
   if (normalized.includes('gas sponsorship') || normalized.includes('paying gas with eth')) return 'gas_mode_unavailable'
   if (normalized.includes('position protection #')) return 'active_position_protection'
   if (normalized.includes('tp/sl')) return 'invalid_protection_triggers'
-  if (normalized.includes('100 pldxy')) return 'invalid_size_quantum'
+  if (normalized.includes('100 plxy') || normalized.includes('100 pldxy')) return 'invalid_size_quantum'
   if (normalized.includes('slippage')) return 'slippage'
   if (normalized.includes('price') || normalized.includes('oracle')) return 'oracle_unavailable'
   if (normalized.includes('order size') || normalized.includes('minimum') || normalized.includes('max') || normalized.includes('available to reduce')) return 'size_or_capacity'
@@ -1800,6 +1804,9 @@ function validationReasonCategory(message: string): string {
   if (normalized.includes('preview') || normalized.includes('margin quote')) return 'preview_unavailable'
   return 'unknown'
 }
+
+const EMPTY_PENDING_ORDERS: PerpsPendingOrder[] = []
+const EMPTY_ORDER_HISTORY: PerpsOrderHistoryRow[] = []
 
 export function PerpsTradeTicket({
   autoDepositOnConnect = false,
@@ -1859,8 +1866,8 @@ export function PerpsTradeTicket({
   marginAllowanceAssets,
   accountError,
   currentPosition,
-  pendingOrders = [],
-  orderHistory = [],
+  pendingOrders = EMPTY_PENDING_ORDERS,
+  orderHistory = EMPTY_ORDER_HISTORY,
   ordersIndexedThroughBlockRaw,
   pendingOrderCount,
   activePositionProtectionId = 0n,
@@ -2017,7 +2024,10 @@ export function PerpsTradeTicket({
   } | null>(null)
   const [cleanupStatus, setCleanupStatus] = useState<CleanupStatus>('idle')
   const [cleanupError, setCleanupError] = useState<string | undefined>()
-  const [nowSeconds, setNowSeconds] = useState(() => Math.floor(Date.now() / 1000))
+  const hasPendingExpiryTimer =
+    firstPendingOrderExpiryTime !== undefined ||
+    pendingOrders.some((order) => order.expiryTime !== undefined)
+  const nowSeconds = useLiveNowSeconds(1_000, hasPendingExpiryTimer)
   const [keeperRevealDeadlineMs, setKeeperRevealDeadlineMs] = useState<number | undefined>()
   const [keeperRevealNowMs, setKeeperRevealNowMs] = useState(() => Date.now())
   const [finalizationLoadingMessage, setFinalizationLoadingMessage] = useState<FinalizationLoadingMessage>(FINALIZATION_LOADING_MESSAGES[0])
@@ -2124,18 +2134,6 @@ export function PerpsTradeTicket({
   useEffect(() => {
     onAccountRefreshRef.current = onAccountRefresh
   }, [onAccountRefresh])
-
-  useEffect(() => {
-    if (firstPendingOrderExpiryTime === undefined && oraclePublishTime === undefined &&
-      (!isReviewOpen || kernelPaymentMode === undefined)) return undefined
-    const interval = window.setInterval(() => {
-      setNowSeconds(Math.floor(Date.now() / 1000))
-    }, 1_000)
-
-    return () => {
-      window.clearInterval(interval)
-    }
-  }, [firstPendingOrderExpiryTime, oraclePublishTime, isReviewOpen, kernelPaymentMode])
 
   useEffect(() => {
     if ((!enableLiveTrading && !showFinalizationProgress) || lifecycleState !== 'revealPending') return
@@ -2546,19 +2544,30 @@ export function PerpsTradeTicket({
     readOrderLifecycleOutcome,
   ])
 
+  const indexedOrderForWait = orderId === undefined
+    ? undefined
+    : orderHistory.find((row) => row.orderId === orderId)
+  const indexedOrderStatusForWait = indexedOrderForWait?.status
+  const indexedTerminalKeyForWait =
+    indexedOrderForWait !== undefined && indexedOrderForWait.status !== 'Committed'
+      ? terminalOrderKey(indexedOrderForWait)
+      : undefined
+  const hasCompleteIndexedOrderForWait =
+    indexedOrderForWait !== undefined &&
+    indexedTerminalKeyForWait !== undefined &&
+    hasCompleteExecutionEvidence(indexedOrderForWait)
+  const incompleteTerminalHistoryTrigger =
+    indexedTerminalKeyForWait !== undefined && !hasCompleteIndexedOrderForWait
+      ? orderHistory
+      : undefined
+
   useEffect(() => {
     if (!enableLiveTrading || orderId === undefined) return undefined
     const handledTerminalKey = handledTerminalOrderKeyRef.current
-    const indexedOrder = orderHistory.find((row) => row.orderId === orderId)
-    const indexedTerminalKey =
-      indexedOrder !== undefined && indexedOrder.status !== 'Committed'
-        ? terminalOrderKey(indexedOrder)
-        : undefined
     if (
       handledTerminalKey !== undefined
-      && indexedTerminalKey === handledTerminalKey
-      && indexedOrder !== undefined
-      && hasCompleteExecutionEvidence(indexedOrder)
+      && indexedTerminalKeyForWait === handledTerminalKey
+      && hasCompleteIndexedOrderForWait
     ) {
       return undefined
     }
@@ -2578,7 +2587,7 @@ export function PerpsTradeTicket({
 
     const activeOrderId = orderId
     orderWaitStartedForRef.current = orderId
-    const indexedIdentity = orderHistory.find(row => row.orderId === activeOrderId)
+    const indexedIdentity = orderHistoryRef.current.find(row => row.orderId === activeOrderId)
     const identity = includedCommitIdentityRef.current ?? indexedIdentity
     const expectedCommit = includedCommitIdentityRef.current?.hash ?? indexedIdentity?.commitTxHash ?? initialCommitTxHash
     const identityKey = [address?.toLowerCase(), activeOrderId.toString(), (identity?.clientOrderId ?? '').toLowerCase(),
@@ -2667,9 +2676,11 @@ export function PerpsTradeTicket({
     initialCommitTxHash,
     applyTerminalOrder,
     enableLiveTrading,
-    orderHistory,
+    hasCompleteIndexedOrderForWait,
+    incompleteTerminalHistoryTrigger,
+    indexedOrderStatusForWait,
+    indexedTerminalKeyForWait,
     orderId,
-    ordersIndexedThroughBlockRaw,
   ])
 
   useEffect(() => {
@@ -3009,7 +3020,7 @@ export function PerpsTradeTicket({
   const isCorrectChain = chainId === PERPS_ARBITRUM_SEPOLIA_CHAIN_ID
   const isZeroSize = orderSizeDelta <= 0n
   const orderQuantityValidationError = !isZeroSize && !isOrderQuantityAligned
-    ? 'Order quantity must be a multiple of 100 plDXY.'
+    ? 'Order quantity must be a multiple of 100 PLXY.'
     : undefined
   const previewPublishTime = BigInt(oraclePublishTime ?? 0)
   const hasTradePreviewInputs = enableLiveTrading &&
@@ -3339,7 +3350,7 @@ export function PerpsTradeTicket({
         message: `Position protection #${effectiveActivePositionProtectionId.toString()} is active. Cancel or finalize it before placing a discretionary order.`,
       }
     }
-    if (!oraclePriceRaw || oraclePriceRaw <= 0n) return { reason: 'oracle_unavailable', message: 'plDXY Perp price is not available.' }
+    if (!oraclePriceRaw || oraclePriceRaw <= 0n) return { reason: 'oracle_unavailable', message: 'PLXY Perp price is not available.' }
     if (isZeroSize) return { reason: 'zero_size', message: 'Enter an order quantity.' }
     if (
       isReducingCurrentPosition &&
@@ -3397,7 +3408,7 @@ export function PerpsTradeTicket({
     if (!isReducingCurrentPosition && !isReduceOnly && selectedOpenDxyCapacityAssets !== undefined && orderDxyExposureAssets > selectedOpenDxyCapacityAssets) {
       return {
         reason: 'size_or_capacity',
-        message: `Max ${directionLabel(direction)} plDXY Perp exposure is ${formatPerpsAssets(selectedOpenDxyCapacityAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL} before hitting the market skew cap.`,
+        message: `Max ${directionLabel(direction)} PLXY Perp exposure is ${formatPerpsAssets(selectedOpenDxyCapacityAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL} before hitting the market skew cap.`,
       }
     }
     if (isReduceOnly && !currentPosition?.exists) return { reason: 'no_position', message: 'No current position to reduce.' }
@@ -3409,8 +3420,8 @@ export function PerpsTradeTicket({
       return {
         reason: 'size_or_capacity',
         message: pendingCloseSizeRaw > 0n
-          ? `Only ${formatPerpsPositionSize(availableCloseSizeRaw, 0)} plDXY is available to reduce because ${formatPerpsPositionSize(reservedCloseSizeRaw, 0)} plDXY is already reserved by pending close orders.`
-          : `Only ${formatPerpsPositionSize(availableCloseSizeRaw, 0)} plDXY is available to reduce.`,
+          ? `Only ${formatPerpsPositionSize(availableCloseSizeRaw, 0)} PLXY is available to reduce because ${formatPerpsPositionSize(reservedCloseSizeRaw, 0)} PLXY is already reserved by pending close orders.`
+          : `Only ${formatPerpsPositionSize(availableCloseSizeRaw, 0)} PLXY is available to reduce.`,
       }
     }
     if (
@@ -3806,12 +3817,11 @@ export function PerpsTradeTicket({
   const previewRows = useMemo<PreviewRow[]>(
     () => [
       {
-        label: 'plDXY Perp price',
+        label: 'PLXY Perp price',
         value: (
           <DxyPricePreviewValue
             value={oraclePriceDisplay ?? formatOptionalPrice(previewPrice)}
             publishTime={oraclePublishTime}
-            nowSeconds={nowSeconds}
             freshness={oracleFreshness}
             freshnessTooltip={oracleFreshnessTooltip}
           />
@@ -3925,7 +3935,6 @@ export function PerpsTradeTicket({
       oracleFreshness,
       oracleFreshnessTooltip,
       oraclePublishTime,
-      nowSeconds,
       previewPrice,
       previewExecutionFeeAssets,
       previewInitialMarginAssets,
@@ -4920,7 +4929,7 @@ export function PerpsTradeTicket({
                 setOrderQuantity(event.target.value.replace(/^0+(?=\d)/, ''))
               }
             }}
-            rightElement={<TokenLabel token="plDXY" />}
+            rightElement={<TokenLabel token="PLXY" />}
           />
           <div role="group" aria-label="Order quantity shortcuts" aria-busy={isMaxOpenRefreshing} className="mt-2 grid grid-cols-4 gap-1.5 whitespace-nowrap text-xs font-medium text-content-secondary">
             {orderQuantityShortcuts.map(({ percentage, sizeDelta }) => (
@@ -5644,7 +5653,7 @@ export function PerpsTradeTicket({
 
               {reviewSnapshot?.maxSize && preparedOrder && preparedOrder.request.sizeDelta !== reviewSnapshot.sizeDelta ? (
                 <p role="status" className="text-sm text-content-secondary">
-                  Max adjusted from {formatPerpsPositionSize(reviewSnapshot.sizeDelta, 0)} to {formatPerpsPositionSize(preparedOrder.request.sizeDelta, 0)} plDXY after refreshing the maximum size quote.
+                  Max adjusted from {formatPerpsPositionSize(reviewSnapshot.sizeDelta, 0)} to {formatPerpsPositionSize(preparedOrder.request.sizeDelta, 0)} PLXY after refreshing the maximum size quote.
                 </p>
               ) : null}
 
@@ -5967,14 +5976,14 @@ export function PerpsTradeTicket({
                     { label: 'Final price', value: finalPriceDisplay },
                     {
                       label: 'Order quantity',
-                      value: <TokenAmount amount={formatPerpsPositionSize(displayedCommittedSizeDelta, 0)} token="plDXY" />,
+                      value: <TokenAmount amount={formatPerpsPositionSize(displayedCommittedSizeDelta, 0)} token="PLXY" />,
                     },
                     {
                       label: finalIsFullClose
                         ? 'Closed position value'
                         : finalIsClose
                           ? 'Reduced position value'
-                          : 'Execution plDXY Perp exposure',
+                          : 'Execution PLXY Perp exposure',
                       value: finalExecutedDxyExposureAssets === undefined
                         ? <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(displayedCommittedDxyExposureAssets)} />
                         : formatAssetsRaw(finalExecutedDxyExposureAssets),
@@ -6003,7 +6012,7 @@ export function PerpsTradeTicket({
                 />
                 {!finalIsClose ? (
                   <p className="mt-4 border-t border-brand-border/20 pt-3 text-sm leading-5 text-content-secondary">
-                    Execution plDXY Perp exposure is the committed Order quantity valued at the final displayed price.
+                    Execution PLXY Perp exposure is the committed Order quantity valued at the final displayed price.
                   </p>
                 ) : null}
                 {finalIsClose && closedPositionInsightsUrl ? (

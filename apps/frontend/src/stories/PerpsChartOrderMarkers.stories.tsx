@@ -32,7 +32,7 @@ function OrderMarkerPreview() {
         orderId: BigInt(index + 1),
         time: new Date(candle!.timestamp * 1000).toLocaleString(),
         terminalTimestampSeconds: candle!.timestamp + 30,
-        market: 'plDXY Perp',
+        market: 'PLXY Perp',
         side: 'Long',
         type: index === 0 ? 'Open' : 'Close',
         price: '--',
@@ -57,7 +57,7 @@ function OrderMarkerPreview() {
   return (
     <div className="min-h-screen bg-app-bg p-4 sm:p-8">
       <div className="mx-auto max-w-6xl">
-        <h1 className="mb-2 text-2xl font-semibold text-content-primary">plDXY trade markers</h1>
+        <h1 className="mb-2 text-2xl font-semibold text-content-primary">PLXY trade markers</h1>
         <p className="mb-4 text-sm text-content-secondary">{message}</p>
         <DxyBasketPanel orderHistory={orders} />
       </div>

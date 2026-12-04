@@ -232,7 +232,7 @@ describe('Insights API client', () => {
     await expect(getCurrentCompetition()).rejects.toMatchObject<Partial<InsightsApiError>>({ status: 404, code: 'not_found', message: 'Missing' })
   })
 
-  it('keeps raw basket accounting for notionals while displaying the plDXY price', async () => {
+  it('keeps raw basket accounting for notionals while displaying the PLXY price', async () => {
     const sizeDelta = '123456789012345678901234'
     const price = '101234567'
     const expectedNotional = ((BigInt(sizeDelta) * BigInt(price)) / 100_000_000_000_000_000_000n).toString()
@@ -256,7 +256,7 @@ describe('Insights API client', () => {
         currentAccountValueAssets: '101500000000',
         realizedPnlAssets: '375000000',
         position: {
-          market: 'plDXY Perp',
+          market: 'PLXY Perp',
           side: 'long',
           sizeDelta,
           marginAssets: '1000000000',
