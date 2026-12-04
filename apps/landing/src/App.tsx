@@ -14,10 +14,6 @@ const SolidityCodeBlock = lazy(() => import('./SolidityCodeBlock'))
 const SITE_ORIGIN = 'https://plether.com'
 const APP_URL = 'https://app.sepolia.plether.com'
 const SEPOLIA_APP_URL = 'https://app.sepolia.plether.com'
-const LEGAL_APP_ORIGIN = 'https://app.plether.com'
-const TERMS_URL = `${LEGAL_APP_ORIGIN}/terms`
-const PRIVACY_URL = `${LEGAL_APP_ORIGIN}/privacy`
-const RISK_URL = `${LEGAL_APP_ORIGIN}/risk`
 const DOCS_URL = 'https://docs.plether.com'
 const ONCHAIN_EXIT_DOCS_URL = 'https://docs.plether.com/builders-and-reference/onchain-exit-guide'
 const X_URL = 'https://x.com/plether_fi'
@@ -112,12 +108,8 @@ const MOBILE_MENU_ITEMS = [
   { href: DISCORD_URL, label: 'Discord', opensInNewWindow: true },
   { href: BLOG_URL, label: 'Blog', opensInNewWindow: true },
   { href: DOCS_URL, label: 'Read Docs', opensInNewWindow: true },
-  { href: CORE_REPO_URL, label: 'GitHub', opensInNewWindow: true },
   { href: MANIFESTO_URL, label: 'Manifesto' },
   { href: AUDITS_URL, label: 'Audit Reports', opensInNewWindow: true },
-  { href: TERMS_URL, label: 'Terms of Service', opensInNewWindow: true },
-  { href: PRIVACY_URL, label: 'Privacy Policy', opensInNewWindow: true },
-  { href: RISK_URL, label: 'Risk Disclosure', opensInNewWindow: true },
 ]
 
 const TRUST_ITEMS = [
@@ -313,8 +305,6 @@ const SiteFooter = memo(function SiteFooter({ footerRef }: { footerRef?: RefObje
           <nav className="footer__nav" aria-label="Footer navigation">
             <a href={X_URL} target="_blank" rel="noopener noreferrer">X</a>
             <DividerDot />
-            <a href={CORE_REPO_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
-            <DividerDot />
             <a href={DOCS_URL} target="_blank" rel="noopener noreferrer">Docs</a>
             <DividerDot />
             <a href={MANIFESTO_URL}>Manifesto</a>
@@ -322,12 +312,6 @@ const SiteFooter = memo(function SiteFooter({ footerRef }: { footerRef?: RefObje
             <a href={MEDIA_KIT_URL}>Media Kit</a>
             <DividerDot />
             <a href={AUDITS_URL} target="_blank" rel="noopener noreferrer">Audit Reports</a>
-            <DividerDot />
-            <a href={TERMS_URL} target="_blank" rel="noopener noreferrer">Terms</a>
-            <DividerDot />
-            <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">Privacy</a>
-            <DividerDot />
-            <a href={RISK_URL} target="_blank" rel="noopener noreferrer">Risk Disclosure</a>
           </nav>
         </div>
       </div>
@@ -1073,16 +1057,15 @@ function ManifestoPage() {
           <div className="manifesto__copy">
             <p>
               We believe USD stablecoins already won.{' '}
-              While{' '}
-              <a href={STABLECOINS_URL} target="_blank" rel="noopener noreferrer">99% of stablecoins are already denominated in dollars</a>
-              , Christine Lagarde from the European Central Bank has called them{' '}
+              <a href={STABLECOINS_URL} target="_blank" rel="noopener noreferrer">99% of stablecoins are in dollars</a>
+              . Even the ECB isn&apos;t trying to compete—Christine Lagarde called stablecoins{' '}
               <a href={ECB_STABLECOIN_URL} target="_blank" rel="noopener noreferrer">&quot;not an efficient way to strengthen the international role of the euro.&quot;</a>{' '}
-              Stablecoins became the working balance sheet of onchain finance. That balance sheet is denominated in dollars.
+              Stablecoins became the working balance sheet of onchain finance. That balance sheet is dollars.
             </p>
             <p>That doesn&apos;t make the dollar fair. It makes it dominant.</p>
-            <p>We&apos;ve watched what happens when you treat dominant money as safe money. Japanese dollar holders lost half their yen purchasing power after the 1985 Plaza Accord. European dollar holders lost 45% of their euro purchasing power during the 2002-2008 DXY collapse. We lived outside the US in 2025, when the dollar index fell 10% and our USDC stayed flat while our rent went up.</p>
+            <p>We&apos;ve watched what happens when you treat dominant money as safe money. Japanese dollar holders lost half their yen purchasing power after the 1985 Plaza Accord. European dollar holders lost 45% of their euro purchasing power during the 2002–2008 DXY collapse. We lived outside the US in 2025, when the dollar index fell 10% and our USDC stayed flat while our rent cost 10% more.</p>
             <p>This isn&apos;t a case against the dollar. The point is that holding any currency you don&apos;t spend is a position, whether you opted in or not.</p>
-            <p>We want to give people the tools to hold the dollar without being silently long it. No investors. No roadmap to extract value from users we haven&apos;t earned.</p>
+            <p>We want to give people the tools to hold the dollar without being silently long it. No investors, no rent-seeking roadmap.</p>
             <p>The permissionless, self-custodial, and open-source layer above dollar stablecoins does not yet exist onchain. We are building it. The first instrument is a dollar index. One position to hedge or trade the dollar, powered by the largest stablecoin liquidity. Onchain FX starts here.</p>
           </div>
         </article>
