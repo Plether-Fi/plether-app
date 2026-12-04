@@ -123,4 +123,21 @@ describe('owner signing authority', () => {
     const guard = createSigningGuard(first)
     expect(guard.wrapWallet(source).meta).toBe(source.meta)
   })
+
+  it('triggers session-expired recovery when an embedded Privy wallet fails with Missing auth token', async () => {
+    const request = vi.fn(async () => { throw new Error('Missing auth token or app secret.') })
+    const provider = { request, on: vi.fn(), removeListener: vi.fn() } satisfies EIP1193Provider
+    const source = {
+      address: first,
+      walletClientType: 'privy',
+      getEthereumProvider: async (): Promise<EIP1193Provider> => provider,
+    }
+    const onAuthTokenMissing = vi.fn()
+    const guard = createSigningGuard(first, { onAuthTokenMissing })
+    guard.setReady(true)
+    const wrapped = await guard.wrapWallet(source).getEthereumProvider()
+    await expect(wrapped.request({ method: 'personal_sign', params: ['0x1234', first] }))
+      .rejects.toThrow('Your wallet session expired. Please sign in again.')
+    expect(onAuthTokenMissing).toHaveBeenCalledOnce()
+  })
 })

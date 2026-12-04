@@ -13,7 +13,7 @@ describe('Plether directional-volume study', () => {
       symbol: { time: 1_000 },
       new_sym: newSymbol,
       select_sym: (index) => {
-        context.symbol.time = index === 0 ? 1_000 : 995
+        context.symbol.time = index === 0 ? 1_000 : 1_000
       },
       new_var: (value) => ({ adopt: () => value }),
     }
@@ -41,5 +41,32 @@ describe('Plether directional-volume study', () => {
         short_flow: { plottype: 5 },
       },
     })
+  })
+
+  it('skips adopt when directional volume has not reached the live price candle', () => {
+    const adopt = vi.fn(() => 99)
+    const context: TradingViewPineContext = {
+      symbol: { time: 1_000 },
+      new_sym: vi.fn(),
+      select_sym: (index) => {
+        context.symbol.time = index === 0 ? 1_000 : 995
+      },
+      new_var: () => ({ adopt }),
+    }
+    const pineJs: TradingViewPineJs = {
+      Std: {
+        period: () => '5',
+        close: () => 12,
+        volume: () => 5,
+      },
+    }
+    const definition = createPletherDirectionalVolumeStudy(pineJs)
+    const indicator = new definition.constructor()
+
+    const [longFlow, shortFlow] = indicator.main(context, () => undefined)
+
+    expect(adopt).not.toHaveBeenCalled()
+    expect(Number.isNaN(longFlow)).toBe(true)
+    expect(Number.isNaN(shortFlow)).toBe(true)
   })
 })

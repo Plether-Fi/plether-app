@@ -4171,6 +4171,74 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByRole('button', { name: 'Settle Claim' })).toBeEnabled()
   })
 
+  it('clears Reduce only when an open position closes to flat and normalizes leading zeros in order quantity', () => {
+    const openPosition = {
+      exists: true,
+      direction: 'long' as const,
+      size: 1_200n * 10n ** 18n,
+      entryPrice: 100_000_000n,
+      marginAssets: 225_000_000n,
+      estimatedNotionalAssets: 1_200_000_000n,
+      dxyExposureAssets: 1_200_000_000n,
+      unrealizedPnlAssets: 0n,
+      liquidationPrice: 88_000_000n,
+      leverageBps: 50_000,
+    }
+    const { rerender } = render(
+      <PerpsTradeTicket
+        enableLiveTrading
+        currentPosition={openPosition}
+        closePositionRequestId={1}
+      />
+    )
+    expect(screen.getByLabelText('Reduce only')).toBeChecked()
+
+    rerender(
+      <PerpsTradeTicket
+        enableLiveTrading
+        currentPosition={undefined}
+        closePositionRequestId={1}
+      />
+    )
+    expect(screen.getByLabelText('Reduce only')).not.toBeChecked()
+
+    const quantityInput = screen.getByLabelText('Order quantity')
+    fireEvent.change(quantityInput, { target: { value: '01200' } })
+    expect(quantityInput).toHaveValue('1200')
+  })
+
+  it('links ETH-paid UserOperations in the commit modal to the trading account insights page and avoids -0.0 VPI', () => {
+    identityMocks.isAaManifestConfigured = true
+    identityMocks.paysEthFromWallet = true
+    const sampleOpHash = `0x${'ab'.repeat(32)}`
+    const { unmount } = render(
+      <PerpsTradeTicket
+        enableLiveTrading
+        initialReviewOpen
+        initialLifecycleState="commitPending"
+        initialUserOperationHash={sampleOpHash}
+      />
+    )
+    const insightsLink = screen.getByRole('link', { name: 'Open UserOperation on Plether Insights' })
+    expect(insightsLink).toHaveAttribute(
+      'href',
+      `https://insights.plether.com/trading-accounts/${V2_ACCOUNT.toLowerCase()}?op=${sampleOpHash}#operations`
+    )
+    unmount()
+
+    render(
+      <PerpsTradeTicket
+        enableLiveTrading
+        initialReviewOpen
+        initialLifecycleState="executed"
+        initialFinalExecutionPrice={100_000_000n}
+        initialFinalExecutionEconomicsVersion={1}
+        initialFinalVpiAssets={-1n}
+      />
+    )
+    expect(screen.queryByText(/-0\.0/)).not.toBeInTheDocument()
+  })
+
 })
 
 vi.mock('../../perps-aa/deadlineClock', () => ({ deadlineNow: () => Date.now(), refreshDeadlineClock: async () => ({ now: () => Date.now() }), observeDeadlineResponse: () => {} }))

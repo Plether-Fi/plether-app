@@ -339,7 +339,7 @@ export function createGateway(config, dependencies = {}) {
       if (req.method !== 'POST' || diagnostic.route === 'unknown') return reject(404, 'not_found')
       const supplied = Buffer.from((req.headers.authorization ?? '').replace(/^Bearer /, ''))
       if (supplied.length !== expectedToken.length || !timingSafeEqual(supplied, expectedToken)) return reject(401, 'unauthorized')
-      if (active >= 16) return reject(429, 'busy')
+      if (active >= 24) return reject(429, 'busy')
       active++
       admitted = true
       diagnostic.stage = 'validation'

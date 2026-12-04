@@ -324,7 +324,7 @@ export interface TradingViewChart {
   onIntervalChanged: () => TradingViewIntervalSubscription
   onVisibleRangeChanged: () => TradingViewVisibleRangeSubscription
   onDataLoaded: () => TradingViewDataLoadedSubscription
-  dataReady: (callback: () => void) => boolean
+  dataReady: () => Promise<boolean | undefined>
   createShape: (
     point: TradingViewShapePoint,
     options: TradingViewCreateShapeOptions

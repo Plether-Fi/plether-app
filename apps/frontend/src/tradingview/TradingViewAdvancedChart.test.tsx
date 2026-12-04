@@ -103,7 +103,7 @@ function installReadyFakeTradingView() {
       subscribe: (_context, callback) => { dataLoadedCallback = callback },
       unsubscribe: vi.fn(),
     }),
-    dataReady: (callback) => { callback(); return true },
+    dataReady: () => Promise.resolve(true),
     createShape: vi.fn(async () => 'liquidation-line'),
     createStudy: vi.fn(async () => 'directional-volume-study'),
     removeEntity: vi.fn(),
@@ -132,9 +132,9 @@ describe('TradingViewAdvancedChart', () => {
   it('waits for candle data and reanchors markers after more history loads', async () => {
     const { chart } = installReadyFakeTradingView()
     datafeedHarness.barAvailable = false
-    let dataReadyCallback: (() => void) | undefined
+    const dataReady = deferred()
     let dataLoadedCallback: (() => void) | undefined
-    chart.dataReady = (callback) => { dataReadyCallback = callback; return false }
+    chart.dataReady = vi.fn(() => dataReady.promise.then(() => true))
     chart.onDataLoaded = () => ({
       subscribe: (_context, callback) => { dataLoadedCallback = callback },
       unsubscribe: vi.fn(),
@@ -147,10 +147,13 @@ describe('TradingViewAdvancedChart', () => {
         { key: 'account:1', time: 1_800_000_131, price: 1.0161, side: 'buy' },
       ]} />
     </QueryClientProvider>)
-    await waitFor(() => expect(dataReadyCallback).toBeDefined())
+    await waitFor(() => expect(chart.dataReady).toHaveBeenCalledTimes(1))
     expect(chart.createShape).not.toHaveBeenCalled()
 
-    act(() => { dataReadyCallback?.() })
+    await act(async () => {
+      dataReady.resolve()
+      await dataReady.promise
+    })
     expect(chart.createShape).not.toHaveBeenCalled()
     datafeedHarness.barAvailable = true
     act(() => { dataLoadedCallback?.() })
@@ -383,7 +386,7 @@ describe('TradingViewAdvancedChart', () => {
       onIntervalChanged: () => subscription,
       onVisibleRangeChanged: () => visibleRangeSubscription,
       onDataLoaded: () => ({ subscribe: vi.fn(), unsubscribe: vi.fn() }),
-      dataReady: (callback) => { callback(); return true },
+      dataReady: () => Promise.resolve(true),
       createShape: vi.fn(async () => 'liquidation-line'),
       createStudy: vi.fn(async () => 'directional-volume-study'),
       removeEntity: vi.fn(),

@@ -123,7 +123,7 @@ export function kernelAttemptBlocksFollowUp(attempt: KernelOperationAttempt, nex
   if (!isKernelAttemptPending(attempt)) return false
   return !(attempt.scope.deployment === kernelSepoliaCanaryProfile.deployment &&
     attempt.scope.chainId === kernelSepoliaCanaryProfile.chainId && next?.mode === attempt.prepared.mode &&
-    attempt.observedReceipt?.success &&
+    attempt.observedReceipt !== undefined &&
     (next.nonce === undefined || next.nonce > attempt.prepared.operation.nonce))
 }
 

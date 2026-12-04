@@ -338,7 +338,7 @@ handleKernelAaRpc gateway cfg pool ordinaryPrimary manager = do
     (_, Nothing) -> Policy.respondFailure Null $ Policy.invalidRequest "A trusted CF-Connecting-IP header is required"
     (Just db, Just trustedIp) -> do
       let client = ClientKey.pseudonymousClientKey (kgcOriginToken gateway) trustedIp
-      admitted <- liftIO $ runExceptT $ rateLimit gateway db "prebody" client "prebody" 120
+      admitted <- liftIO $ runExceptT $ rateLimit gateway db "prebody" client "prebody" 180
       case admitted of
         Left failure -> Policy.respondFailure Null failure
         Right () -> do
@@ -387,12 +387,12 @@ dispatch gateway cfg db primary secondary manager client rpc =
       case parseKernelPrepareIntent profile params of
         Right intent -> prepare gateway cfg db primary secondary manager client intent
         Left failure -> do
-          rateLimit gateway db "rpc" client "rpc" 90
+          rateLimit gateway db "rpc" client "rpc" 150
           throwE failure
     ("plether_sendUserOperation", [Object params]) | matchesPerpsRelease profile cfg ->
       KernelResult <$> submit gateway cfg db primary secondary manager client params
     _ -> do
-      rateLimit gateway db "rpc" client "rpc" 90
+      rateLimit gateway db "rpc" client "rpc" 150
       unless (matchesPerpsRelease profile cfg) $
         throwE $ Policy.unavailable "RELEASE_UNAVAILABLE" "Kernel trading is unavailable for this Perps release"
       case (krMethod rpc, krParams rpc) of
@@ -510,13 +510,13 @@ prepare gateway cfg db primary secondary manager client intent = do
         Right (sponsor, calls, factoryOwner)
   (sponsor, calls, factoryOwner) <- case parsed of
     Left failure -> do
-      rateLimit gateway db "rpc" client "rpc" 90
+      rateLimit gateway db "rpc" client "rpc" 150
       throwE failure
     Right ok -> pure ok
   rateLimits gateway db $
-    [ ("rpc", client, "rpc", 90)
-    , ("account-prepare", SecurityRpc.nativeAccountRateClientKey, piSender intent, 12)
-    ] <> maybe [] (\_ -> [("sponsored-prepare", client, "sponsorship", 6)]) sponsor
+    [ ("rpc", client, "rpc", 150)
+    , ("account-prepare", SecurityRpc.nativeAccountRateClientKey, piSender intent, 18)
+    ] <> maybe [] (\_ -> [("sponsored-prepare", client, "sponsorship", 10)]) sponsor
   tRateLimit <- liftIO getMonotonicTimeNSec
 
   -- Overlap dual-provider snapshot agreement, Alto gas price fetch, and
@@ -923,12 +923,12 @@ submit gateway cfg db primary secondary manager client fields = do
         Right (ident, mode, raw, parsed, sender, expectedHash)
   (ident, mode, raw, parsed, sender, expectedHash) <- case parsedReq of
     Left failure -> do
-      rateLimit gateway db "rpc" client "rpc" 90
+      rateLimit gateway db "rpc" client "rpc" 150
       throwE failure
     Right ok -> pure ok
   rateLimits gateway db
-    [ ("rpc", client, "rpc", 90)
-    , ("account-submit", SecurityRpc.nativeAccountRateClientKey, sender, 20)
+    [ ("rpc", client, "rpc", 150)
+    , ("account-submit", SecurityRpc.nativeAccountRateClientKey, sender, 30)
     ]
   tRateLimit <- liftIO getMonotonicTimeNSec
   now <- seconds
@@ -1335,10 +1335,13 @@ acceptedOperationStatus gateway db primary secondary manager saved = do
     ("nonce_consumed", Just (hash, locator)) ->
       verify zeroAddress hash locator >>= maybe (pure pending) (cancellationResult hash)
     _ -> do
-      locate <- case Db.koTerminalEvidence saved of
-        Just (Object evidence) | Just (String txHash) <- KM.lookup "transactionHash" evidence ->
-          pure $ kernelReceiptLocator txHash
-        _ -> altoKernelReceiptLocator gateway manager operationHash
+      locate <- case storedTxHash (Db.koTerminalEvidence saved) of
+        Just txHash -> pure $ kernelReceiptLocator txHash
+        Nothing -> do
+          altoLocate <- altoKernelReceiptLocator gateway manager operationHash
+          pure $ case (locatorTxHash altoLocate, storedTxHash (Db.koObservedEvidence saved)) of
+            (Nothing, Just txHash) -> kernelReceiptLocator txHash
+            _ -> altoLocate
       receipt <- verify expectedPaymaster operationHash locate
       case receipt of
         Just evidence -> inclusionResult evidence
@@ -1436,6 +1439,17 @@ kernelStatus state receipt = object ["state" .= state, "receipt" .= receipt]
 kernelReceiptLocator :: Text -> Value
 kernelReceiptLocator txHash = object ["receipt" .= object ["transactionHash" .= txHash]]
 
+storedTxHash :: Maybe Value -> Maybe Text
+storedTxHash (Just (Object fields))
+  | Right txHash <- readHash fields "transactionHash" = Just txHash
+storedTxHash _ = Nothing
+
+locatorTxHash :: Value -> Maybe Text
+locatorTxHash (Object fields)
+  | Just (Object receipt) <- KM.lookup "receipt" fields
+  , Right txHash <- readHash receipt "transactionHash" = Just txHash
+locatorTxHash _ = Nothing
+
 altoKernelReceiptLocator :: KernelGatewayConfig -> Manager -> Text -> Gateway Value
 altoKernelReceiptLocator gateway manager hash = do
   -- Give the status request time to check canonical evidence if Alto stalls.
@@ -1458,10 +1472,7 @@ observePendingKernelReceipt gateway db primary secondary prepared paymaster hash
   | locator == Null || pending /= kernelStatus "pending" Nothing = pure pending
   | otherwise = do
       observation <- liftIO $ runExceptT $ do
-        transactionHash <- case locator of
-          Object fields | Just (Object receipt) <- KM.lookup "receipt" fields -> except $ readHash receipt "transactionHash"
-          _ -> throwE profileUnavailable
-        snapshot <- agreedSnapshot gateway primary secondary
+        transactionHash <- maybe (throwE profileUnavailable) pure (locatorTxHash locator)
         let readReceipt client = rpcCall client "eth_getTransactionReceipt" $ toJSON [String transactionHash]
         (left, right) <- liftIO $ concurrently (readReceipt primary) (readReceipt secondary)
         (inc, event, receipt) <- except $ case (left, right) of
@@ -1469,10 +1480,12 @@ observePendingKernelReceipt gateway db primary secondary prepared paymaster hash
             Reconciler.agreeKernelReceiptEvidence (Db.ksEntryPoint $ Db.kpScope prepared)
               (Db.kpSender prepared) (Db.kpNonce prepared) paymaster hash transactionHash first second
           _ -> Left profileUnavailable
+        snapshot <- agreedSnapshot gateway primary secondary
         unless (Chain.uoeBlockNumber event <= SecurityRpc.sbhNumber snapshot) $ throwE profileUnavailable
         block <- liftIO $ SecurityRpc.readAgreedSecurityHeaderAt primary secondary (Chain.uoeBlockNumber event)
         unless (fmap SecurityRpc.sbhHash block == Right (Chain.uoeBlockHash event)) $ throwE profileUnavailable
-        revalidateSnapshot gateway primary secondary snapshot
+        when (Chain.uoeBlockNumber event == SecurityRpc.sbhNumber snapshot
+          && Chain.uoeBlockHash event /= SecurityRpc.sbhHash snapshot) $ throwE profileUnavailable
         -- Record non-authoritative observed evidence for Insights visibility while
         -- safe-chain reconciliation completes. Never fail the status response on DB error.
         liftIO $ do

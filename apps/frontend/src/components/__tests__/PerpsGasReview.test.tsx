@@ -55,6 +55,13 @@ describe('Kernel gas review', () => {
     expect(screen.queryByRole('button', { name: 'Gas settings' })).not.toBeInTheDocument()
   })
 
+  it('omits the duplicate unavailability status when the parent already renders it', () => {
+    runtime.gasPayment.readiness.sponsored = false
+    render(<PerpsGasReview gas={renderHook(() => usePerpsGasReview()).result.current} showAvailabilityNotice={false} />)
+    expect(screen.getByText('Sponsored by Plether')).toBeVisible()
+    expect(screen.queryByText('Gas sponsorship is currently unavailable.')).not.toBeInTheDocument()
+  })
+
   it('displays the exact ETH maximum before allowing wallet approval', async () => {
     writeGasPaymentPreference(scope, 'eth')
     const approved = vi.fn()

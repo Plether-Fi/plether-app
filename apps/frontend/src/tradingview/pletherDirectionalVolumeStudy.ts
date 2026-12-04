@@ -27,16 +27,29 @@ export function createPletherDirectionalVolumeStudy(
 
     main(context: TradingViewPineContext): number[] {
       context.select_sym(0)
-      const mainTime = context.new_var(context.symbol.time)
+      const mainTimeValue = context.symbol.time
+      const mainTime = context.new_var(mainTimeValue)
 
       context.select_sym(1)
-      const sourceTime = context.new_var(context.symbol.time)
-      const longFlow = context
-        .new_var(pineJs.Std.close(context))
-        .adopt(sourceTime, mainTime, 1)
-      const shortFlow = context
-        .new_var(pineJs.Std.volume(context))
-        .adopt(sourceTime, mainTime, 1)
+      const sourceTimeValue = context.symbol.time
+      const sourceTime = context.new_var(sourceTimeValue)
+      const longSeries = context.new_var(pineJs.Std.close(context))
+      const shortSeries = context.new_var(pineJs.Std.volume(context))
+
+      // Live in-progress candles omit unfinalized directional volume, leaving
+      // the secondary series one bucket behind the price bar. Calling adopt()
+      // when sourceTime < mainTime cannot match in precise mode and triggers
+      // repeated TradingView "not enough depth" console errors on every tick.
+      const hasCoverageForBar =
+        Number.isFinite(mainTimeValue) &&
+        Number.isFinite(sourceTimeValue) &&
+        sourceTimeValue >= mainTimeValue
+      const longFlow = hasCoverageForBar
+        ? longSeries.adopt(sourceTime, mainTime, 1)
+        : Number.NaN
+      const shortFlow = hasCoverageForBar
+        ? shortSeries.adopt(sourceTime, mainTime, 1)
+        : Number.NaN
 
       context.select_sym(0)
       return [longFlow, -shortFlow]

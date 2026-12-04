@@ -3,6 +3,7 @@ import { formatLiquidationPrice } from '../utils/perpsRisk'
 import { useId } from 'react'
 import { formatUnits } from 'viem'
 import { hasProtectionPositionBasis, protectionParamsFromInputs, protectionReturnPercent, type ProtectionDraft, type PositionProtectionParams } from '../contracts/positionProtection'
+import { formatPerpsNumber } from '../utils/perps'
 import { protectionDistance, protectionPrice, type ProtectionPriceContext } from '../utils/positionProtection'
 import { InfoTooltip } from './ui/InfoTooltip'
 import { TokenAmount } from './ui/TokenAmount'
@@ -98,7 +99,7 @@ export function ProtectionPriceSummary({ params, cap, rawMark, position, directi
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs tabular-nums">
             {percent !== undefined ? (
               <span className={percent >= 0n ? 'font-medium text-positive' : 'font-medium text-[#FFAB96]'}>
-                {formatUnits(percent, 4)}% return on margin
+                {formatPerpsNumber(Number(percent) / 10_000, 2)}% return on margin
               </span>
             ) : null}
             <span className="text-content-secondary">

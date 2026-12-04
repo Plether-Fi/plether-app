@@ -278,7 +278,7 @@ function argString(args: readonly unknown[] | undefined, index = 0): string | un
 
 function formatUnixTime(seconds: number | undefined): string | undefined {
   if (seconds === undefined || !Number.isFinite(seconds) || seconds <= 0) return undefined
-  return new Date(seconds * 1000).toLocaleString(undefined, {
+  return new Date(seconds * 1000).toLocaleString('en-US', {
     month: 'short',
     day: '2-digit',
     hour: '2-digit',

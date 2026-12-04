@@ -66,10 +66,14 @@ function LivePerps() {
   })
   const [nowSeconds, setNowSeconds] = useState(() => Math.floor(Date.now() / 1000))
   const [closePositionRequestId, setClosePositionRequestId] = useState(0)
+  const [openProtectionEditOnMount, setOpenProtectionEditOnMount] = useState(false)
   const trackedPageViewRef = useRef(false)
 
   const handleAccountTabChange = useCallback((activeTab: PerpsAccountTab) => {
     setIsTransactionHistoryActive(activeTab === 'tradeHistory')
+    if (activeTab !== 'protections') {
+      setOpenProtectionEditOnMount(false)
+    }
   }, [])
 
   const handleAccountRefresh = useCallback(async () => {
@@ -341,7 +345,10 @@ function LivePerps() {
           <PerpsAccountPanel
             positionProtection={perpsAccount.activePositionProtection}
             protectionCapPrice={perpsAccount.capPrice}
-            protectionContent={PROTECTION_RELEASE_ENABLED || perpsAccount.activePositionProtection ? <PerpsProtectionPanel protection={perpsAccount.activePositionProtection} position={perpsAccount.position} rawMark={perpsMarket.raw.markPrice} cap={perpsAccount.capPrice} configuration={protectionConfiguration} pendingOrders={perpsAccount.pendingOrders.length} availableFreeSettlementAssets={perpsAccount.carryProjection?.freeSettlementAssets} onRefresh={() => void handleAccountRefresh()} /> : undefined}
+            onOpenProtectionEdit={() => {
+              setOpenProtectionEditOnMount(true)
+            }}
+            protectionContent={PROTECTION_RELEASE_ENABLED || perpsAccount.activePositionProtection ? <PerpsProtectionPanel protection={perpsAccount.activePositionProtection} position={perpsAccount.position} rawMark={perpsMarket.raw.markPrice} cap={perpsAccount.capPrice} configuration={protectionConfiguration} pendingOrders={perpsAccount.pendingOrders.length} availableFreeSettlementAssets={perpsAccount.carryProjection?.freeSettlementAssets} initialOpenEdit={openProtectionEditOnMount} onRefresh={() => void handleAccountRefresh()} /> : undefined}
             position={perpsAccount.position}
             equityAssets={perpsAccount.positionEquityAssets}
             freeBuyingPowerAssets={perpsAccount.freeBuyingPowerAssets}
