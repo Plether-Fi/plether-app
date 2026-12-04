@@ -204,8 +204,25 @@ describe('DegradedModeRiskSection', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('renders pool solvency bar, single-trigger alert banner, and sorts triggers first', () => {
-    renderSection()
+  it('renders pool solvency bar, single-trigger alert banner, excludes safe and cluster rows, and sorts triggers first', () => {
+    const base = makeResponse()
+    const clusterPos = makePosition({
+      account: '0x9999999999999999999999999999999999999999',
+      discordUsername: 'mild_winner',
+      closeTriggersDegradedMode: false,
+      closePostOpDegradedMode: false,
+      headroomAfterCloseAssets: '4900000000',
+      headroomDeltaAssets: '-100000000',
+      headroomConsumedAssets: '100000000',
+      shareOfHeadroomConsumedBps: 200,
+      severity: 'medium',
+    })
+    renderSection({
+      data: {
+        ...base,
+        positions: [...base.positions, clusterPos],
+      },
+    })
 
     expect(
       screen.getByRole('heading', { name: /Degraded Mode Risk & Dangerous Positions Monitor/i }),
@@ -216,35 +233,130 @@ describe('DegradedModeRiskSection', () => {
       screen.getByText(/1 single position can trigger degraded mode now/i),
     ).toBeInTheDocument()
     expect(screen.getByText(/95\.0% of L pinned/i)).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Trigger-Risk Positions \(2\)/i })).toBeInTheDocument()
 
-    // Trigger-Risk table sorts live trigger (@alice) first, then stress trigger (@bob), then anchor
+    // Trigger-Risk table excludes safe (@anchor_whale) and medium/cluster (@mild_winner) rows,
+    // sorting live trigger (@alice) before near/stress trigger (@bob)
     const table = screen.getByRole('table')
     const rows = within(table).getAllByRole('row').slice(1)
-    expect(rows).toHaveLength(3)
+    expect(rows).toHaveLength(2)
     expect(within(rows[0]).getByText('@alice')).toBeInTheDocument()
     expect(within(rows[0]).getByText('Triggers Now')).toBeInTheDocument()
     expect(within(rows[1]).getByText('@bob')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Triggers at -1% basket')).toBeInTheDocument()
-    expect(within(rows[2]).getByText('@anchor_whale')).toBeInTheDocument()
-    expect(within(rows[2]).getByText(/Improves/i)).toBeInTheDocument()
+    expect(within(table).queryByText('@anchor_whale')).not.toBeInTheDocument()
+    expect(within(table).queryByText('@mild_winner')).not.toBeInTheDocument()
   })
 
-  it('switches to Liability Anchors tab, sorts by maxProfitAssets desc, and filters by side', () => {
-    renderSection()
+  it('paginates lists to max 10 positions per page and supports Next / Prev navigation', () => {
+    const base = makeResponse()
+    const manyDangerous = Array.from({ length: 14 }, (_, idx) =>
+      makePosition({
+        account: `0x${String(idx + 1).padStart(40, '0')}`,
+        discordUsername: `trader_${String(idx + 1).padStart(2, '0')}`,
+        closeTriggersDegradedMode: idx === 0,
+        headroomAfterCloseAssets: String((idx - 1) * 1_000_000_000),
+        headroomDeltaAssets: '-3000000000',
+        headroomConsumedAssets: '3000000000',
+        shareOfHeadroomConsumedBps: 6000,
+        severity: idx === 0 ? 'critical' : 'high',
+      }),
+    )
 
-    fireEvent.click(screen.getByRole('tab', { name: /Liability Anchors/i }))
+    renderSection({
+      data: {
+        ...base,
+        summary: {
+          ...base.summary,
+          totalOpenPositions: 14,
+          singleTriggerCount: 1,
+          nearTriggerCount: 13,
+        },
+        positions: manyDangerous,
+      },
+    })
+
+    const table = screen.getByRole('table')
+    expect(within(table).getAllByRole('row').slice(1)).toHaveLength(10)
+    expect(screen.getByText(/Showing 1–10 of 14/i)).toBeInTheDocument()
+    expect(within(table).getByText('@trader_01')).toBeInTheDocument()
+    expect(within(table).queryByText('@trader_11')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Next/i }))
+    expect(within(screen.getByRole('table')).getAllByRole('row').slice(1)).toHaveLength(4)
+    expect(screen.getByText(/Showing 11–14 of 14/i)).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText('@trader_11')).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText('@trader_14')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Prev/i }))
+    expect(within(screen.getByRole('table')).getAllByRole('row').slice(1)).toHaveLength(10)
+    expect(screen.getByText(/Showing 1–10 of 14/i)).toBeInTheDocument()
+  })
+
+  it('shows a clean empty state in Trigger-Risk tab when all open positions are safe or mild cluster', () => {
+    const base = makeResponse()
+    const safeOnly = base.positions.filter((p) => p.severity === 'safe')
+    renderSection({
+      data: {
+        ...base,
+        summary: {
+          ...base.summary,
+          totalOpenPositions: safeOnly.length,
+          singleTriggerCount: 0,
+          closeTriggerCount: 0,
+          nearTriggerCount: 0,
+          clusterContributorCount: 0,
+          collectiveExceedsHeadroom: false,
+        },
+        positions: safeOnly,
+      },
+    })
+
+    expect(screen.getByText(/No dangerous trigger positions/i)).toBeInTheDocument()
+  })
+
+  it('switches to Liability Anchors tab, defaults to >=10% L anchors, and toggles smaller positions', () => {
+    const base = makeResponse()
+    const smallPos = makePosition({
+      account: '0x7777777777777777777777777777777777777777',
+      discordUsername: 'small_trader',
+      side: 'short',
+      maxProfitAssets: '2000000000',
+      maxProfitShareOfLiabilityBps: 200,
+      maxProfitShareOfSideBps: 210,
+      isLiabilityAnchor: false,
+      severity: 'safe',
+    })
+    renderSection({
+      data: {
+        ...base,
+        summary: { ...base.summary, totalOpenPositions: 4, anchorCount: 3 },
+        positions: [...base.positions, smallPos],
+      },
+    })
+
+    fireEvent.click(screen.getByRole('tab', { name: /Liability Anchors \(3\)/i }))
 
     const table = screen.getByRole('table')
     const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(3)
     expect(within(rows[0]).getByText('@anchor_whale')).toBeInTheDocument()
     expect(within(rows[1]).getByText('@alice')).toBeInTheDocument()
     expect(within(rows[2]).getByText('@bob')).toBeInTheDocument()
+    expect(within(table).queryByText('@small_trader')).not.toBeInTheDocument()
+
+    // Opt-in to include <10% of L positions
+    fireEvent.click(screen.getByRole('checkbox', { name: /Include <10% of L/i }))
+    const allRows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    expect(allRows).toHaveLength(4)
+    expect(within(allRows[3]).getByText('@small_trader')).toBeInTheDocument()
 
     // Filter to SHORT only
-    fireEvent.click(screen.getByRole('button', { name: /SHORT \(1\)/i }))
+    fireEvent.click(screen.getByRole('button', { name: /SHORT \(2\)/i }))
     const shortRows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
-    expect(shortRows).toHaveLength(1)
+    expect(shortRows).toHaveLength(2)
     expect(within(shortRows[0]).getByText('@anchor_whale')).toBeInTheDocument()
+    expect(within(shortRows[1]).getByText('@small_trader')).toBeInTheDocument()
   })
 
   it('shows collective exhaustion banner when no single position triggers alone', () => {
