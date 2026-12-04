@@ -54,7 +54,7 @@ export class ReturnAttributionWorker {
   }
   async snapshot(number) {
     const block = await this.block(number)
-    const data = await this.cached('snapshot:' + number, block.hash, async () => {
+    const data = await this.cached('snapshot:v2:' + number, block.hash, async () => {
       const calls = [
         [this.address.juniorVault, 'totalAssets'], [this.address.juniorVault, 'accruedTotalSupply'],
         [this.address.juniorVault, 'totalSupply'], [this.address.juniorVault, 'convertToAssets', [10n ** 27n]],
@@ -62,6 +62,7 @@ export class ReturnAttributionWorker {
         [this.address.housePool, 'seniorHighWaterMark'], [this.address.housePool, 'lastSeniorCouponCheckpointTime'],
         [this.address.housePool, 'seniorRateBps'], [this.address.cfdEngine, 'terminalNavSnapshot'],
         [this.address.housePool, 'getPoolLiquidityView'],
+        [this.address.seniorVault, 'accruedTotalSupply'], [this.address.seniorVault, 'seedShareFloor'],
       ]
       // Each call is pinned to the same confirmed block. Pace batches rather
       // than depending on provider-specific JSON-RPC batch support.
@@ -84,7 +85,8 @@ export class ReturnAttributionWorker {
         sharePrice: scalar(output[3]) / 1000000n,
         rawSenior: scalar(output[4]), rawJunior: scalar(output[5]), highWaterMark: scalar(output[6]),
         couponCheckpoint: scalar(output[7]), seniorRateBps: scalar(output[8]), terminalPnl: signed(terminal[2]),
-        markFresh: liquidity[9] === 1n }
+        markFresh: liquidity[9] === 1n,
+        seniorSupply: scalar(output[11]), seniorSeedShareFloor: scalar(output[12]) }
     })
     return reviveSnapshot(data)
   }
@@ -194,7 +196,7 @@ export class ReturnAttributionWorker {
         number, hash: payload.blockHash, timestamp: BigInt(payload.timestamp),
       })
     }
-    const existing = await this.db.query('SELECT 1 FROM vault_return_reports WHERE chain_id=$1 AND house_pool_address=$2 AND start_block_number=$10 AND end_block_number=$11 AND start_block_hash=$3 AND end_block_hash=$4 AND start_share_price=$5 AND end_share_price=$6 AND schema_version=3 AND senior_vault_address=$7 AND junior_vault_address=$8 AND source_commit=$9', [this.release.network.chainId, this.address.housePool, first.block_hash, last.block_hash, first.junior_share_price_wad, last.junior_share_price_wad, this.address.seniorVault, this.address.juniorVault, SOURCE_COMMIT, startNumber.toString(), endNumber.toString()])
+    const existing = await this.db.query('SELECT 1 FROM vault_return_reports WHERE chain_id=$1 AND house_pool_address=$2 AND start_block_number=$10 AND end_block_number=$11 AND start_block_hash=$3 AND end_block_hash=$4 AND start_share_price=$5 AND end_share_price=$6 AND schema_version=4 AND senior_vault_address=$7 AND junior_vault_address=$8 AND source_commit=$9', [this.release.network.chainId, this.address.housePool, first.block_hash, last.block_hash, first.junior_share_price_wad, last.junior_share_price_wad, this.address.seniorVault, this.address.juniorVault, SOURCE_COMMIT, startNumber.toString(), endNumber.toString()])
     if (existing.rows.length) return { ready: true, cached: true }
     const logs = (await this.db.query('SELECT payload FROM vault_return_logs WHERE deployment_key=$1 AND block_number <= $2 ORDER BY block_number,log_index', [this.key, endNumber.toString()])).rows.map(row => row.payload)
     const ledger = new EntryLedger()
@@ -257,11 +259,11 @@ export class ReturnAttributionWorker {
     report.sourceBlockCount = transitions.length + 1
     if ((await this.block(startNumber, true)).hash !== first.block_hash || (await this.block(endNumber, true)).hash !== last.block_hash) throw new AttributionError('Attribution reorged before publication')
     await this.db.query(`INSERT INTO vault_return_reports(chain_id,house_pool_address,senior_vault_address,junior_vault_address,start_block_number,end_block_number,start_block_hash,end_block_hash,start_share_price,end_share_price,source_commit,attribution,schema_version)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,3)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,4)
       ON CONFLICT(chain_id,house_pool_address,senior_vault_address,junior_vault_address,start_block_number,end_block_number) DO UPDATE SET
       start_block_hash=EXCLUDED.start_block_hash,end_block_hash=EXCLUDED.end_block_hash,
       start_share_price=EXCLUDED.start_share_price,end_share_price=EXCLUDED.end_share_price,source_commit=EXCLUDED.source_commit,
-      schema_version=3,attribution=EXCLUDED.attribution,updated_at=NOW()`,
+      schema_version=4,attribution=EXCLUDED.attribution,updated_at=NOW()`,
     [this.release.network.chainId, this.address.housePool, this.address.seniorVault, this.address.juniorVault, startNumber.toString(), endNumber.toString(), first.block_hash, last.block_hash, start.sharePrice.toString(), end.sharePrice.toString(), SOURCE_COMMIT, json(report)])
     return { ready: true, cached: false, sourceBlockCount: transitions.length + 1, notes: report.notes }
   }

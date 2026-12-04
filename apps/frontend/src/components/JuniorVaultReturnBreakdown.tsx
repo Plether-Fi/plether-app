@@ -7,9 +7,15 @@ import { Spinner } from './ui/Spinner'
 const signed = (value: number, digits = 3) => new Intl.NumberFormat('en-US', {
   minimumFractionDigits: digits, maximumFractionDigits: digits, signDisplay: 'exceptZero',
 }).format(value)
-const usdg = (raw: string | null) => raw === null ? 'Unavailable' : `${new Intl.NumberFormat('en-US', {
-  minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero',
-}).format(Number(raw) / 1e6)} USDG`
+const usdg = (raw: string | null) => {
+  if (raw === null) return 'Unavailable'
+  const num = Number(raw) / 1e6
+  if (!Number.isFinite(num)) return 'Unavailable'
+  const digits = num !== 0 && Math.abs(num) < 0.01 ? 6 : 2
+  return `${new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: digits, maximumFractionDigits: digits, signDisplay: 'exceptZero',
+  }).format(num)} USDG`
+}
 
 /** Use the same seven-day response as the share-price chart and its metrics. */
 export function JuniorVaultReturnBreakdownSection({ history, isError }: { history?: VaultHistory; isError?: boolean }) {

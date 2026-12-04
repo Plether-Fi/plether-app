@@ -1092,17 +1092,17 @@ insightsDatabaseSpec databaseUrl =
         lpEvs <- fetchAccountVaultRequestEvents conn fixtureChain housePool deployBlock walletA
         length lpEvs `shouldBe` 1
 
-        -- 3. Liquidity forensics: reads schema_version = 3 reports and ignores v2.
+        -- 3. Liquidity forensics: reads schema_version = 4 reports and ignores v3.
         void $ execute conn
           "INSERT INTO vault_return_reports (chain_id, house_pool_address, senior_vault_address, junior_vault_address, start_block_number, end_block_number, start_block_hash, end_block_hash, start_share_price, end_share_price, schema_version, source_commit, attribution) \
-          \VALUES (?, ?, ?, ?, 100, 200, ?, ?, 1000000000000000000, 1010000000000000000, 2, 'v2commit', '{}'::jsonb)"
-          (fixtureChain, housePool, seniorVault, juniorVault, hashText "s2", hashText "e2")
-        void $ execute conn
-          "INSERT INTO vault_return_reports (chain_id, house_pool_address, senior_vault_address, junior_vault_address, start_block_number, end_block_number, start_block_hash, end_block_hash, start_share_price, end_share_price, schema_version, source_commit, attribution) \
-          \VALUES (?, ?, ?, ?, 200, 300, ?, ?, 1010000000000000000, 1020000000000000000, 3, 'v3commit', '{}'::jsonb)"
+          \VALUES (?, ?, ?, ?, 100, 200, ?, ?, 1000000000000000000, 1010000000000000000, 3, 'v3commit', '{}'::jsonb)"
           (fixtureChain, housePool, seniorVault, juniorVault, hashText "s3", hashText "e3")
+        void $ execute conn
+          "INSERT INTO vault_return_reports (chain_id, house_pool_address, senior_vault_address, junior_vault_address, start_block_number, end_block_number, start_block_hash, end_block_hash, start_share_price, end_share_price, schema_version, source_commit, attribution) \
+          \VALUES (?, ?, ?, ?, 200, 300, ?, ?, 1010000000000000000, 1020000000000000000, 4, 'v4commit', '{}'::jsonb)"
+          (fixtureChain, housePool, seniorVault, juniorVault, hashText "s4", hashText "e4")
         reports <- fetchRecentReturnReports conn fixtureChain housePool seniorVault juniorVault 10
-        map (\r -> (rrarEndBlock r, rrarSchemaVersion r)) reports `shouldBe` [(300, 3)]
+        map (\r -> (rrarEndBlock r, rrarSchemaVersion r)) reports `shouldBe` [(300, 4)]
 
         -- 4. Keepers tx sender cache: present in schema.sql and safe under concurrent creation.
         ensureTxSenderCacheTable conn

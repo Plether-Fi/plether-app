@@ -52,7 +52,7 @@ PostgreSQL stores canonical logs, validated evidence, the indexing checkpoint
 and the report. A session advisory lock elects one worker across API replicas.
 Reorg detection clears orphaned derived evidence before rebuilding the release
 prefix. The API attaches a report only when deployment, boundary block numbers,
-hashes, prices, timestamps and report schema version 3 exactly match the returned
+hashes, prices, timestamps and report schema version 4 exactly match the returned
 history. A report from the previous hour is never attached to a new window.
 
 ## Reconciliation limitations
@@ -95,8 +95,23 @@ top-up bounded by available free pool cash; in order #9717 the top-up paid
 7.300688 USDG of the 19.998032 USDG execution fee, leaving 12.697344 USDG in
 `HousePool`. Schema version 3 binds negative-VPI open attribution to the actual
 `HousePool.payOut` call trace and `USDG` `Transfer` receipt outflows instead of
-assuming the full gross `posVpiAccruedDelta` left the pool. These are historical
-validation results, not production constants or an independent accounting audit.
+assuming the full gross `posVpiAccruedDelta` left the pool.
+
+On December 4, 2026, a Sepolia `v2.1.0` seven-day window (`2026-11-27T18:00Z` to
+`2026-12-04T18:00Z`, blocks `333209131`–`335011428`) showed an explicit
+`+0.04749995 pp` / `+0.000557 USDG` residual. Investigation traced the entire
+difference to Core `v2.1.0` `HousePool._isSeniorSeedOnly`, which sets the
+effective senior coupon rate to `0 bps` while the Senior Vault only holds its
+permanent seed floor (or unburnable zero-payout share dust above it). During the
+first 61 hours of the window, Senior held only its `1 USDG` seed; the v3
+producer still applied `800 bps` to that `1 USDG`, fabricating `557` raw USDG of
+phantom coupon — `475` raw USDG of which accrued while Junior also held only its
+`1 USDG` seed, creating `-0.04749995 pp` of phantom senior-coupon drag. Schema
+version 4 samples `seniorVault.accruedTotalSupply()` and
+`seniorVault.seedShareFloor()` (cached under `snapshot:v2:`) and mirrors
+`HousePool._isSeniorSeedOnly` identically, reducing the residual to `0` raw USDG
+and floating-point noise (`-6.6e-16 pp`). These are historical validation
+results, not production constants or an independent accounting audit.
 
 ## API contract
 
