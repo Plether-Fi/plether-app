@@ -395,6 +395,11 @@ export function OpenOrderStatus({ secondsToExpiry }: { secondsToExpiry?: number 
   )
 }
 
+function shortTxHash(hash: string): string {
+  if (hash.length <= 12) return hash
+  return `${hash.slice(0, 6)}…${hash.slice(-4)}`
+}
+
 function TxLink({ hash }: { hash?: string }) {
   if (!hash) return <span className="text-content-secondary">--</span>
 
@@ -404,12 +409,10 @@ function TxLink({ hash }: { hash?: string }) {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Open transaction on Plether Insights"
-      title="Open transaction on Plether Insights"
-      className="inline-flex h-7 w-7 items-center justify-center text-content-secondary transition-colors hover:bg-surface-muted hover:text-[#FFAB96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAB96]"
+      title={`Open ${hash} on Plether Insights`}
+      className="font-mono text-[11px] text-content-secondary underline decoration-brand-border/40 underline-offset-4 transition-colors hover:text-[#FFAB96] hover:decoration-[#FFAB96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAB96]"
     >
-      <span aria-hidden="true" className="material-symbols-outlined !text-[15px] !leading-none">
-        open_in_new
-      </span>
+      {shortTxHash(hash)}
     </a>
   )
 }
@@ -1399,16 +1402,16 @@ function HistoryView({
             aria-label="History table"
             tabIndex={0}
           >
-            <table className="w-full min-w-[520px] text-left">
+            <table className="w-full min-w-[540px] text-left">
               <thead className="text-[11px] uppercase text-content-secondary">
                 <tr className="border-b border-brand-border/20">
-                  <th className="py-2.5 pr-2 font-medium whitespace-nowrap">Time</th>
-                  <th className="px-2 py-2.5 font-medium whitespace-nowrap">Action</th>
-                  <th className="px-2 py-2.5 text-right font-medium whitespace-nowrap">Price</th>
-                  <th className="px-2 py-2.5 text-right font-medium whitespace-nowrap" title="Contract notional value in USDG">Size</th>
-                  <th className="px-2 py-2.5 text-right font-medium whitespace-nowrap">Result</th>
-                  <th className="py-2.5 pr-2 pl-5 font-medium whitespace-nowrap">Status</th>
-                  <th className="py-2.5 pl-2 text-right font-medium whitespace-nowrap">Tx</th>
+                  <th className="py-2.5 pr-1.5 font-medium whitespace-nowrap">Time</th>
+                  <th className="px-1.5 py-2.5 font-medium whitespace-nowrap">Action</th>
+                  <th className="px-1 py-2.5 text-right font-medium whitespace-nowrap">Price</th>
+                  <th className="px-1 py-2.5 text-right font-medium whitespace-nowrap" title="Contract notional value in USDG">Size</th>
+                  <th className="px-1 py-2.5 text-right font-medium whitespace-nowrap">Result</th>
+                  <th className="py-2.5 pr-1.5 pl-3 font-medium whitespace-nowrap">Status</th>
+                  <th className="py-2.5 pl-1.5 text-right font-medium whitespace-nowrap">Tx</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-brand-border/10 text-[13px] text-content-primary">
@@ -1423,7 +1426,7 @@ function HistoryView({
 
                   return (
                     <tr key={row.key}>
-                      <td className="py-3 pr-2 text-xs tabular-nums text-content-secondary whitespace-nowrap">
+                      <td className="py-3 pr-1.5 text-xs tabular-nums text-content-secondary whitespace-nowrap">
                         {row.timestampSeconds !== undefined ? (
                           <time
                             dateTime={new Date(row.timestampSeconds * 1000).toISOString()}
@@ -1435,7 +1438,7 @@ function HistoryView({
                           <span title={exactTimestamp}>{displayTime}</span>
                         )}
                       </td>
-                      <td className="px-2 py-3 whitespace-nowrap">
+                      <td className="px-1.5 py-3 whitespace-nowrap">
                         <span className="inline-flex items-baseline gap-1.5">
                           <span className={isLiquidation ? 'font-semibold text-brand-orange' : 'font-medium text-content-primary'}>
                             {row.actionLabel}
@@ -1450,20 +1453,20 @@ function HistoryView({
                           ) : null}
                         </span>
                       </td>
-                      <td className="px-2 py-3 text-right tabular-nums whitespace-nowrap">
+                      <td className="px-1 py-3 text-right tabular-nums whitespace-nowrap">
                         {row.price ?? <span className="text-content-secondary">--</span>}
                       </td>
-                      <td className="px-2 py-3 text-right tabular-nums whitespace-nowrap">
+                      <td className="px-1 py-3 text-right tabular-nums whitespace-nowrap">
                         {row.size ? (
                           <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={row.size} />
                         ) : (
                           <span className="text-content-secondary">--</span>
                         )}
                       </td>
-                      <td className="px-2 py-3 text-right tabular-nums whitespace-nowrap">
+                      <td className="px-1 py-3 text-right tabular-nums whitespace-nowrap">
                         <HistoryResultCell result={row.result} />
                       </td>
-                      <td className="py-3 pr-2 pl-5 whitespace-nowrap">
+                      <td className="py-3 pr-1.5 pl-3 whitespace-nowrap">
                         {row.category === 'transfers' ? (
                           <span className="text-xs text-content-secondary">{row.status}</span>
                         ) : (
@@ -1472,7 +1475,7 @@ function HistoryView({
                           </span>
                         )}
                       </td>
-                      <td className="py-2 pl-2 text-right whitespace-nowrap">
+                      <td className="py-3 pl-1.5 text-right whitespace-nowrap">
                         <TxLink hash={row.txHash} />
                       </td>
                     </tr>

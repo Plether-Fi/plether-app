@@ -1399,9 +1399,9 @@ describe('perps lifecycle labels', () => {
 
     expect(screen.queryByRole('button', { name: 'View breakdown' })).not.toBeInTheDocument()
     expect(screen.queryByText('Details')).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('link', { name: 'Open transaction on Plether Insights' })
-    ).toHaveAttribute('href', `https://insights.plether.com/tx/${revealTxHash}`)
+    const txLink = screen.getByRole('link', { name: 'Open transaction on Plether Insights' })
+    expect(txLink).toHaveAttribute('href', `https://insights.plether.com/tx/${revealTxHash}`)
+    expect(txLink).toHaveTextContent('0x7500…0001')
   })
 
   it('fills current position and max with the exact plDXY order quantity', () => {
