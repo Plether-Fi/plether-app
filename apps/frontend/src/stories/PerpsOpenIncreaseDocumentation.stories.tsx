@@ -480,7 +480,7 @@ export const ExecutedPositionAndOrderHistory: Story = {
           position={executedLongPosition}
         />
         <PerpsAccountPanel
-          initialTab="orderHistory"
+          initialTab="history"
           isConnected
           orderHistory={executedIncreaseHistory}
         />

@@ -416,7 +416,7 @@ export function ProtectionHistoryRow({ row, events, pending, error, more, onTogg
     </summary>
     <div className="mt-3 border-t border-brand-border/15 pt-3">
       <p className="text-xs leading-5 text-content-secondary">{protectionStateDescription(row.status)}</p>
-      <p className="mt-1.5 text-xs tabular-nums text-content-secondary">{row.parentOrderId !== '0' ? `Opening order #${row.parentOrderId} · ` : ''}{row.linkedOrderId !== '0' ? `Latest close #${row.linkedOrderId}` : 'No close order queued'}{row.status === 5 ? ' · See Order history for the order outcome.' : ''}</p>
+      <p className="mt-1.5 text-xs tabular-nums text-content-secondary">{row.parentOrderId !== '0' ? `Opening order #${row.parentOrderId} · ` : ''}{row.linkedOrderId !== '0' ? `Latest close #${row.linkedOrderId}` : 'No close order queued'}{row.status === 5 ? ' · See History for the order outcome.' : ''}</p>
       <p className="mt-2 text-xs tabular-nums text-content-secondary">TP {row.takeProfitTriggerPrice === '0' ? 'not set' : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(BigInt(row.takeProfitTriggerPrice), 200_000_000n)} />} · SL {row.stopLossTriggerPrice === '0' ? 'not set' : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(BigInt(row.stopLossTriggerPrice), 200_000_000n)} />}</p>
       {pending ? <p className="mt-3 text-xs">Loading activity…</p> : error ? <p className="mt-3 text-xs text-content-secondary">Event details are temporarily unavailable.</p> : <ol className="mt-3 space-y-2.5 border-l border-brand-border/30 pl-4">
         {events?.map(event => <li key={`${event.blockHash}:${event.logIndex}`} className="text-xs">

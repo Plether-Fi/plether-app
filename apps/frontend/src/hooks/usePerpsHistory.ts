@@ -9,6 +9,7 @@ import { formatDisplayDxyPrice, formatPerpsAssets, formatSignedPerpsAssets, perp
 export interface PerpsOrderHistoryRow {
   orderId: bigint
   time: string
+  timestampSeconds?: number
   terminalTimestampSeconds?: number
   market: string
   side: string
@@ -46,6 +47,7 @@ export interface PerpsTradeHistoryRow {
   orderId?: bigint
   activityType?: string
   time: string
+  timestampSeconds?: number
   market: string
   side: string
   price: string
@@ -332,6 +334,7 @@ function mapOrderRow(row: BackendOrderRow): PerpsOrderHistoryRow | undefined {
   return {
     orderId,
     time: shortTime(row.terminalTimestamp ?? row.commitTimestamp),
+    timestampSeconds: row.terminalTimestamp ?? row.commitTimestamp,
     terminalTimestampSeconds: row.terminalTimestamp,
     market: 'plDXY Perp',
     side: perpsSideLabel(row.side),
@@ -431,6 +434,7 @@ function mapActivityRow(row: BackendActivityRow): PerpsTradeHistoryRow | undefin
     orderId: parseBigInt(row.orderId),
     activityType: row.activityType,
     time: shortTime(row.timestamp),
+    timestampSeconds: row.timestamp,
     market: activityMarket(row.activityType),
     side: activitySide(row),
     price: activityPrice(row),
