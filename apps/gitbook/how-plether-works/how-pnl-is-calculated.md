@@ -4,8 +4,8 @@
 
 Plether's directional PnL is linear:
 
-* **LONG USD** profits when the displayed `plDXY` price rises.
-* **SHORT USD** profits when the displayed `plDXY` price falls.
+* **LONG USD** profits when the displayed `PLXY` price rises.
+* **SHORT USD** profits when the displayed `PLXY` price falls.
 
 Gross price PnL, position equity, released margin, net close settlement, trader claims and wallet USDG[^usdg] are separate numbers. **Position equity** equals `position margin (after accrued carry) + same-account trader claim + exact price PnL`. Carry[^carry] collects from active position margin first, then eligible free USDG; execution fees, VPI[^vpi] and frozen-close spread settle separately from gross price PnL. A funded positive close payout credits **position margin** if a position stays open (partial close) or **free Margin Account USDG** if flat (full close); an unfunded payout becomes a **trader claim** in full.
 
@@ -19,23 +19,23 @@ Gross price PnL, position equity, released margin, net close settlement, trader 
 D = 2.00 − B      (0.00 <= D <= 2.00)
 ```
 
-For example, when `B = 0.92`, displayed `plDXY` is `D = 1.08`. The inversion flips direction without changing magnitude (`|ΔD| = |ΔB|`). All trader formulas below use `D`.
+For example, when `B = 0.92`, displayed `PLXY` is `D = 1.08`. The inversion flips direction without changing magnitude (`|ΔD| = |ΔB|`). All trader formulas below use `D`.
 
 ## Exposure, quantity and notional are different
 
-Every position stores a fixed `plDXY` quantity `Q` (in `100 plDXY` lots) that changes only on an increase, reduction or close:
+Every position stores a fixed `PLXY` quantity `Q` (in `100 PLXY` lots) that changes only on an increase, reduction or close:
 
 | Field | Formula / meaning |
 | --- | --- |
-| **plDXY Perp price** | Current displayed price `D` |
-| **Order quantity** (`Q`) | Fixed `plDXY` contract quantity |
-| **plDXY Perp exposure** | `Q × current D` (dollar-oriented display exposure) |
+| **PLXY Perp price** | Current displayed price `D` |
+| **Order quantity** (`Q`) | Fixed `PLXY` contract quantity |
+| **PLXY Perp exposure** | `Q × current D` (dollar-oriented display exposure) |
 | **Entry price** | Displayed execution price at entry (or weighted average after increases) |
 | **Contract notional** | `Q × current raw basket B` (used by contracts for margin, fees and frozen spread) |
 | **Position margin** | USDG collateral assigned to back price risk |
 | **Unrealized PnL** | Gross price PnL from entry to current mark (before fees, VPI and carry) |
 
-> Do not compute PnL by subtracting contract notional[^notional] from displayed `plDXY Perp exposure` — they use different price bases (`B` vs `D`). Always use quantity `Q` and `ΔD`.
+> Do not compute PnL by subtracting contract notional[^notional] from displayed `PLXY Perp exposure` — they use different price bases (`B` vs `D`). Always use quantity `Q` and `ΔD`.
 
 ![Current Position fields](../.gitbook/assets/screenshots/storybook-perps-account-panel--connected-position.png)
 
@@ -117,7 +117,7 @@ Because `0.00 <= D <= 2.00`:
 
 These are price bounds, not liquidation protection (liquidation can occur far earlier, and external FX[^fx] moving outside `[0, 2.00]` creates basis risk[^basis-risk]).
 
-Onchain contracts compute with **18-decimal** position quantities (`100 plDXY` lots), **8-decimal** index prices and **6-decimal** USDG accounting, truncating below supported precision. Treat the confirmed onchain receipt as authoritative.
+Onchain contracts compute with **18-decimal** position quantities (`100 PLXY` lots), **8-decimal** index prices and **6-decimal** USDG accounting, truncating below supported precision. Treat the confirmed onchain receipt as authoritative.
 
 > **PnL measures price performance. Settlement determines cash flow or claims. Custody determines what is withdrawable.**
 

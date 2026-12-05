@@ -134,7 +134,7 @@ const automaticallyFinalizedOrderHistory = [
   {
     orderId: ORDER_ID,
     time: '12:02',
-    market: 'plDXY Perp',
+    market: 'PLXY Perp',
     side: 'Long',
     type: 'Open',
     price: '1.0259',

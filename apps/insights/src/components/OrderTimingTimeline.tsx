@@ -597,7 +597,7 @@ export function OrderTimingTimelinePanel({
                 <span className="whitespace-nowrap tabular-nums">
                   {oraclePrice ? (
                     <OraclePriceLink updateId={oracleUpdateId} className="font-semibold">
-                      {formatPrice(oraclePrice)} plDXY
+                      {formatPrice(oraclePrice)} PLXY
                       {isConcreteOracleUpdateId(oracleUpdateId) ? ' →' : ''}
                     </OraclePriceLink>
                   ) : (

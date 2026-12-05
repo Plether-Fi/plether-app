@@ -39,7 +39,7 @@ describe('refreshed review changes', () => {
     before.request.sizeDelta = 300n * 10n ** 18n
     after.request.sizeDelta = before.request.sizeDelta + 1n
     expect(perpsReviewChanges(before, after)).toEqual([
-      { label: 'Order quantity', before: '300 plDXY', after: '300.000000000000000001 plDXY' },
+      { label: 'Order quantity', before: '300 PLXY', after: '300.000000000000000001 PLXY' },
     ])
   })
   it('identifies changed execution rules, protection prices, and rewards', () => {

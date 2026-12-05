@@ -40,7 +40,7 @@ spec = describe "Plether.Handlers.InsightsOrderProtections" $ do
     formatAllowedModes 3 `shouldBe` "Live + FAD"
     formatAllowedModes 7 `shouldBe` "All regimes"
 
-  it "evaluates inverted plDXY targetPrice bounds for all open/close directions" $ do
+  it "evaluates inverted PLXY targetPrice bounds for all open/close directions" $ do
     -- Long open: display <= displayTarget <=> raw >= targetPrice
     priceWithinTarget 0 False 94_800_000 94_700_000 `shouldBe` True
     priceWithinTarget 0 False 94_600_000 94_700_000 `shouldBe` False

@@ -1144,7 +1144,7 @@ export function ProtocolPage() {
                 />
 
                 <SafetyControlTile
-                  label="Pyth DXY oracle feed"
+                  label="Pyth PLXY oracle feed"
                   source="PerpsPublicLens.getProtocolStatus()"
                   sourceTo="/protocol/contracts/perpsPublicLens?tab=read"
                   tone={

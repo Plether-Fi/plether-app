@@ -134,7 +134,7 @@ beforeEach(() => {
         netEquityAssets: '1050000000',
         hasPosition: true,
         position: {
-          market: 'plDXY-PERP',
+          market: 'PLXY-PERP',
           side: 'long',
           size: '500000000000000000000',
           marginAssets: '200000000',
@@ -296,7 +296,7 @@ describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Account views' })).toBeInTheDocument()
     expect(screen.queryByText('Live Divisions standing')).not.toBeInTheDocument()
-    expect(screen.getByText('LONG · 500.00 plDXY')).toBeInTheDocument()
+    expect(screen.getByText('LONG · 500.00 PLXY')).toBeInTheDocument()
     expect(screen.getByText('Wallet balance history')).toBeInTheDocument()
     expect(screen.getByLabelText('Collateral allocation')).toBeInTheDocument()
     expect(screen.getByText('20.0% locked')).toBeInTheDocument()

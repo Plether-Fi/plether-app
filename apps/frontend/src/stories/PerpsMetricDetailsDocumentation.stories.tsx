@@ -145,12 +145,11 @@ export const PoolLiquidity: Story = {
     <div className="min-h-screen bg-app-bg p-4 md:p-8">
       <div className="mx-auto max-w-5xl space-y-5">
         <PerpsInstrumentPanel
-          icon="token"
-          name="plDXY Perp"
-          description="plDXY Perpetual"
+          name="PLXY Perp"
+          description="PLXY Perpetual"
           stats={[
             {
-              label: 'plDXY Perp price',
+              label: 'PLXY Perp price',
               value: '1.0091',
               freshness: 'fresh',
               freshnessTooltip: 'updated 24s ago',

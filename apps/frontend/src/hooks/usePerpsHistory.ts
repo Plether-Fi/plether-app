@@ -226,14 +226,16 @@ interface BackendActivityRow {
   data?: unknown
 }
 
+const SHORT_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  day: '2-digit',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
 function shortTime(timestamp: number | undefined): string {
   if (timestamp === undefined) return '--'
-  return new Intl.DateTimeFormat('en-US', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(timestamp * 1000))
+  return SHORT_TIME_FORMATTER.format(new Date(timestamp * 1000))
 }
 
 function perpsApiUrl(path: string): URL {
@@ -336,7 +338,7 @@ function mapOrderRow(row: BackendOrderRow): PerpsOrderHistoryRow | undefined {
     time: shortTime(row.terminalTimestamp ?? row.commitTimestamp),
     timestampSeconds: row.terminalTimestamp ?? row.commitTimestamp,
     terminalTimestampSeconds: row.terminalTimestamp,
-    market: 'plDXY Perp',
+    market: 'PLXY Perp',
     side: perpsSideLabel(row.side),
     type: orderKind(row),
     price: orderPrice(row),
@@ -373,7 +375,7 @@ function mapOrderRow(row: BackendOrderRow): PerpsOrderHistoryRow | undefined {
 
 function activityMarket(activityType: string | undefined): string {
   if (activityType === 'Deposit' || activityType === 'Withdraw') return 'Margin Account'
-  return 'plDXY Perp'
+  return 'PLXY Perp'
 }
 
 function activitySide(row: BackendActivityRow): string {

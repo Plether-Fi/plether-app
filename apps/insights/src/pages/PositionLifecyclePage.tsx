@@ -5,7 +5,7 @@ import {
   formatPositionBpsPercent,
   formatDurationCompact,
   formatLeverageX100,
-  formatPlDxyQuantity,
+  formatPlxyQuantity,
   useWalletPositionDetail,
 } from '../api'
 import { AddressAvatar } from '../components/AddressAvatar'
@@ -294,7 +294,7 @@ export function PositionLifecyclePage() {
                 </dd>
                 <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
                   {formatLeverageX100(pos.entryLeverageX100)} entry ·{' '}
-                  {formatLeverageX100(pos.maxLeverageX100)} max · {formatPlDxyQuantity(pos.peakSize)}
+                  {formatLeverageX100(pos.maxLeverageX100)} max · {formatPlxyQuantity(pos.peakSize)}
                 </p>
               </div>
               <div className="px-4 py-3.5 sm:px-6">
@@ -410,7 +410,7 @@ export function PositionLifecyclePage() {
                 <div className="flex items-center justify-between py-2">
                   <dt className="text-content-secondary">Peak position size</dt>
                   <dd className="font-mono font-semibold text-content-primary">
-                    {formatPlDxyQuantity(pos.peakSize)}
+                    {formatPlxyQuantity(pos.peakSize)}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between py-2">
@@ -562,7 +562,7 @@ export function PositionLifecyclePage() {
                             {ev.sizeDelta !== '0' ? (
                               <div className="text-content-secondary">
                                 {ev.sizeDelta.startsWith('-') ? '−' : '+'}
-                                {formatPlDxyQuantity(ev.sizeDelta.replace(/^-/, ''))}
+                                {formatPlxyQuantity(ev.sizeDelta.replace(/^-/, ''))}
                               </div>
                             ) : (
                               <div className="text-brand-yellow">
@@ -573,7 +573,7 @@ export function PositionLifecyclePage() {
                               →{' '}
                               {ev.resultingSize === '0'
                                 ? 'Flat'
-                                : formatPlDxyQuantity(ev.resultingSize)}
+                                : formatPlxyQuantity(ev.resultingSize)}
                             </div>
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 align-top font-mono text-xs tabular-nums">

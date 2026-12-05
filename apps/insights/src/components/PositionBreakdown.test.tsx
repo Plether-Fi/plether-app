@@ -8,7 +8,7 @@ function item(
   execution: TradeExecution | null = rebate.execution as TradeExecution,
   oracleUpdateId: string | null = '2068030',
 ): WalletActivity {
-  return { id: 'close', type: 'Close', occurredAt: '2026-09-15T02:27:59Z', market: 'DXY', side: 'long',
+  return { id: 'close', type: 'Close', occurredAt: '2026-09-15T02:27:59Z', market: 'PLXY', side: 'long',
     size: '2166132764800', sizeDelta: '2194400000000000000000000', price: '1.01315', oracleUpdateId,
     pnl: '4586170150', executionFee: '0', vpi: '-1755484993', txHash: rebate.receipt.transactionHash, execution }
 }
@@ -27,7 +27,7 @@ describe('position breakdown', () => {
     const dialog = screen.getByRole('dialog', { name: 'Position breakdown' })
     expect(within(dialog).getByText('Open / increase')).toBeInTheDocument()
     expect(within(dialog).getByText('Quantity added')).toBeInTheDocument()
-    expect(within(dialog).getByText('10.000000 plDXY')).toBeInTheDocument()
+    expect(within(dialog).getByText('10.000000 PLXY')).toBeInTheDocument()
     expect(within(dialog).getByText('50.000000 USDG')).toBeInTheDocument()
     expect(dialog.textContent).toContain('−3.200000 USDG')
     expect(within(dialog).queryByText('Directional realized P&L')).not.toBeInTheDocument()
@@ -41,7 +41,7 @@ describe('position breakdown', () => {
     fireEvent.click(screen.getByRole('button', { name: 'View breakdown' }))
     const dialog = screen.getByRole('dialog', { name: 'Position breakdown' })
     expect(within(dialog).getByText('Fully closed')).toBeInTheDocument()
-    expect(within(dialog).getByText('2,194,400.000000 plDXY')).toBeInTheDocument()
+    expect(within(dialog).getByText('2,194,400.000000 PLXY')).toBeInTheDocument()
     expect(within(dialog).getByText('2,166,132.764800 USDG')).toBeInTheDocument()
     expect(dialog.textContent).toContain('−866.453105 USDG')
     expect(dialog.textContent).toContain('+5,474.976305 USDG')
@@ -67,7 +67,7 @@ describe('position breakdown', () => {
     render(<PositionBreakdown item={item(execution)} />)
     fireEvent.click(screen.getByRole('button', { name: 'View breakdown' }))
     expect(screen.getByText('Partially closed')).toBeInTheDocument()
-    expect(screen.getByText('100.000000 plDXY')).toBeInTheDocument()
+    expect(screen.getByText('100.000000 PLXY')).toBeInTheDocument()
     expect(screen.getByText('123.456789 USDG')).toBeInTheDocument()
     expect(screen.getByRole('dialog').textContent).toContain('+5,474.976305 USDG')
   })

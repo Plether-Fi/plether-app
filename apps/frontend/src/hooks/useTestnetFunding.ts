@@ -142,6 +142,8 @@ function validateMarginFunding(progress: unknown, claimId: string, address: Addr
   }
 }
 
+const FUNDING_POLL_INTERVAL_MS = 1_500
+
 function waitForFundingPoll(signal: AbortSignal): Promise<void> {
   return new Promise(resolve => {
     const finish = () => {
@@ -149,7 +151,7 @@ function waitForFundingPoll(signal: AbortSignal): Promise<void> {
       signal.removeEventListener('abort', finish)
       resolve()
     }
-    const timer = setTimeout(finish, 5_000)
+    const timer = setTimeout(finish, FUNDING_POLL_INTERVAL_MS)
     signal.addEventListener('abort', finish, { once: true })
   })
 }

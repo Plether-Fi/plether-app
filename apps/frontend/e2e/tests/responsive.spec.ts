@@ -6,7 +6,7 @@ const release = JSON.parse(readFileSync(new URL('../../../../config/perps/arbitr
 const isPreparedRelease = release.release.phase === 'prepared'
 const perpsHeading = isPreparedRelease
   ? `${release.settlementToken.symbol} perps are being prepared`
-  : 'plDXY Perp'
+  : 'PLXY Perp'
 
 const viewports = [
   { name: 'compact mobile', width: 320, height: 568 },
@@ -67,13 +67,13 @@ async function expectNoDocumentHorizontalOverflow(page: Page) {
 async function expectPerpsLayout(page: Page, viewportWidth: number) {
   const sections = page.locator('main section')
   const instrument = sections.filter({
-    has: page.getByRole('heading', { name: 'plDXY Perp', exact: true }),
+    has: page.getByRole('heading', { name: 'PLXY Perp', exact: true }),
   })
   const tradeTicket = sections.filter({
-    has: page.getByRole('button', { name: 'Long plDXY Perp', exact: true }),
+    has: page.getByRole('button', { name: 'Long PLXY Perp', exact: true }),
   })
   const chart = page.getByRole('region', {
-    name: 'Interactive TradingView chart for the plDXY perpetual market', exact: true,
+    name: 'Interactive TradingView chart for the PLXY perpetual market', exact: true,
   })
   const account = sections.filter({
     has: page.getByRole('button', { name: 'Open Orders', exact: true }),
@@ -169,8 +169,8 @@ async function expectConfiguredPerpsLayout(page: Page, viewportWidth: number) {
   await expectWithinViewport(page, pending, 'prepared perps status')
   await expect(pending.getByRole('heading', { name: perpsHeading, exact: true })).toBeVisible()
   await expect(pending).toContainText('Trading, testnet funding, and vault deposits will be available after deployment.')
-  await expect(main.getByRole('button', { name: 'Long plDXY Perp', exact: true })).toHaveCount(0)
-  await expect(main.getByRole('button', { name: 'Short plDXY Perp', exact: true })).toHaveCount(0)
+  await expect(main.getByRole('button', { name: 'Long PLXY Perp', exact: true })).toHaveCount(0)
+  await expect(main.getByRole('button', { name: 'Short PLXY Perp', exact: true })).toHaveCount(0)
   await expect(main.getByRole('button', { name: 'Open Orders', exact: true })).toHaveCount(0)
 }
 

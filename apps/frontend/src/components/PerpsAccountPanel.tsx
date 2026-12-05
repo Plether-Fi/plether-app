@@ -1,6 +1,7 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import type { PerpsOrderHistoryRow, PerpsPendingOrder, PerpsPosition, PerpsTradeHistoryRow } from '../hooks'
 import { usePerpsTrading } from '../hooks'
+import { useLiveNowSeconds } from '../hooks/useLiveNowSeconds'
 import { KernelGasApprovalButtons, PerpsGasReview } from './PerpsGasReview'
 import { AnimatedCarryAmount } from './AnimatedCarryAmount'
 import { KernelGasReviewCancelled, useKernelGasApproval, usePerpsGasReview } from '../hooks/usePerpsGasReview'
@@ -508,7 +509,10 @@ function OpenPositionView({
   const { addPositionMargin } = usePerpsTrading()
   const { accountAddress } = usePerpsIdentity()
   const gasReview = usePerpsGasReview()
-  const activePositionOrderId = findActivePositionOrderId(position, orderHistory)
+  const activePositionOrderId = useMemo(
+    () => findActivePositionOrderId(position, orderHistory),
+    [position, orderHistory]
+  )
   const positionInsightsUrl = accountAddress
     ? activePositionOrderId !== undefined
       ? getInsightsPositionUrl(accountAddress, activePositionOrderId)
@@ -601,7 +605,7 @@ function OpenPositionView({
   )
   const orderQuantityTooltip = (
     <span>
-      Order quantity is the number of plDXY Perp contracts held by this position. It changes only when the position is
+      Order quantity is the number of PLXY Perp contracts held by this position. It changes only when the position is
       increased or reduced.
     </span>
   )
@@ -627,10 +631,10 @@ function OpenPositionView({
       )
 
   const currentPosition: PositionRow = {
-    market: 'plDXY Perp',
+    market: 'PLXY Perp',
     side: perpsSideLabel(position.side),
     size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsSummaryAssets(position.dxyExposureAssets ?? position.estimatedNotionalAssets)} wrap />,
-    orderQuantity: <TokenAmount amount={formatPerpsPositionSize(position.size)} token="plDXY" wrap />,
+    orderQuantity: <TokenAmount amount={formatPerpsPositionSize(position.size)} token="PLXY" wrap />,
     entry: formatDisplayDxyPrice(position.entryPrice),
     leverage: riskUnavailable ? 'Unavailable' : formatPositionLeverage(position),
     liquidationPrice: liquidationPriceValue,
@@ -802,7 +806,7 @@ function OpenPositionView({
         />
         <AccountMetric
           variant="hero"
-          label="plDXY Perp exposure"
+          label="PLXY Perp exposure"
           value={currentPosition.size}
           subvalue={
             <span className="inline-flex items-center gap-1.5">
@@ -1637,23 +1641,6 @@ function AccountTabContent({
     liquidationPrice: 110000000n,
     pendingCarryAssets: 0n,
   }
-  const liveOpenOrders = pendingOrders?.map((order) => ({
-    orderId: order.orderId,
-    side: perpsSideLabel(order.side),
-    type: order.isReduceOnly ? 'Reduce' : 'Open',
-    price: order.acceptablePrice === 0n ? 'Market' : formatDisplayDxyPrice(order.acceptablePrice),
-    size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(order.estimatedNotionalAssets)} />,
-    expiryTime: order.expiryTime,
-  }))
-  const hasLiveHistoryProps = orderHistory !== undefined || tradeHistory !== undefined
-  const unifiedHistory = hasLiveHistoryProps
-    ? buildUnifiedHistoryRows(orderHistory ?? [], tradeHistory ?? [])
-    : MOCK_HISTORY
-  const historyInsightsAddress = accountAddress ?? orderHistory?.[0]?.account
-  const historyInsightsUrl = historyInsightsAddress
-    ? getInsightsWalletUrl(historyInsightsAddress, historyFilter === 'transfers' ? 'events' : 'trades')
-    : undefined
-
   if (activeTab === 'position') {
     return (
       <div className="space-y-4">
@@ -1694,6 +1681,14 @@ function AccountTabContent({
         />
       )
     }
+    const liveOpenOrders = pendingOrders?.map((order) => ({
+      orderId: order.orderId,
+      side: perpsSideLabel(order.side),
+      type: order.isReduceOnly ? 'Reduce' : 'Open',
+      price: order.acceptablePrice === 0n ? 'Market' : formatDisplayDxyPrice(order.acceptablePrice),
+      size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(order.estimatedNotionalAssets)} />,
+      expiryTime: order.expiryTime,
+    }))
     return (
       <OrdersView
         rows={liveOpenOrders ?? OPEN_ORDERS}
@@ -1704,6 +1699,14 @@ function AccountTabContent({
       />
     )
   }
+  const hasLiveHistoryProps = orderHistory !== undefined || tradeHistory !== undefined
+  const unifiedHistory = hasLiveHistoryProps
+    ? buildUnifiedHistoryRows(orderHistory ?? [], tradeHistory ?? [])
+    : MOCK_HISTORY
+  const historyInsightsAddress = accountAddress ?? orderHistory?.[0]?.account
+  const historyInsightsUrl = historyInsightsAddress
+    ? getInsightsWalletUrl(historyInsightsAddress, historyFilter === 'transfers' ? 'events' : 'trades')
+    : undefined
   const anyHistoryError = historyError ?? orderHistoryError ?? tradeHistoryError
   const allHistoryFailed = Boolean(historyError) || (Boolean(orderHistoryError) && Boolean(tradeHistoryError))
   const isAnyHistoryLoading =
@@ -1736,7 +1739,10 @@ export function PerpsAccountPanel(props: PerpsAccountPanelProps) {
   const [activeTab, setActiveTab] = useState<PerpsAccountTab>(props.initialTab ?? 'position')
   const [historyFilter, setHistoryFilter] = useState<PerpsHistoryFilter>(props.initialHistoryFilter ?? 'all')
   const onActiveTabChangeRef = useRef(onActiveTabChange)
-  const [nowSeconds, setNowSeconds] = useState(() => Math.floor(Date.now() / 1000))
+  const nowSeconds = useLiveNowSeconds(
+    activeTab === 'openOrders' ? 1_000 : 30_000,
+    (activeTab === 'openOrders' && Boolean(props.pendingOrders?.length)) || activeTab === 'history',
+  )
   const [cleanupOrderId, setCleanupOrderId] = useState<bigint | undefined>()
   const [cleanupError, setCleanupError] = useState<string | undefined>()
   const { cleanupExpiredOrder } = usePerpsTrading()
@@ -1748,19 +1754,6 @@ export function PerpsAccountPanel(props: PerpsAccountPanelProps) {
   useEffect(() => {
     onActiveTabChangeRef.current?.(activeTab)
   }, [activeTab])
-
-  useEffect(() => {
-    const hasPendingOrders = Boolean(props.pendingOrders?.length)
-    if (!hasPendingOrders && activeTab !== 'history') return undefined
-    const intervalMs = hasPendingOrders ? 1_000 : 30_000
-    const interval = window.setInterval(() => {
-      setNowSeconds(Math.floor(Date.now() / 1000))
-    }, intervalMs)
-
-    return () => {
-      window.clearInterval(interval)
-    }
-  }, [props.pendingOrders?.length, activeTab])
 
   async function handleCleanupExpiredOrder(orderId: bigint) {
     setCleanupOrderId(orderId)

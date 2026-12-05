@@ -31,7 +31,7 @@ Plether does not match traders on an order book or price trades on an AMM curve.
 2. **Traders** post USDG margin and commit delayed LONG USD or SHORT USD orders. Eligible trading actions are **gas-sponsored** through a derived Plether Trading Account—no Arbitrum Sepolia ETH required for trading or test funding.
 3. **A shared USDG liquidity pool**—funded by **Senior** and **Junior** LP vaults—takes the economic other side of every position.
 
-![Pyth FX feeds set the bounded plDXY price. Traders commit LONG USD or SHORT USD orders via gas-sponsored Trading Accounts, while Senior and Junior LP vaults underwrite bounded payouts.](.gitbook/assets/diagrams/plether-system-overview.svg)
+![Pyth FX feeds set the bounded PLXY price. Traders commit LONG USD or SHORT USD orders via gas-sponsored Trading Accounts, while Senior and Junior LP vaults underwrite bounded payouts.](.gitbook/assets/diagrams/plether-system-overview.svg)
 
 ### Why Plether is built this way
 

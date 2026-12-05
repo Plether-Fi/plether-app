@@ -36,10 +36,12 @@ export function PerpsMarketStatePanel({
   nextDuration,
   now,
 }: PerpsMarketStatePanelProps) {
+  const hasControlledSchedule =
+    currentDuration !== undefined && nextPhase !== undefined && nextDuration !== undefined
   const [liveClock, setLiveClock] = useState(() => new Date())
 
   useEffect(() => {
-    if (now) return
+    if (now || hasControlledSchedule) return
 
     const interval = window.setInterval(() => {
       setLiveClock(new Date())
@@ -48,13 +50,16 @@ export function PerpsMarketStatePanel({
     return () => {
       window.clearInterval(interval)
     }
-  }, [now])
+  }, [hasControlledSchedule, now])
 
   const clock = now ?? liveClock
-  const schedule = useMemo(() => getPerpsMarketSchedule(clock, currentPhase), [clock, currentPhase])
-  const displayedCurrentDuration = currentDuration ?? schedule.currentDuration
-  const displayedNextPhase = nextPhase ?? schedule.nextPhase
-  const displayedNextDuration = nextDuration ?? schedule.nextDuration
+  const schedule = useMemo(
+    () => (hasControlledSchedule ? undefined : getPerpsMarketSchedule(clock, currentPhase)),
+    [clock, currentPhase, hasControlledSchedule]
+  )
+  const displayedCurrentDuration = currentDuration ?? schedule?.currentDuration
+  const displayedNextPhase = nextPhase ?? schedule?.nextPhase ?? 'open'
+  const displayedNextDuration = nextDuration ?? schedule?.nextDuration
 
   return (
     <section className="border border-brand-border/30 bg-app-bg panel-padding-x py-2 sm:py-3">

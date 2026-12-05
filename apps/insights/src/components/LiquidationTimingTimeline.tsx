@@ -451,7 +451,7 @@ export function LiquidationTimingTimelinePanel({
                         updateId={timing.firstBreachOracleUpdateId}
                         className="font-semibold"
                       >
-                        {formatPrice(timing.firstBreachBasketPrice)} plDXY
+                        {formatPrice(timing.firstBreachBasketPrice)} PLXY
                         {isConcreteOracleUpdateId(timing.firstBreachOracleUpdateId) ? ' →' : ''}
                       </OraclePriceLink>
                     ) : (
@@ -463,7 +463,7 @@ export function LiquidationTimingTimelinePanel({
                   <span className="whitespace-nowrap">Liq. threshold</span>
                   <span className="whitespace-nowrap tabular-nums text-content-secondary">
                     {position.liquidationThresholdPrice
-                      ? `${formatPrice(position.liquidationThresholdPrice)} plDXY`
+                      ? `${formatPrice(position.liquidationThresholdPrice)} PLXY`
                       : '—'}
                   </span>
                 </div>
@@ -519,7 +519,7 @@ export function LiquidationTimingTimelinePanel({
                 <div className="flex items-center justify-between gap-2">
                   <span className="whitespace-nowrap">Entry mark</span>
                   <span className="whitespace-nowrap tabular-nums text-content-secondary">
-                    {position.entryPrice ? `${formatPrice(position.entryPrice)} plDXY` : '—'}
+                    {position.entryPrice ? `${formatPrice(position.entryPrice)} PLXY` : '—'}
                   </span>
                 </div>
                 {timing.positionOpenTxHash ? (
@@ -628,7 +628,7 @@ export function LiquidationTimingTimelinePanel({
                 <span className="whitespace-nowrap tabular-nums">
                   {timing.oracleBasketPrice ? (
                     <OraclePriceLink updateId={effectiveOracleId} className="font-semibold">
-                      {formatPrice(timing.oracleBasketPrice)} plDXY
+                      {formatPrice(timing.oracleBasketPrice)} PLXY
                       {isConcreteOracleUpdateId(effectiveOracleId) ? ' →' : ''}
                     </OraclePriceLink>
                   ) : (

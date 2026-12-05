@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Skeleton, SkeletonCard } from '../components/ui'
+import { Skeleton } from '../components/ui'
 
 const meta: Meta<typeof Skeleton> = {
   title: 'UI/Skeleton',
@@ -59,21 +59,6 @@ export const ProfileCard: Story = {
         <Skeleton variant="text" width="60%" />
         <Skeleton variant="text" width="40%" />
       </div>
-    </div>
-  ),
-}
-
-export const Card: Story = {
-  render: () => <SkeletonCard />,
-}
-
-export const GridOfCards: Story = {
-  render: () => (
-    <div className="grid grid-cols-2 gap-4">
-      <SkeletonCard />
-      <SkeletonCard />
-      <SkeletonCard />
-      <SkeletonCard />
     </div>
   ),
 }

@@ -59,7 +59,7 @@ const ADMITTED_LIVE_UPDATE: OracleUpdateDetailResponse = {
       threshold: '6/6 FX feeds signed',
       currentValue: '6/6 feeds',
       rejections24h: 0,
-      description: 'All 6 DXY FX feeds verified and persisted together as an atomic basket payload',
+      description: 'All 6 PLXY FX feeds verified and persisted together as an atomic basket payload',
     },
     {
       key: 'publish_time_divergence',

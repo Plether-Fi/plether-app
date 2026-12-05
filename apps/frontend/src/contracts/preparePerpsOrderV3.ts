@@ -307,7 +307,7 @@ function mapHelperError(error: unknown, isClose: boolean): unknown {
         `This account already has ${String(args[0])} pending orders, which is the current limit.`
       )
     case 'ReviewHelper__PriceUnavailable':
-      return new Error('The current plDXY price is unavailable')
+      return new Error('The current PLXY price is unavailable')
     case 'ReviewHelper__InvalidExecutionWindow':
       return new Error('The deployment cannot support the reviewed execution window')
     case 'ReviewHelper__ProtectedOpenHasPosition':

@@ -62,7 +62,6 @@ export {
   useProtocolConfig,
   usePerpsBasketHistory,
   usePerpsBasketLatest,
-  usePerpsBasketCurrentCandle,
   usePerpsMarketStats,
   usePerpsVaultHistory,
   // Query keys

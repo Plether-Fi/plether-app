@@ -264,9 +264,9 @@ export function DxyBasketComponentsRail({
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-2 border-t border-brand-border/20 pt-3 text-[11px] leading-4 text-content-secondary">
         <p className="min-w-0 flex-1">
-          These six Pyth FX feeds form the basket behind plDXY. Percentages are reference
+          These six Pyth FX feeds form the basket behind PLXY. Percentages are reference
           coefficients, not live weights. Green means the foreign currency strengthened against
-          USD, which pushes the displayed dollar-oriented plDXY price down. Component values are
+          USD, which pushes the displayed dollar-oriented PLXY price down. Component values are
           not execution quotes.
         </p>
         {docsLink ? (

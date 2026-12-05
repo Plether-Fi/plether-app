@@ -15,7 +15,6 @@ interface PerpsActivityTarget {
 }
 
 interface PerpsUiState {
-  activityDismissal: number
   activityRequest: (PerpsActivityTarget & { id: number }) | null
   requestActivity: (target: PerpsActivityTarget) => void
   clearActivityRequest: (id: number) => void
@@ -25,7 +24,6 @@ interface PerpsUiState {
 }
 
 export const usePerpsUiStore = create<PerpsUiState>()((set) => ({
-  activityDismissal: 0,
   activityRequest: null,
   requestActivity: target => {
     set(state => ({ activityRequest: { ...target, id: (state.activityRequest?.id ?? 0) + 1 } }))
