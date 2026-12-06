@@ -44,7 +44,7 @@ beforeAll(async () => {
     version: `perps-aa-kernel-v1:${kernelSepoliaCanaryProfile.deployment}`,
     kernel: {
       version: 1,
-      perpsRelease: 'v2.1.0',
+      perpsRelease: 'v2.2.0',
       profile: kernelSepoliaCanaryProfile,
       readiness: { sponsored: true, eth: true },
       paymaster: stack.paymaster.address,

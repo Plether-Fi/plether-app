@@ -24,8 +24,8 @@ import System.Environment (lookupEnv)
 manifestRoot :: Q Value
 manifestRoot = do
   mOverride <- runIO $ lookupEnv "PLETHER_PERPS_RELEASE_MANIFEST"
-  let defaultRepoPath = "../../config/perps/arbitrum-sepolia-v2.1.0.json"
-      defaultDockerPath = "config/perps/arbitrum-sepolia-v2.1.0.json"
+  let defaultRepoPath = "../../config/perps/arbitrum-sepolia-v2.2.0.json"
+      defaultDockerPath = "config/perps/arbitrum-sepolia-v2.2.0.json"
   path <- runIO $ case mOverride of
     Just configured | not (null configured) -> makeAbsolute configured
     _ -> do

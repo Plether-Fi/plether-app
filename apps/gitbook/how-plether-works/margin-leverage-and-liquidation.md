@@ -31,7 +31,7 @@ Margin requirements and leverage use `N`, whereas directional PnL[^pnl] uses `Δ
 
 ## Initial margin
 
-Initial margin governs opening or increasing exposure (`initialMarginBps = 0.30%` on Core v2.1.0):
+Initial margin governs opening or increasing exposure (`initialMarginBps = 0.30%` on Core v2.2.0):
 
 ```text
 Initial requirement = max(N × 0.30%, minimum liquidation charge floor)
@@ -47,7 +47,7 @@ Maintenance margin determines whether an open position stays alive:
 Maintenance margin = N × active maintenance margin rate
 ```
 
-Active Core v2.1.0 rates:
+Active Core v2.2.0 rates:
 
 * **Live market:** `0.10%` (`10 bps`)
 * **FAD close-only window (market-close regime):** `2.00%` (`200 bps`)
@@ -104,7 +104,7 @@ The displayed **Liquidation price** estimates where price equity reaches active 
 * **LONG USD:** Vulnerable at or below its liquidation price.
 * **SHORT USD:** Vulnerable at or above its liquidation price.
 
-Actual liquidation evaluates against a **side-adverse confidence-adjusted oracle[^oracle] price** (lower for LONG USD, higher for SHORT USD), so a position near its threshold can be liquidated slightly before the neutral chart mark reaches the displayed estimate. Live/FAD liquidations use the live freshness limit; `oracleFrozen` liquidations use the extended `3-day` (`259,200s`) staleness ceiling.
+Actual liquidation evaluates against a **side-adverse confidence-adjusted oracle[^oracle] price** (lower for LONG USD, higher for SHORT USD), so a position near its threshold can be liquidated slightly before the neutral chart mark reaches the displayed estimate. Live/FAD liquidations use the live freshness limit; `oracleFrozen` liquidations use the extended `5-day` (`432,000s`) staleness ceiling.
 
 * **Not in range:** No price liquidation threshold exists inside Plether's bounded `[0.00, 2.00]` range under the current snapshot (uncovered carry or VPI reserve shortfalls can still liquidate the account independently).
 * **Unavailable:** A required onchain read is missing or refreshing — never assume safety. Watch the **Liquidatable** status banner separately.
@@ -117,7 +117,7 @@ There is no onchain margin call or grace period. Once liquidatable, any permissi
 2. Deletes the **entire position** (Plether never partially liquidates) without trading through an AMM[^amm] or order book.
 3. Settles price loss against same-account trader claim first, then position margin (any excess price loss becomes LP bad debt).
 4. Collects non-price terminal charges in order (**VPI clawback → remaining carry → liquidation charge**) from dedicated VPI reserve, remaining margin and free USDG.
-   * **Liquidation charge (Core v2.1.0):** **`0.10%`** of notional (minimum **`1.00 USDG`**), split **`50%` to the keeper** (min `0.50 USDG`), **`50%` to the liquidity pool LPs** and **`0%` to the protocol treasury**.
+   * **Liquidation charge (Core v2.2.0):** **`0.10%`** of notional (minimum **`1.00 USDG`**), split **`50%` to the keeper** (min `0.50 USDG`), **`50%` to the liquidity pool LPs** and **`0%` to the protocol treasury**.
    * Liquidation charges **no** voluntary execution fee, **no** new closing VPI and **no** frozen-close spread (even during `oracleFrozen`).
 5. Preserves any remaining positive residual for the trader (or records an unfunded fresh payout as a trader claim).
 6. Fails and clears all pending orders for the account: **reserved opening execution rewards are forfeited to the protocol treasury**, while committed opening margin is released to free USDG (never backing price losses, though free USDG can cover separate non-price liquidation charges if needed).

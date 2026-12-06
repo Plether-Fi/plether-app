@@ -34,7 +34,7 @@ export const RECOVERY_TARGETS = Object.freeze({
     rolePrefix: 'arn:aws:iam::932542905614:role/plether-sepolia-',
     secretPrefix: `arn:aws:ssm:${REGION}:932542905614:parameter/plether/sepolia/`,
     apiHostname: 'api.sepolia.plether.com',
-    coreManifestPath: 'config/perps/arbitrum-sepolia-v2.1.0.json',
+    coreManifestPath: 'config/perps/arbitrum-sepolia-v2.2.0.json',
     catalogPath: 'config/operations/backend-recovery-releases.json',
     services: servicesForPrefix('plether-sepolia'),
   }),

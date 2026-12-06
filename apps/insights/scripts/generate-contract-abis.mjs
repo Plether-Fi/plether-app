@@ -18,7 +18,7 @@
  *      plus standard ERC-20 / EIP-2612 metadata for settlementToken.
  *
  * Options:
- *   --manifest <path>   Manifest JSON path (default: ../../config/perps/arbitrum-sepolia-v2.1.0.json)
+ *   --manifest <path>   Manifest JSON path (default: ../../config/perps/arbitrum-sepolia-v2.2.0.json)
  *   --output <path>     Output JSON path (default: src/contracts/generated/perpsContractAbis.json)
  *   --skip-checksum     Skip release.bundleSha256 check when loading a local tarball
  *   --check             Verify existing output file matches regenerated JSON without writing
@@ -46,7 +46,7 @@ const artifactsDir = option('--artifacts-dir')
 const fromRepoFixtures = hasFlag('--from-repo-fixtures')
 const manifestPath = resolve(
   insightsRoot,
-  option('--manifest') ?? '../../config/perps/arbitrum-sepolia-v2.1.0.json',
+  option('--manifest') ?? '../../config/perps/arbitrum-sepolia-v2.2.0.json',
 )
 const outputPath = resolve(
   insightsRoot,

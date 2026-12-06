@@ -6,7 +6,7 @@ The Plether Dollar Index (`plDXY`) is **DXY-inspired**[^dxy], not a raw tracker 
 
 ## What is inside the basket?
 
-On the active Core v2.1.0 oracle (`PletherOracle`), each component is normalized to `foreign currency per USD` (`FX/USD`, inverting feeds quoted as `USD/FX`) against a fixed 8-decimal reference base price:
+On the active Core v2.2.0 oracle (`PletherOracle`), each component is normalized to `foreign currency per USD` (`FX/USD`, inverting feeds quoted as `USD/FX`) against a fixed 8-decimal reference base price:
 
 | Currency | Pyth feed | Inverted | Reference coefficient | Reference base price (`FX/USD`) |
 | --- | --- | --- | --- | --- |

@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | Auto-generated from apps/insights/src/contracts/generated/perpsContractAbis.json
--- Release: v2.1.0 (31 contracts, 361 unique custom errors).
+-- Release: v2.2.0 (31 contracts, 364 unique custom errors).
 -- Regenerate with: node scripts/generate-backend-contract-errors.mjs
 module Plether.AA.ContractErrorsGenerated
   ( generatedProtocolErrors
@@ -13,6 +13,8 @@ import Data.Text (Text)
 generatedProtocolErrors :: [(Text, Text, Maybe Text)]
 generatedProtocolErrors =
   [ ("CfdClosePreview__NotCloseOrder()", "CfdClosePreview__NotCloseOrder", Nothing)
+  , ("CfdEngineAdmin__FrozenStalenessTooShort(uint256,uint256)", "CfdEngineAdmin__FrozenStalenessTooShort", Just "Thrown when proposed `fadMaxStaleness` is below `MIN_FAD_MAX_STALENESS`.")
+  , ("CfdEngineAdmin__FrozenWindowTooLong(uint256,uint256)", "CfdEngineAdmin__FrozenWindowTooLong", Just "Thrown when a contiguous closure/weekend frozen span exceeds `MAX_FROZEN_WINDOW`.")
   , ("CfdEngineAdmin__InvalidExecutionFee()", "CfdEngineAdmin__InvalidExecutionFee", Just "Thrown when the execution fee is zero or exceeds 10,000 basis points.")
   , ("CfdEngineAdmin__InvalidMarketClosure(uint256)", "CfdEngineAdmin__InvalidMarketClosure", Just "Thrown when a closure has no positive duration, is out of order, or overlaps its predecessor.")
   , ("CfdEngineAdmin__InvalidRiskParams()", "CfdEngineAdmin__InvalidRiskParams", Just "Thrown when a risk parameter, frozen-close spread, or settlement buffer violates accepted bounds.")
@@ -30,7 +32,7 @@ generatedProtocolErrors =
   , ("CfdEngineSettlementSidecar__Unauthorized()", "CfdEngineSettlementSidecar__Unauthorized", Just "Thrown when the caller is not exactly `ENGINE`.")
   , ("CfdEngine__AccountingMutationInProgress()", "CfdEngine__AccountingMutationInProgress", Just "A terminal-NAV snapshot was requested while account state was between stable mutations.")
   , ("CfdEngine__CloseSizeExceedsPosition()", "CfdEngine__CloseSizeExceedsPosition", Just "A close commitment requested more than the live position size.")
-  , ("CfdEngine__DegradedMode()", "CfdEngine__DegradedMode", Just "A risk-increasing or withdrawal action was attempted while degraded mode is latched.")
+  , ("CfdEngine__DegradedMode()", "CfdEngine__DegradedMode", Just "A risk-increasing action was attempted while degraded mode is latched (retained for ABI compatibility).")
   , ("CfdEngine__DependenciesAlreadySet()", "CfdEngine__DependenciesAlreadySet", Just "At least one planner, settlement-sidecar, or admin dependency was already configured.")
   , ("CfdEngine__InsufficientPoolLiquidity()", "CfdEngine__InsufficientPoolLiquidity", Just "HousePool cash cannot presently service the selected trader claim under aggregate claim priority.")
   , ("CfdEngine__InvalidAdmin()", "CfdEngine__InvalidAdmin", Just "The proposed timelocked admin is not bound to this engine.")
@@ -204,6 +206,7 @@ generatedProtocolErrors =
   , ("OrderRouter__BatchBeforeQueueHead()", "OrderRouter__BatchBeforeQueueHead", Just "A batch upper bound precedes the current global queue head.")
   , ("OrderRouter__BatchOrderNotCommitted()", "OrderRouter__BatchOrderNotCommitted", Just "A batch upper bound is not lower than the next unassigned commit id.")
   , ("OrderRouter__CloseOnlyWindow()", "OrderRouter__CloseOnlyWindow", Just "An open/increase commit or execution is blocked by the active oracle close-only policy.")
+  , ("OrderRouter__ClosePositionBoundsUnsupported()", "OrderRouter__ClosePositionBoundsUnsupported", Just "A close order cannot pin post-position equity or leverage bounds.")
   , ("OrderRouter__CloseWithPositiveMargin()", "OrderRouter__CloseWithPositiveMargin", Just "A close commit supplied a nonzero margin delta.")
   , ("OrderRouter__CommitValidation(uint8)", "OrderRouter__CommitValidation", Just "A commit failed a compact economic or planner-derived validation rule.")
   , ("OrderRouter__ConditionalTriggerFrozen()", "OrderRouter__ConditionalTriggerFrozen", Just "Protection creation, replacement, or triggering was attempted while the oracle is frozen.")

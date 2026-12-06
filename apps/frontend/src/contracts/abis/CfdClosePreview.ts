@@ -736,6 +736,11 @@ export const PERPS_CFD_CLOSE_PREVIEW_ABI = [
   },
   {
     "type": "error",
+    "name": "OrderRouter__ClosePositionBoundsUnsupported",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "OrderRouter__CommitValidation",
     "inputs": [
       {

@@ -1,29 +1,32 @@
-# MockUSDG perps integration — Core v2.1.0
+# MockUSDG perps integration — Core v2.2.0
 
-The application selects `config/perps/arbitrum-sepolia-v2.1.0.json`, the November
-27, 2026 deployment on Arbitrum Sepolia (421614). The canonical schema is 4,
-order interface is 3, settlement is six-decimal MockUSDG, and Core's phase is
-`active`. All 31 contract addresses and runtime hashes come from the published
-[release](https://github.com/Plether-Fi/plether-core/releases/tag/v2.1.0).
-The graph includes `cfdEnginePlanningReader` and `cfdOrderAdmissionValidator`;
-junior maintenance APR at deployment is zero. Pool, Junior fee, engine and router
-settings have 72-hour timelocks; the vault UI reflects that notice period. Core
-v2.1.0 also introduces flat global carry (`carryIndex`/`currentCarryIndex`), a
-30-second max order execution window, a 2-second minimum oracle settlement delay,
-a 0.25% minimum open slippage tolerance, 0.25 USDG max open/protection bounties,
-and 10m/5m FAD shoulders at 2.00% margin. This source change performs no
-deployment, Terraform apply or database migration.
+The application selects `config/perps/arbitrum-sepolia-v2.2.0.json`, the December
+6, 2026 deployment on Arbitrum Sepolia (421614). The canonical schema is 4,
+order interface is 3, settlement is six-decimal MockUSDG, and Core's published
+snapshot phase is `deployed`. All 31 contract addresses and runtime hashes come
+from the published
+[release](https://github.com/Plether-Fi/plether-core/releases/tag/v2.2.0).
+The graph includes `cfdEnginePlanningReader`, `cfdOrderAdmissionValidator`, and
+`HousePoolRedemptionMathSidecar` v3; junior maintenance APR at deployment is
+zero. Pool, Junior fee, engine and router settings have 72-hour timelocks; the
+vault UI reflects that notice period. Core v2.2.0 lowers
+`minOpenSlippageToleranceBps` to 5 bps (0.05%), raises `fadMaxStaleness` to
+5 days (432,000s), removes legacy day overrides, floors historical order fills
+at `lastPoolReconcilePublishTime`, rejects post-position equity/leverage bounds
+on closes, and unblocks LP deposit cancellation and flat-trader free-cash
+withdrawals in degraded mode. This source change performs no deployment,
+Terraform apply or database migration.
 
 ## Evidence and reproducibility
 
-`config/perps/evidence/v2.1.0/manifest.json` preserves the release asset bytes.
-Its SHA-256 is `c3bbe008ddf765525863abc52ccac3edd26e3f1c255b773692a47ae30d1820e3`.
+`config/perps/evidence/v2.2.0/manifest.json` preserves the release asset bytes.
+Its SHA-256 is `9d4423e68e94f84d2094773c466e6ca5163a8cef6d8f25305c57b13adfa5696d`.
 The deployed source commit and release tag are
-`d5ef9725f72f5e131272da27004266d8a3d51e50`.
+`39632b624678a74c5e5644232419ac927359107a`.
 
-`deployment-block.json` records block 333192048, timestamp 1795796729
-(2026-11-27 16:25:29 UTC). Both indexers begin at that block; certified volume
-begins at 1795796760, the first whole minute after deployment (16:26 UTC).
+`deployment-block.json` records block 335578872, timestamp 1796588684
+(2026-12-06 20:24:44 UTC). Both indexers begin at that block; certified volume
+begins at 1796588700, the first whole minute after deployment (20:25 UTC).
 `runtime-verification.json` records matching runtime hashes for all 31 contracts
 at one safe block, plus the engine planning-reader, order admission validator,
 and token-decimal checks. These are historical observations, not ongoing
@@ -39,14 +42,14 @@ Regenerate the app configurations into a new local candidate directory:
 
 ```bash
 node scripts/prepare-perps-release.mjs \
-  config/perps/evidence/v2.1.0/manifest.json \
-  config/perps/evidence/v2.1.0/integration-profile.json \
-  /tmp/perps-v210-app-candidate
+  config/perps/evidence/v2.2.0/manifest.json \
+  config/perps/evidence/v2.2.0/integration-profile.json \
+  /tmp/perps-v220-app-candidate
 ```
 
-The candidate's `arbitrum-sepolia-v2.1.0.json`,
+The candidate's `arbitrum-sepolia-v2.2.0.json`,
 `perps-core.tfvars.json` and `perps-backend.env.json` match the selected release,
-`infra/terraform/sepolia-core-v2.1.0.tfvars.json`
+`infra/terraform/sepolia-core-v2.2.0.tfvars.json`
 and evidence `backend.env.json`, respectively. The tool rejects existing output
 directories and does not activate infrastructure. Account abstraction is
 configured independently through the Kernel v4 profile (`kernel-sepolia-direct-v1`),
@@ -58,7 +61,7 @@ The frontend registry, backend embedded manifest, workers, Docker, deployment
 workflows and Terraform guards all select the same release. Backend startup
 checks contract relationships and runtime hashes, including the planning reader
 and order admission validator. Environment overrides cannot select another graph.
-Terraform defaults remain empty; use the v2.1.0 overlay with the normal
+Terraform defaults remain empty; use the v2.2.0 overlay with the normal
 environment configuration when planning rollout. Do not apply historical perps
 overlays.
 
@@ -74,15 +77,15 @@ Before deploying the backend:
    a future competition requires its own release identity and baseline.
 3. Review RPC, signer funding and oracle readiness for the new deployment. Core's
    published release recorded `authenticatedPythDryRun.passed = true` at
-   `2026-11-27T16:15:49Z` and included initial liquidity transactions; confirm
-   current settled liquidity and live oracle health before testing orders.
+   `2026-12-06T20:21:58Z`; confirm seeding, trading activation, settled liquidity,
+   and live oracle health before testing orders.
 4. Verify Kernel v4 AA infrastructure (EntryPoint v0.9 Alto, `kernel-sepolia-direct-v1`
    profile, `PletherKernelVerifyingPaymaster`, and `plether-aa-reconciler`) before
    enabling public admission and sponsorship. Confirm the backend KMS signer,
    dual-independent RPC configuration, and paymaster deposit/unpaused state match
    evidence. Core's release itself does not supply AA infrastructure.
 5. Protection workers default to observe-only. Verify worker policies and signers
-   before enabling execution. The integrated v2.1.0 close-preview pin is selected.
+   before enabling execution. The integrated v2.2.0 close-preview pin is selected.
 
 Deploy the backend first, then frontend, following `AGENTS.md`. Complete public
 endpoint and trading/funding/vault smoke checks after the workflows succeed.
@@ -111,15 +114,14 @@ competition still requires its own reviewed release identity and provenance rule
 
 The vendored `@plether-fi/perps-aa-client@0.4.0` artifact retains its build commit
 `e35cf0e0e9b880e07812e36321dee98bd299dcbd` and original integrity. Its runtime
-sources are identical to v2.1.0. Local order and lifecycle CI use deployed Core
-source `d5ef9725f72f5e131272da27004266d8a3d51e50` and check that equivalence.
+sources are identical to v2.2.0. Local order and lifecycle CI use deployed Core
+source `39632b624678a74c5e5644232419ac927359107a` and check that equivalence.
 
-Consumer ABIs were regenerated from compiled v2.1.0 sources using Solidity 0.8.39.
-The engine switches from per-side utilization carry to flat global carry
-(`carryIndex`, `carryTimestamp`, `currentCarryIndex`) and exposes
-`minOpenSlippageToleranceBps`; `PletherOracle` exposes `minOrderSettlementDelay`;
-`CfdEngineLens` exposes `orderAdmissionValidator` and adds
-`postEligibleEquityAssets` to `quoteMaxOpen`. The order, public-lens, vault and
+Consumer ABIs were regenerated from compiled v2.2.0 sources using Solidity 0.8.39.
+`OrderRouter`, `PositionProtectionBook`, and `CfdClosePreview` add
+`OrderRouter__ClosePositionBoundsUnsupported`, `PletherOracle` adds
+`lastPoolReconcilePublishTime`, and `CfdEngine` removes legacy `fadDayOverrides`.
+The order, public-lens, vault and
 protection wire formats remain compatible with SDK 0.4.0. Interface 3,
 configuration V5, digest V6 and receipt V5 retain their labels. Full terminal
 evidence is joined to the canonical event and receipt hash, including terminal block.

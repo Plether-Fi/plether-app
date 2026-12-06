@@ -1,6 +1,11 @@
 # GitBook diagram review
 
-Reviewed against **Plether Core v2.1.0** (`config/perps/arbitrum-sepolia-v2.1.0.json`, commit `d5ef9725f72f5e131272da27004266d8a3d51e50`, active Arbitrum Sepolia MockUSDG deployment). Covers all **33** diagram assets and their synchronized article references.
+Reviewed against **Plether Core v2.2.0** (`config/perps/arbitrum-sepolia-v2.2.0.json`, commit `39632b624678a74c5e5644232419ac927359107a`, Arbitrum Sepolia MockUSDG deployment). Covers all **33** diagram assets and their synchronized article references.
+
+## Core v2.2.0 review & update — 2026-12-06
+
+* **Pinned contract release updated:** Migrated `generate-diagrams.mjs` to active `config/perps/arbitrum-sepolia-v2.2.0.json` (`39632b624678a74c5e5644232419ac927359107a`, 31 contracts including `HousePoolRedemptionMathSidecar` v3, schema version 4, MockUSDG).
+* **Protocol changes verified against existing diagrams:** `minOpenSlippageToleranceBps` lowered to 5 bps (0.05%), `fadMaxStaleness` raised to 5 days (432,000s), legacy day overrides removed, historical order fills floored at `lastPoolReconcilePublishTime`, close position bounds rejected at commit, and LP deposit cancellation / flat-trader free-cash withdrawals unblocked in degraded mode. All 33 SVG diagrams remain semantically accurate.
 
 ## Core v2.1.0 review & update — 2026-11-28
 
@@ -25,7 +30,7 @@ Reviewed against **Plether Core v2.1.0** (`config/perps/arbitrum-sepolia-v2.1.0.
 
 ## Source of truth
 
-* **Core Perps contracts:** `Plether-Fi/plether-core`, release **v2.1.0**, commit `d5ef9725f72f5e131272da27004266d8a3d51e50` (`config/perps/arbitrum-sepolia-v2.1.0.json`, deployment block `333192048`).
+* **Core Perps contracts:** `Plether-Fi/plether-core`, release **v2.2.0**, commit `39632b624678a74c5e5644232419ac927359107a` (`config/perps/arbitrum-sepolia-v2.2.0.json`, deployment block `335578872`).
 * **AA client & web integration:** `@plether-fi/perps-aa-client@0.4.0` (`e35cf0e0e9b880e07812e36321dee98bd299dcbd`), `apps/frontend/src/utils/sponsoredOperation.ts`, `apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx`, `apps/frontend/src/pages/Vaults.tsx`.
 
 Each of the 33 records in [the manifest](.gitbook/assets/diagrams/diagram-manifest.json) lists its article, SVG, accessible description and reviewed source functions. `diagram-catalog.mjs` is the editable content source. Regeneration fails whenever the pinned contract commit changes so a visual rebuild cannot silently masquerade as a new semantic review.

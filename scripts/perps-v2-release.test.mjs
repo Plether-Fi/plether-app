@@ -7,12 +7,12 @@ import { prepareRelease, validateCoreRelease } from './prepare-perps-release.mjs
 const read = file => fs.readFileSync(new URL('../' + file, import.meta.url))
 const json = file => JSON.parse(read(file))
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
-const evidence = 'config/perps/evidence/v2.1.0/'
+const evidence = 'config/perps/evidence/v2.2.0/'
 const core = json(evidence + 'manifest.json')
-const release = json('config/perps/arbitrum-sepolia-v2.1.0.json')
+const release = json('config/perps/arbitrum-sepolia-v2.2.0.json')
 
 test('published v2 asset and app consumer inventory retain exact checksums', () => {
-  assert.equal(sha(read(evidence + 'manifest.json')), 'c3bbe008ddf765525863abc52ccac3edd26e3f1c255b773692a47ae30d1820e3')
+  assert.equal(sha(read(evidence + 'manifest.json')), '9d4423e68e94f84d2094773c466e6ca5163a8cef6d8f25305c57b13adfa5696d')
   const bundle = json(evidence + 'consumer-bundle.json')
   assert.equal(bundle.sourceCommit, core.release.sourceCommit)
   assert.equal(release.release.bundleSha256, sha(read(evidence + 'consumer-bundle.json')))
@@ -25,9 +25,9 @@ test('published v2 asset and app consumer inventory retain exact checksums', () 
 
 test('one evidence/profile pair reproduces release manifest, backend and Terraform configurations', () => {
   const candidate = prepareRelease(core, json(evidence + 'integration-profile.json'), sha(read(evidence + 'manifest.json')))
-  assert.deepEqual(candidate['arbitrum-sepolia-v2.1.0.json'], release)
+  assert.deepEqual(candidate['arbitrum-sepolia-v2.2.0.json'], release)
   assert.equal(candidate['perps-aa-manifest.json'], undefined)
-  assert.deepEqual(candidate['perps-core.tfvars.json'], json('infra/terraform/sepolia-core-v2.1.0.tfvars.json'))
+  assert.deepEqual(candidate['perps-core.tfvars.json'], json('infra/terraform/sepolia-core-v2.2.0.tfvars.json'))
   assert.deepEqual(candidate['perps-backend.env.json'], json(evidence + 'backend.env.json'))
 })
 
@@ -35,12 +35,12 @@ test('new history begins at the observed deployment block and first following wh
   const block = json(evidence + 'deployment-block.json')
   assert.equal(Number(BigInt(block.number)), release.release.deploymentBlock)
   assert.equal((Number(BigInt(block.timestamp)) - Number(BigInt(block.timestamp)) % 60) + 60, release.integration.volumeHistoryStartTimestamp)
-  const previous = json('config/perps/arbitrum-sepolia-v2.0.0.json')
+  const previous = json('config/perps/arbitrum-sepolia-v2.1.0.json')
   assert.notEqual(release.contracts.orderRouter.address, previous.contracts.orderRouter.address)
   assert.notEqual(release.integration.aaManifestVersion, previous.integration.aaManifestVersion)
 })
 
-test('complete v2.1 graph agrees with observed runtimes and includes the planning reader and admission validator', () => {
+test('complete v2.2 graph agrees with observed runtimes and includes the planning reader and admission validator', () => {
   validateCoreRelease(core)
   assert.equal(Object.keys(core.contracts).length, 31)
   const observed = json(evidence + 'runtime-verification.json')

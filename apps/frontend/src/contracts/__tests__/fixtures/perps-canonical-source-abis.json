@@ -5526,6 +5526,11 @@
     },
     {
       "type": "error",
+      "name": "OrderRouter__ClosePositionBoundsUnsupported",
+      "inputs": []
+    },
+    {
+      "type": "error",
       "name": "OrderRouter__CloseWithPositiveMargin",
       "inputs": []
     },
@@ -11531,11 +11536,6 @@
           "internalType": "struct ICfdEngineAdminHost.EngineCalendarConfig",
           "components": [
             {
-              "name": "fadDayTimestamps",
-              "type": "uint256[]",
-              "internalType": "uint256[]"
-            },
-            {
               "name": "fadRunwaySeconds",
               "type": "uint256",
               "internalType": "uint256"
@@ -11834,25 +11834,6 @@
           "name": "",
           "type": "uint256",
           "internalType": "uint256"
-        }
-      ],
-      "stateMutability": "view"
-    },
-    {
-      "type": "function",
-      "name": "fadDayOverrides",
-      "inputs": [
-        {
-          "name": "",
-          "type": "uint256",
-          "internalType": "uint256"
-        }
-      ],
-      "outputs": [
-        {
-          "name": "",
-          "type": "bool",
-          "internalType": "bool"
         }
       ],
       "stateMutability": "view"
@@ -16340,6 +16321,19 @@
     },
     {
       "type": "function",
+      "name": "lastPoolReconcilePublishTime",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "",
+          "type": "uint64",
+          "internalType": "uint64"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
       "name": "liquidationStalenessLimit",
       "inputs": [],
       "outputs": [
@@ -20100,6 +20094,11 @@
           "internalType": "bool"
         }
       ]
+    },
+    {
+      "type": "error",
+      "name": "OrderRouter__ClosePositionBoundsUnsupported",
+      "inputs": []
     },
     {
       "type": "error",
@@ -25080,6 +25079,11 @@
     {
       "type": "error",
       "name": "OrderRouter__CloseOnlyWindow",
+      "inputs": []
+    },
+    {
+      "type": "error",
+      "name": "OrderRouter__ClosePositionBoundsUnsupported",
       "inputs": []
     },
     {

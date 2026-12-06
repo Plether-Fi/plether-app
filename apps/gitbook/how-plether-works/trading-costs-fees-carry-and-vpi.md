@@ -4,7 +4,7 @@ A Plether trade has **one** oracle-derived[^oracle] execution price, surrounded 
 
 ![Oracle price determines price PnL. Fees, carry, VPI and frozen spread are separate action economics, not a synthetic execution price.](../.gitbook/assets/diagrams/trading-price-and-settlement-costs.svg)
 
-## Cost summary (Core v2.1.0)
+## Cost summary (Core v2.2.0)
 
 | Item | Current live setting | When it applies | Economic destination |
 | --- | --- | --- | --- |

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import v210Manifest from '../../../../config/perps/arbitrum-sepolia-v2.1.0.json'
+import v210Manifest from '../../../../config/perps/arbitrum-sepolia-v2.2.0.json'
 import type { OnchainEventsResponse } from '../../../insights/src/api/events'
 import type {
   ProtocolContractCategory,

@@ -472,6 +472,8 @@ function messageForDecodedError(name: string | undefined, args: readonly unknown
       return 'Protection state changed. Refresh the Protections tab before another action.'
     case 'OrderRouter__SettlementFloorUnsupported':
       return 'Close orders require a zero settlement balance floor.'
+    case 'OrderRouter__ClosePositionBoundsUnsupported':
+      return 'Close orders cannot pin post-position equity or leverage bounds. Refresh and review the close again.'
     case 'OrderRouter__ProtectionMarkTooStale':
       return 'The cached market price is too old to create or edit TP/SL. Wait for a fresh update.'
     case 'CfdOrderPolicyEvaluator__ExecutionModeDisallowed':

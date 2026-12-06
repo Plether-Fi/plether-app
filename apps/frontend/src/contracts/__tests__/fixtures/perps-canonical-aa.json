@@ -24,7 +24,7 @@
   "orderInterfaceVersion": 3,
   "kernel": {
     "version": 1,
-    "perpsRelease": "v2.1.0",
+    "perpsRelease": "v2.2.0",
     "profile": {
       "deployment": "kernel-sepolia-direct-v1",
       "chainId": 421614,

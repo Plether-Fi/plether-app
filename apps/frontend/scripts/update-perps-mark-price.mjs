@@ -5,9 +5,9 @@ import { arbitrumSepolia } from 'viem/chains'
 const ARBITRUM_SEPOLIA_CHAIN_ID = 421614
 
 const ADDRESSES = {
-  orderRouter: '0xB4c7548ba764e22107964637e31558af724c1c3E',
-  pletherOracle: '0x3BAc571AF4f9F6535696F82460EFE56A348C91B2',
-  perpsPublicLens: '0x3763AE4124B6b9d6E5caCFAd3b4f1d27f4b44f44',
+  orderRouter: '0x3c1FD71b95EDc38263D4fF6E592D35AC4A93f8Df',
+  pletherOracle: '0x2745e61Dbd1d14DFa69345449A4BD0B057d3674C',
+  perpsPublicLens: '0xbF13790F6F8987a0B93E5d8Cc6A276F44446c42d',
 }
 
 const PYTH_FEED_IDS = [

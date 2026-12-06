@@ -13,7 +13,7 @@ import {
 import { terraformBindings } from './prepare-perps-release.mjs'
 
 const root = new URL('../', import.meta.url)
-const core = JSON.parse(fs.readFileSync(new URL('config/perps/arbitrum-sepolia-v2.1.0.json', root)))
+const core = JSON.parse(fs.readFileSync(new URL('config/perps/arbitrum-sepolia-v2.2.0.json', root)))
 const historicalCore = JSON.parse(fs.readFileSync(new URL('config/perps/arbitrum-sepolia-v2.0.0.json', root)))
 const checkedInCatalog = JSON.parse(fs.readFileSync(new URL('config/operations/backend-recovery-releases.json', root)))
 const catalog = structuredClone(checkedInCatalog)
@@ -293,7 +293,7 @@ test('CLI policy refusals never print raw input values or task assertion diffs',
   assert.doesNotMatch(result.stdout + result.stderr, new RegExp(secret))
 })
 
-test('CLI preflight refuses historical v2.0.0 catalog entries against the active v2.1.0 Core release', () => {
+test('CLI preflight refuses historical v2.0.0 catalog entries against the active v2.2.0 Core release', () => {
   assert.equal(qualifiedRelease(checkedInCatalog, 'sepolia-recovery-2026-11-17', serviceName, historicalCore).sourceCommit, '0713acef754f1413352bcf1ece9d350ee717dd17')
   assert.throws(() => qualifiedRelease(checkedInCatalog, 'sepolia-recovery-2026-11-17', serviceName, core), /another Core deployment/)
   const value = input()

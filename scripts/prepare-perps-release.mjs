@@ -103,7 +103,7 @@ export function prepareRelease(manifest, profile, sourceManifestSha256) {
   }
   const backendEnv = Object.fromEntries(Object.entries(terraform).map(([key, value]) => [key.toUpperCase(), value]))
   return {
-    'arbitrum-sepolia-v2.1.0.json': appRelease,
+    'arbitrum-sepolia-v2.2.0.json': appRelease,
     'perps-core.tfvars.json': terraform,
     'perps-backend.env.json': backendEnv,
     'activation-review.json': {

@@ -33,7 +33,7 @@ A–Z reference for terms used across Plether Perps DEX and LP Vaults.
 
 * **Effective backing:** `max(physical pool assets − aggregate trader claims, 0)`. Used to verify pool solvency before admitting new risk.
 * **ERC-4626:** Ethereum tokenized-vault standard used by Plether's Senior (`psLP`) and Junior (`pjLP`) LP vaults (with asynchronous hourly request queues).
-* **Execution fee:** Protocol fee charged on executed contract notional (`0.04%` in Core v2.1.0), designated for the protocol treasury when cash-credited.
+* **Execution fee:** Protocol fee charged on executed contract notional (`0.04%` in Core v2.2.0), designated for the protocol treasury when cash-credited.
 * **Execution limit:** The worst confidence-adjusted oracle price a trader accepts for an order. Bounds execution price only—not fees, VPI, carry, or frozen-close spread.
 * **Execution reward:** USDG bounty reserved on **opening and increasing** orders (`1 bp`, clamped `0.01–0.25 USDG`) to compensate the keeper who finalizes or cleans up the order. Reductions and closes have **zero** execution reward.
 
