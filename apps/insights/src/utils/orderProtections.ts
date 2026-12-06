@@ -1,4 +1,4 @@
-import { formatPlDxyQuantity, type AccountProtectionSnapshot } from '../api'
+import { formatPlxyQuantity, type AccountProtectionSnapshot } from '../api'
 import type { StatusTone } from '../components/StatusPill'
 import { formatCompactAssets, formatPrice } from './format'
 
@@ -129,7 +129,7 @@ export function formatCheckValue(value: string | null, unit: string): string {
     case 'usdg':
       return formatCompactAssets(value)
     case 'size':
-      return formatPlDxyQuantity(value)
+      return formatPlxyQuantity(value)
     case 'bps':
       return formatLeverageBps(value)
     case 'hash':

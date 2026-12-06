@@ -203,7 +203,7 @@ export function PositionProtectionManager({ protection, position, rawMark, cap, 
             {protectionStatusLabel(protection?.status)}
           </span>
           {!hasPositionContext ? (
-            <span className="text-xs text-content-secondary">plDXY Perp · No open position</span>
+            <span className="text-xs text-content-secondary">PLXY Perp · No open position</span>
           ) : null}
         </div>
         {view === 'overview' && ((creatable || editable) && configuration.enabled || editable) ? (
@@ -241,7 +241,7 @@ export function PositionProtectionManager({ protection, position, rawMark, cap, 
                 <div className="mt-1.5 text-base font-semibold text-content-primary sm:text-lg">Full position</div>
                 {currentSize ? (
                   <div className="mt-1 text-xs font-medium tabular-nums text-content-secondary">
-                    <TokenAmount amount={formatPerpsPositionSize(currentSize)} token="plDXY" />
+                    <TokenAmount amount={formatPerpsPositionSize(currentSize)} token="PLXY" />
                   </div>
                 ) : null}
               </div>
@@ -365,9 +365,21 @@ function ProtectionHistory({ activeProtectionId }: { activeProtectionId?: bigint
   </div>
 }
 
+const PROTECTION_EVENT_LABELS: Record<string, string> = {
+  PositionProtectionCreated: 'TP/SL added',
+  PositionProtectionArmed: 'Triggers became active',
+  PositionProtectionReplaced: 'Trigger prices updated',
+  PositionProtectionCancelled: 'TP/SL removed',
+  PositionProtectionTriggered: 'Exit price reached',
+  PositionProtectionCloseAttemptQueued: 'Close order queued',
+  PositionProtectionCloseAttemptFailed: 'Close did not complete',
+  PositionProtectionTerminal: 'Protection finished',
+}
+
 function ConnectedProtectionHistoryRow({ row, initiallyExpanded = false }: { row: ProtectionHistoryRecord; initiallyExpanded?: boolean }) {
   const [expanded, setExpanded] = useState(initiallyExpanded)
-  const events = useProtectionEvents(row.protectionId, expanded)
+  const isTerminal = [4, 5, 6, 7].includes(row.status)
+  const events = useProtectionEvents(row.protectionId, expanded, isTerminal)
   return <ProtectionHistoryRow row={row} initiallyExpanded={initiallyExpanded} onToggle={setExpanded}
     events={events.data?.pages.flatMap(page => page.events)}
     pending={events.isPending} error={events.isError}
@@ -385,12 +397,6 @@ export function ProtectionHistoryRow({ row, events, pending, error, more, onTogg
   initiallyExpanded?: boolean
 }) {
   const [expanded, setExpanded] = useState(initiallyExpanded)
-  const labels: Record<string, string> = {
-    PositionProtectionCreated: 'TP/SL added', PositionProtectionArmed: 'Triggers became active',
-    PositionProtectionReplaced: 'Trigger prices updated', PositionProtectionCancelled: 'TP/SL removed',
-    PositionProtectionTriggered: 'Exit price reached', PositionProtectionCloseAttemptQueued: 'Close order queued',
-    PositionProtectionCloseAttemptFailed: 'Close did not complete', PositionProtectionTerminal: 'Protection finished',
-  }
   const rowStatusClass = row.status === 2
     ? 'border-positive/35 bg-positive/10 text-positive'
     : row.status === 8
@@ -416,11 +422,11 @@ export function ProtectionHistoryRow({ row, events, pending, error, more, onTogg
     </summary>
     <div className="mt-3 border-t border-brand-border/15 pt-3">
       <p className="text-xs leading-5 text-content-secondary">{protectionStateDescription(row.status)}</p>
-      <p className="mt-1.5 text-xs tabular-nums text-content-secondary">{row.parentOrderId !== '0' ? `Opening order #${row.parentOrderId} · ` : ''}{row.linkedOrderId !== '0' ? `Latest close #${row.linkedOrderId}` : 'No close order queued'}{row.status === 5 ? ' · See Order history for the order outcome.' : ''}</p>
+      <p className="mt-1.5 text-xs tabular-nums text-content-secondary">{row.parentOrderId !== '0' ? `Opening order #${row.parentOrderId} · ` : ''}{row.linkedOrderId !== '0' ? `Latest close #${row.linkedOrderId}` : 'No close order queued'}{row.status === 5 ? ' · See History for the order outcome.' : ''}</p>
       <p className="mt-2 text-xs tabular-nums text-content-secondary">TP {row.takeProfitTriggerPrice === '0' ? 'not set' : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(BigInt(row.takeProfitTriggerPrice), 200_000_000n)} />} · SL {row.stopLossTriggerPrice === '0' ? 'not set' : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(BigInt(row.stopLossTriggerPrice), 200_000_000n)} />}</p>
       {pending ? <p className="mt-3 text-xs">Loading activity…</p> : error ? <p className="mt-3 text-xs text-content-secondary">Event details are temporarily unavailable.</p> : <ol className="mt-3 space-y-2.5 border-l border-brand-border/30 pl-4">
         {events?.map(event => <li key={`${event.blockHash}:${event.logIndex}`} className="text-xs">
-          <a className="text-content-primary underline decoration-brand-border/40 underline-offset-4 hover:text-[#FFAB96]" href={getExplorerTxUrl(PERPS_CHAIN_ID, event.transactionHash)} target="_blank" rel="noopener noreferrer">{event.event === 'PositionProtectionTerminal' ? `TP/SL ${protectionStatusLabel(Number(event.args.status ?? row.status)).toLowerCase()}` : event.event === 'PositionProtectionTriggered' ? `${Number(event.args.leg ?? row.triggeredLeg) === 1 ? 'Take profit' : 'Stop loss'} reached` : labels[event.event] ?? 'TP/SL update'} ↗</a>
+          <a className="text-content-primary underline decoration-brand-border/40 underline-offset-4 hover:text-[#FFAB96]" href={getExplorerTxUrl(PERPS_CHAIN_ID, event.transactionHash)} target="_blank" rel="noopener noreferrer">{event.event === 'PositionProtectionTerminal' ? `TP/SL ${protectionStatusLabel(Number(event.args.status ?? row.status)).toLowerCase()}` : event.event === 'PositionProtectionTriggered' ? `${Number(event.args.leg ?? row.triggeredLeg) === 1 ? 'Take profit' : 'Stop loss'} reached` : PROTECTION_EVENT_LABELS[event.event] ?? 'TP/SL update'} ↗</a>
           <p className="mt-1 text-content-secondary">{event.args.linkedOrderId && event.args.linkedOrderId !== '0' ? `Close #${String(event.args.linkedOrderId)} · ` : ''}Block {event.blockNumber}</p>
           {event.args.reason !== undefined ? <p className="mt-1 text-content-secondary">{PERPS_TERMINAL_REASON_LABELS[Number(event.args.reason)] ?? 'Execution needs review'}{event.args.relatched === true ? ' · the original trigger remained binding after this attempt' : ''}</p> : null}
         </li>)}

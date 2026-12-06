@@ -94,7 +94,7 @@ function actionLabel(actionType: DegradedPositionRiskRecord['actionType']): stri
 }
 
 function stressDirectionLabel(side: 'long' | 'short', magPct: 1 | 2): string {
-  // LONG profits on -Δ% raw basket (+Δ% plDXY); SHORT profits on +Δ% raw basket (-Δ% plDXY)
+  // LONG profits on -Δ% raw basket (+Δ% PLXY); SHORT profits on +Δ% raw basket (-Δ% PLXY)
   return side === 'long' ? `-${String(magPct)}% basket` : `+${String(magPct)}% basket`
 }
 
@@ -137,7 +137,7 @@ function triggerRiskBadge(
     return {
       tone: 'degraded',
       label: `Triggers at ${stressDirectionLabel(pos.side, 1)}`,
-      detail: check ? `plDXY ${formatPrice(check.stressPrice)}` : undefined,
+      detail: check ? `PLXY ${formatPrice(check.stressPrice)}` : undefined,
     }
   }
 
@@ -148,7 +148,7 @@ function triggerRiskBadge(
     return {
       tone: 'degraded',
       label: `Triggers at ${stressDirectionLabel(pos.side, 2)}`,
-      detail: check ? `plDXY ${formatPrice(check.stressPrice)}` : undefined,
+      detail: check ? `PLXY ${formatPrice(check.stressPrice)}` : undefined,
     }
   }
 
@@ -995,7 +995,7 @@ export function DegradedModeRiskSection({
                       }
                       message={
                         summary.totalOpenPositions === 0
-                          ? 'All scanned Trading Accounts are currently flat on plDXY-PERP.'
+                          ? 'All scanned Trading Accounts are currently flat on PLXY-PERP.'
                           : !pool.degradedMode && triggerFilter === 'risky' && !search.trim()
                             ? `None of the ${String(summary.totalOpenPositions)} open position${summary.totalOpenPositions === 1 ? '' : 's'} can trigger degraded mode now or within ±1–2% stress / ≥50% headroom. Switch to Liability Anchors to inspect positions pinning L.`
                             : 'Try switching sub-filters or clearing your search filter.'

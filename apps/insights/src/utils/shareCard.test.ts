@@ -27,7 +27,7 @@ describe('shareCard SVG & social helpers', () => {
       account,
       networkName: 'Arbitrum Sepolia',
       releaseVersion: 'v2.0.0',
-      market: 'plDXY-PERP',
+      market: 'PLXY-PERP',
       side: 'long',
       realizedPnlAssets: '420500000',
       price: '104500000000000000000',
@@ -59,7 +59,7 @@ describe('shareCard SVG & social helpers', () => {
       account,
       networkName: 'Arbitrum Sepolia',
       releaseVersion: 'v2.0.0',
-      market: 'plDXY-PERP',
+      market: 'PLXY-PERP',
       side: 'short' as const,
       price: '1054110000000000000',
       sizeDelta: '47433000000000000000000',
@@ -75,7 +75,7 @@ describe('shareCard SVG & social helpers', () => {
     expect(svg).not.toContain('$')
     expect(shareCardFilename(openData)).toBe('plether-open_trade-alice_fx.png')
     expect(buildShareTweetUrl(openData, `https://insights.plether.com/wallets/${account}`)).toContain(
-      'Opened+SHORT+plDXY-PERP',
+      'Opened+SHORT+PLXY-PERP',
     )
   })
 
@@ -134,7 +134,7 @@ describe('shareCard SVG & social helpers', () => {
       account,
       networkName: 'Arbitrum One',
       releaseVersion: 'v2.0.0',
-      market: 'plDXY-PERP',
+      market: 'PLXY-PERP',
       side: 'short',
       size: '250000000000000000000',
       entryPrice: '103250000000000000000',
@@ -207,7 +207,7 @@ describe('shareCard SVG & social helpers', () => {
       networkName: 'Arbitrum Sepolia',
       releaseVersion: 'v2.0.0',
       positionId: 'pos-0x1111:0',
-      market: 'plDXY-PERP',
+      market: 'PLXY-PERP',
       side: 'long' as const,
       status: 'closed' as const,
       netPnlAssets: '1250400000',
@@ -239,7 +239,7 @@ describe('shareCard SVG & social helpers', () => {
       `https://insights.plether.com/wallets/${account}/positions/pos-0x1111:0`,
     )
     expect(url).toContain('https://x.com/intent/tweet?')
-    expect(url).toContain('Closed+LONG+plDXY-PERP+lifecycle')
+    expect(url).toContain('Closed+LONG+PLXY-PERP+lifecycle')
     expect(url).toContain('7.4x+max+lev')
   })
 
@@ -248,7 +248,7 @@ describe('shareCard SVG & social helpers', () => {
       kind: 'oracle_price',
       networkName: 'Arbitrum Sepolia',
       releaseVersion: 'v2.0.0',
-      market: 'plDXY',
+      market: 'PLXY',
       basketPrice: '105010000',
       updateId: '1843991',
       regime: 'Admitted',
@@ -285,7 +285,7 @@ describe('shareCard SVG & social helpers', () => {
       kind: 'oracle_price' as const,
       networkName: 'Arbitrum Sepolia',
       releaseVersion: 'v2.0.0',
-      market: 'plDXY',
+      market: 'PLXY',
       basketPrice: '94740000',
       updateId: '481920',
       regime: 'Admitted',
@@ -510,7 +510,7 @@ describe('shareCard SVG & social helpers', () => {
         currentMarkPrice: '94154049',
         position: {
           positionId: 'pos-333903547-26',
-          market: 'plDXY-PERP',
+          market: 'PLXY-PERP',
           side: 'short',
           status: 'liquidated',
           netPnlAssets: '-500000000',

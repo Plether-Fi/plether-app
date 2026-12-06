@@ -860,7 +860,7 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
               netEquityAssets: '1250000000',
               hasPosition: true,
               position: {
-                market: 'plDXY-PERP',
+                market: 'PLXY-PERP',
                 side: 'long',
                 size: '250000000000000000000',
                 entryPrice: '104500000000000000000',
@@ -1143,7 +1143,7 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
             currentMarkPrice: '94154049',
             position: {
               positionId: posId,
-              market: 'plDXY-PERP',
+              market: 'PLXY-PERP',
               side: 'long',
               status: 'open',
               netPnlAssets: '3052487340',
@@ -1274,7 +1274,7 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
 
     const oraclePng = await worker.fetch(new Request('https://insights.plether.com/og/oracle.png'), env)
     expect(oraclePng.status).toBe(200)
-    expect(renderedSvgs[2]).toContain('PLDXY DISPLAY MARK')
+    expect(renderedSvgs[2]).toContain('PLXY DISPLAY MARK')
     expect(renderedSvgs[2]).toContain('1.0585')
     expect(renderedSvgs[2]).toContain('0.33%')
     expect(renderedSvgs[2]).toContain('99.66%')

@@ -12,7 +12,7 @@ Both actions are gas-sponsored commitments that enter Plether’s global FIFO qu
 
 | Action | Amount submitted | Result after execution |
 | --- | --- | --- |
-| **Reduce** | Part of available position quantity (`100 plDXY` multiples) | Realizes PnL on reduced size, unlocks eligible margin, keeps average entry price unchanged, continues carry on remaining size |
+| **Reduce** | Part of available position quantity (`100 PLXY` multiples) | Realizes PnL on reduced size, unlocks eligible margin, keeps average entry price unchanged, continues carry on remaining size |
 | **Close** | Full available position quantity | Realizes PnL on full size, releases all remaining position margin, settles carry, removes the position |
 
 ### Before you start
@@ -26,9 +26,9 @@ Both actions are gas-sponsored commitments that enter Plether’s global FIFO qu
 ### 1. Compose the reduction or close
 
 * **Fastest full close:** In the **Position** tab, select `Close position` to pre-fill the full available quantity and open **Commit Preview**.
-* **Partial reduction or custom close:** In the trade ticket, check **`Reduce only`** (this prevents accidentally flipping sides and hides the new-order TP/SL checkbox). Enter a `100 plDXY` multiple in **Order quantity** for `Review Reduce`, or click `Max` / `Current Position` with no earlier pending closes for `Review Close`.
+* **Partial reduction or custom close:** In the trade ticket, check **`Reduce only`** (this prevents accidentally flipping sides and hides the new-order TP/SL checkbox). Enter a `100 PLXY` multiple in **Order quantity** for `Review Reduce`, or click `Max` / `Current Position` with no earlier pending closes for `Review Close`.
 
-Earlier pending reductions reserve quantity against later close orders. If your live position is `10,000 plDXY` and a pending reduction already covers `3,000 plDXY`, only `7,000 plDXY` is available to a later order—and because the first order could fail, the second is treated as a conditional partial reduction rather than a guaranteed full close.
+Earlier pending reductions reserve quantity against later close orders. If your live position is `10,000 PLXY` and a pending reduction already covers `3,000 PLXY`, only `7,000 PLXY` is available to a later order—and because the first order could fail, the second is treated as a conditional partial reduction rather than a guaranteed full close.
 
 ### 2. Set Max slippage
 
@@ -78,7 +78,7 @@ Liquidations never pay the frozen-close spread. See [Market states and oracle cl
 
 ### Example: reducing a LONG USD position
 
-Assume a `10,000 plDXY` LONG USD position opened at `1.0000` with `2,000 USDG` position margin and `12 USDG` carry due at commitment. You reduce `2,500 plDXY` (25%) at displayed exit price `1.0400` (`B = 0.96`, reduced contract notional `2,400 USDG`) during a live market, with `0.96 USDG` execution fee (`4 bps`), `8 USDG` VPI charge, and `0 USDG` close execution reward:
+Assume a `10,000 PLXY` LONG USD position opened at `1.0000` with `2,000 USDG` position margin and `12 USDG` carry due at commitment. You reduce `2,500 PLXY` (25%) at displayed exit price `1.0400` (`B = 0.96`, reduced contract notional `2,400 USDG`) during a live market, with `0.96 USDG` execution fee (`4 bps`), `8 USDG` VPI charge, and `0 USDG` close execution reward:
 
 1. **Commitment carry checkpoint (margin first):** `2,000 − 12 = 1,988 USDG` position margin.
 2. **Proportional margin release (25%):** `1,988 × 25% = 497 USDG` released to free USDG; `1,491 USDG` remains assigned.

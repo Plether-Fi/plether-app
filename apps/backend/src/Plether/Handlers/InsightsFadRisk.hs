@@ -54,7 +54,7 @@ import Plether.Handlers.InsightsPositions
   , defaultMaintenanceMarginBps
   , distanceToLiquidationBps
   , findLiquidationRawPrice
-  , plDxyCapPrice
+  , plxyCapPrice
   )
 import Plether.Handlers.InsightsProtocol
   ( LiveEngineRiskParams (..)
@@ -208,14 +208,14 @@ evaluatePositionFadRisk account mDiscord snap mMaxProfit markRaw maintBps fadBps
   | otherwise =
       let side = fromInteger (alsSide snap)
           size = alsSize snap
-          clampedMark = min plDxyCapPrice (max 1 markRaw)
+          clampedMark = min plxyCapPrice (max 1 markRaw)
           notional = computeNotionalAssets size clampedMark
           entryCost = computeNotionalAssets size (alsEntryPrice snap)
           currentEquity = alsNetEquityAssets snap
           fallbackMaxProfit =
             if side == 0
               then entryCost
-              else max 0 (computeNotionalAssets size plDxyCapPrice - entryCost)
+              else max 0 (computeNotionalAssets size plxyCapPrice - entryCost)
           maxProfit = max 0 (fromMaybe fallbackMaxProfit mMaxProfit)
           projectedCarry = computeProjectedCarryAssets maxProfit baseCarryBps (max 0 secsUntilFad)
           projectedEquityAtFad = currentEquity - projectedCarry
@@ -617,9 +617,9 @@ chunkList n xs
 
 normalizeRawMark :: Integer -> Integer
 normalizeRawMark raw
-  | raw > plDxyCapPrice =
+  | raw > plxyCapPrice =
       let scaled = raw `div` 10000000000
-       in if scaled > 0 && scaled <= plDxyCapPrice then scaled else 100000000
+       in if scaled > 0 && scaled <= plxyCapPrice then scaled else 100000000
   | raw > 0 = raw
   | otherwise = 100000000
 

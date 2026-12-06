@@ -583,7 +583,7 @@ export function deriveProtocolStateSummary(safety: ProtocolSafetyStatus): {
     return {
       label: 'Oracle frozen',
       tone: 'negative',
-      detail: 'Pyth DXY basket feed frozen on-chain',
+      detail: 'Pyth PLXY basket feed frozen on-chain',
     }
   }
   if (safety.phase === 'paused' || safety.tradingActive === false || safety.housePoolPaused) {

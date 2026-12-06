@@ -37,11 +37,11 @@ const SAMPLE_LIVE_TRIGGER: LiquidityDegradedRiskResponse = {
     shortTotalMargin: '198000000000',
     liabilityFloorAssets: '975000000000',
     dominantSide: 'long',
-    livePrice: '98840000', // plDXY 101.1600
+    livePrice: '98840000', // PLXY 101.1600
     livePriceSource: 'pyth_hermes',
     livePricePublishTime: 1796383192,
     livePricePublishTimeUtc: '2026-12-04T11:19:52Z',
-    lastMarkPrice: '100120000', // plDXY 99.8800 (stale mark before next tx!)
+    lastMarkPrice: '100120000', // PLXY 99.8800 (stale mark before next tx!)
     markDriftBps: -128,
   },
   summary: {

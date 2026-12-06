@@ -51,6 +51,10 @@ export const walletChains = [
 
 export const config: Config<typeof walletChains> = createConfig({
   chains: walletChains,
+  batch: {
+    [arbitrumSepolia.id]: { multicall: { batchSize: 4096, wait: 16 } },
+    [arbitrum.id]: { multicall: { batchSize: 4096, wait: 16 } },
+  },
   transports: {
     [mainnet.id]: http(mainnetRpcUrl),
     [sepolia.id]: http(sepoliaRpcUrl),

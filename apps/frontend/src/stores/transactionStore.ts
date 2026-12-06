@@ -189,15 +189,6 @@ export const useTransactionStore = create<TransactionState>()(
         name: STORAGE_KEYS.PENDING_TXS,
       }
     ),
-    { name: 'TransactionStore' }
+    { name: 'TransactionStore', enabled: import.meta.env.DEV }
   )
 )
-
-// Legacy alias for backward compatibility during migration
-export type PendingTransaction = Transaction
-export const usePendingTransactions = () => useTransactionStore((s) => s.transactions)
-
-// Expose for debugging in browser console
-if (typeof window !== 'undefined') {
-  (window as unknown as { __txStore: typeof useTransactionStore }).__txStore = useTransactionStore
-}

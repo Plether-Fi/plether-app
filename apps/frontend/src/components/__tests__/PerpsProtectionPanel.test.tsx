@@ -87,7 +87,7 @@ describe('position protection management', () => {
     mocks.history = [{ ...row, status: 4 }]
     view.rerender(<PerpsProtectionPanel {...props} protection={undefined} position={{ ...position, exists: false }} />)
     expect(screen.getByText(/This TP\/SL closed the protected position/).closest('details')).toHaveAttribute('open')
-    expect(screen.getByText('plDXY Perp · No open position')).toBeVisible()
+    expect(screen.getByText('PLXY Perp · No open position')).toBeVisible()
     expect(screen.queryByText(/Full position/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add TP/SL' })).not.toBeInTheDocument()
   })

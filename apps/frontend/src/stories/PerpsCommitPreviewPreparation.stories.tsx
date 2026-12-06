@@ -14,9 +14,9 @@ const meta: Meta<typeof PerpsReviewFooter> = {
   decorators: [(Story) => (
     <Modal isOpen onClose={() => undefined} title="Commit Preview" size="lg" initialFocus="dialog" footer={<Story />}>
       <div tabIndex={0} aria-label="Reviewed order details" className="space-y-5 text-content-primary">
-        <p className="text-xl font-semibold">Open a Long plDXY Perp position</p>
+        <p className="text-xl font-semibold">Open a Long PLXY Perp position</p>
         <dl className="grid grid-cols-2 gap-4 border border-brand-border/20 bg-app-bg p-4 text-sm">
-          <dt>Order quantity</dt><dd className="text-right">1 200 plDXY</dd>
+          <dt>Order quantity</dt><dd className="text-right">1 200 PLXY</dd>
           <dt>Order exposure</dt><dd className="text-right">1 208.00 {PERPS_SETTLEMENT_TOKEN_LABEL}</dd>
           <dt>Execution limit</dt><dd className="text-right">1.001 {PERPS_SETTLEMENT_TOKEN_LABEL}</dd>
           <dt>Required funding</dt><dd className="text-right">242.48 {PERPS_SETTLEMENT_TOKEN_LABEL}</dd>

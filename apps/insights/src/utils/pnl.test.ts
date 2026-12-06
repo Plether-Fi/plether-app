@@ -22,7 +22,7 @@ function wallet(overrides: Partial<WalletDetails> = {}): WalletDetails {
     eligibilityReasons: [],
     equity: '198688866288',
     position: {
-      market: 'plDXY Perp',
+      market: 'PLXY Perp',
       side: 'short',
       size: '20400000000',
       sizeDelta: '1',

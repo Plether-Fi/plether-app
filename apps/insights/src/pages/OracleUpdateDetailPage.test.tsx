@@ -58,7 +58,7 @@ const MOCK_DETAIL: OracleUpdateDetailResponse = {
       threshold: '6/6 FX feeds signed',
       currentValue: '6/6 feeds',
       rejections24h: 0,
-      description: 'All 6 DXY FX feeds verified together',
+      description: 'All 6 PLXY FX feeds verified together',
     },
   ],
   components: [
@@ -114,7 +114,7 @@ describe('OracleUpdateDetailPage', () => {
       </QueryClientProvider>,
     )
 
-    expect(screen.getByRole('heading', { name: '1.05411 plDXY' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '1.05411 PLXY' })).toBeInTheDocument()
     expect(screen.getByText('+4.0 bps vs prev')).toBeInTheDocument()
     const changeBadges = screen.getAllByText('▲ 0.42%')
     expect(changeBadges).toHaveLength(1)
@@ -123,7 +123,7 @@ describe('OracleUpdateDetailPage', () => {
       'href',
       '/oracle/updates/48120',
     )
-    expect(screen.getByText('DXY Currency Basket Composition')).toBeInTheDocument()
+    expect(screen.getByText('PLXY Currency Basket Composition')).toBeInTheDocument()
     expect(screen.getByText('Exact sum match')).toBeInTheDocument()
     expect(screen.getByText('#9042')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '← Prev #48218' })).toHaveAttribute(
@@ -178,7 +178,7 @@ describe('OracleUpdateDetailPage', () => {
     expect(screen.getByText('1 liquidation')).toBeInTheDocument()
     expect(screen.getByText('Liquidated')).toBeInTheDocument()
     expect(screen.getByText('9,205.36 USDG')).toBeInTheDocument()
-    expect(screen.getAllByText('1.0559 plDXY').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getAllByText('1.0559 PLXY').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByRole('link', { name: '0x8ebd…4617' })).toHaveAttribute(
       'href',
       `/tx/${liqTxHash}?log=15`,

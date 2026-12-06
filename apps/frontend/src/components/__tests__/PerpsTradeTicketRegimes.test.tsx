@@ -529,7 +529,7 @@ describe('perps ticket oracle regime matrix', () => {
     const orderQuantityRow = orderQuantity.parentElement?.parentElement
     expect(orderQuantityRow).not.toBeNull()
     expect(within(orderQuantityRow!).getByText('500')).toBeInTheDocument()
-    expect(within(orderQuantityRow!).getByText('plDXY')).toBeInTheDocument()
+    expect(within(orderQuantityRow!).getByText('PLXY')).toBeInTheDocument()
     expect(preview.queryByText('Contract notional')).not.toBeInTheDocument()
   })
 
@@ -650,7 +650,7 @@ describe('perps ticket oracle regime matrix', () => {
     const finalResult = screen.getByText('Final Result').parentElement
     expect(finalResult).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Replay celebration confetti' }))
-      .toHaveTextContent('Long plDXY Perp position closed')
+      .toHaveTextContent('Long PLXY Perp position closed')
     expect(within(finalResult!).getByText('Order quantity')).toBeInTheDocument()
     expect(within(finalResult!).getByText('Closed position value')).toBeInTheDocument()
     expect(within(finalResult!).queryByText('Margin posted')).not.toBeInTheDocument()
@@ -812,9 +812,9 @@ describe('perps ticket oracle regime matrix', () => {
     const finalResult = screen.getByText('Final Result').parentElement
     expect(finalResult).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Replay celebration confetti' }))
-      .toHaveTextContent('Long plDXY Perp position closed at 1.0000 USDG')
+      .toHaveTextContent('Long PLXY Perp position closed at 1.0000 USDG')
     expect(within(finalResult!).getByText('Position side')).toBeInTheDocument()
-    expect(within(finalResult!).getByText('Long plDXY Perp')).toBeInTheDocument()
+    expect(within(finalResult!).getByText('Long PLXY Perp')).toBeInTheDocument()
     expect(within(finalResult!).getByText('Order quantity')).toBeInTheDocument()
     expect(within(finalResult!).getByText('Closed position value')).toBeInTheDocument()
     expect(within(finalResult!).queryByText('Margin posted')).not.toBeInTheDocument()

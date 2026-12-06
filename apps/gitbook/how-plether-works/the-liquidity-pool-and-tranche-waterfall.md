@@ -18,7 +18,7 @@ Unsolicited token transfers are quarantined as excess until explicitly accounted
 
 ## What LP capital underwrites & Senior vs Junior
 
-Both tranches underwrite the same pool and the same bounded `[0.00, 2.00]` `plDXY` liability:
+Both tranches underwrite the same pool and the same bounded `[0.00, 2.00]` `PLXY` liability:
 
 | Dimension | Senior (`psLP`) | Junior (`pjLP`) |
 | --- | --- | --- |

@@ -14,7 +14,7 @@ describe('PerpsInstrumentPanel price details', () => {
       <PerpsInstrumentPanel
         stats={[
           {
-            label: 'plDXY Perp price',
+            label: 'PLXY Perp price',
             value: '1.0153',
             hoverDetails: (
               <button type="button">EUR/USD basket component</button>
@@ -25,7 +25,7 @@ describe('PerpsInstrumentPanel price details', () => {
       />
     )
 
-    const trigger = screen.getByRole('button', { name: 'plDXY Perp price basket components' })
+    const trigger = screen.getByRole('button', { name: 'PLXY Perp price basket components' })
     const railAction = screen.getByText('EUR/USD basket component').closest('button')
     const details = railAction?.closest('[aria-hidden]')
     const overlay = details?.parentElement
@@ -72,7 +72,7 @@ describe('PerpsInstrumentPanel price details', () => {
       <PerpsInstrumentPanel
         stats={[
           {
-            label: 'plDXY Perp price',
+            label: 'PLXY Perp price',
             value: '1.0153',
             hoverDetails: <div>EUR/USD</div>,
           },
@@ -97,7 +97,7 @@ describe('PerpsInstrumentPanel price details', () => {
       />
     )
 
-    const priceTrigger = screen.getByRole('button', { name: 'plDXY Perp price basket components' })
+    const priceTrigger = screen.getByRole('button', { name: 'PLXY Perp price basket components' })
     const directionalTrigger = screen.getByRole('button', { name: 'Directional limit used details' })
     const directionalMetric = directionalTrigger.parentElement?.parentElement
     const poolTrigger = screen.getByRole('button', { name: 'Free pool liquidity details' })
@@ -275,7 +275,7 @@ describe('PerpsInstrumentPanel pool capacity', () => {
     expect(within(capacity).getByText('3.802M')).toBeVisible()
     expect(within(capacity).getByText('Short capacity')).toBeVisible()
     expect(within(capacity).getByText('86K')).toBeVisible()
-    expect(within(capacity).getAllByText('plDXY', { exact: true })).toHaveLength(2)
+    expect(within(capacity).getAllByText('PLXY', { exact: true })).toHaveLength(2)
 
     expect(capacity.closest('[aria-hidden]')).toHaveTextContent('before VPI and fees. Your Max may be lower.')
 

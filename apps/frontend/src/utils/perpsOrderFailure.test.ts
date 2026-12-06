@@ -7,7 +7,7 @@ const order: PerpsOrderHistoryRow = {
   account: '0x1234',
   clientOrderId: '0x5678',
   time: '--',
-  market: 'plDXY Perp',
+  market: 'PLXY Perp',
   side: 'Long',
   type: 'Order',
   price: '1.0206',

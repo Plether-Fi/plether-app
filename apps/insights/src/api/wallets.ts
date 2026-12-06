@@ -254,13 +254,13 @@ export function formatVaultShares(raw: string | null | undefined, decimals = 9):
   return `${whole.toLocaleString('en-US')}.${frac} shares`
 }
 
-export function formatPlDxyQuantity(raw: string | null | undefined): string {
+export function formatPlxyQuantity(raw: string | null | undefined): string {
   if (raw == null || !/^\d+$/.test(raw)) return 'Unavailable'
   const value = BigInt(raw)
   const scale = 10n ** 18n
   const whole = value / scale
   const frac = ((value % scale) / 10n ** 16n).toString().padStart(2, '0')
-  return `${whole.toLocaleString('en-US')}.${frac} plDXY`
+  return `${whole.toLocaleString('en-US')}.${frac} PLXY`
 }
 
 export function accountActivityToWalletActivity(row: AccountActivityRecord): WalletActivity {
@@ -268,7 +268,7 @@ export function accountActivityToWalletActivity(row: AccountActivityRecord): Wal
     id: row.id,
     type: row.activityType,
     occurredAt: row.occurredAt,
-    market: 'plDXY-PERP',
+    market: 'PLXY-PERP',
     side: row.side === 'long' || row.side === 'short' ? row.side : null,
     size: row.amountAssets ?? null,
     sizeDelta: row.sizeDelta ?? null,

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { formatEther, isAddressEqual, parseEventLogs } from 'viem'
 import { trackPerpsButtonClicked } from '../analytics/perps'
 import { PERPS_ORDER_LIFECYCLE_BOOK_ABI } from '../contracts/abis'
@@ -428,19 +428,24 @@ function KernelOperationHistoryItem({
     : undefined
   const book = manifest?.orderLifecycleBook
   const clientOrderId = attempt.orderRequestV3?.clientOrderId
-  const registered =
-    orderCommitted && book && clientOrderId && runtime?.readBundledInclusion
-      ? parseEventLogs({
-          abi: PERPS_ORDER_LIFECYCLE_BOOK_ABI,
-          eventName: 'IntentRegistered',
-          logs: visibleReceipt.logs,
-        }).filter(
-          log =>
-            isAddressEqual(log.address, book) &&
-            isAddressEqual(log.args.account, attempt.scope.sender) &&
-            log.args.clientOrderId.toLowerCase() === clientOrderId.toLowerCase(),
-        )
-      : []
+  const visibleReceiptLogs = visibleReceipt?.logs
+  const hasBundledInclusionReader = Boolean(runtime?.readBundledInclusion)
+  const registered = useMemo(
+    () =>
+      orderCommitted && book && clientOrderId && hasBundledInclusionReader && visibleReceiptLogs
+        ? parseEventLogs({
+            abi: PERPS_ORDER_LIFECYCLE_BOOK_ABI,
+            eventName: 'IntentRegistered',
+            logs: visibleReceiptLogs,
+          }).filter(
+            log =>
+              isAddressEqual(log.address, book) &&
+              isAddressEqual(log.args.account, attempt.scope.sender) &&
+              log.args.clientOrderId.toLowerCase() === clientOrderId.toLowerCase(),
+          )
+        : [],
+    [attempt.scope.sender, book, clientOrderId, hasBundledInclusionReader, orderCommitted, visibleReceiptLogs],
+  )
 
   const isFinalizedSponsored = sponsored && attempt.phase === 'included' && !cancelled
   const userOpInsightsUrl = isFinalizedSponsored
@@ -586,10 +591,8 @@ export function SponsoredOperationHistoryButton() {
   const preferenceScope = identity.kernelGasPreferenceScope ?? gasPayment?.scope
   const kernelActivity = useKernelAttempts(kernelRuntime?.kernel.scope)
   const activityRequest = usePerpsUiStore(state => state.activityRequest)
-  const activityDismissal = usePerpsUiStore(state => state.activityDismissal)
   const [locallyOpenedActivity, setLocallyOpenedActivity] = useState<{
     identityKey: string
-    dismissal: number
   } | null>(null)
   const [acknowledgedAttention, setAcknowledgedAttention] = useState<{
     identityKey: string
@@ -621,9 +624,8 @@ export function SponsoredOperationHistoryButton() {
   const openedActivity =
     requestedIdentityMatches && identityKey
       ? { identityKey }
-      : locallyOpenedActivity?.dismissal === activityDismissal
-        ? locallyOpenedActivity
-        : null
+      : locallyOpenedActivity
+  const isActivityOpen = openedActivity?.identityKey === identityKey
 
   useEffect(() => {
     if (!activityRequest) return
@@ -857,7 +859,6 @@ export function SponsoredOperationHistoryButton() {
             })
           }
           setLocallyOpenedActivity({
-            dismissal: activityDismissal,
             identityKey,
           })
         }}
@@ -918,8 +919,9 @@ export function SponsoredOperationHistoryButton() {
         ) : null}
       </button>
 
+      {isActivityOpen ? (
       <Modal
-        isOpen={openedActivity?.identityKey === identityKey}
+        isOpen
         onClose={closeActivity}
         title="Trading Account activity"
         size="xl"
@@ -1203,6 +1205,7 @@ export function SponsoredOperationHistoryButton() {
           </ModalDisclosure>
         </div>
       </Modal>
+      ) : null}
     </>
   )
 }

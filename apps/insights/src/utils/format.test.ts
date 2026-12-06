@@ -49,7 +49,7 @@ describe('other public value formatting', () => {
     expect(xProfileUrl('not a username')).toBeNull()
   })
 
-  it('normalizes raw 1e8 oracle prices into display plDXY prices and validates tx hashes', () => {
+  it('normalizes raw 1e8 oracle prices into display PLXY prices and validates tx hashes', () => {
     expect(formatPrice('94743619')).toBe('1.05256')
     expect(formatPrice('1.05256')).toBe('1.05256')
     expect(isTxHash(`0x${'a'.repeat(64)}`)).toBe(true)

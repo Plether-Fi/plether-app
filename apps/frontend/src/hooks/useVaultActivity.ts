@@ -160,11 +160,19 @@ function parseRequest(
   }
 }
 
-function normalizeActivity(payload: BackendVaultActivity): {
+interface NormalizedVaultActivity {
   holders: RawVaultHolder[]
   requests: RawVaultRequest[]
   holderShareTotals: Partial<Record<VaultActivityTranche, bigint>>
-} {
+}
+
+const EMPTY_NORMALIZED_ACTIVITY: NormalizedVaultActivity = {
+  holders: [],
+  requests: [],
+  holderShareTotals: {},
+}
+
+function normalizeActivity(payload: BackendVaultActivity): NormalizedVaultActivity {
   const holderShareTotals: Partial<Record<VaultActivityTranche, bigint>> = {}
   const holders = (['senior', 'junior'] as const).flatMap((tranche) => {
     const data = payload[tranche]
@@ -234,7 +242,10 @@ function normalizeActivity(payload: BackendVaultActivity): {
   return { holders, requests, holderShareTotals }
 }
 
-async function fetchVaultActivity(signal: AbortSignal): Promise<BackendVaultActivity> {
+async function fetchVaultActivity(signal: AbortSignal): Promise<{
+  payload: BackendVaultActivity
+  normalized: NormalizedVaultActivity
+}> {
   const result = await perpsApi.getPerpsVaultActivity(signal)
   if (Result.isError(result)) throw result.error
   const payload = result.value.data
@@ -275,10 +286,10 @@ async function fetchVaultActivity(signal: AbortSignal): Promise<BackendVaultActi
   ) {
     throw new Error('Vault activity returned inconsistent canonical coverage.')
   }
-  // Validate every row before React Query accepts this payload. A malformed
-  // refresh then leaves the last successful canonical dataset visible.
-  normalizeActivity(payload)
-  return payload
+  // Validate and parse every row once before React Query accepts this payload.
+  // A malformed refresh then leaves the last successful canonical dataset visible.
+  const normalized = normalizeActivity(payload)
+  return { payload, normalized }
 }
 
 function sharesToAssets(
@@ -310,12 +321,7 @@ export function useVaultActivity({
     staleTime: 30_000,
     retry: 1,
   })
-  const normalized = useMemo(
-    () => query.data
-      ? normalizeActivity(query.data)
-      : { holders: [], requests: [], holderShareTotals: {} },
-    [query.data],
-  )
+  const normalized = query.data?.normalized ?? EMPTY_NORMALIZED_ACTIVITY
 
   const holders = useMemo<VaultHolderDistribution[]>(() => {
     const values = new Map<Address, {
@@ -409,12 +415,15 @@ export function useVaultActivity({
     seniorTotalAssets,
   ])
 
-  return {
+  const isStale = Boolean(query.data && (query.data.payload.coverage.stale || query.isError))
+  const isError = query.isError && query.data === undefined
+
+  return useMemo(() => ({
     holders,
     activity,
     isLoading: query.isPending,
-    isError: query.isError && query.data === undefined,
-    isStale: Boolean(query.data && (query.data.coverage.stale || query.isError)),
+    isError,
+    isStale,
     refetch: query.refetch,
-  }
+  }), [activity, holders, isError, isStale, query.isPending, query.refetch])
 }

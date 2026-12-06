@@ -767,7 +767,7 @@ buildUpdateDetailChecks components spreadSec lagSec mMaxConf mBasketPrice mRecon
           sixFeedStatus
           "6/6 FX feeds signed"
           (showT (length components) <> "/6 feeds")
-          "All 6 DXY FX feeds verified and persisted together as an atomic basket payload"
+          "All 6 PLXY FX feeds verified and persisted together as an atomic basket payload"
       , checkObj
           "publish_time_divergence"
           "Component publish-time divergence"
@@ -887,7 +887,7 @@ buildAdmissionChecks components mSpread mAge mMaxConf mBasketPrice stalenessLimi
           "6/6 FX feeds verified"
           (showT (length components) <> "/6 feeds")
           sixFeedRej
-          "All 6 DXY FX feeds cryptographically verified via parsePythUpdateData"
+          "All 6 PLXY FX feeds cryptographically verified via parsePythUpdateData"
       , checkObj
           "publish_time_divergence"
           "Component publish-time divergence"
@@ -1255,7 +1255,7 @@ selectBestOraclePayloadForPublishWindow mMinPub maxPub mPrice candidates =
           , Down (opcId c)
           )
 
--- | Raw plDXY prices are inverted (display = 2 - raw / 1e8), so adverse Pyth
+-- | Raw PLXY prices are inverted (display = 2 - raw / 1e8), so adverse Pyth
 -- confidence adjustment pushes raw price down for Long Open / Short Close /
 -- Short Liquidated and up for Short Open / Long Close / Long Liquidated.
 adverseDirectionConsistent :: Maybe Text -> Maybe Int -> Integer -> Integer -> Bool

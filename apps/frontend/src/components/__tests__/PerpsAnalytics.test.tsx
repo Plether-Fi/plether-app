@@ -294,7 +294,7 @@ describe('Perps analytics', () => {
     expect(analyticsMocks.trackPerpsValidationState).toHaveBeenCalledTimes(1)
     expect(analyticsMocks.trackPerpsValidationBlocked).not.toHaveBeenCalled()
     expect(analyticsMocks.trackPerpsValidationState).not.toHaveBeenCalledWith(
-      expect.stringContaining('plDXY'),
+      expect.stringContaining('PLXY'),
       expect.anything()
     )
 

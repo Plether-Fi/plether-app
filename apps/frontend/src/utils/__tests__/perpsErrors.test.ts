@@ -192,10 +192,10 @@ describe('getPerpsErrorMessage', () => {
     ['MarginClearinghouse__InsufficientAssetsForSettlement', [], 'does not have enough USDG'],
 
     ['OrderRouter__ZeroSize', [], 'Order size must be greater than zero'],
-    ['OrderRouter__InvalidSizeQuantum', [], '100 plDXY increments'],
+    ['OrderRouter__InvalidSizeQuantum', [], '100 PLXY increments'],
     ['OrderRouter__CommitValidation', [11], 'below the minimum executable size'],
     ['OrderRouter__PredictableOpenInvalid', [4], 'Market skew is too high'],
-    ['OrderRouter__PredictableOpenInvalid', [8], '100 plDXY increments'],
+    ['OrderRouter__PredictableOpenInvalid', [8], '100 PLXY increments'],
     ['OrderRouter__CloseWithPositiveMargin', [], 'cannot add margin'],
     ['OrderRouter__NoQueuedPosition', [], 'no queued or live position'],
     ['OrderRouter__SideMismatch', [], 'does not match your current position'],
@@ -244,7 +244,7 @@ describe('getPerpsErrorMessage', () => {
     [0, 'close order is valid'],
     [1, 'larger than the current position'],
     [2, 'remaining position would be too small'],
-    [3, '100 plDXY increments'],
+    [3, '100 PLXY increments'],
     [4, 'partial close would leave the position underwater'],
     [5, 'VPI rebate reserve is underfunded'],
   ])('maps deployed close revert code %i', (code, expected) => {
@@ -281,7 +281,7 @@ describe('getPerpsErrorMessage', () => {
     [2, 'Reduce size is invalid'],
     [3, 'partial close would leave the position underwater'],
     [4, 'remaining position would be too small'],
-    [5, '100 plDXY increments'],
+    [5, '100 PLXY increments'],
     [6, 'VPI rebate reserve is underfunded'],
   ])('maps close invalid reason %i', (reason, expected) => {
     expect(getPerpsCloseInvalidReasonMessage(reason)).toContain(expected)
@@ -328,7 +328,7 @@ describe('oracle synchronization error classification', () => {
     const error = { args: [8], cause: { data: { errorName: 'OrderRouter__PredictableOpenInvalid', args: [6] } } }
     expect(getPerpsErrorMessage(error, 'review')).toContain('Initial margin is too low')
     expect(getPerpsErrorMessage({ args: [8], cause: { errorName: 'OrderRouter__PredictableOpenInvalid' } }, 'review'))
-      .not.toContain('100 plDXY increments')
+      .not.toContain('100 PLXY increments')
   })
 
   it('prefers underlying revert data over outer request calldata', () => {

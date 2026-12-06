@@ -136,7 +136,12 @@ function readPersistedAnalyticsConsent(): AnalyticsConsentPreference {
 }
 
 export function getAnalyticsConsentPreference(): AnalyticsConsentPreference {
-  return analyticsConsentPreference ?? readPersistedAnalyticsConsent()
+  if (analyticsConsentPreference !== undefined) return analyticsConsentPreference
+  const persisted = readPersistedAnalyticsConsent()
+  if (import.meta.env.MODE !== 'test') {
+    analyticsConsentPreference = persisted
+  }
+  return persisted
 }
 
 export function setAnalyticsConsentPreference(consent: 'granted' | 'denied'): void {
@@ -276,6 +281,13 @@ export function sanitizeAnalyticsProperties(properties?: AnalyticsProperties): P
   return sanitized
 }
 
+const EXCEPTION_ALLOWED_KEYS = new Set([
+  'token', '$exception_list', '$exception_level', '$exception_fingerprint',
+  '$exception_type', '$exception_message', '$exception_source', '$exception_handled',
+  '$session_id', '$window_id', 'distinct_id', '$lib', '$lib_version',
+  'component_stack', 'error_category', 'build_commit', 'deployment_name', 'support_reference',
+])
+
 export function createAnalyticsConfig(
   replaySampleRate: number,
   logEnvironment: string
@@ -296,11 +308,7 @@ export function createAnalyticsConfig(
       // sanitized exceptions. Retain only grouping, release and session fields.
       // `token` is the SDK's public project ingestion key, not a wallet/RPC
       // credential. Removing it makes the final exception payload unauthenticated.
-      const keys = new Set(['token', '$exception_list', '$exception_level', '$exception_fingerprint',
-        '$exception_type', '$exception_message', '$exception_source', '$exception_handled',
-        '$session_id', '$window_id', 'distinct_id', '$lib', '$lib_version',
-        'component_stack', 'error_category', 'build_commit', 'deployment_name', 'support_reference'])
-      return { ...event, properties: Object.fromEntries(Object.entries(event.properties).filter(([key]) => keys.has(key))) }
+      return { ...event, properties: Object.fromEntries(Object.entries(event.properties).filter(([key]) => EXCEPTION_ALLOWED_KEYS.has(key))) }
     },
     logs: {
       serviceName: DEFAULT_LOG_SERVICE_NAME,
@@ -454,10 +462,11 @@ export function captureFrontendLog(
   const record = sanitizeFrontendLogRecord({
     body,
     level,
-    attributes: sanitizeFrontendLogAttributes({ ...attributes,
+    attributes: {
+      ...attributes,
       ...((envString('VITE_DEPLOYMENT_ENV') ?? envString('VITE_AA_DIAGNOSTIC_DEPLOYMENT')) === 'sepolia'
         ? { deployment_name: 'sepolia' } : {}),
-    }),
+    },
   })
   if (!record) return
   if (!posthogClient) {

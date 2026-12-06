@@ -9,7 +9,7 @@ import {
 } from '../api'
 import {
   PletherDxyDatafeed,
-  PLDXY_DIRECTIONAL_VOLUME_SYMBOL,
+  PLXY_DIRECTIONAL_VOLUME_SYMBOL,
   PERPS_CANDLE_MAX_HISTORY_PAGES,
   TRADINGVIEW_RESOLUTIONS,
   chartIntervalForTradingViewResolution,
@@ -206,8 +206,8 @@ describe('Plether TradingView datafeed', () => {
       const bars = await new Promise<TradingViewBar[]>((resolve, reject) => {
         feed.getBars(
           {
-            ticker: PLDXY_DIRECTIONAL_VOLUME_SYMBOL,
-            name: 'plDXY.DirectionalVolume',
+            ticker: PLXY_DIRECTIONAL_VOLUME_SYMBOL,
+            name: 'PLXY.DirectionalVolume',
           } as TradingViewSymbolInfo,
           '1',
           { from: 0, to: 65_000, countBack: 1, firstDataRequest: false },
@@ -822,8 +822,8 @@ describe('Plether TradingView datafeed', () => {
     try {
       const priceBars = requestBars({} as TradingViewSymbolInfo)
       const directionalBars = requestBars({
-        ticker: PLDXY_DIRECTIONAL_VOLUME_SYMBOL,
-        name: 'plDXY.DirectionalVolume',
+        ticker: PLXY_DIRECTIONAL_VOLUME_SYMBOL,
+        name: 'PLXY.DirectionalVolume',
       } as TradingViewSymbolInfo)
 
       await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledOnce())
@@ -1329,8 +1329,8 @@ describe('Plether TradingView datafeed', () => {
       const bar = await new Promise<TradingViewBar>((resolve) => {
         feed.subscribeBars(
           {
-            ticker: PLDXY_DIRECTIONAL_VOLUME_SYMBOL,
-            name: 'plDXY.DirectionalVolume',
+            ticker: PLXY_DIRECTIONAL_VOLUME_SYMBOL,
+            name: 'PLXY.DirectionalVolume',
           } as TradingViewSymbolInfo,
           '5',
           resolve,
@@ -1765,8 +1765,8 @@ describe('Plether TradingView datafeed', () => {
       )
       feed.subscribeBars(
         {
-          ticker: PLDXY_DIRECTIONAL_VOLUME_SYMBOL,
-          name: 'plDXY.DirectionalVolume',
+          ticker: PLXY_DIRECTIONAL_VOLUME_SYMBOL,
+          name: 'PLXY.DirectionalVolume',
         } as TradingViewSymbolInfo,
         '1',
         directionalBar.resolve,
@@ -1818,7 +1818,7 @@ describe('Plether TradingView datafeed', () => {
     const params = { from: 0, to: 65_000, countBack: 1, firstDataRequest: false }
     try {
       feed.getBars({} as TradingViewSymbolInfo, '1', params, onPrice, onError)
-      feed.getBars({ ticker: PLDXY_DIRECTIONAL_VOLUME_SYMBOL } as TradingViewSymbolInfo, '1', params, onVolume, onError)
+      feed.getBars({ ticker: PLXY_DIRECTIONAL_VOLUME_SYMBOL } as TradingViewSymbolInfo, '1', params, onVolume, onError)
       await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledOnce())
       visibility = 'hidden'
       document.dispatchEvent(new Event('visibilitychange'))
@@ -1845,7 +1845,7 @@ describe('Plether TradingView datafeed', () => {
 
   describe.each([
     ['price', {} as TradingViewSymbolInfo],
-    ['directional volume', { ticker: PLDXY_DIRECTIONAL_VOLUME_SYMBOL } as TradingViewSymbolInfo],
+    ['directional volume', { ticker: PLXY_DIRECTIONAL_VOLUME_SYMBOL } as TradingViewSymbolInfo],
   ])('%s history visibility', (_name, symbolInfo) => {
     it('defers an initial hidden-tab load until visible without reporting an error', async () => {
       let visibility: DocumentVisibilityState = 'hidden'
@@ -2048,7 +2048,7 @@ describe('Plether TradingView datafeed', () => {
     const feed = new PletherDxyDatafeed({ dataSource: dataSource() })
 
     const symbolInfo = await new Promise<TradingViewSymbolInfo>((resolve, reject) => {
-      feed.resolveSymbol('PLDXY', resolve, reject)
+      feed.resolveSymbol('PLXY', resolve, reject)
     })
 
     expect(symbolInfo.visible_plots_set).toBe('ohlcv')

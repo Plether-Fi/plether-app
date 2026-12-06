@@ -30,7 +30,7 @@ function PositionPanel({ position, assetKind }: { position: WalletPosition | nul
           <Metric label="Side">{position.side ? <span className={position.side === 'long' ? 'text-positive' : 'text-brand-orange'}>{position.side.toUpperCase()}</span> : '—'}</Metric>
           <Metric label="Entry notional">{applyAssetKind(formatCompactAssets(position.size), assetKind)}</Metric>
           <Metric label="Margin">{applyAssetKind(formatAssets(position.margin), assetKind)}</Metric>
-          <Metric label="plDXY entry">{formatPrice(position.entryPrice)}</Metric>
+          <Metric label="PLXY entry">{formatPrice(position.entryPrice)}</Metric>
           <Metric label="Directional unrealized P&L"><Pnl value={position.unrealizedPnl} assetKind={assetKind} /></Metric>
         </dl>
       ) : <EmptyState title="No open position" message="This trader is currently flat." />}
@@ -66,7 +66,7 @@ function ActivityTable({ activity, activityStatus, assetKind }: {
       <p className="px-5 py-3 text-xs leading-5 text-content-secondary">Protocol fees are assessed amounts from executed receipts. VPI is shown before fees and settlement adjustments. Directional realized P&amp;L excludes costs. Open a transaction hash to see exact amounts and actual account change.</p>
       <div className="activity-table-desktop overflow-x-auto">
         <table className="w-full min-w-[980px] border-collapse text-left">
-          <thead><tr className="border-b border-brand-border/20 text-[11px] font-semibold uppercase tracking-[0.14em] text-content-tertiary"><th className="px-5 py-3">Time</th><th className="px-3 py-3">Activity</th><th className="px-3 py-3">Market</th><th className="px-3 py-3 text-right">Size</th><th className="px-3 py-3 text-right">plDXY price</th><th className="px-3 py-3 text-right">Protocol fee assessed</th><th className="px-3 py-3 text-right">VPI</th><th className="px-5 py-3 text-right">Directional realized P&amp;L</th></tr></thead>
+          <thead><tr className="border-b border-brand-border/20 text-[11px] font-semibold uppercase tracking-[0.14em] text-content-tertiary"><th className="px-5 py-3">Time</th><th className="px-3 py-3">Activity</th><th className="px-3 py-3">Market</th><th className="px-3 py-3 text-right">Size</th><th className="px-3 py-3 text-right">PLXY price</th><th className="px-3 py-3 text-right">Protocol fee assessed</th><th className="px-3 py-3 text-right">VPI</th><th className="px-5 py-3 text-right">Directional realized P&amp;L</th></tr></thead>
           <tbody className="divide-y divide-brand-border/15">
             {activity.map((item) => {
               const showTradeCosts = isTradeCostActivity(item.type)

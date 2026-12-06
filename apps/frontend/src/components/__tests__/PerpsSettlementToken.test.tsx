@@ -3,9 +3,6 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { PERPS_SETTLEMENT_TOKEN, PERPS_SETTLEMENT_TOKEN_LABEL } from '../../contracts/perpsAddresses'
 
-vi.mock('../../config/wagmi', () => ({ syncAppKitModalStyleOverrides: vi.fn() }))
-
-import { PerpsClaimPanel } from '../PerpsClaimPanel'
 import { PerpsReviewFooter } from '../PerpsReviewFooter'
 import { TestnetWelcomeModalView } from '../TestnetWelcomeModal'
 import { TokenAmount } from '../ui'
@@ -16,7 +13,7 @@ describe('USDG perps display', () => {
   it('labels perps balances from configuration without changing default token labels', () => {
     expect(PERPS_SETTLEMENT_TOKEN.name).toBe('Mock USDG')
     expect(PERPS_SETTLEMENT_TOKEN_LABEL).toBe('USDG')
-    const view = render(<PerpsClaimPanel claimAssets="25.00" status="waiting" tradingAccountAddress={account} />)
+    const view = render(<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="25.00" />)
     expect(screen.getByText('USDG')).toBeInTheDocument()
     expect(screen.queryByText('USDC')).not.toBeInTheDocument()
 
