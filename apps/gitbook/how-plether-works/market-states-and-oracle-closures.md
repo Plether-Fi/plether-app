@@ -3,7 +3,7 @@
 Plether runs on a 24/7 blockchain, while the global FX[^fx] market underlying `PLXY` closes on weekends and holidays. Rather than inventing weekend prices, Plether changes which actions are allowed and how recent oracle[^oracle] data must be:
 
 * **Scheduled close-only (FAD[^fad] live shoulders):** New risk is blocked, closure margin (`2.00%`) applies, and live post-commit oracle rules stay in force.
-* **Oracle frozen (`oracleFrozen`):** New FX updates are not expected; voluntary closes and liquidations use a bounded stale-data policy (up to `3 days`).
+* **Oracle frozen (`oracleFrozen`):** New FX updates are not expected; voluntary closes and liquidations use a bounded stale-data policy (up to `5 days`).
 * **Oracle data unavailable / over-stale:** Available data fails validation or exceeds the active age cap, halting price-dependent actions.
 
 > **`oracleFrozen` is a calendar state, not an outage detector.** An unexpected Pyth outage during open FX hours never automatically activates frozen pricing.
@@ -78,14 +78,14 @@ See [LP risks and safeguards](../providing-liquidity/lp-risks-and-safeguards.md)
 
 ![Illustrative market-phase banner with a fixture countdown, not the recurring weekly schedule](../.gitbook/assets/screenshots/storybook-perps-market-state-panel--open-then-close-only.png)
 
-## Current closure parameters (Core v2.1.0)
+## Current closure parameters (Core v2.2.0)
 
 All closure parameters below are governed via a **`72-hour` timelock** (live onchain values are authoritative):
 
-| Parameter | Active Core v2.1.0 setting |
+| Parameter | Active Core v2.2.0 setting |
 | --- | --- |
 | **FAD / market-close maintenance margin** | `2.00%` (`200 bps`) |
-| **Maximum frozen oracle age (`fadMaxStaleness`)** | `3 days` (`259,200s`) |
+| **Maximum frozen oracle age (`fadMaxStaleness`)** | `5 days` (`432,000s`) |
 | **Additional holiday closure-day runway** | `10 minutes` |
 | **Frozen-close spread (voluntary closes only)** | `0.50%` (`50 bps`, nonzero up to `10.00%` cap) |
 | **Senior frozen LP withdrawal fee** | `0.25%` (`25 bps`, retained in Senior) |

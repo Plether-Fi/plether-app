@@ -39,7 +39,7 @@ Per-order bounds compose cleanly with smart-account or session-key policies: the
 
 Plether exposes read-only HTTP endpoints alongside direct onchain Arbitrum Sepolia contract reads and writes:
 
-* **Direct onchain interaction (trading, LPing, keepers):** Autonomous agents submit transactions directly to the pinned Core v2.1.0 Arbitrum Sepolia contracts listed in [Deployments & live parameters](../reference/deployments-and-parameters.md) using a funded wallet (ETH for gas, plus Pyth update fees if self-finalizing).
+* **Direct onchain interaction (trading, LPing, keepers):** Autonomous agents submit transactions directly to the pinned Core v2.2.0 Arbitrum Sepolia contracts listed in [Deployments & live parameters](../reference/deployments-and-parameters.md) using a funded wallet (ETH for gas, plus Pyth update fees if self-finalizing).
 * **Important scope note on gas sponsorship & faucet:** The gas-sponsored AA gateway (`/api/perps/v1/aa/rpc`) and the MockUSDG faucet are **web-application paths** subject to web-origin policy and per-account/per-IP limits. Programmatic agents should plan to fund their own wallet with Arbitrum Sepolia ETH and MockUSDG rather than depending on web sponsorship.
 * **Read-only public Perps REST endpoints** (indexed state, candles, order tracking and cached Pyth payloads):
   * `GET /api/perps/basket/latest`, `/api/perps/basket/history`, `/api/perps/basket/candles`, `/api/perps/basket/candles/current` — current and historical `PLXY` basket observations and OHLC candles

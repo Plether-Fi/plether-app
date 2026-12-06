@@ -1,0 +1,8 @@
+{
+  "integration": {
+    "orderInterfaceVersion": 3,
+    "aaManifestVersion": "perps-aa-arbitrum-sepolia-usdg-220-v2",
+    "volumeHistoryStartTimestamp": 1796588700
+  },
+  "bundleSha256": "a687f180e6c02594c05b434ef8dc34595af4f4f8c43c0bafd59b7338c0608240"
+}

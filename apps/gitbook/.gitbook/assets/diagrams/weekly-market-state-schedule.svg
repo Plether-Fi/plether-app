@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="997" viewBox="0 0 640 997" role="img" aria-labelledby="weekly-market-state-schedule-title weekly-market-state-schedule-desc" focusable="false">
 <title id="weekly-market-state-schedule-title">The FX weekend, in New York time</title>
-<desc id="weekly-market-state-schedule-desc">Regular weekly phases in America/New_York: open until Friday 16:50, close-only with live policy until 17:00, frozen until Sunday 17:00, then close-only until 17:05. UTC offsets change with US daylight saving. 17:00 New York = 21:00 UTC in daylight time, 22:00 UTC in standard time. Sequence is not drawn to a time scale; closure-day overrides and oracle policy still apply.</desc>
+<desc id="weekly-market-state-schedule-desc">Regular weekly phases in America/New_York: open until Friday 16:50, close-only with live policy until 17:00, frozen until Sunday 17:00, then close-only until 17:05. UTC offsets change with US daylight saving. 17:00 New York = 21:00 UTC in daylight time, 22:00 UTC in standard time. Sequence is not drawn to a time scale; scheduled closures and oracle policy still apply.</desc>
 <style>text{font-family:'Uncut Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif}</style>
 <rect width="640" height="997" fill="#250917" stroke="#3B212D" stroke-width="2"/>
 <text x="32" y="54" font-size="22" font-weight="700" fill="#FFAB96" data-max-width="576">PLETHER · MARKET CALENDAR</text>
@@ -55,6 +55,6 @@
 <rect x="32" y="817" width="5" height="148" fill="#FF512F" stroke="none"/>
 <text x="56" y="851" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">17:00 New York = 21:00 UTC in daylight time,</text>
 <text x="56" y="881" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">22:00 UTC in standard time. Sequence is not</text>
-<text x="56" y="911" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">drawn to a time scale; closure-day overrides</text>
-<text x="56" y="941" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">and oracle policy still apply.</text>
+<text x="56" y="911" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">drawn to a time scale; scheduled closures and</text>
+<text x="56" y="941" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">oracle policy still apply.</text>
 </svg>

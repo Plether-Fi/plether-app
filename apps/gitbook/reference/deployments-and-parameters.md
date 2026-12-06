@@ -2,7 +2,7 @@
 
 > **Always verify the network, token and contract addresses before signing any transaction.**
 
-The active Plether Perps DEX release is **Core v2.1.0** on **Arbitrum Sepolia**.
+The active Plether Perps DEX release is **Core v2.2.0** on **Arbitrum Sepolia**.
 
 > **Mainnet vs. testnet web apps**
 >
@@ -13,11 +13,11 @@ The active Plether Perps DEX release is **Core v2.1.0** on **Arbitrum Sepolia**.
 
 | Field | Value |
 | --- | --- |
-| **Release version** | `v2.1.0` (schema 4, order interface 3) |
+| **Release version** | `v2.2.0` (schema 4, order interface 3) |
 | **Network** | Arbitrum Sepolia (`chainId: 421614`) |
-| **Release date** | `2026-11-27` (`phase: active`) |
-| **Deployment block** | `333192048` (`2026-11-27 16:25:29 UTC`) |
-| **Core source commit** | `d5ef9725f72f5e131272da27004266d8a3d51e50` |
+| **Release date** | `2026-12-06` (`phase: deployed`) |
+| **Deployment block** | `335578872` (`2026-12-06 20:24:44 UTC`) |
+| **Core source commit** | `39632b624678a74c5e5644232419ac927359107a` |
 | **AA profile** | `kernel-sepolia-direct-v1` (Kernel v4 / EntryPoint v0.9) |
 | **Settlement token** | Mock USDG (`USDG`, 6 decimals, mock test token; no EIP-3009) |
 
@@ -29,21 +29,21 @@ You can also inspect the active contracts and your connected Owner Wallet / Trad
 
 | Contract | Role | Address |
 | --- | --- | --- |
-| **MockUSDG (`settlementToken`)** | 6-decimal test margin & settlement token | `0x66705F56f2c88C9474d021D9C6AFE134205a63CE` |
-| **MarginClearinghouse** | Holds trader Margin Account balances & reserves | `0x11BeF9BAB445C0E1F5b0280EE7E20498e3FC9D63` |
-| **CfdEngine** | Core positions, margin, carry, VPI & claims | `0xa3C43242F4E0a7C9a21Bd7dE48376D2f0779CaA6` |
-| **HousePool** | Shared USDG liquidity pool & tranche waterfall | `0x23735f88637cbf329ca1C4f49B96953d25A24b4a` |
-| **SeniorVault (`psLP`)** | Senior LP ERC-4626/async tranche vault (9 decimals) | `0xCac0AeB2b8d7874e33b5CD7f6eF7c2f85d98469F` |
-| **JuniorVault (`pjLP`)** | Junior LP ERC-4626/async tranche vault (9 decimals) | `0xe69d0d809b8CdaD43074C2B92B0e4C0969364277` |
-| **PletherOracle** | 6-feed Pyth FX basket oracle | `0x3BAc571AF4f9F6535696F82460EFE56A348C91B2` |
-| **OrderRouter** | Delayed FIFO order commitment & execution | `0xB4c7548ba764e22107964637e31558af724c1c3E` |
-| **OrderLifecycleBook** | Order timing, status & receipt storage | `0x194cd4822c70a2851d5B14abC96018BE41a5a5f0` |
-| **CfdOrderAdmissionValidator** | Pre-trade open admission & slippage band validator | `0x6F6eBb24C49a449e0Ec14208D883d0e4938b4a58` |
-| **PositionProtectionBook** | Onchain TP/SL records & trigger accounting | `0xc7C8ED1cb968F124D4faF01655AdEC222EaEFf02` |
-| **CfdClosePreview** | Onchain close-settlement preview helper | `0x2EAD91843fD8e161204B68CF518335BfFD514C58` |
-| **PerpsPublicLens** | Read-only lens for positions, orders, protocol status & LP queues | `0x3763AE4124B6b9d6E5caCFAd3b4f1d27f4b44f44` |
-| **CfdEngineAccountLens** | Read-only lens for Margin Account snapshots, claims & withdrawable USDG | `0x36144884f200811d0576b461F374CBe123733421` |
-| **EmergencyPauseCoordinator** | Coordinated emergency pause control | `0x59bb4dd58F9dd146F61A4aF8F7311ab2f4793056` |
+| **MockUSDG (`settlementToken`)** | 6-decimal test margin & settlement token | `0x7dD0D115cC2dd69cB5De0BDe6e12B34c487D9E1D` |
+| **MarginClearinghouse** | Holds trader Margin Account balances & reserves | `0x1b9A4F19D86746210f58DFA5b60BE7b938B1747f` |
+| **CfdEngine** | Core positions, margin, carry, VPI & claims | `0x422A73695C068794d9517357e054e590f36b3617` |
+| **HousePool** | Shared USDG liquidity pool & tranche waterfall | `0xbC989D4110C10155e9a07C33374480fE61Ca66bF` |
+| **SeniorVault (`psLP`)** | Senior LP ERC-4626/async tranche vault (9 decimals) | `0xA904a477cb0f34F6e65ed8daA115725106C8d130` |
+| **JuniorVault (`pjLP`)** | Junior LP ERC-4626/async tranche vault (9 decimals) | `0xCd50583F91C6017Dda73Bf422329611223283BA0` |
+| **PletherOracle** | 6-feed Pyth FX basket oracle | `0x2745e61Dbd1d14DFa69345449A4BD0B057d3674C` |
+| **OrderRouter** | Delayed FIFO order commitment & execution | `0x3c1FD71b95EDc38263D4fF6E592D35AC4A93f8Df` |
+| **OrderLifecycleBook** | Order timing, status & receipt storage | `0x7e9FEfeC65b686168f8338731038A8aBf3d90278` |
+| **CfdOrderAdmissionValidator** | Pre-trade open admission & slippage band validator | `0x0a2a21242C7680dBDA90614aDefD3495989c4B27` |
+| **PositionProtectionBook** | Onchain TP/SL records & trigger accounting | `0xa59fca09C5c0267049612515CBea103b7c0DC9E2` |
+| **CfdClosePreview** | Onchain close-settlement preview helper | `0xBF30D69433fb22f0318410A3b14eDEc32f727b6a` |
+| **PerpsPublicLens** | Read-only lens for positions, orders, protocol status & LP queues | `0xbF13790F6F8987a0B93E5d8Cc6A276F44446c42d` |
+| **CfdEngineAccountLens** | Read-only lens for Margin Account snapshots, claims & withdrawable USDG | `0xD8F8796E09366D175c13AAeAC1f1a8f14E993B66` |
+| **EmergencyPauseCoordinator** | Coordinated emergency pause control | `0x06Dc33Ac30335E14E01D89d1893D48DD438d50Ba` |
 | **Pyth** | External Pyth Network contract on Arbitrum Sepolia | `0x0B73614636C855Bf23F342F307FB981A3e47f42B` |
 
 For step-by-step instructions on closing positions, settling claims, withdrawing Margin Account balances, and redeeming LP vault shares directly onchain without the hosted web app, see the [Direct onchain exit guide](onchain-exit-guide.md).
@@ -82,7 +82,7 @@ Each deployed `PletherOracle` fixes six Pyth FX feeds, their quote inversions, r
 | **Position size (`PLXY`)** | `18` decimals | Canonical lot quantum: **`100 PLXY`** (`10^20` raw units) |
 | **LP Vault shares (`psLP`, `pjLP`)** | `9` decimals | Virtual shares offset: `1,000` |
 
-### Deployment-time economic & risk parameters (Core v2.1.0)
+### Deployment-time economic & risk parameters (Core v2.2.0)
 
 > Risk parameters (other than the immutable `0.00–2.00` settlement range) can be updated via **72-hour timelocked** governance. Always treat live onchain reads and the in-app preview as authoritative.
 
@@ -92,9 +92,9 @@ Each deployed `PletherOracle` fixes six Pyth FX feeds, their quote inversions, r
 | --- | --- | --- |
 | **Initial margin rate** | `0.30%` (`30 bps`) | Protocol ceiling `333x`; UI caps normal leverage conservatively |
 | **Maintenance margin rate (live)** | `0.10%` (`10 bps`) | Liquidatable when `positionEquity ≤ maintenanceMargin` |
-| **Market-close (FAD) margin rate** | `2.00%` (`200 bps`) | Active Fri 16:50 NY – Sun 17:05 NY and closure-day overrides |
+| **Market-close (FAD) margin rate** | `2.00%` (`200 bps`) | Active Fri 16:50 NY – Sun 17:05 NY and scheduled market closures |
 | **Minimum open notional** | `1,000 USDG` | Enforced on open/increase execution |
-| **Minimum open slippage tolerance** | `0.25%` (`25 bps`) | Floor on finite open/increase slippage (`Infinity` / `Market` still allowed) |
+| **Minimum open slippage tolerance** | `0.05%` (`5 bps`) | Floor on finite open/increase slippage (`Infinity` / `Market` still allowed) |
 | **Max pending orders per account** | `5` | Active queue entries per Trading Account |
 | **Order execution window** | `30 seconds` | Order V3 review `submitBy`: `120s` (45s sign guard / 30s submit guard) |
 | **Minimum order settlement delay** | `2 seconds` | Post-commit oracle observations must publish at least `2s` after commit |
@@ -116,7 +116,7 @@ Each deployed `PletherOracle` fixes six Pyth FX feeds, their quote inversions, r
 | **Max basket confidence ratio** | `0.25%` (`25 bps`) | Observations with wider uncertainty are rejected |
 | **Adverse confidence multiplier** | `0.25×` (`2,500 bps`) | Applied to opens, live/FAD closes, and liquidations; waived on frozen voluntary closes |
 | **Max component publish-time divergence** | `5 seconds` | All 6 Pyth FX feeds must align within 5s |
-| **Max frozen oracle staleness** | `3 days` (`259,200s`) | Bounds stale pricing during FX closures |
+| **Max frozen oracle staleness** | `5 days` (`432,000s`) | Bounds stale pricing during FX closures |
 
 #### Liquidity pool & tranche vaults
 

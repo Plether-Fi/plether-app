@@ -27,7 +27,7 @@ Keepers provide **liveness**, not pricing discretion. Contracts enforce:
 
 The web app routes execution and expiry cleanup to Plether's keepers so traders never pay ETH; direct permissionless callers can always invoke the same contracts with their own tooling.
 
-## Keeper incentives and operating costs (Core v2.1.0)
+## Keeper incentives and operating costs (Core v2.2.0)
 
 | Action | Keeper reward | Operator costs |
 | --- | --- | --- |
@@ -46,11 +46,11 @@ Rewards are never guaranteed profit — gas spikes, reverts or keeper races can 
 
 [![Plether Insights banner: Inspect the live keeper fleet — active keepers, fill share, latency, and bounties at insights.plether.com/keepers](../.gitbook/assets/banners/insights-keepers-fleet.svg)](https://insights.plether.com/keepers)
 
-## Running the Core v2.1.0 reference workers
+## Running the Core v2.2.0 reference workers
 
 ### Single-source manifest verification (31 contracts)
 
-In Core v2.1.0, `plether-keeper`, `plether-liquidation-worker` and `protection-worker` no longer rely on ad-hoc per-contract address environment variables. Instead, the checked-in **schema-4 release manifest** (`config/perps/arbitrum-sepolia-v2.1.0.json`, pinning all **31 contract addresses and runtime bytecode hashes** plus `deploymentBlock: 333192048`) is embedded at compile time (Haskell `Plether.Perps.Manifest`) or loaded directly (Node.js workers), and startup audits RPC chain ID (`421614`), bytecode hashes and contract bindings fail-closed. See [Deployments & live parameters](../reference/deployments-and-parameters.md).
+In Core v2.2.0, `plether-keeper`, `plether-liquidation-worker` and `protection-worker` no longer rely on ad-hoc per-contract address environment variables. Instead, the checked-in **schema-4 release manifest** (`config/perps/arbitrum-sepolia-v2.2.0.json`, pinning all **31 contract addresses and runtime bytecode hashes** plus `deploymentBlock: 335578872`) is embedded at compile time (Haskell `Plether.Perps.Manifest`) or loaded directly (Node.js workers), and startup audits RPC chain ID (`421614`), bytecode hashes and contract bindings fail-closed. See [Deployments & live parameters](../reference/deployments-and-parameters.md).
 
 ### 1. Shared configuration (Haskell workers)
 
@@ -114,7 +114,7 @@ cabal run plether-liquidation-worker
 
 ### 5. Run the TP/SL protection worker (Node.js)
 
-[`apps/backend/protection-worker/main.mjs`](https://github.com/Plether-Fi/plether-app/blob/master/apps/backend/protection-worker/main.mjs) runs independently of the Haskell workers using the same `DATABASE_URL`, `PERPS_RPC_URL` and Core v2.1.0 manifest:
+[`apps/backend/protection-worker/main.mjs`](https://github.com/Plether-Fi/plether-app/blob/master/apps/backend/protection-worker/main.mjs) runs independently of the Haskell workers using the same `DATABASE_URL`, `PERPS_RPC_URL` and Core v2.2.0 manifest:
 
 * **Observe-only by default:** `PROTECTION_WORKER_EXECUTION_ENABLED=false` (never signs transactions unless explicitly enabled with a dedicated funded `PROTECTION_WORKER_PRIVATE_KEY`).
 * **Operational behavior:** Indexes `PositionProtectionBook` events **12 confirmations behind head** (with reorg rollback/replay), evaluates up to 50 candidates every **`5 seconds`**, requires fresh cached Pyth payloads (max `15s` old), submits one simulated transaction per action (no fee-bumping), and automatically retries **only** latched `Expired` close attempts (other failure reasons require operator review).

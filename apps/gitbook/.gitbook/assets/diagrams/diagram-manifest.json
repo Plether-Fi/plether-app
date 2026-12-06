@@ -2,9 +2,9 @@
   "diagramCount": 33,
   "generator": "scripts/generate-diagrams.mjs",
   "reviewedRelease": {
-    "version": "v2.1.0",
+    "version": "v2.2.0",
     "sourceRepository": "Plether-Fi/plether-core",
-    "sourceCommit": "d5ef9725f72f5e131272da27004266d8a3d51e50"
+    "sourceCommit": "39632b624678a74c5e5644232419ac927359107a"
   },
   "design": {
     "width": 640,
@@ -36,7 +36,7 @@
       "asset": ".gitbook/assets/diagrams/plether-system-overview.svg",
       "alt": "Pyth FX feeds set the bounded PLXY price. Traders commit LONG USD or SHORT USD orders via gas-sponsored Trading Accounts, while Senior and Junior LP vaults underwrite bounded payouts.",
       "evidence": [
-        "config/perps/arbitrum-sepolia-v2.1.0.json",
+        "config/perps/arbitrum-sepolia-v2.2.0.json",
         "apps/backend/src/Plether/Pyth/Basket.hs:71-164",
         "apps/frontend/src/utils/perps.ts:13,110-113",
         "packages/perps/src/OrderV3Types.sol:TerminalReason,PendingReason,ExecutionBounds",
@@ -51,7 +51,7 @@
       "asset": ".gitbook/assets/diagrams/dollar-index-bounded-payoff.svg",
       "alt": "The raw foreign-currency basket moves opposite to USD strength. The interface displays 2.00 minus the raw basket so LONG USD rises with the dollar and payouts stay bounded.",
       "evidence": [
-        "config/perps/arbitrum-sepolia-v2.1.0.json",
+        "config/perps/arbitrum-sepolia-v2.2.0.json",
         "apps/backend/src/Plether/Pyth/Basket.hs:71-164",
         "apps/frontend/src/utils/perps.ts:13,110-113",
         "packages/perps/src/libraries/PositionRiskAccountingLib.sol:computeCurrentCarryIndex,computeIndexedCarryAssets,buildExactPriceRiskState"
@@ -109,11 +109,11 @@
       "evidence": [
         "packages/perps/src/libraries/CfdEnginePlanLib.sol:_planIsolatedCloseSettlement,_planCloseActionSettlement,_maxPricePledgeUnlockPreservingTerminalCap",
         "packages/perps/src/CfdEngineSettlementSidecar.sol:executeClose,_settleCloseActionCharge,_recoveredFrozenSpreadAssets",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/CfdEnginePlanLib.sol",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/CfdEngine.sol",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/PositionProtectionBook.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/CfdEnginePlanLib.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/CfdEngine.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/PositionProtectionBook.sol",
         "apps/frontend/src/contracts/preparePerpsOrderV3.ts:closeBounty"
       ]
     },
@@ -126,9 +126,9 @@
         "packages/perps/src/libraries/CfdEnginePlanLib.sol:_planIsolatedCloseSettlement,_planCloseActionSettlement,_maxPricePledgeUnlockPreservingTerminalCap",
         "packages/perps/src/libraries/PositionRiskAccountingLib.sol:computeCurrentCarryIndex,computeIndexedCarryAssets,buildExactPriceRiskState",
         "packages/perps/src/CfdEngine.sol:settleTraderClaim,_settleTraderClaimBalance,_payOrRecordTraderClaim,_availableCashForFreshPoolPayouts",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/CfdEnginePlanLib.sol"
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/CfdEnginePlanLib.sol"
       ]
     },
     {
@@ -148,9 +148,9 @@
       "evidence": [
         "packages/perps/src/CfdEngineSettlementSidecar.sol:executeClose,_settleCloseActionCharge,_recoveredFrozenSpreadAssets",
         "packages/perps/src/libraries/CfdEnginePlanLib.sol:_planIsolatedCloseSettlement,_planCloseActionSettlement,_maxPricePledgeUnlockPreservingTerminalCap",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/CfdEnginePlanLib.sol"
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/CfdEnginePlanLib.sol"
       ]
     },
     {
@@ -171,11 +171,11 @@
       "evidence": [
         "packages/perps/src/libraries/CfdEnginePlanLib.sol:_planIsolatedCloseSettlement,_planCloseActionSettlement,_maxPricePledgeUnlockPreservingTerminalCap",
         "packages/perps/src/CfdEngineSettlementSidecar.sol:executeClose,_settleCloseActionCharge,_recoveredFrozenSpreadAssets",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/CfdEnginePlanLib.sol",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/CfdEngine.sol",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/PositionProtectionBook.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/CfdEnginePlanLib.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/CfdEngine.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/PositionProtectionBook.sol",
         "apps/frontend/src/contracts/preparePerpsOrderV3.ts:closeBounty"
       ]
     },
@@ -195,9 +195,9 @@
       "alt": "Oracle price determines price PnL. Fees, carry, VPI and frozen spread are separate action economics, not a synthetic execution price.",
       "evidence": [
         "packages/perps/src/libraries/CfdEnginePlanLib.sol:_planIsolatedCloseSettlement,_planCloseActionSettlement,_maxPricePledgeUnlockPreservingTerminalCap",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/CfdEnginePlanLib.sol"
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/CfdEnginePlanLib.sol"
       ]
     },
     {
@@ -208,11 +208,11 @@
       "evidence": [
         "packages/perps/src/libraries/CfdEnginePlanLib.sol:_planIsolatedCloseSettlement,_planCloseActionSettlement,_maxPricePledgeUnlockPreservingTerminalCap",
         "packages/perps/src/CfdEngineSettlementSidecar.sol:executeClose,_settleCloseActionCharge,_recoveredFrozenSpreadAssets",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/CfdEnginePlanLib.sol",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/CfdEngine.sol",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/PositionProtectionBook.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/CfdEnginePlanLib.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/CfdEngine.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/PositionProtectionBook.sol",
         "apps/frontend/src/contracts/preparePerpsOrderV3.ts:closeBounty"
       ]
     },
@@ -223,8 +223,8 @@
       "alt": "Carry accrues at a flat annual rate on full maximum-profit exposure, independently of assigned margin or pool utilization. Adding assigned PnL pledge raises price equity without lowering future carry.",
       "evidence": [
         "packages/perps/src/libraries/PositionRiskAccountingLib.sol:computeCurrentCarryIndex,computeIndexedCarryAssets,buildExactPriceRiskState",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79"
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79"
       ]
     },
     {
@@ -291,8 +291,8 @@
         "apps/frontend/src/perps-aa/kernelRuntime.ts",
         "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
         "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/CfdEngine.sol",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/PositionProtectionBook.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/CfdEngine.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/PositionProtectionBook.sol",
         "apps/frontend/src/contracts/preparePerpsOrderV3.ts:closeBounty"
       ]
     },
@@ -345,8 +345,8 @@
         "packages/perps/src/MarginClearinghouse.sol",
         "packages/perps/src/CfdEngineSettlementSidecar.sol:validateWithdraw",
         "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/actions.ts",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79"
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79"
       ]
     },
     {
@@ -423,8 +423,8 @@
         "packages/perps/src/CfdEngineSettlementSidecar.sol:validateWithdraw",
         "https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/actions.ts",
         "packages/perps/src/CfdEngine.sol:settleTraderClaim,_settleTraderClaimBalance,_payOrRecordTraderClaim,_availableCashForFreshPoolPayouts",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
-        "https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79"
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol",
+        "https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79"
       ]
     },
     {

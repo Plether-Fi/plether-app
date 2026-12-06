@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "d5ef9725f72f5e131272da27004266d8a3d51e50",
+  "sourceCommit": "39632b624678a74c5e5644232419ac927359107a",
   "source": "packages/perps/src/CfdEngineSettlementSidecar.sol",
   "abi": [
     {

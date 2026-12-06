@@ -2,7 +2,7 @@
 
 > **Plether's core smart contracts are permissionless and self-custodial.** Even without access to the hosted web interface (`app.plether.com`), Plether's API, bundler[^bundler], or gas sponsorship — whether due to regional restrictions, scheduled maintenance, or an outage — you can close open positions, settle trader claims, withdraw margin and Trading Account balances, and redeem Senior or Junior LP[^lp] vault shares directly onchain.
 
-This guide documents the exact onchain contract calls required to exit **Core v2.1.0** Perps and LP Vault positions independently. It applies to **Arbitrum One** (`chainId: 42161`) once mainnet addresses are published, and can be practiced end-to-end on **Arbitrum Sepolia** (`chainId: 421614`) using the addresses in [Deployments, contracts and live parameters](deployments-and-parameters.md).
+This guide documents the exact onchain contract calls required to exit **Core v2.2.0** Perps and LP Vault positions independently. It applies to **Arbitrum One** (`chainId: 42161`) once mainnet addresses are published, and can be practiced end-to-end on **Arbitrum Sepolia** (`chainId: 421614`) using the addresses in [Deployments, contracts and live parameters](deployments-and-parameters.md).
 
 ## Before you start
 

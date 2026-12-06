@@ -333,7 +333,7 @@ export function TransactionTracePanel({
           </h2>
           <p className="mt-0.5 text-xs text-content-tertiary">
             Archive <code className="font-mono text-[11px]">debug_traceTransaction</code> call tree
-            decoded against pinned Core v2.1.0 contract ABIs
+            decoded against pinned Core v2.2.0 contract ABIs
           </p>
         </div>
 

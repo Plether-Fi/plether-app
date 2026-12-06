@@ -260,7 +260,7 @@ export const insightsBanners = [
     href: `${INSIGHTS_BASE_URL}/protocol#contracts`,
     routeLabel: 'insights.plether.com/protocol',
     headline: 'Verify live params & all 31 contracts',
-    body: 'Compare live onchain Core v2.1.0 parameters against release defaults and manifest hashes.',
+    body: 'Compare live onchain Core v2.2.0 parameters against release defaults and manifest hashes.',
     alt: 'Plether Insights banner: Verify live parameters and all 31 contracts — onchain risk parameters and verified contract manifest at insights.plether.com/protocol#contracts',
   },
   {

@@ -23,7 +23,7 @@ test('one canonical token binds release manifest, backend, indexer and Terraform
   assert.equal(candidates['perps-core.tfvars.json'].perps_settlement_token, token.address)
   assert.equal(candidates['perps-backend.env.json'].PERPS_SETTLEMENT_TOKEN, token.address)
   assert.equal(candidates['activation-review.json'].settlementToken.runtimeCodeHash, token.runtimeCodeHash)
-  const app = candidates['arbitrum-sepolia-v2.1.0.json']
+  const app = candidates['arbitrum-sepolia-v2.2.0.json']
   assert.deepEqual(app.contracts, manifest.contracts)
   assert.equal(app.release.manifestSha256, sha)
   assert.equal(app.release.bundleSha256, sha)
@@ -86,13 +86,13 @@ test('profile template rejects missing or malformed integration fields', () => {
 
 test('candidate writing refuses existing paths and leaves active release bytes untouched', () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'perps-usdg-candidate-test-'))
-  const activePath = new URL('../config/perps/arbitrum-sepolia-v2.1.0.json', import.meta.url)
+  const activePath = new URL('../config/perps/arbitrum-sepolia-v2.2.0.json', import.meta.url)
   const before = fs.readFileSync(activePath)
   try {
     const target = path.join(temp, 'candidate')
     const files = prepareRelease(mockRelease(), profile(), sha)
     writeCandidate(target, files)
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(target, 'arbitrum-sepolia-v2.1.0.json'))), files['arbitrum-sepolia-v2.1.0.json'])
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(target, 'arbitrum-sepolia-v2.2.0.json'))), files['arbitrum-sepolia-v2.2.0.json'])
     assert.throws(() => writeCandidate(target, files), /EEXIST/)
     assert.throws(() => writeCandidate(new URL('../config/perps/', import.meta.url), files), /EEXIST/)
     assert.deepEqual(fs.readFileSync(activePath), before)

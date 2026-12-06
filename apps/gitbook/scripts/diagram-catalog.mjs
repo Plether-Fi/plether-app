@@ -1,4 +1,4 @@
-// Reviewed against the pinned Core v2.1.0 release; see ../DIAGRAM_REVIEW.md.
+// Reviewed against the pinned Core v2.2.0 release; see ../DIAGRAM_REVIEW.md.
 const how = name => `how-plether-works/${name}.md`
 const trade = name => `trading-on-plether-perps/${name}.md`
 const step = (title, body = '', tone = 'neutral') => ({ title, body, tone })
@@ -105,7 +105,7 @@ export const diagrams = [
     'Regular weekly phases in America/New_York: open until Friday 16:50, close-only with live policy until 17:00, frozen until Sunday 17:00, then close-only until 17:05. UTC offsets change with US daylight saving.', [
       { type: 'scheduleBar' },
       flow(step('Open', 'Sunday 17:05 → Friday 16:50', 'success'), step('Close-only · live oracle', 'Friday 16:50 → 17:00 · 10 minutes', 'warning'), step('Close-only · frozen oracle', 'Friday 17:00 → Sunday 17:00', 'danger'), step('Close-only · live oracle', 'Sunday 17:00 → 17:05 · 5 minutes', 'warning'), step('Open again', 'Sunday 17:05, if no override applies.', 'success')),
-      note('17:00 New York = 21:00 UTC in daylight time, 22:00 UTC in standard time. Sequence is not drawn to a time scale; closure-day overrides and oracle policy still apply.')], ['calendar']),
+      note('17:00 New York = 21:00 UTC in daylight time, 22:00 UTC in standard time. Sequence is not drawn to a time scale; scheduled closures and oracle policy still apply.')], ['calendar']),
   spec('frozen-close-collection-priority', how('market-states-and-oracle-closures'), 'Where frozen-close spread sits', 'CLOSE ACTION COSTS',
     'Frozen-close spread is an action charge, not a price change. Recovery follows execution fee, carry left unpaid after initial collection, and positive VPI; unrecovered spread is waived.', [
       flow(step('Execution fee', 'Count recovered action charges against this first.'), step('Unpaid carry + positive VPI', 'Carry already collected from margin or free USDG is not charged again.'), step('Frozen-close spread', 'Only the remaining recovered amount counts toward spread.', 'warning')),
@@ -194,11 +194,11 @@ export const diagrams = [
 ]
 
 export const evidence = {
-  index: ['config/perps/arbitrum-sepolia-v2.1.0.json', 'apps/backend/src/Plether/Pyth/Basket.hs:71-164', 'apps/frontend/src/utils/perps.ts:13,110-113'],
+  index: ['config/perps/arbitrum-sepolia-v2.2.0.json', 'apps/backend/src/Plether/Pyth/Basket.hs:71-164', 'apps/frontend/src/utils/perps.ts:13,110-113'],
   lpEpochs: ['docs/runbooks/lp-settlement-keeper.md:6-10', 'apps/frontend/src/pages/Vaults.tsx:2678-2705,3620,4245-4289'],
-  currentCarry: ['https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol', 'https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79'],
-  currentCloseFunding: ['https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/libraries/CfdEnginePlanLib.sol'],
-  currentCloseReward: ['https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/CfdEngine.sol', 'https://github.com/Plether-Fi/plether-core/blob/d5ef9725f72f5e131272da27004266d8a3d51e50/packages/perps/src/PositionProtectionBook.sol', 'apps/frontend/src/contracts/preparePerpsOrderV3.ts:closeBounty'],
+  currentCarry: ['https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol', 'https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79'],
+  currentCloseFunding: ['https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/CfdEnginePlanLib.sol'],
+  currentCloseReward: ['https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/CfdEngine.sol', 'https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/PositionProtectionBook.sol', 'apps/frontend/src/contracts/preparePerpsOrderV3.ts:closeBounty'],
   calendar: ['packages/perps/src/libraries/MarketCalendarLib.sol:marketStatus,newYorkMarketBoundary'],
   orders: ['packages/perps/src/OrderV3Types.sol:TerminalReason,PendingReason,ExecutionBounds', 'packages/perps/src/OrderRouterExecutionSidecar.sol:executeOrder,executeOrderBatch', 'packages/perps/src/libraries/OrderOraclePolicyLib.sol:getOracleExecutionPolicy'],
   close: ['packages/perps/src/libraries/CfdEnginePlanLib.sol:_planIsolatedCloseSettlement,_planCloseActionSettlement,_maxPricePledgeUnlockPreservingTerminalCap'],

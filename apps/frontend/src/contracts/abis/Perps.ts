@@ -1670,6 +1670,11 @@ export const PERPS_ORDER_ROUTER_ABI = [
   },
   {
     "type": "error",
+    "name": "OrderRouter__ClosePositionBoundsUnsupported",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "OrderRouter__CloseWithPositiveMargin",
     "inputs": []
   },
@@ -7252,6 +7257,11 @@ export const PERPS_POSITION_PROTECTION_BOOK_ABI = [
   {
     "type": "error",
     "name": "OrderRouter__CloseOnlyWindow",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "OrderRouter__ClosePositionBoundsUnsupported",
     "inputs": []
   },
   {

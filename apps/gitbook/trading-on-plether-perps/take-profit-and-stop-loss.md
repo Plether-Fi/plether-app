@@ -30,7 +30,7 @@ Stop losses at or beyond the estimated **liquidation price** are rejected. Saved
 
 1. Configure a new opening order in the trade ticket (available only when flat and `Reduce only` is unchecked).
 2. Check **Take profit / stop loss** and enter one or both trigger levels.
-3. Review the opening order, trigger prices, and the additional **trigger reserve** (`0.25 USDG` in Core v2.1.0).
+3. Review the opening order, trigger prices, and the additional **trigger reserve** (`0.25 USDG` in Core v2.2.0).
 4. Authorize the sponsored operation. Attached triggers show **Waiting for position** in the **TP/SL** tab until the opening order fills, then switch to **Active**.
 
 If the opening order fails or expires, inspect both **Order History** and the **TP/SL** tab—no triggers activate without a filled position.
@@ -52,7 +52,7 @@ Once status reaches **Close queued** or **Close delayed**, TP/SL can no longer b
 
 ### Trigger reserve and sponsorship
 
-Creating TP/SL reserves **`0.25 USDG`** (Core v2.1.0 `positionProtectionTriggerBountyAssets`) from **Available to Trade** (free USDG—adding position margin does not fund this reserve). That reserve pays the protection keeper that submits the trigger transaction. The resulting close order itself has **`0 USDG`** keeper execution reward.
+Creating TP/SL reserves **`0.25 USDG`** (Core v2.2.0 `positionProtectionTriggerBountyAssets`) from **Available to Trade** (free USDG—adding position margin does not fund this reserve). That reserve pays the protection keeper that submits the trigger transaction. The resulting close order itself has **`0 USDG`** keeper execution reward.
 
 Creating, editing, and removing TP/SL are **gas-sponsored** operations (and removing/cancelling TP/SL remains sponsored even if new protection sponsorship is paused).
 

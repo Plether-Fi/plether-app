@@ -1073,7 +1073,7 @@ jobs:
           push: true
           tags: ${{ steps.images.outputs.image }}
           build-args: |
-            PLETHER_PERPS_RELEASE_MANIFEST=${{ inputs.environment == 'mainnet' && (vars.MAINNET_PERPS_CORE_MANIFEST || 'config/perps/arbitrum-one-v1.json') || 'config/perps/arbitrum-sepolia-v2.1.0.json' }}
+            PLETHER_PERPS_RELEASE_MANIFEST=${{ inputs.environment == 'mainnet' && (vars.MAINNET_PERPS_CORE_MANIFEST || 'config/perps/arbitrum-one-v1.json') || 'config/perps/arbitrum-sepolia-v2.2.0.json' }}
           build-contexts: |
             distcache=${{ runner.temp }}/plether-dist-cache
             cabalstore=${{ runner.temp }}/plether-cabal-store
@@ -1098,7 +1098,7 @@ jobs:
           platforms: linux/arm64
           target: build-cache-export
           build-args: |
-            PLETHER_PERPS_RELEASE_MANIFEST=${{ inputs.environment == 'mainnet' && (vars.MAINNET_PERPS_CORE_MANIFEST || 'config/perps/arbitrum-one-v1.json') || 'config/perps/arbitrum-sepolia-v2.1.0.json' }}
+            PLETHER_PERPS_RELEASE_MANIFEST=${{ inputs.environment == 'mainnet' && (vars.MAINNET_PERPS_CORE_MANIFEST || 'config/perps/arbitrum-one-v1.json') || 'config/perps/arbitrum-sepolia-v2.2.0.json' }}
             EXPORT_CABAL_STORE=${{ steps.cabal_store.outputs.cache-hit != 'true' }}
           build-contexts: |
             distcache=${{ runner.temp }}/plether-dist-cache
@@ -1609,7 +1609,7 @@ jobs:
         if: steps.task-definition-status.outputs.exists == 'true'
         env:
           TARGET_ENV: ${{ matrix.environment }}
-          RELEASE_MANIFEST: ${{ matrix.environment == 'mainnet' && (vars.MAINNET_PERPS_CORE_MANIFEST || 'config/perps/arbitrum-one-v1.json') || 'config/perps/arbitrum-sepolia-v2.1.0.json' }}
+          RELEASE_MANIFEST: ${{ matrix.environment == 'mainnet' && (vars.MAINNET_PERPS_CORE_MANIFEST || 'config/perps/arbitrum-one-v1.json') || 'config/perps/arbitrum-sepolia-v2.2.0.json' }}
         run: |
           aws ecs describe-task-definition \
             --task-definition "plether-$TARGET_ENV" \

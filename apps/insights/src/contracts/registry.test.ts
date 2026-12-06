@@ -12,11 +12,11 @@ function canonicalAbiType(input: { type: string; components?: readonly { type: s
   return input.type
 }
 
-describe('contract ABI bundle (plether-core v2.1.0)', () => {
+describe('contract ABI bundle (plether-core v2.2.0)', () => {
   it('bundles full compiled ABIs and NatSpec metadata for all 31 manifest contracts', async () => {
     const bundle = await loadContractAbiBundle()
 
-    expect(bundle.releaseVersion).toBe('v2.1.0')
+    expect(bundle.releaseVersion).toBe('v2.2.0')
     expect(bundle.bundledContracts).toBe(31)
     expect(bundle.totalManifestContracts).toBe(31)
 
