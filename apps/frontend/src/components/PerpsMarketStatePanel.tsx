@@ -65,24 +65,30 @@ export function PerpsMarketStatePanel({
     <section className="border border-brand-border/30 bg-app-bg panel-padding-x py-2 sm:py-3">
       <div className="flex items-start gap-2 sm:gap-3">
         <span className={`mt-1 h-2 w-2 shrink-0 rounded-full bg-current sm:mt-1.5 ${phaseToneClass(currentPhase)}`} />
-        <p className="text-[11px] leading-4 text-content-secondary sm:text-xs sm:leading-5">
-          <span>Market is </span>
-          <PhaseText phase={currentPhase} />
-          {displayedCurrentDuration ? (
-            <>
-              <span> for another </span>
-              <span className="font-medium text-content-primary">{displayedCurrentDuration}</span>
-            </>
-          ) : null}
+        <p className="min-w-0 text-[11px] leading-4 text-content-secondary sm:text-xs sm:leading-5">
+          <span className="inline-block">
+            <span>Market is </span>
+            <PhaseText phase={currentPhase} />
+            {displayedCurrentDuration ? (
+              <>
+                <span> for another </span>
+                <span className="font-medium text-content-primary">{displayedCurrentDuration}</span>
+              </>
+            ) : null}
+            <span>.</span>
+          </span>
           {displayedNextDuration ? (
             <>
-              <span>. Then </span>
-              <PhaseText phase={displayedNextPhase} />
-              <span> for </span>
-              <span className="font-medium text-content-primary">{displayedNextDuration}</span>
+              {' '}
+              <span className="inline-block">
+                <span>Then </span>
+                <PhaseText phase={displayedNextPhase} />
+                <span> for </span>
+                <span className="font-medium text-content-primary">{displayedNextDuration}</span>
+                <span>.</span>
+              </span>
             </>
           ) : null}
-          <span>.</span>
         </p>
       </div>
     </section>

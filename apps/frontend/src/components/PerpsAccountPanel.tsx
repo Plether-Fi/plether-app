@@ -19,7 +19,8 @@ import { assessPositionFadRisk, formatLiquidationPrice, projectCarry, liquidatio
 import type { PerpsMarketPhase } from '../utils/perpsMarketSchedule'
 import { protectionPrice, protectionStatusLabel } from '../utils/positionProtection'
 
-export type PerpsAccountTab = 'position' | 'openOrders' | 'orderHistory' | 'tradeHistory' | 'protections'
+export type PerpsAccountTab = 'position' | 'openOrders' | 'history' | 'protections'
+export type PerpsHistoryFilter = 'all' | 'trades' | 'failed' | 'transfers'
 
 interface AccountTab {
   id: PerpsAccountTab
@@ -41,25 +42,26 @@ interface PositionRow {
 
 interface OrderRow {
   orderId?: bigint
-  time?: string
-  market: string
   side: string
   type: string
   price: string
   size: ReactNode
-  status?: string
   expiryTime?: bigint
-  commitTxHash?: string
-  revealTxHash?: string
 }
 
-interface TradeRow {
+interface UnifiedHistoryRow {
+  key: string
+  category: Exclude<PerpsHistoryFilter, 'all'>
+  orderId?: bigint
   time: string
-  market: string
-  side: string
-  price: string
-  size: ReactNode
-  pnl?: ReactNode
+  timestampSeconds?: number
+  actionLabel: string
+  direction?: 'long' | 'short'
+  price?: string
+  size?: string
+  result?: string
+  status: string
+  statusTone: 'positive' | 'negative' | 'warning' | 'neutral'
   txHash?: string
 }
 
@@ -69,6 +71,7 @@ interface PerpsAccountPanelProps {
   protectionCapPrice?: bigint
   onOpenProtectionEdit?: () => void
   initialTab?: PerpsAccountTab
+  initialHistoryFilter?: PerpsHistoryFilter
   initialPositionMarginModalOpen?: boolean
   position?: PerpsPosition
   pendingOrders?: PerpsPendingOrder[]
@@ -99,61 +102,73 @@ const ACCOUNT_TABS: AccountTab[] = [
   { id: 'position', label: 'Position' },
   { id: 'protections', label: 'TP/SL' },
   { id: 'openOrders', label: 'Open Orders' },
-  { id: 'orderHistory', label: 'Order History' },
-  { id: 'tradeHistory', label: 'Transaction History' },
+  { id: 'history', label: 'History' },
+]
+
+const HISTORY_FILTERS: { id: PerpsHistoryFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'trades', label: 'Trades' },
+  { id: 'failed', label: 'Failed' },
+  { id: 'transfers', label: 'Transfers' },
 ]
 
 const LIGHT_ORANGE_ACTION_BUTTON_CLASS = '!border-[#FFAB96] !bg-[#FFAB96] !text-[#250917] enabled:hover:!border-[#FF572D] enabled:hover:!bg-[#FF572D] enabled:hover:!text-[#FFF5F9] enabled:hover:underline enabled:hover:underline-offset-4'
 const DARK_CANCEL_BUTTON_CLASS = '!border-[#FFAB96]/40 !bg-[#250917] !text-[#FFF5F9] enabled:hover:!border-[#FFAB96] enabled:hover:!bg-[#3B212D] enabled:hover:underline enabled:hover:underline-offset-4'
 
 const OPEN_ORDERS: OrderRow[] = [
-  { market: 'PLXY Perp', side: 'Buy', type: 'Limit', price: '0.9880', size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="1 500" /> },
-  { market: 'PLXY Perp', side: 'Sell', type: 'Take profit', price: '1.0040', size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="3 000" /> },
+  { side: 'Long', type: 'Open', price: '0.9880', size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="1 500" /> },
+  { side: 'Short', type: 'Reduce', price: '1.0040', size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="3 000" /> },
 ]
 
-const ORDER_HISTORY: OrderRow[] = [
+const MOCK_HISTORY: UnifiedHistoryRow[] = [
   {
-    orderId: 101n,
+    key: 'mock-close-102',
+    category: 'trades',
+    orderId: 102n,
     time: '12:42',
-    market: 'PLXY Perp',
-    side: 'Long',
-    type: 'Open',
-    price: '0.9850',
-    size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="2 500" />,
+    actionLabel: 'Close',
+    direction: 'long',
+    price: '0.9931',
+    size: '650',
+    result: '+12.20',
     status: 'Executed',
-    commitTxHash: '0x0000000000000000000000000000000000000000000000000000000000000101',
-    revealTxHash: '0x0000000000000000000000000000000000000000000000000000000000000201',
+    statusTone: 'positive',
+    txHash: '0x0000000000000000000000000000000000000000000000000000000000000302',
   },
   {
+    key: 'mock-open-101',
+    category: 'trades',
+    orderId: 101n,
+    time: '12:15',
+    actionLabel: 'Open',
+    direction: 'long',
+    price: '0.9850',
+    size: '2 500',
+    status: 'Executed',
+    statusTone: 'positive',
+    txHash: '0x0000000000000000000000000000000000000000000000000000000000000201',
+  },
+  {
+    key: 'mock-expired-100',
+    category: 'failed',
     orderId: 100n,
     time: '11:08',
-    market: 'PLXY Perp',
-    side: 'Short',
-    type: 'Close',
-    price: '0.9790',
-    size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="1 200" />,
+    actionLabel: 'Close',
+    direction: 'short',
+    size: '1 200',
     status: 'Expired',
-    commitTxHash: '0x0000000000000000000000000000000000000000000000000000000000000100',
+    statusTone: 'warning',
+    txHash: '0x0000000000000000000000000000000000000000000000000000000000000100',
   },
-]
-
-const TRADE_HISTORY: TradeRow[] = [
   {
-    time: '12:42',
-    market: 'PLXY Perp',
-    side: 'Open Long',
-    price: '0.9912',
-    size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="1 000" />,
+    key: 'mock-deposit-1',
+    category: 'transfers',
+    time: '10:30',
+    actionLabel: 'Deposit',
+    size: '1 000',
+    status: 'Confirmed',
+    statusTone: 'neutral',
     txHash: '0x0000000000000000000000000000000000000000000000000000000000000301',
-  },
-  {
-    time: '11:08',
-    market: 'PLXY Perp',
-    side: 'Close Long',
-    price: '0.9931',
-    size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="650" />,
-    pnl: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="+12.2" />,
-    txHash: '0x0000000000000000000000000000000000000000000000000000000000000302',
   },
 ]
 
@@ -381,15 +396,25 @@ export function OpenOrderStatus({ secondsToExpiry }: { secondsToExpiry?: number 
   )
 }
 
+function shortTxHash(hash: string): string {
+  if (hash.length <= 12) return hash
+  return `${hash.slice(0, 6)}…${hash.slice(-4)}`
+}
+
 function TxLink({ hash }: { hash?: string }) {
   if (!hash) return <span className="text-content-secondary">--</span>
 
   return (
-    <InsightsLinkButton
+    <a
       href={getExplorerTxUrl(PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, hash)}
-      size="sm"
-      ariaLabel="Open transaction on Plether Insights"
-    />
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Open transaction on Plether Insights"
+      title={`Open ${hash} on Plether Insights`}
+      className="font-mono text-[11px] text-content-secondary underline decoration-brand-border/40 underline-offset-4 transition-colors hover:text-[#FFAB96] hover:decoration-[#FFAB96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAB96]"
+    >
+      {shortTxHash(hash)}
+    </a>
   )
 }
 
@@ -951,23 +976,232 @@ function OpenPositionView({
   )
 }
 
+function parseHistoryDirection(label: string | undefined): 'long' | 'short' | undefined {
+  if (!label) return undefined
+  const lower = label.toLowerCase()
+  if (lower.includes('long')) return 'long'
+  if (lower.includes('short')) return 'short'
+  return undefined
+}
+
+function cleanDisplayValue(value: string | undefined): string | undefined {
+  if (!value || value === '--' || value === 'Not executed') return undefined
+  return value
+}
+
+function isFailedOrExpiredStatus(status: string): boolean {
+  return status.startsWith('Failed') || status.startsWith('Expired')
+}
+
+function historyStatusTone(status: string): UnifiedHistoryRow['statusTone'] {
+  if (status === 'Executed') return 'positive'
+  if (status.startsWith('Failed') || status === 'Liquidated') return 'negative'
+  if (status.startsWith('Expired')) return 'warning'
+  return 'neutral'
+}
+
+function historyStatusBadgeClass(tone: UnifiedHistoryRow['statusTone']): string {
+  switch (tone) {
+    case 'positive':
+      return 'border-positive/35 bg-positive/10 text-positive'
+    case 'negative':
+      return 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
+    case 'warning':
+      return 'border-brand-peach/40 bg-brand-peach/10 text-brand-peach'
+    case 'neutral':
+      return 'border-brand-border/25 bg-app-bg/40 text-content-secondary'
+  }
+}
+
+function formatExactHistoryTimestamp(timestampSeconds: number): string {
+  return new Intl.DateTimeFormat('en-US', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).format(new Date(timestampSeconds * 1000))
+}
+
+function formatRelativeHistoryTime(timestampSeconds: number, nowSeconds: number): string {
+  const delta = nowSeconds - timestampSeconds
+  if (delta < 60) return 'Just now'
+  if (delta < 3_600) return `${Math.floor(delta / 60).toString()}m ago`
+  if (delta < 86_400) return `${Math.floor(delta / 3_600).toString()}h ago`
+  if (delta < 30 * 86_400) return `${Math.floor(delta / 86_400).toString()}d ago`
+  return new Intl.DateTimeFormat('en-US', {
+    day: '2-digit',
+    month: 'short',
+  }).format(new Date(timestampSeconds * 1000))
+}
+
+function parseTradeActionLabel(trade: PerpsTradeHistoryRow): string {
+  if (trade.activityType === 'Open' || trade.activityType === 'Close') {
+    return trade.activityType
+  }
+  if (trade.activityType === 'Liquidated' || trade.side.startsWith('Liquidated ')) {
+    return 'Close'
+  }
+  if (trade.activityType === 'Cleaned up expired order' || trade.side === 'Cleaned up expired order') {
+    return 'Expired order'
+  }
+  if (trade.side.startsWith('Open ')) return 'Open'
+  if (trade.side.startsWith('Close ')) return 'Close'
+  return trade.side
+}
+
+function orderActionLabel(order: PerpsOrderHistoryRow): string {
+  if (order.type === 'Open' || order.type === 'Close') {
+    return order.type
+  }
+  if (order.type === 'Liquidated') return 'Close'
+  return 'Order'
+}
+
+function buildUnifiedHistoryRows(
+  orderHistory: PerpsOrderHistoryRow[],
+  tradeHistory: PerpsTradeHistoryRow[],
+): UnifiedHistoryRow[] {
+  const matchedTradeIndices = new Set<number>()
+  const tradeIndexByOrderId = new Map<string, number>()
+  const tradeIndexByTxHash = new Map<string, number>()
+
+  tradeHistory.forEach((trade, index) => {
+    if (trade.orderId !== undefined) {
+      const idKey = trade.orderId.toString()
+      if (!tradeIndexByOrderId.has(idKey)) tradeIndexByOrderId.set(idKey, index)
+    }
+    const txKey = trade.txHash.toLowerCase()
+    if (!tradeIndexByTxHash.has(txKey)) tradeIndexByTxHash.set(txKey, index)
+  })
+
+  const entries: { row: UnifiedHistoryRow; sourceOrder: number }[] = []
+
+  orderHistory.forEach((order, index) => {
+    const idKey = order.orderId.toString()
+    const revealKey = order.revealTxHash?.toLowerCase()
+    let matchedIndex = tradeIndexByOrderId.get(idKey)
+    if (matchedIndex === undefined && revealKey) {
+      matchedIndex = tradeIndexByTxHash.get(revealKey)
+    }
+    const matchedTrade = matchedIndex !== undefined && !matchedTradeIndices.has(matchedIndex)
+      ? tradeHistory[matchedIndex]
+      : undefined
+    if (matchedTrade && matchedIndex !== undefined) {
+      matchedTradeIndices.add(matchedIndex)
+    }
+
+    const failed = isFailedOrExpiredStatus(order.status)
+    const timestampSeconds = matchedTrade?.timestampSeconds
+      ?? order.timestampSeconds
+      ?? order.terminalTimestampSeconds
+    const status = order.type === 'Liquidated' || matchedTrade?.activityType === 'Liquidated'
+      ? 'Liquidated'
+      : order.status
+    const actionLabel = matchedTrade
+      ? parseTradeActionLabel(matchedTrade)
+      : orderActionLabel(order)
+    const direction = parseHistoryDirection(order.side) ?? parseHistoryDirection(matchedTrade?.side)
+    const price = cleanDisplayValue(matchedTrade?.price) ?? cleanDisplayValue(order.price)
+    const size = cleanDisplayValue(matchedTrade?.size) ?? cleanDisplayValue(order.size)
+
+    entries.push({
+      sourceOrder: index,
+      row: {
+        key: `order-${idKey}-${order.commitTxHash ?? order.revealTxHash ?? index.toString()}`,
+        category: failed ? 'failed' : 'trades',
+        orderId: order.orderId,
+        time: matchedTrade?.time ?? order.time,
+        timestampSeconds,
+        actionLabel,
+        direction,
+        price,
+        size,
+        result: matchedTrade?.pnl,
+        status,
+        statusTone: historyStatusTone(status),
+        txHash: matchedTrade?.txHash ?? order.revealTxHash ?? order.commitTxHash,
+      },
+    })
+  })
+
+  tradeHistory.forEach((trade, index) => {
+    if (matchedTradeIndices.has(index)) return
+    const isCleanup = trade.activityType === 'Cleaned up expired order' || trade.side === 'Cleaned up expired order'
+    const isTransfer =
+      trade.activityType === 'Deposit' ||
+      trade.activityType === 'Withdraw' ||
+      trade.activityType === 'Add margin' ||
+      trade.side === 'Deposit' ||
+      trade.side === 'Withdraw' ||
+      trade.side === 'Add margin'
+    const isLiquidation = trade.activityType === 'Liquidated' || trade.side.startsWith('Liquidated')
+
+    const category: UnifiedHistoryRow['category'] = isCleanup
+      ? 'failed'
+      : isTransfer
+        ? 'transfers'
+        : 'trades'
+    const status = isCleanup
+      ? 'Expired'
+      : isLiquidation
+        ? 'Liquidated'
+        : isTransfer
+          ? 'Confirmed'
+          : 'Executed'
+
+    entries.push({
+      sourceOrder: orderHistory.length + index,
+      row: {
+        key: `activity-${trade.txHash}-${trade.side}-${index.toString()}`,
+        category,
+        orderId: trade.orderId,
+        time: trade.time,
+        timestampSeconds: trade.timestampSeconds,
+        actionLabel: parseTradeActionLabel(trade),
+        direction: parseHistoryDirection(trade.side),
+        price: cleanDisplayValue(trade.price),
+        size: cleanDisplayValue(trade.size),
+        result: isCleanup ? undefined : trade.pnl,
+        status,
+        statusTone: historyStatusTone(status),
+        txHash: trade.txHash,
+      },
+    })
+  })
+
+  entries.sort((a, b) => {
+    if (a.row.timestampSeconds !== undefined && b.row.timestampSeconds !== undefined) {
+      if (b.row.timestampSeconds !== a.row.timestampSeconds) {
+        return b.row.timestampSeconds - a.row.timestampSeconds
+      }
+    } else if (a.row.timestampSeconds !== undefined) {
+      return -1
+    } else if (b.row.timestampSeconds !== undefined) {
+      return 1
+    }
+    return a.sourceOrder - b.sourceOrder
+  })
+
+  return entries.map((entry) => entry.row)
+}
+
 function OrdersView({
   rows,
-  includeStatus,
   nowSeconds,
   cleanupOrderId,
   cleanupError,
   onCleanupExpiredOrder,
 }: {
   rows: OrderRow[]
-  includeStatus?: boolean
   nowSeconds?: number
   cleanupOrderId?: bigint
   cleanupError?: string
   onCleanupExpiredOrder?: (orderId: bigint) => void
 }) {
   const { isAaManifestConfigured } = usePerpsIdentity()
-  if (rows.length === 0) return <EmptyState label={includeStatus ? 'order history' : 'open orders'} />
+  if (rows.length === 0) return <EmptyState label="open orders" />
 
   return (
     <div className="space-y-3">
@@ -975,24 +1209,17 @@ function OrdersView({
       <div
         className="max-w-full overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAB96] [scrollbar-gutter:stable]"
         role="region"
-        aria-label={includeStatus ? 'Order history table' : 'Open orders table'}
+        aria-label="Open orders table"
         tabIndex={0}
       >
-        <table className="w-full min-w-[680px] text-left sm:min-w-[760px]">
+        <table className="w-full min-w-[540px] text-left">
           <thead className="text-xs uppercase text-content-secondary">
             <tr className="border-b border-brand-border/20">
-              {includeStatus ? <th className="py-3 font-medium">Order ID</th> : null}
-              {includeStatus ? <th className="py-3 font-medium">Time</th> : null}
-              <th className="py-3 font-medium">Market</th>
-              <th className="py-3 font-medium">Side</th>
-              <th className="py-3 font-medium">Type</th>
-              <th className="px-2 py-3 font-medium">Price</th>
-              <th className="px-2 py-3 font-medium" title="Contract notional value in USDG">Size</th>
-              {includeStatus ? <th className="py-3 font-medium">Status</th> : null}
-              {includeStatus ? <th className="py-3 text-right font-medium">Commit</th> : null}
-              {includeStatus ? <th className="py-3 text-right font-medium">Reveal</th> : null}
-              {!includeStatus ? <th className="py-3 font-medium">Status</th> : null}
-              {!includeStatus ? <th className="py-3 text-right font-medium">Action</th> : null}
+              <th className="py-3 pr-2 font-medium whitespace-nowrap">Action</th>
+              <th className="px-2 py-3 text-right font-medium whitespace-nowrap">Price</th>
+              <th className="px-2 py-3 text-right font-medium whitespace-nowrap" title="Contract notional value in USDG">Size</th>
+              <th className="px-2 py-3 font-medium whitespace-nowrap">Status</th>
+              <th className="py-3 pl-2 text-right font-medium whitespace-nowrap">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-brand-border/10 text-sm text-content-primary">
@@ -1007,46 +1234,46 @@ function OrdersView({
                 isExpired &&
                 onCleanupExpiredOrder
               )
+              const direction = parseHistoryDirection(row.side)
 
               return (
-                <tr key={`${row.market}-${row.side}-${row.type}-${row.price}-${row.orderId?.toString() ?? 'mock'}`}>
-                  {includeStatus ? <td className="py-4 font-mono text-xs text-content-secondary">{row.orderId?.toString() ?? '--'}</td> : null}
-                  {includeStatus ? <td className="py-4">{row.time ?? '--'}</td> : null}
-                  <td className="py-4 font-semibold">{row.market}</td>
-                  <td className="py-4">{row.side}</td>
-                  <td className="py-4">{row.type}</td>
-                  <td className="px-2 py-4 whitespace-nowrap">{row.price}</td>
-                  <td className="px-2 py-4 whitespace-nowrap">{row.size}</td>
-                  {includeStatus ? <td className="py-4">{row.status}</td> : null}
-                  {includeStatus ? <td className="py-3 text-right"><TxLink hash={row.commitTxHash} /></td> : null}
-                  {includeStatus ? <td className="py-3 text-right"><TxLink hash={row.revealTxHash} /></td> : null}
-                  {!includeStatus ? (
-                    <td className="py-4">
-                      <OpenOrderStatus secondsToExpiry={secondsToExpiry} />
-                    </td>
-                  ) : null}
-                  {!includeStatus ? (
-                    <td className="py-3 text-right">
-                      {canCleanup ? (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          isLoading={cleanupOrderId === row.orderId}
-                          onClick={() => {
-                            if (row.orderId) onCleanupExpiredOrder?.(row.orderId)
-                          }}
-                        >
-                          Clean Up
-                        </Button>
-                      ) : (
-                        <span className="text-xs text-content-secondary">
-                          {isAaManifestConfigured && isExpired
-                            ? 'Keeper processing'
-                            : 'Cancel unavailable'}
-                        </span>
-                      )}
-                    </td>
-                  ) : null}
+                <tr key={`${row.side}-${row.type}-${row.price}-${row.orderId?.toString() ?? 'mock'}`}>
+                  <td className="py-3.5 pr-2 whitespace-nowrap">
+                    <span className="inline-flex items-baseline gap-1.5">
+                      <span className="font-medium text-content-primary">{row.type}</span>
+                      <span className={direction === 'long' ? 'font-semibold text-positive' : direction === 'short' ? 'font-semibold text-brand-orange' : 'font-medium text-content-primary'}>
+                        {row.side}
+                      </span>
+                      {row.orderId !== undefined ? (
+                        <span className="font-mono text-[11px] text-content-secondary">#{row.orderId.toString()}</span>
+                      ) : null}
+                    </span>
+                  </td>
+                  <td className="px-2 py-3.5 text-right tabular-nums whitespace-nowrap">{row.price}</td>
+                  <td className="px-2 py-3.5 text-right tabular-nums whitespace-nowrap">{row.size}</td>
+                  <td className="px-2 py-3.5 whitespace-nowrap">
+                    <OpenOrderStatus secondsToExpiry={secondsToExpiry} />
+                  </td>
+                  <td className="py-3 pl-2 text-right whitespace-nowrap">
+                    {canCleanup ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        isLoading={cleanupOrderId === row.orderId}
+                        onClick={() => {
+                          if (row.orderId) onCleanupExpiredOrder?.(row.orderId)
+                        }}
+                      >
+                        Clean Up
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-content-secondary">
+                        {isAaManifestConfigured && isExpired
+                          ? 'Keeper processing'
+                          : 'Cancel unavailable'}
+                      </span>
+                    )}
+                  </td>
                 </tr>
               )
             })}
@@ -1062,45 +1289,207 @@ function OrdersView({
   )
 }
 
-function TradeHistoryView({ rows }: { rows: TradeRow[] }) {
-  if (rows.length === 0) return <EmptyState label="transaction history" />
+function HistoryResultCell({ result }: { result?: string }) {
+  if (!result) return <span className="text-content-secondary">--</span>
+  if (result.startsWith('+')) {
+    return (
+      <TokenAmount
+        token={PERPS_SETTLEMENT_TOKEN_LABEL}
+        amount={result}
+        amountClassName="font-medium text-positive"
+      />
+    )
+  }
+  if (result.startsWith('-')) {
+    return (
+      <TokenAmount
+        token={PERPS_SETTLEMENT_TOKEN_LABEL}
+        amount={result}
+        amountClassName="font-medium text-brand-orange"
+      />
+    )
+  }
+  return (
+    <TokenAmount
+      token={PERPS_SETTLEMENT_TOKEN_LABEL}
+      amount={result}
+      amountClassName="text-xs font-medium text-brand-peach"
+    />
+  )
+}
+
+function HistoryView({
+  rows,
+  filter,
+  onFilterChange,
+  nowSeconds,
+  insightsUrl,
+  partialError,
+}: {
+  rows: UnifiedHistoryRow[]
+  filter: PerpsHistoryFilter
+  onFilterChange: (nextFilter: PerpsHistoryFilter) => void
+  nowSeconds: number
+  insightsUrl?: string
+  partialError?: string
+}) {
+  const counts: Record<PerpsHistoryFilter, number> = {
+    all: rows.length,
+    trades: rows.filter((row) => row.category === 'trades').length,
+    failed: rows.filter((row) => row.category === 'failed').length,
+    transfers: rows.filter((row) => row.category === 'transfers').length,
+  }
+  const visibleRows = filter === 'all' ? rows : rows.filter((row) => row.category === filter)
+  const emptyFilterLabel =
+    filter === 'trades'
+      ? 'trades'
+      : filter === 'failed'
+        ? 'failed orders'
+        : filter === 'transfers'
+          ? 'transfers'
+          : 'history'
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-content-secondary sm:hidden">Swipe horizontally to view all columns.</p>
-      <div
-        className="max-w-full overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAB96] [scrollbar-gutter:stable]"
-        role="region"
-        aria-label="Transaction history table"
-        tabIndex={0}
-      >
-        <table className="w-full min-w-[680px] text-left sm:min-w-[740px]">
-          <thead className="text-xs uppercase text-content-secondary">
-            <tr className="border-b border-brand-border/20">
-              <th className="py-3 pr-2 font-medium whitespace-nowrap">Time</th>
-              <th className="px-2 py-3 font-medium whitespace-nowrap">Market</th>
-              <th className="px-2 py-3 font-medium whitespace-nowrap">Action</th>
-              <th className="px-2 py-3 font-medium whitespace-nowrap">Price</th>
-              <th className="px-2 py-3 font-medium whitespace-nowrap" title="Contract notional value in USDG">Size</th>
-              <th className="px-2 py-3 font-medium whitespace-nowrap">Result</th>
-              <th className="min-w-[2.5rem] py-3 pl-2 text-right font-medium whitespace-nowrap">Tx</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-brand-border/10 text-sm text-content-primary">
-            {rows.map((row) => (
-              <tr key={`${row.time}-${row.side}-${row.txHash ?? 'no-tx'}`}>
-                <td className="py-4 pr-2 whitespace-nowrap">{row.time}</td>
-                <td className="px-2 py-4 font-semibold whitespace-nowrap">{row.market}</td>
-                <td className="px-2 py-4 whitespace-nowrap">{row.side}</td>
-                <td className="px-2 py-4 whitespace-nowrap">{row.price}</td>
-                <td className="px-2 py-4 whitespace-nowrap">{row.size}</td>
-                <td className="px-2 py-4 whitespace-nowrap">{row.pnl ?? '--'}</td>
-                <td className="py-3 pl-2 text-right whitespace-nowrap"><TxLink hash={row.txHash} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter history">
+          {HISTORY_FILTERS.map((option) => {
+            const active = filter === option.id
+            const count = counts[option.id]
+            return (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={active}
+                className={`inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  active
+                    ? 'border-[#FFAB96] bg-[#FFAB96]/15 text-[#FFAB96]'
+                    : 'border-brand-border/25 bg-app-bg/40 text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
+                }`}
+                onClick={() => {
+                  onFilterChange(option.id)
+                }}
+              >
+                <span>{option.label}</span>
+                {option.id !== 'all' && count > 0 ? (
+                  <span className="tabular-nums opacity-75">{count}</span>
+                ) : null}
+              </button>
+            )
+          })}
+        </div>
+        {insightsUrl ? (
+          <InsightsLinkButton
+            href={insightsUrl}
+            size="sm"
+            ariaLabel="Open full history on Plether Insights"
+          >
+            Full history in Insights
+          </InsightsLinkButton>
+        ) : null}
       </div>
+
+      {partialError ? (
+        <div className="border border-brand-peach/30 bg-brand-peach/10 px-3 py-2 text-xs text-brand-peach">
+          {partialError}
+        </div>
+      ) : null}
+
+      {visibleRows.length === 0 ? (
+        <EmptyState label={emptyFilterLabel} />
+      ) : (
+        <>
+          <p className="text-xs text-content-secondary sm:hidden">Swipe horizontally to view all columns.</p>
+          <div
+            className="max-w-full overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAB96] [scrollbar-gutter:stable]"
+            role="region"
+            aria-label="History table"
+            tabIndex={0}
+          >
+            <table className="w-full min-w-[540px] text-left">
+              <thead className="text-[11px] uppercase text-content-secondary">
+                <tr className="border-b border-brand-border/20">
+                  <th className="py-2.5 pr-1.5 font-medium whitespace-nowrap">Time</th>
+                  <th className="px-1.5 py-2.5 font-medium whitespace-nowrap">Action</th>
+                  <th className="px-1 py-2.5 text-right font-medium whitespace-nowrap">Price</th>
+                  <th className="px-1 py-2.5 text-right font-medium whitespace-nowrap" title="Contract notional value in USDG">Size</th>
+                  <th className="px-1 py-2.5 text-right font-medium whitespace-nowrap">Result</th>
+                  <th className="py-2.5 pr-1.5 pl-3 font-medium whitespace-nowrap">Status</th>
+                  <th className="py-2.5 pl-1.5 text-right font-medium whitespace-nowrap">Tx</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-brand-border/10 text-[13px] text-content-primary">
+                {visibleRows.map((row) => {
+                  const exactTimestamp = row.timestampSeconds !== undefined
+                    ? formatExactHistoryTimestamp(row.timestampSeconds)
+                    : row.time
+                  const displayTime = row.timestampSeconds !== undefined
+                    ? formatRelativeHistoryTime(row.timestampSeconds, nowSeconds)
+                    : row.time
+                  const isLiquidation = row.actionLabel === 'Liquidated'
+
+                  return (
+                    <tr key={row.key}>
+                      <td className="py-3 pr-1.5 text-xs tabular-nums text-content-secondary whitespace-nowrap">
+                        {row.timestampSeconds !== undefined ? (
+                          <time
+                            dateTime={new Date(row.timestampSeconds * 1000).toISOString()}
+                            title={exactTimestamp}
+                          >
+                            {displayTime}
+                          </time>
+                        ) : (
+                          <span title={exactTimestamp}>{displayTime}</span>
+                        )}
+                      </td>
+                      <td className="px-1.5 py-3 whitespace-nowrap">
+                        <span className="inline-flex items-baseline gap-1.5">
+                          <span className={isLiquidation ? 'font-semibold text-brand-orange' : 'font-medium text-content-primary'}>
+                            {row.actionLabel}
+                          </span>
+                          {row.direction ? (
+                            <span className={row.direction === 'long' ? 'font-semibold text-positive' : 'font-semibold text-brand-orange'}>
+                              {row.direction === 'long' ? 'Long' : 'Short'}
+                            </span>
+                          ) : null}
+                          {row.orderId !== undefined ? (
+                            <span className="font-mono text-[11px] text-content-secondary">#{row.orderId.toString()}</span>
+                          ) : null}
+                        </span>
+                      </td>
+                      <td className="px-1 py-3 text-right tabular-nums whitespace-nowrap">
+                        {row.price ?? <span className="text-content-secondary">--</span>}
+                      </td>
+                      <td className="px-1 py-3 text-right tabular-nums whitespace-nowrap">
+                        {row.size ? (
+                          <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={row.size} />
+                        ) : (
+                          <span className="text-content-secondary">--</span>
+                        )}
+                      </td>
+                      <td className="px-1 py-3 text-right tabular-nums whitespace-nowrap">
+                        <HistoryResultCell result={row.result} />
+                      </td>
+                      <td className="py-3 pr-1.5 pl-3 whitespace-nowrap">
+                        {row.category === 'transfers' ? (
+                          <span className="text-xs text-content-secondary">{row.status}</span>
+                        ) : (
+                          <span className={`inline-flex items-center border px-2 py-0.5 text-xs font-medium leading-4 ${historyStatusBadgeClass(row.statusTone)}`}>
+                            {row.status}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 pl-1.5 text-right whitespace-nowrap">
+                        <TxLink hash={row.txHash} />
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </div>
   )
 }
@@ -1221,6 +1610,8 @@ function AccountTabContent({
   onAccountRefresh,
   onClosePosition,
   nowSeconds,
+  historyFilter,
+  onHistoryFilterChange,
   cleanupOrderId,
   cleanupError,
   onCleanupExpiredOrder,
@@ -1229,10 +1620,13 @@ function AccountTabContent({
   fadRisk?: PositionFadRisk
   onManageProtection?: () => void
   nowSeconds: number
+  historyFilter: PerpsHistoryFilter
+  onHistoryFilterChange: (nextFilter: PerpsHistoryFilter) => void
   cleanupOrderId?: bigint
   cleanupError?: string
   onCleanupExpiredOrder?: (orderId: bigint) => void
 }) {
+  const { accountAddress } = usePerpsIdentity()
   const mockPosition: PerpsPosition = {
     exists: true,
     side: 0,
@@ -1289,12 +1683,10 @@ function AccountTabContent({
     }
     const liveOpenOrders = pendingOrders?.map((order) => ({
       orderId: order.orderId,
-      market: 'PLXY Perp',
       side: perpsSideLabel(order.side),
       type: order.isReduceOnly ? 'Reduce' : 'Open',
       price: order.acceptablePrice === 0n ? 'Market' : formatDisplayDxyPrice(order.acceptablePrice),
       size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(order.estimatedNotionalAssets)} />,
-      status: `Status ${order.status.toString()}`,
       expiryTime: order.expiryTime,
     }))
     return (
@@ -1307,45 +1699,49 @@ function AccountTabContent({
       />
     )
   }
-  if (activeTab === 'orderHistory') {
-    if (orderHistoryError ?? historyError) return <ErrorState message="Could not load order history. Check the backend history API and perps indexer." />
-    if (isOrderHistoryLoading ?? isHistoryLoading) return <LoadingState label="order history" />
-    const liveOrderHistory = orderHistory?.map((order) => ({
-      orderId: order.orderId,
-      time: order.time,
-      market: order.market,
-      side: order.side,
-      type: order.type,
-      price: order.price,
-      size: order.size === '--' || order.size === 'Not executed' ? order.size : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={order.size} />,
-      status: order.status,
-      commitTxHash: order.commitTxHash,
-      revealTxHash: order.revealTxHash,
-    }))
-    return <OrdersView rows={liveOrderHistory ?? ORDER_HISTORY} includeStatus />
+  const hasLiveHistoryProps = orderHistory !== undefined || tradeHistory !== undefined
+  const unifiedHistory = hasLiveHistoryProps
+    ? buildUnifiedHistoryRows(orderHistory ?? [], tradeHistory ?? [])
+    : MOCK_HISTORY
+  const historyInsightsAddress = accountAddress ?? orderHistory?.[0]?.account
+  const historyInsightsUrl = historyInsightsAddress
+    ? getInsightsWalletUrl(historyInsightsAddress, historyFilter === 'transfers' ? 'events' : 'trades')
+    : undefined
+  const anyHistoryError = historyError ?? orderHistoryError ?? tradeHistoryError
+  const allHistoryFailed = Boolean(historyError) || (Boolean(orderHistoryError) && Boolean(tradeHistoryError))
+  const isAnyHistoryLoading =
+    (isHistoryLoading ?? false) ||
+    ((isOrderHistoryLoading ?? isTradeHistoryLoading ?? false) && unifiedHistory.length === 0)
+  if ((allHistoryFailed || (anyHistoryError && unifiedHistory.length === 0))) {
+    return <ErrorState message="Could not load history. Check the backend history API and perps indexer." />
   }
-  if (tradeHistoryError ?? historyError) return <ErrorState message="Could not load transaction history. Check the backend history API and perps indexer." />
-  if (isTradeHistoryLoading ?? isHistoryLoading) return <LoadingState label="transaction history" />
-  const liveTradeHistory = tradeHistory?.map((trade) => ({
-    time: trade.time,
-    market: trade.market,
-    side: trade.side,
-    price: trade.price,
-    size: trade.size === '--' ? '--' : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={trade.size} />,
-    pnl: trade.pnl === undefined ? undefined : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={trade.pnl} />,
-    txHash: trade.txHash,
-  }))
-  return <TradeHistoryView rows={liveTradeHistory ?? TRADE_HISTORY} />
+  if (isAnyHistoryLoading) return <LoadingState label="history" />
+  const partialError = orderHistoryError
+    ? 'Could not load recent order outcomes; showing account transfers and fills.'
+    : tradeHistoryError
+      ? 'Could not load deposits, withdrawals, or PnL details; showing recent orders.'
+      : undefined
+  return (
+    <HistoryView
+      rows={unifiedHistory}
+      filter={historyFilter}
+      onFilterChange={onHistoryFilterChange}
+      nowSeconds={nowSeconds}
+      insightsUrl={historyInsightsUrl}
+      partialError={partialError}
+    />
+  )
 }
 
 export function PerpsAccountPanel(props: PerpsAccountPanelProps) {
   const { isAaManifestConfigured } = usePerpsIdentity()
   const { onActiveTabChange } = props
   const [activeTab, setActiveTab] = useState<PerpsAccountTab>(props.initialTab ?? 'position')
+  const [historyFilter, setHistoryFilter] = useState<PerpsHistoryFilter>(props.initialHistoryFilter ?? 'all')
   const onActiveTabChangeRef = useRef(onActiveTabChange)
   const nowSeconds = useLiveNowSeconds(
-    1_000,
-    activeTab === 'openOrders' && Boolean(props.pendingOrders?.length),
+    activeTab === 'openOrders' ? 1_000 : 30_000,
+    (activeTab === 'openOrders' && Boolean(props.pendingOrders?.length)) || activeTab === 'history',
   )
   const [cleanupOrderId, setCleanupOrderId] = useState<bigint | undefined>()
   const [cleanupError, setCleanupError] = useState<string | undefined>()
@@ -1386,7 +1782,7 @@ export function PerpsAccountPanel(props: PerpsAccountPanelProps) {
   return (
     <section className="bg-surface-panel border border-brand-border/30 overflow-visible">
       <div className="border-b border-brand-border/20 px-2 pt-2 sm:px-4 sm:pt-4">
-        <div className={props.protectionContent !== undefined ? 'flex gap-x-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : 'grid grid-cols-2 gap-x-1 sm:flex sm:overflow-x-auto'}>
+        <div className="flex gap-x-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {ACCOUNT_TABS.filter(tab => tab.id !== 'protections' || props.protectionContent !== undefined).map((tab) => (
             <button
               key={tab.id}
@@ -1419,6 +1815,8 @@ export function PerpsAccountPanel(props: PerpsAccountPanelProps) {
           activeTab={activeTab}
           fadRisk={fadRisk}
           nowSeconds={nowSeconds}
+          historyFilter={historyFilter}
+          onHistoryFilterChange={setHistoryFilter}
           cleanupOrderId={cleanupOrderId}
           cleanupError={cleanupError}
           onCleanupExpiredOrder={isAaManifestConfigured

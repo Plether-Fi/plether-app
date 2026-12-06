@@ -1259,7 +1259,8 @@ describe('perps lifecycle labels', () => {
     expect(within(protections!).queryByText('Execution reward')).not.toBeInTheDocument()
   })
 
-  it('renders order and transaction history tabs from live rows', () => {
+  it('renders a unified deduplicated history tab with filters, relative timestamps, and Insights handoff', () => {
+    const nowSeconds = Math.floor(Date.now() / 1000)
     render(
       <PerpsAccountPanel
         isConnected
@@ -1267,6 +1268,7 @@ describe('perps lifecycle labels', () => {
           {
             orderId: 30n,
             time: '10 Jun, 14:05',
+            timestampSeconds: nowSeconds - 180,
             market: 'PLXY Perp',
             side: 'Long',
             type: 'Open',
@@ -1283,6 +1285,7 @@ describe('perps lifecycle labels', () => {
           {
             orderId: 31n,
             time: '10 Jun, 14:07',
+            timestampSeconds: nowSeconds - 120,
             market: 'PLXY Perp',
             side: 'Long',
             type: 'Commit',
@@ -1300,6 +1303,7 @@ describe('perps lifecycle labels', () => {
         tradeHistory={[
           {
             time: '10 Jun, 14:06',
+            timestampSeconds: nowSeconds - 180,
             market: 'PLXY Perp',
             side: 'Open Long',
             price: '1.0170',
@@ -1308,6 +1312,7 @@ describe('perps lifecycle labels', () => {
           },
           {
             time: '10 Jun, 13:55',
+            timestampSeconds: nowSeconds - 900,
             market: 'Margin Account',
             side: 'Deposit',
             price: '--',
@@ -1316,6 +1321,7 @@ describe('perps lifecycle labels', () => {
           },
           {
             time: '10 Jun, 13:58',
+            timestampSeconds: nowSeconds - 600,
             market: 'PLXY Perp',
             side: 'Add margin',
             price: '--',
@@ -1324,6 +1330,7 @@ describe('perps lifecycle labels', () => {
           },
           {
             time: '10 Jun, 13:40',
+            timestampSeconds: nowSeconds - 1800,
             market: 'PLXY Perp',
             side: 'Liquidated Long',
             price: '1.0300',
@@ -1335,35 +1342,46 @@ describe('perps lifecycle labels', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Order History' }))
-    expect(screen.getByText('30')).toBeInTheDocument()
-    expect(screen.getByText('Executed')).toBeInTheDocument()
-    expect(screen.getByText('1 999.67')).toBeInTheDocument()
-    expect(screen.getByText('Failed: Slippage exceeded')).toBeInTheDocument()
-    expect(screen.getAllByText('Not executed')).toHaveLength(2)
-    expect(screen.getAllByText('Commit').length).toBeGreaterThan(0)
-    expect(screen.getByText('Reveal')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Order History' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Transaction History' })).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Transaction History' }))
-    expect(screen.getByText('Open Long')).toBeInTheDocument()
-    expect(screen.getByText('1.0170')).toBeInTheDocument()
-    expect(screen.queryByText('0.9830')).not.toBeInTheDocument()
-    expect(screen.getByText('1 999.67')).toBeInTheDocument()
-    expect(screen.getByText('Action')).toBeInTheDocument()
-    expect(screen.getByText('Result')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'History' }))
+    expect(screen.getByText('#30')).toBeInTheDocument()
+    expect(screen.getAllByText('1 999.67')).toHaveLength(1)
+    expect(screen.getByText('Executed')).toBeInTheDocument()
+    expect(screen.getByText('Failed: Slippage exceeded')).toBeInTheDocument()
     expect(screen.getByText('Deposit')).toBeInTheDocument()
-    expect(screen.getByText('Margin Account')).toBeInTheDocument()
     expect(screen.getByText('Add margin')).toBeInTheDocument()
-    expect(screen.getByText('Liquidated Long')).toBeInTheDocument()
+    expect(screen.getByText('Liquidated')).toBeInTheDocument()
     expect(screen.getByText('Liquidation reward 0.2')).toBeInTheDocument()
+    expect(screen.getByText('3m ago')).toBeInTheDocument()
+    expect(screen.queryByText('Market')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open full history on Plether Insights' })).toHaveAttribute(
+      'href',
+      `https://insights.plether.com/wallets/${V2_ACCOUNT.toLowerCase()}?tab=trades`
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Failed/ }))
+    expect(screen.getByText('Failed: Slippage exceeded')).toBeInTheDocument()
+    expect(screen.queryByText('Deposit')).not.toBeInTheDocument()
+    expect(screen.queryByText('#30')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Transfers/ }))
+    expect(screen.getByText('Deposit')).toBeInTheDocument()
+    expect(screen.getByText('Add margin')).toBeInTheDocument()
+    expect(screen.queryByText('Failed: Slippage exceeded')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open full history on Plether Insights' })).toHaveAttribute(
+      'href',
+      `https://insights.plether.com/wallets/${V2_ACCOUNT.toLowerCase()}?tab=events`
+    )
   })
 
-  it('links transaction history rows directly to Plether Insights without a close breakdown modal', () => {
+  it('links history rows directly to Plether Insights without a close breakdown modal', () => {
     const revealTxHash = '0x7500000000000000000000000000000000000000000000000000000000000001' as const
 
     render(
       <PerpsAccountPanel
-        initialTab="tradeHistory"
+        initialTab="history"
         isConnected
         tradeHistory={[{
           orderId: 75n,
@@ -1381,9 +1399,9 @@ describe('perps lifecycle labels', () => {
 
     expect(screen.queryByRole('button', { name: 'View breakdown' })).not.toBeInTheDocument()
     expect(screen.queryByText('Details')).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('link', { name: 'Open transaction on Plether Insights' })
-    ).toHaveAttribute('href', `https://insights.plether.com/tx/${revealTxHash}`)
+    const txLink = screen.getByRole('link', { name: 'Open transaction on Plether Insights' })
+    expect(txLink).toHaveAttribute('href', `https://insights.plether.com/tx/${revealTxHash}`)
+    expect(txLink).toHaveTextContent('0x7500…0001')
   })
 
   it('fills current position and max with the exact PLXY order quantity', () => {
@@ -2741,19 +2759,19 @@ describe('perps lifecycle labels', () => {
     expect(screen.queryByText('No position data')).not.toBeInTheDocument()
   })
 
-  it('reports when transaction history becomes active and inactive', () => {
+  it('reports when history becomes active and inactive', () => {
     const onActiveTabChange = vi.fn()
     render(<PerpsAccountPanel onActiveTabChange={onActiveTabChange} />)
 
     expect(onActiveTabChange).toHaveBeenLastCalledWith('position')
     expect(onActiveTabChange).toHaveBeenCalledTimes(1)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Transaction History' }))
-    expect(onActiveTabChange).toHaveBeenLastCalledWith('tradeHistory')
+    fireEvent.click(screen.getByRole('button', { name: 'History' }))
+    expect(onActiveTabChange).toHaveBeenLastCalledWith('history')
     expect(onActiveTabChange).toHaveBeenCalledTimes(2)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Order History' }))
-    expect(onActiveTabChange).toHaveBeenLastCalledWith('orderHistory')
+    fireEvent.click(screen.getByRole('button', { name: 'Open Orders' }))
+    expect(onActiveTabChange).toHaveBeenLastCalledWith('openOrders')
     expect(onActiveTabChange).toHaveBeenCalledTimes(3)
   })
 

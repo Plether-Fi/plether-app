@@ -32,7 +32,7 @@ export function getPerpsOrderFailureContext(
   const reason = REASON_ALIASES[order.terminalReason ?? ''] ?? order.terminalReason
   const [defaultExplanation, nextStep] = FAILURE_GUIDANCE[reason ?? ''] ?? [
     'The order reached a final failed state. The available receipt does not explain the cause.',
-    'Review Order History and the finalization transaction before creating a new order.',
+    'Review History and the finalization transaction before creating a new order.',
   ]
   const liquidated = reason === 'AccountLiquidated'
   const outcome = liquidated

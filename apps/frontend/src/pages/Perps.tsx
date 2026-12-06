@@ -205,9 +205,9 @@ function LivePerps() {
   const perpsAccount = usePerpsAccount(perpsMarket.raw.markPrice)
   const onboardingDismissed = useSettingsStore(state => isSepoliaDeployment()
     ? state.sepoliaWelcomeDismissed : hasAcceptedCurrentLegal(state))
-  const [isTransactionHistoryActive, setIsTransactionHistoryActive] = useState(false)
+  const [isHistoryTabActive, setIsHistoryTabActive] = useState(false)
   const perpsHistory = usePerpsHistory({
-    activityEnabled: isTransactionHistoryActive,
+    activityEnabled: isHistoryTabActive,
   })
   const [scheduleClockSeconds, setScheduleClockSeconds] = useState(() => Math.floor(Date.now() / 1000))
   const [closePositionRequestId, setClosePositionRequestId] = useState(0)
@@ -215,7 +215,7 @@ function LivePerps() {
   const trackedPageViewRef = useRef(false)
 
   const handleAccountTabChange = useCallback((activeTab: PerpsAccountTab) => {
-    setIsTransactionHistoryActive(activeTab === 'tradeHistory')
+    setIsHistoryTabActive(activeTab === 'history')
     if (activeTab !== 'protections') {
       setOpenProtectionEditOnMount(false)
     }

@@ -71,21 +71,23 @@ const failedOrderHistory = [
   {
     orderId: 69n,
     time: '14:31',
+    timestampSeconds: NOW_SECONDS - 180,
     market: 'PLXY Perp',
     side: 'Long',
     type: 'Open',
     price: 'Not executed',
     size: '1 250',
-    status: 'Failed',
+    status: 'Failed: Slippage',
     account: STORY_ADDRESS,
     clientOrderId: `0x${'69'.repeat(32)}`,
     terminalReason: 'Slippage',
-    commitTxHash: '0x6900000000000000000000000000000000000000000000000000000000000001',
-    revealTxHash: '0x6900000000000000000000000000000000000000000000000000000000000002',
+    commitTxHash: '0x69f100000000000000000000000000000000000000000000000000000000a801',
+    revealTxHash: '0x69f100000000000000000000000000000000000000000000000000000000a802',
   },
   {
     orderId: 68n,
     time: '13:04',
+    timestampSeconds: NOW_SECONDS - 5_200,
     market: 'PLXY Perp',
     side: 'Short',
     type: 'Close',
@@ -95,7 +97,7 @@ const failedOrderHistory = [
     account: STORY_ADDRESS,
     clientOrderId: `0x${'68'.repeat(32)}`,
     terminalReason: 'Expired',
-    commitTxHash: '0x6800000000000000000000000000000000000000000000000000000000000001',
+    commitTxHash: '0x68d0000000000000000000000000000000000000000000000000000000004e01',
   },
 ] satisfies PerpsOrderHistoryRow[]
 
@@ -104,18 +106,20 @@ const closeTradeHistory = [
     orderId: 75n,
     activityType: 'Close',
     time: '15:22',
+    timestampSeconds: NOW_SECONDS - 420,
     market: 'PLXY Perp',
     side: 'Close Long',
     price: '1.0412',
     size: '650',
     pnl: '+75.40',
-    txHash: '0x7500000000000000000000000000000000000000000000000000000000000001',
+    txHash: '0x75c4000000000000000000000000000000000000000000000000000000001032',
   },
 ] satisfies PerpsTradeHistoryRow[]
 
 const closeOrderHistory = [{
   orderId: 75n,
   time: '15:22',
+  timestampSeconds: NOW_SECONDS - 420,
   market: 'PLXY Perp',
   side: 'Long',
   type: 'Close',
@@ -149,6 +153,88 @@ const closeOrderHistory = [{
     postLeverageBps: '0',
   },
 }] satisfies PerpsOrderHistoryRow[]
+
+const unifiedOrderHistory = [
+  ...closeOrderHistory,
+  {
+    orderId: 74n,
+    time: '14:50',
+    timestampSeconds: NOW_SECONDS - 2_100,
+    market: 'PLXY Perp',
+    side: 'Short',
+    type: 'Close',
+    price: '1.0195',
+    size: '1 200',
+    status: 'Executed',
+    account: STORY_ADDRESS,
+    clientOrderId: `0x${'74'.repeat(32)}`,
+    commitTxHash: '0x74b2000000000000000000000000000000000000000000000000000000009c11',
+    revealTxHash: '0x74b2000000000000000000000000000000000000000000000000000000009c12',
+  },
+  ...failedOrderHistory,
+  {
+    orderId: 67n,
+    time: '11:20',
+    timestampSeconds: NOW_SECONDS - 14_400,
+    market: 'PLXY Perp',
+    side: 'Long',
+    type: 'Open',
+    price: '1.0085',
+    size: '2 500',
+    status: 'Executed',
+    account: STORY_ADDRESS,
+    clientOrderId: `0x${'67'.repeat(32)}`,
+    commitTxHash: '0x67a9000000000000000000000000000000000000000000000000000000003b01',
+    revealTxHash: '0x67a9000000000000000000000000000000000000000000000000000000003b02',
+  },
+] satisfies PerpsOrderHistoryRow[]
+
+const unifiedTradeHistory = [
+  ...closeTradeHistory,
+  {
+    orderId: 74n,
+    activityType: 'Close',
+    time: '14:50',
+    timestampSeconds: NOW_SECONDS - 2_100,
+    market: 'PLXY Perp',
+    side: 'Close Short',
+    price: '1.0195',
+    size: '1 200',
+    pnl: '-18.60',
+    txHash: '0x74b2000000000000000000000000000000000000000000000000000000009c12',
+  },
+  {
+    activityType: 'Add margin',
+    time: '13:40',
+    timestampSeconds: NOW_SECONDS - 3_600,
+    market: 'PLXY Perp',
+    side: 'Add margin',
+    price: '--',
+    size: '250',
+    txHash: '0x69c800000000000000000000000000000000000000000000000000000000f499',
+  },
+  {
+    orderId: 67n,
+    activityType: 'Open',
+    time: '11:20',
+    timestampSeconds: NOW_SECONDS - 14_400,
+    market: 'PLXY Perp',
+    side: 'Open Long',
+    price: '1.0085',
+    size: '2 500',
+    txHash: '0x67a9000000000000000000000000000000000000000000000000000000003b02',
+  },
+  {
+    activityType: 'Deposit',
+    time: '10:05',
+    timestampSeconds: NOW_SECONDS - 90_000,
+    market: 'Margin Account',
+    side: 'Deposit',
+    price: '--',
+    size: '5 000',
+    txHash: '0x66e3000000000000000000000000000000000000000000000000000000007f01',
+  },
+] satisfies PerpsTradeHistoryRow[]
 
 const meta: Meta<typeof PerpsAccountPanel> = {
   title: 'Perps/Account Panel',
@@ -276,11 +362,31 @@ export const OpenOrdersPendingAndExpired: Story = {
   ),
 }
 
+export const UnifiedHistory: Story = {
+  render: () => (
+    <div className="min-h-screen bg-app-bg p-4 md:p-8">
+      <div className="mx-auto max-w-6xl">
+        <PerpsAccountPanel
+          initialTab="history"
+          isConnected
+          orderHistory={unifiedOrderHistory}
+          tradeHistory={unifiedTradeHistory}
+        />
+      </div>
+    </div>
+  ),
+}
+
 export const OrderHistoryFailures: Story = {
   render: () => (
     <div className="min-h-screen bg-app-bg p-4 md:p-8">
       <div className="mx-auto max-w-6xl">
-        <PerpsAccountPanel initialTab="orderHistory" isConnected orderHistory={failedOrderHistory} />
+        <PerpsAccountPanel
+          initialTab="history"
+          initialHistoryFilter="failed"
+          isConnected
+          orderHistory={failedOrderHistory}
+        />
       </div>
     </div>
   ),
@@ -291,7 +397,7 @@ export const TransactionHistoryCloseResult: Story = {
     <div className="min-h-screen bg-app-bg p-4 md:p-8">
       <div className="mx-auto max-w-6xl">
         <PerpsAccountPanel
-          initialTab="tradeHistory"
+          initialTab="history"
           isConnected
           orderHistory={closeOrderHistory}
           tradeHistory={closeTradeHistory}
