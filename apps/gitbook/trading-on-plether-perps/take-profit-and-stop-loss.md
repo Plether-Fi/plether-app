@@ -1,6 +1,6 @@
 # Take profit and stop loss
 
-Take profit (TP) and stop loss (SL) set onchain price triggers to automatically queue a **full-position close** for your plDXY Perp position. You can set either trigger or both (first accepted trigger queues the exit and cancels the other). Partial TP/SL exits are not supported.
+Take profit (TP) and stop loss (SL) set onchain price triggers to automatically queue a **full-position close** for your PLXY Perp position. You can set either trigger or both (first accepted trigger queues the exit and cancels the other). Partial TP/SL exits are not supported.
 
 > **Warning: Trigger prices are not guaranteed fills**
 >
@@ -10,12 +10,12 @@ Take profit (TP) and stop loss (SL) set onchain price triggers to automatically 
 
 ### Choose your trigger prices
 
-Enter triggers using the displayed dollar-oriented **plDXY Perp price** (the app handles conversion to the raw basket automatically):
+Enter triggers using the displayed dollar-oriented **PLXY Perp price** (the app handles conversion to the raw basket automatically):
 
 | Position | Take profit | Stop loss |
 | --- | --- | --- |
-| **Long plDXY Perp** | Above current price | Below current price |
-| **Short plDXY Perp** | Below current price | Above current price |
+| **Long PLXY Perp** | Above current price | Below current price |
+| **Short PLXY Perp** | Below current price | Above current price |
 
 Each trigger offers two synchronized inputs:
 

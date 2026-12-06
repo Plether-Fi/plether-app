@@ -15,7 +15,7 @@ function makePosition(
     account: '0x1111111111111111111111111111111111111111',
     discordUsername: 'alice',
     side: 'long',
-    size: '50000000000000000000000', // 50k plDXY
+    size: '50000000000000000000000', // 50k PLXY
     notionalAssets: '50000000000',
     marginAssets: '5000000000',
     entryPrice: '100000000',

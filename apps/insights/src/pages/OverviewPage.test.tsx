@@ -341,7 +341,7 @@ describe('OverviewPage (Executive Protocol Command Center)', () => {
     expect(screen.getByText('842 ops')).toBeInTheDocument()
 
     // Band 4: Latest executed trades with Age -> Tx in columns #1-#2 and zero copy icons
-    const tradeTable = screen.getByRole('table', { name: /Latest executed plDXY-PERP trades/i })
+    const tradeTable = screen.getByRole('table', { name: /Latest executed PLXY-PERP trades/i })
     const headers = within(tradeTable)
       .getAllByRole('columnheader')
       .map((el) => el.textContent)

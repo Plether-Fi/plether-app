@@ -529,7 +529,7 @@ describe('perps ticket oracle regime matrix', () => {
     const orderQuantityRow = orderQuantity.parentElement?.parentElement
     expect(orderQuantityRow).not.toBeNull()
     expect(within(orderQuantityRow!).getByText('500')).toBeInTheDocument()
-    expect(within(orderQuantityRow!).getByText('plDXY')).toBeInTheDocument()
+    expect(within(orderQuantityRow!).getByText('PLXY')).toBeInTheDocument()
     expect(preview.queryByText('Contract notional')).not.toBeInTheDocument()
   })
 
@@ -642,15 +642,15 @@ describe('perps ticket oracle regime matrix', () => {
     }
     const { rerender } = renderCloseTicket(input)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     rerender(closeTicket({ ...input, showCurrentPosition: false }))
-    fireEvent.click(screen.getByRole('button', { name: 'Transaction Confirmed' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Auto Finalized' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Transaction confirmed' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Auto finalized' }))
 
     const finalResult = screen.getByText('Final Result').parentElement
     expect(finalResult).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Replay celebration confetti' }))
-      .toHaveTextContent('Long plDXY Perp position closed')
+      .toHaveTextContent('Long PLXY Perp position closed')
     expect(within(finalResult!).getByText('Order quantity')).toBeInTheDocument()
     expect(within(finalResult!).getByText('Closed position value')).toBeInTheDocument()
     expect(within(finalResult!).queryByText('Margin posted')).not.toBeInTheDocument()
@@ -780,8 +780,8 @@ describe('perps ticket oracle regime matrix', () => {
     const { rerender } = renderCloseTicket(liveInput)
     let preview = commitPreviewQueries()
 
-    fireEvent.click(screen.getByRole('button', { name: /Max slippage/ }))
-    fireEvent.click(screen.getByRole('button', { name: '0.25%' }))
+    fireEvent.click(screen.getByRole('button', { name: /Max slippage/, hidden: true }))
+    fireEvent.click(screen.getByRole('button', { name: '0.25%', hidden: true }))
     expect(preview.getByText('0.25%')).toBeInTheDocument()
 
     rerender(closeTicket({
@@ -792,13 +792,13 @@ describe('perps ticket oracle regime matrix', () => {
 
     expect(preview.getByText('Exact')).toBeInTheDocument()
     expect(preview.queryByText('0.25%')).not.toBeInTheDocument()
-    expect(preview.queryByRole('button', { name: /Max slippage/ })).not.toBeInTheDocument()
+    expect(preview.queryByRole('button', { name: /Max slippage/, hidden: true })).not.toBeInTheDocument()
 
     rerender(closeTicket(liveInput))
     preview = commitPreviewQueries()
 
     expect(preview.getByText('0.25%')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Max slippage/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Max slippage/, hidden: true })).toBeInTheDocument()
   })
 
   it('links to closed position details on Plether Insights instead of rendering inline close accounting', () => {
@@ -812,9 +812,9 @@ describe('perps ticket oracle regime matrix', () => {
     const finalResult = screen.getByText('Final Result').parentElement
     expect(finalResult).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Replay celebration confetti' }))
-      .toHaveTextContent('Long plDXY Perp position closed at 1.0000 USDG')
+      .toHaveTextContent('Long PLXY Perp position closed at 1.0000 USDG')
     expect(within(finalResult!).getByText('Position side')).toBeInTheDocument()
-    expect(within(finalResult!).getByText('Long plDXY Perp')).toBeInTheDocument()
+    expect(within(finalResult!).getByText('Long PLXY Perp')).toBeInTheDocument()
     expect(within(finalResult!).getByText('Order quantity')).toBeInTheDocument()
     expect(within(finalResult!).getByText('Closed position value')).toBeInTheDocument()
     expect(within(finalResult!).queryByText('Margin posted')).not.toBeInTheDocument()
@@ -870,7 +870,7 @@ describe('perps ticket oracle regime matrix', () => {
     }
     const { rerender } = renderCloseTicket(frozenInput)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
 
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText('Waiting for wallet confirmation')).toBeInTheDocument()

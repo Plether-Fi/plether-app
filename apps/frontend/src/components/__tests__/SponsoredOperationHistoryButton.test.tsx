@@ -175,7 +175,7 @@ describe('SponsoredOperationHistoryButton', () => {
     expect(within(dialog).getByText('No Trading Account activity saved on this device.')).toBeInTheDocument()
     expect(within(dialog).getByText('Sponsorship is currently unavailable.')).toBeInTheDocument()
     expect(within(dialog).getByTestId('trading-status')).toBeInTheDocument()
-    const headerButton = screen.getByRole('button', { name: 'Open Trading Account activity.' })
+    const headerButton = screen.getByRole('button', { name: 'Open Trading Account activity.', hidden: true })
     expect(headerButton).toHaveTextContent('history')
     expect(within(headerButton).queryByTestId('sponsored-operation-sponsorship-off-icon')).not.toBeInTheDocument()
 
@@ -200,7 +200,7 @@ describe('SponsoredOperationHistoryButton', () => {
     fireEvent.click(persistedToggle)
     expect(persistedToggle).toBeChecked()
     expect(screen.queryByTestId('sponsored-operation-sponsorship-off-icon')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Open Trading Account activity.' })).toHaveTextContent('history')
+    expect(screen.getByRole('button', { name: 'Open Trading Account activity.', hidden: true })).toHaveTextContent('history')
   })
 
   it('labels ETH mode as Pay from wallet when paysEthFromWallet is enabled', () => {

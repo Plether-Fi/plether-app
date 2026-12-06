@@ -109,11 +109,12 @@ export async function depositKernelMarginFromOwner({ client, wallet, runtime, am
     if (!isAddressEqual(verified.address, scope.sender) || !isAddressEqual(verified.ownerAddress, ownerAddress) ||
         isAddressEqual(scope.sender, zeroAddress)) throw new Error('The Margin Account recipient could not be verified.')
     const { blockNumber, blockHash } = verified
-    const [tokenCode, houseCode, asset, balance] = await Promise.all([
+    const [tokenCode, houseCode, asset, balance, currentAllowance] = await Promise.all([
       client.getBytecode({ address: settlementToken, blockNumber }),
       client.getBytecode({ address: clearinghouse, blockNumber }),
       client.readContract({ address: clearinghouse, abi: fundingAbi, functionName: 'settlementAsset', blockNumber }),
       client.readContract({ address: settlementToken, abi: ERC20_ABI, functionName: 'balanceOf', args: [ownerAddress], blockNumber }),
+      readAllowance(blockNumber),
     ])
     const block = await client.getBlock({ blockNumber })
     if (!tokenCode || keccak256(tokenCode) !== tokenCodeHash ||
@@ -124,9 +125,8 @@ export async function depositKernelMarginFromOwner({ client, wallet, runtime, am
     if (balance < amount) throw new Error('The Owner Wallet has insufficient USDG for this deposit.')
 
     let approvalBlock: bigint | undefined
-    if (await readAllowance() < amount) {
-      await assertOwner()
-      const fees = await estimateKernelOwnerTransactionFees(client)
+    if (currentAllowance < amount) {
+      const [, fees] = await Promise.all([assertOwner(), estimateKernelOwnerTransactionFees(client)])
       requireCurrent()
       onStage?.('approving')
       const hash = await wallet.sendTransaction({ account: ownerAddress, chain: arbitrumSepolia, ...approval, ...fees })
@@ -139,15 +139,15 @@ export async function depositKernelMarginFromOwner({ client, wallet, runtime, am
     await client.simulateContract({ address: clearinghouse, abi: fundingAbi, functionName: 'depositFor',
       args: [scope.sender, amount], account: ownerAddress,
       ...(approvalBlock === undefined ? {} : { blockNumber: approvalBlock }) })
-    const [latestBlock, pendingNonce, confirmedNonce] = await Promise.all([
+    const [latestBlock, pendingNonce, confirmedNonce, , fees] = await Promise.all([
       client.getBlockNumber({ cacheTime: 0 }),
       client.getTransactionCount({ address: ownerAddress, blockTag: 'pending' }),
       approvalBlock === undefined ? Promise.resolve(0) : client.getTransactionCount({ address: ownerAddress, blockNumber: approvalBlock }),
+      assertOwner(),
+      estimateKernelOwnerTransactionFees(client),
     ])
     const fromBlock = approvalBlock !== undefined && latestBlock < approvalBlock ? approvalBlock : latestBlock
     const nonce = Math.max(pendingNonce, confirmedNonce)
-    await assertOwner()
-    const fees = await estimateKernelOwnerTransactionFees(client)
     requireCurrent()
     const submission = { amount, fromBlock, nonce }
     await set(key, submission, journal)

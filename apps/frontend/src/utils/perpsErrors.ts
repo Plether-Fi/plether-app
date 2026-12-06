@@ -49,7 +49,7 @@ const ALL_PERPS_ERROR_ABI = [
   ...STANDARD_CONTRACT_ERROR_ABI,
 ]
 
-const INVALID_SIZE_QUANTUM_MESSAGE = 'Order size must use 100 plDXY increments. Adjust the exposure and try again.'
+const INVALID_SIZE_QUANTUM_MESSAGE = 'Order size must use 100 PLXY increments. Adjust the exposure and try again.'
 
 const OPEN_REVERT_MESSAGES: Partial<Record<number, string>> = {
   0: 'The order is valid.',

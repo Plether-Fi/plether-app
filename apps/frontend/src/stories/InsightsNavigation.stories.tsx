@@ -117,7 +117,7 @@ export const PositionDetailBreadcrumb: StoryObj = {
           <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-peach">
             Detail Page Breadcrumb Bar
           </p>
-          <h1 className="text-2xl font-semibold">LONG plDXY-PERP · Position #412</h1>
+          <h1 className="text-2xl font-semibold">LONG PLXY-PERP · Position #412</h1>
           <p className="max-w-2xl text-sm text-content-secondary">
             Replaces the floating left/right back-link bar with a crisp hierarchical breadcrumb
             trail while keeping Markets highlighted in the top bar.

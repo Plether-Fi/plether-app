@@ -4,7 +4,7 @@ import {
   InsightsApiError,
   extractLogIndex,
   formatDurationCompact,
-  formatPlDxyQuantity,
+  formatPlxyQuantity,
   matchPositionForTrade,
   positionPath,
   tradeToWalletActivity,
@@ -61,7 +61,7 @@ function unsigned(value: string | null | undefined): bigint | null {
   return value != null && /^\d+$/.test(value) ? BigInt(value) : null
 }
 
-function ExactPlDxy({ value }: { value: bigint | null }) {
+function ExactPlxy({ value }: { value: bigint | null }) {
   if (value === null) return <>Unavailable</>
   const scale = 10n ** 18n
   const whole = new Intl.NumberFormat('en-US').format(value / scale)
@@ -72,7 +72,7 @@ function ExactPlDxy({ value }: { value: bigint | null }) {
     <span className="whitespace-nowrap font-mono tabular-nums text-content-primary">
       <span>{whole}.{head}</span>
       {tail ? <span className="text-[11px] opacity-40">{tail}</span> : null}
-      <span className="text-xs font-normal text-content-tertiary"> plDXY</span>
+      <span className="text-xs font-normal text-content-tertiary"> PLXY</span>
     </span>
   )
 }
@@ -557,7 +557,7 @@ export function TransactionPage() {
                         : 'text-content-tertiary'
                   }`}
                 >
-                  {selectedEvent.side} · plDXY-PERP
+                  {selectedEvent.side} · PLXY-PERP
                 </span>
               ) : null}
             </div>
@@ -583,7 +583,7 @@ export function TransactionPage() {
                         account: selectedEvent.account,
                         networkName: chain.name,
                         releaseVersion,
-                        market: 'plDXY-PERP',
+                        market: 'PLXY-PERP',
                         side:
                           selectedEvent.side === 'long' || selectedEvent.side === 'short'
                             ? selectedEvent.side
@@ -611,7 +611,7 @@ export function TransactionPage() {
                         account: selectedEvent.account,
                         networkName: chain.name,
                         releaseVersion,
-                        market: 'plDXY-PERP',
+                        market: 'PLXY-PERP',
                         side:
                           selectedEvent.side === 'long' || selectedEvent.side === 'short'
                             ? selectedEvent.side
@@ -823,7 +823,7 @@ export function TransactionPage() {
                   }`
                 : selectedEvent.oracleFrozen
                   ? 'Executed with frozen oracle mark'
-                  : 'Final verified plDXY mark'}
+                  : 'Final verified PLXY mark'}
             </p>
           </div>
         </div>
@@ -840,7 +840,7 @@ export function TransactionPage() {
                     : 'Quantity'}
             </dt>
             <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-content-primary">
-              {quantityDelta !== null ? formatPlDxyQuantity(selectedEvent.sizeDelta) : 'Unavailable'}
+              {quantityDelta !== null ? formatPlxyQuantity(selectedEvent.sizeDelta) : 'Unavailable'}
             </dd>
             <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
               {selectedEvent.side
@@ -1008,7 +1008,7 @@ export function TransactionPage() {
                       ? 'Forced liquidation'
                       : selectedEvent.activityType}
               </DetailRow>
-              <DetailRow label="Market">plDXY-PERP</DetailRow>
+              <DetailRow label="Market">PLXY-PERP</DetailRow>
               <DetailRow label="Position side">
                 {selectedEvent.side?.toUpperCase() ?? 'Unavailable'}
               </DetailRow>
@@ -1040,7 +1040,7 @@ export function TransactionPage() {
                 </DetailRow>
               )}
               {isLiquidation && liquidation?.position.entryPrice ? (
-                <DetailRow label="Entry plDXY price">
+                <DetailRow label="Entry PLXY price">
                   <span className="font-mono">
                     {formatPrice(liquidation.position.entryPrice)}
                     {liquidation.position.priceMoveBps != null ? (
@@ -1058,7 +1058,7 @@ export function TransactionPage() {
                   </span>
                 </DetailRow>
               ) : null}
-              <DetailRow label={isLiquidation ? 'Liquidation plDXY price' : 'Final plDXY price'}>
+              <DetailRow label={isLiquidation ? 'Liquidation PLXY price' : 'Final PLXY price'}>
                 {selectedEvent.price ? (
                   <OraclePriceLink updateId={selectedOracleUpdateId} className="font-mono">
                     {formatPrice(selectedEvent.price)}
@@ -1076,7 +1076,7 @@ export function TransactionPage() {
                       : 'Quantity added'
                 }
               >
-                <ExactPlDxy value={quantityDelta} />
+                <ExactPlxy value={quantityDelta} />
               </DetailRow>
               <DetailRow label={isLiquidation ? 'Liquidated exposure' : 'Executed exposure'}>
                 {effectiveNotional === null ? (
@@ -1151,7 +1151,7 @@ export function TransactionPage() {
               {isLiquidation ? (
                 <>
                   <DetailRow label="Post-liquidation size">
-                    <ExactPlDxy value={0n} />
+                    <ExactPlxy value={0n} />
                   </DetailRow>
                   <DetailRow label="Post-liquidation margin">
                     <ExactUsdgAmount value={0n} />
@@ -1174,7 +1174,7 @@ export function TransactionPage() {
               ) : remaining !== null && remaining > 0n ? (
                 <>
                   <DetailRow label="Position quantity">
-                    <ExactPlDxy value={remaining} />
+                    <ExactPlxy value={remaining} />
                   </DetailRow>
                   <DetailRow label="Position margin">
                     {margin === null ? 'Unavailable' : <ExactUsdgAmount value={margin} />}

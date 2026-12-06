@@ -1,21 +1,32 @@
-import { type ReactNode, useCallback, useEffect, useId, useRef } from 'react'
+import { type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { trackPerpsModalClosed, trackPerpsModalOpened, type PerpsCloseReason } from '../../analytics/perps'
 import type { AnalyticsProperties } from '../../analytics/client'
 import { useModalBackButton } from '../../hooks/useModalBackButton'
+import {
+  getModalLayerZIndex,
+  isTopModalLayer,
+  registerModalLayer,
+  subscribeModalStack,
+  updateModalLayer,
+} from './modalStack'
 
-interface ModalProps {
+export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl'
+
+export interface ModalProps {
   isOpen: boolean
   onClose: (reason?: PerpsCloseReason) => void
   title?: string
+  subtitle?: ReactNode
+  headerActions?: ReactNode
   headerContent?: ReactNode
-  showCloseButton?: boolean
+  dismissible?: boolean
+  busy?: boolean
   closeOnBackdrop?: boolean
   closeOnEscape?: boolean
   children: ReactNode
   footer?: ReactNode
-  size?: 'sm' | 'md' | 'lg' | 'xl'
-  placement?: 'center' | 'right'
+  size?: ModalSize
   contentClassName?: string
   bodyClassName?: string
   analyticsId?: string
@@ -23,51 +34,61 @@ interface ModalProps {
   analyticsProperties?: AnalyticsProperties
   ariaLabel?: string
   inertBackground?: boolean
-  initialFocus?: 'first-focusable' | 'dialog'
+  initialFocus?: 'auto' | 'first-focusable' | 'dialog'
 }
 
-const sizeStyles = {
+const sizeStyles: Record<ModalSize, string> = {
   sm: 'max-w-sm',
   md: 'max-w-md',
   lg: 'max-w-lg',
   xl: 'max-w-3xl',
+  '2xl': 'max-w-4xl',
 }
 
-const placementStyles = {
-  center: 'items-end justify-center p-0 sm:items-center sm:p-4',
-  right: 'items-end justify-end p-0 sm:items-start sm:p-4',
-}
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 export function Modal({
   isOpen,
   onClose,
   title,
+  subtitle,
+  headerActions,
   headerContent,
-  showCloseButton = true,
-  closeOnBackdrop = true,
-  closeOnEscape = true,
+  dismissible = true,
+  busy = false,
+  closeOnBackdrop,
+  closeOnEscape,
   children,
   footer,
   size = 'md',
-  placement = 'center',
   contentClassName = '',
   bodyClassName = 'panel-padding',
   analyticsId,
   analyticsSurface = 'perps',
   analyticsProperties,
   ariaLabel,
-  inertBackground = false,
-  initialFocus = 'first-focusable',
+  inertBackground = true,
+  initialFocus = 'auto',
 }: ModalProps) {
-  const hasHeader = title !== undefined || headerContent !== undefined
-  const placementClass = placementStyles[placement]
+  const modalId = useId()
   const titleId = useId()
+  const subtitleId = useId()
   const overlayRef = useRef<HTMLDivElement>(null)
   const modalRef = useRef<HTMLDivElement>(null)
   const previousActiveElementRef = useRef<HTMLElement | null>(null)
   const openedAtRef = useRef<number | undefined>(undefined)
   const closeReasonRef = useRef<PerpsCloseReason>('state_change')
   const analyticsPropertiesRef = useRef<AnalyticsProperties | undefined>(analyticsProperties)
+  const [zIndex, setZIndex] = useState(50)
+
+  const effectiveCloseOnBackdrop = (closeOnBackdrop ?? dismissible) && !busy
+  const effectiveCloseOnEscape = (closeOnEscape ?? dismissible) && !busy
+  const hasTitleRow =
+    title !== undefined ||
+    subtitle !== undefined ||
+    headerActions !== undefined
+  const hasHeader = hasTitleRow || headerContent !== undefined
 
   useEffect(() => {
     analyticsPropertiesRef.current = analyticsProperties
@@ -103,25 +124,42 @@ export function Modal({
   }, [onClose])
 
   useModalBackButton(isOpen, () => {
-    if (!closeOnEscape) return false
+    if (!effectiveCloseOnEscape) return false
     handleClose('browser_back')
   })
 
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = ''
-    }
+  useLayoutEffect(() => {
+    if (!isOpen) return undefined
+    const unregister = registerModalLayer({
+      id: modalId,
+      getOverlay: () => overlayRef.current,
+      inertBackground,
+    })
+    const syncZ = () => { setZIndex(getModalLayerZIndex(modalId)) }
+    syncZ()
+    const unsubscribe = subscribeModalStack(syncZ)
     return () => {
-      document.body.style.overflow = ''
+      unsubscribe()
+      unregister()
     }
-  }, [isOpen])
+  }, [inertBackground, isOpen, modalId])
 
   useEffect(() => {
+    if (!isOpen) return
+    updateModalLayer(modalId, { inertBackground })
+  }, [inertBackground, isOpen, modalId])
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && closeOnEscape) {
-        handleClose('escape')
+      if (!isTopModalLayer(modalId)) return
+
+      if (event.key === 'Escape') {
+        if (effectiveCloseOnEscape) {
+          event.stopPropagation()
+          handleClose('escape')
+        }
         return
       }
 
@@ -131,9 +169,7 @@ export function Modal({
       if (!modal) return
 
       const focusableElements = Array.from(
-        modal.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        )
+        modal.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
       ).filter((element) => element.getAttribute('aria-hidden') !== 'true')
 
       if (focusableElements.length === 0) {
@@ -155,128 +191,138 @@ export function Modal({
       }
     }
 
-    if (isOpen) {
-      document.addEventListener('keydown', handleKeyDown)
-    }
-
+    document.addEventListener('keydown', handleKeyDown)
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [closeOnEscape, handleClose, isOpen])
+  }, [effectiveCloseOnEscape, handleClose, isOpen, modalId])
 
   useEffect(() => {
     if (!isOpen) return undefined
 
-    previousActiveElementRef.current = document.activeElement instanceof HTMLElement
+    const modal = modalRef.current
+    const activeBeforeFocus = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null
+    previousActiveElementRef.current =
+      activeBeforeFocus && !modal?.contains(activeBeforeFocus)
+        ? activeBeforeFocus
+        : null
 
-    const backgroundElements = inertBackground
-      ? Array.from(document.body.children)
-          .filter((element) => element !== overlayRef.current)
-          .map((element) => ({
-            element,
-            ariaHidden: element.getAttribute('aria-hidden'),
-            wasInert: element.hasAttribute('inert'),
-          }))
-      : []
-
-    backgroundElements.forEach(({ element }) => {
-      element.setAttribute('aria-hidden', 'true')
-      element.setAttribute('inert', '')
-    })
-
-    if (initialFocus === 'dialog') {
-      modalRef.current?.focus()
-    } else {
-      const firstFocusable = modalRef.current?.querySelector<HTMLElement>(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      )
-      ;(firstFocusable ?? modalRef.current)?.focus()
+    if (modal) {
+      if (initialFocus === 'dialog') {
+        modal.focus()
+      } else if (initialFocus === 'first-focusable') {
+        const firstFocusable = modal.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
+        ;(firstFocusable ?? modal).focus()
+      } else {
+        // 'auto': preserve focus if a descendant (such as an autoFocus input) already claimed it;
+        // otherwise focus the dialog container itself instead of jumping straight to the close button.
+        const activeInside =
+          document.activeElement instanceof HTMLElement && modal.contains(document.activeElement)
+        if (!activeInside) {
+          const explicitAutoFocus = modal.querySelector<HTMLElement>('[autofocus]:not([disabled])')
+          ;(explicitAutoFocus ?? modal).focus()
+        }
+      }
     }
 
     return () => {
-      backgroundElements.forEach(({ element, ariaHidden, wasInert }) => {
-        if (ariaHidden === null) {
-          element.removeAttribute('aria-hidden')
-        } else {
-          element.setAttribute('aria-hidden', ariaHidden)
-        }
-
-        if (!wasInert) {
-          element.removeAttribute('inert')
-        }
-      })
-
       const previousActiveElement = previousActiveElementRef.current
       previousActiveElementRef.current = null
       if (previousActiveElement?.isConnected) {
         previousActiveElement.focus()
       }
     }
-  }, [inertBackground, initialFocus, isOpen])
+  }, [initialFocus, isOpen])
 
   if (!isOpen) return null
 
   return createPortal(
-    <div ref={overlayRef} className={`fixed inset-0 z-50 flex ${placementClass}`}>
+    <div
+      ref={overlayRef}
+      style={{ zIndex }}
+      className="fixed inset-0 flex items-end justify-center p-0 sm:items-center sm:p-4"
+    >
       {/* Backdrop */}
       <div
-        className={`absolute inset-0 bg-app-bg/85 backdrop-blur-sm ${closeOnBackdrop ? 'cursor-pointer' : ''}`}
-        onClick={closeOnBackdrop ? () => { handleClose('backdrop') } : undefined}
+        data-modal-backdrop="true"
+        className={`modal-backdrop-enter absolute inset-0 bg-app-bg/80 backdrop-blur-sm ${
+          effectiveCloseOnBackdrop ? 'cursor-pointer' : ''
+        }`}
+        onClick={effectiveCloseOnBackdrop ? () => { handleClose('backdrop') } : undefined}
       />
 
       {/* Modal Content */}
       <div
         ref={modalRef}
         className={`
-          relative flex max-h-dvh w-full ${sizeStyles[size]} flex-col
-          bg-surface-panel  border border-brand-border/50
-          sm:max-h-[calc(100dvh-2rem)]
+          modal-panel-enter relative flex max-h-[92dvh] w-full ${sizeStyles[size]} flex-col overflow-hidden
+          border-t border-brand-border/40 bg-surface-panel shadow-2xl shadow-black/50
+          focus:outline-none sm:max-h-[calc(100dvh-2rem)] sm:border
           ${contentClassName}
         `}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={title ? titleId : undefined}
-        aria-label={title ? undefined : ariaLabel ?? 'Dialog'}
+        aria-busy={busy || undefined}
+        aria-labelledby={title && !ariaLabel ? titleId : undefined}
+        aria-label={ariaLabel ?? (title ? undefined : 'Dialog')}
+        aria-describedby={subtitle ? subtitleId : undefined}
         tabIndex={-1}
       >
         {hasHeader ? (
-          <div className="relative shrink-0 border-b border-brand-border/30 panel-padding-x py-3 sm:py-4">
-            {title ? (
-              <div className="flex min-w-0 items-center justify-between gap-3">
-                <h2 id={titleId} className="min-w-0 text-lg font-semibold text-content-primary">{title}</h2>
-                {showCloseButton ? (
-                  <button
-                    type="button"
-                    aria-label="Close dialog"
-                    onClick={() => { handleClose('close_button') }}
-                    className="-my-2 -mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center text-content-secondary transition-colors hover:text-[#FFAB96]"
-                  >
-                    <span className="material-symbols-outlined" aria-hidden="true">close</span>
-                  </button>
+          <header className="shrink-0 bg-surface-panel">
+            {hasTitleRow ? (
+              <div
+                className={`flex min-w-0 items-start justify-between gap-3 panel-padding-x pt-4 sm:pt-6 ${
+                  headerContent ? 'pb-3' : 'pb-0'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  {title ? (
+                    <h2 id={titleId} className="text-lg font-semibold leading-6 text-content-primary">
+                      {title}
+                    </h2>
+                  ) : null}
+                  {subtitle ? (
+                    <p id={subtitleId} className={`${title ? 'mt-0.5' : ''} text-xs leading-5 text-content-secondary`}>
+                      {subtitle}
+                    </p>
+                  ) : null}
+                </div>
+                {headerActions ? (
+                  <div className="flex shrink-0 items-center gap-2">
+                    {headerActions}
+                  </div>
                 ) : null}
               </div>
-            ) : showCloseButton ? (
-              <button
-                type="button"
-                aria-label="Close dialog"
-                onClick={() => { handleClose('close_button') }}
-                className="absolute right-1 top-1 inline-flex h-11 w-11 items-center justify-center text-content-secondary transition-colors hover:text-[#FFAB96] sm:right-3 sm:top-2"
-              >
-                <span className="material-symbols-outlined" aria-hidden="true">close</span>
-              </button>
             ) : null}
-            {headerContent ? <div className={title ? 'mt-4' : showCloseButton ? 'pr-8' : ''}>{headerContent}</div> : null}
-          </div>
+            {headerContent ? (
+              <div
+                className={
+                  hasTitleRow
+                    ? 'panel-padding-x pb-0'
+                    : 'panel-padding-x pt-4 pb-0 sm:pt-6'
+                }
+              >
+                {headerContent}
+              </div>
+            ) : null}
+          </header>
         ) : null}
 
         {/* Body */}
-        <div className={`min-h-0 overflow-y-auto overscroll-contain ${footer ? '' : 'pb-[env(safe-area-inset-bottom)] sm:pb-0'}`}>
+        <div
+          className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${
+            footer ? '' : 'pb-[env(safe-area-inset-bottom)] sm:pb-0'
+          }`}
+        >
           <div className={bodyClassName}>{children}</div>
         </div>
+
+        {/* Sticky Footer */}
         {footer ? (
-          <div className="shrink-0 border-t border-brand-border/30 bg-surface-panel panel-padding-x pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4">
+          <div className="shrink-0 border-t border-brand-border/25 bg-surface-panel panel-padding-x pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:py-4">
             {footer}
           </div>
         ) : null}

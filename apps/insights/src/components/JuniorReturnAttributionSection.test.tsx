@@ -73,6 +73,7 @@ describe('JuniorReturnAttributionSection', () => {
     expect(screen.getByText('Junior Vault Return Breakdown')).toBeInTheDocument()
     expect(screen.getByText('7d +0.300%')).toBeInTheDocument()
     expect(screen.getByText('Component Accounting Ledger')).toBeInTheDocument()
+    expect(screen.getByText(/Schema v4 · Residual/)).toBeInTheDocument()
     expect(screen.getByText(/1\.000000/)).toBeInTheDocument()
     expect(screen.getByText(/1\.003000/)).toBeInTheDocument()
 
@@ -111,5 +112,20 @@ describe('JuniorReturnAttributionSection', () => {
 
     expect(screen.getByText(/Complete 90d diluted share-price history/i)).toBeInTheDocument()
     expect(screen.getByText(/42\.0 \/ 90 days indexed/i)).toBeInTheDocument()
+  })
+
+  it('preserves full six-decimal precision for nonzero sub-cent USDG residuals', () => {
+    const withSubCentResidual = buildMockAttribution()
+    withSubCentResidual.junior.returnAttribution!.netReturnUsdg = '1050000557'
+    render(
+      <JuniorReturnAttributionSection
+        data={withSubCentResidual}
+        range="7d"
+        onRangeChange={vi.fn()}
+        isLoading={false}
+        isError={false}
+      />,
+    )
+    expect(screen.getAllByText(/\+0\.000557 USDG/).length).toBeGreaterThanOrEqual(1)
   })
 })

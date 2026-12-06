@@ -20,7 +20,7 @@ Reviewed against **Plether Core v2.2.0** (`config/perps/arbitrum-sepolia-v2.2.0.
 * **Account-abstraction client updated:** Evidence references updated to `@plether-fi/perps-aa-client@0.4.0` (`e35cf0e0e9b880e07812e36321dee98bd299dcbd`) and self-hosted native AA v2 (`PletherVerifyingPaymaster` + private Alto bundler + first-time Trading Account `safe`-block confirmation wait).
 * **Added 3 onboarding diagrams (30 → 33 total):**
   * `plether-system-overview.svg` (`README.md`) — 3-layer map of Pyth FX oracle, gas-sponsored traders and Senior/Junior LP vaults.
-  * `dollar-index-bounded-payoff.svg` (`welcome/how-plether-works-in-5-minutes.md`) — inverse raw basket to `plDXY = 2.00 − B` display transform and bounded LONG/SHORT max payouts.
+  * `dollar-index-bounded-payoff.svg` (`welcome/how-plether-works-in-5-minutes.md`) — inverse raw basket to `PLXY = 2.00 − B` display transform and bounded LONG/SHORT max payouts.
   * `lp-hourly-epoch-timeline.svg` (`liquidity-provider-quickstart.md`) — hourly 5-minute cutoff, strict 4-phase settlement order (`Senior withdraw → Junior withdraw → Junior deposit → Senior deposit`), `Shares ready` / `Withdrawal ready` states and 1-hour cooldown rules.
 * **Terminology & semantic updates across existing diagrams:**
   * Removed internal `V2` and `HousePool` user-facing labels from diagram categories, notes and descriptions.

@@ -62,3 +62,26 @@ export const Degraded: Story = {
   },
   render: (args) => <PanelFrame {...args} />,
 }
+
+export const WrappedAfterFirstSentence: Story = {
+  args: {
+    currentPhase: 'open',
+    currentDuration: '1h 5m',
+    nextPhase: 'close-only',
+    nextDuration: '2d 0h 15m',
+  },
+  render: (args) => (
+    <div className="min-h-screen bg-app-bg p-4 md:p-8">
+      <div className="ml-auto flex max-w-md flex-col gap-6">
+        <div className="space-y-2">
+          <p className="text-xs text-content-secondary">Fits in one line (448px)</p>
+          <PerpsMarketStatePanel {...args} />
+        </div>
+        <div className="w-[360px] max-w-full space-y-2">
+          <p className="text-xs text-content-secondary">Sidebar width (360px) — breaks after first sentence</p>
+          <PerpsMarketStatePanel {...args} />
+        </div>
+      </div>
+    </div>
+  ),
+}

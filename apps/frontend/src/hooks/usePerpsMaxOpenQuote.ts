@@ -25,8 +25,7 @@ export function usePerpsMaxOpenQuote({
     protectionRewardsAssets !== undefined && Number.isSafeInteger(selectedMaxLeverageBps) && selectedMaxLeverageBps > 0
   // Price and balance updates may retain the last number for display only.
   // Never carry it across a different account, direction, or user-selected risk settings.
-  const displayKey = JSON.stringify([PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, PERPS_ARBITRUM_SEPOLIA,
-    account, side, protectionRewardsAssets?.toString(), selectedMaxLeverageBps])
+  const displayKey = `${String(PERPS_ARBITRUM_SEPOLIA_CHAIN_ID)}:${PERPS_ARBITRUM_SEPOLIA.cfdEngineLens}:${PERPS_ARBITRUM_SEPOLIA.cfdEngine}:${PERPS_ARBITRUM_SEPOLIA.orderRouter}:${account ?? ''}:${String(side)}:${protectionRewardsAssets?.toString() ?? ''}:${String(selectedMaxLeverageBps)}`
   const availableAssetsKey = availableAssets?.toString()
   const result = useQuery<Awaited<ReturnType<typeof quotePerpsMaxOpen>>>({
     // Time remains a readiness gate, not a new quote identity. Polling and

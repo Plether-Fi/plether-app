@@ -5,7 +5,7 @@ import { arbitrumSepolia, mainnet, sepolia } from 'wagmi/chains'
 import { useLocation } from 'react-router-dom'
 import { anvil } from '../../config/wagmi'
 import { formatAddress } from '../../utils/formatters'
-import { useSwitchToArbitrumSepolia } from '../../hooks'
+import { useSwitchToArbitrumSepolia } from '../../hooks/useSwitchToArbitrumSepolia'
 import { useWalletActions } from '../../wallet/useWalletActions'
 
 const SponsoredOperationHistoryButton = lazy(() => import('../SponsoredOperationActivity').then((module) => ({ default: module.SponsoredOperationHistoryButton })))

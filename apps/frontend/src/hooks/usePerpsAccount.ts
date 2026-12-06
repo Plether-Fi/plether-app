@@ -132,15 +132,6 @@ function parsePendingOrders(value: unknown, markPrice?: bigint): PerpsPendingOrd
   })
 }
 
-function parsePendingOrderCommitTime(value: unknown): bigint | undefined {
-  const pending = tupleValue(value, 0, 'pending')
-  const commitTime = tupleValue(pending, 6, 'commitTime')
-  if (typeof commitTime === 'bigint') return commitTime
-  if (typeof commitTime === 'number') return BigInt(commitTime)
-  if (typeof commitTime === 'string') return BigInt(commitTime)
-  return undefined
-}
-
 function readBigInt(value: unknown, index: number, key: string): bigint | undefined {
   const raw = tupleValue(value, index, key)
   if (typeof raw === 'bigint') return raw
@@ -496,19 +487,6 @@ export function usePerpsAccount(markPrice?: bigint) {
     [dynamicContractData, markPrice]
   )
 
-  const { data: pendingOrderViewsData, isLoading: pendingOrderViewsLoading } = useReadContracts({
-    contracts: basicPendingOrders.map((order) => ({
-      chainId: PERPS_ARBITRUM_SEPOLIA_CHAIN_ID,
-      address: PERPS_ARBITRUM_SEPOLIA.orderRouter,
-      abi: PERPS_ORDER_ROUTER_ABI,
-      functionName: 'getPendingOrderView',
-      args: [order.orderId],
-    } as const)),
-    query: {
-      enabled: isConnected && accountAddress !== undefined && basicPendingOrders.length > 0,
-      refetchInterval: PERPS_DYNAMIC_REFETCH_INTERVAL_MS,
-    },
-  })
   const {
     data: pendingOrderPoliciesData,
     isLoading: pendingOrderPoliciesLoading,
@@ -589,8 +567,9 @@ export function usePerpsAccount(markPrice?: bigint) {
       vpiReserveUnderfunded: riskReady ? vpiAccrued < 0n && vpiReserveAssets < -vpiAccrued : undefined,
     }
     const pendingOrders = basicPendingOrders.map((order, index) => {
-      const commitTime = parsePendingOrderCommitTime(readResult(pendingOrderViewsData, index))
       const pendingPolicy = readResult(pendingOrderPoliciesData, index)
+      const commitTimestamp = readBigInt(pendingPolicy, 2, 'commitTimestamp')
+      const commitTime = commitTimestamp !== undefined && commitTimestamp > 0n ? commitTimestamp : undefined
       const executionDeadline = readBigInt(pendingPolicy, 3, 'executionDeadline')
       const expiryTime = executionDeadline !== undefined && executionDeadline > 0n ? executionDeadline : undefined
 
@@ -623,7 +602,7 @@ export function usePerpsAccount(markPrice?: bigint) {
       isConnected,
       isLoading,
       isRefreshing: isDynamicContractsFetching,
-      isPendingOrderDetailsLoading: pendingOrderViewsLoading,
+      isPendingOrderDetailsLoading: pendingOrderPoliciesLoading,
       isPendingOrderPolicyLoading: pendingOrderPoliciesLoading,
       error,
       refetchDynamic: refreshDynamic,
@@ -670,7 +649,7 @@ export function usePerpsAccount(markPrice?: bigint) {
         pnl: formatSignedPerpsAssets(positionWithLiquidationPrice?.unrealizedPnlAssets),
       },
     }
-  }, [snapshotInvalidated, dynamicContractsError, accountAddress, basicPendingOrders, dynamicContractData, dynamicDataUpdatedAt, error, identityStatus, immutableContractData, isConnected, isLoading, isDynamicContractsFetching, ownerAddress, pendingOrderPoliciesData, pendingOrderPoliciesLoading, pendingOrderViewsData, pendingOrderViewsLoading, refetch, refreshDynamic, routerConfigurationData])
+  }, [snapshotInvalidated, dynamicContractsError, accountAddress, basicPendingOrders, dynamicContractData, dynamicDataUpdatedAt, error, identityStatus, immutableContractData, isConnected, isLoading, isDynamicContractsFetching, ownerAddress, pendingOrderPoliciesData, pendingOrderPoliciesLoading, refetch, refreshDynamic, routerConfigurationData])
 
   useEffect(() => {
     if (!isConnected || freshAccount.position === undefined) return

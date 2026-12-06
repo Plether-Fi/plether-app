@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { formatEther, isAddressEqual, parseEventLogs } from 'viem'
 import { trackPerpsButtonClicked } from '../analytics/perps'
 import { PERPS_ORDER_LIFECYCLE_BOOK_ABI } from '../contracts/abis'
@@ -34,7 +34,7 @@ import { sponsoredOperationActionLabel } from '../utils/sponsoredOperation'
 import { KernelEthFunding } from './KernelEthFunding'
 import { RecoveredOrderStatus } from './RecoveredOrderStatus'
 import { TradingStatus } from './TradingStatus'
-import { CopyButton, InsightsLinkButton, Modal } from './ui'
+import { Alert, CopyButton, InsightsLinkButton, Modal, ModalDisclosure } from './ui'
 
 const SUCCESS_FEEDBACK_DURATION_MS = 5_000
 const SUCCESS_EXIT_ANIMATION_MS = 240
@@ -428,19 +428,24 @@ function KernelOperationHistoryItem({
     : undefined
   const book = manifest?.orderLifecycleBook
   const clientOrderId = attempt.orderRequestV3?.clientOrderId
-  const registered =
-    orderCommitted && book && clientOrderId && runtime?.readBundledInclusion
-      ? parseEventLogs({
-          abi: PERPS_ORDER_LIFECYCLE_BOOK_ABI,
-          eventName: 'IntentRegistered',
-          logs: visibleReceipt.logs,
-        }).filter(
-          log =>
-            isAddressEqual(log.address, book) &&
-            isAddressEqual(log.args.account, attempt.scope.sender) &&
-            log.args.clientOrderId.toLowerCase() === clientOrderId.toLowerCase(),
-        )
-      : []
+  const visibleReceiptLogs = visibleReceipt?.logs
+  const hasBundledInclusionReader = Boolean(runtime?.readBundledInclusion)
+  const registered = useMemo(
+    () =>
+      orderCommitted && book && clientOrderId && hasBundledInclusionReader && visibleReceiptLogs
+        ? parseEventLogs({
+            abi: PERPS_ORDER_LIFECYCLE_BOOK_ABI,
+            eventName: 'IntentRegistered',
+            logs: visibleReceiptLogs,
+          }).filter(
+            log =>
+              isAddressEqual(log.address, book) &&
+              isAddressEqual(log.args.account, attempt.scope.sender) &&
+              log.args.clientOrderId.toLowerCase() === clientOrderId.toLowerCase(),
+          )
+        : [],
+    [attempt.scope.sender, book, clientOrderId, hasBundledInclusionReader, orderCommitted, visibleReceiptLogs],
+  )
 
   const isFinalizedSponsored = sponsored && attempt.phase === 'included' && !cancelled
   const userOpInsightsUrl = isFinalizedSponsored
@@ -586,10 +591,8 @@ export function SponsoredOperationHistoryButton() {
   const preferenceScope = identity.kernelGasPreferenceScope ?? gasPayment?.scope
   const kernelActivity = useKernelAttempts(kernelRuntime?.kernel.scope)
   const activityRequest = usePerpsUiStore(state => state.activityRequest)
-  const activityDismissal = usePerpsUiStore(state => state.activityDismissal)
   const [locallyOpenedActivity, setLocallyOpenedActivity] = useState<{
     identityKey: string
-    dismissal: number
   } | null>(null)
   const [acknowledgedAttention, setAcknowledgedAttention] = useState<{
     identityKey: string
@@ -621,9 +624,8 @@ export function SponsoredOperationHistoryButton() {
   const openedActivity =
     requestedIdentityMatches && identityKey
       ? { identityKey }
-      : locallyOpenedActivity?.dismissal === activityDismissal
-        ? locallyOpenedActivity
-        : null
+      : locallyOpenedActivity
+  const isActivityOpen = openedActivity?.identityKey === identityKey
 
   useEffect(() => {
     if (!activityRequest) return
@@ -857,7 +859,6 @@ export function SponsoredOperationHistoryButton() {
             })
           }
           setLocallyOpenedActivity({
-            dismissal: activityDismissal,
             identityKey,
           })
         }}
@@ -918,8 +919,9 @@ export function SponsoredOperationHistoryButton() {
         ) : null}
       </button>
 
+      {isActivityOpen ? (
       <Modal
-        isOpen={openedActivity?.identityKey === identityKey}
+        isOpen
         onClose={closeActivity}
         title="Trading Account activity"
         size="xl"
@@ -963,14 +965,11 @@ export function SponsoredOperationHistoryButton() {
           </p>
         }
       >
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
           {kernelActivity.error && (
-            <p
-              role="status"
-              className="border border-warning/35 border-l-2 border-l-warning bg-warning-bg px-4 py-3 text-xs text-warning"
-            >
+            <Alert variant="warning" hideIcon role="status">
               {kernelActivity.error}
-            </p>
+            </Alert>
           )}
 
           {statusSummary ? (
@@ -1163,60 +1162,50 @@ export function SponsoredOperationHistoryButton() {
             </div>
           ) : null}
 
-          <details className="group border border-brand-border/25 bg-app-bg px-4 py-3">
-            <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-content-primary [&::-webkit-details-marker]:hidden">
-              <span>Account details</span>
-              <span
-                aria-hidden="true"
-                className="text-[10px] leading-none text-[#FFAB96] transition-transform group-open:rotate-180"
-              >
-                ▼
-              </span>
-            </summary>
-            <div className="mt-3 space-y-3 border-t border-brand-border/15 pt-3">
-              {identity.ownerAddress ? (
+          <ModalDisclosure summary="Account details" contentClassName="space-y-3">
+            {identity.ownerAddress ? (
+              <AddressRow
+                address={identity.ownerAddress}
+                label="Owner Wallet"
+                explorerUrl={getInsightsWalletUrl(identity.ownerAddress)}
+              />
+            ) : null}
+            {identity.accountAddress ? (
+              <>
                 <AddressRow
-                  address={identity.ownerAddress}
-                  label="Owner Wallet"
-                  explorerUrl={getInsightsWalletUrl(identity.ownerAddress)}
+                  address={identity.accountAddress}
+                  label="Trading Account"
+                  explorerUrl={getInsightsTradingAccountUrl(identity.accountAddress)}
                 />
-              ) : null}
-              {identity.accountAddress ? (
-                <>
-                  <AddressRow
-                    address={identity.accountAddress}
-                    label="Trading Account"
-                    explorerUrl={getInsightsTradingAccountUrl(identity.accountAddress)}
+                <div className="flex items-center justify-between gap-3 text-xs sm:text-sm">
+                  <span className="text-content-secondary">Wallet ledger</span>
+                  <InsightsLinkButton
+                    href={getInsightsWalletUrl(identity.accountAddress)}
+                    size="xs"
+                    ariaLabel="View Trading Account ledger on Plether Insights"
                   />
-                  <div className="flex items-center justify-between gap-3 text-xs sm:text-sm">
-                    <span className="text-content-secondary">Wallet ledger</span>
-                    <InsightsLinkButton
-                      href={getInsightsWalletUrl(identity.accountAddress)}
-                      size="xs"
-                      ariaLabel="View Trading Account ledger on Plether Insights"
-                    />
-                  </div>
-                </>
-              ) : null}
-              {manifestContracts.length > 0 ? (
-                <div className="space-y-2.5 border-t border-brand-border/15 pt-2.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
-                    Verified contracts
-                  </p>
-                  {manifestContracts.map(contract => (
-                    <AddressRow
-                      key={contract.label}
-                      address={contract.address}
-                      label={contract.label}
-                      explorerUrl={getInsightsProtocolContractUrl(contract.address)}
-                    />
-                  ))}
                 </div>
-              ) : null}
-            </div>
-          </details>
+              </>
+            ) : null}
+            {manifestContracts.length > 0 ? (
+              <div className="space-y-2.5 border-t border-brand-border/15 pt-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
+                  Verified contracts
+                </p>
+                {manifestContracts.map(contract => (
+                  <AddressRow
+                    key={contract.label}
+                    address={contract.address}
+                    label={contract.label}
+                    explorerUrl={getInsightsProtocolContractUrl(contract.address)}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </ModalDisclosure>
         </div>
       </Modal>
+      ) : null}
     </>
   )
 }

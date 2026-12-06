@@ -21,6 +21,7 @@ import {
 } from '../contracts/perpsOrderV3'
 import { usePerpsMaxOpenQuote } from '../hooks/usePerpsMaxOpenQuote'
 import { usePerpsOpenMargin } from '../hooks/usePerpsOpenMargin'
+import { useLiveNowSeconds } from '../hooks/useLiveNowSeconds'
 import { openPreviewLeverageBps } from '../contracts/perpsOpenMargin'
 import { perpsMaxOpenMarginBudget } from '../contracts/perpsMaxOpen'
 import { usePerpsOrderPreparation, orderPreparationKey } from '../hooks/usePerpsOrderPreparation'
@@ -75,7 +76,6 @@ import {
   quantizedDxyExposureFromContractNotional,
   quantizePerpsPositionSize,
   sizeDeltaToNotionalAssets,
-  type PerpsBasketComponentPrice,
   type PerpsDirection,
   type PerpsOracleFreshness,
 } from '../utils/perps'
@@ -111,7 +111,24 @@ import { PerpsFinalizationConfetti } from './PerpsFinalizationConfetti'
 import { ProtectionInputs, ProtectionPriceSummary } from './ProtectionInputs'
 import { EMPTY_PROTECTION_DRAFT, protectionParamsFromInputs, validateProtectionParams, type PositionProtection, type PositionProtectionParams } from '../contracts/positionProtection'
 import type { ProtectionConfiguration } from '../hooks/useProtectionConfiguration'
-import { Button, INFO_TOOLTIP_PANEL_CLASS_NAME, InfoTooltip, InsightsLinkButton, Input, Modal, SuccessIcon, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from './ui'
+import {
+  Alert,
+  Button,
+  INFO_TOOLTIP_PANEL_CLASS_NAME,
+  InfoTooltip,
+  InsightsLinkButton,
+  Input,
+  Modal,
+  ModalActions,
+  ModalDisclosure,
+  ModalSection,
+  ModalStatusCard,
+  ModalStepper,
+  TokenAmount,
+  TokenLabel,
+  Tooltip,
+  type TooltipDocsLink,
+} from './ui'
 import { PRESET_BUTTON_CLASS, PRESET_BUTTON_SELECTED_CLASS, PRESET_BUTTON_UNSELECTED_CLASS } from './ui/presetButtonStyles'
 
 type Direction = PerpsDirection
@@ -293,7 +310,6 @@ interface PerpsTradeTicketProps {
   executionProtectionsFixture?: PreparedPerpsOrderV3
   oracleFreshness?: PerpsOracleFreshness
   oracleFreshnessTooltip?: string
-  oracleBasketComponents?: readonly PerpsBasketComponentPrice[]
   availableToTradeRaw?: bigint
   availableToTradeAmount?: string
   settlementBalanceAssetsRaw?: bigint
@@ -360,8 +376,6 @@ const CLOSE_SLIPPAGE_OPTIONS = [0, 0.05, 0.1, 0.25, Infinity]
 const MIN_OPEN_SLIPPAGE_PERCENT = 0.25
 const DEFAULT_LIVE_SLIPPAGE = 0.25
 const DEFAULT_ORACLE_FROZEN_SLIPPAGE = 0
-const LIGHT_ORANGE_ACTION_BUTTON_CLASS = '!border-[#FFAB96] !bg-[#FFAB96] !text-[#250917] enabled:hover:!border-[#FF572D] enabled:hover:!bg-[#FF572D] enabled:hover:!text-[#FFF5F9] enabled:hover:underline enabled:hover:underline-offset-4'
-const DARK_CANCEL_BUTTON_CLASS = '!border-[#FFAB96]/40 !bg-[#250917] !text-[#FFF5F9] enabled:hover:!border-[#FFAB96] enabled:hover:!bg-[#3B212D] enabled:hover:underline enabled:hover:underline-offset-4'
 const CONNECT_WALLET_ACTION_BUTTON_CLASS = '!border-[#FF572D] !bg-[#FF572D] !text-[#FFF5F9] enabled:hover:!border-[#FFF5F9] enabled:hover:!bg-[#FFF5F9] enabled:hover:!text-[#250917] enabled:hover:underline enabled:hover:underline-offset-4'
 const EXECUTION_FEE_BPS = 4
 const ASSETS_UNIT = 1_000_000n
@@ -375,7 +389,7 @@ const DEFAULT_MAX_LEVERAGE = 50
 const PREVIEW_LOADING_VALUE = 'Loading'
 const PREVIEW_UNAVAILABLE_VALUE = 'Unavailable'
 const COMPACT_PREVIEW_ROW_LABELS = new Set([
-  'plDXY Perp price',
+  'PLXY Perp price',
   'Order exposure',
   'Required margin',
   'Estimated initial margin',
@@ -399,7 +413,7 @@ const FROZEN_CLOSE_SPREAD_TOOLTIP =
 const DIRECTION_TOOLTIP =
   'LONG USD benefits when the displayed price rises; SHORT USD benefits when it falls. The underlying FX basket moves in the opposite direction.'
 const ORDER_EXPOSURE_TOOLTIP =
-  'The entered Order quantity valued at the current plDXY Perp price. A full close uses the exact remaining quantity.'
+  'The entered Order quantity valued at the current PLXY Perp price. A full close uses the exact remaining quantity.'
 const REQUIRED_MARGIN_TOOLTIP =
   'Includes the collateral needed to keep the worst reviewed execution at or below your selected leverage after fees, charges, price movement, and protocol rounding.'
 const ESTIMATED_INITIAL_MARGIN_TOOLTIP =
@@ -578,7 +592,7 @@ function lifecycleOutcomeHistoryRow(
     time: outcome.terminalTime === 0n
       ? '--'
       : new Date(Number(outcome.terminalTime) * 1_000).toLocaleString('en-US'),
-    market: 'plDXY Perp',
+    market: 'PLXY Perp',
     side: '--',
     type: 'Order',
     price: outcome.executionPrice === 0n
@@ -676,7 +690,7 @@ function formatAssetsRaw(value: bigint | undefined): ReactNode {
 }
 
 function formatOrderQuantity(value: bigint | undefined): ReactNode {
-  return <TokenAmount amount={formatPerpsPositionSize(value)} token="plDXY" />
+  return <TokenAmount amount={formatPerpsPositionSize(value)} token="PLXY" />
 }
 
 function orderDetailRows(
@@ -965,7 +979,7 @@ function estimatedEntryMaxLeverage({
 }
 
 function directionLabel(direction: Direction): string {
-  return direction === 'long' ? 'Long plDXY Perp' : 'Short plDXY Perp'
+  return direction === 'long' ? 'Long PLXY Perp' : 'Short PLXY Perp'
 }
 
 function OrderSummaryRawAmount({ value }: { value: bigint }) {
@@ -1002,17 +1016,18 @@ function formatOracleAge(ageSeconds: number): string {
 function DxyPricePreviewValue({
   value,
   publishTime,
-  nowSeconds,
   freshness: freshnessOverride,
   freshnessTooltip: freshnessTooltipOverride,
 }: {
   value: ReactNode
   publishTime?: number
-  nowSeconds: number
   freshness?: PerpsOracleFreshness
   freshnessTooltip?: string
 }) {
-  const ageSeconds = publishTime === undefined ? undefined : Math.max(0, nowSeconds - publishTime)
+  const needsLiveAge = publishTime !== undefined && (freshnessTooltipOverride === undefined || freshnessOverride === undefined)
+  const liveNowSeconds = useLiveNowSeconds(5_000, needsLiveAge)
+
+  const ageSeconds = publishTime === undefined ? undefined : Math.max(0, liveNowSeconds - publishTime)
   const inferredFreshness = ageSeconds === undefined ? undefined : ageSeconds <= ORACLE_PRICE_FRESH_SECONDS ? 'fresh' : 'stale'
   const freshness = freshnessOverride ?? inferredFreshness
   const dotClass = freshness === 'fresh'
@@ -1022,14 +1037,18 @@ function DxyPricePreviewValue({
       : freshness === 'stale'
         ? 'bg-brand-orange'
         : 'bg-[#FFAB96]'
-  const freshnessTooltip = freshnessTooltipOverride ?? (ageSeconds === undefined ? undefined : `updated ${formatOracleAge(ageSeconds)}`)
+  const freshnessTooltip = freshnessTooltipOverride ?? (
+    freshness === 'checking'
+      ? 'checking backend for a fresh update'
+      : ageSeconds === undefined ? undefined : `updated ${formatOracleAge(ageSeconds)}`
+  )
 
   return (
     <span className="inline-flex min-h-6 max-w-full flex-wrap items-center justify-end gap-2">
       {freshness && freshnessTooltip ? (
         <Tooltip content={freshnessTooltip} position="top" className={INFO_TOOLTIP_PANEL_CLASS_NAME}>
           <span
-            aria-label={`plDXY Perp price ${freshness}`}
+            aria-label={`PLXY Perp price ${freshness}`}
             className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`}
             tabIndex={0}
           />
@@ -1253,9 +1272,9 @@ function buildOrderSummary({
 
   if (currentPositionDxyExposureAssets <= 0n) {
     if (isReduceOnly) {
-      return <>You are submitting a reduce-only {selectedDirection} order with {orderAmount} plDXY Perp exposure.</>
+      return <>You are submitting a reduce-only {selectedDirection} order with {orderAmount} PLXY Perp exposure.</>
     }
-    return <>You are opening a {selectedDirection} position with {orderAmount} plDXY Perp exposure at up to {formatLeverage(leverage)} leverage.</>
+    return <>You are opening a {selectedDirection} position with {orderAmount} PLXY Perp exposure at up to {formatLeverage(leverage)} leverage.</>
   }
 
   if (isReduceOnly) {
@@ -1275,7 +1294,7 @@ function buildOrderSummary({
     return <>You are closing your {currentDirection} position.</>
   }
 
-  return <>You are closing your {currentDirection} position and opening a {directionLabel(oppositeDirection(currentPositionSide))} position with <OrderSummaryRawAmount value={dxyExposureAssets - currentPositionDxyExposureAssets} /> plDXY Perp exposure.</>
+  return <>You are closing your {currentDirection} position and opening a {directionLabel(oppositeDirection(currentPositionSide))} position with <OrderSummaryRawAmount value={dxyExposureAssets - currentPositionDxyExposureAssets} /> PLXY Perp exposure.</>
 }
 
 function OrderLifecycleSteps({
@@ -1283,47 +1302,7 @@ function OrderLifecycleSteps({
 }: {
   currentStep: OrderLifecycleStep
 }) {
-  const currentIndex = ORDER_LIFECYCLE_STEPS.findIndex((step) => step.id === currentStep)
-
-  return (
-    <div className="relative">
-      <div
-        className="absolute top-[7px] h-px bg-brand-border/35"
-        style={{ left: 'calc(16.666667% + 0.5rem)', width: 'calc(33.333333% - 1rem)' }}
-      />
-      <div
-        className="absolute top-[7px] h-px bg-brand-border/35"
-        style={{ left: 'calc(50% + 0.5rem)', width: 'calc(33.333333% - 1rem)' }}
-      />
-      <ol className="relative grid grid-cols-3 gap-2">
-        {ORDER_LIFECYCLE_STEPS.map((step, index) => {
-          const isCurrent = step.id === currentStep
-          const isFuture = index > currentIndex
-          const dotClass = isCurrent
-            ? 'border-brand-peach bg-brand-peach'
-            : isFuture
-              ? 'border-brand-border/30 bg-surface-panel'
-              : 'border-content-secondary/50 bg-content-secondary/50'
-          const labelClass = isCurrent
-            ? 'text-brand-peach'
-            : isFuture
-              ? 'text-content-secondary/50'
-              : 'text-content-secondary'
-
-          return (
-            <li key={step.id} className="relative min-w-0 text-center" aria-current={isCurrent ? 'step' : undefined}>
-              <div className="flex justify-center">
-                <span className={`relative z-10 h-3.5 w-3.5 rounded-full border-2 ${dotClass}`} />
-              </div>
-              <div className="mt-3 min-w-0">
-                <div className={`text-base font-semibold ${labelClass}`}>{step.label}</div>
-              </div>
-            </li>
-          )
-        })}
-      </ol>
-    </div>
-  )
+  return <ModalStepper steps={ORDER_LIFECYCLE_STEPS} currentStepId={currentStep} />
 }
 
 function PendingStateCard({
@@ -1342,23 +1321,30 @@ function PendingStateCard({
     : title
 
   return (
-    <div className="flex min-h-52 flex-col items-center justify-center border border-brand-border/20 bg-app-bg px-6 py-8 text-center">
-      {progressPercent === undefined ? <PendingSpinner /> : <PendingProgressCircle progressPercent={progressPercent} />}
-      <div className="mt-5 flex min-h-[5.25rem] max-w-full items-center justify-center text-xl font-semibold leading-7 text-content-primary sm:min-h-14">
-        <AnimatedLineSwap
-          contentKey={title}
-          suffix={showAnimatedDots ? <AnimatedTitleDots /> : null}
-          className="min-w-0 max-w-full text-center"
-        >
-          {title}
-        </AnimatedLineSwap>
-      </div>
-      <div className="mt-2 flex min-h-[4.5rem] max-w-md items-start justify-center text-sm leading-6 text-content-secondary sm:min-h-12">
-        <AnimatedLineSwap contentKey={descriptionKey} delayMs={180} className="max-w-full text-center">
-          {description}
-        </AnimatedLineSwap>
-      </div>
-    </div>
+    <ModalStatusCard
+      tone="pending"
+      progressPercent={progressPercent}
+      progressLabel="Price finalization progress"
+      className="min-h-52"
+      title={
+        <div className="flex min-h-[5.25rem] max-w-full items-center justify-center sm:min-h-14">
+          <AnimatedLineSwap
+            contentKey={title}
+            suffix={showAnimatedDots ? <AnimatedTitleDots /> : null}
+            className="min-w-0 max-w-full text-center"
+          >
+            {title}
+          </AnimatedLineSwap>
+        </div>
+      }
+      description={
+        <div className="mx-auto flex min-h-[4.5rem] max-w-md items-start justify-center sm:min-h-12">
+          <AnimatedLineSwap contentKey={descriptionKey} delayMs={180} className="max-w-full text-center">
+            {description}
+          </AnimatedLineSwap>
+        </div>
+      }
+    />
   )
 }
 
@@ -1500,55 +1486,6 @@ function AnimatedTitleDots() {
   )
 }
 
-function PendingSpinner() {
-  return (
-    <div className="relative h-14 w-14 shrink-0">
-      <div className="absolute inset-0 rounded-full border-4 border-brand-peach/20 border-t-brand-peach animate-spin" />
-    </div>
-  )
-}
-
-function PendingProgressCircle({ progressPercent }: { progressPercent: number }) {
-  const radius = 22
-  const circumference = 2 * Math.PI * radius
-  const normalizedProgress = Math.max(0, Math.min(100, progressPercent))
-  const strokeDashoffset = circumference * (1 - normalizedProgress / 100)
-
-  return (
-    <div
-      className="relative h-14 w-14 shrink-0"
-      role="progressbar"
-      aria-label="Price finalization progress"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(normalizedProgress)}
-    >
-      <svg className="h-14 w-14 -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
-        <circle
-          className="fill-none stroke-brand-peach/20"
-          cx="28"
-          cy="28"
-          r={radius}
-          strokeWidth="4"
-        />
-        <circle
-          className="fill-none stroke-brand-peach"
-          cx="28"
-          cy="28"
-          r={radius}
-          strokeWidth="4"
-          strokeLinecap="round"
-          style={{
-            strokeDasharray: circumference,
-            strokeDashoffset,
-            transition: 'stroke-dashoffset 200ms linear',
-          }}
-        />
-      </svg>
-    </div>
-  )
-}
-
 function SuccessStateCard({
   title,
   description,
@@ -1566,51 +1503,43 @@ function SuccessStateCard({
     stageHeight: number
     direction: 'up' | 'down'
   }>()
-  const className = 'relative isolate flex min-h-52 flex-col items-center justify-center overflow-hidden border border-brand-border/20 bg-app-bg px-6 py-8 text-center'
-  const content = (
-    <>
-      {celebrate ? <PerpsFinalizationConfetti key={celebrationKey} origin={celebrationOrigin} /> : null}
-      <SuccessIcon className="relative z-10" />
-      <div className="relative z-10 mt-5 text-xl font-semibold text-content-primary">{title}</div>
-      <div className="relative z-10 mt-2 max-w-md text-sm leading-6 text-content-secondary">{description}</div>
-    </>
-  )
-
-  if (celebrate) {
-    return (
-      <button
-        type="button"
-        className={`${className} w-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-positive`}
-        aria-label="Replay celebration confetti"
-        onClick={(event) => {
-          const bounds = event.currentTarget.getBoundingClientRect()
-          const x = event.detail === 0
-            ? bounds.width / 2
-            : Math.min(Math.max(event.clientX - bounds.left, 0), bounds.width)
-          const y = event.detail === 0
-            ? bounds.height / 2
-            : Math.min(Math.max(event.clientY - bounds.top, 0), bounds.height)
-          const direction = y > bounds.height / 2 ? 'up' : 'down'
-
-          setCelebrationOrigin({
-            x,
-            y,
-            stageWidth: Math.max(bounds.width, 1),
-            stageHeight: Math.max(direction === 'up' ? y : bounds.height - y, 1),
-            direction,
-          })
-          setCelebrationKey((currentKey) => currentKey + 1)
-        }}
-      >
-        {content}
-      </button>
-    )
-  }
 
   return (
-    <div className={className}>
-      {content}
-    </div>
+    <ModalStatusCard
+      tone="success"
+      title={title}
+      description={description}
+      className="min-h-52"
+      backgroundEffect={
+        celebrate ? (
+          <PerpsFinalizationConfetti key={celebrationKey} origin={celebrationOrigin} />
+        ) : undefined
+      }
+      interactiveAriaLabel={celebrate ? 'Replay celebration confetti' : undefined}
+      onClick={
+        celebrate
+          ? (event) => {
+              const bounds = event.currentTarget.getBoundingClientRect()
+              const x = event.detail === 0
+                ? bounds.width / 2
+                : Math.min(Math.max(event.clientX - bounds.left, 0), bounds.width)
+              const y = event.detail === 0
+                ? bounds.height / 2
+                : Math.min(Math.max(event.clientY - bounds.top, 0), bounds.height)
+              const direction = y > bounds.height / 2 ? 'up' : 'down'
+
+              setCelebrationOrigin({
+                x,
+                y,
+                stageWidth: Math.max(bounds.width, 1),
+                stageHeight: Math.max(direction === 'up' ? y : bounds.height - y, 1),
+                direction,
+              })
+              setCelebrationKey((currentKey) => currentKey + 1)
+            }
+          : undefined
+      }
+    />
   )
 }
 
@@ -1621,15 +1550,17 @@ function FailedStateCard({ title, description, referenceSource = description }: 
     .replace(/\s*Support reference: (?:tx-)?[0-9a-f-]{36}/i, '')
     .replace(/\s*Transaction: 0x[0-9a-f]{64}/i, '')
     .trim()
+
   return (
-    <div className="flex min-h-52 min-w-0 flex-col items-center justify-center border border-brand-orange/40 bg-brand-orange/10 px-6 py-8 text-center">
-      <div className="flex h-14 w-14 items-center justify-center border border-brand-orange/40 bg-brand-orange/15 text-brand-orange">
-        <span className="material-symbols-outlined text-4xl">close</span>
-      </div>
-      <div className="mt-5 text-xl font-semibold text-brand-orange">{title}</div>
-      <div className="mt-2 w-full min-w-0 max-w-xl whitespace-pre-line [overflow-wrap:anywhere] text-left text-sm leading-6 text-content-secondary">{explanation}</div>
-      {txHash && (
-        <div className="mt-3 flex w-full min-w-0 max-w-xl flex-wrap items-center gap-2 text-left text-xs text-content-secondary">
+    <ModalStatusCard
+      tone="error"
+      title={title}
+      description={explanation}
+      descriptionAlign="left"
+      className="min-h-52"
+    >
+      {txHash ? (
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 text-left text-xs text-content-secondary">
           <span>Transaction:</span>
           <code className="select-all [overflow-wrap:anywhere]" title={txHash}>{`${txHash.slice(0, 10)}…${txHash.slice(-8)}`}</code>
           <InsightsLinkButton
@@ -1638,9 +1569,13 @@ function FailedStateCard({ title, description, referenceSource = description }: 
             ariaLabel="View failed transaction on Plether Insights"
           />
         </div>
-      )}
-      {reference && <p className="mt-3 w-full min-w-0 max-w-xl text-left text-xs text-content-secondary">Support reference: <code className="select-all [overflow-wrap:anywhere]">{reference}</code></p>}
-    </div>
+      ) : null}
+      {reference ? (
+        <p className={`${txHash ? 'mt-2' : ''} w-full min-w-0 text-left text-xs text-content-secondary`}>
+          Support reference: <code className="select-all [overflow-wrap:anywhere]">{reference}</code>
+        </p>
+      ) : null}
+    </ModalStatusCard>
   )
 }
 
@@ -1789,7 +1724,7 @@ function validationReasonCategory(message: string): string {
   if (normalized.includes('gas sponsorship') || normalized.includes('paying gas with eth')) return 'gas_mode_unavailable'
   if (normalized.includes('position protection #')) return 'active_position_protection'
   if (normalized.includes('tp/sl')) return 'invalid_protection_triggers'
-  if (normalized.includes('100 pldxy')) return 'invalid_size_quantum'
+  if (normalized.includes('100 plxy') || normalized.includes('100 pldxy')) return 'invalid_size_quantum'
   if (normalized.includes('slippage')) return 'slippage'
   if (normalized.includes('price') || normalized.includes('oracle')) return 'oracle_unavailable'
   if (normalized.includes('order size') || normalized.includes('minimum') || normalized.includes('max') || normalized.includes('available to reduce')) return 'size_or_capacity'
@@ -1800,6 +1735,9 @@ function validationReasonCategory(message: string): string {
   if (normalized.includes('preview') || normalized.includes('margin quote')) return 'preview_unavailable'
   return 'unknown'
 }
+
+const EMPTY_PENDING_ORDERS: PerpsPendingOrder[] = []
+const EMPTY_ORDER_HISTORY: PerpsOrderHistoryRow[] = []
 
 export function PerpsTradeTicket({
   autoDepositOnConnect = false,
@@ -1859,8 +1797,8 @@ export function PerpsTradeTicket({
   marginAllowanceAssets,
   accountError,
   currentPosition,
-  pendingOrders = [],
-  orderHistory = [],
+  pendingOrders = EMPTY_PENDING_ORDERS,
+  orderHistory = EMPTY_ORDER_HISTORY,
   ordersIndexedThroughBlockRaw,
   pendingOrderCount,
   activePositionProtectionId = 0n,
@@ -1935,7 +1873,6 @@ export function PerpsTradeTicket({
   const [isIntradayLeverageConfirmationOpen, setIsIntradayLeverageConfirmationOpen] = useState(
     initialIntradayLeverageConfirmationOpen
   )
-  const [isIntradayLeverageDetailsOpen, setIsIntradayLeverageDetailsOpen] = useState(false)
   const [orderQuantity, setOrderQuantity] = useState(initialOrderQuantity)
   const [isFullCloseIntent, setIsFullCloseIntent] = useState(false)
   const [isMaxOpenIntent, setIsMaxOpenIntent] = useState(false)
@@ -2017,7 +1954,10 @@ export function PerpsTradeTicket({
   } | null>(null)
   const [cleanupStatus, setCleanupStatus] = useState<CleanupStatus>('idle')
   const [cleanupError, setCleanupError] = useState<string | undefined>()
-  const [nowSeconds, setNowSeconds] = useState(() => Math.floor(Date.now() / 1000))
+  const hasPendingExpiryTimer =
+    firstPendingOrderExpiryTime !== undefined ||
+    pendingOrders.some((order) => order.expiryTime !== undefined)
+  const nowSeconds = useLiveNowSeconds(1_000, hasPendingExpiryTimer)
   const [keeperRevealDeadlineMs, setKeeperRevealDeadlineMs] = useState<number | undefined>()
   const [keeperRevealNowMs, setKeeperRevealNowMs] = useState(() => Date.now())
   const [finalizationLoadingMessage, setFinalizationLoadingMessage] = useState<FinalizationLoadingMessage>(FINALIZATION_LOADING_MESSAGES[0])
@@ -2124,18 +2064,6 @@ export function PerpsTradeTicket({
   useEffect(() => {
     onAccountRefreshRef.current = onAccountRefresh
   }, [onAccountRefresh])
-
-  useEffect(() => {
-    if (firstPendingOrderExpiryTime === undefined && oraclePublishTime === undefined &&
-      (!isReviewOpen || kernelPaymentMode === undefined)) return undefined
-    const interval = window.setInterval(() => {
-      setNowSeconds(Math.floor(Date.now() / 1000))
-    }, 1_000)
-
-    return () => {
-      window.clearInterval(interval)
-    }
-  }, [firstPendingOrderExpiryTime, oraclePublishTime, isReviewOpen, kernelPaymentMode])
 
   useEffect(() => {
     if ((!enableLiveTrading && !showFinalizationProgress) || lifecycleState !== 'revealPending') return
@@ -2546,19 +2474,30 @@ export function PerpsTradeTicket({
     readOrderLifecycleOutcome,
   ])
 
+  const indexedOrderForWait = orderId === undefined
+    ? undefined
+    : orderHistory.find((row) => row.orderId === orderId)
+  const indexedOrderStatusForWait = indexedOrderForWait?.status
+  const indexedTerminalKeyForWait =
+    indexedOrderForWait !== undefined && indexedOrderForWait.status !== 'Committed'
+      ? terminalOrderKey(indexedOrderForWait)
+      : undefined
+  const hasCompleteIndexedOrderForWait =
+    indexedOrderForWait !== undefined &&
+    indexedTerminalKeyForWait !== undefined &&
+    hasCompleteExecutionEvidence(indexedOrderForWait)
+  const incompleteTerminalHistoryTrigger =
+    indexedTerminalKeyForWait !== undefined && !hasCompleteIndexedOrderForWait
+      ? orderHistory
+      : undefined
+
   useEffect(() => {
     if (!enableLiveTrading || orderId === undefined) return undefined
     const handledTerminalKey = handledTerminalOrderKeyRef.current
-    const indexedOrder = orderHistory.find((row) => row.orderId === orderId)
-    const indexedTerminalKey =
-      indexedOrder !== undefined && indexedOrder.status !== 'Committed'
-        ? terminalOrderKey(indexedOrder)
-        : undefined
     if (
       handledTerminalKey !== undefined
-      && indexedTerminalKey === handledTerminalKey
-      && indexedOrder !== undefined
-      && hasCompleteExecutionEvidence(indexedOrder)
+      && indexedTerminalKeyForWait === handledTerminalKey
+      && hasCompleteIndexedOrderForWait
     ) {
       return undefined
     }
@@ -2578,7 +2517,7 @@ export function PerpsTradeTicket({
 
     const activeOrderId = orderId
     orderWaitStartedForRef.current = orderId
-    const indexedIdentity = orderHistory.find(row => row.orderId === activeOrderId)
+    const indexedIdentity = orderHistoryRef.current.find(row => row.orderId === activeOrderId)
     const identity = includedCommitIdentityRef.current ?? indexedIdentity
     const expectedCommit = includedCommitIdentityRef.current?.hash ?? indexedIdentity?.commitTxHash ?? initialCommitTxHash
     const identityKey = [address?.toLowerCase(), activeOrderId.toString(), (identity?.clientOrderId ?? '').toLowerCase(),
@@ -2667,9 +2606,11 @@ export function PerpsTradeTicket({
     initialCommitTxHash,
     applyTerminalOrder,
     enableLiveTrading,
-    orderHistory,
+    hasCompleteIndexedOrderForWait,
+    incompleteTerminalHistoryTrigger,
+    indexedOrderStatusForWait,
+    indexedTerminalKeyForWait,
     orderId,
-    ordersIndexedThroughBlockRaw,
   ])
 
   useEffect(() => {
@@ -3009,7 +2950,7 @@ export function PerpsTradeTicket({
   const isCorrectChain = chainId === PERPS_ARBITRUM_SEPOLIA_CHAIN_ID
   const isZeroSize = orderSizeDelta <= 0n
   const orderQuantityValidationError = !isZeroSize && !isOrderQuantityAligned
-    ? 'Order quantity must be a multiple of 100 plDXY.'
+    ? 'Order quantity must be a multiple of 100 PLXY.'
     : undefined
   const previewPublishTime = BigInt(oraclePublishTime ?? 0)
   const hasTradePreviewInputs = enableLiveTrading &&
@@ -3339,7 +3280,7 @@ export function PerpsTradeTicket({
         message: `Position protection #${effectiveActivePositionProtectionId.toString()} is active. Cancel or finalize it before placing a discretionary order.`,
       }
     }
-    if (!oraclePriceRaw || oraclePriceRaw <= 0n) return { reason: 'oracle_unavailable', message: 'plDXY Perp price is not available.' }
+    if (!oraclePriceRaw || oraclePriceRaw <= 0n) return { reason: 'oracle_unavailable', message: 'PLXY Perp price is not available.' }
     if (isZeroSize) return { reason: 'zero_size', message: 'Enter an order quantity.' }
     if (
       isReducingCurrentPosition &&
@@ -3397,7 +3338,7 @@ export function PerpsTradeTicket({
     if (!isReducingCurrentPosition && !isReduceOnly && selectedOpenDxyCapacityAssets !== undefined && orderDxyExposureAssets > selectedOpenDxyCapacityAssets) {
       return {
         reason: 'size_or_capacity',
-        message: `Max ${directionLabel(direction)} plDXY Perp exposure is ${formatPerpsAssets(selectedOpenDxyCapacityAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL} before hitting the market skew cap.`,
+        message: `Max ${directionLabel(direction)} PLXY Perp exposure is ${formatPerpsAssets(selectedOpenDxyCapacityAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL} before hitting the market skew cap.`,
       }
     }
     if (isReduceOnly && !currentPosition?.exists) return { reason: 'no_position', message: 'No current position to reduce.' }
@@ -3409,8 +3350,8 @@ export function PerpsTradeTicket({
       return {
         reason: 'size_or_capacity',
         message: pendingCloseSizeRaw > 0n
-          ? `Only ${formatPerpsPositionSize(availableCloseSizeRaw, 0)} plDXY is available to reduce because ${formatPerpsPositionSize(reservedCloseSizeRaw, 0)} plDXY is already reserved by pending close orders.`
-          : `Only ${formatPerpsPositionSize(availableCloseSizeRaw, 0)} plDXY is available to reduce.`,
+          ? `Only ${formatPerpsPositionSize(availableCloseSizeRaw, 0)} PLXY is available to reduce because ${formatPerpsPositionSize(reservedCloseSizeRaw, 0)} PLXY is already reserved by pending close orders.`
+          : `Only ${formatPerpsPositionSize(availableCloseSizeRaw, 0)} PLXY is available to reduce.`,
       }
     }
     if (
@@ -3806,12 +3747,11 @@ export function PerpsTradeTicket({
   const previewRows = useMemo<PreviewRow[]>(
     () => [
       {
-        label: 'plDXY Perp price',
+        label: 'PLXY Perp price',
         value: (
           <DxyPricePreviewValue
             value={oraclePriceDisplay ?? formatOptionalPrice(previewPrice)}
             publishTime={oraclePublishTime}
-            nowSeconds={nowSeconds}
             freshness={oracleFreshness}
             freshnessTooltip={oracleFreshnessTooltip}
           />
@@ -3925,7 +3865,6 @@ export function PerpsTradeTicket({
       oracleFreshness,
       oracleFreshnessTooltip,
       oraclePublishTime,
-      nowSeconds,
       previewPrice,
       previewExecutionFeeAssets,
       previewInitialMarginAssets,
@@ -4192,16 +4131,16 @@ export function PerpsTradeTicket({
   const renderedWithdrawableAssets =
     withdrawableAssetsRaw ?? activePendingMarginSnapshot?.withdrawable
   const marginActionCtaLabel = enableLiveTrading && !isConnected
-    ? 'Connect Wallet'
+    ? 'Connect wallet'
     : enableLiveTrading && !isCorrectChain
-      ? 'Switch Network'
+      ? 'Switch network'
       : marginActionStatus === 'funding'
         ? `Transferring ${PERPS_SETTLEMENT_TOKEN_LABEL}`
         : marginActionStatus === 'approving'
           ? `Approving ${PERPS_SETTLEMENT_TOKEN_LABEL}`
           : marginActionStatus === 'depositing'
             ? 'Depositing'
-            : requiresOwnerWalletTransfer ? 'Transfer & Deposit' : marginActionLabel
+            : requiresOwnerWalletTransfer ? 'Transfer & deposit' : marginActionLabel
   const marginActionCurrentCollateral = currentPosition?.exists
     ? currentPosition.marginAssets
     : undefined
@@ -4920,7 +4859,7 @@ export function PerpsTradeTicket({
                 setOrderQuantity(event.target.value.replace(/^0+(?=\d)/, ''))
               }
             }}
-            rightElement={<TokenLabel token="plDXY" />}
+            rightElement={<TokenLabel token="PLXY" />}
           />
           <div role="group" aria-label="Order quantity shortcuts" aria-busy={isMaxOpenRefreshing} className="mt-2 grid grid-cols-4 gap-1.5 whitespace-nowrap text-xs font-medium text-content-secondary">
             {orderQuantityShortcuts.map(({ percentage, sizeDelta }) => (
@@ -5213,15 +5152,9 @@ export function PerpsTradeTicket({
         ) : null}
 
         <Button
-          className={`w-full ${
-            isConnectWalletCta
-              ? CONNECT_WALLET_ACTION_BUTTON_CLASS
-              : isSwitchNetworkCta
-                ? LIGHT_ORANGE_ACTION_BUTTON_CLASS
-                : ''
-          }`}
+          className={`w-full ${isConnectWalletCta ? CONNECT_WALLET_ACTION_BUTTON_CLASS : ''}`}
           size="lg"
-          variant={isConnectWalletCta || isSwitchNetworkCta ? 'secondary' : direction === 'short' ? 'danger' : 'primary'}
+          variant={isConnectWalletCta ? 'secondary' : isSwitchNetworkCta ? 'accent' : direction === 'short' ? 'danger' : 'primary'}
           disabled={isReviewButtonDisabled}
           title={isReviewButtonDisabled ? displayedValidationError : undefined}
           analyticsId={isConnectWalletCta ? 'connect_wallet_cta' : isSwitchNetworkCta ? 'switch_network_cta' : 'review_trade'}
@@ -5310,8 +5243,8 @@ export function PerpsTradeTicket({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Button
             type="button"
-            variant="secondary"
-            className={`w-full ${LIGHT_ORANGE_ACTION_BUTTON_CLASS}`}
+            variant="accent"
+            className="w-full"
             disabled={areMarginActionsDisabled}
             title={areMarginActionsDisabled ? 'Connect wallet to deposit margin' : undefined}
             analyticsId="open_deposit_margin"
@@ -5325,8 +5258,8 @@ export function PerpsTradeTicket({
           </Button>
           <Button
             type="button"
-            variant="secondary"
-            className={`w-full ${LIGHT_ORANGE_ACTION_BUTTON_CLASS}`}
+            variant="accent"
+            className="w-full"
             disabled={areMarginActionsDisabled}
             title={areMarginActionsDisabled ? 'Connect wallet to withdraw margin' : undefined}
             analyticsId="open_withdraw_margin"
@@ -5344,8 +5277,18 @@ export function PerpsTradeTicket({
       <Modal
         isOpen={isReviewOpen}
         onClose={closeReviewModal}
+        ariaLabel={
+          lifecycleState === 'preview'
+            ? 'Review order'
+            : lifecycleState === 'commitPreparing' || lifecycleState === 'commitPending'
+              ? 'Confirm order'
+              : lifecycleState === 'executed'
+                ? 'Order summary'
+                : lifecycleState === 'failed' || lifecycleState === 'selfExecuteFailed'
+                  ? 'Order status'
+                  : 'Finalize order'
+        }
         headerContent={<OrderLifecycleSteps currentStep={currentLifecycleStep} />}
-        showCloseButton={false}
         size="lg"
         analyticsId="trade_review"
         analyticsProperties={commonAnalyticsProperties}
@@ -5375,48 +5318,54 @@ export function PerpsTradeTicket({
             />
           ) : lifecycleState === 'commitPending' ? (
             !enableLiveTrading ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <ModalActions
+                secondary={
+                  <Button
+                    variant="secondary"
+                    analyticsId="mock_commit_failed"
+                    analyticsProperties={commonAnalyticsProperties}
+                    onClick={() => {
+                      setLifecycleState('failed')
+                    }}
+                  >
+                    Transaction failed
+                  </Button>
+                }
+                primary={
+                  <Button
+                    variant="accent"
+                    analyticsId="mock_commit_confirmed"
+                    analyticsProperties={commonAnalyticsProperties}
+                    onClick={() => {
+                      resetOrderQuantity()
+                      setLifecycleState('revealPending')
+                    }}
+                  >
+                    Transaction confirmed
+                  </Button>
+                }
+              />
+            ) : null
+          ) : lifecycleState === 'commitConfirmed' ? (
+            <ModalActions
+              primary={
                 <Button
-                  className={`w-full ${DARK_CANCEL_BUTTON_CLASS}`}
-                  variant="secondary"
-                  analyticsId="mock_commit_failed"
+                  variant="accent"
+                  analyticsId="continue_to_finalize"
                   analyticsProperties={commonAnalyticsProperties}
                   onClick={() => {
-                    setLifecycleState('failed')
-                  }}
-                >
-                  Transaction Failed
-                </Button>
-                <Button
-                  className={`w-full ${LIGHT_ORANGE_ACTION_BUTTON_CLASS}`}
-                  analyticsId="mock_commit_confirmed"
-                  analyticsProperties={commonAnalyticsProperties}
-                  onClick={() => {
-                    resetOrderQuantity()
                     setLifecycleState('revealPending')
                   }}
                 >
-                  Transaction Confirmed
+                  Continue to finalize
                 </Button>
-              </div>
-            ) : null
-          ) : lifecycleState === 'commitConfirmed' ? (
-            <Button
-              className={`w-full ${LIGHT_ORANGE_ACTION_BUTTON_CLASS}`}
-              analyticsId="continue_to_finalize"
-              analyticsProperties={commonAnalyticsProperties}
-              onClick={() => {
-                setLifecycleState('revealPending')
-              }}
-            >
-              Continue to Finalize
-            </Button>
+              }
+            />
           ) : lifecycleState === 'revealPending' ? (
             isKeeperRevealGraceActive ? null : !enableLiveTrading ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <>
+              <ModalActions
+                secondary={
                   <Button
-                    className={`w-full ${DARK_CANCEL_BUTTON_CLASS}`}
                     variant="secondary"
                     analyticsId="show_manual_finalize_option"
                     analyticsProperties={commonAnalyticsProperties}
@@ -5424,136 +5373,160 @@ export function PerpsTradeTicket({
                       setLifecycleState('selfExecuteAvailable')
                     }}
                   >
-                    Show Manual Option
+                    Show manual option
                   </Button>
+                }
+                primary={
                   <Button
-                    className={`w-full ${LIGHT_ORANGE_ACTION_BUTTON_CLASS}`}
+                    variant="accent"
                     analyticsId="mock_auto_finalized"
                     analyticsProperties={commonAnalyticsProperties}
                     onClick={() => {
                       setLifecycleState('executed')
                     }}
                   >
-                    Auto Finalized
+                    Auto finalized
                   </Button>
-                </>
-              </div>
+                }
+              />
             ) : (
-              <Button
-                className={`w-full ${LIGHT_ORANGE_ACTION_BUTTON_CLASS}`}
-                analyticsId="finalize_trade"
-                analyticsProperties={commonAnalyticsProperties}
-                onClick={() => {
-                  void handleSelfExecute()
-                }}
-              >
-                Finalize Trade
-              </Button>
+              <ModalActions
+                primary={
+                  <Button
+                    variant="accent"
+                    analyticsId="finalize_trade"
+                    analyticsProperties={commonAnalyticsProperties}
+                    onClick={() => {
+                      void handleSelfExecute()
+                    }}
+                  >
+                    Finalize trade
+                  </Button>
+                }
+              />
             )
           ) : lifecycleState === 'selfExecuteAvailable' ? (
-            <Button
-              className={`w-full ${LIGHT_ORANGE_ACTION_BUTTON_CLASS}`}
-              size="lg"
-              analyticsId={flowError && isRetryableSelfExecuteMessage(flowError) ? 'retry_finalize_trade' : 'finalize_trade'}
-              analyticsProperties={commonAnalyticsProperties}
-              onClick={() => {
-                void handleSelfExecute()
-              }}
-            >
-              {flowError && isRetryableSelfExecuteMessage(flowError) ? 'Retry Finalizing' : 'Finalize Trade'}
-            </Button>
-          ) : lifecycleState === 'selfExecutePending' ? (
-            !enableLiveTrading ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <ModalActions
+              primary={
                 <Button
-                  className={`w-full ${DARK_CANCEL_BUTTON_CLASS}`}
-                  variant="secondary"
-                  analyticsId="mock_finalize_failed"
-                  analyticsProperties={commonAnalyticsProperties}
-                  onClick={() => {
-                    setLifecycleState('selfExecuteFailed')
-                  }}
-                >
-                  Transaction Failed
-                </Button>
-                <Button
-                  className={`w-full ${LIGHT_ORANGE_ACTION_BUTTON_CLASS}`}
-                  analyticsId="mock_finalize_confirmed"
-                  analyticsProperties={commonAnalyticsProperties}
-                  onClick={() => {
-                    setLifecycleState('executed')
-                  }}
-                >
-                  Transaction Confirmed
-                </Button>
-              </div>
-            ) : null
-          ) : lifecycleState === 'selfExecuteFailed' ? (
-            isTerminalRevealError ? (
-              <Button
-                className={`w-full ${DARK_CANCEL_BUTTON_CLASS}`}
-                variant="secondary"
-                analyticsId="back_to_preview"
-                analyticsProperties={commonAnalyticsProperties}
-                onClick={resetReviewLifecycle}
-              >
-                Back to Preview
-              </Button>
-            ) : (
-              <div className="flex gap-3">
-                <Button
-                  className={`flex-1 ${DARK_CANCEL_BUTTON_CLASS}`}
-                  variant="secondary"
-                  analyticsId="back_to_finalize"
-                  analyticsProperties={commonAnalyticsProperties}
-                  onClick={() => {
-                    setLifecycleState('selfExecuteAvailable')
-                  }}
-                >
-                  Back
-                </Button>
-                <Button
-                  className={`flex-1 ${LIGHT_ORANGE_ACTION_BUTTON_CLASS}`}
-                  analyticsId="retry_finalize_trade"
+                  variant="accent"
+                  analyticsId={flowError && isRetryableSelfExecuteMessage(flowError) ? 'retry_finalize_trade' : 'finalize_trade'}
                   analyticsProperties={commonAnalyticsProperties}
                   onClick={() => {
                     void handleSelfExecute()
                   }}
                 >
-                  Retry Finalizing
+                  {flowError && isRetryableSelfExecuteMessage(flowError) ? 'Retry finalizing' : 'Finalize trade'}
                 </Button>
-              </div>
+              }
+            />
+          ) : lifecycleState === 'selfExecutePending' ? (
+            !enableLiveTrading ? (
+              <ModalActions
+                secondary={
+                  <Button
+                    variant="secondary"
+                    analyticsId="mock_finalize_failed"
+                    analyticsProperties={commonAnalyticsProperties}
+                    onClick={() => {
+                      setLifecycleState('selfExecuteFailed')
+                    }}
+                  >
+                    Transaction failed
+                  </Button>
+                }
+                primary={
+                  <Button
+                    variant="accent"
+                    analyticsId="mock_finalize_confirmed"
+                    analyticsProperties={commonAnalyticsProperties}
+                    onClick={() => {
+                      setLifecycleState('executed')
+                    }}
+                  >
+                    Transaction confirmed
+                  </Button>
+                }
+              />
+            ) : null
+          ) : lifecycleState === 'selfExecuteFailed' ? (
+            isTerminalRevealError ? (
+              <ModalActions
+                primary={
+                  <Button
+                    variant="secondary"
+                    analyticsId="back_to_preview"
+                    analyticsProperties={commonAnalyticsProperties}
+                    onClick={resetReviewLifecycle}
+                  >
+                    Back to preview
+                  </Button>
+                }
+              />
+            ) : (
+              <ModalActions
+                secondary={
+                  <Button
+                    variant="secondary"
+                    analyticsId="back_to_finalize"
+                    analyticsProperties={commonAnalyticsProperties}
+                    onClick={() => {
+                      setLifecycleState('selfExecuteAvailable')
+                    }}
+                  >
+                    Back
+                  </Button>
+                }
+                primary={
+                  <Button
+                    variant="accent"
+                    analyticsId="retry_finalize_trade"
+                    analyticsProperties={commonAnalyticsProperties}
+                    onClick={() => {
+                      void handleSelfExecute()
+                    }}
+                  >
+                    Retry finalizing
+                  </Button>
+                }
+              />
             )
           ) : lifecycleState === 'executed' ? (
-            <Button
-              className={`w-full ${LIGHT_ORANGE_ACTION_BUTTON_CLASS}`}
-              variant="secondary"
-              analyticsId="done_trade"
-              analyticsProperties={commonAnalyticsProperties}
-              onClick={closeReviewModal}
-            >
-              Done
-            </Button>
+            <ModalActions
+              primary={
+                <Button
+                  variant="accent"
+                  analyticsId="done_trade"
+                  analyticsProperties={commonAnalyticsProperties}
+                  onClick={closeReviewModal}
+                >
+                  Done
+                </Button>
+              }
+            />
           ) : lifecycleState === 'failed' ? (
-            <div className="flex gap-3">
-              <Button
-                className={`flex-1 ${DARK_CANCEL_BUTTON_CLASS}`}
-                variant="secondary"
-                analyticsId="back_to_preview"
-                analyticsProperties={commonAnalyticsProperties}
-                onClick={resetReviewLifecycle}
-              >
-                Back to Preview
-              </Button>
-              <Button
-                className={`flex-1 ${LIGHT_ORANGE_ACTION_BUTTON_CLASS}`}
-                analyticsId="retry_commit"
-                analyticsProperties={commonAnalyticsProperties}
-                onClick={resetReviewLifecycle}
-              >
-                Review again
-              </Button>
-            </div>
+            <ModalActions
+              secondary={
+                <Button
+                  variant="secondary"
+                  analyticsId="close_failed_commit"
+                  analyticsProperties={commonAnalyticsProperties}
+                  onClick={closeReviewModal}
+                >
+                  Close
+                </Button>
+              }
+              primary={
+                <Button
+                  variant="accent"
+                  analyticsId="retry_commit"
+                  analyticsProperties={commonAnalyticsProperties}
+                  onClick={resetReviewLifecycle}
+                >
+                  Review again
+                </Button>
+              }
+            />
           ) : null
         }
       >
@@ -5585,16 +5558,13 @@ export function PerpsTradeTicket({
               </section> : null}
 
               {shouldShowExecutionProtections ? (
-                <details className="border border-brand-border/20 bg-app-bg p-4">
-                  <summary className="cursor-pointer text-sm font-semibold text-content-primary">
-                    Execution protections
-                  </summary>
+                <ModalDisclosure summary="Execution protections">
                   {enableLiveTrading && isExecutionProtectionsLoading ? (
-                    <p className="mt-3 text-sm text-content-secondary">
+                    <p className="text-sm text-content-secondary">
                       Deriving protections from one coherent block…
                     </p>
                   ) : displayedExecutionProtections ? (
-                    <div className="mt-3">
+                    <div>
                       <PreviewRows rows={[
                         {
                           label: 'Client order ID',
@@ -5628,11 +5598,11 @@ export function PerpsTradeTicket({
                       </p>
                     </div>
                   ) : (
-                    <p className="mt-3 text-sm text-content-secondary">
+                    <p className="text-sm text-content-secondary">
                       Protections will appear after the final review is ready.
                     </p>
                   )}
-                </details>
+                </ModalDisclosure>
               ) : null}
 
               <div className="border border-brand-border/20 bg-app-bg p-4">
@@ -5644,17 +5614,17 @@ export function PerpsTradeTicket({
 
               {reviewSnapshot?.maxSize && preparedOrder && preparedOrder.request.sizeDelta !== reviewSnapshot.sizeDelta ? (
                 <p role="status" className="text-sm text-content-secondary">
-                  Max adjusted from {formatPerpsPositionSize(reviewSnapshot.sizeDelta, 0)} to {formatPerpsPositionSize(preparedOrder.request.sizeDelta, 0)} plDXY after refreshing the maximum size quote.
+                  Max adjusted from {formatPerpsPositionSize(reviewSnapshot.sizeDelta, 0)} to {formatPerpsPositionSize(preparedOrder.request.sizeDelta, 0)} PLXY after refreshing the maximum size quote.
                 </p>
               ) : null}
 
               {reviewValidationError && (reviewBodyValidationError || !isCorrectChain || canCleanupOldestPendingOrder || cleanupError) ? (
-                <div className="border border-brand-orange/30 bg-brand-orange/10 p-4 text-sm text-brand-orange">
+                <Alert variant="error" hideIcon>
                   {reviewBodyValidationError}
                   {!isCorrectChain ? (
                     <>
                       <Button
-                        className={`mt-3 w-full ${LIGHT_ORANGE_ACTION_BUTTON_CLASS}`}
+                        className="mt-3 w-full"
                         size="sm"
                         variant="secondary"
                         analyticsId="review_switch_network"
@@ -5663,7 +5633,7 @@ export function PerpsTradeTicket({
                           void switchToArbitrumSepolia()
                         }}
                       >
-                        Switch Network
+                        Switch network
                       </Button>
                       {networkSwitchError ? (
                         <div className="mt-3 text-xs leading-4 text-content-primary">
@@ -5674,7 +5644,7 @@ export function PerpsTradeTicket({
                   ) : null}
                   {canCleanupOldestPendingOrder ? (
                     <Button
-                      className={`mt-3 w-full ${LIGHT_ORANGE_ACTION_BUTTON_CLASS}`}
+                      className="mt-3 w-full"
                       size="sm"
                       variant="secondary"
                       disabled={cleanupStatus === 'pending'}
@@ -5684,7 +5654,7 @@ export function PerpsTradeTicket({
                         void handleCleanupOldestOrder()
                       }}
                     >
-                      {cleanupStatus === 'pending' ? 'Cleaning Up...' : 'Clean Up Oldest Order'}
+                      {cleanupStatus === 'pending' ? 'Cleaning up…' : 'Clean up oldest order'}
                     </Button>
                   ) : null}
                   {cleanupError ? (
@@ -5692,12 +5662,12 @@ export function PerpsTradeTicket({
                       {cleanupError}
                     </div>
                   ) : null}
-                </div>
+                </Alert>
               ) : null}
               {flowError ? (
-                <div className="border border-brand-orange/30 bg-brand-orange/10 p-4 text-sm text-brand-orange">
+                <Alert variant="error" hideIcon>
                   {flowError}
-                </div>
+                </Alert>
               ) : null}
 
             </>
@@ -5739,9 +5709,9 @@ export function PerpsTradeTicket({
               />
 
               {walletRequestWarning ? (
-                <div className="border border-[#FFAB96]/40 bg-[#FF572D]/10 p-4 text-sm leading-5 text-[#FFAB96]">
+                <Alert variant="warning" hideIcon>
                   {walletRequestWarning}
-                </div>
+                </Alert>
               ) : null}
 
               <div className="border border-brand-border/20 bg-app-bg p-4">
@@ -5967,14 +5937,14 @@ export function PerpsTradeTicket({
                     { label: 'Final price', value: finalPriceDisplay },
                     {
                       label: 'Order quantity',
-                      value: <TokenAmount amount={formatPerpsPositionSize(displayedCommittedSizeDelta, 0)} token="plDXY" />,
+                      value: <TokenAmount amount={formatPerpsPositionSize(displayedCommittedSizeDelta, 0)} token="PLXY" />,
                     },
                     {
                       label: finalIsFullClose
                         ? 'Closed position value'
                         : finalIsClose
                           ? 'Reduced position value'
-                          : 'Execution plDXY Perp exposure',
+                          : 'Execution PLXY Perp exposure',
                       value: finalExecutedDxyExposureAssets === undefined
                         ? <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(displayedCommittedDxyExposureAssets)} />
                         : formatAssetsRaw(finalExecutedDxyExposureAssets),
@@ -6003,7 +5973,7 @@ export function PerpsTradeTicket({
                 />
                 {!finalIsClose ? (
                   <p className="mt-4 border-t border-brand-border/20 pt-3 text-sm leading-5 text-content-secondary">
-                    Execution plDXY Perp exposure is the committed Order quantity valued at the final displayed price.
+                    Execution PLXY Perp exposure is the committed Order quantity valued at the final displayed price.
                   </p>
                 ) : null}
                 {finalIsClose && closedPositionInsightsUrl ? (
@@ -6043,64 +6013,64 @@ export function PerpsTradeTicket({
         isOpen={isIntradayLeverageConfirmationOpen}
         onClose={() => {
           setIsIntradayLeverageConfirmationOpen(false)
-          setIsIntradayLeverageDetailsOpen(false)
         }}
-        title="Enable Intraday Leverage?"
+        title="Enable intraday leverage?"
         size="lg"
         analyticsId="intraday_leverage"
         analyticsProperties={commonAnalyticsProperties}
         footer={
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Button
-              type="button"
-              variant="secondary"
-              className={DARK_CANCEL_BUTTON_CLASS}
-              analyticsId="cancel_intraday_leverage"
-              analyticsProperties={commonAnalyticsProperties}
-              onClick={() => {
-                setIsIntradayLeverageConfirmationOpen(false)
-                setIsIntradayLeverageDetailsOpen(false)
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              className={LIGHT_ORANGE_ACTION_BUTTON_CLASS}
-              disabled={!canEnableIntradayLeverage}
-              analyticsId="enable_intraday_leverage"
-              analyticsProperties={commonAnalyticsProperties}
-              onClick={() => {
-                setIsIntradayLeverageEnabled(true)
-                setIsIntradayLeverageConfirmationOpen(false)
-                setIsIntradayLeverageDetailsOpen(false)
-              }}
-            >
-              Enable Intraday Leverage
-            </Button>
-          </div>
+          <ModalActions
+            secondary={
+              <Button
+                type="button"
+                variant="secondary"
+                analyticsId="cancel_intraday_leverage"
+                analyticsProperties={commonAnalyticsProperties}
+                onClick={() => {
+                  setIsIntradayLeverageConfirmationOpen(false)
+                }}
+              >
+                Cancel
+              </Button>
+            }
+            primary={
+              <Button
+                type="button"
+                variant="accent"
+                disabled={!canEnableIntradayLeverage}
+                analyticsId="enable_intraday_leverage"
+                analyticsProperties={commonAnalyticsProperties}
+                onClick={() => {
+                  setIsIntradayLeverageEnabled(true)
+                  setIsIntradayLeverageConfirmationOpen(false)
+                }}
+              >
+                Enable intraday leverage
+              </Button>
+            }
+          />
         }
       >
-        <div className="space-y-4">
+        <div className="space-y-4 sm:space-y-5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="border border-brand-border/20 bg-app-bg p-4">
-              <div className="text-[11px] font-medium uppercase tracking-wider text-content-secondary">
+            <ModalSection as="div">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-content-secondary">
                 Max leverage
               </div>
               <div className="mt-1.5 flex items-baseline gap-2 font-mono text-2xl font-semibold tabular-nums">
                 <span className="text-content-secondary">{formatLeverage(DEFAULT_MAX_LEVERAGE)}</span>
                 <span className="text-base text-content-secondary/60" aria-hidden="true">→</span>
-                <span className="text-[#FFAB96]">
+                <span className="text-brand-peach">
                   {intradayEntryMaxLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(intradayEntryMaxLeverage)}
                 </span>
               </div>
               <p className="mt-1.5 text-xs leading-5 text-content-secondary">
                 Live-session entry cap. Order preview remains authoritative.
               </p>
-            </div>
+            </ModalSection>
 
-            <div className="border border-[#FFAB96]/35 bg-app-bg p-4">
-              <div className="text-[11px] font-medium uppercase tracking-wider text-content-secondary">
+            <ModalSection as="div" className="border-brand-peach/35">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-content-secondary">
                 Maintenance at close-only
               </div>
               <div className="mt-1.5 flex items-baseline gap-2 font-mono text-2xl font-semibold tabular-nums">
@@ -6108,7 +6078,7 @@ export function PerpsTradeTicket({
                 {fadMarginBps !== undefined ? (
                   <>
                     <span className="text-base text-content-secondary/60" aria-hidden="true">→</span>
-                    <span className="text-[#FFAB96]">{formatBpsPercent(fadMarginBps)}</span>
+                    <span className="text-brand-peach">{formatBpsPercent(fadMarginBps)}</span>
                   </>
                 ) : null}
               </div>
@@ -6121,29 +6091,21 @@ export function PerpsTradeTicket({
                   <>Applies when scheduled close-only (FAD) starts.</>
                 )}
               </p>
-            </div>
+            </ModalSection>
           </div>
 
-          <div className="border border-[#FFAB96]/40 bg-[#250917] px-4 py-3">
-            <p className="text-sm leading-6 text-[#FFAB96]">
+          <Alert variant="info" hideIcon>
+            <p className="leading-6">
               When scheduled close-only (FAD) begins, maintenance margin increases
               {maintenanceMarginBps !== undefined && fadMarginBps !== undefined ? (
                 <> from <span className="font-semibold text-content-primary">{formatBpsPercent(maintenanceMarginBps)}</span> to <span className="font-semibold text-content-primary">{formatBpsPercent(fadMarginBps)}</span>{fadBoundaryLeverage !== undefined ? ` (${formatLeverage(fadBoundaryLeverage)} boundary)` : ''}</>
               ) : null}
               . Liquidation is immediate and full with no grace period — add margin or reduce before close-only.
             </p>
-          </div>
+          </Alert>
 
           {orderSizeDelta > 0n ? (
-            <div className="border border-brand-border/20 bg-app-bg p-4">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <span className="text-xs font-medium uppercase tracking-wider text-content-secondary">
-                  Current order impact
-                </span>
-                <span className="text-xs font-medium text-content-primary">
-                  {formatOrderQuantity(orderSizeDelta)}
-                </span>
-              </div>
+            <ModalSection title="Current order impact" headerRight={formatOrderQuantity(orderSizeDelta)}>
               <div className="space-y-2.5">
                 <AccountSummaryRow label="Contract notional" value={formatAssetsRaw(contractNotionalAssets)} />
                 <AccountSummaryRow
@@ -6165,7 +6127,7 @@ export function PerpsTradeTicket({
                           {estimatedMaintenanceMarginAssets === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatAssetsRaw(estimatedMaintenanceMarginAssets)}
                         </span>
                         <span className="text-content-secondary/60" aria-hidden="true">→</span>
-                        <span className="text-[#FFAB96]">
+                        <span className="text-brand-peach">
                           {estimatedFadMaintenanceMarginAssets === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatAssetsRaw(estimatedFadMaintenanceMarginAssets)}
                         </span>
                       </span>
@@ -6180,77 +6142,59 @@ export function PerpsTradeTicket({
                 <span className="font-medium text-content-primary">{formatAssetsRaw(marginAssets)}</span>
                 {' '}(includes execution fee &amp; VPI). Base equity excludes fee &amp; VPI.
               </p>
-            </div>
+            </ModalSection>
           ) : null}
 
-          <div className="border border-brand-border/20 bg-app-bg">
-            <button
-              type="button"
-              aria-expanded={isIntradayLeverageDetailsOpen}
-              aria-controls="perps-intraday-leverage-details"
-              className="flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-xs font-semibold text-[#FFAB96] transition-colors hover:text-content-primary"
-              onClick={() => {
-                setIsIntradayLeverageDetailsOpen((isOpen) => !isOpen)
-              }}
-            >
-              <span>{isIntradayLeverageDetailsOpen ? 'Hide formula & parameters' : 'Show formula & parameters'}</span>
-              <span aria-hidden="true" className="text-[10px] leading-none">
-                {isIntradayLeverageDetailsOpen ? '▲' : '▼'}
-              </span>
-            </button>
-            {isIntradayLeverageDetailsOpen ? (
-              <div id="perps-intraday-leverage-details" className="space-y-3 border-t border-brand-border/20 px-4 py-3">
-                <p className="text-xs leading-5 text-content-secondary">
-                  The entry cap uses the stricter of active maintenance margin and initial margin plus the execution fee;
-                  it does not treat the maintenance boundary as openable leverage. VPI, carry, opening execution rewards,
-                  the minimum liquidation charge floor, and rounding can lower the usable maximum further.
-                </p>
-                <div className="space-y-2">
-                  <AccountSummaryRow label="Normal max leverage" value={formatLeverage(DEFAULT_MAX_LEVERAGE)} />
-                  <AccountSummaryRow
-                    label="Maintenance boundary (not an entry cap)"
-                    value={maintenanceBoundaryLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(maintenanceBoundaryLeverage)}
-                  />
-                  <AccountSummaryRow
-                    label="Initial-margin boundary"
-                    value={initialMarginBoundaryLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(initialMarginBoundaryLeverage)}
-                  />
-                  <AccountSummaryRow
-                    label="Estimated intraday entry cap"
-                    value={intradayEntryMaxLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(intradayEntryMaxLeverage)}
-                  />
-                  <AccountSummaryRow label="Maintenance margin (live)" value={formatBpsPercent(maintenanceMarginBps)} />
-                  {fadMarginBps !== undefined ? (
-                    <AccountSummaryRow label="Maintenance margin (close-only)" value={formatBpsPercent(fadMarginBps)} />
-                  ) : null}
-                  <AccountSummaryRow label="Initial margin" value={formatBpsPercent(initialMarginBps)} />
-                  <AccountSummaryRow label="Execution fee" value={formatBpsPercent(executionFeeBps)} />
-                  <AccountSummaryRow
-                    label="Estimated entry-cap formula"
-                    value={
-                      maintenanceMarginBps === undefined ||
-                      initialMarginBps === undefined ||
-                      executionFeeBps === undefined
-                        ? PREVIEW_UNAVAILABLE_VALUE
-                        : `floor(10 000 / max(${maintenanceMarginBps.toString()}, ${initialMarginBps.toString()} + ${executionFeeBps.toString()}))`
-                    }
-                  />
-                  {orderSizeDelta > 0n ? (
-                    <>
-                      <AccountSummaryRow label="Order exposure" value={formatAssetsRaw(orderDxyExposureAssets)} />
-                      <AccountSummaryRow label="Quoted margin at selected leverage" value={formatAssetsRaw(marginAssets)} />
-                    </>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
-          </div>
+          <ModalDisclosure summary="Formula & parameters" contentClassName="space-y-3">
+            <p className="text-xs leading-5 text-content-secondary">
+              The entry cap uses the stricter of active maintenance margin and initial margin plus the execution fee;
+              it does not treat the maintenance boundary as openable leverage. VPI, carry, opening execution rewards,
+              the minimum liquidation charge floor, and rounding can lower the usable maximum further.
+            </p>
+            <div className="space-y-2">
+              <AccountSummaryRow label="Normal max leverage" value={formatLeverage(DEFAULT_MAX_LEVERAGE)} />
+              <AccountSummaryRow
+                label="Maintenance boundary (not an entry cap)"
+                value={maintenanceBoundaryLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(maintenanceBoundaryLeverage)}
+              />
+              <AccountSummaryRow
+                label="Initial-margin boundary"
+                value={initialMarginBoundaryLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(initialMarginBoundaryLeverage)}
+              />
+              <AccountSummaryRow
+                label="Estimated intraday entry cap"
+                value={intradayEntryMaxLeverage === undefined ? PREVIEW_UNAVAILABLE_VALUE : formatLeverage(intradayEntryMaxLeverage)}
+              />
+              <AccountSummaryRow label="Maintenance margin (live)" value={formatBpsPercent(maintenanceMarginBps)} />
+              {fadMarginBps !== undefined ? (
+                <AccountSummaryRow label="Maintenance margin (close-only)" value={formatBpsPercent(fadMarginBps)} />
+              ) : null}
+              <AccountSummaryRow label="Initial margin" value={formatBpsPercent(initialMarginBps)} />
+              <AccountSummaryRow label="Execution fee" value={formatBpsPercent(executionFeeBps)} />
+              <AccountSummaryRow
+                label="Estimated entry-cap formula"
+                value={
+                  maintenanceMarginBps === undefined ||
+                  initialMarginBps === undefined ||
+                  executionFeeBps === undefined
+                    ? PREVIEW_UNAVAILABLE_VALUE
+                    : `floor(10 000 / max(${maintenanceMarginBps.toString()}, ${initialMarginBps.toString()} + ${executionFeeBps.toString()}))`
+                }
+              />
+              {orderSizeDelta > 0n ? (
+                <>
+                  <AccountSummaryRow label="Order exposure" value={formatAssetsRaw(orderDxyExposureAssets)} />
+                  <AccountSummaryRow label="Quoted margin at selected leverage" value={formatAssetsRaw(marginAssets)} />
+                </>
+              ) : null}
+            </div>
+          </ModalDisclosure>
 
           {!canEnableIntradayLeverage ? (
-            <div className="border border-[#FFAB96]/40 bg-[#FF572D]/10 p-3 text-sm leading-5 text-[#FFAB96]">
+            <Alert variant="error" hideIcon>
               Intraday leverage cannot unlock additional leverage because its maintenance-margin, initial-margin, or execution-fee
               setting is unavailable, or the estimated entry cap is at or below {formatLeverage(DEFAULT_MAX_LEVERAGE)}.
-            </div>
+            </Alert>
           ) : null}
 
         </div>
@@ -6264,17 +6208,17 @@ export function PerpsTradeTicket({
             setLocallyConfirmedFundingBalances(null)
           }
         }}
-        title={`${marginActionLabel} Margin`}
+        title={`${marginActionLabel} margin`}
         size="md"
+        busy={isMarginActionPending}
         analyticsId={marginAction === 'withdraw' ? 'withdraw_margin' : 'deposit_margin'}
         analyticsProperties={commonAnalyticsProperties}
         footer={
-          <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <ModalActions
+            secondary={
               <Button
                 type="button"
                 variant="secondary"
-                className={DARK_CANCEL_BUTTON_CLASS}
                 disabled={isMarginActionPending}
                 analyticsId="cancel_margin_action"
                 analyticsProperties={commonAnalyticsProperties}
@@ -6285,9 +6229,11 @@ export function PerpsTradeTicket({
               >
                 Cancel
               </Button>
+            }
+            primary={
               <Button
                 type="button"
-                className={LIGHT_ORANGE_ACTION_BUTTON_CLASS}
+                variant="accent"
                 isLoading={isMarginActionPending}
                 disabled={isMarginActionSubmitDisabled}
                 analyticsId={marginAction === 'withdraw' ? 'submit_withdraw_margin' : 'submit_deposit_margin'}
@@ -6298,16 +6244,18 @@ export function PerpsTradeTicket({
               >
                 {marginActionCtaLabel}
               </Button>
-            </div>
-            {enableLiveTrading && isConnected && !isCorrectChain && networkSwitchError ? (
-              <div className="text-xs leading-4 text-[#FFAB96]">
-                {networkSwitchError}
-              </div>
-            ) : null}
-          </div>
+            }
+            below={
+              enableLiveTrading && isConnected && !isCorrectChain && networkSwitchError ? (
+                <div className="text-xs leading-4 text-brand-peach">
+                  {networkSwitchError}
+                </div>
+              ) : undefined
+            }
+          />
         }
       >
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
           {marginAction === 'deposit' && isSepoliaDeployment() ? (
             <aside aria-label="Sepolia test funds" className="space-y-3 border border-brand-yellow bg-brand-yellow p-4 text-sm text-app-bg">
               <p>You are on Arbitrum Sepolia. Get mock {PERPS_SETTLEMENT_TOKEN_LABEL} to try trading. Test funds have no real value.</p>
@@ -6326,16 +6274,16 @@ export function PerpsTradeTicket({
               </button>
             </aside>
           ) : null}
-          {sponsorshipPauseMessage && (
-            <p role="status" className="border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">
+          {sponsorshipPauseMessage ? (
+            <Alert variant="error" hideIcon role="status">
               {sponsorshipPauseMessage}
-            </p>
-          )}
-          {kernelOperationPending && !isMarginActionPending && (
-            <p role="status" className="border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">
+            </Alert>
+          ) : null}
+          {kernelOperationPending && !isMarginActionPending ? (
+            <Alert variant="error" hideIcon role="status">
               {kernelPendingMessage} Check Trading Account activity before submitting another action.
-            </p>
-          )}
+            </Alert>
+          ) : null}
           <p className="text-sm leading-6 text-content-secondary">
             {marginAction === 'withdraw'
               ? isSponsoredAccountConfigured
@@ -6398,7 +6346,7 @@ export function PerpsTradeTicket({
               <button
                 type="button"
                 disabled={!canUseMarginActionMax || isMarginActionPending}
-                className="group inline-flex items-center gap-1 text-xs font-semibold text-content-secondary transition-colors enabled:hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-50"
+                className="cursor-pointer inline-flex items-center gap-1 text-xs font-semibold text-content-secondary transition-colors enabled:hover:text-brand-peach enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={() => {
                   if (!canUseMarginActionMax) return
                   trackPerpsButtonClicked(`${marginAction ?? 'margin'}_max`, commonAnalyticsProperties)
@@ -6408,9 +6356,7 @@ export function PerpsTradeTicket({
                 }}
               >
                 <span>Max: </span>
-                <span className="group-enabled:group-hover:underline">
-                  <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={marginActionLimitDisplay} />
-                </span>
+                <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={marginActionLimitDisplay} />
               </button>
             </div>
           </div>
@@ -6479,24 +6425,24 @@ export function PerpsTradeTicket({
           }} />
 
           {marginAction === 'withdraw' && hasPendingOrderDependencies && withdrawableAssetsRaw === 0n ? (
-            <div className="border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">
+            <Alert variant="error" hideIcon>
               Withdrawals are unavailable while orders are pending. Wait for pending orders to execute or expire.
-            </div>
+            </Alert>
           ) : null}
 
           {isMarginActionInsufficient ? (
-            <div className="border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">
+            <Alert variant="error" hideIcon>
               Amount exceeds {marginActionLimitLabel.toLowerCase()}.
-            </div>
+            </Alert>
           ) : null}
 
           {marginActionError ? (
-            <div className="border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">
-              <p className="whitespace-pre-line [overflow-wrap:anywhere]">{marginActionError.message}</p>
+            <Alert variant="error" hideIcon>
+              <p className="whitespace-pre-line">{marginActionError.message}</p>
               {marginAction === 'deposit' && usesOwnerDepositAuthorization ? (
                 <button
                   type="button"
-                  className="mt-2 font-semibold underline underline-offset-2"
+                  className="mt-2 inline-flex items-center text-sm font-semibold text-brand-peach underline underline-offset-4 transition-colors hover:text-content-primary"
                   onClick={() => {
                     abandonDepositAuthorization()
                     setMarginActionStatus('idle')
@@ -6506,7 +6452,7 @@ export function PerpsTradeTicket({
                   Start with a new {PERPS_SETTLEMENT_TOKEN_LABEL} authorization
                 </button>
               ) : null}
-            </div>
+            </Alert>
           ) : null}
 
         </div>

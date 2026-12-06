@@ -45,11 +45,11 @@ const claimCredit = lanes(
 
 export const diagrams = [
   spec('plether-system-overview', 'README.md', 'How Plether Perps fits together', 'OVERVIEW',
-    'Pyth FX feeds set the bounded plDXY price. Traders commit LONG USD or SHORT USD orders via gas-sponsored Trading Accounts, while Senior and Junior LP vaults underwrite bounded payouts.', [
+    'Pyth FX feeds set the bounded PLXY price. Traders commit LONG USD or SHORT USD orders via gas-sponsored Trading Accounts, while Senior and Junior LP vaults underwrite bounded payouts.', [
       {
         type: 'systemMap',
         oracleTitle: 'Pyth FX Oracle (6 currencies)',
-        oracleBody: 'Produces the bounded 0.00 to 2.00 plDXY mark — no order book or AMM.',
+        oracleBody: 'Produces the bounded 0.00 to 2.00 PLXY mark — no order book or AMM.',
         engineTitle: 'Plether Perps Engine',
         engineSub: 'Delayed FIFO · Solvency · VPI & carry',
       },
@@ -66,10 +66,10 @@ export const diagrams = [
       { type: 'payoffAxis' },
       lanes(
         lane('LONG USD', 'success',
-          step('Profits as USD rises', 'Raw basket falls toward 0.00; plDXY rises toward 2.00.'),
+          step('Profits as USD rises', 'Raw basket falls toward 0.00; PLXY rises toward 2.00.'),
           step('Max gross profit', 'Entry raw basket × quantity.')),
         lane('SHORT USD', 'warning',
-          step('Profits as USD falls', 'Raw basket rises toward 2.00; plDXY falls toward 0.00.'),
+          step('Profits as USD falls', 'Raw basket rises toward 2.00; PLXY falls toward 0.00.'),
           step('Max gross profit', '(2.00 − entry raw basket) × quantity.'))),
       note('Finite bounds let Plether verify worst-case pool backing before admitting new risk. Bounds are not liquidation protection.')], ['index', 'risk']),
   spec('lp-hourly-epoch-timeline', 'liquidity-provider-quickstart.md', 'Hourly epochs and 4-phase settlement', 'HOURLY LP EPOCHS',

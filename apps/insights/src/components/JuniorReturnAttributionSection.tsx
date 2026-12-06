@@ -44,9 +44,10 @@ function formatSignedUsdg(raw: string | null): string {
   if (raw === null) return 'Unavailable'
   const num = Number(raw) / 1e6
   if (!Number.isFinite(num)) return 'Unavailable'
+  const digits = num !== 0 && Math.abs(num) < 0.01 ? 6 : 2
   return `${new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
     signDisplay: 'exceptZero',
   }).format(num)} USDG`
 }
@@ -500,7 +501,7 @@ export function JuniorReturnAttributionSection({
                     Component Accounting Ledger
                   </p>
                   <span className="font-mono text-[11px] text-content-tertiary">
-                    Schema v3 · Residual{' '}
+                    Schema v4 · Residual{' '}
                     <strong
                       className={
                         breakdown.residualPp !== null ? 'text-brand-orange' : 'text-positive'

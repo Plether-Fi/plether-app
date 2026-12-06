@@ -13,7 +13,7 @@ import { minimumProfitAssetsForSlug } from '../competitionRules'
 export const DEFAULT_COMPETITION_SLUG = 'testnet-trading-2026-09'
 const API_ROOT = '/api/insights/v1'
 const PERPS_PRICE_DECIMALS = 8
-const PLDXY_PRICE_CAP = 2n * 10n ** BigInt(PERPS_PRICE_DECIMALS)
+const PLXY_PRICE_CAP = 2n * 10n ** BigInt(PERPS_PRICE_DECIMALS)
 
 interface ApiEnvelope<T> {
   data: T
@@ -517,7 +517,7 @@ function normalizeActivity(raw: WireActivity): WalletActivity {
     id: raw.id ?? `${raw.txHash ?? 'activity'}:${String(raw.logIndex ?? 0)}`,
     type: activityType,
     occurredAt: raw.occurredAt,
-    market: raw.market ?? (['Open', 'Close', 'Liquidated'].includes(activityType) ? 'DXY' : null),
+    market: raw.market ?? (['Open', 'Close', 'Liquidated'].includes(activityType) ? 'PLXY' : null),
     side,
     size: raw.size ?? sizeDeltaToNotionalAssets(sizeDelta, priceRaw) ?? raw.amountAssets ?? null,
     sizeDelta,
@@ -554,7 +554,7 @@ function normalizePosition(raw: WirePosition | null | undefined): WalletResponse
   const sizeDelta = raw.sizeDelta ?? null
   const entryPriceRaw = raw.entryPrice ?? null
   return {
-    market: raw.market ?? 'plDXY Perp',
+    market: raw.market ?? 'PLXY Perp',
     side,
     size: raw.size ?? sizeDeltaToNotionalAssets(sizeDelta, entryPriceRaw),
     sizeDelta,
@@ -590,8 +590,8 @@ function normalizePrice(value: string | null | undefined): string | null {
   if (!/^-?\d+$/.test(value)) return value
   try {
     const basketPrice = BigInt(value)
-    if (basketPrice <= 0n || basketPrice >= PLDXY_PRICE_CAP) return null
-    return formatIntegerUnits((PLDXY_PRICE_CAP - basketPrice).toString(), PERPS_PRICE_DECIMALS)
+    if (basketPrice <= 0n || basketPrice >= PLXY_PRICE_CAP) return null
+    return formatIntegerUnits((PLXY_PRICE_CAP - basketPrice).toString(), PERPS_PRICE_DECIMALS)
   } catch {
     return null
   }

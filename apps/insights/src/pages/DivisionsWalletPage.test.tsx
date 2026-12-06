@@ -175,7 +175,7 @@ describe('Divisions trader navigation', () => {
             economicEquityAssets: '11500000000',
             hasPosition: true,
             position: {
-              market: 'plDXY-PERP',
+              market: 'PLXY-PERP',
               side: 'long',
               size: '500000000000000000000',
               marginAssets: '4000000000',

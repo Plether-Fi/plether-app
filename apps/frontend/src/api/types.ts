@@ -101,7 +101,7 @@ export type PerpsBasketCandleQuality = 'observed' | 'legacy_sampled' | 'mixed';
 
 /**
  * A backend-aggregated candle in the contract's raw oracle-price domain.
- * Consumers displaying plDXY must invert the prices and swap high/low.
+ * Consumers displaying PLXY must invert the prices and swap high/low.
  */
 export interface PerpsBasketCandle {
   timestamp: number;

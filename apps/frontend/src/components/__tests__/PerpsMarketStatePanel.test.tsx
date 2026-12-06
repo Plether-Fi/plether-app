@@ -26,6 +26,26 @@ describe('PerpsMarketStatePanel', () => {
     expect(container).toHaveTextContent('Market is close-only for another 2d 0h 15m. Then open for 4d 23h 45m.')
   })
 
+  it('groups each sentence as an inline-block so wrapping breaks after the first sentence', () => {
+    const { container } = render(
+      <PerpsMarketStatePanel
+        currentPhase="open"
+        currentDuration="1h 5m"
+        nextPhase="close-only"
+        nextDuration="2d 0h 15m"
+      />
+    )
+    const paragraph = container.querySelector('p')
+    expect(paragraph).not.toBeNull()
+    const sentences = Array.from(paragraph!.children)
+    expect(sentences).toHaveLength(2)
+    expect(sentences[0]).toHaveClass('inline-block')
+    expect(sentences[0]).toHaveTextContent('Market is open for another 1h 5m.')
+    expect(sentences[1]).toHaveClass('inline-block')
+    expect(sentences[1]).toHaveTextContent('Then close-only for 2d 0h 15m.')
+    expect(paragraph).toHaveTextContent('Market is open for another 1h 5m. Then close-only for 2d 0h 15m.')
+  })
+
   it.each(['closed', 'degraded', 'paused', 'close-only'] as const)(
     'does not promise a scheduled recovery for an unscheduled %s state',
     (phase) => {

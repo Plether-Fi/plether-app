@@ -1,5 +1,4 @@
 import { manualFeeShareApproval, manualFeeShareExplanation } from '../feeShareApprovals'
-import { Fragment } from 'react'
 import { WalletMetric as Metric } from '../components/WalletMetric'
 import { useParams } from 'react-router-dom'
 import { DEFAULT_COMPETITION_SLUG, InsightsApiError, useWallet, type WalletActivity, type WalletDetails, type WalletPosition } from '../api'
@@ -7,10 +6,9 @@ import { EligibilityBadge, EmptyState, ErrorState, LoadingState, Panel, Pnl, Int
 import { eligibilityPresentation } from '../utils/eligibility'
 import { formatCompactAssets, formatPrice, formatRoi, formatAssets, formatUtc, isWalletAddress, shortAddress, xProfileUrl } from '../utils/format'
 import { TradeFee, TradeVpi, TradeNotice } from '../components/TradeBreakdown'
-import { PositionBreakdown } from '../components/PositionBreakdown'
+import { TxHashLink } from '../components/TxHashLink'
 import { ArbiscanButton, CopyButton } from '../components/ActionButtons'
 import { PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
-import { arbiscanLinkKey } from '../utils/chain'
 import { calculatePnlBreakdown } from '../utils/pnl'
 
 function applyAssetKind(formatted: string, assetKind?: 'mock'): string {
@@ -32,7 +30,7 @@ function PositionPanel({ position, assetKind }: { position: WalletPosition | nul
           <Metric label="Side">{position.side ? <span className={position.side === 'long' ? 'text-positive' : 'text-brand-orange'}>{position.side.toUpperCase()}</span> : '—'}</Metric>
           <Metric label="Entry notional">{applyAssetKind(formatCompactAssets(position.size), assetKind)}</Metric>
           <Metric label="Margin">{applyAssetKind(formatAssets(position.margin), assetKind)}</Metric>
-          <Metric label="plDXY entry">{formatPrice(position.entryPrice)}</Metric>
+          <Metric label="PLXY entry">{formatPrice(position.entryPrice)}</Metric>
           <Metric label="Directional unrealized P&L"><Pnl value={position.unrealizedPnl} assetKind={assetKind} /></Metric>
         </dl>
       ) : <EmptyState title="No open position" message="This trader is currently flat." />}
@@ -65,39 +63,26 @@ function ActivityTable({ activity, activityStatus, assetKind }: {
 
   return (
     <>
-      <p className="px-5 py-3 text-xs leading-5 text-content-secondary">Protocol fees are assessed amounts from executed receipts. VPI is shown before fees and settlement adjustments. Directional realized P&amp;L excludes costs. Open a breakdown to see exact amounts and actual account change.</p>
+      <p className="px-5 py-3 text-xs leading-5 text-content-secondary">Protocol fees are assessed amounts from executed receipts. VPI is shown before fees and settlement adjustments. Directional realized P&amp;L excludes costs. Open a transaction hash to see exact amounts and actual account change.</p>
       <div className="activity-table-desktop overflow-x-auto">
         <table className="w-full min-w-[980px] border-collapse text-left">
-          <thead><tr className="border-b border-brand-border/20 text-[11px] font-semibold uppercase tracking-[0.14em] text-content-tertiary"><th className="px-5 py-3">Time</th><th className="px-3 py-3">Activity</th><th className="px-3 py-3">Market</th><th className="px-3 py-3 text-right">Size</th><th className="px-3 py-3 text-right">plDXY price</th><th className="px-3 py-3 text-right">Protocol fee assessed</th><th className="px-3 py-3 text-right">VPI</th><th className="px-5 py-3 text-right">Directional realized P&amp;L</th></tr></thead>
+          <thead><tr className="border-b border-brand-border/20 text-[11px] font-semibold uppercase tracking-[0.14em] text-content-tertiary"><th className="px-5 py-3">Time</th><th className="px-3 py-3">Activity</th><th className="px-3 py-3">Market</th><th className="px-3 py-3 text-right">Size</th><th className="px-3 py-3 text-right">PLXY price</th><th className="px-3 py-3 text-right">Protocol fee assessed</th><th className="px-3 py-3 text-right">VPI</th><th className="px-5 py-3 text-right">Directional realized P&amp;L</th></tr></thead>
           <tbody className="divide-y divide-brand-border/15">
-            {(() => {
-              const seenTxKeys = new Set<string>()
-              return activity.map((item) => {
-                const showTradeCosts = isTradeCostActivity(item.type)
-                let showArbiscan = false
-                if (item.txHash) {
-                  const txKey = arbiscanLinkKey('tx', item.txHash)
-                  if (!seenTxKeys.has(txKey)) {
-                    seenTxKeys.add(txKey)
-                    showArbiscan = true
-                  }
-                }
-                return (
-                  <Fragment key={item.id}><tr className="hover:bg-brand-peach/5">
-                    <td className="whitespace-nowrap px-5 py-4 text-xs text-content-secondary">{formatUtc(item.occurredAt)}</td>
-                    <td className="px-3 py-4"><div className="text-sm font-semibold">{activityLabel(item.type)}</div>{item.txHash ? <div className="mt-1 inline-flex items-center gap-1.5 font-mono text-xs text-content-secondary"><span title={item.txHash}>{shortAddress(item.txHash)}</span>{showArbiscan ? <ArbiscanButton kind="tx" value={item.txHash} /> : null}</div> : null}</td>
-                    <td className="px-3 py-4 text-sm">{item.market ?? '—'}{item.side ? <span className={`ml-2 text-xs uppercase ${item.side === 'long' ? 'text-positive' : 'text-brand-orange'}`}>{item.side}</span> : null}</td>
-                    <td className="px-3 py-4 text-right text-sm tabular-nums text-content-secondary">{item.size ? applyAssetKind(formatCompactAssets(item.size), assetKind) : '—'}</td>
-                    <td className="px-3 py-4 text-right text-sm tabular-nums">{formatPrice(item.price)}</td>
-                    <td className="px-3 py-4 text-right text-sm tabular-nums text-brand-orange">{showTradeCosts ? <><TradeFee item={item} assetKind={assetKind} /><TradeNotice item={item} /></> : '—'}</td>
-                    <td className="px-3 py-4 text-right text-sm font-semibold">{showTradeCosts ? <TradeVpi item={item} assetKind={assetKind} /> : '—'}</td>
-                    <td className="px-5 py-4 text-right text-sm font-semibold"><Pnl value={item.pnl} assetKind={assetKind} /></td>
-                  </tr>
-                  {showTradeCosts && <tr><td colSpan={8} className="px-5 py-3"><PositionBreakdown item={item} assetKind={assetKind} /></td></tr>}
-                  </Fragment>
-                )
-              })
-            })()}
+            {activity.map((item) => {
+              const showTradeCosts = isTradeCostActivity(item.type)
+              return (
+                <tr key={item.id} className="hover:bg-brand-peach/5">
+                  <td className="whitespace-nowrap px-5 py-4 text-xs text-content-secondary">{formatUtc(item.occurredAt)}</td>
+                  <td className="px-3 py-4"><div className="text-sm font-semibold">{activityLabel(item.type)}</div>{item.txHash ? <div className="mt-1"><TxHashLink txHash={item.txHash} eventId={item.id} /></div> : null}</td>
+                  <td className="px-3 py-4 text-sm">{item.market ?? '—'}{item.side ? <span className={`ml-2 text-xs uppercase ${item.side === 'long' ? 'text-positive' : 'text-brand-orange'}`}>{item.side}</span> : null}</td>
+                  <td className="px-3 py-4 text-right text-sm tabular-nums text-content-secondary">{item.size ? applyAssetKind(formatCompactAssets(item.size), assetKind) : '—'}</td>
+                  <td className="px-3 py-4 text-right text-sm tabular-nums">{formatPrice(item.price)}</td>
+                  <td className="px-3 py-4 text-right text-sm tabular-nums text-brand-orange">{showTradeCosts ? <><TradeFee item={item} assetKind={assetKind} /><TradeNotice item={item} /></> : '—'}</td>
+                  <td className="px-3 py-4 text-right text-sm font-semibold">{showTradeCosts ? <TradeVpi item={item} assetKind={assetKind} /> : '—'}</td>
+                  <td className="px-5 py-4 text-right text-sm font-semibold"><Pnl value={item.pnl} assetKind={assetKind} /></td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>
@@ -108,13 +93,13 @@ function ActivityTable({ activity, activityStatus, assetKind }: {
             <div key={item.id} className="px-4 py-4">
               <div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold">{activityLabel(item.type)}</p><p className="mt-1 text-xs text-content-tertiary">{formatUtc(item.occurredAt)}</p></div><Pnl value={item.pnl} assetKind={assetKind} className="text-sm font-semibold" /></div>
               <div className="mt-3 flex items-center justify-between text-xs text-content-secondary"><span>{item.market ?? 'Account'}{item.side ? ` · ${item.side}` : ''}</span><span>{item.size ? applyAssetKind(formatCompactAssets(item.size), assetKind) : ''}</span></div>
+              {item.txHash ? <div className="mt-2"><TxHashLink txHash={item.txHash} eventId={item.id} /></div> : null}
               {showTradeCosts ? (
                 <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-brand-border/15 pt-3 text-xs">
                   <div><dt className="text-content-tertiary">Protocol fee assessed</dt><dd className="mt-1 font-semibold tabular-nums text-brand-orange"><TradeFee item={item} assetKind={assetKind} /><TradeNotice item={item} /></dd></div>
                   <div className="text-right"><dt className="text-content-tertiary">VPI</dt><dd className="mt-1 font-semibold"><TradeVpi item={item} assetKind={assetKind} /></dd></div>
                 </dl>
               ) : null}
-              {showTradeCosts && <div className="mt-3"><PositionBreakdown item={item} assetKind={assetKind} /></div>}
             </div>
           )
         })}

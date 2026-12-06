@@ -355,7 +355,7 @@ export function FadLiquidationWatchlistSection({
                 }
                 message={
                   summary.totalOpenPositions === 0
-                    ? 'All scanned Trading Accounts are currently flat on plDXY-PERP.'
+                    ? 'All scanned Trading Accounts are currently flat on PLXY-PERP.'
                     : filter === 'endangered' && !search.trim()
                       ? `Every one of the ${String(summary.totalOpenPositions)} active open position${summary.totalOpenPositions === 1 ? '' : 's'} has >1.50% buffer above the ${formatBpsPct(thresholds.fadMarginBps)} FAD maintenance threshold.`
                       : 'Try switching to "All Open" or clearing your search filter.'

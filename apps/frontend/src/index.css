@@ -17,15 +17,9 @@
 
   /* Brand CTA */
   --color-primary-500: #FF572D;
-  --color-primary-600: #FF572D;
-  --color-primary-400: #FF572D;
 
-  /* Surface scale aliases */
+  /* Surface alias */
   --color-surface: #250917;
-  --color-surface-50: #3B212D;
-  --color-surface-100: #3B212D;
-  --color-surface-200: #3B212D;
-  --color-surface-300: #250917;
 
   /* Font family */
   --font-family-sans: 'Uncut Sans', ui-sans-serif, system-ui, sans-serif;
@@ -36,7 +30,6 @@
 
 :root {
   font-synthesis: none;
-  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -51,6 +44,31 @@ body {
   min-height: 100dvh;
   background-color: #250917;
   font-family: 'Uncut Sans', ui-sans-serif, system-ui, sans-serif;
+  /* Keep Privy portals on Plether's palette, including the native wallet UI. */
+  --privy-border-radius-sm: 0px;
+  --privy-border-radius-md: 0px;
+  --privy-border-radius-mdlg: 0px;
+  --privy-border-radius-lg: 0px;
+  --privy-border-radius-full: 0px;
+  --privy-color-background: var(--color-surface-panel);
+  --privy-color-background-2: #432936;
+  --privy-color-background-3: #523744;
+  --privy-color-foreground: #fff5f9;
+  --privy-color-foreground-2: #d8cbd0;
+  --privy-color-foreground-3: #baa5af;
+  --privy-color-foreground-4: rgba(255, 171, 150, 0.22);
+  --privy-color-foreground-accent: #fff;
+  --privy-color-accent: #ff572d;
+  --privy-color-accent-light: #ffab96;
+  --privy-color-accent-lightest: #61313b;
+  --privy-color-accent-dark: #e84a24;
+  --privy-color-accent-darkest: #ad371b;
+  --privy-color-icon-default: #d8cbd0;
+  --privy-color-icon-muted: #baa5af;
+  --privy-color-icon-success: #00cc77;
+  --privy-color-success: #00cc77;
+  --privy-color-error: #ffab96;
+  --privy-color-error-light: #61313b;
 }
 
 button:not(:disabled),
@@ -364,7 +382,57 @@ select:not(:disabled) {
   }
 }
 
+.modal-backdrop-enter {
+  animation: modal-backdrop-fade 150ms ease-out both;
+}
+
+.modal-panel-enter {
+  animation: modal-panel-rise-mobile 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-width: 640px) {
+  .modal-panel-enter {
+    animation: modal-panel-rise-desktop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes modal-backdrop-fade {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-panel-rise-mobile {
+  from {
+    opacity: 0.9;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes modal-panel-rise-desktop {
+  from {
+    opacity: 0.9;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .modal-backdrop-enter,
+  .modal-panel-enter {
+    animation: none;
+  }
+
   .perps-line-swap-in,
   .perps-line-swap-out,
   .carry-digit-roll {
@@ -452,34 +520,6 @@ select:not(:disabled) {
   text-decoration: none !important;
 }
 
-/* Keep Privy portals on Plether's palette, including the native wallet UI. */
-body {
-  --privy-border-radius-sm: 0px;
-  --privy-border-radius-md: 0px;
-  --privy-border-radius-mdlg: 0px;
-  --privy-border-radius-lg: 0px;
-  --privy-border-radius-full: 0px;
-  --privy-color-background: var(--color-surface-panel);
-  --privy-color-background-2: #432936;
-  --privy-color-background-3: #523744;
-  --privy-color-foreground: #fff5f9;
-  --privy-color-foreground-2: #d8cbd0;
-  --privy-color-foreground-3: #baa5af;
-  --privy-color-foreground-4: rgba(255, 171, 150, 0.22);
-  --privy-color-foreground-accent: #fff;
-  --privy-color-accent: #ff572d;
-  --privy-color-accent-light: #ffab96;
-  --privy-color-accent-lightest: #61313b;
-  --privy-color-accent-dark: #e84a24;
-  --privy-color-accent-darkest: #ad371b;
-  --privy-color-icon-default: #d8cbd0;
-  --privy-color-icon-muted: #baa5af;
-  --privy-color-icon-success: #00cc77;
-  --privy-color-success: #00cc77;
-  --privy-color-error: #ffab96;
-  --privy-color-error-light: #61313b;
-}
-
 /* The native close SVG uses a hard-coded black stroke. Inherit its button's
    foreground instead, and keep utility actions quieter than primary actions. */
 [id^="headlessui-dialog-"] button:has(> svg path[stroke="black"]),
@@ -503,8 +543,10 @@ body {
   stroke-opacity: 1;
 }
 
-[id^="headlessui-dialog-panel-"] {
-  border: 1px solid var(--privy-color-foreground-4);
+[id^="headlessui-dialog-panel-"],
+#privy-modal-content {
+  border: 1px solid color-mix(in oklab, var(--color-brand-border) 40%, transparent);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
   /* Wallet details and registered passkeys must remain reachable on phones
      and short screens instead of extending beyond the centered overlay. */
   max-height: calc(100dvh - 2rem);
@@ -512,10 +554,10 @@ body {
   overscroll-behavior: contain;
 }
 
-/* Match the shared Modal's bg-app-bg/85 and backdrop-blur-sm scrim. */
+/* Match the shared Modal's bg-app-bg/80 and backdrop-blur-sm scrim. */
 [id^="headlessui-dialog-"][role="dialog"] > [aria-hidden="true"],
 #privy-dialog-backdrop {
-  background: color-mix(in oklab, var(--color-app-bg) 85%, transparent);
+  background: color-mix(in oklab, var(--color-app-bg) 80%, transparent);
   -webkit-backdrop-filter: blur(var(--blur-sm, 8px));
   backdrop-filter: blur(var(--blur-sm, 8px));
 }

@@ -8,7 +8,7 @@ Plether removes each of those barriers at the protocol level. Humans and agents 
 
 ## There is no speed game to lose
 
-Plether's dollar index (`plDXY`) comes from six external Pyth FX feeds. Trading changes your position and pool exposure; it never moves the reference price. With no order book or AMM reserve curve, there are no stale quotes to snipe, no resting limit orders to pick off and no sandwichable swap price.
+Plether's dollar index (`PLXY`) comes from six external Pyth FX feeds. Trading changes your position and pool exposure; it never moves the reference price. With no order book or AMM reserve curve, there are no stale quotes to snipe, no resting limit orders to pick off and no sandwichable swap price.
 
 Delayed global FIFO execution closes the remaining gap: orders commit first and settle at the first eligible post-commit Pyth observation inside the settlement window (`executionBlock > commitBlock`, `publishTime > commitTimestamp`). Keepers must prove they did not skip an earlier observation, and traders cannot cancel commitments after seeing the next tick. An agent that spends 30 seconds reasoning competes on forecast quality, not network latency. See [How orders execute](../how-plether-works/how-orders-execute.md).
 
@@ -42,7 +42,7 @@ Plether exposes read-only HTTP endpoints alongside direct onchain Arbitrum Sepol
 * **Direct onchain interaction (trading, LPing, keepers):** Autonomous agents submit transactions directly to the pinned Core v2.2.0 Arbitrum Sepolia contracts listed in [Deployments & live parameters](../reference/deployments-and-parameters.md) using a funded wallet (ETH for gas, plus Pyth update fees if self-finalizing).
 * **Important scope note on gas sponsorship & faucet:** The gas-sponsored AA gateway (`/api/perps/v1/aa/rpc`) and the MockUSDG faucet are **web-application paths** subject to web-origin policy and per-account/per-IP limits. Programmatic agents should plan to fund their own wallet with Arbitrum Sepolia ETH and MockUSDG rather than depending on web sponsorship.
 * **Read-only public Perps REST endpoints** (indexed state, candles, order tracking and cached Pyth payloads):
-  * `GET /api/perps/basket/latest`, `/api/perps/basket/history`, `/api/perps/basket/candles`, `/api/perps/basket/candles/current` — current and historical `plDXY` basket observations and OHLC candles
+  * `GET /api/perps/basket/latest`, `/api/perps/basket/history`, `/api/perps/basket/candles`, `/api/perps/basket/candles/current` — current and historical `PLXY` basket observations and OHLC candles
   * `GET /api/perps/market/stats` — aggregate market metrics
   * `GET /api/perps/accounts/:address/orders`, `/api/perps/accounts/:address/activity`, `/api/perps/accounts/:address/protections` — indexed order history, account activity and TP/SL protections
   * `GET /api/perps/orders/:orderId/wait` and `/api/perps/orders/:orderId/reveal-payload` — long-poll order completion and eligible historical Pyth reveal payloads

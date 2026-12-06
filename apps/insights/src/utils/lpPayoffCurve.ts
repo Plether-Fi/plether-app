@@ -1,7 +1,7 @@
 import type { FadPositionRiskRecord } from '../api/positions'
 
 const SIZE_TO_ASSET_DIVISOR = 100_000_000_000_000_000_000n // 1e20 = (1e18 * 1e8) / 1e6
-const DEFAULT_CAP_RAW = 200_000_000n // 2.00 plDXY in 1e8 raw units
+const DEFAULT_CAP_RAW = 200_000_000n // 2.00 PLXY in 1e8 raw units
 const PRICE_SCALE = 1e8
 
 export type PayoffRangeId = '2pct' | '5pct' | '15pct' | 'full'
@@ -22,9 +22,9 @@ export interface NormalizedPayoffPosition {
 export interface PayoffCurvePoint {
   /** Raw basket price in 1e8 units (0 < rawPrice <= capRaw). */
   rawPrice: number
-  /** Canonical inverted plDXY display price: (capRaw - rawPrice) / 1e8. */
+  /** Canonical inverted PLXY display price: (capRaw - rawPrice) / 1e8. */
   displayPrice: number
-  /** Percentage shock vs live display mark (e.g. +2.5 means +2.5% plDXY). */
+  /** Percentage shock vs live display mark (e.g. +2.5 means +2.5% PLXY). */
   shockPct: number
   /** Simulated LP terminal price delta in USDG 1e6 units (positive = LP gain, negative = LP loss). */
   lpDeltaAssets: number

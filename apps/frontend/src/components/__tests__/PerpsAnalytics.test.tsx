@@ -262,9 +262,9 @@ describe('Perps analytics', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
 
     await waitFor(() => {
       expect(analyticsMocks.trackPerpsOrderLifecycle).toHaveBeenCalledWith('commit_failed', expect.objectContaining({
@@ -294,7 +294,7 @@ describe('Perps analytics', () => {
     expect(analyticsMocks.trackPerpsValidationState).toHaveBeenCalledTimes(1)
     expect(analyticsMocks.trackPerpsValidationBlocked).not.toHaveBeenCalled()
     expect(analyticsMocks.trackPerpsValidationState).not.toHaveBeenCalledWith(
-      expect.stringContaining('plDXY'),
+      expect.stringContaining('PLXY'),
       expect.anything()
     )
 

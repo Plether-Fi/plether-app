@@ -5,9 +5,9 @@ import { isPasskeyOriginSupported, localhostPasskeyUrl } from './passkeyOrigin'
 import type { PasskeyNames } from './passkeyNames'
 
 const buttonStyle: CSSProperties = {
-  width: '100%', padding: '12px 16px', border: '1px solid var(--privy-color-foreground-4)',
+  width: '100%', minHeight: 44, padding: '12px 16px', border: '1px solid var(--privy-color-foreground-4)',
   borderRadius: 0, background: 'var(--privy-color-background-2)',
-  color: 'var(--privy-color-foreground)', fontSize: 14, textAlign: 'left', cursor: 'pointer',
+  color: 'var(--privy-color-foreground)', fontSize: 14, fontWeight: 500, textAlign: 'left', cursor: 'pointer',
 }
 
 export interface WalletMfaSettingsViewProps {
@@ -36,9 +36,10 @@ export function WalletMfaSettingsView({ passkeys, mfaEnabled, labels, updating, 
   const localhostUrl = localhostPasskeyUrl()
   return (
     <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--privy-color-foreground-4)' }}>
-      {labels.error ? <p role="alert" style={{ margin: '0 0 12px', fontSize: 12 }}>
-        Could not load passkey names. <button type="button" style={buttonStyle} onClick={labels.retry}>Retry names</button>
-      </p> : null}
+      {labels.error ? <div role="alert" style={{ margin: '0 0 12px', fontSize: 12 }}>
+        <p style={{ margin: 0 }}>Could not load passkey names.</p>
+        <button type="button" style={{ ...buttonStyle, width: 'auto', minHeight: 36, marginTop: 8, padding: '6px 12px' }} onClick={labels.retry}>Retry names</button>
+      </div> : null}
       <RegisteredPasskeys passkeys={passkeys} names={labels.names} onRename={labels.rename}
         mfaEnabled={mfaEnabled} disabled={updating || labels.saving}
         renderMfaAction={key => <>

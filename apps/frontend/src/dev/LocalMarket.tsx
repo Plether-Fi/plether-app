@@ -86,14 +86,14 @@ function LocalMarket() {
         <section className="space-y-4 border border-brand-border bg-surface-panel p-4">
           <h2 className="font-semibold">Open a protected position</h2>
           <div className="flex gap-2">{(['long', 'short'] as const).map(side => <button key={side} aria-pressed={direction === side} className={`${button} ${direction === side ? 'bg-[#FFAB96] !text-app-bg' : ''}`} onClick={() => { setDirection(side); setDraft({ ...EMPTY_PROTECTION_DRAFT, takeProfit: side === 'long' ? '1.1' : '0.9', stopLoss: side === 'long' ? '0.9' : '1.1' }) }}>{side === 'long' ? 'Long' : 'Short'}</button>)}</div>
-          <div className="grid grid-cols-2 gap-3"><label>Quantity · plDXY<input aria-label="Order quantity" className={input} value={size} onChange={e => { setSize(e.target.value) }} /></label><label>Margin · assets<input aria-label="Order margin" className={input} value={margin} onChange={e => { setMargin(e.target.value) }} /></label></div>
+          <div className="grid grid-cols-2 gap-3"><label>Quantity · PLXY<input aria-label="Order quantity" className={input} value={size} onChange={e => { setSize(e.target.value) }} /></label><label>Margin · assets<input aria-label="Order margin" className={input} value={margin} onChange={e => { setMargin(e.target.value) }} /></label></div>
           <ProtectionInputs value={draft} onChange={setDraft} direction={direction} rawMark={state.protocol.lastMarkPrice} cap={state.cap} position={protectionPosition} disabled={busy || state.position.exists || state.pendingOrders > 0} />
           <button className={`${button} bg-[#FFAB96] !text-app-bg`} disabled={busy || state.position.exists || state.pendingOrders > 0} onClick={open}>{busy ? 'Submitting local transaction…' : 'Open with TP/SL on Anvil'}</button>
         </section>
         <section className="space-y-4 border border-brand-border bg-surface-panel p-4">
           <h2 className="font-semibold">Live on-chain state</h2>
           <p>Account equity: {formatUnits(state.account.equityAssets, 6)} assets</p>
-          <p>{state.position.exists ? `${state.position.direction} · ${formatUnits(state.position.size, 18)} plDXY` : 'No open position'} · {state.pendingOrders} queued orders</p>
+          <p>{state.position.exists ? `${state.position.direction} · ${formatUnits(state.position.size, 18)} PLXY` : 'No open position'} · {state.pendingOrders} queued orders</p>
           <p role="status">Protection: {protectionStatusLabel(state.protection?.status)}</p>
           <PositionProtectionManager protection={state.protection} position={state.position} rawMark={state.protocol.lastMarkPrice} cap={state.cap} configuration={state.configuration} pendingOrders={state.pendingOrders} availableFreeSettlementAssets={state.availableFreeSettlementAssets} accountAddress={state.trader} onManage={(request: ProtectionManagementRequest) => act('manage', request)} />
         </section>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import {
   DEFAULT_DXY_BASKET_CHART_INTERVAL,
   type DxyBasketChartInterval,
@@ -9,6 +9,8 @@ import { liquidationDisplayPrice } from '../utils/perpsRisk'
 import { oraclePriceToDisplayDxyPrice } from '../utils/perps'
 import type { PerpsOrderHistoryRow } from '../hooks/usePerpsHistory'
 import { orderHistoryToMarkers } from '../tradingview/orderMarkers'
+
+const EMPTY_ORDER_HISTORY: PerpsOrderHistoryRow[] = []
 
 export interface DxyBasketPanelProps {
   entryPriceRaw?: bigint
@@ -21,7 +23,7 @@ export interface DxyBasketPanelProps {
   orderHistory?: PerpsOrderHistoryRow[]
 }
 
-export function DxyBasketPanel({
+export const DxyBasketPanel = memo(function DxyBasketPanel({
   entryPriceRaw,
   liquidationPriceRaw,
   capPrice = 200_000_000n,
@@ -29,7 +31,7 @@ export function DxyBasketPanel({
   stopLossPriceRaw,
   marketPhase,
   marketCurrentDuration,
-  orderHistory = [],
+  orderHistory = EMPTY_ORDER_HISTORY,
 }: DxyBasketPanelProps) {
   const [chartInterval, setChartInterval] = useState<DxyBasketChartInterval>(
     DEFAULT_DXY_BASKET_CHART_INTERVAL
@@ -54,4 +56,4 @@ export function DxyBasketPanel({
       onIntervalChange={setChartInterval}
     />
   )
-}
+})

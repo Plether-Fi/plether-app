@@ -20,7 +20,7 @@ vi.mock('wagmi', () => ({
   useChainId: () => 421614,
 }))
 vi.mock('../../config/wagmi', () => ({ anvil: { id: 31337 } }))
-vi.mock('../../hooks', () => ({ useSwitchToArbitrumSepolia: () => ({ clearSwitchError: vi.fn() }) }))
+vi.mock('../../hooks/useSwitchToArbitrumSepolia', () => ({ useSwitchToArbitrumSepolia: () => ({ clearSwitchError: vi.fn() }) }))
 vi.mock('../../wallet/useWalletActions', () => ({ useWalletActions: () => ({
   ready: mocks.ready, configured: true, authenticated: mocks.authenticated, connectionPending: mocks.connectionPending,
   connectionError: mocks.connectionError, retryConnection: mocks.retryConnection, error: mocks.connectionError,

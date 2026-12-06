@@ -9,9 +9,8 @@ import { getAddress, HttpRequestError, isAddress, isAddressEqual, TimeoutError, 
 import { useAccount, usePublicClient } from 'wagmi'
 import { useWalletActions } from '../wallet/useWalletActions'
 import { UnsupportedEmbeddedOwnerError } from './embeddedOwner'
-import { UnsupportedKernelOwnerError } from './kernelAccount'
+import { UnsupportedKernelOwnerError } from './errors'
 import { KernelRpcError } from './kernelRpc'
-import { verifyPerpsV3DeploymentBindings } from '../contracts/verifyPerpsV3Bindings'
 import { PERPS_ARBITRUM_SEPOLIA_CHAIN_ID } from '../contracts/perpsAddresses'
 import {
   comparePerpsIdentities,
@@ -386,6 +385,15 @@ export function PerpsIdentityProvider({
           ) {
             return previous
           }
+          if (
+            previous?.identityKey === identityKey &&
+            previous.value.status === 'ready' &&
+            value.status === 'ready' &&
+            JSON.stringify(previous.value.identity) === JSON.stringify(value.identity) &&
+            JSON.stringify(previous.value.manifest) === JSON.stringify(value.manifest)
+          ) {
+            return previous
+          }
           return { identityKey, requestKey, value }
         })
       }
@@ -656,6 +664,7 @@ export function WagmiPerpsIdentityProvider(
     signal,
   }) => {
     if (signal.aborted) return
+    const { verifyPerpsV3DeploymentBindings } = await import('../contracts/verifyPerpsV3Bindings')
     await verifyPerpsV3DeploymentBindings(publicClient, manifest)
   }, [publicClient])
   return (

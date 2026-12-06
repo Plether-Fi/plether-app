@@ -106,7 +106,7 @@ function primaryData({
   ]
 }
 
-// Arbitrum Sepolia block 306432516: the reported 192,000 plDXY position.
+// Arbitrum Sepolia block 306432516: the reported 192,000 PLXY position.
 function screenshotData(): ContractResult[] {
   const data = primaryData({
     positionResult: success({
@@ -203,7 +203,14 @@ describe('usePerpsAccount', () => {
         }
       }
 
-      if (firstFunctionName === 'orderTiming') return { data: mocks.timingData, isLoading: false, error: undefined, refetch: vi.fn() }
+      if (firstFunctionName === 'orderTiming') {
+        return {
+          data: mocks.timingData,
+          isLoading: mocks.timingData === undefined && mocks.pendingDetailsLoading,
+          error: undefined,
+          refetch: vi.fn(),
+        }
+      }
 
       if (firstFunctionName === 'CAP_PRICE') {
         return {

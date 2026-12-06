@@ -381,7 +381,7 @@ describe('Perps trade preview debounce', () => {
       expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('2 300')
       fireEvent.click(shortcuts().getByRole('button', { name: 'Max' }))
       expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('9 550')
-      expect(screen.queryByText('Order quantity must be a multiple of 100 plDXY.')).not.toBeInTheDocument()
+      expect(screen.queryByText('Order quantity must be a multiple of 100 PLXY.')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Review Close' })).toBeEnabled()
     })
   })
@@ -422,7 +422,7 @@ describe('Perps trade preview debounce', () => {
     expect(wagmiMocks.prepareOrder).toHaveBeenCalledTimes(1)
     expect(wagmiMocks.commitOrder).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Review Long' }))
-    expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
     expect(screen.getByRole('dialog')).toHaveFocus()
     expect(wagmiMocks.prepareOrder).toHaveBeenCalledTimes(1)
     expect(wagmiMocks.commitOrder).not.toHaveBeenCalled()
@@ -450,7 +450,7 @@ describe('Perps trade preview debounce', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(2_000) })
 
     fireEvent.click(screen.getByRole('button', { name: 'Review Long' }))
-    expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
     expect(wagmiMocks.prepareOrder).toHaveBeenCalledTimes(1)
   })
 
@@ -514,7 +514,7 @@ describe('Perps trade preview debounce', () => {
     }))
     expect(screen.getByRole('button', { name: 'Checking order…' })).toBeDisabled()
     await act(async () => { finishQuote(quoted) })
-    expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
   })
 
   it('does not repeatedly prepare while an untouched position and oracle poll, but rechecks fresh margin on review', async () => {
@@ -539,8 +539,8 @@ describe('Perps trade preview debounce', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review Long' }))
     await act(async () => { await vi.advanceTimersByTimeAsync(0) })
     expect(wagmiMocks.prepareOrder).toHaveBeenCalledTimes(2)
-    expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     expect(wagmiMocks.commitOrder).toHaveBeenCalledWith(expect.objectContaining({ preparedOrder: fresh }))
   })
 
@@ -553,14 +553,14 @@ describe('Perps trade preview debounce', () => {
     render(<PerpsTradeTicket enableLiveTrading initialOrderQuantity="100" initialReviewOpen oraclePriceRaw={100_000_000n}
       oraclePublishTime={1_700_000_000} availableToTradeRaw={1_000_000_000n} />)
     await act(async () => { await vi.advanceTimersByTimeAsync(0) })
-    expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
-    expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
     expect(screen.queryByText(/This quote is no longer valid/)).not.toBeInTheDocument()
     expect(within(screen.getByRole('dialog')).getByText('Required margin').closest('div')).toHaveTextContent('20.0USDG')
     expect(wagmiMocks.prepareOrder).toHaveBeenCalledTimes(1)
     expect(wagmiMocks.commitOrder).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     await act(async () => { await vi.advanceTimersByTimeAsync(0) })
     expect(wagmiMocks.commitOrder).toHaveBeenCalledWith(expect.objectContaining({ preparedOrder: first }))
     expect(wagmiMocks.prepareOrder).toHaveBeenCalledTimes(1)
@@ -577,7 +577,7 @@ describe('Perps trade preview debounce', () => {
       render(<PerpsTradeTicket enableLiveTrading initialOrderQuantity="100" initialReviewOpen oraclePriceRaw={100_000_000n}
         oraclePublishTime={1_700_000_000} availableToTradeRaw={1_000_000_000n} />)
       await act(async () => { await vi.advanceTimersByTimeAsync(0) })
-      const confirm = screen.getByRole('button', { name: 'Confirm Commit' })
+      const confirm = screen.getByRole('button', { name: 'Confirm commit' })
       expect(confirm).toBeEnabled()
       await act(async () => { fireEvent.click(confirm) })
       expect(wagmiMocks.commitOrder).toHaveBeenCalledOnce()
@@ -719,7 +719,7 @@ describe('Perps trade preview debounce', () => {
       vi.advanceTimersByTime(100)
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Short plDXY Perp' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Short PLXY Perp' }))
 
     const reviewButton = screen.getByRole('button', { name: 'Review Short' })
     expect((reviewButton as HTMLButtonElement).disabled).toBe(true)
@@ -926,7 +926,7 @@ describe('Perps trade preview debounce', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
-  it('blocks a partial close quantity outside the 100 plDXY protocol quantum', () => {
+  it('blocks a partial close quantity outside the 100 PLXY protocol quantum', () => {
     render(
       <PerpsTradeTicket
         enableLiveTrading
@@ -942,7 +942,7 @@ describe('Perps trade preview debounce', () => {
     expect(wagmiMocks.useReadContracts.mock.calls.some((call) => (
       (call[0] as ReadContractsOptions).contracts[0]?.functionName === 'previewClose'
     ))).toBe(false)
-    expect(screen.getByText('Order quantity must be a multiple of 100 plDXY.')).toBeInTheDocument()
+    expect(screen.getByText('Order quantity must be a multiple of 100 PLXY.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Review Reduce' })).toBeDisabled()
   })
 
@@ -957,7 +957,7 @@ describe('Perps trade preview debounce', () => {
       />
     )
 
-    expect(screen.getByText('Order quantity must be a multiple of 100 plDXY.')).toBeInTheDocument()
+    expect(screen.getByText('Order quantity must be a multiple of 100 PLXY.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Review Long' })).toBeDisabled()
   })
 
@@ -976,7 +976,7 @@ describe('Perps trade preview debounce', () => {
       />
     )
 
-    expect(screen.queryByText('Order quantity must be a multiple of 100 plDXY.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Order quantity must be a multiple of 100 PLXY.')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Review Close' })).toBeEnabled()
   })
 
@@ -1004,7 +1004,7 @@ describe('Perps trade preview debounce', () => {
     expect(screen.getAllByLabelText('Net paid 85.0 USDG')).toHaveLength(2)
     expect(screen.getAllByLabelText('Pay 25.0 USDG')).toHaveLength(2)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
 
     const confirmation = screen.getByRole('dialog')
     expect(within(confirmation).getByLabelText('Net paid 85.0 USDG')).toBeInTheDocument()
@@ -1025,7 +1025,7 @@ describe('Perps trade preview debounce', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
 
     const confirmation = screen.getByRole('dialog')
     expect(within(confirmation).queryByText('Position VPI balance')).not.toBeInTheDocument()

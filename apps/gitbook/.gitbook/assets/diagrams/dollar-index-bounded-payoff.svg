@@ -9,7 +9,7 @@
 <path d="M32 180 L608 180" stroke="#3B212D" stroke-width="2" fill="none"/>
 <path d="M32 180 h72" stroke="#FF512F" stroke-width="4" stroke-linecap="butt" fill="none"/>
 <rect x="32" y="206" width="576" height="266" fill="#3B212D" stroke="#9A8890" stroke-width="1.5"/>
-<text x="56" y="242" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="528">Displayed plDXY = 2.00 − B</text>
+<text x="56" y="242" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="528">Displayed PLXY = 2.00 − B</text>
 <text x="60" y="278" font-size="22" font-weight="700" fill="#F7D977" data-max-width="200">SHORT USD</text>
 <path d="M302 269 H200 m6 -6 -6 6 6 6" stroke="#F7D977" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
 <path d="M338 269 H440 m-6 -6 6 6 -6 6" stroke="#00FF99" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
@@ -31,7 +31,7 @@
 <path d="M48 553 L294 553" stroke="#9A8890" stroke-width="1" fill="none"/>
 <text x="48" y="579" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Profits as USD rises</text>
 <text x="48" y="615" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">Raw basket falls</text>
-<text x="48" y="645" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">toward 0.00; plDXY</text>
+<text x="48" y="645" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">toward 0.00; PLXY</text>
 <text x="48" y="675" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">rises toward 2.00.</text>
 <path d="M171 691 V711 m-6 -6 6 6 6 -6" stroke="#00FF99" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
 <text x="48" y="747" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Max gross profit</text>
@@ -43,7 +43,7 @@
 <path d="M346 553 L592 553" stroke="#9A8890" stroke-width="1" fill="none"/>
 <text x="346" y="579" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Profits as USD falls</text>
 <text x="346" y="615" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">Raw basket rises</text>
-<text x="346" y="645" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">toward 2.00; plDXY</text>
+<text x="346" y="645" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">toward 2.00; PLXY</text>
 <text x="346" y="675" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">falls toward 0.00.</text>
 <path d="M469 691 V711 m-6 -6 6 6 6 -6" stroke="#F7D977" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
 <text x="346" y="747" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Max gross profit</text>

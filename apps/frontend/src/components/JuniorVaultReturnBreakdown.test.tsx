@@ -52,4 +52,12 @@ describe('Junior vault return waterfall', () => {
     expect(container.querySelector('[data-bar="unexplained"]')).toBeInTheDocument()
   })
 
+  it('preserves full six-decimal precision for nonzero sub-cent USDG residuals', () => {
+    const changed = structuredClone(attribution)
+    changed.netReturnUsdg = String(BigInt(changed.netReturnUsdg) + 557n)
+    render(<JuniorVaultReturnBreakdown period={period} attribution={changed} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Unexplained difference:/ }))
+    expect(screen.getByRole('status')).toHaveTextContent('+0.000557 USDG')
+  })
+
 })

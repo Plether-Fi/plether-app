@@ -98,6 +98,7 @@ export function KernelAttemptRecoveryControls({ attempt, quoteCancellation, sign
             <p className="text-warning">This cancellation quote expired. Go back to review a fresh fee.</p>
           )}
           <div className="flex flex-wrap gap-2 pt-0.5">
+            <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => { setQuote(undefined) }}>Back</Button>
             <Button type="button" size="sm" variant="danger" disabled={busy || now === undefined || quoteExpired} onClick={() => {
               void run(async () => {
                 await signAndSubmitKernelCancellation(attempt, reviewed, signPrepared)
@@ -105,7 +106,6 @@ export function KernelAttemptRecoveryControls({ attempt, quoteCancellation, sign
                 setNotice('Cancellation submitted. Wait for onchain confirmation.')
               })
             }}>Approve cancellation</Button>
-            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { setQuote(undefined) }}>Back</Button>
           </div>
         </div>
       ) : (

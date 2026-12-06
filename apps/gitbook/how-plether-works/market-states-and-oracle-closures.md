@@ -1,6 +1,6 @@
 # Market states and oracle closures
 
-Plether runs on a 24/7 blockchain, while the global FX[^fx] market underlying `plDXY` closes on weekends and holidays. Rather than inventing weekend prices, Plether changes which actions are allowed and how recent oracle[^oracle] data must be:
+Plether runs on a 24/7 blockchain, while the global FX[^fx] market underlying `PLXY` closes on weekends and holidays. Rather than inventing weekend prices, Plether changes which actions are allowed and how recent oracle[^oracle] data must be:
 
 * **Scheduled close-only (FAD[^fad] live shoulders):** New risk is blocked, closure margin (`2.00%`) applies, and live post-commit oracle rules stay in force.
 * **Oracle frozen (`oracleFrozen`):** New FX updates are not expected; voluntary closes and liquidations use a bounded stale-data policy (up to `5 days`).

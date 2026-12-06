@@ -85,7 +85,7 @@ import Plether.Handlers.InsightsPositions
   , defaultMaintenanceMarginBps
   , fetchWalletPositionActivity
   , findLiquidationRawPrice
-  , plDxyCapPrice
+  , plxyCapPrice
   , reconstructPositionLifecycles
   )
 import Plether.Handlers.InsightsProtocol
@@ -1073,7 +1073,7 @@ buildLiquidationForensics cfg policy ev mPayload mFirstBreach mLifecycle mSlice 
       mAdverseConfBps = do
         deltaRaw <- mAdverseConfRaw
         basketRaw <- mOracleBasketPrice
-        let basketDisp = plDxyCapPrice - min plDxyCapPrice (max 0 basketRaw)
+        let basketDisp = plxyCapPrice - min plxyCapPrice (max 0 basketRaw)
         if basketDisp <= 0
           then Nothing
           else

@@ -34,7 +34,7 @@
       "title": "How Plether Perps fits together",
       "source": "README.md",
       "asset": ".gitbook/assets/diagrams/plether-system-overview.svg",
-      "alt": "Pyth FX feeds set the bounded plDXY price. Traders commit LONG USD or SHORT USD orders via gas-sponsored Trading Accounts, while Senior and Junior LP vaults underwrite bounded payouts.",
+      "alt": "Pyth FX feeds set the bounded PLXY price. Traders commit LONG USD or SHORT USD orders via gas-sponsored Trading Accounts, while Senior and Junior LP vaults underwrite bounded payouts.",
       "evidence": [
         "config/perps/arbitrum-sepolia-v2.2.0.json",
         "apps/backend/src/Plether/Pyth/Basket.hs:71-164",

@@ -152,8 +152,8 @@ export function renderDiagram(spec) {
     const trackW = INNER - 48 // 528
     const midX = padX + trackW / 2
 
-    // Row 1: Displayed plDXY label + directional arrows
-    text('Displayed plDXY = 2.00 − B', padX, y + 14, trackW, 22, P.cream, 700)
+    // Row 1: Displayed PLXY label + directional arrows
+    text('Displayed PLXY = 2.00 − B', padX, y + 14, trackW, 22, P.cream, 700)
 
     // Direction cues above track
     text('SHORT USD', padX + 4, y + 50, 200, 22, P.yellow, 700)
@@ -168,7 +168,7 @@ export function renderDiagram(spec) {
     // Center tick
     parts.push(`<circle cx="${midX}" cy="${barY + 8}" r="9" fill="${P.plum}" stroke="${P.cream}" stroke-width="3"/>`)
 
-    // Displayed plDXY scale numbers
+    // Displayed PLXY scale numbers
     text('0.00', padX, barY + 26, 90, 22, P.cream, 700)
     text('1.00 (Ref)', midX, barY + 26, 150, 22, P.cream, 700, 'middle')
     text('2.00 (Cap)', padX + trackW, barY + 26, 140, 22, P.cream, 700, 'end')

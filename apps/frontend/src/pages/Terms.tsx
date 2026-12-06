@@ -62,7 +62,7 @@ export function Terms() {
         <p>
           The Interfaces provide a web-based front-end for interacting with the Plether Protocol, a suite of
           smart contracts deployed on <span className="text-content-primary">Arbitrum One</span> (an Ethereum
-          Layer-2 network) for USDG-settled dollar-index perpetuals (<span className="font-mono">plDXY</span>)
+          Layer-2 network) for USDG-settled dollar-index perpetuals (<span className="font-mono">PLXY</span>)
           and Senior (<span className="font-mono">psLP</span>) and Junior (<span className="font-mono">pjLP</span>)
           liquidity vaults. Legacy Ethereum Spot markets are retired and are not part of this mainnet release.
         </p>
@@ -260,7 +260,7 @@ export function Terms() {
         </p>
         <p>
           <span className="text-content-primary font-medium">Index Disclaimer:</span>{' '}
-          The <span className="font-mono">plDXY</span> index is an independent, custom six-currency Pyth FX
+          The <span className="font-mono">PLXY</span> index is an independent, custom six-currency Pyth FX
           basket. Plether Labs Limited is not affiliated with, sponsored by, or endorsed by ICE Data Indices,
           LLC or Intercontinental Exchange, Inc.
         </p>

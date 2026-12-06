@@ -4,20 +4,16 @@ import {
   setAnalyticsConsentPreference,
   type AnalyticsConsentPreference,
 } from '../analytics/client'
-import { STORAGE_KEYS, DEFAULT_SLIPPAGE, MAX_SLIPPAGE, DEFAULT_MAX_PRICE_IMPACT, MAX_PRICE_IMPACT } from '../config/constants'
+import { STORAGE_KEYS } from '../config/constants'
 
 export const CURRENT_LEGAL_VERSION = 'december-2026'
 
 interface SettingsState {
-  slippage: number
-  maxPriceImpact: number
   riskAccepted: boolean
   legalAcceptedVersion: string | null
   legalAcceptedAt: string | null
   analyticsConsent: AnalyticsConsentPreference
   sepoliaWelcomeDismissed: boolean
-  setSlippage: (slippage: number) => void
-  setMaxPriceImpact: (maxPriceImpact: number) => void
   acceptRisk: () => void
   setAnalyticsConsent: (consent: 'granted' | 'denied') => void
   dismissSepoliaWelcome: () => void
@@ -34,19 +30,11 @@ export const useSettingsStore = create<SettingsState>()(
   devtools(
     persist(
       (set) => ({
-        slippage: DEFAULT_SLIPPAGE,
-        maxPriceImpact: DEFAULT_MAX_PRICE_IMPACT,
         riskAccepted: false,
         legalAcceptedVersion: null,
         legalAcceptedAt: null,
         analyticsConsent: 'unset',
         sepoliaWelcomeDismissed: false,
-
-        setSlippage: (slippage) =>
-          set({ slippage: Math.min(slippage, MAX_SLIPPAGE) }),
-
-        setMaxPriceImpact: (maxPriceImpact) =>
-          set({ maxPriceImpact: Math.min(maxPriceImpact, MAX_PRICE_IMPACT) }),
 
         acceptRisk: () =>
           set({
@@ -68,6 +56,6 @@ export const useSettingsStore = create<SettingsState>()(
         name: STORAGE_KEYS.SETTINGS,
       }
     ),
-    { name: 'SettingsStore' }
+    { name: 'SettingsStore', enabled: import.meta.env.DEV }
   )
 )

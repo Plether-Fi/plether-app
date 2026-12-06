@@ -134,7 +134,7 @@ const CONTRACT_META: Record<
   pletherOracle: {
     name: 'PletherOracle',
     category: 'oracle',
-    role: 'Pyth 6-currency FX DXY basket validation, value-guards, and FX weekend freeze schedule.',
+    role: 'Pyth 6-currency FX PLXY basket validation, value-guards, and FX weekend freeze schedule.',
   },
   orderRouterLiquidationBatchSidecar: {
     name: 'OrderRouterLiquidationBatchSidecar',

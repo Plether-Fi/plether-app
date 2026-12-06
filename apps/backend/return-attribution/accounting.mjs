@@ -117,9 +117,25 @@ export class EntryLedger {
   }
 }
 
+export function isSeniorSeedOnly(snapshot) {
+  const floor = snapshot.seniorSeedShareFloor ?? 0n
+  if (floor === 0n) return false
+  const seniorSupply = snapshot.seniorSupply ?? 0n
+  if (seniorSupply <= floor) return true
+  const exposure = snapshot.highWaterMark > snapshot.rawSenior ? snapshot.highWaterMark : snapshot.rawSenior
+  // Mirrors HousePool._isSeniorSeedOnly: treat unburnable zero-payout share dust
+  // above the permanent seed floor as seed-only.
+  return (seniorSupply - floor) * (exposure + 1n) / (seniorSupply + VIRTUAL_SHARES) === 0n
+}
+
+export function effectiveSeniorRateBps(snapshot) {
+  return isSeniorSeedOnly(snapshot) ? 0n : snapshot.seniorRateBps
+}
+
 export function pendingCoupon(snapshot) {
   const elapsed = snapshot.timestamp > snapshot.couponCheckpoint ? snapshot.timestamp - snapshot.couponCheckpoint : 0n
-  return snapshot.rawSupply > 0n ? min(snapshot.rawJunior, snapshot.rawSenior * snapshot.seniorRateBps * elapsed / (10000n * YEAR)) : 0n
+  const juniorSupply = snapshot.supply ?? snapshot.rawSupply
+  return juniorSupply > 0n ? min(snapshot.rawJunior, snapshot.rawSenior * effectiveSeniorRateBps(snapshot) * elapsed / (10000n * YEAR)) : 0n
 }
 
 export function buildAttribution(start, end, transitions) {
@@ -171,7 +187,10 @@ export function buildAttribution(start, end, transitions) {
     if (supply !== current.supply) throw new AttributionError('Share supply does not reconcile')
     let paidCoupon = 0n
     if (current.couponCheckpoint > previous.couponCheckpoint) {
-      paidCoupon = min(previous.rawJunior, previous.rawSenior * previous.seniorRateBps * (current.couponCheckpoint - previous.couponCheckpoint) / (10000n * YEAR))
+      const prevJuniorSupply = previous.supply ?? previous.rawSupply
+      paidCoupon = prevJuniorSupply > 0n
+        ? min(previous.rawJunior, previous.rawSenior * effectiveSeniorRateBps(previous) * (current.couponCheckpoint - previous.couponCheckpoint) / (10000n * YEAR))
+        : 0n
     } else if (current.couponCheckpoint < previous.couponCheckpoint) throw new AttributionError('Coupon checkpoint regressed')
     const coupon = paidCoupon + pendingCoupon(current) - pendingCoupon(previous)
     if (coupon < 0n) throw new AttributionError('Coupon accrual did not reconcile')

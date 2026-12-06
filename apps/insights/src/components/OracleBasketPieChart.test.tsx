@@ -54,7 +54,7 @@ describe('OracleBasketPieChart', () => {
       />,
     )
 
-    expect(screen.getByText('DXY Currency Basket Composition')).toBeInTheDocument()
+    expect(screen.getByText('PLXY Currency Basket Composition')).toBeInTheDocument()
     expect(screen.getByText('1.05411')).toBeInTheDocument()
     expect(screen.getByText('56.29%')).toBeInTheDocument()
     expect(screen.getByText('14.73%')).toBeInTheDocument()

@@ -9,7 +9,7 @@
 <text x="52" y="44" font-size="22" font-weight="700" fill="#FFAB96" data-max-width="556">LIVE · ORACLE &amp; FX BASKET</text>
 <text x="28" y="88" font-size="28" font-weight="700" fill="#FFF5F9" data-max-width="580">Inspect all 6 Pyth FX feeds live</text>
 <text x="28" y="120" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="580">See live component rates, effective basket</text>
-<text x="28" y="150" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="580">weights, and the raw-to-plDXY transform.</text>
+<text x="28" y="150" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="580">weights, and the raw-to-PLXY transform.</text>
 <path d="M28 172 L612 172" stroke="#3B212D" stroke-width="1.5" fill="none"/>
 <g transform="translate(28 194) scale(0.1043)" opacity="0.9">
 <path d="M178.41 206.91C194.343 206.91 207.26 193.993 207.26 178.06C207.26 162.127 194.343 149.21 178.41 149.21C162.477 149.21 149.56 162.127 149.56 178.06C149.56 193.993 162.477 206.91 178.41 206.91Z" fill="#FFAB96"/>

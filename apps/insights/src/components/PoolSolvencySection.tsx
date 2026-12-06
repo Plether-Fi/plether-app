@@ -114,14 +114,14 @@ function engineNotionalToAssetAtoms(raw: bigint | null): bigint | null {
   return raw / ENGINE_NOTIONAL_TO_ASSET_ATOMS_DIVISOR
 }
 
-function formatPlDxySizeCompact(raw18: bigint | null): string {
+function formatPlxySizeCompact(raw18: bigint | null): string {
   if (raw18 == null) return '—'
   const val = Number(raw18) / 1e18
   if (!Number.isFinite(val)) return '—'
-  if (val === 0) return '0 plDXY'
-  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}M plDXY`
-  if (val >= 1_000) return `${(val / 1_000).toFixed(1)}k plDXY`
-  return `${val.toFixed(2)} plDXY`
+  if (val === 0) return '0 PLXY'
+  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}M PLXY`
+  if (val >= 1_000) return `${(val / 1_000).toFixed(1)}k PLXY`
+  return `${val.toFixed(2)} PLXY`
 }
 
 function formatLotsCompact(raw: bigint | null): string {
@@ -768,7 +768,7 @@ export function PoolSolvencySection({
                                 </p>
                                 <span className="font-mono text-[11px] text-content-tertiary tabular-nums">
                                   Book v{solv.bookVersion != null ? String(solv.bookVersion) : '—'}{' '}
-                                  · Quantum {formatPlDxySizeCompact(quantum)} / lot
+                                  · Quantum {formatPlxySizeCompact(quantum)} / lot
                                 </span>
                               </div>
 
@@ -788,10 +788,10 @@ export function PoolSolvencySection({
                                         Display Cap Price
                                       </td>
                                       <td className="py-2 pr-4 text-content-primary">
-                                        {(Number(p.bookCapPrice) / 1e8).toFixed(2)} plDXY
+                                        {(Number(p.bookCapPrice) / 1e8).toFixed(2)} PLXY
                                       </td>
                                       <td className="py-2 pr-4 text-content-primary">
-                                        {(Number(p.engineCapPrice) / 1e8).toFixed(2)} plDXY
+                                        {(Number(p.engineCapPrice) / 1e8).toFixed(2)} PLXY
                                       </td>
                                       <td className="py-2 text-right">
                                         <span
@@ -818,14 +818,14 @@ export function PoolSolvencySection({
                                       <td className="py-2 pr-4 text-content-primary">
                                         {formatLotsCompact(bookLots)}{' '}
                                         <span className="text-content-tertiary">
-                                          ({formatPlDxySizeCompact(bookSizeFromLots)})
+                                          ({formatPlxySizeCompact(bookSizeFromLots)})
                                         </span>
                                       </td>
                                       <td className="py-2 pr-4 text-content-primary">
-                                        {formatPlDxySizeCompact(engGrossOi)}{' '}
+                                        {formatPlxySizeCompact(engGrossOi)}{' '}
                                         <span className="text-content-tertiary">
-                                          ({formatPlDxySizeCompact(engLongOi)} L +{' '}
-                                          {formatPlDxySizeCompact(engShortOi)} S)
+                                          ({formatPlxySizeCompact(engLongOi)} L +{' '}
+                                          {formatPlxySizeCompact(engShortOi)} S)
                                         </span>
                                       </td>
                                       <td className="py-2 text-right">

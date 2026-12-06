@@ -1,5 +1,6 @@
 import {
   Fragment,
+  memo,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -24,7 +25,26 @@ import { TokenInput } from '../components/TokenInput'
 import { PerpsPoolLiquidityDetails } from '../components/PerpsPoolLiquidityDetails'
 import { JuniorMarketExposure } from '../components/JuniorMarketExposure'
 import { TrancheMark } from '../components/TrancheMark'
-import { Alert, Badge, Button, DocsLink, InfoTooltip, InsightsLinkButton, Modal, Spinner, SuccessIcon, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from '../components/ui'
+import {
+  Alert,
+  Badge,
+  Button,
+  DocsLink,
+  InfoTooltip,
+  InsightsLinkButton,
+  Modal,
+  ModalActions,
+  ModalSection,
+  ModalStatusCard,
+  ModalStepList,
+  ModalStepper,
+  Spinner,
+  TokenAmount,
+  TokenLabel,
+  Tooltip,
+  type ModalStepItem,
+  type TooltipDocsLink,
+} from '../components/ui'
 import { DOCS_LINKS } from '../config/docs'
 import {
   getInsightsProtocolContractUrl,
@@ -52,7 +72,6 @@ import {
   decodeTrancheQueueView,
   decodeTrancheView,
 } from '../contracts/vaultViewAdapters'
-import { PERPS_POSITION_SIZE_TO_ASSETS_SCALE } from '../contracts/perpsConstants'
 import {
   useSwitchToArbitrumSepolia,
   useVaultActivity,
@@ -64,6 +83,7 @@ import {
   type VaultOverviewActivityItem,
   type VaultRedeemRequest,
 } from '../hooks'
+import { useLiveNowSeconds } from '../hooks/useLiveNowSeconds'
 import { calculatePerpsPoolCapital } from '../utils/perpsPoolCapital'
 import { calculateSeniorDepositUsage } from '../utils/seniorDepositUsage'
 import { VAULT_TRANCHES as TRANCHES, type TrancheDefinition, type TrancheId } from './vaultTranches'
@@ -283,11 +303,8 @@ interface PoolSnapshot {
   seniorRateBps?: bigint
   seniorDepositCapacityAssets?: bigint
   reservedSeniorDepositAssets?: bigint
-  seniorReservationsWithinLimits?: boolean
   minTrancheDepositAssets?: bigint
   markPrice?: bigint
-  longOpenCapacityAssets?: bigint
-  shortOpenCapacityAssets?: bigint
 }
 
 interface TrancheLiveData {
@@ -354,7 +371,6 @@ const SEVEN_DAYS_SECONDS = 7 * 24 * 60 * 60
 const VAULT_EPOCH_DURATION_SECONDS = 60 * 60
 const VAULT_PERFORMANCE_CHART_COLOR = '#FFAB96'
 const DEPOSIT_PROBE_ACCOUNT = '0x000000000000000000000000000000000000dEaD' as Address
-const WAD = 10n ** 18n
 
 function getCurrentHourEpoch(): bigint {
   return BigInt(Math.floor(Date.now() / 3_600_000))
@@ -380,44 +396,6 @@ function tupleValue(value: unknown, index: number, key: string): unknown {
 
 function asBigInt(value: unknown): bigint | undefined {
   return typeof value === 'bigint' ? value : undefined
-}
-
-function asBoolean(value: unknown): boolean | undefined {
-  return typeof value === 'boolean' ? value : undefined
-}
-
-function openInterestNotionalAssets(
-  openInterest: bigint | undefined,
-  markPrice: bigint | undefined
-): bigint | undefined {
-  if (openInterest === undefined || markPrice === undefined) return undefined
-  return (openInterest * markPrice) / PERPS_POSITION_SIZE_TO_ASSETS_SCALE
-}
-
-function openCapacityAssets({
-  selectedOpenInterestAssets,
-  oppositeOpenInterestAssets,
-  poolAssets,
-  maxSkewRatio,
-}: {
-  selectedOpenInterestAssets: bigint | undefined
-  oppositeOpenInterestAssets: bigint | undefined
-  poolAssets: bigint | undefined
-  maxSkewRatio: bigint | undefined
-}): bigint | undefined {
-  if (
-    selectedOpenInterestAssets === undefined
-    || oppositeOpenInterestAssets === undefined
-    || poolAssets === undefined
-    || maxSkewRatio === undefined
-  ) {
-    return undefined
-  }
-
-  const maxSkewAssets = (poolAssets * maxSkewRatio) / WAD
-  return maxSkewAssets + oppositeOpenInterestAssets > selectedOpenInterestAssets
-    ? maxSkewAssets + oppositeOpenInterestAssets - selectedOpenInterestAssets
-    : 0n
 }
 
 function calculateSharePrice(
@@ -456,8 +434,9 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
     return () => { window.clearInterval(interval) }
   }, [])
   const { data, isLoading, refetch } = useReadContracts({
-    // Keep each multicall within the public RPC's default two-million-gas budget.
-    batchSize: 256,
+    // Fit the vault snapshot reads into a single Multicall3 eth_call rather than
+    // splitting across multiple RPC round-trips.
+    batchSize: 2048,
     contracts: [
       {
         chainId: PERPS_ARBITRUM_SEPOLIA_CHAIN_ID,
@@ -707,6 +686,7 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
     ],
     query: {
       refetchInterval: 60_000,
+      staleTime: 15_000,
     },
   })
 
@@ -733,7 +713,6 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
     const protocolStatus = decodeProtocolStatusView(readResult(results, 18))
     const bullSide = readResult(results, 19)
     const bearSide = readResult(results, 20)
-    const riskParams = readResult(results, 21)
     const seniorTranche = decodeTrancheView(readResult(results, 22))
     const juniorTranche = decodeTrancheView(readResult(results, 23))
     const seniorQueue = decodeTrancheQueueView(readResult(results, 24))
@@ -743,7 +722,6 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
     const maxSeniorShareBps = asBigInt(readResult(results, 28))
     const seniorDepositCapacityAssets = asBigInt(readResult(results, 29))
     const reservedSeniorDepositAssets = asBigInt(readResult(results, 30))
-    const seniorReservationsWithinLimits = asBoolean(readResult(results, 31))
     const minTrancheDepositAssets = asBigInt(readResult(results, 32))
     const seniorLastDepositTime = asBigInt(readResult(results, 33))
     const seniorWithdrawalCooldown = asBigInt(readResult(results, 34))
@@ -783,21 +761,6 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
       ?? juniorTranche?.maxWithdrawAssets
     const bullOpenInterest = asBigInt(tupleValue(bullSide, 1, 'openInterest'))
     const bearOpenInterest = asBigInt(tupleValue(bearSide, 1, 'openInterest'))
-    const maxSkewRatio = asBigInt(tupleValue(riskParams, 1, 'maxSkewRatio'))
-    const bullOpenInterestAssets = openInterestNotionalAssets(bullOpenInterest, markPrice)
-    const bearOpenInterestAssets = openInterestNotionalAssets(bearOpenInterest, markPrice)
-    const longOpenCapacityAssets = openCapacityAssets({
-      selectedOpenInterestAssets: bullOpenInterestAssets,
-      oppositeOpenInterestAssets: bearOpenInterestAssets,
-      poolAssets: totalAssets,
-      maxSkewRatio,
-    })
-    const shortOpenCapacityAssets = openCapacityAssets({
-      selectedOpenInterestAssets: bearOpenInterestAssets,
-      oppositeOpenInterestAssets: bullOpenInterestAssets,
-      poolAssets: totalAssets,
-      maxSkewRatio,
-    })
     const seniorImpaired = seniorPrincipalAssets !== undefined
       && seniorHighWaterMarkAssets !== undefined
       ? seniorPrincipalAssets < seniorHighWaterMarkAssets
@@ -867,11 +830,8 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
         seniorRateBps,
         seniorDepositCapacityAssets,
         reservedSeniorDepositAssets,
-        seniorReservationsWithinLimits,
         minTrancheDepositAssets,
         markPrice,
-        longOpenCapacityAssets,
-        shortOpenCapacityAssets,
       },
       walletAssets,
       hasLivePoolData,
@@ -887,7 +847,9 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
           maxRequestDeposit: seniorMaxRequestDeposit,
           maxRequestRedeem: seniorMaxRequestRedeem,
           withdrawalCooldownEndsAt: seniorLastDepositTime !== undefined
+            && seniorLastDepositTime > 0n
             && seniorWithdrawalCooldown !== undefined
+            && seniorWithdrawalCooldown > 0n
             ? seniorLastDepositTime + seniorWithdrawalCooldown
             : undefined,
           allowance: seniorAllowance,
@@ -922,7 +884,9 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
           maxRequestDeposit: juniorMaxRequestDeposit,
           maxRequestRedeem: juniorMaxRequestRedeem,
           withdrawalCooldownEndsAt: juniorLastDepositTime !== undefined
+            && juniorLastDepositTime > 0n
             && juniorWithdrawalCooldown !== undefined
+            && juniorWithdrawalCooldown > 0n
             ? juniorLastDepositTime + juniorWithdrawalCooldown
             : undefined,
           allowance: juniorAllowance,
@@ -954,22 +918,71 @@ function useVaultsSnapshot(address: Address | undefined): VaultsSnapshot {
   }, [data, inferredCurrentEpoch, isLoading, refetch])
 }
 
+const COMPACT_NUMBER_FORMATTER = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumFractionDigits: 3,
+})
+const FULL_ASSETS_FORMATTERS = new Map<number, Intl.NumberFormat>()
+function getFullAssetsFormatter(maximumFractionDigits: number): Intl.NumberFormat {
+  let formatter = FULL_ASSETS_FORMATTERS.get(maximumFractionDigits)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: Math.min(2, maximumFractionDigits),
+      maximumFractionDigits,
+    })
+    FULL_ASSETS_FORMATTERS.set(maximumFractionDigits, formatter)
+  }
+  return formatter
+}
+const FULL_SHARES_FORMATTER = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 4,
+})
+const POSITION_EXACT_FORMATTER = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 2,
+})
+const ESTIMATED_SHARES_FORMATTER = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 6,
+})
+const HISTORY_SHARE_PRICE_FORMATTER = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 4,
+  maximumFractionDigits: 6,
+})
+const CHART_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+})
+const CHART_TIMESTAMP_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+const ACTIVITY_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+})
+const REOPEN_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+})
+
 function formatCompactAssets(amount: bigint | undefined): string {
   if (amount === undefined) return '--'
   const value = Number(formatUnits(amount, ASSETS_DECIMALS))
-  return new Intl.NumberFormat('en-US', {
-    notation: 'compact',
-    maximumFractionDigits: 3,
-  }).format(value)
+  return COMPACT_NUMBER_FORMATTER.format(value)
 }
 
 function formatFullAssets(amount: bigint | undefined, maximumFractionDigits = 2): string {
   if (amount === undefined) return '--'
   const value = Number(formatUnits(amount, ASSETS_DECIMALS))
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: Math.min(2, maximumFractionDigits),
-    maximumFractionDigits,
-  }).format(value)
+  return getFullAssetsFormatter(maximumFractionDigits).format(value)
 }
 
 function formatCompactUsd(amount: bigint | undefined): ReactNode {
@@ -1002,29 +1015,11 @@ function formatEpochCountdown(totalSeconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
-function secondsUntilTimestamp(timestamp: bigint | undefined): number {
-  if (timestamp === undefined) return 0
-  return Math.max(0, Number(timestamp) - Math.floor(Date.now() / 1_000))
-}
-
 function useWithdrawalCooldownRemaining(endsAt: bigint | undefined): number {
-  const [remainingSeconds, setRemainingSeconds] = useState(() => secondsUntilTimestamp(endsAt))
-
-  useEffect(() => {
-    const update = () => {
-      setRemainingSeconds(secondsUntilTimestamp(endsAt))
-    }
-
-    update()
-    if (endsAt === undefined) return undefined
-
-    const interval = window.setInterval(update, 1_000)
-    return () => {
-      window.clearInterval(interval)
-    }
-  }, [endsAt])
-
-  return remainingSeconds
+  const stopAtSeconds = endsAt === undefined ? undefined : Number(endsAt)
+  const nowSeconds = useLiveNowSeconds(1_000, endsAt !== undefined, stopAtSeconds)
+  if (stopAtSeconds === undefined) return 0
+  return Math.max(0, stopAtSeconds - nowSeconds)
 }
 
 function WithdrawalCooldownCountdown({ remainingSeconds }: { remainingSeconds: number }) {
@@ -1042,27 +1037,19 @@ function WithdrawalCooldownCountdown({ remainingSeconds }: { remainingSeconds: n
 function formatShares(amount: bigint | undefined): string {
   if (amount === undefined) return '--'
   const value = Number(formatUnits(amount, SHARE_DECIMALS))
-  return new Intl.NumberFormat('en-US', {
-    maximumFractionDigits: 4,
-  }).format(value)
+  return FULL_SHARES_FORMATTER.format(value)
 }
 
 function formatCompactShares(amount: bigint | undefined): string {
   if (amount === undefined) return '--'
   const value = Number(formatUnits(amount, SHARE_DECIMALS))
-  return new Intl.NumberFormat('en-US', {
-    notation: 'compact',
-    maximumFractionDigits: 3,
-  }).format(value)
+  return COMPACT_NUMBER_FORMATTER.format(value)
 }
 
 function formatPositionValue(value: number | undefined): ReactNode {
   if (value === undefined) return '--'
-  const exactAmount = value.toLocaleString('en-US', { maximumFractionDigits: 2 })
-  const compactAmount = new Intl.NumberFormat('en-US', {
-    notation: 'compact',
-    maximumFractionDigits: 3,
-  }).format(value)
+  const exactAmount = POSITION_EXACT_FORMATTER.format(value)
+  const compactAmount = COMPACT_NUMBER_FORMATTER.format(value)
 
   return (
     <span title={`${exactAmount} ${PERPS_SETTLEMENT_TOKEN_LABEL}`} aria-label={`${exactAmount} ${PERPS_SETTLEMENT_TOKEN_LABEL}`}>
@@ -1109,11 +1096,7 @@ function formatSignedPercent(value: number): string {
 }
 
 function formatHistorySharePrice(value: number): ReactNode {
-  const formatted = new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 4,
-    maximumFractionDigits: 6,
-  }).format(value)
-  return <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatted} />
+  return <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={HISTORY_SHARE_PRICE_FORMATTER.format(value)} />
 }
 
 function performanceTone(value: number): 'default' | 'positive' | 'negative' {
@@ -1253,14 +1236,7 @@ function scheduledOracleReopenTime(now = Date.now()): number | undefined {
 }
 
 function formatReopenTime(timestamp: number): string {
-  return new Intl.DateTimeFormat('en-US', {
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  }).format(new Date(timestamp))
+  return REOPEN_TIME_FORMATTER.format(new Date(timestamp))
 }
 
 function getDepositUnavailableStatus(
@@ -1474,7 +1450,13 @@ function chartPointY(value: number, min: number, max: number, top: number, heigh
   return top + (1 - (value - min) / (max - min)) * height
 }
 
-function MiniPerformanceChart({
+const MINI_CHART_WIDTH = 600
+const MINI_CHART_HEIGHT = 132
+const MINI_CHART_PLOT = { left: 8, right: 60, top: 8, bottom: 26 } as const
+const MINI_CHART_PLOT_WIDTH = MINI_CHART_WIDTH - MINI_CHART_PLOT.left - MINI_CHART_PLOT.right
+const MINI_CHART_PLOT_HEIGHT = MINI_CHART_HEIGHT - MINI_CHART_PLOT.top - MINI_CHART_PLOT.bottom
+
+const MiniPerformanceChart = memo(function MiniPerformanceChart({
   trancheName,
   performance,
 }: {
@@ -1482,29 +1464,37 @@ function MiniPerformanceChart({
   performance: CompleteVaultPerformance
 }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
-  const width = 600
-  const height = 132
-  const plot = { left: 8, right: 60, top: 8, bottom: 26 }
-  const plotWidth = width - plot.left - plot.right
-  const plotHeight = height - plot.top - plot.bottom
-  const domainStart = performance.periodEnd - SEVEN_DAYS_SECONDS
-  const startingPrice = performance.points[0].sharePrice
-  const domain = chartReturnDomain(performance.points, startingPrice)
-  const coordinates = performance.points.map((point) => ({
-    point,
-    x: chartPointX(point.timestamp, domainStart, performance.periodEnd, plot.left, plotWidth),
-    y: chartPointY(point.sharePrice / startingPrice - 1, domain.min, domain.max, plot.top, plotHeight),
-  }))
-  const path = coordinates.map(({ x, y }, index) => (
-    `${index === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`
-  )).join(' ')
+  const width = MINI_CHART_WIDTH
+  const height = MINI_CHART_HEIGHT
+  const plot = MINI_CHART_PLOT
+  const plotWidth = MINI_CHART_PLOT_WIDTH
+  const plotHeight = MINI_CHART_PLOT_HEIGHT
+  const { domainStart, domain, coordinates, path, yTicks, xTicks } = useMemo(() => {
+    const start = performance.periodEnd - SEVEN_DAYS_SECONDS
+    const startPrice = performance.points[0].sharePrice
+    const nextDomain = chartReturnDomain(performance.points, startPrice)
+    const nextCoordinates = performance.points.map((point) => ({
+      point,
+      x: chartPointX(point.timestamp, start, performance.periodEnd, plot.left, plotWidth),
+      y: chartPointY(point.sharePrice / startPrice - 1, nextDomain.min, nextDomain.max, plot.top, plotHeight),
+    }))
+    const nextPath = nextCoordinates.map(({ x, y }, index) => (
+      `${index === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`
+    )).join(' ')
+    return {
+      domainStart: start,
+      domain: nextDomain,
+      coordinates: nextCoordinates,
+      path: nextPath,
+      yTicks: [nextDomain.max, (nextDomain.min + nextDomain.max) / 2, nextDomain.min],
+      xTicks: [start, start + SEVEN_DAYS_SECONDS / 2, performance.periodEnd],
+    }
+  }, [performance, plot.left, plot.top, plotHeight, plotWidth])
   const last = coordinates[coordinates.length - 1]
   const active = activeIndex === null ? undefined : coordinates[activeIndex]
   const activeTooltipPosition = active
     ? chartTooltipPosition(active.x, active.y, width, height)
     : undefined
-  const yTicks = [domain.max, (domain.min + domain.max) / 2, domain.min]
-  const xTicks = [domainStart, domainStart + SEVEN_DAYS_SECONDS / 2, performance.periodEnd]
 
   function selectNearestPoint(clientX: number, element: SVGSVGElement) {
     const bounds = element.getBoundingClientRect()
@@ -1591,7 +1581,7 @@ function MiniPerformanceChart({
             fontSize="9.5"
             textAnchor={index === 0 ? 'start' : index === xTicks.length - 1 ? 'end' : 'middle'}
           >
-            {new Date(tick * 1_000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+            {CHART_DATE_FORMATTER.format(new Date(tick * 1_000))}
           </text>
         ))}
         <path
@@ -1650,7 +1640,7 @@ function MiniPerformanceChart({
       ) : null}
     </div>
   )
-}
+})
 
 function TrancheCard({
   tranche,
@@ -1859,13 +1849,7 @@ function ActivityPager({
 function formatActivityDate(timestamp: string): string {
   const date = new Date(timestamp)
   if (Number.isNaN(date.getTime())) return '--'
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(date)
+  return ACTIVITY_DATE_FORMATTER.format(date)
 }
 
 function activityAmount(activity: VaultOverviewActivityItem): ReactNode {
@@ -2205,8 +2189,14 @@ export function VaultsOverview({
   epochCountdownSeconds?: number
 }) {
   const pool = snapshot.pool
-  const seniorPerformance = getCompleteVaultPerformance(history, 'senior')
-  const juniorPerformance = getCompleteVaultPerformance(history, 'junior')
+  const seniorPerformance = useMemo(
+    () => getCompleteVaultPerformance(history, 'senior'),
+    [history],
+  )
+  const juniorPerformance = useMemo(
+    () => getCompleteVaultPerformance(history, 'junior'),
+    [history],
+  )
   const poolCapital = calculatePerpsPoolCapital({
     juniorPrincipalAssets: pool.juniorPrincipalAssets,
     seniorPrincipalAssets: pool.seniorPrincipalAssets,
@@ -2845,12 +2835,7 @@ export function OverviewTab({
 }
 
 function formatChartTimestamp(timestamp: number): string {
-  return new Date(timestamp * 1_000).toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  return CHART_TIMESTAMP_FORMATTER.format(new Date(timestamp * 1_000))
 }
 
 type ChartTooltipPlacement = 'above' | 'below' | 'left' | 'right'
@@ -2913,7 +2898,11 @@ function chartTooltipPosition(
       }
 }
 
-function PerformanceChart({
+const PERFORMANCE_CHART_HEIGHT = 240
+const PERFORMANCE_CHART_PLOT = { left: 62, right: 18, top: 18, bottom: 38 } as const
+const PERFORMANCE_CHART_PLOT_HEIGHT = PERFORMANCE_CHART_HEIGHT - PERFORMANCE_CHART_PLOT.top - PERFORMANCE_CHART_PLOT.bottom
+
+const PerformanceChart = memo(function PerformanceChart({
   tranche,
   performance,
 }: {
@@ -2930,21 +2919,32 @@ function PerformanceChart({
   } | null>(null)
   const chartContainerRef = useRef<HTMLDivElement>(null)
   const chartSvgRef = useRef<SVGSVGElement>(null)
-  const height = 240
+  const height = PERFORMANCE_CHART_HEIGHT
   const [width, setWidth] = useState(640)
-  const plot = { left: 62, right: 18, top: 18, bottom: 38 }
+  const plot = PERFORMANCE_CHART_PLOT
   const plotWidth = width - plot.left - plot.right
-  const plotHeight = height - plot.top - plot.bottom
-  const domainStart = performance.periodEnd - SEVEN_DAYS_SECONDS
-  const domain = chartYDomain(performance.points)
-  const coordinates = performance.points.map((point) => ({
-    point,
-    x: chartPointX(point.timestamp, domainStart, performance.periodEnd, plot.left, plotWidth),
-    y: chartPointY(point.sharePrice, domain.min, domain.max, plot.top, plotHeight),
-  }))
-  const path = coordinates.map(({ x, y }, index) => (
-    `${index === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`
-  )).join(' ')
+  const plotHeight = PERFORMANCE_CHART_PLOT_HEIGHT
+  const { domainStart, domain, coordinates, path, startingPrice, yTicks, xTicks } = useMemo(() => {
+    const start = performance.periodEnd - SEVEN_DAYS_SECONDS
+    const nextDomain = chartYDomain(performance.points)
+    const nextCoordinates = performance.points.map((point) => ({
+      point,
+      x: chartPointX(point.timestamp, start, performance.periodEnd, plot.left, plotWidth),
+      y: chartPointY(point.sharePrice, nextDomain.min, nextDomain.max, plot.top, plotHeight),
+    }))
+    const nextPath = nextCoordinates.map(({ x, y }, index) => (
+      `${index === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`
+    )).join(' ')
+    return {
+      domainStart: start,
+      domain: nextDomain,
+      coordinates: nextCoordinates,
+      path: nextPath,
+      startingPrice: performance.points[0].sharePrice,
+      yTicks: [nextDomain.max, (nextDomain.min + nextDomain.max) / 2, nextDomain.min],
+      xTicks: [start, start + SEVEN_DAYS_SECONDS / 2, performance.periodEnd],
+    }
+  }, [performance, plot.left, plot.top, plotHeight, plotWidth])
   const active = activeIndex === null ? undefined : coordinates[activeIndex]
   const activeX = active?.x
   const activeY = active?.y
@@ -2959,10 +2959,7 @@ function PerformanceChart({
         measuredTooltipAnchor?.height ?? height,
       )
     : undefined
-  const startingPrice = performance.points[0].sharePrice
   const activeReturn = active ? active.point.sharePrice / startingPrice - 1 : undefined
-  const yTicks = [domain.max, (domain.min + domain.max) / 2, domain.min]
-  const xTicks = [domainStart, domainStart + SEVEN_DAYS_SECONDS / 2, performance.periodEnd]
 
   useLayoutEffect(() => {
     const updateViewBoxWidth = () => {
@@ -3030,7 +3027,7 @@ function PerformanceChart({
       window.removeEventListener('resize', updateTooltipAnchor)
       resizeObserver?.disconnect()
     }
-  }, [activeIndex, activeX, activeY, width])
+  }, [activeIndex, activeX, activeY, height, width])
 
   function selectNearestPoint(clientX: number, element: SVGSVGElement) {
     const bounds = element.getBoundingClientRect()
@@ -3162,7 +3159,7 @@ function PerformanceChart({
               fontSize="11"
               textAnchor={index === 0 ? 'start' : index === xTicks.length - 1 ? 'end' : 'middle'}
             >
-              {new Date(tick * 1_000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+              {CHART_DATE_FORMATTER.format(new Date(tick * 1_000))}
             </text>
           ))}
           <path
@@ -3236,7 +3233,7 @@ function PerformanceChart({
       </figcaption>
     </figure>
   )
-}
+})
 
 export function PerformanceTab({
   tranche,
@@ -3398,12 +3395,7 @@ export function ActivityTab({
   })
 
   function settlementLabel(timestamp: number): string {
-    return new Date(timestamp * 1_000).toLocaleString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
+    return CHART_TIMESTAMP_FORMATTER.format(new Date(timestamp * 1_000))
   }
 
   function openRequestAction(action: VaultRequestAction) {
@@ -3919,54 +3911,11 @@ export function VaultLifecycleSteps({
   currentStep: VaultLifecycleStep
   finalLabel?: string
 }) {
-  const currentIndex = VAULT_LIFECYCLE_STEPS.findIndex(({ id }) => id === currentStep)
   const steps = VAULT_LIFECYCLE_STEPS.map((step) => (
     step.id === 'queued' ? { ...step, label: finalLabel } : step
   ))
 
-  return (
-    <div className="relative">
-      <div
-        className="absolute top-[7px] h-px bg-brand-border/35"
-        style={{ left: 'calc(16.666667% + 0.5rem)', width: 'calc(33.333333% - 1rem)' }}
-      />
-      <div
-        className="absolute top-[7px] h-px bg-brand-border/35"
-        style={{ left: 'calc(50% + 0.5rem)', width: 'calc(33.333333% - 1rem)' }}
-      />
-      <ol className="relative grid grid-cols-3 gap-2">
-        {steps.map((step, index) => {
-          const isCurrent = index === currentIndex
-          const isFuture = index > currentIndex
-          const dotClassName = isCurrent
-            ? 'border-brand-peach bg-brand-peach'
-            : isFuture
-              ? 'border-brand-border/30 bg-surface-panel'
-              : 'border-content-secondary/50 bg-content-secondary/50'
-          const labelClassName = isCurrent
-            ? 'text-brand-peach'
-            : isFuture
-              ? 'text-content-secondary/50'
-              : 'text-content-secondary'
-
-          return (
-            <li
-              key={step.id}
-              className="relative min-w-0 text-center"
-              aria-current={isCurrent ? 'step' : undefined}
-            >
-              <div className="flex justify-center">
-                <span className={`relative z-10 h-3.5 w-3.5 rounded-full border-2 ${dotClassName}`} />
-              </div>
-              <div className="mt-3 min-w-0">
-                <div className={`text-base font-semibold ${labelClassName}`}>{step.label}</div>
-              </div>
-            </li>
-          )
-        })}
-      </ol>
-    </div>
-  )
+  return <ModalStepper steps={steps} currentStepId={currentStep} />
 }
 
 export function VaultRequestQueuedState({
@@ -3985,21 +3934,20 @@ export function VaultRequestQueuedState({
   showActions?: boolean
 }) {
   return (
-    <div className="space-y-5 text-center">
-      <SuccessIcon className="mx-auto" />
-      <div>
-        <h2 className="text-2xl font-semibold text-content-primary">
-          {mode === 'deposit' ? 'Deposit submitted' : 'Withdrawal submitted'}
-        </h2>
-        <p className="mt-2 text-sm leading-6 text-content-secondary">
-          Expected processing: {targetSettlement}. Track it from Your position.
-        </p>
-      </div>
-      {transactionHash ? (
-        <InsightsLinkButton href={getInsightsTxUrl(transactionHash)} size="md">
-          View transaction
-        </InsightsLinkButton>
-      ) : null}
+    <div className="space-y-5">
+      <ModalStatusCard
+        tone="success"
+        title={mode === 'deposit' ? 'Deposit submitted' : 'Withdrawal submitted'}
+        description={`Expected processing: ${targetSettlement}. Track it from Your position.`}
+      >
+        {transactionHash ? (
+          <div className="flex justify-center">
+            <InsightsLinkButton href={getInsightsTxUrl(transactionHash)} size="md">
+              View transaction
+            </InsightsLinkButton>
+          </div>
+        ) : null}
+      </ModalStatusCard>
       {showActions ? <VaultRequestQueuedActions onClose={onClose} onViewRequest={onViewRequest} /> : null}
     </div>
   )
@@ -4010,14 +3958,18 @@ export function VaultRequestQueuedActions({ onClose, onViewRequest }: {
   onViewRequest: () => void
 }) {
   return (
-    <div className="grid grid-cols-2 gap-3">
-      <Button type="button" variant="secondary" className="w-full" onClick={onClose}>
-        Done
-      </Button>
-      <Button type="button" className="w-full" onClick={onViewRequest}>
-        View activity
-      </Button>
-    </div>
+    <ModalActions
+      secondary={
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Done
+        </Button>
+      }
+      primary={
+        <Button type="button" variant="accent" onClick={onViewRequest}>
+          View activity
+        </Button>
+      }
+    />
   )
 }
 
@@ -4030,45 +3982,28 @@ function VaultTransactionSteps({
   currentStepIndex: number
   phase: VaultTransactionPhase
 }) {
-  return (
-    <ol className="space-y-4 border border-brand-border/25 bg-app-bg p-4">
-      {steps.map((step, index) => {
-        const isComplete = index < currentStepIndex || phase === 'complete'
-        const isCurrent = index === currentStepIndex && !isComplete
-        const isError = isCurrent && phase === 'error'
+  const items: ModalStepItem[] = steps.map((step, index) => {
+    const isComplete = index < currentStepIndex || phase === 'complete'
+    const isCurrent = index === currentStepIndex && !isComplete
+    const isError = isCurrent && phase === 'error'
+    const status: ModalStepItem['status'] = isComplete
+      ? 'completed'
+      : isError
+        ? 'error'
+        : isCurrent
+          ? phase === 'confirming_onchain'
+            ? 'confirming'
+            : 'in_progress'
+          : 'pending'
+    const detail = isCurrent && !isError
+      ? phase === 'confirming_onchain'
+        ? 'Submitted — waiting for network confirmation'
+        : 'Confirm this transaction in your wallet'
+      : undefined
+    return { label: step, detail, status }
+  })
 
-        return (
-          <li key={`${step}-${String(index)}`} className="flex items-center gap-3">
-            {isComplete ? (
-              <span className="material-symbols-outlined flex h-6 w-6 items-center justify-center rounded-full bg-positive text-base text-app-bg">
-                check
-              </span>
-            ) : isError ? (
-              <span className="material-symbols-outlined flex h-6 w-6 items-center justify-center rounded-full bg-brand-orange text-base text-app-bg">
-                close
-              </span>
-            ) : isCurrent ? (
-              <Spinner size="md" variant={phase === 'confirming_onchain' ? 'confirming' : 'default'} />
-            ) : (
-              <span className="h-6 w-6 rounded-full border-2 border-content-secondary/40" />
-            )}
-            <div className="min-w-0">
-              <p className={`text-sm font-semibold ${isError ? 'text-brand-orange' : isCurrent ? 'text-content-primary' : 'text-content-secondary'}`}>
-                {step}
-              </p>
-              {isCurrent && !isError ? (
-                <p className="mt-0.5 text-xs text-content-secondary">
-                  {phase === 'confirming_onchain'
-                    ? 'Submitted — waiting for network confirmation'
-                    : 'Confirm this transaction in your wallet'}
-                </p>
-              ) : null}
-            </div>
-          </li>
-        )
-      })}
-    </ol>
-  )
+  return <ModalStepList steps={items} />
 }
 
 function VaultRequestActionModal({
@@ -4198,78 +4133,73 @@ function VaultRequestActionModal({
       onClose={onClose}
       ariaLabel={`${copy.confirmLabel} flow`}
       headerContent={<VaultLifecycleSteps currentStep={lifecycleStep} finalLabel="Complete" />}
-      showCloseButton={false}
-      closeOnBackdrop={!isRunning}
-      closeOnEscape={!isRunning}
+      busy={isRunning}
       size="lg"
-      inertBackground
       analyticsId="vault_request_action_flow"
       analyticsSurface="vaults"
       analyticsProperties={{ tranche: tranche.id, action: action.kind }}
       footer={
         transactionStatus === 'idle' ? (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Button type="button" variant="secondary" className="w-full" onClick={onClose}>
+          <ModalActions
+            secondary={
+              <Button type="button" variant="secondary" onClick={onClose}>
                 Back
               </Button>
+            }
+            primary={
               <Button
                 type="button"
                 variant={copy.confirmVariant}
-                className="w-full"
                 onClick={onSubmit}
               >
                 {copy.confirmLabel}
               </Button>
-            </div>
-          </div>
+            }
+          />
         ) : transactionStatus === 'error' ? (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Button type="button" variant="secondary" className="w-full" onClick={onReset}>
+          <ModalActions
+            secondary={
+              <Button type="button" variant="secondary" onClick={onReset}>
                 Back to review
               </Button>
-              <Button type="button" className="w-full" onClick={onSubmit}>
+            }
+            primary={
+              <Button type="button" variant="accent" onClick={onSubmit}>
                 Try again
               </Button>
-            </div>
-          </div>
+            }
+          />
         ) : transactionStatus === 'success' ? (
-          <div className="space-y-3">
-            <Button type="button" className="w-full" onClick={onClose}>
-              Done
-            </Button>
-          </div>
+          <ModalActions
+            primary={
+              <Button type="button" variant="accent" onClick={onClose}>
+                Done
+              </Button>
+            }
+          />
         ) : null
       }
     >
       {transactionStatus === 'idle' ? (
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-content-secondary">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-content-secondary">
               Reference {String(action.requestId)}
             </p>
-            <h2 className="mt-1 text-xl font-semibold text-content-primary">{copy.title}</h2>
+            <h3 className="mt-1 text-xl font-semibold text-content-primary">{copy.title}</h3>
             <p className="mt-2 text-sm leading-6 text-content-secondary">{copy.description}</p>
           </div>
-          <section className="border border-brand-border/25 bg-app-bg p-4">
+          <ModalSection>
             <PreviewRow label={copy.amountLabel} value={copy.amount} />
-          </section>
+          </ModalSection>
         </div>
       ) : null}
 
       {transactionStatus === 'running' ? (
-        <div className="space-y-5">
-          <div>
-            <h2 className="text-xl font-semibold text-content-primary">
-              {transactionPhase === 'confirming_onchain'
-                ? 'Waiting for network confirmation'
-                : 'Confirm in your wallet'}
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-content-secondary">
-              Keep this window open until this step finishes.
-            </p>
-          </div>
+        <div className="space-y-4 sm:space-y-5">
+          <p className="text-sm leading-6 text-content-secondary">
+            Keep this window open until this step finishes.
+          </p>
           <VaultTransactionSteps
             steps={transactionSteps}
             currentStepIndex={currentTransactionStep}
@@ -4279,10 +4209,10 @@ function VaultRequestActionModal({
       ) : null}
 
       {transactionStatus === 'error' ? (
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
           <div>
-            <h2 className="text-xl font-semibold text-brand-orange">The action did not complete</h2>
-            <p className="mt-2 text-sm leading-6 text-content-secondary">
+            <h3 className="text-base font-semibold text-brand-orange">The action did not complete</h3>
+            <p className="mt-1 text-sm leading-6 text-content-secondary">
               Nothing else will run until you retry.
             </p>
           </div>
@@ -4292,26 +4222,27 @@ function VaultRequestActionModal({
             phase="error"
           />
           {submissionError ? (
-            <div className="border border-brand-orange/30 bg-brand-orange/10 p-4 text-sm leading-6 text-brand-orange">
+            <Alert variant="error" hideIcon>
               {submissionError}
-            </div>
+            </Alert>
           ) : null}
         </div>
       ) : null}
 
       {transactionStatus === 'success' ? (
-        <div className="space-y-5 text-center">
-          <SuccessIcon className="mx-auto" />
-          <div>
-            <h2 className="text-2xl font-semibold text-content-primary">{copy.successTitle}</h2>
-            <p className="mt-2 text-sm leading-6 text-content-secondary">{copy.successDescription}</p>
-          </div>
+        <ModalStatusCard
+          tone="success"
+          title={copy.successTitle}
+          description={copy.successDescription}
+        >
           {transactionHash ? (
-            <InsightsLinkButton href={getInsightsTxUrl(transactionHash)} size="md">
-              View transaction
-            </InsightsLinkButton>
+            <div className="flex justify-center">
+              <InsightsLinkButton href={getInsightsTxUrl(transactionHash)} size="md">
+                View transaction
+              </InsightsLinkButton>
+            </div>
           ) : null}
-        </div>
+        </ModalStatusCard>
       ) : null}
     </Modal>
   )
@@ -4364,6 +4295,8 @@ export function VaultPreviewModal({
   onSubmit: () => void
   submissionError?: string | null
 }) {
+  if (!isOpen) return null
+
   const isRunning = transactionStatus === 'running'
   const lifecycleStep: VaultLifecycleStep = transactionStatus === 'idle'
     ? 'review'
@@ -4373,12 +4306,7 @@ export function VaultPreviewModal({
   const actionName = mode === 'deposit' ? 'deposit' : 'withdrawal'
   const targetSettlement = pendingActivationTimestamp === undefined
     ? 'Next processing time'
-    : new Date(pendingActivationTimestamp * 1_000).toLocaleString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
+    : CHART_TIMESTAMP_FORMATTER.format(new Date(pendingActivationTimestamp * 1_000))
 
   return (
     <Modal
@@ -4386,32 +4314,29 @@ export function VaultPreviewModal({
       onClose={onClose}
       ariaLabel={`${mode === 'deposit' ? 'Deposit' : 'Withdrawal'} flow`}
       headerContent={<VaultLifecycleSteps currentStep={lifecycleStep} />}
-      showCloseButton={false}
-      closeOnBackdrop={!isRunning}
-      closeOnEscape={!isRunning}
+      busy={isRunning}
       size="lg"
-      inertBackground
       analyticsId={`vault_${mode}_flow`}
       analyticsSurface="vaults"
       analyticsProperties={{ tranche: tranche.id }}
       footer={
         transactionStatus === 'idle' ? (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
+          <ModalActions
+            secondary={
               <Button
                 type="button"
                 variant="secondary"
-                className="w-full"
                 onClick={onClose}
                 analyticsId="vault_preview_closed"
                 analyticsSurface="vaults"
               >
                 Cancel
               </Button>
+            }
+            primary={
               <Button
                 type="button"
-                variant={mode === 'withdraw' ? 'secondary' : 'primary'}
-                className="w-full"
+                variant={mode === 'withdraw' ? 'accent' : 'primary'}
                 disabled={!canSubmit}
                 onClick={onSubmit}
                 analyticsId={`vault_${mode}_submitted`}
@@ -4420,39 +4345,42 @@ export function VaultPreviewModal({
               >
                 {canSubmit ? `Confirm ${actionName}` : 'Unavailable'}
               </Button>
-            </div>
-            {mode === 'deposit' && needsApproval ? (
-              <p className="text-center text-xs leading-5 text-content-secondary">
-                Your wallet will first ask you to approve this {PERPS_SETTLEMENT_TOKEN_LABEL} amount, then confirm the deposit.
-              </p>
-            ) : null}
-          </div>
+            }
+            below={
+              mode === 'deposit' && needsApproval ? (
+                <p className="text-center text-xs leading-5 text-content-secondary">
+                  Your wallet will first ask you to approve this {PERPS_SETTLEMENT_TOKEN_LABEL} amount, then confirm the deposit.
+                </p>
+              ) : undefined
+            }
+          />
         ) : transactionStatus === 'error' ? (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Button type="button" variant="secondary" className="w-full" onClick={onReset}>
+          <ModalActions
+            secondary={
+              <Button type="button" variant="secondary" onClick={onReset}>
                 Back to review
               </Button>
-              <Button type="button" className="w-full" onClick={onSubmit}>
+            }
+            primary={
+              <Button type="button" variant="accent" onClick={onSubmit}>
                 Try again
               </Button>
-            </div>
-          </div>
-        ) : transactionStatus === 'success' ? (<VaultRequestQueuedActions onClose={onClose} onViewRequest={onViewRequest} />) : null
+            }
+          />
+        ) : transactionStatus === 'success' ? (
+          <VaultRequestQueuedActions onClose={onClose} onViewRequest={onViewRequest} />
+        ) : null
       }
     >
       {transactionStatus === 'idle' ? (
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
           <p className="text-xl font-semibold leading-7 text-content-primary">
             You are {mode === 'deposit' ? 'depositing' : 'withdrawing'}{' '}
             <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={amount || '0.00'} /> {mode === 'deposit' ? 'into' : 'from'}{' '}
             {tranche.name}.
           </p>
 
-          <section className="border border-brand-border/25 bg-app-bg p-4">
-            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.14em] text-content-secondary">
-              {mode === 'deposit' ? 'Deposit' : 'Withdrawal'} preview
-            </p>
+          <ModalSection title={`${mode === 'deposit' ? 'Deposit' : 'Withdrawal'} preview`}>
             <div className="space-y-3">
               <PreviewRow
                 label={mode === 'deposit' ? `${PERPS_SETTLEMENT_TOKEN_LABEL} to deposit` : `${PERPS_SETTLEMENT_TOKEN_LABEL} to withdraw`}
@@ -4486,16 +4414,13 @@ export function VaultPreviewModal({
                 <PreviewRow label="Temporary pricing fee" value="May apply when processed" />
               ) : null}
             </div>
-          </section>
+          </ModalSection>
 
-          <div className="border border-brand-peach/30 bg-brand-peach/10 p-4 text-sm leading-6 text-brand-peach">
-            <p className="font-semibold">Your final amount is set when processed</p>
-            <p className="mt-1 text-content-secondary">
-              {mode === 'deposit'
-                ? 'The displayed shares are an estimate and may change before processing.'
-                : 'Your shares continue gaining or losing value until the withdrawal is funded.'}
-            </p>
-          </div>
+          <Alert variant="info" hideIcon title="Your final amount is set when processed">
+            {mode === 'deposit'
+              ? 'The displayed shares are an estimate and may change before processing.'
+              : 'Your shares continue gaining or losing value until the withdrawal is funded.'}
+          </Alert>
 
           {!canSubmit ? (
             <Alert variant="warning" title="Action unavailable">
@@ -4507,17 +4432,10 @@ export function VaultPreviewModal({
       ) : null}
 
       {transactionStatus === 'running' ? (
-        <div className="space-y-5">
-          <div>
-            <h2 className="text-xl font-semibold text-content-primary">
-              {transactionPhase === 'confirming_onchain'
-                ? 'Waiting for network confirmation'
-                : 'Confirm in your wallet'}
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-content-secondary">
-              Keep this window open. Each required transaction appears here in order.
-            </p>
-          </div>
+        <div className="space-y-4 sm:space-y-5">
+          <p className="text-sm leading-6 text-content-secondary">
+            Keep this window open. Each required transaction appears here in order.
+          </p>
           <VaultTransactionSteps
             steps={transactionSteps}
             currentStepIndex={currentTransactionStep}
@@ -4527,12 +4445,12 @@ export function VaultPreviewModal({
       ) : null}
 
       {transactionStatus === 'error' ? (
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
           <div>
-            <h2 className="text-xl font-semibold text-brand-orange">
+            <h3 className="text-base font-semibold text-brand-orange">
               The {mode === 'deposit' ? 'deposit' : 'withdrawal'} was not submitted
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-content-secondary">
+            </h3>
+            <p className="mt-1 text-sm leading-6 text-content-secondary">
               No later step will run until you retry.
             </p>
           </div>
@@ -4542,9 +4460,9 @@ export function VaultPreviewModal({
             phase="error"
           />
           {submissionError ? (
-            <div className="border border-brand-orange/30 bg-brand-orange/10 p-4 text-sm leading-6 text-brand-orange">
+            <Alert variant="error" hideIcon>
               {submissionError}
-            </div>
+            </Alert>
           ) : null}
         </div>
       ) : null}
@@ -4648,6 +4566,7 @@ function VaultActionPanel({
     ],
     query: {
       enabled: amountRaw > 0n,
+      staleTime: 5_000,
     },
   })
   const quoteResults = quoteData as readonly ContractResult[] | undefined
@@ -4892,7 +4811,7 @@ function VaultActionPanel({
                     ? '--'
                     : (
                       <TokenAmount
-                        amount={estimatedShares.toLocaleString('en-US', { maximumFractionDigits: 6 })}
+                        amount={ESTIMATED_SHARES_FORMATTER.format(estimatedShares)}
                         token={tranche.token}
                       />
                     )
@@ -4906,12 +4825,7 @@ function VaultActionPanel({
                   value={
                     pendingActivationTimestamp === undefined
                       ? 'Next processing time'
-                      : new Date(pendingActivationTimestamp * 1_000).toLocaleString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })
+                      : CHART_TIMESTAMP_FORMATTER.format(new Date(pendingActivationTimestamp * 1_000))
                   }
                 />
               </>
@@ -4921,7 +4835,7 @@ function VaultActionPanel({
                   label="Position value"
                   value={positionValue === undefined
                     ? '--'
-                    : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={positionValue.toLocaleString('en-US', { maximumFractionDigits: 2 })} />}
+                    : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={POSITION_EXACT_FORMATTER.format(positionValue)} />}
                 />
                 <PreviewRow
                   label={`Estimated ${PERPS_SETTLEMENT_TOKEN_LABEL} you’ll receive`}
@@ -5184,7 +5098,10 @@ export function VaultDetailView({
   const stickyElementTop = stickyHeaderHeight + STICKY_ELEMENT_GAP_PX
   const sectionScrollOffset = stickyElementTop + SECTION_NAV_HEIGHT_PX
   const liveData = snapshot.tranches[tranche.id]
-  const performance = getCompleteVaultPerformance(history, tranche.id)
+  const performance = useMemo(
+    () => getCompleteVaultPerformance(history, tranche.id),
+    [history, tranche.id],
+  )
   const hasPerformance = performance !== undefined
   const poolWithdrawCap = tranche.id === 'senior'
     ? snapshot.pool.seniorPoolWithdrawCapAssets
@@ -5240,7 +5157,7 @@ export function VaultDetailView({
         }
         nextSection = section
       }
-      setActiveSection(nextSection.id)
+      setActiveSection((current) => (current === nextSection.id ? current : nextSection.id))
     }
 
     const initialUpdateFrame = window.requestAnimationFrame(updateActiveSection)

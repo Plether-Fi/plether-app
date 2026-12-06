@@ -29,10 +29,10 @@ On voluntary reductions and closes, the close preview also projects **Commitment
 
 ### Order quantity
 
-**Order quantity** is the `plDXY` quantity committed onchain. Opens, increases and partial reductions require whole **`100 plDXY` lots** (minimum open notional `1,000 USDG`[^usdg]); the interface rejects non-lot quantities instead of silently rounding them.
+**Order quantity** is the `PLXY` quantity committed onchain. Opens, increases and partial reductions require whole **`100 PLXY` lots** (minimum open notional `1,000 USDG`[^usdg]); the interface rejects non-lot quantities instead of silently rounding them.
 
 ```text
-Order exposure = Order quantity × current displayed plDXY price
+Order exposure = Order quantity × current displayed PLXY price
 ```
 
 An explicit full close with no earlier pending orders uses your exact live position quantity directly (selecting **Current Position**, **Max** or the Position close button leaves zero rounding dust). If earlier orders are still pending, **Max** targets only the projected remainder and is treated as a conditional reduction rather than a guaranteed full close until earlier orders finish.
@@ -42,7 +42,7 @@ An explicit full close with no earlier pending orders uses your exact live posit
 | Fixed at commitment | Determined at execution |
 | --- | --- |
 | Direction, open vs reduce/close | Eligible Pyth observation & active market state |
-| Exact `plDXY` quantity (100-lot increments) | Final execution price & USDG notional[^notional] |
+| Exact `PLXY` quantity (100-lot increments) | Final execution price & USDG notional[^notional] |
 | Margin to assign & acceptable-price limit | Execution fee (`0.04%`), signed VPI, carry[^carry] & frozen spread |
 | `submitBy` (`+120s`) & `executionWindowSeconds` (`60s`) | Resulting account health, payout destination or trader claim |
 | Opening execution reward (opens/increases only) | Whether the order executes, fails or stays Pending |
@@ -76,7 +76,7 @@ At the contract level, `executeOrder`, `executeOrderBatch` and `expireOrder` are
 
 ## Acceptable-price protection
 
-The **Execution limit** sets the worst policy-adjusted oracle price you will accept (displayed in dollar-oriented `plDXY` terms):
+The **Execution limit** sets the worst policy-adjusted oracle price you will accept (displayed in dollar-oriented `PLXY` terms):
 
 | Action | Limit meaning | Passes when |
 | --- | --- | --- |

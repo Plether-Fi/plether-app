@@ -57,8 +57,8 @@ mkRow =
 
 spec :: Spec
 spec = describe "Plether.Handlers.InsightsPositions" $ do
-  it "computes canonical inverted plDXY notional, PnL, leverage, and liquidation threshold" $ do
-    let size = 10000 * 10 ^ (18 :: Int) -- 10,000 plDXY
+  it "computes canonical inverted PLXY notional, PnL, leverage, and liquidation threshold" $ do
+    let size = 10000 * 10 ^ (18 :: Int) -- 10,000 PLXY
         entryRaw = 95000000 -- display 1.0500
         entryCost = computeNotionalAssets size entryRaw
     entryCost `shouldBe` 9500000000 -- 9,500.00 USDG

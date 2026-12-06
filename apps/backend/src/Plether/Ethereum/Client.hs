@@ -219,6 +219,7 @@ directSecurityRpcEndpoint endpoint = case parseURI (T.unpack endpoint) of
   gatewayHosts =
     [ "rpc-internal.sepolia.plether.com"
     , "rpc-internal.mainnet.plether.com"
+    , "rpc.mainnet.plether.com"
     ]
 
 withoutRpcFallback :: EthClient -> EthClient

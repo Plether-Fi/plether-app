@@ -494,7 +494,8 @@ test('normal Back and Forward navigation skips a closed modal entry', async ({ p
   await openApp(page)
   await previousPage(page)
   await page.getByRole('button', { name: /^Build / }).click()
-  await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).not.toBeVisible()
   await page.getByRole('contentinfo').getByRole('link', { name: 'Terms of Service', exact: true }).click()
   await expect(page).toHaveURL(/\/terms$/)
@@ -828,7 +829,7 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
     await expect(page.getByRole('button', { name: /Connect new wallet/i })).toBeEnabled()
     const disconnect = page.getByRole('button', { name: 'Disconnect wallet', exact: true })
     await expect(disconnect).toHaveCSS('background-color', 'rgb(255, 87, 45)')
-    await expect(disconnect).toHaveCSS('color', 'rgb(255, 255, 255)')
+    await expect(disconnect).toHaveCSS('color', 'rgb(255, 245, 249)')
     await page.screenshot({ path: testInfo.outputPath('wallet-empty-placeholder.png'), animations: 'disabled' })
   })
 

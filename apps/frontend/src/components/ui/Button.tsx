@@ -2,10 +2,10 @@ import { type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'reac
 import { trackPerpsButtonClicked } from '../../analytics/perps'
 import type { AnalyticsProperties } from '../../analytics/client'
 
-type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost'
+type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'danger' | 'ghost'
 type ButtonSize = 'sm' | 'md' | 'lg'
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
   size?: ButtonSize
   isLoading?: boolean
@@ -18,10 +18,12 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
     'border border-positive bg-positive text-app-bg enabled:hover:border-[#00CC77] enabled:hover:bg-[#00CC77] enabled:hover:underline enabled:hover:underline-offset-4',
+  accent:
+    'border border-brand-peach bg-brand-peach text-app-bg enabled:hover:border-brand-orange enabled:hover:bg-brand-orange enabled:hover:text-content-primary enabled:hover:underline enabled:hover:underline-offset-4',
   secondary:
-    'border border-brand-border/30 bg-surface-muted text-content-primary enabled:hover:border-[#FFAB96] enabled:hover:bg-[#3B212D] enabled:hover:underline enabled:hover:underline-offset-4',
+    'border border-brand-border/40 bg-app-bg text-content-primary enabled:hover:border-brand-peach enabled:hover:bg-surface-panel enabled:hover:underline enabled:hover:underline-offset-4',
   danger:
-    'border border-brand-orange bg-brand-orange text-content-primary enabled:hover:border-[#FF572D] enabled:hover:bg-[#FF572D] enabled:hover:underline enabled:hover:underline-offset-4',
+    'border border-brand-orange bg-brand-orange text-content-primary enabled:hover:border-[#E84A24] enabled:hover:bg-[#E84A24] enabled:hover:underline enabled:hover:underline-offset-4',
   ghost:
     'border border-transparent bg-transparent text-content-secondary enabled:hover:bg-[#3B212D] enabled:hover:text-content-primary enabled:hover:underline enabled:hover:underline-offset-4',
 }

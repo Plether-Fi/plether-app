@@ -30,7 +30,7 @@ const CARDS: ShareCardOption[] = [
       account,
       networkName: 'Arbitrum Sepolia',
       releaseVersion: 'v2.0.0',
-      market: 'plDXY-PERP',
+      market: 'PLXY-PERP',
       side: 'long',
       size: '500000000000000000000',
       entryPrice: '104500000000000000000',
@@ -65,7 +65,9 @@ describe('ShareCardModal', () => {
     // Clicking inside modal content keeps it open; clicking the backdrop closes it
     fireEvent.click(screen.getByText('Shareable social card'))
     expect(screen.getByRole('dialog', { name: 'Shareable social card' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('dialog', { name: 'Shareable social card' }))
+    const backdrop = document.body.querySelector('[data-modal-backdrop="true"]')
+    expect(backdrop).not.toBeNull()
+    fireEvent.click(backdrop!)
     expect(screen.queryByRole('dialog', { name: 'Shareable social card' })).not.toBeInTheDocument()
   })
 
@@ -77,7 +79,7 @@ describe('ShareCardModal', () => {
         kind: 'oracle_price',
         networkName: 'Arbitrum Sepolia',
         releaseVersion: 'v2.0.0',
-        market: 'plDXY',
+        market: 'PLXY',
         basketPrice: '94740000',
         updateId: '481920',
         regime: 'Live',

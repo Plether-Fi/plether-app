@@ -5,7 +5,7 @@ const release = JSON.parse(readFileSync(new URL('../../../../config/perps/arbitr
 
 const perpsHeading = release.release.phase === 'prepared'
   ? `${release.settlementToken.symbol} perps are being prepared`
-  : 'plDXY Perp'
+  : 'PLXY Perp'
 
 test.describe('Application smoke', () => {
   test('homepage renders the configured perps release state', async ({ page }) => {

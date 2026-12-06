@@ -1,6 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Button } from './Button'
 import { Modal } from './Modal'
+import { ModalActions } from './ModalActions'
 
 const analyticsMock = vi.hoisted(() => ({
   trackPerpsModalOpened: vi.fn(),
@@ -12,13 +14,14 @@ vi.mock('../../analytics/perps', () => ({
   trackPerpsModalClosed: analyticsMock.trackPerpsModalClosed,
 }))
 
-describe('Modal analytics', () => {
+describe('Modal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.restoreAllMocks()
+    document.body.style.overflow = ''
   })
 
-  it('captures open and close dwell time from the close button', async () => {
+  it('captures open and close dwell time from Escape dismissal', async () => {
     const onClose = vi.fn()
 
     const { rerender } = render(
@@ -30,9 +33,10 @@ describe('Modal analytics', () => {
     expect(analyticsMock.trackPerpsModalOpened).toHaveBeenCalledWith('tracked_modal', {
       surface: 'perps',
     })
+    expect(screen.queryByRole('button', { name: 'Close dialog' })).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button'))
-    expect(onClose).toHaveBeenCalledWith('close_button')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledWith('escape')
 
     rerender(
       <Modal isOpen={false} onClose={onClose} title="Tracked" analyticsId="tracked_modal">
@@ -43,7 +47,7 @@ describe('Modal analytics', () => {
     await waitFor(() => {
       expect(analyticsMock.trackPerpsModalClosed).toHaveBeenCalledWith('tracked_modal', {
         surface: 'perps',
-        close_reason: 'close_button',
+        close_reason: 'escape',
         duration_ms: expect.any(Number),
       })
     })
@@ -61,7 +65,7 @@ describe('Modal analytics', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(onClose).toHaveBeenLastCalledWith('escape')
 
-    const backdrop = document.body.querySelector('.absolute.inset-0.cursor-pointer.bg-app-bg\\/85')
+    const backdrop = document.body.querySelector('[data-modal-backdrop="true"]')
     expect(backdrop).not.toBeNull()
     fireEvent.click(backdrop!)
     expect(onClose).toHaveBeenLastCalledWith('backdrop')
@@ -83,12 +87,13 @@ describe('Modal analytics', () => {
     }))
   })
 
-  it('names the dialog, traps focus, and restores the trigger', async () => {
+  it('names the dialog, traps focus, defaults inertBackground to true, and restores the trigger', async () => {
     const onClose = vi.fn()
-    const { rerender } = render(
+    const { container, rerender } = render(
       <>
         <button type="button">Open preview</button>
         <Modal isOpen={false} onClose={onClose} title="Accessible preview">
+          <button type="button">Secondary action</button>
           <button type="button">Confirm action</button>
         </Modal>
       </>
@@ -100,22 +105,29 @@ describe('Modal analytics', () => {
     rerender(
       <>
         <button type="button">Open preview</button>
-        <Modal isOpen onClose={onClose} title="Accessible preview" inertBackground>
+        <Modal isOpen onClose={onClose} title="Accessible preview">
+          <button type="button">Secondary action</button>
           <button type="button">Confirm action</button>
         </Modal>
       </>
     )
 
     const dialog = screen.getByRole('dialog', { name: 'Accessible preview' })
-    const closeButton = screen.getByRole('button', { name: 'Close dialog' })
+    const secondaryButton = screen.getByRole('button', { name: 'Secondary action' })
     const confirmButton = screen.getByRole('button', { name: 'Confirm action' })
     expect(dialog).toBeInTheDocument()
+    expect(container).toHaveAttribute('inert')
+    expect(container).toHaveAttribute('aria-hidden', 'true')
     await waitFor(() => {
-      expect(closeButton).toHaveFocus()
+      expect(dialog).toHaveFocus()
     })
 
     fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
     expect(confirmButton).toHaveFocus()
+
+    dialog.focus()
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(secondaryButton).toHaveFocus()
 
     rerender(
       <>
@@ -127,36 +139,132 @@ describe('Modal analytics', () => {
     )
 
     await waitFor(() => {
+      expect(container).not.toHaveAttribute('inert')
       expect(screen.getByRole('button', { name: 'Open preview' })).toHaveFocus()
     })
   })
 
-  it('can focus the dialog without weakening the focus trap', async () => {
+  it('preserves autoFocus on form inputs inside the dialog by default', async () => {
+    render(
+      <Modal isOpen onClose={vi.fn()} title="Deposit margin">
+        <input aria-label="Amount" autoFocus />
+      </Modal>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'Amount' })).toHaveFocus()
+    })
+  })
+
+  it('supports explicit initialFocus="first-focusable"', async () => {
+    render(
+      <Modal isOpen onClose={vi.fn()} title="Focus first" initialFocus="first-focusable">
+        <button type="button">Confirm action</button>
+      </Modal>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Confirm action' })).toHaveFocus()
+    })
+  })
+
+  it('atomically locks close controls when dismissible={false} or busy={true}', () => {
+    const onClose = vi.fn()
+    const { rerender } = render(
+      <Modal isOpen onClose={onClose} title="Mandatory gate" dismissible={false}>
+        Must accept
+      </Modal>
+    )
+
+    expect(screen.queryByRole('button', { name: 'Close dialog' })).not.toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(document.body.querySelector('[data-modal-backdrop="true"]')!)
+    expect(onClose).not.toHaveBeenCalled()
+
+    rerender(
+      <Modal isOpen onClose={onClose} title="Submitting" busy>
+        Please wait
+      </Modal>
+    )
+
+    const dialog = screen.getByRole('dialog', { name: 'Submitting' })
+    expect(dialog).toHaveAttribute('aria-busy', 'true')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(document.body.querySelector('[data-modal-backdrop="true"]')!)
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('coordinates stacked modals so Escape closes only the top layer and body scroll stays locked until all close', () => {
+    const closeParent = vi.fn()
+    const closeChild = vi.fn()
+
+    const { rerender } = render(
+      <>
+        <Modal isOpen onClose={closeParent} title="Parent modal">
+          Parent body
+        </Modal>
+        <Modal isOpen onClose={closeChild} title="Child modal">
+          Child body
+        </Modal>
+      </>
+    )
+
+    expect(document.body.style.overflow).toBe('hidden')
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(closeChild).toHaveBeenCalledWith('escape')
+    expect(closeParent).not.toHaveBeenCalled()
+
+    rerender(
+      <>
+        <Modal isOpen onClose={closeParent} title="Parent modal">
+          Parent body
+        </Modal>
+        <Modal isOpen={false} onClose={closeChild} title="Child modal">
+          Child body
+        </Modal>
+      </>
+    )
+
+    // Scroll must remain locked while the parent modal is still open.
+    expect(document.body.style.overflow).toBe('hidden')
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(closeParent).toHaveBeenCalledWith('escape')
+
+    rerender(
+      <>
+        <Modal isOpen={false} onClose={closeParent} title="Parent modal">
+          Parent body
+        </Modal>
+        <Modal isOpen={false} onClose={closeChild} title="Child modal">
+          Child body
+        </Modal>
+      </>
+    )
+
+    expect(document.body.style.overflow).toBe('')
+  })
+
+  it('renders ModalActions with secondary on the left and primary on the right', () => {
     render(
       <Modal
         isOpen
         onClose={vi.fn()}
-        title="Review order"
-        initialFocus="dialog"
-        footer={<button type="button">Confirm order</button>}
+        title="Confirm action"
+        footer={
+          <ModalActions
+            secondary={<Button variant="secondary">Cancel</Button>}
+            primary={<Button variant="accent">Confirm</Button>}
+          />
+        }
       >
-        Order details
+        Body
       </Modal>
     )
 
-    const dialog = screen.getByRole('dialog', { name: 'Review order' })
-    const closeButton = screen.getByRole('button', { name: 'Close dialog' })
-    const confirmButton = screen.getByRole('button', { name: 'Confirm order' })
-
-    await waitFor(() => {
-      expect(dialog).toHaveFocus()
-    })
-
-    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
-    expect(confirmButton).toHaveFocus()
-
-    dialog.focus()
-    fireEvent.keyDown(document, { key: 'Tab' })
-    expect(closeButton).toHaveFocus()
+    const dialog = screen.getByRole('dialog', { name: 'Confirm action' })
+    const buttons = within(dialog).getAllByRole('button')
+    expect(buttons.map((button) => button.textContent)).toEqual(['Cancel', 'Confirm'])
   })
 })

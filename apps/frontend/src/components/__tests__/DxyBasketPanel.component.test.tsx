@@ -9,7 +9,7 @@ vi.mock('../../tradingview/TradingViewAdvancedChart', () => ({
 }))
 
 describe('DxyBasketPanel', () => {
-  it('maps the account liquidation threshold to the displayed plDXY chart price', () => {
+  it('maps the account liquidation threshold to the displayed PLXY chart price', () => {
     render(<DxyBasketPanel liquidationPriceRaw={98_310_000n} />)
 
     expect(screen.getByTestId('advanced-chart-liquidation-price')).toHaveTextContent('1.0169')

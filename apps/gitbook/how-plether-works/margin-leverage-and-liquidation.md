@@ -58,7 +58,7 @@ Price liquidation triggers as soon as:
 Position equity <= Maintenance margin
 ```
 
-Equality counts (`<=`, not `<`). Crossing into a FAD window raises maintenance from `0.10%` to `2.00%` immediately — a high-leverage position can become liquidatable without any move in `plDXY`.
+Equality counts (`<=`, not `<`). Crossing into a FAD window raises maintenance from `0.10%` to `2.00%` immediately — a high-leverage position can become liquidatable without any move in `PLXY`.
 
 ## Position leverage and equity leverage
 

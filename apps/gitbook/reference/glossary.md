@@ -74,7 +74,7 @@ A–Z reference for terms used across Plether Perps DEX and LP Vaults.
 
 * **`oracleFrozen`:** Calendar-driven state during FX closures (Friday 17:00 NY – Sunday 17:00 NY and configured holidays) when live FX updates are not expected. Voluntary closes use bounded stale oracle data plus the frozen-close spread; new opens and new TP/SL triggers are blocked.
 * **Order exposure:** Displayed dollar-oriented value of an order (`Order quantity × displayed price D`).
-* **Order quantity (`plDXY`):** Fixed contract size of a position or order, entered in `100 plDXY` increments.
+* **Order quantity (`PLXY`):** Fixed contract size of a position or order, entered in `100 PLXY` increments.
 * **Owner wallet:** Your connected external wallet or Privy embedded EOA that signs authorizations for your Plether Trading Account and directly executes LP Vault transactions.
 
 ### P

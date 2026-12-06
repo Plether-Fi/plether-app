@@ -31,12 +31,14 @@ import {
   isMissingPrivyAuthTokenError,
 } from './signingGuard'
 import { EmailLoginOption } from './EmailLoginOption'
-import { WalletMfaSettings } from './WalletMfaSettings'
 import { isPasskeyOriginSupported } from './passkeyOrigin'
+import { WalletMfaSettings } from './WalletMfaSettings'
 import { clearGoogleLoginIntent, isGoogleLoginReturn, saveGoogleLoginIntent } from './googleLoginIntent'
 import { useModalBackButton } from '../hooks/useModalBackButton'
 import { WalletModalHistory } from './WalletModalHistory'
 import { WalletConnectionError } from './WalletConnectionError'
+
+const dialogNetworks = walletChains.filter(chain => chain.id !== 31337).map(chain => ({ id: chain.id }))
 
 type LoginMethod = 'email' | 'google' | 'passkey'
 
@@ -101,8 +103,12 @@ function SyncedWalletActions({
     && address?.toLowerCase() === expectedAddress.toLowerCase()
   const connectionPending = !actions.connectionError && (!actions.ready || isConnecting || isReconnecting
     || (expectedAddress !== undefined && !signerReady))
+  const value = useMemo<WalletActions>(
+    () => ({ ...actions, signerReady, connectionPending }),
+    [actions, signerReady, connectionPending]
+  )
   return (
-    <WalletActionsContext value={{ ...actions, signerReady, connectionPending }}>
+    <WalletActionsContext value={value}>
       {children}
     </WalletActionsContext>
   )
@@ -192,14 +198,14 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
     return () => { signingGuard.setReady(false) }
   }, [ready, availableOwner, sessionVerified, signingGuard])
 
-  const retryConnection = () => {
+  const retryConnection = useCallback(() => {
     // A pending SDK session request can survive a provider remount. Reload to
     // cancel it, keeping persisted login data and the selected owner intact.
     signingGuard.setReady(false)
     setRetrying(true)
     config.setState(state => ({ ...state, connections: new Map(), current: null, status: 'disconnected' }))
     window.location.reload()
-  }
+  }, [signingGuard])
 
   const updateSelection = useCallback((address: string | null) => {
     clearGoogleLoginIntent(selectionKey)
@@ -242,8 +248,11 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
     const owner = availableOwner.toLowerCase()
     const revision = signingGuard.revision
     let cancelled = false
+    let verificationInFlight = false
 
     const verifyAccessToken = () => {
+      if (verificationInFlight) return
+      verificationInFlight = true
       void Promise.resolve(accessTokenReader()).then(token => {
         if (cancelled || signingGuard.revision !== revision) return
         if (typeof token === 'string' && token.trim().length > 0) {
@@ -256,6 +265,8 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
         if (isMissingPrivyAuthTokenError(cause)) {
           handleExpiredEmbeddedSession()
         }
+      }).finally(() => {
+        verificationInFlight = false
       })
     }
 
@@ -514,7 +525,97 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
     return selected ? signingGuard.wrapWallet(selected) : undefined
   }, [ready, authenticated, freshLoginAddress, bridgeSelection, signingGuard, updateSelection])
 
-  const actions: WalletActions = {
+  const connectionDescriptionRef = useRef(connectionDescription)
+  useLayoutEffect(() => { connectionDescriptionRef.current = connectionDescription })
+
+  const walletOptions = useMemo(() => wallets.map(wallet => ({
+    address: wallet.address,
+    name: wallet.walletClientType === 'privy' ? 'Social wallet' : wallet.meta.name,
+    embedded: wallet.walletClientType === 'privy',
+  })), [wallets])
+
+  const connect = useCallback(() => {
+    if (!ready) return
+    accountIntent.current = undefined
+    setAccountOpen(false)
+    setError(null)
+    loginIntent.current = undefined
+    loginVerified.current = false
+    clearGoogleLoginIntent(selectionKey)
+    connectionIntent.current = signingGuard.revision
+    connectWallet({
+      description: connectionDescriptionRef.current(closeWalletPicker),
+    })
+  }, [ready, signingGuard, connectWallet, closeWalletPicker])
+
+  const openAccount = useCallback(async () => {
+    if (!ready || accountIntent.current) return
+    setError(null)
+    const intent = { revision: signingGuard.revision }
+    accountIntent.current = intent
+    const owner = selectedWallet(wallets, signingGuard.selection)
+    if (owner) setNativeWallet(owner)
+    setAccountOpen(true)
+    try {
+      const result = await openNativeWallets()
+      const chosen = result.wallet ?? nativeWalletRef.current
+      if (accountIntent.current === intent && chosen?.type === 'ethereum') chooseNativeWallet(chosen.address)
+    } catch {
+      if (accountIntent.current === intent) setError('Could not open wallet details. Try again.')
+    } finally {
+      if (accountIntent.current === intent) {
+        accountIntent.current = undefined
+        setAccountOpen(false)
+      }
+    }
+  }, [ready, signingGuard, wallets, setNativeWallet, openNativeWallets, chooseNativeWallet])
+
+  const disconnect = useCallback(async () => {
+    if (!ready) return
+    setError(null)
+    connectionIntent.current = undefined
+    loginIntent.current = undefined
+    accountIntent.current = undefined
+    setAccountOpen(false)
+    loginVerified.current = false
+    setFreshLoginAddress(null)
+    setVerifiedTokenOwner(null)
+    clearGoogleLoginIntent(selectionKey)
+    // Clear the active signer even when an injected wallet cannot revoke
+    // its site permission programmatically. Persist that choice on reload.
+    updateSelection(null)
+    try {
+      wallets.forEach(wallet => { wallet.disconnect() })
+      if (authenticated) await logout()
+    } catch {
+      setError('Could not finish signing out. Try again.')
+    }
+  }, [ready, updateSelection, wallets, authenticated, logout])
+
+  const handleExportWallet = useCallback(async (address: string) => {
+    if (!ready || !authenticated) return
+    if (!wallets.some(wallet => wallet.walletClientType === 'privy' && wallet.address.toLowerCase() === address.toLowerCase())) return
+    setError(null)
+    try {
+      await exportWallet({ address })
+    } catch {
+      setError('Could not open wallet export. Try again.')
+    }
+  }, [ready, authenticated, wallets, exportWallet])
+
+  const setRecovery = useCallback(async () => {
+    if (!ready || !authenticated) return
+    setError(null)
+    try {
+      await setWalletRecovery()
+    } catch {
+      setError('Could not open wallet recovery settings. Try again.')
+    }
+  }, [ready, authenticated, setWalletRecovery])
+
+  const clearError = useCallback(() => { setError(null) }, [])
+
+  const actions = useMemo<WalletActions>(() => ({
     configured: true,
     ready,
     signerReady: false,
@@ -523,89 +624,32 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
     retryConnection,
     authenticated,
     modalOpen: authModalOpen || accountOpen,
-    wallets: wallets.map(wallet => ({
-      address: wallet.address,
-      name: wallet.walletClientType === 'privy' ? 'Social wallet' : wallet.meta.name,
-      embedded: wallet.walletClientType === 'privy',
-    })),
+    wallets: walletOptions,
     error: connectionError ?? error,
-    connect: () => {
-      if (!ready) return
-      accountIntent.current = undefined
-      setAccountOpen(false)
-      setError(null)
-      loginIntent.current = undefined
-      loginVerified.current = false
-      clearGoogleLoginIntent(selectionKey)
-      connectionIntent.current = signingGuard.revision
-      connectWallet({
-        description: connectionDescription(closeWalletPicker),
-      })
-    },
-    openAccount: async () => {
-      if (!ready || accountIntent.current) return
-      setError(null)
-      const intent = { revision: signingGuard.revision }
-      accountIntent.current = intent
-      const owner = selectedWallet(wallets, signingGuard.selection)
-      if (owner) setNativeWallet(owner)
-      setAccountOpen(true)
-      try {
-        const result = await openNativeWallets()
-        const chosen = result.wallet ?? nativeWalletRef.current
-        if (accountIntent.current === intent && chosen?.type === 'ethereum') chooseNativeWallet(chosen.address)
-      } catch {
-        if (accountIntent.current === intent) setError('Could not open wallet details. Try again.')
-      } finally {
-        if (accountIntent.current === intent) {
-          accountIntent.current = undefined
-          setAccountOpen(false)
-        }
-      }
-    },
+    connect,
+    openAccount,
     selectWallet: chooseWallet,
-    disconnect: async () => {
-      if (!ready) return
-      setError(null)
-      connectionIntent.current = undefined
-      loginIntent.current = undefined
-      accountIntent.current = undefined
-      setAccountOpen(false)
-      loginVerified.current = false
-      setFreshLoginAddress(null)
-      setVerifiedTokenOwner(null)
-      clearGoogleLoginIntent(selectionKey)
-      // Clear the active signer even when an injected wallet cannot revoke
-      // its site permission programmatically. Persist that choice on reload.
-      updateSelection(null)
-      try {
-        wallets.forEach(wallet => { wallet.disconnect() })
-        if (authenticated) await logout()
-      } catch {
-        setError('Could not finish signing out. Try again.')
-      }
-    },
-    exportWallet: async (address) => {
-      if (!ready || !authenticated) return
-      if (!wallets.some(wallet => wallet.walletClientType === 'privy' && wallet.address.toLowerCase() === address.toLowerCase())) return
-      setError(null)
-      try {
-        await exportWallet({ address })
-      } catch {
-        setError('Could not open wallet export. Try again.')
-      }
-    },
-    setRecovery: async () => {
-      if (!ready || !authenticated) return
-      setError(null)
-      try {
-        await setWalletRecovery()
-      } catch {
-        setError('Could not open wallet recovery settings. Try again.')
-      }
-    },
-    clearError: () => { setError(null) },
-  }
+    disconnect,
+    exportWallet: handleExportWallet,
+    setRecovery,
+    clearError,
+  }), [
+    ready,
+    connectionError,
+    retryConnection,
+    authenticated,
+    authModalOpen,
+    accountOpen,
+    walletOptions,
+    error,
+    connect,
+    openAccount,
+    chooseWallet,
+    disconnect,
+    handleExportWallet,
+    setRecovery,
+    clearError,
+  ])
 
   return (
     <WagmiProvider config={config} setActiveWalletForWagmi={selectForWagmi}>
@@ -615,19 +659,19 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
         sessionVerified={sessionVerified}
         onStaleConnection={resetStaleConnection}
       >
-        <WalletsDialog networks={walletChains.filter(chain => chain.id !== 31337).map(chain => ({ id: chain.id }))}
+        <WalletsDialog networks={dialogNetworks}
           connectionDescription={close => connectionDescription(close, true)} accountActions={close => <WalletModalHistory onClose={close}>
             <WalletMfaSettings onAddPasskey={() => { void handleLink('passkey', close) }} />
             <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--privy-color-foreground-4)' }}>
               <button type="button" disabled={!ready} onClick={() => {
                 // Revoke the signer before closing; ignore any late result
                 // from the native account picker through the existing guard.
-                void actions.disconnect()
+                void disconnect()
                 close()
               }} style={{ width: '100%', minHeight: 44, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 8,
                 border: '1px solid var(--privy-color-accent)', borderRadius: 0,
-                background: 'var(--privy-color-accent)', color: '#fff',
-                fontSize: 14, textAlign: 'left', cursor: 'pointer' }}>
+                background: 'var(--privy-color-accent)', color: '#FFF5F9',
+                fontSize: 16, fontWeight: 500, textAlign: 'left', cursor: 'pointer' }}>
                 <span className="material-symbols-outlined text-lg" aria-hidden="true">logout</span>
                 Disconnect wallet
               </button>

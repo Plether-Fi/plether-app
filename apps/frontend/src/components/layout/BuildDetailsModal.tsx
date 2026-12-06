@@ -8,7 +8,7 @@ import {
 import { BUILD_COMMIT, DEV_API_PROXY_TARGET } from '../../config/buildInfo'
 import { PERPS_ARBITRUM_SEPOLIA, PERPS_ARBITRUM_SEPOLIA_CHAIN_ID } from '../../contracts/perpsAddresses'
 import { usePerpsIdentity } from '../../perps-aa'
-import { Modal } from '../ui/Modal'
+import { Modal, ModalSection } from '../ui'
 
 interface BuildDetailsModalProps {
   isOpen: boolean
@@ -66,10 +66,9 @@ function DetailTable({ rows }: { rows: DetailRows }) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-3 border-t border-brand-border/30 pt-4 first:border-t-0 first:pt-0">
-      <h3 className="text-sm font-semibold text-content-primary">{title}</h3>
+    <ModalSection title={title}>
       {children}
-    </section>
+    </ModalSection>
   )
 }
 
@@ -82,8 +81,8 @@ export function BuildDetailsModal({ isOpen, onClose }: BuildDetailsModalProps) {
   const resolvedPerpsApiBaseUrl = useMemo(() => resolveHttpUrl(perpsApiBaseUrl), [perpsApiBaseUrl])
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Build Details" size="xl">
-      <div className="space-y-5">
+    <Modal isOpen={isOpen} onClose={onClose} title="Build details" size="xl">
+      <div className="space-y-4 sm:space-y-5">
         <Section title="Build">
           <DetailTable
             rows={{

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   formatDurationCompact,
-  formatPlDxyQuantity,
+  formatPlxyQuantity,
   positionPath,
   type AddMarginContext,
   type ExpiredOrderCleanupContext,
@@ -105,7 +105,7 @@ export function MarginActionHeroPanel({ event }: { event: ProtocolTradeRecord })
             </dd>
             <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
               {ctx?.entryPrice
-                ? `Entry mark ${formatPrice(ctx.entryPrice)} · ${formatPlDxyQuantity(ctx.positionSize)}`
+                ? `Entry mark ${formatPrice(ctx.entryPrice)} · ${formatPlxyQuantity(ctx.positionSize)}`
                 : 'Estimated maintenance threshold'}
             </p>
           </div>
@@ -322,7 +322,7 @@ export function MarginActionBreakdownPanel({
           <h2 className="text-base font-semibold text-content-primary">Linked position</h2>
           <dl className="mt-3 text-sm">
             <DetailRow label="Action">Add margin</DetailRow>
-            <DetailRow label="Market">plDXY-PERP</DetailRow>
+            <DetailRow label="Market">PLXY-PERP</DetailRow>
             <DetailRow label="Position side">
               <span
                 className={`font-mono font-semibold uppercase ${
@@ -339,7 +339,7 @@ export function MarginActionBreakdownPanel({
             {ctx ? (
               <>
                 <DetailRow label="Position size">
-                  <span className="font-mono">{formatPlDxyQuantity(ctx.positionSize)}</span>
+                  <span className="font-mono">{formatPlxyQuantity(ctx.positionSize)}</span>
                 </DetailRow>
                 <DetailRow label="Entry price">
                   <span className="font-mono">{formatPrice(ctx.entryPrice)}</span>
