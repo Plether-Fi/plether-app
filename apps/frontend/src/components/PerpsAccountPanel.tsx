@@ -13,7 +13,7 @@ import { getInsightsPositionUrl, getInsightsWalletUrl } from '../utils/insights'
 import { formatDisplayDxyPrice, formatPerpsNumber, formatPerpsPositionSize, formatPerpsSummaryAssets, formatPerpsAssets, formatSignedPerpsSummaryAssets, parsePerpsAssets, perpsSideLabel } from '../utils/perps'
 import { formatPercent } from '../utils/formatters'
 import { DOCS_LINKS } from '../config/docs'
-import { Button, INFO_TOOLTIP_PANEL_CLASS_NAME, InsightsLinkButton, Input, Modal, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from './ui'
+import { Alert, Button, INFO_TOOLTIP_PANEL_CLASS_NAME, InsightsLinkButton, Input, Modal, ModalActions, ModalSection, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from './ui'
 import type { PositionProtection } from '../contracts/positionProtection'
 import { assessPositionFadRisk, formatLiquidationPrice, projectCarry, liquidationDisplayPrice, type PositionFadRisk } from '../utils/perpsRisk'
 import type { PerpsMarketPhase } from '../utils/perpsMarketSchedule'
@@ -111,9 +111,6 @@ const HISTORY_FILTERS: { id: PerpsHistoryFilter; label: string }[] = [
   { id: 'failed', label: 'Failed' },
   { id: 'transfers', label: 'Transfers' },
 ]
-
-const LIGHT_ORANGE_ACTION_BUTTON_CLASS = '!border-[#FFAB96] !bg-[#FFAB96] !text-[#250917] enabled:hover:!border-[#FF572D] enabled:hover:!bg-[#FF572D] enabled:hover:!text-[#FFF5F9] enabled:hover:underline enabled:hover:underline-offset-4'
-const DARK_CANCEL_BUTTON_CLASS = '!border-[#FFAB96]/40 !bg-[#250917] !text-[#FFF5F9] enabled:hover:!border-[#FFAB96] enabled:hover:!bg-[#3B212D] enabled:hover:underline enabled:hover:underline-offset-4'
 
 const OPEN_ORDERS: OrderRow[] = [
   { side: 'Long', type: 'Open', price: '0.9880', size: <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount="1 500" /> },
@@ -758,7 +755,7 @@ function OpenPositionView({
             <Button
               type="button"
               size="sm"
-              className={LIGHT_ORANGE_ACTION_BUTTON_CLASS}
+              variant="accent"
               onClick={openPositionMarginModal}
             >
               Add margin
@@ -867,43 +864,47 @@ function OpenPositionView({
       <Modal
         isOpen={isPositionMarginModalOpen}
         onClose={handleClosePositionMarginModal}
-        title="Edit Position Margin"
+        title="Edit position margin"
         size="md"
+        busy={positionMarginStatus === 'pending'}
         footer={gasApproval.quote ? <KernelGasApprovalButtons confirm={gasApproval.confirm} cancel={gasApproval.cancel}
           disabled={!gasApproval.canConfirm || positionMarginAmountRaw <= 0n || isPositionMarginTooHigh} /> : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Button
-              type="button"
-              variant="secondary"
-              className={DARK_CANCEL_BUTTON_CLASS}
-              disabled={positionMarginStatus === 'pending'}
-              onClick={handleClosePositionMarginModal}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              className={LIGHT_ORANGE_ACTION_BUTTON_CLASS}
-              isLoading={positionMarginStatus === 'pending'}
-              disabled={!canSubmitPositionMargin}
-              onClick={() => {
-                void handleAddPositionMargin()
-              }}
-            >
-              {gasApproval.requiresConfirmation ? 'Review network gas' : 'Add Margin'}
-            </Button>
-          </div>
+          <ModalActions
+            secondary={
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={positionMarginStatus === 'pending'}
+                onClick={handleClosePositionMarginModal}
+              >
+                Cancel
+              </Button>
+            }
+            primary={
+              <Button
+                type="button"
+                variant="accent"
+                isLoading={positionMarginStatus === 'pending'}
+                disabled={!canSubmitPositionMargin}
+                onClick={() => {
+                  void handleAddPositionMargin()
+                }}
+              >
+                {gasApproval.requiresConfirmation ? 'Review network gas' : 'Add margin'}
+              </Button>
+            }
+          />
         )}
       >
-        <div className="space-y-5">
-          <p className="text-sm leading-5 text-content-secondary">
+        <div className="space-y-4 sm:space-y-5">
+          <p className="text-sm leading-6 text-content-secondary">
             This moves free {PERPS_SETTLEMENT_TOKEN_LABEL} into position margin, increasing the price-loss buffer without changing position size. The maximum accounts for accrued carry consuming existing position margin first, then free USDG. Future carry can reduce the new margin too.
           </p>
 
-          <div className="border border-brand-border/20 bg-app-bg p-4 text-sm leading-5 text-content-secondary">
+          <ModalSection className="text-sm leading-5 text-content-secondary" as="div">
             Direct margin removal is not supported. Reducing or closing the position
             releases position margin proportionally.
-          </div>
+          </ModalSection>
 
           <div className="space-y-2">
             <Input
@@ -927,7 +928,7 @@ function OpenPositionView({
               {fadRisk?.status === 'intraday' && fadRisk.marginShortfallAssets > 0n ? (
                 <button
                   type="button"
-                  className="cursor-pointer text-xs font-semibold text-[#FFAB96] transition-colors hover:text-content-primary hover:underline hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline"
+                  className="cursor-pointer text-xs font-semibold text-brand-peach transition-colors hover:text-content-primary hover:underline hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline"
                   disabled={fadRisk.marginShortfallAssets > positionMarginLimitRaw || positionMarginStatus === 'pending'}
                   onClick={() => {
                     setPositionMarginAmount(formatPerpsAssets(fadRisk.marginShortfallAssets, 6))
@@ -939,7 +940,7 @@ function OpenPositionView({
               ) : null}
               <button
                 type="button"
-                className="cursor-pointer text-xs font-semibold text-content-secondary transition-colors hover:text-[#FFAB96] hover:underline hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline"
+                className="cursor-pointer text-xs font-semibold text-content-secondary transition-colors enabled:hover:text-brand-peach enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={positionMarginLimitRaw <= 0n || positionMarginStatus === 'pending'}
                 onClick={() => {
                   setPositionMarginAmount(formatPerpsAssets(positionMarginLimitRaw, 6))
@@ -951,13 +952,15 @@ function OpenPositionView({
             </div>
           </div>
 
-          <dl className="space-y-2 border border-brand-border/20 bg-app-bg p-4">
-            <AccountSummaryRow label="Free USDG after carry" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(positionMarginLimitRaw)} />} />
-            <AccountSummaryRow label="Current position margin" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(position.marginAssets)} />} />
-            <AccountSummaryRow label="Resulting position margin" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(resultingPositionMargin)} />} />
-            <AccountSummaryRow label="Current leverage" value={riskUnavailable ? 'Unavailable' : formatPositionLeverageForMargin(position, position.marginAssets)} />
-            <AccountSummaryRow label="Resulting leverage" value={riskUnavailable ? 'Unavailable' : formatPositionLeverageForMargin(position, resultingPositionMargin)} />
-          </dl>
+          <ModalSection>
+            <dl className="space-y-2">
+              <AccountSummaryRow label="Free USDG after carry" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(positionMarginLimitRaw)} />} />
+              <AccountSummaryRow label="Current position margin" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(position.marginAssets)} />} />
+              <AccountSummaryRow label="Resulting position margin" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(resultingPositionMargin)} />} />
+              <AccountSummaryRow label="Current leverage" value={riskUnavailable ? 'Unavailable' : formatPositionLeverageForMargin(position, position.marginAssets)} />
+              <AccountSummaryRow label="Resulting leverage" value={riskUnavailable ? 'Unavailable' : formatPositionLeverageForMargin(position, resultingPositionMargin)} />
+            </dl>
+          </ModalSection>
 
           <PerpsGasReview gas={gasReview} quote={gasApproval.quote} error={positionMarginError} showSettings={positionMarginStatus !== 'pending'} onOpenSettings={() => {
             handleClosePositionMarginModal()
@@ -965,9 +968,9 @@ function OpenPositionView({
           }} />
 
           {positionMarginError ? (
-            <div className="whitespace-pre-line [overflow-wrap:anywhere] border border-[#FF572D]/40 bg-[#FF572D]/10 p-3 text-sm text-[#FFAB96]">
-              {positionMarginError.message}
-            </div>
+            <Alert variant="error" hideIcon>
+              <p className="whitespace-pre-line">{positionMarginError.message}</p>
+            </Alert>
           ) : null}
 
         </div>
@@ -1558,7 +1561,7 @@ function ClaimSettlementCard({
         </div>
         {!gasApproval.quote ? <Button
           size="sm"
-          className={LIGHT_ORANGE_ACTION_BUTTON_CLASS}
+          variant="accent"
           isLoading={status === 'pending'}
           disabled={Boolean(hasPendingOrders) || gasReview?.available === false}
           onClick={() => {

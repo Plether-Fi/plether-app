@@ -21,7 +21,7 @@ describe('wallets API helpers', () => {
     expect(formatPlxyQuantity(undefined)).toBe('Unavailable')
   })
 
-  it('maps AccountActivityRecord to WalletActivity for PositionBreakdown', () => {
+  it('maps AccountActivityRecord to WalletActivity for trade breakdowns', () => {
     const mapped = accountActivityToWalletActivity({
       id: '0x1:0',
       activityType: 'Close',

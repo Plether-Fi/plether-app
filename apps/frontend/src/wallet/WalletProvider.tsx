@@ -670,8 +670,8 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
                 close()
               }} style={{ width: '100%', minHeight: 44, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 8,
                 border: '1px solid var(--privy-color-accent)', borderRadius: 0,
-                background: 'var(--privy-color-accent)', color: '#fff',
-                fontSize: 14, textAlign: 'left', cursor: 'pointer' }}>
+                background: 'var(--privy-color-accent)', color: '#FFF5F9',
+                fontSize: 16, fontWeight: 500, textAlign: 'left', cursor: 'pointer' }}>
                 <span className="material-symbols-outlined text-lg" aria-hidden="true">logout</span>
                 Disconnect wallet
               </button>

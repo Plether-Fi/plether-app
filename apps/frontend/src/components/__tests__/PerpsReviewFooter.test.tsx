@@ -29,7 +29,7 @@ describe('commit review feedback', () => {
     const onRetry = vi.fn()
     render(<PerpsReviewFooter {...props} preparing={false} error="Order checks failed." onRetry={onRetry} />)
     expect(screen.getByRole('status')).toHaveTextContent('Order checks failed.')
-    expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Retry review' }))
     expect(onRetry).toHaveBeenCalledOnce()
   })

@@ -325,6 +325,9 @@ export function KernelEthFunding({ runtime, manifest }: {
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => { choose() }}>
+                    Cancel
+                  </Button>
                   {form === 'topup' ? (
                     <Button
                       size="sm"
@@ -352,9 +355,6 @@ export function KernelEthFunding({ runtime, manifest }: {
                           : 'Review withdrawal'}
                     </Button>
                   )}
-                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => { choose() }}>
-                    Cancel
-                  </Button>
                 </div>
               </div>
             )}

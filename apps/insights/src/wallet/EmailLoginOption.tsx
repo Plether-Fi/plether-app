@@ -46,8 +46,8 @@ export function EmailLoginOption({ onClick, label = 'Log in with Email', options
         onClick={() => { setError(null); onClick() }}
         style={{
           display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 56,
-          padding: '14px 16px', border: '1px solid rgba(255, 171, 150, 0.3)',
-          borderRadius: 'var(--privy-border-radius-md)', background: '#3B212D', color: '#FFF5F9',
+          padding: '14px 16px', border: '1px solid rgba(255, 171, 150, 0.4)',
+          borderRadius: 'var(--privy-border-radius-md)', background: '#250917', color: '#FFF5F9',
           textAlign: 'left', fontSize: 16, fontWeight: 500, cursor: 'pointer',
         }}
       >
@@ -60,9 +60,9 @@ export function EmailLoginOption({ onClick, label = 'Log in with Email', options
       {options.map(option => (
         <button key={option.label} type="button" onClick={() => { void selectOption(option) }} disabled={passkeyDisabled(option)}
           style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 56, marginTop: 8,
-            padding: '12px 16px', border: '1px solid rgba(255, 171, 150, 0.3)',
-            borderRadius: 'var(--privy-border-radius-md)', background: '#3B212D', color: '#FFF5F9',
-            textAlign: 'left', fontSize: 16, cursor: passkeyDisabled(option) ? 'default' : 'pointer',
+            padding: '14px 16px', border: '1px solid rgba(255, 171, 150, 0.4)',
+            borderRadius: 'var(--privy-border-radius-md)', background: '#250917', color: '#FFF5F9',
+            textAlign: 'left', fontSize: 16, fontWeight: 500, cursor: passkeyDisabled(option) ? 'default' : 'pointer',
             opacity: passkeyDisabled(option) ? 0.65 : 1 }}>
           {option.icon === 'google' ? <img src="/google.svg" alt="" aria-hidden="true" width="24" height="24" /> : null}
           {option.label}

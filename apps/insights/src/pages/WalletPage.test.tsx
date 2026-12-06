@@ -163,7 +163,7 @@ describe('WalletPage activity costs', () => {
       </MemoryRouter>,
     )
 
-    const [headerRow, openRow, , closeRow, , depositRow] = screen.getAllByRole('row')
+    const [headerRow, openRow, closeRow, depositRow] = screen.getAllByRole('row')
     expect(within(headerRow).getByText('Protocol fee assessed')).toBeInTheDocument()
     expect(within(openRow).getByText('1,105.09 USDG')).toBeInTheDocument()
     expect(within(openRow).getByText('Charge 6,708.30 USDG')).toHaveClass('text-brand-orange')
@@ -172,7 +172,7 @@ describe('WalletPage activity costs', () => {
     expect(within(depositRow).queryByText('866.45 USDG')).not.toBeInTheDocument()
     expect(screen.getAllByText('Fee deducted from rebate').length).toBeGreaterThanOrEqual(2)
     expect(screen.queryByText('Trade breakdown')).not.toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'View breakdown' })).toHaveLength(4)
+    expect(screen.queryByRole('button', { name: 'View breakdown' })).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 

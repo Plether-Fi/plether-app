@@ -271,17 +271,17 @@ describe('perps lifecycle labels', () => {
         oraclePriceRaw={100_000_000n} oraclePublishTime={publishTime}
         availableToTradeRaw={1_000_000_000n} />
     )
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled())
     expect(perpsTradingMocks.prepareOrder).toHaveBeenCalledOnce()
     view.rerender(
       <PerpsTradeTicket enableLiveTrading initialReviewOpen initialOrderQuantity="100"
         oraclePriceRaw={100_005_000n} oraclePublishTime={publishTime + 2}
         availableToTradeRaw={999_999_000n} />
     )
-    expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
     expect(screen.queryByText('Order updated. Review the changes before confirming.')).not.toBeInTheDocument()
     expect(perpsTradingMocks.prepareOrder).toHaveBeenCalledOnce()
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     expect(perpsTradingMocks.commitOrder).toHaveBeenCalledOnce()
     expect(perpsTradingMocks.commitOrder.mock.calls[0][0].preparedOrder).toBe(original)
   })
@@ -300,15 +300,15 @@ describe('perps lifecycle labels', () => {
     render(<PerpsTradeTicket enableLiveTrading initialReviewOpen initialOrderQuantity="100"
       oraclePriceRaw={100_000_000n} oraclePublishTime={Math.floor(Date.now() / 1_000)}
       availableToTradeRaw={1_000_000_000n} />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled())
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     await screen.findByText(/Approval finished too close/)
     expect(screen.getByText(/If an earlier attempt is still pending, check Trading Account activity first/)).toBeInTheDocument()
     expect(screen.queryByText(/private-signature|0xdeadbeef|HTTP request failed/)).not.toBeInTheDocument()
   })
 
-  it.each(['Review again', 'Back to Preview'])(
-    '%s prepares a new deadline and client order ID after a failed commit', async (button) => {
+  it(
+    'Review again prepares a new deadline and client order ID after a failed commit', async () => {
       mockIsConnected = true
       identityMocks.isAaManifestConfigured = true
       wagmiMocks.readContractsData = [{ status: 'success', result: { valid: true } }]
@@ -332,17 +332,18 @@ describe('perps lifecycle labels', () => {
           oraclePriceRaw={100_000_000n} oraclePublishTime={Math.floor(Date.now() / 1_000)}
           availableToTradeRaw={1_000_000_000n} />
       )
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled())
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled())
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
       await screen.findByText('Commit transaction failed')
-      fireEvent.click(screen.getByRole('button', { name: button }))
+      expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled()
+      fireEvent.click(screen.getByRole('button', { name: 'Review again' }))
       await waitFor(() => {
         expect(perpsTradingMocks.prepareOrder).toHaveBeenCalledTimes(2)
-        expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+        expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
       })
       expect(perpsTradingMocks.commitOrder).toHaveBeenCalledOnce()
       expect(screen.queryByText('The reviewed order deadline expired.')).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
       expect(perpsTradingMocks.commitOrder).toHaveBeenCalledTimes(2)
       expect(perpsTradingMocks.commitOrder.mock.calls[1][0].preparedOrder).toMatchObject({
         request: { clientOrderId: fresh.request.clientOrderId, bounds: { submitBy: freshDeadline } },
@@ -368,10 +369,10 @@ describe('perps lifecycle labels', () => {
         oraclePriceRaw={100_000_000n} oraclePublishTime={Math.floor(Date.now() / 1_000)}
         availableToTradeRaw={1_000_000_000n} />
     )
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled())
     expect(screen.queryByText(/This quote is no longer valid/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Refresh review' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     await waitFor(() => expect(perpsTradingMocks.commitOrder).toHaveBeenCalledWith(expect.objectContaining({ preparedOrder: expired })))
     expect(perpsTradingMocks.prepareOrder).toHaveBeenCalledTimes(1)
   })
@@ -428,11 +429,11 @@ describe('perps lifecycle labels', () => {
       const row = within(screen.getByRole('dialog')).getByText('Estimated execution reward').closest('div')
       expect(row?.textContent?.replace(/\s/g, '')).toContain(display.replace(/\s/g, ''))
     }
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled())
     expectReward()
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     expect(screen.getByText('Preparing sponsored transaction')).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue(quantity.toString())
+    expect(screen.getByRole('textbox', { name: 'Order quantity', hidden: true })).toHaveValue(quantity.toString())
     expectReward()
     const commitInput = perpsTradingMocks.commitOrder.mock.calls[0][0]
     act(() => commitInput.onStatus('awaiting-signature'))
@@ -442,13 +443,13 @@ describe('perps lifecycle labels', () => {
         hash: `0x${'ab'.repeat(32)}`, orderId: 42n })
     })
     expect(screen.getByText('Settlement Details')).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('0')
+    expect(screen.getByRole('textbox', { name: 'Order quantity', hidden: true })).toHaveValue('0')
     expect(commitInput.sizeDelta).toBe(quantity * 10n ** 18n)
     expectReward()
     // Account polling can clear a closed position before its result is shown.
     view.rerender(<PerpsTradeTicket {...props} currentPosition={undefined} oraclePriceRaw={110_000_000n} />)
     expectReward()
-    expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('0')
+    expect(screen.getByRole('textbox', { name: 'Order quantity', hidden: true })).toHaveValue('0')
   })
 
   async function startDelayedSponsoredCommit() {
@@ -472,8 +473,8 @@ describe('perps lifecycle labels', () => {
     )
 
     await act(async () => undefined)
-    expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     expect(perpsTradingMocks.commitOrder).toHaveBeenCalledOnce()
 
     const commitInput = perpsTradingMocks.commitOrder.mock.calls[0]?.[0] as {
@@ -495,10 +496,10 @@ describe('perps lifecycle labels', () => {
     render(<PerpsTradeTicket enableLiveTrading initialReviewOpen initialOrderQuantity="100"
       oraclePriceRaw={100_000_000n} oraclePublishTime={Math.floor(Date.now() / 1_000)}
       availableToTradeRaw={1_000_000_000n} />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled())
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     await screen.findAllByText('Commit transaction failed')
-    expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('100')
+    expect(screen.getByRole('textbox', { name: 'Order quantity', hidden: true })).toHaveValue('100')
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('100')
   })
@@ -638,9 +639,9 @@ describe('perps lifecycle labels', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     const commitInput = perpsTradingMocks.commitOrder.mock.calls[0]?.[0] as {
       onStatus?: (
         status: 'awaiting-signature' | 'confirming'
@@ -772,9 +773,9 @@ describe('perps lifecycle labels', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     const commitInput = perpsTradingMocks.commitOrder.mock.calls[0]?.[0] as {
       onIncluded?: (result: {
         account: string
@@ -858,9 +859,9 @@ describe('perps lifecycle labels', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     const commitInput = perpsTradingMocks.commitOrder.mock.calls[0]?.[0] as {
       onStatus?: (
         status: 'awaiting-signature' | 'confirming'
@@ -1039,8 +1040,8 @@ describe('perps lifecycle labels', () => {
       marginAssets: 40_000_000n, estimatedNotionalAssets: 200_000_000n,
       unrealizedPnlAssets: 0n, maintenanceMarginAssets: 0n, liquidatable: false,
     }} />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled())
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     await screen.findByText('Final Result')
     // The account refresh can remove the closed position; the result must retain its side.
     rerender(<PerpsTradeTicket {...props} currentPosition={undefined} oraclePriceRaw={101_000_000n} />)
@@ -1070,8 +1071,8 @@ describe('perps lifecycle labels', () => {
       availableToTradeRaw: 100_000_000_000n,
     }
     const { rerender } = render(<PerpsTradeTicket {...props} />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled())
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     await screen.findByText('Final Result')
     rerender(<PerpsTradeTicket {...props} oraclePriceRaw={105_000_000n} />)
     fireEvent.change(screen.getByLabelText('Leverage'), { target: { value: '10' } })
@@ -1246,7 +1247,7 @@ describe('perps lifecycle labels', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
     })
 
     const dialog = screen.getByRole('dialog')
@@ -1514,10 +1515,10 @@ describe('perps lifecycle labels', () => {
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByRole('button', { name: 'Checking order…' })).toBeDisabled()
     await act(async () => resolveReview(prepared))
-    expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('300')
+    expect(screen.getByRole('textbox', { name: 'Order quantity', hidden: true })).toHaveValue('300')
     expect(within(dialog).getByText(/Max adjusted from 400 to 300 PLXY/)).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm Commit' }))
+    expect(within(dialog).getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm commit' }))
     expect(perpsTradingMocks.commitOrder).toHaveBeenCalledWith(expect.objectContaining({
       sizeDelta: 300n * 10n ** 18n, preparedOrder: prepared,
     }))
@@ -1525,8 +1526,8 @@ describe('perps lifecycle labels', () => {
     const included = { account: V2_ACCOUNT, clientOrderId: prepared.request.clientOrderId,
       hash: V2_RECEIPT_HASH, orderId: 42n }
     await act(async () => { commitInput.onIncluded(included) })
-    expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('0')
-    expect(screen.getByRole('button', { name: 'Max' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('textbox', { name: 'Order quantity', hidden: true })).toHaveValue('0')
+    expect(screen.getByRole('button', { name: 'Max', hidden: true })).toHaveAttribute('aria-pressed', 'false')
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('0')
     expect(screen.getByRole('button', { name: 'Review Long' })).toBeDisabled()
@@ -1552,7 +1553,7 @@ describe('perps lifecycle labels', () => {
     await waitFor(() => expect(perpsTradingMocks.prepareOrder).toHaveBeenCalledWith(expect.objectContaining({
       sizeDelta: 300n * 10n ** 18n, maxSize: undefined,
     })))
-    expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('300')
+    expect(screen.getByRole('textbox', { name: 'Order quantity', hidden: true })).toHaveValue('300')
   })
 
   it('ignores a Max result delivered after the review is cancelled', async () => {
@@ -1662,7 +1663,7 @@ describe('perps lifecycle labels', () => {
     expect(within(dialog).queryByText('Total funding required')).not.toBeInTheDocument()
     expect(within(dialog).queryByText('Available account funding')).not.toBeInTheDocument()
     expect(within(dialog).getByText('Highest reviewed leverage').closest('div')).toHaveTextContent('5x')
-    expect(within(dialog).getByRole('button', { name: 'Confirm Commit' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Confirm commit' })).toBeDisabled()
   })
 
   it('shows the exact rejected review leverage and a blocking reason beside confirmation', async () => {
@@ -1689,7 +1690,7 @@ describe('perps lifecycle labels', () => {
     })
     const errors = within(dialog).getAllByText(error.message)
     expect(errors.some(element => element.closest('details') === null)).toBe(true)
-    expect(within(dialog).getByRole('button', { name: 'Confirm Commit' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Confirm commit' })).toBeDisabled()
   })
 
   it.each(['reduce-only', 'opposite direction', 'full close'])(
@@ -1738,7 +1739,7 @@ describe('perps lifecycle labels', () => {
         expect(within(dialog).getByText('Estimated remaining leverage').closest('div'))
           .toHaveTextContent(fullClose ? 'Position closed' : '5.03x')
       })
-      expect(within(dialog).getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+      expect(within(dialog).getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
       expect(perpsTradingMocks.prepareOrder).toHaveBeenCalledWith(expect.objectContaining({ isClose: true, marginAssets: 0n }))
       expect(within(dialog).getByText('Commitment carry').closest('div')).toHaveTextContent('1.25USDG')
       expect(within(dialog).queryByText(/Carry collected when the order is committed/)).not.toBeInTheDocument()
@@ -1750,15 +1751,15 @@ describe('perps lifecycle labels', () => {
   it('opens Deposit after an empty account connects and Privy closes, without reopening after Cancel', () => {
     walletMocks.modalOpen = true
     const view = render(<PerpsTradeTicket enableLiveTrading autoDepositOnConnect />)
-    expect(screen.queryByText('Deposit Margin')).not.toBeInTheDocument()
+    expect(screen.queryByText('Deposit margin')).not.toBeInTheDocument()
     view.rerender(<PerpsTradeTicket enableLiveTrading autoDepositOnConnect settlementBalanceAssetsRaw={0n} />)
-    expect(screen.queryByText('Deposit Margin')).not.toBeInTheDocument()
+    expect(screen.queryByText('Deposit margin')).not.toBeInTheDocument()
     walletMocks.modalOpen = false
     view.rerender(<PerpsTradeTicket enableLiveTrading autoDepositOnConnect settlementBalanceAssetsRaw={0n} />)
-    expect(screen.getByText('Deposit Margin')).toBeInTheDocument()
+    expect(screen.getByText('Deposit margin')).toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
     view.rerender(<PerpsTradeTicket enableLiveTrading autoDepositOnConnect settlementBalanceAssetsRaw={0n} />)
-    expect(screen.queryByText('Deposit Margin')).not.toBeInTheDocument()
+    expect(screen.queryByText('Deposit margin')).not.toBeInTheDocument()
     expect(perpsTradingMocks.depositMargin).not.toHaveBeenCalled()
     expect(perpsTradingMocks.fundTradingAccount).not.toHaveBeenCalled()
   })
@@ -1766,7 +1767,7 @@ describe('perps lifecycle labels', () => {
   it('does not prompt a funded account even when available buying power is zero', () => {
     render(<PerpsTradeTicket enableLiveTrading autoDepositOnConnect
       availableToTradeRaw={0n} settlementBalanceAssetsRaw={1n} />)
-    expect(screen.queryByText('Deposit Margin')).not.toBeInTheDocument()
+    expect(screen.queryByText('Deposit margin')).not.toBeInTheDocument()
   })
 
   it('offers mock USDG from the Sepolia deposit modal and switches to the existing funding flow', () => {
@@ -1776,7 +1777,7 @@ describe('perps lifecycle labels', () => {
     expect(notice).toHaveClass('text-app-bg', 'bg-brand-yellow')
     expect(notice).toHaveTextContent('Test funds have no real value.')
     fireEvent.click(within(notice).getByRole('button', { name: 'Get mock USDG' }))
-    expect(screen.queryByText('Deposit Margin')).not.toBeInTheDocument()
+    expect(screen.queryByText('Deposit margin')).not.toBeInTheDocument()
     expect(useSettingsStore.getState().sepoliaWelcomeDismissed).toBe(false)
     expect(perpsTradingMocks.depositMargin).not.toHaveBeenCalled()
     expect(perpsTradingMocks.fundTradingAccount).not.toHaveBeenCalled()
@@ -1785,14 +1786,14 @@ describe('perps lifecycle labels', () => {
   it('does not offer mock USDG in the mainnet deposit modal', () => {
     deploymentMocks.sepolia = false
     render(<PerpsTradeTicket enableLiveTrading autoDepositOnConnect settlementBalanceAssetsRaw={0n} />)
-    expect(screen.getByText('Deposit Margin')).toBeInTheDocument()
+    expect(screen.getByText('Deposit margin')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Get mock USDG' })).not.toBeInTheDocument()
   })
 
   it('does not offer mock USDG in the withdraw modal', () => {
     render(<PerpsTradeTicket enableLiveTrading withdrawableAssetsRaw={1_000_000n} />)
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }))
-    expect(screen.getByText('Withdraw Margin')).toBeInTheDocument()
+    expect(screen.getByText('Withdraw margin')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Get mock USDG' })).not.toBeInTheDocument()
   })
 
@@ -1824,7 +1825,7 @@ describe('perps lifecycle labels', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Deposit' }))
 
-    expect(screen.getByText('Deposit Margin')).toBeInTheDocument()
+    expect(screen.getByText('Deposit margin')).toBeInTheDocument()
     expect(screen.getByText('Position margin')).toBeInTheDocument()
     expect(screen.getByText(/Deposit and withdraw change free margin only/i)).toBeInTheDocument()
     expect(screen.queryByText('Current leverage')).not.toBeInTheDocument()
@@ -1905,7 +1906,7 @@ describe('perps lifecycle labels', () => {
     expect(dialog.getByRole('radio', { name: 'Owner Wallet' })).toBeChecked()
     if (source === 'Trading Account') fireEvent.click(dialog.getByRole('radio', { name: source }))
     fireEvent.change(dialog.getByRole('textbox', { name: 'Amount' }), { target: { value: '1' } })
-    expect(dialog.queryByRole('button', { name: 'Transfer & Deposit' })).not.toBeInTheDocument()
+    expect(dialog.queryByRole('button', { name: 'Transfer & deposit' })).not.toBeInTheDocument()
     fireEvent.click(dialog.getByRole('button', { name: 'Deposit' }))
     if (source === 'Owner Wallet') {
       await waitFor(() => expect(perpsTradingMocks.depositMarginFromOwnerWallet).toHaveBeenCalledWith(1_000_000n, expect.any(Function)))
@@ -1943,7 +1944,7 @@ describe('perps lifecycle labels', () => {
     expect(fundingNotice.parentElement).toHaveTextContent('Transfer')
     expect(fundingNotice.parentElement).toHaveTextContent('25 000')
     expect(fundingNotice.parentElement).toHaveTextContent('from Owner Wallet')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Transfer & Deposit' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Transfer & deposit' }))
 
     await waitFor(() => {
       expect(perpsTradingMocks.fundTradingAccount).toHaveBeenCalledWith(25000000000n)
@@ -1978,7 +1979,7 @@ describe('perps lifecycle labels', () => {
     fireEvent.change(within(dialog).getByRole('textbox'), {
       target: { value: '50 000' },
     })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Transfer & Deposit' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Transfer & deposit' }))
 
     expect(await within(dialog).findByText(/The transfer succeeded, but the Margin Account deposit failed/))
       .toBeInTheDocument()
@@ -2366,7 +2367,7 @@ describe('perps lifecycle labels', () => {
     fireEvent.click(intradayCheckbox)
 
     expect(intradayCheckbox).not.toBeChecked()
-    expect(screen.getByText('Enable Intraday Leverage?')).toBeInTheDocument()
+    expect(screen.getByText('Enable intraday leverage?')).toBeInTheDocument()
     expect(screen.getByText('Max leverage')).toBeInTheDocument()
     expect(screen.getByText('Maintenance at close-only')).toBeInTheDocument()
     expect(screen.getByText('Current order impact')).toBeInTheDocument()
@@ -2375,10 +2376,12 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByText('Maintenance (live → close-only)')).toBeInTheDocument()
     expect(screen.getByText(/When scheduled close-only \(FAD\) begins, maintenance margin increases/i)).toBeInTheDocument()
     expect(screen.getAllByText('294x').length).toBeGreaterThan(0)
-    expect(screen.queryByText('floor(10 000 / max(10, 30 + 4))')).not.toBeInTheDocument()
+    const formulaDisclosure = screen.getByText('Formula & parameters').closest('details')!
+    expect(formulaDisclosure).not.toHaveAttribute('open')
 
-    fireEvent.click(screen.getByRole('button', { name: /Show formula & parameters/i }))
+    fireEvent.click(screen.getByText('Formula & parameters'))
 
+    expect(formulaDisclosure).toHaveAttribute('open')
     expect(screen.getByText('Maintenance boundary (not an entry cap)')).toBeInTheDocument()
     expect(screen.getByText('Initial-margin boundary')).toBeInTheDocument()
     expect(screen.getByText('Estimated intraday entry cap')).toBeInTheDocument()
@@ -2386,10 +2389,10 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByText('333x')).toBeInTheDocument()
     expect(screen.getByText('floor(10 000 / max(10, 30 + 4))')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enable Intraday Leverage' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enable intraday leverage' }))
 
     expect(intradayCheckbox).toBeChecked()
-    expect(screen.queryByText('Enable Intraday Leverage?')).not.toBeInTheDocument()
+    expect(screen.queryByText('Enable intraday leverage?')).not.toBeInTheDocument()
     expect(screen.getByText('294x')).toBeInTheDocument()
     expect(screen.getByLabelText('Leverage slider')).toHaveAttribute('max', '294')
   })
@@ -2419,7 +2422,7 @@ describe('perps lifecycle labels', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit position margin' }))
 
-    expect(screen.getByText('Edit Position Margin')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Edit position margin' })).toBeInTheDocument()
     expect(screen.getByText(/This moves free USDG into position margin/)).toBeInTheDocument()
     expect(screen.getByText(/Direct margin removal is not supported/i)).toBeInTheDocument()
     expect(screen.queryByText(/by the current contracts/i)).not.toBeInTheDocument()
@@ -2478,7 +2481,7 @@ describe('perps lifecycle labels', () => {
     await waitFor(() => {
       expect(screen.getByRole('dialog')).toBeInTheDocument()
     })
-    expect(screen.getByRole('checkbox', { name: 'Reduce only' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Reduce only', hidden: true })).toBeChecked()
     expect(screen.getByRole('dialog')).toHaveTextContent('You are closing your Long PLXY Perp position.')
   })
 
@@ -2562,21 +2565,21 @@ describe('perps lifecycle labels', () => {
     await waitFor(() => {
       expect(screen.getByRole('dialog')).toBeInTheDocument()
     })
-    expect(screen.getByRole('textbox')).toHaveValue('2 000')
-    expect(screen.getByRole('button', { name: 'Review Close' })).toBeEnabled()
+    expect(screen.getByRole('textbox', { hidden: true })).toHaveValue('2 000')
+    expect(screen.getByRole('button', { name: 'Review Close', hidden: true })).toBeEnabled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh oracle price' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh oracle price', hidden: true }))
 
     await waitFor(() => {
-      expect(screen.getByRole('textbox')).toHaveValue('2 000')
+      expect(screen.getByRole('textbox', { hidden: true })).toHaveValue('2 000')
     })
     expect(screen.queryByText(/already reserved by pending close orders/)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Review Close' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Review Close', hidden: true })).toBeEnabled()
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
 
     await waitFor(() => {
       expect(perpsTradingMocks.commitOrder).toHaveBeenCalledOnce()
@@ -2699,10 +2702,10 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('Active TP/SL will be removed')
     expect(screen.getByRole('dialog')).toHaveTextContent('cancels TP/SL #7 and commits your full close in one transaction')
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
 
     await waitFor(() => {
       expect(perpsTradingMocks.commitOrder).toHaveBeenCalledOnce()
@@ -2715,9 +2718,9 @@ describe('perps lifecycle labels', () => {
 
     // Once triggered or latched, manual close is disabled again.
     view.rerender(<ArmedCloseFlow status={3} />)
-    expect(screen.getByRole('button', { name: 'Close position' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Close position', hidden: true })).toBeDisabled()
     view.rerender(<ArmedCloseFlow status={8} />)
-    expect(screen.getByRole('button', { name: 'Close position' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Close position', hidden: true })).toBeDisabled()
   })
 
   it('uses the short accent color for a short current-position badge', () => {
@@ -2789,7 +2792,7 @@ describe('perps lifecycle labels', () => {
     )
 
     expect(screen.getByText('Waiting for verified market data')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Finalize Trade' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Finalize trade' })).not.toBeInTheDocument()
     expect(screen.getByRole('progressbar', { name: 'Price finalization progress' })).toBeInTheDocument()
     expect(screen.queryByText(/This panel will show the confirmation automatically/i)).not.toBeInTheDocument()
 
@@ -2797,7 +2800,7 @@ describe('perps lifecycle labels', () => {
       vi.advanceTimersByTime(19_000)
     })
 
-    expect(screen.queryByRole('button', { name: 'Finalize Trade' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Finalize trade' })).not.toBeInTheDocument()
     expect(screen.getByRole('progressbar', { name: 'Price finalization progress' })).toHaveAttribute('aria-valuenow', '95')
     expect(onAccountRefresh).not.toHaveBeenCalled()
 
@@ -2805,7 +2808,7 @@ describe('perps lifecycle labels', () => {
       vi.advanceTimersByTime(1_000)
     })
 
-    expect(screen.getByRole('button', { name: 'Finalize Trade' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Finalize trade' })).toBeInTheDocument()
   })
 
   it('keeps manual finalization disabled for sponsored Trading Accounts', async () => {
@@ -2829,7 +2832,7 @@ describe('perps lifecycle labels', () => {
     })
 
     expect(
-      screen.queryByRole('button', { name: 'Finalize Trade' })
+      screen.queryByRole('button', { name: 'Finalize trade' })
     ).not.toBeInTheDocument()
     expect(
       screen.getByRole('progressbar', {
@@ -2857,7 +2860,7 @@ describe('perps lifecycle labels', () => {
       expect(screen.getByText('Using signed oracle data for the order window before settling the trade.')).toBeInTheDocument()
       expect(screen.getByRole('progressbar', { name: 'Price finalization progress' })).toHaveAttribute('aria-valuenow', '0')
       expect(screen.getByText('Available in 20s')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Show Manual Option' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Show manual option' })).not.toBeInTheDocument()
       expect(perpsTradingMocks.waitForPerpsOrderTerminal).not.toHaveBeenCalled()
 
       await act(async () => {
@@ -2923,7 +2926,7 @@ describe('perps lifecycle labels', () => {
     render(<PerpsTradeTicket {...baseProps} />)
 
     expect(screen.getByText('Waiting for verified market data')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Finalize Trade' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Finalize trade' })).not.toBeInTheDocument()
 
     await waitFor(() => {
       expect(screen.getByText('Final Result')).toBeInTheDocument()
@@ -2931,7 +2934,7 @@ describe('perps lifecycle labels', () => {
     const finalResult = screen.getByText('Final Result').closest('div')?.parentElement
     expect(finalResult).toBeInTheDocument()
     expect(within(finalResult!).getByText('0x6c0d...b7d3')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Finalize Trade' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Finalize trade' })).not.toBeInTheDocument()
   })
 
   it('publishes verified execution while account positions refresh independently', async () => {
@@ -3544,8 +3547,8 @@ describe('perps lifecycle labels', () => {
 
     expect(screen.getByText(/The order expired before execution/i)).toBeInTheDocument()
     expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(0)
-    expect(screen.queryByRole('button', { name: 'Retry Finalizing' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Back to Preview' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry finalizing' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Back to preview' })).toBeInTheDocument()
   })
 
   it('shows precise failed execution prices and receipt charges without using a fresh quote as the committed limit', async () => {
@@ -3594,7 +3597,7 @@ describe('perps lifecycle labels', () => {
       'href', `https://insights.plether.com/tx/0x${'ab'.repeat(32)}`,
     )
     expect(screen.getByText(/cannot be retried or finalized manually/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Retry Finalizing' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry finalizing' })).not.toBeInTheDocument()
   })
 
   describe('execution progress before indexed settlement', () => {
@@ -3862,7 +3865,7 @@ describe('perps lifecycle labels', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Finalize Trade' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Finalize trade' }))
 
     await waitFor(() => {
       expect(perpsTradingMocks.executeOrder).toHaveBeenCalledWith(63n)
@@ -4017,7 +4020,7 @@ describe('perps lifecycle labels', () => {
     expect(alert).toHaveTextContent('2%')
 
     fireEvent.click(within(alert).getByRole('button', { name: 'Add margin' }))
-    expect(screen.getByText('Edit Position Margin')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Edit position margin' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Cover close-only:/ }))
     expect(screen.getByRole('textbox')).toHaveValue('1 080.000001')
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))

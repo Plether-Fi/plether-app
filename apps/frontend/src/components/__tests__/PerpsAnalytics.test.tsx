@@ -262,9 +262,9 @@ describe('Perps analytics', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Confirm Commit' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Confirm commit' })).toBeEnabled()
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
 
     await waitFor(() => {
       expect(analyticsMocks.trackPerpsOrderLifecycle).toHaveBeenCalledWith('commit_failed', expect.objectContaining({

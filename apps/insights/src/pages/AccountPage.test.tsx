@@ -290,7 +290,7 @@ function renderAt(path: string) {
 }
 
 describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
-  it('renders live margin health, trades with PositionBreakdown receipts, protections, LP shares, and Divisions history', () => {
+  it('renders live margin health, trades with transaction receipt links, protections, LP shares, and Divisions history', () => {
     renderAt(`/wallets/${testAccount}`)
     expect(screen.getByRole('heading', { name: '@alice_fx' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument()
@@ -310,7 +310,7 @@ describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
     expect(screen.getByRole('tab', { name: 'Account Overview' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tab', { name: 'Open Position' })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Divisions Rank' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Close share card modal' }))
+    fireEvent.keyDown(document, { key: 'Escape' })
 
     // Switch to Trades tab and verify tx hash link navigates directly to receipt breakdown
     fireEvent.click(screen.getByRole('tab', { name: /^Trades\b/i }))

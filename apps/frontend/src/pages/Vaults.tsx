@@ -25,7 +25,26 @@ import { TokenInput } from '../components/TokenInput'
 import { PerpsPoolLiquidityDetails } from '../components/PerpsPoolLiquidityDetails'
 import { JuniorMarketExposure } from '../components/JuniorMarketExposure'
 import { TrancheMark } from '../components/TrancheMark'
-import { Alert, Badge, Button, DocsLink, InfoTooltip, InsightsLinkButton, Modal, Spinner, SuccessIcon, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from '../components/ui'
+import {
+  Alert,
+  Badge,
+  Button,
+  DocsLink,
+  InfoTooltip,
+  InsightsLinkButton,
+  Modal,
+  ModalActions,
+  ModalSection,
+  ModalStatusCard,
+  ModalStepList,
+  ModalStepper,
+  Spinner,
+  TokenAmount,
+  TokenLabel,
+  Tooltip,
+  type ModalStepItem,
+  type TooltipDocsLink,
+} from '../components/ui'
 import { DOCS_LINKS } from '../config/docs'
 import {
   getInsightsProtocolContractUrl,
@@ -3892,54 +3911,11 @@ export function VaultLifecycleSteps({
   currentStep: VaultLifecycleStep
   finalLabel?: string
 }) {
-  const currentIndex = VAULT_LIFECYCLE_STEPS.findIndex(({ id }) => id === currentStep)
   const steps = VAULT_LIFECYCLE_STEPS.map((step) => (
     step.id === 'queued' ? { ...step, label: finalLabel } : step
   ))
 
-  return (
-    <div className="relative">
-      <div
-        className="absolute top-[7px] h-px bg-brand-border/35"
-        style={{ left: 'calc(16.666667% + 0.5rem)', width: 'calc(33.333333% - 1rem)' }}
-      />
-      <div
-        className="absolute top-[7px] h-px bg-brand-border/35"
-        style={{ left: 'calc(50% + 0.5rem)', width: 'calc(33.333333% - 1rem)' }}
-      />
-      <ol className="relative grid grid-cols-3 gap-2">
-        {steps.map((step, index) => {
-          const isCurrent = index === currentIndex
-          const isFuture = index > currentIndex
-          const dotClassName = isCurrent
-            ? 'border-brand-peach bg-brand-peach'
-            : isFuture
-              ? 'border-brand-border/30 bg-surface-panel'
-              : 'border-content-secondary/50 bg-content-secondary/50'
-          const labelClassName = isCurrent
-            ? 'text-brand-peach'
-            : isFuture
-              ? 'text-content-secondary/50'
-              : 'text-content-secondary'
-
-          return (
-            <li
-              key={step.id}
-              className="relative min-w-0 text-center"
-              aria-current={isCurrent ? 'step' : undefined}
-            >
-              <div className="flex justify-center">
-                <span className={`relative z-10 h-3.5 w-3.5 rounded-full border-2 ${dotClassName}`} />
-              </div>
-              <div className="mt-3 min-w-0">
-                <div className={`text-base font-semibold ${labelClassName}`}>{step.label}</div>
-              </div>
-            </li>
-          )
-        })}
-      </ol>
-    </div>
-  )
+  return <ModalStepper steps={steps} currentStepId={currentStep} />
 }
 
 export function VaultRequestQueuedState({
@@ -3958,21 +3934,20 @@ export function VaultRequestQueuedState({
   showActions?: boolean
 }) {
   return (
-    <div className="space-y-5 text-center">
-      <SuccessIcon className="mx-auto" />
-      <div>
-        <h2 className="text-2xl font-semibold text-content-primary">
-          {mode === 'deposit' ? 'Deposit submitted' : 'Withdrawal submitted'}
-        </h2>
-        <p className="mt-2 text-sm leading-6 text-content-secondary">
-          Expected processing: {targetSettlement}. Track it from Your position.
-        </p>
-      </div>
-      {transactionHash ? (
-        <InsightsLinkButton href={getInsightsTxUrl(transactionHash)} size="md">
-          View transaction
-        </InsightsLinkButton>
-      ) : null}
+    <div className="space-y-5">
+      <ModalStatusCard
+        tone="success"
+        title={mode === 'deposit' ? 'Deposit submitted' : 'Withdrawal submitted'}
+        description={`Expected processing: ${targetSettlement}. Track it from Your position.`}
+      >
+        {transactionHash ? (
+          <div className="flex justify-center">
+            <InsightsLinkButton href={getInsightsTxUrl(transactionHash)} size="md">
+              View transaction
+            </InsightsLinkButton>
+          </div>
+        ) : null}
+      </ModalStatusCard>
       {showActions ? <VaultRequestQueuedActions onClose={onClose} onViewRequest={onViewRequest} /> : null}
     </div>
   )
@@ -3983,14 +3958,18 @@ export function VaultRequestQueuedActions({ onClose, onViewRequest }: {
   onViewRequest: () => void
 }) {
   return (
-    <div className="grid grid-cols-2 gap-3">
-      <Button type="button" variant="secondary" className="w-full" onClick={onClose}>
-        Done
-      </Button>
-      <Button type="button" className="w-full" onClick={onViewRequest}>
-        View activity
-      </Button>
-    </div>
+    <ModalActions
+      secondary={
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Done
+        </Button>
+      }
+      primary={
+        <Button type="button" variant="accent" onClick={onViewRequest}>
+          View activity
+        </Button>
+      }
+    />
   )
 }
 
@@ -4003,45 +3982,28 @@ function VaultTransactionSteps({
   currentStepIndex: number
   phase: VaultTransactionPhase
 }) {
-  return (
-    <ol className="space-y-4 border border-brand-border/25 bg-app-bg p-4">
-      {steps.map((step, index) => {
-        const isComplete = index < currentStepIndex || phase === 'complete'
-        const isCurrent = index === currentStepIndex && !isComplete
-        const isError = isCurrent && phase === 'error'
+  const items: ModalStepItem[] = steps.map((step, index) => {
+    const isComplete = index < currentStepIndex || phase === 'complete'
+    const isCurrent = index === currentStepIndex && !isComplete
+    const isError = isCurrent && phase === 'error'
+    const status: ModalStepItem['status'] = isComplete
+      ? 'completed'
+      : isError
+        ? 'error'
+        : isCurrent
+          ? phase === 'confirming_onchain'
+            ? 'confirming'
+            : 'in_progress'
+          : 'pending'
+    const detail = isCurrent && !isError
+      ? phase === 'confirming_onchain'
+        ? 'Submitted — waiting for network confirmation'
+        : 'Confirm this transaction in your wallet'
+      : undefined
+    return { label: step, detail, status }
+  })
 
-        return (
-          <li key={`${step}-${String(index)}`} className="flex items-center gap-3">
-            {isComplete ? (
-              <span className="material-symbols-outlined flex h-6 w-6 items-center justify-center rounded-full bg-positive text-base text-app-bg">
-                check
-              </span>
-            ) : isError ? (
-              <span className="material-symbols-outlined flex h-6 w-6 items-center justify-center rounded-full bg-brand-orange text-base text-app-bg">
-                close
-              </span>
-            ) : isCurrent ? (
-              <Spinner size="md" variant={phase === 'confirming_onchain' ? 'confirming' : 'default'} />
-            ) : (
-              <span className="h-6 w-6 rounded-full border-2 border-content-secondary/40" />
-            )}
-            <div className="min-w-0">
-              <p className={`text-sm font-semibold ${isError ? 'text-brand-orange' : isCurrent ? 'text-content-primary' : 'text-content-secondary'}`}>
-                {step}
-              </p>
-              {isCurrent && !isError ? (
-                <p className="mt-0.5 text-xs text-content-secondary">
-                  {phase === 'confirming_onchain'
-                    ? 'Submitted — waiting for network confirmation'
-                    : 'Confirm this transaction in your wallet'}
-                </p>
-              ) : null}
-            </div>
-          </li>
-        )
-      })}
-    </ol>
-  )
+  return <ModalStepList steps={items} />
 }
 
 function VaultRequestActionModal({
@@ -4171,78 +4133,73 @@ function VaultRequestActionModal({
       onClose={onClose}
       ariaLabel={`${copy.confirmLabel} flow`}
       headerContent={<VaultLifecycleSteps currentStep={lifecycleStep} finalLabel="Complete" />}
-      showCloseButton={false}
-      closeOnBackdrop={!isRunning}
-      closeOnEscape={!isRunning}
+      busy={isRunning}
       size="lg"
-      inertBackground
       analyticsId="vault_request_action_flow"
       analyticsSurface="vaults"
       analyticsProperties={{ tranche: tranche.id, action: action.kind }}
       footer={
         transactionStatus === 'idle' ? (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Button type="button" variant="secondary" className="w-full" onClick={onClose}>
+          <ModalActions
+            secondary={
+              <Button type="button" variant="secondary" onClick={onClose}>
                 Back
               </Button>
+            }
+            primary={
               <Button
                 type="button"
                 variant={copy.confirmVariant}
-                className="w-full"
                 onClick={onSubmit}
               >
                 {copy.confirmLabel}
               </Button>
-            </div>
-          </div>
+            }
+          />
         ) : transactionStatus === 'error' ? (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Button type="button" variant="secondary" className="w-full" onClick={onReset}>
+          <ModalActions
+            secondary={
+              <Button type="button" variant="secondary" onClick={onReset}>
                 Back to review
               </Button>
-              <Button type="button" className="w-full" onClick={onSubmit}>
+            }
+            primary={
+              <Button type="button" variant="accent" onClick={onSubmit}>
                 Try again
               </Button>
-            </div>
-          </div>
+            }
+          />
         ) : transactionStatus === 'success' ? (
-          <div className="space-y-3">
-            <Button type="button" className="w-full" onClick={onClose}>
-              Done
-            </Button>
-          </div>
+          <ModalActions
+            primary={
+              <Button type="button" variant="accent" onClick={onClose}>
+                Done
+              </Button>
+            }
+          />
         ) : null
       }
     >
       {transactionStatus === 'idle' ? (
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-content-secondary">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-content-secondary">
               Reference {String(action.requestId)}
             </p>
-            <h2 className="mt-1 text-xl font-semibold text-content-primary">{copy.title}</h2>
+            <h3 className="mt-1 text-xl font-semibold text-content-primary">{copy.title}</h3>
             <p className="mt-2 text-sm leading-6 text-content-secondary">{copy.description}</p>
           </div>
-          <section className="border border-brand-border/25 bg-app-bg p-4">
+          <ModalSection>
             <PreviewRow label={copy.amountLabel} value={copy.amount} />
-          </section>
+          </ModalSection>
         </div>
       ) : null}
 
       {transactionStatus === 'running' ? (
-        <div className="space-y-5">
-          <div>
-            <h2 className="text-xl font-semibold text-content-primary">
-              {transactionPhase === 'confirming_onchain'
-                ? 'Waiting for network confirmation'
-                : 'Confirm in your wallet'}
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-content-secondary">
-              Keep this window open until this step finishes.
-            </p>
-          </div>
+        <div className="space-y-4 sm:space-y-5">
+          <p className="text-sm leading-6 text-content-secondary">
+            Keep this window open until this step finishes.
+          </p>
           <VaultTransactionSteps
             steps={transactionSteps}
             currentStepIndex={currentTransactionStep}
@@ -4252,10 +4209,10 @@ function VaultRequestActionModal({
       ) : null}
 
       {transactionStatus === 'error' ? (
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
           <div>
-            <h2 className="text-xl font-semibold text-brand-orange">The action did not complete</h2>
-            <p className="mt-2 text-sm leading-6 text-content-secondary">
+            <h3 className="text-base font-semibold text-brand-orange">The action did not complete</h3>
+            <p className="mt-1 text-sm leading-6 text-content-secondary">
               Nothing else will run until you retry.
             </p>
           </div>
@@ -4265,26 +4222,27 @@ function VaultRequestActionModal({
             phase="error"
           />
           {submissionError ? (
-            <div className="border border-brand-orange/30 bg-brand-orange/10 p-4 text-sm leading-6 text-brand-orange">
+            <Alert variant="error" hideIcon>
               {submissionError}
-            </div>
+            </Alert>
           ) : null}
         </div>
       ) : null}
 
       {transactionStatus === 'success' ? (
-        <div className="space-y-5 text-center">
-          <SuccessIcon className="mx-auto" />
-          <div>
-            <h2 className="text-2xl font-semibold text-content-primary">{copy.successTitle}</h2>
-            <p className="mt-2 text-sm leading-6 text-content-secondary">{copy.successDescription}</p>
-          </div>
+        <ModalStatusCard
+          tone="success"
+          title={copy.successTitle}
+          description={copy.successDescription}
+        >
           {transactionHash ? (
-            <InsightsLinkButton href={getInsightsTxUrl(transactionHash)} size="md">
-              View transaction
-            </InsightsLinkButton>
+            <div className="flex justify-center">
+              <InsightsLinkButton href={getInsightsTxUrl(transactionHash)} size="md">
+                View transaction
+              </InsightsLinkButton>
+            </div>
           ) : null}
-        </div>
+        </ModalStatusCard>
       ) : null}
     </Modal>
   )
@@ -4356,32 +4314,29 @@ export function VaultPreviewModal({
       onClose={onClose}
       ariaLabel={`${mode === 'deposit' ? 'Deposit' : 'Withdrawal'} flow`}
       headerContent={<VaultLifecycleSteps currentStep={lifecycleStep} />}
-      showCloseButton={false}
-      closeOnBackdrop={!isRunning}
-      closeOnEscape={!isRunning}
+      busy={isRunning}
       size="lg"
-      inertBackground
       analyticsId={`vault_${mode}_flow`}
       analyticsSurface="vaults"
       analyticsProperties={{ tranche: tranche.id }}
       footer={
         transactionStatus === 'idle' ? (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
+          <ModalActions
+            secondary={
               <Button
                 type="button"
                 variant="secondary"
-                className="w-full"
                 onClick={onClose}
                 analyticsId="vault_preview_closed"
                 analyticsSurface="vaults"
               >
                 Cancel
               </Button>
+            }
+            primary={
               <Button
                 type="button"
-                variant={mode === 'withdraw' ? 'secondary' : 'primary'}
-                className="w-full"
+                variant={mode === 'withdraw' ? 'accent' : 'primary'}
                 disabled={!canSubmit}
                 onClick={onSubmit}
                 analyticsId={`vault_${mode}_submitted`}
@@ -4390,39 +4345,42 @@ export function VaultPreviewModal({
               >
                 {canSubmit ? `Confirm ${actionName}` : 'Unavailable'}
               </Button>
-            </div>
-            {mode === 'deposit' && needsApproval ? (
-              <p className="text-center text-xs leading-5 text-content-secondary">
-                Your wallet will first ask you to approve this {PERPS_SETTLEMENT_TOKEN_LABEL} amount, then confirm the deposit.
-              </p>
-            ) : null}
-          </div>
+            }
+            below={
+              mode === 'deposit' && needsApproval ? (
+                <p className="text-center text-xs leading-5 text-content-secondary">
+                  Your wallet will first ask you to approve this {PERPS_SETTLEMENT_TOKEN_LABEL} amount, then confirm the deposit.
+                </p>
+              ) : undefined
+            }
+          />
         ) : transactionStatus === 'error' ? (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Button type="button" variant="secondary" className="w-full" onClick={onReset}>
+          <ModalActions
+            secondary={
+              <Button type="button" variant="secondary" onClick={onReset}>
                 Back to review
               </Button>
-              <Button type="button" className="w-full" onClick={onSubmit}>
+            }
+            primary={
+              <Button type="button" variant="accent" onClick={onSubmit}>
                 Try again
               </Button>
-            </div>
-          </div>
-        ) : transactionStatus === 'success' ? (<VaultRequestQueuedActions onClose={onClose} onViewRequest={onViewRequest} />) : null
+            }
+          />
+        ) : transactionStatus === 'success' ? (
+          <VaultRequestQueuedActions onClose={onClose} onViewRequest={onViewRequest} />
+        ) : null
       }
     >
       {transactionStatus === 'idle' ? (
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
           <p className="text-xl font-semibold leading-7 text-content-primary">
             You are {mode === 'deposit' ? 'depositing' : 'withdrawing'}{' '}
             <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={amount || '0.00'} /> {mode === 'deposit' ? 'into' : 'from'}{' '}
             {tranche.name}.
           </p>
 
-          <section className="border border-brand-border/25 bg-app-bg p-4">
-            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.14em] text-content-secondary">
-              {mode === 'deposit' ? 'Deposit' : 'Withdrawal'} preview
-            </p>
+          <ModalSection title={`${mode === 'deposit' ? 'Deposit' : 'Withdrawal'} preview`}>
             <div className="space-y-3">
               <PreviewRow
                 label={mode === 'deposit' ? `${PERPS_SETTLEMENT_TOKEN_LABEL} to deposit` : `${PERPS_SETTLEMENT_TOKEN_LABEL} to withdraw`}
@@ -4456,16 +4414,13 @@ export function VaultPreviewModal({
                 <PreviewRow label="Temporary pricing fee" value="May apply when processed" />
               ) : null}
             </div>
-          </section>
+          </ModalSection>
 
-          <div className="border border-brand-peach/30 bg-brand-peach/10 p-4 text-sm leading-6 text-brand-peach">
-            <p className="font-semibold">Your final amount is set when processed</p>
-            <p className="mt-1 text-content-secondary">
-              {mode === 'deposit'
-                ? 'The displayed shares are an estimate and may change before processing.'
-                : 'Your shares continue gaining or losing value until the withdrawal is funded.'}
-            </p>
-          </div>
+          <Alert variant="info" hideIcon title="Your final amount is set when processed">
+            {mode === 'deposit'
+              ? 'The displayed shares are an estimate and may change before processing.'
+              : 'Your shares continue gaining or losing value until the withdrawal is funded.'}
+          </Alert>
 
           {!canSubmit ? (
             <Alert variant="warning" title="Action unavailable">
@@ -4477,17 +4432,10 @@ export function VaultPreviewModal({
       ) : null}
 
       {transactionStatus === 'running' ? (
-        <div className="space-y-5">
-          <div>
-            <h2 className="text-xl font-semibold text-content-primary">
-              {transactionPhase === 'confirming_onchain'
-                ? 'Waiting for network confirmation'
-                : 'Confirm in your wallet'}
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-content-secondary">
-              Keep this window open. Each required transaction appears here in order.
-            </p>
-          </div>
+        <div className="space-y-4 sm:space-y-5">
+          <p className="text-sm leading-6 text-content-secondary">
+            Keep this window open. Each required transaction appears here in order.
+          </p>
           <VaultTransactionSteps
             steps={transactionSteps}
             currentStepIndex={currentTransactionStep}
@@ -4497,12 +4445,12 @@ export function VaultPreviewModal({
       ) : null}
 
       {transactionStatus === 'error' ? (
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
           <div>
-            <h2 className="text-xl font-semibold text-brand-orange">
+            <h3 className="text-base font-semibold text-brand-orange">
               The {mode === 'deposit' ? 'deposit' : 'withdrawal'} was not submitted
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-content-secondary">
+            </h3>
+            <p className="mt-1 text-sm leading-6 text-content-secondary">
               No later step will run until you retry.
             </p>
           </div>
@@ -4512,9 +4460,9 @@ export function VaultPreviewModal({
             phase="error"
           />
           {submissionError ? (
-            <div className="border border-brand-orange/30 bg-brand-orange/10 p-4 text-sm leading-6 text-brand-orange">
+            <Alert variant="error" hideIcon>
               {submissionError}
-            </div>
+            </Alert>
           ) : null}
         </div>
       ) : null}
