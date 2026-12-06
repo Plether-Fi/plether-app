@@ -81,7 +81,9 @@ describe('TestnetWelcomeModalView wallet connection states', () => {
     ).not.toBeInTheDocument()
 
     const connectButton = screen.getByRole('button', { name: 'Connect Wallet' })
-    expect(connectButton).toHaveClass('bg-brand-orange')
+    expect(connectButton).toHaveClass('bg-brand-peach')
+    const laterButton = screen.getByRole('button', { name: 'Maybe later' })
+    expect(laterButton.compareDocumentPosition(connectButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     fireEvent.click(connectButton)
 
@@ -158,7 +160,7 @@ describe('TestnetWelcomeModalView wallet connection states', () => {
 
     const preparingButton = screen.getByRole('button', { name: 'Preparing Trading Account' })
     expect(preparingButton).toBeDisabled()
-    expect(preparingButton).toHaveClass('bg-surface-muted')
+    expect(preparingButton).toHaveClass('bg-app-bg')
   })
 
   it('explains why the Trading Account could not be prepared', () => {

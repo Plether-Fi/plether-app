@@ -1,6 +1,6 @@
 import { PERPS_SETTLEMENT_TOKEN_LABEL } from '../contracts/perpsAddresses'
 import { type ReactNode, useState } from 'react'
-import { Button, Modal, TokenAmount } from './ui'
+import { Button, Modal, ModalActions, ModalSection, TokenAmount } from './ui'
 
 export type TraderClaimStatus = 'waiting' | 'available' | 'settled'
 
@@ -130,23 +130,27 @@ export function PerpsClaimPanel({
         title="Settle trader claim"
         size="md"
         footer={
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Button variant="secondary" onClick={() => { setIsConfirmationOpen(false) }}>
-              Cancel
-            </Button>
-            <Button>Authorize settlement</Button>
-          </div>
+          <ModalActions
+            secondary={
+              <Button variant="secondary" onClick={() => { setIsConfirmationOpen(false) }}>
+                Cancel
+              </Button>
+            }
+            primary={<Button variant="accent">Authorize settlement</Button>}
+          />
         }
       >
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
           <p className="text-sm leading-6 text-content-secondary">
             Your connected owner wallet authorizes settlement for the claim-owning Trading Account. Settlement converts the claim into position margin while open, or account funds while flat.
           </p>
-          <dl className="border border-brand-border/20 bg-app-bg px-4">
-            <ClaimRow label="Complete claim" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={claimAssets} />} />
-            <ClaimRow label="Destination" value={settlementDestination} />
-            <ClaimRow label="Network gas" value={<span className="text-positive">Sponsored</span>} />
-          </dl>
+          <ModalSection className="py-1">
+            <dl>
+              <ClaimRow label="Complete claim" value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={claimAssets} />} />
+              <ClaimRow label="Destination" value={settlementDestination} />
+              <ClaimRow label="Network gas" value={<span className="text-positive">Sponsored</span>} />
+            </dl>
+          </ModalSection>
         </div>
       </Modal>
     </>

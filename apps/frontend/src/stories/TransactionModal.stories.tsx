@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { WagmiProvider } from 'wagmi'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { config } from '../config/wagmi'
@@ -102,7 +102,7 @@ export const ClaimFlow: Story = {
 function AnimatedDemo() {
   const modal = useTransactionModal()
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     modal.reset()
     useTransactionStore.getState().clearTransactions()
     return () => {
@@ -187,7 +187,7 @@ export const AnimatedSuccess: Story = {
       await expect(link).toBeVisible()
       expect(link).toHaveAttribute('href', `https://insights.plether.com/tx/${transactionHash}`)
       expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Close transaction' }))
+      await userEvent.keyboard('{Escape}')
       await waitFor(() => expect(page.queryByRole('dialog')).not.toBeInTheDocument())
     })
   },

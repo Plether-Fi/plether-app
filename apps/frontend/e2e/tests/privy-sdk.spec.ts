@@ -494,7 +494,7 @@ test('normal Back and Forward navigation skips a closed modal entry', async ({ p
   await openApp(page)
   await previousPage(page)
   await page.getByRole('button', { name: /^Build / }).click()
-  await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
+  await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).not.toBeVisible()
   await page.getByRole('contentinfo').getByRole('link', { name: 'Terms of Service', exact: true }).click()
   await expect(page).toHaveURL(/\/terms$/)

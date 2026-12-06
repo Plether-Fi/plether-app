@@ -204,7 +204,7 @@ describe('TransactionPage', () => {
     expect(closeShareBtn).toBeInTheDocument()
     fireEvent.click(closeShareBtn)
     expect(screen.getByAltText('Preview of Closed Position PnL share card')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Close share card modal' }))
+    fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.getByRole('link', { name: '0x1111…1111' })).toHaveAttribute(
       'href',
       `/wallets/${sampleAccount}`,
@@ -245,7 +245,7 @@ describe('TransactionPage', () => {
     expect(openShareBtn).toBeInTheDocument()
     fireEvent.click(openShareBtn)
     expect(screen.getByAltText('Preview of Opened Position Receipt share card')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Close share card modal' }))
+    fireEvent.keyDown(document, { key: 'Escape' })
   })
 
   it('hydrates immediately from router state even if the backend tx endpoint returns 404', () => {

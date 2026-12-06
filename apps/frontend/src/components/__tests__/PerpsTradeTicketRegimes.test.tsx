@@ -780,8 +780,8 @@ describe('perps ticket oracle regime matrix', () => {
     const { rerender } = renderCloseTicket(liveInput)
     let preview = commitPreviewQueries()
 
-    fireEvent.click(screen.getByRole('button', { name: /Max slippage/ }))
-    fireEvent.click(screen.getByRole('button', { name: '0.25%' }))
+    fireEvent.click(screen.getByRole('button', { name: /Max slippage/, hidden: true }))
+    fireEvent.click(screen.getByRole('button', { name: '0.25%', hidden: true }))
     expect(preview.getByText('0.25%')).toBeInTheDocument()
 
     rerender(closeTicket({
@@ -792,13 +792,13 @@ describe('perps ticket oracle regime matrix', () => {
 
     expect(preview.getByText('Exact')).toBeInTheDocument()
     expect(preview.queryByText('0.25%')).not.toBeInTheDocument()
-    expect(preview.queryByRole('button', { name: /Max slippage/ })).not.toBeInTheDocument()
+    expect(preview.queryByRole('button', { name: /Max slippage/, hidden: true })).not.toBeInTheDocument()
 
     rerender(closeTicket(liveInput))
     preview = commitPreviewQueries()
 
     expect(preview.getByText('0.25%')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Max slippage/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Max slippage/, hidden: true })).toBeInTheDocument()
   })
 
   it('links to closed position details on Plether Insights instead of rendering inline close accounting', () => {

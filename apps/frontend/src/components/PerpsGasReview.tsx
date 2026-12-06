@@ -2,7 +2,7 @@ import { formatEther } from 'viem'
 import type { PerpsGasReviewView } from '../hooks/usePerpsGasReview'
 import type { KernelActionQuote } from '../perps-aa/kernelRuntime'
 import { findKernelGasFundingError } from '../perps-aa/kernelRpc'
-import { Button } from './ui'
+import { Button, ModalActions } from './ui'
 
 export function PerpsGasReview({ gas, quote, error, showSettings = true, showAvailabilityNotice = true, onOpenSettings }: {
   gas: PerpsGasReviewView
@@ -64,9 +64,9 @@ export function PerpsGasReview({ gas, quote, error, showSettings = true, showAva
 
 export function KernelGasApprovalButtons({ confirm, cancel, disabled = false }: { confirm: () => void; cancel: () => void; disabled?: boolean }) {
   return (
-    <div className="flex flex-wrap gap-3">
-      <Button type="button" variant="secondary" onClick={cancel}>Cancel gas review</Button>
-      <Button type="button" disabled={disabled} onClick={confirm}>Continue to wallet</Button>
-    </div>
+    <ModalActions
+      secondary={<Button type="button" variant="secondary" onClick={cancel}>Cancel gas review</Button>}
+      primary={<Button type="button" variant="accent" disabled={disabled} onClick={confirm}>Continue to wallet</Button>}
+    />
   )
 }

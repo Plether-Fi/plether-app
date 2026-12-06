@@ -11,7 +11,7 @@ import { useSettingsStore } from '../stores/settingsStore'
 import { usePerpsIdentity } from '../perps-aa'
 import { useTestnetFunding, type TestnetFundingPhase } from '../hooks/useTestnetFunding'
 import { getInsightsTxUrl } from '../utils/insights'
-import { Button, Input, Modal } from './ui'
+import { Alert, Button, Input, Modal, ModalActions, ModalSection } from './ui'
 
 const MOCK_TOKEN_LABEL = PERPS_SETTLEMENT_TOKEN_LABEL
 
@@ -80,48 +80,49 @@ export function TestnetWelcomeModalView({
       onClose={onClose}
       title="Welcome to Plether on Sepolia"
       size="lg"
-      bodyClassName="p-0"
       footer={
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Button
-            type="button"
-            variant={!isWalletConnected ? 'danger' : isRecipientReady ? 'primary' : 'secondary'}
-            onClick={isWalletConnected ? onRequestFunds : onConnectWallet}
-            isLoading={isRecipientReady ? isSubmitting : isPreparingRecipient}
-            disabled={
-              !isWalletConnected ? !isWalletConnectionReady :
-              !isRecipientReady || isDeposited || (!!activeClaim && !isPendingClaim && !submitError)
-            }
-            className="w-full"
-          >
-            {!isWalletConnected && (
-              <span aria-hidden="true" className="material-symbols-outlined text-xl">
-                account_balance_wallet
-              </span>
-            )}
-            {/* Keep the label element stable when a translator replaces its text nodes. */}
-            <span>{isRecipientReady ? (
-              fundingPhase === 'waiting' ? `Waiting for ${MOCK_TOKEN_LABEL}`
-                : fundingPhase === 'approving' ? 'Preparing margin funding'
-                : fundingPhase === 'depositing' ? `Depositing ${MOCK_TOKEN_LABEL}`
-                : isDeposited ? `${MOCK_TOKEN_LABEL} deposited`
-                : isPendingClaim ? isDirectFunding ? 'Check funding' : 'Check confirmation' : `Get 100,000 ${MOCK_TOKEN_LABEL}`
-            ) : isWalletConnected ? (
-              recipientError ? 'Trading Account unavailable' : 'Preparing Trading Account'
-            ) : 'Connect Wallet'}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={handleSecondaryAction}
-            className="w-full"
-          >
-            {isDeposited ? 'Start trading' : isCompletedClaim && !isSubmitting ? 'Deposit' : activeClaim || isSubmitting ? 'Close' : 'Maybe later'}
-          </Button>
-        </div>
+        <ModalActions
+          secondary={
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleSecondaryAction}
+            >
+              {isDeposited ? 'Start trading' : isCompletedClaim && !isSubmitting ? 'Deposit' : activeClaim || isSubmitting ? 'Close' : 'Maybe later'}
+            </Button>
+          }
+          primary={
+            <Button
+              type="button"
+              variant={!isWalletConnected ? 'accent' : isRecipientReady ? 'primary' : 'secondary'}
+              onClick={isWalletConnected ? onRequestFunds : onConnectWallet}
+              isLoading={isRecipientReady ? isSubmitting : isPreparingRecipient}
+              disabled={
+                !isWalletConnected ? !isWalletConnectionReady :
+                !isRecipientReady || isDeposited || (!!activeClaim && !isPendingClaim && !submitError)
+              }
+            >
+              {!isWalletConnected && (
+                <span aria-hidden="true" className="material-symbols-outlined text-xl">
+                  account_balance_wallet
+                </span>
+              )}
+              {/* Keep the label element stable when a translator replaces its text nodes. */}
+              <span>{isRecipientReady ? (
+                fundingPhase === 'waiting' ? `Waiting for ${MOCK_TOKEN_LABEL}`
+                  : fundingPhase === 'approving' ? 'Preparing margin funding'
+                  : fundingPhase === 'depositing' ? `Depositing ${MOCK_TOKEN_LABEL}`
+                  : isDeposited ? `${MOCK_TOKEN_LABEL} deposited`
+                  : isPendingClaim ? isDirectFunding ? 'Check funding' : 'Check confirmation' : `Get 100,000 ${MOCK_TOKEN_LABEL}`
+              ) : isWalletConnected ? (
+                recipientError ? 'Trading Account unavailable' : 'Preparing Trading Account'
+              ) : 'Connect Wallet'}</span>
+            </Button>
+          }
+        />
       }
     >
-      <div className="space-y-5 panel-padding text-sm text-content-secondary">
+      <div className="space-y-4 text-sm leading-6 text-content-secondary sm:space-y-5">
         {!isWalletConnected && walletConnectionStatus ? <p role="status">{walletConnectionStatus}</p> : null}
         <p>Try deposits and trades on Arbitrum Sepolia with test USDG.</p>
         <p>
@@ -158,79 +159,96 @@ export function TestnetWelcomeModalView({
         ) : null}
 
         {recipientError ? (
-          <p className="border border-brand-orange/40 bg-brand-orange/10 px-4 py-3 text-sm text-brand-orange">
-            {recipientError}
-          </p>
+          <Alert variant="error" hideIcon>{recipientError}</Alert>
         ) : null}
 
         {isRecipientReady && submitError ? (
-          <p className="border border-brand-orange/40 bg-brand-orange/10 px-4 py-3 text-sm text-brand-orange">
-            {submitError}
-          </p>
+          <Alert variant="error" hideIcon>{submitError}</Alert>
         ) : null}
 
         {activeClaim ? (
-          <div
-            className={`space-y-2 border px-4 py-3 text-sm text-content-primary ${
-              isPendingClaim
-                ? 'border-brand-border/25 bg-app-bg/30'
-                : 'border-positive/40 bg-positive/10'
-            }`}
-          >
-            <p className="font-medium">
-              {isDeposited
-                ? `${MOCK_TOKEN_LABEL} deposited into your Margin Account.${isKernelAccount ? '' : ' You are ready to trade.'}`
-                : isDirectFunding ? 'Plether is funding your Margin Account.'
-                : isPendingClaim
-                ? 'Faucet transaction submitted. Waiting for Arbitrum Sepolia confirmation.'
-                : activeClaim.status === 'already_funded'
-                ? `${MOCK_TOKEN_LABEL} is already available for this ${isTradingAccountRecipient ? 'Trading Account' : 'wallet'}.`
-                : activeClaim.status === 'already_claimed'
-                  ? `${MOCK_TOKEN_LABEL} was already claimed for this ${isTradingAccountRecipient ? 'Trading Account' : 'wallet'}.`
-                  : `${MOCK_TOKEN_LABEL} minted to your ${isTradingAccountRecipient ? 'Trading Account' : 'wallet'}.`}
-            </p>
-            <p className="text-content-secondary">
-              {isDeposited
-                ? isDirectFunding ? 'Your backend-funded deposit is confirmed.' : 'Your sponsored deposit is confirmed.'
-                : isDirectFunding ? 'Funding continues in the background. No wallet approval is needed. Use Check funding to check its progress.'
-                : isAutomaticFunding
-                ? fundingPhase === 'depositing'
-                  ? `Depositing ${MOCK_TOKEN_LABEL} into your Margin Account. Confirm in your wallet if prompted.`
-                  : `Waiting for ${MOCK_TOKEN_LABEL} to arrive. Your sponsored deposit will start automatically.`
-                : isPendingClaim
-                ? 'Use “Check confirmation” to refresh the transaction status.'
-                : 'Deposit your USDG into your Margin Account to start trading.'}
-            </p>
-            {!isPendingClaim && isTradingAccountRecipient ? (
-              <p className="text-content-secondary">
-                {isKernelAccount
-                  ? 'If you pay your own gas, add Arbitrum Sepolia ETH to your Trading Account before trading.'
-                  : 'Plether covers gas for eligible trades. Wallet transfers need Arbitrum Sepolia ETH for gas.'}
+          isPendingClaim ? (
+            <ModalSection className="space-y-2 text-sm text-content-primary">
+              <p className="font-semibold">
+                {isDirectFunding
+                  ? 'Plether is funding your Margin Account.'
+                  : 'Faucet transaction submitted. Waiting for Arbitrum Sepolia confirmation.'}
               </p>
-            ) : !isPendingClaim ? (
               <p className="text-content-secondary">
-                You also need some Arbitrum Sepolia ETH to pay transaction fees.{' '}
+                {isDirectFunding
+                  ? 'Funding continues in the background. No wallet approval is needed. Use Check funding to check its progress.'
+                  : 'Use “Check confirmation” to refresh the transaction status.'}
+              </p>
+              {activeClaim.txHash ? (
                 <a
-                  href="https://www.alchemy.com/faucets/arbitrum-sepolia"
+                  href={getInsightsTxUrl(activeClaim.txHash)}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-positive hover:underline"
+                  className="block break-all text-content-secondary hover:text-content-primary hover:underline"
                 >
-                  Get Arbitrum Sepolia ETH from Alchemy.
+                  {activeClaim.txHash}
                 </a>
-              </p>
-            ) : null}
-            {activeClaim.txHash ? (
-              <a
-                href={getInsightsTxUrl(activeClaim.txHash)}
-                target="_blank"
-                rel="noreferrer"
-                className={`break-all hover:underline ${isPendingClaim ? 'text-content-secondary hover:text-content-primary' : 'text-positive'}`}
-              >
-                {activeClaim.txHash}
-              </a>
-            ) : null}
-          </div>
+              ) : null}
+            </ModalSection>
+          ) : (
+            <Alert
+              variant="success"
+              hideIcon
+              title={
+                isDeposited
+                  ? `${MOCK_TOKEN_LABEL} deposited into your Margin Account.${isKernelAccount ? '' : ' You are ready to trade.'}`
+                  : isDirectFunding
+                    ? 'Plether is funding your Margin Account.'
+                    : activeClaim.status === 'already_funded'
+                      ? `${MOCK_TOKEN_LABEL} is already available for this ${isTradingAccountRecipient ? 'Trading Account' : 'wallet'}.`
+                      : activeClaim.status === 'already_claimed'
+                        ? `${MOCK_TOKEN_LABEL} was already claimed for this ${isTradingAccountRecipient ? 'Trading Account' : 'wallet'}.`
+                        : `${MOCK_TOKEN_LABEL} minted to your ${isTradingAccountRecipient ? 'Trading Account' : 'wallet'}.`
+              }
+            >
+              <div className="space-y-2">
+                <p>
+                  {isDeposited
+                    ? isDirectFunding ? 'Your backend-funded deposit is confirmed.' : 'Your sponsored deposit is confirmed.'
+                    : isDirectFunding ? 'Funding continues in the background. No wallet approval is needed. Use Check funding to check its progress.'
+                    : isAutomaticFunding
+                    ? fundingPhase === 'depositing'
+                      ? `Depositing ${MOCK_TOKEN_LABEL} into your Margin Account. Confirm in your wallet if prompted.`
+                      : `Waiting for ${MOCK_TOKEN_LABEL} to arrive. Your sponsored deposit will start automatically.`
+                    : 'Deposit your USDG into your Margin Account to start trading.'}
+                </p>
+                {isTradingAccountRecipient ? (
+                  <p>
+                    {isKernelAccount
+                      ? 'If you pay your own gas, add Arbitrum Sepolia ETH to your Trading Account before trading.'
+                      : 'Plether covers gas for eligible trades. Wallet transfers need Arbitrum Sepolia ETH for gas.'}
+                  </p>
+                ) : (
+                  <p>
+                    You also need some Arbitrum Sepolia ETH to pay transaction fees.{' '}
+                    <a
+                      href="https://www.alchemy.com/faucets/arbitrum-sepolia"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-positive hover:underline"
+                    >
+                      Get Arbitrum Sepolia ETH from Alchemy.
+                    </a>
+                  </p>
+                )}
+                {activeClaim.txHash ? (
+                  <a
+                    href={getInsightsTxUrl(activeClaim.txHash)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block break-all text-positive hover:underline"
+                  >
+                    {activeClaim.txHash}
+                  </a>
+                ) : null}
+              </div>
+            </Alert>
+          )
         ) : null}
       </div>
 

@@ -364,7 +364,57 @@ select:not(:disabled) {
   }
 }
 
+.modal-backdrop-enter {
+  animation: modal-backdrop-fade 150ms ease-out both;
+}
+
+.modal-panel-enter {
+  animation: modal-panel-rise-mobile 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-width: 640px) {
+  .modal-panel-enter {
+    animation: modal-panel-rise-desktop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes modal-backdrop-fade {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-panel-rise-mobile {
+  from {
+    opacity: 0.9;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes modal-panel-rise-desktop {
+  from {
+    opacity: 0.9;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .modal-backdrop-enter,
+  .modal-panel-enter {
+    animation: none;
+  }
+
   .perps-line-swap-in,
   .perps-line-swap-out,
   .carry-digit-roll {
@@ -503,8 +553,10 @@ body {
   stroke-opacity: 1;
 }
 
-[id^="headlessui-dialog-panel-"] {
-  border: 1px solid var(--privy-color-foreground-4);
+[id^="headlessui-dialog-panel-"],
+#privy-modal-content {
+  border: 1px solid color-mix(in oklab, var(--color-brand-border) 40%, transparent);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
   /* Wallet details and registered passkeys must remain reachable on phones
      and short screens instead of extending beyond the centered overlay. */
   max-height: calc(100dvh - 2rem);
@@ -512,10 +564,10 @@ body {
   overscroll-behavior: contain;
 }
 
-/* Match the shared Modal's bg-app-bg/85 and backdrop-blur-sm scrim. */
+/* Match the shared Modal's bg-app-bg/80 and backdrop-blur-sm scrim. */
 [id^="headlessui-dialog-"][role="dialog"] > [aria-hidden="true"],
 #privy-dialog-backdrop {
-  background: color-mix(in oklab, var(--color-app-bg) 85%, transparent);
+  background: color-mix(in oklab, var(--color-app-bg) 80%, transparent);
   -webkit-backdrop-filter: blur(var(--blur-sm, 8px));
   backdrop-filter: blur(var(--blur-sm, 8px));
 }

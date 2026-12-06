@@ -33,11 +33,9 @@ const meta: Meta<typeof VaultRequestQueuedState> = {
     <Modal
       isOpen
       onClose={args.onClose}
-      ariaLabel="Deposit flow"
+      ariaLabel={args.mode === 'deposit' ? 'Deposit flow' : 'Withdrawal flow'}
       headerContent={<VaultLifecycleSteps currentStep="queued" />}
-      showCloseButton={false}
       size="lg"
-      inertBackground
       footer={<VaultRequestQueuedActions onClose={args.onClose} onViewRequest={args.onViewRequest} />}
     >
       <VaultRequestQueuedState {...args} showActions={false} />

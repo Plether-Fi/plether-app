@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useChainId, useSwitchChain } from 'wagmi'
 import { arbitrumSepolia, mainnet, sepolia } from 'wagmi/chains'
 import { anvil } from '../../config/wagmi'
-import { Modal } from '../ui'
+import { Alert, Modal } from '../ui'
 
 interface NetworkSwitcherProps {
   isOpen: boolean
@@ -38,31 +38,32 @@ export function NetworkSwitcher({ isOpen, onClose }: NetworkSwitcherProps) {
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Select Network" size="sm">
-      <div className="space-y-2">
-        {error ? <p role="alert" className="text-sm text-brand-orange">{error}</p> : null}
+    <Modal isOpen={isOpen} onClose={onClose} title="Select network" size="sm" busy={isPending}>
+      <div className="space-y-2.5">
+        {error ? <Alert variant="error" hideIcon>{error}</Alert> : null}
         {networks.map(({ chain, name, icon }) => {
           const isActive = chainId === chain.id
           return (
             <button
               key={chain.id}
+              type="button"
               onClick={() => { void handleSwitch(chain.id) }}
               disabled={isPending}
               className={`
-                w-full flex items-center gap-3 px-4 py-3 transition-colors hover:underline hover:underline-offset-4
+                flex w-full items-center gap-3 border px-4 py-3 transition-colors hover:underline hover:underline-offset-4
                 ${isActive
-                  ? 'bg-positive/20 border border-positive/50'
-                  : 'bg-surface-muted border border-brand-border/30 hover:border-[#FFAB96]/50 hover:bg-[#3B212D]'
+                  ? 'border-positive/50 bg-positive/15'
+                  : 'border-brand-border/25 bg-app-bg hover:border-brand-peach/60 hover:bg-surface-panel'
                 }
-                disabled:opacity-50 disabled:cursor-not-allowed
+                disabled:cursor-not-allowed disabled:opacity-50
               `}
             >
-              <div className={`w-10 h-10  flex items-center justify-center ${isActive ? 'bg-positive/20' : 'bg-surface-panel'}`}>
+              <div className={`flex h-10 w-10 items-center justify-center ${isActive ? 'bg-positive/20' : 'bg-surface-panel'}`}>
                 <span className={`material-symbols-outlined text-xl ${isActive ? 'text-positive' : 'text-content-secondary'}`}>
                   {icon}
                 </span>
               </div>
-              <div className="text-left flex-1">
+              <div className="flex-1 text-left">
                 <p className={`font-medium ${isActive ? 'text-positive' : 'text-content-primary'}`}>{name}</p>
                 <p className="text-sm text-content-secondary">Chain ID: {chain.id}</p>
               </div>

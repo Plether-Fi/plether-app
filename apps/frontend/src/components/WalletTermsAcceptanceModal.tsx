@@ -14,7 +14,7 @@ import {
 } from '../stores/legalTermsGateStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useWalletActions } from '../wallet/useWalletActions'
-import { Button, Modal } from './ui'
+import { Alert, Button, Modal, ModalActions } from './ui'
 
 const LEGAL_PATHS = new Set(['/terms', '/privacy', '/risk'])
 
@@ -230,48 +230,39 @@ function WalletTermsAcceptanceDialog({
     <Modal
       isOpen={isOpen}
       onClose={() => { /* User must either sign to accept or decline to disconnect. */ }}
+      title="Terms of Service, Privacy Policy, and Risk Disclosure"
+      subtitle="To proceed, review and accept the following:"
       size="lg"
-      showCloseButton={false}
-      closeOnBackdrop={false}
-      closeOnEscape={false}
-      inertBackground
-      ariaLabel="Terms of Service, Privacy Policy, and Risk Disclosure"
-      bodyClassName="p-6 sm:p-8"
+      dismissible={false}
+      busy={isBusy}
       footer={
-        <div className="grid grid-cols-2 gap-3">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => { void handleDecline() }}
-            isLoading={phase === 'disconnecting'}
-            disabled={phase === 'disconnecting'}
-            className="w-full"
-          >
-            Decline
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            onClick={() => { void handleAccept() }}
-            isLoading={phase === 'signing' || phase === 'saving'}
-            disabled={!canAccept}
-            className="w-full"
-          >
-            {acceptLabel}
-          </Button>
-        </div>
+        <ModalActions
+          secondary={
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => { void handleDecline() }}
+              isLoading={phase === 'disconnecting'}
+              disabled={phase === 'disconnecting'}
+            >
+              Decline
+            </Button>
+          }
+          primary={
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => { void handleAccept() }}
+              isLoading={phase === 'signing' || phase === 'saving'}
+              disabled={!canAccept}
+            >
+              {acceptLabel}
+            </Button>
+          }
+        />
       }
     >
-      <div className="space-y-6">
-        <div className="space-y-2 text-center">
-          <h2 className="text-xl font-semibold text-content-primary sm:text-2xl">
-            Terms of Service, Privacy Policy, and Risk Disclosure
-          </h2>
-          <p className="text-sm text-content-secondary">
-            To proceed, review and accept the following:
-          </p>
-        </div>
-
+      <div className="space-y-4 sm:space-y-5">
         <div className="space-y-4">
           <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-content-secondary">
             <input
@@ -308,10 +299,7 @@ function WalletTermsAcceptanceDialog({
         </div>
 
         {errorMessage ? (
-          <div
-            role="alert"
-            className="space-y-2 border border-brand-orange/40 bg-brand-orange/10 px-4 py-3 text-xs text-content-primary"
-          >
+          <Alert variant="error" hideIcon>
             <p>{errorMessage}</p>
             {status === 'error' ? (
               <button
@@ -321,12 +309,12 @@ function WalletTermsAcceptanceDialog({
                   setErrorMessage(null)
                   setCheckNonce((n) => n + 1)
                 }}
-                className="font-medium text-brand-peach underline underline-offset-4 hover:text-content-primary"
+                className="mt-2 font-medium text-brand-peach underline underline-offset-4 hover:text-content-primary"
               >
                 Retry status check
               </button>
             ) : null}
-          </div>
+          </Alert>
         ) : null}
       </div>
     </Modal>

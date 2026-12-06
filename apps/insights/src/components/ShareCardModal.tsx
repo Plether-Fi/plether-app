@@ -1,5 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useMemo, useState } from 'react'
 import {
   buildShareCardSvg,
   buildShareTweetUrl,
@@ -8,6 +7,7 @@ import {
   svgToDataUrl,
   type ShareCardData,
 } from '../utils/shareCard'
+import { Modal } from './Modal'
 
 export interface ShareCardOption {
   id: string
@@ -28,8 +28,6 @@ export function ShareCardModal({
   triggerLabel = 'Share card',
   shareUrl,
 }: ShareCardModalProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
   const [isOpen, setIsOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<string>(initialCardId ?? cards.at(0)?.id ?? '')
   const [busy, setBusy] = useState<'download' | 'copy' | null>(null)
@@ -43,13 +41,6 @@ export function ShareCardModal({
     [isOpen, activeCard],
   )
   const previewSrc = useMemo(() => (svg ? svgToDataUrl(svg) : ''), [svg])
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (isOpen && dialog && !dialog.open) {
-      dialog.showModal()
-    }
-  }, [isOpen])
 
   if (!activeCard) return null
 
@@ -156,126 +147,98 @@ export function ShareCardModal({
         <span>{triggerLabel}</span>
       </button>
 
-      {isOpen
-        ? createPortal(
-            <dialog
-              ref={dialogRef}
-              aria-labelledby={titleId}
-              onClick={(event) => {
-                if (event.target === event.currentTarget) {
-                  dialogRef.current?.close()
-                }
-              }}
-              onClose={() => {
-                setIsOpen(false)
-              }}
-              className="fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%-2rem)] max-w-4xl overflow-y-auto overscroll-contain border border-brand-border/40 bg-surface-panel p-0 text-content-primary shadow-2xl backdrop:bg-black/75"
-            >
-              <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-brand-border/25 bg-surface-panel px-5 py-4">
-                <div>
-                  <h2 id={titleId} className="text-lg font-semibold">
-                    Shareable social card
-                  </h2>
-                  <p className="text-xs text-content-tertiary">
-                    Export a verified 2400×1260 retina PNG for X, Discord, or Farcaster
-                  </p>
-                </div>
+      <Modal
+        isOpen={isOpen}
+        onClose={() => { setIsOpen(false) }}
+        title="Shareable social card"
+        subtitle="Export a verified 2400×1260 retina PNG for X, Discord, or Farcaster"
+        size="2xl"
+        busy={busy !== null}
+        footer={
+          <div className="space-y-3">
+            {feedback ? (
+              <p role="status" className="text-xs font-medium text-positive">
+                {feedback}
+              </p>
+            ) : null}
+            <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
+                  disabled={busy !== null}
                   onClick={() => {
-                    dialogRef.current?.close()
+                    void handleCopyImage()
                   }}
-                  aria-label="Close share card modal"
-                  className="min-h-10 cursor-pointer px-3 text-sm font-semibold text-brand-peach hover:underline"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-sm font-medium text-content-primary transition-colors enabled:hover:border-brand-peach enabled:hover:bg-surface-panel enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
                 >
-                  Close
+                  {busy === 'copy' ? 'Copying…' : 'Copy image'}
                 </button>
-              </header>
-
-              <div className="space-y-5 p-5 sm:p-6">
-                {cards.length > 1 ? (
-                  <div
-                    role="tablist"
-                    aria-label="Choose share card type"
-                    className="flex flex-wrap gap-1.5"
-                  >
-                    {cards.map((card) => {
-                      const selected = card.id === activeCard.id
-                      return (
-                        <button
-                          key={card.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={selected}
-                          onClick={() => {
-                            setSelectedId(card.id)
-                            setFeedback(null)
-                          }}
-                          className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                            selected
-                              ? 'border-brand-orange bg-brand-orange text-content-primary'
-                              : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
-                          }`}
-                        >
-                          {card.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                ) : null}
-
-                <div className="overflow-hidden border border-brand-border/30 bg-app-bg-deep">
-                  <img
-                    src={previewSrc}
-                    alt={`Preview of ${activeCard.label} share card`}
-                    width={1200}
-                    height={630}
-                    className="block aspect-[1200/630] w-full"
-                  />
-                </div>
-
-                <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-                  <div className="flex flex-wrap gap-2.5">
-                    <button
-                      type="button"
-                      disabled={busy !== null}
-                      onClick={() => {
-                        void handleDownloadPng()
-                      }}
-                      className="inline-flex items-center border border-brand-orange bg-brand-orange px-4 py-2 text-xs font-semibold text-content-primary hover:bg-brand-orange/90 disabled:opacity-60"
-                    >
-                      {busy === 'download' ? 'Exporting PNG…' : 'Download PNG'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy !== null}
-                      onClick={() => {
-                        void handleCopyImage()
-                      }}
-                      className="inline-flex items-center border border-brand-border/40 bg-app-bg px-4 py-2 text-xs font-semibold text-brand-peach hover:bg-brand-peach/10 disabled:opacity-60"
-                    >
-                      {busy === 'copy' ? 'Copying…' : 'Copy image'}
-                    </button>
-                    <a
-                      href={tweetUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center border border-brand-border/30 bg-surface-raised px-4 py-2 text-xs font-semibold text-content-primary hover:border-brand-peach hover:text-brand-peach"
-                    >
-                      Post on X ↗
-                    </a>
-                  </div>
-                  {feedback ? (
-                    <p role="status" className="text-xs font-medium text-positive">
-                      {feedback}
-                    </p>
-                  ) : null}
-                </div>
+                <a
+                  href={tweetUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-sm font-medium text-content-primary transition-colors hover:border-brand-peach hover:bg-surface-panel hover:underline hover:underline-offset-4 sm:flex-none"
+                >
+                  Post on X ↗
+                </a>
               </div>
-            </dialog>,
-            document.body,
-          )
-        : null}
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => {
+                  void handleDownloadPng()
+                }}
+                className="inline-flex min-h-11 w-full items-center justify-center border border-brand-peach bg-brand-peach px-4 py-2 text-sm font-medium text-app-bg transition-colors enabled:hover:border-brand-orange enabled:hover:bg-brand-orange enabled:hover:text-content-primary enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+              >
+                {busy === 'download' ? 'Exporting PNG…' : 'Download PNG'}
+              </button>
+            </div>
+          </div>
+        }
+      >
+        <div className="space-y-4 sm:space-y-5">
+          {cards.length > 1 ? (
+            <div
+              role="tablist"
+              aria-label="Choose share card type"
+              className="flex flex-wrap gap-1.5"
+            >
+              {cards.map((card) => {
+                const selected = card.id === activeCard.id
+                return (
+                  <button
+                    key={card.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => {
+                      setSelectedId(card.id)
+                      setFeedback(null)
+                    }}
+                    className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      selected
+                        ? 'border-brand-peach bg-brand-peach text-app-bg'
+                        : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                    }`}
+                  >
+                    {card.label}
+                  </button>
+                )
+              })}
+            </div>
+          ) : null}
+
+          <div className="overflow-hidden border border-brand-border/20 bg-app-bg-deep">
+            <img
+              src={previewSrc}
+              alt={`Preview of ${activeCard.label} share card`}
+              width={1200}
+              height={630}
+              className="block aspect-[1200/630] w-full"
+            />
+          </div>
+        </div>
+      </Modal>
     </>
   )
 }

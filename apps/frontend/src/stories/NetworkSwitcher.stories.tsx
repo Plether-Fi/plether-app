@@ -28,8 +28,8 @@ function MockNetworkSwitcher({ initialChainId = 1 }: { initialChainId?: number }
         Open Network Switcher
       </button>
 
-      <Modal isOpen={isOpen} onClose={() => setIsOpen(false)} title="Select Network" size="sm">
-        <div className="space-y-2">
+      <Modal isOpen={isOpen} onClose={() => setIsOpen(false)} title="Select network" size="sm">
+        <div className="space-y-2.5">
           {networks.map(({ id, name, icon }) => {
             const isActive = chainId === id
             return (
@@ -40,10 +40,10 @@ function MockNetworkSwitcher({ initialChainId = 1 }: { initialChainId?: number }
                   setIsOpen(false)
                 }}
                 className={`
-                  w-full flex items-center gap-3 px-4 py-3 transition-all
+                  flex w-full items-center gap-3 border px-4 py-3 transition-all
                   ${isActive
-                    ? 'bg-positive/20 border border-positive/50'
-                    : 'bg-surface-muted border border-brand-border/30 hover:border-[#FFAB96]/50 hover:bg-[#3B212D]'
+                    ? 'border-positive/50 bg-positive/15'
+                    : 'border-brand-border/25 bg-app-bg hover:border-brand-peach/60 hover:bg-surface-panel'
                   }
                 `}
               >
