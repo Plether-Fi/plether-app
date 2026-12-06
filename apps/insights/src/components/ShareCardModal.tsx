@@ -169,7 +169,7 @@ export function ShareCardModal({
                   onClick={() => {
                     void handleCopyImage()
                   }}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-sm font-medium text-content-primary transition-colors enabled:hover:border-brand-peach enabled:hover:bg-surface-panel enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
                 >
                   {busy === 'copy' ? 'Copying…' : 'Copy image'}
                 </button>
@@ -177,7 +177,7 @@ export function ShareCardModal({
                   href={tweetUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-sm font-medium text-content-primary transition-colors hover:border-brand-peach hover:bg-surface-panel hover:underline hover:underline-offset-4 sm:flex-none"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 hover:border-brand-peach hover:bg-surface-panel hover:underline hover:underline-offset-4 sm:flex-none"
                 >
                   Post on X ↗
                 </a>
@@ -188,7 +188,7 @@ export function ShareCardModal({
                 onClick={() => {
                   void handleDownloadPng()
                 }}
-                className="inline-flex min-h-11 w-full items-center justify-center border border-brand-peach bg-brand-peach px-4 py-2 text-sm font-medium text-app-bg transition-colors enabled:hover:border-brand-orange enabled:hover:bg-brand-orange enabled:hover:text-content-primary enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                className="inline-flex min-h-11 w-full items-center justify-center border border-brand-peach bg-brand-peach px-4 py-2 text-base font-medium text-app-bg transition-all duration-200 enabled:hover:border-brand-orange enabled:hover:bg-brand-orange enabled:hover:text-content-primary enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
                 {busy === 'download' ? 'Exporting PNG…' : 'Download PNG'}
               </button>

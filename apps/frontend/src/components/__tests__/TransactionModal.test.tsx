@@ -81,6 +81,34 @@ describe('TransactionModal', () => {
     })
   })
 
+  it('keeps Try again as primary accent action and Show transaction as secondary on failure with a tx hash', async () => {
+    const onRetry = vi.fn()
+    const transactionId = 'tx-error-hash'
+    const transactionHash = `0x${'cd'.repeat(32)}`
+    renderModal()
+
+    act(() => {
+      useTransactionStore.getState().addTransaction({
+        id: transactionId,
+        type: 'supply',
+        status: 'pending',
+        title: 'Depositing into Senior Vault',
+        chainId: 421614,
+        hash: transactionHash,
+        steps: animatedSteps.map((label) => ({ label, status: 'pending' })),
+      })
+      useTransactionStore.getState().setStepError(transactionId, 1, 'Execution reverted')
+      useTransactionModal.getState().open({ transactionId, onRetry })
+    })
+
+    const dialog = await screen.findByRole('dialog', { name: 'Depositing into Senior Vault' })
+    const showTxLink = within(dialog).getByRole('link', { name: /Show transaction/ })
+    const retryButton = within(dialog).getByRole('button', { name: 'Try again' })
+    expect(showTxLink).toHaveClass('bg-app-bg')
+    expect(retryButton).toHaveClass('bg-brand-peach')
+    expect(showTxLink.compareDocumentPosition(retryButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('shows explorer link on success and closes via Escape', async () => {
     const user = userEvent.setup()
     renderModal()

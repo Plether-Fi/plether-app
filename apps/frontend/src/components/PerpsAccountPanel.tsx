@@ -861,7 +861,7 @@ function OpenPositionView({
                   void handleAddPositionMargin()
                 }}
               >
-                {gasApproval.requiresConfirmation ? 'Review network gas' : 'Add Margin'}
+                {gasApproval.requiresConfirmation ? 'Review network gas' : 'Add margin'}
               </Button>
             }
           />
@@ -911,7 +911,7 @@ function OpenPositionView({
               ) : null}
               <button
                 type="button"
-                className="cursor-pointer text-xs font-semibold text-content-secondary transition-colors hover:text-brand-peach hover:underline hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline"
+                className="cursor-pointer text-xs font-semibold text-content-secondary transition-colors enabled:hover:text-brand-peach enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={positionMarginLimitRaw <= 0n || positionMarginStatus === 'pending'}
                 onClick={() => {
                   setPositionMarginAmount(formatPerpsAssets(positionMarginLimitRaw, 6))

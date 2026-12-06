@@ -642,10 +642,10 @@ describe('perps ticket oracle regime matrix', () => {
     }
     const { rerender } = renderCloseTicket(input)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     rerender(closeTicket({ ...input, showCurrentPosition: false }))
-    fireEvent.click(screen.getByRole('button', { name: 'Transaction Confirmed' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Auto Finalized' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Transaction confirmed' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Auto finalized' }))
 
     const finalResult = screen.getByText('Final Result').parentElement
     expect(finalResult).not.toBeNull()
@@ -870,7 +870,7 @@ describe('perps ticket oracle regime matrix', () => {
     }
     const { rerender } = renderCloseTicket(frozenInput)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Commit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
 
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText('Waiting for wallet confirmation')).toBeInTheDocument()

@@ -54,7 +54,7 @@ export function PerpsGasReview({ gas, quote, error, showSettings = true, showAva
       {funding && <p role="status">Add at least {formatEther(funding.shortfallWei)} ETH, then review a fresh gas quote.</p>}
       {showAvailabilityNotice && !gas.available ? <p role="status">{mode === 'sponsored' ? 'Gas sponsorship is currently unavailable.' : 'Paying gas with ETH is currently unavailable.'}</p> : null}
       {showSettings && fundingError ? (
-        <button type="button" className="font-semibold text-brand-peach underline underline-offset-4" onClick={onOpenSettings ?? gas.openActivity}>
+        <button type="button" className="inline-flex items-center text-sm font-semibold text-brand-peach underline underline-offset-4 transition-colors hover:text-content-primary" onClick={onOpenSettings ?? gas.openActivity}>
           Add ETH
         </button>
       ) : null}

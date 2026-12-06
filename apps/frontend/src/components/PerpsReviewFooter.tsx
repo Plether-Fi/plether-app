@@ -118,7 +118,7 @@ export function PerpsReviewFooter({
                 : 'Checking order…'
             : changes.length > 0
               ? 'Confirm updated order'
-              : 'Confirm Commit'}
+              : 'Confirm commit'}
         </Button>
       }
     />

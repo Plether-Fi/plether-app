@@ -112,22 +112,40 @@ export function TransactionModal() {
           <ModalActions
             secondary={
               hasError && canRetry && transactionUrl ? (
-                <Button variant="secondary" onClick={handleRetry}>Try again</Button>
-              ) : undefined
-            }
-            primary={
-              (isComplete || hasError) && transactionUrl ? (
                 <a
                   href={transactionUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 border border-positive bg-positive px-4 py-2 text-base font-medium text-app-bg transition-colors hover:border-[#00CC77] hover:bg-[#00CC77] hover:underline hover:underline-offset-4"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 hover:border-brand-peach hover:bg-surface-panel hover:underline hover:underline-offset-4"
                 >
                   Show transaction
                   <span className="material-symbols-outlined text-lg" aria-hidden="true">open_in_new</span>
                 </a>
-              ) : hasError && canRetry ? (
+              ) : undefined
+            }
+            primary={
+              hasError && canRetry ? (
                 <Button variant="accent" onClick={handleRetry}>Try again</Button>
+              ) : isComplete && transactionUrl ? (
+                <a
+                  href={transactionUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 border border-positive bg-positive px-4 py-2 text-base font-medium text-app-bg transition-all duration-200 hover:border-[#00CC77] hover:bg-[#00CC77] hover:underline hover:underline-offset-4"
+                >
+                  Show transaction
+                  <span className="material-symbols-outlined text-lg" aria-hidden="true">open_in_new</span>
+                </a>
+              ) : hasError && transactionUrl ? (
+                <a
+                  href={transactionUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 border border-brand-peach bg-brand-peach px-4 py-2 text-base font-medium text-app-bg transition-all duration-200 hover:border-brand-orange hover:bg-brand-orange hover:text-content-primary hover:underline hover:underline-offset-4"
+                >
+                  Show transaction
+                  <span className="material-symbols-outlined text-lg" aria-hidden="true">open_in_new</span>
+                </a>
               ) : undefined
             }
           />

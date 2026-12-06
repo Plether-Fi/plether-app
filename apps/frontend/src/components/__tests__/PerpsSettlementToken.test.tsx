@@ -38,8 +38,10 @@ describe('USDG perps display', () => {
       claim={{ address: account, amount: '100000000000', token: account, txHash: null, status: 'minted' }}
       onClose={vi.fn()} onWalletAddressChange={vi.fn()} onConnectWallet={vi.fn()} onRequestFunds={onRequestFunds} />)
 
-    const mint = screen.getByRole('button', { name: fundingPhase === 'deposited' ? 'USDG deposited' : 'Get 100,000 USDG' })
-    expect(mint).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Get 100,000 USDG' })).not.toBeInTheDocument()
+    const nextAction = screen.getByRole('button', { name: fundingPhase === 'deposited' ? 'Start trading' : 'Deposit' })
+    expect(nextAction).toBeEnabled()
+    expect(nextAction).toHaveClass('bg-positive')
     expect(screen.getByText(/Plether covers gas for minting/)).toHaveTextContent('You do not need Arbitrum Sepolia ETH for this funding flow.')
     expect(onRequestFunds).not.toHaveBeenCalled()
   })

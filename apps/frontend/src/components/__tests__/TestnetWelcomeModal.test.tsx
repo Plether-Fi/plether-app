@@ -29,7 +29,7 @@ describe('TestnetWelcomeModalView wallet connection states', () => {
       />
     )
 
-    const connectButton = screen.getByRole('button', { name: 'Connect Wallet' })
+    const connectButton = screen.getByRole('button', { name: 'Connect wallet' })
     expect(connectButton).toBeDisabled()
     fireEvent.click(connectButton)
     expect(onConnectWallet).not.toHaveBeenCalled()
@@ -43,7 +43,7 @@ describe('TestnetWelcomeModalView wallet connection states', () => {
       onConnectWallet: vi.fn(), onRequestFunds: vi.fn() }
     const view = render(<TestnetWelcomeModalView {...props} />)
     const transition = (next: React.ComponentProps<typeof TestnetWelcomeModalView>, label: string) => {
-      replaceTextNodes(screen.getByRole('button', { name: /Connect Wallet|Preparing Trading Account|Get 100,000 USDG|Waiting for USDG|USDG deposited/ }))
+      replaceTextNodes(screen.getByRole('button', { name: /Connect wallet|Preparing Trading Account|Get 100,000 USDG|Waiting for USDG|Start trading/ }))
       expect(() => view.rerender(<TestnetWelcomeModalView {...next} />)).not.toThrow()
       return screen.getByRole('button', { name: label })
     }
@@ -53,8 +53,8 @@ describe('TestnetWelcomeModalView wallet connection states', () => {
     fireEvent.click(transition(ready, 'Get 100,000 USDG'))
     expect(props.onRequestFunds).toHaveBeenCalledOnce()
     expect(transition({ ...ready, isSubmitting: true, fundingPhase: 'waiting' }, 'Waiting for USDG')).toBeDisabled()
-    expect(transition({ ...ready, fundingPhase: 'deposited' }, 'USDG deposited')).toBeDisabled()
-    fireEvent.click(transition(props, 'Connect Wallet'))
+    expect(transition({ ...ready, fundingPhase: 'deposited' }, 'Start trading')).toBeEnabled()
+    fireEvent.click(transition(props, 'Connect wallet'))
     expect(props.onConnectWallet).toHaveBeenCalledOnce()
   })
 
@@ -80,7 +80,7 @@ describe('TestnetWelcomeModalView wallet connection states', () => {
       screen.queryByRole('button', { name: 'Get 100,000 USDG' })
     ).not.toBeInTheDocument()
 
-    const connectButton = screen.getByRole('button', { name: 'Connect Wallet' })
+    const connectButton = screen.getByRole('button', { name: 'Connect wallet' })
     expect(connectButton).toHaveClass('bg-brand-peach')
     const laterButton = screen.getByRole('button', { name: 'Maybe later' })
     expect(laterButton.compareDocumentPosition(connectButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -136,7 +136,7 @@ describe('TestnetWelcomeModalView wallet connection states', () => {
 
     expect(screen.getByRole('textbox')).toHaveValue(walletAddress)
     expect(screen.getByRole('textbox')).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Connect Wallet' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Connect wallet' })).not.toBeInTheDocument()
 
     const fundingButton = screen.getByRole('button', { name: 'Get 100,000 USDG' })
     expect(fundingButton).toHaveClass('bg-positive')
@@ -291,8 +291,10 @@ describe('TestnetWelcomeModalView wallet connection states', () => {
       />
     )
     expect(screen.getByText('USDG deposited into your Margin Account. You are ready to trade.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'USDG deposited' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Start trading' })).toBeEnabled()
+    const startTradingButton = screen.getByRole('button', { name: 'Start trading' })
+    expect(startTradingButton).toBeEnabled()
+    expect(startTradingButton).toHaveClass('bg-positive')
+    expect(screen.queryByRole('button', { name: 'USDG deposited' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Deposit' })).not.toBeInTheDocument()
   })
 

@@ -309,7 +309,7 @@ function WalletTermsAcceptanceDialog({
                   setErrorMessage(null)
                   setCheckNonce((n) => n + 1)
                 }}
-                className="mt-2 font-medium text-brand-peach underline underline-offset-4 hover:text-content-primary"
+                className="mt-2 inline-flex items-center text-sm font-semibold text-brand-peach underline underline-offset-4 transition-colors hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Retry status check
               </button>

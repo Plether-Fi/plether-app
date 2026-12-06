@@ -4122,16 +4122,16 @@ export function PerpsTradeTicket({
   const renderedWithdrawableAssets =
     withdrawableAssetsRaw ?? activePendingMarginSnapshot?.withdrawable
   const marginActionCtaLabel = enableLiveTrading && !isConnected
-    ? 'Connect Wallet'
+    ? 'Connect wallet'
     : enableLiveTrading && !isCorrectChain
-      ? 'Switch Network'
+      ? 'Switch network'
       : marginActionStatus === 'funding'
         ? `Transferring ${PERPS_SETTLEMENT_TOKEN_LABEL}`
         : marginActionStatus === 'approving'
           ? `Approving ${PERPS_SETTLEMENT_TOKEN_LABEL}`
           : marginActionStatus === 'depositing'
             ? 'Depositing'
-            : requiresOwnerWalletTransfer ? 'Transfer & Deposit' : marginActionLabel
+            : requiresOwnerWalletTransfer ? 'Transfer & deposit' : marginActionLabel
   const marginActionCurrentCollateral = currentPosition?.exists
     ? currentPosition.marginAssets
     : undefined
@@ -5319,7 +5319,7 @@ export function PerpsTradeTicket({
                       setLifecycleState('failed')
                     }}
                   >
-                    Transaction Failed
+                    Transaction failed
                   </Button>
                 }
                 primary={
@@ -5332,7 +5332,7 @@ export function PerpsTradeTicket({
                       setLifecycleState('revealPending')
                     }}
                   >
-                    Transaction Confirmed
+                    Transaction confirmed
                   </Button>
                 }
               />
@@ -5348,7 +5348,7 @@ export function PerpsTradeTicket({
                     setLifecycleState('revealPending')
                   }}
                 >
-                  Continue to Finalize
+                  Continue to finalize
                 </Button>
               }
             />
@@ -5364,7 +5364,7 @@ export function PerpsTradeTicket({
                       setLifecycleState('selfExecuteAvailable')
                     }}
                   >
-                    Show Manual Option
+                    Show manual option
                   </Button>
                 }
                 primary={
@@ -5376,7 +5376,7 @@ export function PerpsTradeTicket({
                       setLifecycleState('executed')
                     }}
                   >
-                    Auto Finalized
+                    Auto finalized
                   </Button>
                 }
               />
@@ -5391,7 +5391,7 @@ export function PerpsTradeTicket({
                       void handleSelfExecute()
                     }}
                   >
-                    Finalize Trade
+                    Finalize trade
                   </Button>
                 }
               />
@@ -5407,7 +5407,7 @@ export function PerpsTradeTicket({
                     void handleSelfExecute()
                   }}
                 >
-                  {flowError && isRetryableSelfExecuteMessage(flowError) ? 'Retry Finalizing' : 'Finalize Trade'}
+                  {flowError && isRetryableSelfExecuteMessage(flowError) ? 'Retry finalizing' : 'Finalize trade'}
                 </Button>
               }
             />
@@ -5423,7 +5423,7 @@ export function PerpsTradeTicket({
                       setLifecycleState('selfExecuteFailed')
                     }}
                   >
-                    Transaction Failed
+                    Transaction failed
                   </Button>
                 }
                 primary={
@@ -5435,7 +5435,7 @@ export function PerpsTradeTicket({
                       setLifecycleState('executed')
                     }}
                   >
-                    Transaction Confirmed
+                    Transaction confirmed
                   </Button>
                 }
               />
@@ -5450,7 +5450,7 @@ export function PerpsTradeTicket({
                     analyticsProperties={commonAnalyticsProperties}
                     onClick={resetReviewLifecycle}
                   >
-                    Back to Preview
+                    Back to preview
                   </Button>
                 }
               />
@@ -5477,7 +5477,7 @@ export function PerpsTradeTicket({
                       void handleSelfExecute()
                     }}
                   >
-                    Retry Finalizing
+                    Retry finalizing
                   </Button>
                 }
               />
@@ -5500,11 +5500,11 @@ export function PerpsTradeTicket({
               secondary={
                 <Button
                   variant="secondary"
-                  analyticsId="back_to_preview"
+                  analyticsId="close_failed_commit"
                   analyticsProperties={commonAnalyticsProperties}
-                  onClick={resetReviewLifecycle}
+                  onClick={closeReviewModal}
                 >
-                  Back to Preview
+                  Close
                 </Button>
               }
               primary={
@@ -5617,14 +5617,14 @@ export function PerpsTradeTicket({
                       <Button
                         className="mt-3 w-full"
                         size="sm"
-                        variant="accent"
+                        variant="secondary"
                         analyticsId="review_switch_network"
                         analyticsProperties={commonAnalyticsProperties}
                         onClick={() => {
                           void switchToArbitrumSepolia()
                         }}
                       >
-                        Switch Network
+                        Switch network
                       </Button>
                       {networkSwitchError ? (
                         <div className="mt-3 text-xs leading-4 text-content-primary">
@@ -5637,7 +5637,7 @@ export function PerpsTradeTicket({
                     <Button
                       className="mt-3 w-full"
                       size="sm"
-                      variant="accent"
+                      variant="secondary"
                       disabled={cleanupStatus === 'pending'}
                       analyticsId="cleanup_oldest_order"
                       analyticsProperties={commonAnalyticsProperties}
@@ -5645,7 +5645,7 @@ export function PerpsTradeTicket({
                         void handleCleanupOldestOrder()
                       }}
                     >
-                      {cleanupStatus === 'pending' ? 'Cleaning Up...' : 'Clean Up Oldest Order'}
+                      {cleanupStatus === 'pending' ? 'Cleaning up…' : 'Clean up oldest order'}
                     </Button>
                   ) : null}
                   {cleanupError ? (
@@ -6036,7 +6036,7 @@ export function PerpsTradeTicket({
                   setIsIntradayLeverageConfirmationOpen(false)
                 }}
               >
-                Enable Intraday Leverage
+                Enable intraday leverage
               </Button>
             }
           />
@@ -6337,7 +6337,7 @@ export function PerpsTradeTicket({
               <button
                 type="button"
                 disabled={!canUseMarginActionMax || isMarginActionPending}
-                className="group inline-flex items-center gap-1 text-xs font-semibold text-content-secondary transition-colors enabled:hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-50"
+                className="cursor-pointer inline-flex items-center gap-1 text-xs font-semibold text-content-secondary transition-colors enabled:hover:text-brand-peach enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={() => {
                   if (!canUseMarginActionMax) return
                   trackPerpsButtonClicked(`${marginAction ?? 'margin'}_max`, commonAnalyticsProperties)
@@ -6347,9 +6347,7 @@ export function PerpsTradeTicket({
                 }}
               >
                 <span>Max: </span>
-                <span className="group-enabled:group-hover:underline">
-                  <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={marginActionLimitDisplay} />
-                </span>
+                <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={marginActionLimitDisplay} />
               </button>
             </div>
           </div>
@@ -6435,7 +6433,7 @@ export function PerpsTradeTicket({
               {marginAction === 'deposit' && usesOwnerDepositAuthorization ? (
                 <button
                   type="button"
-                  className="mt-2 font-semibold underline underline-offset-2"
+                  className="mt-2 inline-flex items-center text-sm font-semibold text-brand-peach underline underline-offset-4 transition-colors hover:text-content-primary"
                   onClick={() => {
                     abandonDepositAuthorization()
                     setMarginActionStatus('idle')

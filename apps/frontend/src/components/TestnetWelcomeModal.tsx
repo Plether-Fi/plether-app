@@ -63,7 +63,8 @@ export function TestnetWelcomeModalView({
   const isDeposited = fundingPhase === 'deposited'
   const isDirectFunding = activeClaim?.destination === 'margin'
   const isLegacyFunding = !!activeClaim && !isDirectFunding
-  const handleSecondaryAction = isCompletedClaim && !isSubmitting && onDeposit ? onDeposit : onClose
+  const isDoneFunding = isDeposited || (isCompletedClaim && !isSubmitting)
+  const handleCompleteAction = onDeposit ?? onClose
   const isRecipientReady =
     isWalletConnected &&
     (!isTradingAccountRecipient || walletAddress.trim().length > 0) &&
@@ -73,6 +74,18 @@ export function TestnetWelcomeModalView({
     isTradingAccountRecipient &&
     !isRecipientReady &&
     !recipientError
+  const primaryLabel = isDeposited
+    ? 'Start trading'
+    : isCompletedClaim && !isSubmitting
+      ? 'Deposit'
+      : isRecipientReady
+        ? fundingPhase === 'waiting' ? `Waiting for ${MOCK_TOKEN_LABEL}`
+          : fundingPhase === 'approving' ? 'Preparing margin funding'
+          : fundingPhase === 'depositing' ? `Depositing ${MOCK_TOKEN_LABEL}`
+          : isPendingClaim ? isDirectFunding ? 'Check funding' : 'Check confirmation' : `Get 100,000 ${MOCK_TOKEN_LABEL}`
+        : isWalletConnected
+          ? recipientError ? 'Trading Account unavailable' : 'Preparing Trading Account'
+          : 'Connect wallet'
 
   return (
     <Modal
@@ -83,23 +96,42 @@ export function TestnetWelcomeModalView({
       footer={
         <ModalActions
           secondary={
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={handleSecondaryAction}
-            >
-              {isDeposited ? 'Start trading' : isCompletedClaim && !isSubmitting ? 'Deposit' : activeClaim || isSubmitting ? 'Close' : 'Maybe later'}
-            </Button>
+            isDeposited ? undefined : (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onClose}
+              >
+                {activeClaim || isSubmitting ? 'Close' : 'Maybe later'}
+              </Button>
+            )
           }
           primary={
             <Button
               type="button"
-              variant={!isWalletConnected ? 'accent' : isRecipientReady ? 'primary' : 'secondary'}
-              onClick={isWalletConnected ? onRequestFunds : onConnectWallet}
-              isLoading={isRecipientReady ? isSubmitting : isPreparingRecipient}
+              variant={
+                isDoneFunding
+                  ? 'primary'
+                  : !isWalletConnected
+                    ? 'accent'
+                    : isRecipientReady
+                      ? 'primary'
+                      : 'secondary'
+              }
+              onClick={
+                isDoneFunding
+                  ? handleCompleteAction
+                  : isWalletConnected
+                    ? onRequestFunds
+                    : onConnectWallet
+              }
+              isLoading={!isDoneFunding && (isRecipientReady ? isSubmitting : isPreparingRecipient)}
               disabled={
-                !isWalletConnected ? !isWalletConnectionReady :
-                !isRecipientReady || isDeposited || (!!activeClaim && !isPendingClaim && !submitError)
+                isDoneFunding
+                  ? false
+                  : !isWalletConnected
+                    ? !isWalletConnectionReady
+                    : !isRecipientReady || (!!activeClaim && !isPendingClaim && !submitError)
               }
             >
               {!isWalletConnected && (
@@ -108,15 +140,7 @@ export function TestnetWelcomeModalView({
                 </span>
               )}
               {/* Keep the label element stable when a translator replaces its text nodes. */}
-              <span>{isRecipientReady ? (
-                fundingPhase === 'waiting' ? `Waiting for ${MOCK_TOKEN_LABEL}`
-                  : fundingPhase === 'approving' ? 'Preparing margin funding'
-                  : fundingPhase === 'depositing' ? `Depositing ${MOCK_TOKEN_LABEL}`
-                  : isDeposited ? `${MOCK_TOKEN_LABEL} deposited`
-                  : isPendingClaim ? isDirectFunding ? 'Check funding' : 'Check confirmation' : `Get 100,000 ${MOCK_TOKEN_LABEL}`
-              ) : isWalletConnected ? (
-                recipientError ? 'Trading Account unavailable' : 'Preparing Trading Account'
-              ) : 'Connect Wallet'}</span>
+              <span>{primaryLabel}</span>
             </Button>
           }
         />
