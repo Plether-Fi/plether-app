@@ -418,10 +418,20 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
       void $ execute_ conn "CREATE TABLE testnet_faucet_claims (address TEXT)"
       ensureMarginFundingSchema conn
       requireKernelMarginFundingSchema conn
+      -- Legacy 3-column index (without settlement token) is rejected until migrated.
       void $ execute_ conn "DROP INDEX testnet_margin_funding_kernel_owner_program"
       void $ execute_ conn
         "CREATE UNIQUE INDEX testnet_margin_funding_kernel_owner_program\
         \ ON testnet_margin_funding(chain_id, kernel_program, lower(owner_address))\
+        \ WHERE kernel_program IS NOT NULL"
+      requireKernelMarginFundingSchema conn `shouldThrow` anyIOException
+      -- Re-running the additive schema upgrades the legacy index in place.
+      ensureMarginFundingSchema conn
+      requireKernelMarginFundingSchema conn
+      void $ execute_ conn "DROP INDEX testnet_margin_funding_kernel_owner_program"
+      void $ execute_ conn
+        "CREATE UNIQUE INDEX testnet_margin_funding_kernel_owner_program\
+        \ ON testnet_margin_funding(chain_id, kernel_program, lower(token_address), lower(owner_address))\
         \ WHERE kernel_program IS NULL"
       requireKernelMarginFundingSchema conn `shouldThrow` anyIOException
   it "consumes multiple disjoint rate-limit buckets in one query with short-circuit semantics" $
