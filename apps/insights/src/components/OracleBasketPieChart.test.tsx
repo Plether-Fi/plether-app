@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { OracleBasketComponent } from '../api'
 import { OracleBasketPieChart } from './OracleBasketPieChart'
@@ -78,5 +78,35 @@ describe('OracleBasketPieChart', () => {
 
     expect(jpySlice).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('0.13932 raw')).toBeInTheDocument()
+  })
+
+  it('renders the mode caption outside the center donut overlay in both default and pinned states', () => {
+    render(
+      <OracleBasketPieChart
+        components={SAMPLE_COMPONENTS}
+        basketPrice="94589000"
+        reconstructedBasketPrice="94589000"
+      />,
+    )
+
+    const chartSvg = screen.getByRole('img', {
+      name: 'Pie chart of effective PLXY currency basket value shares',
+    })
+    const donutWrapper = chartSvg.parentElement
+    const valueCaption = screen.getByText('6-FX Value Share')
+
+    expect(donutWrapper).not.toBeNull()
+    if (!donutWrapper) return
+    expect(donutWrapper).not.toContainElement(valueCaption)
+    expect(within(donutWrapper).getByText('PLXY Mark')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'JPY/USD 14.73%' }))
+    expect(screen.getByText('6-FX Value Share')).toBeInTheDocument()
+    expect(donutWrapper).not.toContainElement(screen.getByText('6-FX Value Share'))
+    expect(within(donutWrapper).getByText('+2.44% vs base')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Target Weights' }))
+    const weightCaption = screen.getByText('6-FX Target Wt')
+    expect(donutWrapper).not.toContainElement(weightCaption)
   })
 })

@@ -113,6 +113,7 @@ export function OraclePage() {
               spreadSeconds: data.live.spreadSeconds,
               admissionRateBps: data.summary24h.admissionRateBps,
               observedAt: data.live.latestPublishTime ?? data.observedAt,
+              priceHistory24h: data.priceHistory24h ?? [],
               components: data.components.map((comp) => ({
                 symbol: comp.symbol,
                 feedSymbol: comp.feedSymbol,
