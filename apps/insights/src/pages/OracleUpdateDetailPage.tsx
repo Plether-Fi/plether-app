@@ -169,6 +169,7 @@ export function OracleUpdateDetailPage() {
               spreadSeconds: data.update.spreadSeconds,
               vaaCount: data.update.vaaCount,
               observedAt: data.update.maxPublishTime,
+              priceHistory24h: data.priceHistory24h ?? [],
               components: data.components.map((comp) => ({
                 symbol: comp.symbol,
                 feedSymbol: comp.feedSymbol,

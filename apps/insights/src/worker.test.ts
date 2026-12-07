@@ -1205,6 +1205,11 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
               { symbol: 'EUR/USD', feedSymbol: 'EUR/USD', rawPrice: '108859', exponent: -5, weightBps: 5760, confidenceBps: 0.2, confidenceExceeded: false },
               { symbol: 'JPY/USD', feedSymbol: 'USD/JPY', rawPrice: '159548', exponent: -3, weightBps: 1360, confidenceBps: 0.3, confidenceExceeded: false },
             ],
+            priceHistory24h: [
+              { timestamp: '2026-11-29T15:16:31Z', basketPrice: '94490000' },
+              { timestamp: '2026-11-30T03:00:00Z', basketPrice: '94310000' },
+              { timestamp: '2026-11-30T15:16:31Z', basketPrice: '94149022' },
+            ],
           },
         })
       }
@@ -1226,6 +1231,10 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
             },
             components: [
               { symbol: 'EUR/USD', feedSymbol: 'EUR/USD', rawPrice: '108858', exponent: -5, weightBps: 5760, confidenceBps: 0.2, confidenceExceeded: false },
+            ],
+            priceHistory24h: [
+              { timestamp: '2026-11-29T15:15:54Z', basketPrice: '94020000' },
+              { timestamp: '2026-11-30T15:15:54Z', basketPrice: '94150347' },
             ],
           },
         })
@@ -1278,7 +1287,12 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(renderedSvgs[2]).toContain('1.0585')
     expect(renderedSvgs[2]).toContain('0.33%')
     expect(renderedSvgs[2]).toContain('99.66%')
-    expect(renderedSvgs[2]).toContain('USD/JPY')
+    expect(renderedSvgs[2]).toContain('data-chart="oracle-24h"')
+    expect(renderedSvgs[2]).toContain('>24H</text>')
+    expect(renderedSvgs[2]).toContain('>1.0585</text>')
+    expect(renderedSvgs[2]).toContain('>1.0551</text>')
+    expect(renderedSvgs[2]).toContain('stroke="#00ff99" stroke-width="3.2"')
+    expect(renderedSvgs[2]).not.toContain('6-FEED FX BASKET PRICES')
 
     const oracleUpdHtml = await (
       await worker.fetch(new Request('https://insights.plether.com/oracle/updates/2055427'), env)
@@ -1294,6 +1308,8 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(renderedSvgs[3]).toContain('ADMITTED')
     expect(renderedSvgs[3]).toContain('-0.4 bps vs prev')
     expect(renderedSvgs[3]).toContain('0.13%')
+    expect(renderedSvgs[3]).toContain('data-chart="oracle-24h"')
+    expect(renderedSvgs[3]).toContain('stroke="#ff572d" stroke-width="3.2"')
   })
 
   it('rewrites OG metadata for /protocol, /sponsored, and /infra', async () => {

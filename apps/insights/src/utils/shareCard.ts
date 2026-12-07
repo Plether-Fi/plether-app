@@ -151,6 +151,11 @@ export interface OracleShareComponent {
   healthy?: boolean
 }
 
+export interface OracleSharePricePoint {
+  timestamp: string | number
+  basketPrice: string
+}
+
 export interface OraclePriceShareCardData {
   kind: 'oracle_price'
   networkName: string
@@ -167,7 +172,8 @@ export interface OraclePriceShareCardData {
   admissionRateBps?: number | null
   vaaCount?: number | null
   observedAt: string
-  components: OracleShareComponent[]
+  priceHistory24h?: OracleSharePricePoint[]
+  components?: OracleShareComponent[]
 }
 
 export type ShareCardData =
@@ -581,88 +587,223 @@ function renderLifetimeBalanceChart(
   return { svg, accent: stroke, startLabel: startDate }
 }
 
-const ORACLE_CURRENCY_COLORS: Record<string, string> = {
-  EUR: '#FFB78B',
-  JPY: '#7CC4FA',
-  GBP: '#6EE7B7',
-  CAD: '#FCD34D',
-  SEK: '#C4B5FD',
-  CHF: '#FB7185',
+const PLXY_DISPLAY_CAP = 200_000_000n
+
+function parseOracleDisplayPrice(raw: string | null | undefined): number | null {
+  if (!raw) return null
+  const trimmed = raw.trim()
+  if (/^\d+$/.test(trimmed)) {
+    const units = BigInt(trimmed)
+    if (units > 0n && units < PLXY_DISPLAY_CAP) {
+      return Number(PLXY_DISPLAY_CAP - units) / 1e8
+    }
+    return null
+  }
+  const parsed = Number(trimmed)
+  if (Number.isFinite(parsed) && parsed > 0 && parsed < 2) {
+    return parsed
+  }
+  return null
 }
 
-function formatOracleComponentPrice(comp: OracleShareComponent): string {
-  if (comp.rawPrice && /^-?\d+$/.test(comp.rawPrice) && comp.exponent != null) {
-    const num = Number(comp.rawPrice) * 10 ** comp.exponent
-    if (Number.isFinite(num) && num > 0) {
-      if (num >= 100) return num.toFixed(2)
-      if (num >= 10) return num.toFixed(3)
-      return num.toFixed(4)
-    }
+function parseOracleTimestampSec(value: string | number | null | undefined): number | null {
+  if (value == null) return null
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value) || value <= 0) return null
+    return value > 1e11 ? Math.floor(value / 1000) : Math.floor(value)
   }
-  if (comp.price && /^\d+$/.test(comp.price)) {
-    const num = Number(comp.price) / 1e8
-    if (Number.isFinite(num) && num > 0) {
-      if (num >= 100) return num.toFixed(2)
-      if (num >= 10) return num.toFixed(3)
-      return num.toFixed(4)
-    }
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  if (/^\d+$/.test(trimmed)) {
+    const num = Number(trimmed)
+    if (!Number.isFinite(num) || num <= 0) return null
+    return num > 1e11 ? Math.floor(num / 1000) : Math.floor(num)
   }
-  return '—'
+  const ms = Date.parse(trimmed)
+  if (Number.isNaN(ms) || ms <= 0) return null
+  return Math.floor(ms / 1000)
 }
 
-function renderOracleBasketVisual(components: OracleShareComponent[]): string {
-  const items = components.slice(0, 6)
-  if (items.length === 0) return ''
+function downsampleSeries<T>(points: T[], maxPoints: number): T[] {
+  if (points.length <= maxPoints || maxPoints < 2) return points
+  const out: T[] = []
+  const lastIdx = points.length - 1
+  for (let i = 0; i < maxPoints; i += 1) {
+    const idx = i === maxPoints - 1 ? lastIdx : Math.round((i * lastIdx) / (maxPoints - 1))
+    out.push(points[idx])
+  }
+  return out
+}
 
-  const x = 672
-  const y = 148
-  const w = 468
-  const totalWeight = items.reduce((acc, c) => acc + (c.weightBps ?? 0), 0) || items.length * 1000
+function buildSmoothCurvePath(coords: { x: number; y: number }[]): string {
+  if (coords.length === 0) return ''
+  if (coords.length === 1) return `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`
+  if (coords.length === 2) {
+    return `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)} L${coords[1].x.toFixed(1)},${coords[1].y.toFixed(1)}`
+  }
 
-  let cursor = x
-  const barSegments = items
-    .map((comp, idx) => {
-      const code = comp.symbol.split('/')[0] ?? comp.symbol
-      const color = ORACLE_CURRENCY_COLORS[code] ?? '#ffab96'
-      const weight = comp.weightBps ?? Math.round(totalWeight / items.length)
-      const segW =
-        idx === items.length - 1
-          ? Math.max(8, x + w - cursor)
-          : Math.max(8, Math.round((weight / totalWeight) * w))
-      const segX = cursor
-      cursor += segW
-      return `<rect x="${String(segX)}" y="${String(y + 28)}" width="${String(Math.max(2, segW - 2))}" height="10" fill="${color}" />`
+  const n = coords.length
+  const slopes: number[] = []
+  for (let i = 0; i < n - 1; i += 1) {
+    const dx = coords[i + 1].x - coords[i].x
+    slopes.push(dx > 0 ? (coords[i + 1].y - coords[i].y) / dx : 0)
+  }
+
+  const tangents: number[] = new Array<number>(n).fill(0)
+  tangents[0] = slopes[0]
+  tangents[n - 1] = slopes[n - 2]
+  for (let i = 1; i < n - 1; i += 1) {
+    const prev = slopes[i - 1]
+    const next = slopes[i]
+    if (prev * next <= 0) {
+      tangents[i] = 0
+    } else {
+      const avg = (prev + next) / 2
+      const limit = 3 * Math.min(Math.abs(prev), Math.abs(next))
+      tangents[i] = Math.sign(avg) * Math.min(Math.abs(avg), limit)
+    }
+  }
+
+  const parts = [`M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`]
+  for (let i = 0; i < n - 1; i += 1) {
+    const p0 = coords[i]
+    const p1 = coords[i + 1]
+    const dx = p1.x - p0.x
+    const cp1x = p0.x + dx / 3
+    const cp1y = p0.y + (tangents[i] * dx) / 3
+    const cp2x = p1.x - dx / 3
+    const cp2y = p1.y - (tangents[i + 1] * dx) / 3
+    parts.push(
+      `C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p1.x.toFixed(1)},${p1.y.toFixed(1)}`,
+    )
+  }
+  return parts.join(' ')
+}
+
+function renderOracle24hChart(
+  priceHistory24h: OracleSharePricePoint[] | undefined,
+  currentBasketPrice: string,
+  observedAt: string,
+  accentOverride?: string | null,
+): string {
+  const plotX = 600
+  const plotY = 180
+  const plotW = 540
+  const plotH = 172
+
+  const byTimestamp = new Map<number, number>()
+  for (const pt of priceHistory24h ?? []) {
+    const ts = parseOracleTimestampSec(pt.timestamp)
+    const val = parseOracleDisplayPrice(pt.basketPrice)
+    if (ts != null && val != null) {
+      byTimestamp.set(ts, val)
+    }
+  }
+
+  const currentTs = parseOracleTimestampSec(observedAt)
+  const currentVal = parseOracleDisplayPrice(currentBasketPrice)
+  const sorted = [...byTimestamp.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([ts, val]) => ({ ts, val }))
+
+  if (sorted.length > 0 && currentTs != null && currentVal != null) {
+    const last = sorted[sorted.length - 1]
+    if (currentTs > last.ts) {
+      sorted.push({ ts: currentTs, val: currentVal })
+    } else if (currentTs === last.ts) {
+      sorted[sorted.length - 1] = { ts: currentTs, val: currentVal }
+    }
+  }
+
+  const points = downsampleSeries(sorted, 120)
+  if (points.length < 2) return ''
+
+  const start = points[0]
+  const end = points[points.length - 1]
+  const stroke = accentOverride ?? (end.val < start.val ? '#ff572d' : '#00ff99')
+
+  let minIdx = 0
+  let maxIdx = 0
+  for (let i = 1; i < points.length; i += 1) {
+    if (points[i].val < points[minIdx].val) minIdx = i
+    if (points[i].val > points[maxIdx].val) maxIdx = i
+  }
+  const rawMin = points[minIdx].val
+  const rawMax = points[maxIdx].val
+  const span = rawMax - rawMin
+  const pad = span === 0 ? Math.max(rawMax * 0.002, 0.001) : span * 0.14
+  const minVal = rawMin - pad
+  const maxVal = rawMax + pad
+  const rangeVal = Math.max(maxVal - minVal, 1e-6)
+
+  const minTs = start.ts
+  const maxTs = end.ts
+  const tsSpan = maxTs - minTs
+
+  const coords = points.map((pt, idx) => {
+    const xRatio = tsSpan > 0 ? (pt.ts - minTs) / tsSpan : idx / (points.length - 1)
+    const x = plotX + xRatio * plotW
+    const y = plotY + (1 - (pt.val - minVal) / rangeVal) * plotH
+    return { x, y }
+  })
+
+  const linePath = buildSmoothCurvePath(coords)
+  const areaPath = `${linePath} L${coords[coords.length - 1].x.toFixed(1)},${String(plotY + plotH)} L${coords[0].x.toFixed(1)},${String(plotY + plotH)} Z`
+  const baselineY = plotY + (1 - (start.val - minVal) / rangeVal) * plotH
+  const lastIdx = coords.length - 1
+  const highPt = coords[maxIdx]
+  const lowPt = coords[minIdx]
+
+  const resolveAnchor = (px: number): { x: number; anchor: 'start' | 'middle' | 'end' } => {
+    if (px <= plotX + 40) return { x: plotX, anchor: 'start' }
+    if (px >= plotX + plotW - 40) return { x: plotX + plotW, anchor: 'end' }
+    return { x: px, anchor: 'middle' }
+  }
+
+  const highText = rawMax.toFixed(4)
+  const lowText = rawMin.toFixed(4)
+  const highPos = resolveAnchor(highPt.x)
+  const lowPos = resolveAnchor(lowPt.x)
+  const highLabelY = Math.max(166, highPt.y - 20)
+  const lowLabelY = Math.min(386, lowPt.y + 31)
+
+  const dotIndices = new Set<number>([lastIdx])
+  if (highText !== lowText) {
+    dotIndices.add(maxIdx)
+    dotIndices.add(minIdx)
+  }
+  const dotsSvg = [...dotIndices]
+    .map((idx) => {
+      const pt = coords[idx]
+      return `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="11" fill="${stroke}" fill-opacity="0.18" />
+    <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4.5" fill="${stroke}" />`
     })
-    .join('')
+    .join('\n    ')
 
-  const colW = 216
-  const colGap = 36
-  const rowH = 54
-  const rowsSvg = items
-    .map((comp, idx) => {
-      const col = idx % 2
-      const row = Math.floor(idx / 2)
-      const cx = x + col * (colW + colGap)
-      const cy = y + 60 + row * rowH
-      const code = comp.symbol.split('/')[0] ?? comp.symbol
-      const pairLabel = comp.feedSymbol ?? comp.symbol
-      const color = ORACLE_CURRENCY_COLORS[code] ?? '#ffab96'
-      const priceLabel = formatOracleComponentPrice(comp)
-      const priceColor = comp.healthy === false ? '#ff572d' : '#fff5f9'
-      return `<g>
-        <line x1="${String(cx)}" y1="${String(cy + 42)}" x2="${String(cx + colW)}" y2="${String(cy + 42)}" stroke="#ffab96" stroke-opacity="0.14" stroke-width="1" />
-        <circle cx="${String(cx + 6)}" cy="${String(cy + 17)}" r="4.5" fill="${color}" />
-        <text x="${String(cx + 18)}" y="${String(cy + 22)}" fill="#d8cbd0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700">${escapeXml(pairLabel)}</text>
-        <text x="${String(cx + colW)}" y="${String(cy + 22)}" text-anchor="end" fill="${priceColor}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="17" font-weight="700">${escapeXml(priceLabel)}</text>
-      </g>`
-    })
-    .join('')
+  const calloutsSvg =
+    highText !== lowText
+      ? `<text x="${highPos.x.toFixed(1)}" y="${highLabelY.toFixed(1)}" text-anchor="${highPos.anchor}" fill="${stroke}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700">${escapeXml(highText)}</text>
+    <text x="${lowPos.x.toFixed(1)}" y="${lowLabelY.toFixed(1)}" text-anchor="${lowPos.anchor}" fill="${stroke}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700">${escapeXml(lowText)}</text>`
+      : `<text x="${String(Math.round(plotX + plotW / 2))}" y="${(highPt.y - 16).toFixed(1)}" text-anchor="middle" fill="${stroke}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700">${escapeXml(highText)}</text>`
 
-  return `<g>
-    <text x="${String(x)}" y="${String(y + 14)}" fill="#aa98a0" font-family="${SHARE_SANS_FONT}" font-size="13" font-weight="600" letter-spacing="1.3">6-FEED FX BASKET PRICES</text>
-    <rect x="${String(x)}" y="${String(y + 28)}" width="${String(w)}" height="10" fill="#19040f" />
-    ${barSegments}
-    ${rowsSvg}
+  const peakOnRight = highPt.x >= plotX + plotW / 2
+  const tagX = peakOnRight ? plotX : plotX + plotW
+  const tagAnchor = peakOnRight ? 'start' : 'end'
+
+  return `<g data-chart="oracle-24h">
+    <defs>
+      <linearGradient id="oracle-24h-area" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${stroke}" stop-opacity="0.22" />
+        <stop offset="72%" stop-color="${stroke}" stop-opacity="0.05" />
+        <stop offset="100%" stop-color="${stroke}" stop-opacity="0" />
+      </linearGradient>
+    </defs>
+    <text x="${String(tagX)}" y="156" text-anchor="${tagAnchor}" fill="#aa98a0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700" letter-spacing="1.4">24H</text>
+    <line x1="${String(plotX)}" y1="${baselineY.toFixed(1)}" x2="${String(plotX + plotW)}" y2="${baselineY.toFixed(1)}" stroke="#aa98a0" stroke-opacity="0.22" stroke-width="1" stroke-dasharray="3 5" />
+    <path d="${areaPath}" fill="url(#oracle-24h-area)" />
+    <path d="${linePath}" fill="none" stroke="${stroke}" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" />
+    ${dotsSvg}
+    ${calloutsSvg}
   </g>`
 }
 
@@ -680,12 +821,12 @@ function renderFrame(
   const networkTag = releaseVersion ? `${networkName} · ${releaseVersion}` : networkName
   const footerRight = footerPrefix ? `${footerPrefix} · ${networkTag}` : networkTag
   const footerLeftSvg = account
-    ? `<g transform="translate(60, 558)">${buildAddressAvatarInnerSvg(account)}</g>
-  <text x="96" y="576" fill="#fff5f9" font-family="${SHARE_SANS_FONT}" font-size="18" font-weight="700">${escapeXml(traderLabel)}</text>
-  <text x="${String(96 + Math.min(400, traderLabel.length * 11 + 24))}" y="576" fill="#aa98a0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15">${escapeXml(shortAddress(account))}</text>`
-    : `<circle cx="66" cy="570" r="5" fill="${accentGlow}" />
-  <text x="82" y="576" fill="#fff5f9" font-family="${SHARE_SANS_FONT}" font-size="18" font-weight="700">${escapeXml(traderLabel)}</text>
-  ${footerSubLabel ? `<text x="${String(82 + Math.min(360, traderLabel.length * 10.5 + 22))}" y="576" fill="#aa98a0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15">${escapeXml(footerSubLabel)}</text>` : ''}`
+    ? `<g transform="translate(60, 552)">${buildAddressAvatarInnerSvg(account)}</g>
+  <text x="96" y="570" fill="#fff5f9" font-family="${SHARE_SANS_FONT}" font-size="18" font-weight="700">${escapeXml(traderLabel)}</text>
+  <text x="${String(96 + Math.min(400, traderLabel.length * 11 + 24))}" y="570" fill="#aa98a0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15">${escapeXml(shortAddress(account))}</text>`
+    : `<circle cx="66" cy="564" r="5" fill="${accentGlow}" />
+  <text x="82" y="570" fill="#fff5f9" font-family="${SHARE_SANS_FONT}" font-size="18" font-weight="700">${escapeXml(traderLabel)}</text>
+  ${footerSubLabel ? `<text x="${String(82 + Math.min(360, traderLabel.length * 10.5 + 22))}" y="570" fill="#aa98a0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15">${escapeXml(footerSubLabel)}</text>` : ''}`
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${String(SHARE_CARD_WIDTH)}" height="${String(SHARE_CARD_HEIGHT)}" viewBox="0 0 ${String(SHARE_CARD_WIDTH)} ${String(SHARE_CARD_HEIGHT)}">
   <defs>
     ${renderEmbeddedFontStyle()}
@@ -705,16 +846,16 @@ function renderFrame(
   <rect width="${String(SHARE_CARD_WIDTH)}" height="${String(SHARE_CARD_HEIGHT)}" fill="url(#bg-grad)" />
   <rect width="${String(SHARE_CARD_WIDTH)}" height="${String(SHARE_CARD_HEIGHT)}" fill="url(#grid-lines)" />
   <rect width="${String(SHARE_CARD_WIDTH)}" height="${String(SHARE_CARD_HEIGHT)}" fill="url(#ambient-glow)" />
-  <rect x="20" y="20" width="1160" height="590" fill="none" stroke="#ffab96" stroke-opacity="0.28" stroke-width="1.5" />
 
-  ${renderBrandLockup()}
-  ${eyebrow ? `<text x="1140" y="76" text-anchor="end" fill="#ffab96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700" letter-spacing="1.6">${escapeXml(eyebrow.toUpperCase())}</text>` : ''}
+  <g transform="translate(600, 315) scale(1.0345) translate(-600, -315)">
+    ${renderBrandLockup()}
+    ${eyebrow ? `<text x="1140" y="76" text-anchor="end" fill="#ffab96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700" letter-spacing="1.6">${escapeXml(eyebrow.toUpperCase())}</text>` : ''}
 
-  ${bodySvg}
+    ${bodySvg}
 
-  <line x1="60" y1="538" x2="1140" y2="538" stroke="#ffab96" stroke-opacity="0.24" stroke-width="1" />
-  ${footerLeftSvg}
-  <text x="1140" y="576" text-anchor="end" fill="#ffab96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">${escapeXml(footerRight)}</text>
+    ${footerLeftSvg}
+    <text x="1140" y="570" text-anchor="end" fill="#ffab96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">${escapeXml(footerRight)}</text>
+  </g>
 </svg>`
 }
 
@@ -1150,7 +1291,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
       <text x="60" y="314" fill="${accent}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="82" font-weight="800">${escapeXml(formattedPrice)}</text>
       ${change24hPillSvg}
       <text x="60" y="362" fill="${deltaColor}" font-family="${SHARE_SANS_FONT}" font-size="18" font-weight="600">${escapeXml(subLine)}</text>
-      ${renderOracleBasketVisual(data.components)}
+      ${renderOracle24hChart(data.priceHistory24h, data.basketPrice, data.observedAt, has24hChange ? accent : null)}
       ${renderMetricRibbon(stats, 412)}
     `
 
