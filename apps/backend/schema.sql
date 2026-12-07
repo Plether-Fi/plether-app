@@ -2913,14 +2913,84 @@ CREATE TABLE IF NOT EXISTS testnet_margin_funding (
     -- startup and must remain usable for rollback with this additive schema.
     UNIQUE (address, token_address)
 );
--- Kernel allocations use the deployment program and root owner as their
--- eligibility key. Existing SimpleAccount allocations keep their original key.
+-- Kernel allocations use the deployment program, settlement token and root owner
+-- as their eligibility key so each Core release's MockUSDG grants one allocation
+-- per owner while keeping concurrent claims exclusive within a release.
 ALTER TABLE testnet_margin_funding
     ADD COLUMN IF NOT EXISTS kernel_program TEXT
     CHECK (kernel_program ~ '^[a-z0-9._-]{1,96}$');
-CREATE UNIQUE INDEX IF NOT EXISTS testnet_margin_funding_kernel_owner_program
-    ON testnet_margin_funding(chain_id, kernel_program, lower(owner_address))
-    WHERE kernel_program IS NOT NULL;
+DO $$
+DECLARE
+    table_oid REGCLASS := 'testnet_margin_funding'::regclass;
+    table_schema TEXT;
+    has_current_index BOOLEAN;
+    has_stale_index BOOLEAN;
+BEGIN
+    SELECT EXISTS (
+        SELECT 1
+        FROM pg_index i
+        JOIN pg_class c ON c.oid = i.indexrelid
+        WHERE i.indrelid = table_oid
+          AND c.relname = 'testnet_margin_funding_kernel_owner_program'
+          AND i.indisunique AND i.indisvalid AND i.indisready AND i.indislive
+          AND i.indnatts = 4 AND i.indnkeyatts = 4
+          AND pg_get_indexdef(i.indexrelid, 1, true) = 'chain_id'
+          AND pg_get_indexdef(i.indexrelid, 2, true) = 'kernel_program'
+          AND regexp_replace(pg_get_indexdef(i.indexrelid, 3, true), '[[:space:]()]', '', 'g')
+              IN ('lowertoken_address::text', 'lowertoken_address')
+          AND regexp_replace(pg_get_indexdef(i.indexrelid, 4, true), '[[:space:]()]', '', 'g')
+              IN ('lowerowner_address::text', 'lowerowner_address')
+          AND pg_get_expr(i.indpred, i.indrelid) = '(kernel_program IS NOT NULL)'
+    ) INTO has_current_index;
+    IF has_current_index THEN
+        RETURN;
+    END IF;
+
+    LOCK TABLE testnet_margin_funding IN ACCESS EXCLUSIVE MODE;
+
+    SELECT EXISTS (
+        SELECT 1
+        FROM pg_index i
+        JOIN pg_class c ON c.oid = i.indexrelid
+        WHERE i.indrelid = table_oid
+          AND c.relname = 'testnet_margin_funding_kernel_owner_program'
+          AND i.indisunique AND i.indisvalid AND i.indisready AND i.indislive
+          AND i.indnatts = 4 AND i.indnkeyatts = 4
+          AND pg_get_indexdef(i.indexrelid, 1, true) = 'chain_id'
+          AND pg_get_indexdef(i.indexrelid, 2, true) = 'kernel_program'
+          AND regexp_replace(pg_get_indexdef(i.indexrelid, 3, true), '[[:space:]()]', '', 'g')
+              IN ('lowertoken_address::text', 'lowertoken_address')
+          AND regexp_replace(pg_get_indexdef(i.indexrelid, 4, true), '[[:space:]()]', '', 'g')
+              IN ('lowerowner_address::text', 'lowerowner_address')
+          AND pg_get_expr(i.indpred, i.indrelid) = '(kernel_program IS NOT NULL)'
+    ) INTO has_current_index;
+    IF has_current_index THEN
+        RETURN;
+    END IF;
+
+    SELECT n.nspname INTO table_schema
+    FROM pg_class t
+    JOIN pg_namespace n ON n.oid = t.relnamespace
+    WHERE t.oid = table_oid;
+
+    SELECT EXISTS (
+        SELECT 1
+        FROM pg_index i
+        JOIN pg_class c ON c.oid = i.indexrelid
+        WHERE i.indrelid = table_oid
+          AND c.relname = 'testnet_margin_funding_kernel_owner_program'
+    ) INTO has_stale_index;
+
+    IF has_stale_index THEN
+        EXECUTE format('DROP INDEX %I.%I', table_schema, 'testnet_margin_funding_kernel_owner_program');
+    END IF;
+
+    EXECUTE format(
+        'CREATE UNIQUE INDEX %I ON %I.testnet_margin_funding(chain_id, kernel_program, lower(token_address), lower(owner_address)) WHERE kernel_program IS NOT NULL',
+        'testnet_margin_funding_kernel_owner_program',
+        table_schema
+    );
+END $$;
 
 CREATE TABLE IF NOT EXISTS testnet_margin_funding_transactions (
     id BIGSERIAL PRIMARY KEY,
