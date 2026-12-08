@@ -4,9 +4,17 @@
 
 ### Audit and release status
 
-* **Pre-audit consultation:** Plether Perps completed an external pre-audit security consultation on an earlier code snapshot.
-* **Formal production audit:** **Not yet completed.** Treat the active **Core v2.2.0** deployment on Arbitrum Sepolia (using **MockUSDG**) strictly as a test environment.
-* **What to verify before mainnet:** Every production release must be evaluated against its exact source commit, verified onchain bytecode, oracle configuration, parameter values, admin addresses, and final audit report scope.
+All published Plether Perps audit reports and scan archives are maintained in [`Plether-Fi/plether-core/audits`](https://github.com/Plether-Fi/plether-core/tree/master/audits).
+
+| Date | Auditor / Program | Scope | Audited Commit | Findings Summary | Report |
+| --- | --- | --- | --- | --- | --- |
+| **Nov 2–16, 2026** | **Immunefi Audit Competition** (310 researchers, 80,000 USDC pool) | `MarginClearinghouse`, `HousePool`, `TrancheVault`, and all other `packages/perps/src` contracts (~21,400 nSLOC; excludes 6 view-only lenses) | [`a82d4fef`](https://github.com/Plether-Fi/plether-core/commit/a82d4fefb02768e5b3bddcc97dee371eee24fea8) | 63 unique (18 Critical, 10 High, 11 Medium, 24 Low) + 45 Insights | [PDF](https://github.com/Plether-Fi/plether-core/blob/master/audits/plether-immunefi-audit-competition-report-2026-11-16.pdf) |
+| **Oct 16, 2026** *(published Oct 26)* | **Cecuro AI Audit** (`cecuro.ai`) | `packages/perps` (part of a 129-file `plether-core` review) | [`6d6622f2`](https://github.com/Plether-Fi/plether-core/commit/6d6622f2871dbdfc4904c20da2e1f7662f5763b6) | 110 after team review (0 Critical, 0 High, 30 Medium, 73 Low, 7 Info; 3 marked invalid) | [PDF](https://github.com/Plether-Fi/plether-core/blob/master/audits/plether-ai-audit-report-2026-10-26.pdf) |
+| **Oct 15, 2026** | **Automated Security Scan** | `packages/perps` | — *(scan `d4541b49`)* | 33 total (0 Critical, 0 High, 1 Medium, 12 Low, 20 Info) | [Markdown](https://github.com/Plether-Fi/plether-core/blob/master/audits/scan-plether-fi-plether-core-d4541b49.md) |
+| **Apr 14 – May 4, 2026** | **SC Audit Studio** — Pre-Audit Consultation (`oot2k`, `ihtishamSudo`) | `OrderRouter`, `MarginClearinghouse`, `CfdEngine`, `HousePool`, `TrancheVault`, and supporting libraries | [`fc5f03ba`](https://github.com/Plether-Fi/plether-core/commit/fc5f03ba8b91e879e0fa7f0d9be208d4c518a305) → [`86263b00`](https://github.com/Plether-Fi/plether-core/commit/86263b00b6f92301c4cb62fa0aab4317f0cbe7cd) | 28 total (2 High, 7 Medium, 1 Low, 18 Info/QA) | [PDF](https://github.com/Plether-Fi/plether-core/blob/master/audits/plether-pre-audit-report.pdf) |
+
+* **Scope & revision caveats:** Each report applies strictly to its stated contract scope and reviewed commit. Subsequent code changes—including post-competition fixes, deployment wiring, and out-of-scope components such as `perps-aa` paymaster contracts—require review against the exact release commit.
+* **What to verify before mainnet:** Treat the active **Core v2.2.0** deployment on Arbitrum Sepolia (using **MockUSDG**) strictly as a test environment. Every production release must be evaluated against its exact source commit, verified onchain bytecode, oracle configuration, parameter values, admin addresses, and final audit report scope.
 
 ### Immutability boundaries
 
