@@ -83,7 +83,7 @@ jobs:
       - name: Resolve deploy target
         id: target
         env:
-          MAINNET_CORE_MANIFEST: ${{ vars.MAINNET_PERPS_CORE_MANIFEST || 'config/perps/arbitrum-one-v1.json' }}
+          MAINNET_CORE_MANIFEST: ${{ vars.MAINNET_PERPS_CORE_MANIFEST || 'config/perps/arbitrum-one-v2.3.0.json' }}
         run: |
           if [ "$TARGET_ENV" = "sepolia" ]; then
             echo "project=plether-testnet" >> "$GITHUB_OUTPUT"

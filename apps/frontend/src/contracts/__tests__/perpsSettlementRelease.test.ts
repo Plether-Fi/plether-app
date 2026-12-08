@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import prepared from '../../../../../config/perps/mock-usdg-prepared.json'
+import mainnetV230 from '../../../../../config/perps/arbitrum-one-v2.3.0.json'
 import historical from '../../../../../config/perps/arbitrum-sepolia-v3.json'
 import deployed from './fixtures/perps-canonical-release.json'
 import { parsePerpsReleaseConfiguration, settlementTokenContract } from '../perpsRelease'
@@ -58,5 +59,15 @@ describe('canonical perps settlement release', () => {
     const invalidMockMainnet = structuredClone(mainnetDeployed)
     invalidMockMainnet.settlementToken.isMock = true
     expect(() => parsePerpsReleaseConfiguration(invalidMockMainnet)).toThrow('metadata')
+
+    const parsedV230 = parsePerpsReleaseConfiguration(mainnetV230)
+    expect(parsedV230.isDeployed).toBe(true)
+    expect(parsedV230.network.chainId).toBe(42161)
+    expect(parsedV230.release.version).toBe('v2.3.0')
+    expect(parsedV230.release.deploymentBlock).toBe(531403016)
+    expect(parsedV230.settlementToken.isMock).toBe(false)
+    expect(parsedV230.settlementToken.supportsReceiveWithAuthorization).toBe(true)
+    expect(settlementTokenContract(parsedV230).address).toBe('0x004B506865409877C9fA29bfb1ebA929984B9bbC')
+    expect(Object.keys(parsedV230.contracts)).toHaveLength(31)
   })
 })

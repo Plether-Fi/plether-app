@@ -23,7 +23,7 @@ test('one canonical token binds release manifest, backend, indexer and Terraform
   assert.equal(candidates['perps-core.tfvars.json'].perps_settlement_token, token.address)
   assert.equal(candidates['perps-backend.env.json'].PERPS_SETTLEMENT_TOKEN, token.address)
   assert.equal(candidates['activation-review.json'].settlementToken.runtimeCodeHash, token.runtimeCodeHash)
-  const app = candidates['arbitrum-sepolia-v2.2.0.json']
+  const app = candidates['arbitrum-sepolia-v9.0.0-test.json']
   assert.deepEqual(app.contracts, manifest.contracts)
   assert.equal(app.release.manifestSha256, sha)
   assert.equal(app.release.bundleSha256, sha)
@@ -92,9 +92,57 @@ test('candidate writing refuses existing paths and leaves active release bytes u
     const target = path.join(temp, 'candidate')
     const files = prepareRelease(mockRelease(), profile(), sha)
     writeCandidate(target, files)
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(target, 'arbitrum-sepolia-v2.2.0.json'))), files['arbitrum-sepolia-v2.2.0.json'])
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(target, 'arbitrum-sepolia-v9.0.0-test.json'))), files['arbitrum-sepolia-v9.0.0-test.json'])
     assert.throws(() => writeCandidate(target, files), /EEXIST/)
     assert.throws(() => writeCandidate(new URL('../config/perps/', import.meta.url), files), /EEXIST/)
     assert.deepEqual(fs.readFileSync(activePath), before)
   } finally { fs.rmSync(temp, { recursive: true, force: true }) }
+})
+
+test('Arbitrum One (42161) canonical USDG release prepares manifest, Terraform overlay with manifest path, and backend env', () => {
+  const mainnet = mockRelease()
+  mainnet.network = { name: 'arbitrum-one', chainId: 42161 }
+  mainnet.release.version = 'v2.3.0'
+  mainnet.contracts.settlementToken = {
+    external: true,
+    address: '0x004B506865409877C9fA29bfb1ebA929984B9bbC',
+    runtimeCodeHash: mainnet.contracts.settlementToken.runtimeCodeHash,
+  }
+  mainnet.settlementToken = {
+    name: 'Global Dollar',
+    symbol: 'USDG',
+    decimals: 6,
+    isMock: false,
+    supportsReceiveWithAuthorization: true,
+    supportsBridgeFunding: false,
+  }
+  mainnet.rewards = {
+    status: 'pending_onboarding',
+    holdingContracts: ['marginClearinghouse', 'housePool'],
+    payoutAddress: null,
+    payoutController: null,
+  }
+  mainnet.verification.authenticatedPythDryRun = { timestamp: '2026-12-08T11:11:40Z', passed: true }
+  const mainnetProfile = {
+    integration: { orderInterfaceVersion: 3, aaManifestVersion: 'perps-aa-arbitrum-one-usdg-230-v2', volumeHistoryStartTimestamp: 1800000000 },
+    bundleSha256: sha,
+  }
+  const candidates = prepareRelease(mainnet, mainnetProfile, sha)
+  assert.equal(candidates['arbitrum-one-v2.3.0.json'].network.chainId, 42161)
+  assert.equal(candidates['perps-core.tfvars.json'].perps_release_manifest_path, '../../config/perps/arbitrum-one-v2.3.0.json')
+  assert.equal(candidates['perps-core.tfvars.json'].perps_chain_id, '42161')
+  assert.equal(candidates['perps-backend.env.json'].PERPS_CHAIN_ID, '42161')
+  assert.equal(candidates['perps-backend.env.json'].PERPS_RELEASE_MANIFEST_PATH, undefined)
+
+  for (const mutate of [
+    value => { value.settlementToken.isMock = true },
+    value => { value.contracts.settlementToken.external = false },
+    value => { value.settlementToken.supportsBridgeFunding = true },
+    value => { value.verification.authenticatedPythDryRun.passed = false },
+    value => { value.rewards.status = 'not_applicable' },
+    value => { value.network.name = 'arbitrum-sepolia' },
+  ]) {
+    const invalid = structuredClone(mainnet); mutate(invalid)
+    assert.throws(() => validateCoreRelease(invalid))
+  }
 })

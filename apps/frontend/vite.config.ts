@@ -141,7 +141,7 @@ export default defineConfig(({ mode }) => {
         resolve: {
           alias: [
             {
-              find: /.*config\/perps\/arbitrum-sepolia-v2\.1\.0\.json$/,
+              find: /.*config\/perps\/arbitrum-sepolia-v2\.2\.0\.json$/,
               replacement: perpsManifestPath,
             },
           ],
