@@ -4,7 +4,8 @@ def checked:
   if . then true else error("Unsafe AA RPC mode, chain, or secret references") end;
 def envvalues($name): [(.environment // [])[] | select(.name == $name) | .value];
 def secretvalues($name): [(.secrets // [])[] | select(.name == $name) | .valueFrom];
-[.containerDefinitions[] | select(.name == $container)] as $containers
+.family as $family
+| [.containerDefinitions[] | select(.name == $container)] as $containers
 | ($containers | length == 1 | checked) as $one
 | $containers[0]
 | envvalues("AA_RPC_MODE") as $modes
@@ -15,7 +16,10 @@ def secretvalues($name): [(.secrets // [])[] | select(.name == $name) | .valueFr
 | secretvalues("AA_RECONCILER_SECONDARY_RPC_URL") as $legacy_verification
 | secretvalues("AA_SECURITY_RPC_URL") as $kernel_verification
 | (($kernel_profiles | length) == 1
-   and (envvalues("PERPS_CHAIN_ID") == ["421614"])
+   and (
+     (($family | type == "string" and startswith("plether-mainnet")) and envvalues("PERPS_CHAIN_ID") == ["42161"])
+     or (($family | type == "string" and startswith("plether-sepolia")) and envvalues("PERPS_CHAIN_ID") == ["421614"])
+   )
    and ($legacy_verification | length) == 0
    and $mode == "dual-independent"
    and ($primary | length) == 1
