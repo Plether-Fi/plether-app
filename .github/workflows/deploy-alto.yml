@@ -1278,7 +1278,12 @@ jobs:
                   mainnet: "0x366bdda453c3f5701b236ddf48347220c1ea6404a7f01861d79a30d25bb6eb74",
                 };
                 const entryPointExpectedHash = entryPointHashByEnv[targetEnv];
-                if (!entryPointExpectedHash) {
+                const kernelImplementationHashByEnv = {
+                  sepolia: "0x0cf809e8e95a40ca07da3762911609871facd76a6d717e5a95b813ba03e6e5c0",
+                  mainnet: "0x737c9e5a1dad75884b0356764e4ef77d1c025d704a9cc755d4c72b54a0608a8e",
+                };
+                const kernelImplementationExpectedHash = kernelImplementationHashByEnv[targetEnv];
+                if (!entryPointExpectedHash || !kernelImplementationExpectedHash) {
                   throw new Error(`unsupported Alto environment: ${targetEnv}`);
                 }
 
@@ -1299,7 +1304,7 @@ jobs:
                     {
                       label: "KernelUUPS",
                       address: "0xc842fe2ac44046ae3cef033a16c67a9bc287cbd2",
-                      expectedHash: "0x0cf809e8e95a40ca07da3762911609871facd76a6d717e5a95b813ba03e6e5c0",
+                      expectedHash: kernelImplementationExpectedHash,
                     },
                     {
                       label: "ECDSA validator",
@@ -1655,7 +1660,7 @@ jobs:
                and .tasks[0].startedBy == $owner
                and .tasks[0].launchType == "FARGATE"
                and .tasks[0].platformVersion == "1.4.0"
-               and ((.tasks[0].overrides.containerOverrides // []) | length) == 0' \
+               and (((.tasks[0].overrides.containerOverrides // []) | map(del(.name) | select(length > 0)) | length) == 0)' \
               "$run_result_file" >/dev/null; then
             echo "::error title=Alto bootstrap failed::ECS did not start exactly one bootstrap task."
             exit 1

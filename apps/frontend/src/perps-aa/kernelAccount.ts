@@ -24,7 +24,7 @@ import {
   toSmartAccount,
   type UserOperation,
 } from 'viem/account-abstraction'
-import { arbitrumSepolia } from 'viem/chains'
+import { arbitrum, arbitrumSepolia } from 'viem/chains'
 import type { PerpsActionKind } from '@plether-fi/perps-aa-client'
 import {
   KERNEL_ACCOUNT_REVIEW_HELPER_ABI,
@@ -117,7 +117,7 @@ async function deriveKernelAccount(
   owner: Address,
   blockNumber?: bigint,
 ) {
-  if (profile.chainId !== arbitrumSepolia.id || client.chain?.id !== profile.chainId ||
+  if ((profile.chainId !== arbitrumSepolia.id && profile.chainId !== arbitrum.id) || client.chain?.id !== profile.chainId ||
       !isAddressEqual(profile.entryPoint, entryPoint09Address) || profile.entryPointVersion !== '0.9' ||
       profile.accountVersion !== 'kernel-v4-uups' || profile.accountIndex !== 0) {
     throw new Error('Unsupported Kernel trading account profile')

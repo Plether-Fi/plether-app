@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { formatEther, formatUnits, type Hex } from 'viem'
-import { arbitrumSepolia } from 'viem/chains'
 import { useChainId, usePublicClient, useWalletClient } from 'wagmi'
-import { PERPS_SETTLEMENT_TOKEN_LABEL } from '../contracts/perpsAddresses'
+import { PERPS_CHAIN_ID, PERPS_SETTLEMENT_TOKEN_LABEL } from '../contracts/perpsAddresses'
+import { PERPS_NETWORK_NAME } from '../contracts/perpsChain'
 import { kernelQuoteIsFresh } from '../hooks/usePerpsGasReview'
 import { useSwitchToArbitrumSepolia } from '../hooks/useSwitchToArbitrumSepolia'
 import { readGasPaymentPreference, useGasPaymentPreference } from '../perps-aa/gasPaymentPreference'
@@ -27,9 +27,9 @@ export function KernelEthFunding({ runtime, manifest }: {
 }) {
   const scope = runtime.kernel.scope
   const id = useId()
-  const client = usePublicClient({ chainId: arbitrumSepolia.id })
-  const { data: walletClient } = useWalletClient({ chainId: arbitrumSepolia.id })
-  const isCorrectChain = useChainId() === arbitrumSepolia.id
+  const client = usePublicClient({ chainId: PERPS_CHAIN_ID })
+  const { data: walletClient } = useWalletClient({ chainId: PERPS_CHAIN_ID })
+  const isCorrectChain = useChainId() === PERPS_CHAIN_ID
   const { switchToArbitrumSepolia, isSwitching, switchError } = useSwitchToArbitrumSepolia()
   const { mode, revision } = useGasPaymentPreference(runtime.gasPayment.scope)
   const paysEthFromWallet = runtime.gasPayment.paysEthFromWallet === true
@@ -105,7 +105,7 @@ export function KernelEthFunding({ runtime, manifest }: {
           return
         }
         if (errorNames.includes('FeeCapTooLowError')) {
-          throw new Error('Arbitrum Sepolia rejected the gas fee cap. Review a fresh ETH transfer.', { cause })
+          throw new Error(`${PERPS_NETWORK_NAME} rejected the gas fee cap. Review a fresh ETH transfer.`, { cause })
         }
         throw new Error('The ETH transfer could not be verified. Check your wallet before retrying.', { cause })
       }
@@ -208,7 +208,7 @@ export function KernelEthFunding({ runtime, manifest }: {
             {!paysEthFromWallet && (
               <div className="space-y-1.5 border border-brand-border/20 bg-surface-panel/45 p-2.5 text-xs text-content-secondary">
                 <div className="flex items-center justify-between gap-2">
-                  <span>ETH funding address on Arbitrum Sepolia</span>
+                  <span>ETH funding address on {PERPS_NETWORK_NAME}</span>
                   <CopyButton
                     value={snapshot.address}
                     ariaLabel="Copy funding address"
@@ -309,7 +309,7 @@ export function KernelEthFunding({ runtime, manifest }: {
                 {!isCorrectChain && (
                   <div className="space-y-2 border border-warning/35 bg-warning-bg p-3">
                     <p role="status" className="text-xs text-warning">
-                      Use Arbitrum Sepolia to {form === 'topup' ? 'send' : 'withdraw'} ETH.
+                      Use {PERPS_NETWORK_NAME} to {form === 'topup' ? 'send' : 'withdraw'} ETH.
                     </p>
                     <Button
                       size="sm"
@@ -319,7 +319,7 @@ export function KernelEthFunding({ runtime, manifest }: {
                         void switchToArbitrumSepolia()
                       }}
                     >
-                      Switch to Arbitrum Sepolia
+                      Switch to {PERPS_NETWORK_NAME}
                     </Button>
                     {switchError && <p role="alert" className="text-xs text-warning">{switchError}</p>}
                   </div>

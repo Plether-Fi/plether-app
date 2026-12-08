@@ -1,5 +1,6 @@
 import { TRANSACTION_FAILURE_MESSAGES, classifyTransportOrRpcError, transactionErrorRecords, errorField, isTransactionFeeCapRejected, readableTransactionMessage } from './transactionFailure'
 import { PERPS_SETTLEMENT_TOKEN_LABEL } from '../contracts/perpsAddresses'
+import { PERPS_NETWORK_NAME } from '../contracts/perpsChain'
 import { decodeErrorResult, parseAbi, type Hex } from 'viem'
 import { PERPS_MAX_OPEN_QUOTER_ABI } from '../contracts/generated/perpsMaxOpenQuoter'
 import {
@@ -626,7 +627,7 @@ function fallbackMessage(action: PerpsAction): string {
     case 'approve':
       return `${PERPS_SETTLEMENT_TOKEN_LABEL} approval failed. Check the wallet message and retry.`
     case 'fund':
-      return `Transfer to the Trading Account failed. Check the Owner Wallet ${PERPS_SETTLEMENT_TOKEN_LABEL} balance and Arbitrum Sepolia ETH for gas.`
+      return `Transfer to the Trading Account failed. Check the Owner Wallet ${PERPS_SETTLEMENT_TOKEN_LABEL} balance and ${PERPS_NETWORK_NAME} ETH for gas.`
     case 'deposit':
       return `Deposit failed. Check ${PERPS_SETTLEMENT_TOKEN_LABEL} balance, allowance, and wallet gas.`
     case 'withdraw':
@@ -792,7 +793,7 @@ export function getPerpsErrorMessage(error: unknown, action: PerpsAction): strin
     return 'Transaction rejected in wallet.'
   }
   if (lower.includes('insufficient funds')) {
-    return 'Not enough ETH for gas on Arbitrum Sepolia.'
+    return `Not enough ETH for gas on ${PERPS_NETWORK_NAME}.`
   }
   if (
     lower.includes('could not fetch pyth update data from the backend') ||

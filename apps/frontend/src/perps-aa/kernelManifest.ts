@@ -1,11 +1,12 @@
-import { PERPS_ARBITRUM_SEPOLIA, PERPS_RELEASE, PERPS_SETTLEMENT_TOKEN } from '../contracts/perpsAddresses'
+import { PERPS_ARBITRUM_SEPOLIA, PERPS_CHAIN_ID, PERPS_RELEASE, PERPS_SETTLEMENT_TOKEN } from '../contracts/perpsAddresses'
 import { getExplorerTxUrl, getExplorerUserOperationUrl } from '../utils/explorer'
-import { kernelSepoliaCanaryProfile } from './kernelDeploymentPins'
+import { getKernelProfileForChain } from './kernelDeploymentPins'
 import { fetchKernelManifest } from './kernelRpc'
 import { KERNEL_MANIFEST_VERSION_PREFIX, type KernelPerpsAaDeploymentManifest } from './manifest'
 
 export async function loadKernelTradingManifest(deployment: string, signal: AbortSignal): Promise<KernelPerpsAaDeploymentManifest> {
-  if (deployment !== kernelSepoliaCanaryProfile.deployment || !PERPS_RELEASE.isDeployed) {
+  const expectedProfile = getKernelProfileForChain(PERPS_CHAIN_ID)
+  if (!expectedProfile || deployment !== expectedProfile.deployment || !PERPS_RELEASE.isDeployed) {
     throw new Error('No reviewed Kernel deployment is configured')
   }
   const kernel = await fetchKernelManifest(signal)

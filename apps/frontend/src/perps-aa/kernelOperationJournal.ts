@@ -2,14 +2,14 @@ import type { PerpsActionKind } from '@plether-fi/perps-aa-client'
 import { createStore, get, update } from 'idb-keyval'
 import { isAddressEqual, recoverMessageAddress, zeroAddress, type Address, type Hex, type TransactionReceipt } from 'viem'
 import type { UserOperationReceipt } from 'viem/account-abstraction'
-import { arbitrumSepolia } from 'viem/chains'
+import { PERPS_CHAIN_ID } from '../contracts/perpsAddresses'
 import { trackPerpsKernelOutcome } from '../analytics/perps'
 import type { PersistedPerpsOrderRequestV3 } from '../contracts/perpsOrderV3'
 import type { PersistedProtectionIntent } from '../contracts/positionProtection'
 import { clearDepositAuthorization } from './authorizationStore'
 import { deadlineNow, refreshDeadlineClock } from './deadlineClock'
 import { encodeKernelCalls, normalizeKernelSignature } from './kernelAccount'
-import { kernelSepoliaCanaryProfile } from './kernelDeploymentPins'
+import { getKernelProfileForChain } from './kernelDeploymentPins'
 import { hasKernelOrderSubmissionTime } from './kernelOrderDeadline'
 import type { KernelBundledInclusionReader } from './kernelBundledInclusion'
 import {
@@ -121,8 +121,12 @@ interface KernelFollowUp {
 
 export function kernelAttemptBlocksFollowUp(attempt: KernelOperationAttempt, next?: KernelFollowUp): boolean {
   if (!isKernelAttemptPending(attempt)) return false
-  return !(attempt.scope.deployment === kernelSepoliaCanaryProfile.deployment &&
-    attempt.scope.chainId === kernelSepoliaCanaryProfile.chainId && next?.mode === attempt.prepared.mode &&
+  const expectedProfile = attempt.scope.chainId === 421614 || attempt.scope.chainId === 42161
+    ? getKernelProfileForChain(attempt.scope.chainId)
+    : undefined
+  return !(expectedProfile !== undefined &&
+    attempt.scope.deployment === expectedProfile.deployment &&
+    attempt.scope.chainId === expectedProfile.chainId && next?.mode === attempt.prepared.mode &&
     attempt.observedReceipt !== undefined &&
     (next.nonce === undefined || next.nonce > attempt.prepared.operation.nonce))
 }
@@ -214,7 +218,7 @@ export async function withKernelOperationLane<T>(scope: KernelAttemptScope, acti
 async function assertSignedForScope(input: SignedKernelAttemptInput): Promise<void> {
   const { prepared, scope, signature } = input
   assertKernelActionPreparation(prepared)
-  if (scope.chainId !== arbitrumSepolia.id || !isAddressEqual(prepared.entryPoint, scope.entryPoint) ||
+  if (scope.chainId !== PERPS_CHAIN_ID || !isAddressEqual(prepared.entryPoint, scope.entryPoint) ||
       !isAddressEqual(prepared.operation.sender, scope.sender) ||
       prepared.operation.nonce >> 64n !== 0n ||
       normalizeKernelSignature(signature) !== signature.toLowerCase()) {

@@ -10,6 +10,7 @@ import { useWalletActions } from '../wallet/useWalletActions'
 import { PERPS_CFD_ENGINE_LENS_ABI } from '../contracts/abis'
 import { PERPS_DECIMALS } from '../contracts/perpsConstants'
 import { PERPS_SETTLEMENT_TOKEN_LABEL, PERPS_ARBITRUM_SEPOLIA, PERPS_ARBITRUM_SEPOLIA_CHAIN_ID } from '../contracts/perpsAddresses'
+import { PERPS_NETWORK_NAME } from '../contracts/perpsChain'
 import {
   executionModeOracleFrozen,
   PERPS_EXECUTION_MODE_LABELS,
@@ -2050,7 +2051,7 @@ export function PerpsTradeTicket({
     commitExecutionStatus === 'journaling'
       ? `Your wallet approved the ${commitOperationLabel}. Plether is saving its recovery record before submission.`
       : commitExecutionStatus === 'submitting'
-        ? payingFromWallet ? 'Approve the Arbitrum Sepolia transaction in your Owner Wallet to pay for gas.'
+        ? payingFromWallet ? `Approve the ${PERPS_NETWORK_NAME} transaction in your Owner Wallet to pay for gas.`
           : `Your wallet approved the ${commitOperationLabel}. Plether is submitting it to the network.`
         : commitExecutionStatus === 'confirming'
           ? kernelInclusionObserved ? kernelPendingMessage
@@ -3235,7 +3236,7 @@ export function PerpsTradeTicket({
           'Confirm the Plether Trading Account before trading.',
       }
     }
-    if (!isCorrectChain) return { reason: 'wrong_chain', message: 'Switch to Arbitrum Sepolia.' }
+    if (!isCorrectChain) return { reason: 'wrong_chain', message: `Switch to ${PERPS_NETWORK_NAME}.` }
     if (kernelOperationPending) {
       return {
         reason: 'trading_account_operation_pending',
@@ -5680,7 +5681,7 @@ export function PerpsTradeTicket({
                 description={
                   gasReview ? 'Checking the reviewed gas terms and order before opening your wallet.' : isSponsoredAccountConfigured
                     ? 'Plether is requesting sponsorship and estimating the final UserOperation before asking for your signature.'
-                    : 'Checking gas and wallet network before opening your wallet. If this takes more than a few seconds, switch to Arbitrum Sepolia manually and try again.'
+                    : `Checking gas and wallet network before opening your wallet. If this takes more than a few seconds, switch to ${PERPS_NETWORK_NAME} manually and try again.`
                 }
               />
 
@@ -6306,7 +6307,7 @@ export function PerpsTradeTicket({
                 Transfer <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(ownerWalletTransferAmountRaw)} /> from Owner Wallet
               </p>
               <p className="mt-1 text-content-secondary">
-                This first confirmation is a regular Arbitrum Sepolia {PERPS_SETTLEMENT_TOKEN_LABEL} transfer to your Trading Account and requires ETH for network gas. {gasReview && kernelPaymentMode === 'eth' ? 'The following Margin Account deposit uses your selected ETH gas payment.' : 'The following Margin Account deposit is gas-sponsored.'}
+                This first confirmation is a regular {PERPS_NETWORK_NAME} {PERPS_SETTLEMENT_TOKEN_LABEL} transfer to your Trading Account and requires ETH for network gas. {gasReview && kernelPaymentMode === 'eth' ? 'The following Margin Account deposit uses your selected ETH gas payment.' : 'The following Margin Account deposit is gas-sponsored.'}
               </p>
             </div>
           ) : null}

@@ -1,9 +1,9 @@
 import { buildDepositForCalls, marginClearinghouseFundingAbi as fundingAbi } from '@plether-fi/perps-aa-client'
 import { createStore, del, get, set } from 'idb-keyval'
 import { isAddressEqual, keccak256, parseEventLogs, zeroAddress, type Address, type PublicClient, type WalletClient } from 'viem'
-import { arbitrumSepolia } from 'viem/chains'
 import { ERC20_ABI } from '../contracts/abis'
 import { PERPS_RELEASE } from '../contracts/perpsAddresses'
+import { PERPS_CHAIN, PERPS_NETWORK_NAME } from '../contracts/perpsChain'
 import { isTransactionFeeCapRejected } from '../utils/transactionFailure'
 import { estimateKernelOwnerTransactionFees } from './kernelEthFunding'
 import { kernelAttemptScopeKey, withKernelOperationLane, type KernelAttemptScope } from './kernelOperationJournal'
@@ -36,10 +36,10 @@ export async function depositKernelMarginFromOwner({ client, wallet, runtime, am
   const { ownerAddress, kernel: { scope } } = runtime
   const token = PERPS_RELEASE.contracts.settlementToken
   const house = PERPS_RELEASE.contracts.marginClearinghouse
-  if (!runtime.gasPayment.paysEthFromWallet || scope.chainId !== arbitrumSepolia.id || client.chain?.id !== scope.chainId ||
+  if (!runtime.gasPayment.paysEthFromWallet || scope.chainId !== PERPS_CHAIN.id || client.chain?.id !== scope.chainId ||
       !token.address || !token.runtimeCodeHash || !house.address || !house.runtimeCodeHash ||
       !wallet.account || !isAddressEqual(wallet.account.address, ownerAddress)) {
-    throw new Error('Direct deposits require the reviewed Arbitrum Sepolia Trading Account and Owner Wallet.')
+    throw new Error(`Direct deposits require the reviewed ${PERPS_NETWORK_NAME} Trading Account and Owner Wallet.`)
   }
   const settlementToken = token.address
   const clearinghouse = house.address
@@ -54,7 +54,7 @@ export async function depositKernelMarginFromOwner({ client, wallet, runtime, am
     const selected = addresses.at(0)
     requireCurrent()
     if (chainId !== scope.chainId || !selected || !isAddressEqual(selected, ownerAddress)) {
-      throw new Error('Reconnect the Owner Wallet on Arbitrum Sepolia before depositing.')
+      throw new Error(`Reconnect the Owner Wallet on ${PERPS_NETWORK_NAME} before depositing.`)
     }
   }
   const readAllowance = (blockNumber?: bigint) => client.readContract({
@@ -129,7 +129,7 @@ export async function depositKernelMarginFromOwner({ client, wallet, runtime, am
       const [, fees] = await Promise.all([assertOwner(), estimateKernelOwnerTransactionFees(client)])
       requireCurrent()
       onStage?.('approving')
-      const hash = await wallet.sendTransaction({ account: ownerAddress, chain: arbitrumSepolia, ...approval, ...fees })
+      const hash = await wallet.sendTransaction({ account: ownerAddress, chain: PERPS_CHAIN, ...approval, ...fees })
       const receipt = await client.waitForTransactionReceipt({ hash, timeout: 60_000 })
       if (receipt.status !== 'success' || await readAllowance(receipt.blockNumber) < amount) {
         throw new Error('The USDG approval did not confirm for this deposit.')
@@ -154,7 +154,7 @@ export async function depositKernelMarginFromOwner({ client, wallet, runtime, am
     onStage?.('depositing')
     let transactionHash
     try {
-      transactionHash = await wallet.sendTransaction({ account: ownerAddress, chain: arbitrumSepolia, ...deposit, nonce, ...fees })
+      transactionHash = await wallet.sendTransaction({ account: ownerAddress, chain: PERPS_CHAIN, ...deposit, nonce, ...fees })
     } catch (error) {
       if (isExplicitSignatureRejection(error) || isTransactionFeeCapRejected(error)) {
         await del(key, journal)
