@@ -335,15 +335,16 @@ contract PerpsMaxOpenQuoter {
         if (quote.maxSizeDelta == 0 || !quote.preview.valid) return quote;
 
         QuoteContext memory ctx = _buildContext(lens, engine, account, side, marginDelta, oraclePrice, maxLeverageBps);
-        (bool initialTooSmall, bool initialWithinLeverage, bool initialWithinStandalone) =
+        (bool initialTooSmall, bool initialWithinLeverage, bool initialWithinBand, uint8 initialBandFailureReason) =
             _evaluateCandidate(ctx, quote.maxSizeDelta, quote.preview);
-        if (!initialTooSmall && initialWithinLeverage && initialWithinStandalone) return quote;
+        if (!initialTooSmall && initialWithinLeverage && initialWithinBand) return quote;
 
         uint256 lower;
         uint256 upper = quote.maxSizeDelta / SIZE_QUANTUM;
         if (quote.maxSizeDelta % SIZE_QUANTUM != 0) upper += 1;
         uint256 bestSize;
-        bool anyStandaloneValid = !initialTooSmall && initialWithinStandalone;
+        bool anyBandValid = !initialTooSmall && initialWithinBand;
+        uint8 lastBandFailureReason = !initialTooSmall && !initialWithinBand ? initialBandFailureReason : 0;
         for (uint256 attempt; lower + 1 < upper; attempt += 1) {
             if (attempt >= 64) revert PerpsMaxOpenQuoter__SearchLimitExceeded();
             uint256 midpoint = (lower + upper) / 2;
@@ -356,13 +357,18 @@ contract PerpsMaxOpenQuoter {
                 lower = midpoint;
                 continue;
             }
-            (bool tooSmall, bool withinLeverage, bool withinStandalone) = _evaluateCandidate(ctx, sizeDelta, preview);
+            (bool tooSmall, bool withinLeverage, bool withinBand, uint8 bandFailureReason) =
+                _evaluateCandidate(ctx, sizeDelta, preview);
             if (tooSmall) {
                 lower = midpoint;
                 continue;
             }
-            if (withinStandalone) anyStandaloneValid = true;
-            if (withinLeverage && withinStandalone) {
+            if (withinBand) {
+                anyBandValid = true;
+            } else {
+                lastBandFailureReason = bandFailureReason;
+            }
+            if (withinLeverage && withinBand) {
                 lower = midpoint;
                 bestSize = sizeDelta;
                 quote.preview = preview;
@@ -371,13 +377,16 @@ contract PerpsMaxOpenQuoter {
             }
         }
         // If no lot fits, retain the original valid protocol preview when leverage
-        // was the sole constraint; report INSUFFICIENT_INITIAL_MARGIN when even
-        // the smallest valid lot fails standalone order funding.
+        // was the sole constraint; otherwise report the tolerance-band / standalone
+        // rejection reason (e.g. SKEW_TOO_HIGH or INSUFFICIENT_INITIAL_MARGIN).
         quote.maxSizeDelta = bestSize;
-        if (bestSize == 0 && !anyStandaloneValid) {
+        if (bestSize == 0 && !anyBandValid) {
+            uint8 failureReason = lastBandFailureReason != 0
+                ? lastBandFailureReason
+                : PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN;
             quote.preview.valid = false;
-            quote.preview.invalidReason = PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN;
-            quote.limitingReason = PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN;
+            quote.preview.invalidReason = failureReason;
+            quote.limitingReason = failureReason;
         }
     }
 
@@ -439,56 +448,65 @@ contract PerpsMaxOpenQuoter {
         QuoteContext memory ctx,
         uint256 sizeDelta,
         IPerpsMaxOpenLens.OpenPreview memory preview
-    ) private view returns (bool tooSmall, bool withinLeverage, bool withinStandalone) {
+    ) private view returns (bool tooSmall, bool withinLeverage, bool withinBand, uint8 bandFailureReason) {
         withinLeverage = _withinLeverage(preview, ctx.price, ctx.maxLeverageBps);
-        withinStandalone = PerpsStandaloneOpenFunding.isFunded(
+        withinBand = PerpsStandaloneOpenFunding.isFunded(
             preview.notionalAssets, preview.executionFeeAssets, preview.vpiAssets, ctx.marginDelta, ctx.policy
         );
-        if (!withinStandalone) return (false, withinLeverage, false);
+        if (!withinBand) {
+            return (false, withinLeverage, false, PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN);
+        }
 
         if (ctx.highPrice != ctx.price) {
-            (bool bandTooSmall, bool bandFunded) = _checkCommitBandPrice(ctx, sizeDelta, ctx.highPrice);
-            if (bandTooSmall) return (true, withinLeverage, false);
-            if (!bandFunded) return (false, withinLeverage, false);
+            (bool bandTooSmall, bool bandOk, uint8 reason) = _checkCommitBandPrice(ctx, sizeDelta, ctx.highPrice);
+            if (bandTooSmall) return (true, withinLeverage, false, 0);
+            if (!bandOk) return (false, withinLeverage, false, reason);
         }
         if (ctx.commitPrice != ctx.price && ctx.commitPrice != ctx.highPrice) {
-            (bool bandTooSmall, bool bandFunded) = _checkCommitBandPrice(ctx, sizeDelta, ctx.commitPrice);
-            if (bandTooSmall) return (true, withinLeverage, false);
-            if (!bandFunded) return (false, withinLeverage, false);
+            (bool bandTooSmall, bool bandOk, uint8 reason) = _checkCommitBandPrice(ctx, sizeDelta, ctx.commitPrice);
+            if (bandTooSmall) return (true, withinLeverage, false, 0);
+            if (!bandOk) return (false, withinLeverage, false, reason);
         }
         if (ctx.lowPrice != ctx.price && ctx.lowPrice != ctx.highPrice && ctx.lowPrice != ctx.commitPrice) {
-            (bool bandTooSmall, bool bandFunded) = _checkCommitBandPrice(ctx, sizeDelta, ctx.lowPrice);
-            if (bandTooSmall) return (true, withinLeverage, false);
-            if (!bandFunded) return (false, withinLeverage, false);
+            (bool bandTooSmall, bool bandOk, uint8 reason) = _checkCommitBandPrice(ctx, sizeDelta, ctx.lowPrice);
+            if (bandTooSmall) return (true, withinLeverage, false, 0);
+            if (!bandOk) return (false, withinLeverage, false, reason);
         }
-        return (false, withinLeverage, true);
+        return (false, withinLeverage, true, 0);
     }
 
     function _checkCommitBandPrice(QuoteContext memory ctx, uint256 sizeDelta, uint256 bandPrice)
         private
         view
-        returns (bool tooSmall, bool funded)
+        returns (bool tooSmall, bool ok, uint8 failureReason)
     {
         IPerpsMaxOpenLens.OpenPreview memory bandPreview =
             ctx.lens.previewOpen(ctx.account, ctx.side, sizeDelta, ctx.marginDelta, bandPrice);
         if (!bandPreview.valid) {
-            if (bandPreview.invalidReason == PerpsStandaloneOpenFunding.POSITION_TOO_SMALL) return (true, false);
+            if (bandPreview.invalidReason == PerpsStandaloneOpenFunding.POSITION_TOO_SMALL) return (true, false, 0);
             if (PerpsStandaloneOpenFunding.isOpenMarginFailure(bandPreview.invalidReason)) {
-                return (false, false);
+                return (false, false, PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN);
+            }
+            if (PerpsStandaloneOpenFunding.isOpenSizeCapacityFailure(bandPreview.invalidReason)) {
+                return (false, false, bandPreview.invalidReason);
             }
             revert PerpsMaxOpenQuoter__InvalidPreview(bandPreview.invalidReason);
         }
-        if (bandPreview.postEquityAssets <= 0) return (false, false);
-        return (
-            false,
-            PerpsStandaloneOpenFunding.isFunded(
+        if (bandPreview.postEquityAssets <= 0) {
+            return (false, false, PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN);
+        }
+        if (
+            !PerpsStandaloneOpenFunding.isFunded(
                 bandPreview.notionalAssets,
                 bandPreview.executionFeeAssets,
                 bandPreview.vpiAssets,
                 ctx.marginDelta,
                 ctx.policy
             )
-        );
+        ) {
+            return (false, false, PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN);
+        }
+        return (false, true, 0);
     }
 
     function _fitsOpenMargin(

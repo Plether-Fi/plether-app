@@ -12,10 +12,13 @@ library PerpsStandaloneOpenFunding {
 
     // CfdEnginePlanTypes.OpenRevertCode values on the pinned lens.
     uint8 internal constant POSITION_TOO_SMALL = 3;
+    uint8 internal constant SKEW_TOO_HIGH = 4;
     uint8 internal constant MARGIN_DRAINED_BY_FEES = 5;
     uint8 internal constant INSUFFICIENT_INITIAL_MARGIN = 6;
+    uint8 internal constant INSUFFICIENT_POOL_LIQUIDITY = 7;
     uint8 internal constant LIQUIDATION_RESERVE_UNFUNDED = 9;
     uint8 internal constant VPI_REBATE_RESERVE_UNFUNDED = 10;
+    uint8 internal constant NUMERIC_OVERFLOW = 11;
 
     struct Policy {
         uint256 initMarginBps;
@@ -29,6 +32,12 @@ library PerpsStandaloneOpenFunding {
             || reason == INSUFFICIENT_INITIAL_MARGIN
             || reason == LIQUIDATION_RESERVE_UNFUNDED
             || reason == VPI_REBATE_RESERVE_UNFUNDED;
+    }
+
+    function isOpenSizeCapacityFailure(uint8 reason) internal pure returns (bool) {
+        return reason == SKEW_TOO_HIGH
+            || reason == INSUFFICIENT_POOL_LIQUIDITY
+            || reason == NUMERIC_OVERFLOW;
     }
 
     /// @notice Exact minimum marginDeltaAssets required for an opening order to pass
