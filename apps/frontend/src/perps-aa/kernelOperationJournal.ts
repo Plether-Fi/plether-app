@@ -124,8 +124,7 @@ export function kernelAttemptBlocksFollowUp(attempt: KernelOperationAttempt, nex
   const expectedProfile = attempt.scope.chainId === 421614 || attempt.scope.chainId === 42161
     ? getKernelProfileForChain(attempt.scope.chainId)
     : undefined
-  return !(expectedProfile !== undefined &&
-    attempt.scope.deployment === expectedProfile.deployment &&
+  return !(attempt.scope.deployment === expectedProfile?.deployment &&
     attempt.scope.chainId === expectedProfile.chainId && next?.mode === attempt.prepared.mode &&
     attempt.observedReceipt !== undefined &&
     (next.nonce === undefined || next.nonce > attempt.prepared.operation.nonce))

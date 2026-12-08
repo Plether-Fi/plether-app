@@ -6,7 +6,7 @@ import { KERNEL_MANIFEST_VERSION_PREFIX, type KernelPerpsAaDeploymentManifest } 
 
 export async function loadKernelTradingManifest(deployment: string, signal: AbortSignal): Promise<KernelPerpsAaDeploymentManifest> {
   const expectedProfile = getKernelProfileForChain(PERPS_CHAIN_ID)
-  if (!expectedProfile || deployment !== expectedProfile.deployment || !PERPS_RELEASE.isDeployed) {
+  if (deployment !== expectedProfile?.deployment || !PERPS_RELEASE.isDeployed) {
     throw new Error('No reviewed Kernel deployment is configured')
   }
   const kernel = await fetchKernelManifest(signal)
