@@ -89,6 +89,10 @@ describe('ShareCardModal', () => {
         spreadSeconds: 1,
         vaaCount: 1,
         observedAt: '2026-11-28T18:30:00Z',
+        priceHistory24h: [
+          { timestamp: '2026-11-27T18:30:00Z', basketPrice: '95180000' },
+          { timestamp: '2026-11-28T18:30:00Z', basketPrice: '94740000' },
+        ],
         components: [
           { symbol: 'EUR/USD', feedSymbol: 'EUR/USD', rawPrice: '108620000', exponent: -8, weightBps: 5760, confidenceBps: 1.2, healthy: true },
           { symbol: 'JPY/USD', feedSymbol: 'USD/JPY', rawPrice: '15300000000', exponent: -8, weightBps: 1360, confidenceBps: 2.1, healthy: true },

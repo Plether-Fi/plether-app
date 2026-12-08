@@ -45,7 +45,7 @@ describe('shareCard SVG & social helpers', () => {
     expect(svg).toContain('M48.96 36.67C48.96 52.97')
     expect(svg).toContain('M57.75 33.8V57.97H52.6')
     expect(svg).toContain('<text x="1140" y="76" text-anchor="end" fill="#ffab96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700" letter-spacing="1.6">CLOSED POSITION RECEIPT</text>')
-    expect(svg).toContain('<text x="1140" y="576" text-anchor="end" fill="#ffab96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">tx 0x1111…1111 · Arbitrum Sepolia · v2.0.0</text>')
+    expect(svg).toContain('<text x="1140" y="570" text-anchor="end" fill="#ffab96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">tx 0x1111…1111 · Arbitrum Sepolia · v2.0.0</text>')
     expect(svg).not.toContain('insights.plether.com')
     expect(svg).toContain('26 Nov 2026, 12:00')
     expect(svg).not.toContain('26 Nov 2026, 12:00 UTC')
@@ -243,41 +243,87 @@ describe('shareCard SVG & social helpers', () => {
     expect(url).toContain('7.4x+max+lev')
   })
 
-  it('renders an Oracle Price Snapshot share card with 6-feed FX prices instead of weights', () => {
+  it('renders an Oracle Price Snapshot share card with a frameless 24h PLXY chart and high/low rail', () => {
     const svg = buildShareCardSvg({
       kind: 'oracle_price',
       networkName: 'Arbitrum Sepolia',
       releaseVersion: 'v2.0.0',
       market: 'PLXY',
-      basketPrice: '105010000',
+      basketPrice: '93816000',
       updateId: '1843991',
       regime: 'Admitted',
       statusTone: 'positive',
-      displayDeltaBps: 0,
+      displayDeltaBps: 1.1,
+      change24hBps: 42,
       maxConfidenceBps: 1.0,
       spreadSeconds: 0,
-      vaaCount: 1,
-      observedAt: '2026-11-16T12:50:00Z',
-      components: [
-        { symbol: 'EUR/USD', feedSymbol: 'EUR/USD', rawPrice: '108620000', exponent: -8, weightBps: 5760, confidenceBps: 0, healthy: true },
-        { symbol: 'JPY/USD', feedSymbol: 'USD/JPY', rawPrice: '15300000000', exponent: -8, weightBps: 1360, confidenceBps: 0, healthy: true },
-        { symbol: 'GBP/USD', feedSymbol: 'GBP/USD', rawPrice: '126400000', exponent: -8, weightBps: 1190, confidenceBps: 0, healthy: true },
-        { symbol: 'CAD/USD', feedSymbol: 'USD/CAD', rawPrice: '139450000', exponent: -8, weightBps: 910, confidenceBps: 0, healthy: true },
-        { symbol: 'SEK/USD', feedSymbol: 'USD/SEK', rawPrice: '1092100000', exponent: -8, weightBps: 420, confidenceBps: 1, healthy: true },
-        { symbol: 'CHF/USD', feedSymbol: 'USD/CHF', rawPrice: '88420000', exponent: -8, weightBps: 360, confidenceBps: 0, healthy: true },
+      vaaCount: 6,
+      observedAt: '2026-12-07T12:00:00Z',
+      priceHistory24h: [
+        { timestamp: '2026-12-06T12:00:00Z', basketPrice: '94260000' },
+        { timestamp: '2026-12-06T18:00:00Z', basketPrice: '94110000' },
+        { timestamp: '2026-12-07T04:00:00Z', basketPrice: '93960000' },
+        { timestamp: '2026-12-07T12:00:00Z', basketPrice: '93816000' },
       ],
     })
-    expect(svg).toContain('6-FEED FX BASKET PRICES')
+    expect(svg).toContain('data-chart="oracle-24h"')
+    expect(svg).toContain('url(#oracle-24h-area)')
+    expect(svg).toContain('stroke="#00ff99" stroke-width="3.2"')
+    expect(svg).toContain('>24H</text>')
+    expect(svg).toContain('>1.0618</text>')
+    expect(svg).toContain('>1.0574</text>')
+    expect(svg).not.toContain('7D PLXY CHART')
+    expect(svg).not.toContain('6-FEED FX BASKET PRICES')
     expect(svg).not.toContain('6-FEED FX BASKET WEIGHTS')
-    expect(svg).toContain('EUR/USD')
-    expect(svg).toContain('1.0862')
-    expect(svg).toContain('USD/JPY')
-    expect(svg).toContain('153.00')
-    expect(svg).toContain('USD/SEK')
-    expect(svg).toContain('10.921')
-    expect(svg).toContain('USD/CHF')
-    expect(svg).toContain('0.8842')
-    expect(svg).not.toContain('57.6%')
+
+    const downSvg = buildShareCardSvg({
+      kind: 'oracle_price',
+      networkName: 'Arbitrum Sepolia',
+      releaseVersion: 'v2.0.0',
+      market: 'PLXY',
+      basketPrice: '95140000',
+      updateId: '1843992',
+      regime: 'Live',
+      statusTone: 'positive',
+      change24hBps: -38,
+      observedAt: '2026-12-07T12:00:00Z',
+      priceHistory24h: [
+        { timestamp: '2026-12-06T12:00:00Z', basketPrice: '94740000' },
+        { timestamp: '2026-12-07T12:00:00Z', basketPrice: '95140000' },
+      ],
+    })
+    expect(downSvg).toContain('data-chart="oracle-24h"')
+    expect(downSvg).toContain('stroke="#ff572d" stroke-width="3.2"')
+    expect(downSvg).toContain('>1.0526</text>')
+    expect(downSvg).toContain('>1.0486</text>')
+
+    const flatSvg = buildShareCardSvg({
+      kind: 'oracle_price',
+      networkName: 'Arbitrum Sepolia',
+      market: 'PLXY',
+      basketPrice: '94500000',
+      regime: 'Frozen',
+      statusTone: 'negative',
+      observedAt: '2026-12-07T12:00:00Z',
+      priceHistory24h: [
+        { timestamp: '2026-12-06T12:00:00Z', basketPrice: '94500000' },
+        { timestamp: '2026-12-07T12:00:00Z', basketPrice: '94500000' },
+      ],
+    })
+    const flatChartSegment = flatSvg.slice(flatSvg.indexOf('data-chart="oracle-24h"'))
+    expect(flatChartSegment.match(/>1\.0550<\/text>/g)).toHaveLength(1)
+
+    const emptySvg = buildShareCardSvg({
+      kind: 'oracle_price',
+      networkName: 'Arbitrum Sepolia',
+      market: 'PLXY',
+      basketPrice: '94500000',
+      regime: 'Live',
+      statusTone: 'positive',
+      observedAt: '2026-12-07T12:00:00Z',
+      priceHistory24h: [],
+    })
+    expect(emptySvg).not.toContain('data-chart="oracle-24h"')
   })
 
   it('uses green ambient glow when 24h oracle change is up and Plether orange when down', () => {
@@ -391,7 +437,7 @@ describe('shareCard SVG & social helpers', () => {
     expect(ogSvg).toContain('M57.75 33.8V57.97H52.6')
     expect(ogSvg).toContain('x="1140" y="76" text-anchor="end"')
     expect(ogSvg).toContain('>LP POOL CAPITAL EFFICIENCY</text>')
-    expect(ogSvg).toContain('x="1140" y="576" text-anchor="end"')
+    expect(ogSvg).toContain('x="1140" y="570" text-anchor="end"')
     expect(ogSvg).toContain('>Arbitrum Sepolia · v2.0.0</text>')
     expect(ogSvg).not.toContain('insights.plether.com')
     expect(ogSvg).not.toContain('$')
@@ -559,6 +605,10 @@ describe('shareCard SVG & social helpers', () => {
           maxPublishTime: '2026-11-30T15:15:54Z',
         },
         components: [],
+        priceHistory24h: [
+          { timestamp: '2026-11-29T15:15:54Z', basketPrice: '94410000' },
+          { timestamp: '2026-11-30T15:15:54Z', basketPrice: '94150347' },
+        ],
       },
     })
     expect(oracleCard).toMatchObject({
@@ -567,5 +617,12 @@ describe('shareCard SVG & social helpers', () => {
       statusTone: 'positive',
       updateId: '2055427',
     })
+    const oracleOgSvg = buildOgCardSvg(oracleCard)
+    expect(oracleOgSvg).toContain('data-chart="oracle-24h"')
+    expect(oracleOgSvg).toContain('>24H</text>')
+    expect(oracleOgSvg).toContain('>1.0585</text>')
+    expect(oracleOgSvg).toContain('>1.0559</text>')
+    expect(oracleOgSvg).toContain('stroke="#00ff99" stroke-width="3.2"')
+    expect(oracleOgSvg).not.toContain('6-FEED FX BASKET PRICES')
   })
 })

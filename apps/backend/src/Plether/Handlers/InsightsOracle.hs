@@ -7,6 +7,7 @@ module Plether.Handlers.InsightsOracle
   ( AdmittedBucketAgg (..)
   , RejectionBucketAgg (..)
   , OracleHealthBucket (..)
+  , OraclePriceHistoryPoint (..)
   , RecentUpdateRow (..)
   , PayloadDetailRow (..)
   , SettledOrderRow (..)
@@ -19,6 +20,9 @@ module Plether.Handlers.InsightsOracle
   , fetchPayloadDetailRow
   , fetchNeighborPayload
   , fetchReferencePayload24h
+  , fetchOraclePriceHistory24h
+  , appendCurrentOraclePricePoint
+  , oraclePriceHistoryPointToJson
   , fetchOrdersSettledWithUpdate
   , fetchOrdersSettledWithUpdateForPayload
   , fetchLiquidationsSettledWithUpdate
@@ -75,6 +79,7 @@ import Plether.Cache
   )
 import Plether.Config (Config (..))
 import Plether.Database (DbPool, withDb)
+import Plether.Database.Candles (getActiveBasketSeriesId)
 import Plether.Ethereum.Abi (decodeUint256, encodeBool, encodeCall)
 import Plether.Ethereum.Client (EthClient)
 import Plether.Ethereum.Contracts.Perps (OrderExecutionPolicy (..))
@@ -116,6 +121,12 @@ data OracleHealthBucket = OracleHealthBucket
   , ohbHighSpreadCount :: Integer
   , ohbMaxSpreadSeconds :: Maybe Integer
   , ohbMaxLagSeconds :: Maybe Integer
+  }
+  deriving stock (Eq, Show)
+
+data OraclePriceHistoryPoint = OraclePriceHistoryPoint
+  { ophpTimestamp :: Integer
+  , ophpBasketPrice :: Integer
   }
   deriving stock (Eq, Show)
 
@@ -283,6 +294,8 @@ computeOracleHealthResponse pool client cfg = do
                 case latestPayload of
                   Just (_, _, mx, _, _, _, _) -> fetchReferencePayload24h conn mx
                   Nothing -> pure Nothing
+              let historyEndTs = fromMaybe nowSec ((\(_, _, mx, _, _, _, _) -> mx) <$> latestPayload)
+              rawHistory24h <- fetchOraclePriceHistory24h conn historyEndTs
               recentUpdates <- fetchRecentAdmittedUpdates conn chainId router
               (admitted1h, admitted24h) <-
                 fetchAdmittedBucketsPair conn start1h end1h bucket1hSec start24h end24h bucket24hSec
@@ -290,10 +303,10 @@ computeOracleHealthResponse pool client cfg = do
                 fetchRejectionBucketsPair conn start1h end1h bucket1hSec start24h end24h bucket24hSec
               breakdown <- fetchRejectionBreakdown conn since24h
               recentRejections <- fetchRecentRejectionEvents conn since24h
-              pure (latestPayload, ref24h, recentUpdates, admitted1h, admitted24h, rejected1h, rejected24h, breakdown, recentRejections)
+              pure (latestPayload, ref24h, rawHistory24h, recentUpdates, admitted1h, admitted24h, rejected1h, rejected24h, breakdown, recentRejections)
           )
 
-  let (mLatest, mRef24h, recentUpdates, admitted1h, admitted24h, rejected1h, rejected24h, breakdown, recentRejections) = dbRes
+  let (mLatest, mRef24h, rawHistory24h, recentUpdates, admitted1h, admitted24h, rejected1h, rejected24h, breakdown, recentRejections) = dbRes
       buckets1h = buildOracleHealthBuckets start1h bucket1hSec bucket1hCount admitted1h rejected1h
       buckets24h = buildOracleHealthBuckets start24h bucket24hSec bucket24hCount admitted24h rejected24h
       (mLatestId, mMinPub, mMaxPub, mFetchedAt, mSource, mBasketPrice, components) =
@@ -302,6 +315,11 @@ computeOracleHealthResponse pool client cfg = do
             (Just pid, Just mn, Just mx, Just ft, Just src, bp, maybe [] parseComponentList compsVal)
           Nothing -> (Nothing, Nothing, Nothing, Nothing, Nothing, Nothing, [])
       mEffectiveBasketPrice = mBasketPrice <|> looLastMarkPrice onChain
+      mCurrentPointTs = mMaxPub <|> looLastMarkTime onChain <|> Just nowSec
+      priceHistory24h =
+        appendCurrentOraclePricePoint
+          ((,) <$> mCurrentPointTs <*> mEffectiveBasketPrice)
+          rawHistory24h
       mRef24hBasketPrice = mRef24h >>= \(_, bp, _) -> bp
       mLiveChange24hBps =
         case (mEffectiveBasketPrice, mRef24hBasketPrice) of
@@ -425,6 +443,7 @@ computeOracleHealthResponse pool client cfg = do
                 ]
           , "admissionChecks" .= checks
           , "components" .= map (componentToJson mMinPub confLimit totalContribution) components
+          , "priceHistory24h" .= map oraclePriceHistoryPointToJson priceHistory24h
           , "recentUpdates" .= map recentUpdateToJson recentUpdates
           , "rejectionBreakdown"
               .= [ object
@@ -476,6 +495,7 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
                   mPrev <- fetchNeighborPayload conn True (pdrMaxPublishTime row) (pdrId row)
                   mNext <- fetchNeighborPayload conn False (pdrMaxPublishTime row) (pdrId row)
                   mRef24h <- fetchReferencePayload24h conn (pdrMaxPublishTime row)
+                  rawHistory24h <- fetchOraclePriceHistory24h conn (pdrMaxPublishTime row)
                   orders <-
                     fetchOrdersSettledWithUpdateForPayload
                       conn
@@ -491,13 +511,13 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
                       router
                       (pdrId row)
                       (pdrMaxPublishTime row)
-                  pure (Just (row, mPrev, mNext, mRef24h, orders, liquidations))
+                  pure (Just (row, mPrev, mNext, mRef24h, rawHistory24h, orders, liquidations))
           )
 
   case mDetailBundle of
     Nothing ->
       pure $ Left $ E.notFound "Oracle price update not found"
-    Just (row, mPrev, mNext, mRef24h, settledOrders, settledLiquidations) -> do
+    Just (row, mPrev, mNext, mRef24h, rawHistory24h, settledOrders, settledLiquidations) -> do
       let components = maybe [] parseComponentList (pdrComponentPrices row)
           spreadSec = max 0 (pdrMaxPublishTime row - pdrMinPublishTime row)
           lagSec = max 0 (pdrFetchedAt row - pdrMinPublishTime row)
@@ -539,6 +559,10 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
             | maybe False (\c -> maybe False (\lim -> c > fromIntegral lim) confLimit) mMaxConfBps = "degraded"
             | spreadSec >= maxComponentPublishTimeDivergence - 1 = "warning"
             | otherwise = "admitted"
+          priceHistory24h =
+            appendCurrentOraclePricePoint
+              ((\bp -> (pdrMaxPublishTime row, bp)) <$> pdrBasketPrice row)
+              rawHistory24h
           checks =
             buildUpdateDetailChecks
               components
@@ -604,6 +628,7 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
                     ]
               , "admissionChecks" .= checks
               , "components" .= map (componentToJson (Just (pdrMinPublishTime row)) confLimit totalContribution) components
+              , "priceHistory24h" .= map oraclePriceHistoryPointToJson priceHistory24h
               , "settledOrders" .= map settledOrderToJson settledOrders
               , "settledLiquidations" .= map settledLiquidationToJson settledLiquidations
               ]
@@ -1125,6 +1150,112 @@ fetchReferencePayload24h conn maxPub = do
         (Only targetTime)
         :: IO (Maybe [(Integer, Maybe Integer, Integer)])
   pure (mRows >>= listToMaybe)
+
+-- | Fetch 15-minute PLXY raw basket prices covering the 24-hour window ending at @endTs@.
+-- Prefers the covering index on @perps_basket_candles@ (interval_seconds = 900),
+-- falling back to 15-minute-bucketed @perps_basket_snapshots@ and @perps_pyth_update_payloads@.
+fetchOraclePriceHistory24h :: Connection -> Integer -> IO [OraclePriceHistoryPoint]
+fetchOraclePriceHistory24h conn endTs = do
+  let windowSec = 86400 :: Integer
+      startTs = max 0 (endTs - windowSec)
+      intervalSec = 900 :: Integer
+      maxRows = 120 :: Int
+  mSeries <- observeIoNamed "fetch_oracle_price_history_24h_series" (getActiveBasketSeriesId conn endTs)
+  candleRows <-
+    case mSeries >>= id of
+      Just seriesId ->
+        fromMaybe []
+          <$> observeIoNamed
+            "fetch_oracle_price_history_24h_candles"
+            ( query
+                conn
+                "SELECT bucket_start, raw_close_price \
+                \FROM perps_basket_candles \
+                \WHERE series_id = ? AND interval_seconds = ? \
+                \  AND bucket_start >= ? AND bucket_start <= ? \
+                \ORDER BY bucket_start ASC \
+                \LIMIT ?"
+                (seriesId, intervalSec, startTs, endTs, maxRows)
+                :: IO [(Integer, Integer)]
+            )
+      Nothing -> pure []
+  rows <-
+    if not (null candleRows)
+      then pure candleRows
+      else do
+        snapRows <-
+          fromMaybe []
+            <$> observeIoNamed
+              "fetch_oracle_price_history_24h_snapshots"
+              ( query
+                  conn
+                  "SELECT DISTINCT ON (bucket_ts) timestamp, basket_price \
+                  \FROM ( \
+                  \  SELECT (timestamp / 900) * 900 AS bucket_ts, timestamp, basket_price \
+                  \  FROM perps_basket_snapshots \
+                  \  WHERE basket_price IS NOT NULL \
+                  \    AND timestamp >= ? AND timestamp <= ? \
+                  \) sub \
+                  \ORDER BY bucket_ts ASC, timestamp DESC \
+                  \LIMIT ?"
+                  (startTs, endTs, maxRows)
+                  :: IO [(Integer, Integer)]
+              )
+        if not (null snapRows)
+          then pure snapRows
+          else
+            fromMaybe []
+              <$> observeIoNamed
+                "fetch_oracle_price_history_24h_payloads"
+                ( query
+                    conn
+                    "SELECT DISTINCT ON (bucket_ts) max_publish_time, basket_price \
+                    \FROM ( \
+                    \  SELECT (max_publish_time / 900) * 900 AS bucket_ts, max_publish_time, basket_price \
+                    \  FROM perps_pyth_update_payloads \
+                    \  WHERE basket_price IS NOT NULL \
+                    \    AND max_publish_time >= ? AND max_publish_time <= ? \
+                    \) sub \
+                    \ORDER BY bucket_ts ASC, max_publish_time DESC \
+                    \LIMIT ?"
+                    (startTs, endTs, maxRows)
+                    :: IO [(Integer, Integer)]
+                )
+  pure
+    [ OraclePriceHistoryPoint ts bp
+    | (ts, bp) <- rows
+    , bp > 0
+    , bp < basketDisplayPriceCap
+    ]
+
+appendCurrentOraclePricePoint
+  :: Maybe (Integer, Integer)
+  -> [OraclePriceHistoryPoint]
+  -> [OraclePriceHistoryPoint]
+appendCurrentOraclePricePoint mCurrent points =
+  let valid =
+        [ pt
+        | pt <- points
+        , ophpBasketPrice pt > 0
+        , ophpBasketPrice pt < basketDisplayPriceCap
+        ]
+   in case mCurrent of
+        Just (ts, bp)
+          | bp > 0 && bp < basketDisplayPriceCap ->
+              case reverse valid of
+                [] -> [OraclePriceHistoryPoint ts bp]
+                (lastPt : restRev)
+                  | ts > ophpTimestamp lastPt -> valid <> [OraclePriceHistoryPoint ts bp]
+                  | ts == ophpTimestamp lastPt -> reverse (OraclePriceHistoryPoint ts bp : restRev)
+                  | otherwise -> valid
+        _ -> valid
+
+oraclePriceHistoryPointToJson :: OraclePriceHistoryPoint -> Value
+oraclePriceHistoryPointToJson OraclePriceHistoryPoint {..} =
+  object
+    [ "timestamp" .= isoTimestamp ophpTimestamp
+    , "basketPrice" .= showT ophpBasketPrice
+    ]
 
 settledOrderSideLabel :: Maybe Int -> Maybe Text
 settledOrderSideLabel (Just 0) = Just "long"

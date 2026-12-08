@@ -11,8 +11,10 @@ import Plether.Handlers.InsightsOracle
   ( AdmittedBucketAgg (..)
   , OracleHealthBucket (..)
   , OraclePayloadCandidate (..)
+  , OraclePriceHistoryPoint (..)
   , RejectionBucketAgg (..)
   , SettledLiquidationRow (..)
+  , appendCurrentOraclePricePoint
   , buildOracleHealthBuckets
   , classifyOracleSliceStatus
   , computeChangeFromBaseBps
@@ -20,6 +22,7 @@ import Plether.Handlers.InsightsOracle
   , computeComponentContribution
   , computeDisplayDeltaBps
   , computeEffectiveShareBps
+  , oraclePriceHistoryPointToJson
   , parseOracleUpdateIdParam
   , selectBestOraclePayload
   , selectBestOraclePayloadForPublishWindow
@@ -224,3 +227,31 @@ spec = describe "Plether.Handlers.InsightsOracle" $ do
         KM.lookup "liquidationPrice" km `shouldBe` Just (String "94410358")
         KM.lookup "keeperBountyAssets" km `shouldBe` Just (String "9205359898")
       _ -> expectationFailure "Expected JSON Object for SettledLiquidationRow"
+
+  it "appends or updates the trailing 24h oracle price point and drops out-of-domain prices" $ do
+    let history =
+          [ OraclePriceHistoryPoint 1796000000 94800000
+          , OraclePriceHistoryPoint 1796003600 0
+          , OraclePriceHistoryPoint 1796007200 200000000
+          , OraclePriceHistoryPoint 1796010800 94650000
+          ]
+    appendCurrentOraclePricePoint (Just (1796014400, 94500000)) history
+      `shouldBe` [ OraclePriceHistoryPoint 1796000000 94800000
+                 , OraclePriceHistoryPoint 1796010800 94650000
+                 , OraclePriceHistoryPoint 1796014400 94500000
+                 ]
+    -- Same timestamp replaces trailing candle close with the exact current mark
+    appendCurrentOraclePricePoint (Just (1796010800, 94610000)) history
+      `shouldBe` [ OraclePriceHistoryPoint 1796000000 94800000
+                 , OraclePriceHistoryPoint 1796010800 94610000
+                 ]
+    -- Out-of-domain current price is ignored
+    appendCurrentOraclePricePoint (Just (1796014400, 200000000)) history
+      `shouldBe` [ OraclePriceHistoryPoint 1796000000 94800000
+                 , OraclePriceHistoryPoint 1796010800 94650000
+                 ]
+    case oraclePriceHistoryPointToJson (OraclePriceHistoryPoint 1796119562 94410358) of
+      Object km -> do
+        KM.lookup "basketPrice" km `shouldBe` Just (String "94410358")
+        KM.lookup "timestamp" km `shouldSatisfy` (/= Nothing)
+      _ -> expectationFailure "Expected JSON Object for OraclePriceHistoryPoint"

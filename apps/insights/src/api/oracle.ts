@@ -60,6 +60,11 @@ export interface OracleBasketComponent {
   inverted: boolean
 }
 
+export interface OraclePriceHistoryPoint {
+  timestamp: string
+  basketPrice: string
+}
+
 export interface OracleUpdateSummary {
   id: string
   minPublishTime: string
@@ -139,6 +144,7 @@ export interface OracleUpdateDetailResponse {
   }
   admissionChecks: OracleAdmissionCheck[]
   components: OracleBasketComponent[]
+  priceHistory24h?: OraclePriceHistoryPoint[]
   settledOrders: OracleUpdateSettledOrder[]
   settledLiquidations?: OracleUpdateSettledLiquidation[]
 }
@@ -220,6 +226,7 @@ export interface OracleHealthResponse {
   }
   admissionChecks: OracleAdmissionCheck[]
   components: OracleBasketComponent[]
+  priceHistory24h?: OraclePriceHistoryPoint[]
   recentUpdates?: OracleUpdateSummary[]
   rejectionBreakdown: OracleRejectionBreakdown[]
   recentRejections: OracleRejectionEvent[]

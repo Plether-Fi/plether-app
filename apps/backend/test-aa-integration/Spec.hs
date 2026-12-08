@@ -49,7 +49,10 @@ kernelFundingSpec databaseUrl = describe "Kernel welcome funding PostgreSQL rese
       ensureTestnetFaucetSchema conn
       Funding.ensureMarginFundingSchema conn
       let firstIntent = fundingClaim $ addressOf '1'
-          secondIntent = (fundingClaim $ addressOf '2') { Funding.fcOwner = addressOf 'A' }
+          secondIntent = (fundingClaim $ addressOf '2')
+            { Funding.fcOwner = addressOf 'A'
+            , Funding.fcToken = addressOf 'B'
+            }
           program = "kernel-fresh"
       (firstOutcome, secondOutcome) <- concurrently
         (Funding.reserveKernelMarginFunding conn program firstIntent)
@@ -69,6 +72,45 @@ kernelFundingSpec databaseUrl = describe "Kernel welcome funding PostgreSQL rese
           fmap (fmap Funding.fcAddress) (Funding.reserveKernelMarginFunding conn "kernel-next" $ fundingClaim $ addressOf '3')
             `shouldReturn` Right (addressOf '3')
         _ -> expectationFailure "expected one allocation and one owner binding conflict"
+
+  it "grants a fresh allocation per Core release settlement token under the same Kernel program" $
+    withFixture databaseUrl $ \conn -> do
+      ensureTestnetFaucetSchema conn
+      Funding.ensureMarginFundingSchema conn
+      let program = "kernel-sepolia-direct-v1"
+          tradingAccount = addressOf '1'
+          v21Claim = (fundingClaim tradingAccount)
+            { Funding.fcToken = addressOf 'b'
+            , Funding.fcClearinghouse = addressOf 'c'
+            , Funding.fcRelease = "v2.1.0"
+            }
+          v22Claim = (fundingClaim tradingAccount)
+            { Funding.fcToken = addressOf 'e'
+            , Funding.fcClearinghouse = addressOf 'f'
+            , Funding.fcRelease = "v2.2.0"
+            }
+      -- Simulate an existing pre-migration database with the legacy 3-column index
+      -- and an already-funded v2.1.0 allocation for this owner.
+      void $ execute_ conn "DROP INDEX testnet_margin_funding_kernel_owner_program"
+      void $ execute_ conn
+        "CREATE UNIQUE INDEX testnet_margin_funding_kernel_owner_program\
+        \ ON testnet_margin_funding(chain_id, kernel_program, lower(owner_address))\
+        \ WHERE kernel_program IS NOT NULL"
+      Right prior <- Funding.reserveKernelMarginFunding conn program v21Claim
+      -- Upgrading the schema replaces the 3-column index in place without losing prior claims.
+      Funding.ensureMarginFundingSchema conn
+      Funding.requireKernelMarginFundingSchema conn
+      Right upgraded <- Funding.reserveKernelMarginFunding conn program v22Claim
+      Funding.fcId upgraded `shouldNotBe` Funding.fcId prior
+      Funding.fcToken upgraded `shouldBe` addressOf 'e'
+      Funding.fcRelease upgraded `shouldBe` "v2.2.0"
+      -- Re-requesting the new release returns the same allocation idempotently.
+      fmap (fmap Funding.fcId) (Funding.reserveKernelMarginFunding conn program v22Claim)
+        `shouldReturn` Right (Funding.fcId upgraded)
+      -- Conflicting bindings within the same settlement token are still rejected.
+      fmap (fmap Funding.fcId)
+        (Funding.reserveKernelMarginFunding conn program v22Claim { Funding.fcClearinghouse = addressOf '9' })
+        `shouldReturn` Left Funding.KernelFundingBindingChanged
 
   it "lets other allocations proceed while an ownership verification retry is cooling" $
     withFixture databaseUrl $ \conn -> do

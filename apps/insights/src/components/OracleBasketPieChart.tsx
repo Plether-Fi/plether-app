@@ -39,6 +39,14 @@ const CURRENCY_PALETTE: Record<string, string> = {
 
 const FALLBACK_COLORS = ['#FFB78B', '#7CC4FA', '#6EE7B7', '#FCD34D', '#C4B5FD', '#FB7185']
 
+const DONUT_VIEWBOX_SIZE = 240
+const DONUT_CENTER = DONUT_VIEWBOX_SIZE / 2
+const DONUT_OUTER_RADIUS = 108
+const DONUT_FOCUSED_OUTER_RADIUS = 114
+const DONUT_INNER_RADIUS = 76
+const DONUT_TRACK_WIDTH = DONUT_OUTER_RADIUS - DONUT_INNER_RADIUS
+const DONUT_TRACK_RADIUS = DONUT_INNER_RADIUS + DONUT_TRACK_WIDTH / 2
+
 function parseEightDec(value: string | null | undefined): number | null {
   if (!value || !/^\d+$/.test(value)) return null
   const num = Number(value) / 1e8
@@ -213,126 +221,129 @@ export function OracleBasketPieChart({
         </div>
       </div>
 
-      <div className="grid items-center gap-6 md:grid-cols-[232px_minmax(0,1fr)]">
-        <div className="relative mx-auto flex w-full max-w-[232px] items-center justify-center">
-          <svg
-            viewBox="0 0 240 240"
-            className="h-auto w-full overflow-visible"
-            role="img"
-            aria-label={
-              activeMode === 'value'
-                ? 'Pie chart of effective PLXY currency basket value shares'
-                : 'Pie chart of target PLXY currency basket weights'
-            }
-          >
-            <circle
-              cx="120"
-              cy="120"
-              r="83"
-              fill="none"
-              stroke="rgba(255, 255, 255, 0.04)"
-              strokeWidth="36"
-            />
-            {slices.map((slice) => {
-              const isFocused = activeSlice?.symbol === slice.symbol
-              const isDimmed = activeSlice != null && !isFocused
-              const path = describeDonutArc(
-                120,
-                120,
-                isFocused ? 106 : 100,
-                63,
-                slice.startAngle,
-                slice.endAngle,
-              )
-              return (
-                <path
-                  key={slice.feedId}
-                  d={path}
-                  fill={slice.color}
-                  fillOpacity={isDimmed ? 0.35 : 0.94}
-                  stroke={isFocused ? '#FFFFFF' : 'rgba(13, 10, 12, 0.7)'}
-                  strokeWidth={isFocused ? 1.75 : 1}
-                  className="cursor-pointer transition-all duration-150 outline-none focus-visible:stroke-white focus-visible:stroke-2"
-                  tabIndex={0}
-                  role="button"
-                  aria-label={`${slice.symbol} ${formatBpsPercent(slice.activeBps)}`}
-                  aria-pressed={pinnedSymbol === slice.symbol}
-                  onMouseEnter={() => {
-                    setHoveredSymbol(slice.symbol)
-                  }}
-                  onMouseLeave={() => {
-                    setHoveredSymbol(null)
-                  }}
-                  onFocus={() => {
-                    setHoveredSymbol(slice.symbol)
-                  }}
-                  onBlur={() => {
-                    setHoveredSymbol(null)
-                  }}
-                  onClick={() => {
-                    setPinnedSymbol((prev) => (prev === slice.symbol ? null : slice.symbol))
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
+      <div className="grid items-center gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
+        <div className="mx-auto flex w-full max-w-[240px] flex-col items-center">
+          <div className="relative flex w-full items-center justify-center">
+            <svg
+              viewBox={`0 0 ${String(DONUT_VIEWBOX_SIZE)} ${String(DONUT_VIEWBOX_SIZE)}`}
+              className="h-auto w-full overflow-visible"
+              role="img"
+              aria-label={
+                activeMode === 'value'
+                  ? 'Pie chart of effective PLXY currency basket value shares'
+                  : 'Pie chart of target PLXY currency basket weights'
+              }
+            >
+              <circle
+                cx={DONUT_CENTER}
+                cy={DONUT_CENTER}
+                r={DONUT_TRACK_RADIUS}
+                fill="none"
+                stroke="rgba(255, 255, 255, 0.04)"
+                strokeWidth={DONUT_TRACK_WIDTH}
+              />
+              {slices.map((slice) => {
+                const isFocused = activeSlice?.symbol === slice.symbol
+                const isDimmed = activeSlice != null && !isFocused
+                const path = describeDonutArc(
+                  DONUT_CENTER,
+                  DONUT_CENTER,
+                  isFocused ? DONUT_FOCUSED_OUTER_RADIUS : DONUT_OUTER_RADIUS,
+                  DONUT_INNER_RADIUS,
+                  slice.startAngle,
+                  slice.endAngle,
+                )
+                return (
+                  <path
+                    key={slice.feedId}
+                    d={path}
+                    fill={slice.color}
+                    fillOpacity={isDimmed ? 0.35 : 0.94}
+                    stroke={isFocused ? '#FFFFFF' : 'rgba(13, 10, 12, 0.7)'}
+                    strokeWidth={isFocused ? 1.75 : 1}
+                    className="cursor-pointer transition-all duration-150 outline-none focus-visible:stroke-white focus-visible:stroke-2"
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`${slice.symbol} ${formatBpsPercent(slice.activeBps)}`}
+                    aria-pressed={pinnedSymbol === slice.symbol}
+                    onMouseEnter={() => {
+                      setHoveredSymbol(slice.symbol)
+                    }}
+                    onMouseLeave={() => {
+                      setHoveredSymbol(null)
+                    }}
+                    onFocus={() => {
+                      setHoveredSymbol(slice.symbol)
+                    }}
+                    onBlur={() => {
+                      setHoveredSymbol(null)
+                    }}
+                    onClick={() => {
                       setPinnedSymbol((prev) => (prev === slice.symbol ? null : slice.symbol))
-                    }
-                  }}
-                />
-              )
-            })}
-          </svg>
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        setPinnedSymbol((prev) => (prev === slice.symbol ? null : slice.symbol))
+                      }
+                    }}
+                  />
+                )
+              })}
+            </svg>
 
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 text-center">
-            {activeSlice ? (
-              <>
-                <span
-                  className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em]"
-                  style={{ color: activeSlice.color }}
-                >
-                  {activeSlice.symbol}
-                </span>
-                <span className="mt-0.5 font-mono text-2xl font-bold tabular-nums text-content-primary">
-                  {formatBpsPercent(activeSlice.activeBps)}
-                </span>
-                <span className="mt-0.5 font-mono text-[11px] tabular-nums text-content-secondary">
-                  {activeSlice.contributionNum != null
-                    ? `${activeSlice.contributionNum.toFixed(5)} raw`
-                    : `${(activeSlice.targetWeightBps / 100).toFixed(1)}% weight`}
-                </span>
-                {activeSlice.changeFromBaseBps != null ? (
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-[22%] text-center">
+              {activeSlice ? (
+                <>
                   <span
-                    className={`mt-0.5 font-mono text-[10px] font-semibold tabular-nums ${
-                      activeSlice.changeFromBaseBps > 0
-                        ? 'text-positive'
-                        : activeSlice.changeFromBaseBps < 0
-                          ? 'text-brand-orange'
-                          : 'text-content-tertiary'
-                    }`}
+                    className="font-mono text-[11px] font-semibold leading-tight uppercase tracking-[0.1em]"
+                    style={{ color: activeSlice.color }}
                   >
-                    {formatSignedBpsPercent(activeSlice.changeFromBaseBps)} vs base
+                    {activeSlice.symbol}
                   </span>
-                ) : null}
-              </>
-            ) : (
-              <>
-                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-content-tertiary">
-                  PLXY Mark
-                </span>
-                <span className="mt-0.5 font-mono text-xl font-bold tabular-nums text-content-primary">
-                  {displayMark}
-                </span>
-                {rawBasketNum != null ? (
-                  <span className="mt-0.5 font-mono text-[11px] tabular-nums text-content-secondary">
-                    {rawBasketNum.toFixed(5)} raw
+                  <span className="mt-0.5 font-mono text-xl font-bold leading-tight tabular-nums text-content-primary">
+                    {formatBpsPercent(activeSlice.activeBps)}
                   </span>
-                ) : null}
-                <span className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-brand-peach/80">
-                  {activeMode === 'value' ? '6-FX Value Share' : '6-FX Target Wt'}
-                </span>
-              </>
-            )}
+                  <span className="mt-0.5 font-mono text-[11px] leading-tight tabular-nums text-content-secondary">
+                    {activeSlice.contributionNum != null
+                      ? `${activeSlice.contributionNum.toFixed(5)} raw`
+                      : `${(activeSlice.targetWeightBps / 100).toFixed(1)}% weight`}
+                  </span>
+                  {activeSlice.changeFromBaseBps != null ? (
+                    <span
+                      className={`mt-0.5 font-mono text-[10px] font-semibold leading-tight tabular-nums ${
+                        activeSlice.changeFromBaseBps > 0
+                          ? 'text-positive'
+                          : activeSlice.changeFromBaseBps < 0
+                            ? 'text-brand-orange'
+                            : 'text-content-tertiary'
+                      }`}
+                    >
+                      {formatSignedBpsPercent(activeSlice.changeFromBaseBps)} vs base
+                    </span>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <span className="font-mono text-[10px] leading-tight uppercase tracking-[0.12em] text-content-tertiary">
+                    PLXY Mark
+                  </span>
+                  <span className="mt-0.5 font-mono text-xl font-bold leading-tight tabular-nums text-content-primary">
+                    {displayMark}
+                  </span>
+                  {rawBasketNum != null ? (
+                    <span className="mt-0.5 font-mono text-[11px] leading-tight tabular-nums text-content-secondary">
+                      {rawBasketNum.toFixed(5)} raw
+                    </span>
+                  ) : null}
+                </>
+              )}
+            </div>
           </div>
+
+          <p className="mt-2.5 text-center font-mono text-[10px] uppercase tracking-[0.12em] text-brand-peach/85">
+            {activeMode === 'value' ? '6-FX Value Share' : '6-FX Target Wt'}
+          </p>
         </div>
 
         <ul className="min-w-0 space-y-2" aria-label="Currency basket share breakdown">
