@@ -1006,26 +1006,28 @@ abstract contract PerpsOrderReviewHelperCore {
         (uint256[4] memory extraPrices, uint256 extraCount) =
             _maxOpenStandalonePrices(price, refPrice, targetPrice, ctx.capPrice, ctx.minOpenSlippageToleranceBps);
 
-        (bool initialTooSmall, bool initialWithinLev, bool initialWithinStandalone) = _evaluateMaxOpenCandidate(
-            lens,
-            account,
-            side,
-            quote.maxSizeDelta,
-            marginDelta,
-            price,
-            maxLeverageBps,
-            ctx.standalonePolicy,
-            extraPrices,
-            extraCount,
-            quote.preview
-        );
-        if (!initialTooSmall && initialWithinLev && initialWithinStandalone) return quote;
+        (bool initialTooSmall, bool initialWithinLev, bool initialWithinBand, uint8 initialBandFailureReason) =
+            _evaluateMaxOpenCandidate(
+                lens,
+                account,
+                side,
+                quote.maxSizeDelta,
+                marginDelta,
+                price,
+                maxLeverageBps,
+                ctx.standalonePolicy,
+                extraPrices,
+                extraCount,
+                quote.preview
+            );
+        if (!initialTooSmall && initialWithinLev && initialWithinBand) return quote;
 
         uint256 lower;
         uint256 upper = quote.maxSizeDelta / SIZE_QUANTUM;
         if (quote.maxSizeDelta % SIZE_QUANTUM != 0) upper += 1;
         uint256 bestSize;
-        bool anyStandaloneValid = !initialTooSmall && initialWithinStandalone;
+        bool anyBandValid = !initialTooSmall && initialWithinBand;
+        uint8 lastBandFailureReason = !initialTooSmall && !initialWithinBand ? initialBandFailureReason : 0;
         for (uint256 attempt; lower + 1 < upper; attempt += 1) {
             if (attempt >= 64) revert ReviewHelper__SearchLimitExceeded();
             uint256 midpoint = (lower + upper) / 2;
@@ -1036,7 +1038,7 @@ abstract contract PerpsOrderReviewHelperCore {
                 lower = midpoint;
                 continue;
             }
-            (bool tooSmall, bool withinLev, bool withinStandalone) = _evaluateMaxOpenCandidate(
+            (bool tooSmall, bool withinLev, bool withinBand, uint8 bandFailureReason) = _evaluateMaxOpenCandidate(
                 lens,
                 account,
                 side,
@@ -1053,8 +1055,12 @@ abstract contract PerpsOrderReviewHelperCore {
                 lower = midpoint;
                 continue;
             }
-            if (withinStandalone) anyStandaloneValid = true;
-            if (withinLev && withinStandalone) {
+            if (withinBand) {
+                anyBandValid = true;
+            } else {
+                lastBandFailureReason = bandFailureReason;
+            }
+            if (withinLev && withinBand) {
                 lower = midpoint;
                 bestSize = sizeDelta;
                 quote.preview = preview;
@@ -1063,10 +1069,13 @@ abstract contract PerpsOrderReviewHelperCore {
             }
         }
         quote.maxSizeDelta = bestSize;
-        if (bestSize == 0 && !anyStandaloneValid) {
+        if (bestSize == 0 && !anyBandValid) {
+            uint8 failureReason = lastBandFailureReason != 0
+                ? lastBandFailureReason
+                : PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN;
             quote.preview.valid = false;
-            quote.preview.invalidReason = PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN;
-            quote.limitingReason = PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN;
+            quote.preview.invalidReason = failureReason;
+            quote.limitingReason = failureReason;
         }
     }
 
@@ -1107,22 +1116,27 @@ abstract contract PerpsOrderReviewHelperCore {
         uint256[4] memory extraPrices,
         uint256 extraCount,
         IPerpsMaxOpenLens.OpenPreview memory preview
-    ) private view returns (bool tooSmall, bool withinLev, bool withinStandalone) {
+    ) private view returns (bool tooSmall, bool withinLev, bool withinBand, uint8 bandFailureReason) {
         withinLev = _withinMaxOpenLeverage(preview, price, maxLeverageBps);
-        withinStandalone = PerpsStandaloneOpenFunding.isFunded(
+        withinBand = PerpsStandaloneOpenFunding.isFunded(
             preview.notionalAssets, preview.executionFeeAssets, preview.vpiAssets, marginDelta, policy
         );
-        if (!withinStandalone) return (false, withinLev, false);
+        if (!withinBand) {
+            return (false, withinLev, false, PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN);
+        }
 
         for (uint256 i; i < extraCount; i += 1) {
             IPerpsMaxOpenLens.OpenPreview memory bandPreview =
                 lens.previewOpen(account, side, sizeDelta, marginDelta, extraPrices[i]);
             if (!bandPreview.valid) {
                 if (bandPreview.invalidReason == PerpsStandaloneOpenFunding.POSITION_TOO_SMALL) {
-                    return (true, withinLev, false);
+                    return (true, withinLev, false, 0);
                 }
                 if (PerpsStandaloneOpenFunding.isOpenMarginFailure(bandPreview.invalidReason)) {
-                    return (false, withinLev, false);
+                    return (false, withinLev, false, PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN);
+                }
+                if (PerpsStandaloneOpenFunding.isOpenSizeCapacityFailure(bandPreview.invalidReason)) {
+                    return (false, withinLev, false, bandPreview.invalidReason);
                 }
                 revert ReviewHelper__OpenPreviewInvalid(bandPreview.invalidReason);
             }
@@ -1136,10 +1150,10 @@ abstract contract PerpsOrderReviewHelperCore {
                         policy
                     )
             ) {
-                return (false, withinLev, false);
+                return (false, withinLev, false, PerpsStandaloneOpenFunding.INSUFFICIENT_INITIAL_MARGIN);
             }
         }
-        return (false, withinLev, true);
+        return (false, withinLev, true, 0);
     }
 
     function _quoteOpenMargin(
