@@ -1,10 +1,31 @@
-# Arbitrum Sepolia perps release configuration
+# Perps release configuration
 
-`arbitrum-sepolia-v2.2.0.json` is the current perps consumer configuration. It
-selects Core v2.2.0 on Arbitrum Sepolia (421614), canonical schema 4 and order
-interface 3, using six-decimal MockUSDG. All 31 addresses and runtime hashes come
-from the published release manifest, including `cfdEnginePlanningReader`,
-`cfdOrderAdmissionValidator`, and `HousePoolRedemptionMathSidecar` v3.
+## Arbitrum One mainnet (`v2.3.0`)
+
+`arbitrum-one-v2.3.0.json` is the active Arbitrum One (42161) production perps
+consumer configuration. It selects Core v2.3.0 (`6000e59b3b1d951f3e5801edf466243346665955`),
+canonical schema 4 and order interface 3, settling in canonical Paxos Global
+Dollar (`USDG`, `0x004B506865409877C9fA29bfb1ebA929984B9bbC`, 6 decimals). All
+31 addresses and runtime hashes come from the published GitHub release manifest
+(`evidence/v2.3.0/manifest.json`, matching the release SHA-256 byte-for-byte).
+
+`infra/terraform/mainnet-core-v2.3.0.tfvars.json` contains the matching
+`perps_release_manifest_path`, backend/vault bindings, and deployment block
+`531403016`. Volume starts at the first whole minute after that block:
+`1796729040` (`2026-12-08 11:24 UTC`). Mainnet GitHub Actions workflows
+(`deploy-backend.yml`, `deploy-frontend.yml`, `recover-backend.yml`) default to
+`config/perps/arbitrum-one-v2.3.0.json` unless overridden by
+`MAINNET_PERPS_CORE_MANIFEST`. Applying Terraform or deploying services remains
+an explicit operator step.
+
+## Arbitrum Sepolia testnet (`v2.2.0`)
+
+`arbitrum-sepolia-v2.2.0.json` is the current Arbitrum Sepolia (421614) perps
+consumer configuration. It selects Core v2.2.0 on Arbitrum Sepolia (421614),
+canonical schema 4 and order interface 3, using six-decimal MockUSDG. All 31
+addresses and runtime hashes come from the published release manifest, including
+`cfdEnginePlanningReader`, `cfdOrderAdmissionValidator`, and
+`HousePoolRedemptionMathSidecar` v3.
 
 The frontend registry, backend embedded manifest, workers, Docker and deployment
 guards select this file. `infra/terraform/sepolia-core-v2.2.0.tfvars.json` contains

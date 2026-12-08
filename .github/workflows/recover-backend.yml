@@ -61,7 +61,7 @@ env:
   AWS_PAGER: ''
   AWS_MAX_ATTEMPTS: '3'
   RECOVERY_ENVIRONMENT: ${{ inputs.environment || 'sepolia' }}
-  RECOVERY_CORE_MANIFEST: ${{ inputs.environment == 'mainnet' && (vars.MAINNET_PERPS_CORE_MANIFEST || 'config/perps/arbitrum-one-v1.json') || 'config/perps/arbitrum-sepolia-v2.1.0.json' }}
+  RECOVERY_CORE_MANIFEST: ${{ inputs.environment == 'mainnet' && (vars.MAINNET_PERPS_CORE_MANIFEST || 'config/perps/arbitrum-one-v2.3.0.json') || 'config/perps/arbitrum-sepolia-v2.1.0.json' }}
   RECOVERY_SERVICE: ${{ inputs.service }}
   RECOVERY_RELEASE: ${{ inputs.release_id }}
   EXPECTED_TASK_DEFINITION: ${{ inputs.expected_task_definition }}

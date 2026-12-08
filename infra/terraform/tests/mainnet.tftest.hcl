@@ -306,3 +306,49 @@ run "mainnet_kernel_aa_passes_self_hosted_aa_guard_and_requires_deployed_manifes
   # deployment_target_guard still blocks activation without a deployed mainnet Core manifest.
   expect_failures = [terraform_data.deployment_target_guard]
 }
+
+run "mainnet_accepts_deployed_arbitrum_one_v230_manifest_and_bindings" {
+  command = plan
+  variables {
+    perps_release_manifest_path         = "../../config/perps/arbitrum-one-v2.3.0.json"
+    perps_chain_id                      = "42161"
+    perps_settlement_token              = "0x004B506865409877C9fA29bfb1ebA929984B9bbC"
+    perps_order_router                  = "0x485703D16fE36369c134dEe2A61c057733E7830f"
+    perps_order_lifecycle_book          = "0xE3452be7c1703c3f16fD80fCaEB61732F43bDAA6"
+    perps_cfd_engine                    = "0x8F21285D61A401aca4DB69e042f991Ac3bAEe602"
+    perps_margin_clearinghouse          = "0x009Be4f9b826d0eF4D19975FB6c40b8b5A39AEF8"
+    perps_house_pool                    = "0x128f195B92b50db1eEBCbBd249d5C5e946DCd786"
+    perps_plether_oracle                = "0xe6f96A8Ef05aEe09Cc870D9Ebaff9D2874a81ca3"
+    perps_senior_vault                  = "0xD9EE316806F230DC687c97908844A1E765C58236"
+    perps_junior_vault                  = "0x28cb1A0a534302f4B63775467aC0b7188Cb506f3"
+    perps_settlement_monitor_lens       = "0xD092E80884cD98ea1Bf9022A8a710a175562aa64"
+    perps_cfd_engine_settlement_sidecar = "0xD2153F5Eeb05ba79DaE41fBAB67A8cA72e795BCA"
+    perps_cfd_engine_lens               = "0xfED1D3F433d74148F9C04b34ed6d49752f34ff8E"
+    perps_account_lens                  = "0x17eC59e7284CB9fb17B5625153c6Af7f58708981"
+    vault_history_house_pool_address    = "0x128f195B92b50db1eEBCbBd249d5C5e946DCd786"
+    vault_history_senior_vault_address  = "0xD9EE316806F230DC687c97908844A1E765C58236"
+    vault_history_junior_vault_address  = "0x28cb1A0a534302f4B63775467aC0b7188Cb506f3"
+    vault_history_deployment_block      = "531403016"
+    perps_indexer_start_block           = "531403016"
+  }
+
+  assert {
+    condition     = local.runtime_perps_release_manifest_path == "/app/config/perps/arbitrum-one-v2.3.0.json"
+    error_message = "Mainnet must mount the pinned Arbitrum One v2.3.0 manifest path into ECS workers."
+  }
+
+  assert {
+    condition = contains(
+      [
+        for container in jsondecode(aws_ecs_task_definition.workers[0].container_definitions) :
+        one([
+          for env in container.environment :
+          env.value if env.name == "PERPS_RELEASE_MANIFEST"
+        ])
+        if container.name == "plether-oracle-worker"
+      ],
+      "/app/config/perps/arbitrum-one-v2.3.0.json"
+    )
+    error_message = "Mainnet plether-oracle-worker must receive PERPS_RELEASE_MANIFEST=/app/config/perps/arbitrum-one-v2.3.0.json."
+  }
+}

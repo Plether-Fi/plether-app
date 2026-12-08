@@ -1,0 +1,8 @@
+{
+  "integration": {
+    "orderInterfaceVersion": 3,
+    "aaManifestVersion": "perps-aa-arbitrum-one-usdg-230-v2",
+    "volumeHistoryStartTimestamp": 1796729040
+  },
+  "bundleSha256": "3fed8a3e1564515d880d7a5b9e5b00e7cf34ae66b07c54f0639d26639029c08c"
+}

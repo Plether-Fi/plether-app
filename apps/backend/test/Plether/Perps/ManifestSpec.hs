@@ -35,3 +35,9 @@ spec = describe "USDG release binding" $ do
     Manifest.settlementTokenAddress `shouldBe` "0x7dD0D115cC2dd69cB5De0BDe6e12B34c487D9E1D"
     Manifest.cfdOrderAdmissionValidatorAddress `shouldBe` "0x0a2a21242C7680dBDA90614aDefD3495989c4B27"
     Manifest.requireDeployedRelease
+  it "accepts the deployed Arbitrum One v2.3.0 mainnet release manifest" $ do
+    mainnet <- eitherDecodeFileStrict' "../../config/perps/arbitrum-one-v2.3.0.json"
+    let mainnetRoot = either error id mainnet
+    releaseIsDeployed mainnetRoot `shouldBe` Right True
+    settlementTokenField mainnetRoot "address"
+      `shouldBe` Right (String "0x004B506865409877C9fA29bfb1ebA929984B9bbC")

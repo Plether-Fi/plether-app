@@ -1,0 +1,18 @@
+{
+  "kind": "app-consumer-evidence-bundle",
+  "sourceCommit": "6000e59b3b1d951f3e5801edf466243346665955",
+  "files": {
+    "config/perps/evidence/v2.3.0/manifest.json": "389edf22bb81f173bb1d3ac02bbc38670a2d413014c969e192478ec5569886a5",
+    "config/perps/evidence/v2.3.0/sdk-compatibility.json": "e279ae495475c1197626bcdbc3ae9f70703558b0ae6d884f4e9bfa626d94a77f",
+    "config/perps/evidence/v2.3.0/deployment-block.json": "ae579aa05f7d384181187d1b2d78cac1e3596ef9073086af79adebb740a745a6",
+    "config/perps/evidence/v2.3.0/runtime-verification.json": "a743b9bbe7e72e8cdea43111db8b51ffab56c6148f37f737e057ca8c8b33ee19",
+    "apps/frontend/src/contracts/__tests__/fixtures/perps-canonical-source-abis.json": "4e9a5bec01e8df8aaa647e47dcbbe2f075c364fbb8280acd95c7785b89fe26f1",
+    "apps/frontend/src/contracts/__tests__/fixtures/perps-canonical-source-abis.provenance.json": "684744ea6e808a1ab6cd80e496a4f6145f079fde5bf5a803d7c316aab1d5a897",
+    "apps/frontend/src/contracts/abis/Perps.ts": "b0983fbe5d14caee2e7631153ee4dc215d2b8aa15b2db77aa6502e75a86ae638",
+    "apps/frontend/src/contracts/abis/TrancheVault.ts": "287ff688d22dcb5b7466b6d861ee80d8209ad8efd4897899f94e32a2a3e4b6b1",
+    "apps/frontend/src/contracts/abis/CfdClosePreview.ts": "23c420300f83134c19a23f567007146046dc7bdd4244f68cb6371d17046cd3bd",
+    "apps/backend/protection-worker/abi.mjs": "1f73d9d2e261a31cc272d11c87f68ccfe6dd0f375e0621155286aa02dfd2c81c",
+    "apps/frontend/vendor/perps-aa-client/plether-fi-perps-aa-client-0.4.0.tgz": "177b5d1b649b6da3d0d71362c4f61cb00ec2c3f0355d715d424d19d5703043a7",
+    "apps/frontend/vendor/perps-aa-client/release.json": "a14339b6bb8db774b49a7a6716db34e984c58fc9f8b017f8bc3c11e77695d61f"
+  }
+}

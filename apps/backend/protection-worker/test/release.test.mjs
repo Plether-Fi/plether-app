@@ -25,4 +25,6 @@ it('accepts Arbitrum One mainnet releases only with non-mock USDG', () => {
   }
   assert.doesNotThrow(() => requireDeployedRelease(deployedMainnet))
   assert.throws(() => requireDeployedRelease({ ...deployedMainnet, settlementToken: { ...deployedMainnet.settlementToken, isMock: true } }), /mainnet USDG/)
+  const mainnetV230 = JSON.parse(fs.readFileSync(new URL('../../../../config/perps/arbitrum-one-v2.3.0.json', import.meta.url)))
+  assert.doesNotThrow(() => requireDeployedRelease(mainnetV230))
 })
