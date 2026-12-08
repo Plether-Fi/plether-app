@@ -46,7 +46,8 @@ export function settlementContract(manifest) {
 
 export function validateCoreRelease(manifest) {
   requireValue(manifest?.schemaVersion === 4, 'Canonical Core manifest schema 4 is required')
-  requireValue(manifest.network?.chainId === 421614, 'Expected Arbitrum Sepolia chain 421614')
+  const chainId = manifest.network?.chainId
+  requireValue(chainId === 421614 || chainId === 42161, 'Expected Arbitrum Sepolia (421614) or Arbitrum One (42161)')
   requireValue(['deployed', 'seeded', 'active'].includes(manifest.release?.phase), 'Prepared manifests cannot become app release candidates; use verified deployed evidence')
   requireValue(Number.isSafeInteger(manifest.release.deploymentBlock) && manifest.release.deploymentBlock > 0, 'Missing deployment block')
   requireValue(typeof manifest.release.version === 'string' && /^v[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?$/.test(manifest.release.version), 'Missing release version')
@@ -64,16 +65,28 @@ export function validateCoreRelease(manifest) {
     requireAddress(contracts[name]?.address, `${name}.address`)
     requireHash(contracts[name]?.runtimeCodeHash, `${name}.runtimeCodeHash`)
   }
-  if (manifest.schemaVersion === 4) {
-    const token = manifest.settlementToken
+  const token = manifest.settlementToken
+  const rewards = manifest.rewards
+  if (chainId === 421614) {
+    requireValue(manifest.network?.name === 'arbitrum-sepolia', 'Expected arbitrum-sepolia network name for chain 421614')
     requireValue(token?.name === 'Mock USDG' && token.symbol === 'USDG' && token.decimals === 6 && token.isMock === true,
       'Schema 4 candidate requires six-decimal MockUSDG metadata')
     requireValue(token.supportsReceiveWithAuthorization === false && token.supportsBridgeFunding === false,
       'MockUSDG must not advertise signed deposits or bridge funding')
     requireValue(contracts.settlementToken.artifact === 'script/DeployPerpsArbitrumSepolia.s.sol:MockUSDG', 'Wrong MockUSDG artifact')
-    const rewards = manifest.rewards
     requireValue(rewards?.status === 'not_applicable' && rewards.payoutAddress === null && rewards.payoutController === null,
       'MockUSDG rewards must remain not applicable with no payout configuration')
+    requireValue(JSON.stringify(rewards.holdingContracts) === JSON.stringify(['marginClearinghouse', 'housePool']), 'Unexpected rewards holding contracts')
+  } else {
+    requireValue(manifest.network?.name === 'arbitrum-one', 'Expected arbitrum-one network name for chain 42161')
+    requireValue(typeof token?.name === 'string' && token.name.trim() !== '' && token.symbol === 'USDG' && token.decimals === 6 && token.isMock === false,
+      'Arbitrum One candidate requires six-decimal non-mock USDG metadata')
+    requireValue(typeof token.supportsReceiveWithAuthorization === 'boolean' && token.supportsBridgeFunding === false,
+      'Arbitrum One USDG capabilities must explicitly declare authorization support and disallow bridge funding')
+    requireValue(contracts.settlementToken.external === true, 'Arbitrum One settlementToken must be external canonical USDG')
+    requireValue(manifest.verification?.authenticatedPythDryRun?.passed === true, 'Arbitrum One release requires a passing authenticated Pyth dry run')
+    requireValue(typeof rewards?.status === 'string' && rewards.status.length > 0 && rewards.status !== 'not_applicable',
+      'Arbitrum One USDG rewards status must be recorded')
     requireValue(JSON.stringify(rewards.holdingContracts) === JSON.stringify(['marginClearinghouse', 'housePool']), 'Unexpected rewards holding contracts')
   }
   return contracts
@@ -95,15 +108,19 @@ export function prepareRelease(manifest, profile, sourceManifestSha256) {
   appRelease.integration = { ...profile.integration }
   appRelease.release.manifestSha256 = sourceManifestSha256
   appRelease.release.bundleSha256 = profile.bundleSha256
-  const terraform = {
+  const manifestFilename = `${manifest.network.name}-${manifest.release.version}.json`
+  const coreBindings = {
     perps_chain_id: String(manifest.network.chainId),
     ...Object.fromEntries(Object.entries(terraformBindings).map(([key, name]) => [key, contracts[name].address])),
     vault_history_deployment_block: String(manifest.release.deploymentBlock),
     perps_indexer_start_block: String(manifest.release.deploymentBlock),
   }
-  const backendEnv = Object.fromEntries(Object.entries(terraform).map(([key, value]) => [key.toUpperCase(), value]))
+  const terraform = manifest.network.chainId === 42161
+    ? { perps_release_manifest_path: `../../config/perps/${manifestFilename}`, ...coreBindings }
+    : coreBindings
+  const backendEnv = Object.fromEntries(Object.entries(coreBindings).map(([key, value]) => [key.toUpperCase(), value]))
   return {
-    'arbitrum-sepolia-v2.2.0.json': appRelease,
+    [manifestFilename]: appRelease,
     'perps-core.tfvars.json': terraform,
     'perps-backend.env.json': backendEnv,
     'activation-review.json': {
@@ -115,7 +132,9 @@ export function prepareRelease(manifest, profile, sourceManifestSha256) {
         'Review backend/frontend deployment workflow pins and Terraform deployment_target.tf together with the candidate; activate only after the new release pins and evidence have been reviewed.',
         'Configure Kernel v4 AA profile, EntryPoint v0.9 Alto, paymaster policy, RPC and worker signers for the new deployment.',
         'Use a fresh indexer deployment boundary and verify history/competition release isolation before activation.',
-        'Keep MockUSDG rewards not applicable. Mint to the Trading Account and use approve plus deposit; do not enable EIP-3009 or bridge funding.',
+        manifest.network.chainId === 42161
+          ? 'Verify canonical Arbitrum One USDG onboarding/rewards posture and Kernel AA mainnet profile attestation before enabling live sponsorship.'
+          : 'Keep MockUSDG rewards not applicable. Mint to the Trading Account and use approve plus deposit; do not enable EIP-3009 or bridge funding.',
       ],
     },
   }

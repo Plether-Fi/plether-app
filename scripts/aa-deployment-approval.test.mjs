@@ -232,6 +232,40 @@ test('backend consumer preflight requires the independent RPC reference for Kern
       assert.ifError(result.error)
       assert.equal(result.status === 0, accepted, JSON.stringify([profileSource, verification, result.stdout, result.stderr]))
     }
+
+    for (const [family, chainId, accepted] of [
+      ['plether-mainnet-aa-reconciler', '42161', true],
+      ['plether-mainnet-aa-reconciler', '421614', false],
+      ['plether-sepolia-aa-reconciler', '421614', true],
+      ['plether-sepolia-aa-reconciler', '42161', false],
+    ]) {
+      const fixture = {
+        family,
+        status: 'ACTIVE',
+        executionRoleArn: 'synthetic-role',
+        containerDefinitions: [{
+          name: 'plether-aa-reconciler',
+          environment: [{name: 'PERPS_CHAIN_ID', value: chainId}, {name: 'AA_KERNEL_PROFILE_JSON', value: ''}],
+          secrets: [
+            {name: 'PERPS_RPC_URL', valueFrom: 'synthetic-primary'},
+            {name: 'AA_SECURITY_RPC_URL', valueFrom: 'synthetic-independent'},
+          ],
+        }],
+      }
+      const mainnetScript = [
+        'aws() { [ "$1 $2" = "ecs describe-task-definition" ] && printf "%s\\n" "$TASK_FIXTURE"; }',
+        'parameter_refs=(); execution_roles=(); rpc_modes=()',
+        inspect,
+        `inspect_consumer ${family} plether-aa-reconciler true`,
+      ].join('\n')
+      const result = spawnSync('bash', ['-euc', mainnetScript], {
+        cwd: root,
+        encoding: 'utf8',
+        env: {...process.env, RUNNER_TEMP: directory, TASK_FIXTURE: JSON.stringify(fixture)},
+      })
+      assert.ifError(result.error)
+      assert.equal(result.status === 0, accepted, JSON.stringify([family, chainId, result.stdout, result.stderr]))
+    }
   } finally {
     rmSync(directory, {recursive: true, force: true})
   }
@@ -266,7 +300,7 @@ test('backend reconciler topology enforces the attested Kernel profile and runti
       }).map(([name, value]) => ({name, value})),
       secrets: ['AA_SECURITY_RPC_URL', 'DATABASE_URL', 'PERPS_RPC_URL'].map(name => ({name})),
     }
-    const result = spawnSync('jq', ['-e', '--arg', 'desired_count', '0', '--argjson', 'max_log_range', String(policyMax),
+    const result = spawnSync('jq', ['-e', '--arg', 'desired_count', '0', '--arg', 'expected_chain_id', '421614', '--argjson', 'max_log_range', String(policyMax),
       policy + ' kernel_configuration(.; envmap(.))'], {input: JSON.stringify(fixture), encoding: 'utf8'})
     assert.ifError(result.error)
     assert.equal(result.status === 0, accepted, JSON.stringify([batch, lag, policyMax, profileOverrides, result.stderr]))

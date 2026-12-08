@@ -53,7 +53,7 @@ export const RECOVERY_TARGETS = Object.freeze({
     rolePrefix: 'arn:aws:iam::366562432386:role/plether-mainnet-',
     secretPrefix: `arn:aws:ssm:${REGION}:366562432386:parameter/plether/mainnet/`,
     apiHostname: 'api.plether.com',
-    coreManifestPath: 'config/perps/arbitrum-one-v1.json',
+    coreManifestPath: 'config/perps/arbitrum-one-v2.3.0.json',
     catalogPath: 'config/operations/backend-recovery-releases-mainnet.json',
     services: servicesForPrefix('plether-mainnet'),
   }),

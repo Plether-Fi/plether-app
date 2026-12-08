@@ -62,10 +62,12 @@ requireKernelMarginFundingSchema conn = do
     \ AND EXISTS (SELECT 1 FROM pg_index\
     \ WHERE indrelid=to_regclass('testnet_margin_funding')\
     \ AND indexrelid=to_regclass('testnet_margin_funding_kernel_owner_program')\
-    \ AND indisunique AND indisvalid AND indisready AND indislive AND indnatts=3 AND indnkeyatts=3\
+    \ AND indisunique AND indisvalid AND indisready AND indislive AND indnatts=4 AND indnkeyatts=4\
     \ AND pg_get_indexdef(indexrelid,1,true)='chain_id'\
     \ AND pg_get_indexdef(indexrelid,2,true)='kernel_program'\
     \ AND regexp_replace(pg_get_indexdef(indexrelid,3,true),'[[:space:]()]','','g')\
+    \ IN ('lowertoken_address::text','lowertoken_address')\
+    \ AND regexp_replace(pg_get_indexdef(indexrelid,4,true),'[[:space:]()]','','g')\
     \ IN ('lowerowner_address::text','lowerowner_address')\
     \ AND pg_get_expr(indpred,indrelid)='(kernel_program IS NOT NULL)')"
   unless ready $ fail "Kernel funding schema is missing or incompatible. Apply the reviewed margin funding migration before starting the canary."
@@ -88,23 +90,28 @@ reserveMarginFunding conn claim = withTransaction conn $ do
     _ -> pure Nothing
 
 -- The address eligibility marker keeps wallet minting exclusive with direct
--- margin funding. The program-and-owner index also prevents two simultaneous
--- reservations for the same owner from allocating to different addresses.
+-- margin funding. The program-token-owner index also prevents two simultaneous
+-- reservations for the same owner and settlement token from allocating to
+-- different addresses while allowing each Core release's new token to allocate once.
 reserveKernelMarginFunding :: Connection -> Text -> FundingClaim -> IO (Either KernelFundingReservationFailure FundingClaim)
 reserveKernelMarginFunding conn program claim = withTransaction conn $ do
   allocated <- reserveEligibility conn claim
   let owner = T.toLower $ fcOwner claim
+      address = T.toLower $ fcAddress claim
+      token = T.toLower $ fcToken claim
+      clearinghouse = T.toLower $ fcClearinghouse claim
+      signer = T.toLower $ fcSigner claim
   when allocated $ do
     inserted <- execute conn
       "INSERT INTO testnet_margin_funding(owner_address,address,token_address,chain_id,clearinghouse,signer,release_id,amount,kernel_program) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING"
-      (owner,fcAddress claim,fcToken claim,fcChain claim,fcClearinghouse claim,fcSigner claim,fcRelease claim,fcAmount claim,program)
+      (owner,address,token,fcChain claim,clearinghouse,signer,fcRelease claim,fcAmount claim,program)
     -- This transaction owns a new marker only when reserveEligibility succeeds.
     -- Remove it if the allocation lost a uniqueness race.
     when (inserted == 0) $ void $ execute conn
       "DELETE FROM testnet_faucet_claims WHERE address=? AND token_address=?"
-      (fcAddress claim,fcToken claim)
-  rows <- query conn (claimSelect <> "WHERE chain_id=? AND kernel_program=? AND lower(owner_address)=?")
-    (fcChain claim, program, owner)
+      (address,token)
+  rows <- query conn (claimSelect <> "WHERE chain_id=? AND kernel_program=? AND lower(token_address)=? AND lower(owner_address)=?")
+    (fcChain claim, program, token, owner)
   case rows of
     [existing] | sameBinding existing -> do
       resumed <- retryMarginFunding conn $ fcId existing
@@ -113,14 +120,17 @@ reserveKernelMarginFunding conn program claim = withTransaction conn $ do
     _ -> pure $ Left KernelFundingAllocationExists
   where
     sameBinding existing =
-      fcAddress existing == fcAddress claim && fcToken existing == fcToken claim
-      && fcClearinghouse existing == fcClearinghouse claim && fcSigner existing == fcSigner claim
-      && fcRelease existing == fcRelease claim && fcAmount existing == fcAmount claim
+      T.toLower (fcAddress existing) == T.toLower (fcAddress claim)
+      && T.toLower (fcToken existing) == T.toLower (fcToken claim)
+      && T.toLower (fcClearinghouse existing) == T.toLower (fcClearinghouse claim)
+      && T.toLower (fcSigner existing) == T.toLower (fcSigner claim)
+      && fcRelease existing == fcRelease claim
+      && fcAmount existing == fcAmount claim
 
 reserveEligibility :: Connection -> FundingClaim -> IO Bool
 reserveEligibility conn claim = (== 1) <$> execute conn
   "INSERT INTO testnet_faucet_claims(address,token_address,amount,status,delivery_mode) VALUES (?,?,?,'margin_reserved','margin') ON CONFLICT DO NOTHING"
-  (fcAddress claim, fcToken claim, fcAmount claim)
+  (T.toLower $ fcAddress claim, T.toLower $ fcToken claim, fcAmount claim)
 
 retryMarginFunding :: Connection -> Text -> IO (Maybe FundingClaim)
 retryMarginFunding conn identifier = do

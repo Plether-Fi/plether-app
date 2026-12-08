@@ -282,6 +282,17 @@ const ORACLE_PRICE_LIVE: ShareCardData = {
   spreadSeconds: 1,
   admissionRateBps: 9992,
   observedAt: '2026-11-28T18:30:00Z',
+  priceHistory24h: [
+    { timestamp: '2026-11-27T18:30:00Z', basketPrice: '95180000' },
+    { timestamp: '2026-11-27T21:30:00Z', basketPrice: '95240000' },
+    { timestamp: '2026-11-28T00:30:00Z', basketPrice: '95110000' },
+    { timestamp: '2026-11-28T03:30:00Z', basketPrice: '95030000' },
+    { timestamp: '2026-11-28T06:30:00Z', basketPrice: '95080000' },
+    { timestamp: '2026-11-28T09:30:00Z', basketPrice: '94920000' },
+    { timestamp: '2026-11-28T12:30:00Z', basketPrice: '94850000' },
+    { timestamp: '2026-11-28T15:30:00Z', basketPrice: '94810000' },
+    { timestamp: '2026-11-28T18:30:00Z', basketPrice: '94740000' },
+  ],
   components: [
     { symbol: 'EUR/USD', feedSymbol: 'EUR/USD', rawPrice: '108620000', exponent: -8, weightBps: 5760, confidenceBps: 1.2, healthy: true },
     { symbol: 'JPY/USD', feedSymbol: 'USD/JPY', rawPrice: '15300000000', exponent: -8, weightBps: 1360, confidenceBps: 2.1, healthy: true },
@@ -299,6 +310,17 @@ const ORACLE_PRICE_DOWN: ShareCardData = {
   regime: 'Admitted',
   displayDeltaBps: -0.9,
   change24hBps: -38,
+  priceHistory24h: [
+    { timestamp: '2026-11-27T18:30:00Z', basketPrice: '94740000' },
+    { timestamp: '2026-11-27T21:30:00Z', basketPrice: '94790000' },
+    { timestamp: '2026-11-28T00:30:00Z', basketPrice: '94760000' },
+    { timestamp: '2026-11-28T03:30:00Z', basketPrice: '94880000' },
+    { timestamp: '2026-11-28T06:30:00Z', basketPrice: '94950000' },
+    { timestamp: '2026-11-28T09:30:00Z', basketPrice: '94910000' },
+    { timestamp: '2026-11-28T12:30:00Z', basketPrice: '95040000' },
+    { timestamp: '2026-11-28T15:30:00Z', basketPrice: '95080000' },
+    { timestamp: '2026-11-28T18:30:00Z', basketPrice: '95140000' },
+  ],
 }
 
 const ALL_ENTRIES: GalleryEntry[] = [
@@ -397,14 +419,14 @@ const ALL_ENTRIES: GalleryEntry[] = [
     'oracle-price-live',
     'Oracle',
     'Oracle Price Snapshot — 24h Up (Green Glow)',
-    'Displays PLXY mark, +0.42% 24h pill with green ambient glow, 6-currency FX prices, and confidence',
+    'Displays PLXY mark, +0.42% 24h pill with green ambient glow, frameless 24h PLXY chart with floating high/low callouts, and confidence',
     ORACLE_PRICE_LIVE,
   ),
   entryFor(
     'oracle-price-down',
     'Oracle',
     'Oracle Price Snapshot — 24h Down (Plether Orange Glow)',
-    'Displays PLXY mark, -0.38% 24h pill with Plether orange ambient glow, 6-currency FX prices, and confidence',
+    'Displays PLXY mark, -0.38% 24h pill with Plether orange ambient glow, frameless 24h PLXY chart with floating high/low callouts, and confidence',
     ORACLE_PRICE_DOWN,
   ),
   {

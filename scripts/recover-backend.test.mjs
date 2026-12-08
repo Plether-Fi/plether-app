@@ -262,6 +262,7 @@ test('mainnet recovery target pins account 366562432386, Arbitrum One 42161, and
   assert.equal(mainnet.accountId, '366562432386')
   assert.equal(mainnet.cluster, 'plether-mainnet')
   assert.equal(mainnet.chainId, 42161)
+  assert.equal(mainnet.coreManifestPath, 'config/perps/arbitrum-one-v2.3.0.json')
   assert.equal(mainnet.applicationRepository, 'plether-api')
   assert.equal(mainnet.routerRepository, 'plether-otel-log-router')
   assert.equal(mainnet.environmentName, 'backend-admin-mainnet')
