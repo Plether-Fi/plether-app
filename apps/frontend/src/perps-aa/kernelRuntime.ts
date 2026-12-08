@@ -1,13 +1,13 @@
 import type { PerpsActionPlan } from '@plether-fi/perps-aa-client'
 import { bytesToHex, isAddressEqual, keccak256, type Address, type Hex, type PublicClient, type WalletClient } from 'viem'
-import { arbitrumSepolia } from 'viem/chains'
+import { PERPS_CHAIN, PERPS_NETWORK_NAME } from '../contracts/perpsChain'
 import { trackPerpsKernelOutcome } from '../analytics/perps'
 import { deadlineNow, refreshDeadlineClock } from './deadlineClock'
 import { BundlerRequestError, isExplicitSignatureRejection, SponsorRequestError } from './errors'
 import type { ExecuteSponsoredPerpsActionInput, ExecuteSponsoredPerpsActionResult } from './execution'
 import { readGasPaymentPreference, type GasPaymentMode } from './gasPaymentPreference'
 import { createKernelTradingAccount, encodeKernelCalls, verifyKernelAccountAndStateAtBlock, verifyKernelTradingAccountAtBlock, type VerifiedKernelTradingAccount } from './kernelAccount'
-import { kernelSepoliaCanaryPaymaster } from './kernelDeploymentPins'
+import { kernelMainnetPaymaster, kernelSepoliaCanaryPaymaster } from './kernelDeploymentPins'
 import {
   getActiveKernelAttempt, getKernelAttempt, recordKernelWalletResponse, refreshKernelAttempt, saveKernelSignedAttempt, submitKernelAttempt, withKernelOperationLane,
   type KernelAttemptScope, type KernelObservationReorgCheck, type KernelOperationAttempt,
@@ -138,7 +138,7 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
   const requireRecentTimestamp = (timestamp: bigint) => {
     const now = BigInt(Math.floor(deadlineNow() / 1_000))
     if (typeof timestamp !== 'bigint' || timestamp < now - 30n || timestamp > now + 60n) {
-      throw new Error('The latest Arbitrum Sepolia block is unavailable. Check the Trading Account again.')
+      throw new Error(`The latest ${PERPS_NETWORK_NAME} block is unavailable. Check the Trading Account again.`)
     }
   }
   const checkBlock = async ({ number, hash, timestamp }: KernelVerificationHeader) => {
@@ -152,7 +152,7 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
   const latestBlock = async () => {
     const block = await publicClient.getBlock({ blockTag: 'latest' })
     if (typeof block.number !== 'bigint' || block.number < 1n || !/^0x[0-9a-fA-F]{64}$/.test(block.hash)) {
-      throw new Error('The latest Arbitrum Sepolia block is unavailable. Check the Trading Account again.')
+      throw new Error(`The latest ${PERPS_NETWORK_NAME} block is unavailable. Check the Trading Account again.`)
     }
     requireRecentTimestamp(block.timestamp)
     return block
@@ -204,7 +204,7 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
     const [addresses, chainId] = await Promise.all([walletClient.getAddresses(), walletClient.getChainId()])
     const selected = addresses.at(0)
     if (chainId !== scope.chainId || !selected || !isAddressEqual(selected, ownerAddress)) {
-      throw new Error('Reconnect the Trading Account owner on Arbitrum Sepolia before approving')
+      throw new Error(`Reconnect the Trading Account owner on ${PERPS_NETWORK_NAME} before approving`)
     }
   }
   const requireNonce = async (expectedNonce: bigint) => {
@@ -317,12 +317,13 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
       const attempt = await withKernelOperationLane(scope, async () => {
         requirePreference()
         const readinessAction = input.orderRequestV3 ? (input.orderRequestV3.isClose ? 'close' : 'open') : input.protectionIntent ? 'protection' : 'deposit'
+        const activePaymaster = profile.chainId === 421614 ? kernelSepoliaCanaryPaymaster : kernelMainnetPaymaster
         const pinnedSponsoredPaymaster =
           prepared.mode === 'sponsored' &&
-          kernelSepoliaCanaryPaymaster &&
+          activePaymaster &&
           prepared.operation.paymaster &&
-          isAddressEqual(prepared.operation.paymaster, kernelSepoliaCanaryPaymaster.address)
-            ? kernelSepoliaCanaryPaymaster
+          isAddressEqual(prepared.operation.paymaster, activePaymaster.address)
+            ? activePaymaster
             : undefined
         // Run independent pre-sign checks concurrently and pin both nonce and
         // paymaster bytecode verification to a single checked latest block.
@@ -411,7 +412,7 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
           if (walletTransaction && walletSubmission) {
             let transactionHash
             try {
-              transactionHash = await walletClient.sendTransaction({ ...walletTransaction, nonce: walletSubmission.nonce, chain: arbitrumSepolia })
+              transactionHash = await walletClient.sendTransaction({ ...walletTransaction, nonce: walletSubmission.nonce, chain: PERPS_CHAIN })
             } catch (error) {
               if (isExplicitSignatureRejection(error) || isTransactionFeeCapRejected(error)) {
                 await recordKernelWalletResponse(stored)

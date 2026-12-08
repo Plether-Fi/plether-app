@@ -7,6 +7,7 @@ import {
   PERPS_PUBLIC_LENS_ABI,
 } from './abis'
 import { PERPS_ARBITRUM_SEPOLIA, PERPS_RELEASE as release, PERPS_RELEASE_IS_DEPLOYED } from './perpsAddresses'
+import { PERPS_NETWORK_NAME } from './perpsChain'
 import type { PerpsAaDeploymentManifest } from '../perps-aa/manifest'
 
 export const ORDER_V3_INTENT_TYPEHASH = keccak256(stringToHex('PletherOrderIntentV3(uint256 chainId,address router,address account,bytes32 clientOrderId,uint8 side,uint256 sizeDelta,uint256 marginDelta,uint256 targetPrice,bool isClose,uint64 submitBy,uint32 executionWindowSeconds,uint8 allowedExecutionModes,bytes32 expectedConfigHash,uint256 maxExecutionBountyAssets,uint256 maxExecutionNotionalAssets,uint256 maxGrossAccountDebitAssets,uint256 maxActionChargeAssets,uint256 maxExplicitFeesAssets,uint256 maxPostPositionSize,uint256 minPostSettlementBalanceAssets,uint256 minPostPositionEquityAssets,uint32 maxPostLeverageBps)'))
@@ -38,7 +39,7 @@ export async function verifyClosePreviewDeployment(
   if (!PERPS_RELEASE_IS_DEPLOYED) throw new Error('The perps release is prepared and unavailable.')
   const pin = release.contracts.cfdClosePreview
   if (!pin.address || !isAddress(pin.address) || !pin.runtimeCodeHash) throw new Error('Close review deployment pins are missing.')
-  if (manifest.chainId !== release.network.chainId) throw new Error('Close review requires Arbitrum Sepolia.')
+  if (manifest.chainId !== release.network.chainId) throw new Error(`Close review requires ${PERPS_NETWORK_NAME}.`)
   requireSameAddress('Close preview Engine', manifest.cfdEngine, PERPS_ARBITRUM_SEPOLIA.cfdEngine)
   requireSameAddress('Close preview Router', manifest.orderRouter, PERPS_ARBITRUM_SEPOLIA.orderRouter)
   requireSameAddress('Close preview execution evaluator', manifest.policyEvaluator, PERPS_ARBITRUM_SEPOLIA.policyEvaluator)
@@ -49,7 +50,7 @@ export async function verifyClosePreviewDeployment(
     client.getChainId(),
     client.getCode({ address: pin.address, blockNumber }),
   ])
-  if (chainId !== release.network.chainId) throw new Error('Close review requires Arbitrum Sepolia.')
+  if (chainId !== release.network.chainId) throw new Error(`Close review requires ${PERPS_NETWORK_NAME}.`)
   if (!code || code === '0x' || keccak256(code) !== pin.runtimeCodeHash.toLowerCase()) {
     throw new Error('Close review is unavailable: preview bytecode does not match the verified deployment.')
   }
@@ -58,7 +59,7 @@ export async function verifyClosePreviewDeployment(
 
 export async function verifyProtectionDeployment(client: PublicClient, manifest: PerpsAaDeploymentManifest, blockNumber?: bigint): Promise<void> {
   if (!PERPS_RELEASE_IS_DEPLOYED) throw new Error('The perps release is prepared and unavailable.')
-  if (manifest.chainId !== release.network.chainId) throw new Error('TP/SL requires the reviewed Arbitrum Sepolia release')
+  if (manifest.chainId !== release.network.chainId) throw new Error(`TP/SL requires the reviewed ${PERPS_NETWORK_NAME} release`)
   const checks = [
     ['positionProtectionBook', manifest.positionProtectionBook],
     ['orderRouter', manifest.orderRouter],
@@ -73,7 +74,7 @@ export async function verifyProtectionDeployment(client: PublicClient, manifest:
     client.getChainId(),
     ...checks.map(([, address]) => client.getCode({ address, blockNumber })),
   ])
-  if (chainId !== release.network.chainId) throw new Error('TP/SL requires the reviewed Arbitrum Sepolia release')
+  if (chainId !== release.network.chainId) throw new Error(`TP/SL requires the reviewed ${PERPS_NETWORK_NAME} release`)
   checks.forEach(([key], index) => {
     const contract = release.contracts[key]
     const code = codes[index]
