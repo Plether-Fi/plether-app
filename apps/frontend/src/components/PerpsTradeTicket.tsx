@@ -127,6 +127,7 @@ import {
   TokenAmount,
   TokenLabel,
   Tooltip,
+  TransactionHashLink,
   type TooltipDocsLink,
 } from './ui'
 import { PRESET_BUTTON_CLASS, PRESET_BUTTON_SELECTED_CLASS, PRESET_BUTTON_UNSELECTED_CLASS } from './ui/presetButtonStyles'
@@ -986,10 +987,6 @@ function OrderSummaryRawAmount({ value }: { value: bigint }) {
   return <span className="break-words sm:whitespace-nowrap">{formatPerpsAssets(value)} {PERPS_SETTLEMENT_TOKEN_LABEL}</span>
 }
 
-function truncateHash(hash: string): string {
-  return `${hash.slice(0, 6)}...${hash.slice(-4)}`
-}
-
 function formatOptionalPrice(value: number | null | undefined): string {
   if (value === null) return 'Market'
   if (value === undefined || !Number.isFinite(value)) return '--'
@@ -1086,25 +1083,14 @@ function dxyExposureToSizeDelta(dxyExposureAssets: bigint, rawOraclePrice: bigin
 
 function TxHashActions({ hash }: { hash: string }) {
   return (
-    <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
-      <span>{truncateHash(hash)}</span>
-      <button
-        type="button"
-        aria-label="Copy tx hash"
-        title="Copy tx hash"
-        className="inline-flex h-4 w-4 items-center justify-center text-content-secondary/70 transition-colors hover:text-[#FFAB96]"
-        onClick={() => {
-          void navigator.clipboard.writeText(hash)
-        }}
-      >
-        <span className="material-symbols-outlined !text-[14px] !leading-none">content_copy</span>
-      </button>
-      <InsightsLinkButton
-        href={getExplorerTxUrl(PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, hash)}
-        size="xs"
-        ariaLabel="Open tx on Plether Insights"
-      />
-    </span>
+    <TransactionHashLink
+      hash={hash}
+      href={getExplorerTxUrl(PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, hash)}
+      ariaLabel="Open tx on Plether Insights"
+      size="md"
+      tone="primary"
+      className="justify-end"
+    />
   )
 }
 
@@ -1147,25 +1133,15 @@ function UserOperationHashActions({
     : getInsightsSponsoredOperationUrl(hash)
 
   return (
-    <span className="inline-flex min-w-0 max-w-full items-center justify-end gap-1">
-      <span className="min-w-0 truncate" title={hash}>{truncateHash(hash)}</span>
-      <button
-        type="button"
-        aria-label="Copy UserOperation hash"
-        title="Copy UserOperation hash"
-        className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-content-secondary/70 transition-colors hover:text-[#FFAB96]"
-        onClick={() => {
-          void navigator.clipboard.writeText(hash)
-        }}
-      >
-        <span className="material-symbols-outlined !text-[14px] !leading-none">content_copy</span>
-      </button>
-      <InsightsLinkButton
-        href={explorerUrl}
-        size="xs"
-        ariaLabel="Open UserOperation on Plether Insights"
-      />
-    </span>
+    <TransactionHashLink
+      hash={hash}
+      href={explorerUrl}
+      ariaLabel="Open UserOperation on Plether Insights"
+      copyAriaLabel="Copy UserOperation hash"
+      size="md"
+      tone="primary"
+      className="justify-end"
+    />
   )
 }
 
@@ -1545,10 +1521,11 @@ function SuccessStateCard({
 
 function FailedStateCard({ title, description, referenceSource = description }: { title: string; description: string; referenceSource?: string }) {
   const reference = /Support reference: ((?:tx-)?[0-9a-f-]{36})/i.exec(referenceSource)?.[1]
-  const txHash = /Transaction: (0x[0-9a-f]{64})/i.exec(description)?.[1]
+  const txHashPattern = /\b(?:Transaction|Tx): (0x[0-9a-f]{64})\.?/i
+  const txHash = txHashPattern.exec(description)?.[1] ?? txHashPattern.exec(referenceSource)?.[1]
   const explanation = description
     .replace(/\s*Support reference: (?:tx-)?[0-9a-f-]{36}/i, '')
-    .replace(/\s*Transaction: 0x[0-9a-f]{64}/i, '')
+    .replace(/\s*\b(?:Transaction|Tx): 0x[0-9a-f]{64}\.?/i, '')
     .trim()
 
   return (
@@ -1562,11 +1539,12 @@ function FailedStateCard({ title, description, referenceSource = description }: 
       {txHash ? (
         <div className="flex w-full min-w-0 flex-wrap items-center gap-2 text-left text-xs text-content-secondary">
           <span>Transaction:</span>
-          <code className="select-all [overflow-wrap:anywhere]" title={txHash}>{`${txHash.slice(0, 10)}…${txHash.slice(-8)}`}</code>
-          <InsightsLinkButton
+          <TransactionHashLink
+            hash={txHash}
             href={getInsightsTxUrl(txHash)}
-            size="xs"
             ariaLabel="View failed transaction on Plether Insights"
+            size="sm"
+            tone="secondary"
           />
         </div>
       ) : null}

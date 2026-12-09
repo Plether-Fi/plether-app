@@ -639,7 +639,10 @@ describe('Vaults page', () => {
     expect(within(section).getAllByText('Deposit submitted').length).toBeGreaterThan(0)
     expect(within(section).getAllByText('5,000.00').length).toBeGreaterThan(0)
     expect(within(section).getAllByRole('link', { name: /0x1111/i }).length).toBeGreaterThan(0)
-    expect(within(section).getAllByRole('link', { name: /View transaction/i }).length).toBeGreaterThan(0)
+    const txLinks = within(section).getAllByRole('link', { name: 'Open transaction on Plether Insights' })
+    expect(txLinks.length).toBeGreaterThan(0)
+    expect(txLinks[0]).toHaveTextContent('0x1111…1111')
+    expect(within(section).getAllByRole('button', { name: 'Copy tx hash' }).length).toBeGreaterThan(0)
   })
 
   it('compacts large position metrics while retaining their exact accessible values', () => {

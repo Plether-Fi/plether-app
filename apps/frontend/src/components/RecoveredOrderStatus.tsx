@@ -5,7 +5,7 @@ import { PERPS_LIFECYCLE_STATUS } from '../contracts/perpsOrderV3'
 import { usePerpsHistory } from '../hooks/usePerpsHistory'
 import { usePerpsTrading } from '../hooks/usePerpsTrading'
 import { getInsightsPositionUrl, getInsightsTxUrl } from '../utils/insights'
-import { Button, InsightsLinkButton } from './ui'
+import { Button, InsightsLinkButton, TransactionHashLink } from './ui'
 
 type OrderOutcomeTone = 'executed' | 'failed' | 'pending'
 type LiveOutcome = 'Executed' | 'Failed' | null
@@ -88,13 +88,16 @@ export function RecoveredOrderStatus(props: {
               </InsightsLinkButton>
             ) : null}
             {revealTxHash ? (
-              <InsightsLinkButton
-                href={getInsightsTxUrl(revealTxHash)}
-                size="xs"
-                ariaLabel="Open reveal transaction on Plether Insights"
-              >
-                Reveal tx on Insights
-              </InsightsLinkButton>
+              <span className="inline-flex items-center gap-1.5 text-content-secondary">
+                <span>Reveal tx</span>
+                <TransactionHashLink
+                  hash={revealTxHash}
+                  href={getInsightsTxUrl(revealTxHash)}
+                  size="xs"
+                  tone="secondary"
+                  ariaLabel="Open reveal transaction on Plether Insights"
+                />
+              </span>
             ) : null}
           </div>
         ) : null}

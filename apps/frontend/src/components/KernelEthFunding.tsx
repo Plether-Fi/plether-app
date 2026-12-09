@@ -17,7 +17,7 @@ import type { KernelPerpsAaDeploymentManifest } from '../perps-aa/manifest'
 import type { KernelPerpsAaSmartAccountRuntime } from '../perps-aa/runtimeContext'
 import { getExplorerTxUrl } from '../utils/explorer'
 import { errorField, transactionErrorRecords, transactionFailureCode } from '../utils/transactionFailure'
-import { Button, CopyButton, InsightsLinkButton, Input } from './ui'
+import { Button, CopyButton, Input, TransactionHashLink } from './ui'
 
 type FundingAction = 'topup' | KernelEthWithdrawalSource
 
@@ -383,13 +383,16 @@ export function KernelEthFunding({ runtime, manifest }: {
             </p>
           )}
           {topUpHash && (
-            <InsightsLinkButton
-              href={getExplorerTxUrl(scope.chainId, topUpHash)}
-              size="xs"
-              ariaLabel="View ETH transfer on Plether Insights"
-            >
-              View ETH transfer on Insights
-            </InsightsLinkButton>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-content-secondary">
+              <span>ETH transfer:</span>
+              <TransactionHashLink
+                hash={topUpHash}
+                href={getExplorerTxUrl(scope.chainId, topUpHash)}
+                size="sm"
+                tone="secondary"
+                ariaLabel="View ETH transfer on Plether Insights"
+              />
+            </div>
           )}
         </div>
       )}
