@@ -1141,6 +1141,9 @@ describe('Static asset fallback and cache poisoning protection', () => {
     '/assets/index-HASH.css',
     '/charting_library/charting_library.standalone.js',
     '/favicon.svg',
+    '/favicon.ico',
+    '/apple-touch-icon.png',
+    '/site.webmanifest',
   ]) {
     it(`returns uncacheable 404 when Pages serves SPA HTML fallback for ${assetPath}`, async () => {
       let fetchCount = 0;
