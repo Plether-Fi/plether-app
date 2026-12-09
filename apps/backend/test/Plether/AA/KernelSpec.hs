@@ -119,8 +119,15 @@ spec = do
       decodeKernelCalls singleCall `shouldBe` Right [SmartCall (address '7') 0 (fromHex "12345678")]
       decodeKernelCalls batchCalls `shouldBe` Right
         [SmartCall (address '7') 0 (fromHex "12345678"), SmartCall (address '8') 0 (fromHex "87654321")]
-    it "rejects unsupported modes and malformed or padded calldata" $ do
+      decodeKernelCalls (encodeBatchCalls [(address '7', fromHex "12345678"), (address '8', fromHex "87654321"), (address '9', fromHex "abcdef01")])
+        `shouldBe` Right
+          [ SmartCall (address '7') 0 (fromHex "12345678")
+          , SmartCall (address '8') 0 (fromHex "87654321")
+          , SmartCall (address '9') 0 (fromHex "abcdef01")
+          ]
+    it "rejects unsupported modes, unapproved batch counts, and malformed or padded calldata" $ do
       decodeKernelCalls (replaceWord 4 1 singleCall) `shouldSatisfy` isLeft
+      decodeKernelCalls (encodeBatchCalls $ replicate 4 (address '7', fromHex "12345678")) `shouldSatisfy` isLeft
       decodeKernelCalls (batchCalls <> BS.replicate 32 0) `shouldSatisfy` isLeft
       decodeKernelCalls (BS.init singleCall <> BS.singleton 1) `shouldSatisfy` isLeft
 
@@ -253,6 +260,28 @@ hash digit = "0x" <> T.replicate 64 (T.singleton digit)
 
 replaceWord :: Int -> Integer -> ByteString -> ByteString
 replaceWord offset value bytes = BS.take offset bytes <> encodeUint256 value <> BS.drop (offset + 32) bytes
+
+encodeBatchCalls :: [(Text, ByteString)] -> ByteString
+encodeBatchCalls items =
+  let count = length items
+      tupleLen = 160
+      offsets = [encodeUint256 (fromIntegral $ count * 32 + idx * tupleLen) | idx <- [0 .. count - 1]]
+      encodeTuple (target, callBytes) =
+        BS.concat
+          [ encodeAddress target
+          , encodeUint256 0
+          , encodeUint256 96
+          , encodeUint256 (fromIntegral $ BS.length callBytes)
+          , callBytes <> BS.replicate (32 - BS.length callBytes) 0
+          ]
+      payload = BS.concat $ [encodeUint256 32, encodeUint256 (fromIntegral count)] <> offsets <> map encodeTuple items
+   in BS.concat
+        [ fromHex "e9ae5c53"
+        , BS.singleton 1 <> BS.replicate 31 0
+        , encodeUint256 64
+        , encodeUint256 (fromIntegral $ BS.length payload)
+        , payload
+        ]
 
 fromHex :: Text -> ByteString
 fromHex = either error id . Base16.decode . TE.encodeUtf8

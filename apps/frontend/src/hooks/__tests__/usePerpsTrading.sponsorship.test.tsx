@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import { type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { decodeFunctionData, type Address, type Hex } from 'viem'
+import { decodeFunctionData, parseAbi, type Address, type Hex } from 'viem'
 import { arbitrumSepolia } from 'viem/chains'
 import { ERC20_ABI, PERPS_MARGIN_CLEARINGHOUSE_ABI } from '../../contracts/abis'
 import { writeGasPaymentPreference } from '../../perps-aa/gasPaymentPreference'
@@ -21,12 +21,16 @@ const kernelScope = { deployment: 'test-kernel', chainId: 421614, sender: ACCOUN
 const mocks = vi.hoisted(() => ({
   executeSponsoredPerpsAction: vi.fn(),
   writeContractAsync: vi.fn(),
+  signTypedDataAsync: vi.fn(),
   estimateFeesPerGas: vi.fn(),
   waitForTransactionReceipt: vi.fn(),
   invalidateQueries: vi.fn(),
   readinessBlocker: vi.fn(),
   quoteAction: vi.fn(),
   sponsorshipReady: true,
+  settlementTokenSupportsEip3009: false,
+  settlementTokenEip712Name: null as string | null,
+  settlementTokenEip712Version: null as string | null,
 }))
 
 vi.mock('../../perps-aa/deadlineClock', () => ({ deadlineNow: () => Date.now() }))
@@ -49,7 +53,7 @@ vi.mock('wagmi', () => ({
     writeContractAsync: mocks.writeContractAsync,
   }),
   useSignTypedData: () => ({
-    signTypedDataAsync: vi.fn(),
+    signTypedDataAsync: mocks.signTypedDataAsync,
   }),
 }))
 
@@ -81,9 +85,9 @@ vi.mock('../../perps-aa', async (importOriginal) => {
     smartAccountIndex: '0',
     smartAccountFactory: kernelSepoliaCanaryProfile.factory,
     settlementToken,
-    settlementTokenSupportsEip3009: false,
-    settlementTokenEip712Name: null,
-    settlementTokenEip712Version: null,
+    get settlementTokenSupportsEip3009() { return mocks.settlementTokenSupportsEip3009 },
+    get settlementTokenEip712Name() { return mocks.settlementTokenEip712Name },
+    get settlementTokenEip712Version() { return mocks.settlementTokenEip712Version },
     marginClearinghouse: clearinghouse,
     cfdEngine: '0x0000000000000000000000000000000000000003' as Address,
     orderRouter: '0x0000000000000000000000000000000000000017' as Address,
@@ -164,6 +168,12 @@ describe('usePerpsTrading sponsorship route', () => {
     vi.clearAllMocks()
     mocks.readinessBlocker.mockReset()
     mocks.sponsorshipReady = true
+    mocks.settlementTokenSupportsEip3009 = false
+    mocks.settlementTokenEip712Name = null
+    mocks.settlementTokenEip712Version = null
+    mocks.signTypedDataAsync.mockResolvedValue(
+      `0x${'11'.repeat(32)}${'22'.repeat(32)}1b` as Hex,
+    )
     localStorage.clear()
     mocks.quoteAction.mockImplementation(async () => freshQuote('sponsored'))
     mocks.executeSponsoredPerpsAction.mockResolvedValue({
@@ -254,6 +264,81 @@ describe('usePerpsTrading sponsorship route', () => {
       functionName: 'depositMargin', args: [25_000_000n],
     })
     expect(mocks.writeContractAsync).not.toHaveBeenCalled()
+  })
+
+  it('builds a 3-call EIP-3009 authorized deposit when the settlement token has a pinned EIP-712 domain', async () => {
+    mocks.settlementTokenSupportsEip3009 = true
+    mocks.settlementTokenEip712Name = 'Global Dollar'
+    mocks.settlementTokenEip712Version = '1'
+    const { result } = renderHook(() => usePerpsTrading(), { wrapper })
+
+    await expect(result.current.depositMargin(25_000_000n, 0n, 'owner', autoApprove))
+      .resolves.toBe(TRANSACTION_HASH)
+
+    expect(mocks.signTypedDataAsync).toHaveBeenCalledWith(expect.objectContaining({
+      account: OWNER,
+      primaryType: 'ReceiveWithAuthorization',
+      domain: expect.objectContaining({
+        name: 'Global Dollar',
+        version: '1',
+        chainId: 421614,
+        verifyingContract: SETTLEMENT_TOKEN,
+      }),
+      message: expect.objectContaining({
+        from: OWNER,
+        to: ACCOUNT,
+        value: 25_000_000n,
+      }),
+    }))
+    expect(mocks.executeSponsoredPerpsAction).toHaveBeenCalledTimes(1)
+    const callArg = mocks.executeSponsoredPerpsAction.mock.calls[0][0]
+    expect(callArg.authorizationTokenToClearOnConfirmation).toBe(SETTLEMENT_TOKEN)
+    expect(callArg.authorizationNonceToClearOnConfirmation).toMatch(/^0x[0-9a-f]{64}$/i)
+    expect(callArg.action.calls).toHaveLength(3)
+    expect(callArg.action.calls.map(({ to, value }: { to: Address; value: bigint }) => ({ to, value }))).toEqual([
+      { to: SETTLEMENT_TOKEN, value: 0n },
+      { to: SETTLEMENT_TOKEN, value: 0n },
+      { to: CLEARINGHOUSE, value: 0n },
+    ])
+    const eip3009Abi = parseAbi([
+      'function receiveWithAuthorization(address from, address to, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce, uint8 v, bytes32 r, bytes32 s)',
+    ])
+    const decodedAuth = decodeFunctionData({ abi: eip3009Abi, data: callArg.action.calls[0].data })
+    expect(decodedAuth.functionName).toBe('receiveWithAuthorization')
+    expect(decodedAuth.args.slice(0, 3)).toEqual([OWNER, ACCOUNT, 25_000_000n])
+    expect(decodedAuth.args[6]).toBe(27)
+    expect(decodeFunctionData({ abi: ERC20_ABI, data: callArg.action.calls[1].data })).toEqual({
+      functionName: 'approve', args: [CLEARINGHOUSE, 25_000_000n],
+    })
+    expect(decodeFunctionData({ abi: PERPS_MARGIN_CLEARINGHOUSE_ABI, data: callArg.action.calls[2].data })).toEqual({
+      functionName: 'depositMargin', args: [25_000_000n],
+    })
+  })
+
+  it('preserves WALLET_DECLINED when the user rejects EIP-3009 signing', async () => {
+    mocks.settlementTokenSupportsEip3009 = true
+    mocks.settlementTokenEip712Name = 'Global Dollar'
+    mocks.settlementTokenEip712Version = '1'
+    mocks.signTypedDataAsync.mockRejectedValueOnce(Object.assign(new Error('User rejected the request.'), { code: 4001 }))
+    const { result } = renderHook(() => usePerpsTrading(), { wrapper })
+
+    await expect(result.current.depositMargin(10_000_000n, 0n, 'owner', autoApprove)).rejects.toMatchObject({
+      message: expect.stringContaining('You declined the request in your wallet.'),
+    })
+    expect(mocks.executeSponsoredPerpsAction).not.toHaveBeenCalled()
+  })
+
+  it('still allows Trading Account 2-call deposits when EIP-3009 is enabled', async () => {
+    mocks.settlementTokenSupportsEip3009 = true
+    mocks.settlementTokenEip712Name = 'Global Dollar'
+    mocks.settlementTokenEip712Version = '1'
+    const { result } = renderHook(() => usePerpsTrading(), { wrapper })
+
+    await expect(result.current.depositMargin(12_000_000n, 0n, 'account', autoApprove))
+      .resolves.toBe(TRANSACTION_HASH)
+
+    expect(mocks.signTypedDataAsync).not.toHaveBeenCalled()
+    expect(mocks.executeSponsoredPerpsAction.mock.calls[0][0].action.calls).toHaveLength(2)
   })
 
   it('rejects invalid deposits as explicit preflight failures', async () => {

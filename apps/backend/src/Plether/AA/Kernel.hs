@@ -237,7 +237,7 @@ decodeKernelCalls bytes = do
     decodeBatch payload = do
       checkedWord payload 0 32
       count <- wordInteger payload 32
-      unless (count `elem` [1, 2, 5]) $ Left $ policyDenied "Kernel batch call count is not approved"
+      unless (count `elem` [1, 2, 3, 5]) $ Left $ policyDenied "Kernel batch call count is not approved"
       let elementCount = fromIntegral count
           entriesStart = 64
           dataStart = entriesStart + 32 * elementCount
