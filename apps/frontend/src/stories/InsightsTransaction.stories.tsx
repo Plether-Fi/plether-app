@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { InsightsApiError } from '../../../insights/src/api/client'
 import { txKeys, type TransactionDetailsResponse } from '../../../insights/src/api/execution'
 import { TransactionPage } from '../../../insights/src/pages/TransactionPage'
 import './InsightsPositionBreakdown.css'
 
 const SAMPLE_TX = '0x590a41c8e2d9f7b3a1c5e7d9f2b4a6c8e0d2f4b6a8c0e2d4f6b8a0c2e4d64d4b'
+const INDEXING_TX = '0x859a41c8e2d9f7b3a1c5e7d9f2b4a6c8e0d2f4b6a8c0e2d4f6b8a0c2e4d6ca48'
 const KEEPER_ADDR = '0x5a71a4094ec81165ada48aa4c27da48ec27e0d6b'
 const ACCOUNT_A = '0x1111111111111111111111111111111111111111'
 const ACCOUNT_B = '0x2222222222222222222222222222222222222222'
@@ -371,13 +373,29 @@ const LP_SETTLEMENT_TX: TransactionDetailsResponse = {
   events: [],
 }
 
-function TransactionStoryHarness({ data }: { data: TransactionDetailsResponse }) {
+function TransactionStoryHarness({
+  data,
+  txHash,
+  chainId,
+  initialNotFound = false,
+  resolveAfterMs,
+}: {
+  data?: TransactionDetailsResponse
+  txHash?: string
+  chainId?: number
+  initialNotFound?: boolean
+  resolveAfterMs?: number
+}) {
+  const effectiveHash = (txHash ?? data?.txHash ?? SAMPLE_TX).toLowerCase()
+  const effectiveChainId = chainId ?? data?.network.chainId ?? 421614
+
   const client = useMemo(() => {
     const qc = new QueryClient({
       defaultOptions: {
         queries: {
           enabled: false,
           retry: false,
+          retryOnMount: false,
           staleTime: Infinity,
           gcTime: Infinity,
           refetchInterval: false,
@@ -387,27 +405,60 @@ function TransactionStoryHarness({ data }: { data: TransactionDetailsResponse })
         },
       },
     })
-    qc.setQueryData(txKeys.detail(data.txHash), data)
+    if (initialNotFound) {
+      qc.getQueryCache()
+        .build(qc, { queryKey: txKeys.detail(effectiveHash) })
+        .setState({
+          status: 'error',
+          error: new InsightsApiError(
+            `No indexed Plether Perps activity found for transaction ${effectiveHash}`,
+            404,
+            'NOT_FOUND',
+          ),
+          errorUpdateCount: 1,
+          errorUpdatedAt: 1_764_224_530_000,
+          fetchStatus: 'idle',
+        })
+    } else if (data) {
+      qc.setQueryData(txKeys.detail(effectiveHash), data)
+    }
     qc.setQueryData(['insights', 'status'], {
       healthy: true,
-      latestIndexedBlock: Number(data.blockNumber),
-      latestIndexedAt: data.occurredAt,
-      chainId: data.network.chainId,
+      latestIndexedBlock: Number(data?.blockNumber ?? '333079617'),
+      latestIndexedAt: data?.occurredAt ?? '2026-11-27T06:22:10Z',
+      chainId: effectiveChainId,
     })
     qc.setQueryData(['insights', 'divisions', 'live'], {
       status: 'ready',
-      snapshotBlock: data.blockNumber,
-      snapshotAt: data.occurredAt,
-      scoringRelease: { version: data.network.releaseVersion, assetSymbol: 'USDG' },
+      snapshotBlock: data?.blockNumber ?? '333079617',
+      snapshotAt: data?.occurredAt ?? '2026-11-27T06:22:10Z',
+      scoringRelease: {
+        version: data?.network.releaseVersion ?? 'v2.0.0',
+        assetSymbol: 'USDG',
+      },
       walletCount: 42,
       standings: [],
     })
     return qc
-  }, [data])
+  }, [data, effectiveChainId, effectiveHash, initialNotFound])
+
+  useEffect(() => {
+    if (!initialNotFound || !data || !resolveAfterMs) return
+    const timer = window.setTimeout(() => {
+      client.setQueryData(txKeys.detail(effectiveHash), {
+        ...data,
+        txHash: effectiveHash,
+        network: { ...data.network, chainId: effectiveChainId },
+      })
+    }, resolveAfterMs)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [client, data, effectiveChainId, effectiveHash, initialNotFound, resolveAfterMs])
 
   return (
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[`/tx/${data.txHash}`]}>
+      <MemoryRouter initialEntries={[`/tx/${effectiveHash}`]}>
         <div className="min-h-screen bg-app-bg px-6 py-8 text-content-primary">
           <div className="mx-auto max-w-7xl">
             <Routes>
@@ -431,6 +482,24 @@ const meta: Meta<typeof TransactionStoryHarness> = {
 export default meta
 
 type Story = StoryObj<typeof TransactionStoryHarness>
+
+export const WaitingForIndexing: Story = {
+  args: {
+    txHash: INDEXING_TX,
+    chainId: 42161,
+    initialNotFound: true,
+  },
+}
+
+export const WaitingThenIndexed: Story = {
+  args: {
+    data: BATCH_FINALIZATION,
+    txHash: INDEXING_TX,
+    chainId: 42161,
+    initialNotFound: true,
+    resolveAfterMs: 4_000,
+  },
+}
 
 export const BatchFinalizationMultiOrder: Story = {
   args: { data: BATCH_FINALIZATION },

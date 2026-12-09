@@ -250,6 +250,15 @@ contract MockReviewEngineLens is IPerpsMaxOpenLens {
     uint256 public feeBps;
     int256 public vpi;
     bool public populateStandalone;
+    uint256 public bandCapacityPriceAbove;
+    uint256 public bandCapacityMaxSize;
+    uint8 public bandCapacityReason;
+
+    function setBandCapacityLimit(uint256 priceAbove, uint256 maxSize_, uint8 reason) external {
+        bandCapacityPriceAbove = priceAbove;
+        bandCapacityMaxSize = maxSize_;
+        bandCapacityReason = reason;
+    }
 
     function configureStandalone(
         uint256 maxSize_,
@@ -300,6 +309,11 @@ contract MockReviewEngineLens is IPerpsMaxOpenLens {
         p.marginDeltaAssets = marginDelta;
         p.executionPrice = oraclePrice;
         p.postSize = sizeDelta + existingSize;
+        if (bandCapacityReason != 0 && oraclePrice > bandCapacityPriceAbove && sizeDelta > bandCapacityMaxSize) {
+            p.valid = false;
+            p.invalidReason = bandCapacityReason;
+            return p;
+        }
         uint256 notional = (sizeDelta / 1e20) * oraclePrice + ((sizeDelta % 1e20) * oraclePrice) / 1e20;
         uint256 execFee = populateStandalone && feeBps > 0 ? (notional * feeBps) / 10_000 : fee;
         uint256 posVpi = vpi > 0 ? uint256(vpi) : 0;
@@ -788,5 +802,47 @@ contract PerpsOrderReviewHelperTest {
         longInput.slippageBps = 10;
         PerpsOrderReviewHelperCore.ReviewOutput memory tightLongOut = helper.reviewOrder(_cfg(), longInput);
         require(tightLongOut.targetPrice == 99_900_009, "Tight slippage below min is not silently widened");
+    }
+
+    function test_MaxSizeOpenShrinksWhenHighPriceHitsSkewCap() public {
+        uint256 price = 100_000_000;
+        oracle.setLatestPrice(price);
+        engine.setMarkAndTolerance(price, 5);
+        engine.setRiskPolicy(10, 30, 200, 1_000_000, 10, false);
+        clearinghouse.setFreeBuyingPower(100_000_000_000);
+        engineLens.configureStandalone(500 * 100e18, 0, 100_000_000_000, 1_000_000, 0, 4, 0, 0, 0);
+        engineLens.setBandCapacityLimit(price, 320 * 100e18, 4);
+        evaluator.configure(0, 100_000_000_000, 1_000_000, 0);
+
+        PerpsOrderReviewHelperCore.OrderInput memory input = _openInput(true, false);
+        input.side = 0;
+        input.slippageBps = 50;
+        input.targetPriceUp = false;
+        input.selectedMaxLeverageBps = 330_000;
+
+        PerpsOrderReviewHelperCore.ReviewOutput memory out = helper.reviewOrder(_cfg(), input);
+        require(out.reviewedSizeDelta == 320 * 100e18, "Trimmed cleanly to highPrice skew cap");
+    }
+
+    function test_MaxSizeOpenRevertsWithMaxSizeInvalid4WhenNoLotFitsBandSkewCap() public {
+        uint256 price = 100_000_000;
+        oracle.setLatestPrice(price);
+        engine.setMarkAndTolerance(price, 5);
+        engine.setRiskPolicy(10, 30, 200, 1_000_000, 10, false);
+        clearinghouse.setFreeBuyingPower(100_000_000_000);
+        engineLens.configureStandalone(500 * 100e18, 0, 100_000_000_000, 1_000_000, 0, 4, 0, 0, 0);
+        engineLens.setBandCapacityLimit(price, 0, 4);
+        evaluator.configure(0, 100_000_000_000, 1_000_000, 0);
+
+        PerpsOrderReviewHelperCore.OrderInput memory input = _openInput(true, false);
+        input.side = 0;
+        input.slippageBps = 50;
+        input.targetPriceUp = false;
+        input.selectedMaxLeverageBps = 330_000;
+
+        vm.expectRevert(
+            abi.encodeWithSelector(PerpsOrderReviewHelperCore.ReviewHelper__MaxSizeInvalid.selector, uint8(4))
+        );
+        helper.reviewOrder(_cfg(), input);
     }
 }

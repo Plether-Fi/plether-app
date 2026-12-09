@@ -240,7 +240,10 @@ describe('TestnetWelcomeModalView wallet connection states', () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Deposit' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: pendingTxHash })).toBeInTheDocument()
+    const txLink = screen.getByRole('link', { name: 'Open transaction on Plether Insights' })
+    expect(txLink).toHaveAttribute('href', `https://insights.plether.com/tx/${pendingTxHash}`)
+    expect(txLink).toHaveTextContent('0xaaaa…aaaa')
+    expect(screen.getByRole('button', { name: 'Copy tx hash' })).toBeInTheDocument()
 
     const checkButton = screen.getByRole('button', { name: 'Check confirmation' })
     expect(checkButton).toBeEnabled()

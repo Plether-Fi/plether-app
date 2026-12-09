@@ -645,7 +645,10 @@ describe('Vaults page', () => {
     expect(within(section).getAllByText('Deposit submitted').length).toBeGreaterThan(0)
     expect(within(section).getAllByText('5,000.00').length).toBeGreaterThan(0)
     expect(within(section).getAllByRole('link', { name: /0x1111/i }).length).toBeGreaterThan(0)
-    expect(within(section).getAllByRole('link', { name: /View transaction/i }).length).toBeGreaterThan(0)
+    const txLinks = within(section).getAllByRole('link', { name: 'Open transaction on Plether Insights' })
+    expect(txLinks.length).toBeGreaterThan(0)
+    expect(txLinks[0]).toHaveTextContent('0x1111…1111')
+    expect(within(section).getAllByRole('button', { name: 'Copy tx hash' }).length).toBeGreaterThan(0)
   })
 
   it('compacts large position metrics while retaining their exact accessible values', () => {
@@ -690,6 +693,12 @@ describe('Vaults page', () => {
       'href',
       'https://docs.plether.com/how-plether-works/the-liquidity-pool-and-tranche-waterfall',
     )
+    const juniorAddressLabel = `${PERPS_ARBITRUM_SEPOLIA.juniorVault.slice(0, 6)}...${PERPS_ARBITRUM_SEPOLIA.juniorVault.slice(-4)}`
+    const juniorContractLinks = screen.getAllByRole('link', { name: juniorAddressLabel })
+    expect(juniorContractLinks).toHaveLength(2)
+    for (const link of juniorContractLinks) {
+      expect(link).toHaveAttribute('href', 'https://insights.plether.com/protocol/contracts/juniorVault')
+    }
     const timelocks = screen.getByRole('table', { name: 'Delayed settings changes' })
     expect(within(timelocks).getByText('Pool risk settings')).toBeInTheDocument()
     expect(within(timelocks).getByText('Junior fee settings')).toBeInTheDocument()
@@ -709,6 +718,12 @@ describe('Vaults page', () => {
 
     juniorDetail.unmount()
     renderVaults('/vaults/senior')
+    const seniorAddressLabel = `${PERPS_ARBITRUM_SEPOLIA.seniorVault.slice(0, 6)}...${PERPS_ARBITRUM_SEPOLIA.seniorVault.slice(-4)}`
+    const seniorContractLinks = screen.getAllByRole('link', { name: seniorAddressLabel })
+    expect(seniorContractLinks).toHaveLength(2)
+    for (const link of seniorContractLinks) {
+      expect(link).toHaveAttribute('href', 'https://insights.plether.com/protocol/contracts/seniorVault')
+    }
     expect(screen.queryByRole('tab', { name: 'Risk' })).not.toBeInTheDocument()
     expect(screen.queryByText('Return position')).not.toBeInTheDocument()
     expect(screen.queryByText('Risk position')).not.toBeInTheDocument()

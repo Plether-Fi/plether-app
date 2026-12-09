@@ -1,7 +1,7 @@
 import type { PerpsActionPlan } from '@plether-fi/perps-aa-client'
 import { encodeFunctionData, isAddressEqual, parseAbi, parseEther, type Address, type Hex, type PublicClient, type WalletClient } from 'viem'
-import { arbitrumSepolia } from 'viem/chains'
 import { PERPS_ARBITRUM_SEPOLIA } from '../contracts/perpsAddresses'
+import { PERPS_CHAIN, PERPS_NETWORK_NAME } from '../contracts/perpsChain'
 import { PERPS_CFD_ENGINE_ACCOUNT_LENS_ABI } from '../contracts/abis'
 import type { KernelPerpsAaSmartAccountRuntime } from './runtimeContext'
 
@@ -29,8 +29,8 @@ export async function verifyKernelEthRecipient(runtime: KernelPerpsAaSmartAccoun
 }
 
 export async function readKernelEthFunds(runtime: KernelPerpsAaSmartAccountRuntime, client: PublicClient) {
-  if (client.chain?.id !== arbitrumSepolia.id || runtime.chainId !== arbitrumSepolia.id) {
-    throw new Error('Use Arbitrum Sepolia to verify Trading Account funds.')
+  if (client.chain?.id !== PERPS_CHAIN.id || runtime.chainId !== PERPS_CHAIN.id) {
+    throw new Error(`Use ${PERPS_NETWORK_NAME} to verify Trading Account funds.`)
   }
   const { address, blockNumber, blockHash } = await verifyKernelEthRecipient(runtime)
   const [account, entrypoint, margin] = await Promise.all([
@@ -60,7 +60,7 @@ export function buildKernelEthWithdrawal(runtime: KernelPerpsAaSmartAccountRunti
 }
 
 export function estimateKernelOwnerTransactionFees(client: PublicClient) {
-  if (client.chain?.id !== arbitrumSepolia.id) throw new Error('Use Arbitrum Sepolia to quote the owner wallet fee.')
+  if (client.chain?.id !== PERPS_CHAIN.id) throw new Error(`Use ${PERPS_NETWORK_NAME} to quote the owner wallet fee.`)
   // The wallet may hold this quote while the user reviews the transaction.
   // EIP-1559 charges the inclusion fee up to the cap.
   const chain = { ...client.chain, fees: { ...client.chain.fees, baseFeeMultiplier: 2 } }
@@ -78,16 +78,16 @@ export async function sendKernelEthTopUp(
     estimateKernelOwnerTransactionFees(client),
   ])
   const selected = addresses.at(0)
-  if (chainId !== arbitrumSepolia.id || selected === undefined || !isAddressEqual(selected, recipient.ownerAddress)) {
-    throw new Error('Connect the Owner Wallet on Arbitrum Sepolia to send ETH.')
+  if (chainId !== PERPS_CHAIN.id || selected === undefined || !isAddressEqual(selected, recipient.ownerAddress)) {
+    throw new Error(`Connect the Owner Wallet on ${PERPS_NETWORK_NAME} to send ETH.`)
   }
   return walletClient.sendTransaction({
-    account: recipient.ownerAddress, chain: arbitrumSepolia, to: recipient.address, value: amount, ...fees,
+    account: recipient.ownerAddress, chain: PERPS_CHAIN, to: recipient.address, value: amount, ...fees,
   })
 }
 
 export async function confirmKernelEthTopUp(client: PublicClient, hash: Hex, sender: Address, receiver: Address, value: bigint) {
-  if (client.chain?.id !== arbitrumSepolia.id) throw new Error('Use Arbitrum Sepolia to confirm funding.')
+  if (client.chain?.id !== PERPS_CHAIN.id) throw new Error(`Use ${PERPS_NETWORK_NAME} to confirm funding.`)
   const receipt = await client.waitForTransactionReceipt({ hash, timeout: 60_000 })
   const [transfer, block] = await Promise.all([
     client.getTransaction({ hash: receipt.transactionHash }),

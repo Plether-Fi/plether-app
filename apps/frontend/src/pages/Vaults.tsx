@@ -42,12 +42,13 @@ import {
   TokenAmount,
   TokenLabel,
   Tooltip,
+  TransactionHashLink,
   type ModalStepItem,
   type TooltipDocsLink,
 } from '../components/ui'
 import { DOCS_LINKS } from '../config/docs'
 import {
-  getInsightsProtocolContractUrl,
+  getInsightsProtocolContractDetailUrl,
   getInsightsTxUrl,
   getInsightsWalletUrl,
 } from '../utils/insights'
@@ -65,6 +66,7 @@ import {
   PERPS_ARBITRUM_SEPOLIA,
   PERPS_ARBITRUM_SEPOLIA_CHAIN_ID,
 } from '../contracts/perpsAddresses'
+import { PERPS_NETWORK_NAME } from '../contracts/perpsChain'
 import {
   decodePendingTrancheState,
   decodePoolLiquidityView,
@@ -2304,14 +2306,13 @@ function VaultActivitySection({
                             {formatAddress(item.account)}
                           </a>
                         </td>
-                        <td className="panel-padding-x py-4">
-                          <InsightsLinkButton
+                        <td className="panel-padding-x py-4 whitespace-nowrap">
+                          <TransactionHashLink
+                            hash={item.transactionHash}
                             href={getInsightsTxUrl(item.transactionHash)}
                             size="sm"
-                            className="font-mono"
-                          >
-                            {item.transactionHash.slice(0, 6)}…{item.transactionHash.slice(-4)}
-                          </InsightsLinkButton>
+                            tone="secondary"
+                          />
                         </td>
                       </tr>
                     ))}
@@ -2331,12 +2332,12 @@ function VaultActivitySection({
                     </div>
                     <div className="flex items-center justify-between gap-4 border-t border-brand-border/20 pt-3 text-xs">
                       <span className="text-content-secondary">{formatActivityDate(item.timestamp)}</span>
-                      <InsightsLinkButton
+                      <TransactionHashLink
+                        hash={item.transactionHash}
                         href={getInsightsTxUrl(item.transactionHash)}
-                        size="sm"
-                      >
-                        View transaction
-                      </InsightsLinkButton>
+                        size="xs"
+                        tone="secondary"
+                      />
                     </div>
                   </li>
                 ))}
@@ -2749,7 +2750,7 @@ export function OverviewTab({
             <DetailRow label="Asset" value={PERPS_SETTLEMENT_TOKEN_LABEL} />
             <DetailRow label="Vault share symbol" value={<TokenLabel token={tranche.token} />} />
             <DetailRow label="Processing" value="Every hour" />
-            <DetailRow label="Network" value="Arbitrum Sepolia" />
+            <DetailRow label="Network" value={PERPS_NETWORK_NAME} />
             <DetailRow label="Deposits" value={depositMode} />
             <DetailRow label="Submission deadline" value="5 minutes before each hour" />
             <DetailRow
@@ -2841,7 +2842,7 @@ export function OverviewTab({
               label="Vault address"
               value={(
                 <InsightsLinkButton
-                  href={getInsightsProtocolContractUrl(tranche.address)}
+                  href={getInsightsProtocolContractDetailUrl(tranche.insightsContractKey)}
                   size="xs"
                   className="font-mono"
                 >
@@ -3773,7 +3774,7 @@ export function ActivityTab({
 
                     {isWrongNetwork ? (
                       <Button type="button" variant="secondary" className="w-full sm:w-auto" onClick={onSwitchNetwork}>
-                        Switch to Arbitrum Sepolia
+                        Switch to {PERPS_NETWORK_NAME}
                       </Button>
                     ) : (
                       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
@@ -3947,7 +3948,7 @@ export function ActivityTab({
 
                     {isWrongNetwork ? (
                       <Button type="button" variant="secondary" className="shrink-0" onClick={onSwitchNetwork}>
-                        Switch to Arbitrum Sepolia
+                        Switch to {PERPS_NETWORK_NAME}
                       </Button>
                     ) : (
                       <div className="flex shrink-0 flex-wrap gap-3">
@@ -4117,10 +4118,14 @@ export function VaultRequestQueuedState({
         description={`Expected processing: ${targetSettlement}. Track it from Your position.`}
       >
         {transactionHash ? (
-          <div className="flex justify-center">
-            <InsightsLinkButton href={getInsightsTxUrl(transactionHash)} size="md">
-              View transaction
-            </InsightsLinkButton>
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-content-secondary">
+            <span>Transaction</span>
+            <TransactionHashLink
+              hash={transactionHash}
+              href={getInsightsTxUrl(transactionHash)}
+              size="md"
+              tone="primary"
+            />
           </div>
         ) : null}
       </ModalStatusCard>
@@ -4412,10 +4417,14 @@ function VaultRequestActionModal({
           description={copy.successDescription}
         >
           {transactionHash ? (
-            <div className="flex justify-center">
-              <InsightsLinkButton href={getInsightsTxUrl(transactionHash)} size="md">
-                View transaction
-              </InsightsLinkButton>
+            <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-content-secondary">
+              <span>Transaction</span>
+              <TransactionHashLink
+                hash={transactionHash}
+                href={getInsightsTxUrl(transactionHash)}
+                size="md"
+                tone="primary"
+              />
             </div>
           ) : null}
         </ModalStatusCard>
@@ -4887,7 +4896,7 @@ function VaultActionPanel({
     : isWrongNetwork
       ? isSwitchingNetwork
         ? 'Switching network...'
-        : 'Switch to Arbitrum Sepolia'
+        : `Switch to ${PERPS_NETWORK_NAME}`
       : mode === 'deposit' ? 'Review deposit' : 'Review withdrawal'
 
   async function handlePrimaryAction() {
@@ -5404,7 +5413,7 @@ export function VaultDetailView({
               </p>
               <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-content-secondary">
                 <InsightsLinkButton
-                  href={getInsightsProtocolContractUrl(tranche.address)}
+                  href={getInsightsProtocolContractDetailUrl(tranche.insightsContractKey)}
                   size="sm"
                   className="font-mono"
                 >

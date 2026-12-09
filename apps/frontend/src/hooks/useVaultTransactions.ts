@@ -9,6 +9,7 @@ import {
   PERPS_ARBITRUM_SEPOLIA,
   PERPS_ARBITRUM_SEPOLIA_CHAIN_ID,
 } from '../contracts/perpsAddresses'
+import { PERPS_NETWORK_NAME } from '../contracts/perpsChain'
 import { useTransactionSequence, type TransactionStep } from './useTransactionSequence'
 
 interface UseVaultTransactionsOptions {
@@ -39,7 +40,7 @@ export function useVaultTransactions({
       throw new Error('The connected wallet account changed. Restart the vault action.')
     }
     if (currentAccount.chainId !== PERPS_ARBITRUM_SEPOLIA_CHAIN_ID) {
-      throw new Error('Switch to Arbitrum Sepolia before submitting a vault transaction.')
+      throw new Error(`Switch to ${PERPS_NETWORK_NAME} before submitting a vault transaction.`)
     }
     return { address: currentAccount.address, publicClient }
   }, [config, publicClient])

@@ -2,7 +2,7 @@ import { AttributionError } from './accounting.mjs'
 import fs from 'node:fs'
 import { keccak256, toHex } from 'viem'
 import { buildAttribution, EntryLedger, json } from './accounting.mjs'
-import { capitalEvent, decodeActions, decodeLpValuations, getter, SOURCE_COMMIT, TOPICS, words } from './evidence.mjs'
+import { capitalEvent, decodeActions, decodeLpValuations, getter, SUPPORTED_SOURCE_COMMITS, TOPICS, words } from './evidence.mjs'
 const scalar = value => words(value, 1)[0]
 const signed = value => value >= 2n ** 255n ? value - 2n ** 256n : value
 const same = (a, b) => a?.toLowerCase() === b?.toLowerCase()
@@ -13,14 +13,15 @@ const reviveSnapshot = snapshot => Object.fromEntries(Object.entries(snapshot).m
 export class ReturnAttributionWorker {
   constructor({ db, client, release, log = () => {} }) {
     this.db = db; this.client = client; this.release = release; this.log = log
+    this.sourceCommit = release.release.sourceCommit
     this.address = Object.fromEntries(Object.entries(release.contracts).map(([key, value]) => [key, value.address?.toLowerCase()]))
-    this.key = keccak256(toHex(json({ source: SOURCE_COMMIT, chain: release.network.chainId,
+    this.key = keccak256(toHex(json({ source: this.sourceCommit, chain: release.network.chainId,
       pool: this.address.housePool, engine: this.address.cfdEngine, router: this.address.orderRouter,
       junior: this.address.juniorVault, senior: this.address.seniorVault })))
     this.blocks = new Map()
   }
   async init() {
-    if (this.release.release.sourceCommit !== SOURCE_COMMIT || this.release.release.phase !== 'active') throw new AttributionError('Unsupported return-attribution release')
+    if (!SUPPORTED_SOURCE_COMMITS.has(this.sourceCommit) || this.release.release.phase !== 'active') throw new AttributionError('Unsupported return-attribution release')
     await this.db.query(fs.readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'))
     const lock = await this.db.query('SELECT pg_try_advisory_lock($1,$2) AS acquired', [this.release.network.chainId, 1759])
     if (!lock.rows[0].acquired) return false
@@ -196,7 +197,7 @@ export class ReturnAttributionWorker {
         number, hash: payload.blockHash, timestamp: BigInt(payload.timestamp),
       })
     }
-    const existing = await this.db.query('SELECT 1 FROM vault_return_reports WHERE chain_id=$1 AND house_pool_address=$2 AND start_block_number=$10 AND end_block_number=$11 AND start_block_hash=$3 AND end_block_hash=$4 AND start_share_price=$5 AND end_share_price=$6 AND schema_version=4 AND senior_vault_address=$7 AND junior_vault_address=$8 AND source_commit=$9', [this.release.network.chainId, this.address.housePool, first.block_hash, last.block_hash, first.junior_share_price_wad, last.junior_share_price_wad, this.address.seniorVault, this.address.juniorVault, SOURCE_COMMIT, startNumber.toString(), endNumber.toString()])
+    const existing = await this.db.query('SELECT 1 FROM vault_return_reports WHERE chain_id=$1 AND house_pool_address=$2 AND start_block_number=$10 AND end_block_number=$11 AND start_block_hash=$3 AND end_block_hash=$4 AND start_share_price=$5 AND end_share_price=$6 AND schema_version=4 AND senior_vault_address=$7 AND junior_vault_address=$8 AND source_commit=$9', [this.release.network.chainId, this.address.housePool, first.block_hash, last.block_hash, first.junior_share_price_wad, last.junior_share_price_wad, this.address.seniorVault, this.address.juniorVault, this.sourceCommit, startNumber.toString(), endNumber.toString()])
     if (existing.rows.length) return { ready: true, cached: true }
     const logs = (await this.db.query('SELECT payload FROM vault_return_logs WHERE deployment_key=$1 AND block_number <= $2 ORDER BY block_number,log_index', [this.key, endNumber.toString()])).rows.map(row => row.payload)
     const ledger = new EntryLedger()
@@ -255,7 +256,7 @@ export class ReturnAttributionWorker {
     const end = transitions.at(-1)?.snapshot
     if (!end || end.sharePrice.toString() !== last.junior_share_price_wad) throw new AttributionError('End valuation mismatch')
     const report = buildAttribution(start, end, transitions)
-    report.sourceCommit = SOURCE_COMMIT
+    report.sourceCommit = this.sourceCommit
     report.sourceBlockCount = transitions.length + 1
     if ((await this.block(startNumber, true)).hash !== first.block_hash || (await this.block(endNumber, true)).hash !== last.block_hash) throw new AttributionError('Attribution reorged before publication')
     await this.db.query(`INSERT INTO vault_return_reports(chain_id,house_pool_address,senior_vault_address,junior_vault_address,start_block_number,end_block_number,start_block_hash,end_block_hash,start_share_price,end_share_price,source_commit,attribution,schema_version)
@@ -264,7 +265,7 @@ export class ReturnAttributionWorker {
       start_block_hash=EXCLUDED.start_block_hash,end_block_hash=EXCLUDED.end_block_hash,
       start_share_price=EXCLUDED.start_share_price,end_share_price=EXCLUDED.end_share_price,source_commit=EXCLUDED.source_commit,
       schema_version=4,attribution=EXCLUDED.attribution,updated_at=NOW()`,
-    [this.release.network.chainId, this.address.housePool, this.address.seniorVault, this.address.juniorVault, startNumber.toString(), endNumber.toString(), first.block_hash, last.block_hash, start.sharePrice.toString(), end.sharePrice.toString(), SOURCE_COMMIT, json(report)])
+    [this.release.network.chainId, this.address.housePool, this.address.seniorVault, this.address.juniorVault, startNumber.toString(), endNumber.toString(), first.block_hash, last.block_hash, start.sharePrice.toString(), end.sharePrice.toString(), this.sourceCommit, json(report)])
     return { ready: true, cached: false, sourceBlockCount: transitions.length + 1, notes: report.notes }
   }
 }
