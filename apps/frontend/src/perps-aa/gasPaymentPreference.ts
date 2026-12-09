@@ -50,6 +50,14 @@ function parsePreference(stored: string | null): GasPaymentPreference | undefine
   return undefined
 }
 
+export function gasPaymentPreferenceScopeKey(scope: GasPaymentPreferenceScope): string {
+  return storageKeys(scope).key
+}
+
+export function isGasPaymentPreferenceChosen(preference: GasPaymentPreference): boolean {
+  return preference.revision !== defaultPreference.revision
+}
+
 export function readGasPaymentPreference(scope: GasPaymentPreferenceScope): GasPaymentPreference {
   const { key, previousKey } = storageKeys(scope)
   return parsePreference(readStoredPreference(key, previousKey)) ?? defaultPreference

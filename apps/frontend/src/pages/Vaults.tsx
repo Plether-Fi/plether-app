@@ -66,6 +66,7 @@ import {
   PERPS_ARBITRUM_SEPOLIA,
   PERPS_ARBITRUM_SEPOLIA_CHAIN_ID,
 } from '../contracts/perpsAddresses'
+import { PERPS_NETWORK_NAME } from '../contracts/perpsChain'
 import {
   decodePendingTrancheState,
   decodePoolLiquidityView,
@@ -2573,7 +2574,7 @@ export function OverviewTab({
             <DetailRow label="Asset" value={PERPS_SETTLEMENT_TOKEN_LABEL} />
             <DetailRow label="Vault share symbol" value={<TokenLabel token={tranche.token} />} />
             <DetailRow label="Processing" value="Every hour" />
-            <DetailRow label="Network" value="Arbitrum Sepolia" />
+            <DetailRow label="Network" value={PERPS_NETWORK_NAME} />
             <DetailRow label="Deposits" value={depositMode} />
             <DetailRow label="Submission deadline" value="5 minutes before each hour" />
             <DetailRow
@@ -3597,7 +3598,7 @@ export function ActivityTab({
 
                     {isWrongNetwork ? (
                       <Button type="button" variant="secondary" className="w-full sm:w-auto" onClick={onSwitchNetwork}>
-                        Switch to Arbitrum Sepolia
+                        Switch to {PERPS_NETWORK_NAME}
                       </Button>
                     ) : (
                       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
@@ -3771,7 +3772,7 @@ export function ActivityTab({
 
                     {isWrongNetwork ? (
                       <Button type="button" variant="secondary" className="shrink-0" onClick={onSwitchNetwork}>
-                        Switch to Arbitrum Sepolia
+                        Switch to {PERPS_NETWORK_NAME}
                       </Button>
                     ) : (
                       <div className="flex shrink-0 flex-wrap gap-3">
@@ -4677,7 +4678,7 @@ function VaultActionPanel({
     : isWrongNetwork
       ? isSwitchingNetwork
         ? 'Switching network...'
-        : 'Switch to Arbitrum Sepolia'
+        : `Switch to ${PERPS_NETWORK_NAME}`
       : mode === 'deposit' ? 'Review deposit' : 'Review withdrawal'
 
   async function handlePrimaryAction() {

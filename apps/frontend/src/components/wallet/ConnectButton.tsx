@@ -1,16 +1,17 @@
 import { Suspense } from 'react'
 import { lazyWithRetry as lazy } from '../../utils/lazyWithRetry'
 import { useAccount, useChainId } from 'wagmi'
-import { arbitrumSepolia, mainnet, sepolia } from 'wagmi/chains'
+import { arbitrum, arbitrumSepolia, mainnet, sepolia } from 'wagmi/chains'
 import { useLocation } from 'react-router-dom'
 import { anvil } from '../../config/wagmi'
+import { PERPS_ACTIVE_CHAIN_ID, PERPS_NETWORK_NAME } from '../../contracts/perpsChain'
 import { formatAddress } from '../../utils/formatters'
 import { useSwitchToArbitrumSepolia } from '../../hooks/useSwitchToArbitrumSepolia'
 import { useWalletActions } from '../../wallet/useWalletActions'
 
 const SponsoredOperationHistoryButton = lazy(() => import('../SponsoredOperationActivity').then((module) => ({ default: module.SponsoredOperationHistoryButton })))
 
-const SUPPORTED_CHAIN_IDS: number[] = [mainnet.id, sepolia.id, arbitrumSepolia.id, anvil.id]
+const SUPPORTED_CHAIN_IDS: number[] = [mainnet.id, sepolia.id, arbitrum.id, arbitrumSepolia.id, anvil.id]
 const WALLET_BUTTON_CLASS =
   'group inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-[#FF572D] bg-[#FF572D] px-2 py-2 text-[#FFF5F9] transition-colors enabled:hover:border-[#FFF5F9] enabled:hover:bg-[#FFF5F9] enabled:hover:text-[#250917] sm:gap-2 sm:px-4'
 const SWITCH_NETWORK_BUTTON_CLASS =
@@ -34,6 +35,8 @@ export function ConnectButton() {
         return 'Mainnet'
       case sepolia.id:
         return 'Sepolia'
+      case arbitrum.id:
+        return 'Arbitrum One'
       case arbitrumSepolia.id:
         return 'Arbitrum Sepolia'
       case anvil.id:
@@ -44,12 +47,12 @@ export function ConnectButton() {
   }
 
   const isWrongNetwork = !SUPPORTED_CHAIN_IDS.includes(chainId)
-  const isArbitrumSepolia = chainId === arbitrumSepolia.id
+  const isPerpsChain = chainId === PERPS_ACTIVE_CHAIN_ID
   const isPerpsRoute = location.pathname === '/'
-  const isArbitrumSepoliaRoute = isPerpsRoute
+  const isArbitrumPerpsRoute = isPerpsRoute
     || location.pathname === '/vaults'
     || location.pathname.startsWith('/vaults/')
-  const shouldShowPerpsNetworkSwitch = isArbitrumSepoliaRoute && !isArbitrumSepolia
+  const shouldShowPerpsNetworkSwitch = isArbitrumPerpsRoute && !isPerpsChain
   if (!isConnected || connectionPending || connectionError) {
     // A restored Privy login can still need an explicit trading-wallet choice.
     // Keep that distinct from signing in; authentication alone is not a signer.
@@ -92,7 +95,7 @@ export function ConnectButton() {
             ? 'bg-brand-orange/20 text-brand-orange border-brand-orange/30'
             : chainId === sepolia.id || chainId === arbitrumSepolia.id
               ? 'bg-warning-bg text-warning border-warning/30'
-              : chainId === mainnet.id
+              : chainId === mainnet.id || chainId === arbitrum.id
                 ? 'bg-positive/20 text-positive border-positive/30'
                 : 'bg-surface-muted text-content-secondary border-brand-border/30'
           }
@@ -103,11 +106,11 @@ export function ConnectButton() {
         {shouldShowPerpsNetworkSwitch ? (
           <button
             type="button"
-            aria-label="Switch wallet network to Arbitrum Sepolia"
+            aria-label={`Switch wallet network to ${PERPS_NETWORK_NAME}`}
             onClick={() => { void switchToArbitrumSepolia() }}
             disabled={isSwitchingNetwork}
             className={SWITCH_NETWORK_BUTTON_CLASS}
-            title="Switch wallet network to Arbitrum Sepolia"
+            title={`Switch wallet network to ${PERPS_NETWORK_NAME}`}
           >
             {isSwitchingNetwork ? (
               <>

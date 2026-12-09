@@ -84,6 +84,15 @@ contract MockMaxOpenLens is IPerpsMaxOpenLens {
     bool public previewDependencyFailure;
     bool public fixedPostSize;
     uint256 public postSizeOverride;
+    uint256 public bandCapacityPriceAbove;
+    uint256 public bandCapacityMaxSize;
+    uint8 public bandCapacityReason;
+
+    function setBandCapacityLimit(uint256 priceAbove, uint256 maxSize, uint8 reason) external {
+        bandCapacityPriceAbove = priceAbove;
+        bandCapacityMaxSize = maxSize;
+        bandCapacityReason = reason;
+    }
 
     function configure(uint256 maxSize, uint256 existing, int256 baseEquity, uint256 fee) external {
         maximum = maxSize;
@@ -150,6 +159,14 @@ contract MockMaxOpenLens is IPerpsMaxOpenLens {
 
     function _preview(uint256 size, uint256 margin, uint256 price) private view returns (OpenPreview memory preview) {
         if (expectedPrice != 0) require(price == expectedPrice, "Original oracle input must be preserved");
+        if (bandCapacityReason != 0 && price > bandCapacityPriceAbove && size > bandCapacityMaxSize) {
+            preview.invalidReason = bandCapacityReason;
+            preview.valid = false;
+            preview.sizeDelta = size;
+            preview.marginDeltaAssets = margin;
+            preview.executionPrice = price;
+            return preview;
+        }
         preview.invalidReason = size < minimumSize ? 3 : size == invalidSize ? 6 : 0;
         preview.valid = preview.invalidReason == 0;
         preview.sizeDelta = size;
@@ -427,6 +444,75 @@ contract PerpsMaxOpenQuoterTest {
                 && result.limitingReason == 6,
             "Unfunded standalone capacity must surface INSUFFICIENT_INITIAL_MARGIN"
         );
+    }
+
+    function test_CommitBandSkewLimitShrinksUpperBoundInsteadOfReverting() public {
+        config.setRiskPolicy(10, 30, 200, 1e6, 10, false);
+        uint256 price = 93_909_452;
+        config.setCommitBand(price, 5);
+        lens.configure(100 * Q, 0, 100_000e6, 0);
+        lens.setStandaloneEconomics(4, 0);
+        // At oraclePrice, 100 lots fit; at highPrice (+5 bps), > 80 lots hit SKEW_TOO_HIGH (4).
+        lens.setBandCapacityLimit(price, 80 * Q, 4);
+
+        // When leverage is binding well below the skew cap (e.g. 1x with 3,000 USDG equity),
+        // search shrinks from the 100-lot skew ceiling instead of reverting on highPrice code 4.
+        lens.configure(100 * Q, 0, 3_000e6, 0);
+        IPerpsMaxOpenLens.MaxOpenQuote memory lowLev =
+            helper.quoteWithMargin(address(lens), address(config), address(this), 0, 10_000e6, price, 10_000);
+        require(lowLev.preview.valid && lowLev.maxSizeDelta == 31 * Q, "31 lots fit at 1x below 80-lot highPrice skew cap");
+
+        // When skew at highPrice itself is the binding limit (high leverage), returns exact 80-lot ceiling.
+        lens.configure(100 * Q, 0, 100_000e6, 0);
+        IPerpsMaxOpenLens.MaxOpenQuote memory highLev =
+            helper.quoteWithMargin(address(lens), address(config), address(this), 0, 100_000e6, price, 330_000);
+        require(highLev.preview.valid && highLev.maxSizeDelta == 80 * Q, "Trimmed to exact highPrice skew cap");
+    }
+
+    function test_CommitBandPoolLiquidityLimitShrinksUpperBound() public {
+        config.setRiskPolicy(10, 30, 200, 1e6, 10, false);
+        uint256 price = 93_909_452;
+        config.setCommitBand(price, 5);
+        lens.configure(100 * Q, 0, 100_000e6, 0);
+        lens.setStandaloneEconomics(4, 0);
+        lens.setBandCapacityLimit(price, 45 * Q, 7);
+
+        IPerpsMaxOpenLens.MaxOpenQuote memory result =
+            helper.quoteWithMargin(address(lens), address(config), address(this), 0, 100_000e6, price, 330_000);
+        require(result.preview.valid && result.maxSizeDelta == 45 * Q, "Trimmed to highPrice solvency cap");
+    }
+
+    function test_CommitBandZeroSkewCapacityPreservesSkewReason() public {
+        config.setRiskPolicy(10, 30, 200, 1e6, 10, false);
+        uint256 price = 93_909_452;
+        config.setCommitBand(price, 5);
+        lens.configure(20 * Q, 0, 100_000e6, 0);
+        lens.setMinimumSize(11 * Q);
+        lens.setStandaloneEconomics(4, 0);
+        // Every lot >= minimumSize fails SKEW_TOO_HIGH (4) at highPrice.
+        lens.setBandCapacityLimit(price, 10 * Q, 4);
+
+        IPerpsMaxOpenLens.MaxOpenQuote memory result =
+            helper.quoteWithMargin(address(lens), address(config), address(this), 0, 100_000e6, price, 330_000);
+        require(
+            result.maxSizeDelta == 0 && !result.preview.valid && result.preview.invalidReason == 4
+                && result.limitingReason == 4,
+            "Zero skew-band capacity must preserve SKEW_TOO_HIGH (4)"
+        );
+    }
+
+    function test_CommitBandUnexpectedDegradedRejectionStillReverts() public {
+        config.setRiskPolicy(10, 30, 200, 1e6, 10, false);
+        uint256 price = 93_909_452;
+        config.setCommitBand(price, 5);
+        lens.configure(100 * Q, 0, 100_000e6, 0);
+        lens.setStandaloneEconomics(4, 0);
+        lens.setBandCapacityLimit(price, 80 * Q, 2);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(PerpsMaxOpenQuoter.PerpsMaxOpenQuoter__InvalidPreview.selector, uint8(2))
+        );
+        helper.quoteWithMargin(address(lens), address(config), address(this), 0, 100_000e6, price, 330_000);
     }
 }
 

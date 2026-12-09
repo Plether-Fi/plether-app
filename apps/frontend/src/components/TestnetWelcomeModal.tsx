@@ -8,6 +8,7 @@ import { useWalletActions } from '../wallet/useWalletActions'
 import { usePerpsUiStore } from '../stores/perpsUiStore'
 import { isLegalTermsGateBlocking, useLegalTermsGateStore } from '../stores/legalTermsGateStore'
 import { useSettingsStore } from '../stores/settingsStore'
+import { useSponsoredTransactionsChoicePending } from '../stores/sponsoredTransactionsPromptStore'
 import { usePerpsIdentity } from '../perps-aa'
 import { useTestnetFunding, type TestnetFundingPhase } from '../hooks/useTestnetFunding'
 import { getInsightsTxUrl } from '../utils/insights'
@@ -296,6 +297,7 @@ function LiveTestnetWelcomeModal() {
   const location = useLocation()
   const navigate = useNavigate()
   const legalGateBlocking = useLegalTermsGateStore(isLegalTermsGateBlocking)
+  const sponsoredChoicePending = useSponsoredTransactionsChoicePending(perpsIdentity.kernelGasPreferenceScope)
   const isLegalRoute = location.pathname === '/terms' || location.pathname === '/privacy' || location.pathname === '/risk'
   const dismissed = useSettingsStore((s) => s.sepoliaWelcomeDismissed)
   const dismiss = useSettingsStore((s) => s.dismissSepoliaWelcome)
@@ -348,7 +350,7 @@ function LiveTestnetWelcomeModal() {
 
   return (
     <TestnetWelcomeModalView
-      isOpen={!dismissed && !isLegalRoute && !legalGateBlocking}
+      isOpen={!dismissed && !isLegalRoute && !legalGateBlocking && !sponsoredChoicePending}
       isWalletConnected={isConnected}
       isWalletConnectionReady={walletReady && walletConfigured}
       walletConnectionStatus={!walletConfigured ? 'Wallet connection is not configured for this deployment.' : !walletReady ? 'Preparing wallet connection…' : undefined}
