@@ -13,7 +13,7 @@ import { getInsightsPositionUrl, getInsightsWalletUrl } from '../utils/insights'
 import { formatDisplayDxyPrice, formatPerpsNumber, formatPerpsPositionSize, formatPerpsSummaryAssets, formatPerpsAssets, formatSignedPerpsSummaryAssets, parsePerpsAssets, perpsSideLabel } from '../utils/perps'
 import { formatPercent } from '../utils/formatters'
 import { DOCS_LINKS } from '../config/docs'
-import { Alert, Button, INFO_TOOLTIP_PANEL_CLASS_NAME, InsightsLinkButton, Input, Modal, ModalActions, ModalSection, TokenAmount, TokenLabel, Tooltip, type TooltipDocsLink } from './ui'
+import { Alert, Button, INFO_TOOLTIP_PANEL_CLASS_NAME, InsightsLinkButton, Input, Modal, ModalActions, ModalSection, TokenAmount, TokenLabel, Tooltip, TransactionHashLink, type TooltipDocsLink } from './ui'
 import type { PositionProtection } from '../contracts/positionProtection'
 import { assessPositionFadRisk, formatLiquidationPrice, projectCarry, liquidationDisplayPrice, type PositionFadRisk } from '../utils/perpsRisk'
 import type { PerpsMarketPhase } from '../utils/perpsMarketSchedule'
@@ -393,25 +393,17 @@ export function OpenOrderStatus({ secondsToExpiry }: { secondsToExpiry?: number 
   )
 }
 
-function shortTxHash(hash: string): string {
-  if (hash.length <= 12) return hash
-  return `${hash.slice(0, 6)}…${hash.slice(-4)}`
-}
-
 function TxLink({ hash }: { hash?: string }) {
   if (!hash) return <span className="text-content-secondary">--</span>
 
   return (
-    <a
+    <TransactionHashLink
+      hash={hash}
       href={getExplorerTxUrl(PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, hash)}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="Open transaction on Plether Insights"
-      title={`Open ${hash} on Plether Insights`}
-      className="font-mono text-[11px] text-content-secondary underline decoration-brand-border/40 underline-offset-4 transition-colors hover:text-[#FFAB96] hover:decoration-[#FFAB96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAB96]"
-    >
-      {shortTxHash(hash)}
-    </a>
+      size="xs"
+      tone="secondary"
+      className="justify-end"
+    />
   )
 }
 

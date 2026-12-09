@@ -493,7 +493,10 @@ describe('SponsoredOperationHistoryButton', () => {
       'href',
       `https://insights.plether.com/trading-accounts/${identityMocks.accountAddress.toLowerCase()}?op=${ethUserOpHash}#operations`,
     )
-    expect(recent.getAllByRole('link', { name: 'Open transaction on Plether Insights' }).length).toBeGreaterThanOrEqual(2)
+    const recentTxLinks = recent.getAllByRole('link', { name: 'Open transaction on Plether Insights' })
+    expect(recentTxLinks.length).toBeGreaterThanOrEqual(2)
+    expect(recentTxLinks[0]).toHaveTextContent(`${TRANSACTION_HASH.slice(0, 6)}…${TRANSACTION_HASH.slice(-4)}`)
+    expect(recent.getAllByRole('button', { name: 'Copy tx hash' }).length).toBeGreaterThanOrEqual(2)
   })
 
   it('filters recent activity when more than three completed attempts exist', () => {

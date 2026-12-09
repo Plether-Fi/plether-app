@@ -15,7 +15,7 @@ import { protectionPrice, protectionStatusLabel, protectionStateDescription } fr
 import { ProtectionExecutionNotice } from './ProtectionExecutionNotice'
 import type { ProtectionExecutionReport } from '../utils/protectionExecution'
 import { PERPS_TERMINAL_REASON_LABELS } from '../contracts/perpsOrderV3'
-import { Button, TokenAmount } from './ui'
+import { Button, TokenAmount, TransactionHashLink } from './ui'
 import { usePerpsIdentity } from '../perps-aa'
 import { getExplorerTxUrl } from '../utils/explorer'
 
@@ -425,11 +425,29 @@ export function ProtectionHistoryRow({ row, events, pending, error, more, onTogg
       <p className="mt-1.5 text-xs tabular-nums text-content-secondary">{row.parentOrderId !== '0' ? `Opening order #${row.parentOrderId} · ` : ''}{row.linkedOrderId !== '0' ? `Latest close #${row.linkedOrderId}` : 'No close order queued'}{row.status === 5 ? ' · See History for the order outcome.' : ''}</p>
       <p className="mt-2 text-xs tabular-nums text-content-secondary">TP {row.takeProfitTriggerPrice === '0' ? 'not set' : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(BigInt(row.takeProfitTriggerPrice), 200_000_000n)} />} · SL {row.stopLossTriggerPrice === '0' ? 'not set' : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(BigInt(row.stopLossTriggerPrice), 200_000_000n)} />}</p>
       {pending ? <p className="mt-3 text-xs">Loading activity…</p> : error ? <p className="mt-3 text-xs text-content-secondary">Event details are temporarily unavailable.</p> : <ol className="mt-3 space-y-2.5 border-l border-brand-border/30 pl-4">
-        {events?.map(event => <li key={`${event.blockHash}:${event.logIndex}`} className="text-xs">
-          <a className="text-content-primary underline decoration-brand-border/40 underline-offset-4 hover:text-[#FFAB96]" href={getExplorerTxUrl(PERPS_CHAIN_ID, event.transactionHash)} target="_blank" rel="noopener noreferrer">{event.event === 'PositionProtectionTerminal' ? `TP/SL ${protectionStatusLabel(Number(event.args.status ?? row.status)).toLowerCase()}` : event.event === 'PositionProtectionTriggered' ? `${Number(event.args.leg ?? row.triggeredLeg) === 1 ? 'Take profit' : 'Stop loss'} reached` : PROTECTION_EVENT_LABELS[event.event] ?? 'TP/SL update'} ↗</a>
-          <p className="mt-1 text-content-secondary">{event.args.linkedOrderId && event.args.linkedOrderId !== '0' ? `Close #${String(event.args.linkedOrderId)} · ` : ''}Block {event.blockNumber}</p>
-          {event.args.reason !== undefined ? <p className="mt-1 text-content-secondary">{PERPS_TERMINAL_REASON_LABELS[Number(event.args.reason)] ?? 'Execution needs review'}{event.args.relatched === true ? ' · the original trigger remained binding after this attempt' : ''}</p> : null}
-        </li>)}
+        {events?.map(event => {
+          const eventLabel = event.event === 'PositionProtectionTerminal'
+            ? `TP/SL ${protectionStatusLabel(Number(event.args.status ?? row.status)).toLowerCase()}`
+            : event.event === 'PositionProtectionTriggered'
+              ? `${Number(event.args.leg ?? row.triggeredLeg) === 1 ? 'Take profit' : 'Stop loss'} reached`
+              : PROTECTION_EVENT_LABELS[event.event] ?? 'TP/SL update'
+          return (
+            <li key={`${event.blockHash}:${event.logIndex}`} className="text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <span className="font-medium text-content-primary">{eventLabel}</span>
+                <TransactionHashLink
+                  hash={event.transactionHash}
+                  href={getExplorerTxUrl(PERPS_CHAIN_ID, event.transactionHash)}
+                  size="xs"
+                  tone="secondary"
+                  ariaLabel={`Open ${eventLabel} transaction on Plether Insights`}
+                />
+              </div>
+              <p className="mt-1 text-content-secondary">{event.args.linkedOrderId && event.args.linkedOrderId !== '0' ? `Close #${String(event.args.linkedOrderId)} · ` : ''}Block {event.blockNumber}</p>
+              {event.args.reason !== undefined ? <p className="mt-1 text-content-secondary">{PERPS_TERMINAL_REASON_LABELS[Number(event.args.reason)] ?? 'Execution needs review'}{event.args.relatched === true ? ' · the original trigger remained binding after this attempt' : ''}</p> : null}
+            </li>
+          )
+        })}
       </ol>}
       {!pending && !error && events?.length === 0 ? <p className="mt-3 text-xs text-content-secondary">No event details are available yet. Recent updates may still be indexing.</p> : null}
       {more}

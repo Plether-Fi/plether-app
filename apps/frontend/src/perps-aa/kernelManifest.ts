@@ -1,6 +1,6 @@
-import { PERPS_ARBITRUM_SEPOLIA, PERPS_RELEASE, PERPS_SETTLEMENT_TOKEN } from '../contracts/perpsAddresses'
+import { PERPS_ARBITRUM_SEPOLIA, PERPS_CHAIN_ID, PERPS_RELEASE, PERPS_SETTLEMENT_TOKEN } from '../contracts/perpsAddresses'
 import { getExplorerTxUrl, getExplorerUserOperationUrl } from '../utils/explorer'
-import { kernelSepoliaCanaryProfile } from './kernelDeploymentPins'
+import { getKernelProfileForChain } from './kernelDeploymentPins'
 import { fetchKernelManifest, isKernelGatewayUnavailableError, type KernelManifest } from './kernelRpc'
 import { KERNEL_MANIFEST_VERSION_PREFIX, type KernelPerpsAaDeploymentManifest } from './manifest'
 
@@ -8,13 +8,14 @@ import { KERNEL_MANIFEST_VERSION_PREFIX, type KernelPerpsAaDeploymentManifest } 
  * the Plether gateway is unreachable. Onchain contract bindings and Kernel
  * bytecode hashes are still verified directly against Arbitrum before use. */
 export function buildFallbackKernelManifest(deployment: string): KernelManifest {
+  const expectedProfile = getKernelProfileForChain(PERPS_CHAIN_ID)
   const expectedRelease = PERPS_RELEASE.release.version
-  if (deployment !== kernelSepoliaCanaryProfile.deployment || !PERPS_RELEASE.isDeployed || !expectedRelease) {
+  if (!expectedProfile || deployment !== expectedProfile.deployment || !PERPS_RELEASE.isDeployed || !expectedRelease) {
     throw new Error('No reviewed Kernel deployment is configured')
   }
   return {
     version: 1,
-    profile: kernelSepoliaCanaryProfile,
+    profile: expectedProfile,
     perpsRelease: expectedRelease,
     settlementToken: PERPS_ARBITRUM_SEPOLIA.settlementToken,
     marginClearinghouse: PERPS_ARBITRUM_SEPOLIA.marginClearinghouse,
@@ -29,7 +30,8 @@ export function buildFallbackKernelManifest(deployment: string): KernelManifest 
 }
 
 export async function loadKernelTradingManifest(deployment: string, signal: AbortSignal): Promise<KernelPerpsAaDeploymentManifest> {
-  if (deployment !== kernelSepoliaCanaryProfile.deployment || !PERPS_RELEASE.isDeployed) {
+  const expectedProfile = getKernelProfileForChain(PERPS_CHAIN_ID)
+  if (deployment !== expectedProfile?.deployment || !PERPS_RELEASE.isDeployed) {
     throw new Error('No reviewed Kernel deployment is configured')
   }
   let kernel: KernelManifest

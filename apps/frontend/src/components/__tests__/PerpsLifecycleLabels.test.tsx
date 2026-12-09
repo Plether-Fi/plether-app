@@ -1403,6 +1403,7 @@ describe('perps lifecycle labels', () => {
     const txLink = screen.getByRole('link', { name: 'Open transaction on Plether Insights' })
     expect(txLink).toHaveAttribute('href', `https://insights.plether.com/tx/${revealTxHash}`)
     expect(txLink).toHaveTextContent('0x7500…0001')
+    expect(screen.getByRole('button', { name: 'Copy tx hash' })).toBeInTheDocument()
   })
 
   it('fills current position and max with the exact PLXY order quantity', () => {
@@ -2933,7 +2934,7 @@ describe('perps lifecycle labels', () => {
     })
     const finalResult = screen.getByText('Final Result').closest('div')?.parentElement
     expect(finalResult).toBeInTheDocument()
-    expect(within(finalResult!).getByText('0x6c0d...b7d3')).toBeInTheDocument()
+    expect(within(finalResult!).getByText('0x6c0d…b7d3')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Finalize trade' })).not.toBeInTheDocument()
   })
 
@@ -3039,28 +3040,30 @@ describe('perps lifecycle labels', () => {
     )
 
     const dialog = screen.getByRole('dialog')
-    const abbreviatedHash = `${userOperationHash.slice(0, 6)}...${userOperationHash.slice(-4)}`
-    const hashText = within(dialog).getByText(abbreviatedHash)
+    const abbreviatedHash = `${userOperationHash.slice(0, 6)}…${userOperationHash.slice(-4)}`
+    const userOpLink = within(dialog).getByRole('link', {
+      name: 'Open UserOperation on Plether Insights',
+    })
 
-    expect(hashText).toHaveClass('truncate')
-    expect(hashText).toHaveAttribute('title', userOperationHash)
+    expect(userOpLink).toHaveTextContent(abbreviatedHash)
+    expect(userOpLink).toHaveClass('truncate')
+    expect(userOpLink).toHaveAttribute('title', `Open ${userOperationHash} on Plether Insights`)
     expect(within(dialog).queryByText(userOperationHash)).not.toBeInTheDocument()
-    expect(
-      within(dialog).getByRole('link', {
-        name: 'Open UserOperation on Plether Insights',
-      })
-    ).toHaveAttribute(
+    expect(userOpLink).toHaveAttribute(
       'href',
       `https://insights.plether.com/sponsored?op=${userOperationHash}`
     )
-    expect(
-      within(dialog).getByRole('link', {
-        name: 'Open tx on Plether Insights',
-      })
-    ).toHaveAttribute(
+    const txLink = within(dialog).getByRole('link', {
+      name: 'Open tx on Plether Insights',
+    })
+    expect(txLink).toHaveAttribute(
       'href',
       `https://insights.plether.com/tx/${commitTxHash}`
     )
+    expect(txLink).toHaveTextContent(`${commitTxHash.slice(0, 6)}…${commitTxHash.slice(-4)}`)
+    expect(within(dialog).getByRole('button', { name: 'Copy tx hash' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Copy UserOperation hash' })).toBeInTheDocument()
+    expect(within(dialog).queryByText('Insights')).not.toBeInTheDocument()
   })
 
   it('preserves lagging committed history and rewinds only after an indexed reorg proof', async () => {
@@ -3123,7 +3126,7 @@ describe('perps lifecycle labels', () => {
     })
     const finalResult = screen.getByText('Final Result').closest('div')?.parentElement
     expect(finalResult).toBeInTheDocument()
-    expect(within(finalResult!).getByText('0xec0c...d745')).toBeInTheDocument()
+    expect(within(finalResult!).getByText('0xec0c…d745')).toBeInTheDocument()
     expect(within(finalResult!).getByText('VPI')).toBeInTheDocument()
     expect(within(finalResult!).getByText('12.3')).toBeInTheDocument()
     const oracleSpreadRow = within(finalResult!).getByText('Oracle confidence spread').closest('div')

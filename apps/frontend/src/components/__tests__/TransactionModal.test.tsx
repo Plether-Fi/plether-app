@@ -81,7 +81,7 @@ describe('TransactionModal', () => {
     })
   })
 
-  it('keeps Try again as primary accent action and Show transaction as secondary on failure with a tx hash', async () => {
+  it('keeps Try again as primary accent action and shows the standardized transaction link on failure with a tx hash', async () => {
     const onRetry = vi.fn()
     const transactionId = 'tx-error-hash'
     const transactionHash = `0x${'cd'.repeat(32)}`
@@ -102,14 +102,15 @@ describe('TransactionModal', () => {
     })
 
     const dialog = await screen.findByRole('dialog', { name: 'Depositing into Senior Vault' })
-    const showTxLink = within(dialog).getByRole('link', { name: /Show transaction/ })
+    const txLink = within(dialog).getByRole('link', { name: 'Open transaction on Plether Insights' })
     const retryButton = within(dialog).getByRole('button', { name: 'Try again' })
-    expect(showTxLink).toHaveClass('bg-app-bg')
+    expect(txLink).toHaveAttribute('href', `https://insights.plether.com/tx/${transactionHash}`)
+    expect(txLink).toHaveTextContent('0xcdcd…cdcd')
+    expect(within(dialog).getByRole('button', { name: 'Copy tx hash' })).toBeInTheDocument()
     expect(retryButton).toHaveClass('bg-brand-peach')
-    expect(showTxLink.compareDocumentPosition(retryButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('shows explorer link on success and closes via Escape', async () => {
+  it('shows explorer link and copy icon on success and closes via Escape', async () => {
     const user = userEvent.setup()
     renderModal()
 
@@ -132,8 +133,10 @@ describe('TransactionModal', () => {
       useTransactionStore.getState().setStepSuccess(transactionId, transactionHash)
     })
 
-    const link = within(dialog).getByRole('link', { name: /Show transaction/ })
+    const link = within(dialog).getByRole('link', { name: 'Open transaction on Plether Insights' })
     expect(link).toHaveAttribute('href', `https://insights.plether.com/tx/${transactionHash}`)
+    expect(link).toHaveTextContent('0xabab…abab')
+    expect(within(dialog).getByRole('button', { name: 'Copy tx hash' })).toBeInTheDocument()
 
     await user.keyboard('{Escape}')
     await waitFor(() => {

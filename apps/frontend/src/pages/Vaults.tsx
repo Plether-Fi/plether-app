@@ -42,12 +42,13 @@ import {
   TokenAmount,
   TokenLabel,
   Tooltip,
+  TransactionHashLink,
   type ModalStepItem,
   type TooltipDocsLink,
 } from '../components/ui'
 import { DOCS_LINKS } from '../config/docs'
 import {
-  getInsightsProtocolContractUrl,
+  getInsightsProtocolContractDetailUrl,
   getInsightsTxUrl,
   getInsightsWalletUrl,
 } from '../utils/insights'
@@ -65,6 +66,7 @@ import {
   PERPS_ARBITRUM_SEPOLIA,
   PERPS_ARBITRUM_SEPOLIA_CHAIN_ID,
 } from '../contracts/perpsAddresses'
+import { PERPS_NETWORK_NAME } from '../contracts/perpsChain'
 import {
   decodePendingTrancheState,
   decodePoolLiquidityView,
@@ -1316,6 +1318,182 @@ function getDepositUnavailableStatus(
   }
 }
 
+interface WithdrawalUnavailableStatus {
+  variant: 'info' | 'warning'
+  title: string
+  body: ReactNode
+}
+
+function getWithdrawalUnavailableStatus({
+  tranche,
+  liveData,
+  withdrawalCooldownActive,
+  withdrawalCooldownRemaining,
+  depositRequests,
+  redeemRequests,
+  claimableDepositShares,
+  directRedeemableDepositShares,
+  claimableDepositCooldownRemaining,
+}: {
+  tranche: TrancheDefinition
+  liveData: TrancheLiveData
+  withdrawalCooldownActive: boolean
+  withdrawalCooldownRemaining: number
+  depositRequests: VaultDepositRequest[]
+  redeemRequests: VaultRedeemRequest[]
+  claimableDepositShares: bigint
+  directRedeemableDepositShares: bigint
+  claimableDepositCooldownRemaining: number
+}): WithdrawalUnavailableStatus {
+  if (withdrawalCooldownActive) {
+    return {
+      variant: 'warning',
+      title: 'Withdrawal cooldown active',
+      body: (
+        <>
+          You can request a withdrawal in{' '}
+          <WithdrawalCooldownCountdown remainingSeconds={withdrawalCooldownRemaining} />.{' '}
+          Claimed deposit shares preserve the timestamp from activation. Shares returned by a
+          cancelled or refunded withdrawal restart the cooldown for your entire {tranche.name} position.
+        </>
+      ),
+    }
+  }
+
+  if (liveData.userShares === 0n) {
+    if (directRedeemableDepositShares > 0n) {
+      return {
+        variant: 'info',
+        title: 'Your shares are ready in Pending activity',
+        body: (
+          <>
+            Your wallet holds 0 {tranche.token}, while{' '}
+            {formatPositionShares(directRedeemableDepositShares, tranche.token)} from a processed
+            deposit is ready in Pending activity. Open Pending activity below to queue a direct
+            withdrawal or move shares to your wallet.
+          </>
+        ),
+      }
+    }
+
+    if (claimableDepositShares > 0n) {
+      if (claimableDepositCooldownRemaining > 0) {
+        return {
+          variant: 'warning',
+          title: 'Deposit shares in cooldown',
+          body: (
+            <>
+              Your wallet holds 0 {tranche.token}, while{' '}
+              {formatPositionShares(claimableDepositShares, tranche.token)} is waiting in Pending
+              activity. You can queue a withdrawal in{' '}
+              <WithdrawalCooldownCountdown remainingSeconds={claimableDepositCooldownRemaining} />.{' '}
+              Moving shares to your wallet from Pending activity won’t restart the cooldown.
+            </>
+          ),
+        }
+      }
+
+      if (liveData.withdrawEnabled === false) {
+        return {
+          variant: 'warning',
+          title: 'Withdrawals are temporarily unavailable',
+          body: 'New withdrawal requests are currently paused. Your settled shares remain in Pending activity.',
+        }
+      }
+
+      return {
+        variant: 'info',
+        title: 'Your shares are in Pending activity',
+        body: (
+          <>
+            Your wallet holds 0 {tranche.token}, while{' '}
+            {formatPositionShares(claimableDepositShares, tranche.token)} is waiting in Pending
+            activity. Open Pending activity below to move shares to your wallet or check withdrawal
+            availability.
+          </>
+        ),
+      }
+    }
+
+    if (depositRequests.some((request) => request.pendingAssets > 0n)) {
+      return {
+        variant: 'info',
+        title: 'Deposit awaiting hourly processing',
+        body: (
+          <>
+            Your wallet holds 0 {tranche.token} because your deposit has not been processed yet.
+            You can review or cancel pending deposits before the hourly cutoff in Pending activity
+            below.
+          </>
+        ),
+      }
+    }
+
+    if (depositRequests.some((request) => request.refundableAssets > 0n)) {
+      return {
+        variant: 'info',
+        title: 'No wallet shares to withdraw',
+        body: (
+          <>
+            Your wallet holds 0 {tranche.token}. Open Pending activity below to return refundable{' '}
+            {PERPS_SETTLEMENT_TOKEN_LABEL} from your deposit to your wallet.
+          </>
+        ),
+      }
+    }
+
+    if (redeemRequests.some((request) => (
+      request.pendingShares > 0n
+      || request.refundableShares > 0n
+      || request.claimableAssets > 0n
+    ))) {
+      return {
+        variant: 'info',
+        title: 'No shares left in your wallet',
+        body: (
+          <>
+            Your wallet holds 0 {tranche.token}. Open Pending activity below to track your
+            withdrawal or move ready {PERPS_SETTLEMENT_TOKEN_LABEL} to your wallet.
+          </>
+        ),
+      }
+    }
+
+    if (liveData.withdrawEnabled === false) {
+      return {
+        variant: 'warning',
+        title: 'Withdrawals are temporarily unavailable',
+        body: 'New withdrawal requests are currently paused for this vault.',
+      }
+    }
+
+    return {
+      variant: 'info',
+      title: 'No wallet shares to withdraw',
+      body: (
+        <>
+          You don’t currently hold any {tranche.token} shares in your wallet. Deposit{' '}
+          {PERPS_SETTLEMENT_TOKEN_LABEL} first to receive vault shares.
+        </>
+      ),
+    }
+  }
+
+  if (liveData.withdrawEnabled === false) {
+    return {
+      variant: 'warning',
+      title: 'Withdrawals are temporarily unavailable',
+      body: 'New withdrawal requests are currently paused for this vault.',
+    }
+  }
+
+  return {
+    variant: 'warning',
+    title: 'Withdrawals are temporarily unavailable',
+    body: 'None of your shares are currently available to withdraw.',
+  }
+}
+
 function formatAddress(address: Address): string {
   return `${address.slice(0, 6)}...${address.slice(-4)}`
 }
@@ -2128,14 +2306,13 @@ function VaultActivitySection({
                             {formatAddress(item.account)}
                           </a>
                         </td>
-                        <td className="panel-padding-x py-4">
-                          <InsightsLinkButton
+                        <td className="panel-padding-x py-4 whitespace-nowrap">
+                          <TransactionHashLink
+                            hash={item.transactionHash}
                             href={getInsightsTxUrl(item.transactionHash)}
                             size="sm"
-                            className="font-mono"
-                          >
-                            {item.transactionHash.slice(0, 6)}…{item.transactionHash.slice(-4)}
-                          </InsightsLinkButton>
+                            tone="secondary"
+                          />
                         </td>
                       </tr>
                     ))}
@@ -2155,12 +2332,12 @@ function VaultActivitySection({
                     </div>
                     <div className="flex items-center justify-between gap-4 border-t border-brand-border/20 pt-3 text-xs">
                       <span className="text-content-secondary">{formatActivityDate(item.timestamp)}</span>
-                      <InsightsLinkButton
+                      <TransactionHashLink
+                        hash={item.transactionHash}
                         href={getInsightsTxUrl(item.transactionHash)}
-                        size="sm"
-                      >
-                        View transaction
-                      </InsightsLinkButton>
+                        size="xs"
+                        tone="secondary"
+                      />
                     </div>
                   </li>
                 ))}
@@ -2573,7 +2750,7 @@ export function OverviewTab({
             <DetailRow label="Asset" value={PERPS_SETTLEMENT_TOKEN_LABEL} />
             <DetailRow label="Vault share symbol" value={<TokenLabel token={tranche.token} />} />
             <DetailRow label="Processing" value="Every hour" />
-            <DetailRow label="Network" value="Arbitrum Sepolia" />
+            <DetailRow label="Network" value={PERPS_NETWORK_NAME} />
             <DetailRow label="Deposits" value={depositMode} />
             <DetailRow label="Submission deadline" value="5 minutes before each hour" />
             <DetailRow
@@ -2665,7 +2842,7 @@ export function OverviewTab({
               label="Vault address"
               value={(
                 <InsightsLinkButton
-                  href={getInsightsProtocolContractUrl(tranche.address)}
+                  href={getInsightsProtocolContractDetailUrl(tranche.insightsContractKey)}
                   size="xs"
                   className="font-mono"
                 >
@@ -3597,7 +3774,7 @@ export function ActivityTab({
 
                     {isWrongNetwork ? (
                       <Button type="button" variant="secondary" className="w-full sm:w-auto" onClick={onSwitchNetwork}>
-                        Switch to Arbitrum Sepolia
+                        Switch to {PERPS_NETWORK_NAME}
                       </Button>
                     ) : (
                       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
@@ -3771,7 +3948,7 @@ export function ActivityTab({
 
                     {isWrongNetwork ? (
                       <Button type="button" variant="secondary" className="shrink-0" onClick={onSwitchNetwork}>
-                        Switch to Arbitrum Sepolia
+                        Switch to {PERPS_NETWORK_NAME}
                       </Button>
                     ) : (
                       <div className="flex shrink-0 flex-wrap gap-3">
@@ -3941,10 +4118,14 @@ export function VaultRequestQueuedState({
         description={`Expected processing: ${targetSettlement}. Track it from Your position.`}
       >
         {transactionHash ? (
-          <div className="flex justify-center">
-            <InsightsLinkButton href={getInsightsTxUrl(transactionHash)} size="md">
-              View transaction
-            </InsightsLinkButton>
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-content-secondary">
+            <span>Transaction</span>
+            <TransactionHashLink
+              hash={transactionHash}
+              href={getInsightsTxUrl(transactionHash)}
+              size="md"
+              tone="primary"
+            />
           </div>
         ) : null}
       </ModalStatusCard>
@@ -4236,10 +4417,14 @@ function VaultRequestActionModal({
           description={copy.successDescription}
         >
           {transactionHash ? (
-            <div className="flex justify-center">
-              <InsightsLinkButton href={getInsightsTxUrl(transactionHash)} size="md">
-                View transaction
-              </InsightsLinkButton>
+            <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-content-secondary">
+              <span>Transaction</span>
+              <TransactionHashLink
+                hash={transactionHash}
+                href={getInsightsTxUrl(transactionHash)}
+                size="md"
+                tone="primary"
+              />
             </div>
           ) : null}
         </ModalStatusCard>
@@ -4528,6 +4713,48 @@ function VaultActionPanel({
   const withdrawalCooldownActive = isConnected
     && (liveData.userShares ?? 0n) > 0n
     && withdrawalCooldownRemaining > 0
+  const claimableDepositShares = depositRequests.reduce(
+    (total, request) => total + request.claimableShares,
+    0n
+  )
+  const directRedeemableDepositShares = depositRequests.reduce(
+    (total, request) => total + request.directRedeemableShares,
+    0n
+  )
+  const earliestClaimableDepositCooldownEndsAt = depositRequests.reduce<bigint | undefined>(
+    (earliest, request) => {
+      if (
+        request.claimableShares === 0n
+        || request.directRedeemableShares > 0n
+        || request.cooldownEndsAt === undefined
+      ) {
+        return earliest
+      }
+      if (earliest === undefined || request.cooldownEndsAt < earliest) {
+        return request.cooldownEndsAt
+      }
+      return earliest
+    },
+    undefined
+  )
+  const claimableDepositCooldownRemaining = useWithdrawalCooldownRemaining(
+    earliestClaimableDepositCooldownEndsAt
+  )
+  const withdrawalUnavailableStatus = mode === 'withdraw'
+    && liveData.maxRequestRedeem === 0n
+    && isConnected
+    ? getWithdrawalUnavailableStatus({
+      tranche,
+      liveData,
+      withdrawalCooldownActive,
+      withdrawalCooldownRemaining,
+      depositRequests,
+      redeemRequests,
+      claimableDepositShares,
+      directRedeemableDepositShares,
+      claimableDepositCooldownRemaining,
+    })
+    : undefined
   const amountRaw = parseAssets(amount)
   const depositMode = getDepositMode(liveData)
   const pendingActivationTimestamp = liveData.nextRequestEpoch !== undefined
@@ -4669,7 +4896,7 @@ function VaultActionPanel({
     : isWrongNetwork
       ? isSwitchingNetwork
         ? 'Switching network...'
-        : 'Switch to Arbitrum Sepolia'
+        : `Switch to ${PERPS_NETWORK_NAME}`
       : mode === 'deposit' ? 'Review deposit' : 'Review withdrawal'
 
   async function handlePrimaryAction() {
@@ -4879,23 +5106,12 @@ function VaultActionPanel({
             </Alert>
           ) : null}
 
-          {mode === 'withdraw' && liveData.maxRequestRedeem === 0n && isConnected ? (
+          {withdrawalUnavailableStatus ? (
             <Alert
-              variant="warning"
-              title={withdrawalCooldownActive
-                ? 'Withdrawal cooldown active'
-                : 'Withdrawals are temporarily unavailable'}
+              variant={withdrawalUnavailableStatus.variant}
+              title={withdrawalUnavailableStatus.title}
             >
-              {withdrawalCooldownActive ? (
-                <>
-                  You can request a withdrawal in{' '}
-                  <WithdrawalCooldownCountdown remainingSeconds={withdrawalCooldownRemaining} />.{' '}
-                  Claimed deposit shares preserve the timestamp from activation. Shares returned by a
-                  cancelled or refunded withdrawal restart the cooldown for your entire {tranche.name} position.
-                </>
-              ) : (
-                'None of your shares are currently available to withdraw.'
-              )}
+              {withdrawalUnavailableStatus.body}
             </Alert>
           ) : null}
 
@@ -5197,7 +5413,7 @@ export function VaultDetailView({
               </p>
               <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-content-secondary">
                 <InsightsLinkButton
-                  href={getInsightsProtocolContractUrl(tranche.address)}
+                  href={getInsightsProtocolContractDetailUrl(tranche.insightsContractKey)}
                   size="sm"
                   className="font-mono"
                 >

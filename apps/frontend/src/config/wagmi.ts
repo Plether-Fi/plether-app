@@ -2,6 +2,7 @@ import { createConfig } from '@privy-io/wagmi'
 import { http, type Config } from 'wagmi'
 import { arbitrum, arbitrumSepolia, mainnet, sepolia } from 'wagmi/chains'
 import { defineChain } from 'viem'
+import { isSepoliaDeployment } from '../utils/deployment'
 
 function optionalRpcUrl(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined
@@ -27,27 +28,33 @@ export const anvil = defineChain({
   rpcUrls: { default: { http: ['http://127.0.0.1:8545'] } },
 })
 
+const mainnetChain = {
+  ...mainnet,
+  rpcUrls: { default: { http: [mainnetRpcUrl ?? mainnet.rpcUrls.default.http[0]] } },
+}
+
+const sepoliaChain = {
+  ...sepolia,
+  rpcUrls: { default: { http: [sepoliaRpcUrl ?? sepolia.rpcUrls.default.http[0]] } },
+}
+
+const arbitrumSepoliaChain = {
+  ...arbitrumSepolia,
+  rpcUrls: { default: { http: [arbitrumSepoliaRpcUrl] } },
+}
+
+const arbitrumChain = {
+  ...arbitrum,
+  rpcUrls: { default: { http: [arbitrumMainnetRpcUrl] } },
+}
+
 // Privy and wagmi must use the same chains and public RPC URLs. Supplying the
 // URLs on the chain objects also configures the embedded wallet's provider.
-export const walletChains = [
-  {
-    ...mainnet,
-    rpcUrls: { default: { http: [mainnetRpcUrl ?? mainnet.rpcUrls.default.http[0]] } },
-  },
-  {
-    ...sepolia,
-    rpcUrls: { default: { http: [sepoliaRpcUrl ?? sepolia.rpcUrls.default.http[0]] } },
-  },
-  {
-    ...arbitrumSepolia,
-    rpcUrls: { default: { http: [arbitrumSepoliaRpcUrl] } },
-  },
-  {
-    ...arbitrum,
-    rpcUrls: { default: { http: [arbitrumMainnetRpcUrl] } },
-  },
-  anvil,
-] as const
+// Place the active deployment's Arbitrum network first so wagmi, WalletConnect
+// session proposals, and the Privy network picker default to it.
+export const walletChains = isSepoliaDeployment()
+  ? ([arbitrumSepoliaChain, arbitrumChain, sepoliaChain, mainnetChain, anvil] as const)
+  : ([arbitrumChain, arbitrumSepoliaChain, mainnetChain, sepoliaChain, anvil] as const)
 
 export const config: Config<typeof walletChains> = createConfig({
   chains: walletChains,

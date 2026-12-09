@@ -47,7 +47,7 @@ const mocks = vi.hoisted(() => ({
     targetTimestamp: number
     activationTimestamp?: number
     cooldownEndsAt?: bigint
-    directRedeemableShares?: bigint
+    directRedeemableShares: bigint
     pendingAssets: bigint
     pendingSharesEstimate: bigint
     claimableAssets: bigint
@@ -271,6 +271,9 @@ function liveReadFixture({
   seniorLastDepositTime = 0,
   seniorWithdrawalCooldown = 3_600,
   seniorRateBps = 800,
+  juniorUserShares = 100,
+  juniorMaxRequestRedeem = juniorUserShares,
+  juniorWithdrawEnabled = true,
   juniorLastDepositTime = 0,
   juniorWithdrawalCooldown = 3_600,
   walletAssets = 1_000,
@@ -292,6 +295,9 @@ function liveReadFixture({
   seniorLastDepositTime?: number
   seniorWithdrawalCooldown?: number
   seniorRateBps?: number
+  juniorUserShares?: number
+  juniorMaxRequestRedeem?: number
+  juniorWithdrawEnabled?: boolean
   juniorLastDepositTime?: number
   juniorWithdrawalCooldown?: number
   walletAssets?: number
@@ -318,9 +324,9 @@ function liveReadFixture({
     success(shares(seniorMaxRequestRedeem)),
     success(assets(50_000_000)),
     success(shares(50_000_000)),
-    success(shares(100)),
+    success(shares(juniorUserShares)),
     success(assets(juniorMaxRequestDeposit)),
-    success(shares(100)),
+    success(shares(juniorMaxRequestRedeem)),
     success(assets(walletAssets)),
     success(0n),
     success(0n),
@@ -357,7 +363,7 @@ function liveReadFixture({
       assets(20_000_000),
       25n,
       !poolPaused && !oracleFrozen && !degradedMode && terminalDeficit === 0 && markFresh,
-      true,
+      juniorWithdrawEnabled,
       oracleFrozen,
     ]),
     success(['0x0000000000000000000000000000000000000001', 500_000n, 500_000n, 500_001n, 1_800_003_300n, 0n, 0n, 0n, 0n, false, false, true, poolPaused, settlementPaused]),
@@ -639,7 +645,10 @@ describe('Vaults page', () => {
     expect(within(section).getAllByText('Deposit submitted').length).toBeGreaterThan(0)
     expect(within(section).getAllByText('5,000.00').length).toBeGreaterThan(0)
     expect(within(section).getAllByRole('link', { name: /0x1111/i }).length).toBeGreaterThan(0)
-    expect(within(section).getAllByRole('link', { name: /View transaction/i }).length).toBeGreaterThan(0)
+    const txLinks = within(section).getAllByRole('link', { name: 'Open transaction on Plether Insights' })
+    expect(txLinks.length).toBeGreaterThan(0)
+    expect(txLinks[0]).toHaveTextContent('0x1111…1111')
+    expect(within(section).getAllByRole('button', { name: 'Copy tx hash' }).length).toBeGreaterThan(0)
   })
 
   it('compacts large position metrics while retaining their exact accessible values', () => {
@@ -684,6 +693,12 @@ describe('Vaults page', () => {
       'href',
       'https://docs.plether.com/how-plether-works/the-liquidity-pool-and-tranche-waterfall',
     )
+    const juniorAddressLabel = `${PERPS_ARBITRUM_SEPOLIA.juniorVault.slice(0, 6)}...${PERPS_ARBITRUM_SEPOLIA.juniorVault.slice(-4)}`
+    const juniorContractLinks = screen.getAllByRole('link', { name: juniorAddressLabel })
+    expect(juniorContractLinks).toHaveLength(2)
+    for (const link of juniorContractLinks) {
+      expect(link).toHaveAttribute('href', 'https://insights.plether.com/protocol/contracts/juniorVault')
+    }
     const timelocks = screen.getByRole('table', { name: 'Delayed settings changes' })
     expect(within(timelocks).getByText('Pool risk settings')).toBeInTheDocument()
     expect(within(timelocks).getByText('Junior fee settings')).toBeInTheDocument()
@@ -703,6 +718,12 @@ describe('Vaults page', () => {
 
     juniorDetail.unmount()
     renderVaults('/vaults/senior')
+    const seniorAddressLabel = `${PERPS_ARBITRUM_SEPOLIA.seniorVault.slice(0, 6)}...${PERPS_ARBITRUM_SEPOLIA.seniorVault.slice(-4)}`
+    const seniorContractLinks = screen.getAllByRole('link', { name: seniorAddressLabel })
+    expect(seniorContractLinks).toHaveLength(2)
+    for (const link of seniorContractLinks) {
+      expect(link).toHaveAttribute('href', 'https://insights.plether.com/protocol/contracts/seniorVault')
+    }
     expect(screen.queryByRole('tab', { name: 'Risk' })).not.toBeInTheDocument()
     expect(screen.queryByText('Return position')).not.toBeInTheDocument()
     expect(screen.queryByText('Risk position')).not.toBeInTheDocument()
@@ -1312,6 +1333,7 @@ describe('Vaults page', () => {
     mocks.depositRequests = [{
       requestId: 500_002n,
       targetTimestamp: 1_800_007_200,
+      directRedeemableShares: 0n,
       pendingAssets: assets(25),
       pendingSharesEstimate: shares(12),
       claimableAssets: 0n,
@@ -1337,6 +1359,7 @@ describe('Vaults page', () => {
     mocks.depositRequests = [{
       requestId: 500_002n,
       targetTimestamp: 1_800_007_200,
+      directRedeemableShares: 0n,
       pendingAssets: assets(25),
       pendingSharesEstimate: shares(12),
       claimableAssets: assets(25),
@@ -1426,6 +1449,7 @@ describe('Vaults page', () => {
     mocks.depositRequests = [{
       requestId: 500_004n,
       targetTimestamp: 1_800_007_200,
+      directRedeemableShares: 0n,
       pendingAssets: 0n,
       pendingSharesEstimate: 0n,
       claimableAssets: 0n,
@@ -1591,5 +1615,114 @@ describe('Vaults page', () => {
       expect(screen.getByText(/quotes 0 vault shares/i)).toBeInTheDocument()
     })
     expect(screen.queryByRole('dialog', { name: 'Deposit flow' })).not.toBeInTheDocument()
+  })
+
+  it('explains why wallet withdrawals are unavailable when shares are in Pending activity or wallet balance is zero', () => {
+    mocks.account.address = '0x1111111111111111111111111111111111111111'
+    mocks.account.isConnected = true
+    mocks.readContractsData = liveReadFixture({
+      juniorUserShares: 0,
+      juniorMaxRequestRedeem: 0,
+    })
+
+    // 1. Settled deposit in Pending activity still inside its 1-hour cooldown
+    const cooldownEndsAt = BigInt(Math.floor(Date.now() / 1_000) + 1_800)
+    mocks.depositRequests = [{
+      requestId: 500_006n,
+      targetTimestamp: 1_800_021_600,
+      activationTimestamp: 1_800_021_720,
+      cooldownEndsAt,
+      directRedeemableShares: 0n,
+      pendingAssets: 0n,
+      pendingSharesEstimate: 0n,
+      claimableAssets: assets(50),
+      claimableShares: shares(50),
+      refundableAssets: 0n,
+      matured: true,
+    }]
+    const cooldownView = renderVaults('/vaults/junior')
+    fireEvent.click(screen.getByRole('button', { name: 'withdraw' }))
+    expect(screen.getByText('Deposit shares in cooldown')).toBeInTheDocument()
+    expect(screen.getByText(/Your wallet holds 0 pjLP/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/seconds until withdrawals are available/i)).toBeInTheDocument()
+    expect(screen.queryByText('Withdrawals are temporarily unavailable')).not.toBeInTheDocument()
+    cooldownView.unmount()
+
+    // 2. Settled deposit in Pending activity whose cooldown has elapsed
+    mocks.depositRequests = [{
+      requestId: 500_006n,
+      targetTimestamp: 1_800_021_600,
+      activationTimestamp: 1_800_021_720,
+      cooldownEndsAt: 1_800_025_320n,
+      directRedeemableShares: shares(50),
+      pendingAssets: 0n,
+      pendingSharesEstimate: 0n,
+      claimableAssets: assets(50),
+      claimableShares: shares(50),
+      refundableAssets: 0n,
+      matured: true,
+    }]
+    const readyView = renderVaults('/vaults/junior')
+    fireEvent.click(screen.getByRole('button', { name: 'withdraw' }))
+    expect(screen.getByText('Your shares are ready in Pending activity')).toBeInTheDocument()
+    expect(screen.getByText(/queue a direct withdrawal or move shares to your wallet/i)).toBeInTheDocument()
+    expect(screen.queryByText('Withdrawals are temporarily unavailable')).not.toBeInTheDocument()
+    readyView.unmount()
+
+    // 3. Pending unprocessed deposit
+    mocks.depositRequests = [{
+      requestId: 500_007n,
+      targetTimestamp: 1_800_025_200,
+      directRedeemableShares: 0n,
+      pendingAssets: assets(50),
+      pendingSharesEstimate: shares(50),
+      claimableAssets: 0n,
+      claimableShares: 0n,
+      refundableAssets: 0n,
+      matured: false,
+    }]
+    const pendingDepositView = renderVaults('/vaults/junior')
+    fireEvent.click(screen.getByRole('button', { name: 'withdraw' }))
+    expect(screen.getByText('Deposit awaiting hourly processing')).toBeInTheDocument()
+    expect(screen.queryByText('Withdrawals are temporarily unavailable')).not.toBeInTheDocument()
+    pendingDepositView.unmount()
+
+    // 4. Zero wallet shares with a pending withdrawal
+    mocks.depositRequests = []
+    mocks.redeemRequests = [{
+      requestId: 500_008n,
+      targetTimestamp: 1_800_028_800,
+      pendingShares: shares(50),
+      pendingAssetsEstimate: assets(50),
+      claimableShares: 0n,
+      claimableAssets: 0n,
+      refundableShares: 0n,
+      refundPending: false,
+      matured: false,
+    }]
+    const pendingRedeemView = renderVaults('/vaults/junior')
+    fireEvent.click(screen.getByRole('button', { name: 'withdraw' }))
+    expect(screen.getByText('No shares left in your wallet')).toBeInTheDocument()
+    expect(screen.queryByText('Withdrawals are temporarily unavailable')).not.toBeInTheDocument()
+    pendingRedeemView.unmount()
+
+    // 5. Zero wallet shares and no pending activity
+    mocks.redeemRequests = []
+    const emptyWalletView = renderVaults('/vaults/junior')
+    fireEvent.click(screen.getByRole('button', { name: 'withdraw' }))
+    expect(screen.getByText('No wallet shares to withdraw')).toBeInTheDocument()
+    expect(screen.queryByText('Withdrawals are temporarily unavailable')).not.toBeInTheDocument()
+    emptyWalletView.unmount()
+
+    // 6. Wallet shares exist, no cooldown, but vault withdrawals are paused
+    mocks.readContractsData = liveReadFixture({
+      juniorUserShares: 50,
+      juniorMaxRequestRedeem: 0,
+      juniorWithdrawEnabled: false,
+    })
+    renderVaults('/vaults/junior')
+    fireEvent.click(screen.getByRole('button', { name: 'withdraw' }))
+    expect(screen.getByText('Withdrawals are temporarily unavailable')).toBeInTheDocument()
+    expect(screen.getByText(/New withdrawal requests are currently paused/i)).toBeInTheDocument()
   })
 })

@@ -64,6 +64,10 @@ export function getInsightsProtocolContractUrl(address: string): string {
   return `${INSIGHTS_BASE_URL}/protocol?contract=${encodeURIComponent(address.toLowerCase())}#contracts`
 }
 
+export function getInsightsProtocolContractDetailUrl(contractId: string): string {
+  return `${INSIGHTS_BASE_URL}/protocol/contracts/${encodeURIComponent(contractId)}`
+}
+
 export function getInsightsSponsoredUrl(): string {
   return `${INSIGHTS_BASE_URL}/sponsored`
 }

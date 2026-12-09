@@ -27,6 +27,7 @@ import {
   PERPS_ORDER_REVIEW_HELPER_OUTPUT_ABI,
 } from './generated/perpsOrderReviewHelper'
 import { PERPS_ARBITRUM_SEPOLIA, PERPS_RELEASE as release, PERPS_RELEASE_IS_DEPLOYED } from './perpsAddresses'
+import { PERPS_NETWORK_NAME } from './perpsChain'
 import {
   derivePerpsExecutionBounds,
   generatePerpsClientOrderId,
@@ -178,7 +179,7 @@ function resolvePinConfig(manifest: PerpsAaDeploymentManifest, input: PreparePer
       throw preparationFailure(new Error('Close review deployment pins are missing.'), 'deployment_verification')
     }
     if (manifest.chainId !== release.network.chainId) {
-      throw preparationFailure(new Error('Close review requires Arbitrum Sepolia.'), 'deployment_verification')
+      throw preparationFailure(new Error(`Close review requires ${PERPS_NETWORK_NAME}.`), 'deployment_verification')
     }
     requireSameAddress('Close preview Engine', manifest.cfdEngine, PERPS_ARBITRUM_SEPOLIA.cfdEngine)
     requireSameAddress('Close preview Router', manifest.orderRouter, PERPS_ARBITRUM_SEPOLIA.orderRouter)
@@ -194,7 +195,7 @@ function resolvePinConfig(manifest: PerpsAaDeploymentManifest, input: PreparePer
   let orderLifecycleBookCodeHash: Hex = ZERO_HASH
   if (input.positionProtection || input.isClose) {
     if (manifest.chainId !== release.network.chainId) {
-      throw preparationFailure(new Error('TP/SL requires the reviewed Arbitrum Sepolia release'), 'deployment_verification')
+      throw preparationFailure(new Error(`TP/SL requires the reviewed ${PERPS_NETWORK_NAME} release`), 'deployment_verification')
     }
     const requirePinnedCodeHash = (
       key: 'positionProtectionBook' | 'orderRouter' | 'orderLifecycleBook',
@@ -263,7 +264,7 @@ function mapHelperError(error: unknown, isClose: boolean): unknown {
       )
     case 'ReviewHelper__InvalidChainId':
       return preparationFailure(
-        new Error(isClose ? 'Close review requires Arbitrum Sepolia.' : 'Order review requires Arbitrum Sepolia.'),
+        new Error(isClose ? `Close review requires ${PERPS_NETWORK_NAME}.` : `Order review requires ${PERPS_NETWORK_NAME}.`),
         'deployment_verification',
       )
     case 'ReviewHelper__CodeHashMismatch': {

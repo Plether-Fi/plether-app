@@ -75,7 +75,7 @@ alto_rpc_url_ssm_parameter_name                    = "/plether/mainnet/alto-rpc-
 alto_executor_private_keys_ssm_parameter_name      = "/plether/mainnet/alto-executor-private-keys"
 alto_utility_private_key_ssm_parameter_name        = "/plether/mainnet/alto-utility-private-key"
 aa_reconciler_secondary_rpc_url_ssm_parameter_name = "/plether/mainnet/aa-reconciler-secondary-rpc-url"
-aa_reconciler_max_safe_lag_seconds                 = "600"
+aa_reconciler_max_safe_lag_seconds                 = "1800"
 alto_desired_count                                 = 0 # Scale to 1 after simulation bootstrap
 aa_reconciler_desired_count                        = 0 # Scale to 1 after Kernel sponsorship profile pin
 
