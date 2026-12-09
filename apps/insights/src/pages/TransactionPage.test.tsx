@@ -1,7 +1,13 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { InsightsApiError, type ProtocolTradeRecord, type TransactionDetailsResponse, type TransactionRouteState } from '../api'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  InsightsApiError,
+  TX_INDEXING_WAIT_TIMEOUT_MS,
+  type ProtocolTradeRecord,
+  type TransactionDetailsResponse,
+  type TransactionRouteState,
+} from '../api'
 import { TransactionPage } from './TransactionPage'
 
 const txQuery = vi.fn()
@@ -126,6 +132,7 @@ beforeEach(() => {
     data: sampleTxResponse,
     isLoading: false,
     isError: false,
+    refetch: vi.fn(),
   })
   txTraceQuery.mockReset()
   txTraceQuery.mockReturnValue({
@@ -188,6 +195,11 @@ beforeEach(() => {
     isLoading: false,
     isError: false,
   })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 
 describe('TransactionPage', () => {
@@ -282,22 +294,138 @@ describe('TransactionPage', () => {
     expect(screen.getByText('Invalid transaction hash')).toBeInTheDocument()
   })
 
-  it('renders an empty state with Arbiscan link when a valid hash is not indexed', () => {
+  it('waits for indexing on 404 before falling back to the not-indexed state and supports keep waiting', () => {
+    vi.useFakeTimers()
+    const refetch = vi.fn().mockResolvedValue({})
     txQuery.mockReturnValue({
       data: undefined,
       isLoading: false,
       isError: true,
       error: new InsightsApiError('Not found', 404, 'NOT_FOUND'),
+      refetch,
     })
 
     renderTx(`/tx/${sampleTxHash}`)
+
+    expect(txQuery).toHaveBeenLastCalledWith(sampleTxHash, { pollWhileNotFound: true })
+    expect(screen.getByText('Waiting for transaction to be indexed')).toBeInTheDocument()
     expect(
-      screen.getByText('No Plether Perps execution indexed for this transaction'),
-    ).toBeInTheDocument()
+      screen.queryByText('No Plether Perps execution indexed for this transaction'),
+    ).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Arbiscan/i })).toHaveAttribute(
       'href',
       `https://sepolia.arbiscan.io/tx/${sampleTxHash}`,
     )
+
+    act(() => {
+      vi.advanceTimersByTime(5_000)
+    })
+    expect(screen.getByText('Checking automatically · 5s')).toBeInTheDocument()
+
+    act(() => {
+      vi.advanceTimersByTime(TX_INDEXING_WAIT_TIMEOUT_MS - 5_000)
+    })
+    expect(
+      screen.getByText('No Plether Perps execution indexed for this transaction'),
+    ).toBeInTheDocument()
+    expect(txQuery).toHaveBeenLastCalledWith(sampleTxHash, { pollWhileNotFound: false })
+    expect(screen.getByRole('link', { name: /Arbiscan/i })).toHaveAttribute(
+      'href',
+      `https://sepolia.arbiscan.io/tx/${sampleTxHash}`,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep waiting' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Waiting for transaction to be indexed')).toBeInTheDocument()
+    expect(txQuery).toHaveBeenLastCalledWith(sampleTxHash, { pollWhileNotFound: true })
+  })
+
+  it('transitions smoothly from waiting for indexing to the full transaction breakdown once indexed', () => {
+    txQuery.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: new InsightsApiError('Not found', 404, 'NOT_FOUND'),
+      refetch: vi.fn(),
+    })
+
+    const { rerender } = render(
+      <MemoryRouter initialEntries={[`/tx/${sampleTxHash}`]}>
+        <Routes>
+          <Route path="/tx/:txHash" element={<TransactionPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Waiting for transaction to be indexed')).toBeInTheDocument()
+
+    txQuery.mockReturnValue({
+      data: sampleTxResponse,
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    })
+
+    rerender(
+      <MemoryRouter initialEntries={[`/tx/${sampleTxHash}`]}>
+        <Routes>
+          <Route path="/tx/:txHash" element={<TransactionPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByText('Waiting for transaction to be indexed')).not.toBeInTheDocument()
+    expect(screen.getByText(sampleTxHash)).toBeInTheDocument()
+    expect(screen.getByText('Protocol fee assessed')).toBeInTheDocument()
+  })
+
+  it('pauses the indexing wait timeout while the browser tab is hidden', () => {
+    vi.useFakeTimers()
+    let visibility: DocumentVisibilityState = 'hidden'
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
+
+    txQuery.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: new InsightsApiError('Not found', 404, 'NOT_FOUND'),
+      refetch: vi.fn(),
+    })
+
+    renderTx(`/tx/${sampleTxHash}`)
+    expect(screen.getByText('Waiting for transaction to be indexed')).toBeInTheDocument()
+
+    act(() => {
+      vi.advanceTimersByTime(TX_INDEXING_WAIT_TIMEOUT_MS + 10_000)
+    })
+    expect(screen.getByText('Waiting for transaction to be indexed')).toBeInTheDocument()
+
+    visibility = 'visible'
+    act(() => {
+      vi.advanceTimersByTime(TX_INDEXING_WAIT_TIMEOUT_MS)
+    })
+    expect(
+      screen.getByText('No Plether Perps execution indexed for this transaction'),
+    ).toBeInTheDocument()
+  })
+
+  it('shows an error state immediately for non-404 transaction errors instead of waiting', () => {
+    const refetch = vi.fn().mockResolvedValue({})
+    txQuery.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: new InsightsApiError('Internal server error', 500),
+      refetch,
+    })
+
+    renderTx(`/tx/${sampleTxHash}`)
+
+    expect(screen.getByText('Unable to load transaction receipt')).toBeInTheDocument()
+    expect(screen.queryByText('Waiting for transaction to be indexed')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 
   it('renders protocol-level batch finalization manifest, Pyth oracle window, and event trace even with zero trade fills', () => {
