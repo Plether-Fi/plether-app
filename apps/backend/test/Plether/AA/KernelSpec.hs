@@ -64,11 +64,24 @@ spec = do
         `shouldReturn` Right owner
       verifyKernelAccountWithRpcForReplayAtBlock attestedProfile (accountRpcWithOwner (Just approvedRoot) "0x" (address '9')) 42 (address '6') (Just owner)
         >>= (`shouldSatisfy` isLeft)
-    it "rejects a deployed account with a delegated root wallet" $
+    it "allows a deployed or counterfactual account with an EIP-7702 delegated EOA owner" $ do
+      let delegatedCode = "0xef0100" <> T.drop 2 (address '9')
       verifyKernelAccountWithRpcAtBlock attestedProfile
-        (accountRpcWithOwner (Just approvedRoot) ("0xef0100" <> T.drop 2 (address '9')) owner) 42 (address '6') Nothing
+        (accountRpcWithOwner (Just approvedRoot) delegatedCode owner) 42 (address '6') Nothing
+        `shouldReturn` Right owner
+      verifyKernelAccountWithRpcAtBlock attestedProfile
+        (accountRpcWithOwner Nothing delegatedCode owner) 42 (address '6') (Just owner)
+        `shouldReturn` Right owner
+    it "rejects a deployed or counterfactual account with contract or malformed EIP-7702 owner code" $ do
+      verifyKernelAccountWithRpcAtBlock attestedProfile
+        (accountRpcWithOwner (Just approvedRoot) ("0xef0100" <> T.replicate 40 "0") owner) 42 (address '6') Nothing
         >>= (`shouldSatisfy` isLeft)
-    it "rejects a counterfactual account with code at the root wallet" $
+      verifyKernelAccountWithRpcAtBlock attestedProfile
+        (accountRpcWithOwner (Just approvedRoot) ("0xef0101" <> T.drop 2 (address '9')) owner) 42 (address '6') Nothing
+        >>= (`shouldSatisfy` isLeft)
+      verifyKernelAccountWithRpcAtBlock attestedProfile
+        (accountRpcWithOwner (Just approvedRoot) ("0xef0100" <> T.drop 2 (address '9') <> "00") owner) 42 (address '6') Nothing
+        >>= (`shouldSatisfy` isLeft)
       verifyKernelAccountWithRpcAtBlock attestedProfile
         (accountRpcWithOwner Nothing "0x01" owner) 42 (address '6') (Just owner)
         >>= (`shouldSatisfy` isLeft)
@@ -87,7 +100,14 @@ spec = do
     it "derives the same address before and after deployment" $ do
       resolveOwnedKernelAccountWithRpcAtBlock attestedProfile (accountRpc Nothing) 42 owner `shouldReturn` Right (address '6')
       resolveOwnedKernelAccountWithRpcAtBlock attestedProfile (accountRpc $ Just approvedRoot) 42 owner `shouldReturn` Right (address '6')
-    it "rejects a contract owner wallet" $
+    it "allows an EIP-7702 delegated EOA owner and rejects contract or malformed owners" $ do
+      let delegatedCode = "0xef0100" <> T.drop 2 (address '9')
+      resolveOwnedKernelAccountWithRpcAtBlock attestedProfile (accountRpcWithOwner Nothing delegatedCode owner) 42 owner
+        `shouldReturn` Right (address '6')
+      resolveOwnedKernelAccountWithRpcAtBlock attestedProfile (accountRpcWithOwner (Just approvedRoot) delegatedCode owner) 42 owner
+        `shouldReturn` Right (address '6')
+      resolveOwnedKernelAccountWithRpcAtBlock attestedProfile (accountRpcWithOwner Nothing ("0xef0100" <> T.replicate 40 "0") owner) 42 owner
+        `shouldReturn` Left OwnerWalletIsContract
       resolveOwnedKernelAccountWithRpcAtBlock attestedProfile (accountRpcWithOwner Nothing "0x01" owner) 42 owner
         `shouldReturn` Left OwnerWalletIsContract
     it "rejects a deployed address whose root signer differs from the deriving owner" $

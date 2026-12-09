@@ -139,6 +139,21 @@ async function deriveKernelAccount(
   return { address, ownerAddress, factoryArgs }
 }
 
+const EIP7702_DELEGATION_PATTERN = /^0xef0100[0-9a-f]{40}$/
+const EIP7702_ZERO_DELEGATE = `0xef0100${'0'.repeat(40)}`
+
+/**
+ * Accept plain EOAs (empty bytecode) and canonical EIP-7702 delegated EOAs
+ * (23 bytes: `0xef0100` + non-zero 20-byte delegate address). Because EIP-3541
+ * forbids `0xef` as the leading byte of regular contract bytecode, true
+ * smart-contract wallets remain rejected.
+ */
+export function isAllowedKernelOwnerCode(code: Hex | undefined): boolean {
+  if (!code || code === '0x') return true
+  const normalized = code.toLowerCase()
+  return EIP7702_DELEGATION_PATTERN.test(normalized) && normalized !== EIP7702_ZERO_DELEGATE
+}
+
 /** Verify the funding recipient and, if deployed, the exact current root and UUPS implementation. */
 export async function verifyKernelTradingAccountAtBlock(
   client: PublicClient,
@@ -168,7 +183,7 @@ export async function verifyKernelTradingAccountAtBlock(
     client.getBytecode({ address, blockNumber }),
     client.getBytecode({ address: ownerAddress, blockNumber }),
   ])
-  if (ownerCode && ownerCode !== '0x') throw new UnsupportedKernelOwnerError()
+  if (!isAllowedKernelOwnerCode(ownerCode)) throw new UnsupportedKernelOwnerError()
   if (!code || code === '0x') return { address, ownerAddress, deployed: false, blockNumber }
   if (keccak256(code).toLowerCase() !== profile.accountCodeHash.toLowerCase()) {
     throw new Error('The Trading Account runtime does not match the reviewed Kernel profile')
