@@ -44,7 +44,11 @@ export const kernelMainnetProfile: KernelDeploymentProfile = Object.freeze({
   accountVersion: 'kernel-v4-uups',
   accountIndex: 0,
 } as const satisfies KernelDeploymentProfile)
-export const kernelMainnetPaymaster: Readonly<{ address: Address; codeHash: Hex }> | undefined = undefined
+// Direct-factory paymaster confirmed by independent Arbitrum One RPCs at block 531641958.
+export const kernelMainnetPaymaster: Readonly<{ address: Address; codeHash: Hex }> | undefined = Object.freeze({
+  address: '0x9eef397e778812e2aec79170605efcca40b5e4b5',
+  codeHash: '0x209523e4314d6a23916d4938ab7d2701c3f17153d90d59793d9126af40765e65',
+})
 
 export function getKernelProfileForChain(chainId: 421614 | 42161): KernelDeploymentProfile | undefined {
   return chainId === 421614 ? kernelSepoliaCanaryProfile : kernelMainnetProfile
