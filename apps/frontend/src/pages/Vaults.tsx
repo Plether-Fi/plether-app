@@ -1316,6 +1316,182 @@ function getDepositUnavailableStatus(
   }
 }
 
+interface WithdrawalUnavailableStatus {
+  variant: 'info' | 'warning'
+  title: string
+  body: ReactNode
+}
+
+function getWithdrawalUnavailableStatus({
+  tranche,
+  liveData,
+  withdrawalCooldownActive,
+  withdrawalCooldownRemaining,
+  depositRequests,
+  redeemRequests,
+  claimableDepositShares,
+  directRedeemableDepositShares,
+  claimableDepositCooldownRemaining,
+}: {
+  tranche: TrancheDefinition
+  liveData: TrancheLiveData
+  withdrawalCooldownActive: boolean
+  withdrawalCooldownRemaining: number
+  depositRequests: VaultDepositRequest[]
+  redeemRequests: VaultRedeemRequest[]
+  claimableDepositShares: bigint
+  directRedeemableDepositShares: bigint
+  claimableDepositCooldownRemaining: number
+}): WithdrawalUnavailableStatus {
+  if (withdrawalCooldownActive) {
+    return {
+      variant: 'warning',
+      title: 'Withdrawal cooldown active',
+      body: (
+        <>
+          You can request a withdrawal in{' '}
+          <WithdrawalCooldownCountdown remainingSeconds={withdrawalCooldownRemaining} />.{' '}
+          Claimed deposit shares preserve the timestamp from activation. Shares returned by a
+          cancelled or refunded withdrawal restart the cooldown for your entire {tranche.name} position.
+        </>
+      ),
+    }
+  }
+
+  if (liveData.userShares === 0n) {
+    if (directRedeemableDepositShares > 0n) {
+      return {
+        variant: 'info',
+        title: 'Your shares are ready in Pending activity',
+        body: (
+          <>
+            Your wallet holds 0 {tranche.token}, while{' '}
+            {formatPositionShares(directRedeemableDepositShares, tranche.token)} from a processed
+            deposit is ready in Pending activity. Open Pending activity below to queue a direct
+            withdrawal or move shares to your wallet.
+          </>
+        ),
+      }
+    }
+
+    if (claimableDepositShares > 0n) {
+      if (claimableDepositCooldownRemaining > 0) {
+        return {
+          variant: 'warning',
+          title: 'Deposit shares in cooldown',
+          body: (
+            <>
+              Your wallet holds 0 {tranche.token}, while{' '}
+              {formatPositionShares(claimableDepositShares, tranche.token)} is waiting in Pending
+              activity. You can queue a withdrawal in{' '}
+              <WithdrawalCooldownCountdown remainingSeconds={claimableDepositCooldownRemaining} />.{' '}
+              Moving shares to your wallet from Pending activity won’t restart the cooldown.
+            </>
+          ),
+        }
+      }
+
+      if (liveData.withdrawEnabled === false) {
+        return {
+          variant: 'warning',
+          title: 'Withdrawals are temporarily unavailable',
+          body: 'New withdrawal requests are currently paused. Your settled shares remain in Pending activity.',
+        }
+      }
+
+      return {
+        variant: 'info',
+        title: 'Your shares are in Pending activity',
+        body: (
+          <>
+            Your wallet holds 0 {tranche.token}, while{' '}
+            {formatPositionShares(claimableDepositShares, tranche.token)} is waiting in Pending
+            activity. Open Pending activity below to move shares to your wallet or check withdrawal
+            availability.
+          </>
+        ),
+      }
+    }
+
+    if (depositRequests.some((request) => request.pendingAssets > 0n)) {
+      return {
+        variant: 'info',
+        title: 'Deposit awaiting hourly processing',
+        body: (
+          <>
+            Your wallet holds 0 {tranche.token} because your deposit has not been processed yet.
+            You can review or cancel pending deposits before the hourly cutoff in Pending activity
+            below.
+          </>
+        ),
+      }
+    }
+
+    if (depositRequests.some((request) => request.refundableAssets > 0n)) {
+      return {
+        variant: 'info',
+        title: 'No wallet shares to withdraw',
+        body: (
+          <>
+            Your wallet holds 0 {tranche.token}. Open Pending activity below to return refundable{' '}
+            {PERPS_SETTLEMENT_TOKEN_LABEL} from your deposit to your wallet.
+          </>
+        ),
+      }
+    }
+
+    if (redeemRequests.some((request) => (
+      request.pendingShares > 0n
+      || request.refundableShares > 0n
+      || request.claimableAssets > 0n
+    ))) {
+      return {
+        variant: 'info',
+        title: 'No shares left in your wallet',
+        body: (
+          <>
+            Your wallet holds 0 {tranche.token}. Open Pending activity below to track your
+            withdrawal or move ready {PERPS_SETTLEMENT_TOKEN_LABEL} to your wallet.
+          </>
+        ),
+      }
+    }
+
+    if (liveData.withdrawEnabled === false) {
+      return {
+        variant: 'warning',
+        title: 'Withdrawals are temporarily unavailable',
+        body: 'New withdrawal requests are currently paused for this vault.',
+      }
+    }
+
+    return {
+      variant: 'info',
+      title: 'No wallet shares to withdraw',
+      body: (
+        <>
+          You don’t currently hold any {tranche.token} shares in your wallet. Deposit{' '}
+          {PERPS_SETTLEMENT_TOKEN_LABEL} first to receive vault shares.
+        </>
+      ),
+    }
+  }
+
+  if (liveData.withdrawEnabled === false) {
+    return {
+      variant: 'warning',
+      title: 'Withdrawals are temporarily unavailable',
+      body: 'New withdrawal requests are currently paused for this vault.',
+    }
+  }
+
+  return {
+    variant: 'warning',
+    title: 'Withdrawals are temporarily unavailable',
+    body: 'None of your shares are currently available to withdraw.',
+  }
+}
+
 function formatAddress(address: Address): string {
   return `${address.slice(0, 6)}...${address.slice(-4)}`
 }
@@ -4528,6 +4704,48 @@ function VaultActionPanel({
   const withdrawalCooldownActive = isConnected
     && (liveData.userShares ?? 0n) > 0n
     && withdrawalCooldownRemaining > 0
+  const claimableDepositShares = depositRequests.reduce(
+    (total, request) => total + request.claimableShares,
+    0n
+  )
+  const directRedeemableDepositShares = depositRequests.reduce(
+    (total, request) => total + request.directRedeemableShares,
+    0n
+  )
+  const earliestClaimableDepositCooldownEndsAt = depositRequests.reduce<bigint | undefined>(
+    (earliest, request) => {
+      if (
+        request.claimableShares === 0n
+        || request.directRedeemableShares > 0n
+        || request.cooldownEndsAt === undefined
+      ) {
+        return earliest
+      }
+      if (earliest === undefined || request.cooldownEndsAt < earliest) {
+        return request.cooldownEndsAt
+      }
+      return earliest
+    },
+    undefined
+  )
+  const claimableDepositCooldownRemaining = useWithdrawalCooldownRemaining(
+    earliestClaimableDepositCooldownEndsAt
+  )
+  const withdrawalUnavailableStatus = mode === 'withdraw'
+    && liveData.maxRequestRedeem === 0n
+    && isConnected
+    ? getWithdrawalUnavailableStatus({
+      tranche,
+      liveData,
+      withdrawalCooldownActive,
+      withdrawalCooldownRemaining,
+      depositRequests,
+      redeemRequests,
+      claimableDepositShares,
+      directRedeemableDepositShares,
+      claimableDepositCooldownRemaining,
+    })
+    : undefined
   const amountRaw = parseAssets(amount)
   const depositMode = getDepositMode(liveData)
   const pendingActivationTimestamp = liveData.nextRequestEpoch !== undefined
@@ -4879,23 +5097,12 @@ function VaultActionPanel({
             </Alert>
           ) : null}
 
-          {mode === 'withdraw' && liveData.maxRequestRedeem === 0n && isConnected ? (
+          {withdrawalUnavailableStatus ? (
             <Alert
-              variant="warning"
-              title={withdrawalCooldownActive
-                ? 'Withdrawal cooldown active'
-                : 'Withdrawals are temporarily unavailable'}
+              variant={withdrawalUnavailableStatus.variant}
+              title={withdrawalUnavailableStatus.title}
             >
-              {withdrawalCooldownActive ? (
-                <>
-                  You can request a withdrawal in{' '}
-                  <WithdrawalCooldownCountdown remainingSeconds={withdrawalCooldownRemaining} />.{' '}
-                  Claimed deposit shares preserve the timestamp from activation. Shares returned by a
-                  cancelled or refunded withdrawal restart the cooldown for your entire {tranche.name} position.
-                </>
-              ) : (
-                'None of your shares are currently available to withdraw.'
-              )}
+              {withdrawalUnavailableStatus.body}
             </Alert>
           ) : null}
 
