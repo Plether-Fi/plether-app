@@ -48,7 +48,7 @@ import {
 } from '../components/ui'
 import { DOCS_LINKS } from '../config/docs'
 import {
-  getInsightsProtocolContractUrl,
+  getInsightsProtocolContractDetailUrl,
   getInsightsTxUrl,
   getInsightsWalletUrl,
 } from '../utils/insights'
@@ -2666,7 +2666,7 @@ export function OverviewTab({
               label="Vault address"
               value={(
                 <InsightsLinkButton
-                  href={getInsightsProtocolContractUrl(tranche.address)}
+                  href={getInsightsProtocolContractDetailUrl(tranche.insightsContractKey)}
                   size="xs"
                   className="font-mono"
                 >
@@ -5206,7 +5206,7 @@ export function VaultDetailView({
               </p>
               <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-content-secondary">
                 <InsightsLinkButton
-                  href={getInsightsProtocolContractUrl(tranche.address)}
+                  href={getInsightsProtocolContractDetailUrl(tranche.insightsContractKey)}
                   size="sm"
                   className="font-mono"
                 >
