@@ -4,6 +4,7 @@ import { decodeFunctionData, encodeFunctionData, keccak256, toHex } from 'viem'
 const artifact = JSON.parse(fs.readFileSync(new URL('./settlement-abi.json', import.meta.url), 'utf8'))
 export const settlementAbi = artifact.abi
 export const SOURCE_COMMIT = artifact.sourceCommit
+export const SUPPORTED_SOURCE_COMMITS = new Set(artifact.supportedSourceCommits ?? [artifact.sourceCommit])
 export const topic = signature => keccak256(toHex(signature))
 export const TOPICS = {
   open: topic('PositionOpened(address,uint8,uint256,uint256,uint256)'),
