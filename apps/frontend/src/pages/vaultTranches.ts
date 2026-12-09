@@ -18,6 +18,7 @@ export interface TrancheDefinition {
     text: string
   }[]
   address: Address
+  insightsContractKey: 'seniorVault' | 'juniorVault'
 }
 
 export const VAULT_TRANCHES: Record<TrancheId, TrancheDefinition> = {
@@ -47,6 +48,7 @@ export const VAULT_TRANCHES: Record<TrancheId, TrancheDefinition> = {
       },
     ],
     address: PERPS_ARBITRUM_SEPOLIA.seniorVault,
+    insightsContractKey: 'seniorVault',
   },
   junior: {
     id: 'junior',
@@ -74,5 +76,6 @@ export const VAULT_TRANCHES: Record<TrancheId, TrancheDefinition> = {
       },
     ],
     address: PERPS_ARBITRUM_SEPOLIA.juniorVault,
+    insightsContractKey: 'juniorVault',
   },
 }

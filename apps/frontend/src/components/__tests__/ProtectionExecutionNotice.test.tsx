@@ -38,7 +38,10 @@ describe('protection execution notice', () => {
     execution.observation.transactionAction = 'retry'
     const view = render(<ProtectionExecutionNotice protection={protection} report={execution} />)
     expect(screen.getByText('Retry awaiting confirmation')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /View pending transaction/ })).toHaveAttribute('rel', 'noopener noreferrer')
+    const pendingLink = screen.getByRole('link', { name: /View pending transaction/ })
+    expect(pendingLink).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(pendingLink).toHaveTextContent('0xcdcd…cdcd')
+    expect(screen.getByRole('button', { name: 'Copy tx hash' })).toBeInTheDocument()
     view.rerender(<ProtectionExecutionNotice protection={{ ...protection, linkedOrderId: 20n }} report={execution} />)
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
     expect(screen.getByText('Execution status is out of date')).toBeInTheDocument()

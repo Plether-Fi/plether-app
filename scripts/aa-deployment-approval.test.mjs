@@ -355,17 +355,24 @@ test('Alto image scans fail closed on critical findings and incomplete or mismat
   }
 })
 
-test('Alto viem probes resolve dependencies from the packaged source workspace', () => {
+test('Alto viem probe resolves dependencies from the packaged source workspace without reading signer private keys', () => {
   const source = readFileSync(new URL('.github/workflows/deploy-alto.yml', root), 'utf8')
-  const probes = source.split(/runtime_code_hashes=\$\(|wallet_addresses=\$\(/).slice(1, 3)
-  assert.equal(probes.length, 2)
-  for (const probe of probes) {
-    const command = probe.split("--eval '")[0]
-    assert.match(command, /--workdir \/app\/src \\\n/)
-    assert.match(command, /--read-only/)
-    assert.match(command, /--cap-drop ALL/)
-    assert.match(command, /--security-opt no-new-privileges/)
-  }
+  const probes = source.split(/runtime_code_hashes=\$\(/).slice(1, 2)
+  assert.equal(probes.length, 1)
+  const command = probes[0].split("--eval '")[0]
+  assert.match(command, /--workdir \/app\/src \\\n/)
+  assert.match(command, /--read-only/)
+  assert.match(command, /--cap-drop ALL/)
+  assert.match(command, /--security-opt no-new-privileges/)
+  assert.doesNotMatch(source, /secret_value_base64 ALTO_EXECUTOR_PRIVATE_KEYS/)
+  assert.doesNotMatch(source, /secret_value_base64 ALTO_UTILITY_PRIVATE_KEY/)
+  assert.doesNotMatch(source, /get_secret_base64 "\$EXECUTOR_KEYS_PARAMETER_REF"/)
+  assert.doesNotMatch(source, /get_secret_base64 "\$UTILITY_KEY_PARAMETER_REF"/)
+  assert.match(source, /ALTO_EXECUTOR_ADDRESSES: \$\{\{ vars\.ALTO_EXECUTOR_ADDRESSES \}\}/)
+  assert.match(source, /ALTO_UTILITY_ADDRESS: \$\{\{ vars\.ALTO_UTILITY_ADDRESS \}\}/)
+  assert.match(source, /mainnet: "0x366bdda453c3f5701b236ddf48347220c1ea6404a7f01861d79a30d25bb6eb74"/)
+  assert.match(source, /sepolia: "0x66104e61203e3b9cf29303ececd9367b6329f6caa2bb063361ea75b7b92a7678"/)
+  assert.match(source, /--argjson expected "\$expected_verified_contracts" '\.verifiedRuntimeCodeHashes == \$expected'/)
 })
 
 test('Alto verifies raw registry bytes against the pinned root and child digests', () => {

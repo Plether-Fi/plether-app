@@ -1,5 +1,5 @@
 import { useAccount } from 'wagmi'
-import { Alert, Button, Modal, ModalActions, ModalStepList } from './ui'
+import { Alert, Button, Modal, ModalActions, ModalStepList, TransactionHashLink } from './ui'
 import { getLoadingProgress } from './ui/loadingProgress'
 import { useTransactionModal, useCurrentTransaction } from '../hooks/useTransactionModal'
 import { useTransactionStore } from '../stores/transactionStore'
@@ -79,9 +79,8 @@ export function TransactionModal() {
     currentTx.errorMessage,
   )
 
-  const hasFooterActions = Boolean(
-    (hasError && canRetry) || ((isComplete || hasError) && transactionUrl),
-  )
+  const showTransactionLink = Boolean((isComplete || hasError) && currentTx.hash && transactionUrl)
+  const hasFooterActions = hasError && canRetry
 
   return (
     <Modal
@@ -110,50 +109,25 @@ export function TransactionModal() {
       footer={
         hasFooterActions ? (
           <ModalActions
-            secondary={
-              hasError && canRetry && transactionUrl ? (
-                <a
-                  href={transactionUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 hover:border-brand-peach hover:bg-surface-panel hover:underline hover:underline-offset-4"
-                >
-                  Show transaction
-                  <span className="material-symbols-outlined text-lg" aria-hidden="true">open_in_new</span>
-                </a>
-              ) : undefined
-            }
-            primary={
-              hasError && canRetry ? (
-                <Button variant="accent" onClick={handleRetry}>Try again</Button>
-              ) : isComplete && transactionUrl ? (
-                <a
-                  href={transactionUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 border border-positive bg-positive px-4 py-2 text-base font-medium text-app-bg transition-all duration-200 hover:border-[#00CC77] hover:bg-[#00CC77] hover:underline hover:underline-offset-4"
-                >
-                  Show transaction
-                  <span className="material-symbols-outlined text-lg" aria-hidden="true">open_in_new</span>
-                </a>
-              ) : hasError && transactionUrl ? (
-                <a
-                  href={transactionUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 border border-brand-peach bg-brand-peach px-4 py-2 text-base font-medium text-app-bg transition-all duration-200 hover:border-brand-orange hover:bg-brand-orange hover:text-content-primary hover:underline hover:underline-offset-4"
-                >
-                  Show transaction
-                  <span className="material-symbols-outlined text-lg" aria-hidden="true">open_in_new</span>
-                </a>
-              ) : undefined
-            }
+            primary={<Button variant="accent" onClick={handleRetry}>Try again</Button>}
           />
         ) : undefined
       }
     >
       <div className="space-y-4">
         <ModalStepList steps={currentTx.steps} numbered dimAfterError />
+        {showTransactionLink && currentTx.hash && transactionUrl ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 border border-brand-border/20 bg-app-bg px-3.5 py-2.5 text-sm">
+            <span className="text-content-secondary">Transaction</span>
+            <TransactionHashLink
+              hash={currentTx.hash}
+              href={transactionUrl}
+              size="md"
+              tone="primary"
+              className="justify-end"
+            />
+          </div>
+        ) : null}
         {hasError && currentTx.errorMessage ? (
           <Alert variant="error" hideIcon>
             <p className="whitespace-pre-line">{currentTx.errorMessage}</p>

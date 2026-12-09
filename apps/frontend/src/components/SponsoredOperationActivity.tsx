@@ -34,7 +34,7 @@ import { sponsoredOperationActionLabel } from '../utils/sponsoredOperation'
 import { KernelEthFunding } from './KernelEthFunding'
 import { RecoveredOrderStatus } from './RecoveredOrderStatus'
 import { TradingStatus } from './TradingStatus'
-import { Alert, CopyButton, InsightsLinkButton, Modal, ModalDisclosure } from './ui'
+import { Alert, CopyButton, InsightsLinkButton, Modal, ModalDisclosure, SponsorshipIcon, TransactionHashLink } from './ui'
 
 const SUCCESS_FEEDBACK_DURATION_MS = 5_000
 const SUCCESS_EXIT_ANIMATION_MS = 240
@@ -91,35 +91,6 @@ function matchesRecentFilter(
   return !isKernelAttemptConfirmedSuccess(attempt) && !isKernelAttemptFailed(attempt)
 }
 
-function SponsorshipOffIcon({ className }: { className?: string }) {
-  const maskId = useId()
-  return (
-    <svg
-      data-testid="sponsored-operation-sponsorship-off-icon"
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <defs>
-        <mask id={maskId}>
-          <rect width="24" height="24" fill="white" />
-          <line x1="3.5" y1="3.5" x2="20.5" y2="20.5" stroke="black" strokeWidth="4.2" />
-        </mask>
-      </defs>
-      <g mask={`url(#${maskId})`}>
-        <path d="M12 2.5v19" />
-        <path d="M16 8.25C16 6.18 14.21 4.5 12 4.5C9.79 4.5 8 6.18 8 8.25C8 10.32 9.79 11.35 12 12C14.21 12.65 16 13.68 16 15.75C16 17.82 14.21 19.5 12 19.5C9.79 19.5 8 17.82 8 15.75" />
-      </g>
-      <line x1="3.5" y1="3.5" x2="20.5" y2="20.5" />
-    </svg>
-  )
-}
-
 function StatusTag({ tone, label }: { tone: StatusTone; label: string }) {
   const styles: Record<StatusTone, { container: string; dot: string }> = {
     success: {
@@ -162,19 +133,24 @@ function HashActions({
   return (
     <div className="flex min-w-0 flex-col gap-1.5 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-3">
       <span className="text-content-secondary">{label}</span>
-      <span className="flex min-w-0 flex-wrap items-center gap-1.5 sm:justify-end">
-        <span className="font-mono text-content-primary" title={hash}>
-          {abbreviatedHash(hash)}
+      {explorerUrl ? (
+        <TransactionHashLink
+          hash={hash}
+          href={explorerUrl}
+          size="sm"
+          tone="primary"
+          ariaLabel={`Open ${label} on Plether Insights`}
+          copyAriaLabel={`Copy ${label} hash`}
+          className="sm:justify-end"
+        />
+      ) : (
+        <span className="flex min-w-0 flex-wrap items-center gap-1.5 sm:justify-end">
+          <span className="font-mono text-content-primary" title={hash}>
+            {abbreviatedHash(hash)}
+          </span>
+          <CopyButton value={hash} ariaLabel={`Copy ${label} hash`} size="xs" />
         </span>
-        <CopyButton value={hash} ariaLabel={`Copy ${label} hash`} size="xs" />
-        {explorerUrl ? (
-          <InsightsLinkButton
-            href={explorerUrl}
-            size="xs"
-            ariaLabel={`Open ${label} on Plether Insights`}
-          />
-        ) : null}
-      </span>
+      )}
     </div>
   )
 }
@@ -483,9 +459,11 @@ function KernelOperationHistoryItem({
         </div>
 
         {transactionHash ? (
-          <InsightsLinkButton
+          <TransactionHashLink
+            hash={transactionHash}
             href={getInsightsTxUrl(transactionHash)}
             size="xs"
+            tone="secondary"
             ariaLabel={
               cancelled
                 ? 'Open cancellation transaction on Plether Insights'
@@ -864,7 +842,9 @@ export function SponsoredOperationHistoryButton() {
         }}
       >
         {buttonIcon === 'sponsorship_off' ? (
-          <SponsorshipOffIcon
+          <SponsorshipIcon
+            enabled={false}
+            testId="sponsored-operation-sponsorship-off-icon"
             className={`sponsored-activity-base-icon relative z-10 h-5 w-5 ${
               isConfirmationFeedbackVisible ? 'sponsored-activity-base-icon-suppressed' : ''
             } ${isConfirmationFeedbackExiting ? 'sponsored-activity-base-icon-return' : ''}`}

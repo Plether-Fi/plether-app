@@ -29,14 +29,14 @@ startVaultReturnWorker cfg = forever $ do
     paths <- filterM doesFileExist ["/app/return-attribution/main.mjs", "return-attribution/main.mjs", "apps/backend/return-attribution/main.mjs"]
     script <- maybe (fail "Return attribution worker is missing") pure $ listToMaybe paths
     inherited <- getEnvironment
-    let allowed = ["PATH", "HOME", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "PGSSLROOTCERT", "VAULT_RETURN_ATTRIBUTION_RPC_URL", "VAULT_RETURN_ATTRIBUTION_RPC_AUTH_TOKEN"]
+    let allowed = ["PATH", "HOME", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "PGSSLROOTCERT", "PERPS_RELEASE_MANIFEST", "VAULT_RETURN_ATTRIBUTION_RPC_URL", "VAULT_RETURN_ATTRIBUTION_RPC_AUTH_TOKEN"]
         deployment = object
           [ "housePool" .= cfgVaultHistoryHousePoolAddress cfg
           , "seniorVault" .= cfgVaultHistorySeniorVaultAddress cfg
           , "juniorVault" .= cfgVaultHistoryJuniorVaultAddress cfg
           ]
         variables = filter ((`elem` allowed) . fst) inherited <>
-          [("PERPS_RPC_URL", T.unpack $ cfgPerpsRpcUrl cfg), ("VAULT_RETURN_DEPLOYMENT", BL.unpack $ encode deployment)] <>
+          [("PERPS_CHAIN_ID", show $ cfgPerpsChainId cfg), ("PERPS_RPC_URL", T.unpack $ cfgPerpsRpcUrl cfg), ("VAULT_RETURN_DEPLOYMENT", BL.unpack $ encode deployment)] <>
           maybe [] (\value -> [("DATABASE_URL", T.unpack value)]) (cfgDatabaseUrl cfg) <>
           maybe [] (\value -> [("PERPS_RPC_AUTH_TOKEN", T.unpack value)]) (cfgPerpsRpcAuthToken cfg)
     logInfo "vault_return_worker_started" "Starting canonical junior return attribution" [field "chain_id" $ cfgPerpsChainId cfg]

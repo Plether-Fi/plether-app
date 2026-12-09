@@ -237,6 +237,8 @@ jobs:
       - name: Validate infrastructure and Alto runtime configuration
         id: preflight
         env:
+          ALTO_EXECUTOR_ADDRESSES: ${{ vars.ALTO_EXECUTOR_ADDRESSES }}
+          ALTO_UTILITY_ADDRESS: ${{ vars.ALTO_UTILITY_ADDRESS }}
           ROLLBACK_TASK_DEFINITION: ${{ inputs.rollback_task_definition }}
           RECOVER_UNAVAILABLE: ${{ inputs.recover_unavailable }}
           AWS_MAX_ATTEMPTS: '3'
@@ -849,52 +851,42 @@ jobs:
 
           export LC_ALL=C
           rpc_url_base64=$(secret_value_base64 ALTO_RPC_URL)
-          executor_keys_base64=$(secret_value_base64 ALTO_EXECUTOR_PRIVATE_KEYS)
-          utility_key_base64=$(secret_value_base64 ALTO_UTILITY_PRIVATE_KEY)
           rpc_url=$(decode_secret "$rpc_url_base64")
-          executor_keys=$(decode_secret "$executor_keys_base64")
-          utility_key=$(decode_secret "$utility_key_base64")
 
           if [ "$(decoded_secret_size "$rpc_url_base64")" -ne "${#rpc_url}" ]; then
             echo "::error title=Alto secret preflight failed::ALTO_RPC_URL must not contain trailing line breaks."
             exit 1
           fi
           validate_https_url ALTO_RPC_URL "$rpc_url"
-          if [ "$(decoded_secret_size "$executor_keys_base64")" -ne "${#executor_keys}" ] \
-              || [[ ! "$executor_keys" =~ ^0x[0-9a-f]{64}(,0x[0-9a-f]{64}){3}$ ]]; then
-            echo "::error title=Alto secret preflight failed::ALTO_EXECUTOR_PRIVATE_KEYS must be exactly four comma-separated, lowercase, 0x-prefixed 32-byte hexadecimal keys without whitespace or line breaks."
+          if [[ ! "$ALTO_EXECUTOR_ADDRESSES" =~ ^0x[0-9a-fA-F]{40}(,0x[0-9a-fA-F]{40}){3}$ ]]; then
+            echo "::error title=Alto address preflight failed::Configure ALTO_EXECUTOR_ADDRESSES on $ADMIN_ENVIRONMENT as four comma-separated 0x-prefixed Ethereum addresses without whitespace."
             exit 1
           fi
-          if [ "$(decoded_secret_size "$utility_key_base64")" -ne "${#utility_key}" ] \
-              || [[ ! "$utility_key" =~ ^0x[0-9a-f]{64}$ ]]; then
-            echo "::error title=Alto secret preflight failed::ALTO_UTILITY_PRIVATE_KEY must be exactly one lowercase, 0x-prefixed 32-byte hexadecimal key without whitespace or line breaks."
+          if [[ ! "$ALTO_UTILITY_ADDRESS" =~ ^0x[0-9a-fA-F]{40}$ ]]; then
+            echo "::error title=Alto address preflight failed::Configure ALTO_UTILITY_ADDRESS on $ADMIN_ENVIRONMENT as one 0x-prefixed Ethereum address without whitespace."
             exit 1
           fi
-          declare -A seen_executor_keys=()
-          IFS=',' read -r -a executor_key_values <<< "$executor_keys"
-          for executor_key in "${executor_key_values[@]}"; do
-            normalized_key="${executor_key#0x}"
-            normalized_key="${normalized_key,,}"
-            if [ "$normalized_key" = "$(printf '0%.0s' {1..64})" ]; then
-              echo "::error title=Alto secret preflight failed::Executor private keys must be non-zero."
+          declare -A seen_alto_addresses=()
+          IFS=',' read -r -a executor_address_values <<< "$ALTO_EXECUTOR_ADDRESSES"
+          for executor_address in "${executor_address_values[@]}"; do
+            normalized_address="${executor_address,,}"
+            if [ "$normalized_address" = "0x0000000000000000000000000000000000000000" ]; then
+              echo "::error title=Alto address preflight failed::Executor wallet addresses must be non-zero."
               exit 1
             fi
-            if [ -n "${seen_executor_keys[$normalized_key]:-}" ]; then
-              echo "::error title=Alto secret preflight failed::Executor private keys must be unique."
+            if [ -n "${seen_alto_addresses[$normalized_address]:-}" ]; then
+              echo "::error title=Alto address preflight failed::Executor wallet addresses must be unique."
               exit 1
             fi
-            seen_executor_keys[$normalized_key]=true
+            seen_alto_addresses[$normalized_address]=true
           done
-          normalized_utility_key="${utility_key#0x}"
-          normalized_utility_key="${normalized_utility_key,,}"
-          if [ "$normalized_utility_key" = "$(printf '0%.0s' {1..64})" ] \
-              || [ -n "${seen_executor_keys[$normalized_utility_key]:-}" ]; then
-            echo "::error title=Alto secret preflight failed::The utility private key must be non-zero and distinct from every executor key."
+          normalized_utility_address="${ALTO_UTILITY_ADDRESS,,}"
+          if [ "$normalized_utility_address" = "0x0000000000000000000000000000000000000000" ] \
+              || [ -n "${seen_alto_addresses[$normalized_utility_address]:-}" ]; then
+            echo "::error title=Alto address preflight failed::The utility wallet address must be non-zero and distinct from every executor address."
             exit 1
           fi
           mask_secret "$rpc_url"
-          mask_secret "$executor_keys"
-          mask_secret "$utility_key"
 
           entrypoint=$(environment_value ALTO_ENTRYPOINTS)
           for configured_address in "$entrypoint"; do
@@ -949,8 +941,8 @@ jobs:
             unset send_rpc_url send_rpc_url_base64
           fi
 
-          unset executor_key executor_key_values executor_keys executor_keys_base64 normalized_key
-          unset normalized_utility_key seen_executor_keys utility_key utility_key_base64
+          unset executor_address executor_address_values normalized_address
+          unset normalized_utility_address seen_alto_addresses
           unset rpc_url rpc_url_base64
           echo "previous_task_definition=$previous_task_definition" >> "$GITHUB_OUTPUT"
           echo "source_task_definition=$source_task_definition" >> "$GITHUB_OUTPUT"
@@ -1208,12 +1200,12 @@ jobs:
       - name: Validate runtime bytecode and wallet funding
         if: inputs.action == 'deploy' || inputs.action == 'bootstrap-simulations'
         env:
+          ALTO_EXECUTOR_ADDRESSES: ${{ vars.ALTO_EXECUTOR_ADDRESSES }}
           ALTO_IMAGE: ${{ steps.alto_image.outputs.image }}
-          EXECUTOR_KEYS_PARAMETER_REF: ${{ steps.preflight.outputs.executor_keys_parameter_ref }}
+          ALTO_UTILITY_ADDRESS: ${{ vars.ALTO_UTILITY_ADDRESS }}
           RPC_PARAMETER_REF: ${{ steps.preflight.outputs.rpc_parameter_ref }}
           TASK_DEFINITION_FILE: ${{ steps.preflight.outputs.task_definition_file }}
           UTILITY_GAS_CUSHION_WEI: ${{ inputs.utility_gas_cushion_wei }}
-          UTILITY_KEY_PARAMETER_REF: ${{ steps.preflight.outputs.utility_key_parameter_ref }}
         run: |
           set -euo pipefail
           umask 077
@@ -1244,15 +1236,21 @@ jobs:
           }
 
           rpc_url_base64=$(get_secret_base64 "$RPC_PARAMETER_REF")
-          executor_keys_base64=$(get_secret_base64 "$EXECUTOR_KEYS_PARAMETER_REF")
-          utility_key_base64=$(get_secret_base64 "$UTILITY_KEY_PARAMETER_REF")
           rpc_url=$(printf '%s' "$rpc_url_base64" | base64 --decode)
-          executor_keys=$(printf '%s' "$executor_keys_base64" | base64 --decode)
-          utility_key=$(printf '%s' "$utility_key_base64" | base64 --decode)
           mask_secret "$rpc_url"
 
+          if [ "$ALTO_ACTION" = "bootstrap-simulations" ]; then
+            expected_verified_contracts=1
+          else
+            expected_verified_contracts=4
+          fi
+
           runtime_code_hashes=$(
-            printf '%s\n' "$rpc_url" | docker run \
+            {
+              printf '%s\n' "$rpc_url"
+              printf '%s\n' "$TARGET_ENV"
+              printf '%s\n' "$ALTO_ACTION"
+            } | docker run \
               --rm \
               --interactive \
               --platform linux/arm64 \
@@ -1268,33 +1266,53 @@ jobs:
 
                 let input = "";
                 for await (const chunk of process.stdin) input += chunk;
-                const rpcUrl = input.replace(/\n$/, "");
-                if (!rpcUrl || rpcUrl.includes("\n") || rpcUrl.includes("\r")) {
+                const lines = input.replace(/\n$/, "").split("\n");
+                if (lines.length !== 3) throw new Error("invalid runtime bytecode input");
+                const [rpcUrl, targetEnv, altoAction] = lines;
+                if (!rpcUrl || rpcUrl.includes("\r")) {
                   throw new Error("invalid RPC input");
+                }
+
+                const entryPointHashByEnv = {
+                  sepolia: "0x66104e61203e3b9cf29303ececd9367b6329f6caa2bb063361ea75b7b92a7678",
+                  mainnet: "0x366bdda453c3f5701b236ddf48347220c1ea6404a7f01861d79a30d25bb6eb74",
+                };
+                const entryPointExpectedHash = entryPointHashByEnv[targetEnv];
+                const kernelImplementationHashByEnv = {
+                  sepolia: "0x0cf809e8e95a40ca07da3762911609871facd76a6d717e5a95b813ba03e6e5c0",
+                  mainnet: "0x737c9e5a1dad75884b0356764e4ef77d1c025d704a9cc755d4c72b54a0608a8e",
+                };
+                const kernelImplementationExpectedHash = kernelImplementationHashByEnv[targetEnv];
+                if (!entryPointExpectedHash || !kernelImplementationExpectedHash) {
+                  throw new Error(`unsupported Alto environment: ${targetEnv}`);
                 }
 
                 const contracts = [
                   {
                     label: "EntryPoint v0.9",
                     address: "0x433709009B8330FDa32311DF1C2AFA402eD8D009",
-                    expectedHash: "0x66104e61203e3b9cf29303ececd9367b6329f6caa2bb063361ea75b7b92a7678",
-                  },
-                  {
-                    label: "KernelFactory",
-                    address: "0xa299a4efee7bbfb2ea5668b30218c45fff78356c",
-                    expectedHash: "0x0813fbfc2432a3ea3f7c06a1ac6a7a118faba748ab602aa711f567f212958426",
-                  },
-                  {
-                    label: "KernelUUPS",
-                    address: "0xc842fe2ac44046ae3cef033a16c67a9bc287cbd2",
-                    expectedHash: "0x0cf809e8e95a40ca07da3762911609871facd76a6d717e5a95b813ba03e6e5c0",
-                  },
-                  {
-                    label: "ECDSA validator",
-                    address: "0x439CDE78158d8D5249395E40467B44182D57e4ec",
-                    expectedHash: "0x9ceb47b953e8d105f632c46394c66b9a4498cbea889fd45feab855feed4608fe",
+                    expectedHash: entryPointExpectedHash,
                   },
                 ];
+                if (altoAction !== "bootstrap-simulations") {
+                  contracts.push(
+                    {
+                      label: "KernelFactory",
+                      address: "0xa299a4efee7bbfb2ea5668b30218c45fff78356c",
+                      expectedHash: "0x0813fbfc2432a3ea3f7c06a1ac6a7a118faba748ab602aa711f567f212958426",
+                    },
+                    {
+                      label: "KernelUUPS",
+                      address: "0xc842fe2ac44046ae3cef033a16c67a9bc287cbd2",
+                      expectedHash: kernelImplementationExpectedHash,
+                    },
+                    {
+                      label: "ECDSA validator",
+                      address: "0x439CDE78158d8D5249395E40467B44182D57e4ec",
+                      expectedHash: "0x9ceb47b953e8d105f632c46394c66b9a4498cbea889fd45feab855feed4608fe",
+                    },
+                  );
+                }
 
                 async function rpc(method, params) {
                   let response;
@@ -1331,59 +1349,24 @@ jobs:
                 process.stdout.write(JSON.stringify({ verifiedRuntimeCodeHashes: contracts.length }));
               '
           )
-          if ! jq -e '.verifiedRuntimeCodeHashes == 3' \
+          if ! jq -e --argjson expected "$expected_verified_contracts" '.verifiedRuntimeCodeHashes == $expected' \
               <<< "$runtime_code_hashes" >/dev/null; then
             echo "::error::The pinned Alto image did not verify all approved runtime bytecode hashes."
             exit 1
           fi
-          echo "Runtime bytecode hash gate passed for the legacy EntryPoint profile (3 pinned contracts)."
+          echo "Runtime bytecode hash gate passed for ${TARGET_ENV} (${expected_verified_contracts} pinned contract(s))."
 
-          IFS=',' read -r -a executor_key_values <<< "$executor_keys"
-          if [ "${#executor_key_values[@]}" -ne 4 ]; then
-            echo "::error::The executor key parameter changed after preflight."
-            exit 1
-          fi
-          for executor_key in "${executor_key_values[@]}"; do
-            mask_secret "$executor_key"
-          done
-          mask_secret "$utility_key"
-
-          wallet_addresses=$(
-            {
-              printf '%s\n' "$executor_keys"
-              printf '%s\n' "$utility_key"
-            } | docker run \
-              --rm \
-              --interactive \
-              --platform linux/arm64 \
-              --network none \
-              --read-only \
-              --workdir /app/src \
-              --cap-drop ALL \
-              --security-opt no-new-privileges \
-              --entrypoint node \
-              "$ALTO_IMAGE" \
-              --input-type=module \
-              --eval '
-                import { privateKeyToAccount } from "viem/accounts";
-                let input = "";
-                for await (const chunk of process.stdin) input += chunk;
-                const lines = input.replace(/\n$/, "").split("\n");
-                if (lines.length !== 2) throw new Error("invalid key input");
-                const executorKeys = lines[0].split(",");
-                if (executorKeys.length !== 4) throw new Error("invalid executor count");
-                const executors = executorKeys.map((key) => privateKeyToAccount(key).address);
-                const utility = privateKeyToAccount(lines[1]).address;
-                process.stdout.write(JSON.stringify({ executors, utility }));
-              '
-          )
+          wallet_addresses=$(jq -cn \
+            --arg executors "$ALTO_EXECUTOR_ADDRESSES" \
+            --arg utility "$ALTO_UTILITY_ADDRESS" \
+            '{executors: ($executors | split(",")), utility: $utility}')
           if ! jq -e \
               '(.executors | type == "array" and length == 4)
-               and all(.executors[]; test("^0x[0-9a-fA-F]{40}$"))
-               and (.utility | test("^0x[0-9a-fA-F]{40}$"))
-               and ((.executors + [.utility]) | length == (unique | length))' \
+               and all(.executors[]; test("^0x[0-9a-fA-F]{40}$") and (ascii_downcase != "0x0000000000000000000000000000000000000000"))
+               and (.utility | test("^0x[0-9a-fA-F]{40}$") and (ascii_downcase != "0x0000000000000000000000000000000000000000"))
+               and (((.executors + [.utility]) | map(ascii_downcase)) | length == (unique | length))' \
               <<< "$wallet_addresses" >/dev/null; then
-            echo "::error::The verified Alto image did not derive five distinct wallet addresses."
+            echo "::error::ALTO_EXECUTOR_ADDRESSES and ALTO_UTILITY_ADDRESS must resolve to five distinct non-zero wallet addresses."
             exit 1
           fi
 
@@ -1470,8 +1453,7 @@ jobs:
           fi
           echo "Wallet funding gate passed for four executor wallets and one utility wallet."
 
-          unset executor_key executor_key_values executor_keys executor_keys_base64
-          unset rpc_url rpc_url_base64 utility_key utility_key_base64 wallet_addresses
+          unset rpc_url rpc_url_base64 wallet_addresses
 
       - name: Bootstrap simulation contracts from a one-off dark task
         if: inputs.action == 'bootstrap-simulations'
@@ -1678,7 +1660,7 @@ jobs:
                and .tasks[0].startedBy == $owner
                and .tasks[0].launchType == "FARGATE"
                and .tasks[0].platformVersion == "1.4.0"
-               and ((.tasks[0].overrides.containerOverrides // []) | length) == 0' \
+               and (((.tasks[0].overrides.containerOverrides // []) | map(del(.name) | select(length > 0)) | length) == 0)' \
               "$run_result_file" >/dev/null; then
             echo "::error title=Alto bootstrap failed::ECS did not start exactly one bootstrap task."
             exit 1
@@ -2457,7 +2439,7 @@ jobs:
       - name: Verify optional public AA route
         if: inputs.action != 'bootstrap-simulations' && steps.preflight.outputs.desired_count == '1' && inputs.api_hostname != ''
         env:
-          APPROVED_API_ORIGIN: ${{ vars.SEPOLIA_BACKEND_URL }}
+          APPROVED_API_ORIGIN: ${{ env.TARGET_ENV == 'mainnet' && vars.MAINNET_BACKEND_URL || vars.SEPOLIA_BACKEND_URL }}
           API_HOSTNAME: ${{ inputs.api_hostname }}
           ALTO_ENTRYPOINT: ${{ steps.preflight.outputs.entrypoint }}
           ALTO_SMOKE_PATH: ${{ steps.preflight.outputs.smoke_path }}
@@ -2474,7 +2456,7 @@ jobs:
           fi
           approved_api_origin=${APPROVED_API_ORIGIN%/}
           if [ "$approved_api_origin" != "https://${API_HOSTNAME}" ]; then
-            echo "::error::api_hostname must exactly match the hostname in the approved SEPOLIA_BACKEND_URL repository variable."
+            echo "::error::api_hostname must exactly match the hostname in the approved backend URL variable."
             exit 1
           fi
           unset approved_api_origin

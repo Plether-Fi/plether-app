@@ -274,8 +274,8 @@ getMarketApy client addrs morphoAddr marketIdHex = do
     (Left err, _) -> pure $ Left $ rpcErrorToApiError err
     (_, Left err) -> pure $ Left $ rpcErrorToApiError err
 
-getProtocolConfig :: EthClient -> Config -> IO (Either ApiError (ApiResponse ProtocolConfig))
-getProtocolConfig client cfg = do
+getProtocolConfig :: EthClient -> EthClient -> Config -> IO (Either ApiError (ApiResponse ProtocolConfig))
+getProtocolConfig client perpsClient cfg = do
   let addrs = currentAddresses (cfgDeployments cfg)
       morphoAddr = addrMorpho addrs
       bearMarketBs = hexToByteString (addrMorphoMarketBear addrs)
@@ -283,7 +283,7 @@ getProtocolConfig client cfg = do
 
   eBearParams <- Morpho.idToMarketParams client morphoAddr bearMarketBs
   eBullParams <- Morpho.idToMarketParams client morphoAddr bullMarketBs
-  eAdverseConfidenceMultiplierBps <- Perps.adverseConfidenceMultiplierBps client (cfgPerpsPletherOracle cfg)
+  eAdverseConfidenceMultiplierBps <- Perps.adverseConfidenceMultiplierBps perpsClient (cfgPerpsPletherOracle cfg)
   eBlockNum <- ethBlockNumber client
 
   case (eBearParams, eBullParams, eAdverseConfidenceMultiplierBps, eBlockNum) of
