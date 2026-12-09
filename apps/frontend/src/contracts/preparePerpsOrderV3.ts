@@ -363,7 +363,7 @@ export async function reviewPerpsOrderV3(
       : withPreparationStep('deployment_verification', undefined, () => client.getBlock({ blockTag: 'latest' })),
     refreshDeadlineClock(input.signal, { maxAgeMs: DEADLINE_CLOCK_MAX_AGE_MS }).then(
       () => undefined,
-      (error: unknown) => error,
+      (error: unknown) => (error instanceof Error ? error : new Error('Server time is unavailable. Refresh the review before approving this order.', { cause: error })),
     ),
   ])
   if (clockError !== undefined) {
