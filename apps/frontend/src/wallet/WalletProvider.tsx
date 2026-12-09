@@ -42,6 +42,13 @@ const dialogNetworks = walletChains.filter(chain => chain.id !== 31337).map(chai
 
 type LoginMethod = 'email' | 'google' | 'passkey'
 
+function parseConnectedChainId(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isInteger(value)) return value
+  if (typeof value !== 'string') return undefined
+  const parsed = Number(value.replace(/^eip155:/, ''))
+  return Number.isInteger(parsed) ? parsed : undefined
+}
+
 function optionalAccessTokenReader(value: unknown): (() => Promise<string | null>) | undefined {
   return typeof value === 'function' ? (value as () => Promise<string | null>) : undefined
 }
@@ -143,6 +150,7 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
   const [verifiedTokenOwner, setVerifiedTokenOwner] = useState<string | null>(null)
   const [bridgeRevision, setBridgeRevision] = useState(0)
   const connectionIntent = useRef<number | undefined>(undefined)
+  const pendingChainSwitchAddress = useRef<string | null>(null)
   const [googleReturn] = useState(() => isGoogleLoginReturn(selectionKey, selection))
   const loginIntent = useRef<number | undefined>(googleReturn ? signingGuard.revision : undefined)
   const accountIntent = useRef<{ revision: number } | undefined>(undefined)
@@ -312,8 +320,24 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
   const onWalletConnected = ({ wallet }: { wallet: { address: string } }) => {
     if (connectionIntent.current !== signingGuard.revision) return
     connectionIntent.current = undefined
+    pendingChainSwitchAddress.current = wallet.address.toLowerCase()
     selectConnectedOwner(wallet.address)
   }
+
+  useEffect(() => {
+    const targetAddress = pendingChainSwitchAddress.current
+    if (!targetAddress) return
+    const connected = wallets.find(wallet => wallet.address.toLowerCase() === targetAddress)
+    if (!connected) return
+    pendingChainSwitchAddress.current = null
+    if (connected.walletClientType === 'privy') return
+    if (parseConnectedChainId(connected.chainId) === defaultChain.id) return
+    if (typeof connected.switchChain === 'function') {
+      void connected.switchChain(defaultChain.id).catch(() => {
+        // Declined or unsupported auto-switch is non-fatal; WrongNetworkBanner offers manual retry.
+      })
+    }
+  }, [wallets])
   const onConnectionError = (code: string) => {
     if (headlessLogin.current === 'passkey') {
       loginIntent.current = undefined
