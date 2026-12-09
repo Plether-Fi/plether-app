@@ -111,7 +111,7 @@ const ORDER_ID = 62n
 const FINAL_PRICE_RAW = 102_590_000n
 const TARGET_EXPOSURE_ASSETS = 2_116n * ASSETS
 const EXECUTED_SIZE_DELTA = ((TARGET_EXPOSURE_ASSETS * POSITION_SIZE_TO_ASSETS_SCALE) + FINAL_PRICE_RAW - 1n) / FINAL_PRICE_RAW
-const COMMIT_TX = '0x46cb00000000000000000000000000000000000000000000000000000000001cbb'
+const COMMIT_TX = '0x46cb000000000000000000000000000000000000000000000000000000001cbb'
 const AUTO_FINALIZE_TX = '0x6c0d00000000000000000000000000000000000000000000000000000000b7d3'
 const SELF_REVEAL_TX = '0x9e1f00000000000000000000000000000000000000000000000000000000cafe'
 
@@ -503,7 +503,7 @@ export const CommitRevertedWithDiagnostics: Story = {
   name: '10a · Commit Failed with Diagnostics',
   render: renderModal({
     initialLifecycleState: 'failed',
-    initialFlowError: 'Commit reverted before creating an order, but the RPC did not return a contract error. Tx: 0x46cb...1cbb. Diagnostics: no pending order was emitted; refresh account state and check free margin, market state, and slippage.',
+    initialFlowError: `Commit reverted before creating an order, but the RPC did not return a contract error. Diagnostics: no pending order was emitted; refresh account state and check free margin, market state, and slippage.\nTransaction: ${COMMIT_TX}`,
   }),
 }
 

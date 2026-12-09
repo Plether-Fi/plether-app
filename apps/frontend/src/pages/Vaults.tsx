@@ -42,6 +42,7 @@ import {
   TokenAmount,
   TokenLabel,
   Tooltip,
+  TransactionHashLink,
   type ModalStepItem,
   type TooltipDocsLink,
 } from '../components/ui'
@@ -2129,14 +2130,13 @@ function VaultActivitySection({
                             {formatAddress(item.account)}
                           </a>
                         </td>
-                        <td className="panel-padding-x py-4">
-                          <InsightsLinkButton
+                        <td className="panel-padding-x py-4 whitespace-nowrap">
+                          <TransactionHashLink
+                            hash={item.transactionHash}
                             href={getInsightsTxUrl(item.transactionHash)}
                             size="sm"
-                            className="font-mono"
-                          >
-                            {item.transactionHash.slice(0, 6)}…{item.transactionHash.slice(-4)}
-                          </InsightsLinkButton>
+                            tone="secondary"
+                          />
                         </td>
                       </tr>
                     ))}
@@ -2156,12 +2156,12 @@ function VaultActivitySection({
                     </div>
                     <div className="flex items-center justify-between gap-4 border-t border-brand-border/20 pt-3 text-xs">
                       <span className="text-content-secondary">{formatActivityDate(item.timestamp)}</span>
-                      <InsightsLinkButton
+                      <TransactionHashLink
+                        hash={item.transactionHash}
                         href={getInsightsTxUrl(item.transactionHash)}
-                        size="sm"
-                      >
-                        View transaction
-                      </InsightsLinkButton>
+                        size="xs"
+                        tone="secondary"
+                      />
                     </div>
                   </li>
                 ))}
@@ -3942,10 +3942,14 @@ export function VaultRequestQueuedState({
         description={`Expected processing: ${targetSettlement}. Track it from Your position.`}
       >
         {transactionHash ? (
-          <div className="flex justify-center">
-            <InsightsLinkButton href={getInsightsTxUrl(transactionHash)} size="md">
-              View transaction
-            </InsightsLinkButton>
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-content-secondary">
+            <span>Transaction</span>
+            <TransactionHashLink
+              hash={transactionHash}
+              href={getInsightsTxUrl(transactionHash)}
+              size="md"
+              tone="primary"
+            />
           </div>
         ) : null}
       </ModalStatusCard>
@@ -4237,10 +4241,14 @@ function VaultRequestActionModal({
           description={copy.successDescription}
         >
           {transactionHash ? (
-            <div className="flex justify-center">
-              <InsightsLinkButton href={getInsightsTxUrl(transactionHash)} size="md">
-                View transaction
-              </InsightsLinkButton>
+            <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-content-secondary">
+              <span>Transaction</span>
+              <TransactionHashLink
+                hash={transactionHash}
+                href={getInsightsTxUrl(transactionHash)}
+                size="md"
+                tone="primary"
+              />
             </div>
           ) : null}
         </ModalStatusCard>

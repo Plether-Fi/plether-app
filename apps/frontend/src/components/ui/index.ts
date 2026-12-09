@@ -20,4 +20,10 @@ export { Tooltip, type TooltipDocsLink } from './Tooltip'
 export { INFO_TOOLTIP_PANEL_CLASS_NAME, InfoTooltip } from './InfoTooltip'
 export { TokenLabel } from './TokenLabel'
 export { TokenAmount } from './TokenAmount'
+export {
+  TransactionHashLink,
+  type TransactionHashLinkProps,
+  type TransactionHashLinkSize,
+  type TransactionHashLinkTone,
+} from './TransactionHashLink'
 export { LoadingScreen, type LoadingStep } from './LoadingScreen'

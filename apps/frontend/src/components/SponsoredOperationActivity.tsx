@@ -34,7 +34,7 @@ import { sponsoredOperationActionLabel } from '../utils/sponsoredOperation'
 import { KernelEthFunding } from './KernelEthFunding'
 import { RecoveredOrderStatus } from './RecoveredOrderStatus'
 import { TradingStatus } from './TradingStatus'
-import { Alert, CopyButton, InsightsLinkButton, Modal, ModalDisclosure, SponsorshipIcon } from './ui'
+import { Alert, CopyButton, InsightsLinkButton, Modal, ModalDisclosure, SponsorshipIcon, TransactionHashLink } from './ui'
 
 const SUCCESS_FEEDBACK_DURATION_MS = 5_000
 const SUCCESS_EXIT_ANIMATION_MS = 240
@@ -133,19 +133,24 @@ function HashActions({
   return (
     <div className="flex min-w-0 flex-col gap-1.5 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-3">
       <span className="text-content-secondary">{label}</span>
-      <span className="flex min-w-0 flex-wrap items-center gap-1.5 sm:justify-end">
-        <span className="font-mono text-content-primary" title={hash}>
-          {abbreviatedHash(hash)}
+      {explorerUrl ? (
+        <TransactionHashLink
+          hash={hash}
+          href={explorerUrl}
+          size="sm"
+          tone="primary"
+          ariaLabel={`Open ${label} on Plether Insights`}
+          copyAriaLabel={`Copy ${label} hash`}
+          className="sm:justify-end"
+        />
+      ) : (
+        <span className="flex min-w-0 flex-wrap items-center gap-1.5 sm:justify-end">
+          <span className="font-mono text-content-primary" title={hash}>
+            {abbreviatedHash(hash)}
+          </span>
+          <CopyButton value={hash} ariaLabel={`Copy ${label} hash`} size="xs" />
         </span>
-        <CopyButton value={hash} ariaLabel={`Copy ${label} hash`} size="xs" />
-        {explorerUrl ? (
-          <InsightsLinkButton
-            href={explorerUrl}
-            size="xs"
-            ariaLabel={`Open ${label} on Plether Insights`}
-          />
-        ) : null}
-      </span>
+      )}
     </div>
   )
 }
@@ -454,9 +459,11 @@ function KernelOperationHistoryItem({
         </div>
 
         {transactionHash ? (
-          <InsightsLinkButton
+          <TransactionHashLink
+            hash={transactionHash}
             href={getInsightsTxUrl(transactionHash)}
             size="xs"
+            tone="secondary"
             ariaLabel={
               cancelled
                 ? 'Open cancellation transaction on Plether Insights'

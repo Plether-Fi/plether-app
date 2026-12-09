@@ -12,7 +12,7 @@ import { useSponsoredTransactionsChoicePending } from '../stores/sponsoredTransa
 import { usePerpsIdentity } from '../perps-aa'
 import { useTestnetFunding, type TestnetFundingPhase } from '../hooks/useTestnetFunding'
 import { getInsightsTxUrl } from '../utils/insights'
-import { Alert, Button, Input, Modal, ModalActions, ModalSection } from './ui'
+import { Alert, Button, Input, Modal, ModalActions, ModalSection, TransactionHashLink } from './ui'
 
 const MOCK_TOKEN_LABEL = PERPS_SETTLEMENT_TOKEN_LABEL
 
@@ -205,14 +205,15 @@ export function TestnetWelcomeModalView({
                   : 'Use “Check confirmation” to refresh the transaction status.'}
               </p>
               {activeClaim.txHash ? (
-                <a
-                  href={getInsightsTxUrl(activeClaim.txHash)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block break-all text-content-secondary hover:text-content-primary hover:underline"
-                >
-                  {activeClaim.txHash}
-                </a>
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-content-secondary">
+                  <span>Transaction:</span>
+                  <TransactionHashLink
+                    hash={activeClaim.txHash}
+                    href={getInsightsTxUrl(activeClaim.txHash)}
+                    size="sm"
+                    tone="secondary"
+                  />
+                </div>
               ) : null}
             </ModalSection>
           ) : (
@@ -262,14 +263,15 @@ export function TestnetWelcomeModalView({
                   </p>
                 )}
                 {activeClaim.txHash ? (
-                  <a
-                    href={getInsightsTxUrl(activeClaim.txHash)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block break-all text-positive hover:underline"
-                  >
-                    {activeClaim.txHash}
-                  </a>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-content-secondary">
+                    <span>Transaction:</span>
+                    <TransactionHashLink
+                      hash={activeClaim.txHash}
+                      href={getInsightsTxUrl(activeClaim.txHash)}
+                      size="sm"
+                      tone="secondary"
+                    />
+                  </div>
                 ) : null}
               </div>
             </Alert>
