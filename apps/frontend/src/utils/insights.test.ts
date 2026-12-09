@@ -6,6 +6,7 @@ import {
   getInsightsInfraUrl,
   getInsightsKeepersUrl,
   getInsightsPositionUrl,
+  getInsightsProtocolContractDetailUrl,
   getInsightsProtocolContractUrl,
   getInsightsSponsoredOperationUrl,
   getInsightsSponsoredUrl,
@@ -60,6 +61,12 @@ describe('Plether Insights URL builders', () => {
     )
     expect(getInsightsProtocolContractUrl(sampleAddress)).toBe(
       `${INSIGHTS_BASE_URL}/protocol?contract=${sampleAddress.toLowerCase()}#contracts`,
+    )
+    expect(getInsightsProtocolContractDetailUrl('juniorVault')).toBe(
+      `${INSIGHTS_BASE_URL}/protocol/contracts/juniorVault`,
+    )
+    expect(getInsightsProtocolContractDetailUrl('seniorVault')).toBe(
+      `${INSIGHTS_BASE_URL}/protocol/contracts/seniorVault`,
     )
     expect(getInsightsSponsoredUrl()).toBe(`${INSIGHTS_BASE_URL}/sponsored`)
     expect(getInsightsSponsoredOperationUrl(sampleUserOpHash)).toBe(
