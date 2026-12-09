@@ -754,9 +754,25 @@ export const txKeys = {
   trace: (txHash: string) => ['insights', 'tx', txHash.toLowerCase(), 'trace'] as const,
 }
 
-export function useTransaction(txHash: string | undefined) {
+export const TX_INDEXING_POLL_INTERVAL_MS = 2_000
+export const TX_INDEXING_WAIT_TIMEOUT_MS = 60_000
+
+export function isTransactionNotFoundError(error: unknown): boolean {
+  return error instanceof InsightsApiError && error.status === 404
+}
+
+export interface UseTransactionOptions {
+  /** Automatically poll while the backend returns 404 (transaction still indexing). */
+  pollWhileNotFound?: boolean
+}
+
+export function useTransaction(
+  txHash: string | undefined,
+  options?: UseTransactionOptions,
+) {
   const queryClient = useQueryClient()
   const staticPreview = queryClient.getDefaultOptions().queries?.refetchInterval === false
+  const pollWhileNotFound = options?.pollWhileNotFound ?? false
   const normalized = txHash?.trim().toLowerCase() ?? ''
   const valid = /^0x[0-9a-f]{64}$/.test(normalized)
   return useQuery({
@@ -764,7 +780,13 @@ export function useTransaction(txHash: string | undefined) {
     queryFn: ({ signal }) => fetchTransactionWithFallback(normalized, signal),
     enabled: valid,
     staleTime: staticPreview ? Infinity : 60_000,
-    refetchInterval: false,
+    refetchInterval: (query) => {
+      if (staticPreview || !pollWhileNotFound) return false
+      return isTransactionNotFoundError(query.state.error)
+        ? TX_INDEXING_POLL_INTERVAL_MS
+        : false
+    },
+    refetchIntervalInBackground: false,
     retry: shouldRetryEndpoint,
   })
 }
