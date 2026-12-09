@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { useSwitchChain } from 'wagmi'
-import { arbitrumSepolia } from 'wagmi/chains'
+import { PERPS_ACTIVE_CHAIN_ID, PERPS_NETWORK_NAME } from '../contracts/perpsChain'
 
 function getErrorText(error: unknown): string {
   if (!error) return ''
@@ -26,14 +26,14 @@ function getSwitchHelpMessage(error: unknown): string {
   const errorText = getErrorText(error).toLowerCase()
 
   if (errorText.includes('wallet_addethereumchain') || errorText.includes('missing or invalid')) {
-    return 'Your wallet did not add Arbitrum Sepolia automatically. Open the wallet network selector and choose Arbitrum Sepolia, or add it manually.'
+    return `Your wallet did not add ${PERPS_NETWORK_NAME} automatically. Open the wallet network selector and choose ${PERPS_NETWORK_NAME}, or add it manually.`
   }
 
   if (errorText.includes('user rejected') || errorText.includes('rejected the request')) {
-    return 'Network switch was rejected in the wallet. Confirm the request, or choose Arbitrum Sepolia manually.'
+    return `Network switch was rejected in the wallet. Confirm the request, or choose ${PERPS_NETWORK_NAME} manually.`
   }
 
-  return 'Could not switch automatically. Choose Arbitrum Sepolia in your wallet or the network selector.'
+  return `Could not switch automatically. Choose ${PERPS_NETWORK_NAME} in your wallet or the network selector.`
 }
 
 export function useSwitchToArbitrumSepolia() {
@@ -46,7 +46,7 @@ export function useSwitchToArbitrumSepolia() {
     setIsSwitching(true)
 
     try {
-      await switchChainAsync({ chainId: arbitrumSepolia.id })
+      await switchChainAsync({ chainId: PERPS_ACTIVE_CHAIN_ID })
       return true
     } catch (switchChainError) {
       setSwitchError(getSwitchHelpMessage(switchChainError))

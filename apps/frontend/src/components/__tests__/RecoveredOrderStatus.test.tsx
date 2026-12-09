@@ -85,6 +85,7 @@ describe('recovered order execution', () => {
     expect(positionLink).toHaveTextContent('Position on Insights')
     const revealLink = screen.getByRole('link', { name: 'Open reveal transaction on Plether Insights' })
     expect(revealLink).toHaveAttribute('href', `https://insights.plether.com/tx/${revealTxHash}`)
-    expect(revealLink).toHaveTextContent('Reveal tx on Insights')
+    expect(revealLink).toHaveTextContent('0xcccc…cccc')
+    expect(screen.getByRole('button', { name: 'Copy tx hash' })).toBeInTheDocument()
   })
 })

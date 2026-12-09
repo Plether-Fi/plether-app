@@ -189,3 +189,15 @@ for (const index of [0, 168]) test(`rejects a stale reporting endpoint at index 
   assert.deepEqual(await worker.run(), { ready: false, reason: 'stale_period_boundaries' })
   assert.equal((await db.query('SELECT count(*) FROM vault_return_reports')).rows[0].count, '0')
 }))
+
+test('init accepts Arbitrum One v2.3.0 release manifest and rejects unknown source commits (unit)', async () => {
+  const mainnetRelease = JSON.parse(fs.readFileSync(new URL('../../../../config/perps/arbitrum-one-v2.3.0.json', import.meta.url), 'utf8'))
+  const db = { query: async sql => sql.includes('pg_try_advisory_lock') ? { rows: [{ acquired: false }] } : { rows: [] } }
+  const v230Worker = new ReturnAttributionWorker({ db, client: {}, release: mainnetRelease })
+  assert.equal(v230Worker.sourceCommit, mainnetRelease.release.sourceCommit)
+  assert.equal(await v230Worker.init(), false)
+
+  const unsupported = { ...mainnetRelease, release: { ...mainnetRelease.release, sourceCommit: '0'.repeat(40) } }
+  const badWorker = new ReturnAttributionWorker({ db, client: {}, release: unsupported })
+  await assert.rejects(badWorker.init(), /Unsupported return-attribution release/)
+})

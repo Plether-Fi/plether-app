@@ -8,10 +8,11 @@ import { useWalletActions } from '../wallet/useWalletActions'
 import { usePerpsUiStore } from '../stores/perpsUiStore'
 import { isLegalTermsGateBlocking, useLegalTermsGateStore } from '../stores/legalTermsGateStore'
 import { useSettingsStore } from '../stores/settingsStore'
+import { useSponsoredTransactionsChoicePending } from '../stores/sponsoredTransactionsPromptStore'
 import { usePerpsIdentity } from '../perps-aa'
 import { useTestnetFunding, type TestnetFundingPhase } from '../hooks/useTestnetFunding'
 import { getInsightsTxUrl } from '../utils/insights'
-import { Alert, Button, Input, Modal, ModalActions, ModalSection } from './ui'
+import { Alert, Button, Input, Modal, ModalActions, ModalSection, TransactionHashLink } from './ui'
 
 const MOCK_TOKEN_LABEL = PERPS_SETTLEMENT_TOKEN_LABEL
 
@@ -204,14 +205,15 @@ export function TestnetWelcomeModalView({
                   : 'Use “Check confirmation” to refresh the transaction status.'}
               </p>
               {activeClaim.txHash ? (
-                <a
-                  href={getInsightsTxUrl(activeClaim.txHash)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block break-all text-content-secondary hover:text-content-primary hover:underline"
-                >
-                  {activeClaim.txHash}
-                </a>
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-content-secondary">
+                  <span>Transaction:</span>
+                  <TransactionHashLink
+                    hash={activeClaim.txHash}
+                    href={getInsightsTxUrl(activeClaim.txHash)}
+                    size="sm"
+                    tone="secondary"
+                  />
+                </div>
               ) : null}
             </ModalSection>
           ) : (
@@ -261,14 +263,15 @@ export function TestnetWelcomeModalView({
                   </p>
                 )}
                 {activeClaim.txHash ? (
-                  <a
-                    href={getInsightsTxUrl(activeClaim.txHash)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block break-all text-positive hover:underline"
-                  >
-                    {activeClaim.txHash}
-                  </a>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-content-secondary">
+                    <span>Transaction:</span>
+                    <TransactionHashLink
+                      hash={activeClaim.txHash}
+                      href={getInsightsTxUrl(activeClaim.txHash)}
+                      size="sm"
+                      tone="secondary"
+                    />
+                  </div>
                 ) : null}
               </div>
             </Alert>
@@ -294,6 +297,7 @@ function LiveTestnetWelcomeModal() {
   const location = useLocation()
   const navigate = useNavigate()
   const legalGateBlocking = useLegalTermsGateStore(isLegalTermsGateBlocking)
+  const sponsoredChoicePending = useSponsoredTransactionsChoicePending(perpsIdentity.kernelGasPreferenceScope)
   const isLegalRoute = location.pathname === '/terms' || location.pathname === '/privacy' || location.pathname === '/risk'
   const dismissed = useSettingsStore((s) => s.sepoliaWelcomeDismissed)
   const dismiss = useSettingsStore((s) => s.dismissSepoliaWelcome)
@@ -346,7 +350,7 @@ function LiveTestnetWelcomeModal() {
 
   return (
     <TestnetWelcomeModalView
-      isOpen={!dismissed && !isLegalRoute && !legalGateBlocking}
+      isOpen={!dismissed && !isLegalRoute && !legalGateBlocking && !sponsoredChoicePending}
       isWalletConnected={isConnected}
       isWalletConnectionReady={walletReady && walletConfigured}
       walletConnectionStatus={!walletConfigured ? 'Wallet connection is not configured for this deployment.' : !walletReady ? 'Preparing wallet connection…' : undefined}

@@ -432,7 +432,7 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
     handleResult result
 
   get "/api/protocol/config" $ do
-    result <- liftIO $ getProtocolConfig client cfg
+    result <- liftIO $ getProtocolConfig client perpsClient cfg
     handleResult result
 
   get "/api/user/:address/dashboard" $ do

@@ -114,19 +114,20 @@ function withinLeverage(preview, limit) {
 }
 async function evaluateCandidate(side, sizeDelta, marginDelta, preview, limit) {
   const levOk = withinLeverage(preview, limit)
-  if (!withinStandaloneFunding(preview, marginDelta)) return { tooSmall: false, levOk, standaloneOk: false }
+  if (!withinStandaloneFunding(preview, marginDelta)) return { tooSmall: false, levOk, standaloneOk: false, failureReason: 6 }
   for (const bandPrice of [...new Set([highPrice, lowPrice])].filter(p => p !== price)) {
     const bp = await read('previewOpen', 'cfdEngineLens', 'PERPS_CFD_ENGINE_LENS_ABI', [account, side, sizeDelta, marginDelta, bandPrice])
     if (!bp.valid) {
-      if (bp.invalidReason === 3) return { tooSmall: true, levOk, standaloneOk: false }
-      if ([5, 6, 9, 10].includes(bp.invalidReason)) return { tooSmall: false, levOk, standaloneOk: false }
+      if (bp.invalidReason === 3) return { tooSmall: true, levOk, standaloneOk: false, failureReason: 0 }
+      if ([5, 6, 9, 10].includes(bp.invalidReason)) return { tooSmall: false, levOk, standaloneOk: false, failureReason: 6 }
+      if ([4, 7, 11].includes(bp.invalidReason)) return { tooSmall: false, levOk, standaloneOk: false, failureReason: bp.invalidReason }
       assert.ok(false, `Intermediate canonical planner rejection at band price: ${bp.invalidReason}`)
     }
     if (bp.postEquityAssets <= 0n || !withinStandaloneFunding(bp, marginDelta)) {
-      return { tooSmall: false, levOk, standaloneOk: false }
+      return { tooSmall: false, levOk, standaloneOk: false, failureReason: 6 }
     }
   }
-  return { tooSmall: false, levOk, standaloneOk: true }
+  return { tooSmall: false, levOk, standaloneOk: true, failureReason: 0 }
 }
 async function originalQuote(side, marginDelta, limit) {
   const quote = await read('quoteMaxOpen', 'cfdEngineLens', 'PERPS_CFD_ENGINE_LENS_ABI', [account, side, marginDelta, oraclePrice])
@@ -137,6 +138,7 @@ async function originalQuote(side, marginDelta, limit) {
   let upper = (quote.maxSizeDelta + quantum - 1n) / quantum
   let best
   let anyStandaloneValid = !initial.tooSmall && initial.standaloneOk
+  let lastFailureReason = !initial.tooSmall && !initial.standaloneOk ? initial.failureReason : 0
   for (let attempt = 0; lower + 1n < upper; attempt++) {
     assert.ok(attempt < 64, 'Legacy leverage search did not converge')
     const midpoint = (lower + upper) / 2n
@@ -146,13 +148,15 @@ async function originalQuote(side, marginDelta, limit) {
     const check = await evaluateCandidate(side, sizeDelta, marginDelta, preview, limit)
     if (check.tooSmall) { lower = midpoint; continue }
     if (check.standaloneOk) anyStandaloneValid = true
+    else lastFailureReason = check.failureReason
     if (check.levOk && check.standaloneOk) {
       lower = midpoint
       best = { sizeDelta, preview }
     } else upper = midpoint
   }
   if (!best && !anyStandaloneValid) {
-    return { ...quote, maxSizeDelta: 0n, limitingReason: 6, preview: { ...quote.preview, valid: false, invalidReason: 6 } }
+    const reason = lastFailureReason || 6
+    return { ...quote, maxSizeDelta: 0n, limitingReason: reason, preview: { ...quote.preview, valid: false, invalidReason: reason } }
   }
   return { ...quote, maxSizeDelta: best?.sizeDelta ?? 0n, preview: best?.preview ?? quote.preview }
 }

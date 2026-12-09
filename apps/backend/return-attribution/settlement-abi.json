@@ -1,5 +1,9 @@
 {
   "sourceCommit": "39632b624678a74c5e5644232419ac927359107a",
+  "supportedSourceCommits": [
+    "39632b624678a74c5e5644232419ac927359107a",
+    "6000e59b3b1d951f3e5801edf466243346665955"
+  ],
   "source": "packages/perps/src/CfdEngineSettlementSidecar.sol",
   "abi": [
     {

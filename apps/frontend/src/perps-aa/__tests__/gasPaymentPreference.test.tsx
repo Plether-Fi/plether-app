@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
+  isGasPaymentPreferenceChosen,
   readGasPaymentPreference,
   useGasPaymentPreference,
   writeGasPaymentPreference,
@@ -72,5 +73,11 @@ describe('Trading Account gas payment preference', () => {
 
     expect(writeGasPaymentPreference(scope, 'sponsored')).toBe(true)
     expect(readGasPaymentPreference(scope)).toEqual({ mode: 'sponsored', revision: expect.stringMatching(/^[0-9a-f-]{36}$/) })
+  })
+
+  it('distinguishes the initial default from an explicitly chosen sponsored preference', () => {
+    expect(isGasPaymentPreferenceChosen(readGasPaymentPreference(scope))).toBe(false)
+    expect(writeGasPaymentPreference(scope, 'sponsored')).toBe(true)
+    expect(isGasPaymentPreferenceChosen(readGasPaymentPreference(scope))).toBe(true)
   })
 })

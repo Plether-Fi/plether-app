@@ -18,7 +18,9 @@ import { DOCS_LINKS } from '../config/docs'
 import { useProtectionConfiguration } from '../hooks/useProtectionConfiguration'
 import { PerpsProtectionPanel } from '../components/PerpsProtectionPanel'
 import { PROTECTION_RELEASE_ENABLED } from '../contracts/positionProtection'
+import { isLegalTermsGateBlocking, useLegalTermsGateStore } from '../stores/legalTermsGateStore'
 import { hasAcceptedCurrentLegal, useSettingsStore } from '../stores/settingsStore'
+import { useSponsoredTransactionsChoicePending } from '../stores/sponsoredTransactionsPromptStore'
 import { isSepoliaDeployment } from '../utils/deployment'
 
 function displayValue(value: string | undefined, isLoading: boolean): string {
@@ -203,6 +205,8 @@ function LivePerps() {
   const protectionConfiguration = useProtectionConfiguration()
   const protocolConfig = useProtocolConfig()
   const perpsAccount = usePerpsAccount(perpsMarket.raw.markPrice)
+  const legalGateBlocking = useLegalTermsGateStore(isLegalTermsGateBlocking)
+  const sponsoredChoicePending = useSponsoredTransactionsChoicePending(perpsIdentity.kernelGasPreferenceScope)
   const onboardingDismissed = useSettingsStore(state => isSepoliaDeployment()
     ? state.sepoliaWelcomeDismissed : hasAcceptedCurrentLegal(state))
   const [isHistoryTabActive, setIsHistoryTabActive] = useState(false)
@@ -309,7 +313,8 @@ function LivePerps() {
           </div>
           <PerpsTradeTicket
             enableLiveTrading
-            autoDepositOnConnect={onboardingDismissed && perpsIdentity.status === 'ready'
+            autoDepositOnConnect={onboardingDismissed && !legalGateBlocking && !sponsoredChoicePending
+              && perpsIdentity.status === 'ready'
               && perpsAccount.snapshotStatus === 'ready' && !perpsAccount.isLoading
               && !perpsAccount.isRefreshing && !perpsAccount.error}
             oraclePriceRaw={perpsMarket.raw.markPrice}
