@@ -162,7 +162,7 @@ run "mainnet_baseline_enforces_security_observability_and_full_parity" {
     condition = (
       length(aws_ecs_service.alto) == 1 &&
       length(aws_ecs_service.aa_reconciler) == 1 &&
-      local.alto_safe_mode == true &&
+      local.alto_safe_mode == false &&
       local.alto_ecr_image_tag == "v1.2.8-arm64-b37c5697bc53" &&
       length(aws_ecs_service.protection_worker) == 1 &&
       length(aws_cloudwatch_metric_alarm.vault_indexer_heartbeat_missing) == 1 &&
@@ -170,7 +170,7 @@ run "mainnet_baseline_enforces_security_observability_and_full_parity" {
       contains(aws_cloudwatch_metric_alarm.alb_5xx.ok_actions, var.operations_alarm_sns_topic_arn) &&
       aws_cloudwatch_metric_alarm.rpc_request_rate_warning.threshold == 225000
     )
-    error_message = "Mainnet must provision Kernel v4 AA/Alto v1.2.8 in safe mode, protection worker, vault-indexer alarms, ALB unhealthy-host alarm, calibrated RPC alarms, and OK email recovery actions."
+    error_message = "Mainnet must provision Kernel v4 AA/Alto v1.2.8 with standard EntryPoint validation, protection worker, vault-indexer alarms, ALB unhealthy-host alarm, calibrated RPC alarms, and OK email recovery actions."
   }
 }
 

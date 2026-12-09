@@ -170,7 +170,15 @@ test('public Kernel Alto policy validates EntryPoint v0.9 and ordinary validatio
     ['legacy v0.8 entrypoint rejected when safe mode false', t => {t.containerDefinitions[0].environment[2].value = '0x4337084d9e255ff0702461cf8895ce9e3b5ff108'}, false],
     ['skip validation rejected', t => {t.containerDefinitions[0].environment[3].value = 'true'}, false],
     ['debug endpoints rejected', t => {t.containerDefinitions[0].environment[4].value = 'true'}, false],
-    ['mainnet unsafe mode rejected', t => {t.family = 'plether-mainnet-alto'}, false],
+    ['mainnet kernel v0.9 managed RPC profile accepted for mainnet account', t => {
+      t.family = 'plether-mainnet-alto'
+      t.taskDefinitionArn = 'arn:aws:ecs:ap-southeast-1:366562432386:task-definition/plether-mainnet-alto:8'
+    }, true],
+    ['mainnet unsafe mode rejected for wrong account', t => {t.family = 'plether-mainnet-alto'}, false],
+    ['unknown family rejected when safe mode false', t => {
+      t.family = 'plether-staging-alto'
+      t.taskDefinitionArn = 'arn:aws:ecs:ap-southeast-1:366562432386:task-definition/plether-staging-alto:1'
+    }, false],
   ]
   for (const [label, mutate, expected] of cases) {
     const task = base()

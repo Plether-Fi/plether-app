@@ -9,8 +9,16 @@ def values($container; $name):
     values($containers[0]; "ALTO_SAFE_MODE") == ["true"]
     or (
       values($containers[0]; "ALTO_SAFE_MODE") == ["false"]
-      and .family == "plether-sepolia-alto"
-      and (.taskDefinitionArn | test("^arn:aws:ecs:ap-southeast-1:932542905614:task-definition/plether-sepolia-alto:[1-9][0-9]*$"))
+      and (
+        (
+          .family == "plether-sepolia-alto"
+          and (.taskDefinitionArn | test("^arn:aws:ecs:ap-southeast-1:932542905614:task-definition/plether-sepolia-alto:[1-9][0-9]*$"))
+        )
+        or (
+          .family == "plether-mainnet-alto"
+          and (.taskDefinitionArn | test("^arn:aws:ecs:ap-southeast-1:366562432386:task-definition/plether-mainnet-alto:[1-9][0-9]*$"))
+        )
+      )
       and values($containers[0]; "ALTO_CHAIN_TYPE") == ["arbitrum"]
       and (values($containers[0]; "ALTO_ENTRYPOINTS") | map(ascii_downcase)) == ["0x433709009b8330fda32311df1c2afa402ed8d009"]
     )
