@@ -8,9 +8,11 @@ import { deadlineNow, refreshDeadlineClock } from './deadlineClock'
 import { estimateKernelOwnerTransactionFees } from './kernelEthFunding'
 import type { KernelOperationAttempt } from './kernelOperationJournal'
 import { assertKernelPreparedOperation, getKernelOperationHash, type KernelActionPreparation, type KernelPreparationIntent, type KernelWalletPreparation } from './kernelRpc'
-import { kernelSepoliaCanaryProfile } from './kernelDeploymentPins'
+import { PERPS_CHAIN_ID } from '../contracts/perpsAddresses'
+import { PERPS_NETWORK_NAME } from '../contracts/perpsChain'
+import { getKernelProfileForChain, kernelSepoliaCanaryProfile } from './kernelDeploymentPins'
 
-const profile = kernelSepoliaCanaryProfile
+const profile = getKernelProfileForChain(PERPS_CHAIN_ID) ?? kernelSepoliaCanaryProfile
 const nodeInterface = '0x00000000000000000000000000000000000000C8'
 const nodeInterfaceAbi = parseAbi(['function gasEstimateL1Component(address to, bool contractCreation, bytes data) view returns (uint64, uint256, uint256)'])
 const operationEvent = parseAbiItem('event UserOperationEvent(bytes32 indexed userOpHash, address indexed sender, address indexed paymaster, uint256 nonce, bool success, uint256 actualGasCost, uint256 actualGasUsed)')
@@ -58,7 +60,7 @@ export function assertKernelActionPreparation(prepared: KernelActionPreparation)
 
 function requireWalletBalance(balance: bigint, maximum: bigint) {
   if (balance < maximum) {
-    throw new Error(`The Owner Wallet needs up to ${formatEther(maximum)} Arbitrum Sepolia ETH for gas. It has ${formatEther(balance)} ETH.`)
+    throw new Error(`The Owner Wallet needs up to ${formatEther(maximum)} ${PERPS_NETWORK_NAME} ETH for gas. It has ${formatEther(balance)} ETH.`)
   }
 }
 
