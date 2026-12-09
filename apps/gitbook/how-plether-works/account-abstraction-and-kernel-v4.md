@@ -30,7 +30,7 @@ Each connected owner EOA maps to **one deterministic Trading Account** per deplo
 * **Automatic first-operation deployment:** The account's first UserOperation includes `KernelFactory.deploy` initialization data so the smart account is deployed atomically alongside the first trading or margin action (whether gas is sponsored or paid in ETH).
 * **Onchain attestation:** Before preparing or continuing after deployment, Plether verifies the account against pinned runtime code hashes across two independent RPC[^rpc] providers — checking the factory, EntryPoint, deployed proxy bytecode, ERC-1967 implementation slot (with empty beacon slot), root ECDSA validator and owner binding.
 
-> **Initial signer requirement:** The initial Kernel v4 ECDSA profile requires an external or Privy embedded EOA with empty onchain bytecode. Smart-contract wallets and **EIP-7702 delegated EOAs** are outside the initial ECDSA profile. For Privy embedded wallets, independent off-app execution via `EntryPoint.handleOps` requires exporting the embedded EOA private key.
+> **Initial signer requirement:** The initial Kernel v4 ECDSA profile supports external or Privy embedded EOAs — including **EIP-7702 delegated EOAs** (canonical 23-byte `0xef0100` delegation designators) whose wallet signs canonical 65-byte ECDSA signatures. Smart-contract wallets (such as Safe or Coinbase Smart Wallet) remain outside the initial ECDSA profile. For Privy embedded wallets, independent off-app execution via `EntryPoint.handleOps` requires exporting the embedded EOA private key.
 
 ## Gas payment modes on one account
 

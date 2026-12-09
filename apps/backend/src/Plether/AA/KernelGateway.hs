@@ -2037,7 +2037,7 @@ validateAccountAttestation profile query (att, implWord, beaconWord) = do
     6 -> Left $ Policy.policyDenied "Kernel account implementation or root validator does not match the deployment profile"
     7 -> Left $ Policy.policyDenied "Kernel deployed owner does not match the accepted factory owner"
     8 -> Left $ Policy.policyDenied "Kernel root owner response is invalid"
-    9 -> Left $ Policy.policyDenied "The Kernel root owner must be a wallet without deployed code"
+    9 -> Left $ Policy.policyDenied "The Kernel root owner must be an externally owned wallet (EOA or EIP-7702 delegated EOA)"
     10 -> Left $ Policy.policyDenied "The Kernel factory does not derive this sender for the verified owner"
     11 -> Left profileUnavailable
     12 -> Left profileUnavailable
