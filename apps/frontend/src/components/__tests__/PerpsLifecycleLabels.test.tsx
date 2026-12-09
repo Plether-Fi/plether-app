@@ -1968,6 +1968,41 @@ describe('perps lifecycle labels', () => {
     })
   })
 
+  it('uses direct Owner Wallet depositFor in Pay-from-wallet mode even when EIP-3009 is pinned', async () => {
+    mockIsConnected = true
+    identityMocks.isAaManifestConfigured = true
+    identityMocks.paysEthFromWallet = true
+    identityMocks.settlementTokenSupportsEip3009 = true
+    identityMocks.settlementTokenEip712Name = 'Global Dollar'
+    identityMocks.settlementTokenEip712Version = '1'
+    perpsTradingMocks.depositMarginFromOwnerWallet.mockResolvedValue('0xownerdeposit')
+    render(<PerpsTradeTicket enableLiveTrading availableToTradeRaw={0n}
+      ownerWalletAssetsRaw={10_000_000n} tradingAccountAssetsRaw={0n} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Deposit' }))
+    const dialog = within(screen.getByRole('dialog'))
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Amount' }), { target: { value: '1' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Deposit' }))
+    await waitFor(() => expect(perpsTradingMocks.depositMarginFromOwnerWallet).toHaveBeenCalledWith(1_000_000n, expect.any(Function)))
+    expect(perpsTradingMocks.depositMargin).not.toHaveBeenCalled()
+  })
+
+  it('defaults deposit source to Trading Account when Owner Wallet balance is zero and Trading Account holds USDG', async () => {
+    mockIsConnected = true
+    identityMocks.isAaManifestConfigured = true
+    identityMocks.settlementTokenSupportsEip3009 = true
+    identityMocks.settlementTokenEip712Name = 'Global Dollar'
+    identityMocks.settlementTokenEip712Version = '1'
+    perpsTradingMocks.depositMargin.mockResolvedValue('0xdeposit')
+    render(<PerpsTradeTicket enableLiveTrading availableToTradeRaw={0n}
+      ownerWalletAssetsRaw={0n} tradingAccountAssetsRaw={2_000_000n} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Deposit' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByRole('radio', { name: 'Trading Account' })).toBeChecked()
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Amount' }), { target: { value: '1' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Deposit' }))
+    await waitFor(() => expect(perpsTradingMocks.depositMargin).toHaveBeenCalledWith(1_000_000n, undefined, 'account'))
+  })
+
   it('transfers only the Trading Account shortfall before depositing margin', async () => {
     mockIsConnected = true
     identityMocks.isAaManifestConfigured = true

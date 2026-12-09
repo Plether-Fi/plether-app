@@ -27,13 +27,14 @@ const mocks = vi.hoisted(() => ({
   invalidateQueries: vi.fn(),
   readinessBlocker: vi.fn(),
   quoteAction: vi.fn(),
+  deadlineNowMs: 1_800_000_000_000,
   sponsorshipReady: true,
   settlementTokenSupportsEip3009: false,
   settlementTokenEip712Name: null as string | null,
   settlementTokenEip712Version: null as string | null,
 }))
 
-vi.mock('../../perps-aa/deadlineClock', () => ({ deadlineNow: () => Date.now() }))
+vi.mock('../../perps-aa/deadlineClock', () => ({ deadlineNow: () => mocks.deadlineNowMs }))
 
 vi.mock('../../perps-aa/readiness', () => ({
   refreshReadiness: vi.fn(async () => {}),
@@ -160,7 +161,7 @@ describe('usePerpsTrading sponsorship route', () => {
   const freshQuote = (mode: 'sponsored' | 'eth' = 'sponsored') => ({
     mode,
     maxNetworkGasWei: mode === 'sponsored' ? 0n : 470_000_000n,
-    expiresAt: Math.floor(Date.now() / 1_000) + 60,
+    expiresAt: Math.floor(mocks.deadlineNowMs / 1_000) + 60,
   })
   const autoApprove = async () => {}
 
@@ -168,6 +169,7 @@ describe('usePerpsTrading sponsorship route', () => {
     vi.clearAllMocks()
     mocks.readinessBlocker.mockReset()
     mocks.sponsorshipReady = true
+    mocks.deadlineNowMs = Date.now()
     mocks.settlementTokenSupportsEip3009 = false
     mocks.settlementTokenEip712Name = null
     mocks.settlementTokenEip712Version = null
@@ -270,6 +272,7 @@ describe('usePerpsTrading sponsorship route', () => {
     mocks.settlementTokenSupportsEip3009 = true
     mocks.settlementTokenEip712Name = 'Global Dollar'
     mocks.settlementTokenEip712Version = '1'
+    mocks.deadlineNowMs = 1_900_000_000_000
     const { result } = renderHook(() => usePerpsTrading(), { wrapper })
 
     await expect(result.current.depositMargin(25_000_000n, 0n, 'owner', autoApprove))
@@ -288,6 +291,8 @@ describe('usePerpsTrading sponsorship route', () => {
         from: OWNER,
         to: ACCOUNT,
         value: 25_000_000n,
+        validAfter: 1_900_000_000n - 30n,
+        validBefore: 1_900_000_000n + 600n,
       }),
     }))
     expect(mocks.executeSponsoredPerpsAction).toHaveBeenCalledTimes(1)

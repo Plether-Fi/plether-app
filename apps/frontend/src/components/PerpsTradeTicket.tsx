@@ -4053,7 +4053,7 @@ export function PerpsTradeTicket({
   const usesTradingAccountDepositBalance = isSponsoredAccountConfigured &&
     identity.manifest !== null &&
     !supportsOwnerDepositAuthorization
-  const offersDirectDeposit = marginAction === 'deposit' && usesTradingAccountDepositBalance && Boolean(payingFromWallet)
+  const offersDirectDeposit = marginAction === 'deposit' && isSponsoredAccountConfigured && identity.manifest !== null && Boolean(payingFromWallet)
   const depositsFromOwnerWallet = offersDirectDeposit && marginDepositSource === 'owner'
   const effectiveOwnerWalletBalance = locallyConfirmedFundingBalances &&
       ownerWalletBalance !== undefined
@@ -4071,6 +4071,7 @@ export function PerpsTradeTicket({
     (offersDirectDeposit || supportsOwnerDepositAuthorization) &&
     ((effectiveTradingAccountBalance ?? 0n) > 0n || marginDepositSource === 'account')
   const usesOwnerDepositAuthorization = supportsOwnerDepositAuthorization &&
+    !offersDirectDeposit &&
     (!offersDepositSourceChoice || marginDepositSource === 'owner')
   const manualTransferDepositBalance = effectiveOwnerWalletBalance !== undefined &&
       effectiveTradingAccountBalance !== undefined
@@ -4198,15 +4199,17 @@ export function PerpsTradeTicket({
     trackPerpsOrderLifecycle('executed', commonAnalyticsProperties)
   }, [commonAnalyticsProperties, lifecycleState])
 
+  const defaultDepositSource: 'owner' | 'account' =
+    (ownerWalletBalance ?? 0n) === 0n && (tradingAccountAssetsRaw ?? 0n) > 0n ? 'account' : 'owner'
   const openMarginAction = useCallback((action: MarginAction) => {
     trackPerpsMarginLifecycle(`${action}_opened`, commonAnalyticsProperties)
     setMarginAction(action)
     setMarginActionAmount('')
-    setMarginDepositSource('owner')
+    setMarginDepositSource(action === 'deposit' ? defaultDepositSource : 'owner')
     setMarginActionStatus('idle')
     setMarginActionError(undefined)
     setLocallyConfirmedFundingBalances(null)
-  }, [commonAnalyticsProperties])
+  }, [commonAnalyticsProperties, defaultDepositSource])
 
   const openDeposit = useCallback(() => { openMarginAction('deposit') }, [openMarginAction])
   useDepositOnConnect({

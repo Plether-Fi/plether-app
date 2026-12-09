@@ -831,6 +831,7 @@ export function usePerpsTrading() {
             accountAddress: sponsored.accountAddress,
             token: sponsored.manifest.settlementToken,
             amount,
+            nowSeconds: BigInt(Math.floor(deadlineNow() / 1_000)),
           })
           authorizationNonce = authorization.nonce
           const typedData = buildReceiveWithAuthorizationTypedData({
