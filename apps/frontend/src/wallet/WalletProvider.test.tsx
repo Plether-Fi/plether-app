@@ -7,8 +7,10 @@ import type { WalletActions } from './useWalletActions'
 interface MockWallet {
   address: string
   walletClientType: string
+  chainId?: string
   meta: { name: string }
   disconnect: () => void
+  switchChain?: (chainId: number) => Promise<void>
 }
 
 const mocks = vi.hoisted(() => {
@@ -476,5 +478,48 @@ describe('Privy wallet actions', () => {
     expect(actions.signerReady).toBe(false)
     expect(actions.error).toBe('Your wallet session expired. Please sign in again.')
     expect(sessionStorage.getItem('plether.privy.test-privy-app.owner')).toBe('disconnected')
+  })
+
+  it('requests switching a newly connected external wallet onto the default Arbitrum chain without failing on decline', async () => {
+    const switchChain = vi.fn().mockRejectedValueOnce(new Error('User rejected'))
+    const external = {
+      address: ownerAddress,
+      walletClientType: 'wallet_connect',
+      chainId: 'eip155:1',
+      meta: { name: 'Trezor Suite' },
+      disconnect: vi.fn(),
+      switchChain,
+    }
+    const { rerender } = render(tree())
+    act(() => { actions.connect() })
+    mocks.wallets = [external]
+    act(() => { mocks.callbacks?.onSuccess({ wallet: { address: ownerAddress } }) })
+    rerender(tree())
+    await waitFor(() => {
+      expect(switchChain).toHaveBeenCalledWith(421614)
+    })
+    expect(switchChain).toHaveBeenCalledTimes(1)
+    expect(actions.error).toBeNull()
+  })
+
+  it('does not request a chain switch when an external wallet already connects on the default chain', async () => {
+    const switchChain = vi.fn().mockResolvedValue(undefined)
+    const external = {
+      address: ownerAddress,
+      walletClientType: 'wallet_connect',
+      chainId: 'eip155:421614',
+      meta: { name: 'Trezor Suite' },
+      disconnect: vi.fn(),
+      switchChain,
+    }
+    const { rerender } = render(tree())
+    act(() => { actions.connect() })
+    mocks.wallets = [external]
+    act(() => { mocks.callbacks?.onSuccess({ wallet: { address: ownerAddress } }) })
+    rerender(tree())
+    await waitFor(() => {
+      expect(sessionStorage.getItem('plether.privy.test-privy-app.owner')).toBe(ownerAddress)
+    })
+    expect(switchChain).not.toHaveBeenCalled()
   })
 })
