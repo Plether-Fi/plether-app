@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { deadlineNow, refreshDeadlineClock } from '../deadlineClock'
+import { deadlineNow, observeOnchainBlockClock, refreshDeadlineClock } from '../deadlineClock'
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 describe('authoritative order deadline clock', () => {
@@ -20,5 +20,14 @@ describe('authoritative order deadline clock', () => {
   it('rejects a timing response without Date instead of consulting the device clock', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')))
     await expect(refreshDeadlineClock()).rejects.toThrow('Response time unavailable')
+  })
+  it('seeds a monotonic clock from a verified onchain block timestamp without consulting Date.now', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_000)
+    const perf = vi.spyOn(performance, 'now')
+    perf.mockReturnValue(10_000)
+    observeOnchainBlockClock(1_800_000_000n)
+    expect(deadlineNow()).toBe(1_800_000_000_000)
+    perf.mockReturnValue(12_500)
+    expect(deadlineNow()).toBe(1_800_000_002_500)
   })
 })

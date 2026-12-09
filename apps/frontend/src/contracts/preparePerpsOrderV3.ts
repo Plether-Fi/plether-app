@@ -1,4 +1,4 @@
-import { refreshDeadlineClock } from '../perps-aa/deadlineClock'
+import { observeOnchainBlockClock, refreshDeadlineClock } from '../perps-aa/deadlineClock'
 import {
   decodeAbiParameters,
   decodeErrorResult,
@@ -355,12 +355,25 @@ export async function reviewPerpsOrderV3(
   // Obtain one coherent block header and ensure the server deadline clock is
   // fresh in parallel. When the readiness poller already observed a fresh
   // clock, refreshDeadlineClock resolves synchronously without a network call.
-  const [block] = await Promise.all([
+  // In gateway-offline wallet-paid fallback mode, seed from the verified block timestamp.
+  const [block, clockError] = await Promise.all([
     input.pinnedBlock
       ? Promise.resolve(input.pinnedBlock)
       : withPreparationStep('deployment_verification', undefined, () => client.getBlock({ blockTag: 'latest' })),
-    refreshDeadlineClock(input.signal, { maxAgeMs: DEADLINE_CLOCK_MAX_AGE_MS }),
+    refreshDeadlineClock(input.signal, { maxAgeMs: DEADLINE_CLOCK_MAX_AGE_MS }).then(
+      () => undefined,
+      (error: unknown) => error,
+    ),
   ])
+  if (clockError !== undefined) {
+    if (manifest.kernel.gatewayUnavailable === true && typeof block.timestamp === 'bigint' && block.timestamp > 0n) {
+      if (typeof observeOnchainBlockClock === 'function') {
+        observeOnchainBlockClock(block.timestamp)
+      }
+    } else {
+      throw clockError
+    }
+  }
   input.signal?.throwIfAborted()
   if (block.number > 0xffff_ffff_ffff_ffffn) {
     throw new Error('The reviewed block number cannot fit the V3 order format')

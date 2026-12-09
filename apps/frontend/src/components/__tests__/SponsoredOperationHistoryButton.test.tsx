@@ -82,7 +82,9 @@ const KERNEL_ENTRY_POINT = '0x433709009b8330fda32311df1c2afa402ed8d009' as Addre
 function createKernelRuntime(options?: {
   sponsoredReady?: boolean
   ethReady?: boolean
+  walletReady?: boolean
   paysEthFromWallet?: boolean
+  gatewayUnavailable?: boolean
   readBundledInclusion?: boolean
 }): PerpsAaSmartAccountRuntime {
   return {
@@ -98,8 +100,10 @@ function createKernelRuntime(options?: {
       readiness: {
         sponsored: options?.sponsoredReady ?? false,
         eth: options?.ethReady ?? true,
+        ...(options?.walletReady !== undefined ? { wallet: options.walletReady } : {}),
       },
       paysEthFromWallet: options?.paysEthFromWallet,
+      gatewayUnavailable: options?.gatewayUnavailable,
     },
     smartAccount: {
       accountAddress: identityMocks.accountAddress,
@@ -212,6 +216,25 @@ describe('SponsoredOperationHistoryButton', () => {
     expect(within(dialog).getByText('Sponsored by Plether')).toBeInTheDocument()
     fireEvent.click(toggle)
     expect(within(dialog).getByText('Pay from wallet')).toBeInTheDocument()
+  })
+
+  it('shows gateway-offline notice while keeping Pay from wallet available when wallet readiness is true', () => {
+    const offlineRuntime = createKernelRuntime({
+      sponsoredReady: false,
+      ethReady: false,
+      walletReady: true,
+      paysEthFromWallet: true,
+      gatewayUnavailable: true,
+    })
+    render(<PerpsAaRuntimeContext value={offlineRuntime}><SponsoredOperationHistoryButton /></PerpsAaRuntimeContext>)
+    fireEvent.click(screen.getByRole('button', { name: 'Open Trading Account activity.' }))
+    const dialog = screen.getByRole('dialog', { name: 'Trading Account activity' })
+    expect(
+      within(dialog).getByText(/Plether gateway is temporarily unavailable/i),
+    ).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('switch', { name: 'Gas sponsorship' }))
+    expect(within(dialog).getByText('Pay from wallet')).toBeInTheDocument()
+    expect(within(dialog).queryByText('ETH payments are currently unavailable.')).not.toBeInTheDocument()
   })
 
   it.each(['loading', 'blocked'] as const)('saves the gas preference while the Kernel identity is %s and keeps Activity open when it resolves', status => {

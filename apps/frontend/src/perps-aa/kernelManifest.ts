@@ -1,14 +1,46 @@
 import { PERPS_ARBITRUM_SEPOLIA, PERPS_RELEASE, PERPS_SETTLEMENT_TOKEN } from '../contracts/perpsAddresses'
 import { getExplorerTxUrl, getExplorerUserOperationUrl } from '../utils/explorer'
 import { kernelSepoliaCanaryProfile } from './kernelDeploymentPins'
-import { fetchKernelManifest } from './kernelRpc'
+import { fetchKernelManifest, isKernelGatewayUnavailableError, type KernelManifest } from './kernelRpc'
 import { KERNEL_MANIFEST_VERSION_PREFIX, type KernelPerpsAaDeploymentManifest } from './manifest'
+
+/** Build a local compiled manifest for direct Pay-from-wallet operation when
+ * the Plether gateway is unreachable. Onchain contract bindings and Kernel
+ * bytecode hashes are still verified directly against Arbitrum before use. */
+export function buildFallbackKernelManifest(deployment: string): KernelManifest {
+  const expectedRelease = PERPS_RELEASE.release.version
+  if (deployment !== kernelSepoliaCanaryProfile.deployment || !PERPS_RELEASE.isDeployed || !expectedRelease) {
+    throw new Error('No reviewed Kernel deployment is configured')
+  }
+  return {
+    version: 1,
+    profile: kernelSepoliaCanaryProfile,
+    perpsRelease: expectedRelease,
+    settlementToken: PERPS_ARBITRUM_SEPOLIA.settlementToken,
+    marginClearinghouse: PERPS_ARBITRUM_SEPOLIA.marginClearinghouse,
+    orderRouter: PERPS_ARBITRUM_SEPOLIA.orderRouter,
+    cfdEngine: PERPS_ARBITRUM_SEPOLIA.cfdEngine,
+    positionProtectionBook: PERPS_ARBITRUM_SEPOLIA.positionProtectionBook,
+    protectionCommitsEnabled: false,
+    paymaster: null,
+    readiness: { eth: false, sponsored: false, wallet: true },
+    gatewayUnavailable: true,
+  }
+}
 
 export async function loadKernelTradingManifest(deployment: string, signal: AbortSignal): Promise<KernelPerpsAaDeploymentManifest> {
   if (deployment !== kernelSepoliaCanaryProfile.deployment || !PERPS_RELEASE.isDeployed) {
     throw new Error('No reviewed Kernel deployment is configured')
   }
-  const kernel = await fetchKernelManifest(signal)
+  let kernel: KernelManifest
+  try {
+    kernel = await fetchKernelManifest(signal)
+  } catch (error) {
+    if (signal.aborted || !isKernelGatewayUnavailableError(error)) {
+      throw error
+    }
+    kernel = buildFallbackKernelManifest(deployment)
+  }
   const { profile } = kernel
   if (profile.deployment !== deployment) {
     throw new Error('Kernel gateway does not match the configured deployment')

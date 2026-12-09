@@ -16,6 +16,19 @@ export function observeDeadlineResponse(response: Response, startedAt: number): 
   return clock
 }
 
+/** Seed the monotonic deadline clock from a verified onchain block timestamp
+ * when the Plether API is unreachable (gateway-offline wallet-paid fallback). */
+export function observeOnchainBlockClock(timestampSeconds: bigint): DeadlineClock {
+  const baseMs = Number(timestampSeconds) * 1_000
+  const anchor = performance.now()
+  if (!Number.isSafeInteger(baseMs) || baseMs <= 0) {
+    throw new Error('Onchain block timestamp unavailable.')
+  }
+  clock = { now: () => baseMs + Math.max(0, performance.now() - anchor) }
+  observedAt = anchor
+  return clock
+}
+
 /** Refresh after wallet interaction too: monotonic timers can pause during sleep.
  * Callers that only need a recently observed server clock (e.g. order review)
  * can pass `maxAgeMs` to reuse the readiness poller's fresh observation. */

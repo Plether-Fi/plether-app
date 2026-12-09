@@ -33,6 +33,7 @@ import Plether.AA.KernelGateway
   , parseOwnerAdmission, readGatewayAttestationAtBlock, readManifestAttestationAtBlock, sponsoredCallGasWithHeadroom
   , validateAccountAttestation, validateKernelEconomicCaps, validateKernelSponsorshipAdmission
   , validateKernelWithdrawalMode, validateManifestAttestation, validateSponsorAttestation
+  , computeKernelManifestReadiness
   )
 import qualified Plether.AA.Paymaster as Paymaster
 import Plether.AA.Policy (SmartCall (..))
@@ -49,6 +50,14 @@ import Test.Hspec
 
 spec :: Spec
 spec = do
+  describe "Kernel manifest readiness" $ do
+    it "keeps wallet readiness enabled during an Alto outage while respecting the soft kill-switch and stack attestation" $ do
+      computeKernelManifestReadiness True True True True `shouldBe` (True, True, True)
+      computeKernelManifestReadiness True True True False `shouldBe` (True, False, True)
+      computeKernelManifestReadiness True False True True `shouldBe` (False, False, True)
+      computeKernelManifestReadiness False True True True `shouldBe` (False, True, False)
+      computeKernelManifestReadiness True True False True `shouldBe` (False, False, False)
+
   describe "Kernel safe-block lag configuration" $ do
     it "accepts the isolated Sepolia service setting and rejects out-of-range values" $ do
       fixture <- loadKernelDeploymentFixture

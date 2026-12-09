@@ -426,10 +426,33 @@ describe('single-RPC preparePerpsOrderV3', () => {
     await expect(preparePerpsOrderV3(client, manifest, { ...openInput, signal: controller.signal }))
       .rejects.toMatchObject({ name: 'AbortError' })
   })
+
+  it('seeds the deadline clock from the verified block timestamp during gateway-offline fallback', async () => {
+    const { client } = mockClient()
+    deadlineClockMocks.refreshDeadlineClock.mockRejectedValueOnce(new Error('Server time is unavailable.'))
+    await expect(preparePerpsOrderV3(client, manifest, openInput)).rejects.toThrow('Server time is unavailable.')
+
+    deadlineClockMocks.observeOnchainBlockClock.mockClear()
+    deadlineClockMocks.refreshDeadlineClock.mockRejectedValueOnce(new Error('Server time is unavailable.'))
+    const offlineManifest: PerpsAaDeploymentManifest = {
+      ...manifest,
+      sponsorshipEnabled: false,
+      kernel: { ...manifest.kernel, gatewayUnavailable: true, readiness: { eth: false, sponsored: false, wallet: true } },
+    }
+    const reviewed = await preparePerpsOrderV3(client, offlineManifest, openInput)
+    expect(reviewed.reviewSummary.reviewedBlockNumber).toBe(block.number)
+    expect(deadlineClockMocks.observeOnchainBlockClock).toHaveBeenCalledWith(block.timestamp)
+  })
 })
+
+const deadlineClockMocks = vi.hoisted(() => ({
+  refreshDeadlineClock: vi.fn(async () => ({ now: () => Date.now() })),
+  observeOnchainBlockClock: vi.fn((ts: bigint) => ({ now: () => Number(ts) * 1_000 })),
+}))
 
 vi.mock('../../perps-aa/deadlineClock', () => ({
   deadlineNow: () => Date.now(),
-  refreshDeadlineClock: async () => ({ now: () => Date.now() }),
+  refreshDeadlineClock: deadlineClockMocks.refreshDeadlineClock,
   observeDeadlineResponse: () => {},
+  observeOnchainBlockClock: deadlineClockMocks.observeOnchainBlockClock,
 }))

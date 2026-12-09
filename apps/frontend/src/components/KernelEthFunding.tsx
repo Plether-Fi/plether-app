@@ -12,6 +12,7 @@ import {
   buildKernelEthWithdrawal, confirmKernelEthTopUp, parseKernelEthAmount, readKernelEthFunds,
   sendKernelEthTopUp, verifyKernelEthRecipient, type KernelEthWithdrawalSource,
 } from '../perps-aa/kernelEthFunding'
+import { isKernelGasModeReady } from '../perps-aa/kernelRpc'
 import type { KernelActionQuote } from '../perps-aa/kernelRuntime'
 import type { KernelPerpsAaDeploymentManifest } from '../perps-aa/manifest'
 import type { KernelPerpsAaSmartAccountRuntime } from '../perps-aa/runtimeContext'
@@ -53,7 +54,7 @@ export function KernelEthFunding({ runtime, manifest }: {
   const amount = parseKernelEthAmount(amountText)
   const quote = !paysEthFromWallet && mode === 'eth' && reviewedWithdrawal?.revision === revision ? reviewedWithdrawal.quote : undefined
   const withdrawal = form !== undefined && form !== 'topup'
-  const readyForWithdrawal = mode === 'eth' && runtime.gasPayment.readiness.eth
+  const readyForWithdrawal = mode === 'eth' && isKernelGasModeReady(runtime.gasPayment.readiness, 'eth', paysEthFromWallet)
   const canContinue = isCorrectChain && !balances.isError
 
   useLayoutEffect(() => () => {
