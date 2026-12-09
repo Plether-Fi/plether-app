@@ -1,6 +1,10 @@
 # GitBook diagram review
 
-Reviewed against **Plether Core v2.2.0** (`config/perps/arbitrum-sepolia-v2.2.0.json`, commit `39632b624678a74c5e5644232419ac927359107a`, Arbitrum Sepolia MockUSDG deployment). Covers all **33** diagram assets and their synchronized article references.
+Reviewed against **Plether Core v2.2.0** (`config/perps/arbitrum-sepolia-v2.2.0.json`, commit `39632b624678a74c5e5644232419ac927359107a`, Arbitrum Sepolia MockUSDG deployment). Covers all **34** diagram assets and their synchronized article references.
+
+## Kernel v4 architecture diagram addition — 2026-12-09
+
+* **Added `kernel-v4-architecture-and-gas-paths.svg` (`how-plether-works/account-abstraction-and-kernel-v4.md`, 33 → 34 total):** Visualizes the owner EOA signer, sponsored (gateway + Alto + verifying paymaster) vs. self-paid ETH (`Pay from wallet`, Alto ETH, or direct off-app `EntryPoint.handleOps`) paths sharing `nonceKey 0`, EntryPoint v0.9 validation, and ERC-7579 single/batch execution on the deterministic Kernel v4 Trading Account.
 
 ## Core v2.2.0 review & update — 2026-12-06
 
@@ -33,7 +37,7 @@ Reviewed against **Plether Core v2.2.0** (`config/perps/arbitrum-sepolia-v2.2.0.
 * **Core Perps contracts:** `Plether-Fi/plether-core`, release **v2.2.0**, commit `39632b624678a74c5e5644232419ac927359107a` (`config/perps/arbitrum-sepolia-v2.2.0.json`, deployment block `335578872`).
 * **AA client & web integration:** `@plether-fi/perps-aa-client@0.4.0` (`e35cf0e0e9b880e07812e36321dee98bd299dcbd`), `apps/frontend/src/utils/sponsoredOperation.ts`, `apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx`, `apps/frontend/src/pages/Vaults.tsx`.
 
-Each of the 33 records in [the manifest](.gitbook/assets/diagrams/diagram-manifest.json) lists its article, SVG, accessible description and reviewed source functions. `diagram-catalog.mjs` is the editable content source. Regeneration fails whenever the pinned contract commit changes so a visual rebuild cannot silently masquerade as a new semantic review.
+Each of the 34 records in [the manifest](.gitbook/assets/diagrams/diagram-manifest.json) lists its article, SVG, accessible description and reviewed source functions. `diagram-catalog.mjs` is the editable content source. Regeneration fails whenever the pinned contract commit changes so a visual rebuild cannot silently masquerade as a new semantic review.
 
 ## Core semantic invariants preserved
 
@@ -52,7 +56,7 @@ Each of the 33 records in [the manifest](.gitbook/assets/diagrams/diagram-manife
 * Self-contained SVGs: no Graphviz runtime, external fonts, raster labels or `foreignObject`.
 * **Dark-plum product alignment:** Matches the live Plether frontend and Storybook UI tokens in `apps/frontend/src/index.css` (`--color-app-bg: #250917`, `--color-surface-panel: #3B212D`, `--color-content-primary: #FFF5F9`, `--color-content-secondary: #D8CBD0`, `--color-positive: #00FF99`) combined with [Plether media-kit](https://plether.com/media-kit) swatches (`#FF512F`, `#FFAB96`, `#F7D977`, `#F7E4B2`, `#9A8890`). Low-contrast orange `#FF512F` is reserved strictly for strokes, accent bars and graphics — never small text labels.
 * **Bespoke visual primitives for flagship diagrams:** Architecture node-and-arrow flow (`plether-system-overview`), horizontal `0.00–1.00–2.00` inverse payoff axis (`dollar-index-bounded-payoff`), color-coded weekly FX phase strip (`weekly-market-state-schedule`), stacked Senior/Junior loss & HWM recovery bars (`liquidity-pool-tranche-waterfall`, `senior-junior-waterfall-rules`), before/after borrow-base carry bars (`margin-reduces-future-carry`), and 2×2 4-phase LP epoch settlement grid (`lp-hourly-epoch-timeline`).
-* Distinct semantic borders and top accent bars (`#00FF99` success, `#F7D977` warning, `#FF512F` danger, `#FFAB96` accent) plus centered lane connectors across all 33 diagrams.
+* Distinct semantic borders and top accent bars (`#00FF99` success, `#F7D977` warning, `#FF512F` danger, `#FFAB96` accent) plus centered lane connectors across all 34 diagrams.
 * Consistent 640px artboards (minimum font size 22px; ≥11px at 320px).
 * Automated Playwright checks (`verify-diagrams.mjs`) verify real text bounds, pairwise overlaps, ≥4.5:1 contrast and minimum font sizes at 640px, 360px and 320px.
 

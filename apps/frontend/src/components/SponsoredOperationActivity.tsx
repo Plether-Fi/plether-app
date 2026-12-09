@@ -10,6 +10,10 @@ import {
 } from '../perps-aa/gasPaymentPreference'
 import { KernelAttemptRecoveryControls } from '../perps-aa/KernelAttemptRecoveryControls'
 import {
+  isKernelGasModeReady,
+  type KernelGasReadiness,
+} from '../perps-aa/kernelRpc'
+import {
   isKernelAttemptPending,
   kernelAttemptBlocksFollowUp,
   type KernelOperationAttempt,
@@ -190,16 +194,18 @@ function GasSponsorshipSetting({
   scope,
   readiness,
   paysEthFromWallet,
+  gatewayUnavailable,
 }: {
   scope: GasPaymentPreferenceScope
-  readiness: { sponsored: boolean; eth: boolean }
+  readiness: KernelGasReadiness
   paysEthFromWallet?: boolean
+  gatewayUnavailable?: boolean
 }) {
   const { mode } = useGasPaymentPreference(scope)
   const [saveFailed, setSaveFailed] = useState(false)
   const id = useId()
   const sponsored = mode === 'sponsored'
-  const isAvailable = readiness[mode]
+  const isAvailable = isKernelGasModeReady(readiness, mode, paysEthFromWallet)
 
   return (
     <div className="flex flex-col justify-between space-y-3 border border-brand-border/25 bg-app-bg p-4">
@@ -269,7 +275,12 @@ function GasSponsorshipSetting({
 
         <p className="text-xs leading-5 text-content-secondary">Applies to future transactions.</p>
 
-        {!isAvailable && (
+        {gatewayUnavailable && (
+          <p className="border border-warning/35 bg-warning-bg px-3 py-2 text-xs text-warning">
+            Plether gateway is temporarily unavailable — gas sponsorship is offline; Pay from wallet remains available directly onchain.
+          </p>
+        )}
+        {!isAvailable && !gatewayUnavailable && (
           <p className="border border-warning/35 bg-warning-bg px-3 py-2 text-xs text-warning">
             {sponsored
               ? 'Sponsorship is currently unavailable.'
@@ -1018,6 +1029,7 @@ export function SponsoredOperationHistoryButton() {
                   scope={preferenceScope}
                   readiness={gasPayment?.readiness ?? { sponsored: false, eth: false }}
                   paysEthFromWallet={gasPayment?.paysEthFromWallet}
+                  gatewayUnavailable={gasPayment?.gatewayUnavailable}
                 />
               )}
               {kernelRuntime && identity.manifest && (

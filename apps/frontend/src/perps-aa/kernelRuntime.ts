@@ -2,7 +2,7 @@ import type { PerpsActionPlan } from '@plether-fi/perps-aa-client'
 import { bytesToHex, isAddressEqual, keccak256, type Address, type Hex, type PublicClient, type WalletClient } from 'viem'
 import { PERPS_CHAIN, PERPS_NETWORK_NAME } from '../contracts/perpsChain'
 import { trackPerpsKernelOutcome } from '../analytics/perps'
-import { deadlineNow, refreshDeadlineClock } from './deadlineClock'
+import { deadlineNow, observeOnchainBlockClock, refreshDeadlineClock } from './deadlineClock'
 import { BundlerRequestError, isExplicitSignatureRejection, SponsorRequestError } from './errors'
 import type { ExecuteSponsoredPerpsActionInput, ExecuteSponsoredPerpsActionResult } from './execution'
 import { readGasPaymentPreference, type GasPaymentMode } from './gasPaymentPreference'
@@ -12,7 +12,7 @@ import {
   getActiveKernelAttempt, getKernelAttempt, recordKernelWalletResponse, refreshKernelAttempt, saveKernelSignedAttempt, submitKernelAttempt, withKernelOperationLane,
   type KernelAttemptScope, type KernelObservationReorgCheck, type KernelOperationAttempt,
 } from './kernelOperationJournal'
-import { fetchKernelManifest, KernelRpcError, prepareKernelCancellation, prepareKernelOperation, type KernelActionPreparation, type KernelPreparedCancellation, type KernelPreparedOperation } from './kernelRpc'
+import { fetchKernelManifest, isKernelGasModeReady, isKernelGatewayUnavailableError, KernelRpcError, prepareKernelCancellation, prepareKernelOperation, type KernelActionPreparation, type KernelPreparedCancellation, type KernelPreparedOperation } from './kernelRpc'
 import { assertKernelActionPreparation, estimateSignedKernelWalletPayment, quoteKernelWalletPayment, readKernelWalletOutcome, type KernelWalletOutcomeReader } from './kernelWalletPayment'
 import type { KernelPerpsAaDeploymentManifest } from './manifest'
 import { currentReadiness, readinessBlocker, readinessMessage, refreshReadiness } from './readiness'
@@ -136,8 +136,17 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
     throw new Error('The connected wallet does not match this Kernel deployment')
   }
   const requireRecentTimestamp = (timestamp: bigint) => {
+    if (typeof timestamp !== 'bigint' || timestamp <= 0n) {
+      throw new Error(`The latest ${PERPS_NETWORK_NAME} block is unavailable. Check the Trading Account again.`)
+    }
+    if (manifest.kernel.gatewayUnavailable === true) {
+      if (typeof observeOnchainBlockClock === 'function') {
+        observeOnchainBlockClock(timestamp)
+      }
+      return
+    }
     const now = BigInt(Math.floor(deadlineNow() / 1_000))
-    if (typeof timestamp !== 'bigint' || timestamp < now - 30n || timestamp > now + 60n) {
+    if (timestamp < now - 30n || timestamp > now + 60n) {
       throw new Error(`The latest ${PERPS_NETWORK_NAME} block is unavailable. Check the Trading Account again.`)
     }
   }
@@ -244,7 +253,7 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
     quoteAction: async (action, signal, clientOrderId, prefetchedContext) => {
       if (!isAddressEqual(action.account, scope.sender)) throw new Error('The action belongs to a different Trading Account')
       const { mode, revision } = readGasPaymentPreference(preferenceScope)
-      if (!readiness[mode]) {
+      if (!isKernelGasModeReady(readiness, mode, payEthFromWallet)) {
         const error = new KernelRpcError('PAYMENT_MODE_UNAVAILABLE', mode === 'sponsored'
           ? 'Plether gas sponsorship is unavailable. Open Trading Account activity to change the gas setting.'
           : 'Paying with ETH is unavailable for this Trading Account.', true)
@@ -308,14 +317,9 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
           )
         }
       }
-      const requireModeReady = async () => {
-        const current = await fetchKernelManifest()
-        if (current.profile.deployment !== scope.deployment || !current.readiness[prepared.mode]) {
-          throw new KernelRpcError('PAYMENT_MODE_UNAVAILABLE', 'The reviewed gas payment mode is unavailable. Review the gas fee again.', true)
-        }
-      }
       const attempt = await withKernelOperationLane(scope, async () => {
         requirePreference()
+        const isWalletTransport = prepared.transport === 'wallet'
         const readinessAction = input.orderRequestV3 ? (input.orderRequestV3.isClose ? 'close' : 'open') : input.protectionIntent ? 'protection' : 'deposit'
         const activePaymaster = profile.chainId === 421614 ? kernelSepoliaCanaryPaymaster : kernelMainnetPaymaster
         const pinnedSponsoredPaymaster =
@@ -330,7 +334,7 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
         const [readinessRes, reviewedStateRes, manifestRes, ownerRes, chainStateRes] = await Promise.allSettled([
           refreshReadiness(),
           requireReviewedState(),
-          fetchKernelManifest(),
+          isWalletTransport ? fetchKernelManifest(undefined, 4_000) : fetchKernelManifest(),
           assertConnectedOwner(),
           (async () => {
             const block = await latestBlock()
@@ -349,15 +353,23 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
         if (blocker) throw new SponsorRequestError({ reason: blocker.reason, message: readinessMessage(blocker.reason), retryable: true })
         if (reviewedStateRes.status === 'rejected') throw reviewedStateRes.reason
         requirePreference()
-        if (manifestRes.status === 'rejected') throw manifestRes.reason
-        const currentManifest = manifestRes.value
-        if (currentManifest.profile.deployment !== scope.deployment || !currentManifest.readiness[prepared.mode]) {
-          throw new KernelRpcError('PAYMENT_MODE_UNAVAILABLE', 'The reviewed gas payment mode is unavailable. Review the gas fee again.', true)
-        }
-        if (prepared.mode === 'sponsored') {
-          const { paymaster } = currentManifest
-          if (!paymaster || !pinnedSponsoredPaymaster || !isAddressEqual(paymaster, pinnedSponsoredPaymaster.address)) {
-            throw new Error('The sponsorship contract changed. Review a fresh quote to continue.')
+        if (manifestRes.status === 'rejected') {
+          // For direct Pay-from-wallet operations, tolerate unplanned gateway
+          // outages while still failing closed on explicit invalid responses.
+          if (!isWalletTransport || !isKernelGatewayUnavailableError(manifestRes.reason)) {
+            throw manifestRes.reason
+          }
+        } else {
+          const currentManifest = manifestRes.value
+          if (currentManifest.profile.deployment !== scope.deployment ||
+              !isKernelGasModeReady(currentManifest.readiness, prepared.mode, isWalletTransport)) {
+            throw new KernelRpcError('PAYMENT_MODE_UNAVAILABLE', 'The reviewed gas payment mode is unavailable. Review the gas fee again.', true)
+          }
+          if (prepared.mode === 'sponsored') {
+            const { paymaster } = currentManifest
+            if (!paymaster || !pinnedSponsoredPaymaster || !isAddressEqual(paymaster, pinnedSponsoredPaymaster.address)) {
+              throw new Error('The sponsorship contract changed. Review a fresh quote to continue.')
+            }
           }
         }
         if (chainStateRes.status === 'rejected') throw chainStateRes.reason
@@ -376,8 +388,20 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
           requireOrderSubmissionTime(deadlineNow())
           onStatus?.('awaiting-signature')
         }, { skipPreSignVerification: true })
+        const refreshClockForExecution = async () => {
+          try {
+            return await refreshDeadlineClock()
+          } catch (error) {
+            if (!isWalletTransport) throw error
+            const block = await publicClient.getBlock({ blockTag: 'latest' })
+            if (typeof block.timestamp !== 'bigint' || block.timestamp <= 0n) throw error
+            return typeof observeOnchainBlockClock === 'function'
+              ? observeOnchainBlockClock(block.timestamp)
+              : { now: () => Number(block.timestamp) * 1_000 }
+          }
+        }
         const [clock] = await Promise.all([
-          refreshDeadlineClock(),
+          refreshClockForExecution(),
           requireReviewedState(),
           requireNonce(prepared.operation.nonce),
         ])
@@ -385,7 +409,7 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
         requirePreference()
         requireFresh(prepared, now)
         requireOrderSubmissionTime(now)
-        const walletTransaction = prepared.transport === 'wallet'
+        const walletTransaction = isWalletTransport
           ? await estimateSignedKernelWalletPayment(publicClient, ownerAddress, prepared, signature)
           : undefined
         let walletSubmission
@@ -394,7 +418,7 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
             throw new Error('Verify your pending Owner Wallet USDG deposit before sending another wallet transaction.')
           }
           const [block, nonce] = await Promise.all([latestBlock(), publicClient.getTransactionCount({ address: ownerAddress, blockTag: 'pending' })])
-          await Promise.all([assertConnectedOwner(), requireNonce(prepared.operation.nonce), requireReviewedState(), requireModeReady()])
+          await Promise.all([assertConnectedOwner(), requireNonce(prepared.operation.nonce), requireReviewedState()])
           requirePreference()
           requireFresh(prepared)
           requireOrderSubmissionTime(deadlineNow())
@@ -523,7 +547,12 @@ export async function createKernelRuntime({ manifest, ownerAddress, walletClient
     chainId: scope.chainId, ownerAddress, factoryAddress: profile.factory,
     accountVersion: profile.accountVersion, accountIndex: '0', manifestVersion: manifest.version,
     smartAccount: { accountAddress: scope.sender, entryPoint: scope.entryPoint },
-    gasPayment: { scope: preferenceScope, readiness, ...(payEthFromWallet ? { paysEthFromWallet: true } : {}) }, kernel,
+    gasPayment: {
+      scope: preferenceScope,
+      readiness,
+      ...(payEthFromWallet ? { paysEthFromWallet: true } : {}),
+      ...(manifest.kernel.gatewayUnavailable ? { gatewayUnavailable: true } : {}),
+    }, kernel,
     readReviewedActionState: input => readReviewedActionState(publicClient, manifest, scope.sender, input),
   }
 }

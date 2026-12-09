@@ -52,13 +52,30 @@ export interface KernelDeploymentProfile extends KernelAccountPins {
 const tradingAddresses = ['settlementToken', 'marginClearinghouse', 'orderRouter', 'cfdEngine', 'positionProtectionBook'] as const
 type TradingAddresses = Record<typeof tradingAddresses[number], Address>
 
+export interface KernelGasReadiness {
+  eth: boolean
+  sponsored: boolean
+  wallet?: boolean
+}
+
+export function isKernelGasModeReady(
+  readiness: KernelGasReadiness,
+  mode: KernelGasMode,
+  paysEthFromWallet?: boolean,
+): boolean {
+  if (mode === 'sponsored') return readiness.sponsored
+  if (paysEthFromWallet) return readiness.wallet ?? readiness.eth
+  return readiness.eth
+}
+
 export interface KernelManifest extends TradingAddresses {
   version: 1
   profile: KernelDeploymentProfile
   perpsRelease: string
   protectionCommitsEnabled: boolean
   paymaster: Address | null
-  readiness: { eth: boolean; sponsored: boolean }
+  readiness: KernelGasReadiness
+  gatewayUnavailable?: boolean
 }
 
 export interface KernelPreparationIntent {
@@ -160,6 +177,24 @@ export function findKernelGasFundingError(error: unknown): KernelRpcError | unde
   return undefined
 }
 
+/** True only for unplanned gateway outages (network failure, timeout, HTTP 5xx).
+ * Never matches explicit validation failures, policy denials, or caller aborts. */
+export function isKernelGatewayUnavailableError(error: unknown): boolean {
+  let current: unknown = error
+  for (let depth = 0; depth < 6 && current !== undefined && current !== null; depth += 1) {
+    if (current instanceof KernelRpcError) {
+      return current.reason === 'SERVICE_UNAVAILABLE'
+    }
+    if (current instanceof TypeError) return true
+    if (typeof DOMException !== 'undefined' && current instanceof DOMException && current.name === 'TimeoutError') {
+      return true
+    }
+    if (current instanceof Error && current.name === 'TimeoutError') return true
+    current = current instanceof Error ? current.cause : undefined
+  }
+  return false
+}
+
 function invalidResponse(): never {
   throw new KernelRpcError('INVALID_RESPONSE', 'The Trading Account service returned an invalid response')
 }
@@ -219,7 +254,7 @@ export function parseKernelManifest(value: unknown): KernelManifest {
   if (!activeProfile) return invalidResponse()
   const pins = Object.entries(activeProfile)
   const profile = record(raw.profile, pins.map(([key]) => key))
-  const readiness = record(raw.readiness, ['eth', 'sponsored'])
+  const readiness = record(raw.readiness, ['eth', 'sponsored', 'wallet'])
   const expectedRelease = PERPS_RELEASE.release.version
   const paymaster = raw.paymaster === null ? null : address(raw.paymaster)
   const activePaymaster = chainId === 421614 ? kernelSepoliaCanaryPaymaster : kernelMainnetPaymaster
@@ -230,7 +265,10 @@ export function parseKernelManifest(value: unknown): KernelManifest {
     !pins.every(([key, expected]) => typeof expected === 'string' && expected.startsWith('0x')
       ? bytes(profile[key], (expected.length - 2) / 2) === expected
       : profile[key] === expected) ||
-    typeof raw.protectionCommitsEnabled !== 'boolean' || typeof readiness.eth !== 'boolean' || typeof readiness.sponsored !== 'boolean' ||
+    typeof raw.protectionCommitsEnabled !== 'boolean' ||
+    typeof readiness.eth !== 'boolean' ||
+    typeof readiness.sponsored !== 'boolean' ||
+    (readiness.wallet !== undefined && typeof readiness.wallet !== 'boolean') ||
     (readiness.sponsored && !paymasterMatches) ||
     (pinnedPaymaster !== undefined && paymaster !== null && !paymasterMatches)) return invalidResponse()
   return {
@@ -244,7 +282,11 @@ export function parseKernelManifest(value: unknown): KernelManifest {
     positionProtectionBook: PERPS_ARBITRUM_SEPOLIA.positionProtectionBook,
     protectionCommitsEnabled: raw.protectionCommitsEnabled,
     paymaster: paymasterMatches ? paymaster : null,
-    readiness: { eth: readiness.eth, sponsored: readiness.sponsored },
+    readiness: {
+      eth: readiness.eth,
+      sponsored: readiness.sponsored,
+      ...(typeof readiness.wallet === 'boolean' ? { wallet: readiness.wallet } : {}),
+    },
   }
 }
 
@@ -457,10 +499,12 @@ export function parseKernelOperationStatus(value: unknown, locator: KernelStatus
   }
 }
 
-async function rpc(method: string, params: unknown[], signal?: AbortSignal) {
+const MANIFEST_RPC_TIMEOUT_MS = 5_000
+
+async function rpc(method: string, params: unknown[], signal?: AbortSignal, timeoutMs = 30_000) {
   const id = crypto.randomUUID()
   const startedAt = performance.now()
-  const timeout = AbortSignal.timeout(30_000)
+  const timeout = AbortSignal.timeout(timeoutMs)
   const response = await fetch(PERPS_KERNEL_RPC_PATH, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
     cache: 'no-store', redirect: 'error', signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
@@ -504,8 +548,8 @@ async function rpc(method: string, params: unknown[], signal?: AbortSignal) {
   return invalidResponse()
 }
 
-export async function fetchKernelManifest(signal?: AbortSignal): Promise<KernelManifest> {
-  const { result } = await rpc('plether_getKernelManifest', [], signal)
+export async function fetchKernelManifest(signal?: AbortSignal, timeoutMs = MANIFEST_RPC_TIMEOUT_MS): Promise<KernelManifest> {
+  const { result } = await rpc('plether_getKernelManifest', [], signal, timeoutMs)
   return parseKernelManifest(result)
 }
 
