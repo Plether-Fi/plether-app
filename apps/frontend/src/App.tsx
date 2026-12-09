@@ -17,6 +17,9 @@ const TransactionModal = lazy(() =>
 const WalletTermsAcceptanceModal = lazy(() =>
   import('./components/WalletTermsAcceptanceModal').then((module) => ({ default: module.WalletTermsAcceptanceModal }))
 )
+const SponsoredTransactionsModal = lazy(() =>
+  import('./components/SponsoredTransactionsModal').then((module) => ({ default: module.SponsoredTransactionsModal }))
+)
 const TestnetWelcomeModal = lazy(() => import('./components/TestnetWelcomeModal').then((module) => ({ default: module.TestnetWelcomeModal })))
 const AnalyticsConsentBanner = lazy(() => import('./components/AnalyticsConsentBanner').then((module) => ({ default: module.AnalyticsConsentBanner })))
 
@@ -48,6 +51,7 @@ function App() {
       <LazyTransactionModal />
       <Suspense fallback={null}>
         <WalletTermsAcceptanceModal />
+        <SponsoredTransactionsModal />
         {isSepoliaDeployment() ? <TestnetWelcomeModal /> : null}
         <AnalyticsConsentBanner />
       </Suspense>
