@@ -2,7 +2,7 @@ import { buildCancelProtectionAndCloseV3Action, buildPlaceOrderV3Action, buildPr
 import { captureAnalyticsEvent } from '../analytics/client'
 import { reportedTransactionError } from '../analytics/transactionErrors'
 import { currentReadiness, readinessBlocker, readinessMessage, refreshReadiness } from '../perps-aa/readiness'
-import { KernelObservedPendingError, SponsorRequestError } from '../perps-aa/errors'
+import { isExplicitSignatureRejection, KernelObservedPendingError, SponsorRequestError } from '../perps-aa/errors'
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import type { PerpsKeeperExecutionProgress } from './usePerpsHistory'
 import { KeeperExecutionReorgedError } from '../utils/keeperExecutionCanonicality'
@@ -802,9 +802,13 @@ export function usePerpsTrading() {
       await refreshReadiness()
       const blocker = readinessBlocker(currentReadiness(), 'deposit', undefined, true)
       if (blocker) throw new SponsorRequestError({ reason: blocker.reason, message: readinessMessage(blocker.reason), retryable: true })
+      const hasOwnerAuthorizationDomain =
+        sponsored.manifest.settlementTokenSupportsEip3009 &&
+        Boolean(sponsored.manifest.settlementTokenEip712Name) &&
+        Boolean(sponsored.manifest.settlementTokenEip712Version)
       const useOwnerAuthorization = source === 'owner' || (
         source === undefined &&
-        sponsored.manifest.settlementTokenSupportsEip3009
+        hasOwnerAuthorizationDomain
       )
       let action: PerpsActionPlan
       let authorizationNonce: Hex | undefined
@@ -827,6 +831,7 @@ export function usePerpsTrading() {
             accountAddress: sponsored.accountAddress,
             token: sponsored.manifest.settlementToken,
             amount,
+            nowSeconds: BigInt(Math.floor(deadlineNow() / 1_000)),
           })
           authorizationNonce = authorization.nonce
           const typedData = buildReceiveWithAuthorizationTypedData({
@@ -847,6 +852,7 @@ export function usePerpsTrading() {
             authorizationSignature,
           })
         } catch (error) {
+          if (isExplicitSignatureRejection(error)) throw error
           throw new SponsoredPreflightError({
             reason: 'OWNER_AUTHORIZATION_FAILED',
             message: error instanceof Error

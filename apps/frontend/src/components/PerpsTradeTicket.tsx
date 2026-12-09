@@ -4046,12 +4046,14 @@ export function PerpsTradeTicket({
   const marginActionAmountRaw = parsePerpsAssets(marginActionAmount)
   const marginActionLabel = marginAction === 'withdraw' ? 'Withdraw' : 'Deposit'
   const ownerWalletBalance = ownerWalletAssetsRaw ?? walletAssetsRaw
-  const usesOwnerDepositAuthorization = isSponsoredAccountConfigured &&
-    identity.manifest?.settlementTokenSupportsEip3009 === true
+  const supportsOwnerDepositAuthorization = isSponsoredAccountConfigured &&
+    identity.manifest?.settlementTokenSupportsEip3009 === true &&
+    Boolean(identity.manifest.settlementTokenEip712Name) &&
+    Boolean(identity.manifest.settlementTokenEip712Version)
   const usesTradingAccountDepositBalance = isSponsoredAccountConfigured &&
     identity.manifest !== null &&
-    !identity.manifest.settlementTokenSupportsEip3009
-  const offersDirectDeposit = marginAction === 'deposit' && usesTradingAccountDepositBalance && payingFromWallet
+    !supportsOwnerDepositAuthorization
+  const offersDirectDeposit = marginAction === 'deposit' && isSponsoredAccountConfigured && identity.manifest !== null && Boolean(payingFromWallet)
   const depositsFromOwnerWallet = offersDirectDeposit && marginDepositSource === 'owner'
   const effectiveOwnerWalletBalance = locallyConfirmedFundingBalances &&
       ownerWalletBalance !== undefined
@@ -4065,13 +4067,21 @@ export function PerpsTradeTicket({
       ? tradingAccountAssetsRaw
       : locallyConfirmedFundingBalances.tradingAccount
     : tradingAccountAssetsRaw
+  const offersDepositSourceChoice = marginAction === 'deposit' &&
+    (offersDirectDeposit || supportsOwnerDepositAuthorization) &&
+    ((effectiveTradingAccountBalance ?? 0n) > 0n || marginDepositSource === 'account')
+  const usesOwnerDepositAuthorization = supportsOwnerDepositAuthorization &&
+    !offersDirectDeposit &&
+    (!offersDepositSourceChoice || marginDepositSource === 'owner')
   const manualTransferDepositBalance = effectiveOwnerWalletBalance !== undefined &&
       effectiveTradingAccountBalance !== undefined
     ? effectiveOwnerWalletBalance + effectiveTradingAccountBalance
     : undefined
   const depositSourceBalance = offersDirectDeposit
     ? depositsFromOwnerWallet ? effectiveOwnerWalletBalance : effectiveTradingAccountBalance
-    : usesTradingAccountDepositBalance ? manualTransferDepositBalance : ownerWalletBalance
+    : offersDepositSourceChoice
+      ? usesOwnerDepositAuthorization ? effectiveOwnerWalletBalance : effectiveTradingAccountBalance
+      : usesTradingAccountDepositBalance ? manualTransferDepositBalance : ownerWalletBalance
   const marginActionLimit = marginAction === 'withdraw'
     ? withdrawableAssetsRaw
     : depositSourceBalance
@@ -4189,15 +4199,17 @@ export function PerpsTradeTicket({
     trackPerpsOrderLifecycle('executed', commonAnalyticsProperties)
   }, [commonAnalyticsProperties, lifecycleState])
 
+  const defaultDepositSource: 'owner' | 'account' =
+    (ownerWalletBalance ?? 0n) === 0n && (tradingAccountAssetsRaw ?? 0n) > 0n ? 'account' : 'owner'
   const openMarginAction = useCallback((action: MarginAction) => {
     trackPerpsMarginLifecycle(`${action}_opened`, commonAnalyticsProperties)
     setMarginAction(action)
     setMarginActionAmount('')
-    setMarginDepositSource('owner')
+    setMarginDepositSource(action === 'deposit' ? defaultDepositSource : 'owner')
     setMarginActionStatus('idle')
     setMarginActionError(undefined)
     setLocallyConfirmedFundingBalances(null)
-  }, [commonAnalyticsProperties])
+  }, [commonAnalyticsProperties, defaultDepositSource])
 
   const openDeposit = useCallback(() => { openMarginAction('deposit') }, [openMarginAction])
   useDepositOnConnect({
@@ -6270,7 +6282,7 @@ export function PerpsTradeTicket({
                 : `Withdraw free ${PERPS_SETTLEMENT_TOKEN_LABEL} from your margin account. Locked margin, pending orders, and maintenance requirements remain reserved.`
               : depositsFromOwnerWallet
                 ? `Deposit ${PERPS_SETTLEMENT_TOKEN_LABEL} directly from your Owner Wallet into margin. Your wallet may ask you to approve ${PERPS_SETTLEMENT_TOKEN_LABEL} first.`
-              : offersDirectDeposit
+              : offersDirectDeposit || (offersDepositSourceChoice && marginDepositSource === 'account')
                 ? `Deposit ${PERPS_SETTLEMENT_TOKEN_LABEL} held in your Trading Account into margin.`
               : isSponsoredAccountConfigured
                 ? usesOwnerDepositAuthorization
@@ -6290,7 +6302,7 @@ export function PerpsTradeTicket({
             </div>
           ) : null}
 
-          {offersDirectDeposit && ((effectiveTradingAccountBalance ?? 0n) > 0n || marginDepositSource === 'account') && (
+          {offersDepositSourceChoice && (
             <fieldset disabled={isMarginActionPending} className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-content-secondary">
               <legend className="mb-2 text-content-primary">Deposit from</legend>
               {(['owner', 'account'] as const).map(source => (
@@ -6367,13 +6379,13 @@ export function PerpsTradeTicket({
                       tooltipDocsLink={DOCS_LINKS.withdrawable}
                     />
                   ) : null}
-                  {marginAction !== 'deposit' || usesTradingAccountDepositBalance ? (
+                  {marginAction !== 'deposit' || usesTradingAccountDepositBalance || offersDepositSourceChoice ? (
                     <AccountSummaryRow
                       label={`Owner Wallet ${PERPS_SETTLEMENT_TOKEN_LABEL}`}
                       value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(effectiveOwnerWalletBalance)} />}
                     />
                   ) : null}
-                  {marginAction === 'deposit' && usesTradingAccountDepositBalance ? (
+                  {marginAction === 'deposit' && (usesTradingAccountDepositBalance || offersDepositSourceChoice) ? (
                     <AccountSummaryRow
                       label={`Trading Account ${PERPS_SETTLEMENT_TOKEN_LABEL}`}
                       value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={formatPerpsAssets(effectiveTradingAccountBalance)} />}

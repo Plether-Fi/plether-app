@@ -1,6 +1,6 @@
 import { PERPS_ARBITRUM_SEPOLIA, PERPS_CHAIN_ID, PERPS_RELEASE, PERPS_SETTLEMENT_TOKEN } from '../contracts/perpsAddresses'
 import { getExplorerTxUrl, getExplorerUserOperationUrl } from '../utils/explorer'
-import { getKernelProfileForChain } from './kernelDeploymentPins'
+import { getKernelProfileForChain, getSettlementTokenEip712DomainForChain } from './kernelDeploymentPins'
 import { fetchKernelManifest, isKernelGatewayUnavailableError, type KernelManifest } from './kernelRpc'
 import { KERNEL_MANIFEST_VERSION_PREFIX, type KernelPerpsAaDeploymentManifest } from './manifest'
 
@@ -47,6 +47,9 @@ export async function loadKernelTradingManifest(deployment: string, signal: Abor
   if (profile.deployment !== deployment) {
     throw new Error('Kernel gateway does not match the configured deployment')
   }
+  const eip712Domain = PERPS_SETTLEMENT_TOKEN.supportsReceiveWithAuthorization
+    ? getSettlementTokenEip712DomainForChain(profile.chainId, kernel.settlementToken)
+    : undefined
   return {
     version: `${KERNEL_MANIFEST_VERSION_PREFIX}${deployment}`,
     kernel,
@@ -59,9 +62,9 @@ export async function loadKernelTradingManifest(deployment: string, signal: Abor
     smartAccountIndex: '0',
     smartAccountFactory: profile.factory,
     settlementToken: kernel.settlementToken,
-    settlementTokenSupportsEip3009: PERPS_SETTLEMENT_TOKEN.supportsReceiveWithAuthorization,
-    settlementTokenEip712Name: null,
-    settlementTokenEip712Version: null,
+    settlementTokenSupportsEip3009: eip712Domain !== undefined,
+    settlementTokenEip712Name: eip712Domain?.name ?? null,
+    settlementTokenEip712Version: eip712Domain?.version ?? null,
     marginClearinghouse: kernel.marginClearinghouse,
     cfdEngine: kernel.cfdEngine,
     orderRouter: kernel.orderRouter,

@@ -146,6 +146,7 @@ orderSubmissionDeadlineForCalls calls = do
     | BS.take 4 bytes == selectorCommitOrder = Just . bytesToInteger . (!! 6) <$> fixedWords selectorCommitOrder 19 bytes
     | BS.take 4 bytes == selectorProtectedOpen = Just . bytesToInteger . (!! 6) <$> fixedWords selectorProtectedOpen 25 bytes
     | BS.take 4 bytes == selectorCancelProtectionAndClose = Just . bytesToInteger . (!! 7) <$> fixedWords selectorCancelProtectionAndClose 20 bytes
+    | BS.take 4 bytes == selectorReceiveWithAuthorization = Just . bytesToInteger . (!! 4) <$> fixedWords selectorReceiveWithAuthorization 9 bytes
     | otherwise = pure Nothing
    where
     bytes = smartCallData call
@@ -191,6 +192,11 @@ validateActionSequenceWithProtection protectionCommitsEnabled cfg sender owner c
   unless (all ((== 0) . smartCallValue) calls) $
     Left $ policyDenied "Sponsored calls must send zero native value"
   case calls of
+    [authorization, approval, deposit]
+      | smartCallTarget authorization == settlementToken
+          && smartCallTarget approval == settlementToken
+          && smartCallTarget deposit == clearinghouse ->
+          validateAuthorizedDeposit authorization approval deposit
     [first, second]
       | smartCallTarget first == settlementToken
           && smartCallTarget second == clearinghouse ->
@@ -208,6 +214,43 @@ validateActionSequenceWithProtection protectionCommitsEnabled cfg sender owner c
   router = normalizedConfigAddress $ cfgPerpsOrderRouter cfg
   engine = normalizedConfigAddress $ cfgPerpsCfdEngine cfg
   protectionBook = T.toLower Manifest.positionProtectionBookAddress
+
+  validateAuthorizedDeposit authorization approval deposit = do
+    unless
+      ( smartCallTarget authorization == settlementToken
+          && smartCallTarget approval == settlementToken
+          && smartCallTarget deposit == clearinghouse
+      )
+      $ Left $ policyDenied "Authorized deposit targets are not approved"
+    words' <- fixedWords selectorReceiveWithAuthorization 9 (smartCallData authorization)
+    case words' of
+      [fromWord, toWord, valueWord, validAfterWord, validBeforeWord, _nonceWord, vWord, rWord, sWord] -> do
+        fromAddr <- decodeAddressWord fromWord
+        toAddr <- decodeAddressWord toWord
+        let authorizedAmount = bytesToInteger valueWord
+            validAfter = bytesToInteger validAfterWord
+            validBefore = bytesToInteger validBeforeWord
+            v = bytesToInteger vWord
+            s = bytesToInteger sWord
+        unless (BS.all (== 0) (BS.take 31 vWord) && (v == 27 || v == 28)) $
+          Left $ policyDenied "Authorized deposit signature recovery id is invalid"
+        unless (not (BS.all (== 0) rWord) && s > 0 && s <= secp256k1HalfOrder) $
+          Left $ policyDenied "Authorized deposit signature is invalid"
+        unless (fromAddr == owner && toAddr == sender) $
+          Left $ policyDenied "Authorized deposit must transfer from the verified owner to the Trading Account"
+        unless (authorizedAmount > 0 && validAfter < validBefore) $
+          Left $ policyDenied "Authorized deposit amount or validity window is invalid"
+        (spender, approvedAmount) <-
+          decodeAddressUintCall selectorApprove (smartCallData approval)
+        depositedAmount <-
+          decodeUintCall selectorDepositMargin (smartCallData deposit)
+        unless
+          ( spender == clearinghouse
+              && approvedAmount == authorizedAmount
+              && depositedAmount == authorizedAmount
+          )
+          $ Left $ policyDenied "Authorized deposit, approval, and margin amounts must match"
+      _ -> Left $ policyDenied "Authorized deposit calldata shape is invalid"
 
   validateDeposit approval deposit = do
     unless
@@ -565,6 +608,9 @@ bytesToInteger = BS.foldl' (\total byte -> total * 256 + fromIntegral byte) 0
 selectorApprove :: ByteString
 selectorApprove = decodeSelector "095ea7b3"
 
+selectorReceiveWithAuthorization :: ByteString
+selectorReceiveWithAuthorization = decodeSelector "ef55bec6"
+
 selectorTransfer :: ByteString
 selectorTransfer = decodeSelector "a9059cbb"
 
@@ -597,6 +643,9 @@ maxUint64 = 18446744073709551615
 
 maxUint32 :: Integer
 maxUint32 = 4294967295
+
+secp256k1HalfOrder :: Integer
+secp256k1HalfOrder = 0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0
 
 decodeSelector :: ByteString -> ByteString
 decodeSelector value =

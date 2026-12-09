@@ -50,10 +50,41 @@ export const kernelMainnetPaymaster: Readonly<{ address: Address; codeHash: Hex 
   codeHash: '0x209523e4314d6a23916d4938ab7d2701c3f17153d90d59793d9126af40765e65',
 })
 
+export interface SettlementTokenEip712DomainPin {
+  readonly chainId: 421614 | 42161
+  readonly token: Address
+  readonly name: string
+  readonly version: string
+}
+
+// Verified onchain against Arbitrum One Global Dollar (USDG) DOMAIN_SEPARATOR()
+// 0x7391a9981c0db2d0877a1675128126c7c69badfeb3a80f6d1e194720ce92aefa and
+// RECEIVE_WITH_AUTHORIZATION_TYPEHASH()
+// 0xd099cc98ef71107a616c4f0f941f04c322d8e254fe26b3c6668db87aae413de8.
+export const kernelMainnetSettlementTokenEip712Domain: SettlementTokenEip712DomainPin = Object.freeze({
+  chainId: 42161,
+  token: '0x004b506865409877c9fa29bfb1eba929984b9bbc',
+  name: 'Global Dollar',
+  version: '1',
+})
+
 export function getKernelProfileForChain(chainId: 421614 | 42161): KernelDeploymentProfile | undefined {
   return chainId === 421614 ? kernelSepoliaCanaryProfile : kernelMainnetProfile
 }
 
 export function getKernelPaymasterForChain(chainId: 421614 | 42161): Readonly<{ address: Address; codeHash: Hex }> | undefined {
   return chainId === 421614 ? kernelSepoliaCanaryPaymaster : kernelMainnetPaymaster
+}
+
+export function getSettlementTokenEip712DomainForChain(
+  chainId: 421614 | 42161,
+  settlementToken: Address,
+): SettlementTokenEip712DomainPin | undefined {
+  if (
+    chainId === kernelMainnetSettlementTokenEip712Domain.chainId &&
+    settlementToken.toLowerCase() === kernelMainnetSettlementTokenEip712Domain.token
+  ) {
+    return kernelMainnetSettlementTokenEip712Domain
+  }
+  return undefined
 }
