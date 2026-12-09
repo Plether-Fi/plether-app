@@ -475,6 +475,7 @@ resource "aws_ecs_task_definition" "api" {
       { name = "PRIVY_APP_ID", value = var.privy_app_id },
       { name = "CHAIN_ID", value = var.chain_id },
       { name = "PERPS_CHAIN_ID", value = var.perps_chain_id },
+      { name = "PERPS_RELEASE_MANIFEST", value = local.runtime_perps_release_manifest_path },
       { name = "VAULT_HISTORY_HOUSE_POOL_ADDRESS", value = var.vault_history_house_pool_address },
       { name = "VAULT_HISTORY_SENIOR_VAULT_ADDRESS", value = var.vault_history_senior_vault_address },
       { name = "VAULT_HISTORY_JUNIOR_VAULT_ADDRESS", value = var.vault_history_junior_vault_address },
