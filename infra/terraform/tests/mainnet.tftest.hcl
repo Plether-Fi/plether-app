@@ -352,3 +352,26 @@ run "mainnet_accepts_deployed_arbitrum_one_v230_manifest_and_bindings" {
     error_message = "Mainnet plether-oracle-worker must receive PERPS_RELEASE_MANIFEST=/app/config/perps/arbitrum-one-v2.3.0.json."
   }
 }
+
+run "mainnet_accepts_arbitrum_one_safe_lag" {
+  command = plan
+  variables {
+    perps_chain_id                     = "42161"
+    aa_reconciler_max_safe_lag_seconds = "1800"
+  }
+
+  assert {
+    condition     = var.aa_reconciler_max_safe_lag_seconds == "1800"
+    error_message = "Mainnet Arbitrum One must accept up to 1800s safe-head lag for Ethereum L1 finality cadence."
+  }
+}
+
+run "mainnet_rejects_excessive_safe_lag" {
+  command = plan
+  variables {
+    perps_chain_id                     = "42161"
+    aa_reconciler_max_safe_lag_seconds = "1801"
+  }
+
+  expect_failures = [var.aa_reconciler_max_safe_lag_seconds]
+}
