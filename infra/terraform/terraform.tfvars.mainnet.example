@@ -19,7 +19,7 @@ alb_certificate_arn = "arn:aws:acm:ap-southeast-1:000000000000:certificate/REPLA
 # ALB port 443 ingress exclusively to AWS CloudFront origin-facing PoPs.
 enable_api_cloudfront      = true
 restrict_alb_to_cloudfront = true
-cors_origins        = "https://app.plether.com,https://insights.plether.com"
+cors_origins        = "https://app.plether.com https://insights.plether.com"
 # Restrict ALB ingress to published Cloudflare IPv4 edge ranges (https://www.cloudflare.com/ips-v4).
 alb_allowed_cidrs = [
   "173.245.48.0/20",
@@ -61,6 +61,22 @@ database_url_ssm_parameter_name                      = "/plether/mainnet/databas
 posthog_otlp_authorization_header_ssm_parameter_name = "/plether/mainnet/posthog-otlp-authorization-header"
 aa_proxy_origin_token_ssm_parameter_name             = "/plether/mainnet/aa-proxy-origin-token"
 posthog_otlp_host                                    = "eu.i.posthog.com"
+
+# Insights Divisions Discord + wallet linking (https://insights.plether.com/register).
+# Provision /plether/mainnet/discord-oauth-client-secret and the three external
+# registration SSM SecureStrings out-of-band, and mirror the origin token to the
+# MAINNET_INSIGHTS_REGISTRATION_ORIGIN_TOKEN secret in the insights-admin-mainnet GitHub Environment.
+enable_divisions_registration                             = false
+discord_oauth_client_id                                   = ""
+discord_oauth_callback_url                                = "https://insights.plether.com/api/insights/v1/divisions/registrations/discord/callback"
+insights_registration_public_origin                       = "https://insights.plether.com"
+turnstile_expected_hostname                               = "insights.plether.com"
+turnstile_expected_action                                 = "competition_registration"
+insights_divisions_rules_version                          = "divisions-2026-10"
+insights_divisions_privacy_version                        = "divisions-2026-10"
+# insights_registration_origin_token_ssm_parameter_name   = "/plether/mainnet/insights-registration-origin-token"
+# turnstile_secret_key_ssm_parameter_name                 = "/plether/mainnet/turnstile-secret-key"
+# insights_registration_email_hmac_key_ssm_parameter_name = "/plether/mainnet/insights-registration-email-hmac-key"
 
 # Chain & canonical Arbitrum One release bindings.
 chain_id                    = "1"

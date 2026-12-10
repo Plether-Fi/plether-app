@@ -77,14 +77,23 @@ locals {
     liquidation   = trimprefix(lower(trimspace(var.liquidation_keeper_private_key)), "0x")
   }
 
-  keeper_private_key_external        = trimspace(var.keeper_private_key_ssm_parameter_name) != ""
-  lp_settlement_private_key_external = trimspace(var.lp_settlement_private_key_ssm_parameter_name) != ""
-  oracle_updater_external            = trimspace(var.oracle_updater_private_key_ssm_parameter_name) != ""
-  liquidation_keeper_external        = trimspace(var.liquidation_keeper_private_key_ssm_parameter_name) != ""
-  protection_worker_key_external     = trimspace(var.protection_worker_private_key_ssm_parameter_name) != ""
-  database_url_external              = trimspace(var.database_url_ssm_parameter_name) != ""
-  posthog_auth_header_external       = trimspace(var.posthog_otlp_authorization_header_ssm_parameter_name) != ""
-  aa_proxy_origin_token_external     = trimspace(var.aa_proxy_origin_token_ssm_parameter_name) != ""
+  keeper_private_key_external                      = trimspace(var.keeper_private_key_ssm_parameter_name) != ""
+  lp_settlement_private_key_external               = trimspace(var.lp_settlement_private_key_ssm_parameter_name) != ""
+  oracle_updater_external                          = trimspace(var.oracle_updater_private_key_ssm_parameter_name) != ""
+  liquidation_keeper_external                      = trimspace(var.liquidation_keeper_private_key_ssm_parameter_name) != ""
+  protection_worker_key_external                   = trimspace(var.protection_worker_private_key_ssm_parameter_name) != ""
+  database_url_external                            = trimspace(var.database_url_ssm_parameter_name) != ""
+  posthog_auth_header_external                     = trimspace(var.posthog_otlp_authorization_header_ssm_parameter_name) != ""
+  aa_proxy_origin_token_external                   = trimspace(var.aa_proxy_origin_token_ssm_parameter_name) != ""
+  insights_registration_origin_token_external      = trimspace(var.insights_registration_origin_token_ssm_parameter_name) != ""
+  insights_registration_origin_token_next_external = trimspace(var.insights_registration_origin_token_next_ssm_parameter_name) != ""
+  turnstile_secret_key_external                    = trimspace(var.turnstile_secret_key_ssm_parameter_name) != ""
+  insights_registration_email_hmac_key_external    = trimspace(var.insights_registration_email_hmac_key_ssm_parameter_name) != ""
+  divisions_registration_external_secrets_configured = (
+    local.insights_registration_origin_token_external
+    && local.turnstile_secret_key_external
+    && local.insights_registration_email_hmac_key_external
+  )
 
   keeper_private_key_parameter_arn = (
     local.keeper_private_key_external
@@ -133,6 +142,26 @@ locals {
     ? "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${trimspace(var.aa_proxy_origin_token_ssm_parameter_name)}"
     : (local.aa_gateway_enabled ? aws_ssm_parameter.aa_proxy_origin_token[0].arn : null)
   )
+  insights_registration_origin_token_external_parameter_arn = (
+    local.insights_registration_origin_token_external
+    ? "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${trimspace(var.insights_registration_origin_token_ssm_parameter_name)}"
+    : null
+  )
+  insights_registration_origin_token_next_external_parameter_arn = (
+    local.insights_registration_origin_token_next_external
+    ? "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${trimspace(var.insights_registration_origin_token_next_ssm_parameter_name)}"
+    : null
+  )
+  turnstile_secret_key_external_parameter_arn = (
+    local.turnstile_secret_key_external
+    ? "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${trimspace(var.turnstile_secret_key_ssm_parameter_name)}"
+    : null
+  )
+  insights_registration_email_hmac_key_external_parameter_arn = (
+    local.insights_registration_email_hmac_key_external
+    ? "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${trimspace(var.insights_registration_email_hmac_key_ssm_parameter_name)}"
+    : null
+  )
 
   external_signer_ssm_parameter_names = compact([
     trimspace(var.keeper_private_key_ssm_parameter_name),
@@ -148,6 +177,10 @@ locals {
       trimspace(var.database_url_ssm_parameter_name),
       trimspace(var.posthog_otlp_authorization_header_ssm_parameter_name),
       trimspace(var.aa_proxy_origin_token_ssm_parameter_name),
+      trimspace(var.insights_registration_origin_token_ssm_parameter_name),
+      trimspace(var.insights_registration_origin_token_next_ssm_parameter_name),
+      trimspace(var.turnstile_secret_key_ssm_parameter_name),
+      trimspace(var.insights_registration_email_hmac_key_ssm_parameter_name),
     ]
   ))
 }
@@ -197,6 +230,8 @@ resource "terraform_data" "secrets_boundary_guard" {
         && (!var.protection_worker_execution_enabled || local.protection_worker_key_external)
         && (!local.aa_gateway_enabled || local.aa_proxy_origin_token_external)
         && (!var.enable_pyth_api_key || local.external_pyth_api_key_parameter_arn != null)
+        && (!var.enable_divisions_registration || local.divisions_registration_external_secrets_configured)
+        && !var.provision_insights_registration
         && nonsensitive(trimspace(var.keeper_private_key) == "")
         && nonsensitive(trimspace(var.lp_settlement_private_key) == "")
         && nonsensitive(trimspace(var.oracle_updater_private_key) == "")
@@ -206,6 +241,12 @@ resource "terraform_data" "secrets_boundary_guard" {
         && nonsensitive(trimspace(var.posthog_project_token) == "")
         && nonsensitive(trimspace(var.aa_proxy_origin_token) == "")
         && nonsensitive(trimspace(var.pyth_api_key) == "")
+        && nonsensitive(trimspace(var.insights_registration_origin_token) == "")
+        && nonsensitive(trimspace(var.insights_registration_origin_token_next) == "")
+        && nonsensitive(trimspace(var.turnstile_secret_key) == "")
+        && nonsensitive(trimspace(var.x_oauth_client_secret) == "")
+        && nonsensitive(length(var.insights_registration_email_keys) == 0)
+        && nonsensitive(trimspace(var.insights_registration_email_hmac_key_base64) == "")
         && (var.db_manage_master_user_password || var.db_snapshot_identifier != null)
       )
       error_message = "Mainnet forbids plaintext private keys, database passwords, or tokens in Terraform state. Provision secrets as external SSM SecureStrings (*_ssm_parameter_name) and enable db_manage_master_user_password (or restore from db_snapshot_identifier)."

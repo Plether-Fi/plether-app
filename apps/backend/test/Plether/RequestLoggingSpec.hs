@@ -68,6 +68,18 @@ spec = describe "Plether.RequestLogging" $ do
         , "registrations", "session"
         ]
         `shouldBe` "/api/insights/v1/competitions/:slug/registrations/session"
+      normalizeRouteSegments
+        ["api", "insights", "v1", "divisions", "registrations", "session"]
+        `shouldBe` "/api/insights/v1/divisions/registrations/session"
+      normalizeRouteSegments
+        ["api", "insights", "v1", "divisions", "registrations", "discord", "callback"]
+        `shouldBe` "/api/insights/v1/divisions/registrations/discord/callback"
+      normalizeRouteSegments
+        ["api", "insights", "v1", "divisions", "registrations", "wallet", "verify"]
+        `shouldBe` "/api/insights/v1/divisions/registrations/wallet/verify"
+      normalizeRouteSegments
+        ["api", "insights", "v1", "divisions", "registrations", "complete"]
+        `shouldBe` "/api/insights/v1/divisions/registrations/complete"
 
     it "collapses unknown paths instead of logging attacker-controlled routes" $ do
       normalizeRouteSegments ["api", "invented", "high-cardinality-value"]

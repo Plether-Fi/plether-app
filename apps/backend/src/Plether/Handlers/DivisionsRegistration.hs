@@ -1,7 +1,9 @@
 module Plether.Handlers.DivisionsRegistration
   ( DiscordConfig
+  , discordPublicOrigin
   , loadDiscordConfig
   , ensureDivisionsSchema
+  , cleanupExpiredDivisionsSessions
   , registerDivisionsRegistrationRoutes
   ) where
 
@@ -10,6 +12,7 @@ import Data.Aeson (FromJSON (..), Value, eitherDecode, object, withObject, (.:),
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy as LBS
 import Data.Char (isControl, isSpace)
+import Data.Int (Int64)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
@@ -33,12 +36,17 @@ import Plether.Handlers.InsightsRegistration
   ( TradingAccountProof (..), TradingAccountVerifier, readBoundedRequestBody, registrationHeaders
   , respondError, safeRegistrationIO, trustedClientIp, validateJsonRequest
   )
-import Plether.Insights.Registration.Config (RegistrationConfig (..))
+import Plether.Insights.Registration.Config
+  ( RegistrationConfig
+  , RegistrationEdgeConfig (..)
+  , loadRegistrationEdgeConfig
+  , registrationEdgeConfig
+  )
 import Plether.Insights.Registration.Crypto
   ( base64UrlNoPad, constantTimeEqual, generateHexToken, generateOpaqueToken
   , generateUuidV4, secretDigest
   )
-import Plether.Insights.Registration.Provider (verifyTurnstile)
+import Plether.Insights.Registration.Provider (verifyTurnstileWithEdge)
 import Plether.Insights.Registration.Types
   ( RegistrationError, RegistrationErrorCode (..), SessionRequest (..)
   , WalletChallengeRequest (..), WalletVerifyRequest (..), registrationError
@@ -55,39 +63,47 @@ import Web.Scotty
   )
 
 data DiscordConfig = DiscordConfig
-  { dcClientId :: Text
+  { dcEdge :: RegistrationEdgeConfig
+  , dcClientId :: Text
   , dcClientSecret :: Text
   , dcCallbackUrl :: Text
   , dcRulesVersion :: Text
   , dcPrivacyVersion :: Text
   }
 
--- Divisions linking is independent of the historical competition. It shares
--- the provisioned edge, Turnstile and HMAC keys, with distinct digest domains.
-loadDiscordConfig :: RegistrationConfig -> IO (Either String (Maybe DiscordConfig))
-loadDiscordConfig registrationConfig = do
+discordPublicOrigin :: DiscordConfig -> Text
+discordPublicOrigin = recPublicOrigin . dcEdge
+
+-- Divisions linking is independent of the historical competition. When legacy
+-- competition registration is provisioned it reuses that edge/Turnstile/HMAC
+-- config; otherwise it loads only the shared edge/Turnstile/HMAC settings.
+loadDiscordConfig :: Maybe RegistrationConfig -> IO (Either String (Maybe DiscordConfig))
+loadDiscordConfig maybeRegistration = do
   enabled <- lookupEnv "INSIGHTS_DIVISIONS_REGISTRATION_ENABLED"
-  clientId <- lookupEnv "DISCORD_OAUTH_CLIENT_ID"
-  clientSecret <- lookupEnv "DISCORD_OAUTH_CLIENT_SECRET"
-  callback <- lookupEnv "DISCORD_OAUTH_CALLBACK_URL"
-  rules <- lookupEnv "INSIGHTS_DIVISIONS_RULES_VERSION"
-  privacy <- lookupEnv "INSIGHTS_DIVISIONS_PRIVACY_VERSION"
-  pure $ case enabled of
-    Nothing -> Right Nothing
-    Just "false" -> Right Nothing
+  case enabled of
+    Nothing -> pure $ Right Nothing
+    Just "false" -> pure $ Right Nothing
     Just "true" -> do
-      cid <- required "DISCORD_OAUTH_CLIENT_ID" clientId
-      secret <- required "DISCORD_OAUTH_CLIENT_SECRET" clientSecret
-      uri <- required "DISCORD_OAUTH_CALLBACK_URL" callback
-      rulesVersion <- required "INSIGHTS_DIVISIONS_RULES_VERSION" rules
-      privacyVersion <- required "INSIGHTS_DIVISIONS_PRIVACY_VERSION" privacy
-      if T.all (`elem` ['0'..'9']) cid && T.length cid >= 17 && T.length cid <= 22
-        && T.length secret >= 16 && T.length secret <= 256
-        && uri == rcPublicOrigin registrationConfig <> "/api/insights/v1/divisions/registrations/discord/callback"
-        && validVersion rulesVersion && validVersion privacyVersion
-        then Right $ Just $ DiscordConfig cid secret uri rulesVersion privacyVersion
-        else Left "Divisions Discord OAuth or consent configuration is invalid"
-    _ -> Left "INSIGHTS_DIVISIONS_REGISTRATION_ENABLED must be true or false"
+      edgeResult <- maybe loadRegistrationEdgeConfig (pure . Right . registrationEdgeConfig) maybeRegistration
+      clientId <- lookupEnv "DISCORD_OAUTH_CLIENT_ID"
+      clientSecret <- lookupEnv "DISCORD_OAUTH_CLIENT_SECRET"
+      callback <- lookupEnv "DISCORD_OAUTH_CALLBACK_URL"
+      rules <- lookupEnv "INSIGHTS_DIVISIONS_RULES_VERSION"
+      privacy <- lookupEnv "INSIGHTS_DIVISIONS_PRIVACY_VERSION"
+      pure $ do
+        edge <- edgeResult
+        cid <- required "DISCORD_OAUTH_CLIENT_ID" clientId
+        secret <- required "DISCORD_OAUTH_CLIENT_SECRET" clientSecret
+        uri <- required "DISCORD_OAUTH_CALLBACK_URL" callback
+        rulesVersion <- required "INSIGHTS_DIVISIONS_RULES_VERSION" rules
+        privacyVersion <- required "INSIGHTS_DIVISIONS_PRIVACY_VERSION" privacy
+        if T.all (`elem` ['0'..'9']) cid && T.length cid >= 17 && T.length cid <= 22
+          && T.length secret >= 16 && T.length secret <= 256
+          && uri == recPublicOrigin edge <> "/api/insights/v1/divisions/registrations/discord/callback"
+          && validVersion rulesVersion && validVersion privacyVersion
+          then Right $ Just $ DiscordConfig edge cid secret uri rulesVersion privacyVersion
+          else Left "Divisions Discord OAuth or consent configuration is invalid"
+    _ -> pure $ Left "INSIGHTS_DIVISIONS_REGISTRATION_ENABLED must be true or false"
   where
     required name = maybe (Left $ name <> " is required") $ \value ->
       let textValue = T.pack value
@@ -129,11 +145,12 @@ instance FromJSON DiscordUser where
 
 registerDivisionsRegistrationRoutes :: DbPool -> TradingAccountVerifier -> Config -> Manager -> Maybe DiscordConfig -> ScottyM ()
 registerDivisionsRegistrationRoutes pool verifyTradingAccount config manager maybeDiscord =
-  case (cfgRegistrationConfig config, maybeDiscord) of
-    (Just registrationConfig, Just discord) -> do
+  case maybeDiscord of
+    Just discord -> do
+          let edge = dcEdge discord
 
           post "/api/insights/v1/divisions/registrations/session" $ do
-            checked <- guardRequest pool registrationConfig False
+            checked <- guardRequest pool edge False
             case checked of
               Left err -> respondError err
               Right waiRequest -> do
@@ -145,36 +162,36 @@ registerDivisionsRegistrationRoutes pool verifyTradingAccount config manager may
                       now <- getCurrentTime
                       nonce <- generateUuidV4
                       let trustedIp = either (const "") id $ trustedClientIp waiRequest
-                      verified <- verifyTurnstile manager registrationConfig now trustedIp nonce turnstileToken
+                      verified <- verifyTurnstileWithEdge manager edge now trustedIp nonce turnstileToken
                       case verified of
                         Left err -> pure $ Left err
                         Right _ -> do
                           token <- generateOpaqueToken 32
-                          let sessionDigest = tokenDigest registrationConfig token
+                          let sessionDigest = tokenDigest edge token
                           withDb pool $ \connection -> do
                             _ <- execute_ connection "DELETE FROM insights_divisions_link_sessions WHERE expires_at<NOW()"
                             _ <- execute connection
                               "INSERT INTO insights_divisions_link_sessions (session_digest, expires_at) VALUES (?, NOW() + (? * INTERVAL '1 second'))"
-                              (Binary sessionDigest, rcSessionTtlSeconds registrationConfig)
+                              (Binary sessionDigest, recSessionTtlSeconds edge)
                             pure ()
                           pure $ Right token
                     case outcome of
                       Left err -> respondError err
                       Right token -> do
-                        setSessionCookie registrationConfig token
-                        loaded <- liftIO $ loadSession pool registrationConfig token
-                        maybe (respondError expiredSession) (json . sessionResponse registrationConfig discord) loaded
+                        setSessionCookie edge token
+                        loaded <- liftIO $ loadSession pool edge token
+                        maybe (respondError expiredSession) (json . sessionResponse edge discord) loaded
 
           get "/api/insights/v1/divisions/registrations/session" $ do
-            checked <- guardRequest pool registrationConfig False
+            checked <- guardRequest pool edge False
             case checked of
               Left err -> respondError err
               Right waiRequest -> do
-                loaded <- liftIO $ maybe (pure Nothing) (loadSession pool registrationConfig) $ sessionCookie waiRequest
-                maybe (respondError expiredSession) (json . sessionResponse registrationConfig discord) loaded
+                loaded <- liftIO $ maybe (pure Nothing) (loadSession pool edge) $ sessionCookie waiRequest
+                maybe (respondError expiredSession) (json . sessionResponse edge discord) loaded
 
           post "/api/insights/v1/divisions/registrations/discord/authorize" $ do
-            authenticated <- guardMutation pool registrationConfig
+            authenticated <- guardMutation pool edge
             case authenticated of
               Left err -> respondError err
               Right auth -> do
@@ -185,12 +202,12 @@ registerDivisionsRegistrationRoutes pool verifyTradingAccount config manager may
                     stateToken <- liftIO $ generateOpaqueToken 32
                     stored <- liftIO $ withDb pool $ \connection -> execute connection
                       "UPDATE insights_divisions_link_sessions SET oauth_state_digest=?, oauth_expires_at=NOW() + INTERVAL '10 minutes', discord_id=NULL, discord_username=NULL, owner_wallet=NULL, trading_account=NULL, challenge_message=NULL, challenge_owner=NULL, challenge_expires_at=NULL, updated_at=NOW() WHERE session_digest=? AND expires_at>NOW() AND completed_at IS NULL"
-                      (Binary $ digest registrationConfig "divisions-oauth-state" stateToken, Binary $ auDigest auth)
+                      (Binary $ digest edge "divisions-oauth-state" stateToken, Binary $ auDigest auth)
                     if stored /= 1 then respondError expiredSession else
                       json $ object ["authorizationUrl" .= discordAuthorizationUrl discord stateToken]
 
           get "/api/insights/v1/divisions/registrations/discord/callback" $ do
-            checked <- guardRequest pool registrationConfig True
+            checked <- guardRequest pool edge True
             case checked of
               Left err -> respondError err
               Right waiRequest -> do
@@ -202,10 +219,10 @@ registerDivisionsRegistrationRoutes pool verifyTradingAccount config manager may
                 case (token, validCode, validState) of
                   (Just sessionToken, Just code, Just stateToken) -> do
                     outcome <- safeRegistrationIO $ do
-                      let sessionDigest = tokenDigest registrationConfig sessionToken
+                      let sessionDigest = tokenDigest edge sessionToken
                       consumed <- withDb pool $ \connection -> execute connection
                         "UPDATE insights_divisions_link_sessions SET oauth_state_digest=NULL, oauth_expires_at=NULL, updated_at=NOW() WHERE session_digest=? AND oauth_state_digest=? AND oauth_expires_at>NOW() AND expires_at>NOW() AND completed_at IS NULL"
-                        (Binary sessionDigest, Binary $ digest registrationConfig "divisions-oauth-state" stateToken)
+                        (Binary sessionDigest, Binary $ digest edge "divisions-oauth-state" stateToken)
                       if consumed /= 1 then pure $ Left invalidRequest else do
                         identified <- fetchDiscordIdentity manager discord code
                         case identified of
@@ -217,13 +234,13 @@ registerDivisionsRegistrationRoutes pool verifyTradingAccount config manager may
                             pure $ if updated == 1 then Right () else Left expiredSession
                     case outcome of
                       Left _ -> pure ()
-                      Right () -> setSessionCookie registrationConfig sessionToken
+                      Right () -> setSessionCookie edge sessionToken
                   _ -> pure ()
                 status status303
-                setHeader "Location" $ LT.fromStrict $ rcPublicOrigin registrationConfig <> "/register"
+                setHeader "Location" $ LT.fromStrict $ recPublicOrigin edge <> "/register"
 
           post "/api/insights/v1/divisions/registrations/wallet/challenge" $ do
-            authenticated <- guardMutation pool registrationConfig
+            authenticated <- guardMutation pool edge
             case authenticated of
               Left err -> respondError err
               Right auth -> do
@@ -240,7 +257,7 @@ registerDivisionsRegistrationRoutes pool verifyTradingAccount config manager may
                             issuedAt <- floor <$> getPOSIXTime
                             nonce <- generateHexToken 16
                             let expiresAt = issuedAt + walletChallengeLifetimeSeconds
-                            case renderDivisionsWalletChallenge (rcPublicOrigin registrationConfig) (cfgPerpsChainId config) owner nonce issuedAt expiresAt of
+                            case renderDivisionsWalletChallenge (recPublicOrigin edge) (cfgPerpsChainId config) owner nonce issuedAt expiresAt of
                               Left _ -> pure $ Left invalidRequest
                               Right message -> do
                                 updated <- withDb pool $ \connection -> execute connection
@@ -250,7 +267,7 @@ registerDivisionsRegistrationRoutes pool verifyTradingAccount config manager may
                     either respondError (json . (\message -> object ["message" .= message])) outcome
 
           post "/api/insights/v1/divisions/registrations/wallet/verify" $ do
-            authenticated <- guardMutation pool registrationConfig
+            authenticated <- guardMutation pool edge
             case authenticated of
               Left err -> respondError err
               Right auth -> do
@@ -285,11 +302,11 @@ registerDivisionsRegistrationRoutes pool verifyTradingAccount config manager may
                     case outcome of
                       Left err -> respondError err
                       Right () -> do
-                        loaded <- liftIO $ loadSession pool registrationConfig $ auToken auth
-                        maybe (respondError expiredSession) (json . sessionResponse registrationConfig discord) loaded
+                        loaded <- liftIO $ loadSession pool edge $ auToken auth
+                        maybe (respondError expiredSession) (json . sessionResponse edge discord) loaded
 
           post "/api/insights/v1/divisions/registrations/complete" $ do
-            authenticated <- guardMutation pool registrationConfig
+            authenticated <- guardMutation pool edge
             case authenticated of
               Left err -> respondError err
               Right auth -> do
@@ -336,10 +353,10 @@ registerDivisionsRegistrationRoutes pool verifyTradingAccount config manager may
                     case outcome of
                       Left err -> respondError err
                       Right () -> do
-                        loaded <- liftIO $ loadSession pool registrationConfig $ auToken auth
-                        maybe (respondError expiredSession) (json . sessionResponse registrationConfig discord) loaded
+                        loaded <- liftIO $ loadSession pool edge $ auToken auth
+                        maybe (respondError expiredSession) (json . sessionResponse edge discord) loaded
 
-    _ -> pure ()
+    Nothing -> pure ()
 
 data EmptyObject = EmptyObject
 instance FromJSON EmptyObject where
@@ -352,9 +369,20 @@ ensureDivisionsSchema connection = do
   _ <- execute_ connection
     "CREATE TABLE IF NOT EXISTS insights_divisions_link_sessions (session_digest BYTEA PRIMARY KEY, expires_at TIMESTAMPTZ NOT NULL, oauth_state_digest BYTEA, oauth_expires_at TIMESTAMPTZ, discord_id TEXT, discord_username TEXT, owner_wallet TEXT, trading_account TEXT, challenge_message TEXT, challenge_owner TEXT, challenge_expires_at TIMESTAMPTZ, completed_at TIMESTAMPTZ, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), CHECK (octet_length(session_digest)=32), CHECK (oauth_state_digest IS NULL OR octet_length(oauth_state_digest)=32), CHECK (num_nonnulls(oauth_state_digest,oauth_expires_at) IN (0,2)), CHECK (num_nonnulls(challenge_message,challenge_owner,challenge_expires_at) IN (0,3)))"
   _ <- execute_ connection "CREATE INDEX IF NOT EXISTS idx_insights_divisions_link_sessions_expiry ON insights_divisions_link_sessions(expires_at)"
+  LegacyDb.ensureRegistrationRateLimitsSchema connection
   pure ()
 
-loadSession :: DbPool -> RegistrationConfig -> Text -> IO (Maybe Authenticated)
+cleanupExpiredDivisionsSessions :: Connection -> IO Int64
+cleanupExpiredDivisionsSessions connection =
+  execute_ connection
+    "WITH expired AS (\
+    \ SELECT session_digest FROM insights_divisions_link_sessions\
+    \ WHERE expires_at <= NOW()\
+    \ ORDER BY expires_at LIMIT 500 FOR UPDATE SKIP LOCKED)\
+    \ DELETE FROM insights_divisions_link_sessions s USING expired e\
+    \ WHERE s.session_digest = e.session_digest"
+
+loadSession :: DbPool -> RegistrationEdgeConfig -> Text -> IO (Maybe Authenticated)
 loadSession pool config token = do
   let tokenHash = tokenDigest config token
   rows <- withDb pool $ \connection -> query connection
@@ -364,7 +392,7 @@ loadSession pool config token = do
     [session] -> Just $ Authenticated token tokenHash session
     _ -> Nothing
 
-sessionResponse :: RegistrationConfig -> DiscordConfig -> Authenticated -> Value
+sessionResponse :: RegistrationEdgeConfig -> DiscordConfig -> Authenticated -> Value
 sessionResponse config discord authenticated = object ["registration" .= object
   [ "status" .= (if lsCompleted session then "completed" else "in_progress" :: Text)
   , "csrfToken" .= csrfToken config (auToken authenticated)
@@ -377,15 +405,15 @@ sessionResponse config discord authenticated = object ["registration" .= object
   , "requiredConsents" .= object ["rulesVersion" .= dcRulesVersion discord, "privacyVersion" .= dcPrivacyVersion discord]
   ]] where session = auSession authenticated
 
-guardRequest :: DbPool -> RegistrationConfig -> Bool -> ActionM (Either RegistrationError Wai.Request)
+guardRequest :: DbPool -> RegistrationEdgeConfig -> Bool -> ActionM (Either RegistrationError Wai.Request)
 guardRequest pool config callback = do
   registrationHeaders
   waiRequest <- request
   let headers = Wai.requestHeaders waiRequest
       edgeToken = lookup "X-Plether-Registration-Origin" headers
       edgeAllowed = maybe False (\supplied -> BS.length supplied <= 512 &&
-        (constantTimeEqual supplied (rcOriginToken config) || maybe False (constantTimeEqual supplied) (rcOriginTokenNext config))) edgeToken
-      originAllowed = lookup "Origin" headers == Just (TE.encodeUtf8 $ rcPublicOrigin config)
+        (constantTimeEqual supplied (recOriginToken config) || maybe False (constantTimeEqual supplied) (recOriginTokenNext config))) edgeToken
+      originAllowed = lookup "Origin" headers == Just (TE.encodeUtf8 $ recPublicOrigin config)
   if not edgeAllowed || not originAllowed then pure $ Left $ registrationError OriginRejected "Registration request origin was rejected"
     else if callback then pure $ Right waiRequest
     else case trustedClientIp waiRequest of
@@ -393,13 +421,13 @@ guardRequest pool config callback = do
       Right ip -> do
         allowed <- safeRegistrationIO $ Right <$> withDb pool (\connection ->
           LegacyDb.registrationRateLimitAllowed connection
-            (digest config "divisions-rate-ip" ip) (rcIpRateLimitPerMinute config))
+            (digest config "divisions-rate-ip" ip) (recIpRateLimitPerMinute config))
         pure $ case allowed of
           Left err -> Left err
           Right False -> Left $ registrationError RateLimited "Too many registration requests"
           Right True -> Right waiRequest
 
-guardMutation :: DbPool -> RegistrationConfig -> ActionM (Either RegistrationError Authenticated)
+guardMutation :: DbPool -> RegistrationEdgeConfig -> ActionM (Either RegistrationError Authenticated)
 guardMutation pool config = do
   checked <- guardRequest pool config False
   case checked of
@@ -437,19 +465,19 @@ sessionCookie waiRequest = do
         Right token -> token <$ if boundedState token == Just token then Just () else Nothing
     _ -> Nothing
 
-setSessionCookie :: RegistrationConfig -> Text -> ActionM ()
+setSessionCookie :: RegistrationEdgeConfig -> Text -> ActionM ()
 setSessionCookie config token = setHeader "Set-Cookie" $ LT.fromStrict $
   "__Host-plether_divisions=" <> token <> "; Path=/; Max-Age="
-    <> T.pack (show $ rcSessionTtlSeconds config) <> "; Secure; HttpOnly; SameSite=Lax"
+    <> T.pack (show $ recSessionTtlSeconds config) <> "; Secure; HttpOnly; SameSite=Lax"
 
-csrfToken :: RegistrationConfig -> Text -> Text
+csrfToken :: RegistrationEdgeConfig -> Text -> Text
 csrfToken config token = base64UrlNoPad $ digest config "divisions-csrf" token
 
-tokenDigest :: RegistrationConfig -> Text -> BS.ByteString
+tokenDigest :: RegistrationEdgeConfig -> Text -> BS.ByteString
 tokenDigest config = digest config "divisions-session"
 
-digest :: RegistrationConfig -> Text -> Text -> BS.ByteString
-digest config domain = secretDigest (rcLookupHmacKey config) domain . TE.encodeUtf8
+digest :: RegistrationEdgeConfig -> Text -> Text -> BS.ByteString
+digest config domain = secretDigest (recLookupHmacKey config) domain . TE.encodeUtf8
 
 discordAuthorizationUrl :: DiscordConfig -> Text -> Text
 discordAuthorizationUrl config stateToken = "https://discord.com/oauth2/authorize" <>

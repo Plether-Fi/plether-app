@@ -194,12 +194,34 @@ locals {
 
   discord_oauth_client_secret_parameter_arn = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/plether/${local.deployment_name}/discord-oauth-client-secret"
 
-  divisions_registration_secrets = var.enable_divisions_registration ? [
-    {
-      name      = "DISCORD_OAUTH_CLIENT_SECRET"
-      valueFrom = local.discord_oauth_client_secret_parameter_arn
-    }
-  ] : []
+  divisions_registration_secrets = var.enable_divisions_registration ? concat(
+    [
+      {
+        name      = "DISCORD_OAUTH_CLIENT_SECRET"
+        valueFrom = local.discord_oauth_client_secret_parameter_arn
+      }
+    ],
+    !var.provision_insights_registration && local.divisions_registration_external_secrets_configured ? [
+      {
+        name      = "INSIGHTS_REGISTRATION_ORIGIN_TOKEN"
+        valueFrom = local.insights_registration_origin_token_external_parameter_arn
+      },
+      {
+        name      = "TURNSTILE_SECRET_KEY"
+        valueFrom = local.turnstile_secret_key_external_parameter_arn
+      },
+      {
+        name      = "INSIGHTS_REGISTRATION_EMAIL_HMAC_KEY_BASE64"
+        valueFrom = local.insights_registration_email_hmac_key_external_parameter_arn
+      }
+    ] : [],
+    !var.provision_insights_registration && local.insights_registration_origin_token_next_external ? [
+      {
+        name      = "INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT"
+        valueFrom = local.insights_registration_origin_token_next_external_parameter_arn
+      }
+    ] : []
+  ) : []
 
   insights_registration_environment = [
     { name = "INSIGHTS_REGISTRATION_PROVISIONED", value = tostring(var.provision_insights_registration) },
@@ -587,17 +609,42 @@ resource "aws_ecs_task_definition" "api" {
 
     precondition {
       condition = !var.enable_divisions_registration || (
-        var.environment == "sepolia"
-        && var.provision_insights_registration
+        contains(["sepolia", "mainnet"], var.environment)
+        && (
+          var.provision_insights_registration
+          || local.divisions_registration_external_secrets_configured
+        )
+        && (
+          var.environment != "mainnet"
+          || (
+            !var.provision_insights_registration
+            && local.divisions_registration_external_secrets_configured
+            && var.insights_registration_public_origin == "https://insights.plether.com"
+          )
+        )
+        && var.turnstile_expected_hostname == trimprefix(var.insights_registration_public_origin, "https://")
+        && var.turnstile_expected_action == "competition_registration"
         && can(regex("^[0-9]{17,22}$", var.discord_oauth_client_id))
         && var.discord_oauth_callback_url == "${var.insights_registration_public_origin}/api/insights/v1/divisions/registrations/discord/callback"
       )
-      error_message = "Divisions registration requires provisioned Insights registration, a Discord application ID, and the exact canonical callback. Provision the Discord client secret as an external SSM SecureString."
+      error_message = "Divisions registration requires either provisioned Insights registration (Sepolia) or external registration SSM SecureStrings (origin token, Turnstile secret, HMAC key), a Discord application ID, canonical Turnstile hostname/action, and the exact canonical callback. Provision the Discord client secret as an external SSM SecureString."
     }
 
     precondition {
       condition     = var.provision_insights_registration || var.insights_registration_origin_token_next == ""
       error_message = "insights_registration_origin_token_next may be set only while Insights registration is provisioned."
+    }
+
+    precondition {
+      condition = (
+        !local.insights_registration_origin_token_next_external
+        || (
+          var.enable_divisions_registration
+          && !var.provision_insights_registration
+          && trimspace(var.insights_registration_origin_token_next_ssm_parameter_name) != trimspace(var.insights_registration_origin_token_ssm_parameter_name)
+        )
+      )
+      error_message = "insights_registration_origin_token_next_ssm_parameter_name may be set only for standalone Divisions registration and must differ from insights_registration_origin_token_ssm_parameter_name."
     }
 
     precondition {

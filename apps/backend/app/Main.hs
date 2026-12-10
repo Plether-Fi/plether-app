@@ -38,7 +38,7 @@ import qualified Plether.Legal.TermsAcceptance as LegalTerms
 import qualified Plether.Passkeys.Names as PasskeyNames
 import Plether.Handlers.TestnetMarginFunding (startMarginFundingProcessor)
 import Plether.Indexer (IndexerConfig (..), startIndexer)
-import Plether.Insights.Registration.Cleanup (startRegistrationCleanup)
+import Plether.Insights.Registration.Cleanup (startRegistrationCleanupWithDivisions)
 import Plether.Logging (field, logError, logInfo, logWarn)
 import Plether.Pyth.History (BasketIngestorConfig (..), startBasketHistoryIngestor)
 import qualified Plether.Perps.Manifest as Manifest
@@ -115,6 +115,9 @@ main = do
                   , field "order_lifecycle_book" $ cfgPerpsOrderLifecycleBook cfg
                   ]
           _ -> pure ()
+      discordConfig <- if not Manifest.releaseIsDeployed then pure Nothing else do
+        configured <- loadDiscordConfig (cfgRegistrationConfig cfg)
+        either (ioError . userError) pure configured
       mPool <- case cfgDatabaseUrl cfg of
         Just dbUrl -> do
           pool <- newDbPool dbUrl
@@ -128,6 +131,7 @@ main = do
               Left (err :: SomeException) | Just cancellation <- (fromException err :: Maybe SomeAsyncException) -> throwIO cancellation
               _ -> logWarn "execution_progress_schema_unavailable" "Optional execution progress schema unavailable; canonical history continues" []
             withDb pool $ ensureDivisionsLiveSchemaForChain (cfgPerpsChainId cfg)
+            withDb pool ensureDivisionsSchema
             withDb pool ensureProtectionSchema
             withDb pool ensureTestnetFaucetSchema
             withDb pool ensureMarginFundingSchema
@@ -152,12 +156,9 @@ main = do
             registrationInitialization <- initializeInsightsRegistration pool perpsClient cfg
             either (ioError . userError) pure registrationInitialization
           _ <- startDbDiagnostics pool dbUrl
-          when (Manifest.releaseIsDeployed && backgroundWorkersEnabled) $ do
-            case cfgRegistrationConfig cfg of
-              Just _ -> do
-                _ <- forkIO $ startRegistrationCleanup pool
-                pure ()
-              Nothing -> pure ()
+          when (Manifest.releaseIsDeployed && backgroundWorkersEnabled && (isJust (cfgRegistrationConfig cfg) || isJust discordConfig)) $ do
+            _ <- forkIO $ startRegistrationCleanupWithDivisions (isJust discordConfig) pool
+            pure ()
           logInfo
             "api_database_ready"
             "Database schemas are ready"
@@ -265,19 +266,8 @@ main = do
         , field "kernel_aa_enabled" $ isJust kernelAa
         , field "background_workers_enabled" backgroundWorkersEnabled
         ]
-      discordConfig <- if not Manifest.releaseIsDeployed then pure Nothing else case cfgRegistrationConfig cfg of
-        Nothing -> do
-          divisionsEnabled <- lookupEnv "INSIGHTS_DIVISIONS_REGISTRATION_ENABLED"
-          when (divisionsEnabled == Just "true") $
-            ioError $ userError "Divisions registration requires provisioned Insights registration configuration"
-          pure Nothing
-        Just registrationConfig -> do
-          configured <- loadDiscordConfig registrationConfig
-          either (ioError . userError) pure configured
-      case (if Manifest.releaseIsDeployed then mPool else Nothing, discordConfig) of
-        (Just pool, _) -> withDb pool ensureDivisionsSchema
-        (Nothing, Just _) -> ioError $ userError "Divisions registration requires DATABASE_URL"
-        _ -> pure ()
+      when (Manifest.releaseIsDeployed && isJust discordConfig && not (isJust mPool)) $
+        ioError $ userError "Divisions registration requires DATABASE_URL"
       scottyOpts (apiServerOptions $ cfgPort cfg) $ do
         middleware concurrencyLimit
         middleware requestLogging

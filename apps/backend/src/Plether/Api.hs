@@ -2,6 +2,8 @@ module Plether.Api
   ( app
   , appWithReleaseState
   , appWithKernelAa
+  , corsMiddleware
+  , corsMiddlewareWith
   , perpsReleaseMiddleware
   , handleBasketCurrentCandleAt
   ) where
@@ -184,7 +186,7 @@ import Plether.Handlers.InsightsRegistration
   ( registerInsightsRegistrationRoutes
   , verifyOwnedTradingAccountForDeployment
   )
-import Plether.Handlers.DivisionsRegistration (DiscordConfig, registerDivisionsRegistrationRoutes)
+import Plether.Handlers.DivisionsRegistration (DiscordConfig, discordPublicOrigin, registerDivisionsRegistrationRoutes)
 import Plether.Handlers.LegalTerms (registerLegalTermsRoutes)
 import Plether.Handlers.PasskeyNames (registerPasskeyNameRoutes)
 import Plether.Database (DbPool)
@@ -299,7 +301,7 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
       Just kernel | maybe False (constantTimeTextEq $ kgcOriginToken kernel) supplied ->
         liftIO getReadiness >>= json
       _ -> status status403 >> json (Aeson.object ["error" .= ("Forbidden" :: Text)])
-  middleware $ corsMiddleware cfg
+  middleware $ corsMiddleware cfg discordConfig
   middleware $ gzip defaultGzipSettings {gzipFiles = GzipCompress}
 
   case mPool of
@@ -1696,14 +1698,20 @@ vaultActivityDeployment cfg =
     , vadDeploymentBlock = cfgVaultHistoryDeploymentBlock cfg
     }
 
-corsMiddleware :: Config -> Middleware
-corsMiddleware cfg = cors $ \waiRequest -> Just $
-  if isRegistrationPath $ pathInfo waiRequest
-    then registrationPolicy
-    else policy
-  where
-    origins = cfgCorsOrigins cfg
+corsMiddleware :: Config -> Maybe DiscordConfig -> Middleware
+corsMiddleware cfg discordConfig =
+  corsMiddlewareWith
+    (cfgCorsOrigins cfg)
+    (rcPublicOrigin <$> cfgRegistrationConfig cfg)
+    (discordPublicOrigin <$> discordConfig)
 
+corsMiddlewareWith :: [Text] -> Maybe Text -> Maybe Text -> Middleware
+corsMiddlewareWith origins competitionOrigin divisionsOrigin = cors $ \waiRequest -> Just $
+  case registrationOriginsForPath $ pathInfo waiRequest of
+    Just allowedOrigins ->
+      policy {corsOrigins = Just (allowedOrigins, True)}
+    Nothing -> policy
+  where
     policy =
       simpleCorsResourcePolicy
         { corsOrigins = Just (map encodeUtf8 origins, True)
@@ -1712,18 +1720,12 @@ corsMiddleware cfg = cors $ \waiRequest -> Just $
         , corsExposedHeaders = Just ["Server-Timing", "Retry-After"]
         }
 
-    registrationPolicy =
-      policy
-        { corsOrigins =
-            Just
-              ( maybe [] (pure . encodeUtf8 . rcPublicOrigin) (cfgRegistrationConfig cfg)
-              , True
-              )
-        }
-
-    isRegistrationPath = \case
-      "api" : "insights" : "v1" : "competitions" : _ : "registrations" : _ -> True
-      _ -> False
+    registrationOriginsForPath = \case
+      "api" : "insights" : "v1" : "competitions" : _ : "registrations" : _ ->
+        Just $ maybe [] (pure . encodeUtf8) competitionOrigin
+      "api" : "insights" : "v1" : "divisions" : "registrations" : _ ->
+        Just $ maybe [] (pure . encodeUtf8) divisionsOrigin
+      _ -> Nothing
 
     encodeUtf8 :: Text -> Data.ByteString.ByteString
     encodeUtf8 = Data.Text.Encoding.encodeUtf8

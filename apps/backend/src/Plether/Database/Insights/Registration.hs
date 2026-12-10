@@ -14,6 +14,7 @@ module Plether.Database.Insights.Registration
   , RegistrationCompletionState (..)
   , CreateSessionResult (..)
   , ensureRegistrationSchema
+  , ensureRegistrationRateLimitsSchema
   , provisionRegistrationCompetitionConfig
   , openRegistrationIfConfigured
   , getRegistrationCompetition
@@ -494,12 +495,7 @@ ensureRegistrationSchema connection = do
     \ AND conname='insights_registration_sessions_oauth_error_code_check') THEN\
     \ ALTER TABLE insights_registration_sessions ADD CONSTRAINT insights_registration_sessions_oauth_error_code_check\
     \ CHECK (oauth_error_code IS NULL OR oauth_error_code ~ '^[A-Z_]{1,32}$'); END IF; END $$"
-  _ <- execute_ connection
-    "CREATE TABLE IF NOT EXISTS insights_registration_rate_limits (\
-    \ scope_digest BYTEA NOT NULL, window_epoch_minute BIGINT NOT NULL, request_count INTEGER NOT NULL,\
-    \ updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY(scope_digest, window_epoch_minute),\
-    \ CHECK (octet_length(scope_digest)=32 AND window_epoch_minute >= 0 AND request_count > 0)\
-    \ )"
+  ensureRegistrationRateLimitsSchema connection
   _ <- execute_ connection
     "CREATE INDEX IF NOT EXISTS idx_insights_registration_applications_status_created\
     \ ON insights_registration_applications(status, created_at)"
@@ -516,6 +512,16 @@ ensureRegistrationSchema connection = do
   _ <- execute_ connection
     "CREATE INDEX IF NOT EXISTS idx_insights_registration_sessions_wallet_expires\
     \ ON insights_registration_sessions(wallet_expires_at) WHERE wallet_expires_at IS NOT NULL"
+  pure ()
+
+ensureRegistrationRateLimitsSchema :: Connection -> IO ()
+ensureRegistrationRateLimitsSchema connection = do
+  _ <- execute_ connection
+    "CREATE TABLE IF NOT EXISTS insights_registration_rate_limits (\
+    \ scope_digest BYTEA NOT NULL, window_epoch_minute BIGINT NOT NULL, request_count INTEGER NOT NULL,\
+    \ updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY(scope_digest, window_epoch_minute),\
+    \ CHECK (octet_length(scope_digest)=32 AND window_epoch_minute >= 0 AND request_count > 0)\
+    \ )"
   _ <- execute_ connection
     "CREATE INDEX IF NOT EXISTS idx_insights_registration_rate_limits_window\
     \ ON insights_registration_rate_limits(window_epoch_minute)"
