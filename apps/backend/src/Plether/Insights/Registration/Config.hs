@@ -1,6 +1,9 @@
 module Plether.Insights.Registration.Config
   ( RegistrationConfig (..)
+  , RegistrationEdgeConfig (..)
   , loadRegistrationConfig
+  , loadRegistrationEdgeConfig
+  , registrationEdgeConfig
   ) where
 
 import Data.Aeson (eitherDecodeStrict')
@@ -82,6 +85,48 @@ instance Show RegistrationConfig where
       <> show (rcMinimumXAccountAgeDays cfg)
       <> "}"
 
+data RegistrationEdgeConfig = RegistrationEdgeConfig
+  { recPublicOrigin :: Text
+  , recOriginToken :: BS.ByteString
+  , recOriginTokenNext :: Maybe BS.ByteString
+  , recTurnstileSecretKey :: Text
+  , recTurnstileExpectedHostname :: Text
+  , recTurnstileExpectedAction :: Text
+  , recLookupHmacKey :: BS.ByteString
+  , recSessionTtlSeconds :: Integer
+  , recIpRateLimitPerMinute :: Int
+  }
+
+instance Show RegistrationEdgeConfig where
+  show cfg =
+    "RegistrationEdgeConfig {recPublicOrigin = "
+      <> show (recPublicOrigin cfg)
+      <> ", recOriginToken = <redacted>, recOriginTokenNext = <redacted>, recTurnstileSecretKey = <redacted>"
+      <> ", recTurnstileExpectedHostname = "
+      <> show (recTurnstileExpectedHostname cfg)
+      <> ", recTurnstileExpectedAction = "
+      <> show (recTurnstileExpectedAction cfg)
+      <> ", recLookupHmacKey = <redacted>"
+      <> ", recSessionTtlSeconds = "
+      <> show (recSessionTtlSeconds cfg)
+      <> ", recIpRateLimitPerMinute = "
+      <> show (recIpRateLimitPerMinute cfg)
+      <> "}"
+
+registrationEdgeConfig :: RegistrationConfig -> RegistrationEdgeConfig
+registrationEdgeConfig cfg =
+  RegistrationEdgeConfig
+    { recPublicOrigin = rcPublicOrigin cfg
+    , recOriginToken = rcOriginToken cfg
+    , recOriginTokenNext = rcOriginTokenNext cfg
+    , recTurnstileSecretKey = rcTurnstileSecretKey cfg
+    , recTurnstileExpectedHostname = rcTurnstileExpectedHostname cfg
+    , recTurnstileExpectedAction = rcTurnstileExpectedAction cfg
+    , recLookupHmacKey = rcLookupHmacKey cfg
+    , recSessionTtlSeconds = rcSessionTtlSeconds cfg
+    , recIpRateLimitPerMinute = rcIpRateLimitPerMinute cfg
+    }
+
 loadRegistrationConfig :: IO (Either String (Maybe RegistrationConfig))
 loadRegistrationConfig = do
   enabledRaw <- fromMaybe "false" <$> lookupEnv "INSIGHTS_REGISTRATION_ENABLED"
@@ -94,27 +139,17 @@ loadRegistrationConfig = do
     (Just False, Just False) -> pure $ Right Nothing
     (Just True, Just activationEnabled) -> fmap Just <$> loadProvisioned activationEnabled
 
-loadProvisioned :: Bool -> IO (Either String RegistrationConfig)
-loadProvisioned activationEnabled = do
+loadRegistrationEdgeConfig :: IO (Either String RegistrationEdgeConfig)
+loadRegistrationEdgeConfig = do
   publicOrigin <- required "INSIGHTS_REGISTRATION_PUBLIC_ORIGIN"
   originToken <- required "INSIGHTS_REGISTRATION_ORIGIN_TOKEN"
   originTokenNext <- lookupEnv "INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT"
   turnstileSecret <- required "TURNSTILE_SECRET_KEY"
   turnstileHostname <- required "TURNSTILE_EXPECTED_HOSTNAME"
   turnstileAction <- optional "TURNSTILE_EXPECTED_ACTION" "competition_registration"
-  xClientId <- required "X_OAUTH_CLIENT_ID"
-  xClientSecret <- required "X_OAUTH_CLIENT_SECRET"
-  xCallback <- required "X_OAUTH_CALLBACK_URL"
-  xTargetUserId <- required "X_TARGET_USER_ID"
-  xTargetHandle <- optional "X_TARGET_HANDLE" "plether_fi"
-  keyringJson <- required "INSIGHTS_REGISTRATION_EMAIL_KEYS_JSON"
-  activeKeyVersion <- required "INSIGHTS_REGISTRATION_EMAIL_KEY_VERSION"
   hmacKey <- required "INSIGHTS_REGISTRATION_EMAIL_HMAC_KEY_BASE64"
   sessionTtlRaw <- lookupEnv "INSIGHTS_REGISTRATION_SESSION_TTL_SECONDS"
   ipRateRaw <- lookupEnv "INSIGHTS_REGISTRATION_IP_RATE_LIMIT_PER_MINUTE"
-  sessionRateRaw <- lookupEnv "INSIGHTS_REGISTRATION_SESSION_RATE_LIMIT_PER_MINUTE"
-  rulesVersion <- required "INSIGHTS_REGISTRATION_RULES_VERSION"
-  privacyVersion <- required "INSIGHTS_REGISTRATION_PRIVACY_VERSION"
   pure $ do
     origin <- normalizeOrigin publicOrigin
     rejectPlaceholder "INSIGHTS_REGISTRATION_PUBLIC_ORIGIN" origin
@@ -141,6 +176,42 @@ loadProvisioned activationEnabled = do
       then pure ()
       else Left "TURNSTILE_EXPECTED_HOSTNAME must match INSIGHTS_REGISTRATION_PUBLIC_ORIGIN"
     resolvedTurnstileAction <- requireTurnstileAction turnstileAction
+    digestKey <- decodeFixedOrLonger "INSIGHTS_REGISTRATION_EMAIL_HMAC_KEY_BASE64" 32 hmacKey
+    sessionTtl <- parseBoundedInteger "INSIGHTS_REGISTRATION_SESSION_TTL_SECONDS" 300 3600 1800 sessionTtlRaw
+    ipRate <- fromInteger <$> parseBoundedInteger "INSIGHTS_REGISTRATION_IP_RATE_LIMIT_PER_MINUTE" 1 1000 10 ipRateRaw
+    Right
+      RegistrationEdgeConfig
+        { recPublicOrigin = origin
+        , recOriginToken = tokenBytes
+        , recOriginTokenNext = nextTokenBytes
+        , recTurnstileSecretKey = resolvedTurnstileSecret
+        , recTurnstileExpectedHostname = resolvedTurnstileHostname
+        , recTurnstileExpectedAction = resolvedTurnstileAction
+        , recLookupHmacKey = digestKey
+        , recSessionTtlSeconds = sessionTtl
+        , recIpRateLimitPerMinute = ipRate
+        }
+  where
+    validateNextOriginToken raw = do
+      value <- requireTrimmedSecret "INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT" raw
+      rejectPlaceholder "INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT" value
+      requireStrongBytes "INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT" 32 $ TE.encodeUtf8 value
+
+loadProvisioned :: Bool -> IO (Either String RegistrationConfig)
+loadProvisioned activationEnabled = do
+  edgeResult <- loadRegistrationEdgeConfig
+  xClientId <- required "X_OAUTH_CLIENT_ID"
+  xClientSecret <- required "X_OAUTH_CLIENT_SECRET"
+  xCallback <- required "X_OAUTH_CALLBACK_URL"
+  xTargetUserId <- required "X_TARGET_USER_ID"
+  xTargetHandle <- optional "X_TARGET_HANDLE" "plether_fi"
+  keyringJson <- required "INSIGHTS_REGISTRATION_EMAIL_KEYS_JSON"
+  activeKeyVersion <- required "INSIGHTS_REGISTRATION_EMAIL_KEY_VERSION"
+  sessionRateRaw <- lookupEnv "INSIGHTS_REGISTRATION_SESSION_RATE_LIMIT_PER_MINUTE"
+  rulesVersion <- required "INSIGHTS_REGISTRATION_RULES_VERSION"
+  privacyVersion <- required "INSIGHTS_REGISTRATION_PRIVACY_VERSION"
+  pure $ do
+    edge <- edgeResult
     resolvedXClientId <- requireTrimmedSecret "X_OAUTH_CLIENT_ID" xClientId
     rejectPlaceholder "X_OAUTH_CLIENT_ID" resolvedXClientId
     resolvedXClientSecret <- requireTrimmedSecret "X_OAUTH_CLIENT_SECRET" xClientSecret
@@ -151,12 +222,11 @@ loadProvisioned activationEnabled = do
     if Map.member activeVersion keys
       then pure ()
       else Left "INSIGHTS_REGISTRATION_EMAIL_KEY_VERSION is absent from INSIGHTS_REGISTRATION_EMAIL_KEYS_JSON"
-    digestKey <- decodeFixedOrLonger "INSIGHTS_REGISTRATION_EMAIL_HMAC_KEY_BASE64" 32 hmacKey
     ensureDistinctEncryptionKeys keys
-    if digestKey `elem` Map.elems keys
+    if recLookupHmacKey edge `elem` Map.elems keys
       then Left "INSIGHTS_REGISTRATION_EMAIL_HMAC_KEY_BASE64 must differ from every email encryption key"
       else pure ()
-    (callback, callbackSlug) <- validateCallback origin xCallback
+    (callback, callbackSlug) <- validateCallback (recPublicOrigin edge) xCallback
     targetUserId <- requireDigits "X_TARGET_USER_ID" xTargetUserId
     if targetUserId `elem` ["123456789", "1234567890", "1234567890123456789"]
       then Left "X_TARGET_USER_ID must not contain an example or placeholder value"
@@ -165,18 +235,16 @@ loadProvisioned activationEnabled = do
     rejectPlaceholder "X_TARGET_HANDLE" targetHandle
     resolvedRulesVersion <- requireBoundedIdentifier "INSIGHTS_REGISTRATION_RULES_VERSION" 64 rulesVersion
     resolvedPrivacyVersion <- requireBoundedIdentifier "INSIGHTS_REGISTRATION_PRIVACY_VERSION" 64 privacyVersion
-    sessionTtl <- parseBoundedInteger "INSIGHTS_REGISTRATION_SESSION_TTL_SECONDS" 300 3600 1800 sessionTtlRaw
-    ipRate <- fromInteger <$> parseBoundedInteger "INSIGHTS_REGISTRATION_IP_RATE_LIMIT_PER_MINUTE" 1 1000 10 ipRateRaw
     sessionRate <- fromInteger <$> parseBoundedInteger "INSIGHTS_REGISTRATION_SESSION_RATE_LIMIT_PER_MINUTE" 1 5000 30 sessionRateRaw
     Right
       RegistrationConfig
         { rcActivationEnabled = activationEnabled
-        , rcPublicOrigin = origin
-        , rcOriginToken = tokenBytes
-        , rcOriginTokenNext = nextTokenBytes
-        , rcTurnstileSecretKey = resolvedTurnstileSecret
-        , rcTurnstileExpectedHostname = resolvedTurnstileHostname
-        , rcTurnstileExpectedAction = resolvedTurnstileAction
+        , rcPublicOrigin = recPublicOrigin edge
+        , rcOriginToken = recOriginToken edge
+        , rcOriginTokenNext = recOriginTokenNext edge
+        , rcTurnstileSecretKey = recTurnstileSecretKey edge
+        , rcTurnstileExpectedHostname = recTurnstileExpectedHostname edge
+        , rcTurnstileExpectedAction = recTurnstileExpectedAction edge
         , rcXClientId = resolvedXClientId
         , rcXClientSecret = resolvedXClientSecret
         , rcXCallbackUrl = callback
@@ -185,19 +253,14 @@ loadProvisioned activationEnabled = do
         , rcXTargetHandle = targetHandle
         , rcEmailKeys = keys
         , rcActiveEmailKeyVersion = activeVersion
-        , rcLookupHmacKey = digestKey
-        , rcSessionTtlSeconds = sessionTtl
-        , rcIpRateLimitPerMinute = ipRate
+        , rcLookupHmacKey = recLookupHmacKey edge
+        , rcSessionTtlSeconds = recSessionTtlSeconds edge
+        , rcIpRateLimitPerMinute = recIpRateLimitPerMinute edge
         , rcSessionRateLimitPerMinute = sessionRate
         , rcRulesVersion = resolvedRulesVersion
         , rcPrivacyVersion = resolvedPrivacyVersion
         , rcMinimumXAccountAgeDays = 30
         }
-  where
-    validateNextOriginToken raw = do
-      value <- requireTrimmedSecret "INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT" raw
-      rejectPlaceholder "INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT" value
-      requireStrongBytes "INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT" 32 $ TE.encodeUtf8 value
 
 ensureDistinctEncryptionKeys :: Map Text BS.ByteString -> Either String ()
 ensureDistinctEncryptionKeys keys =

@@ -6,13 +6,15 @@ import type { DivisionsRegistrationSession } from '../divisions/registration'
 
 const api = vi.hoisted(() => ({ getDivisionsRegistrationSession: vi.fn(), completeDivisionsRegistration: vi.fn(), createDivisionsWalletChallenge: vi.fn(), verifyDivisionsWallet: vi.fn() }))
 const walletMocks = vi.hoisted(() => ({
-  address: `0x${'1'.repeat(40)}`, ready: true, isSelecting: false,
+  address: `0x${'1'.repeat(40)}`, chainId: 421614, ready: true, isSelecting: false,
   connect: vi.fn(), signMessage: vi.fn(), switchChain: vi.fn(),
+  insightsChain: { id: 421614, name: 'Arbitrum Sepolia' },
 }))
+vi.mock('../config/wagmi', () => ({ get insightsChain() { return walletMocks.insightsChain } }))
 vi.mock('../divisions/registration', () => api)
 vi.mock('../wallet/useRegistrationWallet', () => ({ useRegistrationWallet: () => ({ configured: true, ready: walletMocks.ready, isSelecting: walletMocks.isSelecting, connect: walletMocks.connect }) }))
 vi.mock('wagmi', () => ({
-  useConnection: () => ({ address: walletMocks.address, chainId: 421614, isConnected: true }),
+  useConnection: () => ({ address: walletMocks.address, chainId: walletMocks.chainId, isConnected: true }),
   useSignMessage: () => ({ mutateAsync: walletMocks.signMessage }),
   useSwitchChain: () => ({ mutateAsync: walletMocks.switchChain }),
 }))
@@ -29,6 +31,8 @@ const session: DivisionsRegistrationSession = {
 beforeEach(() => {
   vi.resetAllMocks()
   walletMocks.address = `0x${'1'.repeat(40)}`
+  walletMocks.chainId = 421614
+  walletMocks.insightsChain = { id: 421614, name: 'Arbitrum Sepolia' }
   walletMocks.ready = true
   walletMocks.isSelecting = false
   api.createDivisionsWalletChallenge.mockResolvedValue({ message: 'Verify wallet ownership' })
@@ -87,6 +91,25 @@ describe('Discord registration', () => {
     api.getDivisionsRegistrationSession.mockResolvedValue({ ...session, steps: { ...session.steps, wallet: 'pending' } })
     render(<MemoryRouter><DivisionsRegistrationPage /></MemoryRouter>)
     expect(await screen.findByRole('button', { name: 'Sign and verify wallet' })).toBeDisabled()
+  })
+
+  it('switches to and verifies on Arbitrum One when configured for mainnet', async () => {
+    walletMocks.insightsChain = { id: 42161, name: 'Arbitrum One' }
+    walletMocks.chainId = 421614
+    api.getDivisionsRegistrationSession.mockResolvedValue({ ...session, steps: { ...session.steps, wallet: 'pending' } })
+    const view = render(<MemoryRouter><DivisionsRegistrationPage /></MemoryRouter>)
+
+    const switchButton = await screen.findByRole('button', { name: 'Switch to Arbitrum One' })
+    fireEvent.click(switchButton)
+    await waitFor(() => expect(walletMocks.switchChain).toHaveBeenCalledWith({ chainId: 42161 }))
+
+    walletMocks.chainId = 42161
+    walletMocks.signMessage.mockResolvedValue('0xABCDEF')
+    view.rerender(<MemoryRouter><DivisionsRegistrationPage /></MemoryRouter>)
+
+    expect(screen.getByText('Arbitrum One')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign and verify wallet' }))
+    await waitFor(() => expect(api.verifyDivisionsWallet).toHaveBeenCalledWith('csrf', walletMocks.address, '0xabcdef'))
   })
 
 })

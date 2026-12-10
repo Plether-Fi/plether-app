@@ -3,11 +3,22 @@ module Plether.Insights.Registration.ConfigSpec (spec) where
 import Control.Exception (bracket)
 import Control.Monad (forM_)
 import qualified Data.ByteString as BS
+import Data.IORef (newIORef, readIORef, writeIORef)
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as T
+import Network.HTTP.Types.Status (status200, status400)
+import Network.Wai (defaultRequest, pathInfo, requestHeaders, responseLBS, responseStatus)
+import Network.Wai.Internal (ResponseReceived (..))
+import Plether.Api (corsMiddlewareWith)
+import Plether.Handlers.DivisionsRegistration
+  ( discordPublicOrigin
+  , loadDiscordConfig
+  )
 import Plether.Insights.Registration.Config
   ( RegistrationConfig (..)
+  , RegistrationEdgeConfig (..)
   , loadRegistrationConfig
+  , loadRegistrationEdgeConfig
   )
 import System.Environment (lookupEnv, setEnv, unsetEnv)
 import Test.Hspec
@@ -289,6 +300,86 @@ spec = do
             "TURNSTILE_EXPECTED_ACTION must equal competition_registration"
             result
 
+  describe "standalone Divisions registration configuration" $ do
+    it "loads mainnet edge configuration without legacy X OAuth or email keyring env vars" $
+      withRegistrationEnv standaloneMainnetEdgeEnvironment $ do
+        result <- loadRegistrationEdgeConfig
+        case result of
+          Right edge -> do
+            recPublicOrigin edge `shouldBe` "https://insights.plether.com"
+            recTurnstileExpectedHostname edge `shouldBe` "insights.plether.com"
+            recTurnstileExpectedAction edge `shouldBe` "competition_registration"
+            recSessionTtlSeconds edge `shouldBe` 1800
+            recIpRateLimitPerMinute edge `shouldBe` 10
+            let rendered = show edge
+            rendered `shouldNotContain` validOriginToken
+            rendered `shouldNotContain` validTurnstileSecret
+            rendered `shouldNotContain` strongHmacKeyBase64
+          Left err -> expectationFailure $ "expected standalone edge config to load, got: " <> err
+
+    it "loads mainnet Divisions Discord config without provisioned competition registration" $
+      withRegistrationEnv standaloneMainnetDivisionsEnvironment $ do
+        result <- loadDiscordConfig Nothing
+        case result of
+          Right (Just discord) ->
+            discordPublicOrigin discord `shouldBe` "https://insights.plether.com"
+          other ->
+            expectationFailure $ "expected standalone mainnet Discord config to load, got: " <> either id (const "Nothing") other
+
+    it "rejects mainnet Divisions Discord config when the callback origin does not match" $
+      withRegistrationEnv
+        (replaceEnv
+          "DISCORD_OAUTH_CALLBACK_URL"
+          "https://insights.sepolia.plether.com/api/insights/v1/divisions/registrations/discord/callback"
+          standaloneMainnetDivisionsEnvironment)
+        $ do
+          result <- loadDiscordConfig Nothing
+          expectErrorContaining
+            "mismatched Discord callback"
+            "Divisions Discord OAuth or consent configuration is invalid"
+            result
+
+    it "allows the canonical mainnet Insights origin on Divisions registration routes via corsMiddleware" $
+      withRegistrationEnv standaloneMainnetDivisionsEnvironment $ do
+        loaded <- loadDiscordConfig Nothing
+        case loaded of
+          Right (Just discord) -> do
+            let runCors mDivisionsOrigin originHeader = do
+                  observed <- newIORef status200
+                  let inner _ respond = respond (responseLBS status200 [] "ok")
+                      respond resp = writeIORef observed (responseStatus resp) >> pure ResponseReceived
+                      req = defaultRequest
+                        { pathInfo = ["api", "insights", "v1", "divisions", "registrations", "session"]
+                        , requestHeaders = [("Origin", originHeader)]
+                        }
+                  _ <- corsMiddlewareWith ["https://app.plether.com"] Nothing mDivisionsOrigin inner req respond
+                  readIORef observed
+            runCors (Just $ discordPublicOrigin discord) "https://insights.plether.com" `shouldReturn` status200
+            runCors (Just $ discordPublicOrigin discord) "https://app.plether.com" `shouldReturn` status400
+            runCors Nothing "https://insights.plether.com" `shouldReturn` status400
+          other ->
+            expectationFailure $ "expected standalone mainnet Discord config to load, got: " <> either id (const "Nothing") other
+
+standaloneMainnetEdgeEnvironment :: [(String, String)]
+standaloneMainnetEdgeEnvironment =
+  [ ("INSIGHTS_REGISTRATION_PUBLIC_ORIGIN", "https://insights.plether.com")
+  , ("INSIGHTS_REGISTRATION_ORIGIN_TOKEN", validOriginToken)
+  , ("TURNSTILE_SECRET_KEY", validTurnstileSecret)
+  , ("TURNSTILE_EXPECTED_HOSTNAME", "insights.plether.com")
+  , ("INSIGHTS_REGISTRATION_EMAIL_HMAC_KEY_BASE64", strongHmacKeyBase64)
+  ]
+
+standaloneMainnetDivisionsEnvironment :: [(String, String)]
+standaloneMainnetDivisionsEnvironment =
+  standaloneMainnetEdgeEnvironment
+    <> [ ("INSIGHTS_DIVISIONS_REGISTRATION_ENABLED", "true")
+       , ("DISCORD_OAUTH_CLIENT_ID", "123456789012345678")
+       , ("DISCORD_OAUTH_CLIENT_SECRET", "discord-secret-9T4nQ7vLs2Kp8M")
+       , ("DISCORD_OAUTH_CALLBACK_URL", "https://insights.plether.com/api/insights/v1/divisions/registrations/discord/callback")
+       , ("INSIGHTS_DIVISIONS_RULES_VERSION", "divisions-2026-10")
+       , ("INSIGHTS_DIVISIONS_PRIVACY_VERSION", "divisions-2026-10")
+       ]
+
 validEnvironment :: [(String, String)]
 validEnvironment =
   [ ("INSIGHTS_REGISTRATION_PROVISIONED", "true")
@@ -363,6 +454,12 @@ registrationEnvironmentNames =
   , "INSIGHTS_REGISTRATION_SESSION_RATE_LIMIT_PER_MINUTE"
   , "INSIGHTS_REGISTRATION_RULES_VERSION"
   , "INSIGHTS_REGISTRATION_PRIVACY_VERSION"
+  , "INSIGHTS_DIVISIONS_REGISTRATION_ENABLED"
+  , "DISCORD_OAUTH_CLIENT_ID"
+  , "DISCORD_OAUTH_CLIENT_SECRET"
+  , "DISCORD_OAUTH_CALLBACK_URL"
+  , "INSIGHTS_DIVISIONS_RULES_VERSION"
+  , "INSIGHTS_DIVISIONS_PRIVACY_VERSION"
   ]
 
 withRegistrationEnv :: [(String, String)] -> IO a -> IO a

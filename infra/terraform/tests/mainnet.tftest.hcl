@@ -375,3 +375,88 @@ run "mainnet_rejects_excessive_safe_lag" {
 
   expect_failures = [var.aa_reconciler_max_safe_lag_seconds]
 }
+
+run "mainnet_supports_divisions_registration_with_external_ssm_secrets" {
+  command = plan
+  variables {
+    enable_divisions_registration                              = true
+    discord_oauth_client_id                                    = "123456789012345678"
+    discord_oauth_callback_url                                 = "https://insights.plether.com/api/insights/v1/divisions/registrations/discord/callback"
+    insights_registration_public_origin                        = "https://insights.plether.com"
+    turnstile_expected_hostname                                = "insights.plether.com"
+    turnstile_expected_action                                  = "competition_registration"
+    insights_registration_origin_token_ssm_parameter_name      = "/plether/mainnet/insights-registration-origin-token"
+    insights_registration_origin_token_next_ssm_parameter_name = "/plether/mainnet/insights-registration-origin-token-next"
+    turnstile_secret_key_ssm_parameter_name                    = "/plether/mainnet/turnstile-secret-key"
+    insights_registration_email_hmac_key_ssm_parameter_name    = "/plether/mainnet/insights-registration-email-hmac-key"
+  }
+
+  assert {
+    condition = (
+      length(aws_ssm_parameter.insights_registration_origin_token) == 0 &&
+      length(aws_ssm_parameter.insights_registration_origin_token_next) == 0 &&
+      length(aws_ssm_parameter.turnstile_secret_key) == 0 &&
+      length(aws_ssm_parameter.x_oauth_client_secret) == 0 &&
+      length(aws_ssm_parameter.insights_registration_email_keys) == 0 &&
+      length(aws_ssm_parameter.insights_registration_email_hmac_key) == 0
+    )
+    error_message = "Mainnet Divisions registration must keep all registration secrets out of Terraform state."
+  }
+
+  assert {
+    condition = alltrue([
+      for secret_name in [
+        "DISCORD_OAUTH_CLIENT_SECRET",
+        "INSIGHTS_REGISTRATION_ORIGIN_TOKEN",
+        "INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT",
+        "TURNSTILE_SECRET_KEY",
+        "INSIGHTS_REGISTRATION_EMAIL_HMAC_KEY_BASE64",
+      ] :
+      contains(
+        flatten([
+          for container in jsondecode(aws_ecs_task_definition.api.container_definitions) :
+          [for secret in container.secrets : secret.name]
+          if container.name == "plether-api"
+        ]),
+        secret_name
+      )
+    ])
+    error_message = "Mainnet plether-api task definition must receive all external SSM secrets required for Divisions registration."
+  }
+
+  assert {
+    condition = (
+      strcontains(aws_iam_role_policy.api_execution_ssm.policy, "parameter/plether/mainnet/discord-oauth-client-secret") &&
+      strcontains(aws_iam_role_policy.api_execution_ssm.policy, "parameter/plether/mainnet/insights-registration-origin-token") &&
+      strcontains(aws_iam_role_policy.api_execution_ssm.policy, "parameter/plether/mainnet/turnstile-secret-key") &&
+      strcontains(aws_iam_role_policy.api_execution_ssm.policy, "parameter/plether/mainnet/insights-registration-email-hmac-key") &&
+      !strcontains(aws_iam_role_policy.api_execution_ssm.policy, "parameter/plether/mainnet/*")
+    )
+    error_message = "Mainnet API execution IAM policy must grant exact SSM read access for Divisions registration secrets without wildcards."
+  }
+}
+
+run "mainnet_rejects_divisions_registration_without_external_ssm_secrets" {
+  command = plan
+  variables {
+    enable_divisions_registration       = true
+    discord_oauth_client_id             = "123456789012345678"
+    discord_oauth_callback_url          = "https://insights.plether.com/api/insights/v1/divisions/registrations/discord/callback"
+    insights_registration_public_origin = "https://insights.plether.com"
+    turnstile_expected_hostname         = "insights.plether.com"
+  }
+
+  expect_failures = [
+    terraform_data.secrets_boundary_guard,
+    aws_ecs_task_definition.api,
+  ]
+}
+
+run "mainnet_rejects_inline_insights_registration_secrets" {
+  command = plan
+  variables {
+    insights_registration_origin_token = "K7m2Q9vL4xR8pC3nW6tY1sD5fH0jB7uE"
+  }
+
+  expect_failures = [terraform_data.secrets_boundary_guard]
+}

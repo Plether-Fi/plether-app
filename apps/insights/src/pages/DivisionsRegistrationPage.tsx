@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useConnection, useSignMessage, useSwitchChain } from 'wagmi'
-import { arbitrumSepolia } from 'wagmi/chains'
 import { InsightsApiError } from '../api'
 import { TurnstileWidget } from '../components/TurnstileWidget'
 import { ErrorState, LoadingState, Panel } from '../components/ui'
+import { insightsChain } from '../config/wagmi'
 import { useRegistrationWallet } from '../wallet/useRegistrationWallet'
 import {
   completeDivisionsRegistration, createDiscordAuthorization,
@@ -56,22 +56,22 @@ function WalletStep({ session, onVerified }: { session: DivisionsRegistrationSes
     setPending(true)
     setError(null)
     try {
-      if (chainId !== arbitrumSepolia.id) {
-        await switchChain({ chainId: arbitrumSepolia.id })
+      if (chainId !== insightsChain.id) {
+        await switchChain({ chainId: insightsChain.id })
         return
       }
       const owner = address.toLowerCase()
       const challenge = await createDivisionsWalletChallenge(session.csrfToken, owner)
       const assertCurrentWallet = () => {
         const current = currentWallet.current
-        if (!current.isConnected || !current.ready || current.isSelecting || current.address?.toLowerCase() !== owner || current.chainId !== arbitrumSepolia.id) {
+        if (!current.isConnected || !current.ready || current.isSelecting || current.address?.toLowerCase() !== owner || current.chainId !== insightsChain.id) {
           throw new Error('The connected wallet or network changed. Start wallet verification again.')
         }
       }
       assertCurrentWallet()
       const signature = await signMessage({ account: address, message: challenge.message })
       assertCurrentWallet()
-      onVerified(await verifyDivisionsWallet(session.csrfToken, owner, signature))
+      onVerified(await verifyDivisionsWallet(session.csrfToken, owner, signature.toLowerCase()))
     } catch (caught) {
       setError(registrationErrorMessage(caught))
       if (registrationNeedsRecovery(caught)) {
@@ -88,9 +88,9 @@ function WalletStep({ session, onVerified }: { session: DivisionsRegistrationSes
     <p className="text-sm leading-6 text-content-secondary">Connect the owner wallet you use for Plether. You will sign a one-time message; no transaction or funds are involved.</p>
     {isConnected && address ? <div className="flex flex-wrap items-center justify-between gap-4 border border-brand-border/25 bg-app-bg/50 p-4">
       <div><p className="text-xs text-content-tertiary">Connected owner wallet</p><p className="mt-1 font-mono text-sm" title={address}>{shortAddress(address)}</p>
-        <p className="mt-1 text-xs text-content-tertiary">{chainId === arbitrumSepolia.id ? 'Arbitrum Sepolia' : 'Network switch required'}</p></div>
+        <p className="mt-1 text-xs text-content-tertiary">{chainId === insightsChain.id ? insightsChain.name : 'Network switch required'}</p></div>
       <button type="button" className={PRIMARY_BUTTON} disabled={pending || !wallet.ready || wallet.isSelecting} onClick={() => { void verify() }}>
-        {pending ? 'Checking wallet…' : chainId === arbitrumSepolia.id ? 'Sign and verify wallet' : 'Switch to Arbitrum Sepolia'}
+        {pending ? 'Checking wallet…' : chainId === insightsChain.id ? 'Sign and verify wallet' : `Switch to ${insightsChain.name}`}
       </button>
     </div> : <button type="button" className={PRIMARY_BUTTON} disabled={!wallet.ready} onClick={wallet.connect}>Connect wallet</button>}
     {error && <p role="alert" className="border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-brand-peach">{error}</p>}

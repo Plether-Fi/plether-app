@@ -447,6 +447,50 @@ variable "insights_registration_origin_token_next" {
   }
 }
 
+variable "insights_registration_origin_token_ssm_parameter_name" {
+  type        = string
+  default     = ""
+  description = "Existing SSM SecureString containing INSIGHTS_REGISTRATION_ORIGIN_TOKEN for Divisions registration without storing secrets in Terraform state. Required on mainnet when enable_divisions_registration=true."
+
+  validation {
+    condition     = trimspace(var.insights_registration_origin_token_ssm_parameter_name) == "" || can(regex("^/plether/(sepolia|mainnet)/[A-Za-z0-9_.-]+$", trimspace(var.insights_registration_origin_token_ssm_parameter_name)))
+    error_message = "insights_registration_origin_token_ssm_parameter_name must be empty or a canonical /plether/<environment>/<name> SSM parameter path."
+  }
+}
+
+variable "insights_registration_origin_token_next_ssm_parameter_name" {
+  type        = string
+  default     = ""
+  description = "Optional existing SSM SecureString containing INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT during zero-downtime edge-token rotation."
+
+  validation {
+    condition     = trimspace(var.insights_registration_origin_token_next_ssm_parameter_name) == "" || can(regex("^/plether/(sepolia|mainnet)/[A-Za-z0-9_.-]+$", trimspace(var.insights_registration_origin_token_next_ssm_parameter_name)))
+    error_message = "insights_registration_origin_token_next_ssm_parameter_name must be empty or a canonical /plether/<environment>/<name> SSM parameter path."
+  }
+}
+
+variable "turnstile_secret_key_ssm_parameter_name" {
+  type        = string
+  default     = ""
+  description = "Existing SSM SecureString containing TURNSTILE_SECRET_KEY for Divisions registration without storing secrets in Terraform state. Required on mainnet when enable_divisions_registration=true."
+
+  validation {
+    condition     = trimspace(var.turnstile_secret_key_ssm_parameter_name) == "" || can(regex("^/plether/(sepolia|mainnet)/[A-Za-z0-9_.-]+$", trimspace(var.turnstile_secret_key_ssm_parameter_name)))
+    error_message = "turnstile_secret_key_ssm_parameter_name must be empty or a canonical /plether/<environment>/<name> SSM parameter path."
+  }
+}
+
+variable "insights_registration_email_hmac_key_ssm_parameter_name" {
+  type        = string
+  default     = ""
+  description = "Existing SSM SecureString containing INSIGHTS_REGISTRATION_EMAIL_HMAC_KEY_BASE64 for Divisions session/CSRF/rate-limit HMAC digests without storing secrets in Terraform state. Required on mainnet when enable_divisions_registration=true."
+
+  validation {
+    condition     = trimspace(var.insights_registration_email_hmac_key_ssm_parameter_name) == "" || can(regex("^/plether/(sepolia|mainnet)/[A-Za-z0-9_.-]+$", trimspace(var.insights_registration_email_hmac_key_ssm_parameter_name)))
+    error_message = "insights_registration_email_hmac_key_ssm_parameter_name must be empty or a canonical /plether/<environment>/<name> SSM parameter path."
+  }
+}
+
 variable "turnstile_secret_key" {
   type        = string
   default     = ""

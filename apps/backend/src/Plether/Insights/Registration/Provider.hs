@@ -4,6 +4,7 @@ module Plether.Insights.Registration.Provider
   , xAccessTokenFromBytes
   , TurnstileEvidence (..)
   , verifyTurnstile
+  , verifyTurnstileWithEdge
   , buildXAuthorizationUrl
   , exchangeXAuthorizationCode
   , fetchXIdentity
@@ -16,6 +17,7 @@ module Plether.Insights.Registration.Provider
   , runXFollowVerificationWith
   , classifyXFollowResponse
   , parseTurnstileResponseAt
+  , parseTurnstileResponseWithEdge
   , parseXIdentityResponse
   , parseXFollowLookupResponse
   , parseXFollowLookupResponseDetailed
@@ -67,7 +69,11 @@ import Network.HTTP.Types.Status (statusCode)
 import Network.HTTP.Types.Header (Header)
 import Network.HTTP.Types.URI (renderSimpleQuery)
 import qualified Data.Vector as Vector
-import Plether.Insights.Registration.Config (RegistrationConfig (..))
+import Plether.Insights.Registration.Config
+  ( RegistrationConfig (..)
+  , RegistrationEdgeConfig (..)
+  , registrationEdgeConfig
+  )
 import Plether.Insights.Registration.Types
   ( RegistrationError (..)
   , RegistrationErrorCode (..)
@@ -120,7 +126,18 @@ verifyTurnstile
   -> Text
   -> Text
   -> IO (Either RegistrationError TurnstileEvidence)
-verifyTurnstile manager config now remoteIp idempotencyKey token
+verifyTurnstile manager config =
+  verifyTurnstileWithEdge manager (registrationEdgeConfig config)
+
+verifyTurnstileWithEdge
+  :: Manager
+  -> RegistrationEdgeConfig
+  -> UTCTime
+  -> Text
+  -> Text
+  -> Text
+  -> IO (Either RegistrationError TurnstileEvidence)
+verifyTurnstileWithEdge manager config now remoteIp idempotencyKey token
   | token /= T.strip token
       || T.null token
       || T.length token > 2048
@@ -133,7 +150,7 @@ verifyTurnstile manager config now remoteIp idempotencyKey token
       let form =
             renderSimpleQuery
               False
-              [ ("secret", TE.encodeUtf8 $ rcTurnstileSecretKey config)
+              [ ("secret", TE.encodeUtf8 $ recTurnstileSecretKey config)
               , ("response", TE.encodeUtf8 token)
               , ("remoteip", TE.encodeUtf8 remoteIp)
               , ("idempotency_key", TE.encodeUtf8 idempotencyKey)
@@ -151,14 +168,22 @@ verifyTurnstile manager config now remoteIp idempotencyKey token
         (httpStatus, body) <- outcome
         if httpStatus < 200 || httpStatus >= 300
           then Left providerUnavailable
-          else parseTurnstileResponseAt config now body
+          else parseTurnstileResponseWithEdge config now body
 
 parseTurnstileResponseAt
   :: RegistrationConfig
   -> UTCTime
   -> BS.ByteString
   -> Either RegistrationError TurnstileEvidence
-parseTurnstileResponseAt config now body = do
+parseTurnstileResponseAt config =
+  parseTurnstileResponseWithEdge (registrationEdgeConfig config)
+
+parseTurnstileResponseWithEdge
+  :: RegistrationEdgeConfig
+  -> UTCTime
+  -> BS.ByteString
+  -> Either RegistrationError TurnstileEvidence
+parseTurnstileResponseWithEdge config now body = do
   response <-
     either
       (const $ Left providerUnavailable)
@@ -169,8 +194,8 @@ parseTurnstileResponseAt config now body = do
     then failure
     else case (trChallengeTimestamp response, trHostname response, trAction response) of
       (Just challengeAt, Just hostname, Just action)
-        | T.toLower hostname /= rcTurnstileExpectedHostname config -> failure
-        | action /= rcTurnstileExpectedAction config -> failure
+        | T.toLower hostname /= recTurnstileExpectedHostname config -> failure
+        | action /= recTurnstileExpectedAction config -> failure
         | diffUTCTime now challengeAt < (-30) -> failure
         | diffUTCTime now challengeAt >= 300 -> failure
         | otherwise ->

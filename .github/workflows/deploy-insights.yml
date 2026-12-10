@@ -206,31 +206,49 @@ jobs:
               --project-name="$PROJECT_NAME"
 
       - name: Configure registration proxy secret
-        if: env.TARGET_ENV == 'sepolia'
         working-directory: apps/insights
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PROJECT_NAME: ${{ steps.target.outputs.project }}
-          REGISTRATION_ORIGIN_TOKEN_SLOT: ${{ vars.INSIGHTS_REGISTRATION_ORIGIN_TOKEN_SLOT || 'current' }}
-          REGISTRATION_ORIGIN_TOKEN_CURRENT: ${{ secrets.INSIGHTS_REGISTRATION_ORIGIN_TOKEN }}
-          REGISTRATION_ORIGIN_TOKEN_NEXT: ${{ secrets.INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT }}
+          MAINNET_REGISTRATION_ORIGIN_TOKEN_SLOT: ${{ vars.MAINNET_INSIGHTS_REGISTRATION_ORIGIN_TOKEN_SLOT || 'current' }}
+          MAINNET_REGISTRATION_ORIGIN_TOKEN_CURRENT: ${{ secrets.MAINNET_INSIGHTS_REGISTRATION_ORIGIN_TOKEN }}
+          MAINNET_REGISTRATION_ORIGIN_TOKEN_NEXT: ${{ secrets.MAINNET_INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT }}
+          SEPOLIA_REGISTRATION_ORIGIN_TOKEN_SLOT: ${{ vars.INSIGHTS_REGISTRATION_ORIGIN_TOKEN_SLOT || 'current' }}
+          SEPOLIA_REGISTRATION_ORIGIN_TOKEN_CURRENT: ${{ secrets.INSIGHTS_REGISTRATION_ORIGIN_TOKEN }}
+          SEPOLIA_REGISTRATION_ORIGIN_TOKEN_NEXT: ${{ secrets.INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT }}
         run: |
           set -euo pipefail
           export LC_ALL=C
+
+          if [ "$TARGET_ENV" = "mainnet" ]; then
+            REGISTRATION_ORIGIN_TOKEN_NAME="MAINNET_INSIGHTS_REGISTRATION_ORIGIN_TOKEN"
+            REGISTRATION_ORIGIN_TOKEN_NEXT_NAME="MAINNET_INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT"
+            REGISTRATION_ORIGIN_TOKEN_SLOT_NAME="MAINNET_INSIGHTS_REGISTRATION_ORIGIN_TOKEN_SLOT"
+            REGISTRATION_ORIGIN_TOKEN_SLOT="$MAINNET_REGISTRATION_ORIGIN_TOKEN_SLOT"
+            REGISTRATION_ORIGIN_TOKEN_CURRENT="$MAINNET_REGISTRATION_ORIGIN_TOKEN_CURRENT"
+            REGISTRATION_ORIGIN_TOKEN_NEXT="$MAINNET_REGISTRATION_ORIGIN_TOKEN_NEXT"
+          else
+            REGISTRATION_ORIGIN_TOKEN_NAME="INSIGHTS_REGISTRATION_ORIGIN_TOKEN"
+            REGISTRATION_ORIGIN_TOKEN_NEXT_NAME="INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT"
+            REGISTRATION_ORIGIN_TOKEN_SLOT_NAME="INSIGHTS_REGISTRATION_ORIGIN_TOKEN_SLOT"
+            REGISTRATION_ORIGIN_TOKEN_SLOT="$SEPOLIA_REGISTRATION_ORIGIN_TOKEN_SLOT"
+            REGISTRATION_ORIGIN_TOKEN_CURRENT="$SEPOLIA_REGISTRATION_ORIGIN_TOKEN_CURRENT"
+            REGISTRATION_ORIGIN_TOKEN_NEXT="$SEPOLIA_REGISTRATION_ORIGIN_TOKEN_NEXT"
+          fi
 
           valid_origin_token() {
             [[ "$1" =~ ^[[:graph:]]{32,}$ ]]
           }
 
           valid_origin_token "$REGISTRATION_ORIGIN_TOKEN_CURRENT" || {
-            echo "::error title=Invalid current registration origin token::Configure INSIGHTS_REGISTRATION_ORIGIN_TOKEN as at least 32 printable non-whitespace ASCII characters matching the backend current token."
+            echo "::error title=Invalid current registration origin token::Configure ${REGISTRATION_ORIGIN_TOKEN_NAME} as at least 32 printable non-whitespace ASCII characters matching the backend current token."
             exit 1
           }
 
           if [ -n "$REGISTRATION_ORIGIN_TOKEN_NEXT" ]; then
             valid_origin_token "$REGISTRATION_ORIGIN_TOKEN_NEXT" || {
-              echo "::error title=Invalid next registration origin token::INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT must be at least 32 printable non-whitespace ASCII characters."
+              echo "::error title=Invalid next registration origin token::${REGISTRATION_ORIGIN_TOKEN_NEXT_NAME} must be at least 32 printable non-whitespace ASCII characters."
               exit 1
             }
             [ "$REGISTRATION_ORIGIN_TOKEN_NEXT" != "$REGISTRATION_ORIGIN_TOKEN_CURRENT" ] || {
@@ -245,13 +263,13 @@ jobs:
               ;;
             next)
               [ -n "$REGISTRATION_ORIGIN_TOKEN_NEXT" ] || {
-                echo "::error title=Missing next registration origin token::The sender slot is next, but INSIGHTS_REGISTRATION_ORIGIN_TOKEN_NEXT is not configured."
+                echo "::error title=Missing next registration origin token::The sender slot is next, but ${REGISTRATION_ORIGIN_TOKEN_NEXT_NAME} is not configured."
                 exit 1
               }
               SENDER_TOKEN=$REGISTRATION_ORIGIN_TOKEN_NEXT
               ;;
             *)
-              echo "::error title=Invalid registration origin token slot::INSIGHTS_REGISTRATION_ORIGIN_TOKEN_SLOT must be current or next."
+              echo "::error title=Invalid registration origin token slot::${REGISTRATION_ORIGIN_TOKEN_SLOT_NAME} must be current or next."
               exit 1
               ;;
           esac
