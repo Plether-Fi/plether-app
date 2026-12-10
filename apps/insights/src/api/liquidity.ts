@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { InsightsApiError } from './client'
 import type { ApiErrorBody } from './types'
 
@@ -259,6 +259,45 @@ async function fetchLiquidityEpochWithFallback(
       }
     }
     throw error
+  }
+}
+
+export interface LatestVaultSharePrice {
+  sharePriceWad: string
+  timestamp: number
+  blockNumber: string
+  markFresh: boolean
+}
+
+export interface LatestVaultSharePrices {
+  senior: LatestVaultSharePrice | null
+  junior: LatestVaultSharePrice | null
+}
+
+function latestPointSharePrice(points: readonly VaultHistoryPoint[] | undefined): LatestVaultSharePrice | null {
+  if (!points || points.length === 0) return null
+  let latest: VaultHistoryPoint | null = null
+  for (const point of points) {
+    if (!/^\d+$/.test(point.sharePrice)) continue
+    if (latest === null || point.timestamp >= latest.timestamp) {
+      latest = point
+    }
+  }
+  if (!latest) return null
+  return {
+    sharePriceWad: latest.sharePrice,
+    timestamp: latest.timestamp,
+    blockNumber: latest.blockNumber,
+    markFresh: latest.markFresh,
+  }
+}
+
+export function extractLatestVaultSharePrices(
+  data: LiquidityAttributionResponse | null | undefined,
+): LatestVaultSharePrices {
+  return {
+    senior: latestPointSharePrice(data?.senior.points),
+    junior: latestPointSharePrice(data?.junior.points),
   }
 }
 
@@ -704,15 +743,20 @@ export const liquidityKeys = {
   epoch: (epoch: string | number) => ['insights', 'liquidity', 'epoch', String(epoch)] as const,
 }
 
-export function useLiquidityAttribution(range: LiquidityAttributionRange = '7d') {
+export function useLiquidityAttribution(
+  range: LiquidityAttributionRange = '7d',
+  options?: { enabled?: boolean; keepPrevious?: boolean },
+) {
   const queryClient = useQueryClient()
   const staticPreview = queryClient.getDefaultOptions().queries?.refetchInterval === false
   const queryKey = liquidityKeys.attribution(range)
   const hasSeededData = queryClient.getQueryData(queryKey) !== undefined
+  const callerEnabled = options?.enabled ?? true
   return useQuery({
     queryKey,
     queryFn: ({ signal }) => getLiquidityAttribution(range, signal),
-    enabled: !staticPreview || hasSeededData,
+    enabled: callerEnabled && (!staticPreview || hasSeededData),
+    placeholderData: options?.keepPrevious ? keepPreviousData : undefined,
     staleTime: staticPreview ? Infinity : 30_000,
     refetchInterval: staticPreview ? false : 30_000,
     refetchOnMount: !staticPreview,
