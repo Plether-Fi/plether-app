@@ -4,7 +4,7 @@ import { entryPoint09Address, getUserOperationHash, type UserOperation } from 'v
 import { privateKeyToAccount } from 'viem/accounts'
 import { arbitrumSepolia } from 'viem/chains'
 import { KERNEL_ACCOUNT_REVIEW_HELPER_ABI, KERNEL_ACCOUNT_REVIEW_HELPER_BYTECODE } from '../../contracts/generated/kernelAccountReviewHelper'
-import { createKernelTradingAccount, encodeKernelCalls, normalizeKernelSignature, verifyKernelAccountAndStateAtBlock, verifyKernelTradingAccountAtBlock, type KernelAccountProfile } from '../kernelAccount'
+import { createKernelTradingAccount, encodeKernelCalls, isAllowedKernelOwnerCode, normalizeKernelSignature, verifyKernelAccountAndStateAtBlock, verifyKernelTradingAccountAtBlock, type KernelAccountProfile } from '../kernelAccount'
 import type { PerpsAaDeploymentManifest } from '../manifest'
 import { serializeReviewedActionState } from '../reviewedActionState'
 
@@ -107,6 +107,18 @@ describe('Kernel account adapter', () => {
     expect(signMessage).toHaveBeenCalledTimes(2)
   })
 
+  it('allows plain EOAs and canonical EIP-7702 delegated EOAs while rejecting smart-contract or malformed owner bytecode', () => {
+    expect(isAllowedKernelOwnerCode(undefined)).toBe(true)
+    expect(isAllowedKernelOwnerCode('0x')).toBe(true)
+    expect(isAllowedKernelOwnerCode(`0xef0100${'11'.repeat(20)}`)).toBe(true)
+    expect(isAllowedKernelOwnerCode(`0xEF0100${'Ab'.repeat(20)}`)).toBe(true)
+    expect(isAllowedKernelOwnerCode(`0xef0100${'00'.repeat(20)}`)).toBe(false)
+    expect(isAllowedKernelOwnerCode(`0xef0101${'11'.repeat(20)}`)).toBe(false)
+    expect(isAllowedKernelOwnerCode(`0xef0100${'11'.repeat(19)}`)).toBe(false)
+    expect(isAllowedKernelOwnerCode(`0xef0100${'11'.repeat(21)}`)).toBe(false)
+    expect(isAllowedKernelOwnerCode('0x6000')).toBe(false)
+  })
+
   it('attests the same address before funding and checks the deployed implementation and owner at one block', async () => {
     const owner = privateKeyToAccount(toHex(1, { size: 32 })).address
     const implementation = getAddress('0x4444444444444444444444444444444444444444')
@@ -115,7 +127,7 @@ describe('Kernel account adapter', () => {
     const pins = { ...profile, implementation, entryPointCodeHash: codeHash, factoryCodeHash: codeHash,
       implementationCodeHash: codeHash, validatorCodeHash: codeHash, accountCodeHash: codeHash }
     let deployed = false
-    let ownerHasCode = false
+    let ownerCode: `0x${string}` = '0x'
     let registeredOwner = owner
     let proxyImplementation = implementation
     let factoryImplementation = implementation
@@ -125,7 +137,7 @@ describe('Kernel account adapter', () => {
         if (method === 'eth_chainId') return toHex(arbitrumSepolia.id)
         if (method === 'eth_getCode') {
           expect(params?.[1]).toBe('0x2a')
-          if (params?.[0] === owner) return ownerHasCode ? code : '0x'
+          if (params?.[0] === owner) return ownerCode
           if (params?.[0] === factory) return factoryCode
           return params?.[0] === sender && !deployed ? '0x' : code
         }
@@ -160,9 +172,15 @@ describe('Kernel account adapter', () => {
     factoryCode = '0x6001'
     await expect(verifyKernelTradingAccountAtBlock(client, pins, owner, 42n, sender)).rejects.toThrow('could not be verified')
     factoryCode = code
-    ownerHasCode = true
+    ownerCode = `0xef0100${'11'.repeat(20)}`
+    await expect(verifyKernelTradingAccountAtBlock(client, pins, owner, 42n, sender)).resolves.toEqual({
+      address: sender, ownerAddress: owner, blockNumber: 42n, deployed: false,
+    })
+    ownerCode = `0xef0100${'00'.repeat(20)}`
     await expect(verifyKernelTradingAccountAtBlock(client, pins, owner, 42n, sender)).rejects.toThrow('externally owned wallet')
-    ownerHasCode = false
+    ownerCode = code
+    await expect(verifyKernelTradingAccountAtBlock(client, pins, owner, 42n, sender)).rejects.toThrow('externally owned wallet')
+    ownerCode = '0x'
     await expect(verifyKernelTradingAccountAtBlock(client, pins, owner, 42n, factory)).rejects.toThrow('could not be verified')
     deployed = true
     await expect(verifyKernelTradingAccountAtBlock(client, pins, owner, 42n, sender)).resolves.toMatchObject({ deployed: true })

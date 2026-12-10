@@ -1,6 +1,8 @@
 locals {
-  # Arbitrum Sepolia uses direct-factory Kernel v4 with standard validation.
-  alto_safe_mode = var.environment != "sepolia"
+  # Direct-factory Kernel v4 uses standard EntryPoint account and paymaster
+  # simulation on managed Arbitrum RPCs (without custom JS debug_traceCall
+  # tracers). Private Alto ingress and plether-api policy remain enforced.
+  alto_safe_mode = false
   alto_zero_post_op_environment = [
     # This reviewed Kernel paymaster has no postOp hook and requires zero.
     # Alto otherwise simulates with 2M gas and rounds a zero estimate to 1.

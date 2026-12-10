@@ -377,11 +377,43 @@ contract KernelGatewayAttestationHelperTest {
         require(replayBad.accountStatus == 7, "replay owner mismatch");
     }
 
-    function test_RejectsDelegatedOrContractOwner() public {
+    function test_AllowsEip7702DelegatedOwnerAndRejectsContractOrMalformedOwners() public {
         vm.etch(OWNER, hex"ef01001111111111111111111111111111111111111111");
-        KernelGatewayAttestationHelperCore.AttestationOutput memory out =
+        KernelGatewayAttestationHelperCore.AttestationOutput memory delegatedOk =
             helper.attest(_stack(), _targets(), _query(address(account), address(0), false, true, false), _sponsor(false));
-        require(out.accountStatus == 9, "owner has code rejected");
+        require(delegatedOk.accountStatus == 0 && delegatedOk.owner == OWNER, "canonical EIP-7702 owner allowed");
+
+        // 23-byte non-EIP-7702 contract bytecode (wrong prefix)
+        vm.etch(OWNER, hex"60006000f3111111111111111111111111111111111111");
+        require(
+            helper.attest(_stack(), _targets(), _query(address(account), address(0), false, true, false), _sponsor(false))
+                .accountStatus == 9,
+            "23-byte contract rejected"
+        );
+
+        // 22-byte contract bytecode
+        vm.etch(OWNER, hex"60006000f31111111111111111111111111111111111");
+        require(
+            helper.attest(_stack(), _targets(), _query(address(account), address(0), false, true, false), _sponsor(false))
+                .accountStatus == 9,
+            "22-byte contract rejected"
+        );
+
+        // 24-byte contract bytecode
+        vm.etch(OWNER, hex"60006000f311111111111111111111111111111111111100");
+        require(
+            helper.attest(_stack(), _targets(), _query(address(account), address(0), false, true, false), _sponsor(false))
+                .accountStatus == 9,
+            "24-byte contract rejected"
+        );
+
+        // Regular smart-contract wallet bytecode
+        vm.etch(OWNER, hex"60006000f3");
+        require(
+            helper.attest(_stack(), _targets(), _query(address(account), address(0), false, true, false), _sponsor(false))
+                .accountStatus == 9,
+            "contract owner rejected"
+        );
     }
 
     function test_RejectsMismatchedTargetsStackRootAndDerivation() public {

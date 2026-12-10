@@ -170,7 +170,7 @@ contract KernelAccountReviewHelper {
             revert KernelReview__ProfileMismatch();
         }
 
-        if (_codeSize(profile.ownerAddress) != 0) revert KernelReview__UnsupportedOwner();
+        if (!_isAllowedOwnerCode(profile.ownerAddress)) revert KernelReview__UnsupportedOwner();
 
         result.accountAddress = derived;
         bytes32 accountHash = _codeHash(derived);
@@ -219,9 +219,21 @@ contract KernelAccountReviewHelper {
         }
     }
 
-    function _codeSize(address target) private view returns (uint256 size) {
+    function _isAllowedOwnerCode(address target) private view returns (bool allowed) {
         assembly ("memory-safe") {
-            size := extcodesize(target)
+            let size := extcodesize(target)
+            switch size
+            case 0 {
+                allowed := 1
+            }
+            case 23 {
+                mstore(0x00, 0)
+                extcodecopy(target, 0x00, 0, 23)
+                let word := mload(0x00)
+                let prefix := shr(232, word)
+                let delegate := and(shr(72, word), 0xffffffffffffffffffffffffffffffffffffffff)
+                allowed := and(eq(prefix, 0xef0100), iszero(iszero(delegate)))
+            }
         }
     }
 

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="1241" viewBox="0 0 640 1241" role="img" aria-labelledby="kernel-v4-architecture-and-gas-paths-title kernel-v4-architecture-and-gas-paths-desc" focusable="false">
+<title id="kernel-v4-architecture-and-gas-paths-title">One Kernel v4 account, multiple gas paths</title>
+<desc id="kernel-v4-architecture-and-gas-paths-desc">Your owner wallet signs for one deterministic Kernel v4 Trading Account. Sponsored Alto relay and self-paid EntryPoint submission share the same account, positions and nonce lane. Custom proxy or validator upgrades break app attestation. Vault LP actions bypass Kernel v4 and run directly from your owner wallet.</desc>
+<style>text{font-family:'Uncut Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif}</style>
+<rect width="640" height="1241" fill="#250917" stroke="#3B212D" stroke-width="2"/>
+<text x="32" y="54" font-size="22" font-weight="700" fill="#FFAB96" data-max-width="576">PLETHER · ACCOUNT ABSTRACTION</text>
+<text x="32" y="106" font-size="34" font-weight="700" fill="#FFF5F9" data-max-width="576">One Kernel v4 account, multiple</text>
+<text x="32" y="150" font-size="34" font-weight="700" fill="#FFF5F9" data-max-width="576">gas paths</text>
+<path d="M32 180 L608 180" stroke="#3B212D" stroke-width="2" fill="none"/>
+<path d="M32 180 h72" stroke="#FF512F" stroke-width="4" stroke-linecap="butt" fill="none"/>
+<circle cx="47" cy="221" r="13" fill="#3B212D" stroke="#FFAB96" stroke-width="2.5"/>
+<circle cx="47" cy="221" r="5" fill="#FFAB96"/>
+<text x="78" y="230" font-size="24" font-weight="700" fill="#FFAB96" data-max-width="530">Owner wallet (EOA)</text>
+<text x="78" y="263" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">External or Privy embedded signer holds</text>
+<text x="78" y="293" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">custody and signs UserOperations.</text>
+<text x="32" y="347" font-size="24" font-weight="700" fill="#FFAB96" data-max-width="576">Submission paths on nonceKey 0</text>
+<rect x="32" y="368" width="278" height="529" fill="#3B212D" stroke="#00FF99" stroke-width="1.5"/>
+<rect x="32" y="368" width="278" height="5" fill="#00FF99" stroke="none"/>
+<text x="48" y="410" font-size="24" font-weight="700" fill="#00FF99" data-max-width="246">Sponsored</text>
+<text x="48" y="441" font-size="24" font-weight="700" fill="#00FF99" data-max-width="246">(default)</text>
+<path d="M48 458 L294 458" stroke="#9A8890" stroke-width="1" fill="none"/>
+<text x="48" y="484" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Gateway + Alto</text>
+<text x="48" y="514" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">bundler</text>
+<text x="48" y="550" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">Checks allowlist and</text>
+<text x="48" y="580" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">dual-RPC</text>
+<text x="48" y="610" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">attestation;</text>
+<text x="48" y="640" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">attaches KMS</text>
+<text x="48" y="670" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">paymaster data.</text>
+<path d="M171 686 V706 m-6 -6 6 6 6 -6" stroke="#00FF99" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="48" y="742" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Verifying paymaster</text>
+<text x="48" y="778" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">Covers network gas</text>
+<text x="48" y="808" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">for eligible</text>
+<text x="48" y="838" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">zero-value Perps</text>
+<text x="48" y="868" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">calls.</text>
+<rect x="330" y="368" width="278" height="529" fill="#3B212D" stroke="#F7D977" stroke-width="1.5"/>
+<rect x="330" y="368" width="278" height="5" fill="#F7D977" stroke="none"/>
+<text x="346" y="410" font-size="24" font-weight="700" fill="#F7D977" data-max-width="246">Self-paid ETH</text>
+<path d="M346 427 L592 427" stroke="#9A8890" stroke-width="1" fill="none"/>
+<text x="346" y="453" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Pay from wallet</text>
+<text x="346" y="489" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">Owner signs a</text>
+<text x="346" y="519" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">zero-fee UserOp and</text>
+<text x="346" y="549" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">sends handleOps</text>
+<text x="346" y="579" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">directly.</text>
+<path d="M346 607 L443 607" stroke="#9A8890" stroke-width="1" fill="none"/>
+<text x="469" y="615" font-size="22" font-weight="700" fill="#F7D977" data-max-width="48" text-anchor="middle">OR</text>
+<path d="M495 607 L592 607" stroke="#9A8890" stroke-width="1" fill="none"/>
+<text x="346" y="651" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Alto ETH / direct</text>
+<text x="346" y="681" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">exit</text>
+<text x="346" y="717" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">Trading Account ETH</text>
+<text x="346" y="747" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">prefund via Alto, or</text>
+<text x="346" y="777" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">off-app handleOps.</text>
+<circle cx="47" cy="934" r="13" fill="#3B212D" stroke="#FFAB96" stroke-width="2.5"/>
+<circle cx="47" cy="934" r="5" fill="#FFAB96"/>
+<text x="78" y="943" font-size="24" font-weight="700" fill="#FFAB96" data-max-width="530">EntryPoint v0.9 → Kernel v4 Trading</text>
+<text x="78" y="974" font-size="24" font-weight="700" fill="#FFAB96" data-max-width="530">Account</text>
+<text x="78" y="1007" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">Verifies the ECDSA root validator, enforces</text>
+<text x="78" y="1037" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">nonceKey 0 and runs ERC-7579 single or</text>
+<text x="78" y="1067" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="530">atomic batch calls on Plether Perps.</text>
+<rect x="32" y="1091" width="576" height="118" fill="#3B212D" stroke="#9A8890" stroke-width="1"/>
+<rect x="32" y="1091" width="5" height="118" fill="#FF512F" stroke="none"/>
+<text x="56" y="1125" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">Custom proxy or validator upgrades break app</text>
+<text x="56" y="1155" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">attestation. Vault LP actions bypass Kernel</text>
+<text x="56" y="1185" font-size="22" font-weight="400" fill="#FFF5F9" data-max-width="532">v4 and run directly from your owner wallet.</text>
+</svg>

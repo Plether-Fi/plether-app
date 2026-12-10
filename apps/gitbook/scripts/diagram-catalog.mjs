@@ -88,6 +88,19 @@ export const diagrams = [
     'A bounded order is committed, queued and assessed using the execution-time oracle regime. Success, temporary deferral and terminal failure are distinct.', [
       flow(step('Review the bounds', 'Check size, acceptable price, expiry and permitted execution modes.'), step('Commit onchain', 'The signed operation creates the pending order.', 'accent'), step('Wait for FIFO eligibility', 'Earlier entries must be handled first.', 'warning'), step('Assess the execution', 'Use an eligible oracle observation; check mode, price, risk and signed bounds.')),
       lanes(lane('Pass', 'success', step('Execute', 'Apply the position and accounting changes.')), lane('Cannot execute', 'warning', step('Defer or fail', 'Temporary blockers stay pending. Terminal reasons end the order.')))], ['orders']),
+  spec('kernel-v4-architecture-and-gas-paths', how('account-abstraction-and-kernel-v4'), 'One Kernel v4 account, multiple gas paths', 'ACCOUNT ABSTRACTION',
+    'Your owner wallet signs for one deterministic Kernel v4 Trading Account. Sponsored Alto relay and self-paid EntryPoint submission share the same account, positions and nonce lane.', [
+      flow(step('Owner wallet (EOA)', 'External or Privy embedded signer holds custody and signs UserOperations.', 'accent')),
+      section('Submission paths on nonceKey 0'),
+      lanes(
+        lane('Sponsored (default)', 'success',
+          step('Gateway + Alto bundler', 'Checks allowlist and dual-RPC attestation; attaches KMS paymaster data.'),
+          step('Verifying paymaster', 'Covers network gas for eligible zero-value Perps calls.')),
+        { ...lane('Self-paid ETH', 'warning',
+          step('Pay from wallet', 'Owner signs a zero-fee UserOp and sends handleOps directly.'),
+          step('Alto ETH / direct exit', 'Trading Account ETH prefund via Alto, or off-app handleOps.')), alternatives: true }),
+      flow(step('EntryPoint v0.9 → Kernel v4 Trading Account', 'Verifies the ECDSA root validator, enforces nonceKey 0 and runs ERC-7579 single or atomic batch calls on Plether Perps.', 'accent')),
+      note('Custom proxy or validator upgrades break app attestation. Vault LP actions bypass Kernel v4 and run directly from your owner wallet.')], ['aa', 'kernelArchitecture']),
   sponsor('order-sponsored-submission-lifecycle', how('how-orders-execute'), 'The sponsored submission', 'Order commitment confirms your place in global FIFO. Keeper execution happens separately on the next eligible oracle tick.'),
   spec('preview-commit-finalize', how('how-orders-execute'), 'One review, two onchain stages', 'ORDER LIFECYCLE',
     'Preview is not a transaction. Commitment and later keeper execution are separate onchain stages.', [
@@ -208,4 +221,5 @@ export const evidence = {
   waterfall: ['packages/perps/src/libraries/HousePoolWaterfallAccountingLib.sol:absorbLoss,distributeRevenue,paySeniorCoupon'],
   accounts: ['packages/perps/src/MarginClearinghouse.sol', 'packages/perps/src/CfdEngineSettlementSidecar.sol:validateWithdraw', 'https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/actions.ts'],
   aa: ['apps/frontend/src/perps-aa/kernelRuntime.ts', 'apps/frontend/src/perps-aa/kernelOperationJournal.ts', 'apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx'],
+  kernelArchitecture: ['apps/backend/src/Plether/AA/Kernel.hs', 'apps/backend/src/Plether/AA/Policy.hs', 'apps/frontend/src/perps-aa/kernelAccount.ts', 'apps/frontend/src/perps-aa/kernelWalletPayment.ts', 'apps/frontend/src/perps-aa/PerpsAaProvider.tsx'],
 }

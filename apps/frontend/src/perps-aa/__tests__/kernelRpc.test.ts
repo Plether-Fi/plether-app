@@ -8,6 +8,9 @@ import * as kernelDeploymentPins from '../kernelDeploymentPins'
 import {
   assertKernelPreparedOperation,
   findKernelGasFundingError,
+  isKernelGasModeReady,
+  isKernelGatewayUnavailableError,
+  KernelRpcError,
   parseKernelManifest,
   parseKernelOperationStatus,
   parseKernelPreparation,
@@ -80,6 +83,18 @@ function parseGasQuote(overrides: Partial<Record<GasField, number>>, mode: Kerne
 describe('Kernel manifest and quotes', () => {
   it('keeps readiness independent and binds the compiled Perps release', () => {
     expect(manifest.readiness).toEqual({ eth: true, sponsored: false })
+    expect(parseKernelManifest({ ...manifestWire, readiness: { eth: false, sponsored: false, wallet: true } }).readiness)
+      .toEqual({ eth: false, sponsored: false, wallet: true })
+    expect(() => parseKernelManifest({ ...manifestWire, readiness: { eth: true, sponsored: false, wallet: 'yes' } })).toThrow('invalid response')
+    expect(isKernelGasModeReady({ eth: false, sponsored: false, wallet: true }, 'eth', true)).toBe(true)
+    expect(isKernelGasModeReady({ eth: false, sponsored: false, wallet: true }, 'eth', false)).toBe(false)
+    expect(isKernelGasModeReady({ eth: true, sponsored: false, wallet: false }, 'eth', true)).toBe(false)
+    expect(isKernelGasModeReady({ eth: true, sponsored: false }, 'eth', true)).toBe(true)
+    expect(isKernelGatewayUnavailableError(new KernelRpcError('SERVICE_UNAVAILABLE', 'down', true))).toBe(true)
+    expect(isKernelGatewayUnavailableError(new TypeError('Failed to fetch'))).toBe(true)
+    expect(isKernelGatewayUnavailableError(new DOMException('timed out', 'TimeoutError'))).toBe(true)
+    expect(isKernelGatewayUnavailableError(new KernelRpcError('INVALID_RESPONSE', 'bad', false))).toBe(false)
+    expect(isKernelGatewayUnavailableError(new DOMException('aborted', 'AbortError'))).toBe(false)
     expect(() => parseKernelManifest({ ...manifestWire, orderRouter: address(9) })).toThrow('invalid response')
     expect(() => parseKernelManifest({ ...manifestWire, perpsRelease: 'other' })).toThrow('invalid response')
     expect(() => parseKernelManifest({ ...manifestWire, profile: { ...manifestWire.profile, entryPointVersion: '0.8' } })).toThrow('invalid response')

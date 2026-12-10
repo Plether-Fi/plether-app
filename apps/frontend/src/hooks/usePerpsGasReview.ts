@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { readGasPaymentPreference, useGasPaymentPreference } from '../perps-aa/gasPaymentPreference'
 import { deadlineNow } from '../perps-aa/deadlineClock'
+import { isKernelGasModeReady } from '../perps-aa/kernelRpc'
 import type { KernelActionQuote } from '../perps-aa/kernelRuntime'
 import { usePerpsAaRuntime } from '../perps-aa/runtimeContext'
 import { usePerpsUiStore } from '../stores/perpsUiStore'
@@ -11,8 +12,11 @@ export function usePerpsGasReview() {
   const preference = useGasPaymentPreference(payment?.scope)
   const ownerAddress = runtime?.ownerAddress
   const kernelScope = runtime?.kernel.scope
-  const available = payment?.readiness[preference.mode]
+  const available = payment
+    ? isKernelGasModeReady(payment.readiness, preference.mode, payment.paysEthFromWallet)
+    : undefined
   const paysEthFromWallet = payment?.paysEthFromWallet
+  const gatewayUnavailable = payment?.gatewayUnavailable === true
   const paymentScope = payment?.scope
   const openActivity = useCallback(() => {
     if (!paymentScope || !ownerAddress) return
@@ -25,11 +29,12 @@ export function usePerpsGasReview() {
     openActivity,
     available,
     paysEthFromWallet,
+    gatewayUnavailable,
     kernelScope,
     chainId: paymentScope.chainId,
     deployment: paymentScope.deployment,
     sender: paymentScope.sender,
-  } : undefined), [available, kernelScope, openActivity, paymentScope, paysEthFromWallet, preference])
+  } : undefined), [available, gatewayUnavailable, kernelScope, openActivity, paymentScope, paysEthFromWallet, preference])
 }
 
 export type PerpsGasReviewView = ReturnType<typeof usePerpsGasReview>

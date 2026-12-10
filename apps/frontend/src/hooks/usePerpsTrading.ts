@@ -2,7 +2,7 @@ import { buildCancelProtectionAndCloseV3Action, buildPlaceOrderV3Action, buildPr
 import { captureAnalyticsEvent } from '../analytics/client'
 import { reportedTransactionError } from '../analytics/transactionErrors'
 import { currentReadiness, readinessBlocker, readinessMessage, refreshReadiness } from '../perps-aa/readiness'
-import { KernelObservedPendingError, SponsorRequestError } from '../perps-aa/errors'
+import { isExplicitSignatureRejection, KernelObservedPendingError, SponsorRequestError } from '../perps-aa/errors'
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import type { PerpsKeeperExecutionProgress } from './usePerpsHistory'
 import { KeeperExecutionReorgedError } from '../utils/keeperExecutionCanonicality'
@@ -75,7 +75,7 @@ import { readGasPaymentPreference } from '../perps-aa/gasPaymentPreference'
 import { estimateKernelOwnerTransactionFees } from '../perps-aa/kernelEthFunding'
 import { depositKernelMarginFromOwner } from '../perps-aa/kernelMarginFunding'
 import type { KernelActionQuote, KernelReviewContext } from '../perps-aa/kernelRuntime'
-import { KernelRpcError } from '../perps-aa/kernelRpc'
+import { isKernelGasModeReady, KernelRpcError } from '../perps-aa/kernelRpc'
 import type { KernelPerpsAaSmartAccountRuntime, PerpsAaSmartAccountRuntime } from '../perps-aa/runtimeContext'
 import { KernelGasReviewCancelled, kernelQuoteIsFresh } from './usePerpsGasReview'
 
@@ -603,7 +603,7 @@ export function usePerpsTrading() {
     if ((quote.payer === 'wallet') !== expectWalletPayer) {
       throw new Error('The gas setting changed. Review a fresh quote to continue.')
     }
-    if (!current.gasPayment.readiness[quote.mode]) {
+    if (!isKernelGasModeReady(current.gasPayment.readiness, quote.mode, current.gasPayment.paysEthFromWallet)) {
       throw new Error(mode === 'sponsored' ? 'Gas sponsorship is currently unavailable.' : 'Paying gas with ETH is currently unavailable.')
     }
   }, [requireCurrentKernelRuntime])
@@ -677,7 +677,7 @@ export function usePerpsTrading() {
     }
     if (forWrite) {
       const { mode } = readGasPaymentPreference(aaRuntime.gasPayment.scope)
-      if (!aaRuntime.gasPayment.readiness[mode]) {
+      if (!isKernelGasModeReady(aaRuntime.gasPayment.readiness, mode, aaRuntime.gasPayment.paysEthFromWallet)) {
         throw new Error(mode === 'sponsored' ? 'Gas sponsorship is currently unavailable.' : 'Paying gas with ETH is currently unavailable.')
       }
     }
@@ -760,7 +760,8 @@ export function usePerpsTrading() {
         requireCurrent: () => {
           const current = requireCurrentKernelRuntime(runtime)
           const preference = readGasPaymentPreference(current.gasPayment.scope)
-          if (!current.gasPayment.paysEthFromWallet || !current.gasPayment.readiness.eth ||
+          if (!current.gasPayment.paysEthFromWallet ||
+              !isKernelGasModeReady(current.gasPayment.readiness, 'eth', true) ||
               preference.mode !== 'eth' || preference.revision !== revision) {
             throw new Error('Select Pay from wallet in Gas settings before depositing from the Owner Wallet.')
           }
@@ -801,9 +802,13 @@ export function usePerpsTrading() {
       await refreshReadiness()
       const blocker = readinessBlocker(currentReadiness(), 'deposit', undefined, true)
       if (blocker) throw new SponsorRequestError({ reason: blocker.reason, message: readinessMessage(blocker.reason), retryable: true })
+      const hasOwnerAuthorizationDomain =
+        sponsored.manifest.settlementTokenSupportsEip3009 &&
+        Boolean(sponsored.manifest.settlementTokenEip712Name) &&
+        Boolean(sponsored.manifest.settlementTokenEip712Version)
       const useOwnerAuthorization = source === 'owner' || (
         source === undefined &&
-        sponsored.manifest.settlementTokenSupportsEip3009
+        hasOwnerAuthorizationDomain
       )
       let action: PerpsActionPlan
       let authorizationNonce: Hex | undefined
@@ -826,6 +831,7 @@ export function usePerpsTrading() {
             accountAddress: sponsored.accountAddress,
             token: sponsored.manifest.settlementToken,
             amount,
+            nowSeconds: BigInt(Math.floor(deadlineNow() / 1_000)),
           })
           authorizationNonce = authorization.nonce
           const typedData = buildReceiveWithAuthorizationTypedData({
@@ -846,6 +852,7 @@ export function usePerpsTrading() {
             authorizationSignature,
           })
         } catch (error) {
+          if (isExplicitSignatureRejection(error)) throw error
           throw new SponsoredPreflightError({
             reason: 'OWNER_AUTHORIZATION_FAILED',
             message: error instanceof Error
