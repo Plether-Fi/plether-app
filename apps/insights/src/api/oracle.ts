@@ -169,6 +169,112 @@ export interface OracleRejectionEvent {
   detail: string
 }
 
+export interface OracleFeedHistoryPoint {
+  timestamp: string
+  rawPrice: string
+  price: string
+  confidence: string
+  confidenceBps: number | null
+  basketImpactBps: number | null
+  exponent: number | null
+}
+
+export interface OracleFeedRecentUpdate {
+  updateId: string
+  source: string
+  publishTime: string
+  fetchedAt: string
+  driftFromMinSeconds: number
+  rawPrice: string
+  price: string
+  confidence: string
+  confidenceBps: number | null
+  basketImpactBps: number | null
+  exponent: number | null
+  basketPrice: string | null
+  vaaCount: number
+  ordersSettledCount: number
+  settlementTxHash?: string | null
+}
+
+export interface OracleFeedSummaryItem {
+  symbol: string
+  feedSymbol: string
+  feedId: string
+  weightBps: number
+  inverted: boolean
+}
+
+export interface OracleFeedDetailResponse {
+  network: LiquidityNetworkMeta
+  observedAt: string
+  feed: {
+    symbol: string
+    feedSymbol: string
+    pythSymbol: string
+    feedId: string
+    historyChannel: string
+    inverted: boolean
+    weightBps: number
+    basePrice: string
+    exponent: number | null
+    pythRegistryUrl: string
+    pythMetadataUrl: string
+    pythContractAddress: string | null
+    pletherOracleAddress: string | null
+  }
+  latest: {
+    updateId: string | null
+    source: string | null
+    publishTime: string | null
+    fetchedAt: string | null
+    ageSeconds: number | null
+    driftFromMinSeconds: number | null
+    rawPrice: string | null
+    price: string | null
+    confidence: string | null
+    confidenceBps: number | null
+    basketImpactBps: number | null
+    contribution: string | null
+    effectiveShareBps: number | null
+    changeFromBaseBps: number | null
+    change24hBps: number | null
+    reference24hPrice: string | null
+    reference24hRawPrice: string | null
+    basketPrice: string | null
+    aggregateBasketUncertaintyBps: number | null
+    vaaCount: number
+    latestUpdateDataHex: string | null
+    settlementTxHash?: string | null
+  }
+  stats24h: {
+    sampleCount: number
+    minPrice: string | null
+    maxPrice: string | null
+    minRawPrice: string | null
+    maxRawPrice: string | null
+    medianConfidenceBps: number | null
+    p95ConfidenceBps: number | null
+    maxConfidenceBps: number | null
+    maxBasketImpactBps: number | null
+    avgDriftSeconds: number | null
+    maxDriftSeconds: number | null
+    laggingLegCount: number
+    confidenceRejections24h: number
+    divergenceRejections24h: number
+  }
+  thresholds: {
+    maxComponentDivergenceSeconds: number
+    orderStalenessLimitSeconds: number | null
+    liquidationStalenessLimitSeconds: number | null
+    maxConfidenceRatioBps: number | null
+    adverseConfidenceMultiplierBps: number | null
+  }
+  history24h: OracleFeedHistoryPoint[]
+  recentUpdates: OracleFeedRecentUpdate[]
+  allFeeds: OracleFeedSummaryItem[]
+}
+
 export interface OracleHealthResponse {
   network: LiquidityNetworkMeta
   observedAt: string
@@ -319,6 +425,69 @@ export async function fetchOracleUpdateDetail(
     return parsed.data
   }
   return parsed
+}
+
+export function isValidOracleFeedId(value: string): boolean {
+  const trimmed = value.trim().toLowerCase()
+  if (!trimmed) return false
+  if (/^(0x)?[0-9a-f]{64}$/.test(trimmed)) return true
+  return /^(fx\.)?[a-z]{3}[/-][a-z]{3}$/.test(trimmed)
+}
+
+export function oracleFeedPath(feedId: string): string {
+  const trimmed = feedId.trim().toLowerCase()
+  return `/oracle/feeds/${encodeURIComponent(trimmed)}`
+}
+
+export async function fetchOracleFeedDetail(
+  feedId: string,
+  signal?: AbortSignal,
+): Promise<OracleFeedDetailResponse> {
+  const normalized = feedId.trim().toLowerCase()
+  const response = await fetch(`${API_ROOT}/oracle/feeds/${encodeURIComponent(normalized)}`, {
+    headers: { Accept: 'application/json' },
+    signal,
+  })
+  if (!response.ok) {
+    let body: ApiErrorBody | undefined
+    try {
+      body = (await response.json()) as ApiErrorBody
+    } catch {
+      body = undefined
+    }
+    const message =
+      body?.error?.message ?? body?.message ?? `Request failed (${String(response.status)})`
+    throw new InsightsApiError(message, response.status, body?.error?.code)
+  }
+  const parsed = (await response.json()) as
+    | OracleFeedDetailResponse
+    | Envelope<OracleFeedDetailResponse>
+  if ('data' in parsed) {
+    return parsed.data
+  }
+  return parsed
+}
+
+export function useOracleFeedDetail(feedId: string) {
+  const normalized = feedId.trim().toLowerCase()
+  const isValid = isValidOracleFeedId(normalized)
+  return useQuery({
+    queryKey: ['insights', 'oracle', 'feed', normalized] as const,
+    queryFn: ({ signal }) => fetchOracleFeedDetail(normalized, signal),
+    staleTime: 15_000,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+    ...(isValid ? {} : { enabled: false }),
+    retry(failureCount, error) {
+      if (
+        error instanceof InsightsApiError &&
+        (error.status === 400 || error.status === 404)
+      ) {
+        return false
+      }
+      return failureCount < 2
+    },
+  })
 }
 
 export function useOracleUpdateDetail(id: string) {

@@ -15,6 +15,10 @@ module Plether.Handlers.InsightsOracle
   , OraclePayloadCandidate (..)
   , getOracleHealthResponse
   , getOracleUpdateDetailResponse
+  , getOracleFeedDetailResponse
+  , resolveBasketComponentParam
+  , computePercentile
+  , computeFeedBasketImpactBps
   , fetchLatestPayload
   , fetchRecentAdmittedUpdates
   , fetchPayloadDetailRow
@@ -59,7 +63,7 @@ import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString as BS
 import Data.Either (isRight)
 import Data.Foldable (toList)
-import Data.List (maximumBy, minimumBy, nub)
+import Data.List (maximumBy, minimumBy, nub, sort)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isNothing, listToMaybe, mapMaybe)
 import Data.Ord (Down (..), comparing)
@@ -633,6 +637,368 @@ computeOracleUpdateDetailResponse pool client cfg mTargetId = do
               , "settledLiquidations" .= map settledLiquidationToJson settledLiquidations
               ]
 
+-- | Resolve a URL path parameter into one of the 6 canonical PLXY Pyth FX components.
+-- Accepts canonical 0x-prefixed or bare 64-hex feed IDs as well as symbol slugs such as
+-- @eur-usd@, @usd-jpy@, @jpy-usd@, or @FX.EUR/USD@.
+resolveBasketComponentParam :: Text -> Maybe BasketComponent
+resolveBasketComponentParam rawParam =
+  let trimmed = T.strip rawParam
+      lowered = T.toLower trimmed
+      withoutPrefix = fromMaybe lowered (T.stripPrefix "fx." lowered)
+      slug = T.replace "_" "-" (T.replace "/" "-" withoutPrefix)
+      normHex = normalizeFeedId trimmed
+      toSlug t = T.replace "/" "-" (T.toLower t)
+      matchesFeed bc =
+        normalizeFeedId (bcFeedId bc) == normHex
+          || toSlug (bcSymbol bc) == slug
+          || toSlug (bcFeedSymbol bc) == slug
+   in if T.null trimmed
+        then Nothing
+        else listToMaybe (filter matchesFeed basketComponents)
+
+computePercentile :: Double -> [Double] -> Maybe Double
+computePercentile _ [] = Nothing
+computePercentile q xs =
+  let sorted = sort xs
+      n = length sorted
+      clampedQ = max 0.0 (min 1.0 q)
+      idx = max 0 (min (n - 1) (ceiling (clampedQ * fromIntegral n) - 1))
+   in Just (sorted !! idx)
+
+computeFeedBasketImpactBps :: Maybe Double -> Maybe Integer -> Maybe Double
+computeFeedBasketImpactBps (Just confBps) (Just shareBps)
+  | confBps >= 0 && shareBps >= 0 =
+      let raw = confBps * fromIntegral shareBps / 10000.0
+       in Just (fromIntegral (round (raw * 100.0) :: Integer) / 100.0)
+computeFeedBasketImpactBps _ _ = Nothing
+
+manifestPythAddress :: Maybe Text
+manifestPythAddress =
+  case Manifest.manifestValue of
+    Object rootObj ->
+      case KM.lookup (Key.fromText "release") rootObj of
+        Just (Object relObj) -> lookupText "pyth" relObj
+        _ -> Nothing
+    _ -> Nothing
+
+findFeedComponentInList :: BasketComponent -> [ParsedComponent] -> Maybe ParsedComponent
+findFeedComponentInList bc comps =
+  let targetHex = normalizeFeedId (bcFeedId bc)
+      targetSym = T.toUpper (bcSymbol bc)
+   in listToMaybe
+        [ c
+        | c <- comps
+        , normalizeFeedId (pcFeedId c) == targetHex
+            || T.toUpper (pcSymbol c) == targetSym
+        ]
+
+computeAggregateBasketUncertainty :: Maybe Integer -> [ParsedComponent] -> Maybe Double
+computeAggregateBasketUncertainty mBasketPrice comps =
+  let totalContrib = computeTotalContribution comps mBasketPrice
+      impacts =
+        [ impact
+        | c <- comps
+        , let mShare =
+                (fmap fromIntegral (componentContributionMaybe c >>= \contrib -> totalContrib >>= computeEffectiveShareBps contrib))
+                  <|> pcWeightBps c
+        , Just impact <- [computeFeedBasketImpactBps (pcConfidenceBps c) mShare]
+        ]
+   in if null impacts
+        then Nothing
+        else Just (fromIntegral (round (sum impacts * 100.0) :: Integer) / 100.0)
+
+-- | GET /api/insights/v1/oracle/feeds/:feedId
+-- Per-feed Pyth FX telemetry backed by Plether's persisted Hermes payloads,
+-- 24h basket history, rejection events, and on-chain oracle thresholds.
+getOracleFeedDetailResponse
+  :: DbPool
+  -> EthClient
+  -> Config
+  -> Text
+  -> IO (Either ApiError (ApiResponse Value))
+getOracleFeedDetailResponse pool client cfg rawFeedParam = do
+  case resolveBasketComponentParam rawFeedParam of
+    Nothing ->
+      pure $ Left $ E.notFound ("Unknown Pyth FX feed: " <> T.take 80 rawFeedParam)
+    Just bc -> do
+      nowSec <- floor <$> getPOSIXTime
+      let chainId = cfgPerpsChainId cfg
+          router = T.toLower Manifest.orderRouterAddress
+          window24hStart = nowSec - 86400
+          targetFeedId = bcFeedId bc
+          targetWeightBps = bcWeight bc `div` (10 ^ (14 :: Int))
+
+      (onChain, (mLatest, mRef24h, historyRows, recentRows, rejBreakdown)) <-
+        runConcurrently $
+          (,)
+            <$> Concurrently (getCachedOracleThresholds client)
+            <*> Concurrently
+              ( withDb pool $ \conn -> do
+                  latestRow <- fetchLatestFeedPayloadRow conn
+                  let endTs = maybe nowSec (\(_, _, mx, _, _, _, _, _, _) -> mx) latestRow
+                  ref24h <- fetchReferencePayload24hWithComponents conn endTs
+                  histRows <- fetchFeedHistoryRows24h conn endTs
+                  recRows <- fetchRecentFeedUpdates conn chainId router
+                  rejRows <- fetchRejectionBreakdown conn window24hStart
+                  pure (latestRow, ref24h, histRows, recRows, rejRows)
+              )
+
+      let extractOne mBasketPrice mMinPub compVal = do
+            let comps = parseComponentList compVal
+                totalContrib = computeTotalContribution comps mBasketPrice
+                mAggUnc = computeAggregateBasketUncertainty mBasketPrice comps
+            comp <- findFeedComponentInList bc comps
+            let mContrib = componentContributionMaybe comp
+                mEffShare = do
+                  c <- mContrib
+                  tot <- totalContrib
+                  computeEffectiveShareBps c tot
+                mShareForImpact = fmap fromIntegral mEffShare <|> pcWeightBps comp <|> Just targetWeightBps
+                mImpact = computeFeedBasketImpactBps (pcConfidenceBps comp) mShareForImpact
+                mDrift = (\pt mn -> max 0 (pt - mn)) <$> pcPublishTime comp <*> mMinPub
+                mIsLagging = (\pt mn -> pt == mn) <$> pcPublishTime comp <*> mMinPub
+            pure (comp, mContrib, mEffShare, mImpact, mDrift, mIsLagging, mAggUnc)
+
+          mLatestExtracted = do
+            (pid, mn, mx, ft, src, mBp, compVal, vaaCnt, mUpdateHex) <- mLatest
+            (comp, mContrib, mEffShare, mImpact, mDrift, _, mAggUnc) <-
+              extractOne mBp (Just mn) compVal
+            pure (pid, mn, mx, ft, src, mBp, vaaCnt, mUpdateHex, comp, mContrib, mEffShare, mImpact, mDrift, mAggUnc)
+
+          mRef24hComp = do
+            (_, mBp, _, compVal) <- mRef24h
+            (comp, _, _, _, _, _, _) <- extractOne mBp Nothing compVal
+            pure comp
+
+          mChange24hBps = do
+            (_, _, _, _, _, _, _, _, latestComp, _, _, _, _, _) <- mLatestExtracted
+            refComp <- mRef24hComp
+            currNorm <- readMaybe (T.unpack (pcPrice latestComp)) :: Maybe Integer
+            refNorm <- readMaybe (T.unpack (pcPrice refComp)) :: Maybe Integer
+            computeChangeFromBaseBps currNorm refNorm
+
+          rawHistoryPoints =
+            mapMaybe
+              ( \(ts, mMinPub, mBp, compVal) -> do
+                  (comp, _, _, mImpact, mDrift, mIsLagging, _) <- extractOne mBp mMinPub compVal
+                  let ptTs = fromMaybe ts (pcPublishTime comp)
+                  pure (ptTs, comp, mImpact, mDrift, mIsLagging)
+              )
+              historyRows
+
+          historyPoints =
+            case mLatestExtracted of
+              Nothing -> rawHistoryPoints
+              Just (_, mn, mx, _, _, _, _, _, latestComp, _, _, latestImpact, latestDrift, _) ->
+                let latestTs = fromMaybe mx (pcPublishTime latestComp)
+                    latestLagging = (\pt -> pt == mn) <$> pcPublishTime latestComp
+                    latestPt = (latestTs, latestComp, latestImpact, latestDrift, latestLagging)
+                 in case reverse rawHistoryPoints of
+                      [] -> [latestPt]
+                      ((lastTs, _, _, _, _) : restRev)
+                        | latestTs > lastTs -> rawHistoryPoints <> [latestPt]
+                        | latestTs == lastTs -> reverse (latestPt : restRev)
+                        | otherwise -> rawHistoryPoints
+
+          normPrices24h =
+            mapMaybe (\(_, c, _, _, _) -> readMaybe (T.unpack (pcPrice c)) :: Maybe Integer) historyPoints
+          rawPrices24h =
+            mapMaybe (\(_, c, _, _, _) -> readMaybe (T.unpack (pcRawPrice c)) :: Maybe Integer) historyPoints
+          confValues24h =
+            mapMaybe (\(_, c, _, _, _) -> pcConfidenceBps c) historyPoints
+          impactValues24h =
+            mapMaybe (\(_, _, imp, _, _) -> imp) historyPoints
+          driftValues24h =
+            mapMaybe (\(_, _, _, dr, _) -> dr) historyPoints
+          laggingCount24h =
+            length [() | (_, _, _, _, Just True) <- historyPoints]
+          mAvgDrift :: Maybe Double
+          mAvgDrift =
+            if null driftValues24h
+              then Nothing
+              else
+                let avgD = fromIntegral (sum driftValues24h) / fromIntegral (length driftValues24h) :: Double
+                 in Just (fromIntegral (round (avgD * 10.0) :: Integer) / 10.0)
+
+          rejCountFor code =
+            sum [cnt | (rCode, _, cnt, _) <- rejBreakdown, rCode == code]
+
+          recentUpdateObjs =
+            mapMaybe
+              ( \(pid, mn, mx, ft, src, mBp, compVal, vaaCnt, ordersCnt, mSettlementTx) -> do
+                  (comp, _, _, mImpact, mDrift, _, _) <- extractOne mBp (Just mn) compVal
+                  let pubTs = fromMaybe mx (pcPublishTime comp)
+                  pure $
+                    object
+                      [ "updateId" .= showT pid
+                      , "source" .= src
+                      , "publishTime" .= isoTimestamp pubTs
+                      , "fetchedAt" .= isoTimestamp ft
+                      , "driftFromMinSeconds" .= fromMaybe 0 mDrift
+                      , "rawPrice" .= pcRawPrice comp
+                      , "price" .= pcPrice comp
+                      , "confidence" .= pcConfidence comp
+                      , "confidenceBps" .= pcConfidenceBps comp
+                      , "basketImpactBps" .= mImpact
+                      , "exponent" .= pcExponent comp
+                      , "basketPrice" .= (showT <$> mBp)
+                      , "vaaCount" .= vaaCnt
+                      , "ordersSettledCount" .= ordersCnt
+                      , "settlementTxHash" .= mSettlementTx
+                      ]
+              )
+              recentRows
+
+          latestSettlementTxFor pid =
+            listToMaybe
+              [ tx
+              | (rPid, _, _, _, _, _, _, _, _, Just tx) <- recentRows
+              , rPid == pid
+              ]
+
+          historyObjs =
+            [ object
+                [ "timestamp" .= isoTimestamp ptTs
+                , "rawPrice" .= pcRawPrice comp
+                , "price" .= pcPrice comp
+                , "confidence" .= pcConfidence comp
+                , "confidenceBps" .= pcConfidenceBps comp
+                , "basketImpactBps" .= mImpact
+                , "exponent" .= pcExponent comp
+                ]
+            | (ptTs, comp, mImpact, _, _) <- historyPoints
+            ]
+
+          latestExponent =
+            (mLatestExtracted >>= \(_, _, _, _, _, _, _, _, comp, _, _, _, _, _) -> pcExponent comp)
+              <|> listToMaybe (mapMaybe (\(_, c, _, _, _) -> pcExponent c) historyPoints)
+
+          mLatestChangeFromBase = do
+            (_, _, _, _, _, _, _, _, comp, _, _, _, _, _) <- mLatestExtracted
+            norm <- readMaybe (T.unpack (pcPrice comp)) :: Maybe Integer
+            computeChangeFromBaseBps norm (bcBasePrice bc)
+
+          latestObj =
+            case mLatestExtracted of
+              Nothing ->
+                object
+                  [ "updateId" .= (Nothing :: Maybe Text)
+                  , "source" .= (Nothing :: Maybe Text)
+                  , "publishTime" .= (Nothing :: Maybe Text)
+                  , "fetchedAt" .= (Nothing :: Maybe Text)
+                  , "ageSeconds" .= (Nothing :: Maybe Integer)
+                  , "driftFromMinSeconds" .= (Nothing :: Maybe Integer)
+                  , "rawPrice" .= (Nothing :: Maybe Text)
+                  , "price" .= (Nothing :: Maybe Text)
+                  , "confidence" .= (Nothing :: Maybe Text)
+                  , "confidenceBps" .= (Nothing :: Maybe Double)
+                  , "basketImpactBps" .= (Nothing :: Maybe Double)
+                  , "contribution" .= (Nothing :: Maybe Text)
+                  , "effectiveShareBps" .= (Nothing :: Maybe Integer)
+                  , "changeFromBaseBps" .= (Nothing :: Maybe Integer)
+                  , "change24hBps" .= (Nothing :: Maybe Integer)
+                  , "reference24hPrice" .= (pcPrice <$> mRef24hComp)
+                  , "reference24hRawPrice" .= (pcRawPrice <$> mRef24hComp)
+                  , "basketPrice" .= (Nothing :: Maybe Text)
+                  , "aggregateBasketUncertaintyBps" .= (Nothing :: Maybe Double)
+                  , "vaaCount" .= (0 :: Int)
+                  , "latestUpdateDataHex" .= (Nothing :: Maybe Text)
+                  , "settlementTxHash" .= (Nothing :: Maybe Text)
+                  ]
+              Just (pid, _, mx, ft, src, mBp, vaaCnt, mUpdateHex, comp, mContrib, mEffShare, mImpact, mDrift, mAggUnc) ->
+                let pubTs = fromMaybe mx (pcPublishTime comp)
+                 in object
+                      [ "updateId" .= showT pid
+                      , "source" .= src
+                      , "publishTime" .= isoTimestamp pubTs
+                      , "fetchedAt" .= isoTimestamp ft
+                      , "ageSeconds" .= max 0 (nowSec - pubTs)
+                      , "driftFromMinSeconds" .= mDrift
+                      , "rawPrice" .= pcRawPrice comp
+                      , "price" .= pcPrice comp
+                      , "confidence" .= pcConfidence comp
+                      , "confidenceBps" .= pcConfidenceBps comp
+                      , "basketImpactBps" .= mImpact
+                      , "contribution" .= (showT <$> mContrib)
+                      , "effectiveShareBps" .= mEffShare
+                      , "changeFromBaseBps" .= mLatestChangeFromBase
+                      , "change24hBps" .= mChange24hBps
+                      , "reference24hPrice" .= (pcPrice <$> mRef24hComp)
+                      , "reference24hRawPrice" .= (pcRawPrice <$> mRef24hComp)
+                      , "basketPrice" .= (showT <$> mBp)
+                      , "aggregateBasketUncertaintyBps" .= mAggUnc
+                      , "vaaCount" .= vaaCnt
+                      , "latestUpdateDataHex" .= mUpdateHex
+                      , "settlementTxHash" .= latestSettlementTxFor pid
+                      ]
+
+      pure $
+        Right $
+          mkResponse 0 chainId $
+            object
+              [ "network"
+                  .= object
+                    [ "chainId" .= chainId
+                    , "releaseVersion" .= Manifest.releaseVersion
+                    , "settlementAssetSymbol" .= ("USDG" :: Text)
+                    ]
+              , "observedAt" .= isoTimestamp nowSec
+              , "feed"
+                  .= object
+                    [ "symbol" .= bcSymbol bc
+                    , "feedSymbol" .= bcFeedSymbol bc
+                    , "pythSymbol" .= ("FX." <> bcFeedSymbol bc)
+                    , "feedId" .= targetFeedId
+                    , "historyChannel" .= bcHistoryChannel bc
+                    , "inverted" .= bcInverted bc
+                    , "weightBps" .= targetWeightBps
+                    , "basePrice" .= showT (bcBasePrice bc)
+                    , "exponent" .= latestExponent
+                    , "pythRegistryUrl" .= ("https://docs.pyth.network/pro/price-feed-ids?search=" <> targetFeedId)
+                    , "pythMetadataUrl" .= ("https://pyth.dourolabs.app/hermes/v2/price_feeds/" <> targetFeedId)
+                    , "pythContractAddress" .= manifestPythAddress
+                    , "pletherOracleAddress" .= Manifest.pletherOracleAddress
+                    ]
+              , "latest" .= latestObj
+              , "stats24h"
+                  .= object
+                    [ "sampleCount" .= length historyPoints
+                    , "minPrice" .= (showT <$> minimumMaybe normPrices24h)
+                    , "maxPrice" .= (showT <$> maximumMaybe normPrices24h)
+                    , "minRawPrice" .= (showT <$> minimumMaybe rawPrices24h)
+                    , "maxRawPrice" .= (showT <$> maximumMaybe rawPrices24h)
+                    , "medianConfidenceBps" .= computePercentile 0.5 confValues24h
+                    , "p95ConfidenceBps" .= computePercentile 0.95 confValues24h
+                    , "maxConfidenceBps" .= maximumMaybe confValues24h
+                    , "maxBasketImpactBps" .= maximumMaybe impactValues24h
+                    , "avgDriftSeconds" .= mAvgDrift
+                    , "maxDriftSeconds" .= maximumMaybe driftValues24h
+                    , "laggingLegCount" .= laggingCount24h
+                    , "confidenceRejections24h" .= rejCountFor "confidence_too_wide"
+                    , "divergenceRejections24h" .= rejCountFor "publish_time_divergence"
+                    ]
+              , "thresholds"
+                  .= object
+                    [ "maxComponentDivergenceSeconds" .= maxComponentPublishTimeDivergence
+                    , "orderStalenessLimitSeconds" .= looOrderStalenessLimit onChain
+                    , "liquidationStalenessLimitSeconds" .= looLiqStalenessLimit onChain
+                    , "maxConfidenceRatioBps" .= looMaxConfidenceRatioBps onChain
+                    , "adverseConfidenceMultiplierBps" .= looAdverseConfMultiplierBps onChain
+                    ]
+              , "history24h" .= historyObjs
+              , "recentUpdates" .= recentUpdateObjs
+              , "allFeeds"
+                  .= [ object
+                         [ "symbol" .= bcSymbol item
+                         , "feedSymbol" .= bcFeedSymbol item
+                         , "feedId" .= bcFeedId item
+                         , "weightBps" .= (bcWeight item `div` (10 ^ (14 :: Int)))
+                         , "inverted" .= bcInverted item
+                         ]
+                     | item <- basketComponents
+                     ]
+              ]
+
 buildOracleHealthBuckets
   :: Integer
   -> Integer
@@ -1150,6 +1516,130 @@ fetchReferencePayload24h conn maxPub = do
         (Only targetTime)
         :: IO (Maybe [(Integer, Maybe Integer, Integer)])
   pure (mRows >>= listToMaybe)
+
+fetchReferencePayload24hWithComponents
+  :: Connection
+  -> Integer
+  -> IO (Maybe (Integer, Maybe Integer, Integer, Value))
+fetchReferencePayload24hWithComponents conn endTs = do
+  let targetTime = endTs - 86400
+  mRows <-
+    observeIoNamed "fetch_feed_ref_24h" $
+      query
+        conn
+        "SELECT id, basket_price, max_publish_time, component_prices \
+        \FROM perps_pyth_update_payloads \
+        \WHERE basket_price IS NOT NULL AND component_prices IS NOT NULL \
+        \  AND max_publish_time <= ? \
+        \ORDER BY max_publish_time DESC, id DESC \
+        \LIMIT 1"
+        (Only targetTime)
+        :: IO (Maybe [(Integer, Maybe Integer, Integer, Value)])
+  pure (mRows >>= listToMaybe)
+
+fetchLatestFeedPayloadRow
+  :: Connection
+  -> IO (Maybe (Integer, Integer, Integer, Integer, Text, Maybe Integer, Value, Int, Maybe Text))
+fetchLatestFeedPayloadRow conn = do
+  mRows <-
+    observeIoNamed "fetch_latest_feed_payload" $
+      query_
+        conn
+        "SELECT id, min_publish_time, max_publish_time, fetched_at, source, basket_price, component_prices, \
+        \  COALESCE(jsonb_array_length(update_data), 0)::INT, \
+        \  update_data ->> 0 \
+        \FROM perps_pyth_update_payloads \
+        \WHERE basket_price IS NOT NULL AND component_prices IS NOT NULL \
+        \ORDER BY max_publish_time DESC, id DESC \
+        \LIMIT 1"
+        :: IO (Maybe [(Integer, Integer, Integer, Integer, Text, Maybe Integer, Value, Int, Maybe Text)])
+  pure (mRows >>= listToMaybe)
+
+fetchFeedHistoryRows24h
+  :: Connection
+  -> Integer
+  -> IO [(Integer, Maybe Integer, Maybe Integer, Value)]
+fetchFeedHistoryRows24h conn endTs = do
+  let startTs = max 0 (endTs - 86400)
+      maxRows = 120 :: Int
+  payloadRows <-
+    fromMaybe []
+      <$> observeIoNamed
+        "fetch_feed_history_24h_payloads"
+        ( query
+            conn
+            "SELECT DISTINCT ON (bucket_ts) max_publish_time, min_publish_time, basket_price, component_prices \
+            \FROM ( \
+            \  SELECT (max_publish_time / 900) * 900 AS bucket_ts, max_publish_time, min_publish_time, basket_price, component_prices \
+            \  FROM perps_pyth_update_payloads \
+            \  WHERE basket_price IS NOT NULL AND component_prices IS NOT NULL \
+            \    AND max_publish_time >= ? AND max_publish_time <= ? \
+            \) sub \
+            \ORDER BY bucket_ts ASC, max_publish_time DESC \
+            \LIMIT ?"
+            (startTs, endTs, maxRows)
+            :: IO [(Integer, Integer, Maybe Integer, Value)]
+        )
+  if not (null payloadRows)
+    then pure [(mx, Just mn, bp, cp) | (mx, mn, bp, cp) <- payloadRows]
+    else do
+      snapRows <-
+        fromMaybe []
+          <$> observeIoNamed
+            "fetch_feed_history_24h_snapshots"
+            ( query
+                conn
+                "SELECT DISTINCT ON (bucket_ts) timestamp, basket_price, component_prices \
+                \FROM ( \
+                \  SELECT (timestamp / 900) * 900 AS bucket_ts, timestamp, basket_price, component_prices \
+                \  FROM perps_basket_snapshots \
+                \  WHERE basket_price IS NOT NULL AND component_prices IS NOT NULL \
+                \    AND timestamp >= ? AND timestamp <= ? \
+                \) sub \
+                \ORDER BY bucket_ts ASC, timestamp DESC \
+                \LIMIT ?"
+                (startTs, endTs, maxRows)
+                :: IO [(Integer, Maybe Integer, Value)]
+            )
+      pure [(ts, Nothing, bp, cp) | (ts, bp, cp) <- snapRows]
+
+fetchRecentFeedUpdates
+  :: Connection
+  -> Integer
+  -> Text
+  -> IO [(Integer, Integer, Integer, Integer, Text, Maybe Integer, Value, Int, Integer, Maybe Text)]
+fetchRecentFeedUpdates conn chainId router = do
+  mRows <-
+    observeIoNamed "fetch_recent_feed_updates" $
+      query
+        conn
+        "SELECT p.id, p.min_publish_time, p.max_publish_time, p.fetched_at, p.source, p.basket_price, p.component_prices, \
+        \  COALESCE(jsonb_array_length(p.update_data), 0)::INT, \
+        \  (SELECT COUNT(*)::BIGINT FROM perps_orders o \
+        \   WHERE o.chain_id = ? AND o.order_router = ? \
+        \     AND o.oracle_min_publish_time IN (p.min_publish_time, p.max_publish_time) \
+        \     AND o.oracle_max_publish_time = p.max_publish_time \
+        \     AND (o.oracle_min_publish_time = p.min_publish_time \
+        \          OR o.execution_oracle_price IS NULL \
+        \          OR p.basket_price IS NULL \
+        \          OR o.execution_oracle_price = p.basket_price)) AS orders_settled, \
+        \  (SELECT o.terminal_tx_hash FROM perps_orders o \
+        \   WHERE o.chain_id = ? AND o.order_router = ? \
+        \     AND o.terminal_tx_hash IS NOT NULL \
+        \     AND o.oracle_min_publish_time IN (p.min_publish_time, p.max_publish_time) \
+        \     AND o.oracle_max_publish_time = p.max_publish_time \
+        \     AND (o.oracle_min_publish_time = p.min_publish_time \
+        \          OR o.execution_oracle_price IS NULL \
+        \          OR p.basket_price IS NULL \
+        \          OR o.execution_oracle_price = p.basket_price) \
+        \   ORDER BY o.order_id DESC LIMIT 1) AS settlement_tx_hash \
+        \FROM perps_pyth_update_payloads p \
+        \WHERE p.basket_price IS NOT NULL AND p.component_prices IS NOT NULL \
+        \ORDER BY p.max_publish_time DESC, p.id DESC \
+        \LIMIT 25"
+        (chainId, router, chainId, router)
+        :: IO (Maybe [(Integer, Integer, Integer, Integer, Text, Maybe Integer, Value, Int, Integer, Maybe Text)])
+  pure (fromMaybe [] mRows)
 
 -- | Fetch 15-minute PLXY raw basket prices covering the 24-hour window ending at @endTs@.
 -- Prefers the covering index on @perps_basket_candles@ (interval_seconds = 900),
@@ -1860,6 +2350,10 @@ policyToJson OrderExecutionPolicy {..} =
 maximumMaybe :: (Ord a) => [a] -> Maybe a
 maximumMaybe [] = Nothing
 maximumMaybe xs = Just (maximum xs)
+
+minimumMaybe :: (Ord a) => [a] -> Maybe a
+minimumMaybe [] = Nothing
+minimumMaybe xs = Just (minimum xs)
 
 observeIo :: IO a -> IO (Maybe a)
 observeIo = observeIoNamed "generic"

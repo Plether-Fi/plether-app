@@ -125,6 +125,15 @@ describe('OracleUpdateDetailPage', () => {
     )
     expect(screen.getByText('PLXY Currency Basket Composition')).toBeInTheDocument()
     expect(screen.getByText('Exact sum match')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Uncertainty (±)' })).toBeInTheDocument()
+    expect(screen.getByText('Basket Uncertainty (±)')).toBeInTheDocument()
+    expect(screen.getByText('±2.3 bps')).toBeInTheDocument()
+    expect(screen.getByText('±4.0 bps')).toBeInTheDocument()
+    expect(screen.getByText('Basket: ±2.25 bps')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '0xa995d00b…1ec30b' })).toHaveAttribute(
+      'href',
+      '/oracle/feeds/0xa995d00bb36a63cef7fd2c287dc105fc8f3d93779f062f09551b0af3e81ec30b',
+    )
     expect(screen.getByText('#9042')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '← Prev #48218' })).toHaveAttribute(
       'href',
