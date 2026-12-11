@@ -138,7 +138,7 @@ jobs:
         run: npm run build
 
       - name: Upload private application source maps
-        uses: PostHog/upload-source-maps@991172e085213c222c61d2ba6a0b9e57c81e5066 # v2
+        uses: PostHog/upload-source-maps@233e5123a47b709706e351dfd1a01f541e995ebd # v3.0.0
         env:
           POSTHOG_RELEASE_MODE: symbol-set
         with:
