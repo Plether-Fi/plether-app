@@ -11,9 +11,14 @@ import { OracleHealthBlocks } from '../components/OracleHealthBlocks'
 import { OraclePriceLink } from '../components/OraclePriceLink'
 import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
+import { UncertaintyBandCell } from '../components/UncertaintyBandCell'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
+import {
+  computeAggregateBasketUncertaintyBps,
+  computeComponentBasketImpactBps,
+} from '../utils/uncertainty'
 import { formatPrice, formatUtc, formatUtcWithSeconds } from '../utils/format'
 
 function overallTone(status: string | undefined): StatusTone {
@@ -81,6 +86,13 @@ export function OraclePage() {
         : 'Loading oracle telemetry'
 
   const maxConfLimit = data?.thresholds.maxConfidenceRatioBps ?? 50
+  const aggregateBasketUncertaintyBps = data
+    ? computeAggregateBasketUncertaintyBps(data.components)
+    : null
+  const basketUncertaintyExceeded =
+    aggregateBasketUncertaintyBps != null &&
+    maxConfLimit > 0 &&
+    aggregateBasketUncertaintyBps > maxConfLimit
   const maxObservedConfidenceBps = data
     ? data.components.reduce<number | null>(
         (acc, comp) =>
@@ -699,8 +711,8 @@ export function OraclePage() {
                   6-Feed Pyth FX Basket Components
                 </h2>
                 <p className="mt-1 text-xs text-content-tertiary">
-                  Latest signed component prices, confidence-interval ratio vs{' '}
-                  {String(maxConfLimit)} bps limit, and per-feed publish drift
+                  Latest signed component prices, per-feed ± uncertainty (weighted sum vs ±
+                  {String(maxConfLimit)} bps basket cap), and per-feed publish drift
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3 font-mono text-xs">
@@ -729,17 +741,19 @@ export function OraclePage() {
                         <th scope="col" className="px-4 py-3.5">Pyth Feed</th>
                         <th scope="col" className="px-4 py-3.5">Weight</th>
                         <th scope="col" className="px-4 py-3.5">Normalized FX</th>
-                        <th scope="col" className="px-4 py-3.5">Confidence Ratio</th>
+                        <th
+                          scope="col"
+                          className="px-4 py-3.5"
+                          title={`Pyth ± confidence interval per feed and its weighted contribution toward the aggregate ±${String(maxConfLimit)} bps basket cap (narrower is tighter)`}
+                        >
+                          Uncertainty (±)
+                        </th>
                         <th scope="col" className="px-4 py-3.5">Publish Drift</th>
                         <th scope="col" className="px-4 py-3.5">Status</th>
                       </tr>
                     </thead>
                     <tbody>
                       {data.components.map((comp) => {
-                        const pct =
-                          comp.confidenceBps != null && maxConfLimit > 0
-                            ? Math.min(100, Math.round((comp.confidenceBps / maxConfLimit) * 100))
-                            : 0
                         const driftExceeded =
                           comp.driftFromMinSeconds != null &&
                           comp.driftFromMinSeconds > data.thresholds.maxComponentDivergenceSeconds
@@ -764,27 +778,15 @@ export function OraclePage() {
                               {formatNormalizedFxPrice(comp.price)}
                             </td>
                             <td className="px-4 py-3.5">
-                              <div className="flex items-center gap-2.5 font-mono text-xs tabular-nums">
-                                <span
-                                  className={
-                                    comp.confidenceExceeded
-                                      ? 'font-semibold text-brand-orange'
-                                      : 'text-content-primary'
-                                  }
-                                >
-                                  {comp.confidenceBps != null
-                                    ? `${comp.confidenceBps.toFixed(1)} bps`
-                                    : '—'}
-                                </span>
-                                <div className="h-1.5 w-20 bg-brand-border/20">
-                                  <div
-                                    className={`h-full ${
-                                      comp.confidenceExceeded ? 'bg-brand-orange' : 'bg-positive'
-                                    }`}
-                                    style={{ width: `${String(Math.max(pct, 4))}%` }}
-                                  />
-                                </div>
-                              </div>
+                              <UncertaintyBandCell
+                                confidenceBps={comp.confidenceBps}
+                                basketImpactBps={computeComponentBasketImpactBps(
+                                  comp.confidenceBps,
+                                  comp.effectiveShareBps ?? comp.weightBps,
+                                )}
+                                basketCapBps={maxConfLimit}
+                                basketExceeded={basketUncertaintyExceeded}
+                              />
                             </td>
                             <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
                               <span

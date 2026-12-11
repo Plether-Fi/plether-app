@@ -12,9 +12,15 @@ import { OraclePriceLink } from '../components/OraclePriceLink'
 import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
+import { UncertaintyBandCell } from '../components/UncertaintyBandCell'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
+import {
+  computeAggregateBasketUncertaintyBps,
+  computeComponentBasketImpactBps,
+  formatCapShare,
+} from '../utils/uncertainty'
 import {
   formatAssets,
   formatPrice,
@@ -139,6 +145,18 @@ export function OracleUpdateDetailPage() {
           : 'Loading oracle price update'
 
   const maxConfLimit = data?.thresholds.maxConfidenceRatioBps ?? 50
+  const aggregateBasketUncertaintyBps = data
+    ? computeAggregateBasketUncertaintyBps(data.components)
+    : null
+  const basketUncertaintyExceeded =
+    aggregateBasketUncertaintyBps != null &&
+    maxConfLimit > 0 &&
+    aggregateBasketUncertaintyBps > maxConfLimit
+  const basketUncertaintyElevated =
+    !basketUncertaintyExceeded &&
+    aggregateBasketUncertaintyBps != null &&
+    maxConfLimit > 0 &&
+    aggregateBasketUncertaintyBps >= maxConfLimit * 0.7
   const adverseMultText =
     data?.thresholds.adverseConfidenceMultiplierBps != null
       ? `${(data.thresholds.adverseConfidenceMultiplierBps / 10000).toFixed(2)}x adverse mult`
@@ -458,21 +476,36 @@ export function OracleUpdateDetailPage() {
 
                 <dl className="grid grid-cols-1 gap-3 border-t border-brand-border/15 pt-3 font-mono text-xs sm:grid-cols-2">
                   <div>
-                    <dt className="text-content-tertiary">Peak Component Conf</dt>
+                    <dt className="text-content-tertiary">
+                      {aggregateBasketUncertaintyBps != null
+                        ? 'Basket Uncertainty (±)'
+                        : 'Peak Feed Uncertainty (±)'}
+                    </dt>
                     <dd
                       className={`mt-0.5 text-base font-bold tabular-nums ${
-                        data.update.maxComponentConfidenceBps != null &&
-                        data.update.maxComponentConfidenceBps > maxConfLimit
-                          ? 'text-brand-orange'
-                          : 'text-positive'
+                        aggregateBasketUncertaintyBps != null
+                          ? basketUncertaintyExceeded
+                            ? 'text-brand-orange'
+                            : basketUncertaintyElevated
+                              ? 'text-brand-yellow'
+                              : 'text-positive'
+                          : data.update.maxComponentConfidenceBps != null &&
+                              data.update.maxComponentConfidenceBps > maxConfLimit
+                            ? 'text-brand-orange'
+                            : 'text-positive'
                       }`}
                     >
-                      {data.update.maxComponentConfidenceBps != null
-                        ? `${data.update.maxComponentConfidenceBps.toFixed(1)} bps`
-                        : 'Unavailable'}
+                      {aggregateBasketUncertaintyBps != null
+                        ? `±${aggregateBasketUncertaintyBps.toFixed(1)} bps`
+                        : data.update.maxComponentConfidenceBps != null
+                          ? `±${data.update.maxComponentConfidenceBps.toFixed(1)} bps`
+                          : 'Unavailable'}
                     </dd>
                     <p className="text-[11px] text-content-tertiary">
-                      Limit {String(maxConfLimit)} bps{adverseMultText ? ` · ${adverseMultText}` : ''}
+                      {aggregateBasketUncertaintyBps != null && maxConfLimit > 0
+                        ? `${formatCapShare((aggregateBasketUncertaintyBps / maxConfLimit) * 100)} of ±${String(maxConfLimit)} bps basket cap`
+                        : `Basket cap ±${String(maxConfLimit)} bps`}
+                      {adverseMultText ? ` · ${adverseMultText}` : ''}
                     </p>
                   </div>
                   <div>
@@ -631,10 +664,14 @@ export function OracleUpdateDetailPage() {
                 </h2>
                 <p className="mt-1 text-xs text-content-tertiary">
                   Signed Pyth price points, inverted FX normalization, base-price drift, basket
-                  value contribution, and per-feed confidence vs {String(maxConfLimit)} bps limit
+                  value contribution, and per-feed ± uncertainty (weighted sum vs ±
+                  {String(maxConfLimit)} bps basket cap)
                 </p>
               </div>
               <span className="font-mono text-xs text-content-tertiary">
+                {aggregateBasketUncertaintyBps != null
+                  ? `Basket ±${aggregateBasketUncertaintyBps.toFixed(1)} / ±${String(maxConfLimit)} bps cap · `
+                  : ''}
                 {String(data.components.length)} / 6 feeds persisted
               </span>
             </div>
@@ -654,17 +691,19 @@ export function OracleUpdateDetailPage() {
                         <th scope="col" className="px-4 py-3.5">Normalized FX</th>
                         <th scope="col" className="px-4 py-3.5">vs Base</th>
                         <th scope="col" className="px-4 py-3.5">Contribution</th>
-                        <th scope="col" className="px-4 py-3.5">Confidence</th>
+                        <th
+                          scope="col"
+                          className="px-4 py-3.5"
+                          title={`Pyth ± confidence interval per feed and its weighted contribution toward the aggregate ±${String(maxConfLimit)} bps basket cap (narrower is tighter)`}
+                        >
+                          Uncertainty (±)
+                        </th>
                         <th scope="col" className="px-4 py-3.5">Publish Time</th>
                         <th scope="col" className="px-4 py-3.5">Pyth Feed ID</th>
                       </tr>
                     </thead>
                     <tbody>
                       {data.components.map((comp) => {
-                        const pct =
-                          comp.confidenceBps != null && maxConfLimit > 0
-                            ? Math.min(100, Math.round((comp.confidenceBps / maxConfLimit) * 100))
-                            : 0
                         const driftExceeded =
                           comp.driftFromMinSeconds != null &&
                           comp.driftFromMinSeconds > data.thresholds.maxComponentDivergenceSeconds
@@ -733,27 +772,15 @@ export function OracleUpdateDetailPage() {
                               {formatEightDec(comp.contribution)}
                             </td>
                             <td className="px-4 py-3.5">
-                              <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
-                                <span
-                                  className={
-                                    comp.confidenceExceeded
-                                      ? 'font-semibold text-brand-orange'
-                                      : 'text-content-primary'
-                                  }
-                                >
-                                  {comp.confidenceBps != null
-                                    ? `${comp.confidenceBps.toFixed(1)} bps`
-                                    : '—'}
-                                </span>
-                                <div className="h-1.5 w-16 bg-brand-border/20">
-                                  <div
-                                    className={`h-full ${
-                                      comp.confidenceExceeded ? 'bg-brand-orange' : 'bg-positive'
-                                    }`}
-                                    style={{ width: `${String(Math.max(pct, 4))}%` }}
-                                  />
-                                </div>
-                              </div>
+                              <UncertaintyBandCell
+                                confidenceBps={comp.confidenceBps}
+                                basketImpactBps={computeComponentBasketImpactBps(
+                                  comp.confidenceBps,
+                                  comp.effectiveShareBps ?? comp.weightBps,
+                                )}
+                                basketCapBps={maxConfLimit}
+                                basketExceeded={basketUncertaintyExceeded}
+                              />
                             </td>
                             <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
                               <div className="text-content-secondary">

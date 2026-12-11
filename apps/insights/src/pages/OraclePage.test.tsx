@@ -239,6 +239,9 @@ describe('OraclePage', () => {
     expect(screen.getByText('6-feed Pyth signature & completeness')).toBeInTheDocument()
     expect(screen.getByText('Component publish-time divergence')).toBeInTheDocument()
     expect(screen.getAllByText('EUR/USD').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByRole('columnheader', { name: 'Uncertainty (±)' })).toBeInTheDocument()
+    expect(screen.getByText('±6.0 bps')).toBeInTheDocument()
+    expect(screen.getByText('Basket: ±3.46 bps')).toBeInTheDocument()
     expect(screen.getByText('Component publish times exceeded 5s divergence policy')).toBeInTheDocument()
 
     // Toggle 1h window and verify slice options update
