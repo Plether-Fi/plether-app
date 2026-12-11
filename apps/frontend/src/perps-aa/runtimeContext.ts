@@ -23,8 +23,9 @@ export interface KernelPerpsAaSmartAccountRuntime {
   kernel: KernelRuntime
   gasPayment: {
     scope: GasPaymentPreferenceScope & { sender: Address }
-    readiness: { sponsored: boolean; eth: boolean }
+    readiness: { sponsored: boolean; eth: boolean; wallet?: boolean }
     paysEthFromWallet?: boolean
+    gatewayUnavailable?: boolean
   }
 }
 

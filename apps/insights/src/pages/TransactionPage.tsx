@@ -1,10 +1,11 @@
-import { useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import {
-  InsightsApiError,
+  TX_INDEXING_WAIT_TIMEOUT_MS,
   extractLogIndex,
   formatDurationCompact,
   formatPlxyQuantity,
+  isTransactionNotFoundError,
   matchPositionForTrade,
   positionPath,
   tradeToWalletActivity,
@@ -130,7 +131,23 @@ export function TransactionPage() {
   const routeState =
     rawState?.trade?.txHash.toLowerCase() === normalizedHash ? rawState : null
 
-  const txQuery = useTransaction(validHash ? normalizedHash : undefined)
+  const [waitState, setWaitState] = useState<{
+    txHash: string
+    elapsedMs: number
+    timedOut: boolean
+  }>({
+    txHash: normalizedHash,
+    elapsedMs: 0,
+    timedOut: false,
+  })
+
+  const isCurrentHashWait = waitState.txHash === normalizedHash
+  const waitElapsedMs = isCurrentHashWait ? waitState.elapsedMs : 0
+  const waitTimedOut = isCurrentHashWait ? waitState.timedOut : false
+
+  const txQuery = useTransaction(validHash ? normalizedHash : undefined, {
+    pollWhileNotFound: validHash && !routeState?.trade && !waitTimedOut,
+  })
   const txData = txQuery.data
   const events: ProtocolTradeRecord[] = txData?.events.length
     ? txData.events
@@ -139,23 +156,6 @@ export function TransactionPage() {
       : []
   const selectedEvent = pickInitialEvent(events, logParam)
   const exposureQuery = useWalletExposure(validHash ? selectedEvent?.account : undefined)
-
-  if (!validHash) {
-    return (
-      <div className="space-y-4">
-        <PageBreadcrumbBar
-          items={[
-            { label: 'Markets', to: '/execution' },
-            { label: 'Transaction' },
-          ]}
-        />
-        <ErrorState
-          title="Invalid transaction hash"
-          message="Enter a complete 0x-prefixed 66-character Arbitrum transaction hash."
-        />
-      </div>
-    )
-  }
 
   const finalizedOrders = txData?.finalizedOrders ?? []
   const committedOrders = txData?.committedOrders ?? []
@@ -176,6 +176,57 @@ export function TransactionPage() {
     protocolEvents.length > 0 ||
     lpSettlement != null ||
     sponsoredOperation != null
+
+  const isNotFound = txQuery.isError && isTransactionNotFoundError(txQuery.error)
+  const isWaitingForIndexing =
+    validHash && !hasAnyProtocolData && isNotFound && !waitTimedOut
+
+  useEffect(() => {
+    if (!isWaitingForIndexing) return
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return
+      setWaitState((prev) => {
+        const prevElapsed = prev.txHash === normalizedHash ? prev.elapsedMs : 0
+        const nextElapsed = prevElapsed + 1_000
+        return {
+          txHash: normalizedHash,
+          elapsedMs: nextElapsed,
+          timedOut: nextElapsed >= TX_INDEXING_WAIT_TIMEOUT_MS,
+        }
+      })
+    }, 1_000)
+
+    return () => {
+      window.clearInterval(intervalId)
+    }
+  }, [isWaitingForIndexing, normalizedHash])
+
+  function handleRestartIndexingWait() {
+    setWaitState({
+      txHash: normalizedHash,
+      elapsedMs: 0,
+      timedOut: false,
+    })
+    void txQuery.refetch()
+  }
+
+  if (!validHash) {
+    return (
+      <div className="space-y-4">
+        <PageBreadcrumbBar
+          items={[
+            { label: 'Markets', to: '/execution' },
+            { label: 'Transaction' },
+          ]}
+        />
+        <ErrorState
+          title="Invalid transaction hash"
+          message="Enter a complete 0x-prefixed 66-character Arbitrum transaction hash."
+        />
+      </div>
+    )
+  }
 
   const chainId = txData?.network.chainId ?? routeState?.chainId ?? protocol.chainId
   const chain = resolvePerpsChain(chainId)
@@ -210,8 +261,7 @@ export function TransactionPage() {
   }
 
   if (!hasAnyProtocolData && txQuery.isError) {
-    const isNotFound =
-      txQuery.error instanceof InsightsApiError && txQuery.error.status === 404
+    const waitElapsedSeconds = Math.floor(waitElapsedMs / 1_000)
     return (
       <div className="space-y-5">
         <PageBreadcrumbBar
@@ -219,16 +269,70 @@ export function TransactionPage() {
           rightSlot={<ArbiscanButton kind="tx" value={normalizedHash} chainId={chainId} />}
         />
         {isNotFound ? (
-          <Panel className="p-6">
-            <EmptyState
-              title="No Plether Perps execution indexed for this transaction"
-              message={`Transaction ${shortAddress(normalizedHash)} was not found in the indexed Plether Perps history on ${chain.name}. It may belong to another contract or still be indexing.`}
-            />
-          </Panel>
+          isWaitingForIndexing ? (
+            <Panel className="p-6">
+              <div
+                className="flex flex-col items-center px-5 py-14 text-center"
+                role="status"
+                aria-live="polite"
+              >
+                <div
+                  className="mb-4 flex h-10 w-10 items-center justify-center border border-brand-peach/35 bg-brand-peach/10"
+                  aria-hidden="true"
+                >
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-brand-peach/30 border-t-brand-peach" />
+                </div>
+                <p className="text-base font-semibold text-content-primary">
+                  Waiting for transaction to be indexed
+                </p>
+                <p className="mx-auto mt-2 max-w-md text-sm text-content-secondary">
+                  Transaction{' '}
+                  <span className="font-mono text-content-primary">
+                    {shortAddress(normalizedHash)}
+                  </span>{' '}
+                  is not in the indexed Plether Perps history on {chain.name} yet. This page will
+                  load automatically as soon as it is indexed.
+                </p>
+                <div className="mt-4 inline-flex items-center gap-2 font-mono text-xs text-content-tertiary">
+                  <span
+                    className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-peach"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Checking automatically
+                    {waitElapsedSeconds > 0 ? ` · ${String(waitElapsedSeconds)}s` : ''}
+                  </span>
+                </div>
+              </div>
+            </Panel>
+          ) : (
+            <Panel className="p-6">
+              <div className="px-5 py-14 text-center">
+                <p className="text-base font-semibold text-content-primary">
+                  No Plether Perps execution indexed for this transaction
+                </p>
+                <p className="mx-auto mt-2 max-w-md text-sm text-content-secondary">
+                  Transaction {shortAddress(normalizedHash)} was not found in the indexed Plether
+                  Perps history on {chain.name}. It may belong to another contract or still be
+                  indexing.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleRestartIndexingWait}
+                  className="mt-5 border border-brand-border/40 bg-surface-raised px-4 py-2 text-xs font-semibold text-content-primary transition-colors hover:border-brand-peach hover:text-brand-peach"
+                >
+                  Keep waiting
+                </button>
+              </div>
+            </Panel>
+          )
         ) : (
           <ErrorState
             title="Unable to load transaction receipt"
             message={txQuery.error.message}
+            onRetry={() => {
+              void txQuery.refetch()
+            }}
           />
         )}
       </div>

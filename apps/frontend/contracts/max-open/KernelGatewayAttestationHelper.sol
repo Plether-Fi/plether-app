@@ -237,7 +237,7 @@ abstract contract KernelGatewayAttestationHelperCore {
             isDeployed = true;
         }
 
-        if (_codeSize(resolvedOwner) != 0) return ACCOUNT_OWNER_HAS_CODE;
+        if (!_isAllowedOwnerCode(resolvedOwner)) return ACCOUNT_OWNER_HAS_CODE;
 
         IKernelGatewayFactory.Install[] memory install = new IKernelGatewayFactory.Install[](1);
         install[0] = IKernelGatewayFactory.Install({
@@ -408,6 +408,24 @@ abstract contract KernelGatewayAttestationHelperCore {
     function _codeSize(address target) private view returns (uint256 size) {
         assembly ("memory-safe") {
             size := extcodesize(target)
+        }
+    }
+
+    function _isAllowedOwnerCode(address target) private view returns (bool allowed) {
+        assembly ("memory-safe") {
+            let size := extcodesize(target)
+            switch size
+            case 0 {
+                allowed := 1
+            }
+            case 23 {
+                mstore(0x00, 0)
+                extcodecopy(target, 0x00, 0, 23)
+                let word := mload(0x00)
+                let prefix := shr(232, word)
+                let delegate := and(shr(72, word), 0xffffffffffffffffffffffffffffffffffffffff)
+                allowed := and(eq(prefix, 0xef0100), iszero(iszero(delegate)))
+            }
         }
     }
 

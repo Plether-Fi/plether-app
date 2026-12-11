@@ -64,11 +64,24 @@ spec = do
         `shouldReturn` Right owner
       verifyKernelAccountWithRpcForReplayAtBlock attestedProfile (accountRpcWithOwner (Just approvedRoot) "0x" (address '9')) 42 (address '6') (Just owner)
         >>= (`shouldSatisfy` isLeft)
-    it "rejects a deployed account with a delegated root wallet" $
+    it "allows a deployed or counterfactual account with an EIP-7702 delegated EOA owner" $ do
+      let delegatedCode = "0xef0100" <> T.drop 2 (address '9')
       verifyKernelAccountWithRpcAtBlock attestedProfile
-        (accountRpcWithOwner (Just approvedRoot) ("0xef0100" <> T.drop 2 (address '9')) owner) 42 (address '6') Nothing
+        (accountRpcWithOwner (Just approvedRoot) delegatedCode owner) 42 (address '6') Nothing
+        `shouldReturn` Right owner
+      verifyKernelAccountWithRpcAtBlock attestedProfile
+        (accountRpcWithOwner Nothing delegatedCode owner) 42 (address '6') (Just owner)
+        `shouldReturn` Right owner
+    it "rejects a deployed or counterfactual account with contract or malformed EIP-7702 owner code" $ do
+      verifyKernelAccountWithRpcAtBlock attestedProfile
+        (accountRpcWithOwner (Just approvedRoot) ("0xef0100" <> T.replicate 40 "0") owner) 42 (address '6') Nothing
         >>= (`shouldSatisfy` isLeft)
-    it "rejects a counterfactual account with code at the root wallet" $
+      verifyKernelAccountWithRpcAtBlock attestedProfile
+        (accountRpcWithOwner (Just approvedRoot) ("0xef0101" <> T.drop 2 (address '9')) owner) 42 (address '6') Nothing
+        >>= (`shouldSatisfy` isLeft)
+      verifyKernelAccountWithRpcAtBlock attestedProfile
+        (accountRpcWithOwner (Just approvedRoot) ("0xef0100" <> T.drop 2 (address '9') <> "00") owner) 42 (address '6') Nothing
+        >>= (`shouldSatisfy` isLeft)
       verifyKernelAccountWithRpcAtBlock attestedProfile
         (accountRpcWithOwner Nothing "0x01" owner) 42 (address '6') (Just owner)
         >>= (`shouldSatisfy` isLeft)
@@ -87,7 +100,14 @@ spec = do
     it "derives the same address before and after deployment" $ do
       resolveOwnedKernelAccountWithRpcAtBlock attestedProfile (accountRpc Nothing) 42 owner `shouldReturn` Right (address '6')
       resolveOwnedKernelAccountWithRpcAtBlock attestedProfile (accountRpc $ Just approvedRoot) 42 owner `shouldReturn` Right (address '6')
-    it "rejects a contract owner wallet" $
+    it "allows an EIP-7702 delegated EOA owner and rejects contract or malformed owners" $ do
+      let delegatedCode = "0xef0100" <> T.drop 2 (address '9')
+      resolveOwnedKernelAccountWithRpcAtBlock attestedProfile (accountRpcWithOwner Nothing delegatedCode owner) 42 owner
+        `shouldReturn` Right (address '6')
+      resolveOwnedKernelAccountWithRpcAtBlock attestedProfile (accountRpcWithOwner (Just approvedRoot) delegatedCode owner) 42 owner
+        `shouldReturn` Right (address '6')
+      resolveOwnedKernelAccountWithRpcAtBlock attestedProfile (accountRpcWithOwner Nothing ("0xef0100" <> T.replicate 40 "0") owner) 42 owner
+        `shouldReturn` Left OwnerWalletIsContract
       resolveOwnedKernelAccountWithRpcAtBlock attestedProfile (accountRpcWithOwner Nothing "0x01" owner) 42 owner
         `shouldReturn` Left OwnerWalletIsContract
     it "rejects a deployed address whose root signer differs from the deriving owner" $
@@ -99,8 +119,15 @@ spec = do
       decodeKernelCalls singleCall `shouldBe` Right [SmartCall (address '7') 0 (fromHex "12345678")]
       decodeKernelCalls batchCalls `shouldBe` Right
         [SmartCall (address '7') 0 (fromHex "12345678"), SmartCall (address '8') 0 (fromHex "87654321")]
-    it "rejects unsupported modes and malformed or padded calldata" $ do
+      decodeKernelCalls (encodeBatchCalls [(address '7', fromHex "12345678"), (address '8', fromHex "87654321"), (address '9', fromHex "abcdef01")])
+        `shouldBe` Right
+          [ SmartCall (address '7') 0 (fromHex "12345678")
+          , SmartCall (address '8') 0 (fromHex "87654321")
+          , SmartCall (address '9') 0 (fromHex "abcdef01")
+          ]
+    it "rejects unsupported modes, unapproved batch counts, and malformed or padded calldata" $ do
       decodeKernelCalls (replaceWord 4 1 singleCall) `shouldSatisfy` isLeft
+      decodeKernelCalls (encodeBatchCalls $ replicate 4 (address '7', fromHex "12345678")) `shouldSatisfy` isLeft
       decodeKernelCalls (batchCalls <> BS.replicate 32 0) `shouldSatisfy` isLeft
       decodeKernelCalls (BS.init singleCall <> BS.singleton 1) `shouldSatisfy` isLeft
 
@@ -233,6 +260,28 @@ hash digit = "0x" <> T.replicate 64 (T.singleton digit)
 
 replaceWord :: Int -> Integer -> ByteString -> ByteString
 replaceWord offset value bytes = BS.take offset bytes <> encodeUint256 value <> BS.drop (offset + 32) bytes
+
+encodeBatchCalls :: [(Text, ByteString)] -> ByteString
+encodeBatchCalls items =
+  let count = length items
+      tupleLen = 160
+      offsets = [encodeUint256 (fromIntegral $ count * 32 + idx * tupleLen) | idx <- [0 .. count - 1]]
+      encodeTuple (target, callBytes) =
+        BS.concat
+          [ encodeAddress target
+          , encodeUint256 0
+          , encodeUint256 96
+          , encodeUint256 (fromIntegral $ BS.length callBytes)
+          , callBytes <> BS.replicate (32 - BS.length callBytes) 0
+          ]
+      payload = BS.concat $ [encodeUint256 32, encodeUint256 (fromIntegral count)] <> offsets <> map encodeTuple items
+   in BS.concat
+        [ fromHex "e9ae5c53"
+        , BS.singleton 1 <> BS.replicate 31 0
+        , encodeUint256 64
+        , encodeUint256 (fromIntegral $ BS.length payload)
+        , payload
+        ]
 
 fromHex :: Text -> ByteString
 fromHex = either error id . Base16.decode . TE.encodeUtf8

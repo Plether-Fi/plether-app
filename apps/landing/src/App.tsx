@@ -12,7 +12,7 @@ import {
 const SolidityCodeBlock = lazy(() => import('./SolidityCodeBlock'))
 
 const SITE_ORIGIN = 'https://plether.com'
-const APP_URL = 'https://app.sepolia.plether.com'
+const APP_URL = 'https://app.plether.com'
 const SEPOLIA_APP_URL = 'https://app.sepolia.plether.com'
 const DOCS_URL = 'https://docs.plether.com'
 const ONCHAIN_EXIT_DOCS_URL = 'https://docs.plether.com/builders-and-reference/onchain-exit-guide'
@@ -103,7 +103,7 @@ export function getRouteMeta(pathname: string): RouteMeta {
 }
 
 const MOBILE_MENU_ITEMS = [
-  { href: APP_URL, label: 'Launch Testnet', opensInNewWindow: true },
+  { href: APP_URL, label: 'Launch App', opensInNewWindow: true },
   { href: X_URL, label: 'X', opensInNewWindow: true },
   { href: DISCORD_URL, label: 'Discord', opensInNewWindow: true },
   { href: BLOG_URL, label: 'Blog', opensInNewWindow: true },
@@ -392,7 +392,7 @@ const SiteHeader = memo(function SiteHeader({
             <a href={BLOG_URL} target="_blank" rel="noopener noreferrer">Blog</a>
             <DividerDot />
             <a className="launch-button launch-button--nav" href={APP_URL} target="_blank" rel="noopener noreferrer">
-              <span className="button-label">Launch Testnet</span>
+              <span className="button-label">Launch App</span>
             </a>
           </nav>
           <button
@@ -905,7 +905,7 @@ function LandingPage() {
                 <p>Immutable contracts.<br />No ADL. MEV-resistant.<br />Settled in USDG.</p>
                 <div className="button-row">
                   <a className="launch-button" href={APP_URL} target="_blank" rel="noopener noreferrer">
-                    <span className="button-label">Launch Testnet</span>
+                    <span className="button-label">Launch App</span>
                   </a>
                   <a className="docs-button" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
                     <span className="button-label">Read Docs</span>
@@ -1033,7 +1033,7 @@ function LandingPage() {
               </a>
             </h2>
             <a className="launch-button cta__button" href={APP_URL} target="_blank" rel="noopener noreferrer">
-              <span className="button-label">Launch Testnet</span>
+              <span className="button-label">Launch App</span>
             </a>
           </div>
 

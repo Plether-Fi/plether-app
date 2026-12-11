@@ -1,5 +1,5 @@
 {
-  "diagramCount": 33,
+  "diagramCount": 34,
   "generator": "scripts/generate-diagrams.mjs",
   "reviewedRelease": {
     "version": "v2.2.0",
@@ -77,6 +77,22 @@
         "packages/perps/src/OrderV3Types.sol:TerminalReason,PendingReason,ExecutionBounds",
         "packages/perps/src/OrderRouterExecutionSidecar.sol:executeOrder,executeOrderBatch",
         "packages/perps/src/libraries/OrderOraclePolicyLib.sol:getOracleExecutionPolicy"
+      ]
+    },
+    {
+      "title": "One Kernel v4 account, multiple gas paths",
+      "source": "how-plether-works/account-abstraction-and-kernel-v4.md",
+      "asset": ".gitbook/assets/diagrams/kernel-v4-architecture-and-gas-paths.svg",
+      "alt": "Your owner wallet signs for one deterministic Kernel v4 Trading Account. Sponsored Alto relay and self-paid EntryPoint submission share the same account, positions and nonce lane.",
+      "evidence": [
+        "apps/frontend/src/perps-aa/kernelRuntime.ts",
+        "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
+        "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx",
+        "apps/backend/src/Plether/AA/Kernel.hs",
+        "apps/backend/src/Plether/AA/Policy.hs",
+        "apps/frontend/src/perps-aa/kernelAccount.ts",
+        "apps/frontend/src/perps-aa/kernelWalletPayment.ts",
+        "apps/frontend/src/perps-aa/PerpsAaProvider.tsx"
       ]
     },
     {

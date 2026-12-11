@@ -41,6 +41,7 @@ module Plether.AA.KernelGateway
   , validateAccountAttestation
   , validateManifestAttestation
   , validateSponsorAttestation
+  , computeKernelManifestReadiness
   , readGatewayAttestationAtBlock
   , readManifestAttestationAtBlock
   ) where
@@ -438,11 +439,12 @@ dispatch gateway cfg db primary secondary manager client rpc =
         Just s -> try @SomeException $ withDb db $ \conn ->
           Db.kernelSponsorshipReady conn (kernelScope profile) (kscPaymaster s) 120)
     tPreflight <- liftIO getMonotonicTimeNSec
-    let sponsorToAttest = case (enabledSponsor, sponsorDbRes) of
-          (Just s, Right True) -> Just s
+    let altoReady = isRight entryPointRes
+        sponsorToAttest = case (altoReady, enabledSponsor, sponsorDbRes) of
+          (True, Just s, Right True) -> Just s
           _ -> Nothing
-    (stackReady, sponsorReady) <- case (entryPointRes, snapshotRes) of
-      (Right _, Right snapshot) -> do
+    (stackAttested, sponsorAttested) <- case snapshotRes of
+      Right snapshot -> do
         attResult <- liftIO $ runExceptT $ attestBothRaw gateway primary secondary snapshot $
           readManifestAttestationAtBlock profile sponsorToAttest
         case attResult of
@@ -452,15 +454,17 @@ dispatch gateway cfg db primary secondary manager client rpc =
                   Nothing -> False
             pure (True, sponsorOk)
           _ -> pure (False, False)
-      _ -> pure (False, False)
+      Left _ -> pure (False, False)
     tDone <- liftIO getMonotonicTimeNSec
-    let ethReady = kgcEthModeEnabled gateway && stackReady
+    let (ethReady, sponsorReady, walletReady) =
+          computeKernelManifestReadiness (kgcEthModeEnabled gateway) altoReady stackAttested sponsorAttested
     liftIO $ logInfo "kernel_manifest_timing" "Completed Kernel manifest check"
       [ field "preflight_ms" (elapsedMs tStart tPreflight)
       , field "attest_ms" (elapsedMs tPreflight tDone)
       , field "total_ms" (elapsedMs tStart tDone)
       , field "eth_ready" ethReady
       , field "sponsored_ready" sponsorReady
+      , field "wallet_ready" walletReady
       ]
     pure $ object
       [ "version" .= (1 :: Int)
@@ -476,8 +480,20 @@ dispatch gateway cfg db primary secondary manager client rpc =
       , "readiness" .= object
           [ "eth" .= ethReady
           , "sponsored" .= sponsorReady
+          , "wallet" .= walletReady
           ]
       ]
+
+-- | Compute independent manifest readiness flags for Alto ETH relay, gas
+-- sponsorship, and direct Pay-from-wallet EntryPoint.handleOps submission.
+-- Pay-from-wallet depends on the soft kill-switch and dual-RPC onchain stack
+-- attestation, never on the Alto bundler.
+computeKernelManifestReadiness :: Bool -> Bool -> Bool -> Bool -> (Bool, Bool, Bool)
+computeKernelManifestReadiness ethEnabled altoReady stackAttested sponsorAttested =
+  let walletReady = ethEnabled && stackAttested
+      ethReady = walletReady && altoReady
+      sponsoredReady = altoReady && stackAttested && sponsorAttested
+   in (ethReady, sponsoredReady, walletReady)
 
 parseKernelPrepareIntent :: Kernel.KernelProfile -> KM.KeyMap Value -> Either Policy.ProxyFailure PrepareIntent
 parseKernelPrepareIntent profile fields = do
@@ -2021,7 +2037,7 @@ validateAccountAttestation profile query (att, implWord, beaconWord) = do
     6 -> Left $ Policy.policyDenied "Kernel account implementation or root validator does not match the deployment profile"
     7 -> Left $ Policy.policyDenied "Kernel deployed owner does not match the accepted factory owner"
     8 -> Left $ Policy.policyDenied "Kernel root owner response is invalid"
-    9 -> Left $ Policy.policyDenied "The Kernel root owner must be a wallet without deployed code"
+    9 -> Left $ Policy.policyDenied "The Kernel root owner must be an externally owned wallet (EOA or EIP-7702 delegated EOA)"
     10 -> Left $ Policy.policyDenied "The Kernel factory does not derive this sender for the verified owner"
     11 -> Left profileUnavailable
     12 -> Left profileUnavailable

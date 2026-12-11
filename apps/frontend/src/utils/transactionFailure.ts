@@ -62,7 +62,7 @@ export const TRANSACTION_FAILURE_MESSAGES: Record<string, string> = {
   IDENTITY_NOT_READY: 'Your wallet connection is not ready. Reconnect the wallet before trying again.',
   SPONSORSHIP_DISABLED: 'Sponsored transactions are currently disabled. Try again when service resumes.',
   RUNTIME_UNAVAILABLE: 'The wallet service is not ready. Reconnect your wallet and refresh the app.',
-  OWNER_AUTHORIZATION_UNAVAILABLE: 'Wallet authorization is unavailable. Reconnect the owner wallet.',
+  OWNER_AUTHORIZATION_UNAVAILABLE: 'Atomic wallet authorization is unavailable for this token configuration. Transfer USDG to your Trading Account, then deposit it into your Margin Account.',
   OWNER_AUTHORIZATION_FAILED: 'Wallet authorization failed. Reconnect the owner wallet and review the request.',
   ACTION_BUILD_FAILED: 'The app could not prepare this action. Refresh account state and review it again.',
   BROWSER_COORDINATION_UNAVAILABLE: 'The app could not coordinate this action across browser tabs. Check account activity before retrying.',

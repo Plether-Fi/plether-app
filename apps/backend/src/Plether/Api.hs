@@ -152,7 +152,8 @@ import Plether.Handlers.InsightsFadRisk
   ( getMarketFadRiskResponse
   )
 import Plether.Handlers.InsightsOracle
-  ( getOracleHealthResponse
+  ( getOracleFeedDetailResponse
+  , getOracleHealthResponse
   , getOracleUpdateDetailResponse
   )
 import Plether.Handlers.InsightsTreasury
@@ -710,6 +711,12 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
     updateId <- pathParam "id"
     case mPool of
       Just pool -> liftIO (getOracleUpdateDetailResponse pool perpsClient cfg updateId) >>= handleResult
+      Nothing -> insightsUnavailable
+
+  get "/api/insights/v1/oracle/feeds/:feedId" $ do
+    feedIdParam <- pathParam "feedId"
+    case mPool of
+      Just pool -> liftIO (getOracleFeedDetailResponse pool perpsClient cfg feedIdParam) >>= handleResult
       Nothing -> insightsUnavailable
 
   get "/api/insights/v1/treasury/overview" $

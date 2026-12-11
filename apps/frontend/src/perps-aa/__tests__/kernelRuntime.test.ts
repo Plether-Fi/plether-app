@@ -9,7 +9,7 @@ import type { PersistedPerpsOrderRequestV3 } from '../../contracts/perpsOrderV3'
 import { writeGasPaymentPreference } from '../gasPaymentPreference'
 import { createKernelRuntime } from '../kernelRuntime'
 import { readReviewedActionState } from '../reviewedActionState'
-import type { KernelPreparedOperation } from '../kernelRpc'
+import { KernelRpcError, type KernelPreparedOperation } from '../kernelRpc'
 import type { KernelPerpsAaDeploymentManifest } from '../manifest'
 
 const { activeAttempt, fetchQuote, sign, save, submit, recordWallet, getAttempt, refresh, verifyAccountAtBlock, verifyAccountAndStateAtBlock, getNonce, fetchManifest, serverNow, getBlock, getBytecode, paymaster } = vi.hoisted(() => ({
@@ -40,7 +40,11 @@ vi.mock('../kernelOperationJournal', () => ({
   getKernelAttempt: getAttempt,
   refreshKernelAttempt: refresh,
 }))
-vi.mock('../deadlineClock', () => ({ deadlineNow: serverNow, refreshDeadlineClock: async () => ({ now: serverNow }) }))
+vi.mock('../deadlineClock', () => ({
+  deadlineNow: serverNow,
+  refreshDeadlineClock: async () => ({ now: serverNow }),
+  observeOnchainBlockClock: vi.fn((ts: bigint) => ({ now: () => Number(ts) * 1_000 })),
+}))
 vi.mock('../readiness', () => ({ refreshReadiness: vi.fn(), currentReadiness: vi.fn(), readinessBlocker: vi.fn(), readinessMessage: vi.fn() }))
 
 const owner: Address = '0x1111111111111111111111111111111111111111'
@@ -433,5 +437,78 @@ describe('Kernel review execution', () => {
     getBytecode.mockResolvedValueOnce('0x02')
     await expect(runtime.kernel.execute({ runtime, manifest, ownerAddress: owner, action, kernelQuote: quote }))
       .rejects.toMatchObject({ reason: 'PAYMENT_MODE_UNAVAILABLE' })
+  })
+
+  it('keeps Pay from wallet working during Alto and unplanned gateway outages, while respecting an explicit wallet soft kill-switch', async () => {
+    const directClient = {
+      ...publicClient,
+      estimateGas: vi.fn(async () => 1_260_000n),
+      estimateFeesPerGas: async () => ({ maxFeePerGas: 1n, maxPriorityFeePerGas: 0n }),
+      getBalance: async () => 6_000_000n,
+      readContract: async ({ functionName }: { functionName: string }) => functionName === 'gasEstimateL1Component' ? [10_000n] : 0n,
+      call: async () => ({}),
+      getTransactionCount: async () => 19,
+    } as unknown as PublicClient
+    getBlock.mockImplementation(async ({ blockNumber }: { blockNumber?: bigint }) => ({ number: blockNumber ?? 101n, hash, timestamp: 1_000n }))
+    const sendTransaction = vi.fn(async () => hash)
+    const directWallet = { ...walletClient, sendTransaction } as WalletClient
+
+    // 1) Alto down (eth: false, sponsored: false), wallet: true -> Pay from wallet still succeeds.
+    const altoDownManifest: KernelPerpsAaDeploymentManifest = {
+      ...manifest,
+      sponsorshipEnabled: false,
+      kernel: { ...manifest.kernel, readiness: { eth: false, sponsored: false, wallet: true } },
+    }
+    const altoDownRuntime = await createKernelRuntime({
+      manifest: altoDownManifest, ownerAddress: owner, publicClient: directClient, walletClient: directWallet, payEthFromWallet: true,
+    })
+    writeGasPaymentPreference(altoDownRuntime.gasPayment.scope, 'eth')
+    const altoDownQuote = await altoDownRuntime.kernel.quoteAction(action)
+    expect(altoDownQuote).toMatchObject({ mode: 'eth', payer: 'wallet' })
+
+    // Pre-sign manifest check receives wallet: true (Alto still down), and no second manifest check runs before sendTransaction.
+    fetchManifest.mockClear()
+    fetchManifest.mockResolvedValueOnce(altoDownManifest.kernel)
+    sign.mockResolvedValueOnce('0x01')
+    save.mockImplementationOnce(async input => ({ ...input, phase: 'sending' }))
+    recordWallet.mockResolvedValueOnce(undefined)
+    getAttempt.mockResolvedValueOnce({ phase: 'submitted' })
+    refresh.mockResolvedValueOnce({ phase: 'included', receipt: { success: true, receipt: { status: 'success', transactionHash: hash } } })
+    await expect(altoDownRuntime.kernel.execute({
+      runtime: altoDownRuntime, manifest: altoDownManifest, ownerAddress: owner, action, kernelQuote: altoDownQuote,
+    })).resolves.toMatchObject({ transactionHash: hash })
+    expect(fetchManifest).toHaveBeenCalledOnce()
+    expect(fetchManifest).toHaveBeenCalledWith(undefined, 4_000)
+
+    // 2) Unplanned gateway outage (5xx) + stale pre-sleep server clock -> fallback manifest + Pay from wallet still succeeds.
+    serverNow.mockReturnValue(1_000_000)
+    getBlock.mockImplementation(async ({ blockNumber }: { blockNumber?: bigint }) => ({ number: blockNumber ?? 101n, hash, timestamp: 4_600n }))
+    const offlineManifest: KernelPerpsAaDeploymentManifest = {
+      ...manifest,
+      sponsorshipEnabled: false,
+      kernel: { ...manifest.kernel, paymaster: null, readiness: { eth: false, sponsored: false, wallet: true }, gatewayUnavailable: true },
+    }
+    const offlineRuntime = await createKernelRuntime({
+      manifest: offlineManifest, ownerAddress: owner, publicClient: directClient, walletClient: directWallet, payEthFromWallet: true,
+    })
+    expect(offlineRuntime.gasPayment.gatewayUnavailable).toBe(true)
+    const offlineQuote = await offlineRuntime.kernel.quoteAction(action)
+    fetchManifest.mockRejectedValueOnce(new KernelRpcError('SERVICE_UNAVAILABLE', 'Gateway offline', true))
+    sign.mockResolvedValueOnce('0x01')
+    save.mockImplementationOnce(async input => ({ ...input, phase: 'sending' }))
+    recordWallet.mockResolvedValueOnce(undefined)
+    getAttempt.mockResolvedValueOnce({ phase: 'submitted' })
+    refresh.mockResolvedValueOnce({ phase: 'included', receipt: { success: true, receipt: { status: 'success', transactionHash: hash } } })
+    await expect(offlineRuntime.kernel.execute({
+      runtime: offlineRuntime, manifest: offlineManifest, ownerAddress: owner, action, kernelQuote: offlineQuote,
+    })).resolves.toMatchObject({ transactionHash: hash })
+
+    // 3) Explicit soft kill-switch (gateway reachable and returns wallet: false) -> blocks Pay from wallet.
+    getBlock.mockImplementation(async ({ blockNumber }: { blockNumber?: bigint }) => ({ number: blockNumber ?? 101n, hash, timestamp: 1_000n }))
+    const killSwitchQuote = await altoDownRuntime.kernel.quoteAction(action)
+    fetchManifest.mockResolvedValueOnce({ ...manifest.kernel, readiness: { eth: false, sponsored: false, wallet: false } })
+    await expect(altoDownRuntime.kernel.execute({
+      runtime: altoDownRuntime, manifest: altoDownManifest, ownerAddress: owner, action, kernelQuote: killSwitchQuote,
+    })).rejects.toMatchObject({ reason: 'PAYMENT_MODE_UNAVAILABLE' })
   })
 })

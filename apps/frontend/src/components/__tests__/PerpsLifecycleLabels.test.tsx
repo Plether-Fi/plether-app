@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const identityMocks = vi.hoisted(() => ({
   isAaManifestConfigured: false,
   settlementTokenSupportsEip3009: false,
+  settlementTokenEip712Name: null as string | null,
+  settlementTokenEip712Version: null as string | null,
   paysEthFromWallet: false,
   accountAddress: '0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B',
 }))
@@ -51,6 +53,8 @@ vi.mock('../../perps-aa', async () => {
             smartAccountMode: 'kernel',
             kernel: { protectionCommitsEnabled: !identityMocks.paysEthFromWallet },
             settlementTokenSupportsEip3009: identityMocks.settlementTokenSupportsEip3009,
+            settlementTokenEip712Name: identityMocks.settlementTokenEip712Name,
+            settlementTokenEip712Version: identityMocks.settlementTokenEip712Version,
             userOperationExplorerUrlTemplate:
               'https://arbitrum-sepolia.blockscout.com/op/{userOperationHash}',
           }
@@ -211,6 +215,8 @@ describe('perps lifecycle labels', () => {
     mockIsConnected = false
     identityMocks.isAaManifestConfigured = false
     identityMocks.settlementTokenSupportsEip3009 = false
+    identityMocks.settlementTokenEip712Name = null
+    identityMocks.settlementTokenEip712Version = null
     identityMocks.paysEthFromWallet = false
     identityMocks.accountAddress = V2_ACCOUNT
     wagmiMocks.readContractsData = undefined
@@ -1917,6 +1923,84 @@ describe('perps lifecycle labels', () => {
       expect(perpsTradingMocks.depositMarginFromOwnerWallet).not.toHaveBeenCalled()
     }
     expect(perpsTradingMocks.fundTradingAccount).not.toHaveBeenCalled()
+  })
+
+  it.each(['Owner Wallet', 'Trading Account'] as const)('supports EIP-3009 owner authorization and Trading Account deposits when EIP-712 domain is pinned (%s)', async source => {
+    mockIsConnected = true
+    identityMocks.isAaManifestConfigured = true
+    identityMocks.settlementTokenSupportsEip3009 = true
+    identityMocks.settlementTokenEip712Name = 'Global Dollar'
+    identityMocks.settlementTokenEip712Version = '1'
+    perpsTradingMocks.depositMargin.mockResolvedValue('0xdeposit')
+    render(<PerpsTradeTicket enableLiveTrading availableToTradeRaw={0n}
+      ownerWalletAssetsRaw={10_000_000n} tradingAccountAssetsRaw={2_000_000n} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Deposit' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByRole('radio', { name: 'Owner Wallet' })).toBeChecked()
+    if (source === 'Trading Account') fireEvent.click(dialog.getByRole('radio', { name: source }))
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Amount' }), { target: { value: '1' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Deposit' }))
+    await waitFor(() => expect(perpsTradingMocks.depositMargin).toHaveBeenCalledWith(
+      1_000_000n,
+      undefined,
+      source === 'Owner Wallet' ? 'owner' : 'account',
+    ))
+    expect(perpsTradingMocks.fundTradingAccount).not.toHaveBeenCalled()
+  })
+
+  it('falls back to Trading Account transfer flow if EIP-3009 flag is set without EIP-712 domain metadata', async () => {
+    mockIsConnected = true
+    identityMocks.isAaManifestConfigured = true
+    identityMocks.settlementTokenSupportsEip3009 = true
+    identityMocks.settlementTokenEip712Name = null
+    identityMocks.settlementTokenEip712Version = null
+    perpsTradingMocks.fundTradingAccount.mockResolvedValue('0xtransfer')
+    perpsTradingMocks.depositMargin.mockResolvedValue('0xdeposit')
+    render(<PerpsTradeTicket enableLiveTrading availableToTradeRaw={0n}
+      ownerWalletAssetsRaw={10_000_000n} tradingAccountAssetsRaw={0n} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Deposit' }))
+    const dialog = within(screen.getByRole('dialog'))
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Amount' }), { target: { value: '1' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Transfer & deposit' }))
+    await waitFor(() => {
+      expect(perpsTradingMocks.fundTradingAccount).toHaveBeenCalledWith(1_000_000n)
+      expect(perpsTradingMocks.depositMargin).toHaveBeenCalledWith(1_000_000n, undefined, 'account')
+    })
+  })
+
+  it('uses direct Owner Wallet depositFor in Pay-from-wallet mode even when EIP-3009 is pinned', async () => {
+    mockIsConnected = true
+    identityMocks.isAaManifestConfigured = true
+    identityMocks.paysEthFromWallet = true
+    identityMocks.settlementTokenSupportsEip3009 = true
+    identityMocks.settlementTokenEip712Name = 'Global Dollar'
+    identityMocks.settlementTokenEip712Version = '1'
+    perpsTradingMocks.depositMarginFromOwnerWallet.mockResolvedValue('0xownerdeposit')
+    render(<PerpsTradeTicket enableLiveTrading availableToTradeRaw={0n}
+      ownerWalletAssetsRaw={10_000_000n} tradingAccountAssetsRaw={0n} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Deposit' }))
+    const dialog = within(screen.getByRole('dialog'))
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Amount' }), { target: { value: '1' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Deposit' }))
+    await waitFor(() => expect(perpsTradingMocks.depositMarginFromOwnerWallet).toHaveBeenCalledWith(1_000_000n, expect.any(Function)))
+    expect(perpsTradingMocks.depositMargin).not.toHaveBeenCalled()
+  })
+
+  it('defaults deposit source to Trading Account when Owner Wallet balance is zero and Trading Account holds USDG', async () => {
+    mockIsConnected = true
+    identityMocks.isAaManifestConfigured = true
+    identityMocks.settlementTokenSupportsEip3009 = true
+    identityMocks.settlementTokenEip712Name = 'Global Dollar'
+    identityMocks.settlementTokenEip712Version = '1'
+    perpsTradingMocks.depositMargin.mockResolvedValue('0xdeposit')
+    render(<PerpsTradeTicket enableLiveTrading availableToTradeRaw={0n}
+      ownerWalletAssetsRaw={0n} tradingAccountAssetsRaw={2_000_000n} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Deposit' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByRole('radio', { name: 'Trading Account' })).toBeChecked()
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Amount' }), { target: { value: '1' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Deposit' }))
+    await waitFor(() => expect(perpsTradingMocks.depositMargin).toHaveBeenCalledWith(1_000_000n, undefined, 'account'))
   })
 
   it('transfers only the Trading Account shortfall before depositing margin', async () => {

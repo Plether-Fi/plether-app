@@ -1387,7 +1387,7 @@ const requestHandler = {
 };
 
 const NON_HTML_ASSET_EXTENSION_PATTERN =
-  /\.(?:js|mjs|cjs|css|map|json|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|otf|wasm|txt|xml)$/i;
+  /\.(?:js|mjs|cjs|css|map|json|webmanifest|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|otf|wasm|txt|xml)$/i;
 
 function isHtmlResponse(response) {
   return response.headers.get('Content-Type')?.toLowerCase().includes('text/html') ?? false;

@@ -33,6 +33,7 @@ import Plether.AA.KernelGateway
   , parseOwnerAdmission, readGatewayAttestationAtBlock, readManifestAttestationAtBlock, sponsoredCallGasWithHeadroom
   , validateAccountAttestation, validateKernelEconomicCaps, validateKernelSponsorshipAdmission
   , validateKernelWithdrawalMode, validateManifestAttestation, validateSponsorAttestation
+  , computeKernelManifestReadiness
   )
 import qualified Plether.AA.Paymaster as Paymaster
 import Plether.AA.Policy (SmartCall (..))
@@ -49,6 +50,14 @@ import Test.Hspec
 
 spec :: Spec
 spec = do
+  describe "Kernel manifest readiness" $ do
+    it "keeps wallet readiness enabled during an Alto outage while respecting the soft kill-switch and stack attestation" $ do
+      computeKernelManifestReadiness True True True True `shouldBe` (True, True, True)
+      computeKernelManifestReadiness True True True False `shouldBe` (True, False, True)
+      computeKernelManifestReadiness True False True True `shouldBe` (False, False, True)
+      computeKernelManifestReadiness False True True True `shouldBe` (False, True, False)
+      computeKernelManifestReadiness True True False True `shouldBe` (False, False, False)
+
   describe "Kernel safe-block lag configuration" $ do
     it "accepts the isolated Sepolia service setting and rejects out-of-range values" $ do
       fixture <- loadKernelDeploymentFixture
@@ -269,6 +278,49 @@ spec = do
       validate True (replaceAt 6 (encodeUint256 0) validWords) `shouldSatisfy` isLeft
       validate True (replaceAt 4 (encodeUint256 1) validWords) `shouldSatisfy` isLeft
       validate True (replaceAt 17 (encodeUint256 1) validWords) `shouldSatisfy` isLeft
+
+  describe "Authorized EIP-3009 deposit policy" $ do
+    it "allows a valid 3-call [receiveWithAuthorization, approve, depositMargin] batch and enforces its deadline" $ do
+      let senderAddr = address '8'
+          tokenAddr = address '1'
+          clearinghouseAddr = address '6'
+          amount = 10_000_000
+          authSig = "receiveWithAuthorization(address,address,uint256,uint256,uint256,bytes32,uint8,bytes32,bytes32)"
+          halfOrder = 0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0 :: Integer
+          validAuthWords =
+            [ encodeAddress owner
+            , encodeAddress senderAddr
+            , encodeUint256 amount
+            , encodeUint256 100
+            , encodeUint256 700
+            , encodeUint256 42
+            , encodeUint256 27
+            , encodeUint256 1
+            , encodeUint256 halfOrder
+            ]
+          mkAuth words' = SmartCall tokenAddr 0 (encodeCall authSig words')
+          mkApprove spender amt = SmartCall tokenAddr 0 (encodeCall "approve(address,uint256)" [encodeAddress spender, encodeUint256 amt])
+          mkDeposit amt = SmartCall clearinghouseAddr 0 (encodeCall "depositMargin(uint256)" [encodeUint256 amt])
+          replaceAt idx val xs = take idx xs <> [val] <> drop (idx + 1) xs
+          validate calls = Policy.validateActionSequenceWithProtection True policyTestConfig senderAddr owner calls
+          validCalls = [mkAuth validAuthWords, mkApprove clearinghouseAddr amount, mkDeposit amount]
+      validate validCalls `shouldBe` Right ()
+      kernelOperationDeadline 669 validCalls `shouldBe` Right (Just 700)
+      either Policy.pfReason (const "accepted") (kernelOperationDeadline 670 validCalls) `shouldBe` "DEADLINE_TOO_CLOSE"
+      -- Rejects wrong from, wrong to, zero/mismatched amount, invalid window, invalid v/r/s, and wrong spender/targets
+      validate [mkAuth (replaceAt 0 (encodeAddress $ address '9') validAuthWords), mkApprove clearinghouseAddr amount, mkDeposit amount] `shouldSatisfy` isLeft
+      validate [mkAuth (replaceAt 1 (encodeAddress $ address '9') validAuthWords), mkApprove clearinghouseAddr amount, mkDeposit amount] `shouldSatisfy` isLeft
+      validate [mkAuth (replaceAt 2 (encodeUint256 0) validAuthWords), mkApprove clearinghouseAddr 0, mkDeposit 0] `shouldSatisfy` isLeft
+      validate [mkAuth (replaceAt 2 (encodeUint256 $ amount + 1) validAuthWords), mkApprove clearinghouseAddr amount, mkDeposit amount] `shouldSatisfy` isLeft
+      validate [mkAuth validAuthWords, mkApprove clearinghouseAddr (amount + 1), mkDeposit amount] `shouldSatisfy` isLeft
+      validate [mkAuth validAuthWords, mkApprove clearinghouseAddr amount, mkDeposit (amount + 1)] `shouldSatisfy` isLeft
+      validate [mkAuth (replaceAt 3 (encodeUint256 700) validAuthWords), mkApprove clearinghouseAddr amount, mkDeposit amount] `shouldSatisfy` isLeft
+      validate [mkAuth (replaceAt 6 (encodeUint256 26) validAuthWords), mkApprove clearinghouseAddr amount, mkDeposit amount] `shouldSatisfy` isLeft
+      validate [mkAuth (replaceAt 7 (encodeUint256 0) validAuthWords), mkApprove clearinghouseAddr amount, mkDeposit amount] `shouldSatisfy` isLeft
+      validate [mkAuth (replaceAt 8 (encodeUint256 0) validAuthWords), mkApprove clearinghouseAddr amount, mkDeposit amount] `shouldSatisfy` isLeft
+      validate [mkAuth (replaceAt 8 (encodeUint256 $ halfOrder + 1) validAuthWords), mkApprove clearinghouseAddr amount, mkDeposit amount] `shouldSatisfy` isLeft
+      validate [mkAuth validAuthWords, mkApprove (address '9') amount, mkDeposit amount] `shouldSatisfy` isLeft
+      validate [SmartCall clearinghouseAddr 0 (encodeCall authSig validAuthWords), mkApprove clearinghouseAddr amount, mkDeposit amount] `shouldSatisfy` isLeft
 
   describe "Kernel nonce recovery" $ do
     it "finds the nonce transition beyond the old rolling block window" $ do

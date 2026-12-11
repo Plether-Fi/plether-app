@@ -11,6 +11,7 @@ import {
 interface Vm {
     function expectRevert(bytes4 selector) external;
     function chainId(uint256 newChainId) external;
+    function etch(address target, bytes calldata newRuntimeBytecode) external;
 }
 
 contract MockKernelImpl {}
@@ -159,11 +160,32 @@ contract KernelAccountReviewHelperTest {
         require(res.expectedNonce == 7, "Reads nonce");
     }
 
-    function test_RejectsContractOwner() public {
+    function test_AllowsEip7702DelegatedOwner() public {
+        vm.etch(OWNER, hex"ef01001111111111111111111111111111111111111111");
+        KernelAccountReviewHelper.KernelReviewResult memory res = helper.verifyAndRead(_profile(address(account)), _state());
+        require(res.accountAddress == address(account) && res.deployed, "Allows canonical EIP-7702 owner");
+    }
+
+    function test_RejectsContractAndMalformedDelegatedOwners() public {
         KernelAccountReviewHelper.KernelProfileInput memory prof = _profile(address(account));
         prof.ownerAddress = address(this);
         vm.expectRevert(KernelAccountReviewHelper.KernelReview__UnsupportedOwner.selector);
         helper.verifyAndRead(prof, _state());
+
+        // 23-byte non-EIP-7702 contract bytecode (wrong prefix)
+        vm.etch(OWNER, hex"60006000f3111111111111111111111111111111111111");
+        vm.expectRevert(KernelAccountReviewHelper.KernelReview__UnsupportedOwner.selector);
+        helper.verifyAndRead(_profile(address(account)), _state());
+
+        // 22-byte contract bytecode
+        vm.etch(OWNER, hex"60006000f31111111111111111111111111111111111");
+        vm.expectRevert(KernelAccountReviewHelper.KernelReview__UnsupportedOwner.selector);
+        helper.verifyAndRead(_profile(address(account)), _state());
+
+        // 24-byte contract bytecode
+        vm.etch(OWNER, hex"60006000f311111111111111111111111111111111111100");
+        vm.expectRevert(KernelAccountReviewHelper.KernelReview__UnsupportedOwner.selector);
+        helper.verifyAndRead(_profile(address(account)), _state());
     }
 
     function test_RejectsAlreadyCommittedClientIntent() public {

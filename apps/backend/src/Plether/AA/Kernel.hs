@@ -18,6 +18,7 @@ module Plether.AA.Kernel
   , verifyKernelAccountWithRpcForReplayAtBlock
   , resolveOwnedKernelAccountAtBlock
   , resolveOwnedKernelAccountWithRpcAtBlock
+  , isAllowedKernelOwnerCode
   , verifyKernelSignature
   ) where
 
@@ -236,7 +237,7 @@ decodeKernelCalls bytes = do
     decodeBatch payload = do
       checkedWord payload 0 32
       count <- wordInteger payload 32
-      unless (count `elem` [1, 2, 5]) $ Left $ policyDenied "Kernel batch call count is not approved"
+      unless (count `elem` [1, 2, 3, 5]) $ Left $ policyDenied "Kernel batch call count is not approved"
       let elementCount = fromIntegral count
           entriesStart = 64
           dataStart = entriesStart + 32 * elementCount
@@ -359,8 +360,8 @@ verifyKernelAccountWithRpcAtBlockWithReplay allowDeployedFactory profile rpc blo
       else throwE $ policyDenied "Kernel factory data may be used only for an undeployed account"
     Nothing -> verifyLiveKernel profile rpc block sender bytecode
   ownerCode <- ExceptT $ readCode rpc block owner
-  unless (BS.null ownerCode) $
-    throwE $ policyDenied "The Kernel root owner must be a wallet without deployed code"
+  unless (isAllowedKernelOwnerCode ownerCode) $
+    throwE $ policyDenied "The Kernel root owner must be an externally owned wallet (EOA or EIP-7702 delegated EOA)"
   derived <- deriveKernelAddress profile rpc block owner
   unless (derived == sender) $
     throwE $ policyDenied "The Kernel factory does not derive this sender for the verified owner"
@@ -373,6 +374,18 @@ resolveOwnedKernelAccountAtBlock
   :: KernelProfile -> EthClient -> Integer -> Text -> IO (Either OwnedTradingAccountFailure Text)
 resolveOwnedKernelAccountAtBlock profile client = resolveOwnedKernelAccountWithRpcAtBlock profile (rpcCall client)
 
+-- Accept plain EOAs (empty bytecode) and canonical EIP-7702 delegated EOAs
+-- (23 bytes: 0xef0100 || non-zero 20-byte delegate address). Because EIP-3541
+-- forbids 0xef as the leading byte of regular contract bytecode, true smart
+-- contract wallets remain rejected.
+isAllowedKernelOwnerCode :: ByteString -> Bool
+isAllowedKernelOwnerCode code =
+  BS.null code
+    || ( BS.length code == 23
+           && BS.take 3 code == BS.pack [0xef, 0x01, 0x00]
+           && not (BS.all (== 0) (BS.drop 3 code))
+       )
+
 resolveOwnedKernelAccountWithRpcAtBlock
   :: KernelProfile -> KernelRpc -> Integer -> Text -> IO (Either OwnedTradingAccountFailure Text)
 resolveOwnedKernelAccountWithRpcAtBlock profile rpc block rawOwner
@@ -383,7 +396,7 @@ resolveOwnedKernelAccountWithRpcAtBlock profile rpc block rawOwner
       ownerCode <- readCode rpc block owner
       case ownerCode of
         Left _ -> pure $ Left OwnedTradingAccountProofUnavailable
-        Right code | not (BS.null code) -> pure $ Left OwnerWalletIsContract
+        Right code | not (isAllowedKernelOwnerCode code) -> pure $ Left OwnerWalletIsContract
         Right _ -> do
           result <- runExceptT $ do
             ExceptT $ attestKernelStack profile rpc block
