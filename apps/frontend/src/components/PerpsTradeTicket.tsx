@@ -1,6 +1,14 @@
 import { getPerpsErrorMessage } from '../utils/perpsErrors'
 import { reportedTransactionError } from '../analytics/transactionErrors'
 import { useDepositOnConnect } from '../hooks/useDepositOnConnect'
+import { useBridgeConfig } from '../hooks/useBridgeConfig'
+import {
+  getPendingDepositBanner,
+  selectDefaultDepositTab,
+  usePendingDepositWatcher,
+} from '../hooks/usePendingDepositWatcher'
+import { PerpsBridgeDepositTab } from './PerpsBridgeDepositTab'
+import { PerpsDepositAddressTab } from './PerpsDepositAddressTab'
 import { readinessBlocker, readinessMessage, useTradingReadiness } from '../perps-aa/readiness'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { SponsoredExecutionStatus } from '@plether-fi/perps-aa-client'
@@ -92,6 +100,7 @@ import {
   perpsErrorCategory,
   perpsErrorProperties,
   perpsSizeBucket,
+  trackPerpsBridgeEvent,
   trackPerpsButtonClicked,
   trackPerpsMarginLifecycle,
   trackPerpsOrderLifecycle,
@@ -1800,7 +1809,14 @@ export function PerpsTradeTicket({
   marketCurrentDuration,
   onAccountRefresh,
 }: PerpsTradeTicketProps) {
-  const { connect, ready: walletReady, configured: walletConfigured, modalOpen: walletModalOpen, connectionError: walletConnectionError } = useWalletActions()
+  const {
+    connect,
+    ready: walletReady,
+    configured: walletConfigured,
+    modalOpen: walletModalOpen,
+    connectionError: walletConnectionError,
+    wallets,
+  } = useWalletActions()
   const openSepoliaWelcome = useSettingsStore(state => state.openSepoliaWelcome)
   const identity = usePerpsIdentity()
   const address = identity.accountAddress
@@ -1918,9 +1934,40 @@ export function PerpsTradeTicket({
   const [marginAction, setMarginAction] = useState<MarginAction | null>(initialMarginAction ?? null)
   const [marginActionAmount, setMarginActionAmount] = useState(initialMarginActionAmount)
   const [marginDepositSource, setMarginDepositSource] = useState<'owner' | 'account'>('owner')
+  const [depositTab, setDepositTab] = useState<'direct' | 'bridge' | 'transfer'>('direct')
+  const [isBridgeSigningBusy, setIsBridgeSigningBusy] = useState(false)
+  const bridgeConfig = useBridgeConfig()
+  const isBridgeDepositAvailable = enableLiveTrading && bridgeConfig.isEnabled
+  const isDepositAddressAvailable = isBridgeDepositAvailable && bridgeConfig.config?.depositAddressEnabled === true
+  const isEmbeddedOwnerWallet = Boolean(
+    identity.ownerAddress &&
+    Array.isArray(wallets) &&
+    wallets.some(
+      (wallet) =>
+        wallet.embedded &&
+        wallet.address.toLowerCase() === identity.ownerAddress?.toLowerCase(),
+    ),
+  )
+  const pendingDeposits = usePendingDepositWatcher({
+    ownerAddress: identity.ownerAddress,
+    enabled: isBridgeDepositAvailable,
+    depositAddressEnabled: isDepositAddressAvailable,
+    modalOpen: marginAction === 'deposit',
+    onFundsArrived: () => {
+      void onAccountRefresh?.()
+    },
+  })
+  const pendingDepositBanner = getPendingDepositBanner(
+    pendingDeposits.bridgeDeposit,
+    pendingDeposits.depositAddress,
+  )
   const marginDepositSourceName = useId()
   const [marginActionStatus, setMarginActionStatus] = useState<MarginActionStatus>('idle')
   const [marginActionError, setMarginActionError] = useState<{ message: string; cause: unknown }>()
+  const [confirmedDirectDeposit, setConfirmedDirectDeposit] = useState<{
+    amountRaw: bigint
+    txHash?: string
+  } | null>(null)
   const [locallyConfirmedFundingBalances, setLocallyConfirmedFundingBalances] = useState<{
     ownerWallet: bigint
     tradingAccount: bigint
@@ -4201,15 +4248,56 @@ export function PerpsTradeTicket({
 
   const defaultDepositSource: 'owner' | 'account' =
     (ownerWalletBalance ?? 0n) === 0n && (tradingAccountAssetsRaw ?? 0n) > 0n ? 'account' : 'owner'
-  const openMarginAction = useCallback((action: MarginAction) => {
+  const openMarginAction = useCallback((action: MarginAction, preferredTab?: 'direct' | 'bridge' | 'transfer') => {
     trackPerpsMarginLifecycle(`${action}_opened`, commonAnalyticsProperties)
     setMarginAction(action)
     setMarginActionAmount('')
     setMarginDepositSource(action === 'deposit' ? defaultDepositSource : 'owner')
+    if (action === 'deposit' && isBridgeDepositAvailable) {
+      const nextTab = selectDefaultDepositTab({
+        preferredTab,
+        isBridgeDepositAvailable,
+        isDepositAddressAvailable,
+        pendingBridge: pendingDeposits.bridgeDeposit,
+        pendingDepositAddress: pendingDeposits.depositAddress,
+        ownerWalletBalance: ownerWalletBalance ?? 0n,
+        tradingAccountBalance: tradingAccountAssetsRaw ?? 0n,
+        isEmbeddedOwnerWallet,
+      })
+      setDepositTab(nextTab)
+      if (nextTab === 'bridge' || nextTab === 'transfer') {
+        trackPerpsBridgeEvent('tab_opened', { ...commonAnalyticsProperties, tab: nextTab })
+      }
+    } else {
+      setDepositTab('direct')
+    }
     setMarginActionStatus('idle')
     setMarginActionError(undefined)
+    setConfirmedDirectDeposit(null)
     setLocallyConfirmedFundingBalances(null)
-  }, [commonAnalyticsProperties, defaultDepositSource])
+  }, [
+    commonAnalyticsProperties,
+    defaultDepositSource,
+    isBridgeDepositAvailable,
+    isDepositAddressAvailable,
+    isEmbeddedOwnerWallet,
+    ownerWalletBalance,
+    pendingDeposits.bridgeDeposit,
+    pendingDeposits.depositAddress,
+    tradingAccountAssetsRaw,
+  ])
+
+  const handleBridgeMarginHandoff = useCallback(async (amount: bigint) => {
+    if (offersDirectDeposit) {
+      await depositMarginFromOwnerWallet(amount)
+      return
+    }
+    if (gasReview) {
+      await depositMargin(amount, marginAllowanceAssets, 'owner', marginGasApproval.review)
+    } else {
+      await depositMargin(amount, marginAllowanceAssets, 'owner')
+    }
+  }, [depositMargin, depositMarginFromOwnerWallet, gasReview, marginAllowanceAssets, marginGasApproval.review, offersDirectDeposit])
 
   const openDeposit = useCallback(() => { openMarginAction('deposit') }, [openMarginAction])
   useDepositOnConnect({
@@ -4276,9 +4364,10 @@ export function PerpsTradeTicket({
     try {
       trackPerpsMarginLifecycle(`${marginAction}_submitted`, commonAnalyticsProperties)
       setMarginActionError(undefined)
+      let confirmedDepositTxHash: string | undefined
       if (depositsFromOwnerWallet) {
         setMarginActionStatus('pending')
-        await depositMarginFromOwnerWallet(marginActionAmountRaw, setMarginActionStatus)
+        confirmedDepositTxHash = await depositMarginFromOwnerWallet(marginActionAmountRaw, setMarginActionStatus)
       } else if (marginAction === 'deposit') {
         if (requiresOwnerWalletTransfer) {
           if (
@@ -4298,17 +4387,27 @@ export function PerpsTradeTicket({
         }
         setMarginActionStatus('depositing')
         const depositSource = usesOwnerDepositAuthorization ? 'owner' : 'account'
-        if (gasReview) await depositMargin(marginActionAmountRaw, marginAllowanceAssets, depositSource, marginGasApproval.review)
-        else await depositMargin(marginActionAmountRaw, marginAllowanceAssets, depositSource)
+        confirmedDepositTxHash = gasReview
+          ? await depositMargin(marginActionAmountRaw, marginAllowanceAssets, depositSource, marginGasApproval.review)
+          : await depositMargin(marginActionAmountRaw, marginAllowanceAssets, depositSource)
       } else {
         setMarginActionStatus('pending')
         if (gasReview) await withdrawMargin(marginActionAmountRaw, marginGasApproval.review)
         else await withdrawMargin(marginActionAmountRaw)
       }
       setMarginActionStatus('idle')
-      setMarginAction(null)
       setMarginActionAmount('')
       setLocallyConfirmedFundingBalances(null)
+      if (marginAction === 'deposit') {
+        setConfirmedDirectDeposit({
+          amountRaw: marginActionAmountRaw,
+          txHash: typeof confirmedDepositTxHash === 'string' && confirmedDepositTxHash.length > 0
+            ? confirmedDepositTxHash
+            : undefined,
+        })
+      } else {
+        setMarginAction(null)
+      }
       trackPerpsMarginLifecycle(`${marginAction}_succeeded`, commonAnalyticsProperties)
       void onAccountRefresh?.()
     } catch (error) {
@@ -5263,6 +5362,28 @@ export function PerpsTradeTicket({
             Withdraw
           </Button>
         </div>
+        {isBridgeDepositAvailable && pendingDepositBanner ? (
+          <button
+            type="button"
+            onClick={() => { openMarginAction('deposit', pendingDepositBanner.tab) }}
+            className={[
+              'flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 border px-3 py-2 text-left text-xs font-semibold transition-colors',
+              pendingDepositBanner.tone === 'arrived'
+                ? 'border-positive/40 bg-positive/10 text-positive hover:bg-positive/15'
+                : pendingDepositBanner.tone === 'attention'
+                  ? 'border-brand-orange/45 bg-brand-orange/10 text-brand-orange hover:bg-brand-orange/15'
+                  : 'border-brand-peach/35 bg-brand-peach/10 text-brand-peach hover:bg-brand-peach/15',
+            ].join(' ')}
+          >
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              {pendingDepositBanner.tone === 'arrived' ? (
+                <span className="material-symbols-outlined shrink-0 text-base">check_circle</span>
+              ) : null}
+              <span className="truncate">{pendingDepositBanner.label}</span>
+            </span>
+            <span className="shrink-0 underline underline-offset-4">{pendingDepositBanner.ctaLabel}</span>
+          </button>
+        ) : null}
       </div>
 
       <Modal
@@ -6194,59 +6315,201 @@ export function PerpsTradeTicket({
       <Modal
         isOpen={marginAction !== null}
         onClose={() => {
-          if (!isMarginActionPending) {
+          const externalTabLocked =
+            marginAction === 'deposit' &&
+            ((isBridgeDepositAvailable && depositTab === 'bridge') ||
+              (isDepositAddressAvailable && depositTab === 'transfer')) &&
+            isBridgeSigningBusy
+          if (!isMarginActionPending && !externalTabLocked) {
             setMarginAction(null)
+            setConfirmedDirectDeposit(null)
             setLocallyConfirmedFundingBalances(null)
           }
         }}
         title={`${marginActionLabel} margin`}
         size="md"
-        busy={isMarginActionPending}
+        busy={
+          isMarginActionPending ||
+          (marginAction === 'deposit' &&
+            ((isBridgeDepositAvailable && depositTab === 'bridge') ||
+              (isDepositAddressAvailable && depositTab === 'transfer')) &&
+            isBridgeSigningBusy)
+        }
         analyticsId={marginAction === 'withdraw' ? 'withdraw_margin' : 'deposit_margin'}
         analyticsProperties={commonAnalyticsProperties}
         footer={
-          <ModalActions
-            secondary={
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={isMarginActionPending}
-                analyticsId="cancel_margin_action"
-                analyticsProperties={commonAnalyticsProperties}
-                onClick={() => {
-                  setMarginAction(null)
-                  setLocallyConfirmedFundingBalances(null)
-                }}
-              >
-                Cancel
-              </Button>
-            }
-            primary={
-              <Button
-                type="button"
-                variant="accent"
-                isLoading={isMarginActionPending}
-                disabled={isMarginActionSubmitDisabled}
-                analyticsId={marginAction === 'withdraw' ? 'submit_withdraw_margin' : 'submit_deposit_margin'}
-                analyticsProperties={commonAnalyticsProperties}
-                onClick={() => {
-                  void handleMarginActionSubmit()
-                }}
-              >
-                {marginActionCtaLabel}
-              </Button>
-            }
-            below={
-              enableLiveTrading && isConnected && !isCorrectChain && networkSwitchError ? (
-                <div className="text-xs leading-4 text-brand-peach">
-                  {networkSwitchError}
-                </div>
-              ) : undefined
-            }
-          />
+          (marginAction === 'deposit' &&
+            ((isBridgeDepositAvailable && depositTab === 'bridge') ||
+              (isDepositAddressAvailable && depositTab === 'transfer'))) ||
+          (marginAction === 'deposit' && depositTab === 'direct' && confirmedDirectDeposit !== null)
+            ? undefined
+            : (
+            <ModalActions
+              secondary={
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={isMarginActionPending}
+                  analyticsId="cancel_margin_action"
+                  analyticsProperties={commonAnalyticsProperties}
+                  onClick={() => {
+                    setMarginAction(null)
+                    setConfirmedDirectDeposit(null)
+                    setLocallyConfirmedFundingBalances(null)
+                  }}
+                >
+                  Cancel
+                </Button>
+              }
+              primary={
+                <Button
+                  type="button"
+                  variant="accent"
+                  isLoading={isMarginActionPending}
+                  disabled={isMarginActionSubmitDisabled}
+                  analyticsId={marginAction === 'withdraw' ? 'submit_withdraw_margin' : 'submit_deposit_margin'}
+                  analyticsProperties={commonAnalyticsProperties}
+                  onClick={() => {
+                    void handleMarginActionSubmit()
+                  }}
+                >
+                  {marginActionCtaLabel}
+                </Button>
+              }
+              below={
+                enableLiveTrading && isConnected && !isCorrectChain && networkSwitchError ? (
+                  <div className="text-xs leading-4 text-brand-peach">
+                    {networkSwitchError}
+                  </div>
+                ) : undefined
+              }
+            />
+          )
         }
       >
         <div className="space-y-4 sm:space-y-5">
+          {marginAction === 'deposit' && isBridgeDepositAvailable ? (
+            <div
+              role="tablist"
+              aria-label="Deposit funding method"
+              className={`grid ${isDepositAddressAvailable ? 'grid-cols-3' : 'grid-cols-2'} border border-brand-border/25 bg-app-bg p-1`}
+            >
+              {([
+                { id: 'direct' as const, label: `Arbitrum ${PERPS_SETTLEMENT_TOKEN_LABEL}` },
+                { id: 'bridge' as const, label: 'Bridge / Swap' },
+                ...(isDepositAddressAvailable ? [{ id: 'transfer' as const, label: 'Transfer / CEX' }] : []),
+              ]).map((tab) => {
+                const selected = depositTab === tab.id
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    disabled={isMarginActionPending || isBridgeSigningBusy}
+                    onClick={() => {
+                      setDepositTab(tab.id)
+                      setConfirmedDirectDeposit(null)
+                      if (tab.id === 'bridge' || tab.id === 'transfer') {
+                        trackPerpsBridgeEvent('tab_opened', { ...commonAnalyticsProperties, tab: tab.id })
+                      }
+                    }}
+                    className={[
+                      'min-h-10 cursor-pointer px-2 text-xs font-semibold uppercase tracking-wider transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                      selected
+                        ? 'bg-brand-orange text-content-primary'
+                        : 'text-content-secondary hover:text-content-primary',
+                    ].join(' ')}
+                  >
+                    {tab.label}
+                  </button>
+                )
+              })}
+            </div>
+          ) : null}
+
+          {marginAction === 'deposit' && isBridgeDepositAvailable && depositTab === 'bridge' ? (
+            <PerpsBridgeDepositTab
+              ownerAddress={identity.ownerAddress}
+              tradingAccountAddress={identity.accountAddress}
+              connectedChainId={chainId}
+              isConnected={isConnected}
+              ownerArbUsdgBalance={effectiveOwnerWalletBalance}
+              bridgeConfig={bridgeConfig.config}
+              usesGaslessMarginDeposit={supportsOwnerDepositAuthorization && !offersDirectDeposit}
+              onBalanceRefresh={() => {
+                void onAccountRefresh?.()
+              }}
+              onDepositToMargin={handleBridgeMarginHandoff}
+              onConnect={connect}
+              onClose={() => {
+                if (!isBridgeSigningBusy) {
+                  setMarginAction(null)
+                  setConfirmedDirectDeposit(null)
+                  setLocallyConfirmedFundingBalances(null)
+                }
+              }}
+              onSigningBusyChange={setIsBridgeSigningBusy}
+              onPendingChange={pendingDeposits.refresh}
+            />
+          ) : marginAction === 'deposit' && isDepositAddressAvailable && depositTab === 'transfer' ? (
+            <PerpsDepositAddressTab
+              ownerAddress={identity.ownerAddress}
+              connectedChainId={chainId}
+              isConnected={isConnected}
+              ownerArbUsdgBalance={effectiveOwnerWalletBalance}
+              bridgeConfig={bridgeConfig.config}
+              usesGaslessMarginDeposit={supportsOwnerDepositAuthorization && !offersDirectDeposit}
+              onBalanceRefresh={() => {
+                void onAccountRefresh?.()
+              }}
+              onDepositToMargin={handleBridgeMarginHandoff}
+              onConnect={connect}
+              onClose={() => {
+                if (!isBridgeSigningBusy) {
+                  setMarginAction(null)
+                  setConfirmedDirectDeposit(null)
+                  setLocallyConfirmedFundingBalances(null)
+                }
+              }}
+              onSigningBusyChange={setIsBridgeSigningBusy}
+              onPendingChange={pendingDeposits.refresh}
+            />
+          ) : marginAction === 'deposit' && depositTab === 'direct' && confirmedDirectDeposit !== null ? (
+            <div className="space-y-4">
+              <ModalStatusCard
+                tone="success"
+                title="Margin Account funded"
+                description={`${formatPerpsAssets(confirmedDirectDeposit.amountRaw)} ${PERPS_SETTLEMENT_TOKEN_LABEL} has been deposited into your Plether Margin Account and is available to trade.`}
+              />
+              {confirmedDirectDeposit.txHash ? (
+                <div className="flex items-center justify-between border border-brand-border/20 bg-app-bg px-4 py-3 text-xs">
+                  <span className="text-content-secondary">Arbitrum transaction</span>
+                  <TransactionHashLink
+                    hash={confirmedDirectDeposit.txHash}
+                    href={getExplorerTxUrl(PERPS_ARBITRUM_SEPOLIA_CHAIN_ID, confirmedDirectDeposit.txHash)}
+                    ariaLabel="Open Arbitrum transaction on explorer"
+                  />
+                </div>
+              ) : null}
+              <ModalActions
+                primary={
+                  <Button
+                    type="button"
+                    variant="accent"
+                    onClick={() => {
+                      setMarginAction(null)
+                      setConfirmedDirectDeposit(null)
+                      setLocallyConfirmedFundingBalances(null)
+                    }}
+                  >
+                    Start trading
+                  </Button>
+                }
+              />
+            </div>
+          ) : (
+          <>
           {marginAction === 'deposit' && isSepoliaDeployment() ? (
             <aside aria-label="Sepolia test funds" className="space-y-3 border border-brand-yellow bg-brand-yellow p-4 text-sm text-app-bg">
               <p>You are on Arbitrum Sepolia. Get mock {PERPS_SETTLEMENT_TOKEN_LABEL} to try trading. Test funds have no real value.</p>
@@ -6352,17 +6615,18 @@ export function PerpsTradeTicket({
             </div>
           </div>
 
+          {marginAction !== 'deposit' || (usesTradingAccountDepositBalance && !offersDirectDeposit) || isSponsoredAccountConfigured || shouldShowMarginActionPositionContext ? (
           <div className="border border-brand-border/20 bg-app-bg p-4">
             <div className="space-y-2">
               {marginAction === 'deposit' ? (
-                <AccountSummaryRow
-                  label={marginActionLimitLabel}
-                  value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={marginActionLimitDisplay} />}
-                  tooltip={usesTradingAccountDepositBalance && !offersDirectDeposit
-                    ? `Combined Trading Account and Owner Wallet ${PERPS_SETTLEMENT_TOKEN_LABEL} available for this flow. Any required Owner Wallet transfer confirms before the deposit.`
-                    : `${PERPS_SETTLEMENT_TOKEN_LABEL} available from the selected source. The deposit credits free margin for trading.`}
-                  tooltipDocsLink={DOCS_LINKS.withdrawable}
-                />
+                usesTradingAccountDepositBalance && !offersDirectDeposit ? (
+                  <AccountSummaryRow
+                    label={marginActionLimitLabel}
+                    value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={marginActionLimitDisplay} />}
+                    tooltip={`Combined Trading Account and Owner Wallet ${PERPS_SETTLEMENT_TOKEN_LABEL} available for this flow. Any required Owner Wallet transfer confirms before the deposit.`}
+                    tooltipDocsLink={DOCS_LINKS.withdrawable}
+                  />
+                ) : null
               ) : (
                 <AccountSummaryRow
                   label={marginActionLimitLabel}
@@ -6409,6 +6673,7 @@ export function PerpsTradeTicket({
               ) : null}
             </div>
           </div>
+          ) : null}
 
           <PerpsGasReview gas={gasReview} error={marginActionError?.cause} showSettings={!isMarginActionPending} showAvailabilityNotice={!sponsorshipPauseMessage} onOpenSettings={() => {
             setMarginAction(null)
@@ -6445,6 +6710,8 @@ export function PerpsTradeTicket({
               ) : null}
             </Alert>
           ) : null}
+          </>
+          )}
 
         </div>
       </Modal>

@@ -1,0 +1,501 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Address } from 'viem'
+
+const hookMocks = vi.hoisted(() => ({
+  balances: {
+    tokenBalances: new Map<string, bigint>(),
+    getTokenBalance: vi.fn(),
+    nativeBalance: 100_000_000_000_000_000n as bigint | undefined,
+    isLoading: false,
+    refetch: vi.fn(),
+  },
+  quoteState: {
+    quote: undefined as Record<string, unknown> | undefined,
+    error: undefined as { message: string } | undefined,
+    isLoading: false,
+    isFetching: false,
+    isDebouncing: false,
+    isStale: false,
+    priceImpact: null as { impactBps: number | null; level: 'normal' | 'warning' | 'confirm' | 'blocked' } | null,
+    refetch: vi.fn(),
+  },
+  chainId: 8453,
+}))
+
+vi.mock('wagmi', () => ({
+  http: vi.fn(() => ({})),
+  useChainId: () => hookMocks.chainId,
+  useSwitchChain: () => ({ switchChainAsync: vi.fn(), isPending: false }),
+}))
+
+vi.mock('../../hooks/useBridgeBalances', () => ({
+  useBridgeBalances: () => hookMocks.balances,
+}))
+
+vi.mock('../../hooks/useBridgeQuote', () => ({
+  useBridgeQuote: () => hookMocks.quoteState,
+}))
+
+import { BRIDGE_DESTINATION_USDG_ADDRESS } from '../../bridge/registry'
+import type { BridgeQuote } from '../../bridge/types'
+import type { UseBridgeDepositResult } from '../../hooks/useBridgeDeposit'
+import type { UseDepositAddressResult } from '../../hooks/useDepositAddress'
+import { usePerpsUiStore } from '../../stores/perpsUiStore'
+import { BridgeDepositFlow } from '../BridgeDepositFlow'
+import { DepositAddressFlow } from '../DepositAddressFlow'
+import { Modal } from '../ui/Modal'
+import { WrongNetworkBanner } from '../wallet/WrongNetworkBanner'
+
+const OWNER: Address = '0x1111111111111111111111111111111111111111'
+const BASE_USDC: Address = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+const ROUTER: Address = '0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE'
+
+function sampleQuote(): BridgeQuote {
+  const now = Date.now()
+  return {
+    id: 'q-ui',
+    provider: 'lifi',
+    tool: 'across',
+    toolName: 'Across',
+    fromChainId: 8453,
+    toChainId: 42161,
+    fromToken: BASE_USDC,
+    toToken: BRIDGE_DESTINATION_USDG_ADDRESS,
+    fromAddress: OWNER,
+    toAddress: OWNER,
+    fromAmount: '100000000',
+    toAmount: '99850000',
+    toAmountMin: '99350000',
+    approvalAddress: ROUTER,
+    executionDurationSeconds: 15,
+    gasCostsUsd: '0.02',
+    feeCostsUsd: '0.10',
+    fromAmountUsd: '100.00',
+    toAmountUsd: '99.85',
+    transactionRequest: { chainId: 8453, to: ROUTER, data: '0xdeadbeef', value: '0' },
+    quotedAtMs: now,
+    expiresAtMs: now + 30_000,
+  }
+}
+
+function createDepositStub(overrides: Partial<UseBridgeDepositResult> = {}): UseBridgeDepositResult {
+  return {
+    stage: 'idle',
+    pendingRecord: null,
+    status: null,
+    depositableAmount: 0n,
+    creditedAmount: 0n,
+    error: null,
+    isBusy: false,
+    executeBridge: vi.fn(async () => undefined),
+    completeMarginDeposit: vi.fn(async () => undefined),
+    dismissPending: vi.fn(async () => undefined),
+    resetError: vi.fn(),
+    ...overrides,
+  }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  usePerpsUiStore.setState({ bridgeDepositModalOpen: false })
+  hookMocks.chainId = 8453
+  hookMocks.balances.tokenBalances = new Map([[BASE_USDC.toLowerCase(), 250_000_000n]])
+  hookMocks.balances.getTokenBalance.mockImplementation((addr: Address) =>
+    hookMocks.balances.tokenBalances.get(addr.toLowerCase()),
+  )
+  hookMocks.balances.nativeBalance = 100_000_000_000_000_000n
+  hookMocks.quoteState.quote = sampleQuote() as unknown as Record<string, unknown>
+  hookMocks.quoteState.error = undefined
+  hookMocks.quoteState.isLoading = false
+  hookMocks.quoteState.isStale = false
+  hookMocks.quoteState.priceImpact = { impactBps: 15, level: 'normal' }
+})
+
+describe('BridgeDepositFlow', () => {
+  it('requires explicit confirmation for 1%–2% price impact and blocks above 2%', () => {
+    hookMocks.quoteState.priceImpact = { impactBps: 145, level: 'confirm' }
+    const deposit = createDepositStub()
+    const { rerender } = render(
+      <BridgeDepositFlow
+        ownerAddress={OWNER}
+        connectedChainId={8453}
+        isConnected
+        ownerArbUsdgBalance={0n}
+        usesGaslessMarginDeposit
+        bridgeDeposit={deposit}
+        onConnect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '100' } })
+    const submitBtn = screen.getByRole('button', { name: /^Bridge USDC$/i })
+    expect(submitBtn).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(submitBtn).toBeEnabled()
+    fireEvent.click(submitBtn)
+    expect(deposit.executeBridge).toHaveBeenCalledTimes(1)
+
+    hookMocks.quoteState.priceImpact = { impactBps: 240, level: 'blocked' }
+    rerender(
+      <BridgeDepositFlow
+        ownerAddress={OWNER}
+        connectedChainId={8453}
+        isConnected
+        ownerArbUsdgBalance={0n}
+        usesGaslessMarginDeposit
+        bridgeDeposit={deposit}
+        onConnect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    expect(screen.getByText(/exceeds the 2\.00% safety limit/i)).toBeVisible()
+    expect(screen.getByRole('button', { name: /^Bridge USDC$/i })).toBeDisabled()
+  })
+
+  it('opens custom network and stablecoin icon listboxes and switches selections', () => {
+    render(
+      <BridgeDepositFlow
+        ownerAddress={OWNER}
+        connectedChainId={8453}
+        isConnected
+        ownerArbUsdgBalance={0n}
+        usesGaslessMarginDeposit
+        bridgeDeposit={createDepositStub()}
+        onConnect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'From network' }))
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('button', { name: /Ethereum/i }))
+    expect(screen.getByRole('combobox', { name: 'From network' })).toHaveTextContent('Ethereum')
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Stablecoin' }))
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('button', { name: /USDT/i }))
+    expect(screen.getByRole('combobox', { name: 'Stablecoin' })).toHaveTextContent('USDT')
+  })
+
+  it('offers 1-click Arbitrum swap recovery on PARTIAL delivery and margin handoff on ready_to_deposit', () => {
+    const completeMarginDeposit = vi.fn(async () => undefined)
+    const dismissPending = vi.fn(async () => undefined)
+    const pendingRecord = {
+      ownerAddress: OWNER,
+      originTxHash: `0x${'aa'.repeat(32)}` as const,
+      fromChainId: 8453 as const,
+      fromToken: BASE_USDC,
+      fromTokenSymbol: 'USDC',
+      fromTokenDecimals: 6,
+      fromAmount: '100000000',
+      tool: 'across',
+      toolName: 'Across',
+      expectedUsdgAmount: '99850000',
+      expectedUsdgMin: '99350000',
+      preBridgeArbUsdgBalance: '0',
+      createdAtMs: Date.now(),
+    }
+
+    const { rerender } = render(
+      <BridgeDepositFlow
+        ownerAddress={OWNER}
+        connectedChainId={42161}
+        isConnected
+        ownerArbUsdgBalance={99_850_000n}
+        usesGaslessMarginDeposit
+        bridgeDeposit={createDepositStub({
+          stage: 'ready_to_deposit',
+          pendingRecord,
+          depositableAmount: 99_850_000n,
+          completeMarginDeposit,
+        })}
+        onConnect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Deposit 99\.85 USDG to margin/i }))
+    expect(completeMarginDeposit).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <BridgeDepositFlow
+        ownerAddress={OWNER}
+        connectedChainId={42161}
+        isConnected
+        ownerArbUsdgBalance={0n}
+        usesGaslessMarginDeposit
+        bridgeDeposit={createDepositStub({
+          stage: 'partial_received',
+          pendingRecord,
+          dismissPending,
+          status: {
+            status: 'DONE',
+            substatus: 'PARTIAL',
+            sending: { txHash: pendingRecord.originTxHash, chainId: 8453 },
+            receiving: {
+              txHash: `0x${'bb'.repeat(32)}`,
+              chainId: 42161,
+              amount: '99800000',
+              token: {
+                address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+                symbol: 'USDC',
+                decimals: 6,
+              },
+            },
+          },
+        })}
+        onConnect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Swap USDC to USDG/i }))
+    expect(dismissPending).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows 1-click atomic margin destination and CTA when BridgeDepositAdapter is configured', () => {
+    const tradingAccount: Address = '0x2222222222222222222222222222222222222222'
+    const adapter: Address = '0x4444444444444444444444444444444444444444'
+    hookMocks.quoteState.quote = {
+      ...sampleQuote(),
+      depositMode: 'atomic_margin',
+      beneficiary: tradingAccount,
+      depositAdapterAddress: adapter,
+    } as unknown as Record<string, unknown>
+
+    render(
+      <BridgeDepositFlow
+        ownerAddress={OWNER}
+        tradingAccountAddress={tradingAccount}
+        connectedChainId={8453}
+        isConnected
+        ownerArbUsdgBalance={0n}
+        bridgeConfig={{
+          enabled: true,
+          provider: 'lifi',
+          depositMode: 'atomic_margin',
+          depositAdapterAddress: adapter,
+          destinationChainId: 42161,
+          destinationToken: BRIDGE_DESTINATION_USDG_ADDRESS,
+          allowedOriginChainIds: [42161, 1, 8453, 10, 137, 56, 43114, 57073, 59144],
+          defaultSlippageBps: 25,
+          maxSlippageBps: 50,
+          priceImpactWarningBps: 30,
+          priceImpactConfirmBps: 100,
+          priceImpactBlockBps: 200,
+          quoteTtlMs: 30_000,
+        }}
+        usesGaslessMarginDeposit
+        bridgeDeposit={createDepositStub()}
+        onConnect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '100' } })
+    expect(screen.getByText(/Arbitrum One · Margin Account \(1-click\)/i)).toBeVisible()
+    expect(screen.getByRole('button', { name: /^Bridge & deposit$/i })).toBeEnabled()
+  })
+})
+
+describe('WrongNetworkBanner during Bridge Deposit modal', () => {
+  it('suppresses the wrong-network warning on Base only while the Bridge Deposit modal is open', () => {
+    hookMocks.chainId = 8453
+    usePerpsUiStore.setState({ bridgeDepositModalOpen: true })
+    const { rerender } = render(<WrongNetworkBanner />)
+    expect(screen.queryByText(/Please connect to Ethereum Mainnet/i)).not.toBeInTheDocument()
+
+    act(() => {
+      usePerpsUiStore.setState({ bridgeDepositModalOpen: false })
+    })
+    rerender(<WrongNetworkBanner />)
+    expect(screen.getByText(/Please connect to Ethereum Mainnet/i)).toBeVisible()
+  })
+})
+
+function createDepositAddressStub(overrides: Partial<UseDepositAddressResult> = {}): UseDepositAddressResult {
+  return {
+    stage: 'idle',
+    activeRecord: null,
+    status: null,
+    depositableAmount: 0n,
+    creditedAmount: 0n,
+    error: null,
+    isBusy: false,
+    generateDepositAddress: vi.fn(async () => undefined),
+    completeMarginDeposit: vi.fn(async () => undefined),
+    resetDepositAddress: vi.fn(async () => undefined),
+    resetError: vi.fn(),
+    ...overrides,
+  }
+}
+
+describe('DepositAddressFlow (v2 Transfer / CEX)', () => {
+  it('requires a valid Solana refund address when Solana is selected and renders QR + copyable address when active', () => {
+    const generateDepositAddress = vi.fn(async () => undefined)
+    const stub = createDepositAddressStub({ generateDepositAddress })
+    const { rerender } = render(
+      <DepositAddressFlow
+        ownerAddress={OWNER}
+        connectedChainId={42161}
+        isConnected
+        ownerArbUsdgBalance={0n}
+        usesGaslessMarginDeposit
+        depositAddress={stub}
+        onConnect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    // Default EVM (Base) enables Get deposit address without refund input.
+    expect(screen.getByRole('button', { name: /Get deposit address/i })).toBeEnabled()
+
+    // Switch to Solana -> requires valid Base58 refund address.
+    fireEvent.click(screen.getByRole('combobox', { name: 'Send from network' }))
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('button', { name: /Solana/i }))
+    const submitBtn = screen.getByRole('button', { name: /Get deposit address/i })
+    expect(submitBtn).toBeDisabled()
+
+    fireEvent.change(screen.getByLabelText('Solana refund address'), {
+      target: { value: 'GThUX1Atko4tqhN2NaiTazWSeFWMuiUvfFnyJyUghFMJ' },
+    })
+    expect(submitBtn).toBeEnabled()
+    fireEvent.click(submitBtn)
+    expect(generateDepositAddress).toHaveBeenCalledWith(expect.objectContaining({
+      originChainId: 792703809,
+      refundTo: 'GThUX1Atko4tqhN2NaiTazWSeFWMuiUvfFnyJyUghFMJ',
+    }))
+
+    // Active deposit address state shows QR SVG and exact deposit address.
+    const activeAddress = '7TWyMToy7DVxiN19GAj35uj2eVu1LpxtG3auTKmoRraY'
+    rerender(
+      <DepositAddressFlow
+        ownerAddress={OWNER}
+        connectedChainId={42161}
+        isConnected
+        ownerArbUsdgBalance={0n}
+        usesGaslessMarginDeposit
+        depositAddress={createDepositAddressStub({
+          stage: 'awaiting_transfer',
+          activeRecord: {
+            ownerAddress: OWNER,
+            originChainId: 792703809,
+            originToken: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+            originTokenSymbol: 'USDC',
+            originTokenDecimals: 6,
+            depositAddress: activeAddress,
+            depositAddressType: 'open',
+            requestId: `0x${'ab'.repeat(32)}`,
+            refundTo: 'GThUX1Atko4tqhN2NaiTazWSeFWMuiUvfFnyJyUghFMJ',
+            estimatedUsdgFormatted: '99.91',
+            relayerFeeUsd: '0.07',
+            gasFeeUsd: '0.001',
+            timeEstimateSeconds: 1,
+            preBridgeArbUsdgBalance: '0',
+            createdAtMs: Date.now(),
+            expiresAtMs: Date.now() + 86_400_000,
+          },
+        })}
+        onConnect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText(activeAddress)).toBeVisible()
+    expect(screen.getByRole('img', { name: /Solana USDC deposit address QR code/i })).toBeVisible()
+    expect(screen.getByText(/Send only/i)).toBeVisible()
+  })
+
+  it('portals network and token listboxes outside Modal dialog overflow without closing the modal on Escape or selection', () => {
+    const onModalClose = vi.fn()
+    render(
+      <Modal isOpen onClose={onModalClose} title="Deposit">
+        <DepositAddressFlow
+          ownerAddress={OWNER}
+          connectedChainId={42161}
+          isConnected
+          ownerArbUsdgBalance={0n}
+          usesGaslessMarginDeposit
+          depositAddress={createDepositAddressStub()}
+          onConnect={vi.fn()}
+          onClose={onModalClose}
+        />
+      </Modal>,
+    )
+
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(screen.getByRole('combobox', { name: 'Send from network' }))
+    const listbox = screen.getByRole('listbox')
+    expect(dialog.contains(listbox)).toBe(false)
+    expect(dialog.parentElement?.contains(listbox)).toBe(true)
+
+    // Escape closes only the dropdown, not the enclosing Modal.
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(onModalClose).not.toHaveBeenCalled()
+
+    // Reopen and pick Solana — modal remains open.
+    fireEvent.click(screen.getByRole('combobox', { name: 'Send from network' }))
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('button', { name: /Solana/i }))
+    expect(screen.getByRole('combobox', { name: 'Send from network' })).toHaveTextContent('Solana')
+    expect(onModalClose).not.toHaveBeenCalled()
+  })
+
+  it('renders the funds arrived view with 3-step progress and triggers margin handoff', () => {
+    const completeMarginDeposit = vi.fn(async () => undefined)
+    const activeRecord = {
+      ownerAddress: OWNER,
+      originChainId: 8453 as const,
+      originToken: BASE_USDC,
+      originTokenSymbol: 'USDC',
+      originTokenDecimals: 6,
+      depositAddress: '0xA3a94f91e9073343589013950D8ceE140651F849',
+      depositAddressType: 'open' as const,
+      requestId: `0x${'ab'.repeat(32)}`,
+      refundTo: OWNER,
+      estimatedUsdgFormatted: '99.92',
+      relayerFeeUsd: '0.06',
+      gasFeeUsd: '0.001',
+      timeEstimateSeconds: 1,
+      preBridgeArbUsdgBalance: '0',
+      createdAtMs: Date.now(),
+      expiresAtMs: Date.now() + 86_400_000,
+    }
+
+    render(
+      <DepositAddressFlow
+        ownerAddress={OWNER}
+        connectedChainId={42161}
+        isConnected
+        ownerArbUsdgBalance={249_820_000n}
+        usesGaslessMarginDeposit
+        depositAddress={createDepositAddressStub({
+          stage: 'ready_to_deposit',
+          activeRecord,
+          status: {
+            provider: 'relay',
+            status: 'success',
+            requestId: activeRecord.requestId,
+            originTxHash: `0x${'ab'.repeat(32)}`,
+            destinationTxHash: `0x${'cd'.repeat(32)}`,
+            receivedUsdgAmount: '249820000',
+            revertReason: null,
+            updatedAtMs: Date.now(),
+          },
+          depositableAmount: 249_820_000n,
+          completeMarginDeposit,
+        })}
+        onConnect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Funds arrived')).toBeVisible()
+    expect(screen.getByText(/arrived in your Owner Wallet/i)).toBeVisible()
+    expect(screen.getByText(/Received USDC on Base/i)).toBeVisible()
+    expect(screen.getByText(/Settled 249\.82 USDG to Owner Wallet/i)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: /^Deposit to margin$/i }))
+    expect(completeMarginDeposit).toHaveBeenCalledTimes(1)
+  })
+})

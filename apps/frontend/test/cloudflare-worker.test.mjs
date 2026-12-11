@@ -1260,3 +1260,777 @@ describe('Static asset fallback and cache poisoning protection', () => {
     assert.equal(response.headers.get('Content-Type'), 'text/html; charset=utf-8');
   });
 });
+
+describe('Bridge deposit edge proxy (/api/bridge/v1/*)', () => {
+  const OWNER = '0x1111111111111111111111111111111111111111';
+  const BASE_USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+  const ARB_USDG = '0x004B506865409877C9fA29bfb1ebA929984B9bbC';
+  const SAMPLE_TX_HASH = '0x' + 'ab'.repeat(32);
+
+  function validLifiQuote(overrides = {}) {
+    return {
+      id: 'lifi-quote-1',
+      tool: 'across',
+      toolDetails: { name: 'Across' },
+      action: {
+        fromChainId: 8453,
+        toChainId: 42161,
+        fromToken: { address: BASE_USDC, symbol: 'USDC', decimals: 6 },
+        toToken: { address: ARB_USDG, symbol: 'USDG', decimals: 6 },
+        fromAmount: '100000000',
+        fromAddress: OWNER,
+        toAddress: OWNER,
+      },
+      estimate: {
+        toAmount: '99850000',
+        toAmountMin: '99350000',
+        approvalAddress: '0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE',
+        executionDuration: 15,
+        fromAmountUSD: '100.00',
+        toAmountUSD: '99.85',
+        gasCosts: [{ amountUSD: '0.02' }],
+        feeCosts: [{ amountUSD: '0.10', included: false }],
+      },
+      transactionRequest: {
+        chainId: 8453,
+        to: '0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE',
+        data: '0xdeadbeef',
+        value: '0x0',
+        gasLimit: '250000',
+      },
+      ...overrides,
+    };
+  }
+
+  it('returns structured JSON 451 when a geo-restricted client calls /api/bridge/v1/*', async () => {
+    const request = new Request('https://app.plether.com/api/bridge/v1/config');
+    Object.defineProperty(request, 'cf', { value: { country: 'US' } });
+    const response = await worker.fetch(request, { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true' });
+    assert.equal(response.status, 451);
+    assert.equal(response.headers.get('Content-Type'), 'application/json; charset=utf-8');
+    const body = await response.json();
+    assert.equal(body.error.code, 'geo_restricted_regulatory');
+  });
+
+  it('serves /api/bridge/v1/config with kill-switch state and all 9 origin chains', async () => {
+    const disabled = await worker.fetch(
+      new Request('https://app.plether.com/api/bridge/v1/config'),
+      workerEnv(),
+    );
+    assert.equal(disabled.status, 200);
+    assert.equal(disabled.headers.get('Cache-Control'), 'no-store');
+    const disabledBody = await disabled.json();
+    assert.equal(disabledBody.enabled, false);
+    assert.equal(disabledBody.destinationChainId, 42161);
+    assert.equal(disabledBody.destinationToken, ARB_USDG);
+    assert.deepEqual(disabledBody.allowedOriginChainIds, [42161, 1, 8453, 10, 137, 56, 43114, 57073, 59144]);
+
+    const enabled = await worker.fetch(
+      new Request('https://app.plether.com/api/bridge/v1/config'),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true' },
+    );
+    assert.equal((await enabled.json()).enabled, true);
+  });
+
+  it('rejects /api/bridge/v1/quote when kill switch is off or inputs violate allowlists', async () => {
+    const quoteUrl = `https://app.plether.com/api/bridge/v1/quote?fromChain=8453&fromToken=${BASE_USDC}&fromAmount=100000000&fromAddress=${OWNER}`;
+    const disabled = await worker.fetch(new Request(quoteUrl), workerEnv());
+    assert.equal(disabled.status, 503);
+    assert.equal((await disabled.json()).error.code, 'BRIDGE_DISABLED');
+
+    const badChain = await worker.fetch(
+      new Request(`https://app.plether.com/api/bridge/v1/quote?fromChain=999999&fromToken=${BASE_USDC}&fromAmount=100000000&fromAddress=${OWNER}`),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true' },
+    );
+    assert.equal(badChain.status, 400);
+    assert.equal((await badChain.json()).error.code, 'UNSUPPORTED_ORIGIN_CHAIN');
+
+    const sameAssetArbUsdg = await worker.fetch(
+      new Request(`https://app.plether.com/api/bridge/v1/quote?fromChain=42161&fromToken=${ARB_USDG}&fromAmount=100000000&fromAddress=${OWNER}`),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true' },
+    );
+    assert.equal(sameAssetArbUsdg.status, 400);
+    assert.equal((await sameAssetArbUsdg.json()).error.code, 'UNSUPPORTED_ORIGIN_TOKEN');
+
+    const highSlippage = await worker.fetch(
+      new Request(`${quoteUrl}&slippageBps=75`),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true' },
+    );
+    assert.equal(highSlippage.status, 400);
+    assert.equal((await highSlippage.json()).error.code, 'INVALID_SLIPPAGE');
+  });
+
+  it('pins destination token/recipient, injects LIFI_API_KEY, and normalizes /quote responses', async () => {
+    const fetchMock = mockOriginFetch(new Response(JSON.stringify(validLifiQuote()), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }), 5);
+    const response = await worker.fetch(
+      new Request(`https://app.plether.com/api/bridge/v1/quote?fromChain=8453&fromToken=${BASE_USDC}&fromAmount=100000000&fromAddress=${OWNER}&slippageBps=25`),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true', LIFI_API_KEY: 'secret-lifi-key' },
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    const [upstreamUrl, options] = fetchMock.mock.calls[0].arguments;
+    assert.equal(upstreamUrl.origin, 'https://li.quest');
+    assert.equal(upstreamUrl.pathname, '/v1/quote');
+    assert.equal(upstreamUrl.searchParams.get('toChain'), '42161');
+    assert.equal(upstreamUrl.searchParams.get('toToken'), ARB_USDG);
+    assert.equal(upstreamUrl.searchParams.get('toAddress'), OWNER);
+    assert.equal(upstreamUrl.searchParams.get('integrator'), 'plether');
+    assert.equal(upstreamUrl.searchParams.get('slippage'), '0.0025');
+    assert.equal(options.headers['x-lifi-api-key'], 'secret-lifi-key');
+
+    const body = await response.json();
+    assert.equal(body.provider, 'lifi');
+    assert.equal(body.toChainId, 42161);
+    assert.equal(body.toToken, ARB_USDG);
+    assert.equal(body.toAddress, OWNER);
+    assert.equal(body.toAmount, '99850000');
+    assert.equal(body.toAmountMin, '99350000');
+    assert.equal(body.transactionRequest.value, '0');
+    assert.equal(body.expiresAtMs - body.quotedAtMs, 30_000);
+  });
+
+  it('rejects tampered upstream LI.FI quotes with mismatched recipient or destination token', async () => {
+    const tampered = validLifiQuote();
+    tampered.action.toAddress = '0x9999999999999999999999999999999999999999';
+    mockOriginFetch(new Response(JSON.stringify(tampered), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }), 5);
+    const response = await worker.fetch(
+      new Request(`https://app.plether.com/api/bridge/v1/quote?fromChain=8453&fromToken=${BASE_USDC}&fromAmount=100000000&fromAddress=${OWNER}`),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true' },
+    );
+    assert.equal(response.status, 502);
+    assert.equal((await response.json()).error.code, 'BRIDGE_QUOTE_VALIDATION_FAILED');
+  });
+
+  it('allows /api/bridge/v1/status even when BRIDGE_DEPOSIT_ENABLED is false so in-flight transfers settle', async () => {
+    const fetchMock = mockOriginFetch(new Response(JSON.stringify({
+      status: 'DONE',
+      substatus: 'COMPLETED',
+      sending: { txHash: SAMPLE_TX_HASH, chainId: 8453, txLink: 'https://basescan.org/tx/' + SAMPLE_TX_HASH },
+      receiving: {
+        txHash: '0x' + 'cd'.repeat(32),
+        chainId: 42161,
+        amount: '99850000',
+        token: { address: ARB_USDG, symbol: 'USDG', decimals: 6 },
+      },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }), 3);
+    const response = await worker.fetch(
+      new Request(`https://app.plether.com/api/bridge/v1/status?txHash=${SAMPLE_TX_HASH}&fromChain=8453&bridge=across`),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'false', LIFI_API_KEY: 'secret-lifi-key' },
+    );
+    assert.equal(response.status, 200);
+    const [upstreamUrl] = fetchMock.mock.calls[0].arguments;
+    assert.equal(upstreamUrl.searchParams.get('toChain'), '42161');
+    assert.equal(upstreamUrl.searchParams.get('bridge'), 'across');
+    const body = await response.json();
+    assert.equal(body.status, 'DONE');
+    assert.equal(body.substatus, 'COMPLETED');
+    assert.equal(body.receiving.amount, '99850000');
+  });
+
+  it('enforces read-only JSON-RPC allowlist on /api/bridge/v1/rpc/:chainId', async () => {
+    const forbidden = await worker.fetch(
+      new Request('https://app.plether.com/api/bridge/v1/rpc/8453', {
+        method: 'POST',
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_sendRawTransaction', params: ['0x01'] }),
+      }),
+      { ...workerEnv(), BRIDGE_RPC_URL_8453: 'https://base-rpc.plether.test' },
+    );
+    assert.equal(forbidden.status, 403);
+    assert.equal((await forbidden.json()).error.code, 'RPC_METHOD_NOT_ALLOWED');
+
+    const fetchMock = mockOriginFetch(new Response('{"jsonrpc":"2.0","id":1,"result":"0x2105"}', {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }), 2);
+    const allowed = await worker.fetch(
+      new Request('https://app.plether.com/api/bridge/v1/rpc/8453', {
+        method: 'POST',
+        body: JSON.stringify([{ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] }]),
+      }),
+      { ...workerEnv(), BRIDGE_RPC_URL_8453: 'https://base-rpc.plether.test' },
+    );
+    assert.equal(allowed.status, 200);
+    assert.equal(allowed.headers.get('Cache-Control'), 'no-store');
+    assert.equal(fetchMock.mock.calls[0].arguments[0], 'https://base-rpc.plether.test');
+  });
+
+  it('exposes atomic_margin config when BRIDGE_DEPOSIT_ADAPTER_ADDRESS is valid and ignores unsafe targets', async () => {
+    const ADAPTER = '0x4444444444444444444444444444444444444444';
+    const atomicResp = await worker.fetch(
+      new Request('https://app.plether.com/api/bridge/v1/config'),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true', BRIDGE_DEPOSIT_ADAPTER_ADDRESS: ADAPTER },
+    );
+    const atomicBody = await atomicResp.json();
+    assert.equal(atomicBody.depositMode, 'atomic_margin');
+    assert.equal(atomicBody.depositAdapterAddress, ADAPTER);
+
+    const invalidResp = await worker.fetch(
+      new Request('https://app.plether.com/api/bridge/v1/config'),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true', BRIDGE_DEPOSIT_ADAPTER_ADDRESS: ARB_USDG },
+    );
+    const invalidBody = await invalidResp.json();
+    assert.equal(invalidBody.depositMode, 'owner_wallet');
+    assert.equal(invalidBody.depositAdapterAddress, null);
+  });
+
+  it('routes atomic quotes via POST /v1/quote/contractCalls with verified deposit(beneficiary, minFloor) calldata', async () => {
+    const ADAPTER = '0x4444444444444444444444444444444444444444';
+    const TRADING_ACCOUNT = '0x2222222222222222222222222222222222222222';
+    // 100 USDC -> 97% on-chain floor = 97_000_000 USDG atoms
+    const EXPECTED_CALLDATA =
+      '0x47e7ef24' +
+      TRADING_ACCOUNT.slice(2).toLowerCase().padStart(64, '0') +
+      (97_000_000n).toString(16).padStart(64, '0');
+
+    const lifiAtomicResponse = {
+      id: 'lifi-atomic-1',
+      tool: 'across',
+      toolDetails: { name: 'AcrossV4' },
+      action: {
+        fromChainId: 8453,
+        toChainId: 42161,
+        fromToken: { address: BASE_USDC, symbol: 'USDC', decimals: 6 },
+        toToken: { address: ARB_USDG, symbol: 'USDG', decimals: 6, priceUSD: '1.0005' },
+        fromAmount: '100000000',
+        fromAddress: OWNER,
+        toAddress: OWNER,
+      },
+      estimate: {
+        toAmount: '0',
+        toAmountMin: '0',
+        approvalAddress: '0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE',
+        executionDuration: 30,
+        fromAmountUSD: '100.00',
+        toAmountUSD: '0.0000',
+        gasCosts: [{ amountUSD: '0.01' }],
+        feeCosts: [{ amountUSD: '0.25', included: true }],
+      },
+      includedSteps: [
+        {
+          type: 'cross',
+          tool: 'across',
+          toolDetails: { name: 'AcrossV4' },
+          action: {
+            fromChainId: 8453,
+            toChainId: 42161,
+            fromToken: { address: BASE_USDC },
+            toToken: { address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831' },
+          },
+          estimate: { toAmount: '99716628', toAmountMin: '99716628' },
+        },
+        {
+          type: 'swap',
+          tool: 'nordstern',
+          toolDetails: { name: 'Nordstern Finance' },
+          action: {
+            fromChainId: 42161,
+            toChainId: 42161,
+            fromToken: { address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831' },
+            toToken: { address: ARB_USDG, priceUSD: '1.0005' },
+          },
+          estimate: { toAmount: '99680000', toAmountMin: '99430000' },
+        },
+        {
+          type: 'custom',
+          tool: 'custom',
+          action: {
+            fromChainId: 42161,
+            toChainId: 42161,
+            fromToken: { address: ARB_USDG },
+            toToken: { address: ARB_USDG },
+            toContractAddress: ADAPTER,
+            toContractCallData: EXPECTED_CALLDATA,
+            toFallbackAddress: OWNER,
+          },
+          estimate: { fromAmount: '99430000', toAmount: '0', toAmountMin: '0' },
+        },
+      ],
+      transactionRequest: {
+        chainId: 8453,
+        to: '0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE',
+        data: '0xdeadbeef',
+        value: '0x0',
+        gasLimit: '0xab108',
+      },
+    };
+
+    const fetchMock = mockOriginFetch(new Response(JSON.stringify(lifiAtomicResponse), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }), 5);
+
+    const response = await worker.fetch(
+      new Request(`https://app.plether.com/api/bridge/v1/quote?fromChain=8453&fromToken=${BASE_USDC}&fromAmount=100000000&fromAddress=${OWNER}&beneficiary=${TRADING_ACCOUNT}&slippageBps=25`),
+      {
+        ...workerEnv(),
+        BRIDGE_DEPOSIT_ENABLED: 'true',
+        BRIDGE_DEPOSIT_ADAPTER_ADDRESS: ADAPTER,
+        LIFI_API_KEY: 'secret-lifi-key',
+      },
+    );
+    assert.equal(response.status, 200);
+    const [upstreamUrl, options] = fetchMock.mock.calls[0].arguments;
+    assert.equal(upstreamUrl.pathname, '/v1/quote/contractCalls');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.headers['x-lifi-api-key'], 'secret-lifi-key');
+    const sentBody = JSON.parse(options.body);
+    assert.equal(sentBody.toChain, 42161);
+    assert.equal(sentBody.toToken, ARB_USDG);
+    assert.equal(sentBody.toFallbackAddress, OWNER);
+    assert.equal(sentBody.fromAmount, '100000000');
+    assert.equal(sentBody.contractCalls.length, 1);
+    assert.equal(sentBody.contractCalls[0].toContractAddress, ADAPTER);
+    assert.equal(sentBody.contractCalls[0].toContractCallData, EXPECTED_CALLDATA);
+    assert.equal(sentBody.contractCalls[0].toContractGasLimit, '250000');
+
+    const body = await response.json();
+    assert.equal(body.depositMode, 'atomic_margin');
+    assert.equal(body.beneficiary, TRADING_ACCOUNT);
+    assert.equal(body.depositAdapterAddress, ADAPTER);
+    assert.equal(body.toAmount, '99680000');
+    assert.equal(body.toAmountMin, '99430000');
+    assert.equal(body.toolName, 'AcrossV4');
+    assert.ok(Number(body.toAmountUsd) > 99.6 && Number(body.toAmountUsd) < 99.8);
+  });
+
+  it('resolves same-chain atomic swap toolName from delivery step and rejects tampered atomic calldata', async () => {
+    const ADAPTER = '0x4444444444444444444444444444444444444444';
+    const TRADING_ACCOUNT = '0x2222222222222222222222222222222222222222';
+    const ARB_USDC = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831';
+    const EXPECTED_CALLDATA =
+      '0x47e7ef24' +
+      TRADING_ACCOUNT.slice(2).toLowerCase().padStart(64, '0') +
+      (97_000_000n).toString(16).padStart(64, '0');
+
+    const sameChainAtomic = {
+      id: 'lifi-same-chain-atomic',
+      tool: 'custom',
+      toolDetails: { name: 'custom' },
+      action: {
+        fromChainId: 42161,
+        toChainId: 42161,
+        fromToken: { address: ARB_USDC },
+        toToken: { address: ARB_USDG, priceUSD: '1.0000' },
+        fromAmount: '100000000',
+        fromAddress: OWNER,
+        toAddress: OWNER,
+      },
+      estimate: {
+        toAmount: '0',
+        toAmountMin: '0',
+        approvalAddress: '0x5741A7FfE7c39Ca175546a54985fA79211290b51',
+        executionDuration: 10,
+        fromAmountUSD: '100.00',
+        toAmountUSD: '0.0000',
+        gasCosts: [{ amountUSD: '0.01' }],
+        feeCosts: [{ amountUSD: '0.25', included: true }],
+      },
+      includedSteps: [
+        {
+          type: 'swap',
+          tool: 'nordstern',
+          toolDetails: { name: 'Nordstern Finance' },
+          action: {
+            fromChainId: 42161,
+            toChainId: 42161,
+            fromToken: { address: ARB_USDC },
+            toToken: { address: ARB_USDG, priceUSD: '1.0000' },
+          },
+          estimate: { toAmount: '99740000', toAmountMin: '99490000' },
+        },
+        {
+          type: 'custom',
+          tool: 'custom',
+          action: {
+            fromChainId: 42161,
+            toChainId: 42161,
+            fromToken: { address: ARB_USDG },
+            toToken: { address: ARB_USDG },
+            toContractAddress: ADAPTER,
+            toContractCallData: EXPECTED_CALLDATA,
+            toFallbackAddress: OWNER,
+          },
+          estimate: { fromAmount: '99490000', toAmount: '0', toAmountMin: '0' },
+        },
+      ],
+      transactionRequest: {
+        chainId: 42161,
+        to: '0x2dfaDAB8266483beD9Fd9A292Ce56596a2D1378D',
+        data: '0xa83cbaa3',
+        value: '0x0',
+      },
+    };
+
+    mockOriginFetch(new Response(JSON.stringify(sameChainAtomic), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }), 5);
+    const okResp = await worker.fetch(
+      new Request(`https://app.plether.com/api/bridge/v1/quote?fromChain=42161&fromToken=${ARB_USDC}&fromAmount=100000000&fromAddress=${OWNER}&beneficiary=${TRADING_ACCOUNT}`),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true', BRIDGE_DEPOSIT_ADAPTER_ADDRESS: ADAPTER },
+    );
+    assert.equal(okResp.status, 200);
+    const okBody = await okResp.json();
+    assert.equal(okBody.tool, 'nordstern');
+    assert.equal(okBody.toolName, 'Nordstern Finance');
+
+    // Tampered beneficiary calldata must fail edge safety validation.
+    const tampered = structuredClone(sameChainAtomic);
+    tampered.includedSteps[1].action.toContractCallData =
+      '0x47e7ef24' + '9'.repeat(40).padStart(64, '0') + '1'.padStart(64, '0');
+    mockOriginFetch(new Response(JSON.stringify(tampered), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }), 5);
+    const badResp = await worker.fetch(
+      new Request(`https://app.plether.com/api/bridge/v1/quote?fromChain=42161&fromToken=${ARB_USDC}&fromAmount=100000000&fromAddress=${OWNER}&beneficiary=${TRADING_ACCOUNT}`),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true', BRIDGE_DEPOSIT_ADAPTER_ADDRESS: ADAPTER },
+    );
+    assert.equal(badResp.status, 502);
+    assert.equal((await badResp.json()).error.code, 'BRIDGE_QUOTE_VALIDATION_FAILED');
+
+    // Invalid beneficiary query param rejected upfront.
+    const badBeneficiary = await worker.fetch(
+      new Request(`https://app.plether.com/api/bridge/v1/quote?fromChain=42161&fromToken=${ARB_USDC}&fromAmount=100000000&fromAddress=${OWNER}&beneficiary=${ADAPTER}`),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true', BRIDGE_DEPOSIT_ADAPTER_ADDRESS: ADAPTER },
+    );
+    assert.equal(badBeneficiary.status, 400);
+    assert.equal((await badBeneficiary.json()).error.code, 'INVALID_BENEFICIARY');
+  });
+
+  it('exposes Relay depositAddressEnabled in /config and enforces RELAY_API_KEY + kill switches', async () => {
+    const noKey = await worker.fetch(
+      new Request('https://app.plether.com/api/bridge/v1/config'),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true' },
+    );
+    assert.equal((await noKey.json()).depositAddressEnabled, false);
+
+    const withKey = await worker.fetch(
+      new Request('https://app.plether.com/api/bridge/v1/config'),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true', RELAY_API_KEY: 'relay-secret' },
+    );
+    const body = await withKey.json();
+    assert.equal(body.depositAddressEnabled, true);
+    assert.equal(body.depositAddressProvider, 'relay');
+    assert.ok(body.allowedDepositAddressChainIds.includes(792703809));
+    assert.ok(body.allowedDepositAddressChainIds.includes(728126428));
+
+    const explicitlyDisabled = await worker.fetch(
+      new Request('https://app.plether.com/api/bridge/v1/config'),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true', BRIDGE_DEPOSIT_ADDRESS_ENABLED: 'false', RELAY_API_KEY: 'relay-secret' },
+    );
+    assert.equal((await explicitlyDisabled.json()).depositAddressEnabled, false);
+  });
+
+  it('generates validated Relay deposit addresses for EVM and Solana and rejects tampered recipients', async () => {
+    const SOL_USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+    const SOL_REFUND = 'GThUX1Atko4tqhN2NaiTazWSeFWMuiUvfFnyJyUghFMJ';
+    const SOL_DEPOSIT = '7TWyMToy7DVxiN19GAj35uj2eVu1LpxtG3auTKmoRraY';
+    const REQ_ID = '0x' + '12'.repeat(32);
+
+    const relayResponse = {
+      requestId: REQ_ID,
+      steps: [
+        {
+          id: 'deposit',
+          kind: 'transaction',
+          depositAddress: { address: SOL_DEPOSIT, type: 'open' },
+          depositAddressId: 'dep-uuid-1',
+        },
+      ],
+      details: {
+        recipient: OWNER,
+        timeEstimate: 1,
+        totalImpact: { percent: '-0.07' },
+        currencyOut: {
+          currency: { address: ARB_USDG, symbol: 'USDG', decimals: 6 },
+          amount: '99910000',
+          amountFormatted: '99.91',
+          minimumAmount: '99410000',
+        },
+      },
+      fees: {
+        relayer: { amountUsd: '0.07' },
+        gas: { amountUsd: '0.001' },
+      },
+      protocol: {
+        v2: {
+          orderData: {
+            output: { deadline: 1_800_000_000 },
+          },
+        },
+      },
+    };
+
+    // Missing Solana refund address is rejected upfront.
+    const missingRefund = await worker.fetch(
+      new Request('https://app.plether.com/api/bridge/v1/deposit-address', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          originChainId: 792703809,
+          originToken: SOL_USDC,
+          recipient: OWNER,
+        }),
+      }),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true', RELAY_API_KEY: 'relay-secret' },
+    );
+    assert.equal(missingRefund.status, 400);
+    assert.equal((await missingRefund.json()).error.code, 'INVALID_REFUND_ADDRESS');
+
+    // Valid Solana request forwards x-api-key and pins Arbitrum USDG.
+    const fetchMock = mockOriginFetch(new Response(JSON.stringify(relayResponse), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }), 5);
+    const okResp = await worker.fetch(
+      new Request('https://app.plether.com/api/bridge/v1/deposit-address', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          originChainId: 792703809,
+          originToken: SOL_USDC,
+          recipient: OWNER,
+          refundTo: SOL_REFUND,
+          amount: '100000000',
+        }),
+      }),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true', RELAY_API_KEY: 'relay-secret' },
+    );
+    assert.equal(okResp.status, 200);
+    const [upstreamUrl, options] = fetchMock.mock.calls[0].arguments;
+    assert.equal(upstreamUrl.href, 'https://api.relay.link/quote/v3');
+    assert.equal(options.headers['x-api-key'], 'relay-secret');
+    const sent = JSON.parse(options.body);
+    assert.equal(sent.destinationChainId, 42161);
+    assert.equal(sent.destinationCurrency, ARB_USDG);
+    assert.equal(sent.useDepositAddress, true);
+    assert.equal(sent.tradeType, 'EXACT_INPUT');
+    assert.equal(sent.refundTo, SOL_REFUND);
+
+    const body = await okResp.json();
+    assert.equal(body.provider, 'relay');
+    assert.equal(body.depositAddress, SOL_DEPOSIT);
+    assert.equal(body.depositAddressType, 'open');
+    assert.equal(body.estimatedUsdgAmount, '99910000');
+
+    // Tampered recipient is rejected.
+    const tampered = structuredClone(relayResponse);
+    tampered.details.recipient = '0x9999999999999999999999999999999999999999';
+    mockOriginFetch(new Response(JSON.stringify(tampered), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }), 5);
+    const badResp = await worker.fetch(
+      new Request('https://app.plether.com/api/bridge/v1/deposit-address', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          originChainId: 792703809,
+          originToken: SOL_USDC,
+          recipient: OWNER,
+          refundTo: SOL_REFUND,
+        }),
+      }),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true', RELAY_API_KEY: 'relay-secret' },
+    );
+    assert.equal(badResp.status, 502);
+    assert.equal((await badResp.json()).error.code, 'BRIDGE_QUOTE_VALIDATION_FAILED');
+  });
+
+  it('merges regenerated Relay deposit fills from /requests/v3 when /intents/status/v3 is still waiting', async () => {
+    const REQ_ID = '0x' + '34'.repeat(32);
+    const REGEN_REQ_ID = '0x' + '56'.repeat(32);
+    const DEP_ADDR = '0xA3a94f91e9073343589013950D8ceE140651F849';
+    const DEST_TX = '0x' + '78'.repeat(32);
+
+    const originalFetch = globalThis.fetch;
+    let callIdx = 0;
+    globalThis.fetch = async (url) => {
+      callIdx += 1;
+      if (String(url).includes('/intents/status/v3')) {
+        return new Response(JSON.stringify({ status: 'waiting', revertReason: null }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({
+        requests: [
+          {
+            id: REGEN_REQ_ID,
+            status: 'success',
+            data: {
+              inTxs: [{ hash: SAMPLE_TX_HASH }],
+              outTxs: [{ hash: DEST_TX }],
+              metadata: {
+                currencyOut: {
+                  amount: '149880000',
+                  currency: { address: ARB_USDG },
+                },
+              },
+            },
+          },
+        ],
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      const resp = await worker.fetch(
+        new Request(`https://app.plether.com/api/bridge/v1/deposit-address/status?requestId=${REQ_ID}&depositAddress=${DEP_ADDR}`),
+        { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'false', RELAY_API_KEY: 'relay-secret' },
+      );
+      assert.equal(resp.status, 200);
+      assert.equal(callIdx, 2);
+      const body = await resp.json();
+      assert.equal(body.status, 'success');
+      assert.equal(body.requestId, REGEN_REQ_ID);
+      assert.equal(body.originTxHash, SAMPLE_TX_HASH);
+      assert.equal(body.destinationTxHash, DEST_TX);
+      assert.equal(body.receivedUsdgAmount, '149880000');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('enforces LI.FI router/spender allowlists, tx.value ceilings, POST origin/size guards, RPC method restrictions, Tron Base58Check, and tx-hash sanitization', async () => {
+    const baseQuote = {
+      id: 'sec-q1',
+      tool: 'across',
+      toolDetails: { name: 'Across' },
+      action: {
+        fromChainId: 8453,
+        toChainId: 42161,
+        fromToken: { address: BASE_USDC },
+        toToken: { address: ARB_USDG },
+        fromAmount: '100000000',
+        fromAddress: OWNER,
+        toAddress: OWNER,
+      },
+      estimate: {
+        toAmount: '99850000',
+        toAmountMin: '99350000',
+        approvalAddress: '0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE',
+        executionDuration: 15,
+        fromAmountUSD: '100.00',
+        toAmountUSD: '99.85',
+        gasCosts: [],
+        feeCosts: [],
+      },
+      transactionRequest: {
+        chainId: 8453,
+        to: '0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE',
+        data: '0xdeadbeef',
+        value: '0x0',
+      },
+    };
+
+    // 1. Untrusted tx.to rejected.
+    const badTarget = structuredClone(baseQuote);
+    badTarget.transactionRequest.to = '0x9999999999999999999999999999999999999999';
+    mockOriginFetch(new Response(JSON.stringify(badTarget), { status: 200, headers: { 'Content-Type': 'application/json' } }), 5);
+    const badTargetResp = await worker.fetch(
+      new Request(`https://app.plether.com/api/bridge/v1/quote?fromChain=8453&fromToken=${BASE_USDC}&fromAmount=100000000&fromAddress=${OWNER}`),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true' },
+    );
+    assert.equal(badTargetResp.status, 502);
+    assert.equal((await badTargetResp.json()).error.code, 'BRIDGE_QUOTE_VALIDATION_FAILED');
+
+    // 2. Untrusted approvalAddress rejected.
+    const badSpender = structuredClone(baseQuote);
+    badSpender.estimate.approvalAddress = '0x9999999999999999999999999999999999999999';
+    mockOriginFetch(new Response(JSON.stringify(badSpender), { status: 200, headers: { 'Content-Type': 'application/json' } }), 5);
+    const badSpenderResp = await worker.fetch(
+      new Request(`https://app.plether.com/api/bridge/v1/quote?fromChain=8453&fromToken=${BASE_USDC}&fromAmount=100000000&fromAddress=${OWNER}`),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true' },
+    );
+    assert.equal(badSpenderResp.status, 502);
+
+    // 3. Excessive tx.value (> 0.05 ETH on Base) rejected.
+    const badValue = structuredClone(baseQuote);
+    badValue.transactionRequest.value = '1000000000000000000'; // 1 ETH
+    mockOriginFetch(new Response(JSON.stringify(badValue), { status: 200, headers: { 'Content-Type': 'application/json' } }), 5);
+    const badValueResp = await worker.fetch(
+      new Request(`https://app.plether.com/api/bridge/v1/quote?fromChain=8453&fromToken=${BASE_USDC}&fromAmount=100000000&fromAddress=${OWNER}`),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true' },
+    );
+    assert.equal(badValueResp.status, 502);
+
+    // 4. Cross-origin POST to /deposit-address rejected with 403.
+    const crossOriginDeposit = await worker.fetch(
+      new Request('https://app.plether.com/api/bridge/v1/deposit-address', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
+        body: JSON.stringify({ originChainId: 8453, originToken: BASE_USDC, recipient: OWNER }),
+      }),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true', RELAY_API_KEY: 'relay-secret' },
+    );
+    assert.equal(crossOriginDeposit.status, 403);
+    assert.equal((await crossOriginDeposit.json()).error.code, 'FORBIDDEN_ORIGIN');
+
+    // 5. Oversized POST to /deposit-address rejected with 413.
+    const oversizedDeposit = await worker.fetch(
+      new Request('https://app.plether.com/api/bridge/v1/deposit-address', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: 'https://app.plether.com' },
+        body: JSON.stringify({ originChainId: 8453, originToken: BASE_USDC, recipient: OWNER, pad: 'x'.repeat(5000) }),
+      }),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true', RELAY_API_KEY: 'relay-secret' },
+    );
+    assert.equal(oversizedDeposit.status, 413);
+    assert.equal((await oversizedDeposit.json()).error.code, 'PAYLOAD_TOO_LARGE');
+
+    // 6. eth_getLogs is blocked on /api/bridge/v1/rpc/:chainId.
+    const getLogsResp = await worker.fetch(
+      new Request('https://app.plether.com/api/bridge/v1/rpc/8453', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getLogs', params: [] }),
+      }),
+      { ...workerEnv(), BRIDGE_RPC_URL_8453: 'https://rpc.example' },
+    );
+    assert.equal(getLogsResp.status, 403);
+    assert.equal((await getLogsResp.json()).error.code, 'RPC_METHOD_NOT_ALLOWED');
+
+    // 7. Invalid Tron Base58Check typo (1 char flipped) rejected upfront.
+    const badTronRefund = await worker.fetch(
+      new Request('https://app.plether.com/api/bridge/v1/deposit-address', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          originChainId: 728126428,
+          originToken: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t',
+          recipient: OWNER,
+          refundTo: 'TRpLooMdduhyZ1ggyyfutnVUKb8Y9iaHTw',
+        }),
+      }),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true', RELAY_API_KEY: 'relay-secret' },
+    );
+    assert.equal(badTronRefund.status, 400);
+    assert.equal((await badTronRefund.json()).error.code, 'INVALID_REFUND_ADDRESS');
+
+    // 8. LI.FI status strips untrusted upstream txLink URLs.
+    mockOriginFetch(new Response(JSON.stringify({
+      status: 'DONE',
+      substatus: 'COMPLETED',
+      sending: { txHash: SAMPLE_TX_HASH, chainId: 8453, txLink: 'https://phishing.example/tx/1' },
+      receiving: { txHash: SAMPLE_TX_HASH, chainId: 42161, txLink: 'https://phishing.example/tx/2' },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }), 5);
+    const statusResp = await worker.fetch(
+      new Request(`https://app.plether.com/api/bridge/v1/status?txHash=${SAMPLE_TX_HASH}&fromChain=8453&bridge=across`),
+      { ...workerEnv(), BRIDGE_DEPOSIT_ENABLED: 'true' },
+    );
+    assert.equal(statusResp.status, 200);
+    const statusBody = await statusResp.json();
+    assert.equal(statusBody.sending.txLink, undefined);
+    assert.equal(statusBody.receiving.txLink, undefined);
+  });
+});

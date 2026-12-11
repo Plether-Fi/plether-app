@@ -124,6 +124,7 @@ jobs:
           VITE_PRIVY_CLIENT_ID: ${{ vars.PRIVY_TRADING_CLIENT_ID }}
           VITE_DEFAULT_CHAIN_ID: ${{ steps.target.outputs.default_chain_id }}
           VITE_PERPS_POSITION_PROTECTION_ENABLED: ${{ env.TARGET_ENV == 'mainnet' && (vars.VITE_PERPS_POSITION_PROTECTION_ENABLED_MAINNET || 'true') || (vars.VITE_PERPS_POSITION_PROTECTION_ENABLED_SEPOLIA || 'false') }}
+          VITE_BRIDGE_DEPOSIT_ENABLED: ${{ env.TARGET_ENV == 'mainnet' && (vars.VITE_BRIDGE_DEPOSIT_ENABLED_MAINNET || 'true') || 'false' }}
           VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
           VITE_POSTHOG_HOST: ${{ vars.VITE_POSTHOG_HOST }}
           VITE_POSTHOG_REPLAY_SAMPLE_RATE: ${{ vars.VITE_POSTHOG_REPLAY_SAMPLE_RATE }}

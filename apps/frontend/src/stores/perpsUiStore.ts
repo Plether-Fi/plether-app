@@ -21,6 +21,8 @@ interface PerpsUiState {
   marginActionRequest: PerpsMarginActionRequest | null
   requestMarginAction: (action: PerpsMarginAction) => void
   clearMarginActionRequest: (id: number) => void
+  bridgeDepositModalOpen: boolean
+  setBridgeDepositModalOpen: (open: boolean) => void
 }
 
 export const usePerpsUiStore = create<PerpsUiState>()((set) => ({
@@ -48,5 +50,10 @@ export const usePerpsUiStore = create<PerpsUiState>()((set) => ({
         ? { marginActionRequest: null }
         : state
     ))
+  },
+
+  bridgeDepositModalOpen: false,
+  setBridgeDepositModalOpen: (open) => {
+    set({ bridgeDepositModalOpen: open })
   },
 }))
