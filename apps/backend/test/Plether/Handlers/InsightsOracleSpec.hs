@@ -22,13 +22,17 @@ import Plether.Handlers.InsightsOracle
   , computeComponentContribution
   , computeDisplayDeltaBps
   , computeEffectiveShareBps
+  , computeFeedBasketImpactBps
+  , computePercentile
   , oraclePriceHistoryPointToJson
   , parseOracleUpdateIdParam
+  , resolveBasketComponentParam
   , selectBestOraclePayload
   , selectBestOraclePayloadForPublishWindow
   , settledLiquidationToJson
   , settledOrderSideLabel
   )
+import Plether.Pyth.Basket (BasketComponent (..))
 import Test.Hspec
 
 spec :: Spec
@@ -255,3 +259,23 @@ spec = describe "Plether.Handlers.InsightsOracle" $ do
         KM.lookup "basketPrice" km `shouldBe` Just (String "94410358")
         KM.lookup "timestamp" km `shouldSatisfy` (/= Nothing)
       _ -> expectationFailure "Expected JSON Object for OraclePriceHistoryPoint"
+
+  it "resolves Pyth FX feeds by hex feed ID or symbol slug and computes percentiles/basket impact" $ do
+    fmap bcSymbol (resolveBasketComponentParam "0xa995d00bb36a63cef7fd2c287dc105fc8f3d93779f062f09551b0af3e81ec30b")
+      `shouldBe` Just "EUR/USD"
+    fmap bcSymbol (resolveBasketComponentParam "a995d00bb36a63cef7fd2c287dc105fc8f3d93779f062f09551b0af3e81ec30b")
+      `shouldBe` Just "EUR/USD"
+    fmap bcSymbol (resolveBasketComponentParam "usd-jpy")
+      `shouldBe` Just "JPY/USD"
+    fmap bcSymbol (resolveBasketComponentParam "FX.USD/JPY")
+      `shouldBe` Just "JPY/USD"
+    fmap bcSymbol (resolveBasketComponentParam "unknown-feed")
+      `shouldBe` Nothing
+
+    computePercentile 0.5 ([] :: [Double]) `shouldBe` Nothing
+    computePercentile 0.5 [4.0, 1.0, 3.0, 2.0] `shouldBe` Just 2.0
+    computePercentile 0.95 [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0] `shouldBe` Just 10.0
+
+    computeFeedBasketImpactBps (Just 4.0) (Just 5629) `shouldBe` Just 2.25
+    computeFeedBasketImpactBps (Just 42.0) (Just 399) `shouldBe` Just 1.68
+    computeFeedBasketImpactBps Nothing (Just 5629) `shouldBe` Nothing

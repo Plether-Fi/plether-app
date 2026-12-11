@@ -3,6 +3,7 @@ import {
   InsightsApiError,
   formatPlxyQuantity,
   isValidOracleUpdateId,
+  oracleFeedPath,
   useOracleUpdateDetail,
 } from '../api'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
@@ -714,14 +715,17 @@ export function OracleUpdateDetailPage() {
                             className="border-b border-brand-border/15 last:border-0"
                           >
                             <td className="px-4 py-3.5">
-                              <div className="flex items-center gap-2 font-mono text-xs font-semibold text-content-primary">
+                              <Link
+                                to={oracleFeedPath(comp.feedId)}
+                                className="flex items-center gap-2 font-mono text-xs font-semibold text-content-primary transition-colors hover:text-brand-peach"
+                              >
                                 <span
                                   className="h-2.5 w-2.5 shrink-0"
                                   style={{ backgroundColor: dotColor }}
                                   aria-hidden="true"
                                 />
                                 <span>{comp.symbol}</span>
-                              </div>
+                              </Link>
                             </td>
                             <td className="px-4 py-3.5 font-mono text-xs text-content-secondary">
                               <div>
@@ -798,8 +802,14 @@ export function OracleUpdateDetailPage() {
                                   : '—'}
                               </div>
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-content-tertiary">
-                              <span title={comp.feedId}>{shortFeedId(comp.feedId)}</span>
+                            <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs">
+                              <Link
+                                to={oracleFeedPath(comp.feedId)}
+                                title={`Inspect ${comp.feedSymbol} Pyth feed (${comp.feedId})`}
+                                className="text-brand-peach hover:underline"
+                              >
+                                {shortFeedId(comp.feedId)}
+                              </Link>
                             </td>
                           </tr>
                         )

@@ -3,6 +3,7 @@ import {
   InsightsApiError,
   formatDurationCompact,
   formatRateBps,
+  oracleFeedPath,
   useMarketFadRisk,
   useOracleHealth,
 } from '../api'
@@ -766,8 +767,14 @@ export function OraclePage() {
                               {comp.symbol}
                             </td>
                             <td className="px-4 py-3.5 font-mono text-xs text-content-secondary">
-                              {comp.feedSymbol}
-                              {comp.inverted ? ' (inv)' : ''}
+                              <Link
+                                to={oracleFeedPath(comp.feedId)}
+                                title={`Inspect ${comp.feedSymbol} Pyth feed (${comp.feedId})`}
+                                className="text-brand-peach hover:underline"
+                              >
+                                {comp.feedSymbol}
+                                {comp.inverted ? ' (inv)' : ''}
+                              </Link>
                             </td>
                             <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
                               {comp.weightBps != null

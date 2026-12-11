@@ -16,6 +16,7 @@ import { LeaderboardPage } from './pages/LeaderboardPage'
 import { LiquidityEpochPage } from './pages/LiquidityEpochPage'
 import { LiquidityOpsPage } from './pages/LiquidityOpsPage'
 import { MethodologyPage } from './pages/MethodologyPage'
+import { OracleFeedDetailPage } from './pages/OracleFeedDetailPage'
 import { OraclePage } from './pages/OraclePage'
 import { OracleUpdateDetailPage } from './pages/OracleUpdateDetailPage'
 import { OverviewPage } from './pages/OverviewPage'
@@ -90,6 +91,7 @@ export default function App() {
           <Route path="/execution" element={<ExecutionPage />} />
           <Route path="/oracle" element={<OraclePage />} />
           <Route path="/oracle/updates/:id" element={<OracleUpdateDetailPage />} />
+          <Route path="/oracle/feeds/:feedId" element={<OracleFeedDetailPage />} />
           <Route path="/liquidity" element={<LiquidityOpsPage />} />
           <Route path="/liquidity/epochs/:epoch" element={<LiquidityEpochPage />} />
           <Route path="/keepers" element={<KeepersPage />} />
