@@ -3,10 +3,12 @@ import { lazyWithRetry as lazy } from '../../utils/lazyWithRetry'
 import { useAccount, useChainId } from 'wagmi'
 import { arbitrum, arbitrumSepolia, mainnet, sepolia } from 'wagmi/chains'
 import { useLocation } from 'react-router-dom'
+import { BRIDGE_ORIGIN_CHAIN_IDS, getBridgeChain } from '../../bridge/registry'
 import { anvil } from '../../config/wagmi'
 import { PERPS_ACTIVE_CHAIN_ID, PERPS_NETWORK_NAME } from '../../contracts/perpsChain'
 import { formatAddress } from '../../utils/formatters'
 import { useSwitchToArbitrumSepolia } from '../../hooks/useSwitchToArbitrumSepolia'
+import { usePerpsUiStore } from '../../stores/perpsUiStore'
 import { useWalletActions } from '../../wallet/useWalletActions'
 
 const SponsoredOperationHistoryButton = lazy(() => import('../SponsoredOperationActivity').then((module) => ({ default: module.SponsoredOperationHistoryButton })))
@@ -28,6 +30,10 @@ export function ConnectButton() {
   } = useSwitchToArbitrumSepolia()
   const chainId = useChainId()
   const location = useLocation()
+  const bridgeDepositModalOpen = usePerpsUiStore((state) => state.bridgeDepositModalOpen)
+  const isBridgingOriginChain =
+    bridgeDepositModalOpen &&
+    BRIDGE_ORIGIN_CHAIN_IDS.includes(chainId as (typeof BRIDGE_ORIGIN_CHAIN_IDS)[number])
 
   const getNetworkName = () => {
     switch (chainId) {
@@ -42,17 +48,17 @@ export function ConnectButton() {
       case anvil.id:
         return 'Anvil - dev'
       default:
-        return 'Unknown'
+        return getBridgeChain(chainId)?.shortName ?? 'Unknown'
     }
   }
 
-  const isWrongNetwork = !SUPPORTED_CHAIN_IDS.includes(chainId)
+  const isWrongNetwork = !SUPPORTED_CHAIN_IDS.includes(chainId) && !isBridgingOriginChain
   const isPerpsChain = chainId === PERPS_ACTIVE_CHAIN_ID
   const isPerpsRoute = location.pathname === '/'
   const isArbitrumPerpsRoute = isPerpsRoute
     || location.pathname === '/vaults'
     || location.pathname.startsWith('/vaults/')
-  const shouldShowPerpsNetworkSwitch = isArbitrumPerpsRoute && !isPerpsChain
+  const shouldShowPerpsNetworkSwitch = isArbitrumPerpsRoute && !isPerpsChain && !isBridgingOriginChain
   if (!isConnected || connectionPending || connectionError) {
     // A restored Privy login can still need an explicit trading-wallet choice.
     // Keep that distinct from signing in; authentication alone is not a signer.
@@ -114,7 +120,7 @@ export function ConnectButton() {
           >
             {isSwitchingNetwork ? (
               <>
-                <span className="relative h-4 w-4">
+                <span className="relative h-4 w-4 shrink-0">
                   <span className="absolute inset-0 rounded-full border-2 border-[#250917]/30 border-t-[#250917] animate-spin" />
                 </span>
                 <span className="hidden group-hover:underline group-hover:underline-offset-4 xl:inline">

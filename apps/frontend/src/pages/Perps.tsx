@@ -20,6 +20,7 @@ import { PerpsProtectionPanel } from '../components/PerpsProtectionPanel'
 import { PROTECTION_RELEASE_ENABLED } from '../contracts/positionProtection'
 import { isLegalTermsGateBlocking, useLegalTermsGateStore } from '../stores/legalTermsGateStore'
 import { hasAcceptedCurrentLegal, useSettingsStore } from '../stores/settingsStore'
+import { usePerpsUiStore } from '../stores/perpsUiStore'
 import { useSponsoredTransactionsChoicePending } from '../stores/sponsoredTransactionsPromptStore'
 import { isSepoliaDeployment } from '../utils/deployment'
 
@@ -265,9 +266,15 @@ function LivePerps() {
     [scheduleClockSeconds, perpsMarket.marketPhase]
   )
 
+  const bridgeDepositModalOpen = usePerpsUiStore((state) => state.bridgeDepositModalOpen)
+  const suppressBridgeChainMismatch =
+    bridgeDepositModalOpen &&
+    perpsIdentity.status === 'blocked' &&
+    perpsIdentity.error?.code === 'CHAIN_MISMATCH'
+
   return (
     <div className="space-y-4">
-      {perpsIdentity.isAaManifestConfigured && (
+      {perpsIdentity.isAaManifestConfigured && !suppressBridgeChainMismatch && (
         perpsIdentity.status === 'selection-required' ||
         perpsIdentity.status === 'continuity-required' ||
         perpsIdentity.status === 'blocked'

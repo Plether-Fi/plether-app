@@ -72,7 +72,7 @@ export function Button({
       {...props}
     >
       {isLoading && (
-        <div className="w-4 h-4 relative">
+        <div className="relative h-4 w-4 shrink-0">
           <div className="absolute inset-0 rounded-full border-2 border-current/30 border-t-current animate-spin" />
         </div>
       )}

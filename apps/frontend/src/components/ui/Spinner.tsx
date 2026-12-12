@@ -17,7 +17,7 @@ const variantStyles = {
 
 export function Spinner({ size = 'md', variant = 'default', className = '' }: SpinnerProps) {
   return (
-    <div className={`${sizeStyles[size]} ${className} relative`}>
+    <div className={`${sizeStyles[size]} ${className} relative shrink-0`}>
       <div className={`absolute inset-0 rounded-full border-2 ${variantStyles[variant]} animate-spin`} />
     </div>
   )

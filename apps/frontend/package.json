@@ -39,6 +39,8 @@
     "verify:max-open-quoter": "node ../../scripts/generate-perps-max-open-quoter.mjs --check",
     "verify:review-helpers": "node ../../scripts/generate-perps-review-helpers.mjs --check",
     "test:max-open-quoter": "forge test --root contracts/max-open",
+    "test:bridge-deposit-adapter": "forge test --root contracts/bridge-deposit-adapter",
+    "test:bridge-deposit-adapter:fork": "forge test --root contracts/bridge-deposit-adapter --match-contract BridgeDepositAdapterForkTest --fork-url https://arb1.arbitrum.io/rpc -vvv",
     "test:max-open-quote-live": "node scripts/test-max-open-quote.mjs",
     "verify:perps-sdk": "node ../../scripts/verify-vendored-perps-aa-client.mjs"
   },

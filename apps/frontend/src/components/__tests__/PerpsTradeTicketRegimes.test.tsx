@@ -424,6 +424,8 @@ describe('perps ticket oracle regime matrix', () => {
     await waitFor(() => expect(continueToWallet).toHaveBeenCalledWith('deposit', 1_000_000n))
     expect(screen.queryByRole('button', { name: 'Continue to wallet' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cancel gas review' })).not.toBeInTheDocument()
+    expect(await dialog.findByText('Margin Account funded')).toBeVisible()
+    fireEvent.click(dialog.getByRole('button', { name: 'Start trading' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }))
     dialog = within(screen.getByRole('dialog'))

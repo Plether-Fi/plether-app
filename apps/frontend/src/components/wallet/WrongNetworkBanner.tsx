@@ -1,16 +1,21 @@
 import { useChainId } from 'wagmi'
 import { arbitrum, arbitrumSepolia, mainnet, sepolia } from 'wagmi/chains'
+import { BRIDGE_ORIGIN_CHAIN_IDS } from '../../bridge/registry'
 import { anvil } from '../../config/wagmi'
 import { PERPS_NETWORK_NAME } from '../../contracts/perpsChain'
 import { useSwitchToArbitrumSepolia } from '../../hooks/useSwitchToArbitrumSepolia'
+import { usePerpsUiStore } from '../../stores/perpsUiStore'
 
 const SUPPORTED_CHAIN_IDS: number[] = [mainnet.id, sepolia.id, arbitrum.id, arbitrumSepolia.id, anvil.id]
 
 export function WrongNetworkBanner() {
   const chainId = useChainId()
+  const bridgeDepositModalOpen = usePerpsUiStore((state) => state.bridgeDepositModalOpen)
   const { switchToArbitrumSepolia, isSwitching, switchError } = useSwitchToArbitrumSepolia()
 
-  const isWrongNetwork = !SUPPORTED_CHAIN_IDS.includes(chainId)
+  const isAllowedBridgeChain =
+    bridgeDepositModalOpen && BRIDGE_ORIGIN_CHAIN_IDS.includes(chainId as (typeof BRIDGE_ORIGIN_CHAIN_IDS)[number])
+  const isWrongNetwork = !SUPPORTED_CHAIN_IDS.includes(chainId) && !isAllowedBridgeChain
 
   if (!isWrongNetwork) return null
 
@@ -37,7 +42,7 @@ export function WrongNetworkBanner() {
         >
           {isSwitching ? (
             <>
-              <div className="w-4 h-4 relative">
+              <div className="relative h-4 w-4 shrink-0">
                 <div className="absolute inset-0 rounded-full border-2 border-content-primary/30 border-t-content-primary animate-spin" />
               </div>
               Switching...

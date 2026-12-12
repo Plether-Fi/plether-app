@@ -120,7 +120,7 @@ export function classifyTransportOrRpcError(error: unknown): TransportOrRpcFailu
     const code = errorField(record, 'code')
     const httpStatus = errorField(record, 'status')
     const name = errorField(record, '_tag') ?? errorField(record, 'name')
-    if (code === 4001 || name === 'UserRejectedError') return 'WALLET_DECLINED'
+    if (code === 4001 || code === 'ACTION_REJECTED' || name === 'UserRejectedError' || name === 'UserRejectedRequestError') return 'WALLET_DECLINED'
     if (code === 4900 || code === 4901) return 'WALLET_DISCONNECTED'
     if (code === -32005 || httpStatus === 429 || name === 'LimitExceededRpcError') return 'RATE_LIMITED'
     if (name === 'TimeoutError' || httpStatus === 504) {
@@ -152,7 +152,7 @@ export function transactionFailureCode(error: unknown): string {
     }
     const code = errorField(record, 'code')
     const name = errorField(record, '_tag') ?? errorField(record, 'name')
-    if (code === 4001 || name === 'UserRejectedError') return 'WALLET_DECLINED'
+    if (code === 4001 || code === 'ACTION_REJECTED' || name === 'UserRejectedError' || name === 'UserRejectedRequestError') return 'WALLET_DECLINED'
     if (code === 4900 || code === 4901) return 'WALLET_DISCONNECTED'
     if (name === 'InsufficientFundsError') return 'INSUFFICIENT_FUNDS'
     if (name === 'PerpsOrderFundingShortfallError') return 'INSUFFICIENT_FREE_EQUITY'
@@ -186,7 +186,7 @@ export function transactionFailureCode(error: unknown): string {
   // Test patterns across all records in specificity order so a generic outer wrapper
   // never overrides a more specific inner cause.
   const anyMatches = (pattern: RegExp) => texts.some(text => pattern.test(text))
-  if (anyMatches(/user (rejected|denied|cancelled|canceled)|rejected by user|signature declined|declined the request in your wallet|rejected in wallet|wallet (?:transaction was )?(?:declined|rejected)/i)) return 'WALLET_DECLINED'
+  if (anyMatches(/user (?:rejected|denied|cancelled|canceled|disapproved|declined|refused)|disapproved requested|rejected by (?:the )?user|cancell?ed by (?:the )?user|signature (?:request was )?(?:declined|rejected)|declined the request in your wallet|rejected in wallet|transaction was rejected|action_rejected|wallet (?:transaction was )?(?:declined|rejected)/i)) return 'WALLET_DECLINED'
   if (anyMatches(/rpc rate limit|rate limit exceeded|too many requests/i)) return 'RATE_LIMITED'
   if (anyMatches(/insufficient (funds|token|balance)|not enough.*(funds|balance|gas)/i)) return 'INSUFFICIENT_FUNDS'
   if (anyMatches(/timeout|timed out/i)) return 'REQUEST_TIMEOUT'
@@ -199,8 +199,8 @@ export function transactionFailureCode(error: unknown): string {
 
 /** Keep useful application copy, but never print a provider diagnostic dump. */
 export function readableTransactionMessage(message: string | undefined): string {
-  if (!message || /^(unknown error|transaction failed|unknown reason)$/i.test(message.trim()) || message.length > 600 || /\S{120}/.test(message)
-    || /current account state:|request arguments:|request body:|raw call arguments:|\bviem@|https?:\/\/|\b0x[\da-f]{40,}|\b(signature|calldata|paymasterData)\s*[:=]/i.test(message)) {
+  if (!message || /^(unknown error|transaction failed|unknown reason|an unknown rpc error occurred\.?)$/i.test(message.trim()) || message.length > 600 || /\S{120}/.test(message)
+    || /current account state:|request arguments:|request body:|raw call arguments:|contract call:|\bviem@|https?:\/\/|\b0x[\da-f]{40,}|\b(signature|calldata|paymasterData)\s*[:=]/i.test(message)) {
     return TRANSACTION_FAILURE_MESSAGES.UNKNOWN
   }
   return message

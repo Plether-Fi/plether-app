@@ -30,3 +30,29 @@ export {
 } from './usePerpsHistory'
 export { usePerpsTrading } from './usePerpsTrading'
 export { useSwitchToArbitrumSepolia } from './useSwitchToArbitrumSepolia'
+export { useSwitchEvmChain } from './useSwitchEvmChain'
+export { useBridgeConfig, type UseBridgeConfigResult } from './useBridgeConfig'
+export { useBridgeBalances, type UseBridgeBalancesResult } from './useBridgeBalances'
+export { useBridgeQuote, type UseBridgeQuoteParams, type UseBridgeQuoteResult } from './useBridgeQuote'
+export {
+  useBridgeDeposit,
+  type BridgeDepositStage,
+  type UseBridgeDepositParams,
+  type UseBridgeDepositResult,
+} from './useBridgeDeposit'
+export {
+  useDepositAddress,
+  type DepositAddressStage,
+  type UseDepositAddressParams,
+  type UseDepositAddressResult,
+} from './useDepositAddress'
+export {
+  getPendingDepositBanner,
+  selectDefaultDepositTab,
+  usePendingDepositWatcher,
+  type PendingBridgeSummary,
+  type PendingDepositAddressSummary,
+  type PendingDepositBannerDescriptor,
+  type UsePendingDepositWatcherParams,
+  type UsePendingDepositWatcherResult,
+} from './usePendingDepositWatcher'

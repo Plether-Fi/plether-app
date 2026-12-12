@@ -418,3 +418,24 @@ export function trackPerpsPreparationRecovery(input: {
       ? Math.min(604_800_000, Math.max(0, Math.floor(input.durationMs))) : undefined,
   }))
 }
+
+export type PerpsBridgeEventName =
+  | 'tab_opened'
+  | 'quote_loaded'
+  | 'submitted'
+  | 'settled'
+  | 'failed'
+  | 'atomic_deposited'
+  | 'handoff_deposited'
+  | 'deposit_address_created'
+  | 'deposit_address_settled'
+
+export function trackPerpsBridgeEvent(
+  event: PerpsBridgeEventName,
+  properties: PerpsAnalyticsProperties = {},
+): void {
+  captureAnalyticsEvent(`perps bridge ${event}`, compactProperties({
+    surface: 'perps',
+    ...properties,
+  }))
+}

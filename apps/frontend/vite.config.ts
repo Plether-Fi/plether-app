@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig, loadEnv, type ProxyOptions } from 'vite';
+import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from 'vite';
 import react from '@vitejs/plugin-react-swc';
 import { visualizer } from 'rollup-plugin-visualizer';
 
@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { fileURLToPath } from 'node:url';
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
@@ -106,6 +107,70 @@ function pythHermesProxyConfig(env: RuntimeEnv): ProxyOptions {
   };
 }
 
+function bridgeDevProxyPlugin(env: RuntimeEnv): Plugin {
+  const workerModuleUrl = pathToFileURL(path.join(dirname, 'public/_worker.js')).href;
+  type BridgeHandler = (request: Request, url: URL, workerEnv: RuntimeEnv) => Promise<Response>;
+  let cachedHandler: Promise<BridgeHandler> | undefined;
+  const loadHandler = () => {
+    cachedHandler ??= (import(workerModuleUrl) as Promise<{ handleBridgeApiRequest: BridgeHandler }>)
+      .then((mod) => mod.handleBridgeApiRequest);
+    return cachedHandler;
+  };
+
+  return {
+    name: 'plether-bridge-dev-proxy',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const rawUrl = req.url;
+        if (!rawUrl || !(rawUrl === '/api/bridge/v1' || rawUrl.startsWith('/api/bridge/v1/'))) {
+          next();
+          return;
+        }
+        void (async () => {
+          const handleBridgeApiRequest = await loadHandler();
+          const requestHost = typeof req.headers.host === 'string' && req.headers.host.trim().length > 0
+            ? req.headers.host.trim()
+            : '127.0.0.1';
+          const url = new URL(rawUrl, `http://${requestHost}`);
+          const chunks: Buffer[] = [];
+          if (req.method !== 'GET' && req.method !== 'HEAD') {
+            for await (const chunk of req) {
+              chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : (chunk as Buffer));
+            }
+          }
+          const headers = new Headers();
+          for (const [key, value] of Object.entries(req.headers)) {
+            if (typeof value === 'string') headers.set(key, value);
+            else if (Array.isArray(value)) headers.set(key, value.join(', '));
+          }
+          const webRequest = new Request(url, {
+            method: req.method ?? 'GET',
+            headers,
+            ...(chunks.length > 0 ? { body: Buffer.concat(chunks) } : {}),
+          });
+          const response = await handleBridgeApiRequest(webRequest, url, {
+            ...env,
+            BRIDGE_DEPOSIT_ENABLED: env.BRIDGE_DEPOSIT_ENABLED ?? env.VITE_BRIDGE_DEPOSIT_ENABLED,
+          });
+          res.statusCode = response.status;
+          response.headers.forEach((value, key) => { res.setHeader(key, value); });
+          const responseBody = Buffer.from(await response.arrayBuffer());
+          res.end(responseBody);
+        })().catch((error: unknown) => {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({
+            error: {
+              code: 'DEV_BRIDGE_PROXY_ERROR',
+              message: error instanceof Error ? error.message : 'Bridge dev proxy failed.',
+            },
+          }));
+        });
+      });
+    },
+  };
+}
+
 function buildCommit(env: RuntimeEnv): string {
   const envCommit = env.VITE_BUILD_COMMIT ?? env.CF_PAGES_COMMIT_SHA;
   if (envCommit) return envCommit.slice(0, 12);
@@ -159,13 +224,14 @@ export default defineConfig(({ mode }) => {
     env.ANALYZE === '1'
       ? [
           react(),
+          bridgeDevProxyPlugin(env),
           visualizer({
             filename: 'bundle-stats.html',
             gzipSize: true,
             brotliSize: true,
           }),
         ]
-      : [react()],
+      : [react(), bridgeDevProxyPlugin(env)],
   server: {
     // Playwright traces contain HTML snapshots. Treating those generated files
     // as app pages reloads other open tabs in the middle of authentication.

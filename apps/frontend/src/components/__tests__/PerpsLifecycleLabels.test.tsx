@@ -1946,6 +1946,11 @@ describe('perps lifecycle labels', () => {
       source === 'Owner Wallet' ? 'owner' : 'account',
     ))
     expect(perpsTradingMocks.fundTradingAccount).not.toHaveBeenCalled()
+    expect(await dialog.findByText('Margin Account funded')).toBeVisible()
+    expect(dialog.getByText(/1 USDG has been deposited into your Plether Margin Account/i)).toBeVisible()
+    expect(dialog.getByText('Arbitrum transaction')).toBeVisible()
+    fireEvent.click(dialog.getByRole('button', { name: 'Start trading' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('falls back to Trading Account transfer flow if EIP-3009 flag is set without EIP-712 domain metadata', async () => {

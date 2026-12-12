@@ -124,6 +124,7 @@ jobs:
           VITE_PRIVY_CLIENT_ID: ${{ vars.PRIVY_TRADING_CLIENT_ID }}
           VITE_DEFAULT_CHAIN_ID: ${{ steps.target.outputs.default_chain_id }}
           VITE_PERPS_POSITION_PROTECTION_ENABLED: ${{ env.TARGET_ENV == 'mainnet' && (vars.VITE_PERPS_POSITION_PROTECTION_ENABLED_MAINNET || 'true') || (vars.VITE_PERPS_POSITION_PROTECTION_ENABLED_SEPOLIA || 'false') }}
+          VITE_BRIDGE_DEPOSIT_ENABLED: ${{ env.TARGET_ENV == 'mainnet' && (vars.VITE_BRIDGE_DEPOSIT_ENABLED_MAINNET || 'true') || 'false' }}
           VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
           VITE_POSTHOG_HOST: ${{ vars.VITE_POSTHOG_HOST }}
           VITE_POSTHOG_REPLAY_SAMPLE_RATE: ${{ vars.VITE_POSTHOG_REPLAY_SAMPLE_RATE }}
@@ -261,8 +262,24 @@ jobs:
         env:
           BACKEND_URL: ${{ steps.backend-origin.outputs.origin }}
           PROJECT_NAME: ${{ steps.target.outputs.project }}
+          BRIDGE_DEPOSIT_ENABLED: ${{ env.TARGET_ENV == 'mainnet' && (vars.BRIDGE_DEPOSIT_ENABLED || 'false') || 'false' }}
+          BRIDGE_DEPOSIT_ADDRESS_ENABLED: ${{ env.TARGET_ENV == 'mainnet' && (vars.BRIDGE_DEPOSIT_ADDRESS_ENABLED || 'true') || 'false' }}
+          BRIDGE_DEPOSIT_ADAPTER_ADDRESS: ${{ env.TARGET_ENV == 'mainnet' && vars.BRIDGE_DEPOSIT_ADAPTER_ADDRESS || '' }}
         run: |
+          set -euo pipefail
           test -n "$BACKEND_URL"
+          if [ "$BRIDGE_DEPOSIT_ENABLED" != "true" ] && [ "$BRIDGE_DEPOSIT_ENABLED" != "false" ]; then
+            echo "::error title=Invalid BRIDGE_DEPOSIT_ENABLED::BRIDGE_DEPOSIT_ENABLED must be 'true' or 'false'."
+            exit 1
+          fi
+          if [ "$BRIDGE_DEPOSIT_ADDRESS_ENABLED" != "true" ] && [ "$BRIDGE_DEPOSIT_ADDRESS_ENABLED" != "false" ]; then
+            echo "::error title=Invalid BRIDGE_DEPOSIT_ADDRESS_ENABLED::BRIDGE_DEPOSIT_ADDRESS_ENABLED must be 'true' or 'false'."
+            exit 1
+          fi
+          if [ -n "$BRIDGE_DEPOSIT_ADAPTER_ADDRESS" ] && [[ ! "$BRIDGE_DEPOSIT_ADAPTER_ADDRESS" =~ ^0x[0-9a-fA-F]{40}$ ]]; then
+            echo "::error title=Invalid BRIDGE_DEPOSIT_ADAPTER_ADDRESS::BRIDGE_DEPOSIT_ADAPTER_ADDRESS must be a 0x-prefixed 40-hex-character address."
+            exit 1
+          fi
           cat > wrangler.toml <<EOF
           name = "$PROJECT_NAME"
           pages_build_output_dir = "dist"
@@ -271,7 +288,12 @@ jobs:
           [vars]
           PERPS_BACKEND_URL = "$BACKEND_URL"
           SEPOLIA_BACKEND_URL = "$BACKEND_URL"
+          BRIDGE_DEPOSIT_ENABLED = "$BRIDGE_DEPOSIT_ENABLED"
+          BRIDGE_DEPOSIT_ADDRESS_ENABLED = "$BRIDGE_DEPOSIT_ADDRESS_ENABLED"
           EOF
+          if [ -n "$BRIDGE_DEPOSIT_ADAPTER_ADDRESS" ]; then
+            printf 'BRIDGE_DEPOSIT_ADAPTER_ADDRESS = "%s"\n' "$BRIDGE_DEPOSIT_ADAPTER_ADDRESS" >> wrangler.toml
+          fi
 
       - name: Ensure Pages project
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
@@ -405,6 +427,85 @@ jobs:
           printf '%s\n' "$AA_PROXY_ORIGIN_TOKEN" |
             npx --yes wrangler@4.103.0 pages secret put AA_PROXY_ORIGIN_TOKEN \
               --project-name="$PROJECT_NAME"
+
+      - name: Configure deposit bridge secrets
+        if: env.TARGET_ENV == 'mainnet'
+        working-directory: apps/frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT_NAME: ${{ steps.target.outputs.project }}
+          BRIDGE_DEPOSIT_ENABLED: ${{ vars.BRIDGE_DEPOSIT_ENABLED || 'false' }}
+          BRIDGE_DEPOSIT_ADDRESS_ENABLED: ${{ vars.BRIDGE_DEPOSIT_ADDRESS_ENABLED || 'true' }}
+          LIFI_API_KEY: ${{ secrets.LIFI_API_KEY }}
+          RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
+          BRIDGE_RPC_URL_1: ${{ secrets.BRIDGE_RPC_URL_1 }}
+          BRIDGE_RPC_URL_8453: ${{ secrets.BRIDGE_RPC_URL_8453 }}
+          BRIDGE_RPC_URL_10: ${{ secrets.BRIDGE_RPC_URL_10 }}
+          BRIDGE_RPC_URL_137: ${{ secrets.BRIDGE_RPC_URL_137 }}
+          BRIDGE_RPC_URL_56: ${{ secrets.BRIDGE_RPC_URL_56 }}
+          BRIDGE_RPC_URL_43114: ${{ secrets.BRIDGE_RPC_URL_43114 }}
+          BRIDGE_RPC_URL_57073: ${{ secrets.BRIDGE_RPC_URL_57073 }}
+          BRIDGE_RPC_URL_59144: ${{ secrets.BRIDGE_RPC_URL_59144 }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          sync_secret() {
+            local name=$1
+            local value=$2
+            printf '%s\n' "$value" |
+              npx --yes wrangler@4.103.0 pages secret put "$name" \
+                --project-name="$PROJECT_NAME"
+          }
+
+          if [ -n "$LIFI_API_KEY" ] && [[ "$LIFI_API_KEY" =~ [[:space:]] ]]; then
+            echo "::error title=Invalid LIFI_API_KEY::LIFI_API_KEY must not contain whitespace."
+            exit 1
+          fi
+          if [ -n "$RELAY_API_KEY" ] && [[ "$RELAY_API_KEY" =~ [[:space:]] ]]; then
+            echo "::error title=Invalid RELAY_API_KEY::RELAY_API_KEY must not contain whitespace."
+            exit 1
+          fi
+
+          missing_rpcs=()
+          configured_rpcs=()
+          for chain_id in 1 8453 10 137 56 43114 57073 59144; do
+            var_name="BRIDGE_RPC_URL_${chain_id}"
+            rpc_url="${!var_name}"
+            if [ -z "$rpc_url" ]; then
+              missing_rpcs+=("$var_name")
+              continue
+            fi
+            if [[ ! "$rpc_url" =~ ^https://[^[:space:]]+$ ]]; then
+              echo "::error title=Invalid ${var_name}::${var_name} must be an HTTPS URL without whitespace."
+              exit 1
+            fi
+            configured_rpcs+=("$var_name")
+          done
+
+          if [ "$BRIDGE_DEPOSIT_ENABLED" = "true" ] && [ "${#missing_rpcs[@]}" -gt 0 ]; then
+            echo "::error title=Missing bridge RPC URLs::Configure these secrets in frontend-admin-mainnet before enabling BRIDGE_DEPOSIT_ENABLED: ${missing_rpcs[*]}"
+            exit 1
+          fi
+
+          if [ -n "$LIFI_API_KEY" ]; then
+            sync_secret LIFI_API_KEY "$LIFI_API_KEY"
+          elif [ "$BRIDGE_DEPOSIT_ENABLED" = "true" ]; then
+            echo "::warning title=Missing LIFI_API_KEY::BRIDGE_DEPOSIT_ENABLED is true without LIFI_API_KEY; LI.FI quotes will fall back to public rate limits."
+          fi
+
+          if [ -n "$RELAY_API_KEY" ]; then
+            sync_secret RELAY_API_KEY "$RELAY_API_KEY"
+          elif [ "$BRIDGE_DEPOSIT_ENABLED" = "true" ] && [ "$BRIDGE_DEPOSIT_ADDRESS_ENABLED" = "true" ]; then
+            echo "::warning title=Missing RELAY_API_KEY::BRIDGE_DEPOSIT_ADDRESS_ENABLED is true without RELAY_API_KEY; Transfer / CEX deposit addresses will remain hidden."
+          fi
+
+          if [ "${#configured_rpcs[@]}" -gt 0 ]; then
+            for var_name in "${configured_rpcs[@]}"; do
+              sync_secret "$var_name" "${!var_name}"
+            done
+          fi
 
       - name: Configure testnet faucet proxy secret
         if: env.TARGET_ENV == 'sepolia'
