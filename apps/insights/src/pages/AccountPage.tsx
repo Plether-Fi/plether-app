@@ -4,16 +4,22 @@ import {
   InsightsApiError,
   accountActivityToProtocolTrade,
   enrichBalanceHistory,
+  extractLatestVaultSharePrices,
   formatDurationCompact,
   formatPlxyQuantity,
+  formatSharePriceWad,
   formatVaultShares,
+  useLiquidityAttribution,
   useMarketFadRisk,
   useProtocolManifest,
   useEventCursorPagination,
   useWalletEvents,
   useWalletExposure,
   useWalletSummary,
+  vaultSharesToAssets,
   type AccountActivityRecord,
+  type LatestVaultSharePrice,
+  type LiquidityAttributionRange,
   type TransactionRouteState,
   type WalletEventSourceFilter,
 } from '../api'
@@ -41,6 +47,7 @@ import { ShareCardModal, type ShareCardOption } from '../components/ShareCardMod
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/ui'
+import { LpPositionValueChart } from '../components/LpPositionValueChart'
 import { WalletBalanceChart } from '../components/WalletBalanceChart'
 import { WalletMetric as Metric } from '../components/WalletMetric'
 import { CurrentBadge } from '../divisions/CurrentBadge'
@@ -83,6 +90,46 @@ function trancheLabel(tranche: 'senior' | 'junior' | 'unknown'): string {
   return 'Vault'
 }
 
+function VaultShareAmount({
+  rawShares,
+  sharePrice,
+  assetSymbol,
+  emphasizeValue = false,
+}: {
+  rawShares: string
+  sharePrice: LatestVaultSharePrice | null
+  assetSymbol: string
+  emphasizeValue?: boolean
+}) {
+  const formattedShares = formatVaultShares(rawShares)
+  const hasPositiveShares = /^\d+$/.test(rawShares) && BigInt(rawShares) > 0n
+  const rawAssets =
+    hasPositiveShares && sharePrice
+      ? vaultSharesToAssets(rawShares, sharePrice.sharePriceWad)
+      : null
+  const formattedAssets = rawAssets !== null ? formatAssets(rawAssets) : null
+  const valueTooltip =
+    sharePrice && formattedAssets
+      ? `Estimated at ${formatSharePriceWad(sharePrice.sharePriceWad, assetSymbol)}/share (snapshot block ${Number(sharePrice.blockNumber).toLocaleString('en-US')})`
+      : undefined
+
+  return (
+    <div>
+      <div>{formattedShares}</div>
+      {formattedAssets ? (
+        <div
+          title={valueTooltip}
+          className={`mt-0.5 text-[11px] font-normal tabular-nums ${
+            emphasizeValue ? 'text-content-secondary' : 'text-content-tertiary'
+          }`}
+        >
+          ≈ {formattedAssets}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 const VALID_TABS: readonly InspectorTab[] = [
   'overview',
   'exposure',
@@ -121,6 +168,7 @@ function TradingAccountInspector({ address }: { address: string }) {
   const publicationQuery = useDivisions()
   const activeTab = parseTabParam(searchParams.get('tab'))
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>('all')
+  const [lpChartRange, setLpChartRange] = useState<LiquidityAttributionRange>('7d')
 
   const summary = summaryQuery.data
   const exposure = exposureQuery.data
@@ -155,6 +203,36 @@ function TradingAccountInspector({ address }: { address: string }) {
   const lpBalances = summary?.lp.balances ?? []
   const lpRequestStates = summary?.lp.requestStates ?? []
   const lpRequestEvents = summary?.lp.requestEvents ?? []
+  const hasLpPositions = lpBalances.length > 0 || lpRequestStates.length > 0
+  const attributionQuery = useLiquidityAttribution(lpChartRange, {
+    enabled: hasLpPositions,
+    keepPrevious: true,
+  })
+  const latestSharePrices = extractLatestVaultSharePrices(attributionQuery.data)
+  const assetSymbol = summary?.network.settlementAssetSymbol ?? 'USDG'
+  const sharePriceForTranche = (tranche: 'senior' | 'junior' | 'unknown'): LatestVaultSharePrice | null => {
+    if (tranche === 'senior') return latestSharePrices.senior
+    if (tranche === 'junior') return latestSharePrices.junior
+    return null
+  }
+  const lpValuationSnapshot =
+    lpBalances.map((bal) => sharePriceForTranche(bal.tranche)).find((p) => p !== null) ??
+    lpRequestStates.map((req) => sharePriceForTranche(req.tranche)).find((p) => p !== null) ??
+    null
+  let totalAttributedLpAssetsSum = 0n
+  let pricedLpBalanceCount = 0
+  for (const bal of lpBalances) {
+    const price = sharePriceForTranche(bal.tranche)
+    const rawAssets = price ? vaultSharesToAssets(bal.totalAttributedShares, price.sharePriceWad) : null
+    if (rawAssets !== null) {
+      totalAttributedLpAssetsSum += BigInt(rawAssets)
+      pricedLpBalanceCount += 1
+    }
+  }
+  const totalAttributedLpAssets =
+    lpBalances.length > 0 && pricedLpBalanceCount === lpBalances.length
+      ? totalAttributedLpAssetsSum.toString()
+      : null
   const divisionsHistory = summary?.divisionsHistory ?? []
 
   const latestClosedTrade = (summary?.activity ?? []).find(
@@ -539,7 +617,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                   </dd>
                   <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
                     {perf
-                      ? `${String(perf.activeDays)} active days · ${String(lpBalances.length)} attributed LP vault${lpBalances.length === 1 ? '' : 's'}`
+                      ? `${String(perf.activeDays)} active days · ${String(lpBalances.length)} attributed LP vault${lpBalances.length === 1 ? '' : 's'}${totalAttributedLpAssets && BigInt(totalAttributedLpAssets) > 0n ? ` (≈ ${formatCompactAssets(totalAttributedLpAssets)})` : ''}`
                       : 'Notional volume & LP vault holdings'}
                   </p>
                 </div>
@@ -1072,9 +1150,45 @@ function TradingAccountInspector({ address }: { address: string }) {
             </a>
           </div>
 
+          <LpPositionValueChart
+            balances={lpBalances}
+            requestEvents={lpRequestEvents}
+            attribution={attributionQuery.data}
+            range={lpChartRange}
+            onRangeChange={setLpChartRange}
+            assetSymbol={assetSymbol}
+            loading={attributionQuery.isLoading}
+            fetching={attributionQuery.isFetching}
+            error={attributionQuery.isError}
+          />
+
           <Panel>
-            <div className="border-b border-brand-border/15 px-5 py-3 text-xs font-semibold uppercase tracking-wider text-content-tertiary">
-              Attributed share balances
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border/15 px-5 py-3 text-xs">
+              <span className="font-semibold uppercase tracking-wider text-content-tertiary">
+                Attributed share balances
+              </span>
+              {lpValuationSnapshot ? (
+                <span
+                  title={`Latest hourly vault snapshot · ${formatUtc(new Date(lpValuationSnapshot.timestamp * 1000).toISOString())}`}
+                  className="font-mono text-[11px] tabular-nums text-content-tertiary"
+                >
+                  {lpBalances.length > 1 && totalAttributedLpAssets !== null ? (
+                    <>
+                      Total{' '}
+                      <span className="font-semibold text-content-secondary">
+                        ≈ {formatAssets(totalAttributedLpAssets)}
+                      </span>{' '}
+                      ·{' '}
+                    </>
+                  ) : null}
+                  Valued at snapshot block{' '}
+                  {Number(lpValuationSnapshot.blockNumber).toLocaleString('en-US')}
+                </span>
+              ) : attributionQuery.isError && lpBalances.length > 0 ? (
+                <span className="font-mono text-[11px] text-content-tertiary">
+                  Share price unavailable
+                </span>
+              ) : null}
             </div>
             {lpBalances.length > 0 ? (
               <div className="overflow-x-auto">
@@ -1091,29 +1205,56 @@ function TradingAccountInspector({ address }: { address: string }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {lpBalances.map((bal) => (
-                      <tr
-                        key={bal.vaultAddress}
-                        className="border-b border-brand-border/15 last:border-0"
-                      >
-                        <td className="px-4 py-3.5 font-semibold">{trancheLabel(bal.tranche)}</td>
-                        <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
-                          {formatVaultShares(bal.shareBalance)}
-                        </td>
-                        <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
-                          {formatVaultShares(bal.unclaimedDepositShares)}
-                        </td>
-                        <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
-                          {formatVaultShares(bal.withdrawalEscrowShares)}
-                        </td>
-                        <td className="px-4 py-3.5 font-mono text-xs font-semibold text-brand-peach tabular-nums">
-                          {formatVaultShares(bal.totalAttributedShares)}
-                        </td>
-                        <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
-                          {Number(bal.observedBlock).toLocaleString('en-US')}
-                        </td>
-                      </tr>
-                    ))}
+                    {lpBalances.map((bal) => {
+                      const price = sharePriceForTranche(bal.tranche)
+                      return (
+                        <tr
+                          key={bal.vaultAddress}
+                          className="border-b border-brand-border/15 last:border-0"
+                        >
+                          <td className="px-4 py-3.5 align-top">
+                            <div className="font-semibold">{trancheLabel(bal.tranche)}</div>
+                            {price ? (
+                              <div className="mt-0.5 font-mono text-[11px] tabular-nums text-content-tertiary">
+                                {formatSharePriceWad(price.sharePriceWad, assetSymbol)}/share
+                              </div>
+                            ) : null}
+                          </td>
+                          <td className="px-4 py-3.5 align-top font-mono text-xs tabular-nums">
+                            <VaultShareAmount
+                              rawShares={bal.shareBalance}
+                              sharePrice={price}
+                              assetSymbol={assetSymbol}
+                            />
+                          </td>
+                          <td className="px-4 py-3.5 align-top font-mono text-xs tabular-nums">
+                            <VaultShareAmount
+                              rawShares={bal.unclaimedDepositShares}
+                              sharePrice={price}
+                              assetSymbol={assetSymbol}
+                            />
+                          </td>
+                          <td className="px-4 py-3.5 align-top font-mono text-xs tabular-nums">
+                            <VaultShareAmount
+                              rawShares={bal.withdrawalEscrowShares}
+                              sharePrice={price}
+                              assetSymbol={assetSymbol}
+                            />
+                          </td>
+                          <td className="px-4 py-3.5 align-top font-mono text-xs font-semibold text-brand-peach tabular-nums">
+                            <VaultShareAmount
+                              rawShares={bal.totalAttributedShares}
+                              sharePrice={price}
+                              assetSymbol={assetSymbol}
+                              emphasizeValue
+                            />
+                          </td>
+                          <td className="px-4 py-3.5 align-top font-mono text-xs tabular-nums">
+                            {Number(bal.observedBlock).toLocaleString('en-US')}
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1126,8 +1267,19 @@ function TradingAccountInspector({ address }: { address: string }) {
           </Panel>
 
           <Panel>
-            <div className="border-b border-brand-border/15 px-5 py-3 text-xs font-semibold uppercase tracking-wider text-content-tertiary">
-              Async deposit &amp; redeem requests ({lpRequestStates.length} states · {lpRequestEvents.length} events)
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border/15 px-5 py-3 text-xs">
+              <span className="font-semibold uppercase tracking-wider text-content-tertiary">
+                Async deposit &amp; redeem requests ({lpRequestStates.length} states · {lpRequestEvents.length} events)
+              </span>
+              {lpBalances.length === 0 && lpValuationSnapshot ? (
+                <span
+                  title={`Latest hourly vault snapshot · ${formatUtc(new Date(lpValuationSnapshot.timestamp * 1000).toISOString())}`}
+                  className="font-mono text-[11px] tabular-nums text-content-tertiary"
+                >
+                  Valued at snapshot block{' '}
+                  {Number(lpValuationSnapshot.blockNumber).toLocaleString('en-US')}
+                </span>
+              ) : null}
             </div>
             {lpRequestStates.length > 0 ? (
               <div className="overflow-x-auto">
@@ -1144,30 +1296,45 @@ function TradingAccountInspector({ address }: { address: string }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {lpRequestStates.map((req) => (
-                      <tr
-                        key={`${req.vaultAddress}-${req.requestId}`}
-                        className="border-b border-brand-border/15 last:border-0"
-                      >
-                        <td className="px-4 py-3.5 font-semibold">{trancheLabel(req.tranche)}</td>
-                        <td className="px-4 py-3.5 font-mono text-xs">#{req.requestId}</td>
-                        <td className="px-4 py-3.5">
-                          <StatusPill
-                            tone={req.isActive ? 'live' : 'unknown'}
-                            label={req.isActive ? 'Active' : 'Settled'}
-                          />
-                        </td>
-                        <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
-                          {formatCompactAssets(req.pendingDepositAssets)}
-                        </td>
-                        <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
-                          {formatVaultShares(req.claimableDepositShares)}
-                        </td>
-                        <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
-                          {formatVaultShares(req.pendingRedeemShares)}
-                        </td>
-                      </tr>
-                    ))}
+                    {lpRequestStates.map((req) => {
+                      const price = sharePriceForTranche(req.tranche)
+                      return (
+                        <tr
+                          key={`${req.vaultAddress}-${req.requestId}`}
+                          className="border-b border-brand-border/15 last:border-0"
+                        >
+                          <td className="px-4 py-3.5 align-top font-semibold">
+                            {trancheLabel(req.tranche)}
+                          </td>
+                          <td className="px-4 py-3.5 align-top font-mono text-xs">
+                            #{req.requestId}
+                          </td>
+                          <td className="px-4 py-3.5 align-top">
+                            <StatusPill
+                              tone={req.isActive ? 'live' : 'unknown'}
+                              label={req.isActive ? 'Active' : 'Settled'}
+                            />
+                          </td>
+                          <td className="px-4 py-3.5 align-top font-mono text-xs tabular-nums">
+                            {formatCompactAssets(req.pendingDepositAssets)}
+                          </td>
+                          <td className="px-4 py-3.5 align-top font-mono text-xs tabular-nums">
+                            <VaultShareAmount
+                              rawShares={req.claimableDepositShares}
+                              sharePrice={price}
+                              assetSymbol={assetSymbol}
+                            />
+                          </td>
+                          <td className="px-4 py-3.5 align-top font-mono text-xs tabular-nums">
+                            <VaultShareAmount
+                              rawShares={req.pendingRedeemShares}
+                              sharePrice={price}
+                              assetSymbol={assetSymbol}
+                            />
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>

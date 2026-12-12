@@ -6,7 +6,9 @@ import {
   formatPlxyQuantity,
   formatVaultShares,
   sliceBalanceHistory,
+  vaultSharesToAssets,
 } from './wallets'
+import { extractLatestVaultSharePrices } from './liquidity'
 
 describe('wallets API helpers', () => {
   it('formats 9-decimal vault shares without manufacturing zeros on invalid values', () => {
@@ -14,6 +16,87 @@ describe('wallets API helpers', () => {
     expect(formatVaultShares('0')).toBe('0.00 shares')
     expect(formatVaultShares(null)).toBe('Unavailable')
     expect(formatVaultShares('not-a-number')).toBe('Unavailable')
+  })
+
+  it('converts 9-decimal vault shares to 6-decimal USDG assets using 18-decimal WAD share price', () => {
+    expect(vaultSharesToAssets('1250500000000', '1000000000000000000')).toBe('1250500000')
+    expect(vaultSharesToAssets('84977920000000', '1058800000000000000')).toBe('89974621696')
+    expect(vaultSharesToAssets('0', '1058800000000000000')).toBe('0')
+    expect(vaultSharesToAssets(null, '1058800000000000000')).toBeNull()
+    expect(vaultSharesToAssets('1250500000000', null)).toBeNull()
+    expect(vaultSharesToAssets('invalid', '1058800000000000000')).toBeNull()
+    expect(vaultSharesToAssets('1250500000000', '-1')).toBeNull()
+  })
+
+  it('extracts the latest valid senior and junior vault share prices from attribution snapshots', () => {
+    const prices = extractLatestVaultSharePrices({
+      range: '7d',
+      intervalSeconds: 3600,
+      deployment: {
+        chainId: 421614,
+        housePool: '0x1',
+        seniorVault: '0x2',
+        juniorVault: '0x3',
+      },
+      coverage: { start: 1000, end: 2000, complete: true },
+      senior: {
+        apy7d: null,
+        return7d: null,
+        points: [
+          {
+            timestamp: 1000,
+            blockNumber: '100',
+            markFresh: true,
+            sharePrice: '1010000000000000000',
+            totalAssets: '1000',
+            totalSupply: '1000',
+          },
+          {
+            timestamp: 2000,
+            blockNumber: '200',
+            markFresh: true,
+            sharePrice: '1022700000000000000',
+            totalAssets: '1000',
+            totalSupply: '1000',
+          },
+        ],
+      },
+      junior: {
+        apy7d: null,
+        return7d: null,
+        points: [
+          {
+            timestamp: 2000,
+            blockNumber: '200',
+            markFresh: true,
+            sharePrice: '1058800000000000000',
+            totalAssets: '1000',
+            totalSupply: '1000',
+          },
+          {
+            timestamp: 3000,
+            blockNumber: '300',
+            markFresh: false,
+            sharePrice: 'not-a-number',
+            totalAssets: '1000',
+            totalSupply: '1000',
+          },
+        ],
+      },
+    })
+    expect(prices.senior).toEqual({
+      sharePriceWad: '1022700000000000000',
+      timestamp: 2000,
+      blockNumber: '200',
+      markFresh: true,
+    })
+    expect(prices.junior).toEqual({
+      sharePriceWad: '1058800000000000000',
+      timestamp: 2000,
+      blockNumber: '200',
+      markFresh: true,
+    })
+    expect(extractLatestVaultSharePrices(undefined)).toEqual({ senior: null, junior: null })
   })
 
   it('formats 18-decimal PLXY position quantities cleanly', () => {

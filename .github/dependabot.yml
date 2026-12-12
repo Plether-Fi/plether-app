@@ -12,6 +12,9 @@ updates:
       # Blocked on typescript-eslint (<6.1.0) until TypeScript 7.1 programmatic API support lands.
       - dependency-name: "typescript"
         versions: [">=7.0.0"]
+      # Keep @eslint/js on v9 until eslint is upgraded to v10 together across apps.
+      - dependency-name: "@eslint/js"
+        versions: [">=10.0.0"]
     groups:
       dev-dependencies:
         dependency-type: development
@@ -43,6 +46,9 @@ updates:
       # Blocked on typescript-eslint (<6.1.0) until TypeScript 7.1 programmatic API support lands.
       - dependency-name: "typescript"
         versions: [">=7.0.0"]
+      # Keep @eslint/js on v9 until eslint is upgraded to v10 together across apps.
+      - dependency-name: "@eslint/js"
+        versions: [">=10.0.0"]
     groups:
       insights-dependencies:
         patterns:
@@ -107,6 +113,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 1
+    ignore:
+      # v3 switches from API key to PostHog OIDC + hog-version; migrate deploy-frontend.yml intentionally.
+      - dependency-name: "PostHog/upload-source-maps"
+        versions: [">=3.0.0"]
     groups:
       github-actions:
         patterns:

@@ -229,6 +229,10 @@ export function resolveRouteTitle(pathname: string): string {
     const id = decodeURIComponent(p.slice('/oracle/updates/'.length))
     return `Oracle Update #${id} — ${suffix}`
   }
+  if (p.startsWith('/oracle/feeds/')) {
+    const id = decodeURIComponent(p.slice('/oracle/feeds/'.length))
+    return `Pyth Feed ${shortRouteId(id)} — ${suffix}`
+  }
   if (p === '/liquidity') return `Solvency & LP Ops — ${suffix}`
   if (p.startsWith('/liquidity/epochs/')) {
     const epoch = decodeURIComponent(p.slice('/liquidity/epochs/'.length))

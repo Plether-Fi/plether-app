@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { InsightsApiError } from './client'
 import type { OrderProtectionsPayload, ProtocolTradeRecord } from './execution'
 import type { LiquidityNetworkMeta } from './liquidity'
@@ -222,17 +222,23 @@ async function fetchWalletJson<T>(path: string, signal?: AbortSignal): Promise<T
 }
 
 export function useWalletSummary(address: string | undefined, limit = 50) {
+  const queryClient = useQueryClient()
+  const staticPreview = queryClient.getDefaultOptions().queries?.refetchInterval === false
   const normalized = address?.trim().toLowerCase()
+  const queryKey = ['insights', 'wallets', normalized, limit] as const
+  const hasSeededData = queryClient.getQueryData(queryKey) !== undefined
   return useQuery({
-    queryKey: ['insights', 'wallets', normalized, limit] as const,
-    enabled: Boolean(normalized),
+    queryKey,
+    enabled: Boolean(normalized) && (!staticPreview || hasSeededData),
     queryFn: ({ signal }) =>
       fetchWalletJson<WalletSummaryResponse>(
         `/wallets/${encodeURIComponent(normalized ?? '')}/summary?limit=${String(limit)}`,
         signal,
       ),
-    staleTime: 15_000,
-    refetchInterval: 15_000,
+    staleTime: staticPreview ? Infinity : 15_000,
+    refetchInterval: staticPreview ? false : 15_000,
+    refetchOnMount: !staticPreview,
+    refetchOnWindowFocus: !staticPreview,
     refetchIntervalInBackground: false,
     retry(failureCount, error) {
       if (error instanceof InsightsApiError && (error.status === 404 || error.status === 400)) {
@@ -252,6 +258,35 @@ export function formatVaultShares(raw: string | null | undefined, decimals = 9):
     .toString()
     .padStart(2, '0')
   return `${whole.toLocaleString('en-US')}.${frac} shares`
+}
+
+/**
+ * Convert raw ERC-4626/7540 vault shares (9 decimals) to raw settlement assets
+ * (6-decimal USDG) using an 18-decimal WAD share price (USDG per share).
+ * Uses conservative floor division matching on-chain `convertToAssets`.
+ */
+export function vaultSharesToAssets(
+  rawShares: string | null | undefined,
+  sharePriceWad: string | null | undefined,
+  shareDecimals = 9,
+  assetDecimals = 6,
+): string | null {
+  if (
+    rawShares == null ||
+    sharePriceWad == null ||
+    !/^\d+$/.test(rawShares) ||
+    !/^\d+$/.test(sharePriceWad)
+  ) {
+    return null
+  }
+  const shares = BigInt(rawShares)
+  const priceWad = BigInt(sharePriceWad)
+  const exponentDiff = 18 + shareDecimals - assetDecimals
+  const assets =
+    exponentDiff >= 0
+      ? (shares * priceWad) / 10n ** BigInt(exponentDiff)
+      : shares * priceWad * 10n ** BigInt(-exponentDiff)
+  return assets.toString()
 }
 
 export function formatPlxyQuantity(raw: string | null | undefined): string {

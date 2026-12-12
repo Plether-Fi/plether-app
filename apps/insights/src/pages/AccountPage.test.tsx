@@ -11,6 +11,7 @@ const walletExposureQuery = vi.hoisted(() => vi.fn())
 const walletEventsQuery = vi.hoisted(() => vi.fn())
 const fadRiskQuery = vi.hoisted(() => vi.fn())
 const protocolManifestQuery = vi.hoisted(() => vi.fn())
+const liquidityAttributionQuery = vi.hoisted(() => vi.fn())
 const liveDivisionsQuery = vi.hoisted(() => vi.fn())
 const divisionsQuery = vi.hoisted(() => vi.fn())
 
@@ -22,6 +23,7 @@ vi.mock('../api', async (importOriginal) => ({
   useWalletEvents: walletEventsQuery,
   useMarketFadRisk: fadRiskQuery,
   useProtocolManifest: protocolManifestQuery,
+  useLiquidityAttribution: liquidityAttributionQuery,
 }))
 vi.mock('../divisions/query', () => ({
   useLiveDivisions: liveDivisionsQuery,
@@ -40,6 +42,51 @@ beforeEach(() => {
   })
   protocolManifestQuery.mockReturnValue({
     data: undefined,
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  })
+  liquidityAttributionQuery.mockReturnValue({
+    data: {
+      range: '7d',
+      intervalSeconds: 3600,
+      deployment: {
+        chainId: 421614,
+        housePool: `0x${'1'.repeat(40)}`,
+        seniorVault: `0x${'2'.repeat(40)}`,
+        juniorVault: `0x${'b'.repeat(40)}`,
+      },
+      coverage: { start: 1795690000, end: 1795695000, complete: true },
+      senior: {
+        apy7d: null,
+        return7d: null,
+        points: [
+          {
+            timestamp: 1795695000,
+            blockNumber: '332884800',
+            markFresh: true,
+            sharePrice: '1020000000000000000',
+            totalAssets: '100000000000',
+            totalSupply: '98039215686274',
+          },
+        ],
+      },
+      junior: {
+        apy7d: null,
+        return7d: null,
+        points: [
+          {
+            timestamp: 1795695000,
+            blockNumber: '332884800',
+            markFresh: true,
+            sharePrice: '1050000000000000000',
+            totalAssets: '200000000000',
+            totalSupply: '190476190476190',
+          },
+        ],
+      },
+    },
     isLoading: false,
     isError: false,
     error: null,
@@ -328,6 +375,8 @@ describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
     fireEvent.click(screen.getByRole('tab', { name: /^LP Vaults\b/i }))
     expect(screen.getAllByText('Junior Vault').length).toBeGreaterThanOrEqual(2)
     expect(screen.getAllByText('1,250.50 shares').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getAllByText('≈ 1,313.03 USDG').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('1.0500 USDG/share')).toBeInTheDocument()
     expect(screen.getByText('#14')).toBeInTheDocument()
 
     // Switch to Divisions tab
@@ -413,5 +462,118 @@ describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
     )
     expect(screen.getByText(/Wallet balance \(outside Perps\):/i)).toBeInTheDocument()
     expect(screen.getByText('100.00 USDG')).toBeInTheDocument()
+  })
+
+  it('displays USDG valuations for unclaimed deposit shares, claimable request shares, and combined multi-tranche totals', () => {
+    const base = walletSummaryQuery.mock.results[0]?.value ?? walletSummaryQuery()
+    walletSummaryQuery.mockReturnValue({
+      ...base,
+      data: {
+        ...base.data,
+        lp: {
+          balances: [
+            {
+              tranche: 'junior',
+              vaultAddress: `0x${'b'.repeat(40)}`,
+              shareBalance: '0',
+              unclaimedDepositShares: '84977920000000',
+              withdrawalEscrowShares: '0',
+              totalAttributedShares: '84977920000000',
+              observedBlock: '532002071',
+            },
+            {
+              tranche: 'senior',
+              vaultAddress: `0x${'2'.repeat(40)}`,
+              shareBalance: '10000000000000',
+              unclaimedDepositShares: '0',
+              withdrawalEscrowShares: '0',
+              totalAttributedShares: '10000000000000',
+              observedBlock: '532002071',
+            },
+          ],
+          requestStates: [
+            {
+              tranche: 'junior',
+              vaultAddress: `0x${'b'.repeat(40)}`,
+              requestId: '499137',
+              pendingDepositAssets: '0',
+              claimableDepositAssets: '0',
+              claimableDepositShares: '34977920000000',
+              refundableDepositAssets: '0',
+              pendingRedeemShares: '0',
+              refundableRedeemShares: '0',
+              redeemRefundPending: false,
+              isActive: true,
+              observedBlock: '532002071',
+            },
+            {
+              tranche: 'junior',
+              vaultAddress: `0x${'b'.repeat(40)}`,
+              requestId: '499118',
+              pendingDepositAssets: '0',
+              claimableDepositAssets: '0',
+              claimableDepositShares: '45000000000000',
+              refundableDepositAssets: '0',
+              pendingRedeemShares: '5000000000000',
+              refundableRedeemShares: '0',
+              redeemRefundPending: false,
+              isActive: true,
+              observedBlock: '532002071',
+            },
+          ],
+          requestEvents: [],
+        },
+      },
+    })
+
+    renderAt(`/wallets/${testAccount}?tab=lp`)
+
+    // LP position value chart renders with timeframe controls
+    expect(screen.getByRole('heading', { name: 'Attributed LP shares value' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '30D' }))
+    expect(liquidityAttributionQuery).toHaveBeenLastCalledWith('30d', {
+      enabled: true,
+      keepPrevious: true,
+    })
+
+    const balancesTable = screen.getByRole('table', {
+      name: /Attributed Senior and Junior vault share balances/i,
+    })
+
+    // Junior: 84,977.92 * 1.05 = 89,226.816 -> 89,226.82 USDG
+    expect(within(balancesTable).getAllByText('84,977.92 shares')).toHaveLength(2)
+    expect(within(balancesTable).getAllByText('≈ 89,226.82 USDG')).toHaveLength(2)
+    expect(within(balancesTable).getByText('1.0500 USDG/share')).toBeInTheDocument()
+
+    // Senior: 10,000.00 * 1.02 = 10,200.00 USDG
+    expect(within(balancesTable).getAllByText('10,000.00 shares')).toHaveLength(2)
+    expect(within(balancesTable).getAllByText('≈ 10,200.00 USDG')).toHaveLength(2)
+    expect(within(balancesTable).getByText('1.0200 USDG/share')).toBeInTheDocument()
+
+    // Combined multi-tranche header total + chart latest: 89,226.816 + 10,200 = 99,426.816 -> 99,426.82 USDG
+    expect(screen.getAllByText('≈ 99,426.82 USDG').length).toBeGreaterThanOrEqual(2)
+
+    // Async request claimable & pending redeem share values
+    expect(screen.getByText('34,977.92 shares')).toBeInTheDocument()
+    expect(screen.getByText('≈ 36,726.82 USDG')).toBeInTheDocument()
+    expect(screen.getByText('45,000.00 shares')).toBeInTheDocument()
+    expect(screen.getByText('≈ 47,250.00 USDG')).toBeInTheDocument()
+    expect(screen.getByText('5,000.00 shares')).toBeInTheDocument()
+    expect(screen.getByText('≈ 5,250.00 USDG')).toBeInTheDocument()
+  })
+
+  it('keeps LP share counts visible and notes unavailable share prices when attribution telemetry fails', () => {
+    liquidityAttributionQuery.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: new InsightsApiError('Upstream unavailable', 503),
+      refetch: vi.fn(),
+    })
+
+    renderAt(`/wallets/${testAccount}?tab=lp`)
+    expect(screen.getAllByText('1,250.50 shares').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('Share price unavailable')).toBeInTheDocument()
+    expect(screen.queryByText(/≈ .* USDG/)).not.toBeInTheDocument()
   })
 })
