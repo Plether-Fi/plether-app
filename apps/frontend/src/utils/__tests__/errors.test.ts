@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  formatReadableWalletError,
   parseTransactionError,
   getErrorMessage,
   UserRejectedError,
@@ -33,6 +34,30 @@ describe('parseTransactionError', () => {
         cause: { shortMessage: 'User rejected the request' },
       })
       expect(error._tag).toBe('UserRejectedError')
+    })
+
+    it('parses viem UnknownRpcError wrapping "User disapproved requested methods" in details/message', () => {
+      const viemError = Object.assign(
+        new Error(
+          'An unknown RPC error occurred. Request Arguments: chain: Ethereum (id: 1) from: 0x3cA2Defc0047F1C8fbe4368701e998DED72f4519 to: 0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48 data: 0x095ea7b30000000000000000000000001231deb6f5749ef6ce6943a275a1d3e7486f4eae0000000000000000000000000000000000000000000000000000000000989680 Contract Call: address: 0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48 function: approve(address spender, uint256 amount) Docs: https://viem.sh/docs/contract/writeContract Details: User disapproved requested methods Version: viem@2.58.7',
+        ),
+        {
+          shortMessage: 'An unknown RPC error occurred.',
+          details: 'User disapproved requested methods',
+        },
+      )
+      const parsed = parseTransactionError(viemError)
+      expect(parsed._tag).toBe('UserRejectedError')
+      expect(formatReadableWalletError(viemError, 'Fallback message')).toBe('Request rejected in your wallet.')
+    })
+
+    it('parses EIP-1193 nested code 4001 even when outer shortMessage is generic', () => {
+      const error = {
+        shortMessage: 'An unknown RPC error occurred.',
+        cause: { code: 4001, message: 'Method not approved' },
+      }
+      expect(parseTransactionError(error)._tag).toBe('UserRejectedError')
+      expect(formatReadableWalletError(error, 'Fallback message')).toBe('Request rejected in your wallet.')
     })
   })
 
@@ -309,5 +334,26 @@ describe('Error class constructors', () => {
     const error = new UnknownTransactionError({ cause: { message: 'Extracted message' } })
     expect(error._tag).toBe('UnknownTransactionError')
     expect(error.message).toBe('Extracted message')
+  })
+})
+
+describe('formatReadableWalletError', () => {
+  it('never leaks raw viem diagnostic dumps or calldata when an unknown RPC error occurs', () => {
+    const rawViemDump = Object.assign(
+      new Error(
+        'An unknown RPC error occurred. Request Arguments: chain: Ethereum (id: 1) data: 0x095ea7b30000000000000000000000001231deb6f5749ef6ce6943a275a1d3e7486f4eae Docs: https://viem.sh/docs/contract/writeContract Version: viem@2.58.7',
+      ),
+      { shortMessage: 'An unknown RPC error occurred.' },
+    )
+    expect(formatReadableWalletError(rawViemDump, 'Bridge deposit failed. Check your wallet activity and retry.')).toBe(
+      'Bridge deposit failed. Check your wallet activity and retry.',
+    )
+  })
+
+  it('preserves concise app-authored error messages', () => {
+    const appError = new Error('Insufficient ETH on Ethereum to cover network gas.')
+    expect(formatReadableWalletError(appError, 'Fallback')).toBe(
+      'Insufficient ETH on Ethereum to cover network gas.',
+    )
   })
 })

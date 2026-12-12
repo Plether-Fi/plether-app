@@ -92,6 +92,7 @@ function createDepositStub(overrides: Partial<UseBridgeDepositResult> = {}): Use
     completeMarginDeposit: vi.fn(async () => undefined),
     dismissPending: vi.fn(async () => undefined),
     resetError: vi.fn(),
+    restoreDestinationChainIfSwitched: vi.fn(),
     ...overrides,
   }
 }
@@ -113,6 +114,28 @@ beforeEach(() => {
 })
 
 describe('BridgeDepositFlow', () => {
+  it('renders a stable Route placeholder before an amount is entered', () => {
+    hookMocks.quoteState.quote = undefined
+    hookMocks.quoteState.priceImpact = null
+    render(
+      <BridgeDepositFlow
+        ownerAddress={OWNER}
+        connectedChainId={8453}
+        isConnected
+        ownerArbUsdgBalance={0n}
+        usesGaslessMarginDeposit
+        bridgeDeposit={createDepositStub()}
+        onConnect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Route')).toBeVisible()
+    expect(screen.getByText('Enter an amount to preview')).toBeVisible()
+    expect(screen.getByText('Estimated received')).toBeVisible()
+    expect(screen.getByText('Arbitrum One · Owner Wallet → Margin')).toBeVisible()
+  })
+
   it('requires explicit confirmation for 1%–2% price impact and blocks above 2%', () => {
     hookMocks.quoteState.priceImpact = { impactBps: 145, level: 'confirm' }
     const deposit = createDepositStub()
@@ -172,10 +195,50 @@ describe('BridgeDepositFlow', () => {
     fireEvent.click(screen.getByRole('combobox', { name: 'From network' }))
     fireEvent.click(within(screen.getByRole('listbox')).getByRole('button', { name: /Ethereum/i }))
     expect(screen.getByRole('combobox', { name: 'From network' })).toHaveTextContent('Ethereum')
+    // Even while connected to Base (8453), CTA stays directly actionable (chain switch runs automatically on submit).
+    expect(screen.queryByRole('button', { name: /Switch to Ethereum/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Bridge /i })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('combobox', { name: 'Stablecoin' }))
     fireEvent.click(within(screen.getByRole('listbox')).getByRole('button', { name: /USDT/i }))
     expect(screen.getByRole('combobox', { name: 'Stablecoin' })).toHaveTextContent('USDT')
+  })
+
+  it('sorts non-zero stablecoin balances to the top across 6- and 18-decimal tokens and auto-selects the largest balance', () => {
+    const ethUsdg = '0xe343167631d89B6Ffc58B88d6b7fB0228795491D'
+    const ethUsdc = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48'
+    const ethDai = '0x6B175474E89094C44Da98b954EedeAC495271d0F'
+    hookMocks.chainId = 1
+    hookMocks.balances.tokenBalances = new Map([
+      [ethUsdg.toLowerCase(), 0n],
+      [ethUsdc.toLowerCase(), 40_000_000n], // 40.00 USDC (6 decimals)
+      [ethDai.toLowerCase(), 15_000_000_000_000_000_000n], // 15.00 DAI (18 decimals)
+    ])
+
+    render(
+      <BridgeDepositFlow
+        ownerAddress={OWNER}
+        connectedChainId={1}
+        isConnected
+        ownerArbUsdgBalance={0n}
+        usesGaslessMarginDeposit
+        bridgeDeposit={createDepositStub()}
+        onConnect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    // Auto-selects the highest non-zero stablecoin (40.00 USDC > 15.00 DAI > 0.00 USDG).
+    expect(screen.getByRole('combobox', { name: 'Stablecoin' })).toHaveTextContent('USDC')
+    expect(screen.getByRole('combobox', { name: 'Stablecoin' })).toHaveTextContent('40.00')
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Stablecoin' }))
+    const options = within(screen.getByRole('listbox')).getAllByRole('option')
+    expect(options[0]).toHaveTextContent('USDC')
+    expect(options[0]).toHaveTextContent('40.00')
+    expect(options[1]).toHaveTextContent('DAI')
+    expect(options[1]).toHaveTextContent('15.00')
+    expect(options[2]).toHaveTextContent('USDG')
   })
 
   it('offers 1-click Arbitrum swap recovery on PARTIAL delivery and margin handoff on ready_to_deposit', () => {
@@ -215,7 +278,7 @@ describe('BridgeDepositFlow', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Deposit 99\.85 USDG to margin/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^Deposit to margin$/i }))
     expect(completeMarginDeposit).toHaveBeenCalledTimes(1)
 
     rerender(

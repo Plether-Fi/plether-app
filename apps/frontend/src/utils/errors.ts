@@ -1,5 +1,12 @@
 import { decodeErrorResult, type Hex } from 'viem'
-import { readableTransactionMessage } from './transactionFailure'
+import {
+  classifyTransportOrRpcError,
+  errorField,
+  readableTransactionMessage,
+  TRANSACTION_FAILURE_MESSAGES,
+  transactionErrorRecords,
+  transactionFailureCode,
+} from './transactionFailure'
 import { TaggedError, matchErrorPartial } from 'better-result'
 
 const ERROR_SELECTORS: Record<string, string> = {
@@ -198,17 +205,55 @@ const USER_REJECTION_PATTERNS = [
   'user denied',
   'user cancelled',
   'user canceled',
+  'user disapproved',
+  'user declined',
+  'user refused',
+  'disapproved requested',
   'rejected the request',
   'rejected by user',
+  'rejected by the user',
+  'cancelled by user',
+  'canceled by user',
   'request rejected',
   'transaction was rejected',
   'signature request was rejected',
   'action_rejected',
+  'userrejectedrequesterror',
 ]
 
 function isUserRejection(message: string): boolean {
   const lower = message.toLowerCase()
   return USER_REJECTION_PATTERNS.some((pattern) => lower.includes(pattern))
+}
+
+function collectErrorTexts(error: unknown): string[] {
+  if (typeof error === 'string') return [error]
+  const texts: string[] = []
+  for (const record of transactionErrorRecords(error)) {
+    for (const field of ['shortMessage', 'details', 'message']) {
+      const value = errorField(record, field)
+      if (typeof value === 'string' && value.trim().length > 0) {
+        texts.push(value)
+      }
+    }
+  }
+  return texts
+}
+
+function hasWalletRejectionSignal(error: unknown, texts: readonly string[]): boolean {
+  for (const record of transactionErrorRecords(error)) {
+    const code = errorField(record, 'code')
+    const name = errorField(record, '_tag') ?? errorField(record, 'name')
+    if (
+      code === 4001 ||
+      code === 'ACTION_REJECTED' ||
+      name === 'UserRejectedError' ||
+      name === 'UserRejectedRequestError'
+    ) {
+      return true
+    }
+  }
+  return texts.some(isUserRejection)
 }
 
 function extractErrorData(error: unknown): string | null {
@@ -267,21 +312,24 @@ export function parseTransactionError(error: unknown): TransactionError {
     errorObj.message ??
     (typeof error === 'string' ? error : '')
 
-  if (isUserRejection(message)) {
+  const errorTexts = collectErrorTexts(error)
+  const combinedLower = errorTexts.join('\n').toLowerCase()
+
+  if (hasWalletRejectionSignal(error, errorTexts)) {
     return new UserRejectedError()
   }
 
-  if (message.includes('insufficient funds')) {
+  if (combinedLower.includes('insufficient funds')) {
     return new InsufficientFundsError({ type: 'gas' })
   }
 
-  if (message.includes('insufficient allowance') || message.includes('ERC20: insufficient allowance')) {
+  if (combinedLower.includes('insufficient allowance') || combinedLower.includes('erc20: insufficient allowance')) {
     return new InsufficientFundsError({ type: 'allowance' })
   }
 
   if (
-    message.includes('transfer amount exceeds balance') ||
-    message.includes('ERC20: transfer amount exceeds balance')
+    combinedLower.includes('transfer amount exceeds balance') ||
+    combinedLower.includes('erc20: transfer amount exceeds balance')
   ) {
     return new InsufficientFundsError({ type: 'token' })
   }
@@ -339,4 +387,60 @@ export function getErrorMessage(error: TransactionError): string {
     },
     (e) => e.message
   )
+}
+
+const EXPLICIT_NETWORK_FAILURE_PATTERN =
+  /\b(?:network error|network request failed|failed to fetch|http request failed|rpc unavailable|err_network|econnrefused|enotfound)\b/i
+
+/**
+ * Formats wallet and RPC errors into concise user-facing copy while stripping
+ * raw viem/RPC diagnostic dumps (calldata, request arguments, doc links).
+ */
+export function formatReadableWalletError(error: unknown, fallback: string): string {
+  const transportCode = classifyTransportOrRpcError(error)
+  const failureCode = transactionFailureCode(error)
+  const parsed = parseTransactionError(error)
+
+  if (failureCode === 'WALLET_DECLINED' || parsed._tag === 'UserRejectedError') {
+    return 'Request rejected in your wallet.'
+  }
+  if (parsed._tag === 'InsufficientFundsError') {
+    if (parsed.type === 'gas') return 'Insufficient native gas balance on the selected network to submit this transaction.'
+    if (parsed.type === 'token') return 'Insufficient token balance for this transaction.'
+    return 'Insufficient token allowance. Approve the token and try again.'
+  }
+  if (failureCode === 'WALLET_DISCONNECTED') {
+    return 'Your wallet disconnected. Reconnect and try again.'
+  }
+  if (failureCode === 'FEE_CAP_TOO_LOW') {
+    return TRANSACTION_FAILURE_MESSAGES.FEE_CAP_TOO_LOW
+  }
+  if (failureCode === 'RATE_LIMITED') {
+    return 'Network RPC is busy right now. Wait a moment and try again.'
+  }
+  if (parsed._tag === 'TimeoutError' || failureCode === 'REQUEST_TIMEOUT' || failureCode === 'RECEIPT_TIMEOUT') {
+    return 'Transaction confirmation timed out. Check your wallet activity before retrying.'
+  }
+  if (
+    transportCode === 'NETWORK_ERROR' ||
+    collectErrorTexts(error).some((text) => EXPLICIT_NETWORK_FAILURE_PATTERN.test(text))
+  ) {
+    return 'Network error. Check your connection and try again.'
+  }
+  if (parsed._tag === 'ContractRevertError') {
+    return parsed.message !== TRANSACTION_FAILURE_MESSAGES.UNKNOWN ? parsed.message : fallback
+  }
+
+  if (error instanceof Error && error.message.trim().length > 0) {
+    const cleaned = readableTransactionMessage(error.message.trim())
+    if (cleaned !== TRANSACTION_FAILURE_MESSAGES.UNKNOWN) return cleaned
+  }
+  if (
+    parsed._tag !== 'NetworkError' &&
+    parsed.message &&
+    parsed.message !== TRANSACTION_FAILURE_MESSAGES.UNKNOWN
+  ) {
+    return parsed.message
+  }
+  return fallback
 }

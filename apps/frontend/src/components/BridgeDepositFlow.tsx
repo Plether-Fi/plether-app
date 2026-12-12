@@ -15,6 +15,7 @@ import {
   DEFAULT_PRICE_IMPACT_THRESHOLDS,
   formatBridgeTokenAmount,
   parseBridgeTokenInput,
+  sortBridgeTokensByBalance,
 } from '../bridge/validation'
 import { useBridgeBalances } from '../hooks/useBridgeBalances'
 import type { UseBridgeDepositResult } from '../hooks/useBridgeDeposit'
@@ -68,9 +69,10 @@ export function BridgeDepositFlow({
 
   const [selectedChainId, setSelectedChainId] = useState<BridgeOriginChainId>(defaultChainId)
   const selectedChain = getBridgeChain(selectedChainId) ?? allowedChains[0]
-  const [selectedTokenAddress, setSelectedTokenAddress] = useState<Address>(
-    () => selectedChain.tokens[0].address,
-  )
+  const [manualTokenSelection, setManualTokenSelection] = useState<{
+    chainId: BridgeOriginChainId
+    address: Address
+  } | null>(null)
   const [amountInput, setAmountInput] = useState('')
   const [highImpactConfirmed, setHighImpactConfirmed] = useState(false)
   const [selectedSlippageBps, setSelectedSlippageBps] = useState<number>(
@@ -80,7 +82,6 @@ export function BridgeDepositFlow({
   const maxSlippageBps = bridgeConfig?.maxSlippageBps ?? BRIDGE_MAX_SLIPPAGE_BPS
   const slippageBps = Math.min(maxSlippageBps, Math.max(BRIDGE_MIN_SLIPPAGE_BPS, selectedSlippageBps))
 
-  const selectedToken = getBridgeToken(selectedChain.chainId, selectedTokenAddress) ?? selectedChain.tokens[0]
   const inProgressView = bridgeDeposit.stage !== 'idle' && (
     bridgeDeposit.pendingRecord !== null ||
     bridgeDeposit.stage === 'switching_origin_chain' ||
@@ -96,6 +97,16 @@ export function BridgeDepositFlow({
     ownerAddress,
     enabled: isConnected && !inProgressView,
   })
+
+  const orderedChainTokens = useMemo(
+    () => sortBridgeTokensByBalance(selectedChain.tokens, balances.tokenBalances),
+    [selectedChain.tokens, balances.tokenBalances],
+  )
+  const effectiveTokenAddress =
+    manualTokenSelection?.chainId === selectedChain.chainId
+      ? manualTokenSelection.address
+      : orderedChainTokens[0].address
+  const selectedToken = getBridgeToken(selectedChain.chainId, effectiveTokenAddress) ?? orderedChainTokens[0]
 
   const selectedTokenBalance = balances.getTokenBalance(selectedToken.address)
   const parsedAmount = parseBridgeTokenInput(amountInput, selectedToken.decimals)
@@ -130,18 +141,15 @@ export function BridgeDepositFlow({
   })
 
   const handleChainChange = (nextChainId: BridgeOriginChainId) => {
-    const nextChain = getBridgeChain(nextChainId)
     setSelectedChainId(nextChainId)
-    if (nextChain?.tokens[0]) {
-      setSelectedTokenAddress(nextChain.tokens[0].address)
-    }
+    setManualTokenSelection(null)
     setAmountInput('')
     setHighImpactConfirmed(false)
     bridgeDeposit.resetError()
   }
 
   const handleTokenChange = (nextToken: Address) => {
-    setSelectedTokenAddress(nextToken)
+    setManualTokenSelection({ chainId: selectedChain.chainId, address: nextToken })
     setHighImpactConfirmed(false)
     bridgeDeposit.resetError()
   }
@@ -151,10 +159,12 @@ export function BridgeDepositFlow({
     setSelectedChainId(BRIDGE_DESTINATION_CHAIN_ID)
     const arbToken = getBridgeToken(BRIDGE_DESTINATION_CHAIN_ID, tokenAddress)
     if (arbToken) {
-      setSelectedTokenAddress(arbToken.address)
+      setManualTokenSelection({ chainId: BRIDGE_DESTINATION_CHAIN_ID, address: arbToken.address })
       if (amountRaw && /^[1-9]\d*$/.test(amountRaw)) {
         setAmountInput(formatUnits(BigInt(amountRaw), arbToken.decimals))
       }
+    } else {
+      setManualTokenSelection(null)
     }
     setHighImpactConfirmed(false)
   }
@@ -184,7 +194,6 @@ export function BridgeDepositFlow({
 
   const isSameChainSwap = Boolean(selectedChain.isSameChainSwap)
   const isAtomicActive = quoteState.quote?.depositMode === 'atomic_margin' || useAtomicQuote
-  const needsOriginChainSwitch = isConnected && connectedChainId !== selectedChain.chainId
   const isBlockedByImpact = quoteState.priceImpact?.level === 'blocked'
   const needsImpactConfirm = quoteState.priceImpact?.level === 'confirm' && !highImpactConfirmed
   const hasZeroOriginGas = balances.nativeBalance !== undefined && balances.nativeBalance === 0n
@@ -205,15 +214,13 @@ export function BridgeDepositFlow({
 
   const ctaLabel = !isConnected
     ? 'Connect wallet'
-    : needsOriginChainSwitch
-      ? `Switch to ${selectedChain.shortName}`
-      : isSameChainSwap
-        ? isAtomicActive
-          ? 'Swap & deposit'
-          : `Swap ${selectedToken.symbol}`
-        : isAtomicActive
-          ? 'Bridge & deposit'
-          : `Bridge ${selectedToken.symbol}`
+    : isSameChainSwap
+      ? isAtomicActive
+        ? 'Swap & deposit'
+        : `Swap ${selectedToken.symbol}`
+      : isAtomicActive
+        ? 'Bridge & deposit'
+        : `Bridge ${selectedToken.symbol}`
 
   return (
     <div className="space-y-4">
@@ -250,6 +257,9 @@ export function BridgeDepositFlow({
           disabled={bridgeDeposit.isBusy}
           onChange={(event) => {
             if (isNumericInput(event.target.value)) {
+              if (event.target.value.length > 0 && manualTokenSelection?.chainId !== selectedChain.chainId) {
+                setManualTokenSelection({ chainId: selectedChain.chainId, address: selectedToken.address })
+              }
               setAmountInput(event.target.value)
               setHighImpactConfirmed(false)
               bridgeDeposit.resetError()
@@ -316,6 +326,7 @@ export function BridgeDepositFlow({
 
       <BridgeQuoteSummary
         quote={quoteState.quote}
+        isAtomicMode={isAtomicActive}
         priceImpact={quoteState.priceImpact}
         isLoading={quoteState.isLoading || quoteState.isDebouncing}
         isFetching={quoteState.isFetching}

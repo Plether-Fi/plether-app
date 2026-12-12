@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { isAddressEqual, zeroAddress, type Address } from 'viem'
 import type { BridgeRuntimeConfig } from '../bridge/types'
 import { useBridgeDeposit, type BridgeDepositStage } from '../hooks/useBridgeDeposit'
@@ -78,12 +78,18 @@ export function PerpsBridgeDepositTab({
 
   const signingBusy = isSigningLockStage(bridgeDeposit.stage)
   const hasPending = bridgeDeposit.pendingRecord !== null
+  const restoreDestinationChainRef = useRef(bridgeDeposit.restoreDestinationChainIfSwitched)
+
+  useEffect(() => {
+    restoreDestinationChainRef.current = bridgeDeposit.restoreDestinationChainIfSwitched
+  }, [bridgeDeposit.restoreDestinationChainIfSwitched])
 
   useEffect(() => {
     setBridgeDepositModalOpen(true)
     return () => {
       setBridgeDepositModalOpen(false)
       onSigningBusyChange(false)
+      restoreDestinationChainRef.current()
     }
   }, [onSigningBusyChange, setBridgeDepositModalOpen])
 

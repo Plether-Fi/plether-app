@@ -31,7 +31,7 @@ import {
   validateBridgeQuote,
 } from '../bridge/validation'
 import { ERC20_ABI } from '../contracts/abis'
-import { parseTransactionError } from '../utils/errors'
+import { formatReadableWalletError } from '../utils/errors'
 import { useSwitchEvmChain } from './useSwitchEvmChain'
 
 const STATUS_POLL_INTERVAL_MS = 5_000
@@ -81,6 +81,7 @@ export interface UseBridgeDepositResult {
   completeMarginDeposit: () => Promise<void>
   dismissPending: () => Promise<void>
   resetError: () => void
+  restoreDestinationChainIfSwitched: () => void
 }
 
 function isBusyStage(stage: BridgeDepositStage): boolean {
@@ -98,10 +99,7 @@ function isBusyStage(stage: BridgeDepositStage): boolean {
 }
 
 function parseReadableError(error: unknown, fallback: string): string {
-  const parsed = parseTransactionError(error)
-  if (parsed._tag === 'UserRejectedError') return 'Request rejected in your wallet.'
-  if (error instanceof Error && error.message.trim().length > 0) return error.message
-  return parsed.message || fallback
+  return formatReadableWalletError(error, fallback)
 }
 
 function extractDepositForAmountFromLogs(
@@ -147,6 +145,9 @@ export function useBridgeDeposit({
   const [creditedAmount, setCreditedAmount] = useState<bigint>(0n)
   const [error, setError] = useState<string | null>(null)
   const activeRunIdRef = useRef(0)
+  const isExecutingRef = useRef(false)
+  const hydratedOwnerRef = useRef<Address | undefined>(undefined)
+  const switchedFromArbitrumRef = useRef(false)
 
   const readArbitrumUsdgBalance = useCallback(async (account: Address): Promise<bigint> => {
     const arbClient = getPublicClient(wagmiConfig, { chainId: BRIDGE_DESTINATION_CHAIN_ID }) as PublicClient | undefined
@@ -293,8 +294,26 @@ export function useBridgeDeposit({
     finalizeAtomicReceiptCheckRef.current = finalizeAtomicReceiptCheck
   }, [finalizeAtomicReceiptCheck])
 
-  // Hydrate any in-flight bridge from IndexedDB only when ownerAddress changes.
+  // Hydrate any in-flight bridge from IndexedDB only when ownerAddress genuinely changes.
+  // Never abort an active executeBridge() run when wagmi/Privy momentarily flickers
+  // ownerAddress to undefined during a cross-chain wallet_switchEthereumChain call.
   useEffect(() => {
+    if (isExecutingRef.current) {
+      if (
+        !ownerAddress ||
+        (hydratedOwnerRef.current && isAddressEqual(hydratedOwnerRef.current, ownerAddress))
+      ) {
+        return
+      }
+    }
+    if (
+      ownerAddress &&
+      hydratedOwnerRef.current &&
+      isAddressEqual(hydratedOwnerRef.current, ownerAddress)
+    ) {
+      return
+    }
+    hydratedOwnerRef.current = ownerAddress
     const runId = ++activeRunIdRef.current
     if (!ownerAddress) {
       queueMicrotask(() => {
@@ -455,9 +474,32 @@ export function useBridgeDeposit({
     }
 
     const runId = ++activeRunIdRef.current
+    isExecutingRef.current = true
+    hydratedOwnerRef.current = ownerAddress
     setError(null)
     setCreditedAmount(0n)
     const fromAmount = BigInt(quote.fromAmount)
+
+    const acquireWalletClientOnOrigin = async (): Promise<WalletClient> => {
+      let lastError: unknown
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        try {
+          const client = await getWalletClient(wagmiConfig, { chainId: originChain.chainId }) as WalletClient
+          const activeChainId = await client.getChainId()
+          if (activeChainId === originChain.chainId) return client
+          lastError = new Error(`Switch your wallet to ${originChain.name} to continue.`)
+        } catch (cause) {
+          lastError = cause
+        }
+        if (attempt < 11) {
+          await new Promise((resolve) => {
+            window.setTimeout(resolve, 150)
+          })
+        }
+      }
+      if (lastError instanceof Error) throw lastError
+      throw new Error(`Switch your wallet to ${originChain.name} to continue.`)
+    }
 
     const assertSameOwner = async (walletClient: WalletClient) => {
       const addresses = await walletClient.getAddresses()
@@ -492,6 +534,12 @@ export function useBridgeDeposit({
           setError(`Switch your wallet to ${originChain.name} before continuing.`)
           return
         }
+        if (
+          connectedChainId === BRIDGE_DESTINATION_CHAIN_ID &&
+          originChain.chainId !== BRIDGE_DESTINATION_CHAIN_ID
+        ) {
+          switchedFromArbitrumRef.current = true
+        }
       }
       if (activeRunIdRef.current !== runId) return
 
@@ -499,7 +547,7 @@ export function useBridgeDeposit({
       if (!originPublicClient) {
         throw new Error(`RPC client for ${originChain.name} is unavailable.`)
       }
-      const originWalletClient = await getWalletClient(wagmiConfig, { chainId: originChain.chainId }) as WalletClient
+      const originWalletClient = await acquireWalletClientOnOrigin()
       await assertSameOwner(originWalletClient)
 
       // Exact ERC-20 approval handling (with zero-reset for Ethereum Mainnet USDT).
@@ -612,6 +660,10 @@ export function useBridgeDeposit({
       }
       await savePendingBridge(record)
       setPendingRecord(record)
+      if (switchedFromArbitrumRef.current) {
+        switchedFromArbitrumRef.current = false
+        void switchToChain(BRIDGE_DESTINATION_CHAIN_ID, 'Arbitrum One').catch(() => undefined)
+      }
       setStatus({
         status: 'PENDING',
         substatus: 'WAIT_SOURCE_CONFIRMATIONS',
@@ -671,6 +723,10 @@ export function useBridgeDeposit({
         tool: quote.tool,
         ...perpsErrorProperties(cause),
       })
+    } finally {
+      if (activeRunIdRef.current === runId) {
+        isExecutingRef.current = false
+      }
     }
   }, [connectedChainId, depositAdapterAddress, finalizeAtomicReceiptCheck, finalizeReceiptCheck, ownerAddress, switchToChain, tradingAccountAddress, verifyTradingAccount, wagmiConfig])
 
@@ -723,6 +779,12 @@ export function useBridgeDeposit({
     if (stage === 'failed') setStage('idle')
   }, [stage])
 
+  const restoreDestinationChainIfSwitched = useCallback(() => {
+    if (!switchedFromArbitrumRef.current) return
+    switchedFromArbitrumRef.current = false
+    void switchToChain(BRIDGE_DESTINATION_CHAIN_ID, 'Arbitrum One').catch(() => undefined)
+  }, [switchToChain])
+
   return {
     stage,
     pendingRecord,
@@ -735,5 +797,6 @@ export function useBridgeDeposit({
     completeMarginDeposit,
     dismissPending,
     resetError,
+    restoreDestinationChainIfSwitched,
   }
 }

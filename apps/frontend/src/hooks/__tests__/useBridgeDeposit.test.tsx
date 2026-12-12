@@ -518,4 +518,71 @@ describe('useBridgeDeposit', () => {
     expect(result.current.creditedAmount).toBe(99_740_000n)
     expect(onDepositToMargin).not.toHaveBeenCalled()
   })
+
+  it('continues approving and bridging on the first click even if ownerAddress flickers during automatic chain switch, then restores Arbitrum One', async () => {
+    const ethUsdcAddr: Address = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48'
+    const ethUsdc = getBridgeToken(1, ethUsdcAddr)!
+    let allowance = 0n
+    let activeChainId = 42161
+    const writeContract = vi.fn(async ({ args }: { args: [Address, bigint] }) => {
+      allowance = args[1]
+      return APPROVE_EXACT_HASH
+    })
+    const sendTransaction = vi.fn(async () => TX_HASH)
+
+    mockState.getPublicClient.mockReturnValue({
+      chain: { id: 1, name: 'Ethereum' },
+      readContract: vi.fn(async () => allowance),
+      waitForTransactionReceipt: vi.fn(async () => ({ status: 'success' })),
+      getBalance: vi.fn(async () => 1_000_000_000_000_000_000n),
+      getGasPrice: vi.fn(async () => 10_000_000_000n),
+      estimateGas: vi.fn(async () => 200_000n),
+    })
+    mockState.getWalletClient.mockImplementation(async () => ({
+      getAddresses: vi.fn(async () => [OWNER]),
+      getChainId: vi.fn(async () => activeChainId),
+      writeContract,
+      sendTransaction,
+    }))
+    mockState.getStatus.mockResolvedValue(Result.ok({
+      status: 'PENDING',
+      substatus: 'WAIT_DESTINATION_TRANSACTION',
+      sending: { txHash: TX_HASH, chainId: 1 },
+    }))
+
+    const { result, rerender } = renderHook(
+      ({ ownerAddress, connectedChainId }: { ownerAddress?: Address; connectedChainId: number }) =>
+        useBridgeDeposit({
+          ownerAddress,
+          connectedChainId,
+          onDepositToMargin: vi.fn(async () => undefined),
+        }),
+      { initialProps: { ownerAddress: OWNER as Address | undefined, connectedChainId: 42161 } },
+    )
+
+    mockState.switchChainAsync.mockImplementation(async ({ chainId }: { chainId: number }) => {
+      // Simulate Privy/wagmi momentarily flickering ownerAddress undefined during chain switch.
+      rerender({ ownerAddress: undefined, connectedChainId: activeChainId })
+      activeChainId = chainId
+      rerender({ ownerAddress: OWNER, connectedChainId: chainId })
+    })
+
+    await act(async () => {
+      await result.current.executeBridge({
+        quote: createQuote({
+          fromChainId: 1,
+          fromToken: ethUsdcAddr,
+          transactionRequest: { chainId: 1, to: ROUTER, data: '0xdeadbeef', value: '0', gasLimit: '250000' },
+        }),
+        token: ethUsdc,
+        preBridgeArbUsdgBalance: 0n,
+      })
+    })
+
+    expect(writeContract).toHaveBeenCalledTimes(1)
+    expect(sendTransaction).toHaveBeenCalledTimes(1)
+    expect(result.current.stage).toBe('bridging')
+    expect(mockState.switchChainAsync).toHaveBeenCalledWith({ chainId: 1 })
+    expect(mockState.switchChainAsync).toHaveBeenCalledWith({ chainId: 42161 })
+  })
 })

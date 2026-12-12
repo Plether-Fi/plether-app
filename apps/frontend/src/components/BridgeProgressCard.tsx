@@ -57,7 +57,7 @@ function buildBridgeSteps(
 
   const originLabel =
     stage === 'switching_origin_chain'
-      ? `Switch wallet to ${originChainName}`
+      ? `Connect to ${originChainName}`
       : stage === 'resetting_allowance'
         ? `Reset ${tokenSymbol} allowance on ${originChainName}`
         : stage === 'approving'
@@ -88,7 +88,10 @@ function buildBridgeSteps(
     if (stage === 'ready_to_deposit' || stage === 'depositing_margin') {
       steps.push({
         label: 'Finish depositing USDG into Margin Account',
-        detail: stage === 'ready_to_deposit' ? 'USDG arrived in your Owner Wallet — confirm below.' : undefined,
+        detail:
+          stage === 'ready_to_deposit'
+            ? 'USDG arrived in your Owner Wallet — confirm below.'
+            : 'Confirm in your wallet and wait for Arbitrum confirmation...',
         status: marginStepStatus(),
       })
     }
@@ -105,7 +108,12 @@ function buildBridgeSteps(
 
   steps.push({
     label: 'Deposit USDG into Plether Margin Account',
-    detail: stage === 'ready_to_deposit' ? 'Ready — confirm below to credit free trading margin.' : undefined,
+    detail:
+      stage === 'ready_to_deposit'
+        ? 'Ready — confirm below to credit free trading margin.'
+        : stage === 'depositing_margin'
+          ? 'Confirm in your wallet and wait for Arbitrum confirmation...'
+          : undefined,
     status: marginStepStatus(),
   })
 
@@ -119,7 +127,6 @@ export function BridgeProgressCard({
   depositableAmount,
   creditedAmount = 0n,
   error,
-  connectedChainId,
   usesGaslessMarginDeposit,
   onCompleteMarginDeposit,
   onRecoverPartialToken,
@@ -248,7 +255,6 @@ export function BridgeProgressCard({
   }
 
   const receivedUsdgDisplay = formatBridgeTokenAmount(depositableAmount, BRIDGE_DESTINATION_USDG_DECIMALS)
-  const needsArbitrumSwitch = connectedChainId !== BRIDGE_DESTINATION_CHAIN_ID
 
   return (
     <div className="space-y-4">
@@ -314,9 +320,7 @@ export function BridgeProgressCard({
               disabled={depositableAmount <= 0n || stage === 'depositing_margin'}
               onClick={onCompleteMarginDeposit}
             >
-              {needsArbitrumSwitch
-                ? 'Switch to Arbitrum & deposit'
-                : `Deposit ${receivedUsdgDisplay} USDG to margin`}
+              Deposit to margin
             </Button>
           }
         />

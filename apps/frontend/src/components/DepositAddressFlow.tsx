@@ -121,7 +121,6 @@ function buildDepositAddressSteps(params: {
 
 export function DepositAddressFlow({
   ownerAddress,
-  connectedChainId,
   isConnected,
   ownerArbUsdgBalance,
   bridgeConfig,
@@ -249,7 +248,6 @@ export function DepositAddressFlow({
       ? getDepositAddressExplorerTxUrl(activeRecord.originChainId, originTxHash)
       : undefined
     const receivedDisplay = formatBridgeTokenAmount(depositableAmount, BRIDGE_DESTINATION_USDG_DECIMALS)
-    const needsArbitrumSwitch = connectedChainId !== undefined && connectedChainId !== BRIDGE_DESTINATION_CHAIN_ID
     const steps = buildDepositAddressSteps({
       stage,
       originChainName: activeChainName,
@@ -328,7 +326,7 @@ export function DepositAddressFlow({
               disabled={depositableAmount <= 0n || stage === 'depositing_margin'}
               onClick={() => { void depositAddress.completeMarginDeposit() }}
             >
-              {needsArbitrumSwitch ? 'Switch & deposit' : 'Deposit to margin'}
+              Deposit to margin
             </Button>
           }
         />

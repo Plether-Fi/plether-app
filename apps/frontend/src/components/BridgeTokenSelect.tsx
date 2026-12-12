@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { formatBridgeTokenAmount } from '../bridge/validation'
+import { formatBridgeTokenAmount, sortBridgeTokensByBalance } from '../bridge/validation'
 import { BridgeTokenIcon } from './BridgeTokenIcon'
 
 export interface BridgeTokenSelectOption<TAddress extends string = string> {
@@ -42,7 +42,11 @@ export function BridgeTokenSelect<TAddress extends string = string>({
   const containerRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLUListElement>(null)
-  const selectedToken = tokens.find((token) => token.address.toLowerCase() === value.toLowerCase()) ?? tokens[0]
+  const orderedTokens = useMemo(
+    () => sortBridgeTokensByBalance(tokens, balances),
+    [tokens, balances],
+  )
+  const selectedToken = orderedTokens.find((token) => token.address.toLowerCase() === value.toLowerCase()) ?? orderedTokens[0]
   const selectedBalance = balances?.get(selectedToken.address.toLowerCase())
   const labelId = `${id}-label`
   const listboxId = `${id}-listbox`
@@ -130,14 +134,14 @@ export function BridgeTokenSelect<TAddress extends string = string>({
 
   const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (disabled) return
-    const currentIndex = tokens.findIndex((token) => token.address.toLowerCase() === value.toLowerCase())
+    const currentIndex = orderedTokens.findIndex((token) => token.address.toLowerCase() === value.toLowerCase())
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       if (!open) {
         openMenu()
         return
       }
-      const next = tokens[(currentIndex + 1) % tokens.length]
+      const next = orderedTokens[(currentIndex + 1) % orderedTokens.length]
       onChange(next.address)
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
@@ -145,7 +149,7 @@ export function BridgeTokenSelect<TAddress extends string = string>({
         openMenu()
         return
       }
-      const prev = tokens[(currentIndex - 1 + tokens.length) % tokens.length]
+      const prev = orderedTokens[(currentIndex - 1 + orderedTokens.length) % orderedTokens.length]
       onChange(prev.address)
     }
   }
@@ -202,9 +206,10 @@ export function BridgeTokenSelect<TAddress extends string = string>({
               style={menuLayout.style}
               className="overflow-y-auto border border-brand-border/40 bg-surface-panel py-1 shadow-xl"
             >
-              {tokens.map((token) => {
+              {orderedTokens.map((token) => {
                 const isSelected = token.address.toLowerCase() === value.toLowerCase()
                 const rawBalance = balances?.get(token.address.toLowerCase())
+                const hasBalance = rawBalance !== undefined && rawBalance > 0n
                 return (
                   <li key={token.address} role="option" aria-selected={isSelected}>
                     <button
@@ -228,7 +233,11 @@ export function BridgeTokenSelect<TAddress extends string = string>({
                         </span>
                       </span>
                       {rawBalance !== undefined ? (
-                        <span className="shrink-0 font-mono text-xs text-content-secondary">
+                        <span
+                          className={`shrink-0 font-mono text-xs ${
+                            hasBalance ? 'font-medium text-content-primary' : 'text-content-secondary'
+                          }`}
+                        >
                           {formatBridgeTokenAmount(rawBalance, token.decimals)}
                         </span>
                       ) : null}

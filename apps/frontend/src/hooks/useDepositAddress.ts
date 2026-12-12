@@ -24,7 +24,7 @@ import type {
 } from '../bridge/types'
 import { computeDepositableBridgeAmount } from '../bridge/validation'
 import { ERC20_ABI } from '../contracts/abis'
-import { parseTransactionError } from '../utils/errors'
+import { formatReadableWalletError } from '../utils/errors'
 import { useSwitchEvmChain } from './useSwitchEvmChain'
 
 const DEPOSIT_ADDRESS_POLL_INTERVAL_MS = 4_000
@@ -70,10 +70,7 @@ export interface UseDepositAddressResult {
 }
 
 function parseReadableError(error: unknown, fallback: string): string {
-  const parsed = parseTransactionError(error)
-  if (parsed._tag === 'UserRejectedError') return 'Request rejected in your wallet.'
-  if (error instanceof Error && error.message.trim().length > 0) return error.message
-  return parsed.message || fallback
+  return formatReadableWalletError(error, fallback)
 }
 
 function stageFromRelayStatus(status: RelayDepositAddressStatus['status']): DepositAddressStage {

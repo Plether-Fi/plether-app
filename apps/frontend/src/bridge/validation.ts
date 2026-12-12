@@ -267,3 +267,29 @@ export function formatBridgeDuration(seconds: number): string {
   const minutes = Math.ceil(seconds / 60)
   return `~${String(minutes)} min`
 }
+
+function normalizeTokenBalanceTo18Decimals(raw: bigint, decimals: number): bigint {
+  if (raw <= 0n) return 0n
+  if (decimals === 18) return raw
+  if (decimals < 18) return raw * 10n ** BigInt(18 - decimals)
+  return raw / 10n ** BigInt(decimals - 18)
+}
+
+export function sortBridgeTokensByBalance<T extends { readonly address: string; readonly decimals: number }>(
+  tokens: readonly T[],
+  balances?: ReadonlyMap<string, bigint>,
+): T[] {
+  if (!balances || balances.size === 0) return [...tokens]
+  return [...tokens].sort((a, b) => {
+    const aRaw = balances.get(a.address.toLowerCase()) ?? 0n
+    const bRaw = balances.get(b.address.toLowerCase()) ?? 0n
+    const aHasBalance = aRaw > 0n
+    const bHasBalance = bRaw > 0n
+    if (aHasBalance !== bHasBalance) return aHasBalance ? -1 : 1
+    if (!aHasBalance) return 0
+    const aNorm = normalizeTokenBalanceTo18Decimals(aRaw, a.decimals)
+    const bNorm = normalizeTokenBalanceTo18Decimals(bRaw, b.decimals)
+    if (aNorm === bNorm) return 0
+    return aNorm > bNorm ? -1 : 1
+  })
+}

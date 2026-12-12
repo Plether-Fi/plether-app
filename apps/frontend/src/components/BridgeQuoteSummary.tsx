@@ -7,6 +7,7 @@ import { BridgeTokenIcon } from './BridgeTokenIcon'
 
 export interface BridgeQuoteSummaryProps {
   quote?: BridgeQuote
+  isAtomicMode?: boolean
   priceImpact: BridgePriceImpactAssessment | null
   isLoading: boolean
   isFetching: boolean
@@ -29,6 +30,7 @@ function formatUsdCost(value: string): string {
 
 export function BridgeQuoteSummary({
   quote,
+  isAtomicMode = false,
   priceImpact,
   isLoading,
   isFetching,
@@ -39,14 +41,55 @@ export function BridgeQuoteSummary({
 }: BridgeQuoteSummaryProps) {
   if (isLoading) {
     return (
-      <div className="flex min-h-28 items-center justify-center gap-2.5 border border-brand-border/20 bg-app-bg p-4 text-sm text-content-secondary">
+      <div className="flex min-h-[184px] items-center justify-center gap-2.5 border border-brand-border/20 bg-app-bg p-4 text-sm text-content-secondary">
         <Spinner size="sm" />
         <span>Finding best route to Arbitrum USDG...</span>
       </div>
     )
   }
 
-  if (!quote) return null
+  if (!quote) {
+    return (
+      <div className="min-h-[184px] border border-brand-border/20 bg-app-bg p-4">
+        <div className="mb-3 flex items-center justify-between gap-2 border-b border-brand-border/15 pb-2.5">
+          <span className="text-xs font-medium uppercase tracking-wider text-content-secondary">Route</span>
+          <span className="text-xs text-content-secondary">Enter an amount to preview</span>
+        </div>
+
+        <div className="space-y-2 text-sm">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-content-secondary">Estimated received</span>
+            <span className="inline-flex items-center gap-1.5 font-mono text-xs text-content-secondary">
+              <BridgeTokenIcon symbol="USDG" size={16} />
+              <span>--</span>
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-content-secondary">Minimum received</span>
+            <span className="inline-flex items-center gap-1.5 font-mono text-xs text-content-secondary">
+              <BridgeTokenIcon symbol="USDG" size={16} />
+              <span>--</span>
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-content-secondary">Destination</span>
+            <span className="inline-flex items-center gap-1.5 text-xs text-content-secondary">
+              <BridgeNetworkIcon chainId={BRIDGE_DESTINATION_CHAIN_ID} size={15} />
+              <span>
+                {isAtomicMode
+                  ? 'Arbitrum One · Margin Account (1-click)'
+                  : 'Arbitrum One · Owner Wallet → Margin'}
+              </span>
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-content-secondary">Est. network &amp; route cost</span>
+            <span className="font-mono text-xs text-content-secondary">--</span>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   const expectedUsdg = formatBridgeTokenAmount(BigInt(quote.toAmount), BRIDGE_DESTINATION_USDG_DECIMALS)
   const minUsdg = formatBridgeTokenAmount(BigInt(quote.toAmountMin), BRIDGE_DESTINATION_USDG_DECIMALS)

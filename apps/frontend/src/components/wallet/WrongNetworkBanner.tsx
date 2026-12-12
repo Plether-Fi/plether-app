@@ -42,7 +42,7 @@ export function WrongNetworkBanner() {
         >
           {isSwitching ? (
             <>
-              <div className="w-4 h-4 relative">
+              <div className="relative h-4 w-4 shrink-0">
                 <div className="absolute inset-0 rounded-full border-2 border-content-primary/30 border-t-content-primary animate-spin" />
               </div>
               Switching...

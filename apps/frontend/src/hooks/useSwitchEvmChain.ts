@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useSwitchChain } from 'wagmi'
 import type { BridgeOriginChainId } from '../bridge/types'
+import { transactionFailureCode } from '../utils/transactionFailure'
 
 function getErrorText(error: unknown): string {
   if (!error) return ''
@@ -25,7 +26,12 @@ function getSwitchHelpMessage(error: unknown, chainName: string): string {
   if (errorText.includes('wallet_addethereumchain') || errorText.includes('missing or invalid')) {
     return `Your wallet did not add ${chainName} automatically. Open your wallet network selector and choose ${chainName}, or add it manually.`
   }
-  if (errorText.includes('user rejected') || errorText.includes('rejected the request')) {
+  if (
+    transactionFailureCode(error) === 'WALLET_DECLINED' ||
+    errorText.includes('user rejected') ||
+    errorText.includes('user disapproved') ||
+    errorText.includes('rejected the request')
+  ) {
     return `Network switch was rejected in the wallet. Confirm the request, or choose ${chainName} manually.`
   }
   return `Could not switch automatically. Choose ${chainName} in your wallet or the network selector.`
