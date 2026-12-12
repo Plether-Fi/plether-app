@@ -128,7 +128,10 @@ function bridgeDevProxyPlugin(env: RuntimeEnv): Plugin {
         }
         void (async () => {
           const handleBridgeApiRequest = await loadHandler();
-          const url = new URL(rawUrl, 'http://127.0.0.1');
+          const requestHost = typeof req.headers.host === 'string' && req.headers.host.trim().length > 0
+            ? req.headers.host.trim()
+            : '127.0.0.1';
+          const url = new URL(rawUrl, `http://${requestHost}`);
           const chunks: Buffer[] = [];
           if (req.method !== 'GET' && req.method !== 'HEAD') {
             for await (const chunk of req) {

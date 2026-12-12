@@ -5363,26 +5363,50 @@ export function PerpsTradeTicket({
           </Button>
         </div>
         {isBridgeDepositAvailable && pendingDepositBanner ? (
-          <button
-            type="button"
-            onClick={() => { openMarginAction('deposit', pendingDepositBanner.tab) }}
+          <div
             className={[
-              'flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 border px-3 py-2 text-left text-xs font-semibold transition-colors',
+              'flex min-h-10 w-full items-stretch border text-xs font-semibold',
               pendingDepositBanner.tone === 'arrived'
-                ? 'border-positive/40 bg-positive/10 text-positive hover:bg-positive/15'
+                ? 'border-positive/40 bg-positive/10 text-positive'
                 : pendingDepositBanner.tone === 'attention'
-                  ? 'border-brand-orange/45 bg-brand-orange/10 text-brand-orange hover:bg-brand-orange/15'
-                  : 'border-brand-peach/35 bg-brand-peach/10 text-brand-peach hover:bg-brand-peach/15',
+                  ? 'border-brand-orange/45 bg-brand-orange/10 text-brand-orange'
+                  : 'border-brand-peach/35 bg-brand-peach/10 text-brand-peach',
             ].join(' ')}
           >
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              {pendingDepositBanner.tone === 'arrived' ? (
-                <span className="material-symbols-outlined shrink-0 text-base">check_circle</span>
-              ) : null}
-              <span className="truncate">{pendingDepositBanner.label}</span>
-            </span>
-            <span className="shrink-0 underline underline-offset-4">{pendingDepositBanner.ctaLabel}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => { openMarginAction('deposit', pendingDepositBanner.tab) }}
+              className={[
+                'flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset',
+                pendingDepositBanner.tone === 'arrived'
+                  ? 'hover:bg-positive/15 focus-visible:ring-positive'
+                  : pendingDepositBanner.tone === 'attention'
+                    ? 'hover:bg-brand-orange/15 focus-visible:ring-brand-orange'
+                    : 'hover:bg-brand-peach/15 focus-visible:ring-brand-peach',
+              ].join(' ')}
+            >
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                {pendingDepositBanner.tone === 'arrived' ? (
+                  <span className="material-symbols-outlined shrink-0 text-base">check_circle</span>
+                ) : null}
+                <span className="truncate">{pendingDepositBanner.label}</span>
+              </span>
+              <span className="shrink-0 underline underline-offset-4">{pendingDepositBanner.ctaLabel}</span>
+            </button>
+            {pendingDepositBanner.dismissible ? (
+              <button
+                type="button"
+                aria-label="Dismiss active deposit address"
+                title="Dismiss"
+                onClick={pendingDeposits.dismissWaitingDepositAddress}
+                className="flex shrink-0 cursor-pointer items-center justify-center border-l border-brand-peach/25 px-2.5 text-brand-peach/80 transition-colors hover:bg-brand-peach/20 hover:text-brand-peach focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand-peach"
+              >
+                <span aria-hidden="true" className="material-symbols-outlined text-base leading-none">
+                  close
+                </span>
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
 

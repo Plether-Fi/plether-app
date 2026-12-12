@@ -147,6 +147,56 @@ describe('usePendingDepositWatcher', () => {
       ctaLabel: 'View status',
     })
   })
+
+  it('marks an unused waiting deposit address banner dismissible and clears it on dismiss', async () => {
+    await saveActiveDepositAddress({
+      ownerAddress: OWNER,
+      originChainId: 1,
+      originToken: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+      originTokenSymbol: 'USDC',
+      originTokenDecimals: 6,
+      depositAddress: '0xA3a94f91e9073343589013950D8ceE140651F849',
+      depositAddressType: 'open',
+      requestId: `0x${'cd'.repeat(32)}`,
+      refundTo: OWNER,
+      estimatedUsdgFormatted: '99.92',
+      relayerFeeUsd: '0',
+      gasFeeUsd: '0',
+      timeEstimateSeconds: 1,
+      preBridgeArbUsdgBalance: '0',
+      createdAtMs: Date.now(),
+      expiresAtMs: Date.now() + 86_400_000,
+    })
+
+    const { result } = renderHook(() =>
+      usePendingDepositWatcher({
+        ownerAddress: OWNER,
+        enabled: true,
+        depositAddressEnabled: true,
+        modalOpen: true,
+      }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.depositAddress?.status).toBe('waiting')
+    })
+
+    expect(getPendingDepositBanner(null, result.current.depositAddress)).toEqual({
+      tab: 'transfer',
+      tone: 'active',
+      label: 'Ethereum USDC deposit active',
+      ctaLabel: 'View address',
+      dismissible: true,
+    })
+
+    act(() => {
+      result.current.dismissWaitingDepositAddress()
+    })
+
+    await waitFor(() => {
+      expect(result.current.depositAddress).toBeNull()
+    })
+  })
 })
 
 describe('selectDefaultDepositTab', () => {
@@ -170,6 +220,38 @@ describe('selectDefaultDepositTab', () => {
       tradingAccountBalance: 0n,
       isEmbeddedOwnerWallet: false,
     })).toBe('bridge')
+  })
+
+  it('treats dust Arbitrum USDG balances (< 1 USDG) as empty so users still land on Bridge / Transfer', () => {
+    expect(selectDefaultDepositTab({
+      isBridgeDepositAvailable: true,
+      isDepositAddressAvailable: true,
+      pendingBridge: null,
+      pendingDepositAddress: null,
+      ownerWalletBalance: 40_000n, // 0.04 USDG dust
+      tradingAccountBalance: 0n,
+      isEmbeddedOwnerWallet: true,
+    })).toBe('transfer')
+
+    expect(selectDefaultDepositTab({
+      isBridgeDepositAvailable: true,
+      isDepositAddressAvailable: true,
+      pendingBridge: null,
+      pendingDepositAddress: null,
+      ownerWalletBalance: 999_999n, // 0.999999 USDG dust
+      tradingAccountBalance: 500_000n,
+      isEmbeddedOwnerWallet: false,
+    })).toBe('bridge')
+
+    expect(selectDefaultDepositTab({
+      isBridgeDepositAvailable: true,
+      isDepositAddressAvailable: true,
+      pendingBridge: null,
+      pendingDepositAddress: null,
+      ownerWalletBalance: 1_000_000n, // 1.00 USDG
+      tradingAccountBalance: 0n,
+      isEmbeddedOwnerWallet: false,
+    })).toBe('direct')
   })
 
   it('prioritizes arrived funds over existing Arbitrum USDG balances', () => {

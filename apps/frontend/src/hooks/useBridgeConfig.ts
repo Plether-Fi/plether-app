@@ -9,15 +9,20 @@ const CONFIG_CACHE_TTL_MS = 60_000
 let cachedConfig: { value: BridgeRuntimeConfig | null; fetchedAtMs: number } | undefined
 let inflightConfigPromise: Promise<BridgeRuntimeConfig | null> | undefined
 
-async function fetchBridgeConfigCached(signal?: AbortSignal): Promise<BridgeRuntimeConfig | null> {
+async function fetchBridgeConfigCached(): Promise<BridgeRuntimeConfig | null> {
   if (cachedConfig && Date.now() - cachedConfig.fetchedAtMs < CONFIG_CACHE_TTL_MS) {
     return cachedConfig.value
   }
-  inflightConfigPromise ??= bridgeClient.getConfig(signal)
+  // Never tie a single caller's AbortSignal to the shared module-level fetch:
+  // React StrictMode or an unmounting sibling would abort the in-flight request
+  // for every active caller.
+  inflightConfigPromise ??= bridgeClient.getConfig()
     .then((result) => {
-      const value = Result.isOk(result) ? result.value : null
-      cachedConfig = { value, fetchedAtMs: Date.now() }
-      return value
+      if (Result.isOk(result)) {
+        cachedConfig = { value: result.value, fetchedAtMs: Date.now() }
+        return result.value
+      }
+      return null
     })
     .finally(() => {
       inflightConfigPromise = undefined
@@ -46,15 +51,14 @@ export function useBridgeConfig(options?: { forceBuildEnabled?: boolean }): UseB
   useEffect(() => {
     if (!buildEnabled) return undefined
     let cancelled = false
-    const controller = new AbortController()
-    void fetchBridgeConfigCached(controller.signal).then((loaded) => {
-      if (cancelled) return
+    const isCancelled = () => cancelled
+    void fetchBridgeConfigCached().then((loaded) => {
+      if (isCancelled()) return
       setConfig(loaded ?? undefined)
       setIsLoading(false)
     })
     return () => {
       cancelled = true
-      controller.abort()
     }
   }, [buildEnabled])
 

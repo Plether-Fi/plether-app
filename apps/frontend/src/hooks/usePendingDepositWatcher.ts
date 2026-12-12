@@ -22,6 +22,7 @@ import type {
 import { formatBridgeTokenAmount } from '../bridge/validation'
 
 const BACKGROUND_POLL_INTERVAL_MS = 8_000
+const MIN_DIRECT_DEPOSIT_BALANCE_USDG_RAW = 1_000_000n // 1.00 USDG (6 decimals)
 
 export interface PendingBridgeSummary {
   status: 'in_progress' | 'ready' | 'action_required'
@@ -50,6 +51,7 @@ export interface UsePendingDepositWatcherResult {
   bridgeDeposit: PendingBridgeSummary | null
   depositAddress: PendingDepositAddressSummary | null
   refresh: () => void
+  dismissWaitingDepositAddress: () => void
 }
 
 function parsePositiveRawAmount(raw: string | undefined): bigint | null {
@@ -179,6 +181,16 @@ export function usePendingDepositWatcher({
   const refresh = useCallback(() => {
     setHydrationTick((prev) => prev + 1)
   }, [])
+
+  const dismissWaitingDepositAddress = useCallback(() => {
+    if (!ownerAddress) return
+    const current = depositAddressRecordRef.current
+    if (!current) return
+    const summary = summarizeDepositAddressRecord(current)
+    if (summary.status !== 'waiting') return
+    setDepositAddressRecord(null)
+    void clearActiveDepositAddress(ownerAddress)
+  }, [ownerAddress])
 
   // Subscribe to in-tab journal updates so creating, settling, or clearing deposits
   // updates the trade ticket banner immediately.
@@ -362,6 +374,7 @@ export function usePendingDepositWatcher({
     bridgeDeposit: enabled ? bridgeSummary : null,
     depositAddress: enabled && depositAddressEnabled ? depositAddressSummary : null,
     refresh,
+    dismissWaitingDepositAddress,
   }
 }
 
@@ -370,6 +383,7 @@ export interface PendingDepositBannerDescriptor {
   tone: 'arrived' | 'active' | 'attention'
   label: string
   ctaLabel: string
+  dismissible?: boolean
 }
 
 export function getPendingDepositBanner(
@@ -444,6 +458,7 @@ export function getPendingDepositBanner(
       tone: 'active',
       label: `${depositAddress.originChainName} ${depositAddress.tokenSymbol} deposit active`,
       ctaLabel: 'View address',
+      dismissible: true,
     }
   }
   return null
@@ -481,7 +496,10 @@ export function selectDefaultDepositTab(params: {
   if (pendingBridge !== null) return 'bridge'
   if (isDepositAddressAvailable && pendingDepositAddress !== null) return 'transfer'
 
-  if (ownerWalletBalance === 0n && tradingAccountBalance === 0n) {
+  if (
+    ownerWalletBalance < MIN_DIRECT_DEPOSIT_BALANCE_USDG_RAW &&
+    tradingAccountBalance < MIN_DIRECT_DEPOSIT_BALANCE_USDG_RAW
+  ) {
     return isEmbeddedOwnerWallet && isDepositAddressAvailable ? 'transfer' : 'bridge'
   }
 
