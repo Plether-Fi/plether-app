@@ -130,6 +130,7 @@ library
         Plether.Insights.Registration.Wallet
         Plether.Insights.SnapshotWorker
         Plether.Insights.Divisions
+        Plether.Insights.DivisionsKernelMigration
         Plether.Insights.DivisionsLive
         Plether.Insights.DivisionsFunding
         Plether.Insights.SnapshotObservability
@@ -507,6 +508,7 @@ test-suite plether-api-test
         Plether.Insights.Registration.TypesSpec
         Plether.Insights.Registration.WalletSpec
         Plether.Insights.DivisionsSpec
+        Plether.Insights.DivisionsKernelMigrationSpec
         Plether.Insights.DivisionsFundingSpec
         Plether.Insights.SnapshotWorkerSpec
         Plether.Vaults.PerformanceIndexerSpec

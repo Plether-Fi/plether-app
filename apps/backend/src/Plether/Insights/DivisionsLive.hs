@@ -78,6 +78,28 @@ ensureDivisionsLiveSchemaForChain chainId conn = do
     \release_version TEXT NOT NULL, asset_symbol TEXT NOT NULL CHECK (asset_symbol IN ('USDC','USDG')),\
     \CHECK (week_start>=1791752400 AND (week_start-1791752400)%604800=0),\
     \PRIMARY KEY (chain_id,week_start))"
+  _ <- execute_ conn
+    "CREATE TABLE IF NOT EXISTS divisions_account_migrations (\
+    \chain_id BIGINT NOT NULL, migration_id TEXT NOT NULL,\
+    \legacy_trading_account TEXT NOT NULL CHECK (legacy_trading_account ~ '^0x[0-9a-f]{40}$'),\
+    \kernel_trading_account TEXT NOT NULL CHECK (kernel_trading_account ~ '^0x[0-9a-f]{40}$'),\
+    \effective_week_start BIGINT NOT NULL CHECK (effective_week_start>=1791752400 AND (effective_week_start-1791752400)%604800=0),\
+    \migrated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\
+    \CHECK (legacy_trading_account <> kernel_trading_account),\
+    \PRIMARY KEY (chain_id, migration_id, legacy_trading_account),\
+    \UNIQUE (chain_id, migration_id, kernel_trading_account))"
+  _ <- execute_ conn
+    "CREATE INDEX IF NOT EXISTS idx_divisions_account_migrations_kernel \
+    \ON divisions_account_migrations(chain_id, kernel_trading_account)"
+  _ <- execute_ conn
+    "CREATE TABLE IF NOT EXISTS divisions_publication_corrections (\
+    \chain_id BIGINT NOT NULL, release_router TEXT NOT NULL, week_start BIGINT NOT NULL,\
+    \correction_id TEXT NOT NULL, reason TEXT NOT NULL,\
+    \previous_publication JSONB NOT NULL, corrected_publication JSONB NOT NULL,\
+    \migrated_links_count INTEGER NOT NULL DEFAULT 0,\
+    \migrated_accounts_count INTEGER NOT NULL DEFAULT 0,\
+    \applied_by TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\
+    \PRIMARY KEY (chain_id, release_router, week_start, correction_id))"
   when (chainId == 421614) $ do
     now <- floor <$> getPOSIXTime
     pinDivisionsWeekReleases conn now
@@ -88,17 +110,38 @@ pinDivisionsWeekReleases conn now = do
     "SELECT week_start,release_router,release_version,asset_symbol FROM divisions_weeks WHERE chain_id=?"
     (Only (421614 :: Integer)) :: IO [(Integer,Text,Text,Text)]
   let existing = Map.fromList [(start,DivisionRelease router version asset) | (start,router,version,asset) <- rows]
+      dec6Week = 1796590800 :: Integer
+      retiredDec6Router = "0xb4c7548ba764e22107964637e31558af724c1c3e" :: Text
+      retiredDec6 = DivisionRelease retiredDec6Router "v2.1.0" "USDG"
+      reassignedDec6 = DivisionRelease "0x3c1fd71b95edc38263d4ff6e592d35ac4a93f8df" "v2.2.0" "USDG"
   forM_ [firstWeekStart,firstWeekStart+weekSeconds..divisionWeekStart now] $ \start ->
     case divisionReleaseForWeek start of
       Nothing -> fail "Divisions week has no scheduled contract release"
-      Just expected@DivisionRelease {..} -> do
+      Just expected@(DivisionRelease expectedRouter expectedVersion expectedAsset) -> do
         stored <- case Map.lookup start existing of
-          Just value -> pure [value]
+          Just value
+            -- Explicit one-time reviewed correction: Dec 6 (1796590800) had only
+            -- ~9 hours of Core v2.1.0 before Sepolia upgraded to Core v2.2.0 for
+            -- the remaining 4.5 trading days. Allow moving that single unpublished
+            -- assignment from v2.1.0 to v2.2.0 while rejecting all other changes.
+            | start == dec6Week && value == retiredDec6 && expected == reassignedDec6 -> do
+                _ <- execute conn
+                  "UPDATE divisions_weeks SET release_router=?,release_version=?,asset_symbol=? \
+                  \WHERE chain_id=421614 AND week_start=? \
+                  \AND release_router=? AND release_version='v2.1.0' AND asset_symbol='USDG' \
+                  \AND NOT EXISTS (SELECT 1 FROM divisions_publications \
+                  \  WHERE chain_id=421614 AND week_start=? AND release_router=?)"
+                  (expectedRouter,expectedVersion,expectedAsset,start,retiredDec6Router,start,retiredDec6Router)
+                found <- query conn
+                  "SELECT release_router,release_version,asset_symbol FROM divisions_weeks WHERE chain_id=421614 AND week_start=?"
+                  (Only start)
+                pure [DivisionRelease router version asset | (router,version,asset) <- found]
+            | otherwise -> pure [value]
           Nothing -> do
             _ <- execute conn
               "INSERT INTO divisions_weeks(chain_id,week_start,release_router,release_version,asset_symbol) \
               \VALUES (421614,?,?,?,?) ON CONFLICT (chain_id,week_start) DO NOTHING"
-              (start,drRouter,drVersion,drAssetSymbol)
+              (start,expectedRouter,expectedVersion,expectedAsset)
             found <- query conn
               "SELECT release_router,release_version,asset_symbol FROM divisions_weeks WHERE chain_id=421614 AND week_start=?"
               (Only start)
@@ -129,7 +172,9 @@ divisionsPublicationsQuery =
   \'adjustedEquityAssets',COALESCE(e.value->'adjustedEquityAssets',e.value->'adjustedEquityUsdc'), \
   \'displayName',l.discord_username) ORDER BY e.ordinality),'[]'::jsonb) \
   \FROM jsonb_array_elements(p.publication->'standings') WITH ORDINALITY AS e(value,ordinality) \
-  \LEFT JOIN insights_divisions_links l ON l.trading_account=e.value->>'address')) \
+  \LEFT JOIN LATERAL (SELECT discord_username FROM insights_divisions_links \
+  \ WHERE trading_account=e.value->>'address' OR legacy_trading_account=e.value->>'address' \
+  \ ORDER BY (trading_account=e.value->>'address') DESC LIMIT 1) l ON TRUE)) \
   \|| jsonb_build_object('scoringRelease',jsonb_build_object( \
   \ 'router',p.release_router,'version',p.release_version,'assetSymbol',p.asset_symbol)))::text, \
   \p.older_week,p.newer_week FROM weeks p \
@@ -269,7 +314,22 @@ publishNextWeek client pool cfg multicallSize cursor safe = do
       now <- floor <$> getPOSIXTime
       pinned <- withDb pool $ \conn -> isPinnedRelease conn (cfgPerpsChainId cfg) (pisReleaseRouter cursor) start
       unless pinned $ putStrLn "Divisions publication skipped: week is pinned to another release"
-      when (pinned && now >= publicationTime start && rpcBlockTimestamp safe >= start + 5 * 86400) $ do
+      waitingForKernelMigration <-
+        if cfgPerpsChainId cfg == 421614 && start == 1796590800
+          then withDb pool $ \conn -> do
+            rows <- query conn
+              "SELECT EXISTS (SELECT 1 FROM divisions_publications \
+              \  WHERE chain_id=421614 AND week_start=1795986000 \
+              \    AND release_router='0xb4c7548ba764e22107964637e31558af724c1c3e') \
+              \AND NOT EXISTS (SELECT 1 FROM divisions_publication_corrections \
+              \  WHERE chain_id=421614 AND week_start=1795986000 \
+              \    AND release_router='0xb4c7548ba764e22107964637e31558af724c1c3e' \
+              \    AND correction_id='kernel-v4-migration-v1')" () :: IO [Only Bool]
+            pure $ rows == [Only True]
+          else pure False
+      when waitingForKernelMigration $
+        putStrLn "Divisions publication paused for week 1796590800: run divisions-kernel-v4-migrate before publishing"
+      when (pinned && not waitingForKernelMigration && now >= publicationTime start && rpcBlockTimestamp safe >= start + 5 * 86400) $ do
         eBaseline <- findLastBlockBeforeTimestamp (ethGetBlockByNumber client) (rpcBlockNumber safe) start
         eClosing <- findLastBlockBeforeTimestamp (ethGetBlockByNumber client) (rpcBlockNumber safe) (start + 5 * 86400)
         case (eBaseline, eClosing) of
