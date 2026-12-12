@@ -88,9 +88,9 @@ export function TokenInput({
               type="button"
               onClick={handleMax}
               disabled={disabled}
-              className="min-h-11 bg-content-secondary/10 px-2 py-1 text-xs font-semibold text-content-secondary transition-colors hover:bg-[#3B212D] hover:text-content-primary hover:underline hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline"
+              className="group min-h-11 bg-content-secondary/10 px-2 py-1 text-xs font-semibold text-content-secondary transition-colors enabled:hover:bg-[#3B212D] enabled:hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-50"
             >
-              MAX
+              <span className="button-underline-label">MAX</span>
             </button>
           )}
           <TokenLabel token={token.symbol} />

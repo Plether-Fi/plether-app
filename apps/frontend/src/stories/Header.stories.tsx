@@ -81,6 +81,22 @@ function MockHeader({ connected = false, pendingTx = 0 }: { connected?: boolean;
                 </Link>
               )
             })}
+            <a
+              href="https://insights.plether.com/divisions"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-transparent px-4 py-2 text-sm font-semibold text-content-secondary transition-colors hover:border-[#FF572D]/50 hover:bg-[#FF572D]/15 hover:text-[#FFF5F9]"
+            >
+              <span className="group-hover:underline group-hover:underline-offset-4 group-focus-visible:underline group-focus-visible:underline-offset-4">
+                Leaderboard
+              </span>
+              <span
+                aria-hidden="true"
+                className="material-symbols-outlined !text-[15px] !leading-none"
+              >
+                open_in_new
+              </span>
+            </a>
           </nav>
         </div>
 

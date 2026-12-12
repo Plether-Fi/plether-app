@@ -895,4 +895,107 @@ describe('perps ticket oracle regime matrix', () => {
         .closest('div')?.querySelector('dd')?.textContent
     ).toBe(committedLimit)
   })
+
+  it('animates the sliding direction indicator when switching between Long and Short', () => {
+    const { container } = render(
+      <PerpsTradeTicket
+        enableLiveTrading={false}
+        initialDirection="long"
+        oraclePriceRaw={100_000_000n}
+      />
+    )
+
+    const longButton = screen.getByRole('button', { name: 'Long PLXY Perp', pressed: true })
+    const shortButton = screen.getByRole('button', { name: 'Short PLXY Perp', pressed: false })
+    const indicator = container.querySelector('[data-perps-direction-indicator]')
+
+    expect(indicator).not.toBeNull()
+    expect(indicator).toHaveAttribute('aria-hidden', 'true')
+    expect(indicator).toHaveAttribute('data-perps-direction-indicator', 'long')
+    expect(indicator).toHaveClass('perps-direction-indicator', 'perps-direction-indicator-long')
+    expect(screen.getAllByText('Long PLXY Perp')).toHaveLength(1)
+    expect(screen.getAllByText('Short PLXY Perp')).toHaveLength(1)
+
+    fireEvent.click(shortButton)
+
+    expect(longButton).toHaveAttribute('aria-pressed', 'false')
+    expect(shortButton).toHaveAttribute('aria-pressed', 'true')
+    expect(indicator).toHaveAttribute('data-perps-direction-indicator', 'short')
+    expect(indicator).toHaveClass('perps-direction-indicator-short')
+    expect(indicator).not.toHaveClass('perps-direction-indicator-long')
+
+    fireEvent.click(longButton)
+
+    expect(longButton).toHaveAttribute('aria-pressed', 'true')
+    expect(shortButton).toHaveAttribute('aria-pressed', 'false')
+    expect(indicator).toHaveAttribute('data-perps-direction-indicator', 'long')
+    expect(indicator).toHaveClass('perps-direction-indicator-long')
+  })
+
+  it('animates the preview container height and sliding slippage preset indicator', () => {
+    vi.useFakeTimers()
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.parentElement?.id === 'perps-preview-details') {
+        const hasSlippageGroup = Boolean(this.querySelector('[aria-label="Max slippage presets"]'))
+        const hasMaintenanceRow = this.textContent?.includes('Maintenance margin') ?? false
+        const height = 180 + (hasSlippageGroup ? 44 : 0) + (hasMaintenanceRow ? 72 : 0)
+        return { left: 0, top: 0, width: 320, height, right: 320, bottom: height, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+      }
+      return { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+    })
+
+    try {
+      const { container } = render(
+        <PerpsTradeTicket
+          enableLiveTrading={false}
+          initialDirection="long"
+          oraclePriceRaw={100_000_000n}
+        />
+      )
+
+      const previewDetails = container.querySelector('#perps-preview-details') as HTMLElement | null
+      expect(previewDetails).not.toBeNull()
+      expect(previewDetails).toHaveClass('perps-preview-shell')
+      expect(previewDetails?.style.height).toBe('')
+
+      const slippageToggle = screen.getByRole('button', { name: /Max slippage/ })
+      expect(slippageToggle).toHaveAttribute('aria-expanded', 'false')
+
+      fireEvent.click(slippageToggle)
+      expect(slippageToggle).toHaveAttribute('aria-expanded', 'true')
+      expect(previewDetails?.style.height).toBe('224px')
+      expect(previewDetails?.style.overflow).toBe('hidden')
+
+      const presetsGroup = screen.getByRole('group', { name: 'Max slippage presets' })
+      const presetButtons = within(presetsGroup).getAllByRole('button')
+      expect(presetButtons.length).toBeGreaterThanOrEqual(3)
+
+      const indicator = container.querySelector('[data-slippage-preset-indicator]') as HTMLElement | null
+      expect(indicator).not.toBeNull()
+      expect(indicator).toHaveAttribute('aria-hidden', 'true')
+      expect(indicator).toHaveAttribute('data-slippage-preset-indicator', '0.25')
+      expect(indicator?.style.width).toBe(`${String(100 / presetButtons.length)}%`)
+      expect(indicator?.style.transform).toBe('translate3d(0%, 0, 0)')
+
+      const targetIndex = presetButtons.length - 1
+      fireEvent.click(presetButtons[targetIndex])
+      expect(presetButtons[targetIndex]).toHaveAttribute('aria-pressed', 'true')
+      expect(indicator?.style.transform).toBe(`translate3d(${String(targetIndex * 100)}%, 0, 0)`)
+
+      vi.advanceTimersByTime(300)
+      expect(previewDetails?.style.height).toBe('')
+      expect(previewDetails?.style.overflow).toBe('')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show more...' }))
+      expect(previewDetails?.style.height).toBe('296px')
+      expect(previewDetails?.style.overflow).toBe('hidden')
+
+      vi.advanceTimersByTime(300)
+      expect(previewDetails?.style.height).toBe('')
+      expect(previewDetails?.style.overflow).toBe('')
+    } finally {
+      rectSpy.mockRestore()
+      vi.useRealTimers()
+    }
+  })
 })

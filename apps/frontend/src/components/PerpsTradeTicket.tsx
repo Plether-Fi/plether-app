@@ -1,6 +1,8 @@
 import { getPerpsErrorMessage } from '../utils/perpsErrors'
 import { reportedTransactionError } from '../analytics/transactionErrors'
 import { useDepositOnConnect } from '../hooks/useDepositOnConnect'
+import { useAnimatedHeight } from '../hooks/useAnimatedHeight'
+import { useContentTransition } from '../hooks/useContentTransition'
 import { useBridgeConfig } from '../hooks/useBridgeConfig'
 import {
   getPendingDepositBanner,
@@ -133,6 +135,7 @@ import {
   ModalDisclosure,
   ModalSection,
   ModalStatusCard,
+  SegmentedTabs,
   ModalStepper,
   TokenAmount,
   TokenLabel,
@@ -387,7 +390,7 @@ const CLOSE_SLIPPAGE_OPTIONS = [0, 0.05, 0.1, 0.25, Infinity]
 const MIN_OPEN_SLIPPAGE_PERCENT = 0.25
 const DEFAULT_LIVE_SLIPPAGE = 0.25
 const DEFAULT_ORACLE_FROZEN_SLIPPAGE = 0
-const CONNECT_WALLET_ACTION_BUTTON_CLASS = '!border-[#FF572D] !bg-[#FF572D] !text-[#FFF5F9] enabled:hover:!border-[#FFF5F9] enabled:hover:!bg-[#FFF5F9] enabled:hover:!text-[#250917] enabled:hover:underline enabled:hover:underline-offset-4'
+const CONNECT_WALLET_ACTION_BUTTON_CLASS = '!border-[#FF572D] !bg-[#FF572D] !text-[#FFF5F9] enabled:hover:!border-[#FFF5F9] enabled:hover:!bg-[#FFF5F9] enabled:hover:!text-[#250917] enabled:hover:!shadow-[0_0_16px_-4px_rgba(255,245,249,0.4)]'
 const EXECUTION_FEE_BPS = 4
 const ASSETS_UNIT = 1_000_000n
 const PREVIEW_ASSETS_DECIMALS = 1
@@ -1179,11 +1182,12 @@ function PreviewRows({
             <div key={row.label}>
               <button
                 type="button"
+                aria-expanded={Boolean(slippageConfig)}
                 className="group flex min-h-6 w-full flex-nowrap items-start justify-between gap-x-3 text-left text-sm text-[#FFAB96] transition-colors hover:text-content-primary"
                 onClick={onSlippageClick}
               >
-                <span className="group-hover:underline group-focus-visible:underline">{row.label}</span>
-                <span className="ml-auto flex min-h-6 shrink-0 items-center justify-end whitespace-nowrap text-right font-normal group-hover:underline group-focus-visible:underline">
+                <span className="button-underline-label">{row.label}</span>
+                <span className="ml-auto flex min-h-6 shrink-0 items-center justify-end whitespace-nowrap text-right font-normal">
                   {row.value}
                 </span>
               </button>
@@ -1590,7 +1594,7 @@ function AccountContextRow({
       onClick={onClick}
     >
       <span className="min-w-0 flex-1 text-content-secondary">{label}</span>
-      <span className={`ml-auto max-w-full min-w-0 break-words text-right font-semibold group-hover:underline group-focus-visible:underline ${valueColor}`}>{value}</span>
+      <span className={`button-underline-label ml-auto max-w-full min-w-0 break-words text-right font-semibold ${valueColor}`}>{value}</span>
     </button>
   )
 }
@@ -1968,6 +1972,22 @@ export function PerpsTradeTicket({
     amountRaw: bigint
     txHash?: string
   } | null>(null)
+  const activeDepositTab =
+    marginAction === 'deposit' && isBridgeDepositAvailable
+      ? depositTab === 'transfer' && !isDepositAddressAvailable
+        ? 'direct'
+        : depositTab
+      : 'direct'
+  const marginModalContentKey =
+    marginAction === 'withdraw'
+      ? 'withdraw'
+      : activeDepositTab === 'direct' && confirmedDirectDeposit !== null
+        ? 'direct-confirmed'
+        : activeDepositTab
+  const marginModalTransition = useContentTransition(marginModalContentKey, {
+    active: marginAction !== null,
+  })
+  const displayedMarginView = marginModalTransition.displayedKey
   const [locallyConfirmedFundingBalances, setLocallyConfirmedFundingBalances] = useState<{
     ownerWallet: bigint
     tradingAccount: bigint
@@ -3928,6 +3948,24 @@ export function PerpsTradeTicket({
       : sidePanelPreviewRows.filter((row) => COMPACT_PREVIEW_ROW_LABELS.has(row.label)),
     [isPreviewExpanded, sidePanelPreviewRows]
   )
+  const isSlippageDrawerOpen = isSlippageConfigOpen && !isOracleFrozenClose
+  const activeSlippageIndex = slippageOptions.findIndex((option) => option === effectiveSlippage)
+  const previewShellRef = useRef<HTMLDivElement>(null)
+  const previewInnerRef = useRef<HTMLDivElement>(null)
+  const measurePreviewHeight = useCallback(() => {
+    const inner = previewInnerRef.current
+    if (!inner) return null
+    const targetHeight = inner.getBoundingClientRect().height
+    if (targetHeight <= 0) return null
+    return { targetHeight, suppressOverflow: true }
+  }, [])
+  useAnimatedHeight({
+    containerRef: previewShellRef,
+    observeRefs: [previewInnerRef],
+    measure: measurePreviewHeight,
+    triggerKey: `${String(isPreviewExpanded)}-${String(isSlippageDrawerOpen)}`,
+    cleanupDelayMs: 300,
+  })
 
   const currentLifecycleStep = lifecycleStep(lifecycleState)
   const displayOrderId = orderId === undefined ? (enableLiveTrading ? '--' : ORDER_ID) : orderId.toString()
@@ -4884,35 +4922,46 @@ export function PerpsTradeTicket({
               docsLink={DOCS_LINKS.direction}
             />
           </div>
-          <div className="grid grid-cols-2 border border-brand-border/30 bg-app-bg">
-            {(['long', 'short'] as Direction[]).map((item) => (
-              <button
-                key={item}
-                type="button"
-                className={`border px-3 py-3 text-sm font-semibold transition-colors hover:underline hover:underline-offset-4 focus-visible:underline focus-visible:underline-offset-4 ${
-                  direction === item
-                    ? item === 'long'
-                      ? 'border-positive bg-positive text-app-bg'
-                      : 'border-brand-orange bg-brand-orange text-app-bg'
-                    : 'border-transparent text-content-primary hover:bg-[#3B212D]'
-                }`}
-                onClick={() => {
-                  trackPerpsButtonClicked(`direction_${item}`, commonAnalyticsProperties)
-                  setIsFullCloseIntent(false)
-                  setIsMaxOpenIntent(false)
-                  setDirection(item)
-                }}
-              >
-                {directionLabel(item)}
-              </button>
-            ))}
+          <div className="relative isolate grid grid-cols-2 overflow-hidden border border-brand-border/30 bg-app-bg">
+            <span
+              aria-hidden="true"
+              data-perps-direction-indicator={direction}
+              className={`perps-direction-indicator pointer-events-none absolute inset-y-0 left-0 z-10 w-1/2 motion-reduce:transition-none ${
+                direction === 'short' ? 'perps-direction-indicator-short' : 'perps-direction-indicator-long'
+              }`}
+            />
+            {(['long', 'short'] as Direction[]).map((item) => {
+              const isSelected = direction === item
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={isSelected}
+                  className={`perps-direction-button group relative border border-transparent px-3 py-3 text-sm font-semibold focus-visible:outline-none motion-reduce:transition-none after:pointer-events-none after:absolute after:inset-0 after:z-20 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-current ${
+                    isSelected
+                      ? 'text-app-bg'
+                      : 'text-content-primary hover:bg-[#3B212D]'
+                  }`}
+                  onClick={() => {
+                    trackPerpsButtonClicked(`direction_${item}`, commonAnalyticsProperties)
+                    setIsFullCloseIntent(false)
+                    setIsMaxOpenIntent(false)
+                    setDirection(item)
+                  }}
+                >
+                  <span className="button-underline-label relative z-20">
+                    {directionLabel(item)}
+                  </span>
+                </button>
+              )
+            })}
           </div>
         </div>
 
         <div className="grid gap-2">
           <AccountContextRow
             label="Available to Trade"
-            value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={renderedAvailableToTradeAmount} />}
+            value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={renderedAvailableToTradeAmount} amountClassName="button-underline-label" />}
             disabled={!canUseAvailableToTrade}
             onClick={() => {
               if (canUseAvailableToTrade) {
@@ -4925,7 +4974,7 @@ export function PerpsTradeTicket({
           />
           <AccountContextRow
             label="Current Position"
-            value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={currentPositionDisplayAmount} />}
+            value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={currentPositionDisplayAmount} amountClassName="button-underline-label" />}
             disabled={!canUseCurrentPosition}
             onClick={() => {
               if (canUseCurrentPosition) {
@@ -5169,48 +5218,75 @@ export function PerpsTradeTicket({
 
         <div className="border border-brand-border/20 bg-app-bg p-3 sm:p-4">
           <div className="mb-3 text-xs font-medium uppercase text-content-secondary">Preview</div>
-          <div id="perps-preview-details">
-            <PreviewRows
-              rows={visibleSidePanelPreviewRows}
-              onSlippageClick={isOracleFrozenClose
-                ? undefined
-                : () => {
-                    trackPerpsButtonClicked('toggle_slippage_config', commonAnalyticsProperties)
-                    setIsSlippageConfigOpen((isOpen) => !isOpen)
-                  }}
-              slippageConfig={
-                isSlippageConfigOpen && !isOracleFrozenClose ? (
-                  <div className="mt-2">
-                    <div role="group" aria-label="Max slippage presets" className="flex gap-1.5 whitespace-nowrap text-xs font-medium text-content-secondary">
-                      {slippageOptions.map((option) => (
-                        <button
-                          key={option.toString()}
-                          type="button"
-                          aria-pressed={effectiveSlippage === option}
-                          className={`${PRESET_BUTTON_CLASS} !min-w-min !px-0 flex-1 cursor-pointer ${
-                            effectiveSlippage === option
-                              ? PRESET_BUTTON_SELECTED_CLASS
-                              : PRESET_BUTTON_UNSELECTED_CLASS
-                          }`}
-                          onClick={() => {
-                            trackPerpsButtonClicked('select_slippage_preset', commonAnalyticsProperties)
-                            setSlippage(option)
-                          }}
+          <div
+            ref={previewShellRef}
+            id="perps-preview-details"
+            className="perps-preview-shell motion-reduce:transition-none"
+          >
+            <div ref={previewInnerRef}>
+              <PreviewRows
+                rows={visibleSidePanelPreviewRows}
+                onSlippageClick={isOracleFrozenClose
+                  ? undefined
+                  : () => {
+                      trackPerpsButtonClicked('toggle_slippage_config', commonAnalyticsProperties)
+                      setIsSlippageConfigOpen((isOpen) => !isOpen)
+                    }}
+                slippageConfig={
+                  isSlippageDrawerOpen ? (
+                    <div className="perps-slippage-drawer-enter mt-2 motion-reduce:animate-none">
+                      <div className="border border-brand-border/25 bg-[#1B0611]/70 p-1">
+                        <div
+                          role="group"
+                          aria-label="Max slippage presets"
+                          className="relative isolate grid overflow-hidden whitespace-nowrap"
+                          style={{ gridTemplateColumns: `repeat(${String(slippageOptions.length)}, minmax(0, 1fr))` }}
                         >
-                          {formatPercent(option)}
-                        </button>
-                      ))}
+                          {activeSlippageIndex >= 0 ? (
+                            <span
+                              aria-hidden="true"
+                              data-slippage-preset-indicator={String(effectiveSlippage)}
+                              className="segmented-tab-indicator pointer-events-none absolute inset-y-0 left-0 z-10 bg-brand-orange motion-reduce:transition-none"
+                              style={{
+                                width: `${String(100 / slippageOptions.length)}%`,
+                                transform: `translate3d(${String(activeSlippageIndex * 100)}%, 0, 0)`,
+                              }}
+                            />
+                          ) : null}
+                          {slippageOptions.map((option) => {
+                            const selected = effectiveSlippage === option
+                            return (
+                              <button
+                                key={option.toString()}
+                                type="button"
+                                aria-pressed={selected}
+                                className={`segmented-tab-button relative inline-flex min-h-7 cursor-pointer items-center justify-center px-1 text-xs font-semibold tabular-nums focus-visible:outline-none motion-reduce:transition-none after:pointer-events-none after:absolute after:inset-0 after:z-20 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-current ${
+                                  selected
+                                    ? 'text-content-primary'
+                                    : 'text-content-secondary hover:bg-[#3B212D]/70 hover:text-content-primary'
+                                }`}
+                                onClick={() => {
+                                  trackPerpsButtonClicked('select_slippage_preset', commonAnalyticsProperties)
+                                  setSlippage(option)
+                                }}
+                              >
+                                <span className="relative z-20">{formatPercent(option)}</span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                ) : null
-              }
-            />
+                  ) : null
+                }
+              />
+            </div>
           </div>
           <button
             type="button"
             aria-expanded={isPreviewExpanded}
             aria-controls="perps-preview-details"
-            className="mx-auto mt-3 block cursor-pointer text-sm font-semibold text-[#FFAB96] transition-colors hover:text-content-primary hover:underline hover:underline-offset-4 focus-visible:underline focus-visible:underline-offset-4"
+            className="group mx-auto mt-3 block cursor-pointer text-sm font-semibold text-[#FFAB96] transition-colors duration-[220ms] hover:text-content-primary"
             onClick={() => {
               trackPerpsButtonClicked(
                 isPreviewExpanded ? 'hide_trade_preview_details' : 'show_trade_preview_details',
@@ -5219,7 +5295,9 @@ export function PerpsTradeTicket({
               setIsPreviewExpanded((isExpanded) => !isExpanded)
             }}
           >
-            {isPreviewExpanded ? 'Show less' : 'Show more...'}
+            <span className="button-underline-label">
+              {isPreviewExpanded ? 'Show less' : 'Show more...'}
+            </span>
           </button>
         </div>
 
@@ -5272,8 +5350,14 @@ export function PerpsTradeTicket({
             setIsReviewOpen(true)
           }}
         >
-          {isConnectWalletCta ? <span className="material-symbols-outlined text-xl">account_balance_wallet</span> : null}
-          {reviewCtaLabel}
+          {isConnectWalletCta ? (
+            <>
+              <span className="material-symbols-outlined text-xl" aria-hidden="true">account_balance_wallet</span>
+              <span className="button-underline-label">{reviewCtaLabel}</span>
+            </>
+          ) : (
+            reviewCtaLabel
+          )}
         </Button>
         {isConnectWalletCta && (!walletConfigured || !walletReady) ? (
           <p role="status" className="text-xs leading-4 text-content-secondary">
@@ -6361,11 +6445,13 @@ export function PerpsTradeTicket({
         }
         analyticsId={marginAction === 'withdraw' ? 'withdraw_margin' : 'deposit_margin'}
         analyticsProperties={commonAnalyticsProperties}
+        scrollResetKey={displayedMarginView}
+        footerClassName={marginModalTransition.footerClassName}
         footer={
-          (marginAction === 'deposit' &&
-            ((isBridgeDepositAvailable && depositTab === 'bridge') ||
-              (isDepositAddressAvailable && depositTab === 'transfer'))) ||
-          (marginAction === 'deposit' && depositTab === 'direct' && confirmedDirectDeposit !== null)
+          marginAction === 'deposit' &&
+          (displayedMarginView === 'bridge' ||
+            displayedMarginView === 'transfer' ||
+            (displayedMarginView === 'direct-confirmed' && confirmedDirectDeposit !== null))
             ? undefined
             : (
             <ModalActions
@@ -6413,46 +6499,32 @@ export function PerpsTradeTicket({
       >
         <div className="space-y-4 sm:space-y-5">
           {marginAction === 'deposit' && isBridgeDepositAvailable ? (
-            <div
-              role="tablist"
-              aria-label="Deposit funding method"
-              className={`grid ${isDepositAddressAvailable ? 'grid-cols-3' : 'grid-cols-2'} border border-brand-border/25 bg-app-bg p-1`}
-            >
-              {([
-                { id: 'direct' as const, label: `Arbitrum ${PERPS_SETTLEMENT_TOKEN_LABEL}` },
-                { id: 'bridge' as const, label: 'Bridge / Swap' },
+            <SegmentedTabs
+              ariaLabel="Deposit funding method"
+              value={activeDepositTab}
+              disabled={isMarginActionPending || isBridgeSigningBusy}
+              tabs={[
+                { id: 'direct', label: `Arbitrum ${PERPS_SETTLEMENT_TOKEN_LABEL}` },
+                { id: 'bridge', label: 'Bridge / Swap' },
                 ...(isDepositAddressAvailable ? [{ id: 'transfer' as const, label: 'Transfer / CEX' }] : []),
-              ]).map((tab) => {
-                const selected = depositTab === tab.id
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    disabled={isMarginActionPending || isBridgeSigningBusy}
-                    onClick={() => {
-                      setDepositTab(tab.id)
-                      setConfirmedDirectDeposit(null)
-                      if (tab.id === 'bridge' || tab.id === 'transfer') {
-                        trackPerpsBridgeEvent('tab_opened', { ...commonAnalyticsProperties, tab: tab.id })
-                      }
-                    }}
-                    className={[
-                      'min-h-10 cursor-pointer px-2 text-xs font-semibold uppercase tracking-wider transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-                      selected
-                        ? 'bg-brand-orange text-content-primary'
-                        : 'text-content-secondary hover:text-content-primary',
-                    ].join(' ')}
-                  >
-                    {tab.label}
-                  </button>
-                )
-              })}
-            </div>
+              ]}
+              onChange={(nextTab) => {
+                setDepositTab(nextTab)
+                if (nextTab === 'direct') {
+                  setConfirmedDirectDeposit(null)
+                }
+                if (nextTab === 'bridge' || nextTab === 'transfer') {
+                  trackPerpsBridgeEvent('tab_opened', { ...commonAnalyticsProperties, tab: nextTab })
+                }
+              }}
+            />
           ) : null}
 
-          {marginAction === 'deposit' && isBridgeDepositAvailable && depositTab === 'bridge' ? (
+          <div
+            data-modal-content-transition={marginModalTransition.phase}
+            className={`space-y-4 sm:space-y-5 ${marginModalTransition.className}`}
+          >
+          {marginAction === 'deposit' && isBridgeDepositAvailable && displayedMarginView === 'bridge' ? (
             <PerpsBridgeDepositTab
               ownerAddress={identity.ownerAddress}
               tradingAccountAddress={identity.accountAddress}
@@ -6476,7 +6548,7 @@ export function PerpsTradeTicket({
               onSigningBusyChange={setIsBridgeSigningBusy}
               onPendingChange={pendingDeposits.refresh}
             />
-          ) : marginAction === 'deposit' && isDepositAddressAvailable && depositTab === 'transfer' ? (
+          ) : marginAction === 'deposit' && isDepositAddressAvailable && displayedMarginView === 'transfer' ? (
             <PerpsDepositAddressTab
               ownerAddress={identity.ownerAddress}
               connectedChainId={chainId}
@@ -6499,7 +6571,7 @@ export function PerpsTradeTicket({
               onSigningBusyChange={setIsBridgeSigningBusy}
               onPendingChange={pendingDeposits.refresh}
             />
-          ) : marginAction === 'deposit' && depositTab === 'direct' && confirmedDirectDeposit !== null ? (
+          ) : marginAction === 'deposit' && displayedMarginView === 'direct-confirmed' && confirmedDirectDeposit !== null ? (
             <div className="space-y-4">
               <ModalStatusCard
                 tone="success"
@@ -6624,7 +6696,7 @@ export function PerpsTradeTicket({
               <button
                 type="button"
                 disabled={!canUseMarginActionMax || isMarginActionPending}
-                className="cursor-pointer inline-flex items-center gap-1 text-xs font-semibold text-content-secondary transition-colors enabled:hover:text-brand-peach enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50"
+                className="group cursor-pointer inline-flex items-center gap-1 text-xs font-semibold text-content-secondary transition-colors enabled:hover:text-brand-peach disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={() => {
                   if (!canUseMarginActionMax) return
                   trackPerpsButtonClicked(`${marginAction ?? 'margin'}_max`, commonAnalyticsProperties)
@@ -6633,8 +6705,12 @@ export function PerpsTradeTicket({
                   setMarginActionError(undefined)
                 }}
               >
-                <span>Max: </span>
-                <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={marginActionLimitDisplay} />
+                <span className="button-underline-label">Max: </span>
+                <TokenAmount
+                  token={PERPS_SETTLEMENT_TOKEN_LABEL}
+                  amount={marginActionLimitDisplay}
+                  amountClassName="button-underline-label"
+                />
               </button>
             </div>
           </div>
@@ -6736,6 +6812,7 @@ export function PerpsTradeTicket({
           ) : null}
           </>
           )}
+          </div>
 
         </div>
       </Modal>

@@ -2868,6 +2868,186 @@ describe('perps lifecycle labels', () => {
     expect(onActiveTabChange).toHaveBeenCalledTimes(3)
   })
 
+  it('animates the sliding underline indicator and directional content transition when switching account tabs', () => {
+    let indicatorFlushCount = 0
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.hasAttribute('data-account-tab-indicator')) {
+        indicatorFlushCount += 1
+      }
+      if (this.tagName === 'BUTTON') {
+        if (this.textContent === 'Position') {
+          return { left: 16, width: 84, right: 100, top: 0, bottom: 44, height: 44, x: 16, y: 0, toJSON: () => ({}) } as DOMRect
+        }
+        if (this.textContent === 'Open Orders') {
+          return { left: 104, width: 118, right: 222, top: 0, bottom: 44, height: 44, x: 104, y: 0, toJSON: () => ({}) } as DOMRect
+        }
+        if (this.textContent === 'History') {
+          return { left: 226, width: 78, right: 304, top: 0, bottom: 44, height: 44, x: 226, y: 0, toJSON: () => ({}) } as DOMRect
+        }
+      }
+      if (this.className.includes('overflow-x-auto')) {
+        return { left: 16, width: 600, right: 616, top: 0, bottom: 44, height: 44, x: 16, y: 0, toJSON: () => ({}) } as DOMRect
+      }
+      return { left: 0, width: 0, right: 0, top: 0, bottom: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+    })
+
+    const observedTargets: Element[] = []
+    class ImmediateResizeObserver {
+      private callback: ResizeObserverCallback
+      constructor(callback: ResizeObserverCallback) {
+        this.callback = callback
+      }
+      observe(target: Element) {
+        observedTargets.push(target)
+        this.callback([], this as unknown as ResizeObserver)
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', ImmediateResizeObserver)
+
+    try {
+      const { container } = render(<PerpsAccountPanel />)
+
+      const indicator = container.querySelector('[data-account-tab-indicator]') as HTMLElement | null
+      expect(indicator).not.toBeNull()
+      expect(indicator).toHaveAttribute('aria-hidden', 'true')
+      expect(indicator).toHaveAttribute('data-account-tab-indicator', 'position')
+      expect(indicator?.style.transform).toBe('translate3d(0px, 0, 0)')
+      expect(indicator?.style.width).toBe('84px')
+
+      const tabList = indicator!.parentElement!
+      const tabListObserveCount = () => observedTargets.filter((target) => target === tabList).length
+      const observeCallsAfterMount = tabListObserveCount()
+      const flushesAfterMount = indicatorFlushCount
+
+      let content = container.querySelector('[data-account-tab-content]')
+      expect(content).toHaveAttribute('data-account-tab-content', 'position')
+      expect(content).not.toHaveClass('account-tab-content-enter-forward', 'account-tab-content-enter-backward')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Open Orders' }))
+      expect(tabListObserveCount()).toBe(observeCallsAfterMount)
+      expect(indicatorFlushCount).toBe(flushesAfterMount)
+      expect(indicator?.style.transition).toBe('')
+      expect(indicator).toHaveAttribute('data-account-tab-indicator', 'openOrders')
+      expect(indicator?.style.transform).toBe('translate3d(88px, 0, 0)')
+      expect(indicator?.style.width).toBe('118px')
+      content = container.querySelector('[data-account-tab-content]')
+      expect(content).toHaveAttribute('data-account-tab-content', 'openOrders')
+      expect(content).toHaveClass('account-tab-content-enter-forward')
+
+      fireEvent.click(screen.getByRole('button', { name: 'History' }))
+      expect(tabListObserveCount()).toBe(observeCallsAfterMount)
+      expect(indicatorFlushCount).toBe(flushesAfterMount)
+      expect(indicator?.style.transition).toBe('')
+      expect(indicator).toHaveAttribute('data-account-tab-indicator', 'history')
+      expect(indicator?.style.transform).toBe('translate3d(210px, 0, 0)')
+      expect(indicator?.style.width).toBe('78px')
+      content = container.querySelector('[data-account-tab-content]')
+      expect(content).toHaveAttribute('data-account-tab-content', 'history')
+      expect(content).toHaveClass('account-tab-content-enter-forward')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Position' }))
+      expect(tabListObserveCount()).toBe(observeCallsAfterMount)
+      expect(indicatorFlushCount).toBe(flushesAfterMount)
+      expect(indicator?.style.transition).toBe('')
+      expect(indicator).toHaveAttribute('data-account-tab-indicator', 'position')
+      expect(indicator?.style.transform).toBe('translate3d(0px, 0, 0)')
+      expect(indicator?.style.width).toBe('84px')
+      content = container.querySelector('[data-account-tab-content]')
+      expect(content).toHaveAttribute('data-account-tab-content', 'position')
+      expect(content).toHaveClass('account-tab-content-enter-backward')
+    } finally {
+      vi.unstubAllGlobals()
+      rectSpy.mockRestore()
+    }
+  })
+
+  it('animates the sliding pill indicator across History filter options without resetting transitions', () => {
+    let filterFlushCount = 0
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.hasAttribute('data-history-filter-indicator')) {
+        filterFlushCount += 1
+      }
+      if (this.getAttribute('aria-label') === 'Filter history') {
+        return { left: 20, top: 100, width: 320, height: 26, right: 340, bottom: 126, x: 20, y: 100, toJSON: () => ({}) } as DOMRect
+      }
+      if (this.tagName === 'BUTTON') {
+        if (this.textContent?.startsWith('All')) {
+          return { left: 20, top: 100, width: 38, height: 26, right: 58, bottom: 126, x: 20, y: 100, toJSON: () => ({}) } as DOMRect
+        }
+        if (this.textContent?.startsWith('Trades')) {
+          return { left: 64, top: 100, width: 72, height: 26, right: 136, bottom: 126, x: 64, y: 100, toJSON: () => ({}) } as DOMRect
+        }
+        if (this.textContent?.startsWith('Failed')) {
+          return { left: 142, top: 100, width: 68, height: 26, right: 210, bottom: 126, x: 142, y: 100, toJSON: () => ({}) } as DOMRect
+        }
+        if (this.textContent?.startsWith('Transfers')) {
+          return { left: 216, top: 100, width: 84, height: 26, right: 300, bottom: 126, x: 216, y: 100, toJSON: () => ({}) } as DOMRect
+        }
+      }
+      return { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+    })
+
+    const observeCount = vi.fn()
+    class ImmediateResizeObserver {
+      private callback: ResizeObserverCallback
+      constructor(callback: ResizeObserverCallback) {
+        this.callback = callback
+      }
+      observe() {
+        observeCount()
+        this.callback([], this as unknown as ResizeObserver)
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', ImmediateResizeObserver)
+
+    try {
+      const { container } = render(<PerpsAccountPanel initialTab="history" />)
+      const indicator = container.querySelector('[data-history-filter-indicator]') as HTMLElement | null
+      expect(indicator).not.toBeNull()
+      expect(indicator).toHaveAttribute('aria-hidden', 'true')
+      expect(indicator).toHaveAttribute('data-history-filter-indicator', 'all')
+      expect(indicator?.style.transform).toBe('translate3d(0px, 0px, 0)')
+      expect(indicator?.style.width).toBe('38px')
+      expect(indicator?.style.height).toBe('26px')
+
+      const observeCallsAfterMount = observeCount.mock.calls.length
+      const flushesAfterMount = filterFlushCount
+
+      fireEvent.click(screen.getByRole('button', { name: /^Trades$/ }))
+      expect(observeCount.mock.calls.length).toBe(observeCallsAfterMount)
+      expect(filterFlushCount).toBe(flushesAfterMount)
+      expect(indicator?.style.transition).toBe('')
+      expect(indicator).toHaveAttribute('data-history-filter-indicator', 'trades')
+      expect(indicator?.style.transform).toBe('translate3d(44px, 0px, 0)')
+      expect(indicator?.style.width).toBe('72px')
+
+      fireEvent.click(screen.getByRole('button', { name: /^Transfers$/ }))
+      expect(observeCount.mock.calls.length).toBe(observeCallsAfterMount)
+      expect(filterFlushCount).toBe(flushesAfterMount)
+      expect(indicator?.style.transition).toBe('')
+      expect(indicator).toHaveAttribute('data-history-filter-indicator', 'transfers')
+      expect(indicator?.style.transform).toBe('translate3d(196px, 0px, 0)')
+      expect(indicator?.style.width).toBe('84px')
+
+      expect(screen.getByRole('button', { name: /^Failed$/ })).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: /^All$/ }))
+      expect(observeCount.mock.calls.length).toBe(observeCallsAfterMount)
+      expect(filterFlushCount).toBe(flushesAfterMount)
+      expect(indicator?.style.transition).toBe('')
+      expect(indicator).toHaveAttribute('data-history-filter-indicator', 'all')
+      expect(indicator?.style.transform).toBe('translate3d(0px, 0px, 0)')
+      expect(indicator?.style.width).toBe('38px')
+    } finally {
+      vi.unstubAllGlobals()
+      rectSpy.mockRestore()
+    }
+  })
+
   it('hides manual finalization during the automatic finalization grace period', async () => {
     vi.useFakeTimers()
     const onAccountRefresh = vi.fn()

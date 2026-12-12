@@ -1926,7 +1926,7 @@ function TrancheCard({
         </div>
 
         <div className="flex items-center justify-between border-t border-brand-border/25 panel-padding-x py-4 text-sm font-semibold text-content-primary transition-colors group-hover:text-brand-peach group-focus-visible:text-brand-peach">
-          <span className="group-hover:underline group-hover:underline-offset-4 group-focus-visible:underline group-focus-visible:underline-offset-4">
+          <span className="button-underline-label">
             Explore {tranche.name}
           </span>
           <span className="material-symbols-outlined transition-transform group-hover:translate-x-1">
@@ -2407,7 +2407,7 @@ export function VaultsOverview({
             rel="noreferrer"
             className="group inline-flex self-start items-center gap-2 border border-brand-border/40 px-4 py-2 text-sm font-semibold text-content-primary transition-colors hover:border-brand-peach hover:text-brand-peach"
           >
-            <span className="group-hover:underline group-hover:underline-offset-4">
+            <span className="button-underline-label">
               Learn how the vaults work
             </span>
             <span className="material-symbols-outlined text-lg">open_in_new</span>
@@ -4979,33 +4979,48 @@ function VaultActionPanel({
       <aside className="border border-brand-border/30 bg-surface-panel">
         <div className="border-b border-brand-border/25 panel-padding">
           <div>
-            <h2 className="text-xl font-semibold text-content-primary">{mode === 'deposit' ? `Deposit ${PERPS_SETTLEMENT_TOKEN_LABEL}` : `Withdraw ${PERPS_SETTLEMENT_TOKEN_LABEL}`}</h2>
+            <h2 className="text-xl font-semibold text-content-primary">
+              {mode === 'deposit' ? `Deposit ${PERPS_SETTLEMENT_TOKEN_LABEL}` : `Withdraw ${PERPS_SETTLEMENT_TOKEN_LABEL}`}
+            </h2>
             <p className="mt-1 text-sm text-content-secondary">{tranche.name}</p>
           </div>
         </div>
 
         <div className="space-y-5 panel-padding">
-          <div className="grid grid-cols-2 border border-brand-border/30 bg-app-bg p-1">
-            {(['deposit', 'withdraw'] as const).map((item) => (
-              <button
-                key={item}
-                type="button"
-                aria-pressed={mode === item}
-                onClick={() => {
-                  setMode(item)
-                  setAmount('')
-                  setReviewQuote(undefined)
-                  setQuoteRefreshError(undefined)
+          <div className="border border-brand-border/30 bg-app-bg p-1">
+            <div className="relative isolate grid grid-cols-2 overflow-hidden">
+              <span
+                aria-hidden="true"
+                data-vault-mode-indicator={mode}
+                className="segmented-tab-indicator pointer-events-none absolute inset-y-0 left-0 z-10 w-1/2 bg-brand-peach motion-reduce:transition-none"
+                style={{
+                  transform: `translate3d(${mode === 'withdraw' ? '100%' : '0%'}, 0, 0)`,
                 }}
-                className={`px-4 py-2 text-sm font-semibold capitalize transition-colors ${
-                  mode === item
-                    ? 'bg-brand-peach text-app-bg'
-                    : 'text-content-secondary hover:text-brand-peach'
-                }`}
-              >
-                {item}
-              </button>
-            ))}
+              />
+              {(['deposit', 'withdraw'] as const).map((item) => {
+                const selected = mode === item
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setMode(item)
+                      setAmount('')
+                      setReviewQuote(undefined)
+                      setQuoteRefreshError(undefined)
+                    }}
+                    className={`segmented-tab-button group relative px-4 py-2 text-sm font-semibold capitalize focus-visible:outline-none motion-reduce:transition-none after:pointer-events-none after:absolute after:inset-0 after:z-20 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-current ${
+                      selected
+                        ? 'text-app-bg'
+                        : 'text-content-secondary hover:bg-[#3B212D]/60 hover:text-brand-peach'
+                    }`}
+                  >
+                    <span className="relative z-20">{item}</span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
           <TokenInput
@@ -5394,7 +5409,7 @@ export function VaultDetailView({
         className="group inline-flex items-center gap-2 text-sm font-semibold text-content-secondary transition-colors hover:text-brand-peach"
       >
         <span className="material-symbols-outlined text-lg">arrow_back</span>
-        <span className="group-hover:underline group-hover:underline-offset-4">All vaults</span>
+        <span className="button-underline-label">All vaults</span>
       </Link>
 
       <section className="border border-brand-border/30 bg-surface-panel">
@@ -5670,9 +5685,9 @@ function InvalidVault() {
       </p>
       <Link
         to="/vaults"
-        className="mt-6 inline-flex items-center gap-2 border border-brand-peach bg-brand-peach px-4 py-2 text-sm font-semibold text-app-bg hover:bg-app-bg hover:text-brand-peach hover:underline hover:underline-offset-4"
+        className="group mt-6 inline-flex items-center gap-2 border border-brand-peach bg-brand-peach px-4 py-2 text-sm font-semibold text-app-bg transition-[color,background-color,border-color] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-app-bg hover:text-brand-peach motion-reduce:transition-none"
       >
-        View all vaults
+        <span className="button-underline-label">View all vaults</span>
       </Link>
     </div>
   )

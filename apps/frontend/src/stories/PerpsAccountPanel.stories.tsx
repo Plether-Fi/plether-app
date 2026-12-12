@@ -1,7 +1,7 @@
 import { accountPositionFixture } from './perpsAccountFixtures'
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { PerpsAccountPanel } from '../components/PerpsAccountPanel'
 import { PerpsTradeTicket } from '../components/PerpsTradeTicket'
 import {
@@ -263,6 +263,64 @@ export const Default: Story = {
       </div>
     </div>
   ),
+}
+
+export const TabSwitchAnimation: Story = {
+  name: 'Tabs · Smooth Switch',
+  render: () => (
+    <div className="min-h-screen bg-app-bg p-4 md:p-8">
+      <div className="mx-auto max-w-5xl">
+        <PerpsAccountPanel
+          isConnected
+          equityAssets={448_250_000n}
+          freeBuyingPowerAssets={848_250_000n}
+          position={connectedPosition}
+          pendingOrders={pendingOrders}
+          orderHistory={unifiedOrderHistory}
+          tradeHistory={unifiedTradeHistory}
+          onClosePosition={() => undefined}
+        />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const positionTab = canvas.getByRole('button', { name: 'Position' })
+    const openOrdersTab = canvas.getByRole('button', { name: 'Open Orders' })
+    const historyTab = canvas.getByRole('button', { name: 'History' })
+    const indicator = canvasElement.querySelector('[data-account-tab-indicator]') as HTMLElement | null
+
+    if (!indicator) throw new Error('Account tab indicator not found')
+
+    const expectAlignedWith = (tabButton: HTMLElement) => {
+      const indicatorRect = indicator.getBoundingClientRect()
+      const tabRect = tabButton.getBoundingClientRect()
+      expect(Math.abs(indicatorRect.left - tabRect.left)).toBeLessThan(1.5)
+      expect(Math.abs(indicatorRect.width - tabRect.width)).toBeLessThan(1.5)
+    }
+
+    await waitFor(() => {
+      expectAlignedWith(positionTab)
+    })
+
+    await userEvent.click(openOrdersTab)
+    expect(openOrdersTab).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => {
+      expectAlignedWith(openOrdersTab)
+    })
+
+    await userEvent.click(historyTab)
+    expect(historyTab).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => {
+      expectAlignedWith(historyTab)
+    })
+
+    await userEvent.click(positionTab)
+    expect(positionTab).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => {
+      expectAlignedWith(positionTab)
+    })
+  },
 }
 
 export const ConnectedPosition: Story = {

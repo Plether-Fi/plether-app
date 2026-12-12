@@ -38,13 +38,20 @@ import { sponsoredOperationActionLabel } from '../utils/sponsoredOperation'
 import { KernelEthFunding } from './KernelEthFunding'
 import { RecoveredOrderStatus } from './RecoveredOrderStatus'
 import { TradingStatus } from './TradingStatus'
-import { Alert, CopyButton, InsightsLinkButton, Modal, ModalDisclosure, SponsorshipIcon, TransactionHashLink } from './ui'
+import { Alert, CopyButton, FilterTabs, InsightsLinkButton, Modal, ModalDisclosure, SponsorshipIcon, TransactionHashLink, type FilterTabItem } from './ui'
 
 const SUCCESS_FEEDBACK_DURATION_MS = 5_000
 const SUCCESS_EXIT_ANIMATION_MS = 240
 
 type RecentActivityFilter = 'all' | 'confirmed' | 'failed' | 'other'
 type StatusTone = 'success' | 'danger' | 'warning' | 'neutral'
+
+const RECENT_ACTIVITY_FILTER_OPTIONS: readonly FilterTabItem<RecentActivityFilter>[] = [
+  { id: 'all', label: 'All' },
+  { id: 'confirmed', label: 'Confirmed' },
+  { id: 'failed', label: 'Failed' },
+  { id: 'other', label: 'Other' },
+]
 
 function abbreviatedHash(hash: string): string {
   return `${hash.slice(0, 10)}…${hash.slice(-8)}`
@@ -1060,36 +1067,14 @@ export function SponsoredOperationHistoryButton() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {showRecentFilters ? (
-                    <div
-                      className="flex flex-wrap items-center gap-1"
-                      role="group"
-                      aria-label="Filter recent activity"
-                    >
-                      {(
-                        [
-                          ['all', 'All'],
-                          ['confirmed', 'Confirmed'],
-                          ['failed', 'Failed'],
-                          ['other', 'Other'],
-                        ] as const
-                      ).map(([filterId, filterLabel]) => (
-                        <button
-                          key={filterId}
-                          type="button"
-                          aria-pressed={effectiveRecentFilter === filterId}
-                          onClick={() => {
-                            setRecentFilter(filterId)
-                          }}
-                          className={`border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
-                            effectiveRecentFilter === filterId
-                              ? 'border-brand-orange bg-brand-orange text-content-primary'
-                              : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-[#FFAB96] hover:text-content-primary'
-                          }`}
-                        >
-                          {filterLabel}
-                        </button>
-                      ))}
-                    </div>
+                    <FilterTabs
+                      options={RECENT_ACTIVITY_FILTER_OPTIONS}
+                      value={effectiveRecentFilter}
+                      onChange={setRecentFilter}
+                      ariaLabel="Filter recent activity"
+                      size="xs"
+                      indicatorDataAttribute="data-activity-filter-indicator"
+                    />
                   ) : null}
                   {identity.accountAddress ? (
                     <InsightsLinkButton

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { trackPerpsModalClosed, trackPerpsModalOpened, type PerpsCloseReason } from '../../analytics/perps'
 import type { AnalyticsProperties } from '../../analytics/client'
 import { useModalBackButton } from '../../hooks/useModalBackButton'
+import { useAnimatedHeight } from '../../hooks/useAnimatedHeight'
 import {
   getModalLayerZIndex,
   isTopModalLayer,
@@ -29,6 +30,8 @@ export interface ModalProps {
   size?: ModalSize
   contentClassName?: string
   bodyClassName?: string
+  footerClassName?: string
+  scrollResetKey?: string | number
   analyticsId?: string
   analyticsSurface?: string
   analyticsProperties?: AnalyticsProperties
@@ -64,6 +67,8 @@ export function Modal({
   size = 'md',
   contentClassName = '',
   bodyClassName = 'panel-padding',
+  footerClassName = '',
+  scrollResetKey,
   analyticsId,
   analyticsSurface = 'perps',
   analyticsProperties,
@@ -76,6 +81,10 @@ export function Modal({
   const subtitleId = useId()
   const overlayRef = useRef<HTMLDivElement>(null)
   const modalRef = useRef<HTMLDivElement>(null)
+  const headerRef = useRef<HTMLElement>(null)
+  const bodyScrollRef = useRef<HTMLDivElement>(null)
+  const bodyContentRef = useRef<HTMLDivElement>(null)
+  const footerRef = useRef<HTMLDivElement>(null)
   const previousActiveElementRef = useRef<HTMLElement | null>(null)
   const openedAtRef = useRef<number | undefined>(undefined)
   const closeReasonRef = useRef<PerpsCloseReason>('state_change')
@@ -89,6 +98,52 @@ export function Modal({
     subtitle !== undefined ||
     headerActions !== undefined
   const hasHeader = hasTitleRow || headerContent !== undefined
+  const hasFooter = footer !== undefined && footer !== null && footer !== false
+
+  const measureModalHeight = useCallback(() => {
+    const modal = modalRef.current
+    const bodyScroll = bodyScrollRef.current
+    const bodyContent = bodyContentRef.current
+    if (!modal || !bodyScroll || !bodyContent) return null
+
+    const modalStyle = window.getComputedStyle(modal)
+    const borderY =
+      (parseFloat(modalStyle.borderTopWidth) || 0) +
+      (parseFloat(modalStyle.borderBottomWidth) || 0)
+    const bodyScrollStyle = window.getComputedStyle(bodyScroll)
+    const bodyScrollPaddingY =
+      (parseFloat(bodyScrollStyle.paddingTop) || 0) +
+      (parseFloat(bodyScrollStyle.paddingBottom) || 0)
+
+    const headerHeight = headerRef.current?.getBoundingClientRect().height ?? 0
+    const bodyHeight = bodyContent.getBoundingClientRect().height
+    const footerHeight = footerRef.current?.getBoundingClientRect().height ?? 0
+
+    const natural = borderY + headerHeight + bodyScrollPaddingY + bodyHeight + footerHeight
+    if (natural <= 0) return null
+
+    const parsedMaxHeight = parseFloat(modalStyle.maxHeight)
+    const maxHeight = Number.isFinite(parsedMaxHeight) && parsedMaxHeight > 0 ? parsedMaxHeight : natural
+    return {
+      targetHeight: Math.min(maxHeight, Math.ceil(natural)),
+      suppressOverflow: natural <= maxHeight + 1,
+    }
+  }, [])
+
+  useAnimatedHeight({
+    containerRef: modalRef,
+    observeRefs: [headerRef, bodyContentRef, footerRef],
+    measure: measureModalHeight,
+    enabled: isOpen,
+    observeKey: `${String(hasHeader)}-${String(hasFooter)}`,
+    triggerKey: `${String(hasHeader)}-${String(hasFooter)}-${String(scrollResetKey ?? '')}`,
+    animateOnResize: true,
+    overflowTargetRef: bodyScrollRef,
+    overflowAxis: 'y',
+    preservedTransitionProperty: 'max-width',
+    resetOnWindowResize: true,
+    cleanupDelayMs: 360,
+  })
 
   useEffect(() => {
     analyticsPropertiesRef.current = analyticsProperties
@@ -143,6 +198,13 @@ export function Modal({
       unregister()
     }
   }, [inertBackground, isOpen, modalId])
+
+  useLayoutEffect(() => {
+    if (!isOpen || scrollResetKey === undefined) return
+    if (bodyScrollRef.current) {
+      bodyScrollRef.current.scrollTop = 0
+    }
+  }, [isOpen, scrollResetKey])
 
   useEffect(() => {
     if (!isOpen) return
@@ -257,7 +319,7 @@ export function Modal({
       <div
         ref={modalRef}
         className={`
-          modal-panel-enter relative flex max-h-[92dvh] w-full ${sizeStyles[size]} flex-col overflow-hidden
+          modal-panel-enter modal-panel-resizable relative flex max-h-[92dvh] w-full ${sizeStyles[size]} flex-col overflow-hidden
           border-t border-brand-border/40 bg-surface-panel shadow-2xl shadow-black/50
           focus:outline-none sm:max-h-[calc(100dvh-2rem)] sm:border
           ${contentClassName}
@@ -271,7 +333,7 @@ export function Modal({
         tabIndex={-1}
       >
         {hasHeader ? (
-          <header className="shrink-0 bg-surface-panel">
+          <header ref={headerRef} className="shrink-0 bg-surface-panel">
             {hasTitleRow ? (
               <div
                 className={`flex min-w-0 items-start justify-between gap-3 panel-padding-x pt-4 sm:pt-6 ${
@@ -313,16 +375,20 @@ export function Modal({
 
         {/* Body */}
         <div
+          ref={bodyScrollRef}
           className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${
-            footer ? '' : 'pb-[env(safe-area-inset-bottom)] sm:pb-0'
+            hasFooter ? '' : 'pb-[env(safe-area-inset-bottom)] sm:pb-0'
           }`}
         >
-          <div className={bodyClassName}>{children}</div>
+          <div ref={bodyContentRef} className={bodyClassName}>{children}</div>
         </div>
 
         {/* Sticky Footer */}
-        {footer ? (
-          <div className="shrink-0 border-t border-brand-border/25 bg-surface-panel panel-padding-x pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:py-4">
+        {hasFooter ? (
+          <div
+            ref={footerRef}
+            className={`shrink-0 border-t border-brand-border/25 bg-surface-panel panel-padding-x pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:py-4 ${footerClassName}`}
+          >
             {footer}
           </div>
         ) : null}

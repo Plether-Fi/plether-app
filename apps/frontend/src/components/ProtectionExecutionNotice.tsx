@@ -50,10 +50,10 @@ export function ProtectionExecutionNotice({ protection, report, loading, error, 
         {onRefresh ? (
           <button
             type="button"
-            className="shrink-0 cursor-pointer text-xs font-medium text-[#FFAB96] transition-colors hover:text-content-primary hover:underline hover:underline-offset-4"
+            className="group shrink-0 cursor-pointer text-xs font-medium text-[#FFAB96] transition-colors hover:text-content-primary"
             onClick={onRefresh}
           >
-            Refresh execution status
+            <span className="button-underline-label">Refresh execution status</span>
           </button>
         ) : null}
       </section>
@@ -87,10 +87,10 @@ export function ProtectionExecutionNotice({ protection, report, loading, error, 
     {!loading && onRefresh ? (
       <button
         type="button"
-        className="mt-2 cursor-pointer text-xs font-medium text-[#FFAB96] transition-colors hover:text-content-primary hover:underline hover:underline-offset-4"
+        className="group mt-2 cursor-pointer text-xs font-medium text-[#FFAB96] transition-colors hover:text-content-primary"
         onClick={onRefresh}
       >
-        Refresh execution status
+        <span className="button-underline-label">Refresh execution status</span>
       </button>
     ) : null}
   </section>

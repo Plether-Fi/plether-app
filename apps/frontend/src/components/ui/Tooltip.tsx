@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { usePresence } from '../../hooks/usePresence'
 import { DocsLink } from './DocsLink'
 
 export interface TooltipDocsLink {
@@ -25,13 +26,21 @@ interface TooltipProps {
   docsLink?: TooltipDocsLink
 }
 
-interface TooltipCoordinates {
+type ResolvedTooltipPlacement = 'top' | 'bottom' | 'left' | 'right'
+
+interface TooltipLayout {
   left: number
   top: number
+  placement: ResolvedTooltipPlacement
+}
+
+function defaultTooltipPlacement(position: NonNullable<TooltipProps['position']>): ResolvedTooltipPlacement {
+  return position === 'bottom' || position === 'bottom-end' ? 'bottom' : position
 }
 
 const TOOLTIP_GAP_PX = 8
 const TOOLTIP_HIDE_DELAY_MS = 300
+const TOOLTIP_EXIT_DURATION_MS = 120
 const TOOLTIP_OPEN_EVENT = 'plether:tooltip-open'
 const VIEWPORT_MARGIN_PX = 8
 
@@ -48,7 +57,12 @@ export function Tooltip({
   const tooltipRef = useRef<HTMLDivElement>(null)
   const hideTimerRef = useRef<number | undefined>(undefined)
   const [isVisible, setIsVisible] = useState(false)
-  const [coordinates, setCoordinates] = useState<TooltipCoordinates>({ left: VIEWPORT_MARGIN_PX, top: VIEWPORT_MARGIN_PX })
+  const { isMounted, isExiting } = usePresence(isVisible, TOOLTIP_EXIT_DURATION_MS)
+  const [layout, setLayout] = useState<TooltipLayout>(() => ({
+    left: VIEWPORT_MARGIN_PX,
+    top: VIEWPORT_MARGIN_PX,
+    placement: defaultTooltipPlacement(position),
+  }))
 
   const clearHideTimer = useCallback(() => {
     if (hideTimerRef.current === undefined) return
@@ -98,6 +112,7 @@ export function Tooltip({
 
     let left = triggerRect.left + (triggerRect.width - tooltipRect.width) / 2
     let top = triggerRect.top - tooltipRect.height - TOOLTIP_GAP_PX
+    let placement: ResolvedTooltipPlacement = defaultTooltipPlacement(position)
 
     if (position === 'bottom') {
       top = triggerRect.bottom + TOOLTIP_GAP_PX
@@ -114,22 +129,27 @@ export function Tooltip({
 
     if (top < VIEWPORT_MARGIN_PX && position === 'top') {
       top = triggerRect.bottom + TOOLTIP_GAP_PX
+      placement = 'bottom'
     } else if (top + tooltipRect.height > viewportHeight - VIEWPORT_MARGIN_PX && (position === 'bottom' || position === 'bottom-end')) {
       top = triggerRect.top - tooltipRect.height - TOOLTIP_GAP_PX
+      placement = 'top'
     }
 
     if (left < VIEWPORT_MARGIN_PX && position === 'left') {
       left = triggerRect.right + TOOLTIP_GAP_PX
+      placement = 'right'
     } else if (left + tooltipRect.width > viewportWidth - VIEWPORT_MARGIN_PX && position === 'right') {
       left = triggerRect.left - tooltipRect.width - TOOLTIP_GAP_PX
+      placement = 'left'
     }
 
     const maxLeft = Math.max(VIEWPORT_MARGIN_PX, viewportWidth - tooltipRect.width - VIEWPORT_MARGIN_PX)
     const maxTop = Math.max(VIEWPORT_MARGIN_PX, viewportHeight - tooltipRect.height - VIEWPORT_MARGIN_PX)
 
-    setCoordinates({
+    setLayout({
       left: Math.min(Math.max(left, VIEWPORT_MARGIN_PX), maxLeft),
       top: Math.min(Math.max(top, VIEWPORT_MARGIN_PX), maxTop),
+      placement,
     })
   }, [position])
 
@@ -170,10 +190,10 @@ export function Tooltip({
   useEffect(() => clearHideTimer, [clearHideTimer])
 
   const tooltipStyle: CSSProperties = {
-    left: coordinates.left,
+    left: layout.left,
     maxHeight: `calc(100vh - ${(VIEWPORT_MARGIN_PX * 2).toString()}px)`,
     maxWidth: `calc(100vw - ${(VIEWPORT_MARGIN_PX * 2).toString()}px)`,
-    top: coordinates.top,
+    top: layout.top,
   }
 
   return (
@@ -187,19 +207,23 @@ export function Tooltip({
       onMouseLeave={scheduleHideTooltip}
     >
       {children}
-      {isVisible
+      {isMounted
         ? createPortal(
           <div
             ref={tooltipRef}
-            id={tooltipId}
-            role="tooltip"
+            id={isExiting ? undefined : tooltipId}
+            role={isExiting ? undefined : 'tooltip'}
+            aria-hidden={isExiting || undefined}
+            data-tooltip-placement={layout.placement}
+            data-tooltip-state={isExiting ? 'exiting' : 'open'}
             style={tooltipStyle}
-            onBlur={handleBlur}
-            onFocus={showTooltip}
-            onMouseEnter={showTooltip}
-            onMouseLeave={scheduleHideTooltip}
+            onBlur={isExiting ? undefined : handleBlur}
+            onFocus={isExiting ? undefined : showTooltip}
+            onMouseEnter={isExiting ? undefined : showTooltip}
+            onMouseLeave={isExiting ? undefined : scheduleHideTooltip}
             className={`
-              pointer-events-auto fixed z-[1000] box-border min-w-0 overflow-y-auto break-words border border-brand-border/50 ${whitespaceClass}
+              ${isExiting ? 'popover-exit pointer-events-none' : 'popover-enter pointer-events-auto'} popover-enter-${layout.placement} motion-reduce:animate-none
+              fixed z-[1000] box-border min-w-0 overflow-y-auto break-words border border-brand-border/50 ${whitespaceClass}
               bg-app-bg px-3 py-2 text-sm normal-case text-content-primary
               ${className}
             `}

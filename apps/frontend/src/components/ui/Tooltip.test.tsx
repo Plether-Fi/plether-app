@@ -55,7 +55,16 @@ describe('Tooltip', () => {
       vi.advanceTimersByTime(300)
     })
 
+    // Immediately leaves the accessibility tree while running its 120ms fade-out.
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    const exitingNode = document.body.querySelector('[data-tooltip-state="exiting"]')
+    expect(exitingNode).not.toBeNull()
+    expect(exitingNode).toHaveClass('popover-exit', 'pointer-events-none')
+
+    act(() => {
+      vi.advanceTimersByTime(120)
+    })
+    expect(document.body.querySelector('[data-tooltip-state="exiting"]')).toBeNull()
   })
 
   it('keeps the tooltip open when focus moves to its portaled link', () => {
@@ -72,5 +81,25 @@ describe('Tooltip', () => {
     })
 
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
+  })
+
+  it('applies directional entrance animation classes and reflects viewport flips', () => {
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'tooltip') {
+        return { left: 0, top: 0, width: 120, height: 48, right: 120, bottom: 48, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+      }
+      // Trigger near the top edge (y=10) so a 'top' tooltip flips to 'bottom'.
+      return { left: 200, top: 10, width: 24, height: 24, right: 224, bottom: 34, x: 200, y: 10, toJSON: () => ({}) } as DOMRect
+    })
+
+    try {
+      const trigger = renderTooltip()
+      fireEvent.mouseEnter(trigger)
+      const tooltip = screen.getByRole('tooltip')
+      expect(tooltip).toHaveClass('popover-enter', 'popover-enter-bottom', 'motion-reduce:animate-none')
+      expect(tooltip).toHaveAttribute('data-tooltip-placement', 'bottom')
+    } finally {
+      rectSpy.mockRestore()
+    }
   })
 })

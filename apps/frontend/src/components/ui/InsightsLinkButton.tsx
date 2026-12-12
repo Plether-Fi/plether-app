@@ -43,7 +43,7 @@ export function InsightsLinkButton({
       aria-label={ariaLabel}
       title={title ?? ariaLabel ?? 'Open on Plether Insights'}
       className={[
-        'inline-flex shrink-0 items-center justify-center whitespace-nowrap border border-brand-border/35 bg-surface-muted font-medium leading-none text-content-primary transition-colors duration-200 hover:border-[#FFAB96] hover:bg-[#3B212D] hover:text-[#FFAB96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAB96]',
+        'inline-flex shrink-0 items-center justify-center whitespace-nowrap border border-brand-border/35 bg-surface-muted font-medium leading-none text-content-primary transition-[color,background-color,border-color,box-shadow] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#FFAB96] hover:bg-[#3B212D] hover:text-[#FFAB96] hover:shadow-[0_0_12px_-3px_rgba(255,171,150,0.32)] motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAB96]',
         SIZE_CLASSES[size],
         className,
       ]

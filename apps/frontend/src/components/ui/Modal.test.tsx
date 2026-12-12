@@ -267,4 +267,73 @@ describe('Modal', () => {
     const buttons = within(dialog).getAllByRole('button')
     expect(buttons.map((button) => button.textContent)).toEqual(['Cancel', 'Confirm'])
   })
+
+  it('animates modal height transitions when content height or footer changes and supports footerClassName', () => {
+    vi.useFakeTimers()
+    try {
+      let currentBodyHeight = 320
+      let currentFooterHeight = 76
+      let currentModalHeight = 460
+
+      const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        if (this.getAttribute('role') === 'dialog') {
+          return { height: currentModalHeight, width: 448, top: 0, left: 0, right: 448, bottom: currentModalHeight, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+        }
+        if (this.tagName === 'HEADER') {
+          return { height: 60, width: 448, top: 0, left: 0, right: 448, bottom: 60, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+        }
+        if (this.className.includes('panel-padding') && !this.className.includes('border-t')) {
+          return { height: currentBodyHeight, width: 448, top: 0, left: 0, right: 448, bottom: currentBodyHeight, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+        }
+        if (this.className.includes('border-t') && this.className.includes('shrink-0')) {
+          return { height: currentFooterHeight, width: 448, top: 0, left: 0, right: 448, bottom: currentFooterHeight, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+        }
+        return { height: 0, width: 0, top: 0, left: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+      })
+
+      const { rerender } = render(
+        <Modal
+          isOpen
+          onClose={vi.fn()}
+          title="Deposit margin"
+          footerClassName="modal-footer-transition-visible"
+          scrollResetKey="direct"
+          footer={<div>Footer actions</div>}
+        >
+          Direct tab
+        </Modal>,
+      )
+
+      const dialog = screen.getByRole('dialog', { name: 'Deposit margin' })
+      expect(dialog).toHaveClass('modal-panel-resizable')
+      expect(dialog.style.height).toBe('')
+      expect(screen.getByText('Footer actions').parentElement).toHaveClass('modal-footer-transition-visible')
+
+      // Switch to a shorter tab without footer: modal transitions height smoothly to the new measured height.
+      currentBodyHeight = 220
+      currentFooterHeight = 0
+      currentModalHeight = 280
+
+      rerender(
+        <Modal
+          isOpen
+          onClose={vi.fn()}
+          title="Deposit margin"
+          scrollResetKey="bridge"
+        >
+          Bridge tab
+        </Modal>,
+      )
+
+      expect(dialog.style.height).toBe('280px')
+
+      // After transition finishes, inline height releases back to auto.
+      vi.advanceTimersByTime(360)
+      expect(dialog.style.height).toBe('')
+
+      rectSpy.mockRestore()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
