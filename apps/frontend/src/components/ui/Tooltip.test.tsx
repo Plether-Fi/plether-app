@@ -192,4 +192,28 @@ describe('Tooltip', () => {
 
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
   })
+
+  it('respects custom max-w-* classes and caps default width without an inline maxWidth override', () => {
+    const { rerender } = render(
+      <Tooltip content="Default width tooltip">
+        <button type="button">Default</button>
+      </Tooltip>,
+    )
+
+    fireEvent.focus(screen.getByRole('button', { name: 'Default' }))
+    const defaultTooltip = screen.getByRole('tooltip')
+    expect(defaultTooltip.style.maxWidth).toBe('')
+    expect(defaultTooltip).toHaveClass('max-w-[min(20rem,calc(100vw-1rem))]')
+
+    rerender(
+      <Tooltip content="Compact vault tooltip" className="max-w-72 whitespace-normal">
+        <button type="button">Default</button>
+      </Tooltip>,
+    )
+
+    const compactTooltip = screen.getByRole('tooltip')
+    expect(compactTooltip.style.maxWidth).toBe('')
+    expect(compactTooltip).toHaveClass('max-w-72')
+    expect(compactTooltip).not.toHaveClass('max-w-[min(20rem,calc(100vw-1rem))]')
+  })
 })

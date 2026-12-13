@@ -87,6 +87,7 @@ export function Tooltip({
   docsLink,
 }: TooltipProps) {
   const whitespaceClass = className.includes('whitespace-') ? '' : 'whitespace-normal'
+  const defaultMaxWidthClass = /\bmax-w-/.test(className) ? '' : 'max-w-[min(20rem,calc(100vw-1rem))]'
   const tooltipId = useId()
   const triggerRef = useRef<HTMLDivElement>(null)
   const tooltipRef = useRef<HTMLDivElement>(null)
@@ -321,7 +322,6 @@ export function Tooltip({
 
   const tooltipStyle = {
     left: layout.left,
-    maxWidth: `calc(100vw - ${(VIEWPORT_MARGIN_PX * 2).toString()}px)`,
     top: layout.top,
     '--tooltip-origin-x': originX,
     '--tooltip-origin-y': originY,
@@ -362,7 +362,7 @@ export function Tooltip({
             onMouseLeave={isExiting ? undefined : scheduleHideTooltip}
             className={`
               tooltip-surface ${isExiting ? 'popover-exit pointer-events-none' : 'popover-enter pointer-events-auto'} popover-enter-${layout.placement} motion-reduce:animate-none
-              fixed z-[1000] box-border min-w-0 overflow-visible break-words border border-brand-border/50 ${whitespaceClass}
+              fixed z-[1000] box-border min-w-0 overflow-visible break-words border border-brand-border/50 ${whitespaceClass} ${defaultMaxWidthClass}
               bg-[#210A16]/95 px-3.5 py-2.5 text-[12.5px] leading-[1.55] normal-case text-content-primary/95 backdrop-blur-md
               shadow-[0_14px_34px_-8px_rgba(0,0,0,0.72),0_4px_12px_-2px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,171,150,0.16)]
               ${className}
