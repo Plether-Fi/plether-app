@@ -13,7 +13,7 @@ import {
 import { DOCS_LINKS } from '../config/docs'
 import type { PerpsOracleFreshness } from '../utils/perps'
 import type { PerpsDirectionalLimitSide } from '../utils/perpsDirectionalLimit'
-import { DocsLink, INFO_TOOLTIP_PANEL_CLASS_NAME, TokenAmount, Tooltip, type TooltipDocsLink } from './ui'
+import { DocsLink, INFO_TOOLTIP_PANEL_CLASS_NAME, INFO_TOOLTIP_TRIGGER_CLASS_NAME, TokenAmount, Tooltip, type TooltipDocsLink } from './ui'
 
 export interface PerpsDirectionalLimitDetails {
   usagePercent?: number
@@ -105,7 +105,7 @@ function FreshnessIndicator({ stat }: { stat: PerpsInstrumentStat }) {
   if (!stat.freshness) return null
 
   return (
-    <Tooltip content={stat.freshnessTooltip ?? `Oracle ${stat.freshness}`} position="bottom">
+    <Tooltip title={`Oracle ${stat.freshness}`} content={stat.freshnessTooltip ?? `Oracle ${stat.freshness}`} position="bottom">
       <span
         className={`h-2 w-2 shrink-0 rounded-full bg-current ${freshnessToneClass(stat.freshness)}`}
         aria-label={`Oracle ${stat.freshness}`}
@@ -150,13 +150,14 @@ function InstrumentStatLabel({ stat }: { stat: PerpsInstrumentStat }) {
       <span className="min-w-0 break-words sm:truncate" title={stat.label}>{stat.label}</span>
       {stat.tooltip ? (
         <Tooltip
+          title={stat.label}
           content={stat.tooltip}
           position={stat.tooltipPosition ?? 'bottom'}
           className={stat.tooltipClassName ?? INFO_TOOLTIP_PANEL_CLASS_NAME}
           docsLink={stat.tooltipDocsLink}
         >
           <span
-            className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-current text-[9px] font-semibold leading-none text-content-secondary/80 transition-colors hover:text-[#FFAB96]"
+            className={INFO_TOOLTIP_TRIGGER_CLASS_NAME}
             aria-label={`${stat.label} details`}
             tabIndex={0}
           >

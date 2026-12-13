@@ -72,7 +72,7 @@ function ComponentFreshnessDot({ publishTime, nowSeconds }: { publishTime?: numb
   const isFresh = ageSeconds <= COMPONENT_PRICE_FRESH_SECONDS
 
   return (
-    <Tooltip content={tooltip} position="top">
+    <Tooltip title={isFresh ? 'Price fresh' : 'Price stale'} content={tooltip} position="top">
       <span
         className={`h-2 w-2 shrink-0 rounded-full ${isFresh ? 'bg-positive' : 'bg-brand-orange'}`}
         aria-label={isFresh ? 'Price fresh' : 'Price stale'}

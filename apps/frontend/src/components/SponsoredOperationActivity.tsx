@@ -38,13 +38,20 @@ import { sponsoredOperationActionLabel } from '../utils/sponsoredOperation'
 import { KernelEthFunding } from './KernelEthFunding'
 import { RecoveredOrderStatus } from './RecoveredOrderStatus'
 import { TradingStatus } from './TradingStatus'
-import { Alert, CopyButton, InsightsLinkButton, Modal, ModalDisclosure, SponsorshipIcon, TransactionHashLink } from './ui'
+import { Alert, CopyButton, Disclosure, DisclosureChevron, FilterTabs, InsightsLinkButton, Modal, ModalDisclosure, SponsorshipIcon, TransactionHashLink, type FilterTabItem } from './ui'
 
 const SUCCESS_FEEDBACK_DURATION_MS = 5_000
 const SUCCESS_EXIT_ANIMATION_MS = 240
 
 type RecentActivityFilter = 'all' | 'confirmed' | 'failed' | 'other'
 type StatusTone = 'success' | 'danger' | 'warning' | 'neutral'
+
+const RECENT_ACTIVITY_FILTER_OPTIONS: readonly FilterTabItem<RecentActivityFilter>[] = [
+  { id: 'all', label: 'All' },
+  { id: 'confirmed', label: 'Confirmed' },
+  { id: 'failed', label: 'Failed' },
+  { id: 'other', label: 'Other' },
+]
 
 function abbreviatedHash(hash: string): string {
   return `${hash.slice(0, 10)}…${hash.slice(-8)}`
@@ -527,40 +534,39 @@ function KernelOperationHistoryItem({
         />
       )}
 
-      <details className="group border-t border-brand-border/15 pt-2.5">
-        <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-content-secondary transition-colors hover:text-[#FFAB96] [&::-webkit-details-marker]:hidden">
-          <span>Technical details</span>
-          <span
-            aria-hidden="true"
-            className="text-[10px] leading-none text-[#FFAB96] transition-transform group-open:rotate-180"
-          >
-            ▼
-          </span>
-        </summary>
-        <div className="mt-3 space-y-2 border-t border-brand-border/10 pt-2.5">
+      <Disclosure
+        className="border-t border-brand-border/15 pt-2.5"
+        summaryClassName="flex items-center justify-between text-xs font-semibold text-content-secondary transition-colors hover:text-[#FFAB96]"
+        contentClassName="mt-3 space-y-2 border-t border-brand-border/10 pt-2.5"
+        summary={
+          <>
+            <span>Technical details</span>
+            <DisclosureChevron size="sm" />
+          </>
+        }
+      >
+        <HashActions
+          hash={prepared.userOperationHash}
+          label="UserOperation"
+          explorerUrl={userOpInsightsUrl}
+        />
+        {transactionHash && (
           <HashActions
-            hash={prepared.userOperationHash}
-            label="UserOperation"
-            explorerUrl={userOpInsightsUrl}
+            hash={transactionHash}
+            label={cancelled ? 'Cancellation transaction' : 'Transaction'}
+            explorerUrl={getInsightsTxUrl(transactionHash)}
           />
-          {transactionHash && (
-            <HashActions
-              hash={transactionHash}
-              label={cancelled ? 'Cancellation transaction' : 'Transaction'}
-              explorerUrl={getInsightsTxUrl(transactionHash)}
-            />
-          )}
-          {attempt.cancellation ? (
-            <HashActions
-              hash={attempt.cancellation.prepared.userOperationHash}
-              label="Cancellation UserOp"
-              explorerUrl={getInsightsTradingAccountUrl(attempt.scope.sender, {
-                op: attempt.cancellation.prepared.userOperationHash,
-              })}
-            />
-          ) : null}
-        </div>
-      </details>
+        )}
+        {attempt.cancellation ? (
+          <HashActions
+            hash={attempt.cancellation.prepared.userOperationHash}
+            label="Cancellation UserOp"
+            explorerUrl={getInsightsTradingAccountUrl(attempt.scope.sender, {
+              op: attempt.cancellation.prepared.userOperationHash,
+            })}
+          />
+        ) : null}
+      </Disclosure>
     </article>
   )
 }
@@ -910,9 +916,8 @@ export function SponsoredOperationHistoryButton() {
         ) : null}
       </button>
 
-      {isActivityOpen ? (
       <Modal
-        isOpen
+        isOpen={isActivityOpen}
         onClose={closeActivity}
         title="Trading Account activity"
         size="xl"
@@ -1060,36 +1065,14 @@ export function SponsoredOperationHistoryButton() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {showRecentFilters ? (
-                    <div
-                      className="flex flex-wrap items-center gap-1"
-                      role="group"
-                      aria-label="Filter recent activity"
-                    >
-                      {(
-                        [
-                          ['all', 'All'],
-                          ['confirmed', 'Confirmed'],
-                          ['failed', 'Failed'],
-                          ['other', 'Other'],
-                        ] as const
-                      ).map(([filterId, filterLabel]) => (
-                        <button
-                          key={filterId}
-                          type="button"
-                          aria-pressed={effectiveRecentFilter === filterId}
-                          onClick={() => {
-                            setRecentFilter(filterId)
-                          }}
-                          className={`border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
-                            effectiveRecentFilter === filterId
-                              ? 'border-brand-orange bg-brand-orange text-content-primary'
-                              : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-[#FFAB96] hover:text-content-primary'
-                          }`}
-                        >
-                          {filterLabel}
-                        </button>
-                      ))}
-                    </div>
+                    <FilterTabs
+                      options={RECENT_ACTIVITY_FILTER_OPTIONS}
+                      value={effectiveRecentFilter}
+                      onChange={setRecentFilter}
+                      ariaLabel="Filter recent activity"
+                      size="xs"
+                      indicatorDataAttribute="data-activity-filter-indicator"
+                    />
                   ) : null}
                   {identity.accountAddress ? (
                     <InsightsLinkButton
@@ -1197,7 +1180,6 @@ export function SponsoredOperationHistoryButton() {
           </ModalDisclosure>
         </div>
       </Modal>
-      ) : null}
     </>
   )
 }

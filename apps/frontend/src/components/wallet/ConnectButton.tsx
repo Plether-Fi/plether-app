@@ -15,9 +15,9 @@ const SponsoredOperationHistoryButton = lazy(() => import('../SponsoredOperation
 
 const SUPPORTED_CHAIN_IDS: number[] = [mainnet.id, sepolia.id, arbitrum.id, arbitrumSepolia.id, anvil.id]
 const WALLET_BUTTON_CLASS =
-  'group inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-[#FF572D] bg-[#FF572D] px-2 py-2 text-[#FFF5F9] transition-colors enabled:hover:border-[#FFF5F9] enabled:hover:bg-[#FFF5F9] enabled:hover:text-[#250917] sm:gap-2 sm:px-4'
+  'group inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-[#FF572D] bg-[#FF572D] px-2 py-2 text-[#FFF5F9] transition-[color,background-color,border-color,box-shadow] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] enabled:hover:border-[#FFF5F9] enabled:hover:bg-[#FFF5F9] enabled:hover:text-[#250917] enabled:hover:shadow-[0_0_16px_-4px_rgba(255,245,249,0.4)] motion-reduce:transition-none sm:gap-2 sm:px-4'
 const SWITCH_NETWORK_BUTTON_CLASS =
-  'group inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap border border-[#FFAB96] bg-[#FFAB96] px-2 py-2 text-xs font-semibold text-[#250917] transition-colors enabled:hover:border-[#FFAB96] enabled:hover:bg-[#250917] enabled:hover:text-[#FFAB96] disabled:cursor-not-allowed disabled:opacity-50 xl:w-auto xl:px-3'
+  'group inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap border border-[#FFAB96] bg-[#FFAB96] px-2 py-2 text-xs font-semibold text-[#250917] transition-[color,background-color,border-color,box-shadow] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] enabled:hover:border-[#FFAB96] enabled:hover:bg-[#250917] enabled:hover:text-[#FFAB96] motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50 xl:w-auto xl:px-3'
 
 export function ConnectButton() {
   const { address, isConnected } = useAccount()
@@ -81,7 +81,7 @@ export function ConnectButton() {
           <span className={`material-symbols-outlined text-lg${pending ? ' animate-spin' : ''}`} aria-hidden="true">
             {connectionError ? 'error' : pending ? 'progress_activity' : 'account_balance_wallet'}
           </span>
-          <span className="hidden group-hover:underline group-hover:underline-offset-4 min-[340px]:inline">
+          <span className="button-underline-label hidden min-[340px]:inline">
             {label}
           </span>
         </button>
@@ -123,14 +123,14 @@ export function ConnectButton() {
                 <span className="relative h-4 w-4 shrink-0">
                   <span className="absolute inset-0 rounded-full border-2 border-[#250917]/30 border-t-[#250917] animate-spin" />
                 </span>
-                <span className="hidden group-hover:underline group-hover:underline-offset-4 xl:inline">
+                <span className="button-underline-label hidden xl:inline">
                   Switching...
                 </span>
               </>
             ) : (
               <>
                 <span className="material-symbols-outlined text-base">swap_horiz</span>
-                <span className="hidden group-hover:underline group-hover:underline-offset-4 xl:inline">
+                <span className="button-underline-label hidden xl:inline">
                   Switch Network
                 </span>
               </>
@@ -158,7 +158,7 @@ export function ConnectButton() {
             <span className="material-symbols-outlined text-lg sm:hidden" aria-hidden="true">account_balance_wallet</span>
           ) : null}
           <div className={`w-2 h-2 rounded-full bg-positive ${isPerpsRoute ? 'hidden sm:block' : ''}`} />
-          <span className="hidden whitespace-nowrap text-xs font-medium group-hover:underline group-hover:underline-offset-4 sm:inline sm:text-sm">
+          <span className="button-underline-label hidden whitespace-nowrap text-xs font-medium sm:inline sm:text-sm">
             {formatAddress(address ?? '')}
           </span>
         </button>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { usePresence } from '../hooks/usePresence'
 import { formatBridgeTokenAmount, sortBridgeTokensByBalance } from '../bridge/validation'
 import { BridgeTokenIcon } from './BridgeTokenIcon'
 
@@ -26,6 +27,7 @@ const VIEWPORT_PADDING = 8
 
 interface MenuLayout {
   portalTarget: HTMLElement
+  openUpward: boolean
   style: CSSProperties
 }
 
@@ -38,6 +40,7 @@ export function BridgeTokenSelect<TAddress extends string = string>({
   onChange,
 }: BridgeTokenSelectProps<TAddress>) {
   const [open, setOpen] = useState(false)
+  const { isMounted: isMenuMounted, isExiting: isMenuExiting } = usePresence(open)
   const [menuLayout, setMenuLayout] = useState<MenuLayout | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -75,6 +78,7 @@ export function BridgeTokenSelect<TAddress extends string = string>({
 
     return {
       portalTarget,
+      openUpward,
       style: {
         position: 'fixed',
         left,
@@ -190,21 +194,24 @@ export function BridgeTokenSelect<TAddress extends string = string>({
         </span>
         <span
           aria-hidden="true"
-          className={`material-symbols-outlined shrink-0 text-lg text-content-secondary transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`material-symbols-outlined shrink-0 text-lg text-content-secondary transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
         >
           expand_more
         </span>
       </button>
 
-      {open && menuLayout
+      {isMenuMounted && menuLayout
         ? createPortal(
             <ul
               ref={menuRef}
-              id={listboxId}
-              role="listbox"
-              aria-labelledby={labelId}
+              id={isMenuExiting ? undefined : listboxId}
+              role={isMenuExiting ? undefined : 'listbox'}
+              aria-hidden={isMenuExiting || undefined}
+              aria-labelledby={isMenuExiting ? undefined : labelId}
+              data-menu-placement={menuLayout.openUpward ? 'top' : 'bottom'}
+              data-menu-state={isMenuExiting ? 'exiting' : 'open'}
               style={menuLayout.style}
-              className="overflow-y-auto border border-brand-border/40 bg-surface-panel py-1 shadow-xl"
+              className={`${isMenuExiting ? 'popover-exit pointer-events-none' : 'popover-enter'} ${menuLayout.openUpward ? 'popover-enter-top' : 'popover-enter-bottom'} motion-reduce:animate-none overflow-y-auto border border-brand-border/40 bg-surface-panel py-1 shadow-xl`}
             >
               {orderedTokens.map((token) => {
                 const isSelected = token.address.toLowerCase() === value.toLowerCase()

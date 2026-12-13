@@ -9,7 +9,7 @@ import {
   type ReadinessStatus,
 } from '../perps-aa/readiness'
 import { getInsightsInfraUrl, getInsightsKeepersUrl } from '../utils/insights'
-import { InsightsLinkButton } from './ui'
+import { Disclosure, DisclosureChevron, InsightsLinkButton } from './ui'
 
 const ACTION_ROWS: readonly { action: ReadinessAction; label: string }[] = [
   { action: 'deposit', label: 'Deposit' },
@@ -44,7 +44,8 @@ export function TradingStatus({ action = 'open' }: { action?: ReadinessAction })
   const blocked = issues.some(c => c.status === 'blocked')
   const fundingIssues = readinessWorkers(snapshot).filter(c => c.status !== 'ready' || c.reason !== 'READY')
   // Status refreshes must not remount the panel or undo the user's toggle.
-  const [expanded, setExpanded] = useState(issues.length > 0 || fundingIssues.length > 0)
+  const [initialExpanded] = useState(() => issues.length > 0 || fundingIssues.length > 0)
+  const [expanded, setExpanded] = useState(initialExpanded)
 
   const summaryStatus = blocked
     ? 'temporarily unavailable'
@@ -67,34 +68,29 @@ export function TradingStatus({ action = 'open' }: { action?: ReadinessAction })
       : 'bg-positive'
 
   return (
-    <details
-      open={expanded}
-      onToggle={event => {
-        setExpanded(event.currentTarget.open)
-      }}
-      className={`group border border-brand-border/25 border-l-2 bg-app-bg text-sm ${toneBorder}`}
-      aria-live="polite"
+    <Disclosure
+      defaultOpen={initialExpanded}
+      onToggle={setExpanded}
+      ariaLive="polite"
+      className={`border border-brand-border/25 border-l-2 bg-app-bg text-sm ${toneBorder}`}
+      summaryClassName="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:text-brand-peach"
+      contentClassName="space-y-3 border-t border-brand-border/15 px-4 py-3.5 text-xs text-content-secondary"
+      summary={
+        <>
+          <span className="flex min-w-0 items-center gap-2.5">
+            <span className={`h-2 w-2 shrink-0 rounded-full ${dotTone}`} aria-hidden="true" />
+            <span className="font-semibold text-content-primary">
+              {`Trading status — ${summaryStatus}`}
+            </span>
+          </span>
+          <span className="flex shrink-0 items-center gap-2 text-xs text-content-secondary">
+            <span className="hidden sm:inline">{expanded ? 'Hide details' : 'Details'}</span>
+            <DisclosureChevron size="sm" />
+          </span>
+        </>
+      }
     >
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
-        <span className="flex min-w-0 items-center gap-2.5">
-          <span className={`h-2 w-2 shrink-0 rounded-full ${dotTone}`} aria-hidden="true" />
-          <span className="font-semibold text-content-primary">
-            {`Trading status — ${summaryStatus}`}
-          </span>
-        </span>
-        <span className="flex shrink-0 items-center gap-2 text-xs text-content-secondary">
-          <span className="hidden sm:inline">{expanded ? 'Hide details' : 'Details'}</span>
-          <span
-            aria-hidden="true"
-            className="text-[10px] leading-none text-[#FFAB96] transition-transform group-open:rotate-180"
-          >
-            ▼
-          </span>
-        </span>
-      </summary>
-
-      <div className="space-y-3 border-t border-brand-border/15 px-4 py-3.5 text-xs text-content-secondary">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Action readiness">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Action readiness">
           {ACTION_ROWS.map(({ action: rowAction, label }) => {
             const status = summarizeActionStatus(snapshot, rowAction)
             const pillClass =
@@ -174,12 +170,12 @@ export function TradingStatus({ action = 'open' }: { action?: ReadinessAction })
             </span>
             <button
               type="button"
-              className="font-medium text-[#FFAB96] transition-colors hover:text-content-primary hover:underline hover:underline-offset-4"
+              className="group cursor-pointer font-medium text-[#FFAB96] transition-colors hover:text-content-primary"
               onClick={() => {
                 void refreshReadiness(true)
               }}
             >
-              Refresh
+              <span className="button-underline-label">Refresh</span>
             </button>
           </div>
           <InsightsLinkButton
@@ -192,7 +188,6 @@ export function TradingStatus({ action = 'open' }: { action?: ReadinessAction })
         <p className="text-[11px] text-content-secondary/80">
           Current service status does not explain historical transaction failures.
         </p>
-      </div>
-    </details>
+    </Disclosure>
   )
 }

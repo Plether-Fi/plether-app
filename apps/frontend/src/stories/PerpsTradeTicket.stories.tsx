@@ -2,7 +2,7 @@ import { relaxedProtectionCloseLimits } from '../contracts/positionProtection'
 import { PERPS_SETTLEMENT_TOKEN_LABEL } from '../contracts/perpsAddresses'
 import type { ComponentProps } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { PerpsTradeTicket } from '../components/PerpsTradeTicket'
 import {
   PERPS_EXECUTION_MODE,
@@ -294,6 +294,60 @@ export const Compose: Story = {
     oracleFreshnessTooltip: 'live oracle price',
   },
   render: (args) => <TicketFrame {...args} />,
+}
+
+export const DirectionSwitchAnimation: Story = {
+  name: 'Direction · Smooth Side Switch',
+  args: {
+    initialLifecycleState: 'preview',
+    initialDirection: 'long',
+    oracleFreshness: 'fresh',
+    oracleFreshnessTooltip: 'live oracle price',
+  },
+  render: (args) => <TicketFrame {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const longButton = canvas.getByRole('button', { name: 'Long PLXY Perp' })
+    const shortButton = canvas.getByRole('button', { name: 'Short PLXY Perp' })
+    const indicator = canvasElement.querySelector('[data-perps-direction-indicator]') as HTMLElement | null
+
+    if (!indicator) throw new Error('Direction indicator not found')
+
+    const indicatorStyle = getComputedStyle(indicator)
+    expect(indicatorStyle.transitionProperty).toContain('transform')
+    expect(indicatorStyle.transitionProperty).toContain('background-color')
+
+    const expectAlignedWith = (button: HTMLElement) => {
+      const indicatorRect = indicator.getBoundingClientRect()
+      const buttonRect = button.getBoundingClientRect()
+      expect(Math.abs(indicatorRect.left - buttonRect.left)).toBeLessThan(1)
+      expect(Math.abs(indicatorRect.right - buttonRect.right)).toBeLessThan(1)
+      expect(Math.abs(indicatorRect.top - buttonRect.top)).toBeLessThan(1)
+      expect(Math.abs(indicatorRect.bottom - buttonRect.bottom)).toBeLessThan(1)
+    }
+
+    expect(longButton).toHaveAttribute('aria-pressed', 'true')
+    expect(shortButton).toHaveAttribute('aria-pressed', 'false')
+    expectAlignedWith(longButton)
+
+    await userEvent.click(shortButton)
+
+    expect(longButton).toHaveAttribute('aria-pressed', 'false')
+    expect(shortButton).toHaveAttribute('aria-pressed', 'true')
+    expect(indicator).toHaveAttribute('data-perps-direction-indicator', 'short')
+    await waitFor(() => {
+      expectAlignedWith(shortButton)
+    })
+
+    await userEvent.click(longButton)
+
+    expect(longButton).toHaveAttribute('aria-pressed', 'true')
+    expect(shortButton).toHaveAttribute('aria-pressed', 'false')
+    expect(indicator).toHaveAttribute('data-perps-direction-indicator', 'long')
+    await waitFor(() => {
+      expectAlignedWith(longButton)
+    })
+  },
 }
 
 export const LongUnavailableDueToMarketSkew: Story = {
