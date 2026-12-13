@@ -1,6 +1,12 @@
 export { Alert, type AlertProps } from './Alert'
 export { Button, type ButtonProps } from './Button'
 export { CopyButton, type CopyButtonProps, type CopyButtonSize } from './CopyButton'
+export {
+  Disclosure,
+  DisclosureChevron,
+  type DisclosureChevronProps,
+  type DisclosureProps,
+} from './Disclosure'
 export { DocsLink } from './DocsLink'
 export {
   FilterTabs,

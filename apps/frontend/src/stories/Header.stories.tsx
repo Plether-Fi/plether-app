@@ -16,9 +16,9 @@ const navLinks = [
 
 function MockConnectButton() {
   return (
-    <button className="flex items-center gap-2 bg-[#FF572D] text-[#FFF5F9] hover:bg-[#FF572D]/90 px-4 py-2 transition-colors border border-[#FF572D]/25 font-medium text-sm">
+    <button className="group flex items-center gap-2 bg-[#FF572D] text-[#FFF5F9] hover:bg-[#FF572D]/90 px-4 py-2 transition-colors border border-[#FF572D]/25 font-medium text-sm">
       <span className="material-symbols-outlined text-lg">account_balance_wallet</span>
-      Connect Wallet
+      <span className="button-underline-label">Connect Wallet</span>
     </button>
   )
 }
@@ -31,7 +31,7 @@ function MockConnectedButton() {
       </span>
       <button className="flex items-center gap-2 bg-[#FF572D] text-[#FFF5F9] hover:bg-[#FF572D]/90 px-4 py-2 transition-colors border border-[#FF572D]/25 group">
         <div className="w-2 h-2 rounded-full bg-positive" />
-        <span className="font-medium text-xs sm:text-sm">0x1234...5678</span>
+        <span className="button-underline-label font-medium text-xs sm:text-sm">0x1234...5678</span>
       </button>
     </div>
   )
@@ -40,9 +40,9 @@ function MockConnectedButton() {
 function MockPendingTxBadge({ count = 0 }: { count?: number }) {
   if (count === 0) return null
   return (
-    <button className="flex items-center gap-1.5 border border-brand-border/30 bg-surface-muted px-3 py-1.5 transition-colors hover:border-[#FFAB96]/50 hover:bg-[#3B212D] hover:underline hover:underline-offset-4">
+    <button className="group flex items-center gap-1.5 border border-brand-border/30 bg-surface-muted px-3 py-1.5 transition-colors hover:border-[#FFAB96]/50 hover:bg-[#3B212D]">
       <span className="material-symbols-outlined text-lg text-brand-peach animate-spin">progress_activity</span>
-      <span className="text-sm text-content-primary">{count} pending</span>
+      <span className="button-underline-label text-sm text-content-primary">{count} pending</span>
     </button>
   )
 }
@@ -69,15 +69,15 @@ function MockHeader({ connected = false, pendingTx = 0 }: { connected?: boolean;
                   key={path}
                   to={path}
                   className={`
-                    px-4 py-2 text-sm font-semibold transition-colors
+                    group border px-4 py-2 text-sm font-semibold transition-colors duration-[240ms] motion-reduce:transition-none
                     ${
                       isActive
-                        ? 'bg-[#FF572D] text-[#FFF5F9] border border-[#FF572D]/20'
-                        : 'text-content-secondary hover:text-[#FFAB96] hover:underline hover:underline-offset-4'
+                        ? 'border-[#FF572D] bg-[#FF572D] text-[#FFF5F9]'
+                        : 'border-transparent text-content-secondary hover:border-[#FF572D]/50 hover:bg-[#FF572D]/15 hover:text-[#FFF5F9]'
                     }
                   `}
                 >
-                  {label}
+                  <span className="button-underline-label">{label}</span>
                 </Link>
               )
             })}
@@ -85,9 +85,9 @@ function MockHeader({ connected = false, pendingTx = 0 }: { connected?: boolean;
               href="https://insights.plether.com/divisions"
               target="_blank"
               rel="noopener noreferrer"
-              className="group inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-transparent px-4 py-2 text-sm font-semibold text-content-secondary transition-colors hover:border-[#FF572D]/50 hover:bg-[#FF572D]/15 hover:text-[#FFF5F9]"
+              className="group inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-transparent px-4 py-2 text-sm font-semibold text-content-secondary transition-colors duration-[240ms] hover:border-[#FF572D]/50 hover:bg-[#FF572D]/15 hover:text-[#FFF5F9] motion-reduce:transition-none"
             >
-              <span className="group-hover:underline group-hover:underline-offset-4 group-focus-visible:underline group-focus-visible:underline-offset-4">
+              <span className="button-underline-label">
                 Leaderboard
               </span>
               <span

@@ -1929,7 +1929,7 @@ function TrancheCard({
           <span className="button-underline-label">
             Explore {tranche.name}
           </span>
-          <span className="material-symbols-outlined transition-transform group-hover:translate-x-1">
+          <span className="material-symbols-outlined">
             arrow_forward
           </span>
         </div>
@@ -2199,12 +2199,10 @@ function VaultActivitySection({
                             href={getInsightsWalletUrl(holder.address, 'lp')}
                             target="_blank"
                             rel="noreferrer"
-                            className="group inline-flex items-center gap-3 text-sm font-medium text-content-primary hover:text-brand-peach"
+                            className="group inline-flex items-center gap-3 text-sm font-medium text-content-primary transition-colors hover:text-brand-peach"
                           >
                             <AddressAvatar address={holder.address} />
-                            <span>
-                              <span className="group-hover:underline group-hover:underline-offset-4">{formatAddress(holder.address)}</span>
-                            </span>
+                            <span className="button-underline-label">{formatAddress(holder.address)}</span>
                           </a>
                         </td>
                         <td className="panel-padding-x py-4 text-sm font-semibold text-content-primary">
@@ -2229,10 +2227,10 @@ function VaultActivitySection({
                       href={getInsightsWalletUrl(holder.address, 'lp')}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-3 text-sm font-medium text-content-primary hover:text-brand-peach hover:underline hover:underline-offset-4"
+                      className="group inline-flex items-center gap-3 text-sm font-medium text-content-primary transition-colors hover:text-brand-peach"
                     >
                       <AddressAvatar address={holder.address} />
-                      {formatAddress(holder.address)}
+                      <span className="button-underline-label">{formatAddress(holder.address)}</span>
                     </a>
                     <div className="flex items-end justify-between gap-4">
                       <div>
@@ -2300,10 +2298,10 @@ function VaultActivitySection({
                             href={getInsightsWalletUrl(item.account, 'lp')}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-2 text-content-primary hover:text-brand-peach hover:underline hover:underline-offset-4"
+                            className="group inline-flex items-center gap-2 text-content-primary transition-colors hover:text-brand-peach"
                           >
                             <AddressAvatar address={item.account} />
-                            {formatAddress(item.account)}
+                            <span className="button-underline-label">{formatAddress(item.account)}</span>
                           </a>
                         </td>
                         <td className="panel-padding-x py-4 whitespace-nowrap">

@@ -126,6 +126,7 @@ import type { ProtectionConfiguration } from '../hooks/useProtectionConfiguratio
 import {
   Alert,
   Button,
+  CopyButton,
   INFO_TOOLTIP_PANEL_CLASS_NAME,
   InfoTooltip,
   InsightsLinkButton,
@@ -1115,19 +1116,9 @@ function CopyableValue({
   value: string
 }) {
   return (
-    <span className="inline-flex min-w-0 max-w-full items-center justify-end gap-1">
+    <span className="inline-flex min-w-0 max-w-full items-center justify-end gap-1.5">
       <span className="min-w-0 truncate" title={value}>{value}</span>
-      <button
-        type="button"
-        aria-label={ariaLabel}
-        title={ariaLabel}
-        className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-content-secondary/70 transition-colors hover:text-[#FFAB96]"
-        onClick={() => {
-          void navigator.clipboard.writeText(value)
-        }}
-      >
-        <span className="material-symbols-outlined !text-[14px] !leading-none">content_copy</span>
-      </button>
+      <CopyButton value={value} ariaLabel={ariaLabel} size="xs" />
     </span>
   )
 }

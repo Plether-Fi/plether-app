@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Disclosure } from './Disclosure'
 import { ModalDisclosure } from './ModalDisclosure'
 
 function mockDisclosureRects(options: { summaryHeight: number; contentHeight: number }) {
@@ -173,5 +174,75 @@ describe('ModalDisclosure', () => {
     fireEvent.click(summary)
     expect(details).not.toHaveAttribute('open')
     expect(details.style.height).toBe('')
+  })
+
+  it('includes details vertical padding and content top margin in height math and keeps user close state across rerenders', () => {
+    vi.useFakeTimers()
+    mockDisclosureRects({ summaryHeight: 20, contentHeight: 60 })
+    const origGetComputedStyle = window.getComputedStyle.bind(window)
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element: Element) => {
+      const base = origGetComputedStyle(element)
+      if (element.tagName === 'DETAILS') {
+        return {
+          ...base,
+          borderTopWidth: '1px',
+          borderBottomWidth: '0px',
+          paddingTop: '10px',
+          paddingBottom: '0px',
+        } as CSSStyleDeclaration
+      }
+      if (element.classList.contains('modal-disclosure-content')) {
+        return {
+          ...base,
+          marginTop: '12px',
+          marginBottom: '0px',
+          opacity: (element as HTMLElement).style.opacity || '1',
+        } as CSSStyleDeclaration
+      }
+      return base
+    })
+
+    const { rerender } = render(
+      <Disclosure
+        defaultOpen
+        summary="Technical details"
+        className="border-t pt-2.5"
+        contentClassName="mt-3"
+      >
+        <p>UserOp hash</p>
+      </Disclosure>,
+    )
+
+    const summary = screen.getByText('Technical details')
+    const details = summary.closest('details')!
+    expect(details).toHaveAttribute('open')
+
+    // Close smoothly to border(1) + paddingTop(10) + summary(20) = 31px.
+    fireEvent.click(summary)
+    expect(details).toHaveAttribute('data-closing', 'true')
+    expect(details.style.height).toBe('31px')
+
+    act(() => {
+      vi.advanceTimersByTime(280)
+    })
+    expect(details).not.toHaveAttribute('open')
+
+    // Parent rerender with defaultOpen still true must NOT reopen the disclosure.
+    rerender(
+      <Disclosure
+        defaultOpen
+        summary="Technical details"
+        className="border-t pt-2.5"
+        contentClassName="mt-3"
+      >
+        <p>UserOp hash updated</p>
+      </Disclosure>,
+    )
+    expect(details).not.toHaveAttribute('open')
+
+    // Re-open smoothly to 31 + marginTop(12) + content(60) = 103px.
+    fireEvent.click(summary)
+    expect(details).toHaveAttribute('open')
+    expect(details.style.height).toBe('103px')
   })
 })

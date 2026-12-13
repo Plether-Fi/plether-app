@@ -557,8 +557,16 @@ select:not(:disabled) {
   animation: modal-backdrop-fade 180ms ease-out both;
 }
 
+.modal-backdrop-exit {
+  animation: modal-backdrop-fade-out 150ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
 .modal-panel-enter {
   animation: modal-panel-rise-mobile 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal-panel-exit {
+  animation: modal-panel-exit-mobile 150ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 .modal-panel-resizable {
@@ -612,6 +620,10 @@ select:not(:disabled) {
   .modal-panel-enter {
     animation: modal-panel-rise-desktop 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+
+  .modal-panel-exit {
+    animation: modal-panel-exit-desktop 150ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
 }
 
 @keyframes modal-backdrop-fade {
@@ -620,6 +632,15 @@ select:not(:disabled) {
   }
   to {
     opacity: 1;
+  }
+}
+
+@keyframes modal-backdrop-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 
@@ -634,6 +655,17 @@ select:not(:disabled) {
   }
 }
 
+@keyframes modal-panel-exit-mobile {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+}
+
 @keyframes modal-panel-rise-desktop {
   from {
     opacity: 0;
@@ -642,6 +674,17 @@ select:not(:disabled) {
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes modal-panel-exit-desktop {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
   }
 }
 
@@ -739,7 +782,9 @@ select:not(:disabled) {
 
 @media (prefers-reduced-motion: reduce) {
   .modal-backdrop-enter,
-  .modal-panel-enter {
+  .modal-backdrop-exit,
+  .modal-panel-enter,
+  .modal-panel-exit {
     animation: none;
   }
 

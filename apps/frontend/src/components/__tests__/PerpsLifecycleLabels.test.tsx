@@ -1766,7 +1766,7 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByText('Deposit margin')).toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
     view.rerender(<PerpsTradeTicket enableLiveTrading autoDepositOnConnect settlementBalanceAssetsRaw={0n} />)
-    expect(screen.queryByText('Deposit margin')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Deposit margin' })).not.toBeInTheDocument()
     expect(perpsTradingMocks.depositMargin).not.toHaveBeenCalled()
     expect(perpsTradingMocks.fundTradingAccount).not.toHaveBeenCalled()
   })
@@ -1784,7 +1784,7 @@ describe('perps lifecycle labels', () => {
     expect(notice).toHaveClass('text-app-bg', 'bg-brand-yellow')
     expect(notice).toHaveTextContent('Test funds have no real value.')
     fireEvent.click(within(notice).getByRole('button', { name: 'Get mock USDG' }))
-    expect(screen.queryByText('Deposit margin')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Deposit margin' })).not.toBeInTheDocument()
     expect(useSettingsStore.getState().sepoliaWelcomeDismissed).toBe(false)
     expect(perpsTradingMocks.depositMargin).not.toHaveBeenCalled()
     expect(perpsTradingMocks.fundTradingAccount).not.toHaveBeenCalled()
@@ -2438,7 +2438,7 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByRole('button', { name: 'Review Close' })).toBeEnabled()
   })
 
-  it('requires confirmation before enabling intraday leverage', () => {
+  it('requires confirmation before enabling intraday leverage', async () => {
     render(
       <PerpsTradeTicket
         initialOrderQuantity="1 000"
@@ -2482,7 +2482,10 @@ describe('perps lifecycle labels', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enable intraday leverage' }))
 
     expect(intradayCheckbox).toBeChecked()
-    expect(screen.queryByText('Enable intraday leverage?')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Enable intraday leverage?' })).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByText('Enable intraday leverage?')).not.toBeInTheDocument()
+    })
     expect(screen.getByText('294x')).toBeInTheDocument()
     expect(screen.getByLabelText('Leverage slider')).toHaveAttribute('max', '294')
   })

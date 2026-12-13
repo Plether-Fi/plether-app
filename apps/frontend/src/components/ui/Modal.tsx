@@ -1,9 +1,10 @@
-import { type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { memo, type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { trackPerpsModalClosed, trackPerpsModalOpened, type PerpsCloseReason } from '../../analytics/perps'
 import type { AnalyticsProperties } from '../../analytics/client'
 import { useModalBackButton } from '../../hooks/useModalBackButton'
 import { useAnimatedHeight } from '../../hooks/useAnimatedHeight'
+import { usePresence } from '../../hooks/usePresence'
 import {
   getModalLayerZIndex,
   isTopModalLayer,
@@ -51,6 +52,117 @@ const sizeStyles: Record<ModalSize, string> = {
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+const MODAL_EXIT_MS = 150
+
+interface ModalInnerContentProps {
+  freeze: boolean
+  hasHeader: boolean
+  hasTitleRow: boolean
+  hasFooter: boolean
+  title?: string
+  subtitle?: ReactNode
+  titleId: string
+  subtitleId: string
+  headerActions?: ReactNode
+  headerContent?: ReactNode
+  bodyClassName: string
+  footerClassName: string
+  footer?: ReactNode
+  headerRef: RefObject<HTMLElement | null>
+  bodyScrollRef: RefObject<HTMLDivElement | null>
+  bodyContentRef: RefObject<HTMLDivElement | null>
+  footerRef: RefObject<HTMLDivElement | null>
+  children: ReactNode
+}
+
+const ModalInnerContent = memo(
+  function ModalInnerContent({
+    hasHeader,
+    hasTitleRow,
+    hasFooter,
+    title,
+    subtitle,
+    titleId,
+    subtitleId,
+    headerActions,
+    headerContent,
+    bodyClassName,
+    footerClassName,
+    footer,
+    headerRef,
+    bodyScrollRef,
+    bodyContentRef,
+    footerRef,
+    children,
+  }: ModalInnerContentProps) {
+    return (
+      <>
+        {hasHeader ? (
+          <header ref={headerRef} className="shrink-0 bg-surface-panel">
+            {hasTitleRow ? (
+              <div
+                className={`flex min-w-0 items-start justify-between gap-3 panel-padding-x pt-4 sm:pt-6 ${
+                  headerContent ? 'pb-3' : 'pb-0'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  {title ? (
+                    <h2 id={titleId} className="text-lg font-semibold leading-6 text-content-primary">
+                      {title}
+                    </h2>
+                  ) : null}
+                  {subtitle ? (
+                    <p id={subtitleId} className={`${title ? 'mt-0.5' : ''} text-xs leading-5 text-content-secondary`}>
+                      {subtitle}
+                    </p>
+                  ) : null}
+                </div>
+                {headerActions ? (
+                  <div className="flex shrink-0 items-center gap-2">
+                    {headerActions}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+            {headerContent ? (
+              <div
+                className={
+                  hasTitleRow
+                    ? 'panel-padding-x pb-0'
+                    : 'panel-padding-x pt-4 pb-0 sm:pt-6'
+                }
+              >
+                {headerContent}
+              </div>
+            ) : null}
+          </header>
+        ) : null}
+
+        {/* Body */}
+        <div
+          ref={bodyScrollRef}
+          className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${
+            hasFooter ? '' : 'pb-[env(safe-area-inset-bottom)] sm:pb-0'
+          }`}
+        >
+          <div ref={bodyContentRef} className={bodyClassName}>{children}</div>
+        </div>
+
+        {/* Sticky Footer */}
+        {hasFooter ? (
+          <div
+            ref={footerRef}
+            className={`shrink-0 border-t border-brand-border/25 bg-surface-panel panel-padding-x pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:py-4 ${footerClassName}`}
+          >
+            {footer}
+          </div>
+        ) : null}
+      </>
+    )
+  },
+  (_prev, next) => next.freeze,
+)
+
 export function Modal({
   isOpen,
   onClose,
@@ -90,6 +202,16 @@ export function Modal({
   const closeReasonRef = useRef<PerpsCloseReason>('state_change')
   const analyticsPropertiesRef = useRef<AnalyticsProperties | undefined>(analyticsProperties)
   const [zIndex, setZIndex] = useState(50)
+  const { isMounted, isExiting } = usePresence(isOpen, MODAL_EXIT_MS)
+  const [renderedSize, setRenderedSize] = useState(size)
+  const [renderedContentClassName, setRenderedContentClassName] = useState(contentClassName)
+
+  if (isOpen && renderedSize !== size) {
+    setRenderedSize(size)
+  }
+  if (isOpen && renderedContentClassName !== contentClassName) {
+    setRenderedContentClassName(contentClassName)
+  }
 
   const effectiveCloseOnBackdrop = (closeOnBackdrop ?? dismissible) && !busy
   const effectiveCloseOnEscape = (closeOnEscape ?? dismissible) && !busy
@@ -298,100 +420,64 @@ export function Modal({
     }
   }, [initialFocus, isOpen])
 
-  if (!isOpen) return null
+  if (!isMounted) return null
 
   return createPortal(
     <div
       ref={overlayRef}
       style={{ zIndex }}
-      className="fixed inset-0 flex items-end justify-center p-0 sm:items-center sm:p-4"
+      aria-hidden={isExiting || undefined}
+      className={`fixed inset-0 flex items-end justify-center p-0 sm:items-center sm:p-4 ${
+        isExiting ? 'pointer-events-none' : ''
+      }`}
     >
       {/* Backdrop */}
       <div
-        data-modal-backdrop="true"
-        className={`modal-backdrop-enter absolute inset-0 bg-app-bg/80 backdrop-blur-sm ${
-          effectiveCloseOnBackdrop ? 'cursor-pointer' : ''
+        data-modal-backdrop={isExiting ? undefined : 'true'}
+        className={`${isExiting ? 'modal-backdrop-exit' : 'modal-backdrop-enter'} absolute inset-0 bg-app-bg/80 backdrop-blur-sm ${
+          effectiveCloseOnBackdrop && !isExiting ? 'cursor-pointer' : ''
         }`}
-        onClick={effectiveCloseOnBackdrop ? () => { handleClose('backdrop') } : undefined}
+        onClick={effectiveCloseOnBackdrop && !isExiting ? () => { handleClose('backdrop') } : undefined}
       />
 
       {/* Modal Content */}
       <div
         ref={modalRef}
         className={`
-          modal-panel-enter modal-panel-resizable relative flex max-h-[92dvh] w-full ${sizeStyles[size]} flex-col overflow-hidden
+          ${isExiting ? 'modal-panel-exit' : 'modal-panel-enter'} modal-panel-resizable relative flex max-h-[92dvh] w-full ${sizeStyles[renderedSize]} flex-col overflow-hidden
           border-t border-brand-border/40 bg-surface-panel shadow-2xl shadow-black/50
           focus:outline-none sm:max-h-[calc(100dvh-2rem)] sm:border
-          ${contentClassName}
+          ${renderedContentClassName}
         `}
-        role="dialog"
-        aria-modal="true"
-        aria-busy={busy || undefined}
-        aria-labelledby={title && !ariaLabel ? titleId : undefined}
-        aria-label={ariaLabel ?? (title ? undefined : 'Dialog')}
-        aria-describedby={subtitle ? subtitleId : undefined}
-        tabIndex={-1}
+        role={isExiting ? undefined : 'dialog'}
+        aria-modal={isExiting ? undefined : 'true'}
+        aria-busy={!isExiting && busy ? true : undefined}
+        aria-labelledby={!isExiting && title && !ariaLabel ? titleId : undefined}
+        aria-label={isExiting ? undefined : (ariaLabel ?? (title ? undefined : 'Dialog'))}
+        aria-describedby={!isExiting && subtitle ? subtitleId : undefined}
+        tabIndex={isExiting ? undefined : -1}
       >
-        {hasHeader ? (
-          <header ref={headerRef} className="shrink-0 bg-surface-panel">
-            {hasTitleRow ? (
-              <div
-                className={`flex min-w-0 items-start justify-between gap-3 panel-padding-x pt-4 sm:pt-6 ${
-                  headerContent ? 'pb-3' : 'pb-0'
-                }`}
-              >
-                <div className="min-w-0 flex-1">
-                  {title ? (
-                    <h2 id={titleId} className="text-lg font-semibold leading-6 text-content-primary">
-                      {title}
-                    </h2>
-                  ) : null}
-                  {subtitle ? (
-                    <p id={subtitleId} className={`${title ? 'mt-0.5' : ''} text-xs leading-5 text-content-secondary`}>
-                      {subtitle}
-                    </p>
-                  ) : null}
-                </div>
-                {headerActions ? (
-                  <div className="flex shrink-0 items-center gap-2">
-                    {headerActions}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-            {headerContent ? (
-              <div
-                className={
-                  hasTitleRow
-                    ? 'panel-padding-x pb-0'
-                    : 'panel-padding-x pt-4 pb-0 sm:pt-6'
-                }
-              >
-                {headerContent}
-              </div>
-            ) : null}
-          </header>
-        ) : null}
-
-        {/* Body */}
-        <div
-          ref={bodyScrollRef}
-          className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${
-            hasFooter ? '' : 'pb-[env(safe-area-inset-bottom)] sm:pb-0'
-          }`}
+        <ModalInnerContent
+          freeze={isExiting}
+          hasHeader={hasHeader}
+          hasTitleRow={hasTitleRow}
+          hasFooter={hasFooter}
+          title={title}
+          subtitle={subtitle}
+          titleId={titleId}
+          subtitleId={subtitleId}
+          headerActions={headerActions}
+          headerContent={headerContent}
+          bodyClassName={bodyClassName}
+          footerClassName={footerClassName}
+          footer={footer}
+          headerRef={headerRef}
+          bodyScrollRef={bodyScrollRef}
+          bodyContentRef={bodyContentRef}
+          footerRef={footerRef}
         >
-          <div ref={bodyContentRef} className={bodyClassName}>{children}</div>
-        </div>
-
-        {/* Sticky Footer */}
-        {hasFooter ? (
-          <div
-            ref={footerRef}
-            className={`shrink-0 border-t border-brand-border/25 bg-surface-panel panel-padding-x pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:py-4 ${footerClassName}`}
-          >
-            {footer}
-          </div>
-        ) : null}
+          {children}
+        </ModalInnerContent>
       </div>
     </div>,
     document.body

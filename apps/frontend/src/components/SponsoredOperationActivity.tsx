@@ -38,7 +38,7 @@ import { sponsoredOperationActionLabel } from '../utils/sponsoredOperation'
 import { KernelEthFunding } from './KernelEthFunding'
 import { RecoveredOrderStatus } from './RecoveredOrderStatus'
 import { TradingStatus } from './TradingStatus'
-import { Alert, CopyButton, FilterTabs, InsightsLinkButton, Modal, ModalDisclosure, SponsorshipIcon, TransactionHashLink, type FilterTabItem } from './ui'
+import { Alert, CopyButton, Disclosure, DisclosureChevron, FilterTabs, InsightsLinkButton, Modal, ModalDisclosure, SponsorshipIcon, TransactionHashLink, type FilterTabItem } from './ui'
 
 const SUCCESS_FEEDBACK_DURATION_MS = 5_000
 const SUCCESS_EXIT_ANIMATION_MS = 240
@@ -534,40 +534,39 @@ function KernelOperationHistoryItem({
         />
       )}
 
-      <details className="group border-t border-brand-border/15 pt-2.5">
-        <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-content-secondary transition-colors hover:text-[#FFAB96] [&::-webkit-details-marker]:hidden">
-          <span>Technical details</span>
-          <span
-            aria-hidden="true"
-            className="text-[10px] leading-none text-[#FFAB96] transition-transform group-open:rotate-180"
-          >
-            ▼
-          </span>
-        </summary>
-        <div className="mt-3 space-y-2 border-t border-brand-border/10 pt-2.5">
+      <Disclosure
+        className="border-t border-brand-border/15 pt-2.5"
+        summaryClassName="flex items-center justify-between text-xs font-semibold text-content-secondary transition-colors hover:text-[#FFAB96]"
+        contentClassName="mt-3 space-y-2 border-t border-brand-border/10 pt-2.5"
+        summary={
+          <>
+            <span>Technical details</span>
+            <DisclosureChevron size="sm" />
+          </>
+        }
+      >
+        <HashActions
+          hash={prepared.userOperationHash}
+          label="UserOperation"
+          explorerUrl={userOpInsightsUrl}
+        />
+        {transactionHash && (
           <HashActions
-            hash={prepared.userOperationHash}
-            label="UserOperation"
-            explorerUrl={userOpInsightsUrl}
+            hash={transactionHash}
+            label={cancelled ? 'Cancellation transaction' : 'Transaction'}
+            explorerUrl={getInsightsTxUrl(transactionHash)}
           />
-          {transactionHash && (
-            <HashActions
-              hash={transactionHash}
-              label={cancelled ? 'Cancellation transaction' : 'Transaction'}
-              explorerUrl={getInsightsTxUrl(transactionHash)}
-            />
-          )}
-          {attempt.cancellation ? (
-            <HashActions
-              hash={attempt.cancellation.prepared.userOperationHash}
-              label="Cancellation UserOp"
-              explorerUrl={getInsightsTradingAccountUrl(attempt.scope.sender, {
-                op: attempt.cancellation.prepared.userOperationHash,
-              })}
-            />
-          ) : null}
-        </div>
-      </details>
+        )}
+        {attempt.cancellation ? (
+          <HashActions
+            hash={attempt.cancellation.prepared.userOperationHash}
+            label="Cancellation UserOp"
+            explorerUrl={getInsightsTradingAccountUrl(attempt.scope.sender, {
+              op: attempt.cancellation.prepared.userOperationHash,
+            })}
+          />
+        ) : null}
+      </Disclosure>
     </article>
   )
 }
@@ -917,9 +916,8 @@ export function SponsoredOperationHistoryButton() {
         ) : null}
       </button>
 
-      {isActivityOpen ? (
       <Modal
-        isOpen
+        isOpen={isActivityOpen}
         onClose={closeActivity}
         title="Trading Account activity"
         size="xl"
@@ -1182,7 +1180,6 @@ export function SponsoredOperationHistoryButton() {
           </ModalDisclosure>
         </div>
       </Modal>
-      ) : null}
     </>
   )
 }

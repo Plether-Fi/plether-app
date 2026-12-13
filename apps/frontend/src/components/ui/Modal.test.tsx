@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Button } from './Button'
 import { Modal } from './Modal'
@@ -334,6 +334,92 @@ describe('Modal', () => {
       rectSpy.mockRestore()
     } finally {
       vi.useRealTimers()
+    }
+  })
+
+  it('fades out with frozen content on close and unmounts after the exit duration', () => {
+    vi.useFakeTimers()
+    try {
+      const { rerender } = render(
+        <Modal isOpen onClose={vi.fn()} title="Deposit margin" size="lg">
+          <p>Active deposit form</p>
+        </Modal>,
+      )
+
+      const dialog = screen.getByRole('dialog', { name: 'Deposit margin' })
+      expect(dialog).toHaveClass('modal-panel-enter')
+      expect(document.body.querySelector('.modal-backdrop-enter')).not.toBeNull()
+
+      // Close while parent simultaneously clears its open-state title and body.
+      rerender(
+        <Modal isOpen={false} onClose={vi.fn()} title="Withdraw margin" size="sm">
+          <p>Cleared body</p>
+        </Modal>,
+      )
+
+      // Immediately hidden from assistive tech / role queries, pointer-events disabled.
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(document.body.querySelector('[data-modal-backdrop="true"]')).toBeNull()
+
+      const exitingBackdrop = document.body.querySelector('.modal-backdrop-exit')
+      const exitingPanel = document.body.querySelector('.modal-panel-exit')
+      expect(exitingBackdrop).not.toBeNull()
+      expect(exitingPanel).not.toBeNull()
+      expect(exitingPanel).toHaveClass('max-w-lg')
+      expect(exitingPanel?.parentElement).toHaveAttribute('aria-hidden', 'true')
+      expect(exitingPanel?.parentElement).toHaveClass('pointer-events-none')
+
+      // Last-open title and body stay frozen during the fade-out instead of flashing cleared props.
+      expect(exitingPanel).toHaveTextContent('Deposit margin')
+      expect(exitingPanel).toHaveTextContent('Active deposit form')
+      expect(exitingPanel).not.toHaveTextContent('Withdraw margin')
+
+      act(() => {
+        vi.advanceTimersByTime(150)
+      })
+
+      expect(document.body.querySelector('.modal-panel-exit')).toBeNull()
+      expect(document.body.querySelector('.modal-backdrop-exit')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('unmounts immediately on close when prefers-reduced-motion is enabled', () => {
+    const matchMediaSpy = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: query === '(prefers-reduced-motion: reduce)',
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as MediaQueryList,
+    )
+
+    try {
+      const { rerender } = render(
+        <Modal isOpen onClose={vi.fn()} title="Reduced motion">
+          Body
+        </Modal>,
+      )
+
+      expect(screen.getByRole('dialog', { name: 'Reduced motion' })).toBeInTheDocument()
+
+      rerender(
+        <Modal isOpen={false} onClose={vi.fn()} title="Reduced motion">
+          Body
+        </Modal>,
+      )
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(document.body.querySelector('.modal-panel-exit')).toBeNull()
+      expect(document.body.querySelector('.modal-backdrop-exit')).toBeNull()
+    } finally {
+      matchMediaSpy.mockRestore()
     }
   })
 })
