@@ -45,12 +45,27 @@ export function WeeklyResultsPage() {
       </nav>
       <section aria-labelledby="results-week-title" className="space-y-4">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div><h2 id="results-week-title" className="text-xl font-semibold">Week ending {formatUtc(publication.week.closesAt)}</h2><p className="mt-1 text-xs text-content-tertiary">Published {formatUtc(publication.publishedAt)} · {publication.standings.length.toLocaleString()} traders</p></div>
+          <div>
+            <h2 id="results-week-title" className="text-xl font-semibold">
+              {publication.migratedFromSepolia
+                ? 'Migrated Starting Badges (from Sepolia Nov 29)'
+                : `Week ending ${formatUtc(publication.week.closesAt)}`}
+            </h2>
+            <p className="mt-1 text-xs text-content-tertiary">
+              {publication.migratedFromSepolia
+                ? `Seeded ${formatUtc(publication.publishedAt)} · ${publication.standings.length.toLocaleString()} traders carried over`
+                : `Published ${formatUtc(publication.publishedAt)} · ${publication.standings.length.toLocaleString()} traders`}
+            </p>
+          </div>
           <div className="w-full sm:max-w-xs"><label htmlFor="results-search" className="sr-only">Search results</label><input id="results-search" type="search" value={search} onChange={(event) => { setSearch(event.target.value) }} placeholder="Search wallet or Discord handle" className="w-full border border-brand-border/35 bg-app-bg px-4 py-2.5 text-sm placeholder:text-content-tertiary" /></div>
         </div>
         {query.isError ? <p role="status" className="text-sm text-brand-yellow">Could not refresh results. Showing the saved week. <button type="button" onClick={() => void query.refetch()} className="underline">Retry</button></p> : null}
         {publication.scoringRelease ? <p className="text-xs text-content-tertiary">Contract version {publication.scoringRelease.version} · Fixed for this week</p> : null}
-        <p className="text-sm leading-6 text-content-secondary">Ranked by weekly profit as a percentage of cash-flow-adjusted equity. Badges show the tier awarded for this completed week.</p>
+        <p className="text-sm leading-6 text-content-secondary">
+          {publication.migratedFromSepolia
+            ? 'Starting badges and Discord handles migrated from the final Arbitrum Sepolia Divisions week (Nov 29) onto Arbitrum One mainnet. Weekly rankings and P&L begin with the first mainnet trading week.'
+            : 'Ranked by weekly profit as a percentage of cash-flow-adjusted equity. Badges show the tier awarded for this completed week.'}
+        </p>
         <Panel>{publication.standings.length ? <Standings standings={standings} assetKind={assetKind} /> : <EmptyState title="No traders this week" message="No trading accounts were scored for this week." />}</Panel>
       </section>
       <Announcements publication={publication} />

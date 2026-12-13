@@ -366,6 +366,31 @@ run "mainnet_accepts_arbitrum_one_safe_lag" {
   }
 }
 
+run "mainnet_accepts_standalone_divisions_registration" {
+  command = plan
+  variables {
+    enable_divisions_registration       = true
+    provision_insights_registration     = false
+    discord_oauth_client_id             = "123456789012345678"
+    discord_oauth_callback_url          = "https://insights.plether.com/api/insights/v1/divisions/registrations/discord/callback"
+    insights_registration_public_origin = "https://insights.plether.com"
+    turnstile_expected_hostname         = "insights.plether.com"
+    turnstile_expected_action           = "competition_registration"
+  }
+
+  assert {
+    condition = toset([
+      for secret in local.divisions_registration_secrets : secret.name
+      ]) == toset([
+      "DISCORD_OAUTH_CLIENT_SECRET",
+      "INSIGHTS_REGISTRATION_ORIGIN_TOKEN",
+      "TURNSTILE_SECRET_KEY",
+      "DIVISIONS_SESSION_HMAC_KEY_BASE64",
+    ])
+    error_message = "Standalone mainnet Divisions registration must inject Discord OAuth, origin token, Turnstile, and HMAC external SSM secrets without X OAuth."
+  }
+}
+
 run "mainnet_rejects_excessive_safe_lag" {
   command = plan
   variables {

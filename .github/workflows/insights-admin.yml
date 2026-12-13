@@ -3,6 +3,14 @@ name: Insights Admin
 on:
   workflow_dispatch:
     inputs:
+      environment:
+        description: Target environment
+        required: true
+        type: choice
+        default: sepolia
+        options:
+          - sepolia
+          - mainnet
       action:
         description: Allowlisted Insights admin operation
         required: true
@@ -19,32 +27,36 @@ on:
           - rotate-registration-email-key
           - divisions-kernel-v4-preflight
           - divisions-kernel-v4-migrate
+          - divisions-export-mainnet-seed
+          - divisions-seed-mainnet-preflight
+          - divisions-seed-mainnet-apply
       request_id:
         description: Opaque ID of the one-time SSM SecureString request
         required: true
         type: string
       confirmation:
-        description: Type RUN <request_id> ON SEPOLIA
+        description: Type RUN <request_id> ON SEPOLIA (or ON MAINNET)
         required: true
         type: string
 
 concurrency:
-  group: insights-sepolia-admin
+  group: insights-${{ inputs.environment }}-admin
   cancel-in-progress: false
 
 env:
   AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
-  ECS_CLUSTER: plether-sepolia
+  TARGET_ENV: ${{ inputs.environment }}
+  ECS_CLUSTER: plether-${{ inputs.environment }}
   ECS_SERVICE: plether-api
   ECS_CONTAINER: plether-api
-  REQUEST_PARAMETER_PREFIX: /plether/sepolia/insights-admin/requests
+  REQUEST_PARAMETER_PREFIX: /plether/${{ inputs.environment }}/insights-admin/requests
 
 jobs:
   run:
-    name: Run approved Sepolia operation
+    name: Run approved ${{ inputs.environment }} operation
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: insights-sepolia-admin
+    environment: ${{ inputs.environment == 'mainnet' && 'db-admin-mainnet' || 'insights-sepolia-admin' }}
     permissions:
       contents: read
       id-token: write
@@ -54,6 +66,7 @@ jobs:
         env:
           REQUEST_ID: ${{ inputs.request_id }}
           CONFIRMATION: ${{ inputs.confirmation }}
+          TARGET_ENV: ${{ inputs.environment }}
         run: |
           set -euo pipefail
 
@@ -62,8 +75,13 @@ jobs:
             exit 1
           fi
 
-          if [ "$CONFIRMATION" != "RUN $REQUEST_ID ON SEPOLIA" ]; then
-            echo "::error title=Confirmation mismatch::The confirmation phrase does not match this Sepolia request."
+          ENV_UPPER="SEPOLIA"
+          if [ "$TARGET_ENV" = "mainnet" ]; then
+            ENV_UPPER="MAINNET"
+          fi
+
+          if [ "$CONFIRMATION" != "RUN $REQUEST_ID ON $ENV_UPPER" ]; then
+            echo "::error title=Confirmation mismatch::The confirmation phrase does not match this $TARGET_ENV request."
             exit 1
           fi
 
@@ -72,7 +90,7 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
-          allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
+          allowed-account-ids: ${{ vars.EXPECTED_AWS_ACCOUNT_ID || vars.AWS_ACCOUNT_ID }}
           role-session-name: plether-${{ github.run_id }}
 
       - name: Fetch, mask, and validate private request
@@ -80,6 +98,7 @@ jobs:
         env:
           REQUEST_ID: ${{ inputs.request_id }}
           EXPECTED_ACTION: ${{ inputs.action }}
+          TARGET_ENV: ${{ inputs.environment }}
         run: |
           set -euo pipefail
           umask 077
@@ -103,6 +122,7 @@ jobs:
           if ! jq --exit-status \
             --arg request_id "$REQUEST_ID" \
             --arg action "$EXPECTED_ACTION" \
+            --arg target_env "$TARGET_ENV" \
             '
               def nonempty($max):
                 type == "string" and length > 0 and length <= $max;
@@ -116,78 +136,119 @@ jobs:
                 type == "string"
                 and length <= 2000
                 and (explode | all(. >= 32 and . != 127));
+              def transfer_key:
+                type == "string" and length >= 43 and length <= 48 and test("^[A-Za-z0-9+/=_-]+$");
+              def encrypted_seed_blob:
+                type == "string" and length >= 40 and length <= 7500 and test("^[A-Za-z0-9_-]+$");
+              def sha256_hex:
+                type == "string" and test("^[0-9a-f]{64}$");
+              def badges_source_url:
+                . == "https://insights.sepolia.plether.com/api/insights/v1/divisions/current";
 
               type == "object"
               and .requestId == $request_id
               and (.args | type == "array")
               and (.args | length >= 1)
-              and ([.args[] | safe_arg] | all)
               and .args[0] == $action
               and (
-                ($action == "list"
-                  and (.args | length) == 2
-                  and (.args[1] | competition_slug))
+                (
+                  $target_env == "sepolia"
+                  and ([.args[] | safe_arg] | all)
+                  and (
+                    ($action == "list"
+                      and (.args | length) == 2
+                      and (.args[1] | competition_slug))
+                    or
+                    ($action == "registration-key-preflight"
+                      and (.args | length) == 2
+                      and (.args[1] | key_version))
+                    or
+                    ($action == "rotate-registration-email-key"
+                      and (.args | length) == 3
+                      and (.args[1] | key_version)
+                      and (.args[2] | test("^[1-9][0-9]*$")))
+                    or
+                    ($action == "divisions-kernel-v4-preflight"
+                      and (.args | length) == 1)
+                    or
+                    ($action == "divisions-kernel-v4-migrate"
+                      and (.args | length) == 4
+                      and (.args[1] | test("^(0|[1-9][0-9]*)$"))
+                      and (.args[2] | test("^(0|[1-9][0-9]*)$"))
+                      and (.args[3] | nonempty(128)))
+                    or
+                    ($action == "divisions-export-mainnet-seed"
+                      and (.args | length) == 2
+                      and (.args[1] | transfer_key))
+                    or
+                    ($action == "register"
+                      and ((.args | length) == 4 or (.args | length) == 5)
+                      and (.args[1] | competition_slug)
+                      and .args[1] != "testnet-trading-2026-09"
+                      and (.args[2] | nonempty(200))
+                      and (.args[3] | wallet)
+                      and ((.args | length) == 4 or (.args[4] | nonempty(80))))
+                    or
+                    ($action == "stage-wallet-remap"
+                      and (.args | length) == 5
+                      and (.args[1] | competition_slug)
+                      and .args[1] != "testnet-trading-2026-09"
+                      and (.args[2] | nonempty(200))
+                      and (.args[3] | wallet)
+                      and (.args[4] | wallet))
+                    or
+                    ($action == "stage-trading-account-remap"
+                      and (.args | length) == 4
+                      and (.args[1] | competition_slug)
+                      and .args[1] != "testnet-trading-2026-09"
+                      and (.args[2] | nonempty(200))
+                      and (.args[3] | wallet))
+                    or
+                    ($action == "apply-wallet-remaps"
+                      and (.args | length) == 4
+                      and (.args[1] | competition_slug)
+                      and .args[1] != "testnet-trading-2026-09"
+                      and (.args[2] | test("^[1-9][0-9]*$"))
+                      and (.args[3] | nonempty(128)))
+                    or
+                    ($action == "review"
+                      and ((.args | length) == 5 or (.args | length) == 6)
+                      and (.args[1] | competition_slug)
+                      and (.args[2] | wallet)
+                      and (.args[3] as $status | ["pending", "eligible", "under_review", "ineligible"] | index($status) != null)
+                      and (.args[4] | nonempty(128))
+                      and ((.args | length) == 5 or (.args[5] | nonempty(2000))))
+                    or
+                    ($action == "finalize"
+                      and ((.args | length) == 3)
+                      and (.args[1] | competition_slug)
+                      and (.args[2] | nonempty(128)))
+                  )
+                )
                 or
-                ($action == "registration-key-preflight"
-                  and (.args | length) == 2
-                  and (.args[1] | key_version))
-                or
-                ($action == "rotate-registration-email-key"
-                  and (.args | length) == 3
-                  and (.args[1] | key_version)
-                  and (.args[2] | test("^[1-9][0-9]*$")))
-                or
-                ($action == "divisions-kernel-v4-preflight"
-                  and (.args | length) == 1)
-                or
-                ($action == "divisions-kernel-v4-migrate"
-                  and (.args | length) == 4
-                  and (.args[1] | test("^(0|[1-9][0-9]*)$"))
-                  and (.args[2] | test("^(0|[1-9][0-9]*)$"))
-                  and (.args[3] | nonempty(128)))
-                or
-                ($action == "register"
-                  and ((.args | length) == 4 or (.args | length) == 5)
-                  and (.args[1] | competition_slug)
-                  and .args[1] != "testnet-trading-2026-09"
-                  and (.args[2] | nonempty(200))
-                  and (.args[3] | wallet)
-                  and ((.args | length) == 4 or (.args[4] | nonempty(80))))
-                or
-                ($action == "stage-wallet-remap"
-                  and (.args | length) == 5
-                  and (.args[1] | competition_slug)
-                  and .args[1] != "testnet-trading-2026-09"
-                  and (.args[2] | nonempty(200))
-                  and (.args[3] | wallet)
-                  and (.args[4] | wallet))
-                or
-                ($action == "stage-trading-account-remap"
-                  and (.args | length) == 4
-                  and (.args[1] | competition_slug)
-                  and .args[1] != "testnet-trading-2026-09"
-                  and (.args[2] | nonempty(200))
-                  and (.args[3] | wallet))
-                or
-                ($action == "apply-wallet-remaps"
-                  and (.args | length) == 4
-                  and (.args[1] | competition_slug)
-                  and .args[1] != "testnet-trading-2026-09"
-                  and (.args[2] | test("^[1-9][0-9]*$"))
-                  and (.args[3] | nonempty(128)))
-                or
-                ($action == "review"
-                  and ((.args | length) == 5 or (.args | length) == 6)
-                  and (.args[1] | competition_slug)
-                  and (.args[2] | wallet)
-                  and (.args[3] as $status | ["pending", "eligible", "under_review", "ineligible"] | index($status) != null)
-                  and (.args[4] | nonempty(128))
-                  and ((.args | length) == 5 or (.args[5] | nonempty(2000))))
-                or
-                ($action == "finalize"
-                  and ((.args | length) == 3)
-                  and (.args[1] | competition_slug)
-                  and (.args[2] | nonempty(128)))
+                (
+                  $target_env == "mainnet"
+                  and (
+                    ($action == "divisions-seed-mainnet-preflight"
+                      and (.args | length) == 6
+                      and (.args[1] | transfer_key)
+                      and (.args[2] | encrypted_seed_blob)
+                      and (.args[3] | badges_source_url)
+                      and (.args[4] | sha256_hex)
+                      and (.args[5] | sha256_hex))
+                    or
+                    ($action == "divisions-seed-mainnet-apply"
+                      and (.args | length) == 9
+                      and (.args[1] | transfer_key)
+                      and (.args[2] | encrypted_seed_blob)
+                      and (.args[3] | badges_source_url)
+                      and (.args[4] | sha256_hex)
+                      and (.args[5] | sha256_hex)
+                      and (.args[6] | test("^(0|[1-9][0-9]*)$"))
+                      and (.args[7] | test("^(0|[1-9][0-9]*)$"))
+                      and (.args[8] | safe_arg and nonempty(128)))
+                  )
+                )
               )
             ' "$REQUEST_FILE" >/dev/null; then
             echo "::error title=Rejected private request::The request ID or allowlisted command shape does not match this dispatch."

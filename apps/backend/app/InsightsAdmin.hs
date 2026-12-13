@@ -34,6 +34,13 @@ import Plether.Insights.DivisionsKernelMigration
   , MigrationExecutionMode (..)
   , runDivisionsKernelV4Migration
   )
+import Plether.Insights.DivisionsMainnetSeed
+  ( MainnetSeedExport (..)
+  , MainnetSeedMode (..)
+  , MainnetSeedSummary (..)
+  , exportSepoliaMainnetSeed
+  , runDivisionsMainnetSeedDefault
+  )
 import Plether.Insights.Registration.Config (RegistrationConfig)
 import Plether.Insights.Registration.Rotation
   ( RegistrationEmailRotationResult (..)
@@ -108,6 +115,46 @@ runCommand pool perpsClient cfg registrationConfig = \case
     divisionsKernelV4Preflight pool perpsClient cfg
   ["divisions-kernel-v4-migrate", rawExpectedLinks, rawExpectedAccounts, rawAppliedBy] ->
     divisionsKernelV4Migrate pool perpsClient cfg rawExpectedLinks rawExpectedAccounts rawAppliedBy
+  ["divisions-export-mainnet-seed", rawTransferKey] ->
+    divisionsExportMainnetSeed pool cfg rawTransferKey
+  [ "divisions-seed-mainnet-preflight"
+    , rawTransferKey
+    , rawEncryptedLinks
+    , rawBadgesUrl
+    , rawExpectedLinksSha
+    , rawExpectedBadgesSha
+    ] ->
+      divisionsSeedMainnetPreflight
+        pool
+        perpsClient
+        cfg
+        rawTransferKey
+        rawEncryptedLinks
+        rawBadgesUrl
+        rawExpectedLinksSha
+        rawExpectedBadgesSha
+  [ "divisions-seed-mainnet-apply"
+    , rawTransferKey
+    , rawEncryptedLinks
+    , rawBadgesUrl
+    , rawExpectedLinksSha
+    , rawExpectedBadgesSha
+    , rawExpectedLinks
+    , rawExpectedAccounts
+    , rawAppliedBy
+    ] ->
+      divisionsSeedMainnetApply
+        pool
+        perpsClient
+        cfg
+        rawTransferKey
+        rawEncryptedLinks
+        rawBadgesUrl
+        rawExpectedLinksSha
+        rawExpectedBadgesSha
+        rawExpectedLinks
+        rawExpectedAccounts
+        rawAppliedBy
   _ -> failWith usage
 
 registrationKeyPreflight :: DbPool -> Maybe RegistrationConfig -> String -> IO ()
@@ -224,6 +271,112 @@ printKernelMigrationSummary KernelMigrationSummary {..} = do
   putStrLn $ "week9_republished=" <> show kmsWeek9Republished
   putStrLn $ "week9_active_tier_changes=" <> show kmsWeek9ActiveTierChanges
   putStrLn $ "dec6_reassigned_to_v22=" <> show kmsDec6ReassignedToV22
+
+divisionsExportMainnetSeed :: DbPool -> Config -> String -> IO ()
+divisionsExportMainnetSeed pool cfg rawTransferKey = do
+  result <- exportSepoliaMainnetSeed pool (cfgPerpsChainId cfg) (T.pack rawTransferKey)
+  case result of
+    Left err -> failWith $ T.unpack err
+    Right MainnetSeedExport {..} -> do
+      putStrLn $ "links_count=" <> show mseLinksCount
+      putStrLn $ "badges_count=" <> show mseBadgesCount
+      putStrLn $ "links_sha256=" <> T.unpack mseLinksSha256
+      putStrLn $ "badges_sha256=" <> T.unpack mseBadgesSha256
+      putStrLn $ "encrypted_links_sha256=" <> T.unpack mseEncryptedLinksSha256
+      let chunks = chunkText 1800 mseEncryptedLinksB64Url
+      putStrLn $ "encrypted_links_chunks=" <> show (length chunks)
+      mapM_
+        (\(idx, chunk) -> putStrLn $ "encrypted_links_chunk_" <> show (idx :: Int) <> "=" <> T.unpack chunk)
+        (zip [1 ..] chunks)
+  where
+    chunkText n txt
+      | T.null txt = []
+      | otherwise = let (h, t) = T.splitAt n txt in h : chunkText n t
+
+divisionsSeedMainnetPreflight
+  :: DbPool
+  -> EthClient
+  -> Config
+  -> String
+  -> String
+  -> String
+  -> String
+  -> String
+  -> IO ()
+divisionsSeedMainnetPreflight pool perpsClient cfg rawTransferKey rawEncryptedLinks rawBadgesUrl rawExpectedLinksSha rawExpectedBadgesSha = do
+  profile <- loadKernelProfileEnv
+  result <-
+    runDivisionsMainnetSeedDefault
+      pool
+      perpsClient
+      profile
+      (cfgPerpsChainId cfg)
+      (T.pack rawTransferKey)
+      (T.pack rawEncryptedLinks)
+      (T.pack rawBadgesUrl)
+      (T.pack rawExpectedLinksSha)
+      (T.pack rawExpectedBadgesSha)
+      SeedPreflight
+  case result of
+    Left err -> failWith $ T.unpack err
+    Right summary -> printMainnetSeedSummary summary
+
+divisionsSeedMainnetApply
+  :: DbPool
+  -> EthClient
+  -> Config
+  -> String
+  -> String
+  -> String
+  -> String
+  -> String
+  -> String
+  -> String
+  -> String
+  -> IO ()
+divisionsSeedMainnetApply pool perpsClient cfg rawTransferKey rawEncryptedLinks rawBadgesUrl rawExpectedLinksSha rawExpectedBadgesSha rawExpectedLinks rawExpectedAccounts rawAppliedBy = do
+  expectedLinks <-
+    case readMaybe rawExpectedLinks of
+      Just n | n >= 0 -> pure n
+      _ -> failWith "EXPECTED_LINKS must be a non-negative integer from preflight"
+  expectedAccounts <-
+    case readMaybe rawExpectedAccounts of
+      Just n | n >= 0 -> pure n
+      _ -> failWith "EXPECTED_ACCOUNTS must be a non-negative integer from preflight"
+  let appliedBy = T.strip $ T.pack rawAppliedBy
+  if T.null appliedBy
+    then failWith "APPLIED_BY must not be empty"
+    else do
+      profile <- loadKernelProfileEnv
+      result <-
+        runDivisionsMainnetSeedDefault
+          pool
+          perpsClient
+          profile
+          (cfgPerpsChainId cfg)
+          (T.pack rawTransferKey)
+          (T.pack rawEncryptedLinks)
+          (T.pack rawBadgesUrl)
+          (T.pack rawExpectedLinksSha)
+          (T.pack rawExpectedBadgesSha)
+          (SeedApply expectedLinks expectedAccounts appliedBy)
+      case result of
+        Left err -> failWith $ T.unpack err
+        Right summary -> printMainnetSeedSummary summary
+
+printMainnetSeedSummary :: MainnetSeedSummary -> IO ()
+printMainnetSeedSummary MainnetSeedSummary {..} = do
+  putStrLn $ "pinned_block=" <> show mssPinnedBlock
+  putStrLn $ "baseline_block=" <> show mssBaselineBlock
+  putStrLn $ "closing_block=" <> show mssClosingBlock
+  putStrLn $ "links_total=" <> show mssLinksTotal
+  putStrLn $ "links_inserted=" <> show mssLinksInserted
+  putStrLn $ "links_already_present=" <> show mssLinksAlreadyPresent
+  putStrLn $ "badges_count=" <> show mssBadgesCount
+  putStrLn $ "publication_already_seeded=" <> show mssPublicationAlreadySeeded
+  putStrLn $ "publication_seeded=" <> show mssPublicationSeeded
+  putStrLn $ "links_sha256=" <> T.unpack mssLinksSha256
+  putStrLn $ "badges_sha256=" <> T.unpack mssBadgesSha256
 
 register :: DbPool -> T.Text -> String -> String -> Maybe String -> IO ()
 register pool slug rawTraderReference rawWallet rawAlias = do
@@ -437,6 +590,9 @@ usage =
     , "  plether-insights-admin rotate-registration-email-key OLD_VERSION EXPECTED_COUNT"
     , "  plether-insights-admin divisions-kernel-v4-preflight"
     , "  plether-insights-admin divisions-kernel-v4-migrate EXPECTED_LINKS EXPECTED_ACCOUNTS APPLIED_BY"
+    , "  plether-insights-admin divisions-export-mainnet-seed TRANSFER_KEY_B64"
+    , "  plether-insights-admin divisions-seed-mainnet-preflight TRANSFER_KEY_B64 ENCRYPTED_LINKS_B64 BADGES_URL EXPECTED_LINKS_SHA256 EXPECTED_BADGES_SHA256"
+    , "  plether-insights-admin divisions-seed-mainnet-apply TRANSFER_KEY_B64 ENCRYPTED_LINKS_B64 BADGES_URL EXPECTED_LINKS_SHA256 EXPECTED_BADGES_SHA256 EXPECTED_LINKS EXPECTED_ACCOUNTS APPLIED_BY"
     , ""
     , "TRADER_REFERENCE is private and is never printed by list. PUBLIC_REASON is exposed by the public API."
     ]

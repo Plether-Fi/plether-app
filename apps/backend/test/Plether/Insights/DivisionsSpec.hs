@@ -17,17 +17,25 @@ spec = describe "Divisions publication" $ do
   it "fixes one contract per week and switches only at the scheduled boundary" $ do
     let cutover = 1793566800
         cutoverV21 = 1795986000
-        cutoverV22 = 1796590800
+        mainnetSeed = 1796590800
+        mainnetLive = 1797195600
         old = DivisionRelease "0x9b9ddc783780a14e4930dbbcd94d6356a82725e8" "v1.3.1" "USDC"
         v20 = DivisionRelease "0x918663d6da8cb33b325a04c4a5e8c51d42f3b444" "v2.0.0" "USDG"
         v21 = DivisionRelease "0xb4c7548ba764e22107964637e31558af724c1c3e" "v2.1.0" "USDG"
-        v22 = DivisionRelease "0x3c1fd71b95edc38263d4ff6e592d35ac4a93f8df" "v2.2.0" "USDG"
+        v23 = DivisionRelease mainnetV23OrderRouter "v2.3.0" "USDG"
+    isDivisionsDiscontinuedOnChain 421614 `shouldBe` True
+    isDivisionsDiscontinuedOnChain 42161 `shouldBe` False
     divisionReleaseForWeek (cutover - weekSeconds) `shouldBe` Just old
     divisionReleaseForWeek cutover `shouldBe` Just v20
     divisionReleaseForWeek (cutoverV21 - weekSeconds) `shouldBe` Just v20
     divisionReleaseForWeek cutoverV21 `shouldBe` Just v21
-    divisionReleaseForWeek cutoverV22 `shouldBe` Just v22
-    divisionReleaseForWeek (cutoverV22 + weekSeconds) `shouldBe` Just v22
+    -- Sepolia Divisions is discontinued after Nov 29 (1795986000).
+    divisionReleaseForWeek mainnetSeed `shouldBe` Nothing
+    divisionReleaseForWeek mainnetLive `shouldBe` Nothing
+    -- Arbitrum One mainnet starts with the migrated Dec 6 seed baseline and live Dec 13 Week 1.
+    divisionReleaseForWeekForChain 42161 cutoverV21 `shouldBe` Nothing
+    divisionReleaseForWeekForChain 42161 mainnetSeed `shouldBe` Just v23
+    divisionReleaseForWeekForChain 42161 mainnetLive `shouldBe` Just v23
     divisionReleaseForWeek (cutover - 1) `shouldBe` Nothing
     divisionReleaseForWeek (firstWeekStart - weekSeconds) `shouldBe` Nothing
     divisionWeekStart (cutover - 1) `shouldBe` cutover - weekSeconds

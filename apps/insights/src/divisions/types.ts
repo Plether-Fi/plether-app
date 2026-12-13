@@ -39,6 +39,8 @@ export interface ScoringRelease {
 
 export interface DivisionPublication {
   version: 1
+  migratedFromSepolia?: boolean
+  migratedSourceWeekStart?: number
   scoringRelease?: ScoringRelease
   source: { baselineBlock: WeeklyInput['baselineBlock']; closingBlock: WeeklyInput['closingBlock'] }
   week: { startsAt: string; closesAt: string; publishesAt: string }

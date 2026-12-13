@@ -206,7 +206,6 @@ jobs:
               --project-name="$PROJECT_NAME"
 
       - name: Configure registration proxy secret
-        if: env.TARGET_ENV == 'sepolia'
         working-directory: apps/insights
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -218,6 +217,11 @@ jobs:
         run: |
           set -euo pipefail
           export LC_ALL=C
+
+          if [ -z "$REGISTRATION_ORIGIN_TOKEN_CURRENT" ]; then
+            echo "INSIGHTS_REGISTRATION_ORIGIN_TOKEN is not configured for $PROJECT_NAME; skipping registration proxy secret sync."
+            exit 0
+          fi
 
           valid_origin_token() {
             [[ "$1" =~ ^[[:graph:]]{32,}$ ]]

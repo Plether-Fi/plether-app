@@ -28,15 +28,31 @@ one saved publication plus `olderCursor` and `newerCursor`; omitting `week` sele
 the latest published week. Empty published weeks remain browsable.
 
 Each week has one persisted contract assignment in `divisions_weeks`, keyed by
-chain and week. October 11, 18 and 25 use Core v1.3.1 (mock USDC); November 1
-through November 22 use Core v2.0.0 (USDG); November 29 uses Core v2.1.0
-(USDG); December 6 onward uses Core v2.2.0 (USDG). Append
-future cutovers only at week boundaries;
-startup rejects any change to an existing assignment (other than the explicit
-reviewed one-time correction moving the unpublished December 6 assignment from
-v2.1.0 to v2.2.0). Results show the assigned
+chain and week. On Arbitrum Sepolia (`421614`), October 11, 18 and 25 use Core
+v1.3.1 (mock USDC); November 1 through November 22 use Core v2.0.0 (USDG); and
+November 29 uses Core v2.1.0 (USDG), after which Sepolia Divisions was
+discontinued as a read-only archive. On Arbitrum One mainnet (`42161`), the
+migrated starting-badge baseline (`1796590800`, carrying over all verified
+Discord links and repaired November 29 Kernel v4 badges) and live weekly
+scoring from December 13 (`1797195600`) onward use Core v2.3.0 (USDG). Append
+future cutovers only at week boundaries; startup rejects any change to an
+existing assignment. Results show the assigned
 version as read-only text. The API ignores legacy `releaseRouter` selectors;
 old frontend bookmarks redirect to the same week without the selector.
+
+### Sepolia -> Arbitrum One mainnet handoff
+
+Use the audited `Insights Admin` workflow actions:
+
+1. On Sepolia (`environment=sepolia`): run `divisions-export-mainnet-seed` with
+   an ephemeral 32-byte base64url transfer key to export the AES-256-GCM
+   encrypted Discord links bundle and canonical SHA-256 hashes of the links and
+   November 29 Kernel v4 standings.
+2. On Mainnet (`environment=mainnet`): run `divisions-seed-mainnet-preflight`
+   and then `divisions-seed-mainnet-apply` to verify all links on Arbitrum One,
+   confirm exact SHA-256 hashes, seed `insights_divisions_links` and the
+   December 6 (`1796590800`) migrated starting-badge baseline, and unlock
+   automatic publication of mainnet Week 1 (`1797195600`, December 13–18).
 
 ### Kernel v4 account-address migration (November 29 cutover)
 

@@ -230,4 +230,24 @@ describe('published week pagination', () => {
       await expect(getDivisionsHistory(null)).rejects.toThrow('Weekly results are invalid')
     }
   })
+
+  it('accepts discontinued Sepolia live status and migrated Sepolia baseline publications', async () => {
+    const discontinued = {
+      status: 'discontinued',
+      weekStartsAt: '2026-11-29T21:00:00Z',
+      finalWeekStartsAt: '2026-11-29T21:00:00Z',
+      migratedTo: 'https://insights.plether.com/divisions',
+    }
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(Response.json({ data: discontinued }))))
+    expect(await getLiveDivisions()).toEqual(discontinued)
+    expect(await getLiveDivisionsSummary()).toEqual(discontinued)
+
+    const migratedSeed = {
+      ...publication,
+      migratedFromSepolia: true,
+      publishedAt: '2026-10-16T21:00:00.000Z',
+    }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ data: migratedSeed })))
+    expect(await getDivisions()).toEqual(migratedSeed)
+  })
 })

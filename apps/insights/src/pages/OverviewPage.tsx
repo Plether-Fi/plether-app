@@ -1088,11 +1088,19 @@ export function OverviewPage() {
               </div>
             ) : (
               <EmptyState
-                title={liveQuery.isError ? 'Live rankings unavailable' : 'Awaiting live rankings'}
+                title={
+                  liveQuery.data?.status === 'discontinued'
+                    ? 'Divisions moved to Arbitrum One'
+                    : liveQuery.isError
+                      ? 'Live rankings unavailable'
+                      : 'Awaiting live rankings'
+                }
                 message={
-                  liveQuery.isError
-                    ? 'Could not reach the live Divisions feed. Check back shortly.'
-                    : 'Current-week rankings will appear here as soon as the snapshot worker publishes them.'
+                  liveQuery.data?.status === 'discontinued'
+                    ? 'Sepolia Divisions ended after Nov 29. Active weekly rankings now run on Arbitrum One (insights.plether.com/divisions).'
+                    : liveQuery.isError
+                      ? 'Could not reach the live Divisions feed. Check back shortly.'
+                      : 'Current-week rankings will appear here as soon as the snapshot worker publishes them.'
                 }
               />
             )}

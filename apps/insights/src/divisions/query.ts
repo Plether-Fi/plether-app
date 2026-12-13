@@ -118,9 +118,11 @@ export interface LiveStanding {
 }
 
 export interface LiveDivisions {
-  status: 'pending' | 'ready'
+  status: 'pending' | 'ready' | 'discontinued'
   scoringRelease?: ScoringRelease
   weekStartsAt: string
+  finalWeekStartsAt?: string
+  migratedTo?: string
   snapshotAt?: string
   snapshotBlock?: string
   walletCount?: number
@@ -128,9 +130,11 @@ export interface LiveDivisions {
 }
 
 export interface LiveDivisionsSummary {
-  status: 'pending' | 'ready'
+  status: 'pending' | 'ready' | 'discontinued'
   scoringRelease?: ScoringRelease
   weekStartsAt: string
+  finalWeekStartsAt?: string
+  migratedTo?: string
   snapshotAt?: string
   snapshotBlock?: string
   walletCount?: number
@@ -157,7 +161,7 @@ export async function getLiveDivisions(signal?: AbortSignal): Promise<LiveDivisi
     throw new Error('Live Divisions response is invalid')
   }
   if ('scoringRelease' in data && !isScoringRelease(data.scoringRelease)) throw new Error('Live Divisions response is invalid')
-  if (data.status === 'pending') return data as LiveDivisions
+  if (data.status === 'pending' || data.status === 'discontinued') return data as LiveDivisions
   if (data.status !== 'ready' || !('snapshotAt' in data) || typeof data.snapshotAt !== 'string'
     || !Number.isFinite(Date.parse(data.snapshotAt)) || !('snapshotBlock' in data) || typeof data.snapshotBlock !== 'string'
     || !/^\d+$/.test(data.snapshotBlock) || !('walletCount' in data) || typeof data.walletCount !== 'number'
@@ -181,6 +185,8 @@ export async function getLiveDivisionsSummary(signal?: AbortSignal): Promise<Liv
       status: full.status,
       scoringRelease: full.scoringRelease,
       weekStartsAt: full.weekStartsAt,
+      finalWeekStartsAt: full.finalWeekStartsAt,
+      migratedTo: full.migratedTo,
       snapshotAt: full.snapshotAt,
       snapshotBlock: full.snapshotBlock,
       walletCount: full.walletCount,
@@ -196,7 +202,7 @@ export async function getLiveDivisionsSummary(signal?: AbortSignal): Promise<Liv
     throw new Error('Live Divisions summary response is invalid')
   }
   if ('scoringRelease' in data && !isScoringRelease(data.scoringRelease)) throw new Error('Live Divisions summary response is invalid')
-  if (data.status === 'pending') return data as LiveDivisionsSummary
+  if (data.status === 'pending' || data.status === 'discontinued') return data as LiveDivisionsSummary
   if (data.status !== 'ready' || !('snapshotAt' in data) || typeof data.snapshotAt !== 'string'
     || !Number.isFinite(Date.parse(data.snapshotAt)) || !('snapshotBlock' in data) || typeof data.snapshotBlock !== 'string'
     || !/^\d+$/.test(data.snapshotBlock) || !('walletCount' in data) || typeof data.walletCount !== 'number'

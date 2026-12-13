@@ -62,9 +62,7 @@ import qualified Plether.Ethereum.Multicall as Multicall
 import Plether.Ethereum.Rpc (RpcBlock (..), ethGetBlockByNumber, ethLatestBlock, ethSafeBlock)
 import Plether.Handlers.DivisionsRegistration (ensureDivisionsSchema)
 import Plether.Insights.Divisions
-  ( DivisionRelease (..)
-  , LiveScore (..)
-  , divisionReleaseForWeek
+  ( LiveScore (..)
   , publishDivisionWeek
   , publishedWallets
   )
@@ -917,25 +915,22 @@ applyMigrationTransaction conn linkUpdates legacyToKernel mCorrectedWeek8 mCorre
       unless (stored == [Only kernelAddr]) $
         throwE "Existing divisions_account_migrations row disagrees with verified Kernel v4 address"
 
-    -- 3. Ensure Week 9 (Dec 6) is assigned to Core v2.2.0 when no v2.1.0 publication exists.
-    case divisionReleaseForWeek dec6WeekStart of
-      Just DivisionRelease {..}
-        | drRouter == v22OrderRouter -> do
-            _ <-
-              liftIO $
-                execute
-                  conn
-                  "UPDATE divisions_weeks \
-                  \SET release_router = ?, release_version = ?, asset_symbol = ? \
-                  \WHERE chain_id = 421614 AND week_start = ? \
-                  \  AND release_router = ? AND release_version = 'v2.1.0' AND asset_symbol = 'USDG' \
-                  \  AND NOT EXISTS (\
-                  \    SELECT 1 FROM divisions_publications \
-                  \    WHERE chain_id = 421614 AND week_start = ? AND release_router = ?\
-                  \  )"
-                  (drRouter, drVersion, drAssetSymbol, dec6WeekStart, v21OrderRouter, dec6WeekStart, v21OrderRouter)
-            pure ()
-      _ -> throwE "Expected week 1796590800 (Dec 6) to be scheduled on Core v2.2.0"
+    -- 3. Historical Dec 6 reassignment: only runs if a legacy v2.1.0 Dec 6 row exists
+    -- and has no v2.1.0 publication (no-op once Sepolia is discontinued at Nov 29).
+    _ <-
+      liftIO $
+        execute
+          conn
+          "UPDATE divisions_weeks \
+          \SET release_router = ?, release_version = 'v2.2.0', asset_symbol = 'USDG' \
+          \WHERE chain_id = 421614 AND week_start = ? \
+          \  AND release_router = ? AND release_version = 'v2.1.0' AND asset_symbol = 'USDG' \
+          \  AND NOT EXISTS (\
+          \    SELECT 1 FROM divisions_publications \
+          \    WHERE chain_id = 421614 AND week_start = ? AND release_router = ?\
+          \  )"
+          (v22OrderRouter, dec6WeekStart, v21OrderRouter, dec6WeekStart, v21OrderRouter)
+    pure ()
 
     -- 4. Archive & update Week 8 (Nov 29, v2.1.0) publication if not already corrected.
     let migratedLinksCount = length (filter lmuMigratedTradingAccount linkUpdates)

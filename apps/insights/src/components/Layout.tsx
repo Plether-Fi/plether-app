@@ -59,11 +59,7 @@ function SectionSubNav() {
 
 function Header() {
   const location = useLocation()
-  const statusQuery = useInsightsStatus()
-  const chain = resolvePerpsChain(statusQuery.data?.chainId)
-  const visiblePillars = chain.isTestnet
-    ? NAV_PILLARS
-    : NAV_PILLARS.filter((pillar) => pillar.id !== 'divisions')
+  const visiblePillars = NAV_PILLARS
   const activePillar = resolveActivePillar(location.pathname)
   const [drawerOpenAtPath, setDrawerOpenAtPath] = useState<string | null>(null)
   const mobileOpen = drawerOpenAtPath === location.pathname
