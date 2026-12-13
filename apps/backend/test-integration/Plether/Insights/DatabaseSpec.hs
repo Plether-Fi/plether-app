@@ -454,9 +454,9 @@ insightsDatabaseSpec databaseUrl =
               kmsLinksToMigrate s `shouldBe` 0
 
     it "exports Sepolia Nov 29 seed and imports it into Arbitrum One mainnet idempotently" $
-      withInsightsDatabase databaseUrl $ \sepoliaPool ->
-        withInsightsDatabase databaseUrl $ \mainnetPool -> do
-          let owner1 = "0x1000000000000000000000000000000000000011" :: Text
+      withInsightsDatabase databaseUrl $ \sepoliaPool -> do
+          let mainnetPool = sepoliaPool
+              owner1 = "0x1000000000000000000000000000000000000011" :: Text
               owner2 = "0x1000000000000000000000000000000000000022" :: Text
               kernel1 = "0x3000000000000000000000000000000000000011" :: Text
               kernel2 = "0x3000000000000000000000000000000000000022" :: Text
@@ -545,17 +545,14 @@ insightsDatabaseSpec databaseUrl =
           exported <- either (fail . T.unpack) pure =<< exportSepoliaMainnetSeed sepoliaPool 421614 transferKeyB64
           mseLinksCount exported `shouldBe` 2
           mseBadgesCount exported `shouldBe` 3
+          -- Wipe Sepolia fixtures so the mainnet phase runs against a truly empty DB.
+          withDb mainnetPool cleanupRows
 
           -- 2. Run mainnet preflight & apply against a fresh Arbitrum One DB + mock RPC.
           let safeBlk = Rpc.RpcBlock 533500000 Nothing ("0x" <> T.replicate 64 "9") (mainnetFirstLiveWeekStart + 3600)
               baseBlk = Rpc.RpcBlock 531000000 Nothing ("0x" <> T.replicate 64 "1") (mainnetSeedWeekStart - 1)
               closeBlk = Rpc.RpcBlock 532500000 Nothing ("0x" <> T.replicate 64 "2") (mainnetSeedWeekStart + 5 * 86400 - 1)
               kernelByOwner = [(owner1, kernel1), (owner2, kernel2)]
-              intHex n =
-                let digits = "0123456789abcdef"
-                    go 0 acc = if null acc then "0" else acc
-                    go x acc = go (x `div` 16) ((digits !! fromIntegral (x `mod` 16)) : acc)
-                 in T.pack (go n "")
               parseHexQty s =
                 let hex = T.unpack (T.drop 2 (T.toLower s))
                     hexVal c
@@ -696,7 +693,9 @@ insightsDatabaseSpec databaseUrl =
               case pubRows of
                 [(_, encodedPub, _, _)] -> do
                   T.isInfixOf "\"alice_mainnet\"" encodedPub `shouldBe` True
-                  T.isInfixOf "\"migratedFromSepolia\":true" encodedPub `shouldBe` True
+                  case decode (LBS.fromStrict (TextEncoding.encodeUtf8 encodedPub)) of
+                    Just (Object pubObj) -> KM.lookup "migratedFromSepolia" pubObj `shouldBe` Just (Bool True)
+                    other -> expectationFailure ("expected JSON object for seeded mainnet publication, got: " <> show other)
                   T.isInfixOf "\"v2.3.0\"" encodedPub `shouldBe` True
                 _ -> expectationFailure "expected seeded mainnet publication"
             -- Re-running apply is idempotent.
@@ -1821,6 +1820,16 @@ cleanupRows conn = do
   void $ execute conn
     "DELETE FROM perps_indexer_state WHERE chain_id = ? AND release_router = ?"
     (fixtureChain, fixtureRouter)
+  void $ execute_ conn
+    "DO $$ BEGIN \
+    \IF to_regclass('insights_divisions_links') IS NOT NULL THEN DELETE FROM insights_divisions_links; END IF; \
+    \IF to_regclass('divisions_publications') IS NOT NULL THEN DELETE FROM divisions_publications; END IF; \
+    \IF to_regclass('divisions_publication_corrections') IS NOT NULL THEN DELETE FROM divisions_publication_corrections; END IF; \
+    \IF to_regclass('divisions_account_migrations') IS NOT NULL THEN DELETE FROM divisions_account_migrations; END IF; \
+    \IF to_regclass('divisions_weeks') IS NOT NULL THEN DELETE FROM divisions_weeks; END IF; \
+    \IF to_regclass('divisions_live_snapshots') IS NOT NULL THEN DELETE FROM divisions_live_snapshots; END IF; \
+    \IF to_regclass('divisions_deposit_payers') IS NOT NULL THEN DELETE FROM divisions_deposit_payers; END IF; \
+    \END $$"
 
 insertParticipant :: Connection -> Text -> Text -> IO ()
 insertParticipant conn wallet reference =
