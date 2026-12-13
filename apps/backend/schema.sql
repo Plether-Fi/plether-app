@@ -2471,10 +2471,17 @@ CREATE TABLE IF NOT EXISTS insights_divisions_links (
     discord_username TEXT NOT NULL,
     owner_wallet TEXT NOT NULL UNIQUE CHECK (owner_wallet ~ '^0x[0-9a-f]{40}$'),
     trading_account TEXT NOT NULL UNIQUE CHECK (trading_account ~ '^0x[0-9a-f]{40}$'),
+    legacy_trading_account TEXT CHECK (legacy_trading_account IS NULL OR (legacy_trading_account ~ '^0x[0-9a-f]{40}$' AND legacy_trading_account <> trading_account)),
     rules_version TEXT NOT NULL,
     privacy_version TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE insights_divisions_links
+    ADD COLUMN IF NOT EXISTS legacy_trading_account TEXT
+    CHECK (legacy_trading_account IS NULL OR (legacy_trading_account ~ '^0x[0-9a-f]{40}$' AND legacy_trading_account <> trading_account));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_insights_divisions_links_legacy_trading_account
+    ON insights_divisions_links(legacy_trading_account)
+    WHERE legacy_trading_account IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS insights_divisions_link_sessions (
     session_digest BYTEA PRIMARY KEY CHECK (octet_length(session_digest) = 32),
@@ -2886,6 +2893,38 @@ CREATE TABLE IF NOT EXISTS divisions_publications (
   closing_block BIGINT NOT NULL,
   publication JSONB NOT NULL,
   PRIMARY KEY (chain_id, release_router, week_start)
+);
+
+-- Audited SimpleAccount -> Kernel v4 trading account migrations for badge continuity
+-- and cross-migration multi-week wallet history.
+CREATE TABLE IF NOT EXISTS divisions_account_migrations (
+  chain_id BIGINT NOT NULL,
+  migration_id TEXT NOT NULL,
+  legacy_trading_account TEXT NOT NULL CHECK (legacy_trading_account ~ '^0x[0-9a-f]{40}$'),
+  kernel_trading_account TEXT NOT NULL CHECK (kernel_trading_account ~ '^0x[0-9a-f]{40}$'),
+  effective_week_start BIGINT NOT NULL CHECK (effective_week_start >= 1791752400 AND (effective_week_start - 1791752400) % 604800 = 0),
+  migrated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (legacy_trading_account <> kernel_trading_account),
+  PRIMARY KEY (chain_id, migration_id, legacy_trading_account),
+  UNIQUE (chain_id, migration_id, kernel_trading_account)
+);
+CREATE INDEX IF NOT EXISTS idx_divisions_account_migrations_kernel
+  ON divisions_account_migrations(chain_id, kernel_trading_account);
+
+-- Explicit, auditable publication corrections (retains exact original JSONB).
+CREATE TABLE IF NOT EXISTS divisions_publication_corrections (
+  chain_id BIGINT NOT NULL,
+  release_router TEXT NOT NULL,
+  week_start BIGINT NOT NULL,
+  correction_id TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  previous_publication JSONB NOT NULL,
+  corrected_publication JSONB NOT NULL,
+  migrated_links_count INTEGER NOT NULL DEFAULT 0,
+  migrated_accounts_count INTEGER NOT NULL DEFAULT 0,
+  applied_by TEXT NOT NULL,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (chain_id, release_router, week_start, correction_id)
 );
 
 -- Direct margin funding journal (shares the existing faucet allocation).

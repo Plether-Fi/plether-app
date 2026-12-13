@@ -2,9 +2,11 @@ module Main (main) where
 
 import qualified Plether.Perps.Manifest as Manifest
 
-import Data.Aeson (encode)
+import Data.Aeson (eitherDecodeStrict', encode)
 import qualified Data.ByteString.Lazy.Char8 as LBS8
 import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
+import Plether.AA.Kernel (KernelProfile)
 import Plether.AA.KernelGateway (KernelTradingAccountProof (..), loadKernelGatewayConfig, resolveOwnedKernelTradingAccount)
 import Plether.AA.Policy (OwnedTradingAccountFailure (..))
 import Plether.Config (Config (..), loadConfig)
@@ -27,6 +29,11 @@ import Plether.Insights.Competition
   , competitionRulesForSlug
   , participantEligibilityFromText
   )
+import Plether.Insights.DivisionsKernelMigration
+  ( KernelMigrationSummary (..)
+  , MigrationExecutionMode (..)
+  , runDivisionsKernelV4Migration
+  )
 import Plether.Insights.Registration.Config (RegistrationConfig)
 import Plether.Insights.Registration.Rotation
   ( RegistrationEmailRotationResult (..)
@@ -37,7 +44,7 @@ import Plether.Insights.Registration.Rotation
 import Plether.Ethereum.Client (EthClient, RpcClientOptions (..), newClientWithOptions)
 import Plether.Ethereum.Rpc (RpcBlock (..), ethGetBlockByNumber)
 import Plether.Utils.Address (isValidAddress)
-import System.Environment (getArgs)
+import System.Environment (getArgs, lookupEnv)
 import Text.Read (readMaybe)
 
 main :: IO ()
@@ -97,6 +104,10 @@ runCommand pool perpsClient cfg registrationConfig = \case
     registrationKeyPreflight pool registrationConfig rawKeyVersion
   ["rotate-registration-email-key", rawOldVersion, rawExpectedCount] ->
     rotateRegistrationEmailKey pool registrationConfig rawOldVersion rawExpectedCount
+  ["divisions-kernel-v4-preflight"] ->
+    divisionsKernelV4Preflight pool perpsClient cfg
+  ["divisions-kernel-v4-migrate", rawExpectedLinks, rawExpectedAccounts, rawAppliedBy] ->
+    divisionsKernelV4Migrate pool perpsClient cfg rawExpectedLinks rawExpectedAccounts rawAppliedBy
   _ -> failWith usage
 
 registrationKeyPreflight :: DbPool -> Maybe RegistrationConfig -> String -> IO ()
@@ -148,6 +159,71 @@ printKeyReferenceCounts counts = do
   putStrLn $ "pkce_references=" <> show (RegistrationDb.rkrcPkce counts)
   putStrLn $ "wallet_message_references=" <> show (RegistrationDb.rkrcWalletMessage counts)
   putStrLn $ "total_references=" <> show (registrationKeyReferenceTotal counts)
+
+loadKernelProfileEnv :: IO KernelProfile
+loadKernelProfileEnv = do
+  mRaw <- lookupEnv "AA_KERNEL_PROFILE_JSON"
+  case mRaw of
+    Nothing -> failWith "AA_KERNEL_PROFILE_JSON is required for Divisions Kernel v4 migration"
+    Just raw ->
+      case eitherDecodeStrict' (TE.encodeUtf8 $ T.pack raw) of
+        Left err -> failWith $ "Invalid AA_KERNEL_PROFILE_JSON: " <> err
+        Right profile -> pure profile
+
+divisionsKernelV4Preflight :: DbPool -> EthClient -> Config -> IO ()
+divisionsKernelV4Preflight pool perpsClient cfg = do
+  profile <- loadKernelProfileEnv
+  result <- runDivisionsKernelV4Migration pool perpsClient profile (cfgPerpsChainId cfg) MigrationPreflight
+  case result of
+    Left err -> failWith $ T.unpack err
+    Right summary -> printKernelMigrationSummary summary
+
+divisionsKernelV4Migrate :: DbPool -> EthClient -> Config -> String -> String -> String -> IO ()
+divisionsKernelV4Migrate pool perpsClient cfg rawExpectedLinks rawExpectedAccounts rawAppliedBy = do
+  expectedLinks <-
+    case readMaybe rawExpectedLinks of
+      Just n | n >= 0 -> pure n
+      _ -> failWith "EXPECTED_LINKS must be a non-negative integer from preflight"
+  expectedAccounts <-
+    case readMaybe rawExpectedAccounts of
+      Just n | n >= 0 -> pure n
+      _ -> failWith "EXPECTED_ACCOUNTS must be a non-negative integer from preflight"
+  let appliedBy = T.strip $ T.pack rawAppliedBy
+  if T.null appliedBy
+    then failWith "APPLIED_BY must not be empty"
+    else do
+      profile <- loadKernelProfileEnv
+      result <-
+        runDivisionsKernelV4Migration
+          pool
+          perpsClient
+          profile
+          (cfgPerpsChainId cfg)
+          (MigrationApply expectedLinks expectedAccounts appliedBy)
+      case result of
+        Left err -> failWith $ T.unpack err
+        Right summary -> printKernelMigrationSummary summary
+
+printKernelMigrationSummary :: KernelMigrationSummary -> IO ()
+printKernelMigrationSummary KernelMigrationSummary {..} = do
+  putStrLn $ "pinned_block=" <> show kmsBlockNumber
+  putStrLn $ "total_links=" <> show kmsTotalLinks
+  putStrLn $ "links_to_migrate=" <> show kmsLinksToMigrate
+  putStrLn $ "links_legacy_backfill=" <> show kmsLinksLegacyBackfill
+  putStrLn $ "links_already_kernel=" <> show kmsLinksAlreadyKernel
+  putStrLn $ "prior_week_wallets=" <> show kmsPriorWeekWallets
+  putStrLn $ "simple_accounts_mapped=" <> show kmsSimpleAccountsMapped
+  putStrLn $ "canary_accounts_merged=" <> show kmsCanaryMerged
+  putStrLn $ "unmapped_prior_wallets=" <> show kmsUnmappedPriorWallets
+  putStrLn $ "week8_already_corrected=" <> show kmsWeek8AlreadyCorrected
+  putStrLn $ "week8_republished=" <> show kmsWeek8Republished
+  putStrLn $ "week8_active_count=" <> show kmsWeek8ActiveCount
+  putStrLn $ "week8_active_tier_changes=" <> show kmsWeek8ActiveTierChanges
+  putStrLn $ "week9_present=" <> show kmsWeek9Present
+  putStrLn $ "week9_already_corrected=" <> show kmsWeek9AlreadyCorrected
+  putStrLn $ "week9_republished=" <> show kmsWeek9Republished
+  putStrLn $ "week9_active_tier_changes=" <> show kmsWeek9ActiveTierChanges
+  putStrLn $ "dec6_reassigned_to_v22=" <> show kmsDec6ReassignedToV22
 
 register :: DbPool -> T.Text -> String -> String -> Maybe String -> IO ()
 register pool slug rawTraderReference rawWallet rawAlias = do
@@ -359,6 +435,8 @@ usage =
     , "  plether-insights-admin list COMPETITION_SLUG"
     , "  plether-insights-admin registration-key-preflight KEY_VERSION"
     , "  plether-insights-admin rotate-registration-email-key OLD_VERSION EXPECTED_COUNT"
+    , "  plether-insights-admin divisions-kernel-v4-preflight"
+    , "  plether-insights-admin divisions-kernel-v4-migrate EXPECTED_LINKS EXPECTED_ACCOUNTS APPLIED_BY"
     , ""
     , "TRADER_REFERENCE is private and is never printed by list. PUBLIC_REASON is exposed by the public API."
     ]

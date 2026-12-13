@@ -8,6 +8,7 @@ module Plether.AA.Kernel
   , parseKernelCallIntent
   , decodeKernelCalls
   , kernelFactoryArgs
+  , kernelGetAddressCalldata
   , decodeKernelFactoryOwner
   , decodeKernelEntryPointDeposit
   , kernelUserOperationHash
@@ -409,12 +410,17 @@ resolveOwnedKernelAccountWithRpcAtBlock profile rpc block rawOwner
             pure sender
           pure $ either (const $ Left OwnedTradingAccountProofUnavailable) Right result
 
+-- Calldata for KernelFactory.getAddress(deployArgs) for index-zero ECDSA owner.
+kernelGetAddressCalldata :: KernelProfile -> Text -> Either ProxyFailure ByteString
+kernelGetAddressCalldata profile owner = do
+  factoryArguments <- kernelFactoryArgs profile owner
+  case hexBytes factoryArguments of
+    Just bytes -> Right (selector ("getAddress" <> factoryType) <> BS.drop 4 bytes)
+    Nothing -> Left $ invalidParams "Kernel factory arguments are invalid"
+
 deriveKernelAddress :: KernelProfile -> KernelRpc -> Integer -> Text -> ExceptT ProxyFailure IO Text
 deriveKernelAddress profile rpc block owner = do
-  factoryArguments <- ExceptT $ pure $ kernelFactoryArgs profile owner
-  lookupArguments <- case hexBytes factoryArguments of
-    Just bytes -> pure (selector ("getAddress" <> factoryType) <> BS.drop 4 bytes)
-    Nothing -> throwE $ invalidParams "Kernel factory arguments are invalid"
+  lookupArguments <- ExceptT $ pure $ kernelGetAddressCalldata profile owner
   derived <- ExceptT $ readWordCall rpc block (kpFactory profile) lookupArguments
   readAddressWord "Kernel factory address response is invalid" derived
 

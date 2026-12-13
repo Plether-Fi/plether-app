@@ -29,12 +29,33 @@ the latest published week. Empty published weeks remain browsable.
 
 Each week has one persisted contract assignment in `divisions_weeks`, keyed by
 chain and week. October 11, 18 and 25 use Core v1.3.1 (mock USDC); November 1
-through November 22 use Core v2.0.0 (USDG); November 29 through December 6
-use Core v2.1.0 (USDG); December 13 onward uses Core v2.2.0 (USDG). Append
+through November 22 use Core v2.0.0 (USDG); November 29 uses Core v2.1.0
+(USDG); December 6 onward uses Core v2.2.0 (USDG). Append
 future cutovers only at week boundaries;
-startup rejects any change to an existing assignment. Results show the assigned
+startup rejects any change to an existing assignment (other than the explicit
+reviewed one-time correction moving the unpublished December 6 assignment from
+v2.1.0 to v2.2.0). Results show the assigned
 version as read-only text. The API ignores legacy `releaseRouter` selectors;
 old frontend bookmarks redirect to the same week without the selector.
+
+### Kernel v4 account-address migration (November 29 cutover)
+
+On November 29, 2026, Plether switched from SimpleAccount (EntryPoint v0.8) to
+Kernel v4 UUPS (EntryPoint v0.9). Use the audited `Insights Admin` workflow
+actions (`divisions-kernel-v4-preflight`, then `divisions-kernel-v4-migrate`) to:
+
+1. Derive every registered owner's Kernel v4 `trading_account` in
+   `insights_divisions_links`, preserving their retired SimpleAccount in
+   `legacy_trading_account` so pre-November 29 history retains Discord handles.
+2. Verify all November 22 SimpleAccount badge holders on-chain via
+   `SimpleAccount.owner()` -> `SimpleAccountFactory.getAddress(owner, 0)` ->
+   `KernelFactory.getAddress(deployArgs(owner, 0))` and record the mapping in
+   `divisions_account_migrations`.
+3. Archive the original November 29 publication in
+   `divisions_publication_corrections` and republish November 29 with migrated
+   Kernel v4 prior tiers and streaks (also recomputing December 6 if already
+   published). Week 9 (`1796590800`) automatic publication pauses until this
+   migration completes.
 
 History and current badges use only publications matching that week's assignment.
 Week navigation crosses contract upgrades, and earned tiers continue for the same
