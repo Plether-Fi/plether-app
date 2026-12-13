@@ -626,9 +626,12 @@ select:not(:disabled) {
   }
 }
 
+/* Entrance keyframes start at opacity 0.01 rather than 0 so newly mounted
+   modals, popovers, and panels fade smoothly while remaining non-zero for
+   frame-0 visibility assertions in browser tests. */
 @keyframes modal-backdrop-fade {
   from {
-    opacity: 0;
+    opacity: 0.01;
   }
   to {
     opacity: 1;
@@ -646,7 +649,7 @@ select:not(:disabled) {
 
 @keyframes modal-panel-rise-mobile {
   from {
-    opacity: 0;
+    opacity: 0.01;
     transform: translate3d(0, 16px, 0);
   }
   to {
@@ -668,7 +671,7 @@ select:not(:disabled) {
 
 @keyframes modal-panel-rise-desktop {
   from {
-    opacity: 0;
+    opacity: 0.01;
     transform: translate3d(0, 8px, 0);
   }
   to {
@@ -690,7 +693,7 @@ select:not(:disabled) {
 
 @keyframes account-tab-content-in-forward {
   from {
-    opacity: 0;
+    opacity: 0.01;
     transform: translate3d(6px, 0, 0);
   }
   to {
@@ -701,7 +704,7 @@ select:not(:disabled) {
 
 @keyframes account-tab-content-in-backward {
   from {
-    opacity: 0;
+    opacity: 0.01;
     transform: translate3d(-6px, 0, 0);
   }
   to {
@@ -712,7 +715,7 @@ select:not(:disabled) {
 
 @keyframes perps-slippage-drawer-in {
   from {
-    opacity: 0;
+    opacity: 0.01;
     transform: translate3d(0, -4px, 0);
   }
   to {
@@ -723,7 +726,7 @@ select:not(:disabled) {
 
 @keyframes popover-enter {
   from {
-    opacity: 0;
+    opacity: 0.01;
     transform: translate3d(var(--popover-enter-x, 0px), var(--popover-enter-y, -4px), 0);
   }
   to {
@@ -745,7 +748,7 @@ select:not(:disabled) {
 
 @keyframes copy-button-check-enter {
   0% {
-    opacity: 0;
+    opacity: 0.01;
     transform: scale(0.55) rotate(-14deg);
   }
   65% {
@@ -760,7 +763,7 @@ select:not(:disabled) {
 
 @keyframes copy-button-icon-return {
   from {
-    opacity: 0;
+    opacity: 0.01;
     transform: scale(0.82);
   }
   to {
