@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useConnection, useSignMessage, useSwitchChain } from 'wagmi'
-import { arbitrumSepolia } from 'wagmi/chains'
 import { InsightsApiError } from '../api'
 import { TurnstileWidget } from '../components/TurnstileWidget'
 import { ErrorState, LoadingState, Panel } from '../components/ui'
@@ -12,6 +11,7 @@ import {
   getDivisionsRegistrationSession, safeDiscordAuthorizationUrl,
   verifyDivisionsWallet, type DivisionsRegistrationSession,
 } from '../divisions/registration'
+import { resolvePerpsChain } from '../utils/chain'
 import { formatUtc, shortAddress } from '../utils/format'
 import { registrationErrorMessage, registrationNeedsRecovery } from '../utils/registration'
 
@@ -41,6 +41,7 @@ function StepRail({ completed }: { completed: number }) {
 }
 
 function WalletStep({ session, onVerified }: { session: DivisionsRegistrationSession; onVerified: (value: DivisionsRegistrationSession) => void }) {
+  const targetChain = resolvePerpsChain()
   const { address, chainId, isConnected } = useConnection()
   const wallet = useRegistrationWallet()
   const { mutateAsync: switchChain } = useSwitchChain()
@@ -56,15 +57,15 @@ function WalletStep({ session, onVerified }: { session: DivisionsRegistrationSes
     setPending(true)
     setError(null)
     try {
-      if (chainId !== arbitrumSepolia.id) {
-        await switchChain({ chainId: arbitrumSepolia.id })
+      if (chainId !== targetChain.chainId) {
+        await switchChain({ chainId: targetChain.chainId })
         return
       }
       const owner = address.toLowerCase()
       const challenge = await createDivisionsWalletChallenge(session.csrfToken, owner)
       const assertCurrentWallet = () => {
         const current = currentWallet.current
-        if (!current.isConnected || !current.ready || current.isSelecting || current.address?.toLowerCase() !== owner || current.chainId !== arbitrumSepolia.id) {
+        if (!current.isConnected || !current.ready || current.isSelecting || current.address?.toLowerCase() !== owner || current.chainId !== targetChain.chainId) {
           throw new Error('The connected wallet or network changed. Start wallet verification again.')
         }
       }
@@ -88,9 +89,9 @@ function WalletStep({ session, onVerified }: { session: DivisionsRegistrationSes
     <p className="text-sm leading-6 text-content-secondary">Connect the owner wallet you use for Plether. You will sign a one-time message; no transaction or funds are involved.</p>
     {isConnected && address ? <div className="flex flex-wrap items-center justify-between gap-4 border border-brand-border/25 bg-app-bg/50 p-4">
       <div><p className="text-xs text-content-tertiary">Connected owner wallet</p><p className="mt-1 font-mono text-sm" title={address}>{shortAddress(address)}</p>
-        <p className="mt-1 text-xs text-content-tertiary">{chainId === arbitrumSepolia.id ? 'Arbitrum Sepolia' : 'Network switch required'}</p></div>
+        <p className="mt-1 text-xs text-content-tertiary">{chainId === targetChain.chainId ? targetChain.name : 'Network switch required'}</p></div>
       <button type="button" className={PRIMARY_BUTTON} disabled={pending || !wallet.ready || wallet.isSelecting} onClick={() => { void verify() }}>
-        {pending ? 'Checking wallet…' : chainId === arbitrumSepolia.id ? 'Sign and verify wallet' : 'Switch to Arbitrum Sepolia'}
+        {pending ? 'Checking wallet…' : chainId === targetChain.chainId ? 'Sign and verify wallet' : `Switch to ${targetChain.name}`}
       </button>
     </div> : <button type="button" className={PRIMARY_BUTTON} disabled={!wallet.ready} onClick={wallet.connect}>Connect wallet</button>}
     {error && <p role="alert" className="border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-brand-peach">{error}</p>}
@@ -98,8 +99,10 @@ function WalletStep({ session, onVerified }: { session: DivisionsRegistrationSes
 }
 
 export function DivisionsRegistrationPage() {
+  const targetChain = resolvePerpsChain()
   const [session, setSession] = useState<DivisionsRegistrationSession | null>(null)
   const [loading, setLoading] = useState(true)
+  const [registrationClosed, setRegistrationClosed] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [pending, setPending] = useState<'session' | 'discord' | 'complete' | null>(null)
@@ -111,12 +114,14 @@ export function DivisionsRegistrationPage() {
   const load = useCallback(async () => {
     setLoading(true)
     setLoadError(null)
+    setRegistrationClosed(false)
     try { setSession(await getDivisionsRegistrationSession()) }
     catch (caught) {
       if (caught instanceof InsightsApiError && caught.status === 401) setSession(null)
+      else if (caught instanceof InsightsApiError && caught.status === 404 && targetChain.isTestnet) setRegistrationClosed(true)
       else setLoadError(registrationErrorMessage(caught))
     } finally { setLoading(false) }
-  }, [])
+  }, [targetChain.isTestnet])
   useEffect(() => { queueMicrotask(() => { void load() }) }, [load])
 
   async function start() {
@@ -164,7 +169,16 @@ export function DivisionsRegistrationPage() {
       <p className="mt-4 max-w-3xl text-sm leading-6 text-content-secondary sm:text-base">Connect one Discord account to the owner wallet behind your Plether Trading Account. This prepares your account for future Discord roles. Every traded wallet can appear in Divisions rankings, with or without a link.</p>
     </header>
     <StepRail completed={completed} />
-    {loading ? <Panel><LoadingState rows={4} /></Panel> : loadError ?
+    {loading ? <Panel><LoadingState rows={4} /></Panel> : registrationClosed ?
+      <Panel className="p-5 sm:p-7">
+        <p className="text-xs font-semibold uppercase tracking-widest text-brand-peach">Sepolia Testnet Archive</p>
+        <h2 className="mt-2 text-2xl font-semibold">Discord linking has moved to Arbitrum One mainnet</h2>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-content-secondary">New Sepolia Divisions registrations are closed. Existing Sepolia registrations and badges through Nov 29 have been migrated to Arbitrum One mainnet.</p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <a href="https://insights.plether.com/register" className={PRIMARY_BUTTON}>Link on Mainnet ↗</a>
+          <Link to="/results" className={SECONDARY_BUTTON}>View Sepolia Archive</Link>
+        </div>
+      </Panel> : loadError ?
       <ErrorState title="Registration could not be loaded" message={loadError} onRetry={() => { void load() }} /> :
       <Panel className="p-5 sm:p-7">
         {actionError && <p role="alert" className="mb-5 border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-brand-peach">{actionError}</p>}

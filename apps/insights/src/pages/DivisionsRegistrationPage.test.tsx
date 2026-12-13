@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { InsightsApiError } from '../api'
 import { DivisionsRegistrationPage } from './DivisionsRegistrationPage'
 import type { DivisionsRegistrationSession } from '../divisions/registration'
 
@@ -87,6 +88,13 @@ describe('Discord registration', () => {
     api.getDivisionsRegistrationSession.mockResolvedValue({ ...session, steps: { ...session.steps, wallet: 'pending' } })
     render(<MemoryRouter><DivisionsRegistrationPage /></MemoryRouter>)
     expect(await screen.findByRole('button', { name: 'Sign and verify wallet' })).toBeDisabled()
+  })
+
+  it('shows a mainnet migration banner when Sepolia registration returns 404', async () => {
+    api.getDivisionsRegistrationSession.mockRejectedValue(new InsightsApiError('Not found', 404))
+    render(<MemoryRouter><DivisionsRegistrationPage /></MemoryRouter>)
+    expect(await screen.findByRole('heading', { name: 'Discord linking has moved to Arbitrum One mainnet' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Link on Mainnet/ })).toHaveAttribute('href', 'https://insights.plether.com/register')
   })
 
 })
