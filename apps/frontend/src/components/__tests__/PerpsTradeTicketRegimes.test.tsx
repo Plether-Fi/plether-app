@@ -304,12 +304,20 @@ describe('perps ticket oracle regime matrix', () => {
   })
 
   it('disables attached TP/SL when active protection loads', () => {
-    render(<PerpsTradeTicket activePositionProtectionId={42n} protectionConfiguration={{ enabled: true }} />)
-    const toggle = screen.getByRole('checkbox', { name: 'Take profit / stop loss' })
-    expect(toggle).toBeDisabled()
-    expect(screen.queryByText('Manage your active protection in the TP/SL tab.')).not.toBeInTheDocument()
-    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Take profit / stop loss unavailable info' }).parentElement!)
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Manage your active protection in the TP/SL tab.')
+    vi.useFakeTimers()
+    try {
+      render(<PerpsTradeTicket activePositionProtectionId={42n} protectionConfiguration={{ enabled: true }} />)
+      const toggle = screen.getByRole('checkbox', { name: 'Take profit / stop loss' })
+      expect(toggle).toBeDisabled()
+      expect(screen.queryByText('Manage your active protection in the TP/SL tab.')).not.toBeInTheDocument()
+      fireEvent.mouseEnter(screen.getByRole('button', { name: 'Take profit / stop loss unavailable info' }).parentElement!)
+      act(() => {
+        vi.advanceTimersByTime(300)
+      })
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Manage your active protection in the TP/SL tab.')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('hides TP/SL only while reduce only is selected and preserves the draft', () => {
@@ -968,7 +976,8 @@ describe('perps ticket oracle regime matrix', () => {
 
       const presetsGroup = screen.getByRole('group', { name: 'Max slippage presets' })
       const presetButtons = within(presetsGroup).getAllByRole('button')
-      expect(presetButtons.length).toBeGreaterThanOrEqual(3)
+      expect(presetButtons.map((button) => button.textContent)).toEqual(['0.25%', '0.5%', '1%'])
+      expect(within(presetsGroup).queryByRole('button', { name: 'Infinity' })).not.toBeInTheDocument()
 
       const indicator = container.querySelector('[data-slippage-preset-indicator]') as HTMLElement | null
       expect(indicator).not.toBeNull()

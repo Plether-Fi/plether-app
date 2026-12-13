@@ -128,6 +128,7 @@ import {
   Button,
   CopyButton,
   INFO_TOOLTIP_PANEL_CLASS_NAME,
+  INFO_TOOLTIP_TRIGGER_CLASS_NAME,
   InfoTooltip,
   InsightsLinkButton,
   Input,
@@ -387,7 +388,7 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
 
   return debouncedValue
 }
-const CLOSE_SLIPPAGE_OPTIONS = [0, 0.05, 0.1, 0.25, Infinity]
+const CLOSE_SLIPPAGE_OPTIONS = [0, 0.05, 0.25, 0.5, 1]
 const MIN_OPEN_SLIPPAGE_PERCENT = 0.25
 const DEFAULT_LIVE_SLIPPAGE = 0.25
 const DEFAULT_ORACLE_FROZEN_SLIPPAGE = 0
@@ -1057,7 +1058,7 @@ function DxyPricePreviewValue({
   return (
     <span className="inline-flex min-h-6 max-w-full flex-wrap items-center justify-end gap-2">
       {freshness && freshnessTooltip ? (
-        <Tooltip content={freshnessTooltip} position="top" className={INFO_TOOLTIP_PANEL_CLASS_NAME}>
+        <Tooltip title="PLXY Perp price" content={freshnessTooltip} position="top" className={INFO_TOOLTIP_PANEL_CLASS_NAME}>
           <span
             aria-label={`PLXY Perp price ${freshness}`}
             className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`}
@@ -1195,6 +1196,7 @@ function PreviewRows({
               </span>
               {row.tooltip ? (
                 <Tooltip
+                  title={row.label}
                   content={row.tooltip}
                   position="bottom-end"
                   className={INFO_TOOLTIP_PANEL_CLASS_NAME}
@@ -1202,7 +1204,7 @@ function PreviewRows({
                 >
                   <span
                     aria-label={`${row.label} info`}
-                    className="inline-flex h-3.5 w-3.5 shrink-0 cursor-help items-center justify-center rounded-full border border-current text-[9px] font-semibold leading-none text-content-secondary/80 transition-colors hover:text-[#FFAB96]"
+                    className={INFO_TOOLTIP_TRIGGER_CLASS_NAME}
                     tabIndex={0}
                   >
                     i
@@ -1626,6 +1628,7 @@ function AccountSummaryRow({
         {label}
         {tooltip ? (
           <Tooltip
+            title={label}
             content={tooltip}
             position="bottom-end"
             className={INFO_TOOLTIP_PANEL_CLASS_NAME}
@@ -1633,7 +1636,7 @@ function AccountSummaryRow({
           >
             <span
               aria-label={`${label} info`}
-              className="inline-flex h-3.5 w-3.5 shrink-0 cursor-help items-center justify-center rounded-full border border-current text-[9px] font-semibold leading-none text-content-secondary/80 transition-colors hover:text-[#FFAB96]"
+              className={INFO_TOOLTIP_TRIGGER_CLASS_NAME}
               tabIndex={0}
             >
               i
@@ -4908,6 +4911,7 @@ export function PerpsTradeTicket({
           <div className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase text-content-secondary">
             <span>Direction</span>
             <InfoTooltip
+              title="Direction"
               ariaLabel="Direction info"
               content={DIRECTION_TOOLTIP}
               docsLink={DOCS_LINKS.direction}
@@ -5045,6 +5049,7 @@ export function PerpsTradeTicket({
                 Reduce only
               </label>
               <Tooltip
+                title="Reduce only"
                 content="Only reduces or closes your current position. It will not open a new position or increase exposure."
                 position="top"
                 className={INFO_TOOLTIP_PANEL_CLASS_NAME}
@@ -5052,7 +5057,7 @@ export function PerpsTradeTicket({
               >
                 <span
                   aria-label="Reduce only info"
-                  className="inline-flex h-3.5 w-3.5 shrink-0 cursor-help items-center justify-center rounded-full border border-current text-[9px] font-semibold leading-none text-content-secondary/80 transition-colors hover:text-[#FFAB96]"
+                  className={INFO_TOOLTIP_TRIGGER_CLASS_NAME}
                   tabIndex={0}
                 >
                   i
@@ -5068,6 +5073,7 @@ export function PerpsTradeTicket({
               <span>Take profit / stop loss</span>
             </label>
             {!canAttachProtection ? <Tooltip
+              title="Take profit / stop loss"
               content={protectionCommitsEnabled
                 ? `Manage ${effectiveActivePositionProtectionId > 0n ? 'your active protection' : 'protection for your existing position'} in the TP/SL tab.`
                 : 'New TP/SL protections are currently unavailable for this Trading Account.'}
@@ -5075,7 +5081,7 @@ export function PerpsTradeTicket({
               className={INFO_TOOLTIP_PANEL_CLASS_NAME}
             >
               <button type="button" aria-label="Take profit / stop loss unavailable info"
-                className="inline-flex h-3.5 w-3.5 shrink-0 cursor-help items-center justify-center rounded-full border border-current text-[9px] font-semibold leading-none text-content-secondary/80 transition-colors hover:text-[#FFAB96]">
+                className={INFO_TOOLTIP_TRIGGER_CLASS_NAME}>
                 i
               </button>
             </Tooltip> : null}
@@ -5112,6 +5118,7 @@ export function PerpsTradeTicket({
                 Intraday leverage
               </label>
               <Tooltip
+                title="Intraday leverage"
                 content={`Live-session leverage above the normal ${formatLeverage(DEFAULT_MAX_LEVERAGE)} cap. Add margin or reduce before market close-only.`}
                 position="top"
                 className={INFO_TOOLTIP_PANEL_CLASS_NAME}
@@ -5119,7 +5126,7 @@ export function PerpsTradeTicket({
               >
                 <span
                   aria-label="Intraday leverage info"
-                  className="inline-flex h-3.5 w-3.5 shrink-0 cursor-help items-center justify-center rounded-full border border-current text-[9px] font-semibold leading-none text-content-secondary/80 transition-colors hover:text-[#FFAB96]"
+                  className={INFO_TOOLTIP_TRIGGER_CLASS_NAME}
                   tabIndex={0}
                 >
                   i

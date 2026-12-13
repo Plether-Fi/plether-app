@@ -30,6 +30,7 @@ import {
   Badge,
   Button,
   DocsLink,
+  INFO_TOOLTIP_TRIGGER_CLASS_NAME,
   InfoTooltip,
   InsightsLinkButton,
   Modal,
@@ -1509,10 +1510,10 @@ function StatLabel({
     <dt className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.14em] text-content-secondary">
       <span>{children}</span>
       {tooltip ? (
-        <Tooltip content={tooltip} className="max-w-72 whitespace-normal">
+        <Tooltip title={children} content={tooltip} className="max-w-72 whitespace-normal">
           <span
             aria-label={`${children} details`}
-            className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-current text-[10px] normal-case tracking-normal text-content-secondary/80"
+            className={`${INFO_TOOLTIP_TRIGGER_CLASS_NAME} normal-case tracking-normal`}
             tabIndex={0}
           >
             i
@@ -2536,7 +2537,7 @@ function DetailMetric({
     <div className="border border-brand-border/25 bg-app-bg p-4">
       <div className="flex items-center gap-1.5">
         <p className="text-xs font-medium uppercase tracking-[0.12em] text-content-secondary">{label}</p>
-        {tooltip && <InfoTooltip ariaLabel={`${label} details`} content={tooltip} />}
+        {tooltip && <InfoTooltip title={label} ariaLabel={`${label} details`} content={tooltip} />}
       </div>
       <p className={`mt-2 text-xl font-semibold ${toneClass}`}>{value}</p>
       {detail ? <p className="mt-1 text-xs leading-5 text-content-secondary">{detail}</p> : null}
@@ -3473,6 +3474,7 @@ export function PerformanceTab({
                 <span className="min-w-0">
                   {item.label}{' '}
                   <InfoTooltip
+                    title={item.label}
                     ariaLabel={`Learn more about ${item.label}`}
                     content={item.tooltip}
                     docsLink={item.docsLink}
@@ -3497,6 +3499,7 @@ export function PerformanceTab({
                 <span className="min-w-0">
                   {item.label}{' '}
                   <InfoTooltip
+                    title={item.label}
                     ariaLabel={`Learn more about ${item.label}`}
                     content={item.tooltip}
                     docsLink={item.docsLink}

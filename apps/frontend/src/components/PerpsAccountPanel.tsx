@@ -15,7 +15,7 @@ import { getInsightsPositionUrl, getInsightsWalletUrl } from '../utils/insights'
 import { formatDisplayDxyPrice, formatPerpsNumber, formatPerpsPositionSize, formatPerpsSummaryAssets, formatPerpsAssets, formatSignedPerpsSummaryAssets, parsePerpsAssets, perpsSideLabel } from '../utils/perps'
 import { formatPercent } from '../utils/formatters'
 import { DOCS_LINKS } from '../config/docs'
-import { Alert, Button, FilterTabs, INFO_TOOLTIP_PANEL_CLASS_NAME, InsightsLinkButton, Input, Modal, ModalActions, ModalSection, TokenAmount, TokenLabel, Tooltip, TransactionHashLink, type TooltipDocsLink } from './ui'
+import { Alert, Button, FilterTabs, INFO_TOOLTIP_PANEL_CLASS_NAME, INFO_TOOLTIP_TRIGGER_CLASS_NAME, InsightsLinkButton, Input, Modal, ModalActions, ModalSection, TokenAmount, TokenLabel, Tooltip, TransactionHashLink, type TooltipDocsLink } from './ui'
 import type { PositionProtection } from '../contracts/positionProtection'
 import { assessPositionFadRisk, formatLiquidationPrice, projectCarry, liquidationDisplayPrice, type PositionFadRisk } from '../utils/perpsRisk'
 import type { PerpsMarketPhase } from '../utils/perpsMarketSchedule'
@@ -315,13 +315,14 @@ function AccountMetric({
         <span className="min-w-0 break-words">{label}</span>
         {tooltip ? (
           <Tooltip
+            title={label}
             content={tooltip}
             position="left"
             className={INFO_TOOLTIP_PANEL_CLASS_NAME}
             docsLink={tooltipDocsLink}
           >
             <span
-              className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-current text-[9px] font-semibold leading-none text-content-secondary/80 transition-colors hover:text-[#FFAB96]"
+              className={INFO_TOOLTIP_TRIGGER_CLASS_NAME}
               aria-label={`${label} details`}
               tabIndex={0}
             >
@@ -803,13 +804,14 @@ function OpenPositionView({
             <span className="inline-flex items-center gap-1.5">
               <span>{currentPosition.orderQuantity}</span>
               <Tooltip
+                title="Order quantity"
                 content={orderQuantityTooltip}
                 position="left"
                 className={INFO_TOOLTIP_PANEL_CLASS_NAME}
                 docsLink={DOCS_LINKS.orderQuantity}
               >
                 <span
-                  className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-current text-[9px] font-semibold leading-none text-content-secondary/80 transition-colors hover:text-[#FFAB96]"
+                  className={INFO_TOOLTIP_TRIGGER_CLASS_NAME}
                   aria-label="Order quantity details"
                   tabIndex={0}
                 >
