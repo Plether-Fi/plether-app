@@ -85,4 +85,4 @@ When pool cash cannot immediately fund a complete fresh close payout, the full f
 3. Order executes → `1,200` moves into position margin (minus execution fee and signed VPI), `0.12` pays the keeper.
 4. Trader adds `300 USDG` via **Add Margin** → `Position margin +300` (after any carry checkpoint), `Available to Trade −300`, exposure unchanged.
 
-See [Check and settle a trader claim](check-and-settle-a-trader-claim.md) and [Gas-sponsored trading and your Plether trading account](gas-sponsored-trading-and-your-plether-trading-account.md) for next steps.
+See [Deposit via bridge, swap or direct transfer](deposit-via-bridge-swap-or-direct-transfer.md), [Check and settle a trader claim](check-and-settle-a-trader-claim.md), and [Gas-sponsored trading and your Plether trading account](gas-sponsored-trading-and-your-plether-trading-account.md) for next steps.
