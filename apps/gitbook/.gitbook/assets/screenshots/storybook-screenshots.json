@@ -1,10 +1,10 @@
 {
   "manifest": "STORYBOOK_SCREENSHOT_MAP.md",
-  "mappedReferences": 28,
-  "uniqueStories": 21,
+  "mappedReferences": 31,
+  "uniqueStories": 24,
   "manifestReferencesUpdated": 0,
   "prunedAssets": 0,
-  "replacements": 28,
+  "replacements": 31,
   "retainedSupportInstructions": 0,
   "captures": [
     {
@@ -87,6 +87,42 @@
         "width": 496
       },
       "storyPath": "/?path=/story/perps-account-panel--edit-position-margin"
+    },
+    {
+      "asset": ".gitbook/assets/screenshots/storybook-perps-bridge-deposit--bridge-swap-quote.png",
+      "storyId": "perps-bridge-deposit--bridge-swap-quote",
+      "dimensions": {
+        "height": 780,
+        "width": 496
+      },
+      "storyPath": "/?path=/story/perps-bridge-deposit--bridge-swap-quote"
+    },
+    {
+      "asset": ".gitbook/assets/screenshots/storybook-perps-bridge-deposit--partial-swap-recovery.png",
+      "storyId": "perps-bridge-deposit--partial-swap-recovery",
+      "dimensions": {
+        "height": 522,
+        "width": 496
+      },
+      "storyPath": "/?path=/story/perps-bridge-deposit--partial-swap-recovery"
+    },
+    {
+      "asset": ".gitbook/assets/screenshots/storybook-perps-bridge-deposit--transfer-cex-deposit-address.png",
+      "storyId": "perps-bridge-deposit--transfer-cex-deposit-address",
+      "dimensions": {
+        "height": 656,
+        "width": 496
+      },
+      "storyPath": "/?path=/story/perps-bridge-deposit--transfer-cex-deposit-address"
+    },
+    {
+      "asset": ".gitbook/assets/screenshots/storybook-perps-bridge-deposit--transfer-cex-funds-arrived.png",
+      "storyId": "perps-bridge-deposit--transfer-cex-funds-arrived",
+      "dimensions": {
+        "height": 635,
+        "width": 496
+      },
+      "storyPath": "/?path=/story/perps-bridge-deposit--transfer-cex-funds-arrived"
     },
     {
       "asset": ".gitbook/assets/screenshots/storybook-perps-market-state-panel--open-then-close-only.png",
@@ -186,15 +222,6 @@
         "width": 560
       },
       "storyPath": "/?path=/story/perps-trade-ticket--quickstart-preview"
-    },
-    {
-      "asset": ".gitbook/assets/screenshots/storybook-testnet-welcome-modal--request-funds.png",
-      "storyId": "testnet-welcome-modal--request-funds",
-      "dimensions": {
-        "height": 506,
-        "width": 560
-      },
-      "storyPath": "/?path=/story/testnet-welcome-modal--request-funds"
     }
   ]
 }
