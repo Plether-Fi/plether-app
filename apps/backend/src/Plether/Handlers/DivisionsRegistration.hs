@@ -1,8 +1,10 @@
 module Plether.Handlers.DivisionsRegistration
   ( DiscordConfig
+  , discordPublicOrigin
   , loadDiscordConfig
   , loadDivisionsDiscordConfig
   , ensureDivisionsSchema
+  , cleanupExpiredDivisionsSessions
   , registerDivisionsRegistrationRoutes
   ) where
 
@@ -13,6 +15,7 @@ import qualified Data.ByteString as BS
 import qualified Data.ByteString.Base64 as B64
 import qualified Data.ByteString.Lazy as LBS
 import Data.Char (isControl, isSpace)
+import Data.Int (Int64)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -75,6 +78,18 @@ data DiscordConfig = DiscordConfig
   , dcSessionTtlSeconds :: Integer
   , dcIpRateLimitPerMinute :: Int
   }
+
+discordPublicOrigin :: DiscordConfig -> Text
+discordPublicOrigin = dcPublicOrigin
+
+cleanupExpiredDivisionsSessions :: Connection -> IO Int64
+cleanupExpiredDivisionsSessions connection =
+  execute_ connection
+    "WITH expired AS (\
+    \ SELECT session_digest FROM insights_divisions_link_sessions WHERE expires_at <= NOW()\
+    \ ORDER BY expires_at LIMIT 500 FOR UPDATE SKIP LOCKED)\
+    \ DELETE FROM insights_divisions_link_sessions s USING expired e\
+    \ WHERE s.session_digest = e.session_digest"
 
 -- Divisions linking is independent of the historical competition. When the
 -- legacy competition registration config is provisioned it reuses the shared
