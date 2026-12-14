@@ -74,7 +74,7 @@ See [Why is my order pending or failed?](why-is-my-order-pending-or-failed.md) f
 * **Cannot add position margin:** Requires an open position and sufficient free Margin Account USDG *after* the pre-action carry checkpoint. Assigned position margin cannot be removed directly — reducing or closing the position releases it.
 * **Withdrawable is zero or withdrawal failed:** Free USDG is reduced by position margin, pending-order commitments, reserved opening rewards and accrued carry. With an open position, withdrawals are blocked while any pending order exists, must preserve the higher of initial margin and active maintenance/FAD margin, require a fresh live mark and are blocked during **Degraded** mode. Trader withdrawals come from the Margin Clearinghouse and are independent of LP pool payout liquidity.
 
-See [Your Margin Account](your-margin-account.md).
+See [Your Margin Account](your-margin-account.md) and [Deposit via bridge, swap or direct transfer](deposit-via-bridge-swap-or-direct-transfer.md).
 
 ## Execution price, realized PnL, liquidation and pending closes
 
