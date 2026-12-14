@@ -30,7 +30,7 @@ Plether separates **price-loss backing** from **action-charge funding**:
 
 1. **Carry checkpoint first:** Collected from active position margin first, then eligible free USDG (never from trader claims).
 2. **Realized price loss:** Consumes your **same-account trader claim FIRST**, then collectible position margin / pledge (on both losing partial closes and losing full closes / liquidations). Free USDG and committed-order margin never absorb price losses; uncovered excess price loss becomes an explicit **price-loss write-off** (bad debt).
-3. **Action charges** (`0.04%` execution fee, still-unpaid carry, positive VPI, `50 bps`[^bps] frozen-close spread during `oracleFrozen`): Withheld from positive price gain first, then collected from dedicated VPI clawback reserve, safely released margin, free USDG and (full close only) eligible committed-order margin — **never** from trader claims and **never** from margin still backing a residual position.
+3. **Action charges** (`0.04%` execution fee, still-unpaid carry, positive VPI, `50 bps`[^bps] frozen-close spread during `oracleFrozen`): Withheld from positive price gain first, then collected from dedicated VPI clawback reserve, safely released margin, free USDG and (full close only) previously released top-ups — **never** from trader claims, committed-order margin of surviving queued opens, or margin still backing a residual position.
    * **Partial reductions** must settle 100% of action charges without waiver or revert.
    * **Terminal full closes** waive any uncollectible action charges (`assessed spread = paid spread + waived spread`). Waived charges never become bad debt, trader claims or LP[^lp] receivables; every paid USDG of frozen-close spread goes 100% to LPs (never treasury).
 
@@ -117,10 +117,10 @@ Every paid USDG of frozen-close spread (collected from eligible action-charge so
 3. **Coverage restored:** Physical assets reach `1,250 USDG`. Settling your `250 USDG` claim moves `250 USDG` to your Margin Account and drops both physical assets and aggregate claims to `1,000 USDG` (remaining claims stay 100% covered).
 4. **Claim netted on later loss:** Account holds a `300 USDG` claim and suffers a `500 USDG` price loss with `0` position margin → `300 USDG` claim absorbs the first `300 USDG` of price loss, leaving a `200 USDG` price-loss write-off.
 
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
+[^usdg]: USDG is Paxos Global Dollar, the canonical 6-decimal settlement token on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).
 [^pnl]: Profit and loss, the financial result of market-price movement on a position.
 [^vpi]: Virtual Price Impact, a separate USDG charge or rebate based on how a trade changes pool directional imbalance.
-[^carry]: The time-based cost charged on the portion of a position financed by LP capital.
+[^carry]: The time-based fee charged at a flat annual rate on a position's full bounded maximum-profit exposure.
 [^bps]: Basis points; 100 bps equals 1%.
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.
 [^oracle]: A service that supplies external market data to smart contracts; Plether uses Pyth price feeds.

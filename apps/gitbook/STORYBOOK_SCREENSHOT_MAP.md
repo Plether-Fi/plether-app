@@ -20,7 +20,7 @@ The links below assume Storybook is available at `http://localhost:6006`.
 
 ## Current-state exclusions
 
-- The current deployment uses a separate Kernel v4 (EntryPoint v0.9) Trading Account. Obsolete SimpleAccount v0.8, same-address, EIP-7702 and owner-wallet transfer-authorization captures are not mapped.
+- The current deployment uses a separate Kernel v4 (EntryPoint v0.9) Trading Account on Arbitrum One mainnet with canonical Paxos USDG. Obsolete SimpleAccount v0.8, same-address, EIP-7702, owner-wallet transfer-authorization, and testnet faucet captures are not mapped.
 - The current sponsored trader interface relies on keepers for order finalization and expired-order cleanup. Manual **Finalize Trade** and **Clean Up** captures are not mapped.
 
 ## Story sources
@@ -64,7 +64,7 @@ The links below assume Storybook is available at `http://localhost:6006`.
 
 | Documentation reference | Required visual | Storybook target | Coverage |
 | --- | --- | --- | --- |
-| `liquidity-provider-quickstart.md:44` | Vaults overview with current pool liquidity and Senior and Junior Vault cards | [Overview](http://localhost:6006/?path=/story/documentation-vaults--overview) | Current production components, illustrative values |
+| `liquidity-provider-quickstart.md:42` | Vaults overview with current pool liquidity and Senior and Junior Vault cards | [Overview](http://localhost:6006/?path=/story/documentation-vaults--overview) | Current production components, illustrative values |
 
 ## Providing liquidity
 
@@ -95,7 +95,7 @@ The links below assume Storybook is available at `http://localhost:6006`.
 
 | Documentation reference | Required visual | Storybook target | Coverage |
 | --- | --- | --- | --- |
-| `trading-on-plether-perps/your-margin-account.md:57` | Position-margin form | [Edit Position Margin](http://localhost:6006/?path=/story/perps-account-panel--edit-position-margin) | Current component, illustrative values |
+| `trading-on-plether-perps/your-margin-account.md:59` | Position-margin form | [Edit Position Margin](http://localhost:6006/?path=/story/perps-account-panel--edit-position-margin) | Current component, illustrative values |
 
 ## Take profit and stop loss
 
@@ -111,17 +111,16 @@ The links below assume Storybook is available at `http://localhost:6006`.
 
 | Documentation reference | Required visual | Storybook target | Coverage |
 | --- | --- | --- | --- |
-| `trader-quickstart.md:18` | Get 100,000 USDG directly in your Margin Account. Plether pays all funding gas. | [USDG component](http://localhost:6006/?path=/story/testnet-welcome-modal--request-funds) | Current production component, illustrative values |
-| `trader-quickstart.md:29` | A 10,000 USDG deposit from the Trading Account. | [USDG component](http://localhost:6006/?path=/story/perps-trade-ticket--deposit-margin) | Current production component, illustrative values |
-| `trader-quickstart.md:51` | The example long order uses 2,000 PLXY and 2x leverage. | [USDG component](http://localhost:6006/?path=/story/perps-trade-ticket--quickstart-order) | Current production component, illustrative values |
-| `trader-quickstart.md:63` | Commit Preview shows the example order's margin, leverage, price limit and costs. | [USDG component](http://localhost:6006/?path=/story/perps-trade-ticket--quickstart-preview) | Current production component, illustrative values |
+| `trader-quickstart.md:26` | A 10,000 USDG deposit into the Margin Account. | [USDG component](http://localhost:6006/?path=/story/perps-trade-ticket--deposit-margin) | Current production component, illustrative values |
+| `trader-quickstart.md:48` | The example long order uses 2,000 PLXY and 2x leverage. | [USDG component](http://localhost:6006/?path=/story/perps-trade-ticket--quickstart-order) | Current production component, illustrative values |
+| `trader-quickstart.md:60` | Commit Preview shows the example order's margin, leverage, price limit and costs. | [USDG component](http://localhost:6006/?path=/story/perps-trade-ticket--quickstart-preview) | Current production component, illustrative values |
 | `trading-on-plether-perps/your-margin-account.md:30` | USDG balance and signed Position equity are separate account metrics. | [USDG component](http://localhost:6006/?path=/story/perps-trade-ticket--margin-account-summary) | Current production component, illustrative values |
 
 ## Inventory result
 
 The counts below cover the Storybook screenshots only.
 
-- Screenshot references found: **28**
-- Unique screenshot assets: **21**
-- References mapped to a Storybook target: **28**
+- Screenshot references found: **27**
+- Unique screenshot assets: **20**
+- References mapped to a Storybook target: **27**
 - Unmapped references: **0**

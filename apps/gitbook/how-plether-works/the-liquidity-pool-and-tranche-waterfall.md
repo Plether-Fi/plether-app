@@ -22,12 +22,12 @@ Both tranches underwrite the same pool and the same bounded `[0.00, 2.00]` `PLXY
 
 | Dimension | Senior (`psLP`) | Junior (`pjLP`) |
 | --- | --- | --- |
-| **Return model** | Target nominal APR (`8.00%` on current testnet) transferred from Junior | Variable residual LP-owned revenue |
+| **Return model** | Target nominal APR (`8.00%` on Core v2.3.0) transferred from Junior | Variable residual LP-owned revenue |
 | **Loss order** | After Junior principal reaches zero | First loss |
 | **Recovery order** | Restored to its high-water mark first | Residual upside only after Senior is restored |
 | **Withdrawal priority** | Phase 1 (before Junior) | Phase 2 (after Senior backlog clears, capped by `80%` max Senior-share covenant) |
-| **Annual maintenance fee** | None | `0%` on Core v2.2.0 (configurable with `72-hour` timelock; paid via share dilution when nonzero) |
-| **Frozen-oracle exit fee** | `0.25%` (`25 bps`, retained in Senior) | `0.75%` (`75 bps`, retained in Junior) |
+| **Annual maintenance fee** | None | `0%` on Core v2.3.0 (configurable with `72-hour` timelock; paid via share dilution when nonzero) |
+| **Frozen-oracle exit fee** | `0.25%` (`25 bps`; restores Senior HWM first, remainder to Junior) | `0.75%` (`75 bps`, retained in Junior) |
 | **Principal & return guarantee** | None — can lose value or be wiped | None — can lose value or be wiped first |
 
 ## The waterfall
@@ -56,8 +56,8 @@ Starting at `Senior = 100 USDG` (`HWM = 100`), `Junior = 50 USDG`:
 
 ## LP inflows vs non-LP fees
 
-* **LP-owned inflows:** Collected trader losses, realized carry[^carry], net positive VPI[^vpi], paid frozen-close spread, **`50%` of collected liquidation charges** (`0.10%` of notional, min `1.00 USDG`) and tranche-retained frozen LP withdrawal fees.
-* **Not LP yield:** Protocol execution fees (`0.04%`, treasury), opening execution rewards (keepers, or treasury if liquidated), the `50%` keeper liquidation share, waived close charges and recapitalization injections.
+* **LP-owned inflows:** Collected trader losses, realized carry[^carry], net positive VPI[^vpi], paid frozen-close spread, **`50%` of collected liquidation charges** (`0.10%` of notional, min `1.00 USDG`) and retained frozen LP withdrawal fees.
+* **Not LP yield:** Protocol execution fees (`0.04%`, treasury), opening execution rewards (keepers), forfeited unpaid TP/SL trigger reserves (treasury), the `50%` keeper liquidation share, waived close charges and recapitalization injections.
 
 ## Tranche shares and 4-phase hourly epoch settlement
 
@@ -96,7 +96,7 @@ Junior cap = min(Remaining free LP USDG, Junior principal, max(Junior principal 
 ```
 
 * If any matured Senior withdrawal backlog remains, **zero** Junior withdrawals fund in that cycle.
-* Once matured Senior demand is cleared, Junior does **not** reserve dormant Senior principal — instead it enforces the live `maxSeniorShareBps` covenant (`80%` on Core v2.2.0; `maxSeniorExposureAssets = 40,000,000 USDG`).
+* Once matured Senior demand is cleared, Junior does **not** reserve dormant Senior principal — instead it enforces the live `maxSeniorShareBps` covenant (`80%` on Core v2.3.0; `maxSeniorExposureAssets = 40,000,000 USDG`).
 
 **Example (illustrative `75%` cap):** With `1,000,000 USDG` physical assets, `700,000 USDG` reserves (`Free = 300,000`), `Senior = 600,000`, `Junior = 400,000` and no matured Senior backlog, required Junior backing is `600,000 × (25% ÷ 75%) = 200,000 USDG`. Senior cap is `300,000 USDG` and Junior cap is `min(300,000, 400,000, 200,000) = 200,000 USDG`.
 
@@ -104,7 +104,7 @@ Junior cap = min(Remaining free LP USDG, Junior principal, max(Junior principal 
 
 Pending withdrawals escrow quoted shares (which remain exposed to vault PnL until funded) and transition through `Pending` (cancellable) → `Waiting for USDG` → `USDG ready` (**Move USDG to wallet**) and/or `Shares ready to return` (only if remaining shares quote to zero assets; ordinary liquidity shortfalls stay FIFO-queued).
 
-During **`oracleFrozen`**, new deposits pause while withdrawals remain available with a tranche-specific surcharge (**`0.25%` Senior / `0.75%` Junior**) retained inside that tranche for remaining holders. Scheduled close-only windows with live pricing do *not* trigger this fee.
+During **`oracleFrozen`**, new deposits pause while withdrawals remain available with a tranche-specific surcharge (**`0.25%` Senior / `0.75%` Junior**): the Junior fee stays in Junior, while the Senior fee first restores any Senior impairment up to its high-water mark with any remainder routed to Junior (or unassigned assets if no non-seed Junior shares remain). Scheduled close-only windows with live pricing do *not* trigger this fee.
 
 ![Current Vaults withdrawal preview](../.gitbook/assets/screenshots/storybook-documentation-vaults--withdrawal-preview.png)
 
@@ -132,7 +132,7 @@ Plether uses the *larger* of LONG and SHORT maximum payouts (not their sum) beca
 * **Degraded mode (latched):** Triggered if a realized terminal event leaves effective backing below remaining open-position liability. Blocks new trader risk, new LP deposits and new LP withdrawal USDG allocation (closes, liquidations, margin additions and already-funded claims remain open). Even after solvency recovers, the protocol owner must explicitly clear degraded mode before new withdrawal funding resumes.
 * **Senior impairment & wipeout:** Whenever `Senior principal < Senior high-water mark`, ordinary deposits into both tranches halt and future LP gains restore Senior first. A tranche with shares outstanding and zero assets is terminally wiped and cannot be silently revived by ordinary deposits.
 
-**Governance notice:** On Core v2.2.0, changes to pool risk parameters, Junior fee settings, engine settings and router settings require a **`72-hour` timelock**.
+**Governance notice:** On Core v2.3.0, changes to pool risk parameters, Junior fee settings, engine settings and router settings require a **`72-hour` timelock**.
 
 | Check | Question answered |
 | --- | --- |
@@ -141,9 +141,9 @@ Plether uses the *larger* of LONG and SHORT maximum payouts (not their sum) beca
 | **Withdrawal liquidity** | How much physically free USDG can leave via Senior/Junior withdrawals? |
 | **Tranche waterfall** | Which LP tranche absorbs reconciled losses or receives gains? |
 
-On the Perps trading UI, **Total pool USDG**, **Reserved pool USDG**, **Free pool liquidity** and **Directional limit used** expose these pool-level constraints alongside Senior/Junior balances. All Vaults actions execute directly from your owner wallet (not your sponsored Trading Account) and require Arbitrum Sepolia ETH.
+On the Perps trading UI, **Total pool USDG**, **Reserved pool USDG**, **Free pool liquidity** and **Directional limit used** expose these pool-level constraints alongside Senior/Junior balances. All Vaults actions execute directly from your owner wallet (not your sponsored Trading Account) and require Arbitrum One ETH.
 
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
+[^usdg]: USDG is Paxos Global Dollar, the canonical 6-decimal settlement token on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).
 [^perps]: Perpetual contracts, derivatives with no scheduled expiry.
 [^amm]: Automated market maker, an onchain liquidity mechanism that prices trades using a pool and formula.
 [^oracle]: A service that supplies external market data to smart contracts; Plether uses Pyth price feeds.
@@ -151,6 +151,6 @@ On the Perps trading UI, **Total pool USDG**, **Reserved pool USDG**, **Free poo
 [^erc4626]: The Ethereum tokenized-vault standard used for Plether tranche shares.
 [^tranche]: A pool layer with its own loss priority, withdrawal priority and return profile.
 [^nav]: Net asset value, the accounting value of a pool or tranche after assets and liabilities.
-[^carry]: The time-based cost charged on the portion of a position financed by LP capital.
+[^carry]: The time-based fee charged at a flat annual rate on a position's full bounded maximum-profit exposure.
 [^vpi]: Virtual Price Impact, a separate USDG charge or rebate based on how a trade changes pool directional imbalance.
 [^keeper]: A permissionless actor or bot that submits order-finalization or protocol-maintenance transactions.

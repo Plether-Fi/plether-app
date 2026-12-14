@@ -422,8 +422,8 @@ async function save(file, content) {
 async function main() {
   const ids = new Set(diagrams.map(d => d.id))
   if (ids.size !== 34 || diagrams.length !== 34) throw new Error('Expected 34 unique diagrams')
-  const release = JSON.parse(await fs.readFile(path.resolve(root, '../../config/perps/arbitrum-sepolia-v2.2.0.json'), 'utf8')).release
-  const reviewedCommit = '39632b624678a74c5e5644232419ac927359107a'
+  const release = JSON.parse(await fs.readFile(path.resolve(root, '../../config/perps/arbitrum-one-v2.3.0.json'), 'utf8')).release
+  const reviewedCommit = '6000e59b3b1d951f3e5801edf466243346665955'
   if (release.sourceCommit !== reviewedCommit) throw new Error('Contract release changed: review diagram content and DIAGRAM_REVIEW.md')
   await fs.mkdir(out, { recursive: true })
   const docs = new Map()

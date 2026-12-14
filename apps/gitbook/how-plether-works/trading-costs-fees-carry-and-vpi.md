@@ -4,7 +4,7 @@ A Plether trade has **one** oracle-derived[^oracle] execution price, surrounded 
 
 ![Oracle price determines price PnL. Fees, carry, VPI and frozen spread are separate action economics, not a synthetic execution price.](../.gitbook/assets/diagrams/trading-price-and-settlement-costs.svg)
 
-## Cost summary (Core v2.2.0)
+## Cost summary (Core v2.3.0)
 
 | Item | Current live setting | When it applies | Economic destination |
 | --- | --- | --- | --- |
@@ -13,9 +13,9 @@ A Plether trade has **one** oracle-derived[^oracle] execution price, surrounded 
 | **Virtual Price Impact (VPI)** | Quadratic curve (`vpiFactor = 0.01`, `maxSkew = 40%`) | Successful position-size change | Trader ↔ liquidity pool (LPs[^lp]) |
 | **Frozen-close spread** | **`0.50%`** (`50 bps`) of reduced contract notional | Voluntary reduction/close during `oracleFrozen` | **100% liquidity pool (LPs)** |
 | **Cost of carry** | Flat **`5.00%` APR** (`baseCarryBps = 500`) | Continuously on full maximum-profit exposure | **100% liquidity pool (LPs)** |
-| **Opening execution reward** | **`0.01%`** (`1 bp`), clamped **`0.01–0.25 USDG`** | Opens and increases only (reserved at commit) | Executing/cleanup keeper[^keeper] (or treasury if liquidated first) |
+| **Opening execution reward** | **`0.01%`** (`1 bp`), clamped **`0.01–0.25 USDG`** | Opens and increases only (reserved at commit) | Executing/cleanup keeper[^keeper] |
 | **Close execution reward** | **`0 USDG`** | Reductions & full closes (including TP/SL closes) | None |
-| **TP/SL trigger reserve** | **`0.25 USDG`** | Armed TP/SL protection | Keeper triggering the protection |
+| **TP/SL trigger reserve** | **`0.25 USDG`** | Armed TP/SL protection | Keeper triggering the protection (or treasury if liquidated while armed) |
 | **Liquidation charge** | **`0.10%`** (`10 bps`), min **`1.00 USDG`** | Successful liquidation | **`50%` keeper** (min `0.50 USDG`) / **`50%` LPs** / **`0%` protocol** |
 | **Oracle confidence shift** | **`0.25×`** raw basket confidence | Opens, live/FAD[^fad] closes and liquidations | Embedded in fill price (not a separate fee) |
 
@@ -68,7 +68,7 @@ For `10,000 USDG` reduced contract notional, the spread is `50 USDG`. It applies
 
 ![Carry consumes active position margin first, then free USDG. Price losses then use claims and remaining collectible pledge; later action charges can use safely released margin, not residual position backing.](../.gitbook/assets/diagrams/protocol-close-collection-order.svg)
 
-**Collection priority & waiver:** Carry collects first (active position margin → free USDG), then realized price loss consumes same-account trader claim → position margin. Action charges (execution fee, unpaid carry, positive VPI, frozen-close spread) settle separately from positive price PnL, dedicated VPI reserve, safely released margin, free USDG and (full close only) eligible committed-order margin. Partial closes cannot waive any charge; terminal full closes waive uncollectible action charges (`assessed = paid + waived`), and waived spread is neither bad debt, a claim nor an LP receivable.
+**Collection priority & waiver:** Carry collects first (active position margin → free USDG), then realized price loss consumes same-account trader claim → position margin. Action charges (execution fee, unpaid carry, positive VPI, frozen-close spread) settle separately from positive price PnL, dedicated VPI reserve, safely released margin, free USDG and (full close only) previously released top-ups — never draining committed-order margin of surviving queued opens. Partial closes cannot waive any charge; terminal full closes waive uncollectible action charges (`assessed = paid + waived`), and waived spread is neither bad debt, a claim nor an LP receivable.
 
 ## Cost of carry
 
@@ -100,8 +100,8 @@ Position carry      = Max bounded profit × Base carry rate (5.00% APR) × elaps
 
 ## The order execution reward
 
-* **Opens and increases:** Reserve `1 bp` (`0.01%`) of commit notional clamped to **`0.01–0.25 USDG`** from free USDG. Paid to the keeper on execution, terminal failure or expiry cleanup — or forfeited to the protocol treasury if liquidation clears the order first.
-* **Reductions and full closes (including TP/SL closes):** **`0 USDG`** execution reward in every outcome. (TP/SL separately reserves `0.25 USDG` to compensate the keeper that triggers the protection.)
+* **Opens and increases:** Reserve `1 bp` (`0.01%`) of commit notional clamped to **`0.01–0.25 USDG`** from free USDG. Paid to the keeper on execution, terminal failure or expiry cleanup (funded queued opening orders remain in FIFO if an existing position is liquidated).
+* **Reductions and full closes (including TP/SL closes):** **`0 USDG`** execution reward in every outcome. (TP/SL separately reserves `0.25 USDG` to compensate the keeper that triggers the protection, or forfeited to the protocol treasury if the position is liquidated while protection is armed.)
 
 ## Oracle confidence adjustment
 
@@ -117,14 +117,14 @@ During opens, live/FAD voluntary closes and liquidations, Plether shifts the fil
 
 **Flows into the liquidity pool (LP-owned):** Collected trader losses, realized carry, net positive VPI, paid frozen-close spread, **`50%` of collected liquidation charges** and retained frozen LP withdrawal fees.
 
-**Does *not* belong to LPs:** Protocol execution fees (`0.04%`, treasury), opening execution rewards (keeper, or treasury if liquidated), the `50%` keeper liquidation share and waived close charges.
+**Does *not* belong to LPs:** Protocol execution fees (`0.04%`, treasury), opening execution rewards (keeper), forfeited unpaid TP/SL trigger reserves (treasury), the `50%` keeper liquidation share and waived close charges.
 
 Once LP revenue enters the pool, it follows the Senior–Junior waterfall (restoring any Senior impairment first, then accruing to Junior while Junior funds Senior's target coupon). See [Understand LP returns and share value](../providing-liquidity/understand-lp-returns-and-share-value.md).
 
 [![Plether Insights banner: Audit live protocol fees and treasury — fee revenue and treasury balance sheet at insights.plether.com/treasury](../.gitbook/assets/banners/insights-costs-treasury.svg)](https://insights.plether.com/treasury)
 
 [^oracle]: A service that supplies external market data to smart contracts; Plether uses Pyth price feeds.
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
+[^usdg]: USDG is Paxos Global Dollar, the canonical 6-decimal settlement token on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).
 [^useroperation]: A signed smart-account instruction sent to a bundler for onchain inclusion.
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.
 [^keeper]: A permissionless actor or bot that submits order-finalization or protocol-maintenance transactions.
@@ -132,5 +132,5 @@ Once LP revenue enters the pool, it follows the Senior–Junior waterfall (resto
 [^vpi]: Virtual Price Impact, a separate USDG charge or rebate based on how a trade changes pool directional imbalance.
 [^amm]: Automated market maker, an onchain liquidity mechanism that prices trades using a pool and formula.
 [^skew]: The imbalance between aggregate LONG USD and SHORT USD exposure.
-[^carry]: The time-based cost charged on the portion of a position financed by LP capital.
+[^carry]: The time-based fee charged at a flat annual rate on a position's full bounded maximum-profit exposure.
 [^pnl]: Profit and loss, the financial result of market-price movement on a position.

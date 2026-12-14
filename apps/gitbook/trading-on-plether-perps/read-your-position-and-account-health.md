@@ -38,7 +38,7 @@ It excludes pending carry, future close fees, close VPI, and any frozen-close sp
 
 ### Cost of carry
 
-**Cost of carry** accrues continuously with wall-clock time—including during weekends and oracle closures—on the LP-backed portion of your position (`max(max profit − position margin, 0)`).
+**Cost of carry** accrues continuously with wall-clock time—including during weekends and oracle closures—at a flat annual rate (`5.00%` APR) on your position's full bounded maximum-profit exposure, independent of assigned margin or pool utilization.
 
 * When realized or projected, carry consumes **active position margin first, then eligible free USDG**.
 * Because carry eats active position margin before touching free USDG, it lowers **Position equity** and moves your **Liquidation price** closer even while free USDG sits in your account.
@@ -77,7 +77,7 @@ The **Margin Account** card in the trade ticket displays **five** values (with *
 
 * **Pending open or increase:** Locks submitted margin and the opening execution reward out of `Available to Trade`. Does **not** add live exposure or increase price-risk backing while pending.
 * **Pending reduce or close:** Reserves **zero** execution reward, but checkpoints carry at commitment (which can lower position margin). The full live position remains exposed and liquidatable until execution.
-* **If liquidation executes first:** Account pending orders are cleared as failed, pending opening execution rewards are forfeited to the protocol treasury, and **committed-order margin is released through cleanup—it does not back price losses**.
+* **If liquidation executes first:** Queued **close** orders are cleared as failed (closes reserve `0` execution reward), while funded queued **open** orders keep their committed margin and opening execution reward and remain in the FIFO queue—**committed-order margin never backs live position price losses**.
 
 ### Worked example
 

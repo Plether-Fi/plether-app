@@ -92,10 +92,10 @@ For example, if you hold a `3,000 USDG` claim and realize a `1,200 USDG` price l
 
 For the deeper pool-solvency and LP-firewall mechanics behind claims, see [Settlement liquidity and trader claims](../how-plether-works/settlement-liquidity-and-trader-claims.md).
 
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
+[^usdg]: USDG (Global Dollar) is Plether's 6-decimal margin and settlement stablecoin on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).
 [^pnl]: Profit and loss, the financial result of market-price movement on a position.
 [^vpi]: Virtual Price Impact, a separate USDG charge or rebate based on how a trade changes pool directional imbalance.
-[^carry]: The time-based cost charged on the portion of a position financed by LP capital.
+[^carry]: Flat annual time-based cost (`5.00%` APR) charged on a position's full bounded maximum-profit exposure.
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.
 [^tvl]: Total value locked, the headline value of assets deposited in a protocol.
 [^keeper]: A permissionless actor or bot that submits order-finalization or protocol-maintenance transactions.

@@ -18,7 +18,7 @@ For the full arithmetic formula and why effective weights drift over time, see [
 
 ### 2. Margin and your Trading Account
 
-When you connect a wallet (or sign in with Email, Google, or a passkey), Plether derives a dedicated **Plether Trading Account** controlled by your wallet’s signatures. Eligible Perps actions are gas-sponsored—your wallet does not need Arbitrum Sepolia ETH to deposit test USDG or trade.
+When you connect a wallet (or sign in with Email, Google, or a passkey), Plether derives a dedicated **Plether Trading Account** controlled by your wallet’s signatures. Eligible Perps actions and EIP-3009 USDG margin deposits are gas-sponsored—your wallet does not need Arbitrum One ETH to deposit USDG or trade.
 
 Each Trading Account holds **one live direction at a time**: you can open, increase, add margin, partially reduce, or fully close. To flip from LONG USD to SHORT USD, close the existing position first.
 
@@ -49,7 +49,7 @@ If position equity reaches or falls below **maintenance margin** (or if carry or
 
 ### 5. LPs supply the balance sheet in two tranches
 
-Liquidity providers deposit USDG directly from their connected owner wallet (paying ordinary Arbitrum Sepolia ETH gas) into two ERC-4626 vaults backed by the same pool:
+Liquidity providers deposit USDG directly from their connected owner wallet (paying ordinary Arbitrum One ETH gas) into two ERC-4626 vaults backed by the same pool:
 
 | Tranche | Return profile | Loss & withdrawal order |
 | --- | --- | --- |

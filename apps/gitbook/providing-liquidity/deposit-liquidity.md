@@ -8,11 +8,11 @@ If you have not yet chosen a tranche, start with [Choose Senior or Junior](choos
 
 ## Before you start
 
-On Arbitrum Sepolia, prepare:
+On Arbitrum One (`chainId: 42161`), prepare:
 
-* A compatible connected **owner wallet** on Arbitrum Sepolia
-* **MockUSDG in your owner wallet** (not only in your separate Trading Account or Margin Account — check **Wallet balance** on the deposit form)
-* **Arbitrum Sepolia ETH** in your owner wallet — LP approvals, deposits, cancellations and claims are direct owner-wallet transactions and are **not** gas-sponsored
+* A compatible connected **owner wallet** on Arbitrum One
+* **USDG in your owner wallet** (canonical Paxos Global Dollar — not only in your separate Trading Account or Margin Account; check **Wallet balance** on the deposit form)
+* **Arbitrum One ETH** in your owner wallet — LP approvals, deposits, cancellations and claims are direct owner-wallet transactions and are **not** gas-sponsored
 
 ## 1. Open the selected vault (not the Perps deposit)
 
@@ -21,15 +21,15 @@ Open **Vaults** → **Explore Senior Vault** or **Explore Junior Vault** → **D
 | | LP vault deposit | Trader Margin Account deposit |
 | --- | --- | --- |
 | **Where it starts** | **Vaults** → Senior or Junior Vault → **Deposit** | Perps page **Margin Account** → **Deposit** |
-| **USDG source** | Connected owner wallet | Trading Account (plus owner shortfall transfer if needed) |
+| **USDG source** | Connected owner wallet | Trading Account, gasless EIP-3009 from owner wallet, or Swap/Bridge & Deposit |
 | **Result** | Queued deposit → `psLP` or `pjLP` vault shares | Margin Account collateral |
-| **Gas policy** | Owner wallet pays Arbitrum Sepolia ETH | Eligible Trading Account actions are gas-sponsored |
+| **Gas policy** | Owner wallet pays Arbitrum One ETH | Eligible Trading Account actions and EIP-3009 USDG deposits are gas-sponsored |
 
 ## 2. Verify network, balance and vault contract
 
-Confirm your owner wallet, Arbitrum Sepolia network and **Wallet balance**. Open the vault address link in the header and confirm it matches the active deployment's official Senior or Junior Vault address (see [Deployments & live parameters](../reference/deployments-and-parameters.md)).
+Confirm your owner wallet, Arbitrum One network and **Wallet balance**. Open the vault address link in the header and confirm it matches the active deployment's official Senior or Junior Vault address (see [Deployments & live parameters](../reference/deployments-and-parameters.md)).
 
-> Never send MockUSDG directly to a vault or the liquidity pool. Always use the **Deposit USDG** flow (`requestDeposit`) so the vault tracks your deposit for settlement, cancellation and share delivery.
+> Never send USDG directly to a vault or the liquidity pool. Always use the **Deposit USDG** flow (`requestDeposit`) so the vault tracks your deposit for settlement, cancellation and share delivery.
 
 ## 3. Check deposit availability and the five-minute cutoff
 
@@ -48,8 +48,8 @@ Enter an amount within your **Wallet balance**, the vault's live minimum and cur
 
 Select **Confirm deposit**. Up to two owner-wallet transactions are required:
 
-1. **Approve USDG** (only when current allowance is lower than your deposit amount): verifies `MockUSDG.approve(selectedTrancheVault, depositAmount)` for the **exact** deposit amount to the official selected Tranche Vault. Approval changes allowance only and moves no tokens.
-2. **Queue deposit**: moves MockUSDG into vault escrow and creates your queued deposit record.
+1. **Approve USDG** (only when current allowance is lower than your deposit amount): verifies `USDG.approve(selectedTrancheVault, depositAmount)` for the **exact** deposit amount to the official selected Tranche Vault. Approval changes allowance only and moves no tokens.
+2. **Queue deposit**: moves USDG into vault escrow and creates your queued deposit record.
 
 Keep the modal open until it reports **Deposit submitted**, and note both transaction hashes.
 
@@ -76,6 +76,6 @@ Once **Shares ready** or **Withdrawal ready** appears, your shares already parti
 For step-by-step tracking and edge cases, continue to [Manage a pending deposit](manage-a-pending-deposit.md) or [LP troubleshooting](lp-troubleshooting.md).
 
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
+[^usdg]: USDG (Global Dollar) is Plether's 6-decimal margin and settlement stablecoin on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).
 [^tranche]: A pool layer with its own loss priority, withdrawal priority and return profile.
 [^keeper]: An enabled service that submits eligible protocol-maintenance transactions, including hourly vault processing, through the permissionless settlement path.

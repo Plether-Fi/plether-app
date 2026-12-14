@@ -2,7 +2,7 @@
 
 > **Plether's core smart contracts are permissionless and self-custodial.** Even without access to the hosted web interface (`app.plether.com`), Plether's API, bundler[^bundler], or gas sponsorship — whether due to regional restrictions, scheduled maintenance, or an outage — you can close open positions, settle trader claims, withdraw margin and Trading Account balances, and redeem Senior or Junior LP[^lp] vault shares directly onchain.
 
-This guide documents the exact onchain contract calls required to exit **Core v2.2.0** Perps and LP Vault positions independently. It applies to **Arbitrum One** (`chainId: 42161`) once mainnet addresses are published, and can be practiced end-to-end on **Arbitrum Sepolia** (`chainId: 421614`) using the addresses in [Deployments, contracts and live parameters](deployments-and-parameters.md).
+This guide documents the exact onchain contract calls required to exit **Core v2.3.0** Perps and LP Vault positions independently on **Arbitrum One** (`chainId: 42161`) using the addresses in [Deployments, contracts and live parameters](deployments-and-parameters.md) (and can also be practiced end-to-end on the **Arbitrum Sepolia** testnet, `chainId: 421614`).
 
 ## Before you start
 
@@ -382,7 +382,7 @@ For related contract details, see [Deployments, contracts and live parameters](d
 [^keeper]: An unprivileged actor or automated service that submits permissionless order-finalization or LP-settlement transactions.
 [^eoa]: Externally owned account, a standard private-key wallet address (such as MetaMask, Rabby, or a hardware wallet).
 [^pyth]: Plether's external oracle provider supplying signed updates for the six FX feeds in the Plether Dollar Index.
-[^usdg]: USDG is Plether's 6-decimal margin and settlement token (Arbitrum Sepolia uses MockUSDG with no real-world value).
+[^usdg]: USDG (Global Dollar) is Plether's 6-decimal margin and settlement token on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).
 [^fifo]: First in, first out; delayed Perps orders execute strictly in order-ID sequence starting at the queue head.
 [^fad]: Friday Afternoon Deleverage, Plether's scheduled close-only window around the weekly FX market closure.
 [^bps]: Basis points; `100 bps` equals `1%`.
