@@ -29,12 +29,13 @@ the latest published week. Empty published weeks remain browsable.
 
 Each week has one persisted contract assignment in `divisions_weeks`, keyed by
 chain and week. On Arbitrum Sepolia (`421614`), October 11, 18 and 25 use Core
-v1.3.1 (mock USDC); November 1 through November 22 use Core v2.0.0 (USDG); and
-November 29 uses Core v2.1.0 (USDG), after which Sepolia Divisions was
-discontinued as a read-only archive. On Arbitrum One mainnet (`42161`), the
-migrated starting-badge baseline (`1796590800`, carrying over all verified
-Discord links and repaired November 29 Kernel v4 badges) and live weekly
-scoring from December 13 (`1797195600`) onward use Core v2.3.0 (USDG). Append
+v1.3.1 (mock USDC); November 1 through November 22 use Core v2.0.0 (USDG);
+November 29 uses Core v2.1.0 (USDG); and December 6 uses Core v2.2.0 (USDG),
+after which Sepolia Divisions was discontinued as a read-only archive. On
+Arbitrum One mainnet (`42161`), the migrated starting-badge baseline
+(`1796590800`, carrying over all verified Discord links and final December 6
+Kernel v4 badges) and live weekly scoring from December 13 (`1797195600`)
+onward use Core v2.3.0 (USDG). Append
 future cutovers only at week boundaries; startup rejects any change to an
 existing assignment. Results show the assigned
 version as read-only text. The API ignores legacy `releaseRouter` selectors;
@@ -47,7 +48,7 @@ Use the audited `Insights Admin` workflow actions:
 1. On Sepolia (`environment=sepolia`): run `divisions-export-mainnet-seed` with
    an ephemeral 32-byte base64url transfer key to export the AES-256-GCM
    encrypted Discord links bundle and canonical SHA-256 hashes of the links and
-   November 29 Kernel v4 standings.
+   December 6 (`v2.2.0`) Kernel v4 standings.
 2. On Mainnet (`environment=mainnet`): run `divisions-seed-mainnet-preflight`
    and then `divisions-seed-mainnet-apply` to verify all links on Arbitrum One,
    confirm exact SHA-256 hashes, seed `insights_divisions_links` and the

@@ -234,8 +234,8 @@ describe('published week pagination', () => {
   it('accepts discontinued Sepolia live status and migrated Sepolia baseline publications', async () => {
     const discontinued = {
       status: 'discontinued',
-      weekStartsAt: '2026-11-29T21:00:00Z',
-      finalWeekStartsAt: '2026-11-29T21:00:00Z',
+      weekStartsAt: '2026-12-06T21:00:00Z',
+      finalWeekStartsAt: '2026-12-06T21:00:00Z',
       migratedTo: 'https://insights.plether.com/divisions',
     }
     vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(Response.json({ data: discontinued }))))

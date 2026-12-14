@@ -861,6 +861,29 @@ applyMigrationTransaction conn linkUpdates legacyToKernel mCorrectedWeek8 mCorre
   withTransaction conn $ runExceptT $ do
     -- Ensure migration schema columns/tables exist atomically inside the apply transaction.
     liftIO $ ensureDivisionsSchema conn
+    -- Reassign any legacy v2.1.0 Dec 6 binding to v2.2.0 before pinning checks run.
+    hasWeeksAndPubs <-
+      liftIO
+        ( query_
+            conn
+            "SELECT to_regclass('divisions_weeks') IS NOT NULL AND to_regclass('divisions_publications') IS NOT NULL"
+            :: IO [Only Bool]
+        )
+    when (hasWeeksAndPubs == [Only True]) $ do
+      _ <-
+        liftIO $
+          execute
+            conn
+            "UPDATE divisions_weeks \
+            \SET release_router = ?, release_version = 'v2.2.0', asset_symbol = 'USDG' \
+            \WHERE chain_id = 421614 AND week_start = ? \
+            \  AND release_router = ? AND release_version = 'v2.1.0' AND asset_symbol = 'USDG' \
+            \  AND NOT EXISTS (\
+            \    SELECT 1 FROM divisions_publications \
+            \    WHERE chain_id = 421614 AND week_start = ? AND release_router = ?\
+            \  )"
+            (v22OrderRouter, dec6WeekStart, v21OrderRouter, dec6WeekStart, v21OrderRouter)
+      pure ()
     liftIO $ ensureDivisionsLiveSchemaForChain 421614 conn
     -- Lock affected tables against concurrent registration or worker publication writes.
     _ <-
@@ -915,22 +938,7 @@ applyMigrationTransaction conn linkUpdates legacyToKernel mCorrectedWeek8 mCorre
       unless (stored == [Only kernelAddr]) $
         throwE "Existing divisions_account_migrations row disagrees with verified Kernel v4 address"
 
-    -- 3. Historical Dec 6 reassignment: only runs if a legacy v2.1.0 Dec 6 row exists
-    -- and has no v2.1.0 publication (no-op once Sepolia is discontinued at Nov 29).
-    _ <-
-      liftIO $
-        execute
-          conn
-          "UPDATE divisions_weeks \
-          \SET release_router = ?, release_version = 'v2.2.0', asset_symbol = 'USDG' \
-          \WHERE chain_id = 421614 AND week_start = ? \
-          \  AND release_router = ? AND release_version = 'v2.1.0' AND asset_symbol = 'USDG' \
-          \  AND NOT EXISTS (\
-          \    SELECT 1 FROM divisions_publications \
-          \    WHERE chain_id = 421614 AND week_start = ? AND release_router = ?\
-          \  )"
-          (v22OrderRouter, dec6WeekStart, v21OrderRouter, dec6WeekStart, v21OrderRouter)
-    pure ()
+    -- 3. Historical Dec 6 reassignment already ran before schema pinning above.
 
     -- 4. Archive & update Week 8 (Nov 29, v2.1.0) publication if not already corrected.
     let migratedLinksCount = length (filter lmuMigratedTradingAccount linkUpdates)
