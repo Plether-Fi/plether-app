@@ -32,7 +32,7 @@ export function Header() {
                   key={path}
                   to={path}
                   className={`
-                    max-w-36 truncate whitespace-nowrap border px-4 py-2 text-sm font-semibold transition-colors hover:underline hover:underline-offset-4 focus-visible:underline focus-visible:underline-offset-4
+                    group max-w-36 truncate whitespace-nowrap border px-4 py-2 text-sm font-semibold transition-colors duration-[240ms] motion-reduce:transition-none
                     ${
                       isActive
                         ? 'border-[#FF572D] bg-[#FF572D] text-[#FFF5F9]'
@@ -40,7 +40,7 @@ export function Header() {
                     }
                   `}
                 >
-                  {label}
+                  <span className="button-underline-label">{label}</span>
                 </Link>
               )
             })}
@@ -48,9 +48,17 @@ export function Header() {
               href={leaderboardUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="max-w-36 truncate whitespace-nowrap border border-transparent px-4 py-2 text-sm font-semibold text-content-secondary transition-colors hover:border-[#FF572D]/50 hover:bg-[#FF572D]/15 hover:text-[#FFF5F9] hover:underline hover:underline-offset-4 focus-visible:underline focus-visible:underline-offset-4"
+              className="group inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-transparent px-4 py-2 text-sm font-semibold text-content-secondary transition-colors duration-[240ms] hover:border-[#FF572D]/50 hover:bg-[#FF572D]/15 hover:text-[#FFF5F9] motion-reduce:transition-none"
             >
-              Leaderboard
+              <span className="button-underline-label">
+                Leaderboard
+              </span>
+              <span
+                aria-hidden="true"
+                className="material-symbols-outlined !text-[15px] !leading-none"
+              >
+                open_in_new
+              </span>
             </a>
           </nav>
         </div>

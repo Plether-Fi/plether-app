@@ -27,7 +27,7 @@ const pin = (week, release=old) => `INSERT INTO divisions_weeks VALUES (421614,$
 const history = (week=null) => `SELECT json_build_object('publication', publication::jsonb, 'older', older_week, 'newer', newer_week)
   FROM (${bind(query, [421614, week, week])}) AS page(block, publication, older_week, newer_week);`
 const setup = `BEGIN; ${table('divisions_publications')}; ${table('divisions_weeks')};
-  CREATE TEMP TABLE insights_divisions_links (trading_account text PRIMARY KEY, discord_username text);`
+  CREATE TEMP TABLE insights_divisions_links (trading_account text PRIMARY KEY, legacy_trading_account text UNIQUE, discord_username text);`
 const normalized = (publication, release=old) => ({ ...publication, scoringRelease: release,
   standings: publication.standings.map(row => ({ ...row, displayName: null })) })
 
@@ -68,7 +68,7 @@ test('legacy USDC awards normalize without rewriting saved publications', () => 
 test('retries cannot overwrite awards, and public handles refresh independently of contract version', () => {
   const expected=fixtures[2].expected
   const rows=run(`${setup} ${pin(start)}
-    INSERT INTO insights_divisions_links VALUES ('${expected.standings[0].address}','registered-trader');
+    INSERT INTO insights_divisions_links (trading_account, discord_username) VALUES ('${expected.standings[0].address}','registered-trader');
     ${write(start,expected)} ${write(start,fixtures[0].expected)} ${history()}
     UPDATE insights_divisions_links SET discord_username='renamed'; ${history()}
     SELECT to_json(COUNT(*)) FROM (${bind(query,[421614,start+604800,start+604800])}) page;
@@ -76,4 +76,32 @@ test('retries cannot overwrite awards, and public handles refresh independently 
   assert.deepEqual(rows[0].publication,{...normalized(expected),standings:expected.standings.map((row,i)=>({...row,displayName:i===0?'registered-trader':null}))})
   assert.equal(rows[1].publication.standings[0].displayName,'renamed')
   assert.equal(rows[2],0)
+})
+
+test('migrated Kernel v4 links keep showing Discord handles on both pre-Kernel and post-Kernel weeks', () => {
+  const expected = fixtures[2].expected
+  const legacyAddr = expected.standings[0].address
+  const kernelAddr = '0x000000000000000000000000000000000000cafe'
+  const kernelPub = {
+    ...expected,
+    standings: expected.standings.map((row, i) => i === 0 ? { ...row, address: kernelAddr } : row),
+    announcement: {
+      ...expected.announcement,
+      tradersOfTheWeek: expected.announcement.tradersOfTheWeek.map(a => a === legacyAddr ? kernelAddr : a),
+      promotions: expected.announcement.promotions.map(p => p.address === legacyAddr ? { ...p, address: kernelAddr } : p),
+      diamondRoster: expected.announcement.diamondRoster.map(a => a === legacyAddr ? kernelAddr : a),
+    },
+  }
+  const rows = run(`${setup} ${pin(start)} ${pin(start + 604800, current)}
+    INSERT INTO insights_divisions_links (trading_account, legacy_trading_account, discord_username)
+      VALUES ('${kernelAddr}', '${legacyAddr}', 'migrated-trader');
+    ${write(start, expected)}
+    ${write(start + 604800, kernelPub, current)}
+    ${history(start)}
+    ${history(start + 604800)}
+    ROLLBACK;`)
+  assert.equal(rows[0].publication.standings.length, expected.standings.length)
+  assert.equal(rows[0].publication.standings[0].displayName, 'migrated-trader')
+  assert.equal(rows[1].publication.standings.length, expected.standings.length)
+  assert.equal(rows[1].publication.standings[0].displayName, 'migrated-trader')
 })

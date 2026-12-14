@@ -1,7 +1,9 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PerpsOrderHistoryRow, PerpsPendingOrder, PerpsPosition, PerpsTradeHistoryRow } from '../hooks'
 import { usePerpsTrading } from '../hooks'
 import { useLiveNowSeconds } from '../hooks/useLiveNowSeconds'
+import { useAnimatedHeight } from '../hooks/useAnimatedHeight'
+import { useSlidingIndicator } from '../hooks/useSlidingIndicator'
 import { KernelGasApprovalButtons, PerpsGasReview } from './PerpsGasReview'
 import { AnimatedCarryAmount } from './AnimatedCarryAmount'
 import { KernelGasReviewCancelled, useKernelGasApproval, usePerpsGasReview } from '../hooks/usePerpsGasReview'
@@ -13,7 +15,7 @@ import { getInsightsPositionUrl, getInsightsWalletUrl } from '../utils/insights'
 import { formatDisplayDxyPrice, formatPerpsNumber, formatPerpsPositionSize, formatPerpsSummaryAssets, formatPerpsAssets, formatSignedPerpsSummaryAssets, parsePerpsAssets, perpsSideLabel } from '../utils/perps'
 import { formatPercent } from '../utils/formatters'
 import { DOCS_LINKS } from '../config/docs'
-import { Alert, Button, INFO_TOOLTIP_PANEL_CLASS_NAME, InsightsLinkButton, Input, Modal, ModalActions, ModalSection, TokenAmount, TokenLabel, Tooltip, TransactionHashLink, type TooltipDocsLink } from './ui'
+import { Alert, Button, FilterTabs, INFO_TOOLTIP_PANEL_CLASS_NAME, INFO_TOOLTIP_TRIGGER_CLASS_NAME, InsightsLinkButton, Input, Modal, ModalActions, ModalSection, TokenAmount, TokenLabel, Tooltip, TransactionHashLink, type TooltipDocsLink } from './ui'
 import type { PositionProtection } from '../contracts/positionProtection'
 import { assessPositionFadRisk, formatLiquidationPrice, projectCarry, liquidationDisplayPrice, type PositionFadRisk } from '../utils/perpsRisk'
 import type { PerpsMarketPhase } from '../utils/perpsMarketSchedule'
@@ -313,13 +315,14 @@ function AccountMetric({
         <span className="min-w-0 break-words">{label}</span>
         {tooltip ? (
           <Tooltip
+            title={label}
             content={tooltip}
             position="left"
             className={INFO_TOOLTIP_PANEL_CLASS_NAME}
             docsLink={tooltipDocsLink}
           >
             <span
-              className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-current text-[9px] font-semibold leading-none text-content-secondary/80 transition-colors hover:text-[#FFAB96]"
+              className={INFO_TOOLTIP_TRIGGER_CLASS_NAME}
               aria-label={`${label} details`}
               tabIndex={0}
             >
@@ -776,10 +779,10 @@ function OpenPositionView({
             </p>
             <button
               type="button"
-              className="shrink-0 cursor-pointer text-xs font-semibold text-[#FFAB96] transition-colors hover:text-content-primary hover:underline hover:underline-offset-4"
+              className="group shrink-0 cursor-pointer text-xs font-semibold text-[#FFAB96] transition-colors hover:text-content-primary"
               onClick={openPositionMarginModal}
             >
-              Add margin
+              <span className="button-underline-label">Add margin</span>
             </button>
           </div>
         </div>
@@ -801,13 +804,14 @@ function OpenPositionView({
             <span className="inline-flex items-center gap-1.5">
               <span>{currentPosition.orderQuantity}</span>
               <Tooltip
+                title="Order quantity"
                 content={orderQuantityTooltip}
                 position="left"
                 className={INFO_TOOLTIP_PANEL_CLASS_NAME}
                 docsLink={DOCS_LINKS.orderQuantity}
               >
                 <span
-                  className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-current text-[9px] font-semibold leading-none text-content-secondary/80 transition-colors hover:text-[#FFAB96]"
+                  className={INFO_TOOLTIP_TRIGGER_CLASS_NAME}
                   aria-label="Order quantity details"
                   tabIndex={0}
                 >
@@ -920,26 +924,30 @@ function OpenPositionView({
               {fadRisk?.status === 'intraday' && fadRisk.marginShortfallAssets > 0n ? (
                 <button
                   type="button"
-                  className="cursor-pointer text-xs font-semibold text-brand-peach transition-colors hover:text-content-primary hover:underline hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline"
+                  className="group cursor-pointer text-xs font-semibold text-brand-peach transition-colors enabled:hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-50"
                   disabled={fadRisk.marginShortfallAssets > positionMarginLimitRaw || positionMarginStatus === 'pending'}
                   onClick={() => {
                     setPositionMarginAmount(formatPerpsAssets(fadRisk.marginShortfallAssets, 6))
                     setPositionMarginError(undefined)
                   }}
                 >
-                  Cover close-only: {formatPerpsAssets(fadRisk.marginShortfallAssets, 2)} {PERPS_SETTLEMENT_TOKEN_LABEL}
+                  <span className="button-underline-label">
+                    Cover close-only: {formatPerpsAssets(fadRisk.marginShortfallAssets, 2)} {PERPS_SETTLEMENT_TOKEN_LABEL}
+                  </span>
                 </button>
               ) : null}
               <button
                 type="button"
-                className="cursor-pointer text-xs font-semibold text-content-secondary transition-colors enabled:hover:text-brand-peach enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50"
+                className="group cursor-pointer text-xs font-semibold text-content-secondary transition-colors enabled:hover:text-brand-peach disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={positionMarginLimitRaw <= 0n || positionMarginStatus === 'pending'}
                 onClick={() => {
                   setPositionMarginAmount(formatPerpsAssets(positionMarginLimitRaw, 6))
                   setPositionMarginError(undefined)
                 }}
               >
-                Max: {formatPerpsAssets(positionMarginLimitRaw, 2)} {PERPS_SETTLEMENT_TOKEN_LABEL}
+                <span className="button-underline-label">
+                  Max: {formatPerpsAssets(positionMarginLimitRaw, 2)} {PERPS_SETTLEMENT_TOKEN_LABEL}
+                </span>
               </button>
             </div>
           </div>
@@ -1328,12 +1336,6 @@ function HistoryView({
   insightsUrl?: string
   partialError?: string
 }) {
-  const counts: Record<PerpsHistoryFilter, number> = {
-    all: rows.length,
-    trades: rows.filter((row) => row.category === 'trades').length,
-    failed: rows.filter((row) => row.category === 'failed').length,
-    transfers: rows.filter((row) => row.category === 'transfers').length,
-  }
   const visibleRows = filter === 'all' ? rows : rows.filter((row) => row.category === filter)
   const emptyFilterLabel =
     filter === 'trades'
@@ -1347,32 +1349,14 @@ function HistoryView({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter history">
-          {HISTORY_FILTERS.map((option) => {
-            const active = filter === option.id
-            const count = counts[option.id]
-            return (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={active}
-                className={`inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition-colors ${
-                  active
-                    ? 'border-[#FFAB96] bg-[#FFAB96]/15 text-[#FFAB96]'
-                    : 'border-brand-border/25 bg-app-bg/40 text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
-                }`}
-                onClick={() => {
-                  onFilterChange(option.id)
-                }}
-              >
-                <span>{option.label}</span>
-                {option.id !== 'all' && count > 0 ? (
-                  <span className="tabular-nums opacity-75">{count}</span>
-                ) : null}
-              </button>
-            )
-          })}
-        </div>
+        <FilterTabs
+          options={HISTORY_FILTERS}
+          value={filter}
+          onChange={onFilterChange}
+          ariaLabel="Filter history"
+          size="sm"
+          indicatorDataAttribute="data-history-filter-indicator"
+        />
         {insightsUrl ? (
           <InsightsLinkButton
             href={insightsUrl}
@@ -1732,8 +1716,25 @@ export function PerpsAccountPanel(props: PerpsAccountPanelProps) {
   const { isAaManifestConfigured } = usePerpsIdentity()
   const { onActiveTabChange } = props
   const [activeTab, setActiveTab] = useState<PerpsAccountTab>(props.initialTab ?? 'position')
+  const [tabSlideDirection, setTabSlideDirection] = useState<'none' | 'forward' | 'backward'>('none')
   const [historyFilter, setHistoryFilter] = useState<PerpsHistoryFilter>(props.initialHistoryFilter ?? 'all')
   const onActiveTabChangeRef = useRef(onActiveTabChange)
+  const tabListRef = useRef<HTMLDivElement>(null)
+  const indicatorRef = useRef<HTMLSpanElement>(null)
+  const bodyShellRef = useRef<HTMLDivElement>(null)
+  const bodyInnerRef = useRef<HTMLDivElement>(null)
+  const visibleTabs = useMemo(
+    () => ACCOUNT_TABS.filter((tab) => tab.id !== 'protections' || props.protectionContent !== undefined),
+    [props.protectionContent],
+  )
+  const visibleTabIds = useMemo(() => visibleTabs.map((tab) => tab.id), [visibleTabs])
+  const selectTab = useCallback((nextTab: PerpsAccountTab) => {
+    if (nextTab === activeTab) return
+    const prevIndex = visibleTabs.findIndex((tab) => tab.id === activeTab)
+    const nextIndex = visibleTabs.findIndex((tab) => tab.id === nextTab)
+    setTabSlideDirection(nextIndex >= prevIndex ? 'forward' : 'backward')
+    setActiveTab(nextTab)
+  }, [activeTab, visibleTabs])
   const nowSeconds = useLiveNowSeconds(
     activeTab === 'openOrders' ? 1_000 : 30_000,
     (activeTab === 'openOrders' && Boolean(props.pendingOrders?.length)) || activeTab === 'history',
@@ -1774,26 +1775,70 @@ export function PerpsAccountPanel(props: PerpsAccountPanelProps) {
       })
     : undefined
 
+  const { setItemRef: setTabButtonRef } = useSlidingIndicator({
+    containerRef: tabListRef,
+    indicatorRef,
+    activeId: activeTab,
+    itemIds: visibleTabIds,
+    axis: 'x',
+    remeasureKey: fadRisk?.status,
+  })
+
+  const measureBodyHeight = useCallback(() => {
+    const inner = bodyInnerRef.current
+    if (!inner) return null
+    const targetHeight = inner.getBoundingClientRect().height
+    if (targetHeight <= 0) return null
+    return { targetHeight, suppressOverflow: true }
+  }, [])
+
+  useAnimatedHeight({
+    containerRef: bodyShellRef,
+    observeRefs: [bodyInnerRef],
+    measure: measureBodyHeight,
+    triggerKey: activeTab,
+    cleanupDelayMs: 300,
+  })
+
+  const tabContentAnimClass =
+    tabSlideDirection === 'forward'
+      ? 'account-tab-content-enter-forward motion-reduce:animate-none'
+      : tabSlideDirection === 'backward'
+        ? 'account-tab-content-enter-backward motion-reduce:animate-none'
+        : ''
+
   return (
     <section className="bg-surface-panel border border-brand-border/30 overflow-visible">
       <div className="border-b border-brand-border/20 px-2 pt-2 sm:px-4 sm:pt-4">
-        <div className="flex gap-x-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {ACCOUNT_TABS.filter(tab => tab.id !== 'protections' || props.protectionContent !== undefined).map((tab) => (
+        <div
+          ref={tabListRef}
+          className="relative flex gap-x-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <span
+            ref={indicatorRef}
+            aria-hidden="true"
+            data-account-tab-indicator={activeTab}
+            className="account-tab-indicator pointer-events-none absolute bottom-0 left-0 h-0.5 bg-[#FFAB96] motion-reduce:transition-none"
+          />
+          {visibleTabs.map((tab) => (
             <button
               key={tab.id}
+              ref={(element) => {
+                setTabButtonRef(tab.id, element)
+              }}
               type="button"
               aria-pressed={activeTab === tab.id}
-              className={`min-w-0 shrink-0 whitespace-nowrap px-3 py-2.5 text-xs font-semibold leading-5 transition-colors hover:underline hover:underline-offset-4 focus-visible:underline focus-visible:underline-offset-4 sm:px-4 sm:py-3 sm:text-sm ${
+              className={`account-tab-button min-w-0 shrink-0 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-xs font-semibold leading-5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#FFAB96]/70 motion-reduce:transition-none sm:px-4 sm:py-3 sm:text-sm ${
                 activeTab === tab.id
-                  ? 'border-b-2 border-[#FFAB96] text-[#FFAB96]'
+                  ? 'text-[#FFAB96]'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
               onClick={() => {
-                setActiveTab(tab.id)
+                selectTab(tab.id)
               }}
             >
               <span className="inline-flex items-center gap-1.5">
-                <span>{tab.label}</span>
+                {tab.label}
                 {tab.id === 'position' && fadRisk?.status === 'intraday' ? (
                   <span className="h-1.5 w-1.5 rounded-full bg-brand-orange" aria-hidden="true" />
                 ) : tab.id === 'position' && fadRisk?.status === 'approaching' ? (
@@ -1805,26 +1850,34 @@ export function PerpsAccountPanel(props: PerpsAccountPanelProps) {
         </div>
       </div>
 
-      <div className="panel-padding-x py-3 sm:py-4">
-        {activeTab === 'protections' ? props.protectionContent : <AccountTabContent
-          activeTab={activeTab}
-          fadRisk={fadRisk}
-          nowSeconds={nowSeconds}
-          historyFilter={historyFilter}
-          onHistoryFilterChange={setHistoryFilter}
-          cleanupOrderId={cleanupOrderId}
-          cleanupError={cleanupError}
-          onCleanupExpiredOrder={isAaManifestConfigured
-            ? undefined
-            : (orderId) => {
-                void handleCleanupExpiredOrder(orderId)
-              }}
-          {...props}
-          onManageProtection={props.protectionContent !== undefined ? () => {
-            if (!props.positionProtection) props.onOpenProtectionEdit?.()
-            setActiveTab('protections')
-          } : undefined}
-        />}
+      <div ref={bodyShellRef} className="account-tab-panel-shell motion-reduce:transition-none">
+        <div ref={bodyInnerRef} className="panel-padding-x py-3 sm:py-4">
+          <div
+            key={activeTab}
+            data-account-tab-content={activeTab}
+            className={tabContentAnimClass}
+          >
+            {activeTab === 'protections' ? props.protectionContent : <AccountTabContent
+              activeTab={activeTab}
+              fadRisk={fadRisk}
+              nowSeconds={nowSeconds}
+              historyFilter={historyFilter}
+              onHistoryFilterChange={setHistoryFilter}
+              cleanupOrderId={cleanupOrderId}
+              cleanupError={cleanupError}
+              onCleanupExpiredOrder={isAaManifestConfigured
+                ? undefined
+                : (orderId) => {
+                    void handleCleanupExpiredOrder(orderId)
+                  }}
+              {...props}
+              onManageProtection={props.protectionContent !== undefined ? () => {
+                if (!props.positionProtection) props.onOpenProtectionEdit?.()
+                selectTab('protections')
+              } : undefined}
+            />}
+          </div>
+        </div>
       </div>
     </section>
   )

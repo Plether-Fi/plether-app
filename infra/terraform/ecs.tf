@@ -194,12 +194,28 @@ locals {
 
   discord_oauth_client_secret_parameter_arn = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/plether/${local.deployment_name}/discord-oauth-client-secret"
 
-  divisions_registration_secrets = var.enable_divisions_registration ? [
-    {
-      name      = "DISCORD_OAUTH_CLIENT_SECRET"
-      valueFrom = local.discord_oauth_client_secret_parameter_arn
-    }
-  ] : []
+  divisions_registration_secrets = var.enable_divisions_registration ? concat(
+    [
+      {
+        name      = "DISCORD_OAUTH_CLIENT_SECRET"
+        valueFrom = local.discord_oauth_client_secret_parameter_arn
+      }
+    ],
+    !var.provision_insights_registration ? [
+      {
+        name      = "INSIGHTS_REGISTRATION_ORIGIN_TOKEN"
+        valueFrom = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/plether/${local.deployment_name}/insights-registration-origin-token"
+      },
+      {
+        name      = "TURNSTILE_SECRET_KEY"
+        valueFrom = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/plether/${local.deployment_name}/turnstile-secret-key"
+      },
+      {
+        name      = "DIVISIONS_SESSION_HMAC_KEY_BASE64"
+        valueFrom = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/plether/${local.deployment_name}/divisions-session-hmac-key"
+      }
+    ] : []
+  ) : []
 
   insights_registration_environment = [
     { name = "INSIGHTS_REGISTRATION_PROVISIONED", value = tostring(var.provision_insights_registration) },
@@ -587,12 +603,14 @@ resource "aws_ecs_task_definition" "api" {
 
     precondition {
       condition = !var.enable_divisions_registration || (
-        var.environment == "sepolia"
-        && var.provision_insights_registration
+        contains(["sepolia", "mainnet"], var.environment)
+        && (var.environment == "mainnet" || var.provision_insights_registration)
         && can(regex("^[0-9]{17,22}$", var.discord_oauth_client_id))
         && var.discord_oauth_callback_url == "${var.insights_registration_public_origin}/api/insights/v1/divisions/registrations/discord/callback"
+        && var.turnstile_expected_hostname == trimprefix(var.insights_registration_public_origin, "https://")
+        && var.turnstile_expected_action == "competition_registration"
       )
-      error_message = "Divisions registration requires provisioned Insights registration, a Discord application ID, and the exact canonical callback. Provision the Discord client secret as an external SSM SecureString."
+      error_message = "Divisions registration requires a Discord application ID, exact canonical callback, matching Turnstile hostname/action, and external SSM SecureStrings (plus provisioned Insights registration on Sepolia)."
     }
 
     precondition {

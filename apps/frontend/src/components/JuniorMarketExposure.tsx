@@ -1,4 +1,5 @@
 import { TrancheMark } from './TrancheMark'
+import { Disclosure, DisclosureChevron } from './ui'
 import { calculateJuniorExposure, type JuniorExposureInputs } from '../utils/juniorExposure'
 
 const percent = (value: number | undefined) => value === undefined ? 'Unavailable' : `${value.toFixed(2)}%`
@@ -126,15 +127,22 @@ export function JuniorMarketExposure({ pool, scrollMarginTop, className = '' }: 
         </div>
       </div>
 
-      <details className="border-t border-brand-border/30 pt-4 text-xs leading-5 text-content-secondary">
-        <summary className="cursor-pointer font-medium text-content-primary">How to read these estimates</summary>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <p>Open exposure is combined LONG USD + SHORT USD exposure at the displayed index price, divided by Senior + Junior capital. Opposing positions offset directional sensitivity. Reserved cash includes trader backing and other reserves; it does not measure directional exposure.</p>
-          <p>The market-move estimate holds positions fixed, before payout and collectible-loss caps, fees, carry and liquidations. Junior absorbs losses up to its remaining capital. Pool gains first restore any Senior impairment before reaching Junior.</p>
-          <p>A smaller Junior share concentrates pool losses. The 1% pool-capital loss example is capped at a full Junior wipeout. It is a separate scenario from a 1% index move.</p>
-          <p>Coupon cost = Senior target rate × Senior capital ÷ Junior capital, assuming fixed balances and rate, before pool earnings and Junior fees. Payment is limited to available Junior capital. These snapshot estimates are not a return forecast.</p>
-        </div>
-      </details>
+      <Disclosure
+        className="border-t border-brand-border/30 pt-4 text-xs leading-5 text-content-secondary"
+        summaryClassName="flex items-center justify-between gap-3 font-medium text-content-primary transition-colors hover:text-brand-peach"
+        contentClassName="mt-3 grid gap-3 sm:grid-cols-2"
+        summary={
+          <>
+            <span>How to read these estimates</span>
+            <DisclosureChevron size="sm" />
+          </>
+        }
+      >
+        <p>Open exposure is combined LONG USD + SHORT USD exposure at the displayed index price, divided by Senior + Junior capital. Opposing positions offset directional sensitivity. Reserved cash includes trader backing and other reserves; it does not measure directional exposure.</p>
+        <p>The market-move estimate holds positions fixed, before payout and collectible-loss caps, fees, carry and liquidations. Junior absorbs losses up to its remaining capital. Pool gains first restore any Senior impairment before reaching Junior.</p>
+        <p>A smaller Junior share concentrates pool losses. The 1% pool-capital loss example is capped at a full Junior wipeout. It is a separate scenario from a 1% index move.</p>
+        <p>Coupon cost = Senior target rate × Senior capital ÷ Junior capital, assuming fixed balances and rate, before pool earnings and Junior fees. Payment is limited to available Junior capital. These snapshot estimates are not a return forecast.</p>
+      </Disclosure>
     </section>
   )
 }

@@ -684,8 +684,14 @@ describe('Vaults page', () => {
     expect(screen.getByRole('button', { name: 'Overview' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Your position' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Activity' })).toBeInTheDocument()
+    const modeIndicator = juniorDetail.container.querySelector('[data-vault-mode-indicator]') as HTMLElement | null
+    expect(modeIndicator).not.toBeNull()
+    expect(modeIndicator).toHaveAttribute('aria-hidden', 'true')
+    expect(modeIndicator).toHaveAttribute('data-vault-mode-indicator', 'deposit')
+    expect(modeIndicator).toHaveClass('segmented-tab-indicator', 'bg-brand-peach')
+    expect(modeIndicator?.style.transform).toBe('translate3d(0%, 0, 0)')
     expect(screen.getByRole('button', { name: 'deposit' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'deposit' })).toHaveClass('bg-brand-peach', 'text-app-bg')
+    expect(screen.getByRole('button', { name: 'deposit' })).toHaveClass('text-app-bg')
     expect(screen.queryByRole('tab', { name: 'Risk' })).not.toBeInTheDocument()
     expect(screen.queryByText('Return position')).not.toBeInTheDocument()
     expect(screen.queryByText('Risk position')).not.toBeInTheDocument()
@@ -708,9 +714,16 @@ describe('Vaults page', () => {
     expect(within(timelocks).queryByText('What it governs')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /withdraw/i }))
+    expect(modeIndicator).toHaveAttribute('data-vault-mode-indicator', 'withdraw')
+    expect(modeIndicator?.style.transform).toBe('translate3d(100%, 0, 0)')
     expect(screen.getByRole('button', { name: 'withdraw' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'withdraw' })).toHaveClass('bg-brand-peach', 'text-app-bg')
+    expect(screen.getByRole('button', { name: 'withdraw' })).toHaveClass('text-app-bg')
     expect(screen.getByRole('heading', { name: 'Withdraw USDG' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'deposit' }))
+    expect(modeIndicator).toHaveAttribute('data-vault-mode-indicator', 'deposit')
+    expect(modeIndicator?.style.transform).toBe('translate3d(0%, 0, 0)')
+    fireEvent.click(screen.getByRole('button', { name: /withdraw/i }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Connect wallet' }))
     expect(mocks.connectWallet).toHaveBeenCalledTimes(1)

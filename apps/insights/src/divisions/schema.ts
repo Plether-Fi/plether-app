@@ -31,12 +31,15 @@ export function isPublication(value: unknown): value is DivisionPublication {
   if (!record(value) || value.version !== 1 || !record(value.source) || !boundary(value.source.baselineBlock) || !boundary(value.source.closingBlock)
     || !record(value.week) || !Array.isArray(value.standings) || !record(value.announcement)) return false
   if ('scoringRelease' in value && !isScoringRelease(value.scoringRelease)) return false
+  if ('migratedFromSepolia' in value && typeof value.migratedFromSepolia !== 'boolean') return false
+  const isMigratedBaseline = value.migratedFromSepolia === true
   const { startsAt, closesAt, publishesAt } = value.week
   if (typeof startsAt !== 'string' || typeof closesAt !== 'string' || typeof publishesAt !== 'string' || typeof value.publishedAt !== 'string') return false
   if (!Number.isFinite(Date.parse(startsAt))) return false
   const week = tradingWeek(Date.parse(startsAt))
   if (Date.parse(startsAt) !== Date.parse(week.startsAt) || Date.parse(closesAt) !== Date.parse(week.closesAt)
-    || Date.parse(publishesAt) !== Date.parse(week.publishesAt) || !(Date.parse(value.publishedAt) >= Date.parse(publishesAt))) return false
+    || Date.parse(publishesAt) !== Date.parse(week.publishesAt)
+    || (!isMigratedBaseline && !(Date.parse(value.publishedAt) >= Date.parse(publishesAt)))) return false
   const addresses = new Set<string>()
   for (const row of value.standings) {
     if (!record(row) || typeof row.address !== 'string' || !/^0x[0-9a-f]{40}$/.test(row.address) || addresses.has(row.address)) return false

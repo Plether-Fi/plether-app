@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
 import { getInsightsTxUrl } from '../../utils/insights'
+import { CopyButton } from './CopyButton'
 
 export type TransactionHashLinkSize = 'xs' | 'sm' | 'md'
 export type TransactionHashLinkTone = 'secondary' | 'primary'
@@ -27,8 +27,6 @@ const TONE_CLASSES: Record<TransactionHashLinkTone, string> = {
   primary: 'text-content-primary',
 }
 
-const COPIED_RESET_MS = 1_800
-
 function formatShortHash(hash: string): string {
   if (hash.length <= 12) return hash
   return `${hash.slice(0, 6)}…${hash.slice(-4)}`
@@ -36,10 +34,9 @@ function formatShortHash(hash: string): string {
 
 /**
  * Standardized transaction hash UI element across the app:
- * - Shortened monospace hash rendered as an underlined external link to Plether Insights
- *   (matching the Perps History table style, without a separate Insights button).
- * - Inline borderless copy icon beside the hash (matching the confirmation modal)
- *   with transient checkmark feedback.
+ * - Shortened monospace external link to Plether Insights with the shared
+ *   animated left-to-right hover underline.
+ * - Bordered CopyButton beside the hash with hover glow, checkmark pop, and pulse ring.
  */
 export function TransactionHashLink({
   hash,
@@ -52,40 +49,6 @@ export function TransactionHashLink({
   className = '',
   linkClassName = '',
 }: TransactionHashLinkProps) {
-  const [copied, setCopied] = useState(false)
-  const timerRef = useRef<number | null>(null)
-  const mountedRef = useRef(true)
-
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current)
-        timerRef.current = null
-      }
-    }
-  }, [])
-
-  function handleCopy() {
-    if (
-      typeof navigator !== 'undefined' &&
-      'clipboard' in navigator &&
-      typeof navigator.clipboard.writeText === 'function'
-    ) {
-      void navigator.clipboard.writeText(hash).catch(() => undefined)
-    }
-    if (!mountedRef.current) return
-    setCopied(true)
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current)
-    }
-    timerRef.current = window.setTimeout(() => {
-      setCopied(false)
-      timerRef.current = null
-    }, COPIED_RESET_MS)
-  }
-
   const resolvedHref = href ?? getInsightsTxUrl(hash)
   const resolvedTitle = title ?? `Open ${hash} on Plether Insights`
 
@@ -105,7 +68,7 @@ export function TransactionHashLink({
         aria-label={ariaLabel}
         title={resolvedTitle}
         className={[
-          'min-w-0 truncate font-mono underline decoration-brand-border/40 underline-offset-4 transition-colors hover:text-[#FFAB96] hover:decoration-[#FFAB96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAB96]',
+          'group inline-flex min-w-0 items-center truncate py-[3px] font-mono transition-colors hover:text-[#FFAB96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAB96]',
           TONE_CLASSES[tone],
           SIZE_CLASSES[size],
           linkClassName,
@@ -113,22 +76,9 @@ export function TransactionHashLink({
           .filter(Boolean)
           .join(' ')}
       >
-        {formatShortHash(hash)}
+        <span className="button-underline-label">{formatShortHash(hash)}</span>
       </a>
-      <button
-        type="button"
-        aria-label={copied ? `${copyAriaLabel} (Copied)` : copyAriaLabel}
-        title={copied ? 'Copied' : copyAriaLabel}
-        onClick={handleCopy}
-        className={[
-          'inline-flex h-4 w-4 shrink-0 items-center justify-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAB96]',
-          copied ? 'text-positive' : 'text-content-secondary/70 hover:text-[#FFAB96]',
-        ].join(' ')}
-      >
-        <span aria-hidden="true" className="material-symbols-outlined !text-[14px] !leading-none">
-          {copied ? 'check' : 'content_copy'}
-        </span>
-      </button>
+      <CopyButton value={hash} ariaLabel={copyAriaLabel} size="xs" />
     </span>
   )
 }

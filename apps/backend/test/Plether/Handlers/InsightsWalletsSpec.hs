@@ -13,6 +13,7 @@ import Plether.Handlers.InsightsWallets
   , buildDivisionsEquityBridge
   , classifyVaultTranche
   , extractDivisionsHistory
+  , extractDivisionsHistoryForAccounts
   , ledgerSnapshotToJson
   )
 import Test.Hspec
@@ -72,6 +73,42 @@ spec = describe "Plether.Handlers.InsightsWallets" $ do
         dwrActiveDays week `shouldBe` Just 4
         dwrQualifying week `shouldBe` Just True
       _ -> expectationFailure "Expected exactly one matching Divisions week"
+
+  it "extracts cross-migration Divisions history across Kernel v4 and legacy SimpleAccount addresses" $ do
+    let kernelAddr = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        legacyAddr = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        weekKernel =
+          object
+            [ "publishedAt" .= ("2026-12-07T00:00:56Z" :: String)
+            , "standings"
+                .= [ object ["address" .= kernelAddr, "rank" .= (1 :: Int), "tier" .= ("Platinum" :: String)] ]
+            ]
+        weekCanaryBoth =
+          object
+            [ "publishedAt" .= ("2026-11-30T12:17:40Z" :: String)
+            , "standings"
+                .= [ object ["address" .= legacyAddr, "rank" .= (5 :: Int), "tier" .= ("Gold" :: String)]
+                   , object ["address" .= kernelAddr, "rank" .= (2 :: Int), "tier" .= ("Iron" :: String)]
+                   ]
+            ]
+        weekLegacyOnly =
+          object
+            [ "publishedAt" .= ("2026-11-23T00:00:29Z" :: String)
+            , "standings"
+                .= [ object ["address" .= legacyAddr, "rank" .= (3 :: Int), "tier" .= ("Gold" :: String)] ]
+            ]
+        history =
+          extractDivisionsHistoryForAccounts
+            [kernelAddr, legacyAddr]
+            [ (1795986000, 335043441, weekKernel)
+            , (1795381200, 333240561, weekCanaryBoth)
+            , (1794776400, 331000000, weekLegacyOnly)
+            ]
+    map (\w -> (dwrWeekStart w, dwrRank w, dwrTier w)) history
+      `shouldBe` [ (1795986000, Just 1, Just "Platinum")
+                 , (1795381200, Just 2, Just "Iron")
+                 , (1794776400, Just 3, Just "Gold")
+                 ]
 
   it "serializes AccountLedgerSnapshot with open position details and omits position when flat" $ do
     let baseSnap =

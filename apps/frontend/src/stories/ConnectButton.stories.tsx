@@ -10,9 +10,9 @@ type Story = StoryObj
 
 function MockDisconnectedButton() {
   return (
-    <button className="flex items-center gap-2 bg-[#FF572D] text-[#FFF5F9] hover:bg-[#FF572D]/90 px-4 py-2 transition-colors border border-[#FF572D]/25 font-medium text-sm">
+    <button className="group flex items-center gap-2 bg-[#FF572D] text-[#FFF5F9] hover:bg-[#FF572D]/90 px-4 py-2 transition-colors border border-[#FF572D]/25 font-medium text-sm">
       <span className="material-symbols-outlined text-lg">account_balance_wallet</span>
-      Connect Wallet
+      <span className="button-underline-label">Connect Wallet</span>
     </button>
   )
 }
@@ -41,15 +41,15 @@ function MockConnectedButton({
       </span>
 
       {needsSwitch ? (
-        <button className="flex cursor-pointer items-center gap-2 border border-[#FFAB96] bg-[#FFAB96] px-3 py-2 text-xs font-semibold text-[#250917] transition-colors hover:border-[#FFAB96] hover:bg-[#250917] hover:text-[#FFAB96] hover:underline hover:underline-offset-4">
+        <button className="group flex cursor-pointer items-center gap-2 border border-[#FFAB96] bg-[#FFAB96] px-3 py-2 text-xs font-semibold text-[#250917] transition-colors hover:border-[#FFAB96] hover:bg-[#250917] hover:text-[#FFAB96]">
           <span className="material-symbols-outlined text-base">swap_horiz</span>
-          Switch Network
+          <span className="button-underline-label">Switch Network</span>
         </button>
       ) : null}
 
       <button className="flex items-center gap-2 bg-[#FF572D] text-[#FFF5F9] hover:bg-[#FF572D]/90 px-4 py-2 transition-colors border border-[#FF572D]/25 group">
         <div className="w-2 h-2 rounded-full bg-positive" />
-        <span className="font-medium text-xs sm:text-sm">0x1234...5678</span>
+        <span className="button-underline-label font-medium text-xs sm:text-sm">0x1234...5678</span>
       </button>
 
       <button className="p-2 text-content-secondary transition-colors hover:text-[#FFAB96]" title="Disconnect">

@@ -19,10 +19,14 @@ describe('TransactionHashLink', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
     expect(link).toHaveAttribute('title', `Open ${SAMPLE_HASH} on Plether Insights`)
     expect(link).toHaveTextContent('0x92f7…edf4')
-    expect(link).toHaveClass('font-mono', 'underline')
+    expect(link).toHaveClass('font-mono', 'group')
+    expect(link).not.toHaveClass('underline')
+    expect(link.querySelector('.button-underline-label')).toHaveTextContent('0x92f7…edf4')
 
     const copyButton = screen.getByRole('button', { name: 'Copy tx hash' })
     expect(copyButton).toHaveTextContent('content_copy')
+    expect(copyButton).toHaveClass('border')
+    expect(copyButton).toHaveAttribute('data-copied', 'false')
     expect(screen.queryByText('Insights')).not.toBeInTheDocument()
   })
 

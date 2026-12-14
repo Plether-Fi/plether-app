@@ -96,7 +96,7 @@ export function SponsoredTransactionsModalView({
 
               <span
                 aria-hidden="true"
-                className="material-symbols-outlined shrink-0 !text-[20px] !leading-none text-content-secondary transition-transform group-hover:translate-x-0.5 group-hover:text-brand-peach"
+                className="material-symbols-outlined shrink-0 !text-[20px] !leading-none text-content-secondary transition-colors group-hover:text-brand-peach"
               >
                 chevron_right
               </span>

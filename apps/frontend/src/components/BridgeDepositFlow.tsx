@@ -295,7 +295,7 @@ export function BridgeDepositFlow({
           <button
             type="button"
             disabled={!selectedTokenBalance || selectedTokenBalance === 0n || bridgeDeposit.isBusy}
-            className="cursor-pointer inline-flex shrink-0 items-center gap-1 font-semibold text-content-secondary transition-colors enabled:hover:text-brand-peach enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50"
+            className="group cursor-pointer inline-flex shrink-0 items-center gap-1 font-semibold text-content-secondary transition-colors enabled:hover:text-brand-peach disabled:cursor-not-allowed disabled:opacity-50"
             onClick={() => {
               if (!selectedTokenBalance || selectedTokenBalance === 0n) return
               setAmountInput(formatUnits(selectedTokenBalance, selectedToken.decimals))
@@ -303,10 +303,11 @@ export function BridgeDepositFlow({
               bridgeDeposit.resetError()
             }}
           >
-            <span>Max:</span>
+            <span className="button-underline-label">Max:</span>
             <TokenAmount
               token={selectedToken.symbol}
               amount={formatBridgeTokenAmount(selectedTokenBalance, selectedToken.decimals)}
+              amountClassName="button-underline-label"
             />
           </button>
         </div>

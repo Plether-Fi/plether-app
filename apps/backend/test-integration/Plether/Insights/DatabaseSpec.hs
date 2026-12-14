@@ -94,7 +94,47 @@ import Plether.Database.Insights
   )
 import Plether.Database.Insights.Registration (ensureRegistrationSchema)
 import Plether.Insights.SnapshotObservability
-import Plether.Insights.DivisionsLive (ensureDivisionsLiveSchema, pinDivisionsWeekReleases)
+import Plether.AA.Kernel (KernelProfile (..), kernelEntryPoint)
+import Plether.Ethereum.Abi (decodeAddress, decodeUint256, encodeAddress, encodeBool, encodeUint256, keccak256, selector)
+import Plether.Handlers.DivisionsRegistration (ensureDivisionsSchema)
+import Plether.Insights.Divisions
+  ( LiveScore (..)
+  , divisionTimestamp
+  , mainnetFirstLiveWeekStart
+  , mainnetSeedWeekStart
+  , mainnetV23OrderRouter
+  , publishDivisionWeek
+  , publicationTime
+  , sepoliaFinalWeekStart
+  )
+import Plether.Insights.DivisionsKernelMigration
+  ( KernelMigrationSummary (..)
+  , LegacySimpleAccountPins (..)
+  , MigrationExecutionMode (..)
+  , dec6WeekStart
+  , kernelMigrationId
+  , nov22WeekStart
+  , nov29WeekStart
+  , runDivisionsKernelV4MigrationWithPins
+  , simpleAccountOwnerCalldata
+  , v21OrderRouter
+  , v22OrderRouter
+  )
+import Plether.Insights.DivisionsMainnetSeed
+  ( MainnetSeedExport (..)
+  , MainnetSeedMode (..)
+  , MainnetSeedSummary (..)
+  , exportSepoliaMainnetSeed
+  , mainnetSeedCorrectionId
+  , parseSeedBadgesFromPublication
+  , runDivisionsMainnetSeedWithFetcher
+  )
+import Plether.Insights.DivisionsLive
+  ( divisionsPublicationsQuery
+  , ensureDivisionsLiveSchema
+  , pinDivisionsWeekReleases
+  , pinDivisionsWeekReleasesForChain
+  )
 import Plether.Insights.DivisionsFunding
 import Plether.Ethereum.Client (newClient)
 import qualified Plether.Ethereum.Rpc as Rpc
@@ -137,6 +177,548 @@ insightsDatabaseSpec databaseUrl =
             Left _ -> pure ()
             Right _ -> expectationFailure "an existing weekly assignment was silently changed"
           void $ execute_ conn "ROLLBACK TO SAVEPOINT divisions_assignment"
+        withTransaction conn $ do
+          void $ execute_ conn "SAVEPOINT sepolia_freeze_and_mainnet"
+          -- Sepolia stops pinning after Dec 6 (1796590800) when discontinued.
+          pinDivisionsWeekReleases conn mainnetFirstLiveWeekStart
+          sepoliaAfterNov29 <- query conn
+            "SELECT week_start FROM divisions_weeks WHERE chain_id=421614 AND week_start > ?"
+            (Only sepoliaFinalWeekStart) :: IO [Only Integer]
+          sepoliaAfterNov29 `shouldBe` []
+          -- Mainnet (42161) pins Dec 6 seed week and Dec 13 Week 1 to Core v2.3.0 (USDG).
+          pinDivisionsWeekReleasesForChain 42161 conn mainnetFirstLiveWeekStart
+          mainnetRows <- query_ conn
+            "SELECT week_start,release_router,release_version,asset_symbol FROM divisions_weeks WHERE chain_id=42161 ORDER BY week_start"
+            :: IO [(Integer, Text, Text, Text)]
+          mainnetRows `shouldBe`
+            [ (mainnetSeedWeekStart, mainnetV23OrderRouter, "v2.3.0", "USDG")
+            , (mainnetFirstLiveWeekStart, mainnetV23OrderRouter, "v2.3.0", "USDG")
+            ]
+          void $ execute conn
+            "UPDATE divisions_weeks SET release_version='v0.0.0' WHERE chain_id=42161 AND week_start=?"
+            (Only mainnetSeedWeekStart)
+          rejectedMainnet <- try (pinDivisionsWeekReleasesForChain 42161 conn mainnetFirstLiveWeekStart) :: IO (Either SomeException ())
+          case rejectedMainnet of
+            Left _ -> pure ()
+            Right _ -> expectationFailure "an existing mainnet weekly assignment was silently changed"
+          void $ execute_ conn "ROLLBACK TO SAVEPOINT sepolia_freeze_and_mainnet"
+
+    it "migrates insights_divisions_links and Nov 29 badges to Kernel v4 idempotently with audited corrections" $
+      withInsightsDatabase databaseUrl $ \pool -> do
+        withDb pool $ \conn -> do
+          ensureDivisionsSchema conn
+          ensureDivisionsLiveSchema conn
+        let owner1 = "0x1000000000000000000000000000000000000001" :: Text
+            simple1 = "0x2000000000000000000000000000000000000001" :: Text
+            kernel1 = "0x3000000000000000000000000000000000000001" :: Text
+            owner2 = "0x1000000000000000000000000000000000000002" :: Text
+            simple2 = "0x2000000000000000000000000000000000000002" :: Text
+            kernel2 = "0x3000000000000000000000000000000000000002" :: Text
+            owner3 = "0x1000000000000000000000000000000000000003" :: Text
+            simple3 = "0x2000000000000000000000000000000000000003" :: Text
+            kernel3 = "0x3000000000000000000000000000000000000003" :: Text
+            v20Router = "0x918663d6da8cb33b325a04c4a5e8c51d42f3b444" :: Text
+            legacyFactory = "0x9000000000000000000000000000000000000001" :: Text
+            kFactory = "0x9000000000000000000000000000000000000002" :: Text
+            kImpl = "0x9000000000000000000000000000000000000003" :: Text
+            kVal = "0x9000000000000000000000000000000000000004" :: Text
+            dummyCode = BS.pack [0x60, 0x00, 0x60, 0x00, 0xf3]
+            dummyCodeHex = "0x" <> TextEncoding.decodeUtf8 (Base16.encode dummyCode)
+            dummyCodeHash = "0x" <> TextEncoding.decodeUtf8 (Base16.encode (keccak256 dummyCode))
+            profile =
+              KernelProfile
+                "kernel-sepolia-direct-v1"
+                421614
+                kernelEntryPoint
+                dummyCodeHash
+                kFactory
+                dummyCodeHash
+                kImpl
+                dummyCodeHash
+                kVal
+                dummyCodeHash
+                dummyCodeHash
+            legacyPins = LegacySimpleAccountPins legacyFactory dummyCodeHash
+            base8 = Rpc.RpcBlock 333300000 Nothing ("0x" <> T.replicate 64 "a") (nov29WeekStart - 1)
+            close8 = Rpc.RpcBlock 335043441 Nothing ("0x" <> T.replicate 64 "b") (nov29WeekStart + 5 * 86400 - 1)
+            safeBlk = Rpc.RpcBlock 337000000 Nothing ("0x" <> T.replicate 64 "c") (dec6WeekStart + 5 * 86400 + 100)
+            week7Pub =
+              object
+                [ "version" .= (1 :: Int)
+                , "source"
+                    .= object
+                      [ "baselineBlock" .= object ["number" .= ("331000000" :: Text), "hash" .= ("0x" <> T.replicate 64 "1")]
+                      , "closingBlock" .= object ["number" .= ("333240561" :: Text), "hash" .= ("0x" <> T.replicate 64 "2")]
+                      ]
+                , "week"
+                    .= object
+                      [ "startsAt" .= divisionTimestamp nov22WeekStart
+                      , "closesAt" .= divisionTimestamp (nov22WeekStart + 5 * 86400)
+                      , "publishesAt" .= divisionTimestamp (publicationTime nov22WeekStart)
+                      ]
+                , "publishedAt" .= divisionTimestamp (publicationTime nov22WeekStart)
+                , "standings"
+                    .= [ object
+                          [ "address" .= addr
+                          , "displayName" .= (Nothing :: Maybe Text)
+                          , "tier" .= tier
+                          , "previousTier" .= tier
+                          , "nonQualifyingWeeks" .= streak
+                          , "weeklyPnlAssets" .= ("0" :: Text)
+                          , "adjustedEquityAssets" .= ("100000000000" :: Text)
+                          , "activeDays" .= (0 :: Int)
+                          , "qualifying" .= False
+                          , "rank" .= (Nothing :: Maybe Int)
+                          , "movement" .= ("unchanged" :: Text)
+                          ]
+                       | (addr, tier, streak) <-
+                           [ (simple1, "Gold" :: Text, 0 :: Int)
+                           , (simple2, "Iron", 0)
+                           , (simple3, "Silver", 1)
+                           ]
+                       ]
+                , "announcement"
+                    .= object
+                      [ "tradersOfTheWeek" .= ([] :: [Text])
+                      , "promotions" .= ([] :: [Value])
+                      , "diamondRoster" .= ([] :: [Text])
+                      ]
+                ]
+        brokenWeek8 <-
+          either fail pure $
+            publishDivisionWeek
+              nov29WeekStart
+              (publicationTime nov29WeekStart)
+              base8
+              close8
+              (Just week7Pub)
+              [ LiveScore simple1 0 0 0
+              , LiveScore simple2 0 0 0
+              , LiveScore simple3 0 0 0
+              , LiveScore kernel1 100_000_000_000 40_000_000_000 3
+              , LiveScore kernel3 100_000_000_000 15_000_000_000 2
+              , LiveScore kernel2 100_000_000_000 (-5_000_000_000) 1
+              ]
+        withDb pool $ \conn -> do
+          void $ execute conn
+            "INSERT INTO insights_divisions_links (discord_id,discord_username,owner_wallet,trading_account,rules_version,privacy_version) \
+            \VALUES ('100000000000000001','alice_gold',?,?,'v1','v1'), \
+            \       ('100000000000000002','bob_kernel',?,?,'v1','v1')"
+            (owner1, simple1, owner2, kernel2)
+          void $ execute conn
+            "INSERT INTO divisions_weeks (chain_id,week_start,release_router,release_version,asset_symbol) \
+            \VALUES (421614,?,?,'v2.0.0','USDG'), (421614,?,?,'v2.1.0','USDG'), (421614,?,?,'v2.1.0','USDG') \
+            \ON CONFLICT (chain_id,week_start) DO UPDATE SET release_router=EXCLUDED.release_router,release_version=EXCLUDED.release_version,asset_symbol=EXCLUDED.asset_symbol"
+            (nov22WeekStart, v20Router, nov29WeekStart, v21OrderRouter, dec6WeekStart, v21OrderRouter)
+          void $ execute conn
+            "INSERT INTO divisions_publications (chain_id,release_router,week_start,closing_block,publication) \
+            \VALUES (421614,?,?,333240561,?::jsonb), (421614,?,?,335043441,?::jsonb)"
+            (v20Router, nov22WeekStart, TextEncoding.decodeUtf8 (LBS.toStrict (encode week7Pub)),
+             v21OrderRouter, nov29WeekStart, TextEncoding.decodeUtf8 (LBS.toStrict (encode brokenWeek8)))
+        let ownerBySimple = [(simple1, owner1), (simple2, owner2), (simple3, owner3)]
+            simpleByOwner = [(owner1, simple1), (owner2, simple2), (owner3, simple3)]
+            kernelByOwner = [(owner1, kernel1), (owner2, kernel2), (owner3, kernel3)]
+            handleSubcall target calldata
+              | calldata == simpleAccountOwnerCalldata =
+                  case lookup target ownerBySimple of
+                    Just o -> (True, encodeAddress o)
+                    Nothing -> (False, BS.empty)
+              | target == legacyFactory && BS.length calldata == 68 =
+                  let o = T.toLower (decodeAddress (BS.take 32 (BS.drop 4 calldata)))
+                   in case lookup o simpleByOwner of
+                        Just s -> (True, encodeAddress s)
+                        Nothing -> (False, BS.empty)
+              | target == kFactory && BS.length calldata == 356 =
+                  let o = "0x" <> TextEncoding.decodeUtf8 (Base16.encode (BS.take 20 (BS.drop 292 calldata)))
+                   in case lookup o kernelByOwner of
+                        Just k -> (True, encodeAddress k)
+                        Nothing -> (False, BS.empty)
+              | otherwise = (False, BS.empty)
+            mockRpcApp req respond = do
+              body <- strictRequestBody req
+              let mObj = decode body :: Maybe Value
+                  reqId = case mObj of
+                    Just (Object o) -> maybe Null id (KM.lookup "id" o)
+                    _ -> Null
+                  methodName = case mObj of
+                    Just (Object o) -> case KM.lookup "method" o of
+                      Just (String m) -> m
+                      _ -> ""
+                    _ -> ""
+                  paramsList = case mObj of
+                    Just (Object o) -> case KM.lookup "params" o of
+                      Just (Array a) -> toList a
+                      _ -> []
+                    _ -> []
+                  blockObj b =
+                    object
+                      [ "number" .= ("0x" <> intHex (Rpc.rpcBlockNumber b))
+                      , "hash" .= Rpc.rpcBlockHash b
+                      , "timestamp" .= ("0x" <> intHex (Rpc.rpcBlockTimestamp b))
+                      ]
+                  resultVal = case methodName of
+                    "eth_chainId" -> String "0x66eee"
+                    "eth_getCode" -> String dummyCodeHex
+                    "eth_getBlockByNumber" ->
+                      case paramsList of
+                        (String tag : _)
+                          | tag == "safe" || tag == "latest" || tag == ("0x" <> intHex (Rpc.rpcBlockNumber safeBlk)) -> blockObj safeBlk
+                          | tag == ("0x" <> intHex (Rpc.rpcBlockNumber base8)) -> blockObj base8
+                          | tag == ("0x" <> intHex (Rpc.rpcBlockNumber close8)) -> blockObj close8
+                        _ -> Null
+                    "eth_call" ->
+                      case paramsList of
+                        (Object callObj : _) ->
+                          let toAddr = case KM.lookup "to" callObj of
+                                Just (String s) -> T.toLower s
+                                _ -> ""
+                              datBytes = case KM.lookup "data" callObj of
+                                Just (String s) -> either (const BS.empty) id $ Base16.decode $ TextEncoding.encodeUtf8 $ T.drop 2 (T.toLower s)
+                                _ -> BS.empty
+                           in if toAddr == kFactory && datBytes == selector "UUPS()"
+                                then String ("0x" <> TextEncoding.decodeUtf8 (Base16.encode (encodeAddress kImpl)))
+                                else String ("0x" <> TextEncoding.decodeUtf8 (Base16.encode (mockAggregate3 handleSubcall datBytes)))
+                        _ -> String "0x"
+                    _ -> Null
+              respond $ responseLBS status200 [("Content-Type", "application/json")] $
+                encode $ object ["jsonrpc" .= ("2.0" :: Text), "id" .= reqId, "result" .= resultVal]
+        testWithApplication (pure mockRpcApp) $ \port -> do
+          client <- newClient ("http://127.0.0.1:" <> T.pack (show port))
+          -- 1. Preflight succeeds without mutating the database.
+          preflight <- runDivisionsKernelV4MigrationWithPins legacyPins pool client profile 421614 MigrationPreflight
+          case preflight of
+            Left err -> expectationFailure (T.unpack err)
+            Right s -> do
+              kmsLinksToMigrate s `shouldBe` 1
+              kmsLinksLegacyBackfill s `shouldBe` 1
+              kmsSimpleAccountsMapped s `shouldBe` 3
+              kmsWeek8Republished s `shouldBe` True
+              kmsWeek8ActiveTierChanges s `shouldBe` 2
+              kmsDec6ReassignedToV22 s `shouldBe` True
+          withDb pool $ \conn -> do
+            fetchDiscordHandle conn kernel1 `shouldReturn` Nothing
+            fetchDiscordHandle conn simple1 `shouldReturn` Just "alice_gold"
+            (query conn "SELECT release_router FROM divisions_weeks WHERE chain_id=421614 AND week_start=?" (Only dec6WeekStart) :: IO [Only Text])
+              `shouldReturn` [Only v21OrderRouter]
+          -- 2. Mismatched preflight counts fail closed.
+          mismatched <- runDivisionsKernelV4MigrationWithPins legacyPins pool client profile 421614 (MigrationApply 99 3 "op")
+          case mismatched of
+            Left _ -> pure ()
+            Right _ -> expectationFailure "expected count mismatch to fail closed"
+          -- 3. Transactional apply migrates links, badge tiers, audit rows, and Dec 6 week binding.
+          applied <- runDivisionsKernelV4MigrationWithPins legacyPins pool client profile 421614 (MigrationApply 1 3 "test-op")
+          case applied of
+            Left err -> expectationFailure (T.unpack err)
+            Right s -> do
+              kmsWeek8Republished s `shouldBe` True
+              kmsLinksToMigrate s `shouldBe` 1
+          withDb pool $ \conn -> do
+            -- Both Kernel v4 and legacy SimpleAccount resolve Discord handles.
+            fetchDiscordHandle conn kernel1 `shouldReturn` Just "alice_gold"
+            fetchDiscordHandle conn simple1 `shouldReturn` Just "alice_gold"
+            fetchDiscordHandle conn kernel2 `shouldReturn` Just "bob_kernel"
+            fetchDiscordHandle conn simple2 `shouldReturn` Just "bob_kernel"
+            -- Correction audit row preserved exact original Week 8 publication.
+            corrCounts <- query conn
+              "SELECT COUNT(*) FROM divisions_publication_corrections WHERE chain_id=421614 AND week_start=? AND correction_id=?"
+              (nov29WeekStart, kernelMigrationId) :: IO [Only Integer]
+            corrCounts `shouldBe` [Only 1]
+            -- Dec 6 week reassigned to v2.2.0.
+            dec6Router <- query conn
+              "SELECT release_router FROM divisions_weeks WHERE chain_id=421614 AND week_start=?"
+              (Only dec6WeekStart) :: IO [Only Text]
+            dec6Router `shouldBe` [Only v22OrderRouter]
+            -- Cross-migration wallet history spans Week 8 (Kernel v4 Platinum) + Week 7 (SimpleAccount Gold).
+            hist <- fetchAccountDivisionsHistory conn 421614 v22OrderRouter kernel1
+            map (\r -> (dwrWeekStart r, dwrTier r)) hist
+              `shouldBe` [(nov29WeekStart, Just "Platinum"), (nov22WeekStart, Just "Gold")]
+            -- divisionsPublicationsQuery shows alice_gold on BOTH Week 7 (simple1) and Week 8 (kernel1).
+            pub7Rows <- query conn divisionsPublicationsQuery (421614 :: Integer, Just nov22WeekStart, Just nov22WeekStart)
+              :: IO [(Integer, Text, Maybe Integer, Maybe Integer)]
+            pub8Rows <- query conn divisionsPublicationsQuery (421614 :: Integer, Just nov29WeekStart, Just nov29WeekStart)
+              :: IO [(Integer, Text, Maybe Integer, Maybe Integer)]
+            case (pub7Rows, pub8Rows) of
+              ([(_, p7, _, _)], [(_, p8, _, _)]) -> do
+                T.isInfixOf "\"alice_gold\"" p7 `shouldBe` True
+                T.isInfixOf "\"alice_gold\"" p8 `shouldBe` True
+                T.isInfixOf "\"Platinum\"" p8 `shouldBe` True
+                T.isInfixOf "\"Gold\"" p8 `shouldBe` True
+              _ -> expectationFailure "expected both Week 7 and Week 8 publications"
+          -- 4. Re-running apply is idempotent.
+          rerun <- runDivisionsKernelV4MigrationWithPins legacyPins pool client profile 421614 (MigrationApply 0 3 "test-op")
+          case rerun of
+            Left err -> expectationFailure (T.unpack err)
+            Right s -> do
+              kmsWeek8AlreadyCorrected s `shouldBe` True
+              kmsWeek8Republished s `shouldBe` False
+              kmsLinksToMigrate s `shouldBe` 0
+
+    it "exports Sepolia Dec 6 seed and imports it into Arbitrum One mainnet idempotently" $
+      withInsightsDatabase databaseUrl $ \sepoliaPool -> do
+          let mainnetPool = sepoliaPool
+              owner1 = "0x1000000000000000000000000000000000000011" :: Text
+              owner2 = "0x1000000000000000000000000000000000000022" :: Text
+              kernel1 = "0x3000000000000000000000000000000000000011" :: Text
+              kernel2 = "0x3000000000000000000000000000000000000022" :: Text
+              kernel3 = "0x3000000000000000000000000000000000000033" :: Text
+              kFactory = "0xa299a4efee7bbfb2ea5668b30218c45fff78356c" :: Text
+              kImpl = "0xc842fe2ac44046ae3cef033a16c67a9bc287cbd2" :: Text
+              kValidator = "0x439cde78158d8d5249395e40467b44182d57e4ec" :: Text
+              dummyCode = BS.pack [0x60, 0x00]
+              dummyCodeHex = "0x6000" :: Text
+              dummyCodeHash = "0x" <> TextEncoding.decodeUtf8 (Base16.encode (keccak256 dummyCode))
+              mainnetProfile =
+                KernelProfile
+                  "kernel-mainnet-direct-v1"
+                  42161
+                  kernelEntryPoint
+                  dummyCodeHash
+                  kFactory
+                  dummyCodeHash
+                  kImpl
+                  dummyCodeHash
+                  kValidator
+                  dummyCodeHash
+                  dummyCodeHash
+              transferKeyB64 = "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=" :: Text
+              repairedNov29 =
+                object
+                  [ "version" .= (1 :: Int)
+                  , "publishedAt" .= divisionTimestamp (publicationTime sepoliaFinalWeekStart)
+                  , "week"
+                      .= object
+                        [ "startsAt" .= divisionTimestamp sepoliaFinalWeekStart
+                        , "closesAt" .= divisionTimestamp (sepoliaFinalWeekStart + 5 * 86400)
+                        , "publishesAt" .= divisionTimestamp (publicationTime sepoliaFinalWeekStart)
+                        ]
+                  , "source"
+                      .= object
+                        [ "baselineBlock" .= object ["number" .= ("333300000" :: Text), "hash" .= ("0x" <> T.replicate 64 "a")]
+                        , "closingBlock" .= object ["number" .= ("335043441" :: Text), "hash" .= ("0x" <> T.replicate 64 "b")]
+                        ]
+                  , "standings"
+                      .= [ object
+                             [ "address" .= addr
+                             , "displayName" .= Null
+                             , "tier" .= tier
+                             , "previousTier" .= tier
+                             , "movement" .= ("unchanged" :: Text)
+                             , "qualifying" .= True
+                             , "activeDays" .= (2 :: Int)
+                             , "nonQualifyingWeeks" .= streak
+                             , "rank" .= (Just (1 :: Int))
+                             , "weeklyPnlAssets" .= ("1000000" :: Text)
+                             , "adjustedEquityAssets" .= ("10000000" :: Text)
+                             ]
+                         | (addr, tier, streak) <-
+                             [ (kernel1, "Gold" :: Text, 0 :: Int)
+                             , (kernel2, "Bronze", 0)
+                             , (kernel3, "Silver", 1)
+                             ]
+                         ]
+                  , "announcement"
+                      .= object
+                        [ "tradersOfTheWeek" .= ([] :: [Text])
+                        , "promotions" .= ([] :: [Value])
+                        , "diamondRoster" .= ([] :: [Text])
+                        ]
+                  ]
+          -- 1. Seed Sepolia DB with final Dec 6 (v2.2.0) + Nov 29 kernel-v4 correction + migrated links and export encrypted seed.
+          withDb sepoliaPool $ \conn -> do
+            ensureDivisionsSchema conn
+            ensureDivisionsLiveSchema conn
+            void $ execute conn
+              "INSERT INTO insights_divisions_links (discord_id,discord_username,owner_wallet,trading_account,rules_version,privacy_version) \
+              \VALUES ('100000000000000011','alice_mainnet',?,?,'divisions-2026-10','divisions-2026-10'), \
+              \       ('100000000000000022','bob_mainnet',?,?,'divisions-2026-10','divisions-2026-10')"
+              (owner1, kernel1, owner2, kernel2)
+            let encodedFinal = TextEncoding.decodeUtf8 (LBS.toStrict (encode repairedNov29))
+            void $ execute conn
+              "INSERT INTO divisions_publications (chain_id,release_router,week_start,closing_block,publication) \
+              \VALUES (421614,?,?,336900000,?::jsonb)"
+              (v22OrderRouter, sepoliaFinalWeekStart, encodedFinal)
+            void $ execute conn
+              "INSERT INTO divisions_publication_corrections \
+              \(chain_id,release_router,week_start,correction_id,reason,previous_publication,corrected_publication,migrated_links_count,migrated_accounts_count,applied_by) \
+              \VALUES (421614,?,?,?,'test','{}'::jsonb,?::jsonb,2,3,'op')"
+              (v21OrderRouter, nov29WeekStart, kernelMigrationId, encodedFinal)
+          exported <- either (fail . T.unpack) pure =<< exportSepoliaMainnetSeed sepoliaPool 421614 transferKeyB64
+          mseLinksCount exported `shouldBe` 2
+          mseBadgesCount exported `shouldBe` 3
+          -- Wipe Sepolia fixtures so the mainnet phase runs against a truly empty DB.
+          withDb mainnetPool cleanupRows
+
+          -- 2. Run mainnet preflight & apply against a fresh Arbitrum One DB + mock RPC.
+          let safeBlk = Rpc.RpcBlock 533500000 Nothing ("0x" <> T.replicate 64 "9") (mainnetFirstLiveWeekStart + 3600)
+              baseBlk = Rpc.RpcBlock 531000000 Nothing ("0x" <> T.replicate 64 "1") (mainnetSeedWeekStart - 1)
+              closeBlk = Rpc.RpcBlock 532500000 Nothing ("0x" <> T.replicate 64 "2") (mainnetSeedWeekStart + 5 * 86400 - 1)
+              kernelByOwner = [(owner1, kernel1), (owner2, kernel2)]
+              parseHexQty s =
+                let hex = T.unpack (T.drop 2 (T.toLower s))
+                    hexVal c
+                      | c >= '0' && c <= '9' = fromIntegral (fromEnum c - fromEnum '0')
+                      | c >= 'a' && c <= 'f' = fromIntegral (10 + fromEnum c - fromEnum 'a')
+                      | otherwise = 0
+                 in foldl (\acc c -> acc * 16 + hexVal c) (0 :: Integer) hex
+              blockForNum n
+                | n >= Rpc.rpcBlockNumber safeBlk = safeBlk
+                | n == Rpc.rpcBlockNumber baseBlk = baseBlk
+                | n == Rpc.rpcBlockNumber closeBlk = closeBlk
+                | n < Rpc.rpcBlockNumber baseBlk = Rpc.RpcBlock n Nothing ("0x" <> T.replicate 64 "1") (mainnetSeedWeekStart - 10 - (Rpc.rpcBlockNumber baseBlk - n))
+                | n < Rpc.rpcBlockNumber closeBlk = Rpc.RpcBlock n Nothing ("0x" <> T.replicate 64 "2") (mainnetSeedWeekStart + (n - Rpc.rpcBlockNumber baseBlk) `div` 4)
+                | otherwise = Rpc.RpcBlock n Nothing ("0x" <> T.replicate 64 "3") (mainnetSeedWeekStart + 5 * 86400 + (n - Rpc.rpcBlockNumber closeBlk))
+              handleSubcall target calldata
+                | target == kFactory && BS.length calldata == 356 =
+                    let o = "0x" <> TextEncoding.decodeUtf8 (Base16.encode (BS.take 20 (BS.drop 292 calldata)))
+                     in case lookup o kernelByOwner of
+                          Just k -> (True, encodeAddress k)
+                          Nothing -> (False, BS.empty)
+                | otherwise = (False, BS.empty)
+              mockRpcApp req respond = do
+                body <- strictRequestBody req
+                let parsed = decode body
+                    reqId = case parsed of
+                      Just (Object o) -> maybe Null id (KM.lookup "id" o)
+                      _ -> Null
+                    methodName = case parsed of
+                      Just (Object o) -> case KM.lookup "method" o of
+                        Just (String m) -> m
+                        _ -> ""
+                      _ -> ""
+                    paramsList = case parsed of
+                      Just (Object o) -> case KM.lookup "params" o of
+                        Just (Array arr) -> toList arr
+                        _ -> []
+                      _ -> []
+                    blockObj b =
+                      object
+                        [ "number" .= ("0x" <> intHex (Rpc.rpcBlockNumber b))
+                        , "hash" .= Rpc.rpcBlockHash b
+                        , "timestamp" .= ("0x" <> intHex (Rpc.rpcBlockTimestamp b))
+                        ]
+                    resultVal = case methodName of
+                      "eth_chainId" -> String "0xa4b1"
+                      "eth_getCode" -> String dummyCodeHex
+                      "eth_getBlockByNumber" ->
+                        case paramsList of
+                          (String tag : _)
+                            | tag == "safe" || tag == "latest" -> blockObj safeBlk
+                            | T.isPrefixOf "0x" tag -> blockObj (blockForNum (parseHexQty tag))
+                          _ -> Null
+                      "eth_call" ->
+                        case paramsList of
+                          (Object callObj : _) ->
+                            let toAddr = case KM.lookup "to" callObj of
+                                  Just (String s) -> T.toLower s
+                                  _ -> ""
+                                datBytes = case KM.lookup "data" callObj of
+                                  Just (String s) -> either (const BS.empty) id $ Base16.decode $ TextEncoding.encodeUtf8 $ T.drop 2 (T.toLower s)
+                                  _ -> BS.empty
+                             in if toAddr == kFactory && datBytes == selector "UUPS()"
+                                  then String ("0x" <> TextEncoding.decodeUtf8 (Base16.encode (encodeAddress kImpl)))
+                                  else String ("0x" <> TextEncoding.decodeUtf8 (Base16.encode (mockAggregate3 handleSubcall datBytes)))
+                          _ -> String "0x"
+                      _ -> Null
+                respond $ responseLBS status200 [("Content-Type", "application/json")] $
+                  encode $ object ["jsonrpc" .= ("2.0" :: Text), "id" .= reqId, "result" .= resultVal]
+              fakeFetcher _ = pure (parseSeedBadgesFromPublication repairedNov29)
+          testWithApplication (pure mockRpcApp) $ \port -> do
+            client <- newClient ("http://127.0.0.1:" <> T.pack (show port))
+            -- Preflight succeeds with zero DB writes.
+            pre <-
+              runDivisionsMainnetSeedWithFetcher
+                fakeFetcher
+                mainnetPool
+                client
+                mainnetProfile
+                42161
+                transferKeyB64
+                (mseEncryptedLinksB64Url exported)
+                "https://insights.sepolia.plether.com/api/insights/v1/divisions/current"
+                (mseLinksSha256 exported)
+                (mseBadgesSha256 exported)
+                SeedPreflight
+            case pre of
+              Left err -> expectationFailure (T.unpack err)
+              Right s -> do
+                mssLinksTotal s `shouldBe` 2
+                mssLinksInserted s `shouldBe` 2
+                mssBadgesCount s `shouldBe` 3
+                mssPublicationSeeded s `shouldBe` True
+            -- Mismatched count fails closed.
+            badCnt <-
+              runDivisionsMainnetSeedWithFetcher
+                fakeFetcher
+                mainnetPool
+                client
+                mainnetProfile
+                42161
+                transferKeyB64
+                (mseEncryptedLinksB64Url exported)
+                "https://insights.sepolia.plether.com/api/insights/v1/divisions/current"
+                (mseLinksSha256 exported)
+                (mseBadgesSha256 exported)
+                (SeedApply 99 3 "op")
+            case badCnt of
+              Left _ -> pure ()
+              Right _ -> expectationFailure "expected preflight count mismatch to fail closed"
+            -- Transactional apply seeds mainnet links, Dec 6 baseline, and audit record.
+            applied <-
+              runDivisionsMainnetSeedWithFetcher
+                fakeFetcher
+                mainnetPool
+                client
+                mainnetProfile
+                42161
+                transferKeyB64
+                (mseEncryptedLinksB64Url exported)
+                "https://insights.sepolia.plether.com/api/insights/v1/divisions/current"
+                (mseLinksSha256 exported)
+                (mseBadgesSha256 exported)
+                (SeedApply 2 3 "Stanley")
+            case applied of
+              Left err -> expectationFailure (T.unpack err)
+              Right s -> do
+                mssLinksInserted s `shouldBe` 2
+                mssPublicationSeeded s `shouldBe` True
+            withDb mainnetPool $ \conn -> do
+              fetchDiscordHandle conn kernel1 `shouldReturn` Just "alice_mainnet"
+              fetchDiscordHandle conn kernel2 `shouldReturn` Just "bob_mainnet"
+              corrCounts <- query conn
+                "SELECT COUNT(*) FROM divisions_publication_corrections WHERE chain_id=42161 AND week_start=? AND correction_id=?"
+                (mainnetSeedWeekStart, mainnetSeedCorrectionId) :: IO [Only Integer]
+              corrCounts `shouldBe` [Only 1]
+              pubRows <- query conn divisionsPublicationsQuery (42161 :: Integer, Nothing :: Maybe Integer, Nothing :: Maybe Integer)
+                :: IO [(Integer, Text, Maybe Integer, Maybe Integer)]
+              case pubRows of
+                [(_, encodedPub, _, _)] -> do
+                  T.isInfixOf "\"alice_mainnet\"" encodedPub `shouldBe` True
+                  case decode (LBS.fromStrict (TextEncoding.encodeUtf8 encodedPub)) of
+                    Just (Object pubObj) -> KM.lookup "migratedFromSepolia" pubObj `shouldBe` Just (Bool True)
+                    other -> expectationFailure ("expected JSON object for seeded mainnet publication, got: " <> show other)
+                  T.isInfixOf "\"v2.3.0\"" encodedPub `shouldBe` True
+                _ -> expectationFailure "expected seeded mainnet publication"
+            -- Re-running apply is idempotent.
+            rerun <-
+              runDivisionsMainnetSeedWithFetcher
+                fakeFetcher
+                mainnetPool
+                client
+                mainnetProfile
+                42161
+                transferKeyB64
+                (mseEncryptedLinksB64Url exported)
+                "https://insights.sepolia.plether.com/api/insights/v1/divisions/current"
+                (mseLinksSha256 exported)
+                (mseBadgesSha256 exported)
+                (SeedApply 2 3 "Stanley")
+            case rerun of
+              Left err -> expectationFailure (T.unpack err)
+              Right s -> do
+                mssLinksInserted s `shouldBe` 0
+                mssLinksAlreadyPresent s `shouldBe` 2
+                mssPublicationAlreadySeeded s `shouldBe` True
+                mssPublicationSeeded s `shouldBe` False
 
     it "recovers Divisions depositFor funding from its receipt once and still requires the indexed custody transfer" $
       withInsightsDatabase databaseUrl $ \pool -> do
@@ -1238,6 +1820,16 @@ cleanupRows conn = do
   void $ execute conn
     "DELETE FROM perps_indexer_state WHERE chain_id = ? AND release_router = ?"
     (fixtureChain, fixtureRouter)
+  void $ execute_ conn
+    "DO $$ BEGIN \
+    \IF to_regclass('insights_divisions_links') IS NOT NULL THEN DELETE FROM insights_divisions_links; END IF; \
+    \IF to_regclass('divisions_publications') IS NOT NULL THEN DELETE FROM divisions_publications; END IF; \
+    \IF to_regclass('divisions_publication_corrections') IS NOT NULL THEN DELETE FROM divisions_publication_corrections; END IF; \
+    \IF to_regclass('divisions_account_migrations') IS NOT NULL THEN DELETE FROM divisions_account_migrations; END IF; \
+    \IF to_regclass('divisions_weeks') IS NOT NULL THEN DELETE FROM divisions_weeks; END IF; \
+    \IF to_regclass('divisions_live_snapshots') IS NOT NULL THEN DELETE FROM divisions_live_snapshots; END IF; \
+    \IF to_regclass('divisions_deposit_payers') IS NOT NULL THEN DELETE FROM divisions_deposit_payers; END IF; \
+    \END $$"
 
 insertParticipant :: Connection -> Text -> Text -> IO ()
 insertParticipant conn wallet reference =
@@ -1543,3 +2135,36 @@ runIntegrityBenchmark databaseUrl = bracket (newDbPool databaseUrl) destroyDbPoo
   where
     splitSqlStatements [] = []
     splitSqlStatements value = let (statement,rest)=break (==';') value in statement : splitSqlStatements (drop 1 rest)
+
+intHex :: Integer -> Text
+intHex 0 = "0"
+intHex n = T.pack (go n "")
+  where
+    digits = "0123456789abcdef"
+    go 0 acc = acc
+    go v acc = go (v `div` 16) ((digits !! fromInteger (v `mod` 16)) : acc)
+
+mockAggregate3 :: (Text -> BS.ByteString -> (Bool, BS.ByteString)) -> BS.ByteString -> BS.ByteString
+mockAggregate3 dispatch bytes
+  | BS.length bytes < 68 = BS.empty
+  | otherwise =
+      let arrLen = fromInteger (decodeUint256 (BS.take 32 (BS.drop 36 bytes))) :: Int
+          arrStart = 68
+          subcall i =
+            let relOff = fromInteger (decodeUint256 (BS.take 32 (BS.drop (arrStart + 32 * i) bytes))) :: Int
+                structStart = arrStart + relOff
+                target = T.toLower (decodeAddress (BS.take 32 (BS.drop structStart bytes)))
+                cdLen = fromInteger (decodeUint256 (BS.take 32 (BS.drop (structStart + 96) bytes))) :: Int
+                cd = BS.take cdLen (BS.drop (structStart + 128) bytes)
+             in dispatch target cd
+          results = map subcall [0 .. arrLen - 1]
+          encodeRes (ok, dat) =
+            let pad = (32 - (BS.length dat `mod` 32)) `mod` 32
+             in encodeBool ok <> encodeUint256 64 <> encodeUint256 (fromIntegral (BS.length dat)) <> dat <> BS.replicate pad 0
+          encoded = map encodeRes results
+          headerSize = 32 * length encoded
+          offsets =
+            case encoded of
+              [] -> []
+              _ -> scanl (+) (fromIntegral headerSize) (init (map (fromIntegral . BS.length) encoded))
+       in encodeUint256 32 <> encodeUint256 (fromIntegral (length encoded)) <> mconcat (map encodeUint256 offsets) <> mconcat encoded

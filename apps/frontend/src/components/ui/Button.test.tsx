@@ -61,4 +61,19 @@ describe('Button analytics', () => {
 
     expect(analyticsMock.trackPerpsButtonClicked).not.toHaveBeenCalled()
   })
+
+  it('applies smooth color, glow, and animated underline hover styles without positional shifts', () => {
+    render(<Button variant="accent">Deposit</Button>)
+
+    const button = screen.getByRole('button', { name: 'Deposit' })
+    expect(button).toHaveClass(
+      'group',
+      'duration-[260ms]',
+      'enabled:active:brightness-95',
+      'motion-reduce:transition-none',
+    )
+    expect(button.className).not.toContain('translate-y')
+    expect(button.className).not.toContain('hover:underline')
+    expect(button.querySelector('.button-underline-label')).toHaveTextContent('Deposit')
+  })
 })

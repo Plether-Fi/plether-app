@@ -8,7 +8,7 @@ const meta: Meta<typeof Button> = {
   argTypes: {
     variant: {
       control: 'select',
-      options: ['primary', 'secondary', 'danger', 'ghost'],
+      options: ['primary', 'accent', 'secondary', 'danger', 'ghost'],
     },
     size: {
       control: 'select',
@@ -76,4 +76,17 @@ export const Disabled: Story = {
     disabled: true,
     children: 'Disabled Button',
   },
+}
+
+export const AllVariants: Story = {
+  render: () => (
+    <div className="flex flex-wrap items-center gap-3 p-4">
+      <Button variant="primary">Primary</Button>
+      <Button variant="accent">Accent</Button>
+      <Button variant="secondary">Secondary</Button>
+      <Button variant="danger">Danger</Button>
+      <Button variant="ghost">Ghost</Button>
+      <Button variant="primary" disabled>Disabled</Button>
+    </div>
+  ),
 }
