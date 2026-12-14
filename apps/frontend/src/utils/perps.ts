@@ -318,9 +318,9 @@ export function adverseConfidenceBasketPrice({
 }
 
 export function getOpenSlippageOptions(minOpenSlippagePercent: number): number[] {
-  const base = [0.25, 0.5, 1, Infinity]
+  const base = [0.25, 0.5, 1]
   if (!Number.isFinite(minOpenSlippagePercent) || minOpenSlippagePercent <= 0) return base
-  const filtered = base.filter((option) => !Number.isFinite(option) || option >= minOpenSlippagePercent)
+  const filtered = base.filter((option) => option >= minOpenSlippagePercent)
   if (!filtered.includes(minOpenSlippagePercent)) {
     filtered.unshift(minOpenSlippagePercent)
   }

@@ -20,17 +20,26 @@ describe('CopyButton', () => {
 
     const button = screen.getByRole('button', { name: 'Copy Trading Account address' })
     expect(button).toHaveAttribute('title', 'Copy Trading Account address')
+    expect(button).toHaveAttribute('data-copied', 'false')
+    expect(button.querySelector('.copy-button-icon-return')).toBeNull()
+    expect(button.querySelector('.copy-button-ring')).toBeNull()
 
     fireEvent.click(button)
     expect(writeText).toHaveBeenCalledWith('0x1234')
     expect(button).toHaveAttribute('title', 'Copied')
     expect(button).toHaveAttribute('aria-label', 'Copy Trading Account address (Copied)')
+    expect(button).toHaveAttribute('data-copied', 'true')
+    expect(button.querySelector('.copy-button-check-enter')).toHaveTextContent('check')
+    expect(button.querySelector('.copy-button-ring')).not.toBeNull()
 
     act(() => {
       vi.advanceTimersByTime(1_800)
     })
     expect(button).toHaveAttribute('title', 'Copy Trading Account address')
     expect(button).toHaveAttribute('aria-label', 'Copy Trading Account address')
+    expect(button).toHaveAttribute('data-copied', 'false')
+    expect(button.querySelector('.copy-button-ring')).toBeNull()
+    expect(button.querySelector('.copy-button-icon-return')).toHaveTextContent('content_copy')
   })
 
   it('delegates to onCopy and only shows copied feedback when it returns true', async () => {

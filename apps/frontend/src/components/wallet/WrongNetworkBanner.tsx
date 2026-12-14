@@ -38,19 +38,19 @@ export function WrongNetworkBanner() {
         <button
           onClick={() => { void switchToArbitrumSepolia() }}
           disabled={isSwitching}
-          className="flex min-h-11 shrink-0 items-center justify-center gap-2 bg-brand-orange px-4 py-2 text-sm font-medium text-content-primary transition-colors enabled:hover:bg-[#FF572D] enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50"
+          className="group flex min-h-11 shrink-0 items-center justify-center gap-2 bg-brand-orange px-4 py-2 text-sm font-medium text-content-primary transition-[color,background-color,box-shadow] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] enabled:hover:bg-[#E84A24] enabled:hover:shadow-[0_0_16px_-4px_rgba(255,87,45,0.45)] motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isSwitching ? (
             <>
               <div className="relative h-4 w-4 shrink-0">
                 <div className="absolute inset-0 rounded-full border-2 border-content-primary/30 border-t-content-primary animate-spin" />
               </div>
-              Switching...
+              <span className="button-underline-label">Switching...</span>
             </>
           ) : (
             <>
               <span className="material-symbols-outlined text-lg">swap_horiz</span>
-              Switch to {PERPS_NETWORK_NAME}
+              <span className="button-underline-label">Switch to {PERPS_NETWORK_NAME}</span>
             </>
           )}
         </button>

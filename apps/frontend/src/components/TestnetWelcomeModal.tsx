@@ -256,9 +256,9 @@ export function TestnetWelcomeModalView({
                       href="https://www.alchemy.com/faucets/arbitrum-sepolia"
                       target="_blank"
                       rel="noreferrer"
-                      className="text-positive hover:underline"
+                      className="group text-positive transition-colors hover:text-positive/90"
                     >
-                      Get Arbitrum Sepolia ETH from Alchemy.
+                      <span className="button-underline-label">Get Arbitrum Sepolia ETH from Alchemy.</span>
                     </a>
                   </p>
                 )}

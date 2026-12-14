@@ -115,18 +115,78 @@ export const InfoTooltipExample: Story = {
 export const AllPositions: Story = {
   render: () => (
     <div className="grid grid-cols-2 gap-8">
-      <Tooltip content="Top tooltip" position="top" docsLink={EXAMPLE_DOCS_LINK}>
+      <Tooltip content="Tooltip anchored above trigger." title="Top placement" position="top" docsLink={EXAMPLE_DOCS_LINK}>
         <Button variant="secondary">Top</Button>
       </Tooltip>
-      <Tooltip content="Bottom tooltip" position="bottom" docsLink={EXAMPLE_DOCS_LINK}>
+      <Tooltip content="Tooltip anchored below trigger." title="Bottom placement" position="bottom" docsLink={EXAMPLE_DOCS_LINK}>
         <Button variant="secondary">Bottom</Button>
       </Tooltip>
-      <Tooltip content="Left tooltip" position="left" docsLink={EXAMPLE_DOCS_LINK}>
+      <Tooltip content="Tooltip anchored left of trigger." title="Left placement" position="left" docsLink={EXAMPLE_DOCS_LINK}>
         <Button variant="secondary">Left</Button>
       </Tooltip>
-      <Tooltip content="Right tooltip" position="right" docsLink={EXAMPLE_DOCS_LINK}>
+      <Tooltip content="Tooltip anchored right of trigger." title="Right placement" position="right" docsLink={EXAMPLE_DOCS_LINK}>
         <Button variant="secondary">Right</Button>
       </Tooltip>
+    </div>
+  ),
+}
+
+export const TradingMetricsShowcase: Story = {
+  render: () => (
+    <div className="w-[360px] space-y-3 border border-brand-border/30 bg-surface-panel p-5">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-content-secondary">
+        Hover across metrics (warm group)
+      </p>
+      <div className="space-y-2.5 text-sm">
+        <div className="flex items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-1.5 text-content-secondary">
+            Position leverage
+            <InfoTooltip
+              title="Position leverage"
+              ariaLabel="Position leverage info"
+              content="Notional exposure divided by position margin. Higher leverage amplifies both gains and liquidation risk."
+              docsLink={DOCS_LINKS.positionLeverage}
+            />
+          </span>
+          <span className="font-semibold tabular-nums text-content-primary">24.5x</span>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-1.5 text-content-secondary">
+            Estimated liquidation
+            <InfoTooltip
+              title="Liquidation price"
+              ariaLabel="Liquidation price info"
+              content="Approximate index price where remaining position equity reaches the maintenance margin threshold."
+              docsLink={DOCS_LINKS.liquidationPrice}
+            />
+          </span>
+          <span className="font-semibold tabular-nums text-brand-peach">1.0124</span>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-1.5 text-content-secondary">
+            Cost of carry
+            <InfoTooltip
+              title="Cost of carry"
+              ariaLabel="Cost of carry info"
+              content="Continuous funding rate accrued on open directional exposure relative to pool imbalance."
+              docsLink={DOCS_LINKS.marketCostOfCarry}
+            />
+          </span>
+          <span className="font-semibold tabular-nums text-positive">+4.12% APR</span>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-1.5 text-content-secondary">
+            Virtual price impact
+            <InfoTooltip
+              title="Virtual price impact"
+              ariaLabel="Virtual price impact info"
+              content="Execution spread reflecting how much this order shifts net directional skew against the LP pool."
+              docsLink={DOCS_LINKS.virtualPriceImpact}
+            />
+          </span>
+          <span className="font-semibold tabular-nums text-content-primary">0.08%</span>
+        </div>
+      </div>
     </div>
   ),
 }

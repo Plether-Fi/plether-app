@@ -31,7 +31,7 @@ import Plether.Ethereum.Client (RpcClientOptions (..), newClientWithOptions)
 import Plether.Handlers.InsightsExecution (ensureTxSenderCacheTable)
 import Plether.Handlers.InsightsInfra (initInfraStartTime)
 import Plether.Handlers.InsightsRegistration (initializeInsightsRegistration)
-import Plether.Handlers.DivisionsRegistration (ensureDivisionsSchema, loadDiscordConfig)
+import Plether.Handlers.DivisionsRegistration (ensureDivisionsSchema, loadDivisionsDiscordConfig)
 import Plether.Handlers.TestnetFaucetGuard (newFaucetGuardState)
 import Plether.Database.TestnetFunding (ensureMarginFundingSchema)
 import qualified Plether.Legal.TermsAcceptance as LegalTerms
@@ -265,14 +265,10 @@ main = do
         , field "kernel_aa_enabled" $ isJust kernelAa
         , field "background_workers_enabled" backgroundWorkersEnabled
         ]
-      discordConfig <- if not Manifest.releaseIsDeployed then pure Nothing else case cfgRegistrationConfig cfg of
-        Nothing -> do
-          divisionsEnabled <- lookupEnv "INSIGHTS_DIVISIONS_REGISTRATION_ENABLED"
-          when (divisionsEnabled == Just "true") $
-            ioError $ userError "Divisions registration requires provisioned Insights registration configuration"
-          pure Nothing
-        Just registrationConfig -> do
-          configured <- loadDiscordConfig registrationConfig
+      discordConfig <- if not Manifest.releaseIsDeployed
+        then pure Nothing
+        else do
+          configured <- loadDivisionsDiscordConfig (cfgRegistrationConfig cfg)
           either (ioError . userError) pure configured
       case (if Manifest.releaseIsDeployed then mPool else Nothing, discordConfig) of
         (Just pool, _) -> withDb pool ensureDivisionsSchema

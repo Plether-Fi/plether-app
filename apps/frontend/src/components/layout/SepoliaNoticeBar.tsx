@@ -31,9 +31,9 @@ export function SepoliaNoticeBar() {
       <button
         type="button"
         onClick={openSepoliaWelcome}
-        className="min-h-11 shrink-0 border border-[#250917] px-3 py-1 text-xs font-semibold text-[#250917] transition-colors hover:bg-[#250917] hover:text-white hover:underline hover:underline-offset-4"
+        className="group min-h-11 shrink-0 border border-[#250917] px-3 py-1 text-xs font-semibold text-[#250917] transition-[color,background-color,border-color] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#250917] hover:text-white motion-reduce:transition-none"
       >
-        Get {PERPS_SETTLEMENT_TOKEN_LABEL}
+        <span className="button-underline-label">Get {PERPS_SETTLEMENT_TOKEN_LABEL}</span>
       </button>
     </div>
   )

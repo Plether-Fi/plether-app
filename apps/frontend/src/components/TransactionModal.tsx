@@ -60,51 +60,54 @@ export function TransactionModal() {
   const transactions = useTransactionStore((s) => s.transactions)
   const currentTx = useCurrentTransaction()
 
-  if (!isOpen || !currentTx) return null
+  const isVisible = Boolean(isOpen && currentTx)
 
-  const retryCallback = getRetryCallback(currentTx.id)
-  const canRetry = currentTx.status === 'failed' && Boolean(retryCallback)
+  const retryCallback = currentTx ? getRetryCallback(currentTx.id) : undefined
+  const canRetry = currentTx?.status === 'failed' && Boolean(retryCallback)
 
   const handleRetry = () => {
     reset()
     retryCallback?.()
   }
 
-  const transactionUrl = currentTx.hash
+  const transactionUrl = currentTx?.hash
     ? getExplorerTxUrl(currentTx.chainId ?? chainId, currentTx.hash)
     : undefined
 
-  const { hasError, isComplete, progress } = getLoadingProgress(
-    currentTx.steps,
-    currentTx.errorMessage,
-  )
+  const { hasError, isComplete, progress } = currentTx
+    ? getLoadingProgress(currentTx.steps, currentTx.errorMessage)
+    : { hasError: false, isComplete: false, progress: 0 }
 
-  const showTransactionLink = Boolean((isComplete || hasError) && currentTx.hash && transactionUrl)
+  const showTransactionLink = Boolean((isComplete || hasError) && currentTx?.hash && transactionUrl)
   const hasFooterActions = hasError && canRetry
 
   return (
     <Modal
-      isOpen
+      isOpen={isVisible}
       onClose={close}
-      title={currentTx.title}
+      title={currentTx?.title}
       size="md"
       headerActions={
-        <TransactionNavigator
-          currentIndex={currentIndex}
-          total={transactions.length}
-          onPrev={navigatePrev}
-          onNext={navigateNext}
-        />
+        currentTx ? (
+          <TransactionNavigator
+            currentIndex={currentIndex}
+            total={transactions.length}
+            onPrev={navigatePrev}
+            onNext={navigateNext}
+          />
+        ) : undefined
       }
       headerContent={
-        <div className="h-1 w-full bg-brand-border/25">
-          <div
-            className={`h-full transition-all duration-500 ${
-              hasError ? 'bg-brand-orange' : isComplete ? 'bg-positive' : 'bg-warning'
-            }`}
-            style={{ width: `${String(progress)}%` }}
-          />
-        </div>
+        currentTx ? (
+          <div className="h-1 w-full bg-brand-border/25">
+            <div
+              className={`h-full transition-all duration-500 ${
+                hasError ? 'bg-brand-orange' : isComplete ? 'bg-positive' : 'bg-warning'
+              }`}
+              style={{ width: `${String(progress)}%` }}
+            />
+          </div>
+        ) : undefined
       }
       footer={
         hasFooterActions ? (
@@ -114,35 +117,37 @@ export function TransactionModal() {
         ) : undefined
       }
     >
-      <div className="space-y-4">
-        <ModalStepList steps={currentTx.steps} numbered dimAfterError />
-        {showTransactionLink && currentTx.hash && transactionUrl ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 border border-brand-border/20 bg-app-bg px-3.5 py-2.5 text-sm">
-            <span className="text-content-secondary">Transaction</span>
-            <TransactionHashLink
-              hash={currentTx.hash}
-              href={transactionUrl}
-              size="md"
-              tone="primary"
-              className="justify-end"
-            />
-          </div>
-        ) : null}
-        {hasError && currentTx.errorMessage ? (
-          <Alert variant="error" hideIcon>
-            <p className="whitespace-pre-line">{currentTx.errorMessage}</p>
-            {currentTx.errorCode ? (
-              <p className="mt-2 text-xs text-content-secondary">Reason code: {currentTx.errorCode}</p>
-            ) : null}
-            {currentTx.supportReference ? (
-              <p className="mt-2 text-xs text-content-secondary">
-                Support reference:{' '}
-                <code className="select-all [overflow-wrap:anywhere]">{currentTx.supportReference}</code>
-              </p>
-            ) : null}
-          </Alert>
-        ) : null}
-      </div>
+      {currentTx ? (
+        <div className="space-y-4">
+          <ModalStepList steps={currentTx.steps} numbered dimAfterError />
+          {showTransactionLink && currentTx.hash && transactionUrl ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-brand-border/20 bg-app-bg px-3.5 py-2.5 text-sm">
+              <span className="text-content-secondary">Transaction</span>
+              <TransactionHashLink
+                hash={currentTx.hash}
+                href={transactionUrl}
+                size="md"
+                tone="primary"
+                className="justify-end"
+              />
+            </div>
+          ) : null}
+          {hasError && currentTx.errorMessage ? (
+            <Alert variant="error" hideIcon>
+              <p className="whitespace-pre-line">{currentTx.errorMessage}</p>
+              {currentTx.errorCode ? (
+                <p className="mt-2 text-xs text-content-secondary">Reason code: {currentTx.errorCode}</p>
+              ) : null}
+              {currentTx.supportReference ? (
+                <p className="mt-2 text-xs text-content-secondary">
+                  Support reference:{' '}
+                  <code className="select-all [overflow-wrap:anywhere]">{currentTx.supportReference}</code>
+                </p>
+              ) : null}
+            </Alert>
+          ) : null}
+        </div>
+      ) : null}
     </Modal>
   )
 }

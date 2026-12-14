@@ -193,14 +193,20 @@ describe('BridgeDepositFlow', () => {
     )
 
     fireEvent.click(screen.getByRole('combobox', { name: 'From network' }))
-    fireEvent.click(within(screen.getByRole('listbox')).getByRole('button', { name: /Ethereum/i }))
+    const networkListbox = screen.getByRole('listbox')
+    expect(networkListbox).toHaveClass('popover-enter', 'popover-enter-bottom', 'motion-reduce:animate-none')
+    expect(networkListbox).toHaveAttribute('data-menu-placement', 'bottom')
+    fireEvent.click(within(networkListbox).getByRole('button', { name: /Ethereum/i }))
     expect(screen.getByRole('combobox', { name: 'From network' })).toHaveTextContent('Ethereum')
     // Even while connected to Base (8453), CTA stays directly actionable (chain switch runs automatically on submit).
     expect(screen.queryByRole('button', { name: /Switch to Ethereum/i })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Bridge /i })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('combobox', { name: 'Stablecoin' }))
-    fireEvent.click(within(screen.getByRole('listbox')).getByRole('button', { name: /USDT/i }))
+    const tokenListbox = screen.getByRole('listbox')
+    expect(tokenListbox).toHaveClass('popover-enter', 'popover-enter-bottom', 'motion-reduce:animate-none')
+    expect(tokenListbox).toHaveAttribute('data-menu-placement', 'bottom')
+    fireEvent.click(within(tokenListbox).getByRole('button', { name: /USDT/i }))
     expect(screen.getByRole('combobox', { name: 'Stablecoin' })).toHaveTextContent('USDT')
   })
 
@@ -496,6 +502,7 @@ describe('DepositAddressFlow (v2 Transfer / CEX)', () => {
     // Escape closes only the dropdown, not the enclosing Modal.
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(document.body.querySelector('[data-menu-state="exiting"]')).toHaveClass('popover-exit', 'pointer-events-none')
     expect(onModalClose).not.toHaveBeenCalled()
 
     // Reopen and pick Solana — modal remains open.

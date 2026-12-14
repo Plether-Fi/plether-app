@@ -21,6 +21,7 @@ module Plether.Handlers.InsightsWallets
   , fetchAccountVaultRequestStates
   , fetchAccountVaultRequestEvents
   , extractDivisionsHistory
+  , extractDivisionsHistoryForAccounts
   , buildBalanceHistory
   , classifyVaultTranche
   , ledgerSnapshotToJson
@@ -503,12 +504,17 @@ downsamplePoints maxPts pts
 
 extractDivisionsHistory :: Text -> [(Integer, Integer, Value)] -> [DivisionsWeekRecord]
 extractDivisionsHistory targetAccount =
-  mapMaybe (extractOne (T.toLower $ T.strip targetAccount))
+  extractDivisionsHistoryForAccounts [targetAccount]
+
+extractDivisionsHistoryForAccounts :: [Text] -> [(Integer, Integer, Value)] -> [DivisionsWeekRecord]
+extractDivisionsHistoryForAccounts targetAccounts =
+  mapMaybe (extractOne (map (T.toLower . T.strip) targetAccounts))
   where
-    extractOne acct (weekStart, closingBlock, pubVal) = do
+    extractOne accts (weekStart, closingBlock, pubVal) = do
       pubObj <- asObject pubVal
       standingsArr <- lookupArray "standings" pubObj
-      standingObj <- listToMaybe $ filter (matchesAddress acct) $ mapMaybe asObject standingsArr
+      let standingObjs = mapMaybe asObject standingsArr
+      standingObj <- listToMaybe [obj | acct <- accts, obj <- standingObjs, matchesAddress acct obj]
       let weekObj = lookupObject "week" pubObj
       pure
         DivisionsWeekRecord
@@ -567,9 +573,41 @@ fetchDiscordHandle conn account = do
   rows <-
     query
       conn
-      "SELECT discord_username FROM insights_divisions_links WHERE trading_account = ? LIMIT 1"
-      (Only account) :: IO [Only Text]
+      "SELECT discord_username \
+      \FROM insights_divisions_links \
+      \WHERE trading_account = ? OR legacy_trading_account = ? \
+      \ORDER BY (trading_account = ?) DESC \
+      \LIMIT 1"
+      (account, account, account) :: IO [Only Text]
   pure $ fromOnly <$> listToMaybe rows
+
+fetchDivisionsLookupAddresses :: Connection -> Integer -> Text -> IO [Text]
+fetchDivisionsLookupAddresses conn chainId rawAccount = do
+  let account = T.toLower $ T.strip rawAccount
+  linkRows <-
+    query
+      conn
+      "SELECT CASE WHEN trading_account = ? THEN legacy_trading_account ELSE trading_account END \
+      \FROM insights_divisions_links \
+      \WHERE (trading_account = ? AND legacy_trading_account IS NOT NULL) \
+      \   OR legacy_trading_account = ?"
+      (account, account, account) :: IO [Only Text]
+  [Only hasMigrationsTable] <-
+    query
+      conn
+      "SELECT to_regclass('divisions_account_migrations') IS NOT NULL"
+      () :: IO [Only Bool]
+  migRows <-
+    if hasMigrationsTable
+      then
+        query
+          conn
+          "SELECT CASE WHEN kernel_trading_account = ? THEN legacy_trading_account ELSE kernel_trading_account END \
+          \FROM divisions_account_migrations \
+          \WHERE chain_id = ? AND (kernel_trading_account = ? OR legacy_trading_account = ?)"
+          (account, chainId, account, account) :: IO [Only Text]
+      else pure []
+  pure $ nub $ account : [T.toLower (T.strip a) | Only a <- linkRows <> migRows, not (T.null (T.strip a))]
 
 -- | Resolve the Kernel v4 smart wallet <-> owner EOA link for a given address.
 -- Returns @(smartWalletAddress, ownerAddress)@. When @account@ is itself a
@@ -796,15 +834,35 @@ fetchProtectionIndexedBlock conn chainId book = do
 
 fetchAccountDivisionsHistory :: Connection -> Integer -> Text -> Text -> IO [DivisionsWeekRecord]
 fetchAccountDivisionsHistory conn chainId router account = do
-  rows <-
+  accounts <- fetchDivisionsLookupAddresses conn chainId account
+  [Only hasWeeksTable] <-
     query
       conn
-      "SELECT week_start, closing_block, publication \
-      \FROM divisions_publications \
-      \WHERE chain_id = ? AND release_router = ? \
-      \ORDER BY week_start DESC LIMIT 20"
-      (chainId, router) :: IO [(Integer, Integer, Value)]
-  pure $ extractDivisionsHistory account rows
+      "SELECT to_regclass('divisions_weeks') IS NOT NULL"
+      () :: IO [Only Bool]
+  rows <-
+    if hasWeeksTable
+      then
+        query
+          conn
+          "SELECT p.week_start, p.closing_block, p.publication \
+          \FROM divisions_publications p \
+          \LEFT JOIN divisions_weeks w \
+          \  ON w.chain_id = p.chain_id AND w.week_start = p.week_start \
+          \WHERE p.chain_id = ? \
+          \  AND ((w.release_router IS NOT NULL AND w.release_router = p.release_router) \
+          \       OR (w.release_router IS NULL AND p.release_router = ?)) \
+          \ORDER BY p.week_start DESC LIMIT 20"
+          (chainId, router) :: IO [(Integer, Integer, Value)]
+      else
+        query
+          conn
+          "SELECT week_start, closing_block, publication \
+          \FROM divisions_publications \
+          \WHERE chain_id = ? AND release_router = ? \
+          \ORDER BY week_start DESC LIMIT 20"
+          (chainId, router) :: IO [(Integer, Integer, Value)]
+  pure $ extractDivisionsHistoryForAccounts accounts rows
 
 fetchAccountVaultBalancesForVaults
   :: Connection
@@ -1352,6 +1410,7 @@ fetchLatestPublishedWeekBoundary conn chainId = do
 
 fetchAllDivisionsHistoryForWallet :: Connection -> Integer -> Text -> IO [DivisionsWeekRecord]
 fetchAllDivisionsHistoryForWallet conn chainId account = do
+  accounts <- fetchDivisionsLookupAddresses conn chainId account
   rows <-
     query
       conn
@@ -1362,7 +1421,7 @@ fetchAllDivisionsHistoryForWallet conn chainId account = do
       \WHERE p.chain_id = ? \
       \ORDER BY p.week_start DESC LIMIT 20"
       (Only chainId) :: IO [(Integer, Integer, Value)]
-  pure $ extractDivisionsHistory account rows
+  pure $ extractDivisionsHistoryForAccounts accounts rows
 
 fetchWeekActivityStats
   :: Connection

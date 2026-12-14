@@ -28,13 +28,51 @@ one saved publication plus `olderCursor` and `newerCursor`; omitting `week` sele
 the latest published week. Empty published weeks remain browsable.
 
 Each week has one persisted contract assignment in `divisions_weeks`, keyed by
-chain and week. October 11, 18 and 25 use Core v1.3.1 (mock USDC); November 1
-through November 22 use Core v2.0.0 (USDG); November 29 through December 6
-use Core v2.1.0 (USDG); December 13 onward uses Core v2.2.0 (USDG). Append
-future cutovers only at week boundaries;
-startup rejects any change to an existing assignment. Results show the assigned
+chain and week. On Arbitrum Sepolia (`421614`), October 11, 18 and 25 use Core
+v1.3.1 (mock USDC); November 1 through November 22 use Core v2.0.0 (USDG);
+November 29 uses Core v2.1.0 (USDG); and December 6 uses Core v2.2.0 (USDG),
+after which Sepolia Divisions was discontinued as a read-only archive. On
+Arbitrum One mainnet (`42161`), the migrated starting-badge baseline
+(`1796590800`, carrying over all verified Discord links and final December 6
+Kernel v4 badges) and live weekly scoring from December 13 (`1797195600`)
+onward use Core v2.3.0 (USDG). Append
+future cutovers only at week boundaries; startup rejects any change to an
+existing assignment. Results show the assigned
 version as read-only text. The API ignores legacy `releaseRouter` selectors;
 old frontend bookmarks redirect to the same week without the selector.
+
+### Sepolia -> Arbitrum One mainnet handoff
+
+Use the audited `Insights Admin` workflow actions:
+
+1. On Sepolia (`environment=sepolia`): run `divisions-export-mainnet-seed` with
+   an ephemeral 32-byte base64url transfer key to export the AES-256-GCM
+   encrypted Discord links bundle and canonical SHA-256 hashes of the links and
+   December 6 (`v2.2.0`) Kernel v4 standings.
+2. On Mainnet (`environment=mainnet`): run `divisions-seed-mainnet-preflight`
+   and then `divisions-seed-mainnet-apply` to verify all links on Arbitrum One,
+   confirm exact SHA-256 hashes, seed `insights_divisions_links` and the
+   December 6 (`1796590800`) migrated starting-badge baseline, and unlock
+   automatic publication of mainnet Week 1 (`1797195600`, December 13–18).
+
+### Kernel v4 account-address migration (November 29 cutover)
+
+On November 29, 2026, Plether switched from SimpleAccount (EntryPoint v0.8) to
+Kernel v4 UUPS (EntryPoint v0.9). Use the audited `Insights Admin` workflow
+actions (`divisions-kernel-v4-preflight`, then `divisions-kernel-v4-migrate`) to:
+
+1. Derive every registered owner's Kernel v4 `trading_account` in
+   `insights_divisions_links`, preserving their retired SimpleAccount in
+   `legacy_trading_account` so pre-November 29 history retains Discord handles.
+2. Verify all November 22 SimpleAccount badge holders on-chain via
+   `SimpleAccount.owner()` -> `SimpleAccountFactory.getAddress(owner, 0)` ->
+   `KernelFactory.getAddress(deployArgs(owner, 0))` and record the mapping in
+   `divisions_account_migrations`.
+3. Archive the original November 29 publication in
+   `divisions_publication_corrections` and republish November 29 with migrated
+   Kernel v4 prior tiers and streaks (also recomputing December 6 if already
+   published). Week 9 (`1796590800`) automatic publication pauses until this
+   migration completes.
 
 History and current badges use only publications matching that week's assignment.
 Week navigation crosses contract upgrades, and earned tiers continue for the same

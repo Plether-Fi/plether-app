@@ -7,7 +7,7 @@ const BuildDetailsModal = lazy(() => import('./BuildDetailsModal').then((module)
 
 export function Footer() {
   const [showBuildDetails, setShowBuildDetails] = useState(false)
-  const footerLinkClass = "transition-colors hover:text-content-primary hover:underline hover:underline-offset-4"
+  const footerLinkClass = 'group transition-colors hover:text-content-primary'
 
   return (
     <>
@@ -16,19 +16,19 @@ export function Footer() {
           <span>&copy; 2026 Plether Labs Limited. All rights reserved.</span>
           <nav className="flex flex-wrap justify-center gap-x-4 gap-y-2 lg:justify-end">
             <a href="https://docs.plether.com" target="_blank" rel="noopener noreferrer" className={footerLinkClass}>
-              Docs
+              <span className="button-underline-label">Docs</span>
             </a>
             <a href="https://plether.com/discord" target="_blank" rel="noopener noreferrer" className={footerLinkClass}>
-              Discord
+              <span className="button-underline-label">Discord</span>
             </a>
             <Link to="/terms" className={footerLinkClass}>
-              Terms of Service
+              <span className="button-underline-label">Terms of Service</span>
             </Link>
             <Link to="/privacy" className={footerLinkClass}>
-              Privacy Policy
+              <span className="button-underline-label">Privacy Policy</span>
             </Link>
             <Link to="/risk" className={footerLinkClass}>
-              Risk Disclosure
+              <span className="button-underline-label">Risk Disclosure</span>
             </Link>
             <a
               href="https://www.tradingview.com/"
@@ -36,17 +36,17 @@ export function Footer() {
               rel="noopener"
               className={footerLinkClass}
             >
-              Charts by TradingView
+              <span className="button-underline-label">Charts by TradingView</span>
             </a>
             <button
               type="button"
-              className={`font-mono tabular-nums ${footerLinkClass}`}
+              className={`cursor-pointer font-mono tabular-nums ${footerLinkClass}`}
               title={`Git commit ${BUILD_COMMIT}`}
               onClick={() => {
                 setShowBuildDetails(true)
               }}
             >
-              Build {BUILD_COMMIT}
+              <span className="button-underline-label">Build {BUILD_COMMIT}</span>
             </button>
           </nav>
         </div>

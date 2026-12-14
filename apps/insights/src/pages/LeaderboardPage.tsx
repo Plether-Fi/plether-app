@@ -44,6 +44,8 @@ export function LeaderboardPage() {
   }
 
   const publication = query.data
+  const discontinued = liveQuery.data?.status === 'discontinued'
+  const migratedTo = liveQuery.data?.migratedTo ?? 'https://insights.plether.com/divisions'
   const live = liveQuery.data?.status === 'ready' ? liveQuery.data : null
   const earnedTiers = new Map(
     publication?.standings.map((row) => [row.address.toLowerCase(), row.tier]),
@@ -79,31 +81,80 @@ export function LeaderboardPage() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
+      {discontinued ? (
+        <section
+          role="status"
+          className="border border-brand-peach/50 bg-brand-peach/10 p-5 sm:p-6"
+        >
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="max-w-3xl">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-peach">
+                Sepolia Testnet Archive
+              </p>
+              <h2 className="mt-1 text-lg font-semibold text-content-primary">
+                Plether Divisions has moved to Arbitrum One mainnet
+              </h2>
+              <p className="mt-1.5 text-sm leading-6 text-content-secondary">
+                Live tracking, weekly publishing, and Discord linking on Arbitrum Sepolia ended
+                after the Dec 6 week. All Discord registrations and Dec 6 badges have been
+                migrated to Arbitrum One. Past Sepolia results remain available below as a
+                read-only archive.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-3">
+              <a
+                href={migratedTo}
+                className="border border-brand-orange bg-brand-orange px-4 py-2 text-xs font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg"
+              >
+                Open Mainnet Divisions ↗
+              </a>
+              <Link
+                to="/results"
+                className="border border-brand-border/40 px-4 py-2 text-xs font-semibold text-content-primary transition-colors hover:border-brand-peach"
+              >
+                Browse archived results →
+              </Link>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       <section className="border border-brand-border/30 bg-surface-panel p-5 sm:p-6">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div className="max-w-3xl">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-peach">
-              Weekly Ranked Trading{live?.scoringRelease ? ` · ${live.scoringRelease.version}` : ''}
+              {discontinued
+                ? 'Weekly Ranked Trading · Archived'
+                : `Weekly Ranked Trading${live?.scoringRelease ? ` · ${live.scoringRelease.version}` : ''}`}
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
               Plether Divisions
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-content-secondary">
-              Live weekly returns include every wallet with an executed trade on the contract
-              version scored this week, whether or not it has linked Discord. Rankings are
-              provisional until the weekly close.
+              {discontinued
+                ? 'Historical weekly standings and badges awarded on Arbitrum Sepolia remain preserved for reference. Active Divisions rankings now run on Arbitrum One.'
+                : 'Live weekly returns include every wallet with an executed trade on the contract version scored this week, whether or not it has linked Discord. Rankings are provisional until the weekly close.'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-            <Link
-              to="/register"
-              className="border border-brand-peach/50 bg-brand-peach/10 px-3 py-1.5 text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/20"
-            >
-              Link Discord and wallet
-            </Link>
+            {discontinued ? (
+              <a
+                href={migratedTo}
+                className="border border-brand-peach/50 bg-brand-peach/10 px-3 py-1.5 text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/20"
+              >
+                Continue on Mainnet ↗
+              </a>
+            ) : (
+              <Link
+                to="/register"
+                className="border border-brand-peach/50 bg-brand-peach/10 px-3 py-1.5 text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/20"
+              >
+                Link Discord and wallet
+              </Link>
+            )}
             <Link to="/results" className="text-brand-peach hover:underline">
-              Last week’s results →
+              {discontinued ? 'Archived weekly results →' : 'Last week’s results →'}
             </Link>
             <Link
               to="/methodology"
@@ -132,7 +183,7 @@ export function LeaderboardPage() {
               </button>
             ) : null}
           </div>
-          {publication ? (
+          {publication && !discontinued ? (
             <>
               <div>
                 <dt className="text-xs text-content-tertiary">Friday snapshot</dt>
@@ -157,10 +208,18 @@ export function LeaderboardPage() {
                 </dd>
               </div>
             </>
+          ) : discontinued && publication ? (
+            <div>
+              <dt className="text-xs text-content-tertiary">Final archived Sepolia week</dt>
+              <dd className="mt-1.5 font-mono text-sm font-semibold text-content-primary">
+                Week ending {formatUtc(publication.week.closesAt)}
+              </dd>
+            </div>
           ) : null}
         </dl>
       </section>
 
+      {!discontinued ? (
       <section aria-labelledby="live-leaderboard-title" className="space-y-4">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div>
@@ -259,7 +318,9 @@ export function LeaderboardPage() {
                 Badges are awarded on Monday after the trading week ends. Live returns do not change
                 your current badge.{' '}
                 {publication
-                  ? `Last awarded for the week ending ${formatUtc(publication.week.closesAt)}.`
+                  ? publication.migratedFromSepolia
+                    ? 'Starting badges carried over from Sepolia (Dec 6) ahead of the first Arbitrum One publication.'
+                    : `Last awarded for the week ending ${formatUtc(publication.week.closesAt)}.`
                   : 'New traders await their first published weekly result.'}
               </p>
             </div>
@@ -407,6 +468,7 @@ export function LeaderboardPage() {
           </Panel>
         )}
       </section>
+      ) : null}
 
       {publication ? (
         <section aria-labelledby="tiers-title">

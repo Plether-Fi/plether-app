@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { formatUnits, type Address } from 'viem'
-import { Button, Input, Modal, ModalActions, ModalStatusCard, TokenAmount, TokenLabel, TransactionHashLink } from '../components/ui'
+import { Button, Input, Modal, ModalActions, ModalStatusCard, SegmentedTabs, TokenAmount, TokenLabel, TransactionHashLink } from '../components/ui'
+import { useContentTransition } from '../hooks/useContentTransition'
 import { BridgeNetworkIcon } from '../components/BridgeNetworkIcon'
 import { BridgeNetworkSelect } from '../components/BridgeNetworkSelect'
 import { BridgeProgressCard } from '../components/BridgeProgressCard'
@@ -187,47 +188,37 @@ function InteractiveDepositModalPreview() {
       }
     : undefined
 
+  const contentKey = tab === 'direct' && directConfirmedAmount ? 'direct-confirmed' : tab
+  const contentTransition = useContentTransition(contentKey)
+  const displayedView = contentTransition.displayedKey
+
   return (
     <div className="min-h-screen bg-app-bg p-6">
-      <Modal isOpen title="Deposit margin" size="md" onClose={() => {}}>
+      <Modal isOpen title="Deposit margin" size="md" scrollResetKey={displayedView} onClose={() => {}}>
         <div className="space-y-4 sm:space-y-5">
-          <div
-            role="tablist"
-            aria-label="Deposit funding method"
-            className="grid grid-cols-3 border border-brand-border/25 bg-app-bg p-1"
-          >
-            {([
+          <SegmentedTabs
+            ariaLabel="Deposit funding method"
+            value={tab}
+            tabs={[
               { id: 'direct', label: 'Arbitrum USDG' },
               { id: 'bridge', label: 'Bridge / Swap' },
               { id: 'transfer', label: 'Transfer / CEX' },
-            ] as const).map((item) => {
-              const selected = tab === item.id
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => {
-                    setTab(item.id)
-                    setStage('idle')
-                    setDirectConfirmedAmount(null)
-                  }}
-                  className={[
-                    'min-h-10 cursor-pointer px-2 text-xs font-semibold uppercase tracking-wider transition-colors',
-                    selected
-                      ? 'bg-brand-orange text-content-primary'
-                      : 'text-content-secondary hover:text-content-primary',
-                  ].join(' ')}
-                >
-                  {item.label}
-                </button>
-              )
-            })}
-          </div>
+            ]}
+            onChange={(nextTab) => {
+              setTab(nextTab)
+              setStage('idle')
+              if (nextTab === 'direct') {
+                setDirectConfirmedAmount(null)
+              }
+            }}
+          />
 
-          {tab === 'direct' ? (
-            directConfirmedAmount ? (
+          <div
+            data-modal-content-transition={contentTransition.phase}
+            className={contentTransition.className}
+          >
+          {displayedView === 'direct' || displayedView === 'direct-confirmed' ? (
+            displayedView === 'direct-confirmed' && directConfirmedAmount ? (
               <div className="space-y-4">
                 <ModalStatusCard
                   tone="success"
@@ -325,7 +316,7 @@ function InteractiveDepositModalPreview() {
                 />
               </div>
             )
-          ) : tab === 'transfer' ? (
+          ) : displayedView === 'transfer' ? (
             <div className="space-y-3">
               <DepositAddressFlow
                 ownerAddress={OWNER}
@@ -496,6 +487,7 @@ function InteractiveDepositModalPreview() {
               />
             </div>
           )}
+          </div>
         </div>
       </Modal>
     </div>
@@ -516,6 +508,42 @@ type Story = StoryObj<typeof meta>
 
 export const FullDepositModal: Story = {
   render: () => <InteractiveDepositModalPreview />,
+  play: async ({ canvasElement }) => {
+    const doc = canvasElement.ownerDocument
+    const dialog = await waitFor(() => within(doc.body).getByRole('dialog', { name: 'Deposit margin' }))
+    const modal = within(dialog)
+
+    const indicator = dialog.querySelector('[data-segmented-tab-indicator]') as HTMLElement | null
+    if (!indicator) throw new Error('Deposit tab indicator not found')
+
+    const bridgeTab = modal.getByRole('tab', { name: 'Bridge / Swap' })
+    const transferTab = modal.getByRole('tab', { name: 'Transfer / CEX' })
+    const directTab = modal.getByRole('tab', { name: 'Arbitrum USDG' })
+
+    const expectAlignedWith = (tabButton: HTMLElement) => {
+      const indicatorRect = indicator.getBoundingClientRect()
+      const tabRect = tabButton.getBoundingClientRect()
+      expect(Math.abs(indicatorRect.left - tabRect.left)).toBeLessThan(1.5)
+      expect(Math.abs(indicatorRect.right - tabRect.right)).toBeLessThan(1.5)
+    }
+
+    expectAlignedWith(bridgeTab)
+
+    await userEvent.click(transferTab)
+    expect(transferTab).toHaveAttribute('aria-selected', 'true')
+    await waitFor(() => {
+      expectAlignedWith(transferTab)
+      const content = dialog.querySelector('[data-modal-content-transition]')
+      expect(content).toHaveAttribute('data-modal-content-transition', 'visible')
+    })
+
+    await userEvent.click(directTab)
+    expect(directTab).toHaveAttribute('aria-selected', 'true')
+    await waitFor(() => {
+      expectAlignedWith(directTab)
+      expect(modal.getByRole('button', { name: 'Deposit' })).toBeVisible()
+    })
+  },
 }
 
 export const QuoteHighImpactConfirm: Story = {

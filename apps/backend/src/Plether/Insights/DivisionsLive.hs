@@ -5,6 +5,7 @@ module Plether.Insights.DivisionsLive
   , rankDivisions
   , LiveScore (..)
   , pinDivisionsWeekReleases
+  , pinDivisionsWeekReleasesForChain
   , divisionsPublicationsQuery
   ) where
 
@@ -78,30 +79,63 @@ ensureDivisionsLiveSchemaForChain chainId conn = do
     \release_version TEXT NOT NULL, asset_symbol TEXT NOT NULL CHECK (asset_symbol IN ('USDC','USDG')),\
     \CHECK (week_start>=1791752400 AND (week_start-1791752400)%604800=0),\
     \PRIMARY KEY (chain_id,week_start))"
-  when (chainId == 421614) $ do
+  _ <- execute_ conn
+    "CREATE TABLE IF NOT EXISTS divisions_account_migrations (\
+    \chain_id BIGINT NOT NULL, migration_id TEXT NOT NULL,\
+    \legacy_trading_account TEXT NOT NULL CHECK (legacy_trading_account ~ '^0x[0-9a-f]{40}$'),\
+    \kernel_trading_account TEXT NOT NULL CHECK (kernel_trading_account ~ '^0x[0-9a-f]{40}$'),\
+    \effective_week_start BIGINT NOT NULL CHECK (effective_week_start>=1791752400 AND (effective_week_start-1791752400)%604800=0),\
+    \migrated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\
+    \CHECK (legacy_trading_account <> kernel_trading_account),\
+    \PRIMARY KEY (chain_id, migration_id, legacy_trading_account),\
+    \UNIQUE (chain_id, migration_id, kernel_trading_account))"
+  _ <- execute_ conn
+    "CREATE INDEX IF NOT EXISTS idx_divisions_account_migrations_kernel \
+    \ON divisions_account_migrations(chain_id, kernel_trading_account)"
+  _ <- execute_ conn
+    "CREATE TABLE IF NOT EXISTS divisions_publication_corrections (\
+    \chain_id BIGINT NOT NULL, release_router TEXT NOT NULL, week_start BIGINT NOT NULL,\
+    \correction_id TEXT NOT NULL, reason TEXT NOT NULL,\
+    \previous_publication JSONB NOT NULL, corrected_publication JSONB NOT NULL,\
+    \migrated_links_count INTEGER NOT NULL DEFAULT 0,\
+    \migrated_accounts_count INTEGER NOT NULL DEFAULT 0,\
+    \applied_by TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),\
+    \PRIMARY KEY (chain_id, release_router, week_start, correction_id))"
+  when (chainId == 421614 || chainId == 42161) $ do
     now <- floor <$> getPOSIXTime
-    pinDivisionsWeekReleases conn now
+    pinDivisionsWeekReleasesForChain chainId conn now
 
 pinDivisionsWeekReleases :: Connection -> Integer -> IO ()
-pinDivisionsWeekReleases conn now = do
+pinDivisionsWeekReleases = pinDivisionsWeekReleasesForChain 421614
+
+pinDivisionsWeekReleasesForChain :: Integer -> Connection -> Integer -> IO ()
+pinDivisionsWeekReleasesForChain chainId conn now = do
   rows <- query conn
     "SELECT week_start,release_router,release_version,asset_symbol FROM divisions_weeks WHERE chain_id=?"
-    (Only (421614 :: Integer)) :: IO [(Integer,Text,Text,Text)]
+    (Only chainId) :: IO [(Integer,Text,Text,Text)]
   let existing = Map.fromList [(start,DivisionRelease router version asset) | (start,router,version,asset) <- rows]
-  forM_ [firstWeekStart,firstWeekStart+weekSeconds..divisionWeekStart now] $ \start ->
-    case divisionReleaseForWeek start of
+      weeksToPin
+        | chainId == 421614 =
+            let upper = min sepoliaFinalWeekStart (divisionWeekStart now)
+             in if upper < firstWeekStart then [] else [firstWeekStart,firstWeekStart+weekSeconds..upper]
+        | chainId == 42161 =
+            let upper = max mainnetSeedWeekStart (divisionWeekStart now)
+             in [mainnetSeedWeekStart,mainnetSeedWeekStart+weekSeconds..upper]
+        | otherwise = []
+  forM_ weeksToPin $ \start ->
+    case divisionReleaseForWeekForChain chainId start of
       Nothing -> fail "Divisions week has no scheduled contract release"
-      Just expected@DivisionRelease {..} -> do
+      Just expected@(DivisionRelease expectedRouter expectedVersion expectedAsset) -> do
         stored <- case Map.lookup start existing of
           Just value -> pure [value]
           Nothing -> do
             _ <- execute conn
               "INSERT INTO divisions_weeks(chain_id,week_start,release_router,release_version,asset_symbol) \
-              \VALUES (421614,?,?,?,?) ON CONFLICT (chain_id,week_start) DO NOTHING"
-              (start,drRouter,drVersion,drAssetSymbol)
+              \VALUES (?,?,?,?,?) ON CONFLICT (chain_id,week_start) DO NOTHING"
+              (chainId,start,expectedRouter,expectedVersion,expectedAsset)
             found <- query conn
-              "SELECT release_router,release_version,asset_symbol FROM divisions_weeks WHERE chain_id=421614 AND week_start=?"
-              (Only start)
+              "SELECT release_router,release_version,asset_symbol FROM divisions_weeks WHERE chain_id=? AND week_start=?"
+              (chainId,start)
             pure [DivisionRelease router version asset | (router,version,asset) <- found]
         unless (stored == [expected]) $ fail "Divisions contract release is already fixed for this week"
 
@@ -129,17 +163,22 @@ divisionsPublicationsQuery =
   \'adjustedEquityAssets',COALESCE(e.value->'adjustedEquityAssets',e.value->'adjustedEquityUsdc'), \
   \'displayName',l.discord_username) ORDER BY e.ordinality),'[]'::jsonb) \
   \FROM jsonb_array_elements(p.publication->'standings') WITH ORDINALITY AS e(value,ordinality) \
-  \LEFT JOIN insights_divisions_links l ON l.trading_account=e.value->>'address')) \
+  \LEFT JOIN LATERAL (SELECT discord_username FROM insights_divisions_links \
+  \ WHERE trading_account=e.value->>'address' OR legacy_trading_account=e.value->>'address' \
+  \ ORDER BY (trading_account=e.value->>'address') DESC LIMIT 1) l ON TRUE)) \
   \|| jsonb_build_object('scoringRelease',jsonb_build_object( \
   \ 'router',p.release_router,'version',p.release_version,'assetSymbol',p.asset_symbol)))::text, \
   \p.older_week,p.newer_week FROM weeks p \
   \WHERE (?::BIGINT IS NULL OR p.week_start=?) ORDER BY p.week_start DESC LIMIT 1"
 
+-- Active Divisions live capture and weekly publication run on Arbitrum One
+-- (42161). Sepolia (421614) is discontinued after Dec 6 (1796590800) and
+-- remains readable as an archive only.
 runDivisionsLiveCycle :: EthClient -> DbPool -> Config -> Int -> IO ()
-runDivisionsLiveCycle _ _ cfg _ | cfgPerpsChainId cfg /= 421614 = pure ()
+runDivisionsLiveCycle _ _ cfg _ | cfgPerpsChainId cfg /= 42161 = pure ()
 runDivisionsLiveCycle client pool cfg multicallSize = do
   now <- floor <$> getPOSIXTime
-  withDb pool $ \conn -> pinDivisionsWeekReleases conn now
+  withDb pool $ \conn -> pinDivisionsWeekReleasesForChain (cfgPerpsChainId cfg) conn now
   -- Scores need the event-complete history cursor, not the lifecycle cursor.
   -- A newer RPC block can contain account changes whose funding/trades have
   -- not yet reached perps_account_activity.
@@ -163,7 +202,7 @@ runDivisionsLiveCycle client pool cfg multicallSize = do
 
 captureWeek :: EthClient -> DbPool -> Config -> Int -> PerpsIndexerStatusRow -> RpcBlock -> IO ()
 captureWeek client pool cfg multicallSize cursor safe
-  | rpcBlockTimestamp safe < firstWeekStart = pure ()
+  | rpcBlockTimestamp safe < minLiveWeekStart = pure ()
   | otherwise = do
       let weekStart = divisionWeekStart (rpcBlockTimestamp safe)
           close = weekStart + 5 * 86400
@@ -180,6 +219,9 @@ captureWeek client pool cfg multicallSize cursor safe
               Nothing -> pure ()
               Just scores -> storeLiveSnapshot pool cfg cursor weekStart baseline current scores
           _ -> putStrLn "Divisions live skipped: weekly boundary block unavailable"
+  where
+    minLiveWeekStart =
+      if cfgPerpsChainId cfg == 42161 then mainnetFirstLiveWeekStart else firstWeekStart
 
 captureAtBlocks :: EthClient -> DbPool -> Config -> Int -> PerpsIndexerStatusRow -> RpcBlock -> RpcBlock -> [Text] -> IO (Maybe [LiveScore])
 captureAtBlocks client pool cfg multicallSize cursor baseline current priorWallets = do
@@ -258,7 +300,10 @@ publishNextWeek client pool cfg multicallSize cursor safe = do
     \WHERE p.chain_id=? ORDER BY p.week_start DESC LIMIT 1"
     (Only $ cfgPerpsChainId cfg)
   let decodePrevious = case previous :: [(Integer, Text)] of
-        [] -> Right (firstWeekStart, Nothing, [])
+        []
+          | cfgPerpsChainId cfg == 42161 ->
+              Left "mainnet starting-badge seed (week 1796590800) must be applied via divisions-seed-mainnet-apply before publishing Week 1"
+          | otherwise -> Right (firstWeekStart, Nothing, [])
         (start, encoded):_ -> do
           value <- eitherDecodeStrict' (TE.encodeUtf8 encoded)
           wallets <- publishedWallets value
@@ -269,7 +314,22 @@ publishNextWeek client pool cfg multicallSize cursor safe = do
       now <- floor <$> getPOSIXTime
       pinned <- withDb pool $ \conn -> isPinnedRelease conn (cfgPerpsChainId cfg) (pisReleaseRouter cursor) start
       unless pinned $ putStrLn "Divisions publication skipped: week is pinned to another release"
-      when (pinned && now >= publicationTime start && rpcBlockTimestamp safe >= start + 5 * 86400) $ do
+      waitingForKernelMigration <-
+        if cfgPerpsChainId cfg == 421614 && start == 1796590800
+          then withDb pool $ \conn -> do
+            rows <- query conn
+              "SELECT EXISTS (SELECT 1 FROM divisions_publications \
+              \  WHERE chain_id=421614 AND week_start=1795986000 \
+              \    AND release_router='0xb4c7548ba764e22107964637e31558af724c1c3e') \
+              \AND NOT EXISTS (SELECT 1 FROM divisions_publication_corrections \
+              \  WHERE chain_id=421614 AND week_start=1795986000 \
+              \    AND release_router='0xb4c7548ba764e22107964637e31558af724c1c3e' \
+              \    AND correction_id='kernel-v4-migration-v1')" () :: IO [Only Bool]
+            pure $ rows == [Only True]
+          else pure False
+      when waitingForKernelMigration $
+        putStrLn "Divisions publication paused for week 1796590800: run divisions-kernel-v4-migrate before publishing"
+      when (pinned && not waitingForKernelMigration && now >= publicationTime start && rpcBlockTimestamp safe >= start + 5 * 86400) $ do
         eBaseline <- findLastBlockBeforeTimestamp (ethGetBlockByNumber client) (rpcBlockNumber safe) start
         eClosing <- findLastBlockBeforeTimestamp (ethGetBlockByNumber client) (rpcBlockNumber safe) (start + 5 * 86400)
         case (eBaseline, eClosing) of

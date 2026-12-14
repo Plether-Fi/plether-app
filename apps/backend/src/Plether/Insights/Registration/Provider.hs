@@ -4,6 +4,7 @@ module Plether.Insights.Registration.Provider
   , xAccessTokenFromBytes
   , TurnstileEvidence (..)
   , verifyTurnstile
+  , verifyTurnstileWith
   , buildXAuthorizationUrl
   , exchangeXAuthorizationCode
   , fetchXIdentity
@@ -16,6 +17,7 @@ module Plether.Insights.Registration.Provider
   , runXFollowVerificationWith
   , classifyXFollowResponse
   , parseTurnstileResponseAt
+  , parseTurnstileResponseWith
   , parseXIdentityResponse
   , parseXFollowLookupResponse
   , parseXFollowLookupResponseDetailed
@@ -120,7 +122,24 @@ verifyTurnstile
   -> Text
   -> Text
   -> IO (Either RegistrationError TurnstileEvidence)
-verifyTurnstile manager config now remoteIp idempotencyKey token
+verifyTurnstile manager config =
+  verifyTurnstileWith
+    manager
+    (rcTurnstileSecretKey config)
+    (rcTurnstileExpectedHostname config)
+    (rcTurnstileExpectedAction config)
+
+verifyTurnstileWith
+  :: Manager
+  -> Text
+  -> Text
+  -> Text
+  -> UTCTime
+  -> Text
+  -> Text
+  -> Text
+  -> IO (Either RegistrationError TurnstileEvidence)
+verifyTurnstileWith manager secretKey expectedHostname expectedAction now remoteIp idempotencyKey token
   | token /= T.strip token
       || T.null token
       || T.length token > 2048
@@ -133,7 +152,7 @@ verifyTurnstile manager config now remoteIp idempotencyKey token
       let form =
             renderSimpleQuery
               False
-              [ ("secret", TE.encodeUtf8 $ rcTurnstileSecretKey config)
+              [ ("secret", TE.encodeUtf8 secretKey)
               , ("response", TE.encodeUtf8 token)
               , ("remoteip", TE.encodeUtf8 remoteIp)
               , ("idempotency_key", TE.encodeUtf8 idempotencyKey)
@@ -151,14 +170,23 @@ verifyTurnstile manager config now remoteIp idempotencyKey token
         (httpStatus, body) <- outcome
         if httpStatus < 200 || httpStatus >= 300
           then Left providerUnavailable
-          else parseTurnstileResponseAt config now body
+          else parseTurnstileResponseWith expectedHostname expectedAction now body
 
 parseTurnstileResponseAt
   :: RegistrationConfig
   -> UTCTime
   -> BS.ByteString
   -> Either RegistrationError TurnstileEvidence
-parseTurnstileResponseAt config now body = do
+parseTurnstileResponseAt config =
+  parseTurnstileResponseWith (rcTurnstileExpectedHostname config) (rcTurnstileExpectedAction config)
+
+parseTurnstileResponseWith
+  :: Text
+  -> Text
+  -> UTCTime
+  -> BS.ByteString
+  -> Either RegistrationError TurnstileEvidence
+parseTurnstileResponseWith expectedHostname expectedAction now body = do
   response <-
     either
       (const $ Left providerUnavailable)
@@ -169,8 +197,8 @@ parseTurnstileResponseAt config now body = do
     then failure
     else case (trChallengeTimestamp response, trHostname response, trAction response) of
       (Just challengeAt, Just hostname, Just action)
-        | T.toLower hostname /= rcTurnstileExpectedHostname config -> failure
-        | action /= rcTurnstileExpectedAction config -> failure
+        | T.toLower hostname /= expectedHostname -> failure
+        | action /= expectedAction -> failure
         | diffUTCTime now challengeAt < (-30) -> failure
         | diffUTCTime now challengeAt >= 300 -> failure
         | otherwise ->

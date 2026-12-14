@@ -2,8 +2,11 @@
 -- publication engine; shared golden fixtures keep their rules identical.
 module Plether.Insights.Divisions
   ( LiveScore (..), rankScores, publishDivisionWeek, firstWeekStart, weekSeconds
+  , sepoliaFinalWeekStart, mainnetSeedWeekStart, mainnetFirstLiveWeekStart
+  , mainnetV23OrderRouter, isDivisionsDiscontinuedOnChain
   , publicationTime, divisionTimestamp
-  , DivisionRelease (..), divisionReleaseForWeek, divisionWeekStart, publishedWallets
+  , DivisionRelease (..), divisionReleaseForWeek, divisionReleaseForWeekForChain
+  , divisionWeekStart, publishedWallets
   ) where
 
 import Control.Monad (unless)
@@ -25,6 +28,19 @@ firstWeekStart, weekSeconds :: Integer
 firstWeekStart = 1791752400 -- Sunday 2026-10-11 21:00 UTC
 weekSeconds = 7 * 86400
 
+-- Sepolia Divisions was discontinued after the Dec 6 (Week 9, v2.2.0)
+-- publication; badges and Discord links migrated to Arbitrum One mainnet.
+sepoliaFinalWeekStart, mainnetSeedWeekStart, mainnetFirstLiveWeekStart :: Integer
+sepoliaFinalWeekStart = 1796590800     -- Sunday 2026-12-06 21:00 UTC (final Sepolia week, v2.2.0)
+mainnetSeedWeekStart = 1796590800      -- Sunday 2026-12-06 21:00 UTC (migrated starting-badge baseline)
+mainnetFirstLiveWeekStart = 1797195600 -- Sunday 2026-12-13 21:00 UTC (first live mainnet trading week)
+
+mainnetV23OrderRouter :: Text
+mainnetV23OrderRouter = "0x485703d16fe36369c134dee2a61c057733e7830f"
+
+isDivisionsDiscontinuedOnChain :: Integer -> Bool
+isDivisionsDiscontinuedOnChain chainId = chainId == 421614
+
 data DivisionRelease = DivisionRelease
   { drRouter :: Text, drVersion :: Text, drAssetSymbol :: Text
   } deriving stock (Show, Eq)
@@ -34,17 +50,27 @@ divisionWeekStart now = firstWeekStart + max 0 ((now-firstWeekStart) `div` weekS
 
 -- Append future cutovers at a trading-week boundary. Persisted week bindings
 -- reject attempts to reinterpret a week after it has started.
-divisionReleaseForWeek :: Integer -> Maybe DivisionRelease
-divisionReleaseForWeek start
+divisionReleaseForWeekForChain :: Integer -> Integer -> Maybe DivisionRelease
+divisionReleaseForWeekForChain chainId start
   | start < firstWeekStart || (start-firstWeekStart) `mod` weekSeconds /= 0 = Nothing
-  | start < 1793566800 = Just $ DivisionRelease
-      "0x9b9ddc783780a14e4930dbbcd94d6356a82725e8" "v1.3.1" "USDC"
-  | start < 1795986000 = Just $ DivisionRelease
-      "0x918663d6da8cb33b325a04c4a5e8c51d42f3b444" "v2.0.0" "USDG"
-  | start < 1797195600 = Just $ DivisionRelease
-      "0xb4c7548ba764e22107964637e31558af724c1c3e" "v2.1.0" "USDG"
-  | otherwise = Just $ DivisionRelease
-      "0x3c1fd71b95edc38263d4ff6e592d35ac4a93f8df" "v2.2.0" "USDG"
+  | chainId == 421614 =
+      if start > sepoliaFinalWeekStart
+        then Nothing
+        else if start < 1793566800
+          then Just $ DivisionRelease "0x9b9ddc783780a14e4930dbbcd94d6356a82725e8" "v1.3.1" "USDC"
+          else if start < 1795986000
+            then Just $ DivisionRelease "0x918663d6da8cb33b325a04c4a5e8c51d42f3b444" "v2.0.0" "USDG"
+            else if start < 1796590800
+              then Just $ DivisionRelease "0xb4c7548ba764e22107964637e31558af724c1c3e" "v2.1.0" "USDG"
+              else Just $ DivisionRelease "0x3c1fd71b95edc38263d4ff6e592d35ac4a93f8df" "v2.2.0" "USDG"
+  | chainId == 42161 =
+      if start < mainnetSeedWeekStart
+        then Nothing
+        else Just $ DivisionRelease mainnetV23OrderRouter "v2.3.0" "USDG"
+  | otherwise = Nothing
+
+divisionReleaseForWeek :: Integer -> Maybe DivisionRelease
+divisionReleaseForWeek = divisionReleaseForWeekForChain 421614
 
 publicationTime :: Integer -> Integer
 publicationTime start = start + weekSeconds + 3 * 3600

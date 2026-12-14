@@ -206,15 +206,16 @@ describe('perps oracle freshness helper', () => {
 })
 
 describe('getOpenSlippageOptions', () => {
-  it('keeps default presets when the protocol minimum is zero or 0.25%', () => {
-    expect(getOpenSlippageOptions(0)).toEqual([0.25, 0.5, 1, Infinity])
-    expect(getOpenSlippageOptions(0.25)).toEqual([0.25, 0.5, 1, Infinity])
+  it('keeps default presets up to 1% without Infinity when the protocol minimum is zero or 0.25%', () => {
+    expect(getOpenSlippageOptions(0)).toEqual([0.25, 0.5, 1])
+    expect(getOpenSlippageOptions(0.25)).toEqual([0.25, 0.5, 1])
   })
 
-  it('drops presets below a raised protocol minimum and prepends custom minimums', () => {
-    expect(getOpenSlippageOptions(0.5)).toEqual([0.5, 1, Infinity])
-    expect(getOpenSlippageOptions(0.75)).toEqual([0.75, 1, Infinity])
-    expect(getOpenSlippageOptions(2)).toEqual([2, Infinity])
-    expect(getOpenSlippageOptions(5)).toEqual([5, Infinity])
+  it('drops presets below a raised protocol minimum, prepends custom minimums, and never includes Infinity', () => {
+    expect(getOpenSlippageOptions(0.05)).toEqual([0.05, 0.25, 0.5, 1])
+    expect(getOpenSlippageOptions(0.5)).toEqual([0.5, 1])
+    expect(getOpenSlippageOptions(0.75)).toEqual([0.75, 1])
+    expect(getOpenSlippageOptions(2)).toEqual([2])
+    expect(getOpenSlippageOptions(5)).toEqual([5])
   })
 })

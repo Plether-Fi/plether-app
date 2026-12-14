@@ -15,7 +15,7 @@ import { protectionPrice, protectionStatusLabel, protectionStateDescription } fr
 import { ProtectionExecutionNotice } from './ProtectionExecutionNotice'
 import type { ProtectionExecutionReport } from '../utils/protectionExecution'
 import { PERPS_TERMINAL_REASON_LABELS } from '../contracts/perpsOrderV3'
-import { Button, TokenAmount, TransactionHashLink } from './ui'
+import { Button, Disclosure, DisclosureChevron, TokenAmount, TransactionHashLink } from './ui'
 import { usePerpsIdentity } from '../perps-aa'
 import { getExplorerTxUrl } from '../utils/explorer'
 
@@ -336,15 +336,23 @@ export function PositionProtectionManager({ protection, position, rawMark, cap, 
         {view === 'review' && reviewPriceError ? <p role="alert" className="text-sm text-brand-orange">{reviewPriceError}</p> : null}
         {success ? <p role="status" className="text-xs text-positive">{success}</p> : null}
       </div>
-      {protection && view === 'overview' ? <details className="group mt-4 border-t border-brand-border/15 pt-3 text-xs text-content-secondary">
-        <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-[#FFAB96] transition-colors hover:text-content-primary [&::-webkit-details-marker]:hidden">
-          <span>Execution details</span>
-          <span aria-hidden="true" className="text-[10px] leading-none transition-transform group-open:rotate-180">▼</span>
-        </summary>
-        <p className="mt-2.5 leading-5">
-          The first trigger reached queues a full close and cancels the other. You can still add margin{protection.status === 2 ? ' or close the full position directly (which removes active TP/SL in one transaction)' : ''}. To place a partial reduction or other discretionary order, remove TP/SL first if it has not triggered. Execution depends on the oracle and order queue.
-        </p>
-      </details> : null}
+      {protection && view === 'overview' ? (
+        <Disclosure
+          className="mt-4 border-t border-brand-border/15 pt-3 text-xs text-content-secondary"
+          summaryClassName="flex items-center justify-between font-medium text-[#FFAB96] transition-colors hover:text-content-primary"
+          contentClassName="mt-2.5"
+          summary={
+            <>
+              <span>Execution details</span>
+              <DisclosureChevron size="sm" />
+            </>
+          }
+        >
+          <p className="leading-5">
+            The first trigger reached queues a full close and cancels the other. You can still add margin{protection.status === 2 ? ' or close the full position directly (which removes active TP/SL in one transaction)' : ''}. To place a partial reduction or other discretionary order, remove TP/SL first if it has not triggered. Execution depends on the oracle and order queue.
+          </p>
+        </Disclosure>
+      ) : null}
     </section>
     {history ? <section><h3 className="mb-2.5 text-xs font-medium uppercase tracking-wider text-content-secondary">TP/SL activity</h3>{history}</section> : null}
   </div>
@@ -396,31 +404,38 @@ export function ProtectionHistoryRow({ row, events, pending, error, more, onTogg
   onToggle?: (expanded: boolean) => void
   initiallyExpanded?: boolean
 }) {
-  const [expanded, setExpanded] = useState(initiallyExpanded)
   const rowStatusClass = row.status === 2
     ? 'border-positive/35 bg-positive/10 text-positive'
     : row.status === 8
       ? 'border-[#F7D977]/40 bg-[#F7D977]/10 text-[#F7D977]'
       : 'border-brand-border/25 bg-surface-muted text-content-secondary'
-  return <details open={expanded} className="group border border-brand-border/20 bg-app-bg px-3.5 py-3 sm:px-4" onToggle={event => { setExpanded(event.currentTarget.open); onToggle?.(event.currentTarget.open) }}>
-    <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-sm [&::-webkit-details-marker]:hidden">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className={`inline-flex items-center border px-2 py-0.5 text-xs font-medium leading-none ${rowStatusClass}`}>
-          {protectionStatusLabel(row.status)}
-        </span>
-        <span className="text-xs font-medium text-content-primary">{row.side === 0 ? 'Long' : 'Short'}</span>
-        <span className="text-xs tabular-nums text-content-secondary">#{row.protectionId}</span>
-      </div>
-      <div className="flex items-center gap-3 text-xs tabular-nums text-content-secondary">
-        <span>
-          TP {row.takeProfitTriggerPrice === '0' ? '—' : protectionPrice(BigInt(row.takeProfitTriggerPrice), 200_000_000n)}
-          {' · '}
-          SL {row.stopLossTriggerPrice === '0' ? '—' : protectionPrice(BigInt(row.stopLossTriggerPrice), 200_000_000n)}
-        </span>
-        <span aria-hidden="true" className="text-[10px] leading-none text-[#FFAB96] transition-transform group-open:rotate-180">▼</span>
-      </div>
-    </summary>
-    <div className="mt-3 border-t border-brand-border/15 pt-3">
+  return (
+    <Disclosure
+      defaultOpen={initiallyExpanded}
+      onToggle={onToggle}
+      className="border border-brand-border/20 bg-app-bg px-3.5 py-3 sm:px-4"
+      summaryClassName="flex flex-wrap items-center justify-between gap-2 text-sm"
+      contentClassName="mt-3 border-t border-brand-border/15 pt-3"
+      summary={
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`inline-flex items-center border px-2 py-0.5 text-xs font-medium leading-none ${rowStatusClass}`}>
+              {protectionStatusLabel(row.status)}
+            </span>
+            <span className="text-xs font-medium text-content-primary">{row.side === 0 ? 'Long' : 'Short'}</span>
+            <span className="text-xs tabular-nums text-content-secondary">#{row.protectionId}</span>
+          </div>
+          <div className="flex items-center gap-3 text-xs tabular-nums text-content-secondary">
+            <span>
+              TP {row.takeProfitTriggerPrice === '0' ? '—' : protectionPrice(BigInt(row.takeProfitTriggerPrice), 200_000_000n)}
+              {' · '}
+              SL {row.stopLossTriggerPrice === '0' ? '—' : protectionPrice(BigInt(row.stopLossTriggerPrice), 200_000_000n)}
+            </span>
+            <DisclosureChevron size="sm" />
+          </div>
+        </>
+      }
+    >
       <p className="text-xs leading-5 text-content-secondary">{protectionStateDescription(row.status)}</p>
       <p className="mt-1.5 text-xs tabular-nums text-content-secondary">{row.parentOrderId !== '0' ? `Opening order #${row.parentOrderId} · ` : ''}{row.linkedOrderId !== '0' ? `Latest close #${row.linkedOrderId}` : 'No close order queued'}{row.status === 5 ? ' · See History for the order outcome.' : ''}</p>
       <p className="mt-2 text-xs tabular-nums text-content-secondary">TP {row.takeProfitTriggerPrice === '0' ? 'not set' : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(BigInt(row.takeProfitTriggerPrice), 200_000_000n)} />} · SL {row.stopLossTriggerPrice === '0' ? 'not set' : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={protectionPrice(BigInt(row.stopLossTriggerPrice), 200_000_000n)} />}</p>
@@ -451,6 +466,6 @@ export function ProtectionHistoryRow({ row, events, pending, error, more, onTogg
       </ol>}
       {!pending && !error && events?.length === 0 ? <p className="mt-3 text-xs text-content-secondary">No event details are available yet. Recent updates may still be indexing.</p> : null}
       {more}
-    </div>
-  </details>
+    </Disclosure>
+  )
 }
