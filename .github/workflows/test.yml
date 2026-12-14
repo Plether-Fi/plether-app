@@ -325,5 +325,9 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Run Discord role sync script tests
+        working-directory: .
+        run: node --test scripts/sync-discord-division-roles.test.mjs
+
       - name: Build
         run: npm run build
