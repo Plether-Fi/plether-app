@@ -8,7 +8,7 @@ Separating the **owner signer** from the **Trading Account** lets Plether bundle
 
 ## Stack overview
 
-Kernel v4 (`kernel-sepolia-direct-v1`) powers every Plether Perps Trading Account:
+Kernel v4 (`kernel-mainnet-direct-v1`) powers every Plether Perps Trading Account:
 
 | Layer | Component | Role |
 | --- | --- | --- |
@@ -23,9 +23,9 @@ Kernel v4 (`kernel-sepolia-direct-v1`) powers every Plether Perps Trading Accoun
 
 ## Deterministic derivation & first deployment
 
-Each connected owner EOA maps to **one deterministic Trading Account** per deployment profile (`kernel-sepolia-direct-v1` on Arbitrum Sepolia):
+Each connected owner EOA maps to **one deterministic Trading Account** per deployment profile (`kernel-mainnet-direct-v1` on Arbitrum One):
 
-* **Fixed derivation inputs:** The counterfactual address is derived from the owner EOA address, the pinned `KernelFactory`, the pinned `KernelUUPS` implementation, the root ECDSA validator initialization data and `accountIndex = 0`. The frontend, API gateway, testnet faucet and Divisions registration all use the same derivation.
+* **Fixed derivation inputs:** The counterfactual address is derived from the owner EOA address, the pinned `KernelFactory`, the pinned `KernelUUPS` implementation, the root ECDSA validator initialization data and `accountIndex = 0`. The frontend, API gateway and Divisions registration all use the same derivation.
 * **Counterfactual funding:** Because the address is known before deployment, a Trading Account can receive USDG margin funding or native ETH before its contract bytecode exists onchain.
 * **Automatic first-operation deployment:** The account's first UserOperation includes `KernelFactory.deploy` initialization data so the smart account is deployed atomically alongside the first trading or margin action (whether gas is sponsored or paid in ETH).
 * **Onchain attestation:** Before preparing or continuing after deployment, Plether verifies the account against pinned runtime code hashes across two independent RPC[^rpc] providers — checking the factory, EntryPoint, deployed proxy bytecode, ERC-1967 implementation slot (with empty beacon slot), root ECDSA validator and owner binding.
@@ -41,7 +41,7 @@ In the hosted web app, the **Gas sponsorship** switch in **Trading Account activ
 | Path | Who pays network gas | Relayer & prompt path | Availability during outages |
 | --- | --- | --- | --- |
 | **Sponsored by Plether** *(web app default)* | `PletherKernelVerifyingPaymaster`, subject to allowlist, rate limits and gas budgets | 1 signature prompt → Plether gateway → self-hosted **Alto** bundler → `EntryPoint v0.9` | Paused if paymaster, gateway or Alto is unavailable |
-| **Pay from wallet** *(web app non-sponsored toggle)* | Connected owner wallet pays outer transaction gas in Arbitrum Sepolia ETH | 2 wallet prompts: sign zero-fee Kernel UserOp, then send `EntryPoint.handleOps` directly from owner EOA | Survives paymaster, Alto and unplanned gateway outages (falls back to compiled pins + direct onchain verification; respects explicit operator soft kill-switch) |
+| **Pay from wallet** *(web app non-sponsored toggle)* | Connected owner wallet pays outer transaction gas in Arbitrum One ETH | 2 wallet prompts: sign zero-fee Kernel UserOp, then send `EntryPoint.handleOps` directly from owner EOA | Survives paymaster, Alto and unplanned gateway outages (falls back to compiled pins + direct onchain verification; respects explicit operator soft kill-switch) |
 | **Pay with ETH (via Alto)** *(gateway/protocol mode)* | Trading Account native ETH and/or `EntryPoint v0.9` ETH deposit (empty paymaster fields) | 1 signature prompt → Plether gateway → self-hosted **Alto** bundler → `EntryPoint v0.9` | Survives paymaster pause; requires gateway & Alto |
 | **Direct onchain `EntryPoint.handleOps`** *(off-app exit)* | Owner wallet pays outer transaction gas directly via your own RPC/script | Owner signs zero-fee Kernel UserOp and broadcasts `EntryPoint.handleOps` directly | **Always available** — bypasses web app, gateway, paymaster and Alto (see [Direct onchain exit guide](../reference/onchain-exit-guide.md)) |
 
@@ -49,8 +49,9 @@ In the hosted web app, the **Gas sponsorship** switch in **Trading Account activ
 
 Kernel v4 executes Trading Account actions through ERC-7579 `execute(bytes32 mode, bytes executionData)` using either **single-call** (`0x00`) or **atomic batch** (`0x01`) mode:
 
-* **Atomic 2-call batches:**
-  * **Deposit margin:** `USDG.approve` → `MarginClearinghouse.depositMargin`
+* **Atomic 2-call and 3-call batches:**
+  * **Deposit margin (from owner wallet, gasless EIP-3009):** `USDG.receiveWithAuthorization` (pulling canonical USDG from the owner wallet into the Trading Account) → `USDG.approve` → `MarginClearinghouse.depositMargin`
+  * **Deposit margin (from Trading Account USDG):** `USDG.approve` → `MarginClearinghouse.depositMargin`
   * **Withdraw margin:** `MarginClearinghouse.withdrawMargin` → `USDG.transfer` to the verified owner wallet
 * **Single calls:** Open/increase and reduce/close orders (`OrderRouter`), add position margin and settle trader claim (`CfdEngine`), and TP/SL set/edit/remove, protected open, and cancel-protection-and-close (`PositionProtectionBook`).
 
@@ -70,7 +71,7 @@ If simulation, dual-RPC account attestation and sponsorship budget checks pass, 
 
 Core Perps contracts and `PletherKernelVerifyingPaymaster` are **non-upgradeable**. Each Trading Account is a **ZeroDev Kernel v4 (`KernelUUPS`)** ERC-7579 smart account controlled solely by its owner wallet — Plether holds no admin key or upgrade authority over user Trading Accounts (see [Security, audits and governance](../reference/security-and-governance.md#immutability-boundaries)).
 
-* **Pinned profile requirement:** Before preparing, sponsoring or relaying an operation, the app and gateway verify that the Trading Account's proxy bytecode, ERC-1967 implementation (`KernelUUPS`), empty beacon slot, root validator (`ECDSA Validator`) and owner binding match the active deployment profile (`kernel-sepolia-direct-v1`). **User-initiated UUPS upgrades, root-validator swaps or custom modules outside this pinned profile are unsupported** — modifying the account causes Plether's app and gateway to reject operations for it, leaving direct onchain interaction as the only path.
+* **Pinned profile requirement:** Before preparing, sponsoring or relaying an operation, the app and gateway verify that the Trading Account's proxy bytecode, ERC-1967 implementation (`KernelUUPS`), empty beacon slot, root validator (`ECDSA Validator`) and owner binding match the active deployment profile (`kernel-mainnet-direct-v1`). **User-initiated UUPS upgrades, root-validator swaps or custom modules outside this pinned profile are unsupported** — modifying the account causes Plether's app and gateway to reject operations for it, leaving direct onchain interaction as the only path.
 * **Owner-key custody risk:** Because the owner wallet holds full root authority over the UUPS proxy, compromising the owner wallet allows an attacker to drain or upgrade the Trading Account.
 
 ## Shared nonce lane, gas accounting & operation recovery
@@ -96,7 +97,7 @@ Max EntryPoint ETH prefund = (verificationGasLimit + callGasLimit + preVerificat
 
 ## Pinned contracts & live telemetry
 
-The five pinned Arbitrum Sepolia Kernel v4 addresses (`EntryPoint v0.9`, `KernelFactory`, `KernelUUPS`, `ECDSA Validator` and `PletherKernelVerifyingPaymaster`) are listed in [Deployments, contracts and live parameters](../reference/deployments-and-parameters.md#account-abstraction-kernel-v4-infrastructure).
+The five pinned Arbitrum One Kernel v4 addresses (`EntryPoint v0.9`, `KernelFactory`, `KernelUUPS`, `ECDSA Validator` and `PletherKernelVerifyingPaymaster`) are listed in [Deployments, contracts and live parameters](../reference/deployments-and-parameters.md#account-abstraction-kernel-v4-infrastructure).
 
 [![Plether Insights banner: Inspect live Kernel v4 Trading Accounts — deployed smart accounts, sponsored versus ETH gas split, and live EntryPoint v0.9 operations at insights.plether.com/trading-accounts](../.gitbook/assets/banners/insights-kernel-trading-accounts.svg)](https://insights.plether.com/trading-accounts)
 

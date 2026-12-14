@@ -4,7 +4,7 @@ Plether actions can pause or fail at different stages — account deployment, ga
 
 ## Check these first
 
-1. Confirm your connected **owner wallet**, derived **Trading Account** and **Arbitrum Sepolia** network.
+1. Confirm your connected **owner wallet**, derived **Trading Account** and **Arbitrum One** network (`chainId: 42161`).
 2. Open **Trading Account activity** (round button beside your wallet) to check:
    * Your **Gas payment** mode (**Sponsored by Plether** vs **Pay with ETH** / owner-wallet fallback) and Trading Account ETH balance if paying gas yourself.
    * The collapsible **Trading status** monitor (**Bundler executors**, **Trade keeper**, **Oracle updater**, **Liquidation worker**, **Protection worker** and **LP settlement**).
@@ -45,7 +45,7 @@ Plether actions can pause or fail at different stages — account deployment, ga
 Common blockers include:
 
 * **Active TP/SL protection:** An active TP/SL record can block discretionary orders. Remove untriggered protection in the **TP/SL** tab and wait for confirmation first. Triggered or latched exits cannot be removed while unresolved (see [Take profit and stop loss](take-profit-and-stop-loss.md#understand-every-protection-state)).
-* **Account or size checks:** Insufficient **Available to Trade** (must cover opening margin plus the `0.01–0.25 USDG` opening execution reward), order below the `1,000 USDG` minimum notional, leverage exceeding the initial-margin limit (`50x` normal UI cap / `294x` intraday cap), opposing position already open, or `5` pending orders already active.
+* **Account or size checks:** Insufficient **Available to Trade** (must cover opening margin plus the `0.01–0.25 USDG` opening execution reward), order below the `1,000 USDG` minimum notional, leverage exceeding the initial-margin limit (`50x` normal UI cap / `294x` intraday cap), opposing position already open, or `2` pending orders already active.
 * **Market or pool limits:** `40%` net-pool skew[^skew] cap reached, pool solvency capacity reached, **FAD close-only**, **Oracle frozen**, **Degraded** mode or paused risk commitments.
 
 A reverted commit rolls back atomically with no order or reservation created.
@@ -56,23 +56,23 @@ A reverted commit rolls back atomically with no order or reservation created.
 * **Dust residual:** A partial reduction cannot leave a remaining position below the `1,000 USDG` minimum notional — reduce less or submit a full close.
 * **Underfunded partial close:** A partial reduction must fully pay its realized price loss (from same-account trader claim first, then position margin) and its action charges (execution fee, signed VPI[^vpi], unpaid carry and any `50 bps`[^bps] frozen-close spread) without waiver. Add margin, reduce a smaller amount or submit a **full close** (which waives uncollectible action charges and records genuine uncovered price loss as bad debt).
 
-Reductions and full closes have **zero USDG execution reward** and remain available during FAD close-only, `oracleFrozen` (while the frozen basket is within its `3-day` staleness limit), degraded mode and paused risk commitments.
+Reductions and full closes have **zero USDG execution reward** and remain available during FAD close-only, `oracleFrozen` (while the frozen basket is within its `5-day` staleness limit), degraded mode and paused risk commitments.
 
 ## Order stays Pending, expires or fails
 
 See [Why is my order pending or failed?](why-is-my-order-pending-or-failed.md) for the full breakdown. Key points:
 
-* **Why it stays Pending:** Earlier global FIFO orders, waiting for the first post-commit Pyth tick (`block > commitBlock`, `publishTime > commitTime`), transient Hermes/oracle validation errors (confidence above `0.10%` or timestamp spread above `5s`), an unexpected engine/receipt rollback (which **stays Pending** rather than automatically becoming terminal) or a close-only block on an opening order.
-* **Terminal failures:** **Expiry** (`> 30s`), **Slippage exceeded**, **Engine rejected** or **Account liquidated**.
-* **Execution rewards:** Opening orders pay their reserved `0.01–0.25 USDG` reward to the keeper on execution, terminal failure or expiry cleanup (or forfeit it to the protocol treasury on liquidation). Reductions and closes reserve and pay **zero** execution reward.
+* **Why it stays Pending:** Earlier global FIFO orders, waiting for the first post-commit Pyth tick (`block > commitBlock`, `publishTime >= commitTime + 2s`), transient Hermes/oracle validation errors (confidence above `0.25%` or timestamp spread above `5s`), an unexpected engine/receipt rollback (which **stays Pending** rather than automatically becoming terminal) or a close-only block on an opening order.
+* **Terminal failures:** **Expiry** (`> 30s`), **Slippage exceeded**, **Engine rejected** or **Account liquidated** (for queued closes).
+* **Execution rewards:** Opening orders pay their reserved `0.01–0.25 USDG` reward to the keeper on execution, terminal failure or expiry cleanup. Reductions and closes reserve and pay **zero** execution reward.
 * **Confirmed operation, unchanged position:** Check *which* step confirmed — a confirmed commit only creates a Pending order; only `OrderExecuted` changes the position.
 
 ## Deposits, adding margin and withdrawals
 
-* **Deposit failed or requested ETH:** Testnet **Get 100,000 USDG** credits your Margin Account directly with zero ETH needed. If you deposit USDG sitting in your owner wallet (for example, after a withdrawal), **Transfer & Deposit** first sends the exact shortfall from your owner wallet to your Trading Account (which requires Arbitrum Sepolia ETH for gas), then runs the gas-sponsored deposit batch. If the transfer succeeds but the sponsored deposit fails, your USDG is safe in the Trading Account — simply retry the deposit without repeating the transfer.
+* **Deposit failed or requested ETH:** Direct canonical **USDG** deposits from your Arbitrum One owner wallet use EIP-3009 (`receiveWithAuthorization`) inside a gas-sponsored batch (no Arbitrum One ETH needed). Same-chain stablecoin swaps or cross-chain bridges require gas on the origin chain. If a transfer/bridge succeeds into your wallet or Trading Account but the final Margin Account deposit fails, your USDG remains safely in your wallet/Trading Account — simply retry the deposit.
 * **Deposit succeeded, but Available to Trade rose by less:** Depositing with an open position checkpoints carry (collecting from active position margin first, then eligible free USDG). Also note that **Deposit** adds to *free* Margin Account USDG; to add collateral directly to a position's price-loss buffer, use **Edit Position Margin** → **Add margin**.
 * **Cannot add position margin:** Requires an open position and sufficient free Margin Account USDG *after* the pre-action carry checkpoint. Assigned position margin cannot be removed directly — reducing or closing the position releases it.
-* **Withdrawable is zero or withdrawal failed:** Free USDG is reduced by position margin, pending-order commitments, reserved opening rewards and accrued carry. With an open position, withdrawals must preserve the higher of initial margin and active maintenance/FAD margin, require a fresh live mark and are blocked during **Degraded** mode. Trader withdrawals come from the Margin Clearinghouse and are independent of LP pool payout liquidity.
+* **Withdrawable is zero or withdrawal failed:** Free USDG is reduced by position margin, pending-order commitments, reserved opening rewards and accrued carry. With an open position, withdrawals are blocked while any pending order exists, must preserve the higher of initial margin and active maintenance/FAD margin, require a fresh live mark and are blocked during **Degraded** mode. Trader withdrawals come from the Margin Clearinghouse and are independent of LP pool payout liquidity.
 
 See [Your Margin Account](your-margin-account.md) and [Deposit via bridge, swap or direct transfer](deposit-via-bridge-swap-or-direct-transfer.md).
 
@@ -81,7 +81,7 @@ See [Your Margin Account](your-margin-account.md) and [Deposit via bridge, swap 
 * **Execution price differs from preview:** Previews reflect current state; execution uses the later FIFO post-commit Pyth observation plus the `0.25×` adverse confidence shift during live/FAD (or the unshifted validated price plus the separate `50 bps` spread during `oracleFrozen`).
 * **Realized result differs from Unrealized PnL:** Realized settlement also includes the `0.04%` execution fee, signed VPI, carry, execution-price confidence shift and any frozen-close spread. Compare against the **Close Preview** and close reconciliation details rather than Unrealized PnL[^pnl] alone (see [How PnL is calculated](../how-plether-works/how-pnl-is-calculated.md) and [Trading costs: fees, carry and VPI](../how-plether-works/trading-costs-fees-carry-and-vpi.md)).
 * **Liquidation price or health changed:** Price health equals `position margin (after projected carry) + same-account trader claim + exact PnL` compared against maintenance margin (`0.10%` live, `2.00%` during FAD). **Free Margin Account USDG and committed opening margin do not raise price equity or move your price liquidation threshold.** Actual liquidation also uses the adverse confidence-adjusted price, so liquidation can trigger slightly before the central displayed mark reaches the estimate. **Not in range** means the threshold lies outside Plether's bounded `[0, 2.00]` range.
-* **Close pending while health is falling:** A pending close does **not** reduce exposure or pause liquidation, and carry collected at commitment may have already lowered position margin. To strengthen price health immediately, use **Add margin** (not just Deposit, which only covers carry). If liquidation executes before the close, the position is closed, all pending orders fail, opening execution rewards are forfeited to the protocol treasury and committed opening margin is released (never backing price loss, though released free USDG can cover unpaid carry, VPI clawback or liquidation charges).
+* **Close pending while health is falling:** A pending close does **not** reduce exposure or pause liquidation, and carry collected at commitment may have already lowered position margin. To strengthen price health immediately, use **Add margin** (not just Deposit, which only covers carry). If liquidation executes before the close, the position is closed and queued close orders fail, while any funded queued open orders remain in the queue (committed opening margin never backs live position price losses).
 
 ## TP/SL protection issues
 
@@ -102,7 +102,7 @@ Check the **TP/SL** tab and linked close order (see [Take profit and stop loss](
 | --- | --- |
 | **Open** | Opens, increases, reductions and closes active under normal rules |
 | **FAD close-only** | Opens blocked; closes use live post-commit pricing, `2.00%` FAD maintenance margin and no frozen spread |
-| **Oracle frozen** | Opens blocked; voluntary closes use the validated frozen basket (up to `3-day` staleness), signed VPI and `50 bps` spread |
+| **Oracle frozen** | Opens blocked; voluntary closes use the validated frozen basket (up to `5-day` staleness), signed VPI and `50 bps` spread |
 | **Degraded** | Opens and open-position withdrawals blocked; deposits, margin additions, closes, liquidations and flat-account withdrawals remain available |
 | **Risk commitments paused** | New opens blocked; closes and existing queue execution remain available onchain |
 
@@ -117,7 +117,7 @@ Share your **Owner-wallet address**, **Trading Account address**, **network**, *
 [^oracle]: A service that supplies external market data to smart contracts; Plether uses Pyth price feeds.
 [^fifo]: First in, first out; orders at the front of the queue are processed before later orders.
 [^useroperation]: A signed smart-account instruction sent to a bundler for onchain inclusion.
-[^carry]: The time-based cost charged on the portion of a position financed by LP capital.
+[^carry]: Flat annual time-based cost (`5.00%` APR) charged on a position's full bounded maximum-profit exposure.
 [^skew]: The imbalance between aggregate LONG USD and SHORT USD exposure.
 [^vpi]: Virtual Price Impact, a separate USDG charge or rebate based on how a trade changes pool directional imbalance.
 [^bps]: Basis points; 100 bps equals 1%.

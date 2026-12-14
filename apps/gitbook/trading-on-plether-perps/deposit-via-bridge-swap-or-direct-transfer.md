@@ -24,7 +24,7 @@ Plether opens the most relevant tab automatically: any in-flight or arrived depo
 
 Use **Bridge / Swap** when your stablecoins are already in your connected EVM wallet on Arbitrum One or any supported origin chain.
 
-![Deposit margin modal on the Bridge / Swap tab with a Base USDC to Arbitrum One USDG quote](../.gitbook/assets/screenshots/storybook-perps-bridge-deposit--full-deposit-modal.png)
+![Deposit margin modal on the Bridge / Swap tab with a Base USDC to Arbitrum One USDG quote](../.gitbook/assets/screenshots/storybook-perps-bridge-deposit--bridge-swap-quote.png)
 
 ### Supported origin networks and stablecoins
 

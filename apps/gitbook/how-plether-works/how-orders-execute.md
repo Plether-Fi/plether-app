@@ -4,8 +4,8 @@ Plether executes trades through **delayed, oracle-settled[^oracle] global FIFO[^
 
 **Commit first. Price second.** You commit direction, whole-lot quantity, margin and an acceptable-price limit before the fill price is known. After the commitment lands onchain, the order settles under the oracle regime active at execution:
 
-* **Live & FAD-only:**[^fad] First eligible Pyth basket observation strictly after commitment, shifted adversely by `0.25×` basket confidence.
-* **`oracleFrozen` voluntary close:** Latest validated frozen basket (up to `3-day` staleness), unshifted plus the separate `50 bps`[^bps] frozen-close spread.
+* **Live & FAD-only:**[^fad] First eligible Pyth basket observation at least `2 seconds` after commitment (`minOrderSettlementDelay`), shifted adversely by `0.25×` basket confidence.
+* **`oracleFrozen` voluntary close:** Latest validated frozen basket (up to `5-day` staleness), unshifted plus the separate `50 bps`[^bps] frozen-close spread.
 
 ![A bounded order is committed, queued and assessed using the execution-time oracle regime. Success, temporary deferral and terminal failure are distinct.](../.gitbook/assets/diagrams/delayed-order-execution-pipeline.svg)
 
@@ -44,17 +44,17 @@ An explicit full close with no earlier pending orders uses your exact live posit
 | Direction, open vs reduce/close | Eligible Pyth observation & active market state |
 | Exact `PLXY` quantity (100-lot increments) | Final execution price & USDG notional[^notional] |
 | Margin to assign & acceptable-price limit | Execution fee (`0.04%`), signed VPI, carry[^carry] & frozen spread |
-| `submitBy` (`+120s`) & `executionWindowSeconds` (`60s`) | Resulting account health, payout destination or trader claim |
+| `submitBy` (`+120s`) & `executionWindowSeconds` (`30s`) | Resulting account health, payout destination or trader claim |
 | Opening execution reward (opens/increases only) | Whether the order executes, fails or stays Pending |
 
 ## 2. Commit the order (binding & non-cancellable)
 
-Confirming **Confirm Commit** submits your signed sponsored operation. Order V3 pins `submitBy = confirmationBlock + 120s` (with `45s` sign and `30s` relay client guards) and `executionWindowSeconds = 60s` (`executionDeadline = commitTimestamp + 60s`).
+Confirming **Confirm Commit** submits your signed sponsored operation. Order V3 pins `submitBy = confirmationBlock + 120s` (with `45s` sign and `30s` relay client guards) and `executionWindowSeconds = 30s` (`executionDeadline = commitTimestamp + 30s`).
 
 * **Opens & increases:** Immediately reserve submitted opening margin plus the opening execution reward (`1 bp`, clamped `0.01–0.25 USDG`).
 * **Reductions & closes (including TP/SL closes):** Reserve **zero** execution reward and no new margin; they reserve only the requested position quantity against overlapping closes and checkpoint accrued carry (from active position margin first, then eligible free USDG).
 
-**Committed orders cannot be cancelled or repriced.** Allowing cancellation after seeing the next oracle tick would create a free option against the liquidity pool. A committed order leaves the queue only through execution, terminal failure, expiry cleanup or account liquidation.
+**Committed orders cannot be cancelled or repriced.** Allowing cancellation after seeing the next oracle tick would create a free option against the liquidity pool. A committed order leaves the queue only through execution, terminal failure, expiry cleanup or (for queued closes) account liquidation.
 
 ## 3. Global FIFO queue and oracle observation
 
@@ -62,8 +62,8 @@ Every committed order enters one global first-in, first-out queue (`nextExecuteI
 
 During live and FAD-only sessions, execution requires:
 
-* `executionBlock > commitBlock` and `publishTime > commitTimestamp`
-* The **unique first eligible Pyth basket observation** inside the onchain settlement window (all 6 feeds valid, aligned within `5s`, confidence `<= 0.10%`).
+* `executionBlock > commitBlock` and `publishTime >= commitTimestamp + minOrderSettlementDelay` (`2 seconds` on Core v2.3.0)
+* The **unique first eligible Pyth basket observation** inside the onchain settlement window (all 6 feeds valid, aligned within `5s`, confidence `<= 0.25%`).
 
 **Finalization time ≠ pricing time:** A keeper may finalize later while the order is unexpired (`chainNow <= executionDeadline`), still proving that exact post-commit historical tick.
 
@@ -71,7 +71,7 @@ During live and FAD-only sessions, execution requires:
 
 At the contract level, `executeOrder`, `executeOrderBatch` and `expireOrder` are permissionless — any address with ETH for gas and Pyth fees can call them. In the sponsored web application, Plether's keeper handles all execution and expired-order cleanup so your owner wallet never pays ETH or manually finalizes trades.
 
-* **Opens and increases:** The reserved opening execution reward (`0.01–0.25 USDG`) is credited to the keeper's Margin Account on execution, terminal failure or expiry cleanup (or forfeited to the protocol treasury if liquidation clears the order first).
+* **Opens and increases:** The reserved opening execution reward (`0.01–0.25 USDG`) is credited to the keeper's Margin Account on execution, terminal failure or expiry cleanup.
 * **Reductions and full closes:** Pay **zero** USDG execution reward in every outcome.
 
 ## Acceptable-price protection
@@ -85,7 +85,7 @@ The **Execution limit** sets the worst policy-adjusted oracle price you will acc
 | **Open / increase SHORT USD** | Min acceptable price | `Execution price >= Limit` |
 | **Reduce / close SHORT USD** | Max acceptable price | `Execution price <= Limit` |
 
-This is **slippage protection, not a resting limit order** — if the eligible observation crosses your limit, the order terminally fails (`Slippage exceeded`). Choosing **Market** (**Infinity**) removes the price check but never bypasses delayed execution, the `0.25×` confidence shift, fees, VPI, carry, frozen spread or solvency checks.
+This is **slippage protection, not a resting limit order** — if the eligible observation crosses your limit, the order terminally fails (`Slippage exceeded`). The web app uses finite slippage tolerances (with presets up to `1%`, and an onchain `5 bps` / `0.05%` minimum tolerance floor on finite open limits). Even at the contract level, widening or omitting a price limit never bypasses delayed execution, the `0.25×` confidence shift, fees, VPI, carry, frozen spread or solvency checks.
 
 **What Execution limit does not cap:** Execution fees (`0.04%`), signed VPI, accrued carry, the `50 bps` frozen-close spread or opening execution rewards are settled separately and are not bounded by the price limit.
 
@@ -99,7 +99,7 @@ Plether separates **price-loss collection** from **action-charge funding**:
 
 1. **Carry checkpoint:** Collects from active position margin first, then eligible free USDG (never from trader claims).
 2. **Realized price loss:** Nets same-account trader claims **first**, then remaining collectible position margin / pledge. Free USDG and committed-order margin never back price losses.
-3. **Action charges** (execution fee, unpaid carry, positive VPI / clawback, `50 bps` frozen-close spread): Paid from positive realized PnL, dedicated VPI rebate reserve, safely released margin, free USDG and (full close only) eligible committed-order margin — never draining margin required to keep a residual position healthy.
+3. **Action charges** (execution fee, unpaid carry, positive VPI / clawback, `50 bps` frozen-close spread): Paid from positive realized PnL, dedicated VPI rebate reserve, safely released margin, free USDG and (full close only) previously released top-ups — never draining committed-order margin of surviving queued opens or margin required to keep a residual position healthy.
 4. **Shortfall rules:** Partial reductions cannot waive any cost and reject if underfunded. Terminal full closes record uncovered price loss as explicit bad debt, while waiving uncollectible action charges (including frozen-close spread — waived spread is neither bad debt, a trader claim nor an LP[^lp] receivable).
 
 During `oracleFrozen`, voluntary closes assess a fixed **`50 bps` (`0.50%`)** spread on reduced notional (`100%` LP-owned; timelocked with a `72-hour` notice, capped onchain at `10.00%`). Execution-time market state controls whether the spread applies — committing during live hours and filling after freeze activates it, and vice versa.
@@ -109,14 +109,14 @@ During `oracleFrozen`, voluntary closes assess a fixed **`50 bps` (`0.50%`)** sp
 | Outcome | What happens |
 | --- | --- |
 | **Executed** | Position updates; close/open receipt records final price, quantity, execution exposure, fee, VPI, carry and any assessed/paid/waived frozen spread; opening reward pays to executing keeper (`0` on closes). |
-| **Failed** (`Slippage exceeded`, `Engine rejected`, `Expired`, `Account liquidated`) | Terminal; no trade applied, no execution fee/VPI/frozen spread charged. Committed opening margin releases to free USDG; **opening** execution reward pays to processing/cleanup keeper (or treasury on liquidation); closes pay `0`. |
-| **Still Pending** | Transient condition (missing historical Pyth tick, confidence `> 0.10%`, timestamp spread `> 5s`, same-block attempt, insufficient keeper gas, unexpected engine/receipt rollback or open blocked by close-only). Reverts cleanly and waits for retry until `executionDeadline`. |
+| **Failed** (`Slippage exceeded`, `Engine rejected`, `Expired`, `Account liquidated`) | Terminal; no trade applied, no execution fee/VPI/frozen spread charged. Committed opening margin releases to free USDG; **opening** execution reward pays to the processing/cleanup keeper; closes pay `0` (liquidation fails queued closes with `0` reward while funded queued opens remain in FIFO). |
+| **Still Pending** | Transient condition (missing historical Pyth tick, confidence `> 0.25%`, timestamp spread `> 5s`, same-block attempt, insufficient keeper gas, unexpected engine/receipt rollback or open blocked by close-only). Reverts cleanly and waits for retry until `executionDeadline`. |
 
-Once `block.timestamp > commitTimestamp + 60s`, an order is eligible for FIFO expiry cleanup. Until a keeper clears it, reservations stay locked and it counts toward the `5`-order account cap.
+Once `block.timestamp > commitTimestamp + 30s`, an order is eligible for FIFO expiry cleanup. Until a keeper clears it, reservations stay locked and it counts toward the `2`-order account cap.
 
 ## A pending close is still an open position
 
-Committing a close does **not** pause PnL[^pnl], carry or liquidation risk. Liquidation runs on a separate path without waiting in FIFO, never assesses the voluntary frozen-close spread, and — if it executes first — fails all of the account's pending orders and forfeits pending opening execution rewards to the protocol treasury.
+Committing a close does **not** pause PnL[^pnl], carry or liquidation risk. Liquidation runs on a separate path without waiting in FIFO, never assesses the voluntary frozen-close spread, and — if it executes first — terminally fails the account's queued **close** orders (`0` reward) and forfeits any unpaid TP/SL trigger reserve (`0.25 USDG`) to the protocol treasury, while funded queued **opening** orders retain their committed margin and execution rewards in the FIFO queue.
 
 [![Plether Insights banner: Track live commit-to-fill latency — FIFO settlement timing and live trade tape at insights.plether.com/execution](../.gitbook/assets/banners/insights-orders-execution.svg)](https://insights.plether.com/execution)
 
@@ -127,9 +127,9 @@ Committing a close does **not** pause PnL[^pnl], carry or liquidation risk. Liqu
 [^bps]: Basis points; 100 bps equals 1%.
 [^keeper]: A permissionless actor or bot that submits order-finalization or protocol-maintenance transactions.
 [^vpi]: Virtual Price Impact, a separate USDG charge or rebate based on how a trade changes pool directional imbalance.
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
+[^usdg]: USDG is Paxos Global Dollar, the canonical 6-decimal settlement token on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).
 [^notional]: The face value of a position’s market exposure, not the amount of collateral posted.
-[^carry]: The time-based cost charged on the portion of a position financed by LP capital.
+[^carry]: The time-based fee charged at a flat annual rate on a position's full bounded maximum-profit exposure.
 [^skew]: The imbalance between aggregate LONG USD and SHORT USD exposure.
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.
 [^pnl]: Profit and loss, the financial result of market-price movement on a position.

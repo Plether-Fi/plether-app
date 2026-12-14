@@ -31,7 +31,7 @@ The contracts call the wider Friday 16:50 – Sunday 17:05 window the **FAD wind
 
 Assuming the protocol is active and all account, capacity and acceptable-price checks pass:
 
-| Action | Open (live) | Close-only (live) | `oracleFrozen` (within `3d` limit) | Over-stale / unavailable |
+| Action | Open (live) | Close-only (live) | `oracleFrozen` (within `5d` limit) | Over-stale / unavailable |
 | --- | --- | --- | --- | --- |
 | **Open or increase** | Allowed | Blocked | Blocked | Blocked |
 | **Execute queued open** | Allowed | Blocked (stays Pending → expires) | Blocked (stays Pending → expires) | Blocked |
@@ -45,7 +45,7 @@ Assuming the protocol is active and all account, capacity and acceptable-price c
 ## Scheduled close-only (live oracle) vs `oracleFrozen`
 
 * **Live-oracle shoulders (Fri 16:50–17:00 & Sun 17:00–17:05 NY):** Opens and increases are blocked and maintenance margin jumps immediately to **`2.00%`**, but closes still require live post-commit Pyth observations, pay **no** frozen-close spread and trigger **no** LP[^lp] frozen withdrawal fee. If FX feeds have not yet resumed during the Sunday 17:00–17:05 window, closes and liquidations wait until live updates arrive.
-* **`oracleFrozen` (Fri 17:00 – Sun 17:00 NY and configured holidays):** Voluntary closes waive the post-commit ordering requirement, same-block check and `0.25×` adverse confidence price shift, settling against the latest validated Pyth basket (within the `3-day` staleness ceiling, `0.25%` max confidence ratio, `5s` alignment and `[0.00, 2.00]` bounds) while assessing the fixed **`50 bps` (`0.50%`)** frozen-close spread on reduced contract notional[^notional] (`100,000 USDG` reduced notional → `500 USDG` spread).
+* **`oracleFrozen` (Fri 17:00 – Sun 17:00 NY and configured holidays):** Voluntary closes waive the post-commit ordering requirement, same-block check and `0.25×` adverse confidence price shift, settling against the latest validated Pyth basket (within the `5-day` staleness ceiling, `0.25%` max confidence ratio, `5s` alignment and `[0.00, 2.00]` bounds) while assessing the fixed **`50 bps` (`0.50%`)** frozen-close spread on reduced contract notional[^notional] (`100,000 USDG` reduced notional → `500 USDG` spread).
   * Normal signed VPI[^vpi] and its lifetime clamp still apply alongside the spread.
   * The spread belongs **100% to LPs** (never the treasury), applies strictly by **execution-time** market state (not commit time) and never applies to liquidations.
 
@@ -62,33 +62,33 @@ Assuming the protocol is active and all account, capacity and acceptable-price c
 ## What closures mean for LPs
 
 * **Scheduled close-only (live oracle):** Normal LP deposit, withdrawal, cooldown and share-pricing rules continue unchanged — **no** frozen LP fee applies.
-* **`oracleFrozen`:** New vault deposits are blocked and previously queued deposits wait until live pricing returns (deposits pay no frozen fee). Withdrawals remain queueable while the mark stays within the frozen staleness limit and apply a tranche[^tranche]-specific **Temporary pricing fee** retained **100% inside that tranche**:
-  * **Senior Vault (`psLP`):** **`0.25%`** (`25 bps`)
-  * **Junior Vault (`pjLP`):** **`0.75%`** (`75 bps`)
+* **`oracleFrozen`:** New vault deposits are blocked and previously queued deposits wait until live pricing returns (deposits pay no frozen fee). Withdrawals remain queueable while the mark stays within the frozen staleness limit and apply a tranche[^tranche]-specific **Temporary pricing fee**:
+  * **Senior Vault (`psLP`):** **`0.25%`** (`25 bps`) — restores any Senior impairment up to its high-water mark first, with any remainder routed to Junior (or unassigned assets if no non-seed Junior shares remain)
+  * **Junior Vault (`pjLP`):** **`0.75%`** (`75 bps`) — retained inside Junior
   * Because a withdrawal request locks its quoted share count, fee or price changes before hourly processing adjust final USDG rather than pulling extra shares.
-* **Over-stale mark:** Once the stored mark exceeds the `3-day` frozen limit while open trader liabilities require mark-to-market accounting, hourly settlement pauses and **Available withdrawal liquidity** can drop to zero until valid data returns.
+* **Over-stale mark:** Once the stored mark exceeds the `5-day` frozen limit while open trader liabilities require mark-to-market accounting, hourly settlement pauses and **Available withdrawal liquidity** can drop to zero until valid data returns.
 
 See [LP risks and safeguards](../providing-liquidity/lp-risks-and-safeguards.md) and [Read your LP position and pool health](../providing-liquidity/read-your-lp-position-and-pool-health.md).
 
 ## Holiday overrides, protective overlays and UI banner
 
-* **Holiday closures:** Governance can register full UTC-day FX closures (with a configurable `1-hour` pre-day runway) subject to a **`72-hour` timelock**.
+* **Holiday closures:** Governance can register full UTC-day FX closures (with a configurable `10-minute` pre-day runway, `fadRunwaySeconds = 600s`) subject to a **`72-hour` timelock**.
 * **Other overlays:** **Router pause** blocks new opens/increases while keeping closes and liquidations open; **Pool pause** blocks new LP deposits; **Degraded mode** latches after an under-backed terminal event, blocking new trader risk, new LP deposits and new LP withdrawal funding until solvency recovers and the owner explicitly clears it. Plether Perps[^perps] has no boundary-triggered `SETTLED` state — touching `0.00` or `2.00` never terminates the market.
 * **Live UI banner:** Shows **Open**, **Close-only**, **Closed** or **Degraded** alongside the oracle freshness badge (`Oracle fresh` / `Oracle stale`). Because **Close-only** spans both the live shoulders and `oracleFrozen`, always check oracle state and onchain `fadWindow` / `oracleFrozen` flags rather than relying on the countdown estimate alone.
 
 ![Illustrative market-phase banner with a fixture countdown, not the recurring weekly schedule](../.gitbook/assets/screenshots/storybook-perps-market-state-panel--open-then-close-only.png)
 
-## Current closure parameters (Core v2.2.0)
+## Current closure parameters (Core v2.3.0)
 
 All closure parameters below are governed via a **`72-hour` timelock** (live onchain values are authoritative):
 
-| Parameter | Active Core v2.2.0 setting |
+| Parameter | Active Core v2.3.0 setting |
 | --- | --- |
 | **FAD / market-close maintenance margin** | `2.00%` (`200 bps`) |
 | **Maximum frozen oracle age (`fadMaxStaleness`)** | `5 days` (`432,000s`) |
 | **Additional holiday closure-day runway** | `10 minutes` |
 | **Frozen-close spread (voluntary closes only)** | `0.50%` (`50 bps`, nonzero up to `10.00%` cap) |
-| **Senior frozen LP withdrawal fee** | `0.25%` (`25 bps`, retained in Senior) |
+| **Senior frozen LP withdrawal fee** | `0.25%` (`25 bps`, restores Senior HWM first, remainder to Junior) |
 | **Junior frozen LP withdrawal fee** | `0.75%` (`75 bps`, retained in Junior) |
 
 [^fx]: Foreign exchange, the market for trading one currency against another.
@@ -96,11 +96,11 @@ All closure parameters below are governed via a **`72-hour` timelock** (live onc
 [^fad]: Friday Afternoon Deleverage, Plether’s wider scheduled close-only window around the weekly FX closure.
 [^utc]: Coordinated Universal Time, the time standard used by the protocol schedule.
 [^bps]: Basis points; 100 bps equals 1%.
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
+[^usdg]: USDG is Paxos Global Dollar, the canonical 6-decimal settlement token on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.
 [^notional]: The face value of a position’s market exposure, not the amount of collateral posted.
 [^vpi]: Virtual Price Impact, a separate USDG charge or rebate based on how a trade changes pool directional imbalance.
-[^carry]: The time-based cost charged on the portion of a position financed by LP capital.
+[^carry]: The time-based fee charged at a flat annual rate on a position's full bounded maximum-profit exposure.
 [^fifo]: First in, first out; orders at the front of the queue are processed before later orders.
 [^keeper]: A permissionless actor or bot that submits order-finalization or protocol-maintenance transactions.
 [^tranche]: A pool layer with its own loss priority, withdrawal priority and return profile.

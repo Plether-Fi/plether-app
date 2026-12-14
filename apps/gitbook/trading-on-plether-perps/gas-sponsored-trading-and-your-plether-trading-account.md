@@ -2,9 +2,9 @@
 
 Plether Perps uses a dedicated ERC-4337 smart account for trading — your **Plether Trading Account** — built on **Kernel v4** (ERC-7579) and **EntryPoint v0.9**, paired with Plether's self-hosted verifying paymaster (`PletherKernelVerifyingPaymaster`) and bundler[^bundler]. Your connected wallet (or Privy embedded sign-in wallet) is the owner and signature surface; the derived Trading Account is the onchain address that submits trading operations and holds all positions, orders, margin and claims.
 
-Plether sponsors network gas for eligible Trading Account operations by default, subject to availability and policy limits. If sponsorship is unavailable or you prefer to self-fund gas, you can switch **Gas sponsorship** off in **Trading Account activity** to use **Pay from wallet** (your owner wallet submits `EntryPoint.handleOps` directly in Arbitrum Sepolia ETH; Alto ETH-paid relay from Trading Account ETH is also supported at the protocol/gateway layer). For the underlying smart-account architecture, derivation and trust boundaries, see [Account abstraction & Kernel v4](../how-plether-works/account-abstraction-and-kernel-v4.md).
+Plether sponsors network gas for eligible Trading Account operations by default, subject to availability and policy limits. If sponsorship is unavailable or you prefer to self-fund gas, you can switch **Gas sponsorship** off in **Trading Account activity** to use **Pay from wallet** (your owner wallet submits `EntryPoint.handleOps` directly in Arbitrum One ETH; Alto ETH-paid relay from Trading Account ETH is also supported at the protocol/gateway layer). For the underlying smart-account architecture, derivation and trust boundaries, see [Account abstraction & Kernel v4](../how-plether-works/account-abstraction-and-kernel-v4.md).
 
-> Gas sponsorship covers **network gas only**. Protocol execution fees (`0.04%`), VPI[^vpi], carry[^carry], opening-order execution rewards (`0.01–0.25 USDG`), TP/SL trigger reserves (`0.25 USDG`) and the `50 bps`[^bps] frozen-close spread remain USDG[^usdg] costs. **Vault LP actions** are separate: they execute directly from your owner wallet and require Arbitrum Sepolia ETH for gas.
+> Gas sponsorship covers **network gas only**. Protocol execution fees (`0.04%`), VPI[^vpi], carry[^carry], opening-order execution rewards (`0.01–0.25 USDG`), TP/SL trigger reserves (`0.25 USDG`) and the `50 bps`[^bps] frozen-close spread remain USDG[^usdg] costs. **Vault LP actions** are separate: they execute directly from your owner wallet and require Arbitrum One ETH for gas.
 
 ## Sign-in methods, owner wallet and Trading Account
 
@@ -50,7 +50,7 @@ Gas sponsorship covers the operation that **commits** an order or sets a TP/SL r
 In the sponsored web interface:
 
 * Your wallet is never asked to finalize an order or clean up an expired order, and never pays native gas or Pyth update fees for keeper processing.
-* **Opens and increases** reserve an opening-order execution reward (`1 bp`, clamped `0.01–0.25 USDG`) paid to the keeper that executes, terminally fails or cleans up the order (or forfeited to the protocol treasury if liquidation clears it first).
+* **Opens and increases** reserve an opening-order execution reward (`1 bp`, clamped `0.01–0.25 USDG`) paid to the keeper that executes, terminally fails or cleans up the order (funded queued opens remain in FIFO if an existing position is liquidated).
 * **Reductions and full closes** (including TP/SL closes) have **zero USDG execution reward**. Committing a close reserves no execution reward, though carry still checkpoints from active position margin first, then eligible free USDG, and TP/SL separately reserves `0.25 USDG` for triggering the protection.
 * Expired rows under **Open Orders** display **Keeper cleanup in progress** / **Keeper processing** rather than a manual **Clean Up** button.
 
@@ -64,8 +64,8 @@ Signing is offchain and costs no gas. The paymaster and bundler can relay your s
 
 ## Funding, deposits and withdrawals
 
-* **Testnet faucet (no ETH needed):** Select **Get USDG** → **Get 100,000 USDG**. Plether's backend pays gas to mint, approve and deposit one `100,000 USDG` MockUSDG allocation directly into your Trading Account's Margin Account. Select **Check funding** if you closed the dialog before completion.
-* **Depositing existing wallet or Trading Account USDG:** Select **Deposit** under **Margin Account**. **Available to deposit** combines Trading Account and owner-wallet USDG. If the Trading Account already holds enough USDG, one atomic sponsored batch approves and deposits it. If the Trading Account is short and the button reads **Transfer & Deposit**, your owner wallet first sends the exact shortfall in a regular ERC-20 transfer (requiring Arbitrum Sepolia ETH for gas), followed by the sponsored deposit batch.
+* **Depositing USDG on Arbitrum One (no ETH needed):** Select **Deposit** under **Margin Account**. **Available to deposit** combines Trading Account and owner-wallet USDG. Canonical Paxos USDG on Arbitrum One supports EIP-3009 (`receiveWithAuthorization`), letting your owner wallet sign a gasless authorization alongside the sponsored deposit batch so no Arbitrum One ETH is required. If your Trading Account already holds enough USDG, one atomic sponsored batch approves and deposits it.
+* **Swapping or bridging other stablecoins:** Inside **Deposit**, you can also swap Arbitrum stablecoins (`USDC`, `USDT`, `DAI`, `USDe`, `USDS`) or bridge stablecoins from supported EVM chains, Solana, or Tron into Arbitrum One USDG. *(Origin-chain transactions require gas on the source chain.)*
 * **Withdrawing to your owner wallet:** Select **Withdraw** and enter an amount up to **Withdrawable**. One atomic sponsored batch withdraws the USDG from the Margin Account to the Trading Account and transfers that exact amount to your verified owner wallet. The paymaster rejects any withdrawal targeting a different recipient or mismatched amount.
 
 ![Review the free amount and verified owner recipient, prepare sponsorship, sign and confirm. Withdrawal remains subject to onchain account-health and balance checks.](../.gitbook/assets/diagrams/sponsored-withdrawal-flow.svg)
@@ -110,14 +110,14 @@ Sponsorship can be unavailable due to an unsupported network, non-allowlisted ca
 
 * **Do I need a new seed phrase for my Trading Account?** No. Your owner wallet (external or Privy embedded) controls the Trading Account with its existing credentials. Never share your private key or recovery phrase.
 * **Can Plether move my funds?** No. The paymaster only decides whether to sponsor gas for operations you sign; it cannot forge signatures or withdraw funds. Margin Account funds remain governed strictly by onchain margin and settlement rules.
-* **Why do I still need ETH for some actions?** Eligible Perps trading operations and the testnet faucet are gas-sponsored. Direct owner-wallet ERC-20 shortfall transfers (**Transfer & Deposit**) and all **Vault LP** deposits, cancellations and withdrawals execute directly from your owner wallet and require Arbitrum Sepolia ETH.
+* **Why do I still need ETH for some actions?** Eligible Perps trading operations and EIP-3009 USDG Margin Account deposits are gas-sponsored. Same-chain Arbitrum swaps, **Pay from wallet** fallback submissions, and all **Vault LP** deposits, cancellations and withdrawals execute directly from your owner wallet and require Arbitrum One ETH.
 * **Why is my order still pending after the sponsored operation confirmed?** Sponsorship confirms the **commit** transaction. Execution is a separate keeper transaction after the next eligible post-commit Pyth price arrives.
 
 [^bundler]: A service that packages smart-account operations and submits them for onchain inclusion.
 [^vpi]: Virtual Price Impact, a separate USDG charge or rebate based on how a trade changes pool directional imbalance.
-[^carry]: The time-based cost charged on the portion of a position financed by LP capital.
+[^carry]: Flat annual time-based cost (`5.00%` APR) charged on a position's full bounded maximum-profit exposure.
 [^bps]: Basis points; 100 bps equals 1%.
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
+[^usdg]: USDG (Global Dollar) is Plether's 6-decimal margin and settlement stablecoin on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).
 [^fifo]: First in, first out; orders at the front of the queue are processed before later orders.
 [^keeper]: A permissionless actor or bot that submits order-finalization or protocol-maintenance transactions.
 [^oracle]: A service that supplies external market data to smart contracts; Plether uses Pyth price feeds.

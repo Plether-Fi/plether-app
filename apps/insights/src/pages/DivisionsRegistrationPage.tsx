@@ -72,7 +72,7 @@ function WalletStep({ session, onVerified }: { session: DivisionsRegistrationSes
       assertCurrentWallet()
       const signature = await signMessage({ account: address, message: challenge.message })
       assertCurrentWallet()
-      onVerified(await verifyDivisionsWallet(session.csrfToken, owner, signature))
+      onVerified(await verifyDivisionsWallet(session.csrfToken, owner, signature.toLowerCase()))
     } catch (caught) {
       setError(registrationErrorMessage(caught))
       if (registrationNeedsRecovery(caught)) {

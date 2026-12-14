@@ -57,8 +57,8 @@
 <text x="346" y="1029" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">health.</text>
 <path d="M469 1045 V1065 m-6 -6 6 6 6 -6" stroke="#F7D977" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
 <text x="346" y="1101" font-size="22" font-weight="700" fill="#FFF5F9" data-max-width="246">Full-close fallback</text>
-<text x="346" y="1137" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">Committed-order</text>
-<text x="346" y="1167" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">margin, then waive</text>
+<text x="346" y="1137" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">Previously released</text>
+<text x="346" y="1167" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">top-ups, then waive</text>
 <text x="346" y="1197" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">uncollectible</text>
 <text x="346" y="1227" font-size="22" font-weight="400" fill="#D8CBD0" data-max-width="246">charges.</text>
 <rect x="32" y="1276" width="576" height="148" fill="#3B212D" stroke="#9A8890" stroke-width="1"/>

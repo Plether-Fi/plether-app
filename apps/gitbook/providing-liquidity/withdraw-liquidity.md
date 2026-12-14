@@ -2,7 +2,7 @@
 
 > **Use the Vaults page for LP withdrawals.** The Perps-page **Withdraw** button withdraws trader Margin Account collateral — it never redeems Senior or Junior LP shares.
 >
-> All Vault transactions execute directly from your connected **owner wallet** and require Arbitrum Sepolia ETH for gas.
+> All Vault transactions execute directly from your connected **owner wallet** and require Arbitrum One ETH for gas.
 
 Withdrawing liquidity redeems active 9-decimal Senior (`psLP`) or Junior (`pjLP`) shares for USDG[^usdg] through the hourly vault queue:
 
@@ -44,7 +44,7 @@ Because of this waterfall, Junior can hold positive share value while **Availabl
 
 * **Minimum partial withdrawal:** Partial withdrawals must estimate to at least the live minimum (currently `1 USDG`); exiting 100% of remaining requestable shares can use the dust-exit exception. Because the UI may not block every sub-minimum partial request upfront, verify your amount before confirming.
 * **Five-minute cutoff:** Onchain inclusion strictly more than 5 minutes before the hour targets that hour's epoch; inclusion within the final 5 minutes targets the following hour.
-* **Frozen-oracle withdrawal fee:** During `oracleFrozen`, deposits are blocked, while withdrawals can still queue with a tranche-specific **Temporary pricing fee** (`0.25%` Senior / `0.75%` Junior), retained inside that tranche for remaining LPs. Because the request locks the quoted share count, subsequent share-price or fee changes adjust your final USDG receipt. Wait for live pricing if the exit is not urgent. (Scheduled close-only windows with live pricing do *not* trigger this fee.)
+* **Frozen-oracle withdrawal fee:** During `oracleFrozen`, deposits are blocked, while withdrawals can still queue with a tranche-specific **Temporary pricing fee** (`0.25%` Senior / `0.75%` Junior — Junior fees stay in Junior, while Senior fees restore any Senior impairment up to HWM first with the remainder routed to Junior). Because the request locks the quoted share count, subsequent share-price or fee changes adjust your final USDG receipt. Wait for live pricing if the exit is not urgent. (Scheduled close-only windows with live pricing do *not* trigger this fee.)
 * **Degraded mode / Hourly processing paused:** Eligible withdrawal requests can still be queued, but no new USDG is allocated until degraded mode is cleared or hourly processing resumes. Already-funded USDG can still be moved to your wallet.
 
 ## 4. Queue the withdrawal
@@ -69,9 +69,9 @@ Open **Vaults → Your position → Pending withdrawals**:
 
 Ordinary insufficient-liquidity remainders stay queued in FIFO for future epochs rather than entering **Shares ready to return**. Partially funded requests can show **USDG ready** alongside **Return shares to wallet** if a zero-value remainder exists.
 
-**USDG ready** stays in vault custody until **Move USDG to wallet** confirms onchain. After claiming, verify your updated owner-wallet MockUSDG balance and transaction receipt on Arbiscan.
+**USDG ready** stays in vault custody until **Move USDG to wallet** confirms onchain. After claiming, verify your updated owner-wallet USDG balance and transaction receipt on Arbiscan.
 
 If funding takes longer than expected or a status looks unfamiliar, see [LP troubleshooting](lp-troubleshooting.md) and [LP risks and safeguards](lp-risks-and-safeguards.md).
 
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
+[^usdg]: USDG (Global Dollar) is Plether's 6-decimal margin and settlement stablecoin on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.

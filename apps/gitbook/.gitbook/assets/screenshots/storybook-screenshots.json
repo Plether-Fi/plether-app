@@ -1,10 +1,10 @@
 {
   "manifest": "STORYBOOK_SCREENSHOT_MAP.md",
-  "mappedReferences": 32,
-  "uniqueStories": 25,
+  "mappedReferences": 31,
+  "uniqueStories": 24,
   "manifestReferencesUpdated": 0,
   "prunedAssets": 0,
-  "replacements": 32,
+  "replacements": 31,
   "retainedSupportInstructions": 0,
   "captures": [
     {
@@ -89,19 +89,19 @@
       "storyPath": "/?path=/story/perps-account-panel--edit-position-margin"
     },
     {
-      "asset": ".gitbook/assets/screenshots/storybook-perps-bridge-deposit--full-deposit-modal.png",
-      "storyId": "perps-bridge-deposit--full-deposit-modal",
+      "asset": ".gitbook/assets/screenshots/storybook-perps-bridge-deposit--bridge-swap-quote.png",
+      "storyId": "perps-bridge-deposit--bridge-swap-quote",
       "dimensions": {
         "height": 780,
         "width": 496
       },
-      "storyPath": "/?path=/story/perps-bridge-deposit--full-deposit-modal"
+      "storyPath": "/?path=/story/perps-bridge-deposit--bridge-swap-quote"
     },
     {
       "asset": ".gitbook/assets/screenshots/storybook-perps-bridge-deposit--partial-swap-recovery.png",
       "storyId": "perps-bridge-deposit--partial-swap-recovery",
       "dimensions": {
-        "height": 514,
+        "height": 522,
         "width": 496
       },
       "storyPath": "/?path=/story/perps-bridge-deposit--partial-swap-recovery"
@@ -119,7 +119,7 @@
       "asset": ".gitbook/assets/screenshots/storybook-perps-bridge-deposit--transfer-cex-funds-arrived.png",
       "storyId": "perps-bridge-deposit--transfer-cex-funds-arrived",
       "dimensions": {
-        "height": 619,
+        "height": 635,
         "width": 496
       },
       "storyPath": "/?path=/story/perps-bridge-deposit--transfer-cex-funds-arrived"
@@ -222,15 +222,6 @@
         "width": 560
       },
       "storyPath": "/?path=/story/perps-trade-ticket--quickstart-preview"
-    },
-    {
-      "asset": ".gitbook/assets/screenshots/storybook-testnet-welcome-modal--request-funds.png",
-      "storyId": "testnet-welcome-modal--request-funds",
-      "dimensions": {
-        "height": 506,
-        "width": 560
-      },
-      "storyPath": "/?path=/story/testnet-welcome-modal--request-funds"
     }
   ]
 }

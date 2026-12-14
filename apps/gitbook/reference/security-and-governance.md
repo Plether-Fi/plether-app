@@ -8,13 +8,14 @@ All published Plether Perps audit reports and scan archives are maintained in [`
 
 | Date | Auditor / Program | Scope | Audited Commit | Findings Summary | Report |
 | --- | --- | --- | --- | --- | --- |
+| **Nov 30 – Dec 6, 2026** *(published Dec 11)* | **Immunefi Mitigation Review** (`deltabear`, `McLovin`) | Mitigation review of all 35 Immunefi Audit Competition fix PRs in `packages/perps` (release `v2.1.0`) | [`d5ef9725`](https://github.com/Plether-Fi/plether-core/commit/d5ef9725f72f5e131272da27004266d8a3d51e50) → [`a30cd8a4`](https://github.com/Plether-Fi/plether-core/commit/a30cd8a405adf67abb0208b60bc10217edac2d4a) *(+ PR #187)* | 4 new bugs (2 Critical, 1 Medium fixed; 1 Low acknowledged) + 18 Insights (16 fixed, 2 acknowledged) | [PDF](https://github.com/Plether-Fi/plether-core/blob/master/audits/plether-immunefi-mitigation-review-report-2026-12-11.pdf) |
 | **Nov 2–16, 2026** | **Immunefi Audit Competition** (310 researchers, 80,000 USDC pool) | `MarginClearinghouse`, `HousePool`, `TrancheVault`, and all other `packages/perps/src` contracts (~21,400 nSLOC; excludes 6 view-only lenses) | [`a82d4fef`](https://github.com/Plether-Fi/plether-core/commit/a82d4fefb02768e5b3bddcc97dee371eee24fea8) | 63 unique (18 Critical, 10 High, 11 Medium, 24 Low) + 45 Insights | [PDF](https://github.com/Plether-Fi/plether-core/blob/master/audits/plether-immunefi-audit-competition-report-2026-11-16.pdf) |
 | **Oct 16, 2026** *(published Oct 26)* | **Cecuro AI Audit** (`cecuro.ai`) | `packages/perps` (part of a 129-file `plether-core` review) | [`6d6622f2`](https://github.com/Plether-Fi/plether-core/commit/6d6622f2871dbdfc4904c20da2e1f7662f5763b6) | 110 after team review (0 Critical, 0 High, 30 Medium, 73 Low, 7 Info; 3 marked invalid) | [PDF](https://github.com/Plether-Fi/plether-core/blob/master/audits/plether-ai-audit-report-2026-10-26.pdf) |
 | **Oct 15, 2026** | **Automated Security Scan** | `packages/perps` | — *(scan `d4541b49`)* | 33 total (0 Critical, 0 High, 1 Medium, 12 Low, 20 Info) | [Markdown](https://github.com/Plether-Fi/plether-core/blob/master/audits/scan-plether-fi-plether-core-d4541b49.md) |
 | **Apr 14 – May 4, 2026** | **SC Audit Studio** — Pre-Audit Consultation (`oot2k`, `ihtishamSudo`) | `OrderRouter`, `MarginClearinghouse`, `CfdEngine`, `HousePool`, `TrancheVault`, and supporting libraries | [`fc5f03ba`](https://github.com/Plether-Fi/plether-core/commit/fc5f03ba8b91e879e0fa7f0d9be208d4c518a305) → [`86263b00`](https://github.com/Plether-Fi/plether-core/commit/86263b00b6f92301c4cb62fa0aab4317f0cbe7cd) | 28 total (2 High, 7 Medium, 1 Low, 18 Info/QA) | [PDF](https://github.com/Plether-Fi/plether-core/blob/master/audits/plether-pre-audit-report.pdf) |
 
-* **Scope & revision caveats:** Each report applies strictly to its stated contract scope and reviewed commit. Subsequent code changes—including post-competition fixes, deployment wiring, and out-of-scope components such as `perps-aa` paymaster contracts—require review against the exact release commit.
-* **What to verify before mainnet:** Treat the active **Core v2.2.0** deployment on Arbitrum Sepolia (using **MockUSDG**) strictly as a test environment. Every production release must be evaluated against its exact source commit, verified onchain bytecode, oracle configuration, parameter values, admin addresses, and final audit report scope.
+* **Scope & revision caveats:** Each report applies strictly to its stated contract scope and reviewed commit. Subsequent code changes—including deployment wiring and out-of-scope components such as `perps-aa` paymaster contracts—require review against the exact release commit.
+* **Active mainnet release & verification:** The production deployment is **Core v2.3.0** on **Arbitrum One** (`chainId: 42161`, commit [`6000e59b`](https://github.com/Plether-Fi/plether-core/commit/6000e59b3b1d951f3e5801edf466243346665955)), settling in canonical Paxos **USDG** with all 30 Plether contracts verified on Arbiscan and ownership held by a 3-of-5 Safe multisig; it incorporates all Critical, Medium, and PR `#187` insight fixes from the Immunefi Mitigation Review. Always verify the exact source commit, onchain bytecode, oracle configuration, parameter values, admin addresses, and published audit scope before interacting.
 
 ### Immutability boundaries
 
@@ -56,7 +57,7 @@ Emergency pauses through `EmergencyPauseCoordinator` take effect **immediately**
 If you find a security vulnerability or an unexpected settlement outcome, preserve:
 
 * Owner-wallet and Trading Account addresses
-* Network (`Arbitrum Sepolia`) and exact timestamps
+* Network (`Arbitrum One` or `Arbitrum Sepolia`) and exact timestamps
 * UserOperation hash, transaction hashes, Order ID, or deposit/withdrawal reference
 * Observed contract error or screenshot
 

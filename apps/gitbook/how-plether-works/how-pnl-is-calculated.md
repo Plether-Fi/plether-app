@@ -90,7 +90,7 @@ On a **partial reduction**, that funded `+374 USDG` profit payout credits **posi
 Plether strictly separates **price-loss backing** from **action-charge funding**:
 
 * **Price loss:** Nets any **same-account trader claim first**, then remaining collectible position margin / pledge. Free Margin Account USDG and committed-order margin never absorb price losses, and Plether can never debit your external wallet.
-* **Action charges** (execution fee, unpaid carry, positive VPI / clawback, frozen-close spread): Paid from positive price PnL, dedicated VPI rebate reserve, safely released margin, free USDG and (full close only) eligible committed-order margin.
+* **Action charges** (execution fee, unpaid carry, positive VPI / clawback, frozen-close spread): Paid from positive price PnL, dedicated VPI rebate reserve, safely released margin, free USDG and (full close only) previously released top-ups — never draining committed-order margin of surviving queued opens.
 * **Partial close:** Must pay all price losses and action charges completely without waiver or fails.
 * **Full close:** Any uncovered price loss beyond same-account claims and position margin becomes explicit LP bad debt (absorbed through the tranche[^tranche] waterfall). Uncollectible action charges (including frozen-close spread) are waived rather than booked as bad debt.
 
@@ -122,8 +122,8 @@ Onchain contracts compute with **18-decimal** position quantities (`100 PLXY` lo
 > **PnL measures price performance. Settlement determines cash flow or claims. Custody determines what is withdrawable.**
 
 [^pnl]: Profit and loss, the financial result of market-price movement on a position.
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
-[^carry]: The time-based cost charged on the portion of a position financed by LP capital.
+[^usdg]: USDG is Paxos Global Dollar, the canonical 6-decimal settlement token on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).
+[^carry]: The time-based fee charged at a flat annual rate on a position's full bounded maximum-profit exposure.
 [^vpi]: Virtual Price Impact, a separate USDG charge or rebate based on how a trade changes pool directional imbalance.
 [^notional]: The face value of a position’s market exposure, not the amount of collateral posted.
 [^roi]: Return on investment, gain or loss expressed relative to the capital invested.

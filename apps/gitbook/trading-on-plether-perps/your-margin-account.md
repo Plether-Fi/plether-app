@@ -2,17 +2,17 @@
 
 Every Plether Perps trade settles through a USDG **Margin Account** owned by your **Plether Trading Account**. Your connected owner wallet authorizes actions, while positions, orders, margin buckets and trader claims live under the Trading Account address.
 
-![Testnet faucet USDG credits the Margin Account directly; existing wallet USDG deposits through the Trading Account. Free funds, PnL pledge and reserves have distinct permissions.](../.gitbook/assets/diagrams/usdg-account-flow.svg)
+![Canonical USDG deposits from your owner wallet (gasless EIP-3009), Swap/Bridge & Deposit, or Trading Account. Free funds, PnL pledge and reserves have distinct permissions.](../.gitbook/assets/diagrams/usdg-account-flow.svg)
 
 ### Three places USDG can sit
 
 | Balance | Where it lives | What it can do |
 | --- | --- | --- |
-| **Owner-wallet USDG** | Your connected wallet (or Privy embedded EOA) | Can fund LP Vaults directly, or fund Perps deposits via an owner-paid shortfall transfer (`Transfer & Deposit`) |
+| **Owner-wallet USDG** | Your connected wallet (or Privy embedded EOA) | Can fund LP Vaults directly, or deposit gaslessly into your Perps Margin Account via EIP-3009 (`receiveWithAuthorization`) |
 | **Trading Account USDG** | Your smart Trading Account address, outside Plether’s clearinghouse | Can fund a gas-sponsored Margin Account deposit; not trading collateral yet |
 | **Margin Account USDG** | Inside Plether’s clearinghouse under your Trading Account | Trading collateral (`Available to Trade`, position margin, pending-order margin, and reserves) |
 
-Never send USDG directly to a Plether contract address—always use the in-app **Deposit** or **Get USDG** flow.
+Never send USDG directly to a Plether contract address—always use the in-app **Deposit** flow.
 
 ### Inside your Margin Account
 
@@ -31,16 +31,18 @@ USDG balance (total clearinghouse USDG)
 
 ### Depositing USDG
 
-#### Testnet quick funding (no ETH needed)
-
-Select **`Get USDG`** in the top banner, then **`Get 100,000 USDG`**. Plether pays all gas to mint and deposit **100,000 MockUSDG** directly into your **Margin Account** with zero wallet approvals (one allocation per Trading Account; use `Check funding` if delayed).
-
-#### Depositing existing USDG
+#### Direct USDG deposit on Arbitrum One (no ETH needed)
 
 1. In the trade ticket's **Margin Account** card, click **`Deposit`**.
 2. Enter an amount up to **`Available to deposit`** (combined Trading Account + Owner Wallet USDG).
-3. **If your Trading Account holds the full amount:** click `Deposit` and sign the single gas-sponsored batch (`approve` + `depositMargin`).
-4. **If the amount exceeds your Trading Account balance:** the button reads **`Transfer & Deposit`**. Step 1 sends the exact shortfall from your owner wallet to your Trading Account (requires Arbitrum Sepolia ETH for gas); Step 2 runs the gas-sponsored deposit. If Step 1 succeeds and Step 2 fails, the USDG stays safely in your Trading Account—retry without re-transferring.
+3. **From your owner wallet (canonical Paxos USDG):** Sign an offchain EIP-3009 (`receiveWithAuthorization`) message alongside the gas-sponsored deposit batch—no Arbitrum One ETH is required.
+4. **From your Trading Account:** If your Trading Account already holds the full amount, sign the single gas-sponsored batch (`approve` + `depositMargin`).
+
+#### Swapping or bridging other stablecoins
+
+Inside **`Deposit`**, you can also swap Arbitrum One stablecoins (`USDC`, `USDT`, `DAI`, `USDe`, `USDS`) or bridge from Ethereum, Base, OP Mainnet, Polygon, BNB Chain, Avalanche, Ink, Linea, Solana, or Tron into Arbitrum One USDG and deposit into your Margin Account. See [Deposit via bridge, swap or direct transfer](deposit-via-bridge-swap-or-direct-transfer.md) for supported routes, deposit addresses, and recovery steps.
+
+*(On the Arbitrum Sepolia testnet at [app.sepolia.plether.com](https://app.sepolia.plether.com), **`Get USDG`** mints `100,000 MockUSDG` directly into your Margin Account with zero ETH needed.)*
 
 > **Deposits and accrued carry:** Depositing while a position is open checkpoints carry (collecting from **active position margin first, then free USDG**). Deposits remain available during stale marks, `oracleFrozen`, and degraded mode.
 
@@ -48,11 +50,11 @@ Select **`Get USDG`** in the top banner, then **`Get 100,000 USDG`**. Plether pa
 
 * **Open or increase:** Reserves submitted order margin + opening execution reward (`1 bp`, `0.01–0.25 USDG`) from **Available to Trade**. On execution, committed margin enters position margin; on terminal failure or expiry cleanup, committed margin returns to free USDG while the opening reward pays the processing keeper.
 * **Reduce or close (including TP/SL closes):** Reserves **zero** execution reward and no new margin; commitment still checkpoints carry from active position margin first, then free USDG.
-* **Liquidation cleanup:** Clears pending orders, releases committed-order margin (it does not back price losses), and forfeits pending opening execution rewards to the protocol treasury.
+* **Liquidation cleanup:** Fails any pending **close** orders while keeping funded pending **open** orders in the queue; committed-order margin never backs live position price losses.
 
 ### Position margin vs. free USDG
 
-To raise your price-loss buffer and lower future carry on an open position, open **Edit Position Margin** (pencil icon beside **Leverage**) and click **Add Margin**. Carry is collected from existing active margin first (then free USDG), and the requested free USDG moves into **Position margin**. Direct removal of position margin is not supported—reduce or close the position to unlock it.
+To raise your price-loss buffer and lower displayed leverage on an open position, open **Edit Position Margin** (pencil icon beside **Leverage**) and click **Add Margin**. Carry is collected from existing active margin first (then free USDG), and the requested free USDG moves into **Position margin** (flat carry on full maximum-profit exposure is unchanged). Direct removal of position margin is not supported—reduce or close the position to unlock it.
 
 ![Position-margin form](../.gitbook/assets/screenshots/storybook-perps-account-panel--edit-position-margin.png)
 
@@ -63,7 +65,7 @@ Withdrawable ≤ Available to Trade ≤ total USDG balance
 ```
 
 * **Flat account:** All unreserved free USDG is generally withdrawable, even during stale marks or degraded mode.
-* **Open position:** Withdrawal requires a non-degraded protocol, a sufficiently fresh mark for the active market state, carry realization, and post-withdrawal equity clearing the stricter of initial margin and active maintenance/FAD margin. If any check fails, **Withdrawable** drops to zero until conditions recover.
+* **Open position:** Withdrawal requires zero pending orders on the account, a non-degraded protocol, a sufficiently fresh mark for the active market state, carry realization, and post-withdrawal equity clearing the stricter of initial margin and active maintenance/FAD margin. If any check fails, **Withdrawable** drops to zero until conditions recover.
 
 #### Withdrawing to your owner wallet
 

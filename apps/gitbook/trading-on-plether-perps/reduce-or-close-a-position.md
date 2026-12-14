@@ -58,7 +58,7 @@ Committing a close collects accrued carry immediately from **active position mar
 | Rule | Partial reduction | Full close |
 | --- | --- | --- |
 | **Price losses** | Netted against same-account trader claim first, then collectible position margin | Same; excess beyond collectible cap becomes a price-loss write-off |
-| **Action charges** (fee, unpaid carry, positive VPI, frozen spread) | **Must settle in full** from price gains, VPI clawback reserve, free USDG, or safely released margin—never invades margin still backing the remaining position | Same sources plus eligible committed-order margin; any uncollectible action charge (including frozen spread) is **waived**, not bad debt |
+| **Action charges** (fee, unpaid carry, positive VPI, frozen spread) | **Must settle in full** from price gains, VPI clawback reserve, spendable action reserve, or safely released ordinary margin—never invades margin still backing the remaining position | Same sources plus free USDG and previously released top-ups (preserving queued committed-order margin); any uncollectible action charge (including frozen spread) is **waived**, not bad debt |
 | **Funded profit destination** | Credited to **remaining position margin** (or recorded as a trader claim if pool free cash cannot fund it in full) | Credited to **free Margin Account USDG** (or recorded as a trader claim) |
 | **Remaining margin release** | Releases only margin permitted while preserving the remaining position's collectible cap | Releases all remaining position margin |
 
@@ -68,7 +68,7 @@ If a partial reduction cannot fund its full costs or leaves a residual position 
 
 Voluntary reductions and closes executed during **`oracleFrozen`** (Friday 17:00 – Sunday 17:00 NY and configured holidays) follow special rules:
 
-* Uses the validated stored Pyth basket within the 3-day frozen staleness limit, **without** the adverse confidence price shift (confidence-width and slippage checks remain active).
+* Uses the validated stored Pyth basket within the 5-day frozen staleness limit, **without** the adverse confidence price shift (confidence-width and slippage checks remain active).
 * Normal signed **VPI** and its lifetime clamp still apply.
 * Assesses a fixed **frozen-close spread**—currently **`50 bps` (`0.50%`) of reduced contract notional**—paid 100% to LPs (never to the protocol treasury).
 * **Execution time controls the spread:** a close committed live that executes after `oracleFrozen` begins pays the spread; one executed after `oracleFrozen` ends does not.

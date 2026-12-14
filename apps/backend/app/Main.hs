@@ -38,7 +38,7 @@ import qualified Plether.Legal.TermsAcceptance as LegalTerms
 import qualified Plether.Passkeys.Names as PasskeyNames
 import Plether.Handlers.TestnetMarginFunding (startMarginFundingProcessor)
 import Plether.Indexer (IndexerConfig (..), startIndexer)
-import Plether.Insights.Registration.Cleanup (startRegistrationCleanup)
+import Plether.Insights.Registration.Cleanup (startRegistrationCleanupWith)
 import Plether.Logging (field, logError, logInfo, logWarn)
 import Plether.Pyth.History (BasketIngestorConfig (..), startBasketHistoryIngestor)
 import qualified Plether.Perps.Manifest as Manifest
@@ -152,12 +152,6 @@ main = do
             registrationInitialization <- initializeInsightsRegistration pool perpsClient cfg
             either (ioError . userError) pure registrationInitialization
           _ <- startDbDiagnostics pool dbUrl
-          when (Manifest.releaseIsDeployed && backgroundWorkersEnabled) $ do
-            case cfgRegistrationConfig cfg of
-              Just _ -> do
-                _ <- forkIO $ startRegistrationCleanup pool
-                pure ()
-              Nothing -> pure ()
           logInfo
             "api_database_ready"
             "Database schemas are ready"
@@ -271,7 +265,11 @@ main = do
           configured <- loadDivisionsDiscordConfig (cfgRegistrationConfig cfg)
           either (ioError . userError) pure configured
       case (if Manifest.releaseIsDeployed then mPool else Nothing, discordConfig) of
-        (Just pool, _) -> withDb pool ensureDivisionsSchema
+        (Just pool, _) -> do
+          withDb pool ensureDivisionsSchema
+          when (backgroundWorkersEnabled && (isJust (cfgRegistrationConfig cfg) || isJust discordConfig)) $ do
+            _ <- forkIO $ startRegistrationCleanupWith (isJust (cfgRegistrationConfig cfg)) (isJust discordConfig) pool
+            pure ()
         (Nothing, Just _) -> ioError $ userError "Divisions registration requires DATABASE_URL"
         _ -> pure ()
       scottyOpts (apiServerOptions $ cfgPort cfg) $ do
