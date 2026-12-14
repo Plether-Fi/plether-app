@@ -93,8 +93,14 @@ seedMagic = "PLDS"
 zeroAddress :: Text
 zeroAddress = "0x0000000000000000000000000000000000000000"
 
+sepoliaNov29WeekStart :: Integer
+sepoliaNov29WeekStart = 1795986000
+
 sepoliaNov29Router :: Text
 sepoliaNov29Router = "0xb4c7548ba764e22107964637e31558af724c1c3e"
+
+sepoliaFinalRouter :: Text
+sepoliaFinalRouter = "0x3c1fd71b95edc38263d4ff6e592d35ac4a93f8df"
 
 orderedTiers :: [Text]
 orderedTiers = ["Iron", "Bronze", "Silver", "Gold", "Platinum", "Diamond"]
@@ -373,14 +379,14 @@ parseSeedBadgesFromPublication rawVal = do
       case KM.lookup "data" o of
         Just inner@(Object _) -> Right inner
         _ -> Right (Object o)
-    unwrapEnvelope _ = Left "Expected JSON object for Nov 29 publication"
+    unwrapEnvelope _ = Left "Expected JSON object for Sepolia final-week publication"
     parsePub = withObject "publication" $ \o -> do
       ver <- o .: "version"
       unless (ver == (1 :: Int)) $ fail "Invalid publication version"
       startsAt <- o .: "week" >>= withObject "week" (.: "startsAt")
       unless (startsAt == divisionTimestamp sepoliaFinalWeekStart) $
         fail $
-          "Expected Sepolia Nov 29 publication ("
+          "Expected Sepolia Dec 6 publication ("
             <> T.unpack (divisionTimestamp sepoliaFinalWeekStart)
             <> "), got "
             <> T.unpack startsAt
@@ -389,17 +395,17 @@ parseSeedBadgesFromPublication rawVal = do
         traverse
           ( withObject "standing" $ \r -> do
               addr <- r .: "address"
-              unless (isCanonicalAddress addr) $ fail "Non-canonical address in Nov 29 publication"
+              unless (isCanonicalAddress addr) $ fail "Non-canonical address in Sepolia publication"
               tier <- r .: "tier"
-              unless (tier `elem` orderedTiers) $ fail "Unknown tier in Nov 29 publication"
+              unless (tier `elem` orderedTiers) $ fail "Unknown tier in Sepolia publication"
               streak <- r .: "nonQualifyingWeeks"
-              unless (streak >= 0 && streak <= 1) $ fail "Invalid nonQualifyingWeeks in Nov 29 publication"
+              unless (streak >= 0 && streak <= 1) $ fail "Invalid nonQualifyingWeeks in Sepolia publication"
               pure (SeedBadgeRecord addr tier streak)
           )
           standings
       let uniq = Set.fromList (map sbrAddress parsed)
-      unless (Set.size uniq == length parsed) $ fail "Duplicate address in Nov 29 publication"
-      unless (not (null parsed)) $ fail "Nov 29 publication has no standings"
+      unless (Set.size uniq == length parsed) $ fail "Duplicate address in Sepolia publication"
+      unless (not (null parsed)) $ fail "Sepolia publication has no standings"
       pure parsed
 
 tierRankIndex :: Text -> Int
@@ -472,7 +478,7 @@ buildMainnetSeedPublication now baseline closing badges = do
       ]
 
 -- | Export all migrated Discord links (AES-256-GCM encrypted with ephemeral key)
--- and the canonical SHA-256 of the repaired Nov 29 (1795986000) Sepolia standings.
+-- and the canonical SHA-256 of the final Dec 6 (1796590800, v2.2.0) Sepolia standings.
 exportSepoliaMainnetSeed :: DbPool -> Integer -> Text -> IO (Either Text MainnetSeedExport)
 exportSepoliaMainnetSeed pool chainId transferKeyB64 = runExceptT $ do
   unless (chainId == 421614) $
@@ -491,7 +497,7 @@ exportSepoliaMainnetSeed pool chainId transferKeyB64 = runExceptT $ do
         conn
         "SELECT publication::text FROM divisions_publications \
         \WHERE chain_id = 421614 AND release_router = ? AND week_start = ? LIMIT 1"
-        (sepoliaNov29Router, sepoliaFinalWeekStart)
+        (sepoliaFinalRouter, sepoliaFinalWeekStart)
         :: IO [Only Text]
     corrRows <-
       query
@@ -500,7 +506,7 @@ exportSepoliaMainnetSeed pool chainId transferKeyB64 = runExceptT $ do
         \  SELECT 1 FROM divisions_publication_corrections \
         \  WHERE chain_id = 421614 AND release_router = ? AND week_start = ? AND correction_id = ?\
         \)"
-        (sepoliaNov29Router, sepoliaFinalWeekStart, kernelMigrationId)
+        (sepoliaNov29Router, sepoliaNov29WeekStart, kernelMigrationId)
         :: IO [Only Bool]
     let mapped =
           [ (SeedLinkRecord d u (T.toLower o) rv pv ts, T.toLower ta)
@@ -512,7 +518,7 @@ exportSepoliaMainnetSeed pool chainId transferKeyB64 = runExceptT $ do
     pure (mapped, mPub, corrRows == [Only True])
   unless hasCorrectionRow $
     throwE "Sepolia Nov 29 publication is missing kernel-v4-migration-v1 correction; cannot export"
-  pubText <- maybe (throwE "Sepolia Nov 29 publication (1795986000) was not found") pure mPubText
+  pubText <- maybe (throwE "Sepolia Dec 6 publication (1796590800) was not found") pure mPubText
   pubVal <-
     ExceptT $ pure $ either (Left . T.pack) Right $ eitherDecodeStrict' (TE.encodeUtf8 pubText)
   badges <- ExceptT $ pure $ parseSeedBadgesFromPublication pubVal
@@ -546,7 +552,7 @@ fetchSeedBadgesFromUrl manager urlText = do
               }
       eResp <- try (httpLbs prepared manager) :: IO (Either SomeException (Response LBS.ByteString))
       case eResp of
-        Left err -> pure $ Left ("Failed to fetch Nov 29 badges: " <> T.pack (show err))
+        Left err -> pure $ Left ("Failed to fetch Sepolia final-week badges: " <> T.pack (show err))
         Right resp ->
           let code = statusCode (responseStatus resp)
               body = responseBody resp
@@ -637,7 +643,7 @@ runDivisionsMainnetSeedWithFetcher fetchBadges pool client profile chainId trans
     let actualBadgesSha = canonicalBadgesSha256 badges
     unless (T.toLower (T.strip expectedBadgesSha) == actualBadgesSha) $
       throwE $
-        "Nov 29 badges SHA-256 mismatch: expected "
+        "Sepolia final-week badges SHA-256 mismatch: expected "
           <> T.toLower (T.strip expectedBadgesSha)
           <> ", got "
           <> actualBadgesSha
@@ -854,7 +860,7 @@ applyMainnetSeedTransaction conn linksWithTrading closingBlockNum seedPubVal bad
             ( mainnetV23OrderRouter
             , mainnetSeedWeekStart
             , mainnetSeedCorrectionId
-            , "Seed Arbitrum One mainnet Divisions starting badges from repaired Sepolia Nov 29 (1795986000) publication" :: Text
+            , "Seed Arbitrum One mainnet Divisions starting badges from final Sepolia Dec 6 (1796590800, v2.2.0) publication" :: Text
             , encoded
             , length linksWithTrading
             , badgesCount

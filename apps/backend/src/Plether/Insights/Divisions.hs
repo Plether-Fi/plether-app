@@ -28,10 +28,10 @@ firstWeekStart, weekSeconds :: Integer
 firstWeekStart = 1791752400 -- Sunday 2026-10-11 21:00 UTC
 weekSeconds = 7 * 86400
 
--- Sepolia Divisions was discontinued after the repaired Nov 29 (Week 8)
+-- Sepolia Divisions was discontinued after the Dec 6 (Week 9, v2.2.0)
 -- publication; badges and Discord links migrated to Arbitrum One mainnet.
 sepoliaFinalWeekStart, mainnetSeedWeekStart, mainnetFirstLiveWeekStart :: Integer
-sepoliaFinalWeekStart = 1795986000     -- Sunday 2026-11-29 21:00 UTC (final Sepolia week)
+sepoliaFinalWeekStart = 1796590800     -- Sunday 2026-12-06 21:00 UTC (final Sepolia week, v2.2.0)
 mainnetSeedWeekStart = 1796590800      -- Sunday 2026-12-06 21:00 UTC (migrated starting-badge baseline)
 mainnetFirstLiveWeekStart = 1797195600 -- Sunday 2026-12-13 21:00 UTC (first live mainnet trading week)
 
@@ -60,7 +60,9 @@ divisionReleaseForWeekForChain chainId start
           then Just $ DivisionRelease "0x9b9ddc783780a14e4930dbbcd94d6356a82725e8" "v1.3.1" "USDC"
           else if start < 1795986000
             then Just $ DivisionRelease "0x918663d6da8cb33b325a04c4a5e8c51d42f3b444" "v2.0.0" "USDG"
-            else Just $ DivisionRelease "0xb4c7548ba764e22107964637e31558af724c1c3e" "v2.1.0" "USDG"
+            else if start < 1796590800
+              then Just $ DivisionRelease "0xb4c7548ba764e22107964637e31558af724c1c3e" "v2.1.0" "USDG"
+              else Just $ DivisionRelease "0x3c1fd71b95edc38263d4ff6e592d35ac4a93f8df" "v2.2.0" "USDG"
   | chainId == 42161 =
       if start < mainnetSeedWeekStart
         then Nothing

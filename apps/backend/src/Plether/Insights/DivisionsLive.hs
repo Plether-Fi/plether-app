@@ -172,7 +172,7 @@ divisionsPublicationsQuery =
   \WHERE (?::BIGINT IS NULL OR p.week_start=?) ORDER BY p.week_start DESC LIMIT 1"
 
 -- Active Divisions live capture and weekly publication run on Arbitrum One
--- (42161). Sepolia (421614) is discontinued after Nov 29 (1795986000) and
+-- (42161). Sepolia (421614) is discontinued after Dec 6 (1796590800) and
 -- remains readable as an archive only.
 runDivisionsLiveCycle :: EthClient -> DbPool -> Config -> Int -> IO ()
 runDivisionsLiveCycle _ _ cfg _ | cfgPerpsChainId cfg /= 42161 = pure ()

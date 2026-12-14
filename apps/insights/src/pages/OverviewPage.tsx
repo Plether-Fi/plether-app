@@ -1097,7 +1097,7 @@ export function OverviewPage() {
                 }
                 message={
                   liveQuery.data?.status === 'discontinued'
-                    ? 'Sepolia Divisions ended after Nov 29. Active weekly rankings now run on Arbitrum One (insights.plether.com/divisions).'
+                    ? 'Sepolia Divisions ended after Dec 6. Active weekly rankings now run on Arbitrum One (insights.plether.com/divisions).'
                     : liveQuery.isError
                       ? 'Could not reach the live Divisions feed. Check back shortly.'
                       : 'Current-week rankings will appear here as soon as the snapshot worker publishes them.'

@@ -96,7 +96,7 @@ export function LeaderboardPage() {
               </h2>
               <p className="mt-1.5 text-sm leading-6 text-content-secondary">
                 Live tracking, weekly publishing, and Discord linking on Arbitrum Sepolia ended
-                after the Nov 29 week. All Discord registrations and Nov 29 badges have been
+                after the Dec 6 week. All Discord registrations and Dec 6 badges have been
                 migrated to Arbitrum One. Past Sepolia results remain available below as a
                 read-only archive.
               </p>
@@ -319,7 +319,7 @@ export function LeaderboardPage() {
                 your current badge.{' '}
                 {publication
                   ? publication.migratedFromSepolia
-                    ? 'Starting badges carried over from Sepolia (Nov 29) ahead of the first Arbitrum One publication.'
+                    ? 'Starting badges carried over from Sepolia (Dec 6) ahead of the first Arbitrum One publication.'
                     : `Last awarded for the week ending ${formatUtc(publication.week.closesAt)}.`
                   : 'New traders await their first published weekly result.'}
               </p>

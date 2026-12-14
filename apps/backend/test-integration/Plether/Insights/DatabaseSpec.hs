@@ -179,7 +179,7 @@ insightsDatabaseSpec databaseUrl =
           void $ execute_ conn "ROLLBACK TO SAVEPOINT divisions_assignment"
         withTransaction conn $ do
           void $ execute_ conn "SAVEPOINT sepolia_freeze_and_mainnet"
-          -- Sepolia stops pinning after Nov 29 (1795986000) when discontinued.
+          -- Sepolia stops pinning after Dec 6 (1796590800) when discontinued.
           pinDivisionsWeekReleases conn mainnetFirstLiveWeekStart
           sepoliaAfterNov29 <- query conn
             "SELECT week_start FROM divisions_weeks WHERE chain_id=421614 AND week_start > ?"
@@ -453,7 +453,7 @@ insightsDatabaseSpec databaseUrl =
               kmsWeek8Republished s `shouldBe` False
               kmsLinksToMigrate s `shouldBe` 0
 
-    it "exports Sepolia Nov 29 seed and imports it into Arbitrum One mainnet idempotently" $
+    it "exports Sepolia Dec 6 seed and imports it into Arbitrum One mainnet idempotently" $
       withInsightsDatabase databaseUrl $ \sepoliaPool -> do
           let mainnetPool = sepoliaPool
               owner1 = "0x1000000000000000000000000000000000000011" :: Text
@@ -523,7 +523,7 @@ insightsDatabaseSpec databaseUrl =
                         , "diamondRoster" .= ([] :: [Text])
                         ]
                   ]
-          -- 1. Seed Sepolia DB with repaired Nov 29 + migrated links and export encrypted seed.
+          -- 1. Seed Sepolia DB with final Dec 6 (v2.2.0) + Nov 29 kernel-v4 correction + migrated links and export encrypted seed.
           withDb sepoliaPool $ \conn -> do
             ensureDivisionsSchema conn
             ensureDivisionsLiveSchema conn
@@ -532,16 +532,16 @@ insightsDatabaseSpec databaseUrl =
               \VALUES ('100000000000000011','alice_mainnet',?,?,'divisions-2026-10','divisions-2026-10'), \
               \       ('100000000000000022','bob_mainnet',?,?,'divisions-2026-10','divisions-2026-10')"
               (owner1, kernel1, owner2, kernel2)
-            let encodedNov29 = TextEncoding.decodeUtf8 (LBS.toStrict (encode repairedNov29))
+            let encodedFinal = TextEncoding.decodeUtf8 (LBS.toStrict (encode repairedNov29))
             void $ execute conn
               "INSERT INTO divisions_publications (chain_id,release_router,week_start,closing_block,publication) \
-              \VALUES (421614,?,?,335043441,?::jsonb)"
-              (v21OrderRouter, sepoliaFinalWeekStart, encodedNov29)
+              \VALUES (421614,?,?,336900000,?::jsonb)"
+              (v22OrderRouter, sepoliaFinalWeekStart, encodedFinal)
             void $ execute conn
               "INSERT INTO divisions_publication_corrections \
               \(chain_id,release_router,week_start,correction_id,reason,previous_publication,corrected_publication,migrated_links_count,migrated_accounts_count,applied_by) \
               \VALUES (421614,?,?,?,'test','{}'::jsonb,?::jsonb,2,3,'op')"
-              (v21OrderRouter, sepoliaFinalWeekStart, kernelMigrationId, encodedNov29)
+              (v21OrderRouter, nov29WeekStart, kernelMigrationId, encodedFinal)
           exported <- either (fail . T.unpack) pure =<< exportSepoliaMainnetSeed sepoliaPool 421614 transferKeyB64
           mseLinksCount exported `shouldBe` 2
           mseBadgesCount exported `shouldBe` 3

@@ -173,7 +173,7 @@ export function DivisionsRegistrationPage() {
       <Panel className="p-5 sm:p-7">
         <p className="text-xs font-semibold uppercase tracking-widest text-brand-peach">Sepolia Testnet Archive</p>
         <h2 className="mt-2 text-2xl font-semibold">Discord linking has moved to Arbitrum One mainnet</h2>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-content-secondary">New Sepolia Divisions registrations are closed. Existing Sepolia registrations and badges through Nov 29 have been migrated to Arbitrum One mainnet.</p>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-content-secondary">New Sepolia Divisions registrations are closed. Existing Sepolia registrations and badges through Dec 6 have been migrated to Arbitrum One mainnet.</p>
         <div className="mt-5 flex flex-wrap gap-3">
           <a href="https://insights.plether.com/register" className={PRIMARY_BUTTON}>Link on Mainnet ↗</a>
           <Link to="/results" className={SECONDARY_BUTTON}>View Sepolia Archive</Link>

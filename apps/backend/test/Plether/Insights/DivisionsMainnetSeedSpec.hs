@@ -84,7 +84,7 @@ spec = describe "Plether.Insights.DivisionsMainnetSeed" $ do
       T.length (canonicalBadgesSha256 [b1, b2]) `shouldBe` 64
 
   describe "parseSeedBadgesFromPublication" $ do
-    it "parses both raw Sepolia Nov 29 publications and { data: ... } API envelopes" $ do
+    it "parses both raw Sepolia Dec 6 publications and { data: ... } API envelopes" $ do
       let pub =
             object
               [ "version" .= (1 :: Int)
@@ -111,7 +111,7 @@ spec = describe "Plether.Insights.DivisionsMainnetSeed" $ do
       let wrongWeek =
             object
               [ "version" .= (1 :: Int)
-              , "week" .= object ["startsAt" .= divisionTimestamp mainnetSeedWeekStart]
+              , "week" .= object ["startsAt" .= divisionTimestamp mainnetFirstLiveWeekStart]
               , "standings"
                   .= [ object
                          [ "address" .= mkAddr 0x10

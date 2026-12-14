@@ -48,7 +48,7 @@ export function WeeklyResultsPage() {
           <div>
             <h2 id="results-week-title" className="text-xl font-semibold">
               {publication.migratedFromSepolia
-                ? 'Migrated Starting Badges (from Sepolia Nov 29)'
+                ? 'Migrated Starting Badges (from Sepolia Dec 6)'
                 : `Week ending ${formatUtc(publication.week.closesAt)}`}
             </h2>
             <p className="mt-1 text-xs text-content-tertiary">
@@ -63,7 +63,7 @@ export function WeeklyResultsPage() {
         {publication.scoringRelease ? <p className="text-xs text-content-tertiary">Contract version {publication.scoringRelease.version} · Fixed for this week</p> : null}
         <p className="text-sm leading-6 text-content-secondary">
           {publication.migratedFromSepolia
-            ? 'Starting badges and Discord handles migrated from the final Arbitrum Sepolia Divisions week (Nov 29) onto Arbitrum One mainnet. Weekly rankings and P&L begin with the first mainnet trading week.'
+            ? 'Starting badges and Discord handles migrated from the final Arbitrum Sepolia Divisions week (Dec 6) onto Arbitrum One mainnet. Weekly rankings and P&L begin with the first mainnet trading week.'
             : 'Ranked by weekly profit as a percentage of cash-flow-adjusted equity. Badges show the tier awarded for this completed week.'}
         </p>
         <Panel>{publication.standings.length ? <Standings standings={standings} assetKind={assetKind} /> : <EmptyState title="No traders this week" message="No trading accounts were scored for this week." />}</Panel>

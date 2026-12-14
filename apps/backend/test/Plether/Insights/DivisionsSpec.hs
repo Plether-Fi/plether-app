@@ -22,6 +22,7 @@ spec = describe "Divisions publication" $ do
         old = DivisionRelease "0x9b9ddc783780a14e4930dbbcd94d6356a82725e8" "v1.3.1" "USDC"
         v20 = DivisionRelease "0x918663d6da8cb33b325a04c4a5e8c51d42f3b444" "v2.0.0" "USDG"
         v21 = DivisionRelease "0xb4c7548ba764e22107964637e31558af724c1c3e" "v2.1.0" "USDG"
+        v22 = DivisionRelease "0x3c1fd71b95edc38263d4ff6e592d35ac4a93f8df" "v2.2.0" "USDG"
         v23 = DivisionRelease mainnetV23OrderRouter "v2.3.0" "USDG"
     isDivisionsDiscontinuedOnChain 421614 `shouldBe` True
     isDivisionsDiscontinuedOnChain 42161 `shouldBe` False
@@ -29,8 +30,8 @@ spec = describe "Divisions publication" $ do
     divisionReleaseForWeek cutover `shouldBe` Just v20
     divisionReleaseForWeek (cutoverV21 - weekSeconds) `shouldBe` Just v20
     divisionReleaseForWeek cutoverV21 `shouldBe` Just v21
-    -- Sepolia Divisions is discontinued after Nov 29 (1795986000).
-    divisionReleaseForWeek mainnetSeed `shouldBe` Nothing
+    -- Sepolia Divisions ran v2.2.0 for Dec 6 (1796590800) and is discontinued afterward.
+    divisionReleaseForWeek mainnetSeed `shouldBe` Just v22
     divisionReleaseForWeek mainnetLive `shouldBe` Nothing
     -- Arbitrum One mainnet starts with the migrated Dec 6 seed baseline and live Dec 13 Week 1.
     divisionReleaseForWeekForChain 42161 cutoverV21 `shouldBe` Nothing
