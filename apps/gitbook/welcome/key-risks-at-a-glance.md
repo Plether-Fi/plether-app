@@ -30,11 +30,11 @@ Before you open a position or deposit into a vault, know what Plether's safeguar
 2. **Junior is first-loss; Senior is last-loss, not risk-free.** Junior can be wiped out first, and Senior can still lose principal once Junior reaches zero.
 3. **Share value is not immediately withdrawable cash.** Trader liabilities and claims rank ahead of both LP vaults, and Senior withdrawals are funded before Junior.
 4. **Deposits and withdrawals are processed hourly.** Requests included in the final five minutes before an hour roll into the following hour. Share prices can move while requests wait, and a one-hour withdrawal cooldown applies after activation.
-5. **Vault transactions are not gas-sponsored.** LP actions run directly from your connected owner wallet and require Arbitrum Sepolia ETH for gas.
+5. **Vault transactions are not gas-sponsored.** LP actions run directly from your connected owner wallet and require Arbitrum One ETH for gas.
 
 ### Shared platform risks
 
-* **Testnet & pre-audit status:** The active deployment is **Core v2.2.0 on Arbitrum Sepolia** using **MockUSDG** (no real-world value). Plether Perps completed a pre-audit security consultation, not a formal production audit.
+* **Mainnet release & audit status:** The active production deployment is **Core v2.3.0 on Arbitrum One** using canonical **USDG** (a separate **Core v2.2.0** testnet deployment runs on Arbitrum Sepolia with **MockUSDG**). Plether Perps core contracts have undergone external security reviews—including an Immunefi Audit Competition and a follow-up Immunefi Mitigation Review (see [Security, audits and governance](../reference/security-and-governance.md))—but audits apply strictly to their stated scope and reviewed commits and never guarantee bug-free code.
 * **Smart accounts & infrastructure:** Core perps contracts are non-upgradeable, while your **Kernel v4** (EntryPoint v0.9) Trading Account is a UUPS proxy upgradeable solely by your owner wallet (never by Plether Labs). Execution relies on Pyth FX feeds, keepers, the self-hosted bundler/paymaster (or self-funded ETH fallback), and Arbitrum finality.
 * **Governance:** Risk-sensitive parameter changes use a **72-hour timelock**; emergency pauses can take effect immediately.
 

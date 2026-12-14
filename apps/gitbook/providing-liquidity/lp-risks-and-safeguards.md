@@ -4,7 +4,7 @@
 
 Plether combines solvency checks, a Senior–Junior waterfall, conservative accounting, a withdrawal firewall and hourly epoch processing to manage specific risks. These controls shape *how* losses and delays occur; they never guarantee principal, return, processing time or instant liquidity.
 
-> **Owner wallet & testnet scope:** On Arbitrum Sepolia, LP actions use MockUSDG (no real-world value), execute directly from your connected owner wallet (not your gas-sponsored Trading Account) and require Arbitrum Sepolia ETH for gas.
+> **Owner wallet & ETH gas:** On Arbitrum One (`chainId: 42161`), LP actions use canonical Paxos **USDG**, execute directly from your connected owner wallet (not your gas-sponsored Trading Account) and require **Arbitrum One ETH** for gas.
 
 ![Current Junior Vault overview section with pool status and safeguards](../.gitbook/assets/screenshots/storybook-documentation-vaults--junior-overview-section.png)
 
@@ -23,14 +23,14 @@ The liquidity pool is the USDG[^usdg] counterparty to Plether Perps[^perps]. LP[
 | **Physical-asset & Terminal NAV accounting** | Count `min(raw, accounted)` assets and deduct marked trader gains while capping marked trader losses at collectible collateral | That NAV equals withdrawable cash or locks a future redemption price |
 | **Junior first-loss & Senior recovery priority** | Absorb losses in Junior first and restore impaired Senior to its high-water mark before Junior earns residual revenue | Principal protection for Senior or a cap on Junior losses |
 | **Withdrawal firewall & 4-phase hourly settlement** | Reserve cash for trader liabilities and claims first, then settle Senior withdrawals → Junior withdrawals → Junior deposits → Senior deposits | Instant or guaranteed-date LP redemptions |
-| **1-hour cooldown & frozen-oracle withdrawal fee** | Limit short-term arbitrage and retain `0.25%` (Senior) / `0.75%` (Junior) inside the tranche on frozen exits | Zero arbitrage loss or uninterrupted frozen pricing past the `3-day` staleness cap |
+| **1-hour cooldown & frozen-oracle withdrawal fee** | Limit short-term arbitrage and apply `0.25%` (Senior) / `0.75%` (Junior) frozen exit fees (Junior fees stay in Junior; Senior fees restore any Senior impairment first with the remainder routed to Junior) | Zero arbitrage loss or uninterrupted frozen pricing past the `5-day` staleness cap |
 | **Pause & degraded-mode controls** | Halt new deposits, hourly processing or new withdrawal funding during stress | A loss-free recovery or uninterrupted access |
 | **Non-upgradeable perps core & `72-hour` settings timelocks** | Prevent silent in-place logic swaps and give 72 hours' notice on pool risk, Junior fee, engine and router parameter changes | Bug-free contracts, safe governance decisions or immutability of external dependencies |
 
 ## Tranche-specific principal risk
 
 * **Senior Vault (`psLP`):** Last-loss inside the LP stack, but still loses principal (and can be wiped out) once Junior reaches zero. Its target coupon comes strictly from available Junior principal — unpaid coupon never accrues as debt.
-* **Junior Vault (`pjLP`):** First-loss and subordinated for withdrawals. Junior can be wiped to zero while Senior stays whole. If governance activates a nonzero **Annual vault fee** (`0%` on active v2.2.0; subject to a `72-hour` timelock), newly issued `pjLP` fee shares dilute existing holders.
+* **Junior Vault (`pjLP`):** First-loss and subordinated for withdrawals. Junior can be wiped to zero while Senior stays whole. If governance activates a nonzero **Annual vault fee** (`0%` on active v2.3.0; subject to a `72-hour` timelock), newly issued `pjLP` fee shares dilute existing holders.
 * **Terminal wipeout:** A tranche with outstanding shares and zero accounting assets cannot be silently revived by ordinary deposits; recovery requires waterfall revenue or explicit recapitalization.
 
 See [Choose Senior or Junior](choose-senior-or-junior.md) and [The liquidity pool and tranche waterfall](../how-plether-works/the-liquidity-pool-and-tranche-waterfall.md).
@@ -58,8 +58,8 @@ See [Deposit liquidity](deposit-liquidity.md) and [Withdraw liquidity](withdraw-
 ## Technical, oracle and external risks
 
 * **Smart-contract & immutability risk:** Core perps logic is non-upgradeable; a severe defect could cause permanent loss or require migration. Always verify deployed addresses against [Deployments & live parameters](../reference/deployments-and-parameters.md).
-* **Oracle risk:** All 6 FX feeds come from Pyth[^pyth]. Confidence (`0.10%`) and alignment (`5s`) filters catch bad ticks but cannot eliminate upstream feed compromise or extended outages.
-* **USDG & issuer risk:** Real USDG carries issuer, freeze and depeg risk; testnet MockUSDG carries zero economic value.
+* **Oracle risk:** All 6 FX feeds come from Pyth[^pyth]. Confidence (`0.25%`) and alignment (`5s`) filters catch bad ticks but cannot eliminate upstream feed compromise or extended outages.
+* **USDG & issuer risk:** Canonical Paxos USDG carries issuer, freeze, upgrade and depeg risk.
 * **Keeper, RPC & indexing risk:** Hourly settlement relies on the permissionless LP settlement keeper (or any permissionless caller); UI Activity/Performance panels rely on explorer indexing, so treat onchain state and transaction receipts as authoritative (`Unavailable` / `--` never means zero).
 * **Wallet & approval risk:** Verify the exact Tranche Vault spender and exact deposit amount before signing.
 
@@ -69,10 +69,10 @@ Do not provide liquidity if you require guaranteed principal or APY[^apy], a fix
 
 For a shorter overview of protocol-wide risks, see [Key risks at a glance](../welcome/key-risks-at-a-glance.md). For full protocol disclosures, see [Full risk disclosures](../welcome/risks-you-should-understand-first.md) and [Security & governance](../reference/security-and-governance.md).
 
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
+[^usdg]: USDG (Global Dollar) is Plether's 6-decimal margin and settlement stablecoin on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).
 [^perps]: Perpetual contracts, derivatives with no scheduled expiry.
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.
 [^vpi]: Virtual Price Impact, a separate USDG charge or rebate based on how a trade changes pool directional imbalance.
-[^carry]: The time-based cost charged on the portion of a position financed by LP capital.
+[^carry]: Flat annual time-based cost (`5.00%` APR) charged on a position's full bounded maximum-profit exposure.
 [^pyth]: The oracle network that supplies Plether's external FX price feeds.
 [^apy]: Annual percentage yield, an annualized return measure that includes compounding.

@@ -1,6 +1,13 @@
 # GitBook diagram review
 
-Reviewed against **Plether Core v2.2.0** (`config/perps/arbitrum-sepolia-v2.2.0.json`, commit `39632b624678a74c5e5644232419ac927359107a`, Arbitrum Sepolia MockUSDG deployment). Covers all **34** diagram assets and their synchronized article references.
+Reviewed against **Plether Core v2.3.0** (`config/perps/arbitrum-one-v2.3.0.json`, commit `6000e59b3b1d951f3e5801edf466243346665955`, Arbitrum One canonical Paxos USDG deployment). Covers all **34** diagram assets and their synchronized article references.
+
+## Core v2.3.0 mainnet review & update — 2026-12-14
+
+* **Pinned contract release updated:** Migrated `generate-diagrams.mjs` and `diagram-catalog.mjs` from Arbitrum Sepolia `Core v2.2.0` (`config/perps/arbitrum-sepolia-v2.2.0.json`) to active Arbitrum One mainnet `Core v2.3.0` (`config/perps/arbitrum-one-v2.3.0.json`, commit `6000e59b3b1d951f3e5801edf466243346665955`, deployment block `531403016`, 30 Plether contracts + canonical Paxos USDG, schema version 4).
+* **Updated `usdg-account-flow.svg`:** Replaced testnet faucet wording with canonical USDG mainnet deposit paths (gasless EIP-3009 owner-wallet deposit, Swap/Bridge & Deposit, and Trading Account deposit).
+* **Updated `lp-hourly-epoch-timeline.svg`:** Updated LP owner-wallet gas network reference from Arbitrum Sepolia ETH to Arbitrum One ETH.
+* **Updated close-accounting fallback (`final-collection-priority.svg`, `claim-collateral-collection-order.svg`, `protocol-close-collection-order.svg`):** Updated full-close action-charge fallback from committed-order margin to previously released top-ups (preserving committed-order margin of surviving queued opening orders under Core v2.3.0).
 
 ## Kernel v4 architecture diagram addition — 2026-12-09
 
@@ -34,8 +41,8 @@ Reviewed against **Plether Core v2.2.0** (`config/perps/arbitrum-sepolia-v2.2.0.
 
 ## Source of truth
 
-* **Core Perps contracts:** `Plether-Fi/plether-core`, release **v2.2.0**, commit `39632b624678a74c5e5644232419ac927359107a` (`config/perps/arbitrum-sepolia-v2.2.0.json`, deployment block `335578872`).
-* **AA client & web integration:** `@plether-fi/perps-aa-client@0.4.0` (`e35cf0e0e9b880e07812e36321dee98bd299dcbd`), `apps/frontend/src/utils/sponsoredOperation.ts`, `apps/frontend/src/perps-aa/SponsoredOperationRecovery.tsx`, `apps/frontend/src/pages/Vaults.tsx`.
+* **Core Perps contracts:** `Plether-Fi/plether-core`, release **v2.3.0**, commit `6000e59b3b1d951f3e5801edf466243346665955` (`config/perps/arbitrum-one-v2.3.0.json`, deployment block `531403016`).
+* **AA client & web integration:** ZeroDev Kernel v4 (`kernel-mainnet-direct-v1`, `perps-aa-arbitrum-one-usdg-230-v2`), `apps/frontend/src/perps-aa/kernelRuntime.ts`, `apps/frontend/src/perps-aa/kernelOperationJournal.ts`, `apps/frontend/src/pages/Vaults.tsx`.
 
 Each of the 34 records in [the manifest](.gitbook/assets/diagrams/diagram-manifest.json) lists its article, SVG, accessible description and reviewed source functions. `diagram-catalog.mjs` is the editable content source. Regeneration fails whenever the pinned contract commit changes so a visual rebuild cannot silently masquerade as a new semantic review.
 
@@ -45,8 +52,8 @@ Each of the 34 records in [the manifest](.gitbook/assets/diagrams/diagram-manife
 | --- | --- | --- |
 | Weekly calendar | America/New_York DST-aware schedule: Fri 16:50–17:00 live close-only (10m), Fri 17:00–Sun 17:00 frozen, Sun 17:00–17:05 live close-only (5m). Non-scaled timeline. | `MarketCalendarLib.marketStatus`, `newYorkMarketBoundary` |
 | Order lifecycle & failures | Sponsored commit confirmation ≠ execution. Unexpected engine/receipt rollbacks stay pending; only terminal reasons fail an order. Executed and Failed are alternatives. | `OrderV3Types.PendingReason`, `TerminalReason`; `OrderRouterExecutionSidecar` |
-| Sponsorship & AA v2 | Native paymaster data is prepared before owner signing; first-time Trading Account deployment waits for Arbitrum Sepolia `safe` confirmation. | `@plether-fi/perps-aa-client@0.4.0`, `SponsoredOperationRecovery.tsx` |
-| Close accounting & carry | Flat carry accrues on full maximum-profit exposure at `baseCarryBps` and collects from active position margin first, then eligible free USDG. Price losses net same-account claims before collectible pledge; action charges use separate sources (full close only waives uncollectible charges). | `MarginClearinghouseAccountingLib`, `PositionRiskAccountingLib`, `CfdEnginePlanLib`, `CfdEngineSettlementSidecar` |
+| Sponsorship & Kernel v4 | Kernel paymaster data (or EntryPoint v0.9 ETH quote) is prepared before owner signing; sponsored Alto relay and self-paid EntryPoint paths share `nonceKey 0` on Arbitrum One. | `apps/frontend/src/perps-aa/kernelRuntime.ts`, `KernelAttemptRecoveryControls.tsx` |
+| Close accounting & carry | Flat carry accrues on full maximum-profit exposure at `baseCarryBps` and collects from active position margin first, then eligible free USDG. Price losses net same-account claims before collectible pledge; action charges use separate sources (full close falls back to previously released top-ups without draining surviving queued open margin, then waives uncollectible charges). | `MarginClearinghouseAccountingLib`, `PositionRiskAccountingLib`, `CfdEnginePlanLib`, `CfdEngineSettlementSidecar` |
 | Close execution reward | Reductions and full closes (including TP/SL closes) reserve and pay `0 USDG` execution reward; opens reserve `0.01–0.25 USDG`; TP/SL reserves `0.25 USDG` trigger reward. | `CfdEngine.reserveCloseOrderExecutionBounty`, `PositionProtectionBook` |
 | Payouts & claims | Residual price payouts are all-or-nothing after existing claims; funded payouts credit PnL pledge if open or free USDG if flat; unpaid action rebates are waived. | `CfdEngine._payOrRecordTraderClaim`, `_settleTraderClaimBalance` |
 | LP waterfall & epochs | Junior absorbs first loss; gains restore Senior high-water mark first; target coupon capped by Junior principal. Hourly settlement runs Senior withdraw → Junior withdraw → Junior deposit → Senior deposit. | `HousePoolWaterfallAccountingLib`, `docs/runbooks/lp-settlement-keeper.md` |

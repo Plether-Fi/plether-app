@@ -56,12 +56,12 @@ Accrued carry on an existing position is collected from **active position margin
 
 ### 3. Set Max slippage
 
-Click **Max slippage** in the inline preview (`0%` / `Exact`, `0.05%`, `0.1%` default live, `0.25%`, or `Infinity`).
+Click **Max slippage** in the inline preview (configurable presets from `0.05%` up to `1%`; `0.1%` default live, with an onchain `0.05%` minimum floor on finite open slippage).
 
 * **Open / increase LONG USD:** execution price must be **at or below** your Execution limit.
 * **Open / increase SHORT USD:** execution price must be **at or above** your Execution limit.
 
-Max slippage constrains the **confidence-adjusted oracle execution price** (shifted adversely against the trade during live execution). It does not cap execution fees, VPI, carry, or the execution reward. Selecting `Infinity` shows `Market` and removes execution-price protection.
+Max slippage constrains the **confidence-adjusted oracle execution price** (shifted adversely against the trade during live execution). It does not cap execution fees, VPI, carry, or the execution reward.
 
 ### 4. Review Commit Preview and Execution protections
 
@@ -119,6 +119,6 @@ Because entry includes the adverse oracle confidence shift while account valuati
 | Direction conflict | Close existing opposite-side position and wait for execution |
 | Below minimum size (`1,000 USDG` notional) or invalid increment | Enter a `100 PLXY` multiple meeting minimum notional |
 | Skew or solvency capacity limit reached | Check **Directional limit used** and **Free pool liquidity** |
-| Max pending orders (`5`) reached | Wait for active orders in **Open Orders** to execute or clean up |
+| Max pending orders (`2`) reached | Wait for active orders in **Open Orders** to execute or clean up |
 
 For execution mechanics and exact formulas, see [How orders execute](../how-plether-works/how-orders-execute.md) and [Trading costs: fees, carry and VPI](../how-plether-works/trading-costs-fees-carry-and-vpi.md).

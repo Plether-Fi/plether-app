@@ -9,10 +9,8 @@ Returns appear through changes in **share value**, not separate interest harvest
 > **Vaults use your owner wallet—not your Trading Account**
 >
 > * Use the **`Vaults`** page for LP actions. The `Deposit` and `Withdraw` buttons on the Perps page fund or exit your trader **Margin Account**, not an LP vault.
-> * LP approvals, deposits, cancellations, claims and withdrawals run directly from your connected **owner wallet** and are **not gas-sponsored**. You need both **MockUSDG** and **Arbitrum Sepolia ETH** in your owner wallet.
-> * The trader welcome faucet credits your **Margin Account**, not your owner wallet. To use faucet funds for LP testing, withdraw them to your owner wallet first.
-
-MockUSDG is test collateral with no real-world value. It is not issued by Paxos and cannot be redeemed for real dollars.
+> * LP approvals, deposits, cancellations, claims and withdrawals run directly from your connected **owner wallet** on **Arbitrum One** (`chainId: 42161`) and are **not gas-sponsored**. You need both canonical Paxos **USDG** and **Arbitrum One ETH** in your owner wallet.
+> * To practice risk-free first, you can use the **Arbitrum Sepolia** testnet at [app.sepolia.plether.com/vaults](https://app.sepolia.plether.com/vaults) with MockUSDG.
 
 ### How hourly vault requests work
 
@@ -30,7 +28,7 @@ Both tranches back the exact same market, but occupy different layers of the los
 | --- | --- | --- |
 | **Return model** | Target coupon funded from available Junior value | Residual pool trading revenue after Senior obligations |
 | **Loss priority** | Absorbs losses only after Junior is exhausted | Absorbs losses first |
-| **Withdrawal priority** | Matured requests funded before Junior | Funded after Senior, subject to free cash and the Senior-share cap (`80%` in v2.2.0) |
+| **Withdrawal priority** | Matured requests funded before Junior | Funded after Senior, subject to free cash and the Senior-share cap (`80%` in v2.3.0) |
 | **Main risk** | Coupon can pause; principal can be impaired if Junior is wiped out | First-loss capital; can be wiped out before Senior takes a loss |
 
 ![Losses go through Junior before Senior; revenue restores Senior impairment before reaching Junior; the coupon transfers available Junior principal to Senior.](.gitbook/assets/diagrams/senior-junior-waterfall-rules.svg)
@@ -39,7 +37,7 @@ Read [Choose Senior or Junior](providing-liquidity/choose-senior-or-junior.md) f
 
 ### 2. Review the pool and vault state
 
-Open `Vaults` on [app.sepolia.plether.com/vaults](https://app.sepolia.plether.com/vaults). The overview shows **Total pool funds**, **Reserved funds**, **Available liquidity**, **Next processing time in**, and both vault cards.
+Open `Vaults` on [app.plether.com/vaults](https://app.plether.com/vaults). The overview shows **Total pool funds**, **Reserved funds**, **Available liquidity**, **Next processing time in**, and both vault cards.
 
 ![Vaults overview with current pool liquidity and Senior and Junior Vault cards](.gitbook/assets/screenshots/storybook-documentation-vaults--overview.png)
 
@@ -54,7 +52,7 @@ Select **Explore Senior Vault** or **Explore Junior Vault** and review:
 
 ### 3. Queue your first deposit
 
-1. Confirm your connected owner wallet is on **Arbitrum Sepolia** and holds MockUSDG + ETH for gas.
+1. Confirm your connected owner wallet is on **Arbitrum One** and holds USDG + ETH for gas.
 2. In the right-hand action panel, choose **Deposit**, enter an amount within **Wallet balance** and the vault deposit limit, and select `Review deposit`.
 3. Verify **USDG to deposit**, **Estimated shares received**, **Current share price**, and **Expected processing**.
 4. Select `Confirm deposit`. If allowance is needed, confirm `Approve USDG` (verify the spender is the exact selected Tranche Vault from [Deployments, contracts and live parameters](reference/deployments-and-parameters.md)), then confirm `Queue deposit`.

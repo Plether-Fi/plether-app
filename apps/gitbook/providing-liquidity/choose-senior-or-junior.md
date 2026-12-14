@@ -18,7 +18,7 @@ Both vaults are claims on the **same liquidity pool**, not separate strategies. 
 | **Loss order** | Absorbs losses only after Junior reaches zero | Absorbs pool losses first |
 | **Recovery order** | Restored to its protected high-water mark first | Receives residual revenue only after Senior is restored |
 | **Withdrawal priority** | Matured Senior requests funded first | Funded after matured Senior demand, subject to the `80%` max Senior-share cap |
-| **Annual maintenance fee** | None (**Zero fees**) | Live rate shown in UI (`0%` on the active v2.2.0 deployment; configurable with a `72-hour` timelock; paid by share issuance when nonzero) |
+| **Annual maintenance fee** | None (**Zero fees**) | Live rate shown in UI (`0%` on the active v2.3.0 deployment; configurable with a `72-hour` timelock; paid by share issuance when nonzero) |
 | **Can principal fall or be wiped?** | Yes (after Junior is exhausted) | Yes (before Senior is impaired) |
 | **Is return guaranteed?** | No | No |
 
@@ -73,7 +73,7 @@ Continue to [Understand LP returns and share value](understand-lp-returns-and-sh
 [![Plether Insights banner: Compare Senior and Junior state live — live tranche balances and payoff curves at insights.plether.com/liquidity](../.gitbook/assets/banners/insights-choose-tranche-liquidity.svg)](https://insights.plether.com/liquidity)
 
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
+[^usdg]: USDG (Global Dollar) is Plether's 6-decimal margin and settlement stablecoin on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).
 [^erc4626]: The Ethereum tokenized-vault standard used for Plether tranche shares.
 [^tranche]: A pool layer with its own loss priority, withdrawal priority and return profile.
 [^nav]: Net asset value, the accounting value of a pool or tranche after assets and liabilities.

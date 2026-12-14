@@ -10,7 +10,7 @@ Before accepting a Pyth basket update, `PletherOracle` verifies all six componen
 
 * **Valid & fresh:** Every component price must be positive and within the active staleness limit. A fresh update for one pair cannot rescue a stale pair.
 * **Cross-feed alignment:** All six component publish timestamps must fall within **`5 seconds`** of one another.
-* **Confidence ceiling:** Combined raw-basket confidence cannot exceed **`0.10%` (`10 bps`)** of the raw basket price. If uncertainty breaches that ceiling, the update is rejected rather than used.
+* **Confidence ceiling:** Combined raw-basket confidence cannot exceed **`0.25%` (`25 bps`)** of the raw basket price. If uncertainty breaches that ceiling, the update is rejected rather than used.
 
 See [Understanding the Plether Dollar Index](../welcome/understanding-the-plether-dollar-index.md) for the six feeds, weights and arithmetic basket formula.
 
@@ -33,7 +33,7 @@ This shift is built into the execution price — not charged as a separate USDG 
 
 ## Which observation prices a committed order?
 
-Traders commit binding, non-cancellable orders before the fill price is known. During live and FAD-only sessions, a keeper submits proof of the **first eligible Pyth observation strictly after commitment** (`executionBlock > commitBlock` and `publishTime > commitTimestamp`) inside the settlement window. Keepers cannot skip ahead to a later, more favorable price.
+Traders commit binding, non-cancellable orders before the fill price is known. During live and FAD-only sessions, a keeper submits proof of the **first eligible Pyth observation after the post-commit settlement delay** (`executionBlock > commitBlock` and `publishTime >= commitTimestamp + minOrderSettlementDelay`, currently `2 seconds` on Core v2.3.0) inside the settlement window. Keepers cannot skip ahead to a later, more favorable price.
 
 **Pricing time and finalization time are separate:** A keeper can finalize an order later while it remains within its `30-second` execution deadline, still proving that exact historical post-commit tick. Retries never reprice an order to the latest market quote. See [How orders execute](how-orders-execute.md).
 
@@ -42,7 +42,7 @@ Traders commit binding, non-cancellable orders before the fill price is known. D
 | Condition | Effect on a pending order |
 | --- | --- |
 | **Historical Pyth payload temporarily unavailable** | Keeper attempt reverts; order stays **Pending** for retry on the required historical tick |
-| **Stale data, confidence `> 0.10%` or timestamp divergence `> 5s`** | Observation rejected; order stays **Pending** |
+| **Stale data, confidence `> 0.25%` or timestamp divergence `> 5s`** | Observation rejected; order stays **Pending** |
 | **Valid execution price crosses your Execution limit** | Terminal failure (`Slippage exceeded`); removed from queue |
 | **Order exceeds `30-second` execution deadline** | Eligible for keeper cleanup (`Expired`); committed opening margin released |
 
@@ -58,8 +58,8 @@ A reverted keeper transaction is **not** a failed order — always check onchain
 | --- | --- | --- |
 | **Open (live oracle)** | Allowed (subject to risk checks) | Live post-commit tick + `0.25×` adverse confidence shift |
 | **FAD close-only (live oracle)** | Blocked | Live post-commit tick + `0.25×` adverse confidence shift |
-| **`oracleFrozen`** | Blocked | Latest validated frozen basket (up to `3-day` staleness); **unshifted** price + separate **`50 bps` frozen-close spread** |
+| **`oracleFrozen`** | Blocked | Latest validated frozen basket (up to `5-day` staleness); **unshifted** price + separate **`50 bps` frozen-close spread** |
 
-During `oracleFrozen`, voluntary closes waive the post-commit ordering requirement and the `0.25×` adverse price shift, while retaining confidence-width (`0.10%`), timestamp-alignment (`5s`), staleness (`3-day` ceiling), acceptable-price and normal signed VPI rules. The `50 bps` frozen-close spread goes 100% to LPs.
+During `oracleFrozen`, voluntary closes waive the post-commit ordering requirement and the `0.25×` adverse price shift, while retaining confidence-width (`0.25%`), timestamp-alignment (`5s`), staleness (`5-day` ceiling), acceptable-price and normal signed VPI rules. The `50 bps` frozen-close spread goes 100% to LPs.
 
 [Liquidations](margin-leverage-and-liquidation.md) always use their own adverse confidence and freshness policy — even during `oracleFrozen` — and never pay the voluntary frozen-close spread. See [Market states and oracle closures](market-states-and-oracle-closures.md) for the full FX calendar and closure rules.
