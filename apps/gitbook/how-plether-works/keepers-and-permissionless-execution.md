@@ -15,7 +15,7 @@ Plether separates liveness responsibilities into dedicated, unprivileged service
 | **Liquidation worker** (`plether-liquidation-worker`) | Haskell (`apps/backend/app/LiquidationWorker.hs`) | Indexes `PositionOpened`, verifies account health onchain, simulates liquidations with fresh Pyth payloads and submits valid full liquidations |
 | **TP/SL protection worker** (`plether-position-protection-worker`) | Node.js (`apps/backend/protection-worker/main.mjs`) | Indexes `PositionProtectionBook`, triggers armed TP/SL exits (queuing a full close into FIFO) and retries latched `Expired` close attempts |
 | **Basket cache worker** (`plether-basket-worker`) | Haskell (`apps/backend`) | Polls Hermes every `5s` for batched 6-feed Pyth updates and caches signed payloads in PostgreSQL |
-| **Oracle mark updater** (`perps-oracle-worker.mjs`) | Node.js ([`apps/frontend/scripts/perps-oracle-worker.mjs`](https://github.com/Plether-Fi/plether-app/blob/master/apps/frontend/scripts/perps-oracle-worker.mjs)) | Optional updater that polls every `5s` and refreshes `PletherOracle`'s accepted live basket onchain every `30s` (`50s` max payload age) |
+| **Oracle mark updater** (`perps-oracle-worker.mjs`) | Node.js ([`apps/frontend/scripts/perps-oracle-worker.mjs`](https://github.com/Plether-Fi/plether-app/blob/master/apps/frontend/scripts/perps-oracle-worker.mjs)) | Optional updater that polls every `5s` and refreshes `PletherOracle`'s accepted live basket onchain every `45s` (`50s` max payload age) |
 
 ## What a keeper can and cannot control
 
