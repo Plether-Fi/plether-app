@@ -1,4 +1,4 @@
-// Reviewed against the pinned Core v2.2.0 release; see ../DIAGRAM_REVIEW.md.
+// Reviewed against the pinned Core v2.3.0 Arbitrum One release; see ../DIAGRAM_REVIEW.md.
 const how = name => `how-plether-works/${name}.md`
 const trade = name => `trading-on-plether-perps/${name}.md`
 const step = (title, body = '', tone = 'neutral') => ({ title, body, tone })
@@ -29,7 +29,7 @@ const collection = (id, source, title, focusNote = 'A partial close cannot waive
       step('Withhold from gain', 'Offset a positive price gain first.'),
       step('Use eligible funds', 'VPI clawback reserve, spendable action reserve, then free USDG.'),
       step('Use safely released margin', 'Only pledge the close can release while preserving remaining-position health.'),
-      step('Full-close fallback', 'Committed-order margin, then waive uncollectible charges.'))),
+      step('Full-close fallback', 'Previously released top-ups, then waive uncollectible charges.'))),
     note(focusNote)], ['close', 'settlement', 'currentCarry', 'currentCloseFunding', 'currentCloseReward'])
 
 const positionFlow = (id, source, title, setup, result) => spec(id, source, title, 'DELAYED ORDERS',
@@ -74,7 +74,7 @@ export const diagrams = [
       note('Finite bounds let Plether verify worst-case pool backing before admitting new risk. Bounds are not liquidation protection.')], ['index', 'risk']),
   spec('lp-hourly-epoch-timeline', 'liquidity-provider-quickstart.md', 'Hourly epochs and 4-phase settlement', 'HOURLY LP EPOCHS',
     'Owner-wallet LP requests queue before the five-minute hourly cutoff, settle in strict four-phase order (Senior withdraw, Junior withdraw, Junior deposit, Senior deposit), and age a one-hour cooldown.', [
-      flow(step('Queue request (owner wallet)', 'Requires Arbitrum Sepolia ETH. Inclusion within 5 minutes of the hour rolls to the next hour. Cancellable before boundary.')),
+      flow(step('Queue request (owner wallet)', 'Requires Arbitrum One ETH. Inclusion within 5 minutes of the hour rolls to the next hour. Cancellable before boundary.')),
       { type: 'epochPhases' },
       lanes(
         lane('Deposit outcome', 'success',
@@ -195,8 +195,8 @@ export const diagrams = [
       lanes(lane('Still pending', 'warning', step('Temporary blockers', 'Queue, oracle timing, insufficient gas, engine or receipt failure.')), { ...lane('Terminal result', 'danger', step('Executed', 'The requested trade was applied.'), step('Failed', 'Expiry, slippage, config or mode mismatch, risk-off, planner or constraint rejection, liquidation.')), alternatives: true }),
       note('An engine panic is not automatically a terminal order failure. Read the stored order receipt and pending reason.')], ['orders', 'aa']),
   spec('usdg-account-flow', trade('your-margin-account'), 'USDG has distinct places to live', 'ACCOUNT BALANCES',
-    'Testnet faucet USDG credits the Margin Account directly; existing wallet USDG deposits through the Trading Account. Free funds, PnL pledge and reserves have distinct permissions.', [
-      flow(step('Faucet or owner wallet', 'Get 100,000 USDG credits Margin Account directly; existing wallet USDG uses Transfer & Deposit.'), step('Deposit margin', 'USDG enters the Margin Clearinghouse.', 'accent')),
+    'Canonical USDG deposits from your owner wallet (gasless EIP-3009), Swap/Bridge & Deposit, or Trading Account. Free funds, PnL pledge and reserves have distinct permissions.', [
+      flow(step('Owner wallet or Bridge', 'Deposit canonical USDG gaslessly (EIP-3009) or via Swap/Bridge & Deposit.'), step('Deposit margin', 'USDG enters the Margin Clearinghouse.', 'accent')),
       { type: 'group', title: 'Internal account balances', items: ['Free USDG — eligible for actions and carry after active margin', 'Position margin — backs price risk and pays carry first', 'Action, order and liquidation reserves'] },
       note('Carry consumes active position margin before free USDG. A deposit need not pass through a trade before withdrawal, but account-health checks still apply.'),
       flow(step('Withdraw eligible free USDG', 'Subject to reserves, carry and account-health checks.'), step('Owner wallet receives USDG', 'After the sponsored withdrawal succeeds.', 'success'))], ['accounts', 'claim', 'currentCarry']),
@@ -207,11 +207,11 @@ export const diagrams = [
 ]
 
 export const evidence = {
-  index: ['config/perps/arbitrum-sepolia-v2.2.0.json', 'apps/backend/src/Plether/Pyth/Basket.hs:71-164', 'apps/frontend/src/utils/perps.ts:13,110-113'],
+  index: ['config/perps/arbitrum-one-v2.3.0.json', 'apps/backend/src/Plether/Pyth/Basket.hs:71-164', 'apps/frontend/src/utils/perps.ts:13,110-113'],
   lpEpochs: ['docs/runbooks/lp-settlement-keeper.md:6-10', 'apps/frontend/src/pages/Vaults.tsx:2678-2705,3620,4245-4289'],
-  currentCarry: ['https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol', 'https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79'],
-  currentCloseFunding: ['https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/libraries/CfdEnginePlanLib.sol'],
-  currentCloseReward: ['https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/CfdEngine.sol', 'https://github.com/Plether-Fi/plether-core/blob/39632b624678a74c5e5644232419ac927359107a/packages/perps/src/PositionProtectionBook.sol', 'apps/frontend/src/contracts/preparePerpsOrderV3.ts:closeBounty'],
+  currentCarry: ['https://github.com/Plether-Fi/plether-core/blob/6000e59b3b1d951f3e5801edf466243346665955/packages/perps/src/libraries/MarginClearinghouseAccountingLib.sol', 'https://github.com/Plether-Fi/plether-core/blob/6000e59b3b1d951f3e5801edf466243346665955/packages/perps/src/libraries/PositionRiskAccountingLib.sol#L43-L79'],
+  currentCloseFunding: ['https://github.com/Plether-Fi/plether-core/blob/6000e59b3b1d951f3e5801edf466243346665955/packages/perps/src/libraries/CfdEnginePlanLib.sol'],
+  currentCloseReward: ['https://github.com/Plether-Fi/plether-core/blob/6000e59b3b1d951f3e5801edf466243346665955/packages/perps/src/CfdEngine.sol', 'https://github.com/Plether-Fi/plether-core/blob/6000e59b3b1d951f3e5801edf466243346665955/packages/perps/src/PositionProtectionBook.sol', 'apps/frontend/src/contracts/preparePerpsOrderV3.ts:closeBounty'],
   calendar: ['packages/perps/src/libraries/MarketCalendarLib.sol:marketStatus,newYorkMarketBoundary'],
   orders: ['packages/perps/src/OrderV3Types.sol:TerminalReason,PendingReason,ExecutionBounds', 'packages/perps/src/OrderRouterExecutionSidecar.sol:executeOrder,executeOrderBatch', 'packages/perps/src/libraries/OrderOraclePolicyLib.sol:getOracleExecutionPolicy'],
   close: ['packages/perps/src/libraries/CfdEnginePlanLib.sol:_planIsolatedCloseSettlement,_planCloseActionSettlement,_maxPricePledgeUnlockPreservingTerminalCap'],

@@ -31,7 +31,7 @@ Margin requirements and leverage use `N`, whereas directional PnL[^pnl] uses `Δ
 
 ## Initial margin
 
-Initial margin governs opening or increasing exposure (`initialMarginBps = 0.30%` on Core v2.2.0):
+Initial margin governs opening or increasing exposure (`initialMarginBps = 0.30%` on Core v2.3.0):
 
 ```text
 Initial requirement = max(N × 0.30%, minimum liquidation charge floor)
@@ -47,7 +47,7 @@ Maintenance margin determines whether an open position stays alive:
 Maintenance margin = N × active maintenance margin rate
 ```
 
-Active Core v2.2.0 rates:
+Active Core v2.3.0 rates:
 
 * **Live market:** `0.10%` (`10 bps`)
 * **FAD close-only window (market-close regime):** `2.00%` (`200 bps`)
@@ -83,7 +83,7 @@ If position equity hits zero or negative, treat the account as critically underc
 
 ![Position-margin form](../.gitbook/assets/screenshots/storybook-perps-account-panel--edit-position-margin.png)
 
-**Available to Trade vs Withdrawable:** Withdrawable can be lower than Available to Trade (or zero) because open-position withdrawals must preserve the higher of initial margin and active maintenance/FAD margin, require a fresh live mark and are blocked during degraded mode.
+**Available to Trade vs Withdrawable:** Withdrawable can be lower than Available to Trade (or zero) because open-position withdrawals must preserve the higher of initial margin and active maintenance/FAD margin, require a fresh live mark and are blocked while any pending order exists or during degraded mode.
 
 ## Three independent liquidation triggers
 
@@ -117,10 +117,10 @@ There is no onchain margin call or grace period. Once liquidatable, any permissi
 2. Deletes the **entire position** (Plether never partially liquidates) without trading through an AMM[^amm] or order book.
 3. Settles price loss against same-account trader claim first, then position margin (any excess price loss becomes LP bad debt).
 4. Collects non-price terminal charges in order (**VPI clawback → remaining carry → liquidation charge**) from dedicated VPI reserve, remaining margin and free USDG.
-   * **Liquidation charge (Core v2.2.0):** **`0.10%`** of notional (minimum **`1.00 USDG`**), split **`50%` to the keeper** (min `0.50 USDG`), **`50%` to the liquidity pool LPs** and **`0%` to the protocol treasury**.
+   * **Liquidation charge (Core v2.3.0):** **`0.10%`** of notional (minimum **`1.00 USDG`**), split **`50%` to the keeper** (min `0.50 USDG`), **`50%` to the liquidity pool LPs** and **`0%` to the protocol treasury**.
    * Liquidation charges **no** voluntary execution fee, **no** new closing VPI and **no** frozen-close spread (even during `oracleFrozen`).
 5. Preserves any remaining positive residual for the trader (or records an unfunded fresh payout as a trader claim).
-6. Fails and clears all pending orders for the account: **reserved opening execution rewards are forfeited to the protocol treasury**, while committed opening margin is released to free USDG (never backing price losses, though free USDG can cover separate non-price liquidation charges if needed).
+6. Terminally fails queued **close** orders (`AccountLiquidated`, `0` close reward) and forfeits any unpaid TP/SL trigger reserve (`0.25 USDG`) to the protocol treasury. Funded queued **opening** orders retain their committed margin and opening execution rewards in the FIFO queue (unless already refunded by an emergency risk-off cutoff).
 
 **A pending close never protects against liquidation:** Until a close executes, the full position stays live and liquidatable.
 
@@ -129,7 +129,7 @@ There is no onchain margin call or grace period. Once liquidatable, any permissi
 | **Initiator & path** | Trader (or TP/SL) via global FIFO queue | Any keeper via separate direct path |
 | **Size** | Partial or full | Full only |
 | **Costs** | `0.04%` execution fee, signed VPI, carry, `50 bps` frozen spread (if frozen); `0` close reward | Carry, VPI clawback (if negative), `0.10%` liquidation charge (`50%` keeper / `50%` LPs; min `1.00 USDG`) |
-| **Pending orders** | Unaffected | All failed; opening rewards forfeited to treasury |
+| **Pending orders** | Unaffected | Queued closes failed (`0` reward); unpaid TP/SL trigger reserve forfeited to treasury; funded queued opens remain in FIFO |
 
 ## Intraday leverage
 
@@ -137,9 +137,9 @@ There is no onchain margin call or grace period. Once liquidatable, any permissi
 
 There is **no margin call or grace period** — liquidation remains full and immediate. Tiny price ticks, VPI, carry, fees, or the jump to `2.00%` maintenance margin at Friday `16:50` NY close-only can liquidate a high-leverage position immediately, so add margin or reduce before market close-only.
 
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
+[^usdg]: USDG is Paxos Global Dollar, the canonical 6-decimal settlement token on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).
 [^vpi]: Virtual Price Impact, a separate USDG charge or rebate based on how a trade changes pool directional imbalance.
-[^carry]: The time-based cost charged on the portion of a position financed by LP capital.
+[^carry]: The time-based fee charged at a flat annual rate on a position's full bounded maximum-profit exposure.
 [^notional]: The face value of a position’s market exposure, not the amount of collateral posted.
 [^pnl]: Profit and loss, the financial result of market-price movement on a position.
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.

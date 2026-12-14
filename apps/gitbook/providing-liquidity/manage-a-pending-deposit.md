@@ -74,4 +74,4 @@ Continue to [Understand LP returns and share value](understand-lp-returns-and-sh
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.
 [^keeper]: An enabled service that submits eligible protocol-maintenance transactions, including hourly vault processing, through the permissionless settlement path.
 [^tranche]: A pool layer with its own loss priority, withdrawal priority and return profile.
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
+[^usdg]: USDG (Global Dollar) is Plether's 6-decimal margin and settlement stablecoin on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).

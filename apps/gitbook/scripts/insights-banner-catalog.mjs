@@ -12,7 +12,7 @@ export const insightsBanners = [
     href: `${INSIGHTS_BASE_URL}/`,
     routeLabel: 'insights.plether.com',
     headline: 'Explore Plether Perps live onchain',
-    body: 'Live TVL, open interest, executed fills, and weekly Divisions leaders on Arbitrum Sepolia.',
+    body: 'Live TVL, open interest, executed fills, and weekly Divisions leaders on Arbitrum One.',
     alt: 'Plether Insights banner: Explore Plether Perps live onchain — live TVL, open interest, executed fills, and weekly Divisions leaders at insights.plether.com',
   },
   {
@@ -32,7 +32,7 @@ export const insightsBanners = [
     href: `${INSIGHTS_BASE_URL}/liquidity`,
     routeLabel: 'insights.plether.com/liquidity',
     headline: 'Check live pool state before depositing',
-    body: 'Review current Senior/Junior backing, utilization, and hourly epoch settlements on Sepolia.',
+    body: 'Review current Senior/Junior backing, utilization, and hourly epoch settlements on Arbitrum One.',
     alt: 'Plether Insights banner: Check live pool state before depositing — live Senior and Junior backing, utilization, and hourly settlements at insights.plether.com/liquidity',
   },
   {
@@ -136,7 +136,7 @@ export const insightsBanners = [
     href: `${INSIGHTS_BASE_URL}/liquidity#pool-efficiency`,
     routeLabel: 'insights.plether.com/liquidity',
     headline: 'See live Junior return attribution',
-    body: 'Explore pool turnover, capital efficiency, and tranche return drivers on Arbitrum Sepolia.',
+    body: 'Explore pool turnover, capital efficiency, and tranche return drivers on Arbitrum One.',
     alt: 'Plether Insights banner: See live Junior return attribution — pool efficiency and return drivers at insights.plether.com/liquidity#pool-efficiency',
   },
   {
@@ -178,7 +178,7 @@ export const insightsBanners = [
     href: `${INSIGHTS_BASE_URL}/oracle`,
     routeLabel: 'insights.plether.com/oracle',
     headline: 'Watch live oracle guards & rejections',
-    body: 'Inspect live 5s cross-feed alignment, 10 bps confidence checks, and 24h rejected updates.',
+    body: 'Inspect live 5s cross-feed alignment, 25 bps confidence checks, and 24h rejected updates.',
     alt: 'Plether Insights banner: Watch live oracle guards and rejections — confidence checks and 24h rejected updates at insights.plether.com/oracle',
   },
   {
@@ -260,7 +260,7 @@ export const insightsBanners = [
     href: `${INSIGHTS_BASE_URL}/protocol#contracts`,
     routeLabel: 'insights.plether.com/protocol',
     headline: 'Verify live params & all 31 contracts',
-    body: 'Compare live onchain Core v2.2.0 parameters against release defaults and manifest hashes.',
+    body: 'Compare live onchain Core v2.3.0 parameters against release defaults and manifest hashes.',
     alt: 'Plether Insights banner: Verify live parameters and all 31 contracts — onchain risk parameters and verified contract manifest at insights.plether.com/protocol#contracts',
   },
   {

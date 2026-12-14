@@ -17,7 +17,7 @@ export function RiskDisclosure() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-content-primary">
-          1. Smart Contract, Immutability &amp; Pending Audit Risk
+          1. Smart Contract, Immutability &amp; Audit Scope Risk
         </h2>
         <p>
           The Plether Protocol operates via smart contracts deployed on{' '}
@@ -27,11 +27,22 @@ export function RiskDisclosure() {
           in permanent loss of funds or require migration to a new deployment.
         </p>
         <p>
-          <span className="text-content-primary font-medium">Pending Production Audit:</span>{' '}
-          While an external pre-audit security consultation was completed on an earlier code snapshot, a{' '}
-          <span className="text-content-primary">formal production security audit report is currently pending</span>.
-          Even after an audit is published, audits do not guarantee that smart contracts are free from defects,
-          economic exploits, or logic errors. Blockchain transactions are irreversible once confirmed.
+          <span className="text-content-primary font-medium">Audit Scope &amp; Limitations:</span>{' '}
+          Core Perps smart contracts have undergone external security reviews — including an SC Audit Studio
+          pre-audit consultation, a Cecuro AI audit, an Immunefi Audit Competition, and an Immunefi Mitigation
+          Review (published in the{' '}
+          <a
+            href="https://github.com/Plether-Fi/plether-core/tree/master/audits"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-brand-peach underline underline-offset-4 hover:text-content-primary"
+          >
+            audit archive
+          </a>
+          ). Each report applies strictly to its stated contract scope and reviewed commit — excluding
+          out-of-scope components such as paymaster and account-abstraction infrastructure and any subsequent
+          changes. Audits do not guarantee that smart contracts are free from defects, economic exploits, or
+          logic errors. Blockchain transactions are irreversible once confirmed.
         </p>
       </section>
 

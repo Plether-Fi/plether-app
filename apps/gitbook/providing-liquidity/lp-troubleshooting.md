@@ -2,12 +2,12 @@
 
 Liquidity-provider (LP)[^lp] actions can stall before submission, during an owner-wallet transaction or while waiting for hourly epoch settlement. Identify which balance, vault and request state you are looking at before submitting anything new.
 
-> **Two separate systems:** The Perps-page **Deposit** and **Withdraw** buttons operate your gas-sponsored Trading Account's **Margin Account**. LP deposits and withdrawals happen only on the **Vaults** page from your connected **owner wallet** and require Arbitrum Sepolia ETH for gas.
+> **Two separate systems:** The Perps-page **Deposit** and **Withdraw** buttons operate your gas-sponsored Trading Account's **Margin Account**. LP deposits and withdrawals happen only on the **Vaults** page from your connected **owner wallet** and require Arbitrum One ETH for gas.
 
 ## Check these first
 
-1. Confirm your connected **owner wallet**, **Arbitrum Sepolia** network and official Senior or Junior Vault address (see [Deployments & live parameters](../reference/deployments-and-parameters.md)).
-2. Identify where your value currently sits: owner-wallet MockUSDG, Trading Account / Margin Account MockUSDG, **Pending deposits**, wallet-held `psLP`/`pjLP`, **Pending withdrawals** or **USDG ready for wallet**.
+1. Confirm your connected **owner wallet**, **Arbitrum One** network (`chainId: 42161`) and official Senior or Junior Vault address (see [Deployments & live parameters](../reference/deployments-and-parameters.md)).
+2. Identify where your value currently sits: owner-wallet USDG, Trading Account / Margin Account USDG, **Pending deposits**, wallet-held `psLP`/`pjLP`, **Pending withdrawals** or **USDG ready for wallet**.
 3. Check the transaction receipt on Arbiscan before retrying.
 4. Check **Expected processing**, the 5-minute cutoff, your 1-hour cooldown (**Available in**), oracle[^oracle] state, **Hourly processing paused**, **Safety restrictions**, **New withdrawal funding** and **Trading Account activity → Trading status → LP settlement**.
 
@@ -19,7 +19,7 @@ Liquidity-provider (LP)[^lp] actions can stall before submission, during an owne
 | --- | --- | --- |
 | **Used `Deposit`, no shares appeared** | Either used Perps Margin Account deposit, only completed **Approve USDG**, or deposit is queued/ready in vault custody | Confirm target was the Tranche Vault, finish **Queue deposit** if only approved, then check **Vaults → Your position** |
 | **Review deposit is disabled** | Pause, `oracleFrozen`, stale mark, pool shortfall, Senior impairment, deposit cap, sub-minimum amount or insufficient owner-wallet USDG | Read the displayed reason and **Available again** message (note: Trading Account USDG cannot fund owner-wallet LP deposits) |
-| **Switch to Arbitrum Sepolia appears** | Wallet is on the wrong network | Switch wallet network to Arbitrum Sepolia first |
+| **Switch to Arbitrum One appears** | Wallet is on the wrong network | Switch wallet network to Arbitrum One first |
 | **Deposit stuck at `Waiting for processing`** | Hourly settlement paused, keeper delayed, stale price, `oracleFrozen` or safety gate active | Check pool status and **Trading status → LP settlement**; do not submit a duplicate |
 | **`Cancel deposit` / `Cancel withdrawal` missing** | Target hourly epoch has already started | Ordinary UI cancellation closes at the epoch boundary; monitor until **Shares ready** / **USDG ready** / refund |
 | **`Shares ready` or `Withdrawal ready`, wallet shows 0 shares** | Shares are active in vault custody | Select **Move shares to wallet** (or **Queue direct withdrawal** once **Withdrawal ready** appears) |
@@ -65,4 +65,4 @@ Return to [Liquidity provider quickstart](../liquidity-provider-quickstart.md) o
 
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.
 [^oracle]: A service that supplies external market data to smart contracts; Plether uses Pyth price feeds.
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
+[^usdg]: USDG (Global Dollar) is Plether's 6-decimal margin and settlement stablecoin on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).

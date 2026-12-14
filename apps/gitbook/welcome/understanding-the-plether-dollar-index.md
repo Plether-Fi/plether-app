@@ -6,7 +6,7 @@ The Plether Dollar Index (`PLXY`) is **DXY-inspired**[^dxy], not a raw tracker o
 
 ## What is inside the basket?
 
-On the active Core v2.2.0 oracle (`PletherOracle`), each component is normalized to `foreign currency per USD` (`FX/USD`, inverting feeds quoted as `USD/FX`) against a fixed 8-decimal reference base price:
+On the active Core v2.3.0 oracle (`PletherOracle`), each component is normalized to `foreign currency per USD` (`FX/USD`, inverting feeds quoted as `USD/FX`) against a fixed 8-decimal reference base price:
 
 | Currency | Pyth feed | Inverted | Reference coefficient | Reference base price (`FX/USD`) |
 | --- | --- | --- | --- | --- |
@@ -68,7 +68,7 @@ Displayed PLXY price = 2.00 − bounded raw basket
 Pyth supplies the six raw FX feeds (not a prebuilt Plether index). On every update, `PletherOracle`:
 
 1. Normalizes all six feeds to 8-decimal `FX/USD` prices.
-2. Verifies positive prices, freshness, cross-feed timestamp alignment (within `5 seconds`) and aggregate basket confidence (at most `0.10%` of the raw basket price).
+2. Verifies positive prices, freshness, cross-feed timestamp alignment (within `5 seconds`) and aggregate basket confidence (at most `0.25%` of the raw basket price).
 3. Computes the weighted arithmetic basket, combined confidence interval and publication time.
 
 During live and FAD-only sessions, Plether shifts the execution price against the trader by **`0.25×` the raw basket confidence** (waived on frozen-oracle voluntary closes, which pay the separate `50 bps` spread instead). See [Oracle & execution model](../how-plether-works/oracle-and-execution-model.md).
@@ -106,7 +106,7 @@ This finite cap makes every position's worst-case liability calculable before en
 [^dxy]: The U.S. Dollar Index; Plether uses its six-currency composition as inspiration but does not track raw DXY.
 [^oracle]: A service that supplies external market data to smart contracts; Plether uses Pyth price feeds.
 [^basis-risk]: The risk that a hedge and the exposure it is intended to offset do not move together.
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
-[^carry]: The time-based cost charged on the portion of a position financed by LP capital.
+[^usdg]: USDG (Global Dollar) is Plether's 6-decimal margin and settlement stablecoin on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).
+[^carry]: The time-based fee charged at a flat annual rate on a position's full bounded maximum-profit exposure.
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.
 [^pnl]: Profit and loss, the financial result of market-price movement on a position.

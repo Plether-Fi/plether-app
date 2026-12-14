@@ -1,32 +1,29 @@
 # Trader quickstart
 
-> **Sign in or connect your wallet. Claim 100,000 test USDG. Place your first dollar trade in minutes.**
+> **Sign in or connect your wallet. Fund your Margin Account with USDG. Place your first dollar trade in minutes.**
 
-Try Plether Perps DEX on **Arbitrum Sepolia** (`chainId: 421614`) with **MockUSDG**, a test token with no real-world value. This walkthrough uses the **100,000 USDG test allocation** and a **2,000 PLXY order at 2x leverage** to show every control. Live prices, fees and limits change—always check the live preview.
+Trade Plether Perps DEX on **Arbitrum One** (`chainId: 42161`, **Core v2.3.0**) with canonical Paxos **Global Dollar (`USDG`)**. This walkthrough uses an example **2,000 PLXY order at 2x leverage** to show every control. Live prices, fees and limits change—always check the live preview.
 
-Your connected wallet (or Privy social login) controls a separate **Plether Trading Account** that holds your margin and positions. Eligible trading actions and test funding are **gas-sponsored**—you do not need Arbitrum Sepolia ETH to claim test USDG or trade.
+Your connected wallet (or Privy social login) controls a separate **Plether Trading Account** that holds your margin and positions. Eligible trading actions and EIP-3009 USDG Margin Account deposits are **gas-sponsored**—you do not need Arbitrum One ETH to deposit USDG or trade.
 
-### 1. Connect and claim test USDG
+> **Want to practice risk-free first?** You can run the same workflow on the **Arbitrum Sepolia** testnet (`chainId: 421614`) at [app.sepolia.plether.com](https://app.sepolia.plether.com) using `Get 100,000 USDG` (**MockUSDG**, zero real-world value).
 
-1. Open [app.sepolia.plether.com](https://app.sepolia.plether.com) and select `Connect Wallet`.
+### 1. Connect your wallet
+
+1. Open [app.plether.com](https://app.plether.com) and select `Connect Wallet`.
 2. Sign in with **Email**, **Google**, or a **passkey** (which creates an embedded EOA wallet via Privy), **or** connect an external wallet such as **MetaMask**, **Coinbase Wallet**, **Rainbow**, or **WalletConnect**.
-3. Confirm the app and wallet are on **Arbitrum Sepolia** (chain ID `421614`).
-4. In the **Welcome to Plether on Sepolia** dialog (or via `Get USDG` in the top banner), check your pre-filled **Trading Account address** and select `Get 100,000 USDG`.
+3. Confirm the app and wallet are on **Arbitrum One** (chain ID `42161`).
 
-Plether mints and deposits **100,000 USDG directly into your Margin Account** and covers all funding gas—no wallet signature or separate deposit step is required. Funding continues in the background if you close the dialog; use `Check funding` if confirmation is delayed.
+### 2. Fund your Margin Account
 
-![Get 100,000 USDG directly in your Margin Account. Plether pays all funding gas.](.gitbook/assets/screenshots/storybook-testnet-welcome-modal--request-funds.png)
+Select **Deposit** in **Margin Account** to fund your trading balance in **USDG**:
 
-### 2. Verify your balance (optional manual deposit)
+* **Already hold USDG on Arbitrum One?** Sign a gasless EIP-3009 authorization from your owner wallet (or deposit directly from your Trading Account)—Plether sponsors the Arbitrum One transaction gas so you need **zero Arbitrum ETH**.
+* **Holding another stablecoin or on another chain?** Use the built-in **Swap / Bridge & Deposit** flow to swap Arbitrum stablecoins (`USDC`, `USDT`, `DAI`, `USDe`, `USDS`) or bridge from Ethereum, Base, OP Mainnet, Polygon, BNB Chain, Avalanche, Ink, Linea, Solana, or Tron into Arbitrum One USDG.
 
-Wait for `USDG deposited into your Margin Account. You are ready to trade.`, then confirm `100,000 USDG` appears in **Available to Trade**.
+Wait for confirmation, then verify your balance appears in **Available to Trade**.
 
-You only need the **Deposit** button in **Margin Account** if you later want to deposit additional USDG held in your Trading Account or owner wallet:
-
-* If your **Trading Account** already holds the amount, the deposit is gas-sponsored.
-* If the button reads `Transfer & Deposit`, the app first sends the shortfall from your **owner wallet** to your Trading Account (a regular Arbitrum Sepolia transfer that requires ETH for gas), then runs the sponsored Margin Account deposit.
-
-![A 10,000 USDG deposit from the Trading Account.](.gitbook/assets/screenshots/storybook-perps-trade-ticket--deposit-margin.png)
+![A 10,000 USDG deposit into the Margin Account.](.gitbook/assets/screenshots/storybook-perps-trade-ticket--deposit-margin.png)
 
 See [Your Margin Account](trading-on-plether-perps/your-margin-account.md) for all balance buckets and deposit rules.
 
@@ -50,7 +47,7 @@ For this walkthrough:
 
 ![The example long order uses 2,000 PLXY and 2x leverage.](.gitbook/assets/screenshots/storybook-perps-trade-ticket--quickstart-order.png)
 
-**Order quantity** is measured in `PLXY` contracts; **Order exposure** values those contracts in USDG at the current price. Review **Max slippage** (`0.1%` default live) to set your worst acceptable execution price—avoid `Infinity`, which removes price protection.
+**Order quantity** is measured in `PLXY` contracts; **Order exposure** values those contracts in USDG at the current price. Review **Max slippage** (`0.1%` default live; configurable presets from `0.05%` up to `1%`) to set your worst acceptable execution price.
 
 ### 4. Review and authorize
 
@@ -68,7 +65,7 @@ Select `Confirm Commit` and approve the signature in your wallet (MetaMask may l
 
 > **First-time Trading Account confirmation**
 >
-> Your Trading Account smart contract deploys automatically with your first sponsored action. On Arbitrum Sepolia, waiting for the network's `safe` block to confirm that new account before your *next* action can take several minutes; a sticky banner under the header tracks this automatically.
+> Your Trading Account smart contract deploys automatically with your first sponsored action. Waiting for Arbitrum One's `safe` block to confirm that new account before your *next* action can take several minutes; a sticky banner under the header tracks this automatically.
 
 ### 5. Wait for keeper execution, then check your position
 
@@ -96,6 +93,6 @@ Select `Withdraw` in **Margin Account**, enter an amount within **Withdrawable**
 
 ### Continue from here
 
-* Want to rank on the testnet leaderboard? See [Plether Divisions](get-started/plether-divisions.md).
+* Want to rank on the weekly leaderboard? See [Plether Divisions](get-started/plether-divisions.md).
 * Ready to automate exits? Read [Take profit and stop loss](trading-on-plether-perps/take-profit-and-stop-loss.md).
 * Hit a snag? Jump to [Trader troubleshooting](trading-on-plether-perps/trader-troubleshooting.md).
