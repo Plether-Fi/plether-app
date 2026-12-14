@@ -8,7 +8,7 @@ Read any vault page by separating three distinct questions:
 2. **How many shares can I queue to withdraw right now?** Check **Shares available to withdraw** and any **Available in** cooldown countdown.
 3. **How much pool cash can fund withdrawals?** Check **Available liquidity**, **Available withdrawal liquidity**, Senior priority and hourly processing status.
 
-> **Owner wallet & ETH gas:** The **Vaults** page reads your connected owner wallet on Arbitrum Sepolia (not your separate Perps Trading Account). All LP transactions are owner-wallet transactions and require Arbitrum Sepolia ETH.
+> **Owner wallet & ETH gas:** The **Vaults** page reads your connected owner wallet on Arbitrum One (not your separate Perps Trading Account). All LP transactions are owner-wallet transactions and require Arbitrum One ETH.
 
 ## Navigate a vault detail page
 
@@ -57,7 +57,7 @@ LP returns appear inside **Share price** — there is no separate yield to harve
 | **New deposits paused / Hourly processing paused** | Independent pause controls for new requests vs hourly settlement |
 | **New withdrawal funding** | Whether current conditions allow allocating new USDG to waiting withdrawals |
 
-* **Delayed settings changes:** Lists any queued governance changes. On Core v2.2.0, changes to pool risk settings, Junior fee settings, engine settings and router settings require a **`72-hour` timelock** before taking effect.
+* **Delayed settings changes:** Lists any queued governance changes. On Core v2.3.0, changes to pool risk settings, Junior fee settings, engine settings and router settings require a **`72-hour` timelock** before taking effect.
 
 If required onchain data is unavailable, metrics display `Unavailable` or `--` and action previews disable safely — never interpret missing data as zero.
 
@@ -78,7 +78,7 @@ If required onchain data is unavailable, metrics display `Unavailable` or `--` a
 | State | Vaults behavior |
 | --- | --- |
 | **Scheduled close-only (live pricing)** | Normal LP rules; does not activate the temporary withdrawal pricing fee |
-| **Oracle frozen (live pricing unavailable)** | Deposits blocked; withdrawals can queue with the tranche-specific frozen fee (`0.25%` Senior / `0.75%` Junior), retained inside that tranche |
+| **Oracle frozen (live pricing unavailable)** | Deposits blocked; withdrawals can queue with the tranche-specific frozen fee (`0.25%` Senior / `0.75%` Junior — Junior fees stay in Junior, while Senior fees restore any Senior impairment up to HWM first with the remainder routed to Junior) |
 | **New deposits paused** | Deposits blocked; eligible withdrawals remain available |
 | **Safety restrictions (degraded mode)** | Deposits blocked; withdrawal requests can queue, but zero new USDG is allocated until solvency recovers and degraded mode is cleared |
 | **Hourly processing paused** | New requests, pre-boundary cancellations and already-ready claims stay available; no new epoch settlement runs until resumed |
@@ -89,7 +89,7 @@ When planning an exit, continue to [Withdraw liquidity](withdraw-liquidity.md). 
 
 [^lp]: Liquidity provider, a participant that supplies USDG capital to the liquidity pool.
 [^tranche]: A pool layer with its own loss priority, withdrawal priority and return profile.
-[^usdg]: USDG is used for margin and settlement. The testnet uses MockUSDG, a test token with no real-world value.
+[^usdg]: USDG (Global Dollar) is Plether's 6-decimal margin and settlement stablecoin on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG with no real-world value).
 [^apy]: Annual percentage yield, an annualized return measure that includes compounding.
 [^vpi]: Virtual Price Impact, a separate USDG charge or rebate based on how a trade changes pool directional imbalance.
 [^erc4626]: The Ethereum tokenized-vault standard used for Plether tranche shares.

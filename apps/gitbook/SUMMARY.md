@@ -10,7 +10,7 @@
 
 * [Trader quickstart](trader-quickstart.md)
 * [Liquidity provider quickstart](liquidity-provider-quickstart.md)
-* [Plether Divisions (testnet leaderboard)](get-started/plether-divisions.md)
+* [Plether Divisions (weekly leaderboard)](get-started/plether-divisions.md)
 
 ## Trading on Plether Perps
 

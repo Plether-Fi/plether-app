@@ -2,49 +2,54 @@
 
 > **Always verify the network, token and contract addresses before signing any transaction.**
 
-The active Plether Perps DEX release is **Core v2.2.0** on **Arbitrum Sepolia**.
+The active Plether Perps DEX release is **Core v2.3.0** on **Arbitrum One** (`chainId: 42161`).
 
 > **Mainnet vs. testnet web apps**
 >
-> * **Plether Perps DEX & LP Vaults (testnet):** [app.sepolia.plether.com](https://app.sepolia.plether.com) on **Arbitrum Sepolia** (`chainId: 421614`), using six-decimal **MockUSDG** (no real-world value).
-> * **Legacy Spot app (Ethereum mainnet):** [app.plether.com](https://app.plether.com) currently defaults to the legacy Ethereum `/spot` interface (`plDXY-BULL` / `plDXY-BEAR` in USDC). Perps and Vaults are not live on mainnet yet.
+> * **Plether Perps DEX & LP Vaults (mainnet):** [app.plether.com](https://app.plether.com) on **Arbitrum One** (`chainId: 42161`), settling in canonical Paxos **Global Dollar (`USDG`)**.
+> * **Plether Perps testnet:** [app.sepolia.plether.com](https://app.sepolia.plether.com) on **Arbitrum Sepolia** (`chainId: 421614`, Core `v2.2.0`), using six-decimal **MockUSDG** (no real-world value) for testing. Legacy Ethereum Spot markets are retired.
 
 ### Active release summary
 
 | Field | Value |
 | --- | --- |
-| **Release version** | `v2.2.0` (schema 4, order interface 3) |
-| **Network** | Arbitrum Sepolia (`chainId: 421614`) |
-| **Release date** | `2026-12-06` (`phase: deployed`) |
-| **Deployment block** | `335578872` (`2026-12-06 20:24:44 UTC`) |
-| **Core source commit** | `39632b624678a74c5e5644232419ac927359107a` |
-| **AA profile** | `kernel-sepolia-direct-v1` (Kernel v4 / EntryPoint v0.9) |
-| **Settlement token** | Mock USDG (`USDG`, 6 decimals, mock test token; no EIP-3009) |
+| **Release version** | `v2.3.0` (schema 4, order interface 3) |
+| **Network** | Arbitrum One (`chainId: 42161`) |
+| **Release date** | `2026-12-08` (`phase: active`) |
+| **Deployment block** | `531403016` (`2026-12-08 11:24 UTC`) |
+| **Core source commit** | [`6000e59b3b1d951f3e5801edf466243346665955`](https://github.com/Plether-Fi/plether-core/commit/6000e59b3b1d951f3e5801edf466243346665955) |
+| **Owner (3-of-5 Safe multisig)** | `0x715251c1e0f98955c982aa7b1EFc273c57Cc67CB` |
+| **Protocol treasury & seed receiver** | `0x3b93F0045c2Bc988A011E78EF7EB444860FB6C19` |
+| **Emergency guardian** | `0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B` |
+| **AA profile** | `kernel-mainnet-direct-v1` (Kernel v4 / EntryPoint v0.9) |
+| **Settlement token** | Global Dollar (`USDG`, 6 decimals, canonical Paxos USDG; EIP-3009 `receiveWithAuthorization` supported) |
 
 You can also inspect the active contracts and your connected Owner Wallet / Trading Account addresses at any time via the **Build** link in the application footer.
 
 [![Plether Insights banner: Verify live parameters and all 31 contracts — onchain risk parameters and verified contract manifest at insights.plether.com/protocol#contracts](../.gitbook/assets/banners/insights-deployments-protocol.svg)](https://insights.plether.com/protocol#contracts)
 
-### Core contract addresses (Arbitrum Sepolia)
+### Core contract addresses (Arbitrum One)
+
+All 30 deployed Plether contracts (22 top-level plus 8 constructor-created children) have verified source on Arbiscan; the complete manifest including runtime code hashes is published in [`config/perps/arbitrum-one-v2.3.0.json`](https://github.com/Plether-Fi/plether-app/blob/master/config/perps/arbitrum-one-v2.3.0.json).
 
 | Contract | Role | Address |
 | --- | --- | --- |
-| **MockUSDG (`settlementToken`)** | 6-decimal test margin & settlement token | `0x7dD0D115cC2dd69cB5De0BDe6e12B34c487D9E1D` |
-| **MarginClearinghouse** | Holds trader Margin Account balances & reserves | `0x1b9A4F19D86746210f58DFA5b60BE7b938B1747f` |
-| **CfdEngine** | Core positions, margin, carry, VPI & claims | `0x422A73695C068794d9517357e054e590f36b3617` |
-| **HousePool** | Shared USDG liquidity pool & tranche waterfall | `0xbC989D4110C10155e9a07C33374480fE61Ca66bF` |
-| **SeniorVault (`psLP`)** | Senior LP ERC-4626/async tranche vault (9 decimals) | `0xA904a477cb0f34F6e65ed8daA115725106C8d130` |
-| **JuniorVault (`pjLP`)** | Junior LP ERC-4626/async tranche vault (9 decimals) | `0xCd50583F91C6017Dda73Bf422329611223283BA0` |
-| **PletherOracle** | 6-feed Pyth FX basket oracle | `0x2745e61Dbd1d14DFa69345449A4BD0B057d3674C` |
-| **OrderRouter** | Delayed FIFO order commitment & execution | `0x3c1FD71b95EDc38263D4fF6E592D35AC4A93f8Df` |
-| **OrderLifecycleBook** | Order timing, status & receipt storage | `0x7e9FEfeC65b686168f8338731038A8aBf3d90278` |
-| **CfdOrderAdmissionValidator** | Pre-trade open admission & slippage band validator | `0x0a2a21242C7680dBDA90614aDefD3495989c4B27` |
-| **PositionProtectionBook** | Onchain TP/SL records & trigger accounting | `0xa59fca09C5c0267049612515CBea103b7c0DC9E2` |
-| **CfdClosePreview** | Onchain close-settlement preview helper | `0xBF30D69433fb22f0318410A3b14eDEc32f727b6a` |
-| **PerpsPublicLens** | Read-only lens for positions, orders, protocol status & LP queues | `0xbF13790F6F8987a0B93E5d8Cc6A276F44446c42d` |
-| **CfdEngineAccountLens** | Read-only lens for Margin Account snapshots, claims & withdrawable USDG | `0xD8F8796E09366D175c13AAeAC1f1a8f14E993B66` |
-| **EmergencyPauseCoordinator** | Coordinated emergency pause control | `0x06Dc33Ac30335E14E01D89d1893D48DD438d50Ba` |
-| **Pyth** | External Pyth Network contract on Arbitrum Sepolia | `0x0B73614636C855Bf23F342F307FB981A3e47f42B` |
+| **USDG (`settlementToken`)** | 6-decimal canonical Paxos Global Dollar margin & settlement token | `0x004B506865409877C9fA29bfb1ebA929984B9bbC` |
+| **MarginClearinghouse** | Holds trader Margin Account balances & reserves | `0x009Be4f9b826d0eF4D19975FB6c40b8b5A39AEF8` |
+| **CfdEngine** | Core positions, margin, carry, VPI & claims | `0x8F21285D61A401aca4DB69e042f991Ac3bAEe602` |
+| **HousePool** | Shared USDG liquidity pool & tranche waterfall | `0x128f195B92b50db1eEBCbBd249d5C5e946DCd786` |
+| **SeniorVault (`psLP`)** | Senior LP ERC-4626/async tranche vault (9 decimals) | `0xD9EE316806F230DC687c97908844A1E765C58236` |
+| **JuniorVault (`pjLP`)** | Junior LP ERC-4626/async tranche vault (9 decimals) | `0x28cb1A0a534302f4B63775467aC0b7188Cb506f3` |
+| **PletherOracle** | 6-feed Pyth FX basket oracle | `0xe6f96A8Ef05aEe09Cc870D9Ebaff9D2874a81ca3` |
+| **OrderRouter** | Delayed FIFO order commitment & execution | `0x485703D16fE36369c134dEe2A61c057733E7830f` |
+| **OrderLifecycleBook** | Order timing, status & receipt storage | `0xE3452be7c1703c3f16fD80fCaEB61732F43bDAA6` |
+| **CfdOrderAdmissionValidator** | Pre-trade open admission & slippage band validator | `0x4AD589648402968cE9Cd69beeEaA64e765052Fac` |
+| **PositionProtectionBook** | Onchain TP/SL records & trigger accounting | `0x033A0af62C9EEf6C73bA96C64042aed73e10464F` |
+| **CfdClosePreview** | Onchain close-settlement preview helper | `0x9f81525D840B1Cf071B46d53CA29Bd2c39728353` |
+| **PerpsPublicLens** | Read-only lens for positions, orders, protocol status & LP queues | `0xf3871a2e8247515CC913aad682951Eb3f2A673FB` |
+| **CfdEngineAccountLens** | Read-only lens for Margin Account snapshots, claims & withdrawable USDG | `0x17eC59e7284CB9fb17B5625153c6Af7f58708981` |
+| **EmergencyPauseCoordinator** | Coordinated emergency pause control | `0xE54C24a0a8340DD4a2A9d3cc04Cc0bfcFfCF7386` |
+| **Pyth** | External Pyth Network contract on Arbitrum One | `0xff1a0f4744e8582DF1aE09D5611b887B6a12925C` |
 
 For step-by-step instructions on closing positions, settling claims, withdrawing Margin Account balances, and redeeming LP vault shares directly onchain without the hosted web app, see the [Direct onchain exit guide](onchain-exit-guide.md).
 
@@ -55,10 +60,10 @@ See [Account abstraction & Kernel v4](../how-plether-works/account-abstraction-a
 | Component | Version / Policy | Address |
 | --- | --- | --- |
 | **EntryPoint** | ERC-4337 v0.9 | `0x433709009b8330fda32311df1c2afa402ed8d009` |
-| **KernelFactory** | `kernel-v4-uups` (index `0`, `kernel-sepolia-direct-v1`) | `0xa299a4efee7bbfb2ea5668b30218c45fff78356c` |
-| **KernelUUPS Implementation** | ERC-7579 / UUPS proxy implementation (testnet-only) | `0xc842fe2ac44046ae3cef033a16c67a9bc287cbd2` |
+| **KernelFactory** | `kernel-v4-uups` (index `0`, `kernel-mainnet-direct-v1`) | `0xa299a4efee7bbfb2ea5668b30218c45fff78356c` |
+| **KernelUUPS Implementation** | ERC-7579 / UUPS proxy implementation | `0xc842fe2ac44046ae3cef033a16c67a9bc287cbd2` |
 | **ECDSA Validator** | Kernel v4 root ECDSA validator | `0x439cde78158d8d5249395e40467b44182d57e4ec` |
-| **PletherKernelVerifyingPaymaster** | Verifying paymaster (non-upgradeable, EntryPoint v0.9) | `0x9ff288e30489c4e29b13d6ba960612b5d6db8d50` |
+| **PletherKernelVerifyingPaymaster** | Verifying paymaster (non-upgradeable, EntryPoint v0.9, Safe-owned) | `0x9eef397e778812e2aec79170605efcca40b5e4b5` |
 
 ### Plether Dollar Index Pyth feeds & reference rates
 
@@ -82,7 +87,7 @@ Each deployed `PletherOracle` fixes six Pyth FX feeds, their quote inversions, r
 | **Position size (`PLXY`)** | `18` decimals | Canonical lot quantum: **`100 PLXY`** (`10^20` raw units) |
 | **LP Vault shares (`psLP`, `pjLP`)** | `9` decimals | Virtual shares offset: `1,000` |
 
-### Deployment-time economic & risk parameters (Core v2.2.0)
+### Deployment-time economic & risk parameters (Core v2.3.0)
 
 > Risk parameters (other than the immutable `0.00–2.00` settlement range) can be updated via **72-hour timelocked** governance. Always treat live onchain reads and the in-app preview as authoritative.
 
@@ -94,8 +99,8 @@ Each deployed `PletherOracle` fixes six Pyth FX feeds, their quote inversions, r
 | **Maintenance margin rate (live)** | `0.10%` (`10 bps`) | Liquidatable when `positionEquity ≤ maintenanceMargin` |
 | **Market-close (FAD) margin rate** | `2.00%` (`200 bps`) | Active Fri 16:50 NY – Sun 17:05 NY and scheduled market closures |
 | **Minimum open notional** | `1,000 USDG` | Enforced on open/increase execution |
-| **Minimum open slippage tolerance** | `0.05%` (`5 bps`) | Floor on finite open/increase slippage (`Infinity` / `Market` still allowed) |
-| **Max pending orders per account** | `5` | Active queue entries per Trading Account |
+| **Minimum open slippage tolerance** | `0.05%` (`5 bps`) | Floor on finite open/increase slippage (UI presets cap at `1%`) |
+| **Max pending orders per account** | `2` | Active queue entries per Trading Account |
 | **Order execution window** | `30 seconds` | Order V3 review `submitBy`: `120s` (45s sign guard / 30s submit guard) |
 | **Minimum order settlement delay** | `2 seconds` | Post-commit oracle observations must publish at least `2s` after commit |
 | **Liquidation charge** | `0.10%` (`10 bps`, min `1.00 USDG`) | Split **50% keeper** (min `0.50 USDG`) / **50% LP pool** / **0% protocol** |
@@ -127,5 +132,9 @@ Each deployed `PletherOracle` fixes six Pyth FX feeds, their quote inversions, r
 | **Max Senior exposure** | `40,000,000 USDG` | Absolute Senior capital cap |
 | **Max Senior share** | `80.00%` (`8,000 bps`) | Governs Senior deposit cap and Junior withdrawal ratio |
 | **Junior annual maintenance fee** | `0.00%` (`0 bps`) | Configurable via 72h timelock; when nonzero, collected via share issuance |
-| **Frozen LP withdrawal surcharge** | Senior `0.25%` / Junior `0.75%` | Retained inside the respective tranche; live onchain value is authoritative |
+| **Frozen LP withdrawal surcharge** | Senior `0.25%` / Junior `0.75%` | Junior fees stay in Junior; Senior fees restore any Senior impairment up to HWM first, with the remainder routed to Junior (or `unassignedAssets` if no non-seed Junior shares remain); live onchain value is authoritative |
 | **Governance timelock** | `72 hours` | Applies to pool risk, Junior fee, engine, and router parameter updates |
+
+### Testnet deployment (Arbitrum Sepolia)
+
+A separate testnet environment runs **Core v2.2.0** on **Arbitrum Sepolia** (`chainId: 421614`) at [app.sepolia.plether.com](https://app.sepolia.plether.com) using **MockUSDG** (no real-world value). See [`config/perps/arbitrum-sepolia-v2.2.0.json`](https://github.com/Plether-Fi/plether-app/blob/master/config/perps/arbitrum-sepolia-v2.2.0.json) for Sepolia contract addresses and hashes.

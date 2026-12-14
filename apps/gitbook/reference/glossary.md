@@ -33,7 +33,7 @@ A–Z reference for terms used across Plether Perps DEX and LP Vaults.
 
 * **Effective backing:** `max(physical pool assets − aggregate trader claims, 0)`. Used to verify pool solvency before admitting new risk.
 * **ERC-4626:** Ethereum tokenized-vault standard used by Plether's Senior (`psLP`) and Junior (`pjLP`) LP vaults (with asynchronous hourly request queues).
-* **Execution fee:** Protocol fee charged on executed contract notional (`0.04%` in Core v2.2.0), designated for the protocol treasury when cash-credited.
+* **Execution fee:** Protocol fee charged on executed contract notional (`0.04%` in Core v2.3.0), designated for the protocol treasury when cash-credited.
 * **Execution limit:** The worst confidence-adjusted oracle price a trader accepts for an order. Bounds execution price only—not fees, VPI, carry, or frozen-close spread.
 * **Execution reward:** USDG bounty reserved on **opening and increasing** orders (`1 bp`, clamped `0.01–0.25 USDG`) to compensate the keeper who finalizes or cleans up the order. Reductions and closes have **zero** execution reward.
 
@@ -64,7 +64,7 @@ A–Z reference for terms used across Plether Perps DEX and LP Vaults.
 
 * **Maintenance margin:** Minimum Position equity required to keep a position open (`contract notional × active maintenance rate`). Reaching or falling below it makes the full position liquidatable.
 * **Margin Account:** Internal USDG balance held by Plether's clearinghouse for a Trading Account. Divided into free balance (`Available to Trade`), assigned position margin, pending-order margin, and dedicated reserves.
-* **MockUSDG:** Six-decimal test token used on Arbitrum Sepolia (`USDG`). Has no real-world value and is not redeemable for real dollars.
+* **MockUSDG:** Six-decimal test token used only on the Arbitrum Sepolia testnet (`app.sepolia.plether.com`). Has no real-world value and is not redeemable for real dollars. Mainnet uses canonical Paxos **USDG**.
 
 ### N
 
@@ -79,7 +79,7 @@ A–Z reference for terms used across Plether Perps DEX and LP Vaults.
 
 ### P
 
-* **Paymaster:** Smart contract (`PletherKernelVerifyingPaymaster`) that pays Arbitrum Sepolia network gas for allowlisted Trading Account UserOperations on EntryPoint v0.9.
+* **Paymaster:** Smart contract (`PletherKernelVerifyingPaymaster`) that pays Arbitrum One network gas for allowlisted Trading Account UserOperations on EntryPoint v0.9.
 * **Plether Trading Account:** Deterministic smart-account address (`Kernel v4` / ERC-7579 on EntryPoint v0.9) derived from your owner wallet that owns your Perps positions, orders, Margin Account, TP/SL records, and trader claims.
 * **PnL (Profit and loss):** Directional financial gain or loss from index price movement, before fees, VPI, carry, and spreads.
 * **Position equity:** `position margin after accrued carry + same-account trader claim + exact unrealized price PnL`. Used to determine price-liquidation eligibility. Excludes free USDG, pending-order funds, and dedicated reserves.
@@ -104,7 +104,7 @@ A–Z reference for terms used across Plether Perps DEX and LP Vaults.
 
 ### U
 
-* **USDG:** Six-decimal stablecoin unit used for Plether Perps margin and settlement (MockUSDG on Arbitrum Sepolia testnet).
+* **USDG:** Six-decimal canonical Paxos Global Dollar stablecoin used for Plether Perps margin and settlement on Arbitrum One (the Arbitrum Sepolia testnet uses MockUSDG).
 * **UserOperation:** ERC-4337 signed instruction submitted by your Trading Account through a bundler for gas-sponsored execution.
 
 ### V

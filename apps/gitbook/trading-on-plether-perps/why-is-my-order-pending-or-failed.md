@@ -49,7 +49,7 @@ Common onchain commit reverts:
 | Commit error | Typical cause |
 | --- | --- |
 | **Insufficient free USDG** | Available to Trade cannot cover the opening margin and opening execution reward |
-| **Too many pending orders** | Account already has the maximum `5` active pending orders |
+| **Too many pending orders** | Account already has the maximum `2` active pending orders |
 | **Position too small** | Opening size is below the `1,000 USDG` minimum notional (or partial close leaves a dust residual) |
 | **Insufficient initial margin** | Requested size and margin exceed the initial leverage limit |
 | **Opposing position** | Account already holds exposure in the opposite direction |
@@ -60,9 +60,9 @@ Common onchain commit reverts:
 ## Why a committed order stays Pending
 
 * **Behind earlier global FIFO orders:** Plether processes every account through one global FIFO queue. Open Orders only shows your own orders; an earlier blocked or expired order from another account can briefly delay later orders (including closes) until the queue head executes or is cleaned up.
-* **Waiting for the first post-commit Pyth tick:** Live and FAD-only execution requires `execution block > commit block` and `oracle publish time > commit time`, using the unique first eligible Pyth basket observation inside the order's settlement window. Keepers cannot skip ahead to a newer price.
-* **Transient historical oracle or gas issues:** Hermes rate limiting, missing historical VAAs, wide oracle confidence (above `0.10%`), component timestamp divergence (above `5s`), Pyth fee changes or insufficient forwarded keeper gas all cause the keeper transaction to revert while leaving your order **Pending** for automatic retry.
-* **Market entered close-only (`FAD` or `oracleFrozen`):** An open or increase committed right before close-only remains Pending because risk-increasing execution is blocked. Since the active `executionWindowSeconds` is `60` seconds and scheduled closures last much longer, the blocked open expires and is then cleaned up by a keeper. Reductions and closes remain executable in both FAD-only (live rules) and `oracleFrozen` (validated frozen price plus the `50 bps` spread).
+* **Waiting for the first post-commit Pyth tick:** Live and FAD-only execution requires `execution block > commit block` and `oracle publish time >= commit time + minOrderSettlementDelay` (`2 seconds` on Core v2.3.0), using the unique first eligible Pyth basket observation inside the order's settlement window. Keepers cannot skip ahead to a newer price.
+* **Transient historical oracle or gas issues:** Hermes rate limiting, missing historical VAAs, wide oracle confidence (above `0.25%`), component timestamp divergence (above `5s`), Pyth fee changes or insufficient forwarded keeper gas all cause the keeper transaction to revert while leaving your order **Pending** for automatic retry.
+* **Market entered close-only (`FAD` or `oracleFrozen`):** An open or increase committed right before close-only remains Pending because risk-increasing execution is blocked. Since the active `executionWindowSeconds` is `30` seconds and scheduled closures last much longer, the blocked open expires and is then cleaned up by a keeper. Reductions and closes remain executable in both FAD-only (live rules) and `oracleFrozen` (validated frozen price plus the `50 bps` spread).
 * **Keeper or RPC[^rpc] delay:** The web app leaves execution and expired-order cleanup to Plether's keeper; your owner wallet is never prompted to finalize or clean up an order.
 
 For pricing details behind oracle delays, see [Oracle & execution model](../how-plether-works/oracle-and-execution-model.md).
@@ -74,7 +74,7 @@ For pricing details behind oracle delays, see [Oracle & execution model](../how-
 
 ## Expired orders and keeper cleanup
 
-An order becomes expired onchain once `block.timestamp > executionDeadline` (`commitTimestamp + 60s` on the current deployment). Until a keeper processes terminal cleanup, an expired order still holds its reservations (for an open) and counts toward the `5`-order cap.
+An order becomes expired onchain once `block.timestamp > executionDeadline` (`commitTimestamp + 30s` on Core v2.3.0). Until a keeper processes terminal cleanup, an expired order still holds its reservations (for an open) and counts toward the `2`-order cap.
 
 **Open Orders** labels expired rows **Keeper cleanup in progress** / **Keeper processing**. Once FIFO reaches the order, cleanup emits `OrderFailed (Expired)`, removes it from the queue, releases committed opening margin to free USDG and — for **opens and increases only** — pays the reserved execution reward to the cleanup keeper. Expired reductions and closes pay **zero** execution reward.
 
@@ -82,10 +82,10 @@ An order becomes expired onchain once `block.timestamp > executionDeadline` (`co
 
 | Terminal status | Why it happened |
 | --- | --- |
-| **Failed: Slippage exceeded** | The eligible execution price (including the `0.25×` adverse confidence shift during live/FAD, or the unshifted validated price during `oracleFrozen`) crossed your acceptable-price bound (disabled only when set to **Infinity**). Terminal for that order. |
+| **Failed: Slippage exceeded** | The eligible execution price (including the `0.25×` adverse confidence shift during live/FAD, or the unshifted validated price during `oracleFrozen`) crossed your acceptable-price bound. Terminal for that order. |
 | **Failed: Engine rejected** | Execution-time state failed validation — for opens: opposing position still open, below `1,000 USDG` minimum, fees/VPI[^vpi]/carry drained usable margin, insufficient initial margin, skew/solvency cap or degraded mode; for closes: size exceeds remaining position, dust residual, or a partial close could not pay its losses and action charges without waiver. |
-| **Failed: Account liquidated** | Liquidation occurred before the order executed. All of the account's pending orders are cleared and marked failed; opening-order execution rewards are forfeited to the protocol treasury while committed opening margin is released to free USDG (never backing price losses, though free USDG can cover separate non-price liquidation charges such as unpaid carry, VPI clawback or liquidation fees). |
-| **Expired / Cleaned up** | Passed its `60`-second execution deadline without executing and was terminally removed by a keeper. |
+| **Failed: Account liquidated** | Liquidation occurred before a pending **close** executed. Queued closes are cleared and marked failed (`0` bounty), while funded queued **open** orders retain their committed margin and opening execution reward and remain in the queue. |
+| **Expired / Cleaned up** | Passed its `30`-second execution deadline without executing and was terminally removed by a keeper. |
 
 > **Unexpected engine or receipt error (not automatically terminal):** If an execution attempt encounters an unexpected engine panic, malformed response or receipt error, the transaction rolls back and the order **stays Pending** for retry rather than silently failing. If this persists, save the Order ID, commit hash, block number and market state and contact support.
 
@@ -98,7 +98,7 @@ An order becomes expired onchain once `block.timestamp > executionDeadline` (`co
 | **Slippage / engine failure** | Released to free Margin Account USDG | Paid to processing keeper |
 | **Expired and cleaned** | Released to free Margin Account USDG | Paid to cleanup keeper |
 | **Keeper transaction reverted** | Unchanged (still Pending) | Unchanged (still Pending) |
-| **Account liquidated first** | Released when pending order clears (cannot absorb price loss; released free USDG can cover non-price charges if needed) | Forfeited to protocol treasury |
+| **Account liquidated first** | Remains reserved on the queued open (never backs live position price losses) | Remains reserved on the queued open |
 
 Reductions and full closes reserve and pay **zero** execution reward in every outcome. Carry already collected at commitment remains paid.
 

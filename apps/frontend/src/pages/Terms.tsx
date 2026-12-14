@@ -233,9 +233,11 @@ export function Terms() {
         <p>
           Nothing made available through the Interfaces constitutes financial, investment, trading, legal, or
           tax advice, or a recommendation or solicitation to buy, sell, or hold any asset or derivative.
-          Using leveraged perpetuals and liquidity vaults involves substantial risk of total loss. A formal
-          production security audit report for the mainnet contracts is currently pending. By using the
-          Interfaces, you acknowledge that you have read and accepted all risks described in our{' '}
+          Using leveraged perpetuals and liquidity vaults involves substantial risk of total loss. While core
+          Perps smart contracts have undergone external security reviews (including an Immunefi Audit
+          Competition and Mitigation Review), audits are scope- and revision-specific and do not guarantee
+          that smart contracts are free from defects. By using the Interfaces, you acknowledge that you have
+          read and accepted all risks described in our{' '}
           <Link to="/risk" className="text-brand-peach underline underline-offset-4 hover:text-content-primary">
             Risk Disclosure
           </Link>{' '}
