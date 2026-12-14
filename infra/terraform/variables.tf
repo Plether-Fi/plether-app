@@ -1463,7 +1463,7 @@ variable "perps_oracle_updater_health_poll_seconds" {
 
 variable "perps_oracle_updater_poll_seconds" {
   type    = string
-  default = "30"
+  default = "45"
 }
 
 variable "perps_oracle_updater_max_payload_age_seconds" {
