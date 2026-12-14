@@ -3,8 +3,15 @@ module Plether.Insights.Registration.ConfigSpec (spec) where
 import Control.Exception (bracket)
 import Control.Monad (forM_)
 import qualified Data.ByteString as BS
+import Data.IORef (newIORef, readIORef, writeIORef)
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as T
+import Network.HTTP.Types (status200, status400)
+import Network.Wai (defaultRequest, pathInfo, requestHeaders, responseLBS, responseStatus)
+import Network.Wai.Internal (ResponseReceived (..))
+import Plether.Api (corsMiddlewareWith)
+import Plether.Config (Config (..), loadConfig)
+import Plether.Handlers.DivisionsRegistration (discordPublicOrigin, loadDivisionsDiscordConfig)
 import Plether.Insights.Registration.Config
   ( RegistrationConfig (..)
   , loadRegistrationConfig
@@ -289,6 +296,48 @@ spec = do
             "TURNSTILE_EXPECTED_ACTION must equal competition_registration"
             result
 
+    it "locks Divisions registration CORS strictly when enabled and falls back cleanly when disabled" $ do
+      let runCors mDivisionsOrigin originHeader = do
+            observed <- newIORef status200
+            let inner _ innerRespond = innerRespond (responseLBS status200 [] "ok")
+                respond resp = writeIORef observed (responseStatus resp) >> pure ResponseReceived
+                req = defaultRequest
+                  { pathInfo = ["api", "insights", "v1", "divisions", "registrations", "session"]
+                  , requestHeaders = [("Origin", originHeader)]
+                  }
+            _ <- corsMiddlewareWith ["https://app.plether.com", "https://insights.sepolia.plether.com"] Nothing mDivisionsOrigin inner req respond
+            readIORef observed
+      -- Enabled on Mainnet: only insights.plether.com allowed; app.plether.com rejected.
+      runCors (Just "https://insights.plether.com") "https://insights.plether.com" `shouldReturn` status200
+      runCors (Just "https://insights.plether.com") "https://app.plether.com" `shouldReturn` status400
+      -- Disabled on archived Sepolia: falls back to general CORS so Scotty cleanly serves 404.
+      runCors Nothing "https://insights.sepolia.plether.com" `shouldReturn` status200
+      runCors Nothing "https://evil.example" `shouldReturn` status400
+
+    it "loads standalone Mainnet Divisions config and parses comma- or space-separated CORS_ORIGINS" $
+      withRegistrationEnv
+        [ ("RPC_URL", "http://127.0.0.1:8545")
+        , ("CORS_ORIGINS", "https://app.plether.com,https://insights.plether.com https://extra.plether.com")
+        , ("INSIGHTS_DIVISIONS_REGISTRATION_ENABLED", "true")
+        , ("INSIGHTS_REGISTRATION_PUBLIC_ORIGIN", "https://insights.plether.com")
+        , ("INSIGHTS_REGISTRATION_ORIGIN_TOKEN", validOriginToken)
+        , ("TURNSTILE_SECRET_KEY", validTurnstileSecret)
+        , ("TURNSTILE_EXPECTED_HOSTNAME", "insights.plether.com")
+        , ("DIVISIONS_SESSION_HMAC_KEY_BASE64", strongHmacKeyBase64)
+        , ("DISCORD_OAUTH_CLIENT_ID", "123456789012345678")
+        , ("DISCORD_OAUTH_CLIENT_SECRET", "discord-secret-9T4nQ7vLs2Kp8M")
+        , ("DISCORD_OAUTH_CALLBACK_URL", "https://insights.plether.com/api/insights/v1/divisions/registrations/discord/callback")
+        , ("INSIGHTS_DIVISIONS_RULES_VERSION", "divisions-2026-10")
+        , ("INSIGHTS_DIVISIONS_PRIVACY_VERSION", "divisions-2026-10")
+        ]
+        $ do
+          cfg <- either fail pure =<< loadConfig
+          cfgCorsOrigins cfg `shouldBe` ["https://app.plether.com", "https://insights.plether.com", "https://extra.plether.com"]
+          loaded <- loadDivisionsDiscordConfig Nothing
+          case loaded of
+            Right (Just discord) -> discordPublicOrigin discord `shouldBe` "https://insights.plether.com"
+            other -> expectationFailure $ "expected standalone mainnet Discord config to load, got: " <> either id (const "Nothing") other
+
 validEnvironment :: [(String, String)]
 validEnvironment =
   [ ("INSIGHTS_REGISTRATION_PROVISIONED", "true")
@@ -363,6 +412,15 @@ registrationEnvironmentNames =
   , "INSIGHTS_REGISTRATION_SESSION_RATE_LIMIT_PER_MINUTE"
   , "INSIGHTS_REGISTRATION_RULES_VERSION"
   , "INSIGHTS_REGISTRATION_PRIVACY_VERSION"
+  , "INSIGHTS_DIVISIONS_REGISTRATION_ENABLED"
+  , "DIVISIONS_SESSION_HMAC_KEY_BASE64"
+  , "DISCORD_OAUTH_CLIENT_ID"
+  , "DISCORD_OAUTH_CLIENT_SECRET"
+  , "DISCORD_OAUTH_CALLBACK_URL"
+  , "INSIGHTS_DIVISIONS_RULES_VERSION"
+  , "INSIGHTS_DIVISIONS_PRIVACY_VERSION"
+  , "CORS_ORIGINS"
+  , "RPC_URL"
   ]
 
 withRegistrationEnv :: [(String, String)] -> IO a -> IO a
