@@ -308,9 +308,9 @@ jobs:
           fi
 
           if [ "$ACTION" = "recover-closed-price-gap" ] || [ "$ACTION" = "recover-live-price-gap" ]; then
-            if [ "$TARGET_ENV" != "sepolia" ] || \
-               [ "$CONFIRMATION" != "RUN ${ACTION^^} ON SEPOLIA" ]; then
-              echo "::error title=Price-gap recovery is Sepolia-only::The recovery requires its exact RUN confirmation phrase on SEPOLIA."
+            if { [ "$TARGET_ENV" != "sepolia" ] && [ "$TARGET_ENV" != "mainnet" ]; } || \
+               [ "$CONFIRMATION" != "RUN ${ACTION^^} ON ${TARGET_ENV^^}" ]; then
+              echo "::error title=Invalid price-gap recovery confirmation::The recovery requires its exact RUN confirmation phrase on SEPOLIA or MAINNET."
               exit 1
             fi
             if [ -z "$FROM_TIMESTAMP" ] || [ -z "$TO_TIMESTAMP" ]; then
@@ -1218,7 +1218,11 @@ jobs:
             deployed_commit="${source_image##*:}"
             if [[ "$source_image" == *@* ]]; then
               registry_id=$(jq -er '.taskRoleArn | split(":")[4]' "$task_definition_file")
-              repository_name="plether-api-$TARGET_ENV"
+              if [ "$TARGET_ENV" = "mainnet" ]; then
+                repository_name="plether-api"
+              else
+                repository_name="plether-api-$TARGET_ENV"
+              fi
               if [[ "$source_image" != "$pinned_image" ||
                     "$image_repository" != "$registry_id.dkr.ecr.$AWS_REGION.amazonaws.com/$repository_name" ]]; then
                 echo "::error::Live recovery requires the exact running digest from the environment's API repository."
@@ -1250,6 +1254,11 @@ jobs:
               --jq '.content' | base64 --decode > "$RUNNER_TEMP/deployed-basket-worker.hs"
             if ! grep -Fxq 'runLivePriceGapRecovery manager client pool cfg args =' "$RUNNER_TEMP/deployed-basket-worker.hs"; then
               echo "::error::Deploy the backend with live price-gap recovery support first."
+              exit 1
+            fi
+            if [ "$TARGET_ENV" = "mainnet" ] && \
+               ! grep -Fxq 'priceGapRecoveryChainSupported chainId = chainId == 421_614 || chainId == 42161' "$RUNNER_TEMP/deployed-basket-worker.hs"; then
+              echo "::error::Deploy the backend with mainnet live price-gap recovery support first."
               exit 1
             fi
           fi

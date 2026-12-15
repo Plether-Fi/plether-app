@@ -1163,13 +1163,13 @@ variable "perps_candle_finalization_grace_seconds" {
 variable "db_manage_master_user_password" {
   type        = bool
   default     = false
-  description = "Let AWS RDS manage the master password in Secrets Manager so no database password enters Terraform state. Required on mainnet unless restoring from db_snapshot_identifier."
+  description = "Let AWS RDS manage the master password in Secrets Manager (auto-rotated every 7 days) so no database password enters Terraform state. Required on mainnet unless restoring from db_snapshot_identifier. Pair with a dedicated non-master PostgreSQL role (e.g. plether_app) in database_url_ssm_parameter_name."
 }
 
 variable "database_url_ssm_parameter_name" {
   type        = string
   default     = ""
-  description = "Existing SecureString containing the libpq DATABASE_URL (with sslmode=verify-full). Required on mainnet so DB credentials never enter Terraform state."
+  description = "Existing SecureString containing the libpq DATABASE_URL (with sslmode=verify-full). Required on mainnet so DB credentials never enter Terraform state. When db_manage_master_user_password=true, this URL MUST use a dedicated non-master application role (e.g. plether_app), not the auto-rotating RDS master user."
 
   validation {
     condition     = trimspace(var.database_url_ssm_parameter_name) == "" || can(regex("^/plether/(sepolia|mainnet)/[A-Za-z0-9_.-]+$", trimspace(var.database_url_ssm_parameter_name)))

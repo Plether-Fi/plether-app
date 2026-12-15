@@ -497,8 +497,9 @@ Pass criteria for every canonical interval:
 
 Do not use generic candle repair when strict coverage is disabled only with
 `price_watermark_gap`: there may be no missing candle observation to rebuild.
-For a supervised Sepolia migration gap wholly inside the weekly oracle-frozen
-window, first read the minute `coverage_end` from `status`. Then run:
+For a supervised Sepolia or mainnet migration gap wholly inside the weekly
+oracle-frozen window, first read the minute `coverage_end` from `status`. Then
+run (replace `sepolia` with `mainnet` for Arbitrum One):
 
 ```bash
 run_candle_admin sepolia recover-closed-price-gap none \
@@ -526,19 +527,21 @@ The legacy Benchmarks `/v1/shims/tradingview/*` endpoints were retired during
 the August 2026 Pyth Core upgrade and a 404 from that host is not evidence of
 an empty market interval.
 
-### Recover a live-market price watermark gap (Sepolia only)
+### Recover a live-market price watermark gap (Sepolia and mainnet)
 
-Deploy the backend containing `--recover-live-price-gap` before using this
-action. Read `status` to obtain the exact minute **coverage_end**, not
-`finalized_through`. Confirm the underlying RPC incident has ended first.
+Deploy the backend containing `--recover-live-price-gap` (with mainnet support
+when targeting `mainnet`) before using this action. Read `status` to obtain the
+exact minute **coverage_end**, not `finalized_through`. Confirm the underlying
+RPC or database incident has ended first.
 
 ```bash
-run_candle_admin sepolia recover-live-price-gap none \
+run_candle_admin <sepolia|mainnet> recover-live-price-gap none \
   -f from_timestamp=EXACT_MINUTE_COVERAGE_END \
   -f to_timestamp=APPROVED_DEADLINE_EXCLUSIVE
 ```
 
-The protected confirmation is `RUN RECOVER-LIVE-PRICE-GAP ON SEPOLIA`.
+The protected confirmation is `RUN RECOVER-LIVE-PRICE-GAP ON SEPOLIA` or
+`RUN RECOVER-LIVE-PRICE-GAP ON MAINNET`.
 The deadline is an authorization expiry, not a promised future coverage end.
 The task derives a recent minute-aligned end at least 120 seconds behind the
 clock and fetches authenticated Pyth Pro history from the expected anchor
