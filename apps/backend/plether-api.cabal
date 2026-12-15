@@ -435,6 +435,7 @@ test-suite plether-api-test
         Plether.Database.ExecutionProgressSpec
         Plether.AA.OrderDiagnosticsSpec
         Plether.CacheSpec
+        Plether.ApiSpec
         Plether.Api.BackgroundWorkersSpec
         Plether.ConfigSpec
         Plether.Utils.NumericSpec

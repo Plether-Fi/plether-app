@@ -72,14 +72,24 @@ spec = describe "Action-specific oracle readiness" $ do
   it "invalidates all action evidence on a same-height reorg" $
     withOracleRpc True False $ \(open,close,protection) _ ->
       mapM_ (`shouldBe` ("unknown","ORACLE_UNAVAILABLE")) [open,close,protection]
+  it "degrades gracefully to ORACLE_UNAVAILABLE instead of throwing when payload DB lookup fails" $
+    withOracleRpcPayload False False (ioError $ userError "libpq: failed (FATAL: password authentication failed)") $ \(open,close,protection) _ -> do
+      open `shouldBe` ("blocked","OPEN_EXECUTION_UNAVAILABLE")
+      close `shouldBe` ("unknown","ORACLE_UNAVAILABLE")
+      protection `shouldBe` ("unknown","ORACLE_UNAVAILABLE")
 
 withOracleRpc :: Bool -> Bool -> (((Text,Text),(Text,Text),(Text,Text)) -> [(Text,Value)] -> IO ()) -> IO ()
 withOracleRpc reorg brokenLens action = do
   now <- floor <$> getPOSIXTime
+  let payload = PythUpdatePayloadRow (now-1) (now-1) (toJSON $ replicate 6 (now-1)) (toJSON (["0x1234"] :: [Text])) now "backend_hermes_latest_v2"
+  withOracleRpcPayload reorg brokenLens (pure $ Just payload) action
+
+withOracleRpcPayload :: Bool -> Bool -> IO (Maybe PythUpdatePayloadRow) -> (((Text,Text),(Text,Text),(Text,Text)) -> [(Text,Value)] -> IO ()) -> IO ()
+withOracleRpcPayload reorg brokenLens loadPayload action = do
+  now <- floor <$> getPOSIXTime
   calls <- newIORef []
   let hex = ("0x" <>) . TE.decodeUtf8 . B16.encode
       wordsHex = String . hex . mconcat . map encodeUint256
-      payload = PythUpdatePayloadRow (now-1) (now-1) (toJSON $ replicate 6 (now-1)) (toJSON (["0x1234"] :: [Text])) now "backend_hermes_latest_v2"
       app request respond = do
         body <- strictRequestBody request
         let obj = case decode body of Just (Object o) -> o; _ -> KM.empty
@@ -101,5 +111,5 @@ withOracleRpc reorg brokenLens action = do
         respond $ responseLBS status200 [] $ encode $ object ["jsonrpc" .= ("2.0" :: Text),"id" .= fromMaybe Null (KM.lookup "id" obj),"result" .= result]
   testWithApplication (pure app) $ \port -> do
     client <- newClient $ "http://127.0.0.1:" <> T.pack (show port)
-    result <- readOracleReadiness "0x1111111111111111111111111111111111111111" client (pure $ Just payload)
+    result <- readOracleReadiness "0x1111111111111111111111111111111111111111" client loadPayload
     readIORef calls >>= action result
