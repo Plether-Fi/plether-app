@@ -72,7 +72,7 @@ function ExactPlxy({ value }: { value: bigint | null }) {
   return (
     <span className="whitespace-nowrap font-mono tabular-nums text-content-primary">
       <span>{whole}.{head}</span>
-      {tail ? <span className="text-[11px] opacity-40">{tail}</span> : null}
+      {tail ? <span className="text-[11px] text-content-tertiary">{tail}</span> : null}
       <span className="text-xs font-normal text-content-tertiary"> PLXY</span>
     </span>
   )

@@ -331,7 +331,7 @@ export function OracleBasketPieChart({
             </div>
           </div>
 
-          <p className="mt-2.5 text-center font-mono text-[10px] uppercase tracking-[0.12em] text-brand-peach/85">
+          <p className="mt-2.5 text-center font-mono text-[10px] uppercase tracking-[0.12em] text-brand-peach">
             {activeMode === 'value' ? '6-FX Value Share' : '6-FX Target Wt'}
           </p>
         </div>

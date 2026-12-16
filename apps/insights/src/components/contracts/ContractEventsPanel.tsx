@@ -458,7 +458,7 @@ export function ContractDeclaredEventsPanel({
                             }`}
                           >
                             {inp.indexed ? (
-                              <span className="text-[9px] uppercase tracking-[0.06em] opacity-80">
+                              <span className="text-[9px] uppercase tracking-[0.06em]">
                                 indexed
                               </span>
                             ) : null}

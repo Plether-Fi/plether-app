@@ -252,7 +252,7 @@ export function PoolPayoffCurveSection({
               />
               Post-FAD
               {curve.sweptAtFadCount > 0 ? (
-                <span className="text-[10px] opacity-80">
+                <span className="text-[10px]">
                   ({String(curve.sweptAtFadCount)} swept)
                 </span>
               ) : null}

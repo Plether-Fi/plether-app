@@ -726,7 +726,7 @@ function TradingAccountInspector({ address }: { address: string }) {
             >
               {tab.label}
               {tab.count !== undefined ? (
-                <span className="ml-1.5 font-mono text-xs opacity-80">({tab.count})</span>
+                <span className="ml-1.5 font-mono text-xs">({tab.count})</span>
               ) : null}
             </button>
           )

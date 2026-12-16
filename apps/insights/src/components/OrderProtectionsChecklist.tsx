@@ -120,7 +120,7 @@ function CheckRow({
             check.status === 'failed'
               ? 'text-brand-orange'
               : check.status === 'passed'
-                ? 'text-positive/85'
+                ? 'text-positive'
                 : 'text-content-tertiary'
           }
         >

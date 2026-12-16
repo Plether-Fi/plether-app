@@ -708,7 +708,7 @@ export function ContractDetailPage() {
                   >
                     {tab.label}
                     {tab.count !== null ? (
-                      <span className="ml-1.5 font-mono opacity-80">{String(tab.count)}</span>
+                      <span className="ml-1.5 font-mono">{String(tab.count)}</span>
                     ) : null}
                   </button>
                 )
