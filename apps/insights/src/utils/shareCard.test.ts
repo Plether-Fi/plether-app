@@ -225,7 +225,7 @@ describe('shareCard SVG & social helpers', () => {
     expect(svg).toContain(`width="${String(SHARE_CARD_WIDTH)}"`)
     expect(svg).toContain(`height="${String(SHARE_CARD_HEIGHT)}"`)
     expect(svg).toContain('CLOSED LONG')
-    expect(svg).toContain('POSITION LIFECYCLE NET PNL')
+    expect(svg).toContain('REALIZED PRICE PNL')
     expect(svg).toContain('+1,250.40 USDG')
     expect(svg).toContain('+18.40% ROI')
     expect(svg).toContain('7.4x')

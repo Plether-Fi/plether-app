@@ -14,6 +14,7 @@ import { OraclePriceLink } from '../components/OraclePriceLink'
 import { PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
 import { OrderProtectionsInlineChecklist } from '../components/OrderProtectionsChecklist'
 import { PositionLifecycleChart } from '../components/PositionLifecycleChart'
+import { PositionAttributionSection } from '../components/PositionAttributionSection'
 import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
@@ -250,9 +251,14 @@ export function PositionLifecyclePage() {
           <Panel className="overflow-hidden">
             <div className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
-                  {pos.status === 'open' ? 'Net PnL (incl. uPnL)' : 'Realized Net PnL'}
-                </p>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-brand-peach">
+                  <p className="uppercase tracking-[0.14em]">
+                    {pos.status === 'open' ? 'Price P&L (incl. unrealized)' : pos.status === 'liquidated' ? 'Estimated liquidation P&L' : 'Realized price P&L'}
+                  </p>
+                  {data.attribution && (
+                    <a href="#currency-pnl" className="underline underline-offset-4 hover:text-content-primary">Explain P&amp;L ↓</a>
+                  )}
+                </div>
                 <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
                   <Pnl value={pos.netPnlAssets} />
                 </p>
@@ -321,6 +327,8 @@ export function PositionLifecyclePage() {
             protections={data.protections}
           />
 
+          <PositionAttributionSection key={pos.positionId} data={data} />
+
           {/* Side-by-side Context Panels: Excursion & Risk Anatomy + Economics & Protections */}
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel className="p-5 sm:p-6">
@@ -356,7 +364,7 @@ export function PositionLifecyclePage() {
 
                 <div className="border border-brand-border/25 bg-app-bg p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-content-tertiary">
-                    {pos.status === 'open' ? 'Current Net' : 'Actual Exit'}
+                    {pos.status === 'open' ? 'Current price P&L' : pos.status === 'liquidated' ? 'Estimated exit' : 'Exit price P&L'}
                   </p>
                   <p className="mt-1 font-mono text-sm font-semibold">
                     <Pnl value={pos.netPnlAssets} />
