@@ -103,7 +103,7 @@ export function ContractEventLogsPanel({
               }}
               className={`border px-3 py-1 font-mono text-xs font-semibold transition-colors ${
                 logSource === 'indexed'
-                  ? 'border-brand-orange bg-brand-orange text-content-primary'
+                  ? 'selected-control'
                   : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
               }`}
             >
@@ -117,7 +117,7 @@ export function ContractEventLogsPanel({
               }}
               className={`border px-3 py-1 font-mono text-xs font-semibold transition-colors ${
                 logSource === 'rpc'
-                  ? 'border-brand-orange bg-brand-orange text-content-primary'
+                  ? 'selected-control'
                   : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
               }`}
             >
@@ -217,7 +217,7 @@ export function ContractEventLogsPanel({
                 type="button"
                 disabled={rpcScanning}
                 onClick={() => void handleRpcScan()}
-                className="border border-brand-orange bg-brand-orange px-3.5 py-1.5 font-mono text-xs font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg disabled:cursor-not-allowed disabled:opacity-50"
+                className="border primary-action px-3.5 py-1.5 font-mono text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {rpcScanning ? 'Scanning…' : 'Scan recent logs'}
               </button>

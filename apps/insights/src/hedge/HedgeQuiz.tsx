@@ -9,7 +9,7 @@ interface IntroProps {
 export function GuidedHeader({ advanced }: IntroProps) {
   return (
     <div className="lab-title">
-      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Hedge Lab</h1>
+      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">FX Sandbox</h1>
       <button type="button" className="lab-button lab-export" onClick={advanced}>
         Advanced mode
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h3m4 0h5M2 12h6m4 0h2"/><circle cx="7" cy="4" r="2"/><circle cx="10" cy="12" r="2"/></svg>

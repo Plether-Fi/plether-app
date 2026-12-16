@@ -87,7 +87,7 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
               aria-pressed={range === opt}
               className={`border px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
                 range === opt
-                  ? 'border-brand-orange bg-brand-orange text-content-primary'
+                  ? 'selected-control'
                   : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
               }`}
             >
@@ -122,7 +122,7 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
                     y1={y}
                     x2={width - padRight}
                     y2={y}
-                    stroke="rgba(255,255,255,0.06)"
+                    stroke="color-mix(in srgb, var(--color-content-primary) 6%, transparent)"
                     strokeWidth="1"
                   />
                 )
@@ -157,10 +157,10 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
                       rx={1}
                       fill={
                         isSelected
-                          ? '#FF6B35'
+                          ? 'var(--color-brand-orange)'
                           : val > 0
-                            ? 'rgba(255, 107, 53, 0.52)'
-                            : 'rgba(255, 255, 255, 0.08)'
+                            ? 'color-mix(in srgb, var(--color-brand-orange) 52%, transparent)'
+                            : 'color-mix(in srgb, var(--color-content-primary) 8%, transparent)'
                       }
                     />
                   </g>
@@ -171,7 +171,7 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
               {cumCoords.length > 1 ? (
                 <polyline
                   fill="none"
-                  stroke="#F5B895"
+                  stroke="var(--color-chart-amber)"
                   strokeWidth="2"
                   strokeLinejoin="round"
                   points={polylinePoints}
@@ -184,8 +184,8 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
                   cx={cumCoords[activeIdx].x}
                   cy={cumCoords[activeIdx].y}
                   r={4}
-                  fill="#F5B895"
-                  stroke="#0C0C0D"
+                  fill="var(--color-chart-amber)"
+                  stroke="var(--color-app-bg)"
                   strokeWidth="2"
                 />
               ) : null}
@@ -203,7 +203,7 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
                       x={idx === 0 ? padLeft : idx === visible.length - 1 ? width - padRight : cx}
                       y={height - 6}
                       textAnchor={anchor}
-                      fill="rgba(255,255,255,0.48)"
+                      fill="var(--color-content-tertiary)"
                       fontSize="10"
                       fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                     >

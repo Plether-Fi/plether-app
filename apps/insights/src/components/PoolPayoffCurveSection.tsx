@@ -242,12 +242,12 @@ export function PoolPayoffCurveSection({
               aria-pressed={showPostFad}
               className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 font-mono text-xs transition-colors ${
                 showPostFad
-                  ? 'border-[#c4b5fd]/60 bg-[#c4b5fd]/15 font-semibold text-[#c4b5fd]'
-                  : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-[#c4b5fd]/40 hover:text-content-primary'
+                  ? 'border-chart-violet/60 bg-chart-violet/15 font-semibold text-chart-violet'
+                  : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-chart-violet/40 hover:text-content-primary'
               }`}
             >
               <span
-                className="inline-block h-0.5 w-3 border-t-2 border-dashed border-[#c4b5fd]"
+                className="inline-block h-0.5 w-3 border-t-2 border-dashed border-chart-violet"
                 aria-hidden="true"
               />
               Post-FAD
@@ -379,7 +379,7 @@ export function PoolPayoffCurveSection({
               </div>
 
               {showPostFad && activePostFadPoint ? (
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 font-mono text-xs tabular-nums text-[#c4b5fd]">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 font-mono text-xs tabular-nums text-chart-violet">
                   <span>Post-FAD ({String(curve.survivingFadCount)} surviving):</span>
                   <strong>
                     {formatSignedAssets(String(Math.round(activePostFadPoint.lpDeltaAssets)))}
@@ -447,12 +447,12 @@ export function PoolPayoffCurveSection({
                   />
                 </clipPath>
                 <linearGradient id={`${headingId}-pos-grad`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#00ff99" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="#00ff99" stopOpacity="0.03" />
+                  <stop offset="0%" stopColor="var(--color-positive)" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="var(--color-positive)" stopOpacity="0.03" />
                 </linearGradient>
                 <linearGradient id={`${headingId}-neg-grad`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#ff572d" stopOpacity="0.05" />
-                  <stop offset="100%" stopColor="#ff572d" stopOpacity="0.30" />
+                  <stop offset="0%" stopColor="var(--color-brand-orange)" stopOpacity="0.05" />
+                  <stop offset="100%" stopColor="var(--color-brand-orange)" stopOpacity="0.30" />
                 </linearGradient>
               </defs>
 
@@ -467,7 +467,7 @@ export function PoolPayoffCurveSection({
                       x2={width - padRight}
                       y1={y}
                       y2={y}
-                      stroke="#ffab96"
+                      stroke="var(--color-chart-accent)"
                       strokeOpacity="0.11"
                       strokeWidth="1"
                     />
@@ -475,7 +475,7 @@ export function PoolPayoffCurveSection({
                       x={padLeft - 10}
                       y={y + 4}
                       textAnchor="end"
-                      fill="#9a8690"
+                      fill="var(--color-content-tertiary)"
                       fontSize="11"
                       fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                     >
@@ -491,7 +491,7 @@ export function PoolPayoffCurveSection({
                 x2={width - padRight}
                 y1={zeroY}
                 y2={zeroY}
-                stroke="#ffab96"
+                stroke="var(--color-chart-accent)"
                 strokeOpacity="0.35"
                 strokeWidth="1.2"
               />
@@ -512,14 +512,14 @@ export function PoolPayoffCurveSection({
               <path
                 d={linePath}
                 fill="none"
-                stroke="#00ff99"
+                stroke="var(--color-positive)"
                 strokeWidth="2.4"
                 clipPath={`url(#${headingId}-pos)`}
               />
               <path
                 d={linePath}
                 fill="none"
-                stroke="#ff572d"
+                stroke="var(--color-brand-orange)"
                 strokeWidth="2.4"
                 clipPath={`url(#${headingId}-neg)`}
               />
@@ -529,7 +529,7 @@ export function PoolPayoffCurveSection({
                 <path
                   d={postFadLinePath}
                   fill="none"
-                  stroke="#c4b5fd"
+                  stroke="var(--color-chart-violet)"
                   strokeWidth="2.2"
                   strokeDasharray="6 4"
                   data-testid="post-fad-curve-path"
@@ -542,7 +542,7 @@ export function PoolPayoffCurveSection({
                 x2={xForDisplay(curve.liveMarkDisplay)}
                 y1={padTop}
                 y2={padTop + innerH}
-                stroke="#ffab96"
+                stroke="var(--color-chart-accent)"
                 strokeOpacity="0.6"
                 strokeWidth="1.2"
                 strokeDasharray="4 4"
@@ -551,7 +551,7 @@ export function PoolPayoffCurveSection({
                 x={xForDisplay(curve.liveMarkDisplay)}
                 y={padTop - 8}
                 textAnchor="middle"
-                fill="#ffab96"
+                fill="var(--color-chart-accent)"
                 fontSize="10"
                 fontWeight="700"
                 fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
@@ -569,7 +569,7 @@ export function PoolPayoffCurveSection({
                     cx={xForDisplay(pt.displayPrice)}
                     cy={yForAssets(pt.lpDeltaAssets)}
                     r="3"
-                    fill="#f2cf71"
+                    fill="var(--color-chart-gold)"
                     fillOpacity="0.85"
                   >
                     <title>
@@ -584,7 +584,7 @@ export function PoolPayoffCurveSection({
                 x2={xForDisplay(activePoint.displayPrice)}
                 y1={padTop}
                 y2={padTop + innerH}
-                stroke="#fff5f9"
+                stroke="var(--color-content-primary)"
                 strokeOpacity="0.4"
                 strokeWidth="1"
               />
@@ -592,8 +592,8 @@ export function PoolPayoffCurveSection({
                 cx={xForDisplay(activePoint.displayPrice)}
                 cy={yForAssets(activePoint.lpDeltaAssets)}
                 r="5.5"
-                fill={activePoint.lpDeltaAssets >= 0 ? '#00ff99' : '#ff572d'}
-                stroke="#1c0d14"
+                fill={activePoint.lpDeltaAssets >= 0 ? 'var(--color-positive)' : 'var(--color-brand-orange)'}
+                stroke="var(--color-app-bg)"
                 strokeWidth="2"
               />
               {showPostFad && activePostFadPoint ? (
@@ -601,8 +601,8 @@ export function PoolPayoffCurveSection({
                   cx={xForDisplay(activePostFadPoint.displayPrice)}
                   cy={yForAssets(activePostFadPoint.lpDeltaAssets)}
                   r="4.5"
-                  fill="#c4b5fd"
-                  stroke="#1c0d14"
+                  fill="var(--color-chart-violet)"
+                  stroke="var(--color-app-bg)"
                   strokeWidth="2"
                 />
               ) : null}
@@ -617,7 +617,7 @@ export function PoolPayoffCurveSection({
                     x={x}
                     y={height - 22}
                     textAnchor={frac === 0 ? 'start' : frac === 1 ? 'end' : 'middle'}
-                    fill="#9a8690"
+                    fill="var(--color-content-tertiary)"
                     fontSize="11"
                     fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                   >
@@ -629,7 +629,7 @@ export function PoolPayoffCurveSection({
                 x={padLeft + innerW / 2}
                 y={height - 5}
                 textAnchor="middle"
-                fill="#9a8690"
+                fill="var(--color-content-tertiary)"
                 fontSize="10"
                 fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
               >
@@ -657,9 +657,9 @@ export function PoolPayoffCurveSection({
                 Liq / Cap Kink
               </span>
               {showPostFad ? (
-                <span className="inline-flex items-center gap-1.5 text-[#c4b5fd]">
+                <span className="inline-flex items-center gap-1.5 text-chart-violet">
                   <span
-                    className="inline-block h-0.5 w-3 border-t-2 border-dashed border-[#c4b5fd]"
+                    className="inline-block h-0.5 w-3 border-t-2 border-dashed border-chart-violet"
                     aria-hidden="true"
                   />
                   Post-FAD

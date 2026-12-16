@@ -3,11 +3,10 @@ import { useQuery } from '@tanstack/react-query'
 import { ErrorState, LoadingState, Panel } from '../components/ui'
 import { useSearchParams } from 'react-router-dom'
 import { LabHeader, Methodology, PrivateNote, RateSource, type GuideAction } from '../hedge/LabShell'
-import { LabAppearance } from '../hedge/LabTheme'
 import { GuidedHeader, HedgeQuiz } from '../hedge/HedgeQuiz'
 import { GuidedLesson } from '../hedge/GuidedLesson'
 import { makeLesson, type Lesson } from '../hedge/lesson'
-import { readPreferences, savePreferences, welcome, type Goal, type LabTheme, type Preferences, type Profile, type Visit } from '../hedge/preferences'
+import { readPreferences, savePreferences, welcome, type Goal, type Preferences, type Profile, type Visit } from '../hedge/preferences'
 import { RevenueLab } from '../hedge/RevenueLab'
 import { CostBreakdown, CoverageComparison, ExposureBreakdown, ResultStats, RisingCostReview, Warnings } from '../hedge/Breakdown'
 import { RunwayChart } from '../hedge/RunwayChart'
@@ -43,7 +42,7 @@ interface Props extends Rates {
   onGoalChange?: (goal: Goal) => void
 }
 
-export function HedgeLab({ markets, snapshot, goal: controlledGoal, onGoalChange, navigation }: Props) {
+export function FxSandbox({ markets, snapshot, goal: controlledGoal, onGoalChange, navigation }: Props) {
   const [chosenGoal, setChosenGoal] = useState<Goal>('expenses')
   const goal = controlledGoal ?? chosenGoal
   const changeGoal = onGoalChange ?? setChosenGoal
@@ -203,10 +202,9 @@ interface ExperienceProps {
   onGoalChange?: (goal?: Goal) => void
   // Isolate Storybook examples from the visitor's real browser preferences.
   initial?: Preferences
-  initialTheme?: LabTheme
 }
 
-export function HedgeLabExperience({ data, pending, goal: linkedGoal, onGoalChange, initial, initialTheme }: ExperienceProps) {
+export function FxSandboxExperience({ data, pending, goal: linkedGoal, onGoalChange, initial }: ExperienceProps) {
   const [{ preferences, scope }, setVisit] = useState<Visit>(() => initial
     ? { preferences: initial, scope: 'browser' } : readPreferences())
   const [chosenGoal, setChosenGoal] = useState<Goal | undefined>()
@@ -243,22 +241,20 @@ export function HedgeLabExperience({ data, pending, goal: linkedGoal, onGoalChan
     run: () => { change({ view: answers?.example ? 'guided' : 'quiz', answers }); },
   }
   return (
-    <LabAppearance initial={initialTheme ?? (initial ? 'plum' : undefined)}>
-      <div ref={container}>
-        {view === 'quiz' && <HedgeQuiz answers={answers} preferredGoal={preferred}
-          change={change} advanced={advanced} scope={scope} />}
-        {data && <HedgeLab {...data} goal={goal} onGoalChange={next => { selectGoal(next === defaultGoal ? undefined : next); }}
-          navigation={{ preferences, guide, advanced, retake: () => { change(welcome); } }} />}
-        {!data && view !== 'quiz' && <div className="lab lab-intro">
-          {view === 'guided' && <GuidedHeader advanced={advanced} />}
-          {pending}
-        </div>}
-      </div>
-    </LabAppearance>
+    <div ref={container} className="fx-sandbox">
+      {view === 'quiz' && <HedgeQuiz answers={answers} preferredGoal={preferred}
+        change={change} advanced={advanced} scope={scope} />}
+      {data && <FxSandbox {...data} goal={goal} onGoalChange={next => { selectGoal(next === defaultGoal ? undefined : next); }}
+        navigation={{ preferences, guide, advanced, retake: () => { change(welcome); } }} />}
+      {!data && view !== 'quiz' && <div className="lab lab-intro">
+        {view === 'guided' && <GuidedHeader advanced={advanced} />}
+        {pending}
+      </div>}
+    </div>
   )
 }
 
-export default function HedgeLabPage() {
+export default function FxSandboxPage() {
   const [params, setParams] = useSearchParams()
   const requested = params.get('goal')
   const goal = requested === 'revenue' || requested === 'expenses' ? requested : undefined
@@ -282,8 +278,8 @@ export default function HedgeLabPage() {
       }
     },
   })
-  return <HedgeLabExperience goal={goal} onGoalChange={changeGoal} data={rates.data}
+  return <FxSandboxExperience goal={goal} onGoalChange={changeGoal} data={rates.data}
     pending={rates.isError
-      ? <ErrorState title="Hedge Lab" message="A complete year of daily exchange rates is unavailable." onRetry={() => void rates.refetch()} />
+      ? <ErrorState title="FX Sandbox" message="A complete year of daily exchange rates is unavailable." onRetry={() => void rates.refetch()} />
       : <LoadingState />} />
 }

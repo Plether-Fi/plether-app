@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, within } from 'storybook/test'
-import { welcome, type LabTheme, type Preferences } from '../../../insights/src/hedge/preferences'
-import { HedgeLabPreview } from './HedgeLabPreview'
+import type { InsightsTheme } from '../../../insights/src/theme'
+import { welcome, type Preferences } from '../../../insights/src/hedge/preferences'
+import { FxSandboxPreview } from './FxSandboxPreview'
 
 const examples = {
   'Long USD': { view: 'guided', answers: { goal: 'revenue', focus: 'prices', example: 'stress' } },
@@ -13,16 +14,16 @@ const examples = {
 } satisfies Record<string, Preferences>
 
 interface Study {
-  theme: LabTheme
+  theme: InsightsTheme
   example: keyof typeof examples
 }
 
 function Preview({ theme, example }: Study) {
-  return <HedgeLabPreview key={example} initial={examples[example]} theme={theme} />
+  return <FxSandboxPreview key={example} initial={examples[example]} theme={theme} />
 }
 
 const meta = {
-  title: 'Insights/Hedge Lab designs',
+  title: 'Insights/FX Sandbox designs',
   component: Preview,
   parameters: { layout: 'fullscreen' },
   args: { example: 'Long USD' },

@@ -175,7 +175,15 @@ wallet for future Divisions roles. Linking does not gate rankings or assign a
 role yet. Historical API and backend records are preserved. Divisions does not
 reuse competition cash-prize eligibility.
 
-## Hedge Lab
+## Insights themes
+
+Use the sun or moon at the top right of the header on any Insights page to
+switch between Plum (the default) and White. The setting is shared across
+routes, dialogs and charts. The browser remembers it under
+`plether.insights.theme.v1`. Until a new choice is saved, the existing
+`plether.insights.hedge.theme.v1` preference is honored.
+
+## FX Sandbox
 
 On the first visit to `/hedge`, three questions select a guided example.
 The first maps a weaker dollar to short USD for overseas spending and a
@@ -219,12 +227,9 @@ skipped questions. **Change answers** clears the choices and starts again.
 The `?goal=revenue` and `?goal=expenses` links can select the advanced
 goal without changing the saved answers.
 
-The button at the top right of the Insights header switches Hedge Lab between
-Plum (the default) and White. The sun selects White and the moon selects Plum.
-The choice applies to the quiz, guided results and Advanced mode.
-It is saved under `plether.insights.hedge.theme.v1`, separately from the
-mode and quiz answers in `plether.insights.hedge.v1`. Changing themes
-preserves in-progress edits. Partial answers resume at the next question.
+The mode and quiz answers are stored separately from the theme, under
+`plether.insights.hedge.v1`. Changing themes preserves in-progress edits.
+Partial answers resume at the next question.
 If local storage is unavailable, the page tries session storage, then falls
 back to memory. Slider values, invoices, balances and other financial inputs
 stay in memory and clear on reload. Moving a guided slider preserves
@@ -292,7 +297,7 @@ be supplied as the script's first argument.
 
 ```sh
 node scripts/refresh-hedge-rates.mjs
-npm test -- src/hedge src/pages/HedgeLabPage.test.tsx
+npm test -- src/hedge src/pages/FxSandboxPage.test.tsx
 ```
 
 ## Local development

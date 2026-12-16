@@ -251,7 +251,7 @@ export function BatchFinalizationPanel({
                           }
                           className={`cursor-pointer border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
                             isSelected
-                              ? 'border-brand-orange bg-brand-orange text-content-primary'
+                              ? 'selected-control'
                               : 'border-brand-border/35 text-brand-peach hover:border-brand-peach hover:bg-brand-peach/10'
                           }`}
                         >

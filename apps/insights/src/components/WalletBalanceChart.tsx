@@ -84,9 +84,9 @@ function buildStepAfterPath(coords: { x: number; y: number }[]): string {
 }
 
 function markerFill(pt: BalanceHistoryPoint, strokeColor: string): string {
-  if (pt.eventType === 'Deposit') return '#34d399'
-  if (pt.eventType === 'Withdraw' || pt.eventType === 'Liquidated') return '#ff572d'
-  if (pt.eventType === 'Open' || pt.eventType === 'Close') return '#ffab96'
+  if (pt.eventType === 'Deposit') return 'var(--color-positive-dark)'
+  if (pt.eventType === 'Withdraw' || pt.eventType === 'Liquidated') return 'var(--color-brand-orange)'
+  if (pt.eventType === 'Open' || pt.eventType === 'Close') return 'var(--color-chart-accent)'
   return strokeColor
 }
 
@@ -297,11 +297,11 @@ export function WalletBalanceChart({
   const strokeColor =
     mode === 'balance'
       ? balanceGeometry?.delta.negative
-        ? '#ff572d'
-        : '#34d399'
+        ? 'var(--color-brand-orange)'
+        : 'var(--color-positive-dark)'
       : pnlGeometry?.negative
-        ? '#ff572d'
-        : '#34d399'
+        ? 'var(--color-brand-orange)'
+        : 'var(--color-positive-dark)'
 
   function handlePointerMove(event: React.PointerEvent<SVGSVGElement>) {
     const activeCoords = mode === 'balance' ? balanceGeometry?.coords : pnlGeometry?.coords
@@ -530,7 +530,7 @@ export function WalletBalanceChart({
                   }}
                   className={`cursor-pointer px-3 py-1 font-mono text-xs font-semibold transition-colors ${
                     active
-                      ? 'bg-brand-orange text-content-primary'
+                      ? 'selected-control'
                       : 'text-content-secondary hover:text-content-primary'
                   }`}
                 >
@@ -607,7 +607,7 @@ export function WalletBalanceChart({
                   x2={balanceGeometry.plotRight}
                   y1={balanceGeometry.startRefY}
                   y2={balanceGeometry.startRefY}
-                  stroke="#ffab96"
+                  stroke="var(--color-chart-accent)"
                   strokeOpacity="0.3"
                   strokeDasharray="4 4"
                 />
@@ -641,7 +641,7 @@ export function WalletBalanceChart({
                         r={2.8}
                         fill={markerFill(c.pt, strokeColor)}
                         fillOpacity={0.85}
-                        stroke="#1a0912"
+                        stroke="var(--color-app-bg)"
                         strokeWidth="1.2"
                       />
                     )
@@ -680,7 +680,7 @@ export function WalletBalanceChart({
                     cy={activeBalancePoint.y}
                     r="4.5"
                     fill={strokeColor}
-                    stroke="#1a0912"
+                    stroke="var(--color-app-bg)"
                     strokeWidth="2"
                   />
                 </g>
@@ -698,7 +698,7 @@ export function WalletBalanceChart({
                     cy={balanceGeometry.coords[balanceGeometry.coords.length - 1].y}
                     r="3.8"
                     fill={strokeColor}
-                    stroke="#1a0912"
+                    stroke="var(--color-app-bg)"
                     strokeWidth="1.6"
                   />
                 </g>
@@ -772,10 +772,10 @@ export function WalletBalanceChart({
                       x2="0"
                       y2={PAD_TOP + plotH}
                     >
-                      <stop offset="0%" stopColor="#34d399" />
-                      <stop offset={`${splitPct.toFixed(3)}%`} stopColor="#34d399" />
-                      <stop offset={`${splitPct.toFixed(3)}%`} stopColor="#ff572d" />
-                      <stop offset="100%" stopColor="#ff572d" />
+                      <stop offset="0%" stopColor="var(--color-positive-dark)" />
+                      <stop offset={`${splitPct.toFixed(3)}%`} stopColor="var(--color-positive-dark)" />
+                      <stop offset={`${splitPct.toFixed(3)}%`} stopColor="var(--color-brand-orange)" />
+                      <stop offset="100%" stopColor="var(--color-brand-orange)" />
                     </linearGradient>
                     <linearGradient
                       id={gradientId}
@@ -785,10 +785,10 @@ export function WalletBalanceChart({
                       x2="0"
                       y2={PAD_TOP + plotH}
                     >
-                      <stop offset="0%" stopColor="#34d399" stopOpacity="0.22" />
-                      <stop offset={`${splitPct.toFixed(3)}%`} stopColor="#34d399" stopOpacity="0.02" />
-                      <stop offset={`${splitPct.toFixed(3)}%`} stopColor="#ff572d" stopOpacity="0.02" />
-                      <stop offset="100%" stopColor="#ff572d" stopOpacity="0.22" />
+                      <stop offset="0%" stopColor="var(--color-positive-dark)" stopOpacity="0.22" />
+                      <stop offset={`${splitPct.toFixed(3)}%`} stopColor="var(--color-positive-dark)" stopOpacity="0.02" />
+                      <stop offset={`${splitPct.toFixed(3)}%`} stopColor="var(--color-brand-orange)" stopOpacity="0.02" />
+                      <stop offset="100%" stopColor="var(--color-brand-orange)" stopOpacity="0.22" />
                     </linearGradient>
                   </>
                 )
@@ -834,14 +834,14 @@ export function WalletBalanceChart({
               x2={pnlGeometry.plotRight}
               y1={pnlGeometry.zeroY}
               y2={pnlGeometry.zeroY}
-              stroke="#ffab96"
+              stroke="var(--color-chart-accent)"
               strokeOpacity="0.38"
               strokeDasharray="4 4"
             />
 
             {pnlGeometry.coords.map((c, idx) => {
               if (c.barH <= 0) return null
-              const barColor = c.tradeVal >= 0 ? '#34d399' : '#ff572d'
+              const barColor = c.tradeVal >= 0 ? 'var(--color-positive-dark)' : 'var(--color-brand-orange)'
               const isHovered = hoveredIndex === idx
               return (
                 <rect
@@ -881,8 +881,8 @@ export function WalletBalanceChart({
                   cx={c.x}
                   cy={c.y}
                   r={3}
-                  fill={c.tradeVal >= 0 ? '#34d399' : '#ff572d'}
-                  stroke="#1a0912"
+                  fill={c.tradeVal >= 0 ? 'var(--color-positive-dark)' : 'var(--color-brand-orange)'}
+                  stroke="var(--color-app-bg)"
                   strokeWidth="1.2"
                 />
               )
@@ -920,7 +920,7 @@ export function WalletBalanceChart({
                   cy={activePnlPoint.y}
                   r="4.5"
                   fill={strokeColor}
-                  stroke="#1a0912"
+                  stroke="var(--color-app-bg)"
                   strokeWidth="2"
                 />
               </g>
@@ -938,7 +938,7 @@ export function WalletBalanceChart({
                   cy={pnlGeometry.coords[pnlGeometry.coords.length - 1].y}
                   r="3.8"
                   fill={strokeColor}
-                  stroke="#1a0912"
+                  stroke="var(--color-app-bg)"
                   strokeWidth="1.6"
                 />
               </g>

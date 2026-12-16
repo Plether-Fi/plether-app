@@ -10,12 +10,14 @@ import {
   usePrivy,
   useWallets,
   type ConnectedWallet,
+  type PrivyClientConfig,
 } from '@privy-io/react-auth'
 import { WagmiProvider as PrivyWagmiProvider } from '@privy-io/wagmi'
 import { usePletherWalletPickerClose } from '@privy-io/react-auth/ui'
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { WagmiProvider, useConnection } from 'wagmi'
 import { privyAppId, privyClientId, privyConfig, wagmiConfig } from '../config/wagmi'
+import { useInsightsTheme } from '../theme'
 import { RegistrationWalletContext, type RegistrationWalletActions } from './context'
 import { readSelectedWallet, saveSelectedWallet, selectedWallet } from './selection'
 import { EmailLoginOption } from './EmailLoginOption'
@@ -326,7 +328,13 @@ function ConnectedWalletProvider({ children, appId }: { children: ReactNode; app
   )
 }
 
+const whitePrivyConfig = {
+  ...privyConfig,
+  appearance: { ...privyConfig.appearance, theme: '#f2f1e9', accentColor: '#156250' },
+} satisfies PrivyClientConfig
+
 export function WalletProvider({ children, queryClient }: { children: ReactNode; queryClient: QueryClient }) {
+  const theme = useInsightsTheme()
   if (!privyAppId) {
     return (
       <QueryClientProvider client={queryClient}>
@@ -336,7 +344,7 @@ export function WalletProvider({ children, queryClient }: { children: ReactNode;
   }
 
   return (
-    <PrivyProvider appId={privyAppId} clientId={privyClientId} config={privyConfig}>
+    <PrivyProvider appId={privyAppId} clientId={privyClientId} config={theme === 'white' ? whitePrivyConfig : privyConfig}>
       <QueryClientProvider client={queryClient}>
         <ConnectedWalletProvider appId={privyAppId}>{children}</ConnectedWalletProvider>
       </QueryClientProvider>

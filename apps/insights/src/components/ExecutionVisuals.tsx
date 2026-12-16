@@ -302,7 +302,7 @@ export function ExecutionLatencyWhisker({
               onClick={() => { setMode('seconds') }}
               className={`px-2.5 py-1 transition-colors ${
                 mode === 'seconds'
-                  ? 'bg-brand-orange text-content-primary'
+                  ? 'selected-control'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
@@ -314,7 +314,7 @@ export function ExecutionLatencyWhisker({
               onClick={() => { setMode('blocks') }}
               className={`px-2.5 py-1 transition-colors ${
                 mode === 'blocks'
-                  ? 'bg-brand-orange text-content-primary'
+                  ? 'selected-control'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >

@@ -193,7 +193,7 @@ export function ContractMethodCard({
 
   const mutabilityBadgeClass =
     fn.stateMutability === 'pure'
-      ? 'border-[#7CC4FA]/40 bg-[#7CC4FA]/10 text-[#7CC4FA]'
+      ? 'border-chart-blue/40 bg-chart-blue/10 text-chart-blue'
       : fn.stateMutability === 'view'
         ? 'border-positive/35 bg-positive/10 text-positive'
         : fn.stateMutability === 'payable'
@@ -223,7 +223,7 @@ export function ContractMethodCard({
               {fn.stateMutability}
             </span>
             {fn.isLikelyAdmin ? (
-              <span className="border border-brand-orange/45 bg-brand-orange/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-brand-peach">
+              <span className="border border-brand-orange/45 bg-brand-orange/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-negative">
                 Admin / Config
               </span>
             ) : null}
@@ -388,7 +388,7 @@ export function ContractMethodCard({
                               }}
                               className={`border px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
                                 active
-                                  ? 'border-brand-orange bg-brand-orange text-content-primary'
+                                  ? 'selected-control'
                                   : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
                               }`}
                             >
@@ -497,7 +497,7 @@ export function ContractMethodCard({
               type="button"
               disabled={isRunning}
               onClick={() => void handleRun()}
-              className="border border-brand-orange bg-brand-orange px-3.5 py-1.5 font-mono text-xs font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg disabled:cursor-not-allowed disabled:opacity-50"
+              className="border primary-action px-3.5 py-1.5 font-mono text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isRunning
                 ? mode === 'read'

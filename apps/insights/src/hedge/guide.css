@@ -372,7 +372,7 @@
 .guide-chart input::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; }
 .guide-chart input::-moz-range-thumb { appearance: none; width: 20px; height: 20px; border: 0; }
 .guide-chart:has(input:focus-visible) { outline: 2px solid var(--color-brand-peach); outline-offset: 3px; }
-[data-hedge-theme='white'] .guide-plot pattern path { opacity: .48; }
+:root[data-insights-theme='white'] .guide-plot pattern path { opacity: .48; }
 .guide-before { background: var(--color-surface-panel); border: 1px solid var(--lab-border); margin-top: 17px; padding: 16px 18px; }
 .guide-before p + p { font-size: clamp(20px, 2vw, 26px); margin-top: 2px; font-weight: 500; letter-spacing: -.035em; }
 .guide-before span:first-child { margin-inline: 5px; font-size: 0.9em; color: var(--color-content-tertiary); }

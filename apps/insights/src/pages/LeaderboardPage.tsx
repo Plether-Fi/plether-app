@@ -104,7 +104,7 @@ export function LeaderboardPage() {
             <div className="flex shrink-0 flex-wrap gap-3">
               <a
                 href={migratedTo}
-                className="border border-brand-orange bg-brand-orange px-4 py-2 text-xs font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg"
+                className="border primary-action px-4 py-2 text-xs font-semibold transition-colors"
               >
                 Open Mainnet Divisions ↗
               </a>
@@ -247,7 +247,7 @@ export function LeaderboardPage() {
                     }}
                     className={`cursor-pointer border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                       active
-                        ? 'border-brand-orange bg-brand-orange text-content-primary'
+                        ? 'selected-control'
                         : 'border-brand-border/35 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                     }`}
                   >

@@ -477,7 +477,7 @@ export function OrderTimingTimelinePanel({
                   }}
                   className={`cursor-pointer border px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors ${
                     active
-                      ? 'border-brand-orange bg-brand-orange text-content-primary'
+                      ? 'selected-control'
                       : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                   }`}
                 >

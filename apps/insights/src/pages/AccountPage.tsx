@@ -509,7 +509,7 @@ function TradingAccountInspector({ address }: { address: string }) {
           </p>
           <Link
             to={`/protocol/contracts/${pinnedContract.key}`}
-            className="shrink-0 border border-brand-peach bg-brand-peach px-3 py-1.5 font-mono text-xs font-semibold text-app-bg transition-colors hover:bg-brand-orange hover:text-content-primary"
+            className="shrink-0 border border-brand-peach bg-brand-peach px-3 py-1.5 font-mono text-xs font-semibold text-app-bg transition-colors hover:bg-brand-peach/90 hover:text-on-accent"
           >
             Open Smart Contract Page →
           </Link>
@@ -720,7 +720,7 @@ function TradingAccountInspector({ address }: { address: string }) {
               }}
               className={`shrink-0 whitespace-nowrap border px-4 py-2.5 text-sm font-semibold transition-colors ${
                 isSelected
-                  ? 'border-brand-orange bg-brand-orange text-content-primary'
+                  ? 'selected-control'
                   : 'border-brand-border/25 bg-surface-panel text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
               }`}
             >
@@ -921,7 +921,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                   }}
                   className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     activityFilter === option
-                      ? 'border-brand-orange bg-brand-orange text-content-primary'
+                      ? 'selected-control'
                       : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
                   }`}
                 >

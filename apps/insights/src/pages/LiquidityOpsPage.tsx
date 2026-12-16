@@ -979,7 +979,7 @@ export function LiquidityOpsPage() {
                 }}
                 className={`cursor-pointer px-2 py-1 font-semibold transition-colors ${
                   vaultEventTranche === opt.id
-                    ? 'bg-brand-orange/20 text-brand-peach'
+                    ? 'selected-control'
                     : 'text-content-secondary hover:text-content-primary'
                 }`}
               >

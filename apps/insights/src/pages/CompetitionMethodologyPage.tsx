@@ -66,7 +66,7 @@ export function CompetitionMethodologyPage() {
         <strong>Data finality:</strong> Insights uses finalized indexed protocol events. The “indexed through block” indicator shows the newest block included in the public view.
       </div>
 
-      <Link to="/archive/september-2026" className="mt-8 inline-flex border border-brand-orange bg-brand-orange px-5 py-2.5 text-sm font-semibold hover:bg-brand-peach hover:text-app-bg">View leaderboard</Link>
+      <Link to="/archive/september-2026" className="mt-8 inline-flex border primary-action px-5 py-2.5 text-sm font-semibold">View leaderboard</Link>
       </article>
     </div>
   )

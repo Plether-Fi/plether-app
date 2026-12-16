@@ -11,13 +11,13 @@ import {
 import { resolvePerpsChain } from '../utils/chain'
 import { formatUtc } from '../utils/format'
 import { GlobalSearch } from './GlobalSearch'
-import { HeaderActions } from './headerActions'
+import { ThemeToggle } from './InsightsTheme'
 
 function pillarLinkClass(isActive: boolean): string {
   return [
     'whitespace-nowrap border px-2.5 py-2 text-sm font-semibold leading-5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-peach xl:px-3.5',
     isActive
-      ? 'border-brand-orange bg-brand-orange text-content-primary'
+      ? 'selected-control'
       : 'border-transparent text-content-secondary hover:border-brand-orange/45 hover:bg-brand-orange/10 hover:text-content-primary',
   ].join(' ')
 }
@@ -58,7 +58,7 @@ function SectionSubNav() {
   )
 }
 
-function Header({ actionsRef }: { actionsRef: (element: HTMLDivElement | null) => void }) {
+function Header() {
   const location = useLocation()
   const visiblePillars = NAV_PILLARS
   const activePillar = resolveActivePillar(location.pathname)
@@ -79,9 +79,9 @@ function Header({ actionsRef }: { actionsRef: (element: HTMLDivElement | null) =
   }, [mobileOpen])
 
   return (
-    <header className="sticky top-0 z-40 border-b border-brand-border/30 bg-surface-panel">
+    <header className="insights-header sticky top-0 z-40 border-b border-brand-border/30 bg-surface-panel">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-3 py-3 sm:px-6 sm:py-3.5 lg:px-8">
-        <div className="flex min-w-0 shrink-0 items-center gap-6 xl:gap-8">
+        <div className="flex min-w-0 shrink-0 items-center gap-4 xl:gap-8">
           <Link
             to="/"
             className="flex shrink-0 items-center gap-2.5 py-0.5 transition-opacity hover:opacity-90"
@@ -132,7 +132,7 @@ function Header({ actionsRef }: { actionsRef: (element: HTMLDivElement | null) =
           >
             <span aria-hidden="true">{mobileOpen ? '✕' : '☰'}</span>
           </button>
-          <div ref={actionsRef} className="shrink-0 empty:hidden" />
+          <ThemeToggle />
         </div>
       </div>
 
@@ -156,7 +156,7 @@ function Header({ actionsRef }: { actionsRef: (element: HTMLDivElement | null) =
                       }}
                       className={`block border px-3 py-2 text-sm font-semibold transition-colors ${
                         isActivePillar
-                          ? 'border-brand-orange bg-brand-orange text-content-primary'
+                          ? 'selected-control'
                           : 'border-brand-border/25 bg-app-bg text-content-primary hover:border-brand-peach'
                       }`}
                     >
@@ -265,7 +265,6 @@ function Footer() {
 
 export function Layout({ children }: { children: ReactNode }) {
   const location = useLocation()
-  const [actions, setActions] = useState<HTMLDivElement | null>(null)
 
   useEffect(() => {
     document.title = resolveRouteTitle(location.pathname)
@@ -273,10 +272,10 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="insights-layout flex min-h-screen min-h-dvh flex-col overflow-x-clip bg-app-bg text-content-primary">
-      <Header actionsRef={setActions} />
+      <Header />
       <SectionSubNav />
       <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-5 sm:px-6 sm:py-7 lg:px-8">
-        <HeaderActions.Provider value={actions}>{children}</HeaderActions.Provider>
+        {children}
       </main>
       <Footer />
     </div>

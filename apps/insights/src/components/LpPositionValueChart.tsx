@@ -41,10 +41,10 @@ const PAD_RIGHT = 92
 const PAD_TOP = 18
 const PAD_BOTTOM = 30
 
-const SENIOR_COLOR = '#f2cf71'
-const JUNIOR_COLOR = '#ffab96'
-const DEPOSIT_MARKER_COLOR = '#f2cf71'
-const REDEEM_MARKER_COLOR = '#ff572d'
+const SENIOR_COLOR = 'var(--color-chart-gold)'
+const JUNIOR_COLOR = 'var(--color-chart-accent)'
+const DEPOSIT_MARKER_COLOR = 'var(--color-chart-gold)'
+const REDEEM_MARKER_COLOR = 'var(--color-brand-orange)'
 
 function parseAssetUnits(raw: string): number {
   const num = Number(raw)
@@ -500,10 +500,10 @@ export function LpPositionValueChart({
   }
 
   const valueStrokeColor = valueGeometry?.delta.negative
-    ? '#ff572d'
+    ? 'var(--color-brand-orange)'
     : valueGeometry?.delta.positive
-      ? '#34d399'
-      : '#ffab96'
+      ? 'var(--color-positive-dark)'
+      : 'var(--color-chart-accent)'
 
   const handlePointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
     if (activeCoords.length === 0) return
@@ -814,7 +814,7 @@ export function LpPositionValueChart({
                   }}
                   className={`cursor-pointer px-3 py-1 font-mono text-xs font-semibold transition-colors ${
                     active
-                      ? 'bg-brand-orange text-content-primary'
+                      ? 'selected-control'
                       : 'text-content-secondary hover:text-content-primary'
                   }`}
                 >
@@ -903,7 +903,7 @@ export function LpPositionValueChart({
                 x2={valueGeometry.plotRight}
                 y1={valueGeometry.startRefY}
                 y2={valueGeometry.startRefY}
-                stroke="#ffab96"
+                stroke="var(--color-chart-accent)"
                 strokeOpacity="0.3"
                 strokeDasharray="4 4"
               />
@@ -982,7 +982,7 @@ export function LpPositionValueChart({
                   />
                   <polygon
                     points={diamond}
-                    fill="#1a0912"
+                    fill="var(--color-app-bg)"
                     stroke={markerColor}
                     strokeWidth="1.8"
                   >
@@ -1018,7 +1018,7 @@ export function LpPositionValueChart({
                     cy={activeValuePoint.seniorY}
                     r="4"
                     fill={SENIOR_COLOR}
-                    stroke="#1a0912"
+                    stroke="var(--color-app-bg)"
                     strokeWidth="1.8"
                   />
                 ) : null}
@@ -1034,7 +1034,7 @@ export function LpPositionValueChart({
                   cy={activeValuePoint.y}
                   r="4.5"
                   fill={isMultiTranche ? JUNIOR_COLOR : valueStrokeColor}
-                  stroke="#1a0912"
+                  stroke="var(--color-app-bg)"
                   strokeWidth="2"
                 />
               </g>
@@ -1047,7 +1047,7 @@ export function LpPositionValueChart({
                     cy={valueGeometry.coords[valueGeometry.coords.length - 1].seniorY ?? 0}
                     r="3.4"
                     fill={SENIOR_COLOR}
-                    stroke="#1a0912"
+                    stroke="var(--color-app-bg)"
                     strokeWidth="1.5"
                   />
                 ) : null}
@@ -1063,7 +1063,7 @@ export function LpPositionValueChart({
                   cy={valueGeometry.coords[valueGeometry.coords.length - 1].y}
                   r="3.8"
                   fill={isMultiTranche ? JUNIOR_COLOR : valueStrokeColor}
-                  stroke="#1a0912"
+                  stroke="var(--color-app-bg)"
                   strokeWidth="1.6"
                 />
               </g>
@@ -1210,7 +1210,7 @@ export function LpPositionValueChart({
                 x2={priceGeometry.plotRight}
                 y1={priceGeometry.zeroY}
                 y2={priceGeometry.zeroY}
-                stroke="#ffab96"
+                stroke="var(--color-chart-accent)"
                 strokeOpacity="0.35"
                 strokeDasharray="4 4"
               />
@@ -1249,7 +1249,7 @@ export function LpPositionValueChart({
                   x2={activePricePoint.x}
                   y1={PAD_TOP}
                   y2={priceGeometry.plotBottom}
-                  stroke="#ffab96"
+                  stroke="var(--color-chart-accent)"
                   strokeOpacity="0.45"
                   strokeDasharray="2 3"
                 />
@@ -1259,7 +1259,7 @@ export function LpPositionValueChart({
                     cy={activePricePoint.seniorY}
                     r="4.5"
                     fill={SENIOR_COLOR}
-                    stroke="#1a0912"
+                    stroke="var(--color-app-bg)"
                     strokeWidth="2"
                   />
                 ) : null}
@@ -1269,7 +1269,7 @@ export function LpPositionValueChart({
                     cy={activePricePoint.juniorY}
                     r="4.5"
                     fill={JUNIOR_COLOR}
-                    stroke="#1a0912"
+                    stroke="var(--color-app-bg)"
                     strokeWidth="2"
                   />
                 ) : null}

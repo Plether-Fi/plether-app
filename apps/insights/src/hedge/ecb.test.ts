@@ -59,7 +59,7 @@ describe('ECB daily series', () => {
   })
 })
 
-describe('Hedge Lab reference data at the edge', () => {
+describe('FX Sandbox reference data at the edge', () => {
   it('fetches one public upstream URL, strips user details and caches only by path', async () => {
     const fetch = vi.fn().mockResolvedValue(new Response(xml))
     const cache = { match: vi.fn().mockResolvedValue(undefined), put: vi.fn().mockResolvedValue(undefined) }

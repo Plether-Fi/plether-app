@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import archive from '../../public/hedge-data/ecb.json'
-import { HedgeLabExperience } from '../pages/HedgeLabPage'
+import { FxSandboxExperience } from '../pages/FxSandboxPage'
 import { referenceMarket, shockedMarket, type Market } from './basket'
 import { usd } from './format'
 import { makeLesson } from './lesson'
@@ -20,7 +20,7 @@ const click = (name: string | RegExp) => fireEvent.click(button(name))
 const set = (name: string, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } })
 const headline = () => screen.getByRole('heading', { level: 2 })
 const saved = () => JSON.parse(localStorage.getItem(preferencesKey)!)
-const visit = (markets: Market[] = [latest]) => render(<HedgeLabExperience data={{ markets, snapshot: true }} />)
+const visit = (markets: Market[] = [latest]) => render(<FxSandboxExperience data={{ markets, snapshot: true }} />)
 
 function guided(profile: Profile, markets?: Market[]) {
   savePreferences({ view: 'guided', answers: profile })
@@ -31,7 +31,7 @@ beforeEach(() => {
   sessionStorage.removeItem(preferencesKey)
 })
 
-describe('Guided Hedge Lab results', () => {
+describe('Guided FX Sandbox results', () => {
   it('leads with discount funding, the deposit plus reward, leverage and a like-for-like flat cost', () => {
     guided(prices)
     const { setup, stress, days } = makeLesson(prices, latest).business

@@ -1,5 +1,7 @@
+import { readStored, saveStored, type Persistence } from '../utils/browserPreferences'
 import { currencies, type Currency } from './reference'
 
+export type { Persistence } from '../utils/browserPreferences'
 export type Goal = 'expenses' | 'revenue'
 export type SpendingCurrency = Exclude<Currency, 'USD'>
 export type Focus =
@@ -16,8 +18,6 @@ export interface Preferences {
 
 export const welcome: Preferences = { view: 'quiz', answers: null }
 export const preferencesKey = 'plether.insights.hedge.v1'
-export type LabTheme = 'plum' | 'white'
-export const themeKey = 'plether.insights.hedge.theme.v1'
 
 export const spendingCurrencies = currencies.filter(code => code !== 'USD')
 
@@ -48,43 +48,7 @@ function decode(raw: string): Preferences | null {
   return { view, answers: { ...choice, example } }
 }
 
-export type Persistence = 'browser' | 'tab' | 'memory'
 export interface Visit { preferences: Preferences; scope: Persistence }
-
-const stores = [
-  { get: () => window.localStorage, scope: 'browser' },
-  { get: () => window.sessionStorage, scope: 'tab' },
-] as const
-
-function readStored<T>(key: string, parse: (raw: string) => T | null, fallback: T) {
-  let available: Persistence = 'memory'
-  // Only a failed local write leaves a tab override. It can be more recent
-  // than the local record when the browser's persistent quota is full.
-  for (const { get, scope } of [...stores].reverse()) {
-    try {
-      const raw = get().getItem(key)
-      available = scope
-      const saved = raw && parse(raw)
-      if (saved) return { value: saved, scope }
-    } catch { /* Missing or blocked storage and older data are safe to ignore. */ }
-  }
-  return { value: fallback, scope: available }
-}
-
-function saveStored(key: string, value: string, clear = false): Persistence {
-  for (const { get, scope } of stores) {
-    try {
-      const store = get()
-      if (clear && scope === 'browser') store.removeItem(key)
-      else store.setItem(key, value)
-      if (scope === 'browser') {
-        try { window.sessionStorage.removeItem(key) } catch { /* Already saved locally. */ }
-      }
-      return scope
-    } catch { /* The quiz still works when storage is disabled. */ }
-  }
-  return 'memory'
-}
 
 export function readPreferences(): Visit {
   const { value, scope } = readStored(preferencesKey, decode, welcome)
@@ -93,13 +57,4 @@ export function readPreferences(): Visit {
 
 export function savePreferences(next: Preferences): Persistence {
   return saveStored(preferencesKey, JSON.stringify(next), next.view === 'quiz' && !next.answers)
-}
-
-// Changing or clearing quiz answers leaves the visitor's theme intact.
-export function readTheme(): LabTheme {
-  return readStored<LabTheme>(themeKey, raw => raw === 'white' || raw === 'plum' ? raw : null, 'plum').value
-}
-
-export function saveTheme(theme: LabTheme) {
-  return saveStored(themeKey, theme)
 }

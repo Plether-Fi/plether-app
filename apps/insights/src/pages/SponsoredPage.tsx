@@ -763,7 +763,7 @@ export function SponsoredPage() {
                       onClick={() => { setOpFilter(tab.id) }}
                       className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                         active
-                          ? 'border-brand-orange bg-brand-orange text-content-primary'
+                          ? 'selected-control'
                           : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                       }`}
                     >

@@ -42,7 +42,7 @@ export const NAV_PILLARS: readonly NavPillar[] = [
   },
   {
     id: 'hedge',
-    label: 'Hedge Lab',
+    label: 'FX Sandbox',
     to: '/hedge',
     tabs: [],
   },
@@ -234,7 +234,7 @@ export function resolveRouteTitle(pathname: string): string {
 
   if (p === '/') return `${suffix} — Protocol Command Center`
   if (p === '/execution') return `Execution & FAD Risk — ${suffix}`
-  if (p === '/hedge') return `Hedge Lab — ${suffix}`
+  if (p === '/hedge') return `FX Sandbox — ${suffix}`
   if (p === '/oracle') return `Oracle & FX Calendar — ${suffix}`
   if (p.startsWith('/oracle/updates/')) {
     const id = decodeURIComponent(p.slice('/oracle/updates/'.length))

@@ -506,7 +506,7 @@ export function ContractDetailPage() {
           <div className="flex flex-wrap gap-3 text-sm font-semibold">
             <Link
               to="/protocol#contracts"
-              className="border border-brand-orange bg-brand-orange px-3.5 py-1.5 text-content-primary hover:bg-brand-peach hover:text-app-bg"
+              className="border primary-action px-3.5 py-1.5"
             >
               Browse all {String(manifest.contracts.length)} verified contracts
             </Link>
@@ -702,7 +702,7 @@ export function ContractDetailPage() {
                     }}
                     className={`border px-3.5 py-2 text-xs font-semibold transition-colors ${
                       active
-                        ? 'border-brand-orange bg-brand-orange text-content-primary'
+                        ? 'selected-control'
                         : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
                     }`}
                   >
@@ -1331,7 +1331,7 @@ export function ContractDetailPage() {
                         }}
                         className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                           active
-                            ? 'border-brand-orange bg-brand-orange text-content-primary'
+                            ? 'selected-control'
                             : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                         }`}
                       >

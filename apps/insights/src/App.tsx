@@ -31,7 +31,7 @@ import { TreasuryPage } from './pages/TreasuryPage'
 import { WalletPage } from './pages/WalletPage'
 import { WeeklyResultsPage } from './pages/WeeklyResultsPage'
 
-const HedgeLabPage = lazy(() => import('./pages/HedgeLabPage'))
+const FxSandboxPage = lazy(() => import('./pages/FxSandboxPage'))
 
 function LegacyCompetitionWalletRedirect() {
   const { address = '' } = useParams()
@@ -58,7 +58,7 @@ function NotFoundPage() {
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-sm font-semibold">
         <Link
           to="/"
-          className="border border-brand-orange bg-brand-orange px-4 py-2 text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg"
+          className="border primary-action px-4 py-2 transition-colors"
         >
           Overview
         </Link>
@@ -92,7 +92,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<OverviewPage />} />
           <Route path="/execution" element={<ExecutionPage />} />
-          <Route path="/hedge" element={<Suspense fallback={<LoadingState />}><HedgeLabPage /></Suspense>} />
+          <Route path="/hedge" element={<Suspense fallback={<LoadingState />}><FxSandboxPage /></Suspense>} />
           <Route path="/oracle" element={<OraclePage />} />
           <Route path="/oracle/updates/:id" element={<OracleUpdateDetailPage />} />
           <Route path="/oracle/feeds/:feedId" element={<OracleFeedDetailPage />} />

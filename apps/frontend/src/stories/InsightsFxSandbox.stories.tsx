@@ -1,14 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, within } from 'storybook/test'
 import { welcome, type Preferences } from '../../../insights/src/hedge/preferences'
-import { HedgeLabPreview } from './HedgeLabPreview'
+import { FxSandboxPreview } from './FxSandboxPreview'
 
 function renderLab(initial: Preferences) {
-  return () => <HedgeLabPreview initial={initial} />
+  return () => <FxSandboxPreview initial={initial} />
 }
 
 const meta = {
-  title: 'Insights/Hedge Lab',
+  title: 'Insights/FX Sandbox',
   parameters: { layout: 'fullscreen' },
   render: renderLab({ view: 'advanced', answers: null }),
 } satisfies Meta

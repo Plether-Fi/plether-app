@@ -29,7 +29,7 @@ export function LabHeader({ latest, goal, changeGoal, reset, onExport, guide }: 
     <>
       <div className="lab-title">
         <div>
-          <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight sm:text-4xl">Hedge Lab</h1>
+          <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight sm:text-4xl">FX Sandbox</h1>
           <p className="mt-1 text-sm text-content-secondary sm:text-base">{goal === 'revenue'
               ? 'See how a stronger dollar affects your overseas customers.'
               : 'Compare your USD buying power with and without a PLXY hedge.'}</p>
@@ -85,7 +85,7 @@ export function RateSource({ date, snapshot }: { date: string; snapshot: boolean
 export function Methodology({ revenue = false }: { revenue?: boolean }) {
   return (
     <details className="lab-method group">
-      <summary className="lab-summary">How Hedge Lab calculates these estimates</summary>
+      <summary className="lab-summary">How FX Sandbox calculates these estimates</summary>
       <div className="lab-inset grid gap-5 pb-5 text-sm leading-relaxed text-content-secondary sm:grid-cols-2">
         <div>
           <h3>Daily prices</h3>

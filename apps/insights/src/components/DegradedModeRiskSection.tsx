@@ -201,7 +201,7 @@ function SideBadge({ side }: { side: 'long' | 'short' }) {
       className={`inline-block border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
         side === 'long'
           ? 'border-positive/45 bg-app-bg text-positive'
-          : 'border-brand-orange/50 bg-app-bg text-[#ff8a6b]'
+          : 'border-brand-orange/50 bg-app-bg text-brand-orange'
       }`}
     >
       {side}
@@ -465,7 +465,7 @@ export function DegradedModeRiskSection({
           {pool.degradedMode ? (
             <div
               role="alert"
-              className="border border-brand-orange/50 bg-brand-orange/10 px-5 py-3.5 text-xs leading-5 text-[#ff8a6b]"
+              className="border border-brand-orange/50 bg-brand-orange/10 px-5 py-3.5 text-xs leading-5 text-brand-orange"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <strong className="font-mono text-sm uppercase tracking-wider">
@@ -491,7 +491,7 @@ export function DegradedModeRiskSection({
           ) : summary.singleTriggerCount > 0 ? (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-2 border border-brand-orange/50 bg-brand-orange/10 px-5 py-3 text-xs text-[#ff8a6b]"
+              className="flex flex-wrap items-center justify-between gap-2 border border-brand-orange/50 bg-brand-orange/10 px-5 py-3 text-xs text-brand-orange"
             >
               <span className="font-mono font-semibold">
                 {String(summary.singleTriggerCount)} single position
@@ -558,7 +558,7 @@ export function DegradedModeRiskSection({
                   <span
                     className={`font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
                       pool.degradedMode || headroomNum < 0
-                        ? 'text-[#ff8a6b]'
+                        ? 'text-brand-orange'
                         : pool.status === 'buffer_constrained'
                           ? 'text-brand-yellow'
                           : 'text-positive'
@@ -717,7 +717,7 @@ export function DegradedModeRiskSection({
                       </span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="w-12 shrink-0 text-[11px] font-semibold text-[#ff8a6b]">
+                      <span className="w-12 shrink-0 text-[11px] font-semibold text-brand-orange">
                         SHORT
                       </span>
                       <div className="h-2 flex-1 overflow-hidden border border-brand-border/20 bg-app-bg">
@@ -743,7 +743,7 @@ export function DegradedModeRiskSection({
                       <strong
                         className={
                           summary.collectiveExceedsHeadroom
-                            ? 'text-[#ff8a6b]'
+                            ? 'text-brand-orange'
                             : parseNum(summary.collectiveHeadroomConsumedAssets) > 0
                               ? 'text-brand-yellow'
                               : 'text-positive'
@@ -756,7 +756,7 @@ export function DegradedModeRiskSection({
                         <span
                           className={
                             summary.collectiveLongExceedsHeadroom
-                              ? 'font-semibold text-[#ff8a6b]'
+                              ? 'font-semibold text-brand-orange'
                               : 'text-content-secondary'
                           }
                         >
@@ -766,7 +766,7 @@ export function DegradedModeRiskSection({
                         <span
                           className={
                             summary.collectiveShortExceedsHeadroom
-                              ? 'font-semibold text-[#ff8a6b]'
+                              ? 'font-semibold text-brand-orange'
                               : 'text-content-secondary'
                           }
                         >
@@ -1095,7 +1095,7 @@ export function DegradedModeRiskSection({
                                     pnlNum > 0
                                       ? 'text-positive'
                                       : pnlNum < 0
-                                        ? 'text-[#ff8a6b]'
+                                        ? 'text-brand-orange'
                                         : 'text-content-tertiary'
                                   }`}
                                 >
@@ -1109,7 +1109,7 @@ export function DegradedModeRiskSection({
                                     : '—'}
                                 </div>
                                 {deferredNum > 0 ? (
-                                  <div className="text-[10px] font-semibold text-[#ff8a6b]">
+                                  <div className="text-[10px] font-semibold text-brand-orange">
                                     +{formatCellAssets(pos.deferredPayoutAssets)} def.
                                   </div>
                                 ) : null}
@@ -1118,7 +1118,7 @@ export function DegradedModeRiskSection({
                                 <div
                                   className={`font-semibold ${
                                     headroomAfterNum < 0
-                                      ? 'text-[#ff8a6b]'
+                                      ? 'text-brand-orange'
                                       : headroomAfterNum < bNum
                                         ? 'text-brand-yellow'
                                         : 'text-positive'
@@ -1138,7 +1138,7 @@ export function DegradedModeRiskSection({
                                       <span
                                         className={
                                           pos.shareOfHeadroomConsumedBps >= 10_000
-                                            ? 'font-semibold text-[#ff8a6b]'
+                                            ? 'font-semibold text-brand-orange'
                                             : pos.shareOfHeadroomConsumedBps >= 5_000
                                               ? 'text-brand-yellow'
                                               : 'text-content-tertiary'
@@ -1290,7 +1290,7 @@ export function DegradedModeRiskSection({
                                     pnlNum > 0
                                       ? 'text-positive'
                                       : pnlNum < 0
-                                        ? 'text-[#ff8a6b]'
+                                        ? 'text-brand-orange'
                                         : 'text-content-tertiary'
                                   }`}
                                 >
@@ -1302,7 +1302,7 @@ export function DegradedModeRiskSection({
                                   <span
                                     className={`font-semibold ${
                                       headroomAfterNum < 0
-                                        ? 'text-[#ff8a6b]'
+                                        ? 'text-brand-orange'
                                         : headroomAfterNum < bNum
                                           ? 'text-brand-yellow'
                                           : 'text-positive'
@@ -1320,7 +1320,7 @@ export function DegradedModeRiskSection({
                                         headroomDeltaNum > 0
                                           ? 'text-positive'
                                           : headroomDeltaNum < 0
-                                            ? 'text-[#ff8a6b]'
+                                            ? 'text-brand-orange'
                                             : 'text-content-tertiary'
                                       }`}
                                     >

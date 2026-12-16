@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  preferencesKey, readPreferences, readTheme, savePreferences, saveTheme, spendingCurrencies, themeKey, welcome, type Preferences,
+  preferencesKey, readPreferences, savePreferences, spendingCurrencies, welcome, type Preferences,
 } from './preferences'
 import { makeLesson } from './lesson'
 import { referenceMarket } from './basket'
@@ -12,24 +12,9 @@ const seller: Preferences = { view: 'guided', answers: { goal: 'revenue', focus:
 afterEach(() => {
   vi.restoreAllMocks()
   sessionStorage.removeItem(preferencesKey)
-  sessionStorage.removeItem(themeKey)
 })
 
-describe('Hedge Lab quiz preferences', () => {
-  it('rejects unknown themes and uses a tab override when local writes fail', () => {
-    localStorage.setItem(themeKey, 'unknown')
-    expect(readTheme()).toBe('plum')
-    const blocked = vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('Storage full') })
-    expect(saveTheme('white')).toBe('tab')
-    expect(readTheme()).toBe('white')
-    blocked.mockRestore()
-    savePreferences(welcome)
-    expect(readTheme()).toBe('white')
-    expect(saveTheme('plum')).toBe('browser')
-    expect(sessionStorage.getItem(themeKey)).toBeNull()
-    expect(readTheme()).toBe('plum')
-  })
-
+describe('FX Sandbox quiz preferences', () => {
   it('saves backtracking, both completed paths and the advanced shortcut independently of financial inputs', () => {
     const sequence: Preferences[] = [
       { view: 'quiz', answers: { goal: 'expenses' } },
@@ -89,8 +74,6 @@ describe('Hedge Lab quiz preferences', () => {
     }
     expect(readPreferences()).toEqual({ preferences: welcome, scope: 'memory' })
     expect(savePreferences(seller)).toBe('memory')
-    expect(readTheme()).toBe('plum')
-    expect(saveTheme('white')).toBe('memory')
   })
 
   it('uses the selected currency in the expense example, scenario and advanced display', () => {

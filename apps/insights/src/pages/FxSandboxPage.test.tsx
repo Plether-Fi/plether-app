@@ -3,12 +3,14 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import archive from '../../public/hedge-data/ecb.json'
+import { InsightsThemeProvider } from '../components/InsightsTheme'
+import { themeKey } from '../theme'
 import { Layout } from '../components/Layout'
 import { referenceMarket } from '../hedge/basket'
 import { parseAmount, prettyDate } from '../hedge/format'
-import { preferencesKey, themeKey, welcome } from '../hedge/preferences'
+import { preferencesKey, welcome } from '../hedge/preferences'
 import { dayMs, referencePath } from '../hedge/reference'
-import HedgeLabPage, { HedgeLab, HedgeLabExperience } from './HedgeLabPage'
+import FxSandboxPage, { FxSandbox, FxSandboxExperience } from './FxSandboxPage'
 
 const markets = archive.map(referenceMarket)
 const latest = archive.at(-1)!.date
@@ -34,38 +36,45 @@ function SearchState() {
 
 function renderPage(path = '/hedge') {
   const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 1, gcTime: 0 } } })
-  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><HedgeLabPage /><SearchState /></MemoryRouter></QueryClientProvider>)
+  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><FxSandboxPage /><SearchState /></MemoryRouter></QueryClientProvider>)
 }
 
-describe('Hedge Lab appearance', () => {
+describe('FX Sandbox appearance', () => {
   function open(preview = false) {
     const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
     return render(
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={['/hedge']}>
-          <Layout>
-            <Routes>
-              <Route path="/" element={<div>Overview</div>} />
-              <Route path="/hedge" element={
-                <HedgeLabExperience data={{ markets, snapshot: true }}
-                  initial={preview ? welcome : undefined} initialTheme={preview ? 'white' : undefined} />
-              } />
-            </Routes>
-          </Layout>
+          <InsightsThemeProvider initial={preview ? 'white' : undefined}>
+            <Layout>
+              <Routes>
+                <Route path="/" element={<h1>Overview</h1>} />
+                <Route path="/hedge" element={
+                  <FxSandboxExperience data={{ markets, snapshot: true }} initial={preview ? welcome : undefined} />
+                } />
+              </Routes>
+            </Layout>
+          </InsightsThemeProvider>
         </MemoryRouter>
       </QueryClientProvider>,
     )
   }
   const saved = () => JSON.parse(localStorage.getItem(preferencesKey)!)
 
-  it('only shows the theme action on Hedge Lab and restores it when returning', async () => {
+  it('keeps the same header toggle across navigation and applies changes from other pages', async () => {
     open()
     click('Switch to White theme')
+    const toggle = button('Switch to Plum theme')
+    expect(document.documentElement.dataset.insightsTheme).toBe('white')
     fireEvent.click(screen.getByRole('link', { name: 'Overview' }))
-    await screen.findByText('Overview', { selector: 'main > div' })
-    expect(screen.queryByRole('button', { name: /Switch to .* theme/ })).toBeNull()
-    fireEvent.click(screen.getByRole('link', { name: 'Hedge Lab' }))
-    expect(await screen.findByRole('button', { name: 'Switch to Plum theme' })).toBeVisible()
+    await screen.findByRole('heading', { name: 'Overview' })
+    expect(button('Switch to Plum theme')).toBe(toggle)
+    expect(document.documentElement.dataset.insightsTheme).toBe('white')
+    fireEvent.click(toggle)
+    fireEvent.click(screen.getByRole('link', { name: 'FX Sandbox' }))
+    await screen.findByRole('heading', { name: 'FX Sandbox' })
+    expect(button('Switch to White theme')).toBe(toggle)
+    expect(document.documentElement.dataset.insightsTheme).toBe('plum')
   })
 
   it('keeps the theme independent of quiz progress and restores it on reload', () => {
@@ -128,8 +137,8 @@ describe('Hedge Lab appearance', () => {
   })
 })
 
-describe('Hedge Lab first visit', () => {
-  const open = () => render(<HedgeLabExperience data={{ markets, snapshot: true }} />)
+describe('FX Sandbox first visit', () => {
+  const open = () => render(<FxSandboxExperience data={{ markets, snapshot: true }} />)
   const saved = () => JSON.parse(localStorage.getItem(preferencesKey)!)
 
   it('resumes each answer on reload, personalizes a revenue example and remembers the chosen view', () => {
@@ -274,7 +283,7 @@ describe('Hedge Lab first visit', () => {
   })
 })
 
-describe('Hedge Lab', () => {
+describe('FX Sandbox', () => {
   it('only requests anonymous public rates and keeps edits out of requests, storage and URLs', async () => {
     const fetch = vi.fn().mockResolvedValue(Response.json(archive, { headers: { 'X-Rates-Source': 'ecb' } }))
     vi.stubGlobal('fetch', fetch)
@@ -313,7 +322,7 @@ describe('Hedge Lab', () => {
   })
 
   it('changes the history window, inspects quotes with the keyboard and keeps the selected replay at 0%', () => {
-    render(<HedgeLab markets={markets} snapshot />)
+    render(<FxSandbox markets={markets} snapshot />)
     expect(screen.getByLabelText('Leverage')).toHaveValue('25')
     change('Leverage', '5')
     const full = chart().getAttribute('aria-valuemax')
@@ -341,7 +350,7 @@ describe('Hedge Lab', () => {
   })
 
   it('distinguishes an invalid amount, a below-minimum order and USD-only spend', () => {
-    render(<HedgeLab markets={markets} snapshot />)
+    render(<FxSandbox markets={markets} snapshot />)
     change('USD holdings', '1,00')
     expect(screen.getByRole('alert')).toHaveTextContent(/positive holdings/)
     expect(button('Export CSV')).toBeDisabled()
@@ -356,7 +365,7 @@ describe('Hedge Lab', () => {
   })
 
   it('compares coverage without moving the date window and updates the form from the selected row', async () => {
-    render(<HedgeLab markets={markets} snapshot />)
+    render(<FxSandbox markets={markets} snapshot />)
     click('3M')
     const span = chart().getAttribute('aria-valuemax')
     change('Hedge coverage', '62')
@@ -378,7 +387,7 @@ describe('Hedge Lab', () => {
       expect(this.href).toBe('blob:local-export')
       downloads.push(this.download)
     })
-    render(<HedgeLab markets={markets} snapshot />)
+    render(<FxSandbox markets={markets} snapshot />)
     click('3M')
     click('Export CSV')
     const blob = create.mock.calls[0][0] as Blob
@@ -399,7 +408,7 @@ describe('Hedge Lab', () => {
   })
 
   it('stresses a non-index bill directly and supports adjustable costs and a frozen exit', () => {
-    render(<HedgeLab markets={markets} snapshot />)
+    render(<FxSandbox markets={markets} snapshot />)
     expect(screen.getByText(/If only EUR rises 1%/)).toBeInTheDocument()
     click('+ Add currency')
     expect(button('Export CSV')).toBeDisabled()
@@ -439,7 +448,7 @@ describe('Hedge Lab', () => {
 })
 
 describe('Protect revenue', () => {
-  const start = () => render(<HedgeLab markets={markets} snapshot goal="revenue" />)
+  const start = () => render(<FxSandbox markets={markets} snapshot goal="revenue" />)
 
   it('links to the selected goal and preserves private inputs separately across goal switches', async () => {
     const fetch = vi.fn().mockResolvedValue(Response.json(archive))
