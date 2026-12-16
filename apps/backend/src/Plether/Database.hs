@@ -1,7 +1,9 @@
 module Plether.Database
   ( DbPool
   , dbPoolMaxConnections
+  , backgroundDbPoolMaxConnections
   , newDbPool
+  , newDbPoolWithMaxConnections
   , destroyDbPool
   , dbPoolObservation
   , withDb
@@ -30,8 +32,15 @@ destroyDbPool (DbPool pool _) = destroyAllResources pool
 dbPoolMaxConnections :: Int
 dbPoolMaxConnections = 16
 
+backgroundDbPoolMaxConnections :: Int
+backgroundDbPoolMaxConnections = 4
+
 newDbPool :: Text -> IO DbPool
-newDbPool connStr = DbPool <$> newPool poolConfig <*> newObservation getMonotonicTimeNSec
+newDbPool = newDbPoolWithMaxConnections dbPoolMaxConnections
+
+newDbPoolWithMaxConnections :: Int -> Text -> IO DbPool
+newDbPoolWithMaxConnections maxConnections connStr =
+  DbPool <$> newPool poolConfig <*> newObservation getMonotonicTimeNSec
   where
     connect = bracketOnError
       (connectPostgreSQL $ BS.pack $ T.unpack connStr)
@@ -44,8 +53,8 @@ newDbPool connStr = DbPool <$> newPool poolConfig <*> newObservation getMonotoni
     poolConfig = defaultPoolConfig
       connect
       (close . fst)
-      60.0                  -- idle timeout (seconds)
-      dbPoolMaxConnections  -- max connections
+      60.0                      -- idle timeout (seconds)
+      (max 1 maxConnections)    -- max connections
 
 withDb :: HasCallStack => DbPool -> (Connection -> IO a) -> IO a
 withDb (DbPool pool observation) action =
