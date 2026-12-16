@@ -1043,7 +1043,7 @@ export function buildOgCardSvg(data) {
     const body = `
       ${renderPill(60, 134, data.market || 'PLXY-PERP', '#3b212d', '#ffab9666', '#fff5f9')}
       ${renderPill(218, 134, sidePillText, `${sideFg}22`, `${sideFg}88`, sideFg)}
-      <text x="60" y="220" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">${data.status === 'open' ? 'NET PNL (INCL. UNREALIZED)' : 'POSITION LIFECYCLE NET PNL'}</text>
+      <text x="60" y="220" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">${data.status === 'open' ? 'PRICE PNL (INCL. UNREALIZED)' : data.status === 'liquidated' ? 'ESTIMATED LIQUIDATION PNL' : 'REALIZED PRICE PNL'}</text>
       <text x="60" y="304" fill="${color}" font-family="${MONO_FONT}" font-size="${String(pnlFontSize)}" font-weight="700">${escapeXml(netPnl.text)}</text>
       <text x="60" y="356" fill="#d8cbd0" font-family="${MONO_FONT}" font-size="22" font-weight="700">${escapeXml(subParts.join(' · '))}</text>
       ${renderMetricRibbon(stats, 412)}

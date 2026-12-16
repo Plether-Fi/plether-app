@@ -175,6 +175,28 @@ wallet for future Divisions roles. Linking does not gate rankings or assign a
 role yet. Historical API and backend records are preserved. Divisions does not
 reuse competition cash-prize eligibility.
 
+## P&L by currency
+
+Open an individual PLXY position at `/wallets/:address/positions/:positionId`
+and select **Explain P&L**. The position detail API includes an optional
+`attribution` object with fills keyed by lifecycle event ID, up to 96 sampled
+Pyth updates, and the current mark for an open position. No additional browser
+requests are needed to replay the position.
+
+The backend matches each execution to its neutral price and oracle publication
+window. All six normalized components must reconstruct the basket. The replay
+multiplies each change in weighted raw price by the size held before the next
+fill, reversing the sign for longs because PLXY displays the cap minus the
+basket. Fill price differences appear separately. Margin additions do not
+change the exposure used for this calculation.
+
+The page distinguishes price P&L from P&L after fill costs. The latter uses
+settlement and trader claim balance changes, subtracts commitment carry once,
+and includes unrealized P&L on remaining size. It covers executed orders only.
+Missing receipts leave net P&L unavailable. Pending settlement explanations and
+unexplained differences remain visible. Missing fill prices stop replay at the
+last verified point, including before a liquidation without a matching order.
+
 ## Local development
 
 ```sh

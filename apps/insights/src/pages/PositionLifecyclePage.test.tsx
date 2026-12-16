@@ -12,6 +12,7 @@ import {
   type WalletExposureResponse,
 } from '../api'
 import { WalletExposureSection } from '../components/WalletExposureSection'
+import { examplePosition } from '../test/positionAttribution'
 import { resolvePerpsChain } from '../utils/chain'
 import { PositionLifecyclePage } from './PositionLifecyclePage'
 
@@ -423,8 +424,30 @@ describe('PositionLifecyclePage', () => {
     )
   }
 
+  it('replays per-currency moves and links to the selected oracle without a separate share card', () => {
+    const data = examplePosition()
+    positionDetailQuery.mockReturnValue({ data })
+    show(`/wallets/${testAccount}/positions/pos-100-2`)
+    const slider = screen.getByRole('slider', { name: 'Replay currency contributions' })
+    expect(screen.getByText('+124.50 USDG')).toBeInTheDocument()
+    expect(screen.getByText('+101.00 USDG')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Previous snapshot' }))
+    expect(screen.getByText('+39.75 USDG')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Oracle #1901/ })).toHaveAttribute('href', '/oracle/updates/1901')
+    expect(screen.queryByRole('button', { name: 'Share breakdown' })).not.toBeInTheDocument()
+    fireEvent.change(slider, { target: { value: '0' } })
+    expect(screen.getByText('−10.25 USDG')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Latest' }))
+    expect(screen.queryByRole('checkbox', { name: 'Exact amounts' })).not.toBeInTheDocument()
+    expect(screen.getByText('+101.00 USDG')).toBeInTheDocument()
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('+101.00 USDG'))
+    expect(screen.queryByRole('button', { name: 'Share breakdown' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Share card' })).toHaveLength(1)
+  })
+
   it('renders full open-to-close trajectory, MFE/MAE anatomy, protections, and timeline without $ prefixes', () => {
     const { container } = show()
+    expect(screen.getByText(/Breakdown unavailable/)).toBeInTheDocument()
 
     expect(screen.getByText(/PLXY-PERP/)).toBeInTheDocument()
     expect(screen.getByText(/Captured 77\.10% of peak MFE/)).toBeInTheDocument()
