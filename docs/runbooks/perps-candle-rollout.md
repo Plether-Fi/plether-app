@@ -1165,6 +1165,18 @@ identity checks) and compatibility history share this limit. A full bucket
 returns a non-cacheable 503 with retry guidance. Health checks and long polls
 retain their separate handling.
 
+Within each API process, chart reads can use up to 4 of the 16 foreground
+database connections. This leaves 12 available for orders, accounts and other
+foreground work. The separate background pool is unchanged. Cache hits and
+callers sharing an in-flight read use no extra connections. Refreshes and
+both history sources count against the same chart limit.
+
+When all four slots are busy, additional chart loads return `503 RATE_LIMITED`
+with `Cache-Control: no-store` and `Retry-After: 1` before joining the pool queue.
+Look for `api_chart_db_limit_exceeded` in the API logs. The warning is throttled
+to once per 10 seconds. Check foreground pool wait times and order latency
+alongside the warning before changing the limit.
+
 The frontend workflow deploys a private `plether-chart-limiter-<environment>`
 Worker before publishing Pages. The Cloudflare deploy token needs Workers
 Scripts edit access in addition to Pages permissions. Pages calls this Worker
