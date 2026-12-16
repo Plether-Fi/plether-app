@@ -1,0 +1,129 @@
+/* Scope the shared header and footer to the mounted Hedge Lab. The selector
+   also works when the lab is embedded without the surrounding Insights shell. */
+[data-hedge-theme='plum'], .insights-layout:has([data-hedge-theme='plum']) {
+  color-scheme: dark;
+  --color-app-bg: #200b18;
+  --color-surface-panel: #311827;
+  --color-surface-raised: #4a2336;
+  --color-brand-peach: #ffb79b;
+  --color-positive: #7ef6bf;
+  --color-content-secondary: #e0cfd7;
+  --color-content-tertiary: #c4a9b5;
+  --lab-divider: #553342;
+  --lab-inset: #24101d;
+  --lab-plot: #2f1020;
+  --lab-rule: #845364;
+  --lab-on-accent: #35141e;
+  --lab-loss: #ff9aab;
+}
+[data-hedge-theme='white'], .insights-layout:has([data-hedge-theme='white']) {
+  color-scheme: light;
+  --color-app-bg: #f2f1e9;
+  --color-surface-panel: #fffef9;
+  --color-surface-raised: #e6f3eb;
+  --color-brand-border: #5d746e;
+  --color-brand-orange: #a94826;
+  --color-brand-peach: #156250;
+  --color-brand-yellow: #784300;
+  --color-positive: #006043;
+  --color-content-primary: #152f28;
+  --color-content-secondary: #4b5e56;
+  --color-content-tertiary: #5c6e65;
+  --lab-divider: #d7dad0;
+  --lab-inset: #f3f3eb;
+  --lab-plot: #f6faf3;
+  --lab-rule: #a7c7b9;
+  --lab-on-accent: #fffdf6;
+  --lab-loss: #982f28;
+  --lab-unhedged: #97462b;
+}
+[data-hedge-theme] {
+  --lab-display: Georgia, 'Times New Roman', serif;
+  background: var(--color-app-bg);
+  color: var(--color-content-primary);
+}
+/* Match the page edges during mobile overscroll. */
+html:has([data-hedge-theme='white']), body:has([data-hedge-theme='white']) {
+  color-scheme: light;
+  background-color: #f2f1e9;
+  scrollbar-color: #5d746e #f2f1e9;
+}
+/* Keep text and background in sync when the palette changes. */
+.insights-layout:has([data-hedge-theme]) .transition-colors {
+  transition-property: border-color;
+}
+.insights-layout:has([data-hedge-theme='white']) header img {
+  filter: brightness(0) saturate(100%) invert(17%) sepia(19%) saturate(1144%) hue-rotate(111deg);
+}
+.insights-layout:has([data-hedge-theme]) header [aria-current='page'] {
+  color: var(--color-brand-peach);
+  background: var(--color-surface-raised);
+  border-color: var(--lab-rule);
+}
+.insights-layout:has([data-hedge-theme]) :focus-visible, [data-hedge-theme] :focus-visible {
+  outline-color: var(--color-brand-peach);
+}
+.insights-layout:has([data-hedge-theme]) ::selection, [data-hedge-theme] ::selection {
+  color: var(--lab-on-accent);
+  background: var(--color-brand-peach);
+}
+main:has([data-hedge-theme] .lab-intro) {
+  width: min(100%, 1120px);
+  padding: clamp(16px, 3vw, 36px);
+}
+
+[data-hedge-theme] .lab-title h1 {
+  font: 400 clamp(31px, 3.8vw, 46px)/1.08 var(--lab-display);
+  letter-spacing: -.05em;
+}
+[data-hedge-theme] .lab-title .lab-button { min-height: 44px; }
+.lab-theme {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid color-mix(in srgb, var(--color-brand-border) 35%, transparent);
+  background: var(--color-app-bg);
+  color: var(--color-brand-peach);
+}
+.lab-theme::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+.lab-theme:hover { border-color: currentColor; }
+/* The native clear button reserves space even when the search field is empty. */
+header:has(.lab-theme) input:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
+}
+.lab-theme svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.lab-loss { color: var(--lab-loss, var(--color-brand-peach)); }
+
+@media (min-width: 640px) {
+  [data-hedge-theme] .lab-title { flex-wrap: nowrap; }
+  [data-hedge-theme] .lab-guided-actions { flex-shrink: 0; }
+}
+@media (max-width: 639px) {
+  [data-hedge-theme] .lab:not(.lab-intro) .lab-title h1 { font-size: clamp(21px, 6.6vw, 27px); }
+  [data-hedge-theme] .lab-guided-actions { gap: 6px; }
+  [data-hedge-theme] .lab-guided-actions .lab-button { min-width: 40px; justify-content: center; }
+}
+@media (max-width: 383px) {
+  header:has(.lab-theme) .insights-wordmark img { height: 16px; }
+  header:has(.lab-theme) input { padding-inline: 8px; }
+}
+@media (max-width: 370px) {
+  main:has([data-hedge-theme] .lab-intro) { padding-inline: 12px; }
+  [data-hedge-theme] .lab-intro .lab-title h1 { font-size: 27px; }
+  [data-hedge-theme] .lab-title .lab-button { font-size: 12px; padding-inline: 8px; }
+}
+@media (max-width: 359px) {
+  header:has(.lab-theme) .insights-wordmark { display: none; }
+}

@@ -20,7 +20,7 @@ vi.mock('../divisions/query', () => ({
 }))
 
 describe('Layout unified navigation', () => {
-  it('renders 5 clean top-level pillars, global header search, and collapsible mobile drawer', () => {
+  it('renders the top-level pillars, global header search, and collapsible mobile drawer', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <Layout>
@@ -32,6 +32,7 @@ describe('Layout unified navigation', () => {
     const primaryNav = screen.getByRole('navigation', { name: 'Primary navigation' })
     expect(within(primaryNav).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
     expect(within(primaryNav).getByRole('link', { name: 'Markets' })).toHaveAttribute('href', '/execution')
+    expect(within(primaryNav).getByRole('link', { name: 'Hedge Lab' })).toHaveAttribute('href', '/hedge')
     expect(within(primaryNav).getByRole('link', { name: 'Liquidity' })).toHaveAttribute('href', '/liquidity')
     expect(within(primaryNav).getByRole('link', { name: 'System' })).toHaveAttribute('href', '/protocol')
     expect(within(primaryNav).getByRole('link', { name: 'Divisions' })).toHaveAttribute('href', '/divisions')
@@ -50,6 +51,7 @@ describe('Layout unified navigation', () => {
     fireEvent.click(menuBtn)
     expect(menuBtn).toHaveAttribute('aria-expanded', 'true')
     const drawer = screen.getByRole('navigation', { name: 'Mobile navigation' })
+    expect(within(drawer).getByRole('link', { name: 'Hedge Lab' })).toHaveAttribute('href', '/hedge')
     expect(within(drawer).getByRole('link', { name: /Oracle & FX Calendar/i })).toHaveAttribute('href', '/oracle')
     expect(within(drawer).getByRole('link', { name: /Weekly Results/i })).toHaveAttribute('href', '/results')
     expect(within(drawer).getByRole('link', { name: /AWS Infra/i })).toHaveAttribute('href', '/infra')
@@ -94,6 +96,7 @@ describe('Layout unified navigation', () => {
     const cases: [string, string, boolean][] = [
       ['/', 'overview', false],
       ['/execution', 'markets', true],
+      ['/hedge', 'hedge', false],
       ['/oracle', 'markets', true],
       ['/oracle/updates/2026935', 'markets', false],
       ['/wallets/0x1111111111111111111111111111111111111111', 'markets', false],

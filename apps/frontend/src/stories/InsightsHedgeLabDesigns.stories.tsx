@@ -1,0 +1,80 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, fireEvent, within } from 'storybook/test'
+import { welcome, type LabTheme, type Preferences } from '../../../insights/src/hedge/preferences'
+import { HedgeLabPreview } from './HedgeLabPreview'
+
+const examples = {
+  'Long USD': { view: 'guided', answers: { goal: 'revenue', focus: 'prices', example: 'stress' } },
+  'Short USD': { view: 'guided', answers: { goal: 'expenses', focus: 'EUR', example: 'stress' } },
+  'Customer loss': { view: 'guided', answers: { goal: 'revenue', focus: 'demand', example: 'stress' } },
+  'Historical replay': { view: 'guided', answers: { goal: 'expenses', focus: 'GBP', example: 'history' } },
+  Quiz: welcome,
+  Advanced: { view: 'advanced', answers: null },
+} satisfies Record<string, Preferences>
+
+interface Study {
+  theme: LabTheme
+  example: keyof typeof examples
+}
+
+function Preview({ theme, example }: Study) {
+  return <HedgeLabPreview key={example} initial={examples[example]} theme={theme} />
+}
+
+const meta = {
+  title: 'Insights/Hedge Lab designs',
+  component: Preview,
+  parameters: { layout: 'fullscreen' },
+  args: { example: 'Long USD' },
+  argTypes: {
+    theme: { table: { disable: true } },
+    example: { control: 'select', options: Object.keys(examples) },
+  },
+} satisfies Meta<typeof Preview>
+export default meta
+type Story = StoryObj<typeof meta>
+
+const checkTheme: Story['play'] = async ({ canvasElement, args }) => {
+  const view = within(canvasElement)
+  const header = within(view.getByRole('banner'))
+  const name = args.theme === 'white' ? 'Switch to Plum theme' : 'Switch to White theme'
+  const toggle = header.getByRole('button', { name })
+  await expect(toggle).toBeVisible()
+  await expect(view.getAllByRole('button', { name: /Switch to .* theme/ })).toHaveLength(1)
+  await expect(toggle.getBoundingClientRect().left).toBeGreaterThan(header.getByRole('search').getBoundingClientRect().right)
+  if (args.example === 'Advanced') return
+  await expect(view.getByRole('button', { name: 'Advanced mode' })).toBeVisible()
+  if (args.example === 'Quiz') return
+  const comparison = view.getByText('Without a hedge')
+  const outcome = view.getByRole('heading', { level: 2 })
+  await expect(comparison.getBoundingClientRect().top).toBeLessThan(outcome.getBoundingClientRect().top)
+  await expect(getComputedStyle(comparison.closest('dl')!, '::after').borderRadius).toBe('50%')
+  await expect(view.getByText('With a hedge')).toBeVisible()
+  await expect(view.getByRole('button', { name: 'Use my numbers' })).toHaveStyle({ borderRadius: '0px' })
+}
+
+export const Plum: Story = {
+  args: { theme: 'plum' },
+  play: checkTheme,
+}
+
+export const White: Story = {
+  args: { theme: 'white' },
+  play: checkTheme,
+}
+
+export const SwitchThemes: Story = {
+  args: { theme: 'plum', example: 'Short USD' },
+  play: async ({ canvasElement, args }) => {
+    if (args.example !== 'Short USD') return
+    const view = within(canvasElement)
+    const slider = view.getByRole('slider', { name: 'Dollar cost of EUR' })
+    await fireEvent.change(slider, { target: { value: '700' } })
+    const header = within(view.getByRole('banner'))
+    const toggle = header.getByRole('button', { name: 'Switch to White theme' })
+    await fireEvent.click(toggle)
+    await expect(toggle).toHaveAccessibleName('Switch to Plum theme')
+    await expect(view.getByRole('slider', { name: 'Dollar cost of EUR' })).toHaveValue('700')
+    await expect(view.getByRole('button', { name: /EUR \+7%/ })).toHaveAttribute('aria-pressed', 'true')
+  },
+}

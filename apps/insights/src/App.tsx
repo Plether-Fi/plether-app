@@ -1,7 +1,8 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { DEFAULT_COMPETITION_SLUG } from './api'
 import { Layout } from './components/Layout'
-import { Panel } from './components/ui'
+import { LoadingState, Panel } from './components/ui'
 import { AccountPage } from './pages/AccountPage'
 import { CompetitionArchivePage } from './pages/CompetitionArchivePage'
 import { CompetitionMethodologyPage } from './pages/CompetitionMethodologyPage'
@@ -29,6 +30,8 @@ import { TransactionPage } from './pages/TransactionPage'
 import { TreasuryPage } from './pages/TreasuryPage'
 import { WalletPage } from './pages/WalletPage'
 import { WeeklyResultsPage } from './pages/WeeklyResultsPage'
+
+const HedgeLabPage = lazy(() => import('./pages/HedgeLabPage'))
 
 function LegacyCompetitionWalletRedirect() {
   const { address = '' } = useParams()
@@ -89,6 +92,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<OverviewPage />} />
           <Route path="/execution" element={<ExecutionPage />} />
+          <Route path="/hedge" element={<Suspense fallback={<LoadingState />}><HedgeLabPage /></Suspense>} />
           <Route path="/oracle" element={<OraclePage />} />
           <Route path="/oracle/updates/:id" element={<OracleUpdateDetailPage />} />
           <Route path="/oracle/feeds/:feedId" element={<OracleFeedDetailPage />} />
