@@ -46,6 +46,7 @@ import Plether.Perps.Release (verifyPerpsV3ReleaseBindings)
 import Plether.RequestLogging (newRequestLoggingMiddleware)
 import Plether.Server
   ( apiServerOptions
+  , maxConcurrentChartRequests
   , maxConcurrentForegroundRequests
   , maxConcurrentLongPollRequests
   , newConcurrencyLimitMiddleware
@@ -248,6 +249,7 @@ main = do
         newConcurrencyLimitMiddleware
           maxConcurrentForegroundRequests
           maxConcurrentLongPollRequests
+          maxConcurrentChartRequests
       requestLogging <- newRequestLoggingMiddleware
       logInfo
         "api_started"

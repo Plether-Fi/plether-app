@@ -1,14 +1,16 @@
 module Plether.ServerSpec (spec) where
 
 import Control.Concurrent (newEmptyMVar, putMVar, takeMVar, threadDelay)
-import Control.Concurrent.Async (async, wait)
+import Control.Concurrent.Async (async, cancel, wait, withAsync)
 import Control.Exception (bracket)
 import qualified Data.ByteString as BS
+import Data.Text (Text)
 import qualified Network.HTTP.Client as HTTP
 import qualified Network.Socket as Socket
 import qualified Network.Socket.ByteString as Socket
-import Network.HTTP.Types (status200, status503)
-import Network.Wai (pathInfo, responseLBS)
+import Network.HTTP.Types (Status, status200, status503)
+import Network.Wai (Middleware, defaultRequest, pathInfo, responseLBS, responseStatus)
+import Network.Wai.Internal (ResponseReceived (..))
 import Network.Wai.Handler.Warp (getPort, setTimeout, testWithApplicationSettings)
 import Network.Wai.Handler.Warp.Internal (Settings (settingsTimeout))
 import Plether.Server
@@ -55,7 +57,7 @@ spec = describe "API server connection lifecycle" $ do
   it "sheds excess concurrent foreground requests while keeping health checks and long polls isolated" $ do
     entered <- newEmptyMVar
     release <- newEmptyMVar
-    limitMiddleware <- newConcurrencyLimitMiddleware 1 1
+    limitMiddleware <- newConcurrencyLimitMiddleware 1 1 1
     let app req respond = case pathInfo req of
           ["api", "health"] -> respond $ responseLBS status200 [] "healthy"
           ["api", "perps", "orders", "1", "wait"] -> respond $ responseLBS status200 [] "longpoll"
@@ -66,7 +68,7 @@ spec = describe "API server connection lifecycle" $ do
     testWithApplicationSettings (settings $ apiServerOptions 0) (pure $ limitMiddleware app) $ \port -> do
       manager <- HTTP.newManager HTTP.defaultManagerSettings
       let baseUrl = "http://127.0.0.1:" <> show port
-      fgReq <- HTTP.parseRequest $ baseUrl <> "/api/perps/basket/candles/current?interval=900"
+      fgReq <- HTTP.parseRequest $ baseUrl <> "/api/perps/market/stats"
       healthReq <- HTTP.parseRequest $ baseUrl <> "/api/health"
       longPollReq <- HTTP.parseRequest $ baseUrl <> "/api/perps/orders/1/wait"
 
@@ -93,6 +95,45 @@ spec = describe "API server connection lifecycle" $ do
       putMVar release ()
       finalResp <- wait recoveredResp
       HTTP.responseStatus finalResp `shouldBe` status200
+
+  it "reserves foreground capacity while sharing the chart budget across chart readers" $ do
+    maxConcurrentChartRequests `shouldSatisfy` (\n -> n > 0 && n < maxConcurrentForegroundRequests)
+    limit <- newConcurrencyLimitMiddleware 2 1 1
+    let chart = ["api", "perps", "basket", "candles"]
+        account = ["api", "perps", "accounts", "0x1111111111111111111111111111111111111111", "activity"]
+        order = ["api", "perps", "orders", "1", "reveal-payload"]
+        rejected path = throughLimit limit path (expectationFailure "rejected request entered the handler")
+    throughLimit limit chart (do
+      rejected (chart <> ["current"]) `shouldReturn` status503
+      rejected ["api", "perps", "basket", "history"] `shouldReturn` status503
+      rejected (chart <> [""]) `shouldReturn` status503
+      throughLimit limit account (rejected order `shouldReturn` status503) `shouldReturn` status200
+      throughLimit limit order (pure ()) `shouldReturn` status200
+      ) `shouldReturn` status200
+    throughLimit limit (chart <> ["current"]) (pure ()) `shouldReturn` status200
+    let fillLastSlot = throughLimit limit order (rejected chart `shouldReturn` status503)
+    throughLimit limit account (fillLastSlot `shouldReturn` status200) `shouldReturn` status200
+
+  it "releases chart and foreground reservations after exceptions and cancellation" $ do
+    limit <- newConcurrencyLimitMiddleware 2 1 1
+    let chart = throughLimit limit ["api", "perps", "basket", "candles"]
+        account = throughLimit limit ["api", "perps", "accounts", "account", "orders"]
+    chart (ioError $ userError "handler failed") `shouldThrow` anyIOException
+    entered <- newEmptyMVar
+    blocked <- newEmptyMVar
+    withAsync (chart $ putMVar entered () >> takeMVar blocked) $ \inFlight -> do
+      timeout 2_000_000 (takeMVar entered) `shouldReturn` Just ()
+      cancel inFlight
+    chart (account (pure ()) `shouldReturn` status200) `shouldReturn` status200
+
+-- A nested request observes the reservations held by its enclosing handler.
+throughLimit :: Middleware -> [Text] -> IO () -> IO Status
+throughLimit limit path action = do
+  result <- newEmptyMVar
+  let handler _ respond = action >> respond (responseLBS status200 [] "ok")
+      capture response = putMVar result (responseStatus response) >> pure ResponseReceived
+  _ <- limit handler (defaultRequest {pathInfo = path}) capture
+  takeMVar result
 
 readResponse :: Socket.Socket -> BS.ByteString -> IO Bool
 readResponse connection accumulated
