@@ -7,7 +7,7 @@ import Control.Exception (SomeException, try)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Time (getCurrentTime)
 import Plether.Insights.SnapshotObservability
-import Control.Monad (forever)
+import Control.Monad (forever, when)
 import Plether.Config (Config (..), loadConfig)
 import Plether.Database (newDbPool, withDb)
 import Plether.Database.Insights (ensureInsightsSchema, getSnapshotPublicationHealth)
@@ -17,8 +17,13 @@ import Plether.Ethereum.Client (RpcClientOptions (..), newClientWithOptions)
 import Plether.Insights.SnapshotWorker
   ( parseSnapshotMulticallSize
   , runInsightsSnapshotCycle
+  , shouldRunCompetitionSnapshots
   )
-import Plether.Insights.DivisionsLive (ensureDivisionsLiveSchemaForChain, runDivisionsLiveCycle)
+import Plether.Insights.DivisionsLive
+  ( ensureDivisionsLiveSchemaForChain
+  , getDivisionsSnapshotPublicationHealth
+  , runDivisionsLiveCycle
+  )
 import System.Environment (lookupEnv)
 import Text.Read (readMaybe)
 
@@ -62,18 +67,32 @@ main = do
                   <> captureModeDescription multicallSize
               workerStarted <- getCurrentTime
               progress <- newIORef initialSnapshotProgress
+              let competitionSlug = crSlug $ cfgInsightsCompetitionRules cfg
+                  runCompetitionSnapshots =
+                    shouldRunCompetitionSnapshots (cfgPerpsChainId cfg) competitionSlug
               forever $ do
                 divisionsResult <- try @SomeException $
                   runDivisionsLiveCycle client pool cfg multicallSize
                 either logSnapshotCycleException pure divisionsResult
-                result <-
-                  try @SomeException $
-                    runInsightsSnapshotCycle client pool cfg multicallSize (2 * pollSeconds) integrityEnabled
-                either logSnapshotCycleException pure result
+                when runCompetitionSnapshots $ do
+                  result <-
+                    try @SomeException $
+                      runInsightsSnapshotCycle client pool cfg multicallSize (2 * pollSeconds) integrityEnabled
+                  either logSnapshotCycleException pure result
                 -- Read committed publication state even after a rejection or an
                 -- RPC skip; returning normally does not prove a snapshot exists.
-                health <- try @SomeException $ withDb pool $ \conn ->
-                  getSnapshotPublicationHealth conn (crSlug $ cfgInsightsCompetitionRules cfg)
+                health <- try @SomeException $ withDb pool $ \conn -> do
+                  compHealth <-
+                    if runCompetitionSnapshots
+                      then getSnapshotPublicationHealth conn competitionSlug
+                      else pure Nothing
+                  case compHealth of
+                    Just _ -> pure compHealth
+                    Nothing ->
+                      getDivisionsSnapshotPublicationHealth
+                        conn
+                        (cfgPerpsChainId cfg)
+                        (cfgPerpsOrderRouter cfg)
                 case health of
                   Left err -> logSnapshotHealthException err
                   Right publication -> do

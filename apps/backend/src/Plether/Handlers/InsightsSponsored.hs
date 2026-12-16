@@ -46,7 +46,7 @@ import Numeric (readHex)
 import Plether.AA.ContractErrors (explainContractErrorName)
 import Plether.AA.Kernel (KernelProfile (..))
 import Plether.AA.KernelGateway (KernelGatewayConfig (..), KernelSponsorshipConfig (..), kernelScope)
-import Plether.AA.Readiness (Check (..), aggregateFunding)
+import Plether.AA.Readiness (Check (..), aggregateFunding, resolveFundingQueryConfig)
 import Plether.Cache
   ( SingleFlightCache
   , newConcurrentRefreshingSingleFlightCache
@@ -519,10 +519,9 @@ probeBundler manager altoUrl expectedEntryPoint
 fetchAltoFundingObservation :: DbPool -> Config -> IO (Text, Text)
 fetchAltoFundingObservation pool cfg = do
   mInventoryId <- lookupEnv "AA_FUNDING_INVENTORY_ID"
-  let invId = maybe "" T.pack mInventoryId
-  if T.null invId
-    then pure ("unknown", "FUNDING_UNVERIFIED")
-    else do
+  mComponents <- lookupEnv "AA_FUNDING_COMPONENTS"
+  case resolveFundingQueryConfig mInventoryId mComponents of
+    Just (invId, comps) | "alto" `elem` comps -> do
       mRows <- observeIo $ withDb pool $ \conn ->
         query
           conn
@@ -538,6 +537,7 @@ fetchAltoFundingObservation pool cfg = do
           let Check _ state reason = aggregateFunding "alto" rows
            in (state, reason)
         Nothing -> ("unknown", "FUNDING_UNVERIFIED")
+    _ -> pure ("unknown", "FUNDING_UNVERIFIED")
 
 fetchKernelDbTelemetry
   :: DbPool

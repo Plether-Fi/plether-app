@@ -15,7 +15,14 @@ import Plether.Ethereum.Contracts.CfdEngineAccountLens
 import qualified Plether.Ethereum.Multicall as Multicall
 import Plether.Ethereum.Rpc (RpcBlock (..))
 import Plether.Insights.Competition
-  ( EquitySnapshot (..), ScoreInput (..), ScoreBreakdown (..), calculateScore, economicAccountValue )
+  ( EquitySnapshot (..)
+  , ScoreInput (..)
+  , ScoreBreakdown (..)
+  , calculateScore
+  , economicAccountValue
+  , july2026CompetitionSlug
+  , september2026CompetitionSlug
+  )
 import Plether.Insights.SnapshotWorker
   ( accountSnapshotMulticallCalls
   , chunkInOrder
@@ -24,15 +31,31 @@ import Plether.Insights.SnapshotWorker
   , findLastBlockBeforeTimestamp
   , maxSnapshotMulticallSize
   , parseSnapshotMulticallSize
+  , shouldRunCompetitionSnapshots
   , snapshotToJson
   , ledgerToEquity
   , inferPendingCarry
   )
-import Plether.Insights.DivisionsLive (LiveScore (..), rankDivisions)
+import Plether.Insights.Divisions (mainnetFirstLiveWeekStart)
+import Plether.Insights.DivisionsLive (LiveScore (..), divisionsLiveActiveAt, rankDivisions)
 import Test.Hspec
 
 spec :: Spec
 spec = do
+  describe "mainnet competition and Divisions activation" $ do
+    it "skips testnet-only trading competitions on Arbitrum One mainnet while preserving Sepolia and future mainnet competitions" $ do
+      shouldRunCompetitionSnapshots 42161 july2026CompetitionSlug `shouldBe` False
+      shouldRunCompetitionSnapshots 42161 september2026CompetitionSlug `shouldBe` False
+      shouldRunCompetitionSnapshots 421614 july2026CompetitionSlug `shouldBe` True
+      shouldRunCompetitionSnapshots 421614 september2026CompetitionSlug `shouldBe` True
+      shouldRunCompetitionSnapshots 42161 "mainnet-trading-2027" `shouldBe` True
+
+    it "marks Divisions live snapshot health active only on Arbitrum One mainnet at or after launch" $ do
+      divisionsLiveActiveAt 42161 (mainnetFirstLiveWeekStart - 1) `shouldBe` False
+      divisionsLiveActiveAt 42161 mainnetFirstLiveWeekStart `shouldBe` True
+      divisionsLiveActiveAt 42161 (mainnetFirstLiveWeekStart + 86400) `shouldBe` True
+      divisionsLiveActiveAt 421614 (mainnetFirstLiveWeekStart + 86400) `shouldBe` False
+
   describe "Divisions live ranking" $ do
     it "compares exact returns, shares tied ranks, and leaves zero adjusted equity unranked" $ do
       let address :: Text -> Text

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { admittedPayload, retryDecision, triggerLeg } from '../policy.mjs'
+import { admittedPayload, retryDecision, shouldEmitHeartbeat, triggerLeg } from '../policy.mjs'
 
 describe('protection trigger and retry policy', () => {
   const long = { status: 2, side: 0, armedAt: 100n, armedBlock: 10n, takeProfitTriggerPrice: 68_000_000n, stopLossTriggerPrice: 92_000_000n }
@@ -38,5 +38,14 @@ describe('protection trigger and retry policy', () => {
     const row = { source: 'backend_hermes_latest_v2', min_publish_time: '990', max_publish_time: '991', update_data: ['0x1234'] }
     assert.equal(admittedPayload(row, 1000, 15), true)
     for (const change of [{ source: 'backend_hermes_latest' }, { min_publish_time: '980' }, { max_publish_time: '1001' }, { update_data: [] }, { update_data: ['0x123'] }]) assert.equal(admittedPayload({ ...row, ...change }, 1000, 15), false)
+  })
+  it('throttles steady-state heartbeat logs while emitting immediately on startup, state changes, and --once', () => {
+    assert.equal(shouldEmitHeartbeat({ nowMs: 1000, lastEmittedAtMs: null, intervalMs: 30_000, caughtUp: true, lastCaughtUp: null }), true)
+    assert.equal(shouldEmitHeartbeat({ nowMs: 15_000, lastEmittedAtMs: 1000, intervalMs: 30_000, caughtUp: true, lastCaughtUp: true }), false)
+    assert.equal(shouldEmitHeartbeat({ nowMs: 31_000, lastEmittedAtMs: 1000, intervalMs: 30_000, caughtUp: true, lastCaughtUp: true }), true)
+    assert.equal(shouldEmitHeartbeat({ nowMs: 5_000, lastEmittedAtMs: 1000, intervalMs: 30_000, caughtUp: true, lastCaughtUp: false }), true)
+    assert.equal(shouldEmitHeartbeat({ nowMs: 5_000, lastEmittedAtMs: 1000, intervalMs: 30_000, caughtUp: false, lastCaughtUp: true }), true)
+    assert.equal(shouldEmitHeartbeat({ nowMs: 5_000, lastEmittedAtMs: 1000, intervalMs: 30_000, caughtUp: true, lastCaughtUp: true, force: true }), true)
+    assert.equal(shouldEmitHeartbeat({ nowMs: 500, lastEmittedAtMs: 1000, intervalMs: 30_000, caughtUp: true, lastCaughtUp: true }), true)
   })
 })

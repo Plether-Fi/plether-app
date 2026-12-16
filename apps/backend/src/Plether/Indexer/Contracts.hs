@@ -1,6 +1,8 @@
 module Plether.Indexer.Contracts
   ( EventSignature (..)
   , allEventSignatures
+  , protocolEventSignatures
+  , morphoEventSignatures
   , mintEvent
   , burnEvent
   , tokenExchangeEvent
@@ -144,8 +146,8 @@ morphoRepayEvent = EventSignature
   , esSide = Nothing
   }
 
-allEventSignatures :: [EventSignature]
-allEventSignatures =
+protocolEventSignatures :: [EventSignature]
+protocolEventSignatures =
   [ mintEvent
   , burnEvent
   , tokenExchangeEvent
@@ -155,8 +157,15 @@ allEventSignatures =
   , stakingWithdrawEvent
   , leverageOpenedEvent
   , leverageClosedEvent
-  , morphoSupplyEvent
+  ]
+
+morphoEventSignatures :: [EventSignature]
+morphoEventSignatures =
+  [ morphoSupplyEvent
   , morphoWithdrawEvent
   , morphoBorrowEvent
   , morphoRepayEvent
   ]
+
+allEventSignatures :: [EventSignature]
+allEventSignatures = protocolEventSignatures ++ morphoEventSignatures
