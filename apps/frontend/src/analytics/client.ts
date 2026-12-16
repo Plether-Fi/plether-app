@@ -216,7 +216,7 @@ export function resolveDeploymentName(hostname?: string): 'sepolia' | 'mainnet' 
   }
   const host = (
     hostname ??
-    (typeof globalThis !== 'undefined' && 'location' in globalThis ? globalThis.location?.hostname : undefined)
+    (typeof globalThis !== 'undefined' && 'location' in globalThis ? globalThis.location.hostname : undefined)
   )?.toLowerCase()
   if (host === 'app.plether.com') return 'mainnet'
   if (host === 'app.sepolia.plether.com') return 'sepolia'
@@ -243,7 +243,7 @@ function resolveSanitizedLogUrl(explicitUrl?: unknown): string | undefined {
   }
   const currentHref =
     typeof globalThis !== 'undefined' && 'location' in globalThis
-      ? globalThis.location?.href
+      ? globalThis.location.href
       : undefined
   if (typeof currentHref === 'string') {
     return stripUrlQueryAndHash(currentHref)
@@ -365,17 +365,17 @@ export function createAnalyticsConfig(
         // credential. Removing it makes the final exception payload unauthenticated.
         return { ...event, properties: Object.fromEntries(Object.entries(event.properties).filter(([key]) => EXCEPTION_ALLOWED_KEYS.has(key))) }
       }
-      const props = event.properties
-      if (!props) return event
-      const updated = { ...props }
-      for (const urlKey of ['$current_url', '$referrer', '$initial_current_url', '$initial_referrer']) {
-        if (typeof updated[urlKey] === 'string') {
-          const safe = stripUrlQueryAndHash(updated[urlKey])
-          if (safe) updated[urlKey] = safe
-          else delete updated[urlKey]
+      const urlKeys = new Set(['$current_url', '$referrer', '$initial_current_url', '$initial_referrer'])
+      const sanitizedEntries: [string, unknown][] = []
+      for (const [key, value] of Object.entries(event.properties)) {
+        if (urlKeys.has(key) && typeof value === 'string') {
+          const safe = stripUrlQueryAndHash(value)
+          if (safe) sanitizedEntries.push([key, safe])
+          continue
         }
+        sanitizedEntries.push([key, value])
       }
-      return { ...event, properties: updated }
+      return { ...event, properties: Object.fromEntries(sanitizedEntries) }
     },
     logs: {
       serviceName: DEFAULT_LOG_SERVICE_NAME,
