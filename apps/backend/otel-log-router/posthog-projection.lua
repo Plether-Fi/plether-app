@@ -186,5 +186,11 @@ function project_posthog(tag, timestamp, record)
   if not ok then
     output = {event="diagnostic_projection_failed",message="diagnostic_projection_failed",SeverityText="ERROR",SeverityNumber=17}
   end
+  -- CloudWatch already holds the full copy of every log line. Drop low-severity
+  -- (< WARN) unclassified records so PostHog only ingests allowlisted telemetry
+  -- and WARN/ERROR/FATAL diagnostics instead of empty INFO placeholders.
+  if output.event == "unclassified_service_log" and (output.SeverityNumber or 9) < 13 then
+    return -1, timestamp, output
+  end
   return 2, timestamp, output
 end
