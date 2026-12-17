@@ -8,6 +8,7 @@ import {
 } from '../api/wallets'
 import { useContainerWidth } from '../hooks/useContainerWidth'
 import { formatAssets, formatCompactAssets, formatSignedAssets, formatUtc } from '../utils/format'
+import { ChartTimeAxis } from './ChartTimeAxis'
 import { EmptyState, LoadingState, Panel } from './ui'
 
 interface WalletBalanceChartProps {
@@ -33,21 +34,11 @@ const CHART_HEIGHT = 276
 const PAD_LEFT = 12
 const PAD_RIGHT = 88
 const PAD_TOP = 18
-const PAD_BOTTOM = 30
+const PAD_BOTTOM = 34
 
 function parseAssetUnits(raw: string): number {
   const numeric = Number(raw)
   return Number.isFinite(numeric) ? numeric / 1_000_000 : 0
-}
-
-function formatShortDate(unixSeconds: number, showTime: boolean): string {
-  const date = new Date(unixSeconds * 1000)
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    ...(showTime ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}),
-    timeZone: 'UTC',
-  })
 }
 
 function formatDeltaSummary(startAssets: bigint, endAssets: bigint): {
@@ -103,7 +94,7 @@ export function WalletBalanceChart({
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
   const gradientId = useId().replace(/:/g, '')
   const [chartBoxRef, measuredWidth] = useContainerWidth(DEFAULT_CHART_WIDTH)
-  const chartWidth = Math.max(320, measuredWidth)
+  const chartWidth = Math.max(260, measuredWidth)
 
   const nowUnix = useMemo(() => {
     if (observedAt) {
@@ -136,14 +127,14 @@ export function WalletBalanceChart({
 
     const minTs = balanceSeries[0].timestamp
     const maxTs = balanceSeries[balanceSeries.length - 1].timestamp
-    const tsSpan = Math.max(maxTs - minTs, 1)
+    const tsSpan = maxTs - minTs
 
     const plotW = chartWidth - PAD_LEFT - PAD_RIGHT
     const plotH = CHART_HEIGHT - PAD_TOP - PAD_BOTTOM
 
     const coords = balanceSeries.map((pt, idx) => {
       const val = values[idx]
-      const xRatio = balanceSeries.length === 1 ? 0.5 : (pt.timestamp - minTs) / tsSpan
+      const xRatio = tsSpan === 0 ? 0.5 : (pt.timestamp - minTs) / tsSpan
       const x = PAD_LEFT + xRatio * plotW
       const y = PAD_TOP + (1 - (val - minVal) / rangeVal) * plotH
       const prevAssets = idx > 0 ? BigInt(balanceSeries[idx - 1].balanceAssets) : null
@@ -167,14 +158,6 @@ export function WalletBalanceChart({
       return { y, rawAssets: String(Math.round(val * 1_000_000)) }
     })
 
-    const xTicks =
-      balanceSeries.length >= 2
-        ? [0, 0.25, 0.5, 0.75, 1].map((t) => ({
-            x: PAD_LEFT + t * plotW,
-            ts: Math.round(minTs + t * (maxTs - minTs)),
-          }))
-        : [{ x: PAD_LEFT + plotW / 2, ts: minTs }]
-
     const startBig = BigInt(balanceSeries[0].balanceAssets)
     const endBig = BigInt(balanceSeries[balanceSeries.length - 1].balanceAssets)
     const minBig = balanceSeries.reduce(
@@ -192,7 +175,8 @@ export function WalletBalanceChart({
       areaPath,
       startRefY,
       yTicks,
-      xTicks,
+      minTs,
+      maxTs,
       plotRight: chartWidth - PAD_RIGHT,
       plotBottom: PAD_TOP + plotH,
       delta: formatDeltaSummary(startBig, endBig),
@@ -217,7 +201,7 @@ export function WalletBalanceChart({
 
     const minTs = pnlSeries.points[0].timestamp
     const maxTs = pnlSeries.points[pnlSeries.points.length - 1].timestamp
-    const tsSpan = Math.max(maxTs - minTs, 1)
+    const tsSpan = maxTs - minTs
 
     const plotW = chartWidth - PAD_LEFT - PAD_RIGHT
     const plotH = CHART_HEIGHT - PAD_TOP - PAD_BOTTOM
@@ -228,7 +212,7 @@ export function WalletBalanceChart({
     const coords = pnlSeries.points.map((pt, idx) => {
       const cumVal = cumValues[idx]
       const tradeVal = tradeValues[idx]
-      const xRatio = pnlSeries.points.length === 1 ? 0.5 : (pt.timestamp - minTs) / tsSpan
+      const xRatio = tsSpan === 0 ? 0.5 : (pt.timestamp - minTs) / tsSpan
       const x = PAD_LEFT + xRatio * plotW
       const y = PAD_TOP + (1 - (cumVal - minVal) / rangeVal) * plotH
       const rawBarH = (Math.abs(tradeVal) / maxAbsTrade) * maxBarHeight
@@ -251,14 +235,6 @@ export function WalletBalanceChart({
       return { y, rawAssets: String(Math.round(val * 1_000_000)) }
     })
 
-    const xTicks =
-      pnlSeries.points.length >= 2
-        ? [0, 0.25, 0.5, 0.75, 1].map((t) => ({
-            x: PAD_LEFT + t * plotW,
-            ts: Math.round(minTs + t * (maxTs - minTs)),
-          }))
-        : [{ x: PAD_LEFT + plotW / 2, ts: minTs }]
-
     const totalBig = BigInt(pnlSeries.totalPnlAssets)
     const totalDecided = pnlSeries.wins + pnlSeries.losses
     const winRatePct = totalDecided > 0 ? ((pnlSeries.wins / totalDecided) * 100).toFixed(1) : null
@@ -269,7 +245,8 @@ export function WalletBalanceChart({
       areaPath,
       zeroY,
       yTicks,
-      xTicks,
+      minTs,
+      maxTs,
       plotRight: chartWidth - PAD_RIGHT,
       plotBottom: PAD_TOP + plotH,
       positive: totalBig > 0n,
@@ -567,17 +544,14 @@ export function WalletBalanceChart({
                 </linearGradient>
               </defs>
 
-              {balanceGeometry.xTicks.map((tick, idx) => (
-                <line
-                  key={`vx-${String(idx)}`}
-                  x1={tick.x}
-                  x2={tick.x}
-                  y1={PAD_TOP}
-                  y2={balanceGeometry.plotBottom}
-                  stroke="currentColor"
-                  strokeOpacity="0.06"
-                />
-              ))}
+              <ChartTimeAxis
+                start={balanceGeometry.minTs}
+                end={balanceGeometry.maxTs}
+                left={PAD_LEFT}
+                right={balanceGeometry.plotRight}
+                top={PAD_TOP}
+                bottom={balanceGeometry.plotBottom}
+              />
 
               {balanceGeometry.yTicks.map((tick, idx) => (
                 <g key={`hy-${String(idx)}`}>
@@ -703,24 +677,6 @@ export function WalletBalanceChart({
                   />
                 </g>
               )}
-
-              {balanceGeometry.xTicks.map((tick, idx) => (
-                <text
-                  key={`xl-${String(idx)}`}
-                  x={tick.x}
-                  y={CHART_HEIGHT - 6}
-                  textAnchor={
-                    idx === 0
-                      ? 'start'
-                      : idx === balanceGeometry.xTicks.length - 1
-                        ? 'end'
-                        : 'middle'
-                  }
-                  className="fill-content-tertiary font-mono text-[10px]"
-                >
-                  {formatShortDate(tick.ts, timeframe === '7d')}
-                </text>
-              ))}
             </svg>
             <p className="mt-1 text-[11px] text-content-tertiary">
               Settlement &amp; trader-claim balance reconstructed from canonical{' '}
@@ -795,17 +751,14 @@ export function WalletBalanceChart({
               })()}
             </defs>
 
-            {pnlGeometry.xTicks.map((tick, idx) => (
-              <line
-                key={`pvx-${String(idx)}`}
-                x1={tick.x}
-                x2={tick.x}
-                y1={PAD_TOP}
-                y2={pnlGeometry.plotBottom}
-                stroke="currentColor"
-                strokeOpacity="0.06"
-              />
-            ))}
+            <ChartTimeAxis
+              start={pnlGeometry.minTs}
+              end={pnlGeometry.maxTs}
+              left={PAD_LEFT}
+              right={pnlGeometry.plotRight}
+              top={PAD_TOP}
+              bottom={pnlGeometry.plotBottom}
+            />
 
             {pnlGeometry.yTicks.map((tick, idx) => (
               <g key={`phy-${String(idx)}`}>
@@ -943,24 +896,6 @@ export function WalletBalanceChart({
                 />
               </g>
             )}
-
-            {pnlGeometry.xTicks.map((tick, idx) => (
-              <text
-                key={`pxl-${String(idx)}`}
-                x={tick.x}
-                y={CHART_HEIGHT - 6}
-                textAnchor={
-                  idx === 0
-                    ? 'start'
-                    : idx === pnlGeometry.xTicks.length - 1
-                      ? 'end'
-                      : 'middle'
-                }
-                className="fill-content-tertiary font-mono text-[10px]"
-              >
-                {formatShortDate(tick.ts, timeframe === '7d')}
-              </text>
-            ))}
           </svg>
           <p className="mt-1 text-[11px] text-content-tertiary">
             Cumulative directional realized PnL across indexed Close and Liquidation fills (bars
