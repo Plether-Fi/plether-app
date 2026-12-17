@@ -25,8 +25,9 @@ export function RateWarning({ latest }: { latest: string }) {
   return stale ? <p className="lab-stale" role="status">Rates are over five days old. The last available observation is {prettyDate(latest)}.</p> : null
 }
 
-export function SandboxTitle({ goal, children, advanced = false }: {
+export function SandboxTitle({ goal, children, advanced = false, description }: {
   goal?: Goal
+  description?: string
   children: ReactNode
   advanced?: boolean
 }) {
@@ -42,7 +43,7 @@ export function SandboxTitle({ goal, children, advanced = false }: {
         <h1 tabIndex={advanced ? -1 : undefined} className="text-3xl font-semibold tracking-tight sm:text-4xl">FX Sandbox</h1>
         {children}
       </div>
-      <p className="mt-1 text-balance text-sm text-content-secondary sm:text-base">{subtitle}</p>
+      <p className="mt-1 text-balance text-sm text-content-secondary sm:text-base">{description ?? subtitle}</p>
     </div>
   )
 }

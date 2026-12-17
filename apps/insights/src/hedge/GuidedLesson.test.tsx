@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import archive from '../../public/hedge-data/ecb.json'
 import { FxSandboxExperience } from '../pages/FxSandboxPage'
-import { referenceMarket, shockedMarket, type Market } from './basket'
+import { fxScale, referenceMarket, shockedMarket, withEuroQuote, type Market } from './basket'
 import { usd } from './format'
 import { makeLesson } from './lesson'
 import { closeHedge } from './position'
@@ -18,7 +18,7 @@ const expenses = { goal: 'expenses', focus: 'EUR', example: 'stress' } as const
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const click = (name: string | RegExp) => fireEvent.click(button(name))
 const set = (name: string, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } })
-const headline = () => screen.getByRole('heading', { level: 2 })
+const headline = () => within(screen.getByRole('status', { name: 'Hedge result' })).getByRole('heading')
 const saved = () => JSON.parse(localStorage.getItem(preferencesKey)!)
 const visit = (markets: Market[] = [latest]) => render(<FxSandboxExperience data={{ markets, snapshot: true }} />)
 
@@ -62,7 +62,9 @@ describe('Guided FX Sandbox results', () => {
     const setup = parseSetup(makeLesson(expenses, latest).setup)!
     const { outcome, hedge } = stressTest(setup, latest, { EUR: 1000 }, 30, false)
     const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR' })
-    expect(headline()).toHaveTextContent('Your dollars buy ' + money.format(outcome.hedged!.power - outcome.plain.power) + ' more')
+    const restored = (Math.round(outcome.hedged!.power * 100) - Math.round(outcome.plain.power * 100)) / 100
+    expect(headline()).toHaveTextContent('You recover ' + money.format(restored) + ' in buying power')
+    expect(screen.getByText(/You put down/)).toHaveTextContent(usd(hedge.deposit) + ' as a deposit and pay a ' + usd(hedge.reward))
     expect(screen.getByText('Leverage').nextElementSibling).toHaveTextContent(/^25×$/)
     expect(screen.getByText('Cash to open').nextElementSibling).toHaveTextContent(usd(hedge.notional / 25n + hedge.reward))
     click(/EUR −10%/)
@@ -167,7 +169,9 @@ describe('Guided FX Sandbox results', () => {
     set('Monthly bills in EUR', '2,450.25')
     set('Dollar cost of EUR', '1200')
     click('Apply numbers')
-    expect(screen.getByText(/With the hedge, \$25,000.50/)).toBeVisible()
+    expect(screen.getByText(/You start with/)).toHaveTextContent('You start with $25,000.50')
+    expect(screen.getByText(/You start with/)).toHaveTextContent('12% more in dollars')
+    expect(screen.getByText('Simulation · Your numbers')).toBeVisible()
     expect(screen.getByText(/At €2,450.25 a month/)).toBeVisible()
     expect(screen.getByLabelText('Dollar cost of EUR')).toHaveValue('1200')
     click('Advanced mode')
@@ -181,7 +185,8 @@ describe('Guided FX Sandbox results', () => {
     page.unmount()
     visit()
     expect(button('Use my numbers')).toBeVisible()
-    expect(screen.getByText(/With the hedge, \$10,000/)).toBeVisible()
+    expect(screen.getByText(/You start with/)).toHaveTextContent('You start with $10,000')
+    expect(screen.getByText('Simulation · Sample amounts')).toBeVisible()
   })
 
   it('models per-customer costs, validates counts, and keeps changes to the demand slider during editing', () => {
@@ -197,6 +202,8 @@ describe('Guided FX Sandbox results', () => {
     set('Cost per customer', '20.50')
     set('Customers you might lose', '10')
     click('Apply numbers')
+    expect(screen.getByText(/You charge/)).toHaveTextContent('You charge 250 overseas customers $90.75 each.')
+    expect(screen.getByText(/You charge/)).toHaveTextContent('25 customers won’t renew')
     expect(screen.getByText(/If 25 customers leave/)).toBeVisible()
     expect(screen.getByText(/Each sale brings in \$70.25/)).toBeVisible()
     expect(screen.getByText('Without a hedge').nextElementSibling).toHaveTextContent('$1,756.25')
@@ -264,9 +271,41 @@ describe('Guided FX Sandbox results', () => {
     expect(headline()).toHaveTextContent('This hedge needed more margin')
     expect(screen.getByText(/On 5 Jan 2026.*payout is unknown/)).toBeVisible()
     expect(screen.getByText('With a hedge').nextElementSibling).toHaveTextContent('Unknown')
+    expect(screen.queryByText(/of the loss covered/)).toBeNull()
+    expect(screen.getByText(/You start with/)).toHaveTextContent('After 31 days')
     expect(screen.getByText('Hedge after costs').nextElementSibling).toHaveTextContent('Margin breach')
     expect(screen.queryByText(/checks margin only at the final rate/)).toBeNull()
     expect(screen.queryByText(/0 of 0/)).toBeNull()
+  })
+
+  it('explains which period was replayed and reconciles the loss with both displayed balances', () => {
+    const start = { ...withEuroQuote(latest, 11478n * fxScale / 10000n), date: '2026-03-16' }
+    const end = { ...withEuroQuote(start, 11780n * fxScale / 10000n), date: '2026-04-15' }
+    guided({ ...expenses, example: 'history' }, [start, end])
+    expect(screen.getByText('16 Mar 2026 – 15 Apr 2026')).toBeVisible()
+    const context = screen.getByText(/You start with/)
+    expect(context).toHaveTextContent('You start with $10,000, enough to buy €8,712.32.')
+    expect(context).toHaveTextContent('After 30 days, the same EUR bills cost 2.63% more in dollars.')
+    expect(context).toHaveTextContent(/steepest rise.*past year/)
+    expect(screen.getByText('Without a hedge').nextElementSibling).toHaveTextContent('€8,488.96')
+    const endPower = Number(screen.getByText('With a hedge').nextElementSibling!.textContent!.replace(/[^0-9]/g, ''))
+    expect(headline()).toHaveTextContent('€' + ((endPower - 848896) / 100).toFixed(2) + ' in buying power')
+    expect(screen.getByText(/the hedge cuts your loss/)).toHaveTextContent(
+      'After costs, the hedge cuts your loss from €223.36 to €' + ((871232 - endPower) / 100).toFixed(2))
+    expect(screen.getByText(/% of the loss covered/)).toBeVisible()
+    expect(screen.getByText('How often did this happen?')).toBeVisible()
+  })
+
+  it('describes the selected direction and does not describe recovery after the loss disappears', () => {
+    guided({ ...expenses, focus: 'JPY' })
+    const context = screen.getByText(/You start with/)
+    expect(context).toHaveTextContent(/enough to buy ¥[0-9,]+\. Suppose your JPY bills cost 10% more in dollars after 30 days/)
+    set('Dollar cost of JPY', '0')
+    expect(context).toHaveTextContent('JPY bills cost the same in dollars')
+    expect(screen.queryByText(/% of the loss covered/)).toBeNull()
+    set('Dollar cost of JPY', '-300')
+    expect(context).toHaveTextContent('JPY bills cost 3% less in dollars')
+    expect(screen.queryByText(/% of the loss covered/)).toBeNull()
   })
 
   it.each([prices, expenses])('reprices the exact historical position for a 32-day flat alternative ($goal)', profile => {

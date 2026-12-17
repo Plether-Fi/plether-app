@@ -219,7 +219,7 @@ export function FxSandboxExperience({ data, pending, goal: linkedGoal, onGoalCha
     previous.current = preferences
     // The trigger may have been at the bottom of a long mobile screen.
     // Keep the new heading and the mode switch within reach.
-    const heading = container.current?.querySelector<HTMLElement>('.quiz-heading, .lab-title h1[tabindex]')
+    const heading = container.current?.querySelector<HTMLElement>('h1[tabindex="-1"], h2[tabindex="-1"]')
     heading?.focus({ preventScroll: true })
     if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' })
   }, [preferences, data, view])

@@ -193,9 +193,15 @@ The second picks a spending currency or the seller's pricing policy.
 The third selects an interactive exchange-rate change or a historical replay.
 The revenue example uses euros as the customers' local currency.
 
-Guided results compare the same scenario with and without a hedge, then
-show the change in local buying power or the amount of the discount or lost
-earnings the hedge covers. The page shows cash to
+Guided results start with the balance or customer invoices, the change in
+exchange rates and the time period. A replay shows the dates of the largest
+increase in the past year's roughly 30-day periods. It uses the first
+available quote on or after day 30.
+
+The comparison shows the change in local buying power or the amount of the
+discount or lost earnings the hedge covers. Changes in buying power use the
+displayed local balances so the difference agrees to the cent or yen. The
+percentage recovered uses the unrounded amounts. The page shows cash to
 open (deposit plus opening reward), leverage and when additional margin
 would be needed to keep the position open. The simulation assumes no
 additional deposits.

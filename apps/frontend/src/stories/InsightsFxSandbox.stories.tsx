@@ -58,6 +58,8 @@ export const GuidedRevenue: Story = {
     await fireEvent.click(view.getByRole('button', { name: /A stronger dollar/ }))
     await fireEvent.click(view.getByRole('button', { name: /Offer a discount/ }))
     await fireEvent.click(view.getByRole('button', { name: /Try a currency move/ }))
+    await expect(view.getByText(/You charge/)).toHaveTextContent(/1,000 overseas customers.*€100.00 to €110.00.*cut the price to \$100/)
+    await expect(view.getByText(/of the discount covered/)).toBeVisible()
     await expect(view.getByRole('heading', { name: /The hedge covers .* of your discount/ })).toBeVisible()
     await expect(view.getByText('Cash to open')).toBeVisible()
     await expect(view.getByText('25×')).toBeVisible()
@@ -72,7 +74,7 @@ export const GuidedSpending: Story = {
   render: renderLab({ view: 'guided', answers: { goal: 'expenses', focus: 'EUR', example: 'stress' } }),
   play: async ({ canvasElement }) => {
     const view = within(canvasElement)
-    await expect(view.getByRole('heading', { name: /Your dollars buy €.* more/ })).toBeVisible()
+    await expect(view.getByRole('heading', { name: /You recover €.* in buying power/ })).toBeVisible()
     await expect(view.getByRole('button', { name: /EUR \+10%/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(view.getByText('25×')).toBeVisible()
     await expect(view.getByRole('button', { name: /EUR −10%/ })).toHaveTextContent('Margin risk')
@@ -138,9 +140,29 @@ export const PersonalizedSpending: Story = {
     await fireEvent.change(view.getByLabelText('USD balance'), { target: { value: '25000' } })
     await fireEvent.change(view.getByLabelText('Monthly bills in EUR'), { target: { value: '2450' } })
     await fireEvent.click(view.getByRole('button', { name: 'Apply numbers' }))
-    await expect(view.getByText(/With the hedge, \$25,000/)).toBeVisible()
+    await expect(view.getByText(/You start with/)).toHaveTextContent('You start with $25,000')
     await expect(view.getByText(/At €2,450.00 a month/)).toBeVisible()
     await expect(view.getByRole('button', { name: 'Reset example' })).toBeVisible()
+  },
+}
+
+export const SpendingFieldFocus: Story = {
+  render: renderLab({ view: 'guided', answers: { goal: 'expenses', focus: 'EUR', example: 'stress' } }),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement)
+    await fireEvent.click(view.getByRole('button', { name: 'Use my numbers' }))
+    const balance = view.getByLabelText('USD balance')
+    const bills = view.getByLabelText('Monthly bills in EUR')
+    await expect(balance).toHaveFocus()
+    for (const field of [balance, bills]) {
+      field.focus()
+      const wrapper = field.closest('.lab-field')!
+      await expect(getComputedStyle(field).outlineStyle).toBe('none')
+      await expect(getComputedStyle(wrapper).outlineStyle).toBe('solid')
+      await expect(getComputedStyle(wrapper).outlineWidth).toBe('2px')
+      await expect(getComputedStyle(wrapper).outlineColor).toBe(getComputedStyle(wrapper).borderTopColor)
+    }
+    await expect(getComputedStyle(balance.closest('.lab-field')!).outlineStyle).toBe('none')
   },
 }
 
@@ -158,7 +180,13 @@ export const GuidedHistory: Story = {
     await fireEvent.click(view.getByRole('button', { name: /A weaker dollar/ }))
     await fireEvent.click(view.getByRole('button', { name: /^GBP/ }))
     await fireEvent.click(view.getByRole('button', { name: /Replay the past year/ }))
-    await expect(view.getByRole('heading', { name: 'Your buying power' })).toBeVisible()
+    const context = view.getByText(/You start with/)
+    await expect(context).toHaveTextContent(/\$10,000.*GBP bills.*steepest rise/)
+    const comparison = view.getByRole('heading', { name: /Buying power after \d+ days/ })
+    await expect(comparison).toHaveFocus()
+    await expect(comparison).toHaveAccessibleDescription(/You start with.*GBP bills.*steepest rise/)
+    await expect(context.getBoundingClientRect().bottom).toBeLessThan(view.getByText('Without a hedge').getBoundingClientRect().top)
+    await expect(comparison).toBeVisible()
     await expect(view.getByText(/GBP bills rose/)).toBeVisible()
     await expect(view.getByText('If rates had stayed flat')).toBeVisible()
   },
