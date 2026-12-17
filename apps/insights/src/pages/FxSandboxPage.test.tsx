@@ -141,6 +141,27 @@ describe('FX Sandbox first visit', () => {
   const open = () => render(<FxSandboxExperience data={{ markets, snapshot: true }} />)
   const saved = () => JSON.parse(localStorage.getItem(preferencesKey)!)
 
+  it('explains the comparison before the quiz and follows the selected goal across modes', () => {
+    open()
+    const intro = /exchange rates affect your costs or revenue/i
+    const spending = /compare what your dollars can buy/i
+    const revenue = /compare your overseas revenue/i
+    expect(screen.getByText(intro)).toBeVisible()
+    click(/A weaker dollar/)
+    expect(screen.getByText(spending)).toBeVisible()
+    click('Back')
+    expect(screen.getByText(intro)).toBeVisible()
+    click(/A stronger dollar/)
+    expect(screen.getByText(revenue)).toBeVisible()
+    click(/Offer a discount/)
+    click(/Try a currency move/)
+    expect(screen.getByText(revenue)).toBeVisible()
+    click('Advanced mode')
+    expect(screen.getByText(revenue)).toBeVisible()
+    click(/Protect spending/)
+    expect(screen.getByText(spending)).toBeVisible()
+  })
+
   it('resumes each answer on reload, personalizes a revenue example and remembers the chosen view', () => {
     let page = open()
     expect(screen.getByText('Question 1 of 3')).toBeVisible()

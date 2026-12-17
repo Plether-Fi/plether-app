@@ -26,7 +26,7 @@ main:has(.fx-sandbox .lab-intro) {
 .lab-loss { color: var(--lab-loss, var(--color-brand-peach)); }
 
 @media (min-width: 640px) {
-  .fx-sandbox .lab-title { flex-wrap: nowrap; }
+  .fx-sandbox .lab-title-row { flex-wrap: nowrap; }
   .fx-sandbox .lab-guided-actions { flex-shrink: 0; }
 }
 @media (max-width: 639px) {
@@ -36,7 +36,7 @@ main:has(.fx-sandbox .lab-intro) {
 }
 @media (max-width: 370px) {
   main:has(.fx-sandbox .lab-intro) { padding-inline: 12px; }
-  .fx-sandbox .lab-title { gap: 4px; }
+  .fx-sandbox .lab-title-row { gap: 4px; }
   .fx-sandbox .lab-guided-actions { gap: 4px; }
   .fx-sandbox .lab-intro .lab-title h1 { font-size: 27px; }
   .fx-sandbox .lab-title .lab-button { font-size: 12px; padding-inline: 8px; }

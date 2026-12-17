@@ -247,7 +247,7 @@ export function FxSandboxExperience({ data, pending, goal: linkedGoal, onGoalCha
       {data && <FxSandbox {...data} goal={goal} onGoalChange={next => { selectGoal(next === defaultGoal ? undefined : next); }}
         navigation={{ preferences, guide, advanced, retake: () => { change(welcome); } }} />}
       {!data && view !== 'quiz' && <div className="lab lab-intro">
-        {view === 'guided' && <GuidedHeader advanced={advanced} />}
+        {view === 'guided' && <GuidedHeader advanced={advanced} goal={answers?.goal} />}
         {pending}
       </div>}
     </div>

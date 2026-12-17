@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useUtcNow } from '../hooks/useUtcNow'
 import { prettyDate } from './format'
 import { dayMs, ecbPage } from './reference'
@@ -24,16 +25,32 @@ export function RateWarning({ latest }: { latest: string }) {
   return stale ? <p className="lab-stale" role="status">Rates are over five days old. The last available observation is {prettyDate(latest)}.</p> : null
 }
 
+export function SandboxTitle({ goal, children, advanced = false }: {
+  goal?: Goal
+  children: ReactNode
+  advanced?: boolean
+}) {
+  const subtitle = goal === 'expenses'
+    ? 'Compare what your dollars can buy with and without a currency hedge.'
+    : goal === 'revenue'
+      ? 'Compare your overseas revenue with and without a currency hedge.'
+      : 'See how exchange rates affect your costs or revenue, with and without a hedge.'
+
+  return (
+    <div className="lab-title">
+      <div className="lab-title-row">
+        <h1 tabIndex={advanced ? -1 : undefined} className="text-3xl font-semibold tracking-tight sm:text-4xl">FX Sandbox</h1>
+        {children}
+      </div>
+      <p className="mt-1 text-balance text-sm text-content-secondary sm:text-base">{subtitle}</p>
+    </div>
+  )
+}
+
 export function LabHeader({ latest, goal, changeGoal, reset, onExport, guide }: HeaderProps) {
   return (
     <>
-      <div className="lab-title">
-        <div>
-          <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight sm:text-4xl">FX Sandbox</h1>
-          <p className="mt-1 text-sm text-content-secondary sm:text-base">{goal === 'revenue'
-              ? 'See how a stronger dollar affects your overseas customers.'
-              : 'Compare your USD buying power with and without a PLXY hedge.'}</p>
-        </div>
+      <SandboxTitle goal={goal} advanced>
         <div className={'flex items-center gap-2' + (guide ? ' lab-guided-actions' : '')}>
           {guide && <button type="button" className="lab-button" onClick={guide.run}>{guide.label}</button>}
           <button type="button" className="lab-button" onClick={reset} aria-label="Reset">
@@ -46,7 +63,7 @@ export function LabHeader({ latest, goal, changeGoal, reset, onExport, guide }: 
             <span className="lab-export-text">Export CSV</span>
           </button>
         </div>
-      </div>
+      </SandboxTitle>
       {guide && guide.scope !== 'browser' && <p className="lab-note mb-3">
         {guide.scope === 'tab' ? 'Your mode is remembered in this tab only.' : 'Browser storage is blocked. Your mode will reset on reload.'}
       </p>}

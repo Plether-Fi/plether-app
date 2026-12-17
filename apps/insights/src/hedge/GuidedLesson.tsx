@@ -35,7 +35,7 @@ export function GuidedLesson({ profile, retake, advanced, scope, snapshot, perso
   const numbers = <GuidedNumbers profile={profile} lesson={lesson} personalized={personalized} apply={apply} restore={restore} />
   return (
     <div className="lab lab-intro">
-      <GuidedHeader advanced={advanced} />
+      <GuidedHeader advanced={advanced} goal={profile.goal} />
       <div className="guide-content">
         <div className="guide-top">
           <span className="guide-eyebrow">

@@ -1,4 +1,5 @@
 import { currencyName } from './format'
+import { SandboxTitle } from './LabShell'
 import { isSpendingCurrency, spendingCurrencies, type Goal, type Persistence, type Preferences, type Progress } from './preferences'
 import { indexCurrencies } from './reference'
 
@@ -6,15 +7,14 @@ interface IntroProps {
   advanced: () => void
 }
 
-export function GuidedHeader({ advanced }: IntroProps) {
+export function GuidedHeader({ advanced, goal }: IntroProps & { goal?: Goal }) {
   return (
-    <div className="lab-title">
-      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">FX Sandbox</h1>
+    <SandboxTitle goal={goal}>
       <button type="button" className="lab-button lab-export" onClick={advanced}>
         Advanced mode
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h3m4 0h5M2 12h6m4 0h2"/><circle cx="7" cy="4" r="2"/><circle cx="10" cy="12" r="2"/></svg>
       </button>
-    </div>
+    </SandboxTitle>
   )
 }
 
@@ -82,7 +82,7 @@ export function HedgeQuiz({ answers, change, advanced, scope, preferredGoal }: P
   }
   return (
     <div className="lab lab-intro">
-      <GuidedHeader advanced={advanced} />
+      <GuidedHeader advanced={advanced} goal={answers?.goal} />
       <section className="quiz-card" aria-labelledby="hedge-question">
         <div className="quiz-progress" aria-hidden="true">
           {[1, 2, 3].map(n => <span key={n} className={n <= step ? 'quiz-complete' : ''} />)}
@@ -96,7 +96,7 @@ export function HedgeQuiz({ answers, change, advanced, scope, preferredGoal }: P
           </div>
           <h2 tabIndex={-1} id="hedge-question" className="quiz-heading">{question}</h2>
           {!answers ? <>
-            <p className="quiz-prompt">A hedge can offset losses when exchange rates move against you. Pick your situation.</p>
+            <p className="quiz-prompt">A hedge is a trade that can gain value when a currency moves against you.</p>
             <div className="quiz-options">
               {preferredGoal === 'revenue' ? [situations.revenue, situations.expenses] : [situations.expenses, situations.revenue]}
             </div>
