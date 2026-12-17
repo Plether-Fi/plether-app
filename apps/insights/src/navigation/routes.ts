@@ -43,7 +43,7 @@ export const NAV_PILLARS: readonly NavPillar[] = [
   {
     id: 'hedge',
     label: 'FX Sandbox',
-    to: '/hedge',
+    to: '/sandbox',
     tabs: [],
   },
   {
@@ -169,7 +169,7 @@ export function resolveActivePillar(pathname: string): NavPillar {
     return pillarsById.markets
   }
 
-  if (p === '/hedge') return pillarsById.hedge
+  if (p === '/sandbox') return pillarsById.hedge
 
   if (matchesPrefix(p, '/liquidity') || matchesPrefix(p, '/treasury')) {
     return pillarsById.liquidity
@@ -234,7 +234,7 @@ export function resolveRouteTitle(pathname: string): string {
 
   if (p === '/') return `${suffix} — Protocol Command Center`
   if (p === '/execution') return `Execution & FAD Risk — ${suffix}`
-  if (p === '/hedge') return `FX Sandbox — ${suffix}`
+  if (p === '/sandbox') return `FX Sandbox — ${suffix}`
   if (p === '/oracle') return `Oracle & FX Calendar — ${suffix}`
   if (p.startsWith('/oracle/updates/')) {
     const id = decodeURIComponent(p.slice('/oracle/updates/'.length))

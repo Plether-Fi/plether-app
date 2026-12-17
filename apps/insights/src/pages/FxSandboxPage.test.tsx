@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import archive from '../../public/hedge-data/ecb.json'
+import App from '../App'
 import { InsightsThemeProvider } from '../components/InsightsTheme'
 import { themeKey } from '../theme'
 import { Layout } from '../components/Layout'
@@ -34,7 +35,7 @@ function SearchState() {
   return <span data-testid="query">{search}</span>
 }
 
-function renderPage(path = '/hedge') {
+function renderPage(path = '/sandbox') {
   const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 1, gcTime: 0 } } })
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><FxSandboxPage /><SearchState /></MemoryRouter></QueryClientProvider>)
 }
@@ -44,12 +45,12 @@ describe('FX Sandbox appearance', () => {
     const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
     return render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/hedge']}>
+        <MemoryRouter initialEntries={['/sandbox']}>
           <InsightsThemeProvider initial={preview ? 'white' : undefined}>
             <Layout>
               <Routes>
                 <Route path="/" element={<h1>Overview</h1>} />
-                <Route path="/hedge" element={
+                <Route path="/sandbox" element={
                   <FxSandboxExperience data={{ markets, snapshot: true }} initial={preview ? welcome : undefined} />
                 } />
               </Routes>
@@ -60,6 +61,23 @@ describe('FX Sandbox appearance', () => {
     )
   }
   const saved = () => JSON.parse(localStorage.getItem(preferencesKey)!)
+
+  it('replaces a legacy hedge link with the sandbox route, keeping its search and fragment', async () => {
+    const previous = window.location.href
+    try {
+      window.history.replaceState(null, '', '/hedge/?goal=revenue&ref=example#results')
+      const entries = window.history.length
+      const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
+      render(<QueryClientProvider client={client}><App /></QueryClientProvider>)
+      expect(await screen.findByRole('heading', { name: 'FX Sandbox' })).toBeVisible()
+      expect(window.location.pathname).toBe('/sandbox')
+      expect(window.location.search).toBe('?goal=revenue&ref=example')
+      expect(window.location.hash).toBe('#results')
+      expect(window.history).toHaveLength(entries)
+    } finally {
+      window.history.replaceState(null, '', previous)
+    }
+  })
 
   it('keeps the same header toggle across navigation and applies changes from other pages', async () => {
     open()
@@ -73,6 +91,8 @@ describe('FX Sandbox appearance', () => {
     fireEvent.click(toggle)
     fireEvent.click(screen.getByRole('link', { name: 'FX Sandbox' }))
     await screen.findByRole('heading', { name: 'FX Sandbox' })
+    expect(document.title).toBe('FX Sandbox — Plether Insights')
+    expect(screen.getByRole('link', { name: 'FX Sandbox' })).toHaveAttribute('aria-current', 'page')
     expect(button('Switch to White theme')).toBe(toggle)
     expect(document.documentElement.dataset.insightsTheme).toBe('plum')
   })
@@ -293,7 +313,7 @@ describe('FX Sandbox first visit', () => {
   it('shows the quiz while rates load and keeps the saved answers out of the URL and network', async () => {
     const fetch = vi.fn().mockResolvedValue(Response.json(archive))
     vi.stubGlobal('fetch', fetch)
-    renderPage('/hedge?goal=revenue&ref=example')
+    renderPage('/sandbox?goal=revenue&ref=example')
     click(/A weaker dollar/)
     click(/^CAD/)
     click(/Try a currency move/)
@@ -474,7 +494,7 @@ describe('Protect revenue', () => {
   it('links to the selected goal and preserves private inputs separately across goal switches', async () => {
     const fetch = vi.fn().mockResolvedValue(Response.json(archive))
     vi.stubGlobal('fetch', fetch)
-    renderPage('/hedge?goal=revenue')
+    renderPage('/sandbox?goal=revenue')
     click('Advanced mode')
     expect(await screen.findByText('What customers pay')).toBeVisible()
     expect(button(/Protect revenue/)).toHaveAttribute('aria-pressed', 'true')

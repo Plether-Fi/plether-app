@@ -185,7 +185,8 @@ routes, dialogs and charts. The browser remembers it under
 
 ## FX Sandbox
 
-On the first visit to `/hedge`, three questions select a guided example.
+On the first visit to `/sandbox`, three questions select a guided example.
+Existing `/hedge` links redirect to `/sandbox` and keep their query parameters.
 The first maps a weaker dollar to short USD for overseas spending and a
 stronger dollar to long USD for a seller charging overseas customers in dollars.
 The second picks a spending currency or the seller's pricing policy.

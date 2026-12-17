@@ -33,6 +33,11 @@ import { WeeklyResultsPage } from './pages/WeeklyResultsPage'
 
 const FxSandboxPage = lazy(() => import('./pages/FxSandboxPage'))
 
+function LegacyHedgeRedirect() {
+  const { search, hash } = useLocation()
+  return <Navigate to={{ pathname: '/sandbox', search, hash }} replace />
+}
+
 function LegacyCompetitionWalletRedirect() {
   const { address = '' } = useParams()
   return <Navigate to={`/competitions/${DEFAULT_COMPETITION_SLUG}/wallets/${address}`} replace />
@@ -92,7 +97,8 @@ export default function App() {
         <Routes>
           <Route path="/" element={<OverviewPage />} />
           <Route path="/execution" element={<ExecutionPage />} />
-          <Route path="/hedge" element={<Suspense fallback={<LoadingState />}><FxSandboxPage /></Suspense>} />
+          <Route path="/sandbox" element={<Suspense fallback={<LoadingState />}><FxSandboxPage /></Suspense>} />
+          <Route path="/hedge" element={<LegacyHedgeRedirect />} />
           <Route path="/oracle" element={<OraclePage />} />
           <Route path="/oracle/updates/:id" element={<OracleUpdateDetailPage />} />
           <Route path="/oracle/feeds/:feedId" element={<OracleFeedDetailPage />} />

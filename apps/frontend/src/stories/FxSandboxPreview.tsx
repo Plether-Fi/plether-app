@@ -21,7 +21,7 @@ export function FxSandboxPreview({ initial, theme }: Props) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { enabled: false } } }))
   return (
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/hedge']}>
+      <MemoryRouter initialEntries={['/sandbox']}>
         <InsightsPreviewLayout theme={theme}>
           <FxSandboxExperience data={data} initial={initial} />
         </InsightsPreviewLayout>

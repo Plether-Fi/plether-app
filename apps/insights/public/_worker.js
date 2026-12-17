@@ -729,6 +729,12 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
+    if ((url.pathname === '/hedge' || url.pathname === '/hedge/') && (request.method === 'GET' || request.method === 'HEAD')) {
+      const target = new URL('/sandbox', url);
+      target.search = url.search;
+      return applyResponseHeaders(Response.redirect(target, 308), url.pathname);
+    }
+
     if (url.pathname === referencePath && (request.method === 'GET' || request.method === 'HEAD')) {
       const rates = await hedgeRates(url, env, ctx);
       return applyResponseHeaders(request.method === 'HEAD' ? new Response(null, rates) : rates, url.pathname);
