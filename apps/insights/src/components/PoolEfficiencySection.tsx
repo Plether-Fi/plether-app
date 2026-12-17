@@ -9,6 +9,7 @@ import {
 } from '../api/liquidity'
 import { formatCompactAssets, formatSignedAssets } from '../utils/format'
 import { EmptyState, ErrorState, LoadingState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 type EfficiencyWindow = '7d' | '30d'
 
@@ -713,7 +714,8 @@ export function PoolEfficiencySection({
             </span>
           ) : null}
 
-          <div
+          <SlidingGroup
+            indicatorClassName="selected-control"
             role="group"
             aria-label="Capital efficiency chart timeframe"
             className="inline-flex border border-brand-border/35 bg-app-bg p-0.5 font-mono text-xs"
@@ -726,7 +728,7 @@ export function PoolEfficiencySection({
               aria-pressed={window === '7d'}
               className={`cursor-pointer px-2.5 py-1 font-semibold transition-colors ${
                 window === '7d'
-                  ? 'selected-control'
+                  ? 'text-brand-peach'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
@@ -740,13 +742,13 @@ export function PoolEfficiencySection({
               aria-pressed={window === '30d'}
               className={`cursor-pointer px-2.5 py-1 font-semibold transition-colors ${
                 window === '30d'
-                  ? 'selected-control'
+                  ? 'text-brand-peach'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
               30D
             </button>
-          </div>
+          </SlidingGroup>
         </div>
       </div>
 

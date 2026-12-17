@@ -7,6 +7,11 @@ import { parallelMove, type Scenario } from './scenarios'
 
 export const defaultScenario: Scenario = { days: 30, frozen: false, shocks: parallelMove(500) }
 
+// Keep both directions of the opening example within margin at 25×. The
+// slider still tests the full range, including moves that need more margin.
+export const spendingMoveBps = 400
+export const euroMoveCents = 4
+
 export interface Lesson {
   setup: Setup
   scenario: Scenario
@@ -25,10 +30,12 @@ export function makeLesson(answers: Progress | null, latest: Market): Lesson {
   if (!answers?.focus) return defaults
   const mode = answers.example ?? 'stress'
   if (answers.goal === 'revenue') {
+    const { stress } = initialBusiness
     return {
       ...defaults,
       business: {
         ...initialBusiness, mode,
+        stress: { ...stress, end: (Number(stress.start) - euroMoveCents / 100).toFixed(4) },
         setup: { ...initialBusiness.setup, lostPercent: answers.focus === 'demand' ? 8 : 0 },
       },
     }
@@ -42,6 +49,6 @@ export function makeLesson(answers: Progress | null, latest: Market): Lesson {
   return {
     ...defaults, mode, period: mode === 'history' ? 'replay' : 365, metric: 'power',
     setup: { ...initialSetup, treasury: '10000', expenses: [{ currency, monthly }], coverage: 100 },
-    scenario: { ...defaultScenario, shocks: { [currency]: 1000 } },
+    scenario: { ...defaultScenario, shocks: { [currency]: spendingMoveBps } },
   }
 }

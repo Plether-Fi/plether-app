@@ -1,4 +1,5 @@
-import { Panel } from '../components/ui'
+import { SlidingGroup } from '../components/SlidingGroup'
+import { AnalysisDetails } from './LabShell'
 import { shockedMarket, type Market } from './basket'
 import { color, fundedPercent, number, prettyDate, signed, usd } from './format'
 import { basketAlternatives, fxPresets, fxText, otherComponents, quote, revenuePreset, type RevenueStress } from './revenueForm'
@@ -30,7 +31,12 @@ export function RevenueStressTest({ latest, stress, valid, change }: Props) {
   }
   return (
     <div className="lab-inset revenue-stress">
-      <div className="revenue-presets" role="group" aria-label="FX presets">
+      <SlidingGroup
+        indicatorClassName="lab-chip-indicator"
+        className="lab-presets"
+        role="group"
+        aria-label="FX presets"
+      >
         {fxPresets.map(label => {
           const preset = revenuePreset(label, latest)
           const active = quote(preset.start) === quote(stress.start) && quote(preset.end) === quote(stress.end)
@@ -38,7 +44,7 @@ export function RevenueStressTest({ latest, stress, valid, change }: Props) {
           return <button type="button" className="lab-chip" key={label} aria-pressed={active}
             onClick={() => { change(preset); }}>{label}</button>
         })}
-      </div>
+      </SlidingGroup>
       <div className="revenue-quotes">
         {field('start', 'EUR/USD at entry')}
         <span aria-hidden="true" className="text-brand-peach">→</span>
@@ -48,7 +54,7 @@ export function RevenueStressTest({ latest, stress, valid, change }: Props) {
         {quote(stress.start) && quote(stress.end) ? 'This combination is outside the PLXY price range. Lower EUR/USD or adjust the other currencies.'
           : 'Enter a USD price of at least 0.10 per euro with up to six decimals.'}
       </p>}
-      <details>
+      <details className="lab-adjust">
         <summary className="lab-summary">
           Other PLXY currencies <span>{summary}{frozen ? ' · Frozen exit' : ''}</span>
         </summary>
@@ -73,8 +79,8 @@ export function BasketComparison({ result, latest, stress, change }: Omit<Props,
   if (!result.discount || !result.hedge.lots) return null
   const rows = basketAlternatives(latest, stress, result)
   return (
-    <Panel className="lab-pad revenue-basket">
-      <h2 className="lab-heading">Same euro, different outcomes</h2>
+    <AnalysisDetails className="revenue-basket" title="Same euro, different outcomes"
+      hint="See how the other five currencies affect the hedge.">
       <p className="lab-note mt-1">
         EUR/USD falls from {stress.start} to {stress.end} in every row. The discount costs {usd(result.discount)}.
         Select a move for the other five currencies.
@@ -98,7 +104,7 @@ export function BasketComparison({ result, latest, stress, change }: Omit<Props,
         </tbody>
       </table>
       <p className="lab-note mt-3">“Offset EUR” moves the other currencies just enough to keep the index nearly flat, before costs. Moves round to 0.01%.</p>
-    </Panel>
+    </AnalysisDetails>
   )
 }
 
@@ -157,12 +163,17 @@ export function RevenueHistory({ result, report, select }: HistoryProps) {
           {other.stopped} hit the margin limit
         </button>}
       </div>}
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Choose a renewal window">
+      <SlidingGroup
+        indicatorClassName="lab-chip-indicator"
+        className="flex flex-wrap gap-1.5"
+        role="group"
+        aria-label="Choose a renewal window"
+      >
         {shortcuts.map(([label, row]) => row && (
           <button type="button" key={label} className="lab-chip" aria-pressed={row === result}
             onClick={() => { select(row.renewal.start.date); }}>{label}</button>
         ))}
-      </div>
+      </SlidingGroup>
       <select className="lab-select mt-3 max-w-full" value={start.date} aria-label="Renewal window" onChange={e => { select(e.target.value); }}>
         {results.map(r => <option value={r.renewal.start.date} key={r.renewal.start.date}>
           {prettyDate(r.renewal.start.date)} → {prettyDate(r.renewal.end.date)}

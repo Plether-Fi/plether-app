@@ -9,6 +9,7 @@ import {
   type PayoffRangeId,
 } from '../utils/lpPayoffCurve'
 import { EmptyState, ErrorState, LoadingState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 export interface PoolPayoffCurveSectionProps {
   solvency: LiquiditySolvencyResponse | undefined
@@ -259,7 +260,8 @@ export function PoolPayoffCurveSection({
             </button>
           ) : null}
 
-          <div
+          <SlidingGroup
+            indicatorClassName="bg-brand-peach/20"
             className="inline-flex border border-brand-border/30 bg-surface-panel p-0.5 font-mono text-xs"
             role="group"
             aria-label="Payoff curve price range"
@@ -275,14 +277,14 @@ export function PoolPayoffCurveSection({
                 aria-pressed={range === opt.id}
                 className={`px-2.5 py-1 transition-colors ${
                   range === opt.id
-                    ? 'bg-brand-peach/20 font-semibold text-brand-peach'
+                    ? 'font-semibold text-brand-peach'
                     : 'text-content-secondary hover:text-content-primary'
                 }`}
               >
                 {opt.label}
               </button>
             ))}
-          </div>
+          </SlidingGroup>
         </div>
       </div>
 
@@ -391,7 +393,12 @@ export function PoolPayoffCurveSection({
               ) : null}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1 font-mono text-xs">
+            <SlidingGroup
+              role="group"
+              aria-label="Shock presets"
+              indicatorClassName="border border-brand-peach/50 bg-brand-peach/15"
+              className="flex flex-wrap items-center gap-1 font-mono text-xs"
+            >
               {SHOCK_PRESETS.map((preset) => {
                 const isActive =
                   preset.pct === 0
@@ -400,21 +407,22 @@ export function PoolPayoffCurveSection({
                 return (
                   <button
                     key={preset.label}
+                    aria-pressed={isActive}
                     type="button"
                     onClick={() => {
                       handleShockPreset(preset.pct)
                     }}
                     className={`border px-2 py-0.5 text-[11px] transition-colors ${
                       isActive
-                        ? 'border-brand-peach/50 bg-brand-peach/15 font-semibold text-brand-peach'
-                        : 'border-brand-border/25 bg-surface-panel text-content-secondary hover:text-content-primary'
+                        ? 'border-transparent font-semibold text-brand-peach'
+                        : 'border-brand-border/25 text-content-secondary hover:text-content-primary'
                     }`}
                   >
                     {preset.label}
                   </button>
                 )
               })}
-            </div>
+            </SlidingGroup>
           </div>
 
           {/* Band 2: Clean SVG Payoff Chart */}

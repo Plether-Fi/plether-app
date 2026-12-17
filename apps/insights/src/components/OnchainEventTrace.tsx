@@ -5,6 +5,7 @@ import { formatUtc, shortAddress } from '../utils/format'
 import { eventBadgeClass, summarizeEventPayload } from '../utils/onchainEvents'
 import { TxHashLink } from './TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 export interface EventFilterOption<T extends string = string> {
   id: T
@@ -158,7 +159,7 @@ export function OnchainEventTrace<TFilter extends string = string>({
         <div className="flex flex-wrap items-center gap-2">
           {extraControls}
           {filters && filters.length > 0 && onFilterChange ? (
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${title} filter`}>
+            <SlidingGroup className="flex flex-wrap gap-1.5" role="group" aria-label={`${title} filter`}>
               {filters.map((f) => {
                 const active = f.id === activeFilter
                 return (
@@ -172,15 +173,15 @@ export function OnchainEventTrace<TFilter extends string = string>({
                     }}
                     className={`cursor-pointer border px-3 py-1.5 text-xs font-semibold transition-colors ${
                       active
-                        ? 'selected-control'
-                        : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
+                        ? 'border-transparent text-brand-peach'
+                        : 'border-brand-border/30 text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
                     }`}
                   >
                     {f.label}
                   </button>
                 )
               })}
-            </div>
+            </SlidingGroup>
           ) : null}
         </div>
       </div>

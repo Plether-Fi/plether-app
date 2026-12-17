@@ -37,6 +37,7 @@ import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain, vaultsAppUrl } from '../utils/chain'
 import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 const EXECUTION_PATH_LABELS: Record<LpSettlementObservation['executionPath'], string> = {
   no_matured_work: 'No matured work',
@@ -968,7 +969,12 @@ export function LiquidityOpsPage() {
         }}
         onFirstPage={liquidityEventPagination.goFirst}
         extraControls={
-          <div className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 font-mono text-[11px]" role="group" aria-label="Vault tranche filter">
+          <SlidingGroup
+            indicatorClassName="selected-control"
+            className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 font-mono text-[11px]"
+            role="group"
+            aria-label="Vault tranche filter"
+          >
             {LIQUIDITY_TRANCHE_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
@@ -979,14 +985,14 @@ export function LiquidityOpsPage() {
                 }}
                 className={`cursor-pointer px-2 py-1 font-semibold transition-colors ${
                   vaultEventTranche === opt.id
-                    ? 'selected-control'
+                    ? 'text-brand-peach'
                     : 'text-content-secondary hover:text-content-primary'
                 }`}
               >
                 {opt.label}
               </button>
             ))}
-          </div>
+          </SlidingGroup>
         }
         fromPath="/liquidity"
         fromLabel="Back to Liquidity"

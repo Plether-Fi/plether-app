@@ -1,16 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Panel } from '../components/ui'
 import { Warnings } from './Breakdown'
 import { AmountField, CostAssumptions, Leverage } from './Fields'
-import { LabHeader, Methodology, PrivateNote, RateSource, type GuideAction } from './LabShell'
-import type { Goal } from './preferences'
+import { Methodology, PrivateNote, RateSource, SimulationResults, SimulationTabs } from './LabShell'
+import type { useRevenueSimulation } from './useRevenueSimulation'
 import { BasketComparison, RevenueHistory, RevenueStressTest } from './RevenueScenarios'
 import { CustomerPrices, PricingDecision, RevenueCosts, SizeComparison } from './RevenueResults'
-import type { Market } from './basket'
-import { revenueCsv, saveCsv } from './export'
 import { number, usd } from './format'
-import { priceRenewal, renewalHistory, type RevenueResult } from './revenue'
-import { parseRevenue, revenueFields, stressRenewal, type BusinessPlan, type RevenueSetup } from './revenueForm'
+import type { RevenueResult } from './revenue'
+import { revenueFields, type BusinessPlan, type RevenueSetup } from './revenueForm'
 
 interface FormProps {
   setup: RevenueSetup
@@ -87,34 +85,21 @@ function BusinessForm({ setup, result, change }: FormProps) {
 }
 
 interface Props {
-  markets: Market[]
   snapshot: boolean
-  plan: BusinessPlan
   onChange: (plan: BusinessPlan) => void
-  changeGoal: (goal: Goal) => void
-  guide?: GuideAction
-  reset: () => void
+  simulation: NonNullable<ReturnType<typeof useRevenueSimulation>>
 }
 
-export function RevenueLab({ markets, snapshot, plan, onChange, changeGoal, guide, reset }: Props) {
-  const { setup, mode, stress, days, selection } = plan
-  const latest = markets[markets.length - 1]
-  const input = useMemo(() => parseRevenue(setup), [setup])
-  const report = useMemo(() => input && mode === 'history' ? renewalHistory(input, markets, days) : null,
-    [input, markets, days, mode])
-  const renewal = mode === 'stress' ? stressRenewal(latest, stress, days) : null
-  const result = report
-    ? (selection === 'largest' ? report.largest : report.results.find(r => r.renewal.start.date === selection)) ?? report.results.at(-1)
-    : input && renewal ? priceRenewal(input, renewal) : undefined
+export function RevenueLab({ snapshot, onChange, simulation }: Props) {
+  const { plan, latest, input, report, renewal, result } = simulation
+  const { setup, mode, stress, days } = plan
 
   function change(patch: Partial<RevenueSetup>) {
     onChange({ ...plan, setup: { ...setup, ...patch } })
   }
 
   return (
-    <div className="lab revenue-lab">
-      <LabHeader latest={latest.date} goal="revenue" changeGoal={changeGoal} guide={guide} reset={reset}
-        onExport={result ? () => { saveCsv('plether-revenue-' + mode + '-' + latest.date, revenueCsv(report?.results ?? [result], result)); } : undefined} />
+    <>
       <div className="lab-grid">
         <aside className="min-w-0">
           <BusinessForm setup={setup} change={change} result={result} />
@@ -123,28 +108,27 @@ export function RevenueLab({ markets, snapshot, plan, onChange, changeGoal, guid
         <div className="min-w-0">
           <Panel className="lab-results">
             <div className="lab-toolbar lab-inset">
-              <div className="lab-tabs" role="group" aria-label="Simulation mode">
-                <button type="button" aria-pressed={mode === 'stress'} onClick={() => { onChange({ ...plan, mode: 'stress' }); }}>Stress test</button>
-                <button type="button" aria-pressed={mode === 'history'} onClick={() => { onChange({ ...plan, mode: 'history' }); }}>History</button>
-              </div>
-              <label className="flex items-center gap-2 text-sm text-content-secondary">
-                <span className="hidden sm:inline">Renewal in</span>
+              <SimulationTabs mode={mode} change={next => { onChange({ ...plan, mode: next }); }} />
+              <label className="flex items-center justify-between gap-2 text-sm text-content-secondary">
+                Renewal in
                 <select className="lab-select" aria-label="Renewal in" value={days}
                   onChange={e => { onChange({ ...plan, days: Number(e.target.value), selection: 'largest' }); }}>
                   {[7, 30, 60, 90, 180].map(d => <option key={d} value={d}>{d} days</option>)}
                 </select>
               </label>
             </div>
-            {mode === 'stress' && <RevenueStressTest latest={latest} stress={stress} valid={!!renewal}
-              change={patch => { onChange({ ...plan, stress: { ...stress, ...patch } }); }} />}
-            {report && result && <RevenueHistory report={report} result={result}
-              select={date => { onChange({ ...plan, selection: date }); }} />}
-            {!input && <p className="lab-pad lab-note">Check your renewal details to see the comparison.</p>}
-            {report && !result && <p className="lab-pad lab-note">No complete renewal windows for this horizon.</p>}
-            {result && <>
-              <Warnings hedge={result.hedge} risk={result.risk} history={!!report} />
-              <CustomerPrices result={result} />
-            </>}
+            <SimulationResults mode={mode}>
+              {mode === 'stress' && <RevenueStressTest latest={latest} stress={stress} valid={!!renewal}
+                change={patch => { onChange({ ...plan, stress: { ...stress, ...patch } }); }} />}
+              {report && result && <RevenueHistory report={report} result={result}
+                select={date => { onChange({ ...plan, selection: date }); }} />}
+              {!input && <p className="lab-pad lab-note">Check your renewal details to see the comparison.</p>}
+              {report && !result && <p className="lab-pad lab-note">No complete renewal windows for this horizon.</p>}
+              {result && <>
+                <Warnings hedge={result.hedge} risk={result.risk} history={!!report} />
+                <CustomerPrices result={result} />
+              </>}
+            </SimulationResults>
           </Panel>
           <RateSource date={latest.date} snapshot={snapshot} />
         </div>
@@ -161,6 +145,6 @@ export function RevenueLab({ markets, snapshot, plan, onChange, changeGoal, guid
         </div>
       </div>}
       <Methodology revenue />
-    </div>
+    </>
   )
 }

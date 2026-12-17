@@ -24,6 +24,7 @@ import {
   shortAddress,
 } from '../utils/format'
 import { formatBasketImpactBps, formatCapShare } from '../utils/uncertainty'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 function formatEightDec(raw: string | null | undefined): string {
   if (!raw || !/^-?\d+$/.test(raw)) return '—'
@@ -505,18 +506,24 @@ export function OracleFeedDetailPage() {
           data ? (
             <>
               {data.allFeeds.length > 0 ? (
-                <nav aria-label="Switch Pyth FX feed" className="flex flex-wrap items-center gap-1.5">
+                <SlidingGroup
+                  as="nav"
+                  indicatorClassName="border border-brand-peach/60 bg-brand-peach/15"
+                  aria-label="Switch Pyth FX feed"
+                  className="flex flex-wrap items-center gap-1.5"
+                >
                   {data.allFeeds.map((item) => {
                     const active = item.feedId.toLowerCase() === data.feed.feedId.toLowerCase()
                     const itemColor = currencyColor(item.symbol)
                     return (
                       <Link
                         key={item.feedId}
+                        aria-current={active ? 'page' : undefined}
                         to={oracleFeedPath(item.feedId)}
                         className={`inline-flex h-7 items-center gap-1.5 border px-2 font-mono text-[11px] leading-none transition-colors ${
                           active
-                            ? 'border-brand-peach/60 bg-brand-peach/15 font-semibold text-brand-peach'
-                            : 'border-brand-border/25 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                            ? 'border-transparent font-semibold text-brand-peach'
+                            : 'border-brand-border/25 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                         }`}
                       >
                         <span
@@ -528,7 +535,7 @@ export function OracleFeedDetailPage() {
                       </Link>
                     )
                   })}
-                </nav>
+                </SlidingGroup>
               ) : null}
               {data.latest.updateId ? (
                 <BreadcrumbActionLink to={oracleUpdatePath(data.latest.updateId)}>
@@ -652,19 +659,21 @@ export function OracleFeedDetailPage() {
                   </div>
 
                   {/* Raw vs Normalized toggle */}
-                  <div
+                  <SlidingGroup
+                    indicatorClassName="bg-brand-peach/20"
                     role="group"
                     aria-label="Price display orientation"
                     className="inline-flex border border-brand-border/35 bg-app-bg p-0.5 font-mono text-[11px]"
                   >
                     <button
                       type="button"
+                      aria-pressed={priceMode === 'raw'}
                       onClick={() => {
                         setPriceMode('raw')
                       }}
                       className={`px-2.5 py-1 transition-colors ${
                         priceMode === 'raw'
-                          ? 'bg-brand-peach/20 font-semibold text-brand-peach'
+                          ? 'font-semibold text-brand-peach'
                           : 'text-content-tertiary hover:text-content-primary'
                       }`}
                     >
@@ -672,18 +681,19 @@ export function OracleFeedDetailPage() {
                     </button>
                     <button
                       type="button"
+                      aria-pressed={priceMode === 'normalized'}
                       onClick={() => {
                         setPriceMode('normalized')
                       }}
                       className={`px-2.5 py-1 transition-colors ${
                         priceMode === 'normalized'
-                          ? 'bg-brand-peach/20 font-semibold text-brand-peach'
+                          ? 'font-semibold text-brand-peach'
                           : 'text-content-tertiary hover:text-content-primary'
                       }`}
                     >
                       Normalized ({data.feed.symbol})
                     </button>
-                  </div>
+                  </SlidingGroup>
                 </div>
 
                 {/* Hex Feed ID + verification links */}

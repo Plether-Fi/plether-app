@@ -27,6 +27,7 @@ import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
 import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 type TradeTypeFilter = 'all' | 'Open' | 'Close' | 'Liquidated'
 
@@ -399,7 +400,7 @@ export function ExecutionPage() {
               Every executed Open, Close, and Liquidation across all Trading Accounts
             </p>
           </div>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter trade tape">
+          <SlidingGroup className="flex flex-wrap gap-1.5" role="group" aria-label="Filter trade tape">
             {([
               ['all', 'All fills'],
               ['Open', 'Opens'],
@@ -415,14 +416,14 @@ export function ExecutionPage() {
                 }}
                 className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   tradeFilter === option
-                    ? 'selected-control'
-                    : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
+                    ? 'border-transparent text-brand-peach'
+                    : 'border-brand-border/30 text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
                 }`}
               >
                 {label}
               </button>
             ))}
-          </div>
+          </SlidingGroup>
         </div>
 
         <Panel>

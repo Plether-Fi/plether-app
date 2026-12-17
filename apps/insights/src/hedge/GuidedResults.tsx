@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
+import { SlidingGroup } from '../components/SlidingGroup'
 import { inUnits } from './basket'
 import { color, fundedPercent, prettyDate, usd } from './format'
 import type { GuidedRates } from './guidedRates'
@@ -51,7 +52,6 @@ export function Outcome({ hedge, close, headline, detail, riskExample, breachDat
       </dl>}
       {children}
       {!hedge.belowMinimum && <div className="guide-margin">
-        <p className="lab-note">You put down {usd(hedge.deposit)} as a deposit and pay a {usd(hedge.reward)} opening charge.</p>
         {riskExample
           ? <p className="guide-risk"><WarningIcon />{riskExample} could require more margin.</p>
           : <p className="lab-note">You may need more margin as rates change.</p>}
@@ -80,52 +80,71 @@ function Net({ close, historical = false }: { close: Close | null | undefined; h
   return <strong className={color(close.net)}>{usd(close.net, true)}</strong>
 }
 
-// Mirror the selected move around the opening quote. Remember its size
-// while looking at flat rates so a tap can restore the same example.
-export function RateExplorer({ rates, initialDistance, belowMinimum, value, change, label, display, low, high }: {
+interface RateControl {
   rates: GuidedRates
-  initialDistance: number
-  belowMinimum: boolean
   value: number
   change: (value: number) => void
+}
+
+export function DollarScenarios({ rates, value, change, distance, days }: RateControl & {
+  distance: number
+  days: number
+}) {
+  const { base, large } = rates
+  // Both quotes are dollars per unit of foreign currency. A higher quote
+  // means a weaker dollar, regardless of which side of the hedge was chosen.
+  const directions = ['Weaker USD', 'No change', 'Stronger USD']
+  const choices = [base + distance, base, base - distance].map(rates.at)
+  return (
+    <div className="guide-scenarios">
+      <div className="lab-pair">
+        <h2 className="lab-heading" tabIndex={-1}>Try a dollar move</h2>
+        <span className="lab-note">Hedge after costs · {days} days</span>
+      </div>
+      <SlidingGroup
+        indicatorClassName="guide-options-indicator"
+        className={'guide-options' + (large ? ' guide-wide' : '')}
+        role="group"
+        aria-label="Compare currency moves"
+      >
+        {choices.map(({ label, value: quote, close }, index) => (
+          <button key={directions[index]} type="button" aria-pressed={value === quote} disabled={close === undefined}
+            className={close === null ? 'guide-risk-option' : undefined} onClick={() => { change(quote); }}>
+            <span className="guide-direction">{directions[index]}</span>
+            <span className="guide-quote">{label}</span>
+            <Net close={close} />
+          </button>
+        ))}
+      </SlidingGroup>
+    </div>
+  )
+}
+
+export function RateExplorer({ rates, belowMinimum, value, change, label, display, low, high }: RateControl & {
+  belowMinimum: boolean
   label: string
   display: string
   low: string
   high: string
 }) {
-  const { base, min, max, step, large } = rates
-  const [lastDistance, setLastDistance] = useState(initialDistance)
+  const { min, max, step } = rates
   if (belowMinimum) {
     return <Movement label={label} value={value} min={min} max={max} step={step} display={display}
       low={low} high={high} change={change} />
   }
-  const distance = Math.abs(value - base) || lastDistance
-  const choices = [base - distance, base, base + distance].map(rates.at)
-  function choose(next: number) {
-    if (next === base) setLastDistance(distance)
-    change(next)
-  }
   return (
     <div className="guide-moves">
       <div className="lab-pair">
-        <h3 className="lab-heading">Hedge after costs</h3>
+        <h3 className="lab-heading">Explore other rates</h3>
         <span className="guide-hint">
           <svg width="16" height="14" viewBox="0 0 18 14" aria-hidden="true"><path d="M1 7h16M5 3 1 7l4 4M13 3l4 4-4 4" /></svg>
           Tap or drag
         </span>
       </div>
-      <div className={'guide-options' + (large ? ' guide-wide' : '')} role="group" aria-label="Compare currency moves">
-        {choices.map(({ label: name, value: quote, close }) => (
-          <button key={quote} type="button" aria-pressed={value === quote} disabled={close === undefined}
-            className={close === null ? 'guide-risk-option' : undefined} onClick={() => { choose(quote); }}>
-            <span>{quote === base ? 'No change' : name}</span>
-            <Net close={close} />
-          </button>
-        ))}
-      </div>
       <div className="guide-move">
         <div className="lab-pair">{label}<strong>{display}</strong></div>
-        <RateChart rates={rates} value={value} label={label} low={low} high={high} change={choose} />
+        <div className="lab-pair guide-net-value"><span>Hedge after costs</span><Net close={rates.at(value).close} /></div>
+        <RateChart rates={rates} value={value} label={label} low={low} high={high} change={change} />
       </div>
     </div>
   )
@@ -207,24 +226,25 @@ export function Explanation({ hedge, close, stress, note, children }: Trade & {
 }) {
   const long = hedge.side === 'longUSD'
   return (
-    <>
-      <div className="guide-detail">
-        {close && !hedge.belowMinimum && <p className="lab-note guide-net">
-          {close.gross === 0n ? <>PLXY didn’t move. Fees and carrying costs account for the full <strong>{usd(close.cost)}</strong> loss.</>
-            : close.net === 0n ? <>The hedge earned just enough to pay {usd(close.cost)} in costs.</>
-            : <>The hedge {close.net < 0n ? 'lost' : 'gained'} <strong>{usd(close.net < 0n ? -close.net : close.net)}</strong> after {usd(close.cost)} in costs.</>}
-        </p>}
-        {note && <p className="guide-note">{note}</p>}
-      </div>
-      <div className="guide-why">
-        <h3 className="lab-heading">{long ? 'How a long USD hedge works' : 'How a short USD hedge works'}</h3>
-        <p>{children}</p>
-        {!hedge.belowMinimum && <p className="lab-note">
-          At {hedge.input.leverage}× leverage, a {usd(hedge.deposit)} deposit backs a {usd(hedge.notional)} position.
-          Gains and losses depend on the size of the position. Fees and losses can reduce your deposit.
-          {stress && ' This example checks margin only at the final rate. You may need more margin before then.'}
-        </p>}
-      </div>
-    </>
+    <div className="guide-detail">
+      {note && <p className="guide-note">{note}</p>}
+      <details className="guide-why">
+        <summary className="lab-summary">{long ? 'How a long USD hedge works' : 'How a short USD hedge works'}</summary>
+        <div>
+          <p>{children}</p>
+          {!hedge.belowMinimum && <>
+            <p>You put down {usd(hedge.deposit)} as a deposit and pay a {usd(hedge.reward)} opening charge.
+              At {hedge.input.leverage}× leverage, the deposit backs a {usd(hedge.notional)} position.
+              Fees and losses can reduce your deposit.</p>
+            {close && <dl className="guide-flat">
+              <div className="lab-pair"><dt>Before costs</dt><dd>{usd(close.gross, true)}</dd></div>
+              <div className="lab-pair"><dt>Fees and carrying costs</dt><dd>{usd(-close.cost)}</dd></div>
+              <div className="lab-pair font-semibold"><dt>After costs</dt><dd className={color(close.net)}>{usd(close.net, true)}</dd></div>
+            </dl>}
+            {stress && <p className="lab-note">This example checks margin only at the final rate. You may need more margin before then.</p>}
+          </>}
+        </div>
+      </details>
+    </div>
   )
 }

@@ -5,6 +5,7 @@ import {
   type DegradedPositionRiskRecord,
   type LiquidityDegradedRiskResponse,
 } from '../api/liquidity'
+import { usePanelSlide } from '../hooks/usePanelSlide'
 import {
   formatCompactAssets,
   formatPrice,
@@ -15,6 +16,7 @@ import { ContractLink } from './ContractLink'
 import { StatusPill, type StatusTone } from './StatusPill'
 import { TraderIdentity } from './TraderIdentity'
 import { EmptyState, ErrorState, LoadingState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 type MonitorTab = 'triggers' | 'anchors'
 type TriggerSubFilter = 'risky' | 'triggers_now' | 'near'
@@ -284,6 +286,7 @@ export function DegradedModeRiskSection({
   onRetry,
 }: DegradedModeRiskSectionProps) {
   const [activeTab, setActiveTab] = useState<MonitorTab>('triggers')
+  const tabPanel = usePanelSlide(data ? ['triggers', 'anchors'].indexOf(activeTab) : -1, { resize: true })
   const [triggerFilter, setTriggerFilter] = useState<TriggerSubFilter>('risky')
   const [degradedFilter, setDegradedFilter] = useState<DegradedSubFilter>('all')
   const [anchorSideFilter, setAnchorSideFilter] = useState<SideFilter>('all')
@@ -801,7 +804,8 @@ export function DegradedModeRiskSection({
             {/* Primary Tab Switcher + Sub-Filters + Search */}
             <div className="flex flex-col gap-3 border-t border-brand-border/20 bg-app-bg/40 px-4 py-3 sm:px-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div
+                <SlidingGroup
+                  indicatorClassName="border border-brand-peach/60 bg-brand-peach/15"
                   className="flex flex-wrap items-center gap-1.5"
                   role="tablist"
                   aria-label="Degraded mode risk views"
@@ -818,8 +822,8 @@ export function DegradedModeRiskSection({
                     }}
                     className={`border px-3 py-1.5 font-mono text-xs transition-colors ${
                       activeTab === 'triggers'
-                        ? 'border-brand-peach/60 bg-brand-peach/15 font-semibold text-brand-peach'
-                        : 'border-brand-border/25 bg-app-bg text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
+                        ? 'border-transparent font-semibold text-brand-peach'
+                        : 'border-brand-border/25 text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
                     }`}
                   >
                     {pool.degradedMode
@@ -838,13 +842,13 @@ export function DegradedModeRiskSection({
                     }}
                     className={`border px-3 py-1.5 font-mono text-xs transition-colors ${
                       activeTab === 'anchors'
-                        ? 'border-brand-peach/60 bg-brand-peach/15 font-semibold text-brand-peach'
-                        : 'border-brand-border/25 bg-app-bg text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
+                        ? 'border-transparent font-semibold text-brand-peach'
+                        : 'border-brand-border/25 text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
                     }`}
                   >
                     Liability Anchors ({String(summary.anchorCount)})
                   </button>
-                </div>
+                </SlidingGroup>
 
                 <input
                   type="search"
@@ -863,7 +867,12 @@ export function DegradedModeRiskSection({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 {activeTab === 'triggers' ? (
                   pool.degradedMode ? (
-                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                    <SlidingGroup
+                      role="group"
+                      aria-label="Recovery impact"
+                      indicatorClassName="border border-brand-peach/55 bg-brand-peach/15"
+                      className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]"
+                    >
                       {(
                         [
                           { id: 'all', label: `All Open (${String(summary.totalOpenPositions)})` },
@@ -879,6 +888,7 @@ export function DegradedModeRiskSection({
                       ).map((opt) => (
                         <button
                           key={opt.id}
+                          aria-pressed={degradedFilter === opt.id}
                           type="button"
                           onClick={() => {
                             setDegradedFilter(opt.id)
@@ -886,16 +896,21 @@ export function DegradedModeRiskSection({
                           }}
                           className={`border px-2 py-0.5 transition-colors ${
                             degradedFilter === opt.id
-                              ? 'border-brand-peach/55 bg-brand-peach/15 font-semibold text-brand-peach'
-                              : 'border-brand-border/25 bg-app-bg text-content-secondary hover:text-content-primary'
+                              ? 'border-transparent font-semibold text-brand-peach'
+                              : 'border-brand-border/25 text-content-secondary hover:text-content-primary'
                           }`}
                         >
                           {opt.label}
                         </button>
                       ))}
-                    </div>
+                    </SlidingGroup>
                   ) : (
-                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                    <SlidingGroup
+                      role="group"
+                      aria-label="Trigger risk"
+                      indicatorClassName="border border-brand-peach/55 bg-brand-peach/15"
+                      className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]"
+                    >
                       {(
                         [
                           { id: 'risky', label: `All Dangerous (${String(riskyCount)})` },
@@ -911,6 +926,7 @@ export function DegradedModeRiskSection({
                       ).map((opt) => (
                         <button
                           key={opt.id}
+                          aria-pressed={triggerFilter === opt.id}
                           type="button"
                           onClick={() => {
                             setTriggerFilter(opt.id)
@@ -918,17 +934,22 @@ export function DegradedModeRiskSection({
                           }}
                           className={`border px-2 py-0.5 transition-colors ${
                             triggerFilter === opt.id
-                              ? 'border-brand-peach/55 bg-brand-peach/15 font-semibold text-brand-peach'
-                              : 'border-brand-border/25 bg-app-bg text-content-secondary hover:text-content-primary'
+                              ? 'border-transparent font-semibold text-brand-peach'
+                              : 'border-brand-border/25 text-content-secondary hover:text-content-primary'
                           }`}
                         >
                           {opt.label}
                         </button>
                       ))}
-                    </div>
+                    </SlidingGroup>
                   )
                 ) : (
-                  <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                  <SlidingGroup
+                    role="group"
+                    aria-label="Position side"
+                    indicatorClassName="border border-brand-peach/55 bg-brand-peach/15"
+                    className="flex flex-wrap items-center gap-2 font-mono text-[11px]"
+                  >
                     {(
                       [
                         {
@@ -942,14 +963,15 @@ export function DegradedModeRiskSection({
                       <button
                         key={opt.id}
                         type="button"
+                        aria-pressed={anchorSideFilter === opt.id}
                         onClick={() => {
                           setAnchorSideFilter(opt.id)
                           setPage(1)
                         }}
                         className={`border px-2 py-0.5 transition-colors ${
                           anchorSideFilter === opt.id
-                            ? 'border-brand-peach/55 bg-brand-peach/15 font-semibold text-brand-peach'
-                            : 'border-brand-border/25 bg-app-bg text-content-secondary hover:text-content-primary'
+                            ? 'border-transparent font-semibold text-brand-peach'
+                            : 'border-brand-border/25 text-content-secondary hover:text-content-primary'
                         }`}
                       >
                         {opt.label}
@@ -967,7 +989,7 @@ export function DegradedModeRiskSection({
                       />
                       <span>Include &lt;10% of L ({String(summary.totalOpenPositions)} total)</span>
                     </label>
-                  </div>
+                  </SlidingGroup>
                 )}
 
                 <span className="font-mono text-[11px] tabular-nums text-content-tertiary">
@@ -980,6 +1002,7 @@ export function DegradedModeRiskSection({
             {activeTab === 'triggers' ? (
               <div
                 id="degraded-panel-triggers"
+                ref={tabPanel}
                 role="tabpanel"
                 aria-labelledby="degraded-tab-triggers"
               >
@@ -1182,6 +1205,7 @@ export function DegradedModeRiskSection({
               /* Tab 2 Panel: Liability Anchors */
               <div
                 id="degraded-panel-anchors"
+                ref={tabPanel}
                 role="tabpanel"
                 aria-labelledby="degraded-tab-anchors"
               >

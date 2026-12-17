@@ -1,3 +1,4 @@
+import { usePanelSlide } from '../hooks/usePanelSlide'
 import { currencyName } from './format'
 import { SandboxTitle } from './LabShell'
 import { isSpendingCurrency, spendingCurrencies, type Goal, type Persistence, type Preferences, type Progress } from './preferences'
@@ -11,7 +12,7 @@ export function GuidedHeader({ advanced, goal, description }: IntroProps & { goa
   return (
     <SandboxTitle goal={goal} description={description}>
       <button type="button" className="lab-button lab-export" onClick={advanced}>
-        Advanced mode
+        <span className="insights-label">Advanced mode</span>
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h3m4 0h5M2 12h6m4 0h2"/><circle cx="7" cy="4" r="2"/><circle cx="10" cy="12" r="2"/></svg>
       </button>
     </SandboxTitle>
@@ -48,7 +49,7 @@ function Choice({ icon, label, detail, pick }: {
     <button className="quiz-choice" type="button" onClick={pick}>
       <svg className="quiz-icon" width="27" height="27" viewBox="0 0 24 24" aria-hidden="true"><path d={icons[icon]} /></svg>
       <span>
-        <strong>{label}</strong>
+        <strong className="insights-label">{label}</strong>
         <span className="quiz-detail">{detail}</span>
       </span>
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
@@ -65,6 +66,8 @@ interface Props extends IntroProps {
 
 export function HedgeQuiz({ answers, change, advanced, scope, preferredGoal }: Props) {
   const step = !answers ? 1 : !answers.focus ? 2 : 3
+  const questionPanel = usePanelSlide(step, { resize: true })
+
   function next(progress: Progress | null) {
     change({ view: progress?.example ? 'guided' : 'quiz', answers: progress })
   }
@@ -87,11 +90,11 @@ export function HedgeQuiz({ answers, change, advanced, scope, preferredGoal }: P
         <div className="quiz-progress" aria-hidden="true">
           {[1, 2, 3].map(n => <span key={n} className={n <= step ? 'quiz-complete' : ''} />)}
         </div>
-        <div className="quiz-body">
+        <div ref={questionPanel} className="quiz-body">
           <div className="quiz-meta">
             <span>Question {step} of 3</span>
             {answers && <button type="button" onClick={() => { next(answers.focus ? { goal: answers.goal } : null); }}>
-              <span aria-hidden="true">← </span>Back
+              <span aria-hidden="true">← </span><span className="insights-label">Back</span>
             </button>}
           </div>
           <h2 tabIndex={-1} id="hedge-question" className="quiz-heading">{question}</h2>
@@ -119,7 +122,7 @@ export function HedgeQuiz({ answers, change, advanced, scope, preferredGoal }: P
             <div className="quiz-currencies">
               {indexCurrencies.map(code => <button key={code} type="button"
                 onClick={() => { next({ goal: 'expenses', focus: code }); }}>
-                <strong>{code}</strong><span>{currencyName(code)}</span>
+                <strong className="insights-label">{code}</strong><span>{currencyName(code)}</span>
               </button>)}
             </div>
             <select className="lab-select quiz-other" value="" aria-label="More currencies" onChange={event => {

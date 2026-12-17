@@ -3,6 +3,7 @@ import { formatSponsoredEthWei } from '../api/sponsored'
 import type { DailyRevenuePoint } from '../api/treasury'
 import { useContainerWidth } from '../hooks/useContainerWidth'
 import { formatAssets } from '../utils/format'
+import { SlidingGroup } from './SlidingGroup'
 
 export interface TreasuryRevenueChartProps {
   series: DailyRevenuePoint[]
@@ -75,7 +76,7 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-1" role="group" aria-label="Revenue chart window">
+        <SlidingGroup className="flex items-center gap-1" role="group" aria-label="Revenue chart window">
           {(['7d', '30d'] as const).map((opt) => (
             <button
               key={opt}
@@ -87,14 +88,14 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
               aria-pressed={range === opt}
               className={`border px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
                 range === opt
-                  ? 'selected-control'
-                  : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                  ? 'border-transparent text-brand-peach'
+                  : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
               }`}
             >
               {opt}
             </button>
           ))}
-        </div>
+        </SlidingGroup>
       </div>
 
       {visible.length === 0 ? (

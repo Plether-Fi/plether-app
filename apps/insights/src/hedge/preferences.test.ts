@@ -4,6 +4,8 @@ import {
 } from './preferences'
 import { makeLesson } from './lesson'
 import { referenceMarket } from './basket'
+import { parseSetup } from './form'
+import { stressTest } from './simulation'
 import archive from '../../public/hedge-data/ecb.json'
 
 const latest = referenceMarket(archive.at(-1)!)
@@ -82,10 +84,23 @@ describe('FX Sandbox quiz preferences', () => {
       expect(lesson.mode).toBe('stress')
       expect(lesson.metric).toBe('power')
       expect(lesson.setup.expenses[0].currency).toBe(focus)
-      expect(lesson.scenario.shocks).toEqual({ [focus]: 1000 })
+      expect(lesson.scenario.shocks).toEqual({ [focus]: 400 })
       expect(Number(lesson.setup.expenses[0].monthly)).toBeGreaterThan(0)
     }
     expect(makeLesson({ goal: 'expenses', focus: 'JPY', example: 'history' }, latest).period).toBe('replay')
     expect(makeLesson(seller.answers, latest).business).toMatchObject({ mode: 'history', setup: { lostPercent: 8 } })
+  })
+
+  it('can price all three opening scenarios at 25× for every supported bill currency', () => {
+    for (const focus of spendingCurrencies) {
+      const { setup, scenario } = makeLesson({ goal: 'expenses', focus, example: 'stress' }, latest)
+      const input = parseSetup(setup)!
+      const initial = scenario.shocks[focus]!
+      expect(input.leverage).toBe(25)
+      for (const move of [initial, 0, -initial]) {
+        const { outcome } = stressTest(input, latest, { [focus]: move }, scenario.days, scenario.frozen)
+        expect(outcome.close, focus + ' at ' + String(move) + ' bps').not.toBeNull()
+      }
+    }
   })
 })

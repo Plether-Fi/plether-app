@@ -22,6 +22,7 @@ import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
 import { formatUtc, isWalletAddress, shortAddress } from '../utils/format'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 type OpModeFilter = 'all' | 'sponsored' | 'eth' | 'cancel'
 type OpStatusFilter = 'all' | 'pending' | 'included' | 'retired'
@@ -789,7 +790,7 @@ export function TradingAccountDetailPage() {
               </div>
 
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <div
+                <SlidingGroup
                   className="flex flex-wrap items-center gap-1"
                   role="group"
                   aria-label="Filter account operation mode"
@@ -811,14 +812,14 @@ export function TradingAccountDetailPage() {
                       }}
                       className={`cursor-pointer whitespace-nowrap border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                         modeFilter === id
-                          ? 'selected-control'
-                          : 'border-brand-border/35 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                          ? 'border-transparent text-brand-peach'
+                          : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                       }`}
                     >
                       {label}
                     </button>
                   ))}
-                </div>
+                </SlidingGroup>
 
                 <select
                   aria-label="Filter account operation status"

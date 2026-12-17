@@ -1,14 +1,14 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { dollar, fxScale, inUnits, isIndexCurrency, type Market } from './basket'
 import { parseSetup } from './form'
 import { color, number, rate, signed, usd } from './format'
 import { GuidedNumbers } from './GuidedNumbers'
 import { guidedRates } from './guidedRates'
-import { BeforeAfter, Comparison, Explanation, Movement, Outcome, RateExplorer, Replay } from './GuidedResults'
+import { BeforeAfter, Comparison, DollarScenarios, Explanation, Movement, Outcome, RateExplorer, Replay } from './GuidedResults'
 import { GuidedHeader, StorageNote } from './HedgeQuiz'
-import { RateSource, RateWarning } from './LabShell'
-import type { Lesson } from './lesson'
-import type { Persistence, Profile, SpendingCurrency } from './preferences'
+import { RateSource, RateWarning, SimulationResults } from './LabShell'
+import { euroMoveCents, spendingMoveBps, type Lesson } from './lesson'
+import type { Example, Persistence, Profile, SpendingCurrency } from './preferences'
 import { priceRenewal, renewalHistory, type RevenueResult } from './revenue'
 import { parseRevenue, stressRenewal } from './revenueForm'
 import { backtest, risingCosts, stressTest, type Valuation } from './simulation'
@@ -32,9 +32,18 @@ interface LessonProps extends Data {
 
 export function GuidedLesson({ profile, retake, advanced, scope, snapshot, personalized, apply, restore, ...data }: LessonProps) {
   const { markets, lesson } = data
+  const mode = profile.goal === 'expenses' ? lesson.mode : lesson.business.mode
+  // Exploring the other example keeps the quiz answers and private inputs.
+  function showExample(next: Example) {
+    data.explore(profile.goal === 'expenses'
+      ? { ...lesson, mode: next, period: next === 'history' ? 'replay' : 365 }
+      : { ...lesson, business: { ...lesson.business, mode: next } })
+  }
   const numbers = <GuidedNumbers profile={profile} lesson={lesson} personalized={personalized} apply={apply} restore={restore} />
   const description = profile.goal === 'expenses'
-    ? 'A short USD hedge can gain value when a weaker dollar makes your bills more expensive.'
+    ? isIndexCurrency(profile.focus)
+      ? 'A short USD hedge can gain value when a weaker dollar makes your bills more expensive.'
+      : profile.focus + ' is outside the six-currency index. Your bills and the hedge can move independently.'
     : profile.focus === 'prices'
       ? 'A long USD hedge can help fund a discount when a stronger dollar raises prices for overseas customers.'
       : 'A long USD hedge can offset lost earnings if a stronger dollar costs you overseas customers.'
@@ -43,18 +52,28 @@ export function GuidedLesson({ profile, retake, advanced, scope, snapshot, perso
       <GuidedHeader advanced={advanced} description={description} />
       <div className="guide-content">
         <div className="guide-top">
-          <span className="guide-eyebrow">
-            {profile.example === 'history' ? 'Replay' : 'Simulation'} · {personalized ? 'Your numbers' : 'Sample amounts'}
-          </span>
+          <div className="guide-example">
+            <label>
+              <select aria-label="Example type" value={mode}
+                onChange={event => { showExample(event.target.value === 'history' ? 'history' : 'stress'); }}>
+                <option value="history">Replay</option>
+                <option value="stress">Simulation</option>
+              </select>
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4" /></svg>
+            </label>
+            <span className="guide-eyebrow">{personalized ? 'Your numbers' : 'Sample amounts'}</span>
+          </div>
           <button type="button" className="guide-link" onClick={retake}>Change answers</button>
         </div>
         <RateWarning latest={markets[markets.length - 1].date} />
-        {profile.goal === 'expenses'
-          ? <SpendingLesson {...data} currency={profile.focus} numbers={numbers} />
-          : <RevenueLesson {...data} focus={profile.focus} numbers={numbers} />}
+        <SimulationResults mode={mode}>
+          {profile.goal === 'expenses'
+            ? <SpendingLesson {...data} currency={profile.focus} numbers={numbers} />
+            : <RevenueLesson {...data} focus={profile.focus} numbers={numbers} />}
+        </SimulationResults>
         <div className="guide-footer">
           <StorageNote scope={scope} />
-          <button type="button" className="lab-button lab-export" onClick={advanced}>Explore in Advanced mode <span aria-hidden="true">→</span></button>
+          <button type="button" className="lab-button lab-export" onClick={advanced}><span className="insights-label">Explore in Advanced mode</span> <span aria-hidden="true">→</span></button>
         </div>
         <RateSource date={markets[markets.length - 1].date} snapshot={snapshot} />
       </div>
@@ -67,6 +86,18 @@ const euro = (value: bigint) => '€' + number(inUnits(value), 2)
 const months = (value: number) => value < 0.005 ? 'less than 0.01' : number(value, 2)
 const percent = (bps: number) => signed(bps / 100, 0) + '%'
 const quote = (cents: number) => '$' + number(cents / 100, 2)
+
+// Reflect custom slider stops around the starting rate. Visiting the middle
+// option should preserve both alternatives, including after a drag to zero.
+function useRateSelection(value: number, base: number, initial: number, update: (next: number) => void) {
+  const [lastMove, setLastMove] = useState(initial)
+  const distance = Math.abs(value - base) || lastMove
+  function change(next: number) {
+    if (next === base) setLastMove(distance)
+    update(next)
+  }
+  return { value, distance, change }
+}
 
 // Subtract the balances people see, rounded to the local currency's smallest
 // unit. Keep the simulation and the recovery percentage at full precision.
@@ -94,6 +125,9 @@ function spendingHeadline({ money, start, plain, hedged }: SpendingAmounts, poin
   if (difference > 0n && hedged <= start) {
     return <>You recover <strong className="text-positive">{money(difference)}</strong> in buying power</>
   }
+  if (plain > hedged && hedged > start) {
+    return <>You keep <strong className="text-positive">{money(hedged - start)}</strong> of the gain</>
+  }
   return <>Your dollars buy <strong className={color(difference)}>{money(difference > 0n ? difference : -difference)} {difference > 0n ? 'more' : 'less'}</strong></>
 }
 
@@ -110,14 +144,17 @@ function spendingDetail(point: Valuation, amounts: SpendingAmounts, currency: Sp
     return <>The hedge earned {usd(close.gross)}, less than the {usd(close.cost)} you paid in costs.</>
   }
   if (close.gross === 0n) {
-    return <>The index stayed flat. The {usd(close.cost)} cost of the hedge reduces what your {amount(point.plain.usd)} can buy.</>
+    return <>The index stayed flat. Fees and carrying costs of {usd(close.cost)} reduce what your {amount(point.plain.usd)} can buy.</>
+  }
+  if (start < hedged && hedged < plain) {
+    return <>A stronger dollar adds {money(plain - start)} in buying power. The {usd(-close.net)} loss on your hedge takes {money(plain - hedged)} of that gain.</>
   }
   const loss = start - plain
   const remaining = start - hedged
   if (loss > 0n && hedged > plain) {
     if (remaining === 0n) return <>The hedge offsets the full {money(loss)} drop in buying power after costs.</>
     return remaining > 0n
-      ? <>After costs, the hedge cuts your loss from {money(loss)} to {money(remaining)}.</>
+      ? <>After costs, the {usd(close.net)} gain on your hedge cuts your loss from {money(loss)} to {money(remaining)}.</>
       : <>The hedge offsets the {money(loss)} drop in buying power and leaves you {money(-remaining)} ahead after costs.</>
   }
   if (close.net === 0n) return 'The hedge earned just enough to pay its costs.'
@@ -129,6 +166,10 @@ function SpendingLesson({ currency, lesson, markets, explore, numbers }: Data & 
   const { setup, scenario, mode } = lesson
   const input = useMemo(() => parseSetup(setup), [setup])
   const latest = markets[markets.length - 1]
+  const move = scenario.shocks[currency] ?? 0
+  const selection = useRateSelection(move, 0, spendingMoveBps, next => {
+    explore({ ...lesson, scenario: { ...scenario, shocks: { [currency]: next } } })
+  })
   const rates = useMemo(() => input && mode === 'stress'
     ? guidedRates(0, 2000, 100, value => currency + ' ' + percent(value), value => {
         const { hedge, outcome } = stressTest(input, latest, { [currency]: value }, scenario.days, false)
@@ -139,7 +180,6 @@ function SpendingLesson({ currency, lesson, markets, explore, numbers }: Data & 
   const review = mode === 'history' ? risingCosts(input, markets) : null
   if (review && !review.replay) return <p className="lab-pad">There was no increase in {currency} bills in these 30-day windows.</p>
   const history = review?.replay ? backtest(input, review.replay, 365) : null
-  const move = scenario.shocks[currency] ?? 0
   const stress = rates?.at(move).result
   const hedge = history?.hedge ?? stress?.hedge
   const point = history?.points.at(-1) ?? stress
@@ -150,7 +190,6 @@ function SpendingLesson({ currency, lesson, markets, explore, numbers }: Data & 
   const { money, start, plain, hedged } = amounts
   const bill = new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 2 })
     .format(inUnits(input.expenses[0].monthly))
-  const change = (next: number) => { explore({ ...lesson, scenario: { ...scenario, shocks: { [currency]: next } } }); }
   // Both comparisons spend the same starting balance at the closing rate.
   // Express lost buying power in closing dollars to compare it with hedge P&L.
   const rateChange = point.market.rates[currency] - startRate
@@ -158,6 +197,7 @@ function SpendingLesson({ currency, lesson, markets, explore, numbers }: Data & 
   const rise = 100 * inUnits(rateChange, startRate)
   return (
     <section className="guide-grid">
+      {rates && !hedge.belowMinimum && <DollarScenarios rates={rates} days={point.days} {...selection} />}
       <Comparison hedge={hedge} close={point.close} title={`Buying power after ${String(point.days)} days`} exposure={exposure}
         coverageLabel="of the loss covered" end={history ? point.market.date : undefined}
         plain={money(plain)} hedged={hedged !== null ? money(hedged) : 'Unknown'}>
@@ -173,17 +213,17 @@ function SpendingLesson({ currency, lesson, markets, explore, numbers }: Data & 
       <div className="guide-case">
         {review ? <Replay {...review} risk={currency + ' bills rose in dollar terms'} hedge={hedge} close={point.close}
           days={point.days} />
-          : rates && <RateExplorer rates={rates} value={move} change={change} initialDistance={1000}
+          : rates && <RateExplorer rates={rates} {...selection}
             label={'Dollar cost of ' + currency} display={percent(move)} low={percent(rates.min)} high={percent(rates.max)}
             belowMinimum={hedge.belowMinimum} />}
         <BeforeAfter label={'Cost of 1 ' + currency} before={codeRate(hedge.start)} after={codeRate(point.market)} />
+        <Explanation hedge={hedge} close={point.close} stress={mode === 'stress'}
+          note={point.hedged && !hedge.belowMinimum && <>At {bill} a month, your balance lasts {months(point.plain.months)} months without a hedge and {months(point.hedged.months)} months with it.</>}>
+          This position can gain when the dollar weakens against PLXY’s six currencies.{' '}
+          {!isIndexCurrency(currency) ? <>{currency} is outside that basket. A move in {currency} alone can’t generate a gain, and costs still apply.</>
+            : <>The other five currencies can offset a move in {currency}. If the dollar strengthens, the hedge can lose money.</>}
+        </Explanation>
       </div>
-      <Explanation hedge={hedge} close={point.close} stress={mode === 'stress'}
-        note={point.hedged && !hedge.belowMinimum && <>At {bill} a month, your balance lasts {months(point.hedged.months)} months with the hedge and {months(point.plain.months)} without it.</>}>
-        This position can gain when the dollar weakens against PLXY’s six currencies.{' '}
-        {!isIndexCurrency(currency) ? <>{currency} is outside that basket. A move in {currency} alone can’t generate a gain, and costs still apply.</>
-          : <>The other five currencies can offset a move in {currency}. If the dollar strengthens, the hedge can lose money.</>}
-      </Explanation>
     </section>
   )
 }
@@ -199,8 +239,11 @@ function revenueHeadline({ close, discount, lostContribution }: RevenueResult, p
 }
 
 function revenueDetail(result: RevenueResult, prices: boolean, cost: bigint, remaining: bigint) {
-  const { change, discount, lost, input, cappedPrice } = result
-  if (change === 0) return 'Rates stayed flat. There was no currency gain to offset the cost of the hedge.'
+  const { change, discount, lost, input, cappedPrice, close, renewal } = result
+  if (!renewal.path && change === 0) return 'Rates stayed flat. The only cost is what you pay to open, hold and close the hedge.'
+  if (!renewal.path && change < 0 && close && close.net < 0n) {
+    return <>A weaker dollar makes your product cheaper in euros. We assume no discount and no lost customers, but the long USD hedge loses money.</>
+  }
   if (!discount) return 'The price in euros hasn’t risen, so this example assumes no discount and no lost customers.'
   if (!prices && !lost) return 'No customers leave at this price, so there are no lost sales to cover.'
   if (!prices && !cost) return 'Each sale costs as much as it earns. Losing customers leaves earnings unchanged before the hedge.'
@@ -240,18 +283,19 @@ function RevenueLesson({ focus, lesson, markets, explore, numbers }: Data & { fo
   const input = useMemo(() => parseRevenue(setup), [setup])
   const latest = markets[markets.length - 1]
   const { start, others, frozen } = stress
+  const base = Math.round(Number(start) * 100)
+  const value = Math.round(Number(stress.end) * 100)
+  const selection = useRateSelection(value, base, euroMoveCents, next => {
+    explore({ ...lesson, business: { ...business, stress: { ...stress, end: (next / 100).toFixed(4) } } })
+  })
   const rates = useMemo(() => input && mode === 'stress'
-    ? guidedRates(Math.round(Number(start) * 100), 22, 1, cents => '€1 = ' + quote(cents), cents => {
+    ? guidedRates(base, 22, 1, cents => '€1 = ' + quote(cents), cents => {
         const renewal = stressRenewal(latest, { start, end: (cents / 100).toFixed(4), others, frozen }, days)
         return renewal ? priceRenewal(input, renewal) : null
       })
-    : null, [input, mode, latest, start, others, frozen, days])
+    : null, [input, mode, latest, base, start, others, frozen, days])
   if (!input) return null
   const report = mode === 'history' ? renewalHistory(input, markets, days) : null
-  const value = Math.round(Number(stress.end) * 100)
-  const change = (next: number) => {
-    explore({ ...lesson, business: { ...business, stress: { ...stress, end: (next / 100).toFixed(4) } } })
-  }
   const result = report ? report.largest : rates?.at(value).result
   if (!result) return <p className="lab-pad">{report ? 'No euro price increases occurred in these 30-day windows.' : 'This example is outside the PLXY price range.'}</p>
   const { hedge, close, discount, listEUR, entryEUR, lost, lostContribution } = result
@@ -260,6 +304,7 @@ function RevenueLesson({ focus, lesson, markets, explore, numbers }: Data & { fo
   const remaining = close ? cost - close.net : 0n
   return (
     <section className="guide-grid">
+      {rates && !hedge.belowMinimum && <DollarScenarios rates={rates} days={days} {...selection} />}
       <Comparison hedge={hedge} close={close} exposure={cost} end={report ? result.renewal.end.date : undefined}
         coverageLabel={prices ? 'of the discount covered' : 'of lost earnings recovered'}
         title={!cost ? 'Net cost to your business' : prices ? 'Cost of the discount' : 'Lost earnings after variable costs'}
@@ -274,20 +319,20 @@ function RevenueLesson({ focus, lesson, markets, explore, numbers }: Data & { fo
       <div className="guide-case">
         {report ? <Replay total={report.results.length} rising={report.weaker} complete={report.complete} helped={report.helped}
           risk="The euro price rose" hedge={hedge} close={close} days={result.renewal.days} />
-          : rates && <RateExplorer rates={rates} value={value} change={change} initialDistance={10}
+          : rates && <RateExplorer rates={rates} {...selection}
             label={`Value of €1 after ${String(days)} days`} display={quote(rates.base) + ' → ' + quote(value)}
             low={quote(rates.min)} high={quote(rates.max)} belowMinimum={hedge.belowMinimum} />}
         <BeforeAfter label={'What customers pay at ' + amount(input.price)} before={euro(entryEUR)} after={euro(listEUR)} />
         {!prices && discount > 0n && <Movement label="Customers you might lose" value={input.lostPercent} min={0} max={100} step={1}
           display={String(input.lostPercent) + '%'} low="None" high="All"
           change={lostPercent => { explore({ ...lesson, business: { ...business, setup: { ...setup, lostPercent } } }); }} />}
+        <Explanation hedge={hedge} close={close} stress={mode === 'stress'}
+          note={discount > 0n && (prices ? pricingNote(result)
+            : <>Each sale brings in {usd(input.price - input.unitCost)} after {usd(input.unitCost)} in costs.
+              {lost > 0n && <> Losing {lost === 1n ? 'one customer' : number(Number(lost)) + ' customers'} means {usd(result.lostSales)} less in sales.</>}</>)}>
+          A long USD position can gain when the dollar strengthens. PLXY tracks six currencies, so the hedge can still lose money when the euro falls.
+        </Explanation>
       </div>
-      <Explanation hedge={hedge} close={close} stress={mode === 'stress'}
-        note={discount > 0n && (prices ? pricingNote(result)
-          : <>Each sale brings in {usd(input.price - input.unitCost)} after {usd(input.unitCost)} in costs.
-            {lost > 0n && <> Losing {lost === 1n ? 'one customer' : number(Number(lost)) + ' customers'} means {usd(result.lostSales)} less in sales.</>}</>)}>
-        A long USD position can gain when the dollar strengthens. PLXY tracks six currencies, so the hedge can still lose money when the euro falls.
-      </Explanation>
     </section>
   )
 }

@@ -97,6 +97,7 @@ export function CopyButton({
   className,
 }: CopyButtonProps) {
   const [copied, setCopied] = useState(false)
+  const [copySequence, setCopySequence] = useState(0)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
@@ -112,6 +113,7 @@ export function CopyButton({
       void navigator.clipboard.writeText(value).catch(() => undefined)
     }
     setCopied(true)
+    setCopySequence(count => count + 1)
     if (timerRef.current !== null) {
       clearTimeout(timerRef.current)
     }
@@ -144,9 +146,10 @@ export function CopyButton({
         </span>
         {copied ? (
           <svg
+            key={copySequence}
             aria-hidden="true"
             viewBox="0 0 12 12"
-            className="h-3 w-3 shrink-0"
+            className="insights-copy-check h-3 w-3 shrink-0"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.8"
@@ -158,7 +161,7 @@ export function CopyButton({
           <svg
             aria-hidden="true"
             viewBox="0 0 12 12"
-            className="h-3 w-3 shrink-0"
+            className={`h-3 w-3 shrink-0${copySequence ? ' insights-copy-return' : ''}`}
             fill="none"
             stroke="currentColor"
             strokeWidth="1.4"
@@ -169,6 +172,7 @@ export function CopyButton({
           </svg>
         )}
       </button>
+      {copied && <span key={copySequence} aria-hidden="true" className="insights-copy-ring" />}
     </span>
   )
 }

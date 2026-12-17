@@ -10,6 +10,7 @@ import {
 } from '../utils/juniorReturnAttribution'
 import { StatusPill } from './StatusPill'
 import { ErrorState, LoadingState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 export interface JuniorReturnAttributionSectionProps {
   data: LiquidityAttributionResponse | undefined
@@ -165,7 +166,8 @@ export function JuniorReturnAttributionSection({
 
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums">
           {onRangeChange ? (
-            <div
+            <SlidingGroup
+              indicatorClassName="bg-brand-peach/20"
               className="inline-flex border border-brand-border/30 bg-surface-panel p-0.5"
               role="group"
               aria-label="Junior return attribution window"
@@ -181,14 +183,14 @@ export function JuniorReturnAttributionSection({
                   aria-pressed={activeRange === opt.id}
                   className={`px-2.5 py-1 transition-colors ${
                     activeRange === opt.id
-                      ? 'bg-brand-peach/20 font-semibold text-brand-peach'
+                      ? 'font-semibold text-brand-peach'
                       : 'text-content-secondary hover:text-content-primary'
                   }`}
                 >
                   {opt.label}
                 </button>
               ))}
-            </div>
+            </SlidingGroup>
           ) : null}
 
           {breakdown ? (

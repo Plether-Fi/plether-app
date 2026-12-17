@@ -15,12 +15,12 @@ export function Comparison({ hedge, point, metric }: { hedge: Hedge; point: Valu
   return (
     <dl className={'lab-comparison ' + layout}>
       <div>
-        <dt><i className="lab-key lab-key-hedged" />With hedge</dt>
-        <dd>{point.hedged ? metricAmount(point.hedged[metric], metric) : '—'} <small>{suffix}</small></dd>
-      </div>
-      <div>
         <dt><i className="lab-key lab-key-plain" />Without hedge</dt>
         <dd>{metricAmount(point.plain[metric], metric)} <small>{suffix}</small></dd>
+      </div>
+      <div>
+        <dt><i className="lab-key lab-key-hedged" />With hedge</dt>
+        <dd>{point.hedged ? metricAmount(point.hedged[metric], metric) : '—'} <small>{suffix}</small></dd>
       </div>
       <div>
         <dt>Difference</dt>
