@@ -47,7 +47,7 @@ const checkTheme: Story['play'] = async ({ canvasElement, args }) => {
   await expect(view.getByRole('button', { name: 'Advanced mode' })).toBeVisible()
   if (args.example === 'Quiz') return
   const comparison = view.getByText('Without a hedge')
-  const outcome = view.getByRole('heading', { level: 2 })
+  const outcome = view.getByRole('status', { name: 'Hedge result' })
   await expect(comparison.getBoundingClientRect().top).toBeLessThan(outcome.getBoundingClientRect().top)
   await expect(getComputedStyle(comparison.closest('dl')!, '::after').borderRadius).toBe('50%')
   await expect(view.getByText('With a hedge')).toBeVisible()

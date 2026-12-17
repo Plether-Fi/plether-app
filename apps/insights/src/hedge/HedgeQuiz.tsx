@@ -7,9 +7,9 @@ interface IntroProps {
   advanced: () => void
 }
 
-export function GuidedHeader({ advanced, goal }: IntroProps & { goal?: Goal }) {
+export function GuidedHeader({ advanced, goal, description }: IntroProps & { goal?: Goal; description?: string }) {
   return (
-    <SandboxTitle goal={goal}>
+    <SandboxTitle goal={goal} description={description}>
       <button type="button" className="lab-button lab-export" onClick={advanced}>
         Advanced mode
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h3m4 0h5M2 12h6m4 0h2"/><circle cx="7" cy="4" r="2"/><circle cx="10" cy="12" r="2"/></svg>
@@ -109,7 +109,9 @@ export function HedgeQuiz({ answers, change, advanced, scope, preferredGoal }: P
             <div className="quiz-options">
               <Choice icon="stress" label="Try a currency move" detail="Move a slider and compare the results with and without a hedge."
                 pick={() => { next({ ...answers, example: 'stress' }); }} />
-              <Choice icon="history" label="Replay the past year" detail="See when a hedge would have helped and when it would have lost money."
+              <Choice icon="history" label="Replay the past year" detail={answers.goal === 'expenses'
+                ? 'See the biggest rise in your bills over about 30 days and how often a hedge helped.'
+                : 'See the biggest rise in the price customers pay over about 30 days and how often a hedge helped.'}
                 pick={() => { next({ ...answers, example: 'history' }); }} />
             </div>
           </> : answers.goal === 'expenses' ? <>

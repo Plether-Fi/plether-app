@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { inUnits } from './basket'
 import { color, fundedPercent, prettyDate, usd } from './format'
 import type { GuidedRates } from './guidedRates'
@@ -41,8 +41,8 @@ export function Outcome({ hedge, close, headline, detail, riskExample, breachDat
   }
   return (
     <div className="guide-hero">
-      <div className="guide-summary" aria-live="polite" aria-atomic="true">
-        <h2 tabIndex={-1} className="quiz-heading">{title}</h2>
+      <div className="guide-summary" role="status" aria-label="Hedge result" aria-atomic="true">
+        <h3 className="quiz-heading">{title}</h3>
         <p className="quiz-prompt">{description}</p>
       </div>
       {!hedge.belowMinimum && <dl className="guide-capital">
@@ -50,9 +50,12 @@ export function Outcome({ hedge, close, headline, detail, riskExample, breachDat
         <div><dt>Leverage</dt><dd>{hedge.input.leverage}×</dd></div>
       </dl>}
       {children}
-      {!hedge.belowMinimum && (riskExample
-        ? <p className="guide-risk"><WarningIcon />{riskExample} could require more margin.</p>
-        : <p className="lab-note">You may need more margin as rates change.</p>)}
+      {!hedge.belowMinimum && <div className="guide-margin">
+        <p className="lab-note">You put down {usd(hedge.deposit)} as a deposit and pay a {usd(hedge.reward)} opening charge.</p>
+        {riskExample
+          ? <p className="guide-risk"><WarningIcon />{riskExample} could require more margin.</p>
+          : <p className="lab-note">You may need more margin as rates change.</p>}
+      </div>}
     </div>
   )
 }
@@ -128,8 +131,8 @@ export function RateExplorer({ rates, initialDistance, belowMinimum, value, chan
   )
 }
 
-export function Replay({ total, rising, complete, helped, end, risk, hedge, close, days }: Trade & {
-  total: number; rising: number; complete: number; helped: number; end: string; risk: string; days: number
+export function Replay({ total, rising, complete, helped, risk, hedge, close, days }: Trade & {
+  total: number; rising: number; complete: number; helped: number; risk: string; days: number
 }) {
   // A replay can last longer than 30 calendar days over holidays. Reprice
   // its original position for exactly that time at unchanged opening rates.
@@ -137,11 +140,11 @@ export function Replay({ total, rising, complete, helped, end, risk, hedge, clos
     ? null : closeHedge(hedge, hedge.start, days, false)
   return (
     <div className="guide-replay">
-      <h3 className="lab-heading">Largest increase in the past year</h3>
-      <p className="lab-note">{prettyDate(hedge.start.date)} – {prettyDate(end)}</p>
-      <p>{risk} in <strong>{rising} of {total}</strong> overlapping 30-day periods.</p>
-      {complete > 0 && <p>The hedge helped after costs in <strong>{helped} of {complete}</strong> completed cases.</p>}
-      {rising > complete && <p>{rising - complete} had no completed hedge.</p>}
+      <h3 className="lab-heading">How often did this happen?</h3>
+      <p>{risk} in <strong>{rising} of {total}</strong> {total === 1 ? 'period' : 'periods'} we checked over the past year.</p>
+      {complete > 0 && <p>During those increases, the hedge gained after costs in <strong>{helped} of {complete}</strong> completed {complete === 1 ? 'simulation' : 'simulations'}.</p>}
+      {rising > complete && <p>In {rising - complete} {rising - complete === 1 ? 'case' : 'cases'}, the hedge couldn’t open or needed more margin.</p>}
+      <p className="lab-note">Each period starts on a different day and ends at the first available rate at least 30 days later. The periods overlap.</p>
       {!hedge.belowMinimum && <dl className="guide-flat">
         <div className="lab-pair"><dt>Hedge after costs</dt><dd><Net close={close} historical /></dd></div>
         <div className="lab-pair"><dt>If rates had stayed flat</dt><dd><Net close={neutral} /></dd></div>
@@ -159,16 +162,16 @@ export function BeforeAfter({ label, before, after }: { label: string; before: s
   )
 }
 
-export function Comparison({ hedge, close, title, plain, hedged, exposure, note, children, stress }: Trade & {
+export function Comparison({ hedge, close, title, plain, hedged, exposure, coverageLabel, end, children }: Trade & {
   title: string
   plain: string
   hedged: string
   exposure: bigint
-  stress: boolean
-  note: ReactNode
+  coverageLabel: string
+  end?: string
   children: ReactNode
 }) {
-  const long = hedge.side === 'longUSD'
+  const contextId = useId()
   const offset = close && !hedge.belowMinimum && exposure > 0n ? Math.min(1, Math.max(0, inUnits(close.net, exposure))) : null
   const withHedge = hedge.belowMinimum ? 'Below minimum' : close ? hedged : 'Unknown'
   const longest = Math.max(plain.length, withHedge.length)
@@ -176,8 +179,12 @@ export function Comparison({ hedge, close, title, plain, hedged, exposure, note,
   const result = hedge.belowMinimum ? '' : close ? color(close.net) : 'text-brand-yellow'
   return (
     <>
+      <div className="guide-context" id={contextId}>
+        {end && <p className="guide-dates">{prettyDate(hedge.start.date)} – {prettyDate(end)}</p>}
+        <p>{children}</p>
+      </div>
       <div className="guide-comparison">
-        <h3 className="lab-heading">{title}</h3>
+        <h2 className="lab-heading" tabIndex={-1} aria-describedby={contextId}>{title}</h2>
         <dl data-size={size}>
           <div className="lab-pair"><dt>Without a hedge</dt><dd>{plain}</dd></div>
           <div className={'lab-pair ' + result}><dt>With a hedge</dt><dd>{withHedge}</dd></div>
@@ -186,9 +193,21 @@ export function Comparison({ hedge, close, title, plain, hedged, exposure, note,
           <div className="guide-meter" aria-hidden="true">
             <div style={{ width: String(100 * offset) + '%' }} />
           </div>
-          <span>{fundedPercent(offset)} covered</span>
+          <span>{fundedPercent(offset)} {coverageLabel}</span>
         </div>}
       </div>
+    </>
+  )
+}
+
+export function Explanation({ hedge, close, stress, note, children }: Trade & {
+  stress: boolean
+  note: ReactNode
+  children: ReactNode
+}) {
+  const long = hedge.side === 'longUSD'
+  return (
+    <>
       <div className="guide-detail">
         {close && !hedge.belowMinimum && <p className="lab-note guide-net">
           {close.gross === 0n ? <>PLXY didn’t move. Fees and carrying costs account for the full <strong>{usd(close.cost)}</strong> loss.</>
@@ -201,7 +220,8 @@ export function Comparison({ hedge, close, title, plain, hedged, exposure, note,
         <h3 className="lab-heading">{long ? 'How a long USD hedge works' : 'How a short USD hedge works'}</h3>
         <p>{children}</p>
         {!hedge.belowMinimum && <p className="lab-note">
-          The cash to open includes a {usd(hedge.deposit)} deposit for a {usd(hedge.notional)} position and a {usd(hedge.reward)} opening reward.
+          At {hedge.input.leverage}× leverage, a {usd(hedge.deposit)} deposit backs a {usd(hedge.notional)} position.
+          Gains and losses depend on the size of the position. Fees and losses can reduce your deposit.
           {stress && ' This example checks margin only at the final rate. You may need more margin before then.'}
         </p>}
       </div>

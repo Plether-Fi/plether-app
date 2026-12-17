@@ -41,7 +41,7 @@
   text-wrap: balance;
   margin-top: 16px;
 }
-.lab-intro .quiz-heading:focus, .lab-title h1[tabindex='-1']:focus { outline: none; }
+.lab-intro .quiz-heading:focus, .guide-comparison .lab-heading:focus, .lab-title h1[tabindex='-1']:focus { outline: none; }
 .quiz-prompt { color: var(--color-content-secondary); font-size: 16px; line-height: 1.5; margin-top: 10px; }
 .quiz-options, .quiz-currencies { display: grid; gap: 12px; margin-top: 28px; }
 .quiz-choice, .quiz-currencies button {
@@ -136,11 +136,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   grid-template-areas:
+    'context controls'
     'totals controls'
     'result controls'
     'detail controls'
     'why why';
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto auto auto 1fr auto;
   column-gap: clamp(28px, 5vw, 60px);
   align-items: start;
   border: 1px solid var(--lab-border);
@@ -150,6 +151,20 @@
 }
 .guide-grid > * { min-width: 0; }
 
+.guide-context {
+  grid-area: context;
+  color: var(--color-content-secondary);
+  font-size: clamp(15px, 1.55vw, 17px);
+  line-height: 1.48;
+  text-wrap: pretty;
+  margin-bottom: 20px;
+}
+.guide-context strong { color: var(--color-content-primary); font-weight: 600; }
+.guide-dates {
+  margin-bottom: 7px;
+  color: var(--color-brand-peach);
+  font: 500 13px/1.45 var(--font-mono);
+}
 .guide-comparison { grid-area: totals; }
 .guide-comparison .lab-heading {
   display: flex;
@@ -270,7 +285,8 @@
 }
 .guide-capital dt { font-size: 12px; color: var(--color-content-secondary); }
 .guide-capital dd { font-weight: 600; letter-spacing: -.035em; font-size: 18px; }
-.guide-hero > p { grid-column: 1 / -1; }
+.guide-margin { grid-column: 1 / -1; }
+.guide-margin p + p { margin-top: 5px; }
 .guide-numbers { min-width: 0; }
 .guide-hero:has(.guide-form, .guide-link) :is(.guide-numbers, .guide-capital),
 .guide-hero:not(:has(.guide-capital)) .guide-numbers { grid-column: 1 / -1; }
@@ -293,7 +309,6 @@
   border: 1px solid var(--lab-border);
   background: var(--lab-plot);
 }
-.guide-inputs { order: 2; margin-top: 14px; color: var(--color-content-secondary); font-size: 14px; line-height: 1.45; }
 .guide-moves .lab-heading, .guide-why .lab-heading {
   font: 400 24px/1.15 var(--lab-display);
   letter-spacing: -.035em;
@@ -411,7 +426,7 @@
   .guide-top { margin-bottom: 4px; }
   .guide-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'totals' 'result' 'controls' 'detail' 'why';
+    grid-template-areas: 'context' 'totals' 'result' 'controls' 'detail' 'why';
     grid-template-rows: auto;
     padding: var(--guide-pad);
   }
