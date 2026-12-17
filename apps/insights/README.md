@@ -1,4 +1,4 @@
-# Plether Insights — Divisions
+# Plether Insights
 
 The homepage is **Plether Divisions**, a weekly testnet ranking program launching
 12 October 2026. The first trading window is Sunday 11 October at 21:00 UTC
@@ -174,6 +174,132 @@ to the archive. The new `/register` route links a Discord account to one owner
 wallet for future Divisions roles. Linking does not gate rankings or assign a
 role yet. Historical API and backend records are preserved. Divisions does not
 reuse competition cash-prize eligibility.
+
+## Insights themes
+
+Use the sun or moon at the top right of the header on any Insights page to
+switch between Plum (the default) and White. The setting is shared across
+routes, dialogs and charts. The browser remembers it under
+`plether.insights.theme.v1`. Until a new choice is saved, the existing
+`plether.insights.hedge.theme.v1` preference is honored.
+
+## FX Sandbox
+
+On the first visit to `/sandbox`, three questions select a guided example.
+Existing `/hedge` links redirect to `/sandbox` and keep their query parameters.
+The first maps a weaker dollar to short USD for overseas spending and a
+stronger dollar to long USD for a seller charging overseas customers in dollars.
+The second picks a spending currency or the seller's pricing policy.
+The third selects an interactive exchange-rate change or a historical replay.
+The revenue example uses euros as the customers' local currency.
+
+Guided results compare the same scenario with and without a hedge, then
+show the change in local buying power or the amount of the discount or lost
+earnings the hedge covers. The page shows cash to
+open (deposit plus opening reward), leverage and when additional margin
+would be needed to keep the position open. The simulation assumes no
+additional deposits.
+Both directions default to 25× leverage. Advanced mode lets visitors
+change leverage independently for each direction.
+The three buttons compare the same hedge after costs for the selected
+move, unchanged exchange rates and the opposite move. Tap or drag the
+chart, or use the arrow keys, to change the move on both sides of the
+opening rate. Each point shows the net hedge result in dollars, using
+one percentage point per step for spending and one cent per euro for
+revenue. The headline translates this into buying power or business impact.
+
+The striped region marks tested rates where the position fails its margin
+check. The line ends at the last priced result because the exit proceeds
+are unknown. The example near the opening deposit is the nearest tested
+rate that fails the check. It cannot predict an exact liquidation price or
+the time of closure. Historical replays check the observed path and compare
+it against flat rates over the same number of calendar days.
+
+**Use my numbers** edits the dollar balance and one monthly bill, or the
+customer count, dollar price and variable cost per customer. **Apply numbers**
+also updates those fields in Advanced mode, preserving any other bills and
+settings. **Cancel** discards the draft. **Reset example** restores the
+guided scenario and its sample amounts without repeating the quiz.
+
+Advanced mode is available at every step. It opens the corresponding
+simulation and skips the quiz on future visits. **Guided mode** returns to
+the example. **Take quiz** or **Resume quiz** is available if the visitor
+skipped questions. **Change answers** clears the choices and starts again.
+The `?goal=revenue` and `?goal=expenses` links can select the advanced
+goal without changing the saved answers.
+
+The mode and quiz answers are stored separately from the theme, under
+`plether.insights.hedge.v1`. Changing themes preserves in-progress edits.
+Partial answers resume at the next question.
+If local storage is unavailable, the page tries session storage, then falls
+back to memory. Slider values, invoices, balances and other financial inputs
+stay in memory and clear on reload. Moving a guided slider preserves
+existing Advanced edits. Downloaded CSVs include the
+amounts entered, simulated outcomes and rates.
+
+### Protect spending
+
+- The replay opens on the first observation within the selected lookback.
+  Runway measures how many months of bills the treasury could cover at each
+  observation, without withdrawals, income or yield. For one spending
+  currency, the balance converts at the full exchange rate regardless of
+  the monthly bill amount. For multiple currencies,
+  buying power uses the cost of the same bundle at opening rates.
+- The target uses the starting non-USD share of expenses. The model rounds
+  the short USD position down to 100 PLXY lots, then holds quantity constant.
+  Fees and carry use the Arbitrum One Core v2.3.0 assumptions even before
+  launch. Oracle shifts and VPI charges can be changed in the form.
+- The rising-cost review independently sizes each overlapping period in the
+  trailing year. Each exits at the first observation at least 30 days later.
+  Counts describe historical outcomes and do not estimate future probabilities.
+
+### Protect revenue
+
+- One batch of USD renewals faces a change in EUR/USD. Keeping a $110
+  invoice when EUR/USD falls from 1.10 to 1.00 raises the customer's price
+  from €100 to €110. A $100 invoice preserves the original euro price.
+  The cap rounds down to cents and never increases the list price.
+- Long USD size applies to planned billings before any lost renewals. A
+  separate deposit and opening reward fund the trade. A fixed number of
+  whole 100 PLXY lots is held until renewal. Net gains may finance only
+  part of the discount because PLXY tracks six currencies. The comparison
+  holds the euro quotes constant while changing the other five currencies.
+- The loss rate is a user assumption for a higher euro bill. The cap assumes
+  every customer renews. Sales exclude hedge P&L. Contribution subtracts
+  variable costs and includes net P&L where applicable. When both strategies
+  use the same hedge, its return cancels out. For 1,000 renewals with a $22
+  unit cost, the $10,000 discount must save at least 114 renewals at $88
+  contribution each. The alternative comparison against an unhedged list
+  price includes the hedge in the cap strategy only.
+- History replays one independent position per opening quote in the trailing
+  year. Each closes at the first observation at or after the horizon. Overlapping
+  windows are never added together. The CSV flags the selected window.
+
+### Data and limitations
+
+Each observation estimates a full exit. After a modeled margin breach,
+proceeds are unknown. Missing publication days approximate a closed market
+with the previous quote and continuing carry. Stress tests check only the
+selected endpoint. Intraday moves, liquidity constraints and settlement
+delays can change actual outcomes.
+
+The Pages Worker fetches the [ECB reference rate archive](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.xml)
+at a fixed URL, validates 270 daily observations and caches the result for an
+hour. Vite and Storybook use the bundled `public/hedge-data/ecb.json` snapshot,
+which also serves as a fallback if the upstream request fails. The snapshot
+contains a subset of [European Central Bank reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html)
+in JSON. The app converts euro quotes to USD per unit and reconstructs the
+six PLXY components using the protocol's weights, base prices and rounding.
+These estimates can differ from historical Pyth observations and fills.
+
+From `apps/insights`, run the following with a Node version that supports
+TypeScript type stripping. A local copy of `eurofxref-hist.xml` can optionally
+be supplied as the script's first argument.
+
+```sh
+node scripts/refresh-hedge-rates.mjs
+npm test -- src/hedge src/pages/FxSandboxPage.test.tsx
+```
 
 ## Local development
 

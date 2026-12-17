@@ -630,7 +630,7 @@ export function TradingAccountsPage() {
                       }}
                       className={`cursor-pointer border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                         modeFilter === id
-                          ? 'border-brand-orange bg-brand-orange text-content-primary'
+                          ? 'selected-control'
                           : 'border-brand-border/35 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                       }`}
                     >

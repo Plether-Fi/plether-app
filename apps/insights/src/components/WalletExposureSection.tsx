@@ -445,7 +445,7 @@ export function WalletExposureSection({
                 onClick={() => { setFilter(opt) }}
                 className={`border px-2.5 py-1 text-xs font-semibold transition-colors ${
                   filter === opt
-                    ? 'border-brand-orange bg-brand-orange text-content-primary'
+                    ? 'selected-control'
                     : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                 }`}
               >

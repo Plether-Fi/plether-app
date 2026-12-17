@@ -11,12 +11,13 @@ import {
 import { resolvePerpsChain } from '../utils/chain'
 import { formatUtc } from '../utils/format'
 import { GlobalSearch } from './GlobalSearch'
+import { ThemeToggle } from './InsightsTheme'
 
 function pillarLinkClass(isActive: boolean): string {
   return [
-    'whitespace-nowrap border px-3.5 py-2 text-sm font-semibold leading-5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-peach',
+    'whitespace-nowrap border px-2.5 py-2 text-sm font-semibold leading-5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-peach xl:px-3.5',
     isActive
-      ? 'border-brand-orange bg-brand-orange text-content-primary'
+      ? 'selected-control'
       : 'border-transparent text-content-secondary hover:border-brand-orange/45 hover:bg-brand-orange/10 hover:text-content-primary',
   ].join(' ')
 }
@@ -78,9 +79,9 @@ function Header() {
   }, [mobileOpen])
 
   return (
-    <header className="sticky top-0 z-40 border-b border-brand-border/30 bg-surface-panel">
+    <header className="insights-header sticky top-0 z-40 border-b border-brand-border/30 bg-surface-panel">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-3 py-3 sm:px-6 sm:py-3.5 lg:px-8">
-        <div className="flex min-w-0 shrink-0 items-center gap-6 xl:gap-8">
+        <div className="flex min-w-0 shrink-0 items-center gap-4 xl:gap-8">
           <Link
             to="/"
             className="flex shrink-0 items-center gap-2.5 py-0.5 transition-opacity hover:opacity-90"
@@ -88,7 +89,7 @@ function Header() {
           >
             <img src="/logomark.svg" alt="" className="h-7 w-7 shrink-0" />
             <img src="/logotype.svg" alt="Plether" className="hidden h-5 w-auto sm:block" />
-            <span className="flex items-center border-l border-brand-border/35 pl-2.5">
+            <span className="insights-wordmark flex items-center border-l border-brand-border/35 pl-2.5">
               <img
                 src="/insights-logotype.svg"
                 alt="Insights"
@@ -117,8 +118,8 @@ function Header() {
           </nav>
         </div>
 
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5 sm:flex-none">
-          <GlobalSearch className="w-full max-w-[230px] sm:w-56 xl:w-64" />
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5 sm:flex-initial">
+          <GlobalSearch className="w-full max-w-[230px] sm:w-56 lg:w-44 xl:w-64" />
           <button
             type="button"
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
@@ -131,6 +132,7 @@ function Header() {
           >
             <span aria-hidden="true">{mobileOpen ? '✕' : '☰'}</span>
           </button>
+          <ThemeToggle />
         </div>
       </div>
 
@@ -148,12 +150,13 @@ function Header() {
                   <div key={pillar.id}>
                     <Link
                       to={pillar.to}
+                      aria-current={isActivePillar ? 'page' : undefined}
                       onClick={() => {
                         setDrawerOpenAtPath(null)
                       }}
                       className={`block border px-3 py-2 text-sm font-semibold transition-colors ${
                         isActivePillar
-                          ? 'border-brand-orange bg-brand-orange text-content-primary'
+                          ? 'selected-control'
                           : 'border-brand-border/25 bg-app-bg text-content-primary hover:border-brand-peach'
                       }`}
                     >
@@ -268,7 +271,7 @@ export function Layout({ children }: { children: ReactNode }) {
   }, [location.pathname])
 
   return (
-    <div className="flex min-h-screen min-h-dvh flex-col overflow-x-clip bg-app-bg text-content-primary">
+    <div className="insights-layout flex min-h-screen min-h-dvh flex-col overflow-x-clip bg-app-bg text-content-primary">
       <Header />
       <SectionSubNav />
       <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-5 sm:px-6 sm:py-7 lg:px-8">

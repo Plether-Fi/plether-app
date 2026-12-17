@@ -246,7 +246,7 @@ export function KeepersPage() {
                     <span>Orders, epochs, protections &amp; liquidations</span>
                   </div>
                   {(() => {
-                    const colors = ['#6EE7B7', '#FFB78B', '#7CC4FA', '#C4B5FD', '#FDE047']
+                    const colors = ['var(--color-chart-mint)', 'var(--color-chart-amber)', 'var(--color-chart-blue)', 'var(--color-chart-violet)', 'var(--color-chart-gold)']
                     const topKeepers = (statusData?.keepers ?? []).slice(0, 5).filter((k) => (k.shareBps ?? 0) > 0)
                     const assignedBps = topKeepers.reduce((sum, k) => sum + (k.shareBps ?? 0), 0)
                     const remainderBps = Math.max(0, 10000 - assignedBps)
@@ -336,7 +336,7 @@ export function KeepersPage() {
             }}
             className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
               roleFilter === 'all'
-                ? 'border-brand-orange bg-brand-orange text-content-primary'
+                ? 'selected-control'
                 : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
             }`}
           >
@@ -352,7 +352,7 @@ export function KeepersPage() {
               }}
               className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                 roleFilter === surface.id
-                  ? 'border-brand-orange bg-brand-orange text-content-primary'
+                  ? 'selected-control'
                   : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
               }`}
             >

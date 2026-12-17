@@ -62,7 +62,7 @@ export function CompetitionHero({ competition, archived = false }: { competition
           {archived ? null : <div className="mt-5 flex flex-wrap items-center gap-3">
             <Link
               to={`/competitions/${encodeURIComponent(competition.slug)}/register`}
-              className={`border border-brand-orange px-5 py-2.5 text-sm font-semibold transition-colors hover:bg-brand-peach hover:text-app-bg ${registrationOpen ? 'bg-brand-orange text-content-primary' : 'bg-brand-orange/10 text-brand-peach'}`}
+              className={`border px-5 py-2.5 text-sm font-semibold ${registrationOpen ? 'primary-action' : 'selected-control'}`}
             >
               {registrationOpen ? 'Enter competition' : 'Competition application'}
             </Link>
@@ -114,7 +114,7 @@ function Rank({ value, prizePlace }: { value: number | null; prizePlace: number 
   return (
     <div className="flex min-w-9 flex-col items-center gap-1 font-mono text-xs font-semibold">
       <span className="text-content-secondary" title="Overall net P&L rank">#{value ?? '—'}</span>
-      {prizePlace !== null ? <span className="bg-brand-orange px-1.5 py-0.5 text-content-primary" title={`Prize place ${String(prizePlace)}`}>P{prizePlace}</span> : null}
+      {prizePlace !== null ? <span className="bg-brand-peach px-1.5 py-0.5 text-on-accent" title={`Prize place ${String(prizePlace)}`}>P{prizePlace}</span> : null}
     </div>
   )
 }
@@ -230,7 +230,7 @@ export function RulesSummary({ competition }: { competition: Competition }) {
           <div className="flex flex-wrap items-center gap-3">
             <span className="font-mono text-xs font-semibold text-brand-orange">01</span>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-content-tertiary">Performance prize</p>
-            <span className="border border-brand-orange/35 bg-brand-orange/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-brand-peach">Fixed prize pool</span>
+            <span className="border border-brand-peach/35 bg-brand-peach/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-brand-peach">Fixed prize pool</span>
           </div>
           <h3 className="mt-5 text-2xl font-semibold leading-tight sm:text-3xl">Finish in the top {competition.prizes.length}</h3>
           <p className="mt-3 max-w-4xl text-sm leading-6 text-content-secondary sm:text-base">

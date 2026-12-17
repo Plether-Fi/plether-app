@@ -121,7 +121,7 @@ export function OracleHealthBlocks({
               }}
               className={`cursor-pointer border px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
                 activeWindow === win
-                  ? 'border-brand-orange bg-brand-orange text-content-primary'
+                  ? 'selected-control'
                   : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
               }`}
             >

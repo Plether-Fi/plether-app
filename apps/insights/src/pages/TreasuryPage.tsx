@@ -332,21 +332,21 @@ export function TreasuryPage() {
               return totalBig > 0n ? (
                 <div className="space-y-1.5">
                   <div className="flex h-2.5 w-full overflow-hidden border border-brand-border/20 bg-app-bg">
-                    {chPct > 0 ? <div style={{ width: `${String(chPct)}%`, background: '#6EE7B7' }} /> : null}
-                    {lpPct > 0 ? <div style={{ width: `${String(lpPct)}%`, background: '#FFB78B' }} /> : null}
-                    {walletPct > 0 ? <div style={{ width: `${String(walletPct)}%`, background: '#7CC4FA' }} /> : null}
+                    {chPct > 0 ? <div style={{ width: `${String(chPct)}%`, background: 'var(--color-chart-mint)' }} /> : null}
+                    {lpPct > 0 ? <div style={{ width: `${String(lpPct)}%`, background: 'var(--color-chart-amber)' }} /> : null}
+                    {walletPct > 0 ? <div style={{ width: `${String(walletPct)}%`, background: 'var(--color-chart-blue)' }} /> : null}
                   </div>
                   <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] tabular-nums text-content-tertiary">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2" style={{ background: '#6EE7B7' }} />
+                      <span className="h-2 w-2" style={{ background: 'var(--color-chart-mint)' }} />
                       Clearinghouse {chPct.toFixed(1)}%
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2" style={{ background: '#FFB78B' }} />
+                      <span className="h-2 w-2" style={{ background: 'var(--color-chart-amber)' }} />
                       LP Vaults {lpPct.toFixed(1)}%
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2" style={{ background: '#7CC4FA' }} />
+                      <span className="h-2 w-2" style={{ background: 'var(--color-chart-blue)' }} />
                       Wallet USDG {walletPct.toFixed(1)}%
                     </span>
                   </div>

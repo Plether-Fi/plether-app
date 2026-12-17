@@ -112,7 +112,7 @@ export function ContractAbiPanel({
       case 'write':
         return 'border-brand-peach/40 bg-brand-peach/10 text-brand-peach'
       case 'event':
-        return 'border-[#7CC4FA]/40 bg-[#7CC4FA]/10 text-[#7CC4FA]'
+        return 'border-chart-blue/40 bg-chart-blue/10 text-chart-blue'
       case 'error':
         return 'border-brand-orange/45 bg-brand-orange/15 text-brand-orange'
     }
@@ -212,12 +212,12 @@ export function ContractAbiPanel({
                   }}
                   className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     active
-                      ? 'border-brand-orange bg-brand-orange text-content-primary'
+                      ? 'selected-control'
                       : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                   }`}
                 >
                   {tab.label}{' '}
-                  <span className="ml-1 font-mono opacity-75">{String(tab.count)}</span>
+                  <span className="ml-1 font-mono">{String(tab.count)}</span>
                 </button>
               )
             })}

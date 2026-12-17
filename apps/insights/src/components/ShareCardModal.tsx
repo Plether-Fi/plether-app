@@ -127,7 +127,7 @@ export function ShareCardModal({
         type="button"
         aria-haspopup="dialog"
         onClick={openModal}
-        className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border border-brand-orange bg-brand-orange px-3.5 py-2 font-sans text-sm font-semibold leading-5 text-content-primary transition-colors hover:bg-brand-orange/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach"
+        className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border primary-action px-3.5 py-2 font-sans text-sm font-semibold leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach"
       >
         <svg
           aria-hidden="true"
@@ -188,7 +188,7 @@ export function ShareCardModal({
                 onClick={() => {
                   void handleDownloadPng()
                 }}
-                className="inline-flex min-h-11 w-full items-center justify-center border border-brand-peach bg-brand-peach px-4 py-2 text-base font-medium text-app-bg transition-all duration-200 enabled:hover:border-brand-orange enabled:hover:bg-brand-orange enabled:hover:text-content-primary enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                className="inline-flex min-h-11 w-full items-center justify-center border primary-action px-4 py-2 text-base font-medium transition-colors enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
                 {busy === 'download' ? 'Exporting PNG…' : 'Download PNG'}
               </button>

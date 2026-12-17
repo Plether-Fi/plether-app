@@ -165,8 +165,8 @@ function TurnoverVolumeChart({
         >
           <defs>
             <linearGradient id="turnover-area-grad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#00ff99" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#00ff99" stopOpacity="0.01" />
+              <stop offset="0%" stopColor="var(--color-positive)" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="var(--color-positive)" stopOpacity="0.01" />
             </linearGradient>
           </defs>
 
@@ -182,7 +182,7 @@ function TurnoverVolumeChart({
                   y1={y}
                   x2={chart.W - chart.padR}
                   y2={y}
-                  stroke="#ffab96"
+                  stroke="var(--color-chart-accent)"
                   strokeOpacity={frac === 0 ? 0.22 : 0.1}
                   strokeWidth="1"
                 />
@@ -190,7 +190,7 @@ function TurnoverVolumeChart({
                   x={chart.padL - 8}
                   y={y + 3.5}
                   textAnchor="end"
-                  fill="#00ff99"
+                  fill="var(--color-positive)"
                   fillOpacity="0.85"
                   fontFamily="ui-monospace, SFMono-Regular, monospace"
                   fontSize="10"
@@ -201,7 +201,7 @@ function TurnoverVolumeChart({
                   x={chart.W - chart.padR + 8}
                   y={y + 3.5}
                   textAnchor="start"
-                  fill="#aa98a0"
+                  fill="var(--color-content-tertiary)"
                   fontFamily="ui-monospace, SFMono-Regular, monospace"
                   fontSize="10"
                 >
@@ -219,7 +219,7 @@ function TurnoverVolumeChart({
                 y1={chart.avgY}
                 x2={chart.W - chart.padR}
                 y2={chart.avgY}
-                stroke="#ffab96"
+                stroke="var(--color-chart-accent)"
                 strokeOpacity="0.45"
                 strokeWidth="1"
                 strokeDasharray="4 4"
@@ -227,7 +227,7 @@ function TurnoverVolumeChart({
               <text
                 x={chart.padL + 4}
                 y={Math.max(chart.padT + 10, chart.avgY - 4)}
-                fill="#ffab96"
+                fill="var(--color-chart-accent)"
                 fontFamily="ui-monospace, SFMono-Regular, monospace"
                 fontSize="9.5"
               >
@@ -244,7 +244,7 @@ function TurnoverVolumeChart({
               y={pt.barY}
               width={chart.barW}
               height={Math.max(0, pt.barH)}
-              fill="#ffab96"
+              fill="var(--color-chart-accent)"
               fillOpacity={i === activeIdx ? 0.62 : 0.28}
             />
           ))}
@@ -255,7 +255,7 @@ function TurnoverVolumeChart({
             <path
               d={chart.linePath}
               fill="none"
-              stroke="#00ff99"
+              stroke="var(--color-positive)"
               strokeWidth="2.2"
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -270,15 +270,15 @@ function TurnoverVolumeChart({
                 y1={chart.padT}
                 x2={activePt.cx}
                 y2={chart.padT + chart.plotH}
-                stroke="#fff5f9"
+                stroke="var(--color-content-primary)"
                 strokeOpacity="0.25"
                 strokeWidth="1"
                 strokeDasharray="2 2"
               />
               {activePt.turnY != null ? (
                 <>
-                  <circle cx={activePt.cx} cy={activePt.turnY} r="6" fill="#00ff99" fillOpacity="0.24" />
-                  <circle cx={activePt.cx} cy={activePt.turnY} r="3.2" fill="#00ff99" />
+                  <circle cx={activePt.cx} cy={activePt.turnY} r="6" fill="var(--color-positive)" fillOpacity="0.24" />
+                  <circle cx={activePt.cx} cy={activePt.turnY} r="3.2" fill="var(--color-positive)" />
                 </>
               ) : null}
             </g>
@@ -297,7 +297,7 @@ function TurnoverVolumeChart({
                       x={pt.cx}
                       y={chart.H - 8}
                       textAnchor={idx === 0 ? 'start' : idx === buckets.length - 1 ? 'end' : 'middle'}
-                      fill="#aa98a0"
+                      fill="var(--color-content-tertiary)"
                       fontFamily="ui-monospace, SFMono-Regular, monospace"
                       fontSize="10"
                     >
@@ -502,7 +502,7 @@ function OpenInterestSkewChart({
                   y1={y}
                   x2={chart.W - chart.padR}
                   y2={y}
-                  stroke="#ffab96"
+                  stroke="var(--color-chart-accent)"
                   strokeOpacity={frac === 0 ? 0.22 : 0.1}
                   strokeWidth="1"
                 />
@@ -510,7 +510,7 @@ function OpenInterestSkewChart({
                   x={chart.padL - 8}
                   y={y + 3.5}
                   textAnchor="end"
-                  fill="#aa98a0"
+                  fill="var(--color-content-tertiary)"
                   fontFamily="ui-monospace, SFMono-Regular, monospace"
                   fontSize="10"
                 >
@@ -522,16 +522,16 @@ function OpenInterestSkewChart({
 
           {/* Stacked Long + Short OI areas */}
           {chart.longAreaPath ? (
-            <path d={chart.longAreaPath} fill="#00ff99" fillOpacity="0.22" />
+            <path d={chart.longAreaPath} fill="var(--color-positive)" fillOpacity="0.22" />
           ) : null}
           {chart.shortAreaPath ? (
-            <path d={chart.shortAreaPath} fill="#ff572d" fillOpacity="0.24" />
+            <path d={chart.shortAreaPath} fill="var(--color-brand-orange)" fillOpacity="0.24" />
           ) : null}
           {chart.grossLinePath ? (
             <path
               d={chart.grossLinePath}
               fill="none"
-              stroke="#fff5f9"
+              stroke="var(--color-content-primary)"
               strokeOpacity="0.45"
               strokeWidth="1.2"
             />
@@ -542,7 +542,7 @@ function OpenInterestSkewChart({
             <path
               d={chart.juniorLinePath}
               fill="none"
-              stroke="#aa98a0"
+              stroke="var(--color-content-tertiary)"
               strokeOpacity="0.5"
               strokeWidth="1"
               strokeDasharray="2 3"
@@ -555,7 +555,7 @@ function OpenInterestSkewChart({
               <path
                 d={chart.poolLinePath}
                 fill="none"
-                stroke="#ffab96"
+                stroke="var(--color-chart-accent)"
                 strokeOpacity="0.8"
                 strokeWidth="1.5"
                 strokeDasharray="5 4"
@@ -564,7 +564,7 @@ function OpenInterestSkewChart({
                 <text
                   x={chart.padL + 4}
                   y={Math.max(chart.padT + 10, chart.poolLinePts[0].y - 5)}
-                  fill="#ffab96"
+                  fill="var(--color-chart-accent)"
                   fontFamily="ui-monospace, SFMono-Regular, monospace"
                   fontSize="9.5"
                 >
@@ -579,7 +579,7 @@ function OpenInterestSkewChart({
             <path
               d={chart.skewLinePath}
               fill="none"
-              stroke="#f2cf71"
+              stroke="var(--color-chart-gold)"
               strokeWidth="2.1"
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -594,14 +594,14 @@ function OpenInterestSkewChart({
                 y1={chart.padT}
                 x2={activePt.x}
                 y2={chart.padT + chart.plotH}
-                stroke="#fff5f9"
+                stroke="var(--color-content-primary)"
                 strokeOpacity="0.25"
                 strokeWidth="1"
                 strokeDasharray="2 2"
               />
-              <circle cx={activePt.x} cy={activePt.grossY} r="3" fill="#fff5f9" />
-              <circle cx={activePt.x} cy={activePt.skewY} r="5.5" fill="#f2cf71" fillOpacity="0.25" />
-              <circle cx={activePt.x} cy={activePt.skewY} r="3" fill="#f2cf71" />
+              <circle cx={activePt.x} cy={activePt.grossY} r="3" fill="var(--color-content-primary)" />
+              <circle cx={activePt.x} cy={activePt.skewY} r="5.5" fill="var(--color-chart-gold)" fillOpacity="0.25" />
+              <circle cx={activePt.x} cy={activePt.skewY} r="3" fill="var(--color-chart-gold)" />
             </g>
           ) : null}
 
@@ -618,7 +618,7 @@ function OpenInterestSkewChart({
                       x={pt.x}
                       y={chart.H - 8}
                       textAnchor={idx === 0 ? 'start' : idx === buckets.length - 1 ? 'end' : 'middle'}
-                      fill="#aa98a0"
+                      fill="var(--color-content-tertiary)"
                       fontFamily="ui-monospace, SFMono-Regular, monospace"
                       fontSize="10"
                     >
@@ -726,7 +726,7 @@ export function PoolEfficiencySection({
               aria-pressed={window === '7d'}
               className={`cursor-pointer px-2.5 py-1 font-semibold transition-colors ${
                 window === '7d'
-                  ? 'bg-brand-orange text-content-primary'
+                  ? 'selected-control'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
@@ -740,7 +740,7 @@ export function PoolEfficiencySection({
               aria-pressed={window === '30d'}
               className={`cursor-pointer px-2.5 py-1 font-semibold transition-colors ${
                 window === '30d'
-                  ? 'bg-brand-orange text-content-primary'
+                  ? 'selected-control'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >

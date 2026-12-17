@@ -190,7 +190,7 @@ export function WalletExposureChart({ points, releaseVersion }: WalletExposureCh
               }}
               className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                 mode === id
-                  ? 'border-brand-orange bg-brand-orange text-content-primary'
+                  ? 'selected-control'
                   : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
               }`}
             >
@@ -296,21 +296,21 @@ export function WalletExposureChart({ points, releaseVersion }: WalletExposureCh
               {chart.kind === 'notional' ? (
                 <>
                   {chart.posSegments.map((d, idx) => (
-                    <path key={`p-${String(idx)}`} d={d} fill="#34d399" fillOpacity={0.22} />
+                    <path key={`p-${String(idx)}`} d={d} fill="var(--color-positive-dark)" fillOpacity={0.22} />
                   ))}
                   {chart.negSegments.map((d, idx) => (
-                    <path key={`n-${String(idx)}`} d={d} fill="#ff572d" fillOpacity={0.22} />
+                    <path key={`n-${String(idx)}`} d={d} fill="var(--color-brand-orange)" fillOpacity={0.22} />
                   ))}
                 </>
               ) : (
-                <path d={chart.areaPath} fill="#ffab96" fillOpacity={0.18} />
+                <path d={chart.areaPath} fill="var(--color-chart-accent)" fillOpacity={0.18} />
               )}
 
               {/* Step line */}
               <path
                 d={chart.linePath}
                 fill="none"
-                stroke={mode === 'notional' ? '#f5efe6' : '#ffab96'}
+                stroke={mode === 'notional' ? 'var(--color-content-primary)' : 'var(--color-chart-accent)'}
                 strokeWidth={2}
                 strokeLinejoin="round"
               />
@@ -320,12 +320,12 @@ export function WalletExposureChart({ points, releaseVersion }: WalletExposureCh
                 const isSelected = idx === activeIdx
                 const fill =
                   mode === 'leverage'
-                    ? '#ffab96'
+                    ? 'var(--color-chart-accent)'
                     : c.pt.side === 'long'
-                      ? '#34d399'
+                      ? 'var(--color-positive-dark)'
                       : c.pt.side === 'short'
-                        ? '#ff572d'
-                        : '#9a8c8f'
+                        ? 'var(--color-brand-orange)'
+                        : 'var(--color-content-tertiary)'
                 return (
                   <g key={`${String(c.pt.timestamp)}-${String(idx)}`}>
                     {isSelected ? (
@@ -334,7 +334,7 @@ export function WalletExposureChart({ points, releaseVersion }: WalletExposureCh
                         y1={PAD_TOP}
                         x2={c.x}
                         y2={PAD_TOP + plotH}
-                        stroke="#ffab96"
+                        stroke="var(--color-chart-accent)"
                         strokeOpacity={0.45}
                         strokeDasharray="3 3"
                       />
@@ -344,7 +344,7 @@ export function WalletExposureChart({ points, releaseVersion }: WalletExposureCh
                       cy={c.y}
                       r={isSelected ? 4.5 : 2.5}
                       fill={fill}
-                      stroke="#14080e"
+                      stroke="var(--color-app-bg)"
                       strokeWidth={1.25}
                     />
                     <rect

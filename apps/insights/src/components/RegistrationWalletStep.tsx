@@ -12,7 +12,7 @@ import { useRegistrationWallet } from '../wallet/useRegistrationWallet'
 import { shortAddress } from '../utils/format'
 import { registrationErrorMessage, registrationNeedsRecovery } from '../utils/registration'
 
-const BUTTON_CLASS = 'border border-brand-orange bg-brand-orange px-4 py-2.5 text-sm font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg disabled:cursor-not-allowed disabled:opacity-50'
+const BUTTON_CLASS = 'border primary-action px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50'
 
 function chainIdOrZero(value: number | undefined): number {
   return value ?? 0
@@ -97,7 +97,7 @@ export function RegistrationWalletStep({
 
   if (!wallet.configured) {
     return (
-      <p className="border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-brand-peach" role="alert">
+      <p className="border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-negative" role="alert">
         Wallet connection is not configured for this deployment.
       </p>
     )
@@ -156,8 +156,8 @@ export function RegistrationWalletStep({
       ) : null}
 
       {needsRecovery ? <button type="button" className={BUTTON_CLASS} disabled={pending} onClick={() => { void recoverSession() }}>Check registration session</button> : null}
-      {wallet.error ? <p className="border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-brand-peach" role="alert">{wallet.error}</p> : null}
-      {error ? <p className="border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-brand-peach" role="alert">{error}</p> : null}
+      {wallet.error ? <p className="border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-negative" role="alert">{wallet.error}</p> : null}
+      {error ? <p className="border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-negative" role="alert">{error}</p> : null}
     </div>
   )
 }
