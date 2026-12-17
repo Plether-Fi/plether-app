@@ -16,6 +16,7 @@ import {
   formatUtc,
 } from '../utils/format'
 import { EmptyState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 interface PositionLifecycleChartProps {
   position: PositionLifecycleDetail
@@ -431,7 +432,7 @@ export function PositionLifecycleChart({
           </p>
         </div>
 
-        <div className="flex items-center gap-1" role="group" aria-label="Position chart view">
+        <SlidingGroup className="flex items-center gap-1" role="group" aria-label="Position chart view">
           {(
             [
               ['price', 'Price & Levels'],
@@ -449,14 +450,14 @@ export function PositionLifecycleChart({
               }}
               className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                 mode === id
-                  ? 'selected-control'
-                  : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                  ? 'border-transparent text-brand-peach'
+                  : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
               }`}
             >
               {label}
             </button>
           ))}
-        </div>
+        </SlidingGroup>
       </div>
 
       {!chart || !activePt ? (

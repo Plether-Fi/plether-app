@@ -6,6 +6,7 @@ import {
 import { useContainerWidth } from '../hooks/useContainerWidth'
 import { formatCompactAssets, formatUtc } from '../utils/format'
 import { EmptyState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 interface WalletExposureChartProps {
   points: ExposureTimelinePoint[]
@@ -173,7 +174,7 @@ export function WalletExposureChart({ points, releaseVersion }: WalletExposureCh
           </p>
         </div>
 
-        <div className="flex items-center gap-1" role="group" aria-label="Exposure chart mode">
+        <SlidingGroup className="flex items-center gap-1" role="group" aria-label="Exposure chart mode">
           {(
             [
               ['notional', 'Net Exposure (USDG)'],
@@ -190,14 +191,14 @@ export function WalletExposureChart({ points, releaseVersion }: WalletExposureCh
               }}
               className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                 mode === id
-                  ? 'selected-control'
-                  : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                  ? 'border-transparent text-brand-peach'
+                  : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
               }`}
             >
               {label}
             </button>
           ))}
-        </div>
+        </SlidingGroup>
       </div>
 
       {!chart || points.length === 0 ? (

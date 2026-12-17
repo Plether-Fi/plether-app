@@ -5,6 +5,7 @@ import type { ContractNatSpecDocs } from '../../contracts/registry'
 import { shortHash } from '../../api/protocol'
 import { CopyButton } from '../ActionButtons'
 import { EmptyState, Panel } from '../ui'
+import { SlidingGroup } from '../SlidingGroup'
 
 type SelectorFilter = 'all' | 'read' | 'write' | 'event' | 'error'
 
@@ -190,7 +191,7 @@ export function ContractAbiPanel({
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Selector categories">
+          <SlidingGroup className="flex flex-wrap gap-1.5" role="tablist" aria-label="Selector categories">
             {(
               [
                 { id: 'all', label: 'All', count: allSelectors.length },
@@ -212,8 +213,8 @@ export function ContractAbiPanel({
                   }}
                   className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     active
-                      ? 'selected-control'
-                      : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                      ? 'border-transparent text-brand-peach'
+                      : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                   }`}
                 >
                   {tab.label}{' '}
@@ -221,7 +222,7 @@ export function ContractAbiPanel({
                 </button>
               )
             })}
-          </div>
+          </SlidingGroup>
 
           <input
             type="search"

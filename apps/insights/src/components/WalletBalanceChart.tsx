@@ -10,6 +10,7 @@ import { useContainerWidth } from '../hooks/useContainerWidth'
 import { formatAssets, formatCompactAssets, formatSignedAssets, formatUtc } from '../utils/format'
 import { ChartTimeAxis } from './ChartTimeAxis'
 import { EmptyState, LoadingState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 interface WalletBalanceChartProps {
   points: BalanceHistoryPoint[]
@@ -451,7 +452,8 @@ export function WalletBalanceChart({
 
         <div className="flex flex-wrap items-center gap-2">
           {hasPnlOption ? (
-            <div
+            <SlidingGroup
+              indicatorClassName="bg-surface-raised"
               role="group"
               aria-label="Chart metric mode"
               className="inline-flex shrink-0 border border-brand-border/30 bg-app-bg p-0.5"
@@ -465,7 +467,7 @@ export function WalletBalanceChart({
                 }}
                 className={`cursor-pointer px-2.5 py-1 text-xs font-semibold transition-colors ${
                   mode === 'balance'
-                    ? 'bg-surface-raised text-content-primary'
+                    ? 'text-content-primary'
                     : 'text-content-secondary hover:text-content-primary'
                 }`}
               >
@@ -480,16 +482,17 @@ export function WalletBalanceChart({
                 }}
                 className={`cursor-pointer px-2.5 py-1 text-xs font-semibold transition-colors ${
                   mode === 'pnl'
-                    ? 'bg-surface-raised text-content-primary'
+                    ? 'text-content-primary'
                     : 'text-content-secondary hover:text-content-primary'
                 }`}
               >
                 Cumulative PnL
               </button>
-            </div>
+            </SlidingGroup>
           ) : null}
 
-          <div
+          <SlidingGroup
+            indicatorClassName="selected-control"
             role="group"
             aria-label="Balance chart timeframe"
             className="inline-flex shrink-0 border border-brand-border/30 bg-app-bg p-0.5"
@@ -507,7 +510,7 @@ export function WalletBalanceChart({
                   }}
                   className={`cursor-pointer px-3 py-1 font-mono text-xs font-semibold transition-colors ${
                     active
-                      ? 'selected-control'
+                      ? 'text-brand-peach'
                       : 'text-content-secondary hover:text-content-primary'
                   }`}
                 >
@@ -515,7 +518,7 @@ export function WalletBalanceChart({
                 </button>
               )
             })}
-          </div>
+          </SlidingGroup>
         </div>
       </div>
 

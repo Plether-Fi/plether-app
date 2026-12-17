@@ -1,10 +1,4 @@
 .revenue-stress, .revenue-history { border-bottom: 1px solid var(--lab-border); }
-.revenue-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding-top: var(--lab-gutter);
-}
 .revenue-quotes {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -14,8 +8,6 @@
 }
 .revenue-quotes > span { line-height: 46px; font-size: 20px; }
 .revenue-quotes input { text-align: left; }
-.revenue-stress .lab-summary { gap: 8px; padding-inline: 0; font-size: 13px; }
-.revenue-stress .lab-summary span { margin-left: auto; font-weight: 400; color: var(--color-content-secondary); }
 .revenue-prices dl { padding-block: 12px 0; }
 .revenue-prices .lab-caption { font-weight: 400; letter-spacing: 0; color: var(--color-content-secondary); font-size: 13px; }
 .revenue-funding {
@@ -50,7 +42,6 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.revenue-link[aria-pressed='true'] { color: var(--color-content-primary); }
 .revenue-key { width: 9px; height: 9px; }
 .revenue-full { background: var(--color-positive); }
 .revenue-partial { background: #64baa3; }
@@ -90,35 +81,30 @@
 .revenue-basket .lab-chip:disabled { opacity: 0.5; cursor: default; }
 .revenue-basket .revenue-table :is(th, td) { padding-block: 6px; }
 @media (max-width: 639px) {
-  .revenue-lab .lab-toolbar { gap: 8px; padding-bottom: 0; }
-  .revenue-lab .lab-tabs { width: auto; gap: 16px; }
-  .revenue-lab .lab-tabs button { flex: auto; padding: 15px 0; }
   .revenue-lab .lab-toolbar select { padding: 5px 6px; }
-  .revenue-presets { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
-  .revenue-presets .lab-chip, .revenue-history .lab-chip { font-size: 12px; padding: 7px 3px; }
+  .revenue-history .lab-chip { font-size: 12px; padding: 7px 3px; }
   .revenue-history .lab-chip { flex: 1; }
   .revenue-history .lab-select { width: 100%; }
   .revenue-quotes { gap: 7px; margin-top: 12px; }
   .revenue-quotes .lab-label { font-size: 13px; }
   .revenue-quotes input { height: 40px; }
   .revenue-quotes > span { line-height: 42px; }
-  .revenue-stress .lab-summary { padding-block: 12px; }
   .revenue-prices .lab-caption { font-size: 12px; }
   .revenue-share { font-size: 16px; }
   .revenue-table :is(th, td) { padding-inline: 2px; }
   .revenue-table, .revenue-table thead th { font-size: 12px; }
 }
+@media (max-width: 475px) {
+  .revenue-lab .lab-toolbar label { width: 100%; }
+}
 @media (max-width: 389px) {
   .revenue-basket .lab-chip { min-width: 0; font-size: 11px; }
-  .revenue-presets .lab-chip, .revenue-history .lab-chip { font-size: 11px; }
+  .revenue-history .lab-chip { font-size: 11px; }
   .revenue-quotes .lab-label { font-size: 12px; }
   .revenue-prices .lab-caption { font-size: 11px; }
   .revenue-table, .revenue-table thead th { font-size: 11px; }
-  .revenue-lab .lab-tabs { gap: 10px; }
-  .revenue-lab .lab-tabs button { font-size: 14px; }
 }
 @media (max-width: 359px) {
-  .revenue-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .revenue-prices .lab-comparison { grid-template-columns: 1fr; gap: 4px; }
   .revenue-prices .lab-comparison > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
   .revenue-prices .lab-comparison dd { font-size: 16px; }

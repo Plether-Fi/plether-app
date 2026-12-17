@@ -41,6 +41,7 @@ import {
   formatUtc,
   shortAddress,
 } from '../utils/format'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 type ParamFilter = 'all' | ProtocolParameterCategory
 type ContractFilter = 'all' | ProtocolContractCategory
@@ -1371,7 +1372,7 @@ export function ProtocolPage() {
               ) : null}
             </div>
 
-            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Parameter categories">
+            <SlidingGroup className="flex flex-wrap gap-1.5" role="tablist" aria-label="Parameter categories">
               {PARAM_TABS.map((tab) => {
                 const count =
                   tab.id === 'all'
@@ -1387,8 +1388,8 @@ export function ProtocolPage() {
                     onClick={() => { setParamFilter(tab.id) }}
                     className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                       active
-                        ? 'selected-control'
-                        : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                        ? 'border-transparent text-brand-peach'
+                        : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                     }`}
                   >
                     {tab.label}{' '}
@@ -1396,7 +1397,7 @@ export function ProtocolPage() {
                   </button>
                 )
               })}
-            </div>
+            </SlidingGroup>
 
             <Panel>
               {filteredParams.length > 0 ? (
@@ -1461,7 +1462,7 @@ export function ProtocolPage() {
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Contract categories">
+              <SlidingGroup className="flex flex-wrap gap-1.5" role="tablist" aria-label="Contract categories">
                 {CONTRACT_TABS.map((tab) => {
                   const count =
                     tab.id === 'all'
@@ -1477,8 +1478,8 @@ export function ProtocolPage() {
                       onClick={() => { setContractFilter(tab.id) }}
                       className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                         active
-                          ? 'selected-control'
-                          : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                          ? 'border-transparent text-brand-peach'
+                          : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                       }`}
                     >
                       {tab.label}{' '}
@@ -1486,7 +1487,7 @@ export function ProtocolPage() {
                     </button>
                   )
                 })}
-              </div>
+              </SlidingGroup>
 
               <div className="w-full sm:w-72">
                 <label htmlFor="protocol-contract-search" className="sr-only">

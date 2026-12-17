@@ -1,7 +1,8 @@
+import { SlidingGroup } from '../components/SlidingGroup'
 import { PercentField } from './Fields'
 import { fxScale, inUnits, isIndexCurrency, type Market, type Shocks } from './basket'
 import { Comparison } from './Comparison'
-import { currencyName, number, prettyDate, rate, type Metric } from './format'
+import { currencyName, number, prettyDate, rate, signed, type Metric } from './format'
 import { offsettingMoves, parallelMove, relevantCurrencies, type Scenario } from './scenarios'
 import type { StressResult } from './simulation'
 import type { Currency } from './reference'
@@ -21,16 +22,38 @@ export function StressPanel({ result, scenario, onChange, metric }: Props) {
   const move = (next: Shocks) => { onChange({ ...scenario, shocks: next }); }
   const presets: [string, Shocks][] = [
     ['USD weakens', parallelMove(500)],
+    ['Flat FX', {}],
     ['USD strengthens', parallelMove(-500)],
     [focus + ' only', { [focus]: 500 }],
   ]
   if (isIndexCurrency(focus)) presets.push(['Offsetting moves', offsettingMoves(hedge.start, focus)])
-  presets.push(['Flat FX', {}])
+  const selected = presets.find(([, preset]) => codes.every(code => (shocks[code] ?? 0) === (preset[code] ?? 0)))?.[0]
+  const moving = codes.filter(code => shocks[code])
+  const description = moving.length === 0 ? 'Flat'
+    : moving.length === 1 ? moving[0] + ' ' + signed((shocks[moving[0]] ?? 0) / 100, 2) + '%'
+    : codes.every(code => shocks[code] === shocks[focus]) ? signed((shocks[focus] ?? 0) / 100, 2) + '% each'
+    : String(moving.length) + ' currencies'
 
   return (
-    <div className="lab-inset pb-5">
+    <div className="lab-inset">
+      <SlidingGroup
+        indicatorClassName="lab-chip-indicator"
+        className="lab-presets"
+        aria-label="FX presets"
+        role="group"
+      >
+        {presets.map(([label, preset]) => (
+          <button type="button" className="lab-chip" key={label} onClick={() => { move(preset); }}
+            aria-pressed={selected === label}>
+            {label}
+          </button>
+        ))}
+      </SlidingGroup>
       <Comparison hedge={hedge} point={outcome} metric={metric} />
-      <p className="lab-note mt-2">New hedge at {prettyDate(hedge.start.date)} rates. One move after {days} days. Only the final price is tested.</p>
+      <p className="lab-note mt-2">
+        {!selected && <strong className="text-content-primary">Custom move · {description}. </strong>}
+        New hedge at {prettyDate(hedge.start.date)} rates. One move after {days} days. Only the final price is tested.
+      </p>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         <label className="flex items-center gap-2 text-sm text-content-secondary">Horizon
           <select className="lab-select" value={days} onChange={e => { onChange({ ...scenario, days: Number(e.target.value) }); }}>
@@ -44,17 +67,14 @@ export function StressPanel({ result, scenario, onChange, metric }: Props) {
           </select>
         </label>
       </div>
-      <div className="mt-4 flex flex-wrap gap-1.5" aria-label="FX presets" role="group">
-        {presets.map(([label, preset]) => (
-          <button type="button" className="lab-chip" key={label} onClick={() => { move(preset); }}
-            aria-pressed={codes.every(code => (shocks[code] ?? 0) === (preset[code] ?? 0))}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <p className="lab-note mb-1 mt-4">Change in USD per currency unit, up to ±30%. A positive move raises the dollar cost of bills in that currency.</p>
-      <ShockControls codes={codes} start={hedge.start} end={outcome.market} shocks={shocks} move={move} />
       {frozen && <p className="lab-note mt-2">Frozen exit assumes 2% maintenance and an extra 0.50% close spread in place of the closing confidence shift.</p>}
+      <details className="lab-adjust">
+        <summary className="lab-summary">Adjust currency moves <span>{description}</span></summary>
+        <div className="pb-4">
+          <p className="lab-note mb-1">Change in USD per currency unit, up to ±30%. A positive move raises the dollar cost of bills in that currency.</p>
+          <ShockControls codes={codes} start={hedge.start} end={outcome.market} shocks={shocks} move={move} />
+        </div>
+      </details>
     </div>
   )
 }

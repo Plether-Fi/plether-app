@@ -8,6 +8,7 @@ import { useDivisions, useDivisionsStats, useLiveDivisions } from '../divisions/
 import { TIERS, TIER_REQUIREMENTS, tradingWeek, type Tier } from '../divisions/rules'
 import { useUtcNow } from '../hooks/useUtcNow'
 import { formatCountdown, formatUtc, shortAddress } from '../utils/format'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 type LiveLeaderboardFilter = 'all' | 'qualifying' | 'discord'
 type TierFilter = 'all' | 'unranked' | Tier
@@ -233,7 +234,7 @@ export function LeaderboardPage() {
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter leaderboard">
+            <SlidingGroup className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter leaderboard">
               {LIVE_FILTERS.map((item) => {
                 const active = filter === item.id
                 return (
@@ -247,15 +248,15 @@ export function LeaderboardPage() {
                     }}
                     className={`cursor-pointer border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                       active
-                        ? 'selected-control'
-                        : 'border-brand-border/35 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                        ? 'border-transparent text-brand-peach'
+                        : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                     }`}
                   >
                     {item.label}
                   </button>
                 )
               })}
-            </div>
+            </SlidingGroup>
 
             <div className="flex items-center gap-1.5">
               <label htmlFor="tier-filter" className="sr-only">

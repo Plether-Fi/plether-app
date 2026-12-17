@@ -20,8 +20,12 @@ export function InsightsThemeProvider({ initial, children }: { initial?: Insight
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
     const previous = root.dataset.insightsTheme
     const previousColor = meta?.content
+    // Apply the palette in a single paint, without disabling normal hover fades.
+    root.setAttribute('data-insights-switching', '')
     root.dataset.insightsTheme = theme
-    if (meta) meta.content = getComputedStyle(root).getPropertyValue('--color-app-bg').trim()
+    const background = getComputedStyle(root).getPropertyValue('--color-app-bg').trim()
+    if (meta) meta.content = background
+    root.removeAttribute('data-insights-switching')
     return () => {
       if (previous === undefined) delete root.dataset.insightsTheme
       else root.dataset.insightsTheme = previous

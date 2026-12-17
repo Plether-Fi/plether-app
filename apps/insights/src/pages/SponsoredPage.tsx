@@ -25,6 +25,7 @@ import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
 import { formatUtc, shortAddress } from '../utils/format'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 const OP_FILTER_TABS: { id: SponsoredOpStatusFilter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -751,7 +752,7 @@ export function SponsoredPage() {
                   Finalized on-chain UserOperations settled by the AA reconciler
                 </p>
               </div>
-              <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="UserOperation status filter">
+              <SlidingGroup className="flex flex-wrap gap-1.5" role="tablist" aria-label="UserOperation status filter">
                 {OP_FILTER_TABS.map((tab) => {
                   const active = opFilter === tab.id
                   return (
@@ -763,15 +764,15 @@ export function SponsoredPage() {
                       onClick={() => { setOpFilter(tab.id) }}
                       className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                         active
-                          ? 'selected-control'
-                          : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                          ? 'border-transparent text-brand-peach'
+                          : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                       }`}
                     >
                       {tab.label}
                     </button>
                   )
                 })}
-              </div>
+              </SlidingGroup>
             </div>
 
             <Panel>

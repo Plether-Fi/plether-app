@@ -26,6 +26,7 @@ import {
   ContractValueView,
   type ContractAddressLookup,
 } from './ContractValueView'
+import { SlidingGroup } from '../SlidingGroup'
 
 export interface ContractMethodCardProps {
   mode: 'read' | 'write'
@@ -375,7 +376,7 @@ export function ContractMethodCard({
                     </div>
 
                     {isBool ? (
-                      <div className="flex items-center gap-2" id={inputId}>
+                      <SlidingGroup className="flex items-center gap-2" id={inputId}>
                         {(['true', 'false'] as const).map((option) => {
                           const active = val.trim().toLowerCase() === option
                           return (
@@ -388,15 +389,15 @@ export function ContractMethodCard({
                               }}
                               className={`border px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
                                 active
-                                  ? 'selected-control'
-                                  : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                                  ? 'border-transparent text-brand-peach'
+                                  : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
                               }`}
                             >
                               {option}
                             </button>
                           )
                         })}
-                      </div>
+                      </SlidingGroup>
                     ) : isComplex ? (
                       <textarea
                         id={inputId}
@@ -452,10 +453,16 @@ export function ContractMethodCard({
                 >
                   msg.value (payable)
                 </label>
-                <div className="flex items-center gap-1">
+                <SlidingGroup
+                  role="group"
+                  aria-label="Payment unit"
+                  indicatorClassName="border border-brand-yellow bg-brand-yellow/15"
+                  className="flex items-center gap-1"
+                >
                   {(['eth', 'wei'] as const).map((unit) => (
                     <button
                       key={unit}
+                      aria-pressed={valueUnit === unit}
                       type="button"
                       onClick={() => {
                         setValueUnit(unit)
@@ -463,14 +470,14 @@ export function ContractMethodCard({
                       }}
                       className={`border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
                         valueUnit === unit
-                          ? 'border-brand-yellow bg-brand-yellow/15 text-brand-yellow'
-                          : 'border-brand-border/25 bg-surface-panel text-content-tertiary hover:text-content-primary'
+                          ? 'border-transparent text-brand-yellow'
+                          : 'border-brand-border/25 text-content-tertiary hover:text-content-primary'
                       }`}
                     >
                       {unit}
                     </button>
                   ))}
-                </div>
+                </SlidingGroup>
               </div>
               <input
                 id={`${baseId}-msg-value`}

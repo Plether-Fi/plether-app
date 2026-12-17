@@ -17,6 +17,7 @@ import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
 import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 type KeeperRoleFilter = 'all' | KeeperRoleId
 
@@ -327,7 +328,7 @@ export function KeepersPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter keepers by role">
+        <SlidingGroup className="flex flex-wrap gap-2" role="group" aria-label="Filter keepers by role">
           <button
             type="button"
             aria-pressed={roleFilter === 'all'}
@@ -336,8 +337,8 @@ export function KeepersPage() {
             }}
             className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
               roleFilter === 'all'
-                ? 'selected-control'
-                : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
+                ? 'border-transparent text-brand-peach'
+                : 'border-brand-border/30 text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
             }`}
           >
             All roles
@@ -352,14 +353,14 @@ export function KeepersPage() {
               }}
               className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                 roleFilter === surface.id
-                  ? 'selected-control'
-                  : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
+                  ? 'border-transparent text-brand-peach'
+                  : 'border-brand-border/30 text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
               }`}
             >
               {surface.label}
             </button>
           ))}
-        </div>
+        </SlidingGroup>
 
         <Panel>
           {keepersQuery.isLoading ? (

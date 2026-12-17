@@ -58,15 +58,16 @@ export const GuidedRevenue: Story = {
     await fireEvent.click(view.getByRole('button', { name: /A stronger dollar/ }))
     await fireEvent.click(view.getByRole('button', { name: /Offer a discount/ }))
     await fireEvent.click(view.getByRole('button', { name: /Try a currency move/ }))
-    await expect(view.getByText(/You charge/)).toHaveTextContent(/1,000 overseas customers.*€100.00 to €110.00.*cut the price to \$100/)
+    await expect(view.getByText(/You charge/)).toHaveTextContent(/1,000 overseas customers.*€100.00 to €103.77.*cut the price to \$106/)
     await expect(view.getByText(/of the discount covered/)).toBeVisible()
     await expect(view.getByRole('heading', { name: /The hedge covers .* of your discount/ })).toBeVisible()
     await expect(view.getByText('Cash to open')).toBeVisible()
     await expect(view.getByText('25×')).toBeVisible()
-    await expect(view.getByRole('button', { name: /€1 = \$1.20/ })).toHaveTextContent('Margin risk')
+    await expect(view.getByRole('button', { name: /Stronger USD/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(view.getByRole('button', { name: /€1 = \$1.14/ })).toHaveTextContent('−$')
     await expect(view.getByRole('button', { name: /No change/ })).toHaveTextContent('−$')
     await expect(view.getByRole('heading', { name: 'Cost of the discount' })).toBeVisible()
-    await expect(view.getByRole('slider', { name: 'Value of €1 after 30 days' })).toHaveValue('100')
+    await expect(view.getByRole('slider', { name: 'Value of €1 after 30 days' })).toHaveValue('106')
   },
 }
 
@@ -75,11 +76,27 @@ export const GuidedSpending: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement)
     await expect(view.getByRole('heading', { name: /You recover €.* in buying power/ })).toBeVisible()
-    await expect(view.getByRole('button', { name: /EUR \+10%/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(view.getByRole('button', { name: /Weaker USD.*EUR \+4%/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(view.getByText('25×')).toBeVisible()
-    await expect(view.getByRole('button', { name: /EUR −10%/ })).toHaveTextContent('Margin risk')
+    await expect(view.getByRole('button', { name: /Stronger USD.*EUR −4%/ })).toHaveTextContent('−$')
     await expect(view.getByRole('slider', { name: 'Dollar cost of EUR' })).toHaveAttribute(
-      'aria-valuetext', expect.stringMatching(/^EUR \+10%, \+\$.* after costs$/))
+      'aria-valuetext', expect.stringMatching(/^EUR \+4%, \+\$.* after costs$/))
+  },
+}
+
+export const GuidedSpendingTradeOff: Story = {
+  render: renderLab({ view: 'guided', answers: { goal: 'expenses', focus: 'EUR', example: 'stress' } }),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement)
+    const moves = view.getByRole('group', { name: 'Compare currency moves' })
+    const comparison = view.getByRole('heading', { name: /Buying power after/ })
+    await expect(moves.getBoundingClientRect().bottom).toBeLessThan(comparison.getBoundingClientRect().top)
+    await fireEvent.click(view.getByRole('button', { name: /No change/ }))
+    await expect(view.getByText(/The index stayed flat/)).toBeVisible()
+    await fireEvent.click(view.getByRole('button', { name: /Stronger USD/ }))
+    await expect(view.getByRole('heading', { name: /You keep €.* of the gain/ })).toBeVisible()
+    await expect(view.getByRole('slider', { name: 'Dollar cost of EUR' })).toHaveValue('-400')
+    await expect(within(moves).getAllByRole('button', { pressed: true })).toHaveLength(1)
   },
 }
 
@@ -88,6 +105,7 @@ export const GuidedMarginRisk: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement)
     const chart = view.getByRole('slider', { name: 'Dollar cost of EUR' })
+    await fireEvent.change(chart, { target: { value: '1000' } })
     await fireEvent.click(view.getByRole('button', { name: /EUR −10%/ }))
     await expect(chart).toHaveValue('-1000')
     await expect(chart).toHaveAttribute('aria-valuetext', 'EUR −10%, margin risk, payout unknown')
@@ -216,6 +234,7 @@ export const OffsettingMoves: Story = {
     const view = within(canvasElement)
     await fireEvent.click(view.getByRole('button', { name: 'Stress test' }))
     await fireEvent.click(view.getByRole('button', { name: 'Offsetting moves' }))
+    await fireEvent.click(view.getByText('Adjust currency moves'))
     await expect(view.getByRole('slider', { name: 'EUR shock' })).toHaveValue('500')
     await expect(view.getByRole('slider', { name: 'JPY shock' })).toHaveAttribute('aria-valuetext', expect.stringMatching(/^-/))
   },
@@ -233,6 +252,7 @@ export const MixedExpenses: Story = {
     await fireEvent.change(view.getByLabelText('Expense currency · JPY'), { target: { value: 'PLN' } })
     await fireEvent.change(view.getByLabelText('PLN monthly expenses'), { target: { value: '60000' } })
     if (edit) await fireEvent.click(view.getByRole('button', { name: 'Show results' }))
+    await fireEvent.click(view.getByText('Which risks remain?'))
     await expect(view.getByRole('button', { name: /^PLN / })).toBeVisible()
   },
 }
@@ -249,6 +269,7 @@ export const RevenueAtParity: Story = {
     const view = await openRevenue(canvasElement)
     await expect(view.getByText('€110.00')).toBeVisible()
     await expect(view.getByText('Hold the price at €100.00')).toBeVisible()
+    await fireEvent.click(view.getByText('Compare long USD sizes'))
     await expect(view.getByRole('table', { name: 'Long USD sizes' })).toBeVisible()
   },
 }
@@ -275,6 +296,7 @@ export const RevenueOffsettingMoves: Story = {
 export const RevenueSameEuro: Story = {
   play: async ({ canvasElement }) => {
     const view = await openRevenue(canvasElement)
+    await fireEvent.click(view.getByText('Same euro, different outcomes'))
     await fireEvent.click(view.getByRole('button', { name: 'Offset EUR' }))
     await expect(view.getByLabelText('EUR/USD at entry')).toHaveValue('1.1000')
     await expect(view.getByLabelText('EUR/USD at renewal')).toHaveValue('1.0000')

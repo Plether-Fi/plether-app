@@ -16,6 +16,7 @@ import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
 import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 const ROLE_LABELS: Record<string, string> = {
   order_execution: 'Orders',
@@ -308,7 +309,7 @@ export function KeeperDetailPage() {
                 Recent on-chain executions ({filteredActivity.length})
               </h2>
               {keeper.roles.length > 1 ? (
-                <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter executions by role">
+                <SlidingGroup className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter executions by role">
                   {(['all', ...keeper.roles] as const).map((role) => {
                     const active = roleFilter === role
                     return (
@@ -322,15 +323,15 @@ export function KeeperDetailPage() {
                         }}
                         className={`border px-2.5 py-1 text-xs font-semibold transition-colors ${
                           active
-                            ? 'selected-control'
-                            : 'border-brand-border/35 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                            ? 'border-transparent text-brand-peach'
+                            : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                         }`}
                       >
                         {role === 'all' ? 'All roles' : (ROLE_LABELS[role] ?? role)}
                       </button>
                     )
                   })}
-                </div>
+                </SlidingGroup>
               ) : null}
             </div>
 

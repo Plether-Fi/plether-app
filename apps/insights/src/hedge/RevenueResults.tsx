@@ -1,6 +1,7 @@
 import { Panel } from '../components/ui'
 import { CostLines } from './Breakdown'
 import { PercentField } from './Fields'
+import { AnalysisDetails } from './LabShell'
 import { cap, inUnits, priceScale } from './basket'
 import { color, fundedPercent, number, prettyDate, signed, usd } from './format'
 import { compareRevenue, type RevenueResult } from './revenue'
@@ -149,8 +150,8 @@ interface SizeProps {
 export function SizeComparison({ result, select }: SizeProps) {
   const rows = compareRevenue(result)
   return (
-    <Panel className="lab-pad revenue-sizes">
-      <h2 className="lab-heading">Compare long USD sizes</h2>
+    <AnalysisDetails className="revenue-sizes" title="Compare long USD sizes"
+      hint={'Current size · ' + String(result.input.sizePercent) + '% of planned billings'}>
       <p className="lab-note mt-1">Select a size as a share of planned billings. Larger positions increase exposure to all six currencies.</p>
       <table className="revenue-table" aria-label="Long USD sizes">
         <thead><tr><th>Size</th><th>Cash to open</th><th>Net P&amp;L</th><th>{result.discount ? 'Funded' : 'Costs'}</th></tr></thead>
@@ -172,7 +173,7 @@ export function SizeComparison({ result, select }: SizeProps) {
           })}
         </tbody>
       </table>
-    </Panel>
+    </AnalysisDetails>
   )
 }
 
@@ -182,8 +183,8 @@ export function RevenueCosts({ result }: { result: RevenueResult }) {
   const display = (market: typeof start) => number(inUnits(cap - market.raw, priceScale), 5)
   const eur = (start.contributions.EUR - end.contributions.EUR) * hedge.lots
   return (
-    <Panel className="lab-pad revenue-costs self-start">
-      <h2 className="lab-heading">Inside the long USD hedge</h2>
+    <AnalysisDetails className="revenue-costs" title="Inside the long USD hedge"
+      hint={close ? usd(close.cost) + ' in total costs' : 'Final costs unknown'}>
       <p className="lab-note mt-1">PLXY tracks six currencies. The other five can reinforce or cancel the effect of a weaker euro.</p>
       <dl className="mt-4 space-y-2.5 text-sm">
         <div className="lab-pair"><dt>PLXY</dt><dd>{display(start)} → {display(end)}</dd></div>
@@ -205,6 +206,6 @@ export function RevenueCosts({ result }: { result: RevenueResult }) {
       <dl className="mt-4 space-y-2.5 text-sm">
         <CostLines hedge={hedge} close={close} days={days} />
       </dl>
-    </Panel>
+    </AnalysisDetails>
   )
 }

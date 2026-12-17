@@ -21,6 +21,7 @@ import { CopyButton } from '../ActionButtons'
 import { OnchainEventTrace } from '../OnchainEventTrace'
 import { TxHashLink } from '../TxHashLink'
 import { EmptyState, Panel } from '../ui'
+import { SlidingGroup } from '../SlidingGroup'
 
 const RPC_SPAN_OPTIONS = [2_500, 10_000, 25_000, 50_000] as const
 
@@ -94,7 +95,7 @@ export function ContractEventLogsPanel({
           <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
             Log source
           </span>
-          <div className="flex items-center gap-1" role="group" aria-label="Event log source">
+          <SlidingGroup className="flex items-center gap-1" role="group" aria-label="Event log source">
             <button
               type="button"
               aria-pressed={logSource === 'indexed'}
@@ -103,8 +104,8 @@ export function ContractEventLogsPanel({
               }}
               className={`border px-3 py-1 font-mono text-xs font-semibold transition-colors ${
                 logSource === 'indexed'
-                  ? 'selected-control'
-                  : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                  ? 'border-transparent text-brand-peach'
+                  : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
               }`}
             >
               Indexed Feed
@@ -117,13 +118,13 @@ export function ContractEventLogsPanel({
               }}
               className={`border px-3 py-1 font-mono text-xs font-semibold transition-colors ${
                 logSource === 'rpc'
-                  ? 'selected-control'
-                  : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                  ? 'border-transparent text-brand-peach'
+                  : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
               }`}
             >
               Live RPC Scan (eth_getLogs)
             </button>
-          </div>
+          </SlidingGroup>
         </div>
 
         {events.length > 0 ? (

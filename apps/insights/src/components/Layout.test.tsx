@@ -56,8 +56,14 @@ describe('Layout unified navigation', () => {
     expect(within(drawer).getByRole('link', { name: /Weekly Results/i })).toHaveAttribute('href', '/results')
     expect(within(drawer).getByRole('link', { name: /AWS Infra/i })).toHaveAttribute('href', '/infra')
 
+    within(drawer).getByRole('link', { name: 'FX Sandbox' }).focus()
     fireEvent.keyDown(document, { key: 'Escape' })
+    expect(menuBtn).toHaveFocus()
     expect(screen.queryByRole('navigation', { name: 'Mobile navigation' })).not.toBeInTheDocument()
+
+    fireEvent.click(menuBtn)
+    fireEvent.pointerDown(screen.getByRole('main'))
+    expect(menuBtn).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('shows Tier-2 section tabs on pillar pages and hides them on drill-down detail pages', () => {

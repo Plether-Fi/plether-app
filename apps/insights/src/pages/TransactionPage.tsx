@@ -57,6 +57,7 @@ import {
   shortAddress,
 } from '../utils/format'
 import { deriveTradeBreakdown } from '../utils/tradeBreakdown'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 function unsigned(value: string | null | undefined): bigint | null {
   return value != null && /^\d+$/.test(value) ? BigInt(value) : null
@@ -830,13 +831,14 @@ export function TransactionPage() {
           <p className="text-xs font-medium text-content-secondary">
             Events in this transaction ({events.length})
           </p>
-          <div className="flex flex-wrap gap-2">
+          <SlidingGroup role="group" aria-label="Choose an event" className="flex flex-wrap gap-2">
             {events.map((ev, index) => {
               const evLog = extractLogIndex(ev.id)
               const active = ev.id === selectedEvent.id
               return (
                 <button
                   key={ev.id}
+                  aria-pressed={active}
                   type="button"
                   onClick={() => {
                     if (evLog) {
@@ -845,8 +847,8 @@ export function TransactionPage() {
                   }}
                   className={`cursor-pointer border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     active
-                      ? 'selected-control'
-                      : 'border-brand-border/35 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                      ? 'border-transparent text-brand-peach'
+                      : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                   }`}
                 >
                   #{index + 1} {ev.activityType}
@@ -855,7 +857,7 @@ export function TransactionPage() {
                 </button>
               )
             })}
-          </div>
+          </SlidingGroup>
         </section>
       ) : null}
 

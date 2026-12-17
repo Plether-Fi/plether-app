@@ -1,13 +1,16 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ErrorState, LoadingState, Panel } from '../components/ui'
 import { useSearchParams } from 'react-router-dom'
-import { LabHeader, Methodology, PrivateNote, RateSource, type GuideAction } from '../hedge/LabShell'
+import { SlidingGroup } from '../components/SlidingGroup'
+import { ErrorState, LoadingState, Panel } from '../components/ui'
+import { usePanelSlide } from '../hooks/usePanelSlide'
+import { LabHeader, Methodology, PrivateNote, RateSource, SimulationResults, SimulationTabs, type GuideAction } from '../hedge/LabShell'
 import { GuidedHeader, HedgeQuiz } from '../hedge/HedgeQuiz'
 import { GuidedLesson } from '../hedge/GuidedLesson'
 import { makeLesson, type Lesson } from '../hedge/lesson'
 import { readPreferences, savePreferences, welcome, type Goal, type Preferences, type Profile, type Visit } from '../hedge/preferences'
 import { RevenueLab } from '../hedge/RevenueLab'
+import { useRevenueSimulation } from '../hedge/useRevenueSimulation'
 import { CostBreakdown, CoverageComparison, ExposureBreakdown, ResultStats, RisingCostReview, Warnings } from '../hedge/Breakdown'
 import { RunwayChart } from '../hedge/RunwayChart'
 import { StressPanel } from '../hedge/StressPanel'
@@ -64,9 +67,12 @@ export function FxSandbox({ markets, snapshot, goal: controlledGoal, onGoalChang
   const period = spending.period ?? lesson.period
   const metric = spending.metric ?? lesson.metric
   const scenario = spending.scenario ?? lesson.scenario
+  const advanced = !takingQuiz && !guided
+  const spendingActive = advanced && goal === 'expenses'
+  const revenue = useRevenueSimulation(business ?? lesson.business, markets, advanced && goal === 'revenue')
+  const goalPanel = usePanelSlide(advanced ? ['expenses', 'revenue'].indexOf(goal) : -1)
   const panel = useRef<HTMLDivElement>(null)
-  const inputs = useMemo(() => !takingQuiz && !guided && goal === 'expenses' ? parseSetup(setup) : null,
-    [setup, goal, guided, takingQuiz])
+  const inputs = useMemo(() => spendingActive ? parseSetup(setup) : null, [setup, spendingActive])
   const review = useMemo(() => inputs && mode === 'history'
     ? risingCosts(inputs, markets) : null, [inputs, markets, mode])
   const replay = period === 'replay' ? review?.replay : null
@@ -113,9 +119,19 @@ export function FxSandbox({ markets, snapshot, goal: controlledGoal, onGoalChang
     else setSpending({})
   }
 
-  if (goal === 'revenue') {
-    return <RevenueLab markets={markets} snapshot={snapshot} plan={business ?? lesson.business} onChange={setBusiness}
-      reset={reset} changeGoal={changeGoal} guide={navigation?.guide} />
+  const exportSpending = hedge && point ? () => { downloadCsv(hedge, history?.points ?? [point], mode); } : undefined
+  const header = <LabHeader latest={latest.date} goal={goal} changeGoal={changeGoal} reset={reset} guide={navigation?.guide}
+    onExport={revenue ? revenue.onExport : exportSpending} />
+
+  if (revenue) {
+    return (
+      <div className="lab revenue-lab">
+        {header}
+        <div ref={goalPanel}>
+          <RevenueLab snapshot={snapshot} onChange={setBusiness} simulation={revenue} />
+        </div>
+      </div>
+    )
   }
 
   function showPanel() {
@@ -130,9 +146,8 @@ export function FxSandbox({ markets, snapshot, goal: controlledGoal, onGoalChang
 
   return (
     <div className="lab">
-      <LabHeader latest={latest.date} goal={goal} changeGoal={changeGoal} reset={reset} guide={navigation?.guide}
-        onExport={hedge && point ? () => { downloadCsv(hedge, history?.points ?? [point], mode); } : undefined} />
-      <div className="lab-grid">
+      {header}
+      <div className="lab-grid" ref={goalPanel}>
         <aside className="min-w-0">
           <TreasuryForm setup={setup} onChange={next => {
             setSpending({ ...spending, setup: next,
@@ -143,42 +158,51 @@ export function FxSandbox({ markets, snapshot, goal: controlledGoal, onGoalChang
         <div className="min-w-0 scroll-mt-24" ref={panel} tabIndex={-1}>
           <Panel className="lab-results">
             <div className="lab-toolbar lab-inset">
-              <div className="lab-tabs" role="group" aria-label="Simulation mode">
-                <button type="button" aria-pressed={mode === 'history'} onClick={() => { setSpending({ ...spending, mode: 'history' }); }}>History</button>
-                <button type="button" aria-pressed={mode === 'stress'} onClick={() => { setSpending({ ...spending, mode: 'stress' }); }}>Stress test</button>
-              </div>
-              <div className="lab-switch" role="group" aria-label="Display metric">
+              <SimulationTabs mode={mode} change={next => { setSpending({ ...spending, mode: next }); }} />
+              <SlidingGroup
+                className="lab-switch"
+                indicatorClassName="bg-surface-raised"
+                role="group"
+                aria-label="Display metric"
+              >
                 <button type="button" aria-pressed={metric === 'months'} onClick={() => { setSpending({ ...spending, metric: 'months' }); }}>Runway</button>
                 <button type="button" aria-pressed={metric === 'power'} onClick={() => { setSpending({ ...spending, metric: 'power' }); }}>Buying power</button>
-              </div>
+              </SlidingGroup>
             </div>
-            {hedge && point ? (
-              <>
-                <Warnings hedge={hedge} risk={history?.breach ?? risk} history={!!history} />
-                {history && (
-                  <div className="lab-inset pb-5">
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                      <h2 className="lab-heading">{metric === 'months' ? 'Treasury runway' : 'Buying power'}</h2>
-                      <div className="lab-period" role="group" aria-label="History period">
-                        {periods.map(([days, label]) => (
-                          <button key={days} type="button" aria-pressed={period === days} onClick={() => { setSpending({ ...spending, period: days }); }}>{label}</button>
-                        ))}
+            <SimulationResults mode={mode}>
+              {hedge && point ? (
+                <>
+                  <Warnings hedge={hedge} risk={history?.breach ?? risk} history={!!history} />
+                  {history && (
+                    <div className="lab-inset pb-5">
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="lab-heading">{metric === 'months' ? 'Treasury runway' : 'Buying power'}</h2>
+                        <SlidingGroup
+                          className="lab-period"
+                          indicatorClassName="lab-chip-indicator"
+                          role="group"
+                          aria-label="History period"
+                        >
+                          {periods.map(([days, label]) => (
+                            <button key={days} type="button" aria-pressed={period === days} onClick={() => { setSpending({ ...spending, period: days }); }}>{label}</button>
+                          ))}
+                        </SlidingGroup>
                       </div>
+                      {replay && <p className="lab-note mt-3">Replaying the largest increase in monthly spend. Select a period to return to recent history.</p>}
+                      <RunwayChart key={period} result={history} metric={metric} />
                     </div>
-                    {replay && <p className="lab-note mt-3">Replaying the largest increase in monthly spend. Select a period to return to recent history.</p>}
-                    <RunwayChart key={period} result={history} metric={metric} />
-                  </div>
-                )}
-                {stress && <StressPanel result={stress} scenario={scenario} onChange={next => { setSpending({ ...spending, scenario: next }); }} metric={metric} />}
-                <ResultStats hedge={hedge} point={point} history={history} risk={risk} />
-                {history && <CoverageComparison history={history} metric={metric}
-                  select={coverage => { setSpending({ ...spending, setup: { ...setup, coverage } }); }} />}
-              </>
-            ) : (
-              <div className="lab-pad text-sm text-brand-yellow" role="alert">
-                Enter positive holdings and monthly expenses with up to 12 whole digits and two decimal places. Use a period for decimals.
-              </div>
-            )}
+                  )}
+                  {stress && <StressPanel result={stress} scenario={scenario} onChange={next => { setSpending({ ...spending, scenario: next }); }} metric={metric} />}
+                  <ResultStats hedge={hedge} point={point} history={history} risk={risk} />
+                  {history && <CoverageComparison history={history} metric={metric}
+                    select={coverage => { setSpending({ ...spending, setup: { ...setup, coverage } }); }} />}
+                </>
+              ) : (
+                <div className="lab-pad text-sm text-brand-yellow" role="alert">
+                  Enter positive holdings and monthly expenses with up to 12 whole digits and two decimal places. Use a period for decimals.
+                </div>
+              )}
+            </SimulationResults>
           </Panel>
           <RateSource date={latest.date} snapshot={snapshot} />
         </div>
@@ -212,7 +236,7 @@ export function FxSandboxExperience({ data, pending, goal: linkedGoal, onGoalCha
   const preferred = linkedGoal ?? chosenGoal
   const defaultGoal = answers?.goal ?? 'expenses'
   const goal = preferred ?? defaultGoal
-  const container = useRef<HTMLDivElement>(null)
+  const container = usePanelSlide(['quiz', 'guided', 'advanced'].indexOf(view))
   const previous = useRef(preferences)
   useLayoutEffect(() => {
     if (previous.current === preferences || (!data && view !== 'quiz')) return
@@ -222,7 +246,7 @@ export function FxSandboxExperience({ data, pending, goal: linkedGoal, onGoalCha
     const heading = container.current?.querySelector<HTMLElement>('h1[tabindex="-1"], h2[tabindex="-1"]')
     heading?.focus({ preventScroll: true })
     if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [preferences, data, view])
+  }, [preferences, data, view, container])
 
   function selectGoal(next?: Goal) {
     if (onGoalChange) onGoalChange(next)

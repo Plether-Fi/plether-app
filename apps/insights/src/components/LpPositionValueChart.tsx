@@ -13,6 +13,7 @@ import { formatAssets, formatCompactAssets, formatUtc } from '../utils/format'
 import { buildLpPositionValueSeries, type LpPositionValuePoint } from '../utils/lpPositionValue'
 import { ChartTimeAxis } from './ChartTimeAxis'
 import { EmptyState, LoadingState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 export interface LpPositionValueChartProps {
   balances: AccountVaultBalance[]
@@ -713,7 +714,8 @@ export function LpPositionValueChart({
         </div>
 
         <div className="grid shrink-0 gap-2 sm:flex sm:flex-wrap sm:items-center">
-          <div
+          <SlidingGroup
+            indicatorClassName={SELECTED_CONTROL}
             role="group"
             aria-label="LP chart mode"
             className="grid grid-cols-2 border border-brand-border/30 bg-app-bg p-0.5 sm:inline-flex"
@@ -727,7 +729,7 @@ export function LpPositionValueChart({
               }}
               className={`cursor-pointer px-2.5 py-1 max-sm:min-h-9 text-xs font-semibold transition-colors ${
                 mode === 'value'
-                  ? SELECTED_CONTROL
+                  ? 'text-brand-peach'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
@@ -742,15 +744,16 @@ export function LpPositionValueChart({
               }}
               className={`cursor-pointer px-2.5 py-1 max-sm:min-h-9 text-xs font-semibold transition-colors ${
                 mode === 'price'
-                  ? SELECTED_CONTROL
+                  ? 'text-brand-peach'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
               Share Price
             </button>
-          </div>
+          </SlidingGroup>
 
-          <div
+          <SlidingGroup
+            indicatorClassName={SELECTED_CONTROL}
             role="group"
             aria-label="LP chart timeframe"
             className="grid grid-cols-3 border border-brand-border/30 bg-app-bg p-0.5 sm:inline-flex"
@@ -768,7 +771,7 @@ export function LpPositionValueChart({
                   }}
                   className={`cursor-pointer px-3 py-1 max-sm:min-h-9 font-mono text-xs font-semibold transition-colors ${
                     active
-                      ? SELECTED_CONTROL
+                      ? 'text-brand-peach'
                       : 'text-content-secondary hover:text-content-primary'
                   }`}
                 >
@@ -776,7 +779,7 @@ export function LpPositionValueChart({
                 </button>
               )
             })}
-          </div>
+          </SlidingGroup>
         </div>
       </div>
 
@@ -1225,7 +1228,8 @@ export function LpPositionValueChart({
                     Junior
                   </span>
                 </span>
-                <div
+                <SlidingGroup
+                  indicatorClassName={SELECTED_CONTROL}
                   role="group"
                   aria-label="Share price Y-axis scale"
                   className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 font-mono text-[11px]"
@@ -1238,7 +1242,7 @@ export function LpPositionValueChart({
                     }}
                     className={`cursor-pointer px-2 py-0.5 max-sm:min-h-9 font-semibold transition-colors ${
                       priceScale === 'return'
-                        ? SELECTED_CONTROL
+                        ? 'text-brand-peach'
                         : 'text-content-secondary hover:text-content-primary'
                     }`}
                   >
@@ -1252,13 +1256,13 @@ export function LpPositionValueChart({
                     }}
                     className={`cursor-pointer px-2 py-0.5 max-sm:min-h-9 font-semibold transition-colors ${
                       priceScale === 'price'
-                        ? SELECTED_CONTROL
+                        ? 'text-brand-peach'
                         : 'text-content-secondary hover:text-content-primary'
                     }`}
                   >
                     {assetSymbol}
                   </button>
-                </div>
+                </SlidingGroup>
               </div>
             ) : null}
           </div>

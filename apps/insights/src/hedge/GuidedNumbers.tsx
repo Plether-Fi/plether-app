@@ -95,8 +95,8 @@ function NumbersForm({ profile, lesson, apply, cancel }: Pick<Props, 'profile' |
         : 'Your monthly bills determine how long your balance lasts.'}{' '}
         Applied amounts carry into Advanced mode and clear on reload.</p>
       <div className="guide-form-actions">
-        <button type="button" className="lab-button" onClick={cancel}>Cancel</button>
-        <button type="submit" className="lab-button lab-export" disabled={!valid}>Apply numbers</button>
+        <button type="button" className="lab-button" onClick={cancel}><span className="insights-label">Cancel</span></button>
+        <button type="submit" className="lab-button lab-export" disabled={!valid}><span className="insights-label">Apply numbers</span></button>
       </div>
     </form>
   )
@@ -124,12 +124,12 @@ export function GuidedNumbers({ profile, lesson, personalized, apply, restore }:
           <svg width="15" height="15" viewBox="0 0 18 18" aria-hidden="true">
             <path d="m3 11 9.5-9.5 4 4L7 15l-5 1zM10.5 3.5l4 4"/>
           </svg>
-          {personalized ? 'Edit my numbers' : 'Use my numbers'}
+          <span className="insights-label">{personalized ? 'Edit my numbers' : 'Use my numbers'}</span>
         </button>
         {personalized && !open && <button type="button" className="guide-link" onClick={() => {
           restore()
           trigger.current?.focus()
-        }}>Reset example</button>}
+        }}><span className="insights-label">Reset example</span></button>}
       </div>
       <div id={id} ref={form}>
         {open && <NumbersForm profile={profile} lesson={lesson} cancel={finish}

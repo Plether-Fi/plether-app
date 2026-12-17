@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { OracleBasketComponent } from '../api'
 import { currencyColor } from '../utils/currencyColor'
 import { formatPrice } from '../utils/format'
+import { SlidingGroup } from './SlidingGroup'
 
 export type BasketChartMode = 'value' | 'weight'
 
@@ -176,20 +177,22 @@ export function OracleBasketPieChart({
           </p>
         </div>
 
-        <div
+        <SlidingGroup
+          indicatorClassName="bg-brand-peach/20"
           className="inline-flex flex-wrap border border-brand-border/35 bg-surface-canvas p-0.5 font-mono text-[11px]"
           role="group"
           aria-label="Basket pie chart mode"
         >
           <button
             type="button"
+            aria-pressed={activeMode === 'value'}
             disabled={!hasEffectiveShares}
             onClick={() => {
               setMode('value')
             }}
             className={`px-2.5 py-1 transition-colors ${
               activeMode === 'value'
-                ? 'bg-brand-peach/20 font-semibold text-brand-peach'
+                ? 'font-semibold text-brand-peach'
                 : 'text-content-secondary hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40'
             }`}
           >
@@ -197,18 +200,19 @@ export function OracleBasketPieChart({
           </button>
           <button
             type="button"
+            aria-pressed={activeMode === 'weight'}
             onClick={() => {
               setMode('weight')
             }}
             className={`px-2.5 py-1 transition-colors ${
               activeMode === 'weight'
-                ? 'bg-brand-peach/20 font-semibold text-brand-peach'
+                ? 'font-semibold text-brand-peach'
                 : 'text-content-secondary hover:text-content-primary'
             }`}
           >
             Target Weights
           </button>
-        </div>
+        </SlidingGroup>
       </div>
 
       <div className="grid items-center gap-6 md:grid-cols-[240px_minmax(0,1fr)]">

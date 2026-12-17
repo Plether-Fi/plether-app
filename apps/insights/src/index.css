@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./interactions.css";
 
 @theme static {
   --color-app-bg: #200b18;
@@ -145,11 +146,6 @@ input[type='search'] {
   outline-offset: 3px;
 }
 
-/* Keep the foreground and background in sync while palettes switch. */
-:root[data-insights-theme] .transition-colors {
-  transition-property: border-color;
-}
-
 :root[data-insights-theme='white'] .insights-header img,
 :root[data-insights-theme='white'] #privy-modal-content img[src$="/logomark.svg"] {
   filter: brightness(0) saturate(100%) invert(17%) sepia(19%) saturate(1144%) hue-rotate(111deg);
@@ -235,22 +231,22 @@ input[type='search'] {
 }
 
 .modal-backdrop-enter {
-  animation: modal-backdrop-fade 150ms ease-out both;
+  animation: modal-backdrop-fade 180ms ease-out both;
 }
 
 .modal-panel-enter {
-  animation: modal-panel-rise-mobile 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modal-panel-rise-mobile 220ms var(--insights-ease) both;
 }
 
 @media (min-width: 640px) {
   .modal-panel-enter {
-    animation: modal-panel-rise-desktop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: modal-panel-rise-desktop 200ms var(--insights-ease) both;
   }
 }
 
 @keyframes modal-backdrop-fade {
   from {
-    opacity: 0.4;
+    opacity: 0.01;
   }
   to {
     opacity: 1;
@@ -259,7 +255,7 @@ input[type='search'] {
 
 @keyframes modal-panel-rise-mobile {
   from {
-    opacity: 0.9;
+    opacity: 0.01;
     transform: translate3d(0, 16px, 0);
   }
   to {
@@ -270,8 +266,8 @@ input[type='search'] {
 
 @keyframes modal-panel-rise-desktop {
   from {
-    opacity: 0.9;
-    transform: translate3d(0, 6px, 0);
+    opacity: 0.01;
+    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;

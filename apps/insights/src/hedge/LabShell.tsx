@@ -1,14 +1,52 @@
 import type { ReactNode } from 'react'
+import { SlidingGroup } from '../components/SlidingGroup'
+import { usePanelSlide } from '../hooks/usePanelSlide'
 import { useUtcNow } from '../hooks/useUtcNow'
 import { prettyDate } from './format'
 import { dayMs, ecbPage } from './reference'
 import { version } from './position'
-import type { Goal, Persistence } from './preferences'
+import type { Example, Goal, Persistence } from './preferences'
 
 export interface GuideAction {
   label: string
   run: () => void
   scope: Persistence
+}
+
+const modes = ['history', 'stress'] as const
+
+export function SimulationTabs({ mode, change }: { mode: Example; change: (next: Example) => void }) {
+  return (
+    <SlidingGroup className="lab-tabs" indicatorClassName="border-b-2 border-brand-peach"
+      role="group" aria-label="Simulation mode">
+      {modes.map(option => (
+        <button type="button" key={option} aria-pressed={mode === option} onClick={() => { change(option); }}>
+          {option === 'history' ? 'History' : 'Stress test'}
+        </button>
+      ))}
+    </SlidingGroup>
+  )
+}
+
+export function SimulationResults({ mode, children }: { mode: Example; children: ReactNode }) {
+  const panel = usePanelSlide(modes.indexOf(mode), { resize: true })
+  return <div ref={panel}>{children}</div>
+}
+
+export function AnalysisDetails({ title, hint, className = '', children }: {
+  title: string
+  hint: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <details className={'lab-analysis min-w-0 border border-brand-border/30 bg-surface-panel ' + className}>
+      <summary className="lab-summary">
+        <span>{title}<small>{hint}</small></span>
+      </summary>
+      <div className="lab-inset">{children}</div>
+    </details>
+  )
 }
 
 interface HeaderProps {
@@ -53,29 +91,34 @@ export function LabHeader({ latest, goal, changeGoal, reset, onExport, guide }: 
     <>
       <SandboxTitle goal={goal} advanced>
         <div className={'flex items-center gap-2' + (guide ? ' lab-guided-actions' : '')}>
-          {guide && <button type="button" className="lab-button" onClick={guide.run}>{guide.label}</button>}
+          {guide && <button type="button" className="lab-button" onClick={guide.run}><span className="insights-label">{guide.label}</span></button>}
           <button type="button" className="lab-button" onClick={reset} aria-label="Reset">
             <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7a6 6 0 1 1 1 4M2 2v5h5" /></svg>
-            <span>Reset</span>
+            <span className="insights-label lab-reset-text">Reset</span>
           </button>
           <button type="button" disabled={!onExport} className="lab-button lab-export" aria-label="Export CSV" title="Export CSV"
             onClick={onExport}>
             <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6l4 4 4-4M2 11v3h12v-3" /></svg>
-            <span className="lab-export-text">Export CSV</span>
+            <span className="lab-export-text insights-label">Export CSV</span>
           </button>
         </div>
       </SandboxTitle>
       {guide && guide.scope !== 'browser' && <p className="lab-note mb-3">
         {guide.scope === 'tab' ? 'Your mode is remembered in this tab only.' : 'Browser storage is blocked. Your mode will reset on reload.'}
       </p>}
-      <div className="lab-goals" role="group" aria-label="Hedging goal">
+      <SlidingGroup
+        indicatorClassName="lab-goal-indicator"
+        className="lab-goals"
+        role="group"
+        aria-label="Hedging goal"
+      >
         <button type="button" aria-pressed={goal === 'expenses'} onClick={() => { changeGoal('expenses'); }}>
           Protect spending <span>Short USD</span>
         </button>
         <button type="button" aria-pressed={goal === 'revenue'} onClick={() => { changeGoal('revenue'); }}>
           Protect revenue <span>Long USD</span>
         </button>
-      </div>
+      </SlidingGroup>
       <RateWarning latest={latest} />
     </>
   )

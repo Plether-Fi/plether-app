@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Panel } from '../components/ui'
+import { AnalysisDetails } from './LabShell'
 import { cap, inUnits, priceScale } from './basket'
 import { color, currencyName, metricAmount, number, prettyDate, signed, unit, usd, type Metric } from './format'
 import { relevantCurrencies } from './scenarios'
@@ -145,8 +146,7 @@ export function ExposureBreakdown({ hedge, onTest }: { hedge: Hedge; onTest: (co
   const rows = codes.map(code => ({ code, ...sensitivity(hedge, code) }))
   const peak = Math.max(...rows.map(row => Math.max(row.spending, row.offset)))
   return (
-    <Panel className="lab-pad">
-      <h2 className="lab-heading">Which risks remain?</h2>
+    <AnalysisDetails title="Which risks remain?" hint="Test the impact of each currency on your bills.">
       <p className="lab-note mt-1">If one currency rises 1% at entry, compare the USD needed to preserve runway with the gross PLXY gain. Select a row to stress it by 5%.</p>
       <div className="lab-sensitivity lab-sensitivity-head">
         <span>FX</span>
@@ -169,15 +169,14 @@ export function ExposureBreakdown({ hedge, onTest }: { hedge: Hedge; onTest: (co
         </button>
       ))}
       <p className="lab-note mt-3">USD, before costs. A negative gap means a shortfall. A positive gap means the hedge adds exposure beyond your bills.</p>
-    </Panel>
+    </AnalysisDetails>
   )
 }
 
 export function CostBreakdown({ hedge, point, history }: Omit<ResultsProps, 'risk'>) {
   const { close } = point
   return (
-    <Panel className="lab-pad">
-      <h2 className="lab-heading">Hedge economics</h2>
+    <AnalysisDetails title="Hedge economics" hint={close ? usd(close.cost) + ' in total costs' : 'Final costs unknown'}>
       <p className="lab-note mt-1">
         {history ? 'Full period' : 'Scenario'} · {number(Number(hedge.lots) * 100)} PLXY · {number(hedge.input.annualCarryBps / 100, 2)}% annual carry
       </p>
@@ -191,7 +190,7 @@ export function CostBreakdown({ hedge, point, history }: Omit<ResultsProps, 'ris
           ? 'Margin stays part of the treasury. Carry applies to the maximum possible profit of ' + usd(hedge.maxProfit) + ', regardless of leverage.'
           : 'Settlement depends on the liquidation price and charges. The model omits the exit instead of guessing that price.'}
       </p>
-    </Panel>
+    </AnalysisDetails>
   )
 }
 

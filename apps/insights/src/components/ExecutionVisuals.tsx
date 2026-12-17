@@ -6,6 +6,7 @@ import {
   type OrderReliabilityCohort,
 } from '../api'
 import { EmptyState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 function cohortTitle(seconds: number): string {
   if (seconds === 3600) return '1 hour'
@@ -295,14 +296,19 @@ export function ExecutionLatencyWhisker({
               {dist.sampleCount === 1 ? 'fill' : 'fills'})
             </p>
           </div>
-          <div className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 text-xs font-semibold">
+          <SlidingGroup
+            role="group"
+            aria-label="Latency unit"
+            indicatorClassName="selected-control"
+            className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 text-xs font-semibold"
+          >
             <button
               type="button"
               aria-pressed={mode === 'seconds'}
               onClick={() => { setMode('seconds') }}
               className={`px-2.5 py-1 transition-colors ${
                 mode === 'seconds'
-                  ? 'selected-control'
+                  ? 'text-brand-peach'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
@@ -314,13 +320,13 @@ export function ExecutionLatencyWhisker({
               onClick={() => { setMode('blocks') }}
               className={`px-2.5 py-1 transition-colors ${
                 mode === 'blocks'
-                  ? 'selected-control'
+                  ? 'text-brand-peach'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
               Blocks
             </button>
-          </div>
+          </SlidingGroup>
         </div>
 
         {hasSamples ? (

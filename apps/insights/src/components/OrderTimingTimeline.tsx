@@ -16,6 +16,7 @@ import { ArbiscanButton, CopyButton } from './ActionButtons'
 import { OraclePriceLink } from './OraclePriceLink'
 import { StatusPill, type StatusTone } from './StatusPill'
 import { Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 export interface OrderTimingTimelineProps {
   finalizedOrders: FinalizedOrderRecord[]
@@ -463,7 +464,7 @@ export function OrderTimingTimelinePanel({
 
         {/* Batch order selector pills (only when multiple orders exist and caller did not lock activeOrderId) */}
         {finalizedOrders.length > 1 && !activeOrderId ? (
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Select order timing">
+          <SlidingGroup className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Select order timing">
             <span className="mr-1 font-mono text-[11px] text-content-tertiary">Inspect order:</span>
             {finalizedOrders.slice(0, 12).map((order) => {
               const active = order.orderId === selectedOrder.orderId
@@ -477,8 +478,8 @@ export function OrderTimingTimelinePanel({
                   }}
                   className={`cursor-pointer border px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors ${
                     active
-                      ? 'selected-control'
-                      : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                      ? 'border-transparent text-brand-peach'
+                      : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                   }`}
                 >
                   #{order.orderId}
@@ -486,7 +487,7 @@ export function OrderTimingTimelinePanel({
                 </button>
               )
             })}
-          </div>
+          </SlidingGroup>
         ) : null}
 
         {/* 3-Stage Connected Timeline */}
