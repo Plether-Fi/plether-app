@@ -80,6 +80,11 @@ const sampleManifest: ProtocolManifestResponse = {
     kernelAccountsTracked: 12,
     kernelAccountsFunded: 5,
     kernelAccountsFailedReads: 0,
+    marginAccountsAvailable: true,
+    marginAccountsTracked: 18,
+    marginAccountsFunded: 4,
+    marginAccountsFailedReads: 0,
+    marginAccountsSumAssets: '200000000000',
     buckets: [
       {
         key: 'lp_vaults',
@@ -129,6 +134,34 @@ const sampleManifest: ProtocolManifestResponse = {
         address: '0x1111111111111111111111111111111111111111',
         assets: '95000000000',
         shareBps: 950,
+      },
+    ],
+    topMarginAccounts: [
+      {
+        address: '0x1111111111111111111111111111111111111111',
+        discordUsername: 'alice',
+        isKernelAccount: true,
+        isProtocolTreasury: false,
+        assets: '120000000000',
+        freeAssets: '30000000000',
+        positionMarginAssets: '85000000000',
+        otherLockedAssets: '5000000000',
+        totalLockedAssets: '90000000000',
+        shareOfClearinghouseBps: 6000,
+        shareBps: 1200,
+      },
+      {
+        address: '0x2222222222222222222222222222222222222222',
+        discordUsername: null,
+        isKernelAccount: false,
+        isProtocolTreasury: true,
+        assets: '50000000000',
+        freeAssets: '50000000000',
+        positionMarginAssets: '0',
+        otherLockedAssets: '0',
+        totalLockedAssets: '0',
+        shareOfClearinghouseBps: 2500,
+        shareBps: 500,
       },
     ],
   },
@@ -363,7 +396,7 @@ describe('ProtocolPage (Stage 4 Contracts, Parameters & Safety Controls)', () =>
       'https://github.com/Plether-Fi/plether-core/commit/1209ca8a5b94a4fb6323c7c4585846ed93db3932',
     )
 
-    // Total Protocol TVL including protocol contracts and Kernel v4 trading accounts
+    // Total Protocol TVL including protocol contracts and Margin Clearinghouse accounts
     expect(
       screen.getByRole('heading', { name: /Total Protocol TVL/i }),
     ).toBeInTheDocument()
@@ -371,9 +404,85 @@ describe('ProtocolPage (Stage 4 Contracts, Parameters & Safety Controls)', () =>
     expect(screen.getByText('Complete on-chain sum')).toBeInTheDocument()
     expect(screen.getAllByText('145,000.00 USDG').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText('345,000.00 USDG')).toBeInTheDocument()
+    const topMarginHeading = screen.getByRole('heading', {
+      name: /Top Margin Clearinghouse Accounts/i,
+    })
+    expect(topMarginHeading).toBeInTheDocument()
+    const topMarginPanel = topMarginHeading.closest('div')?.parentElement
+    expect(topMarginPanel).not.toBeNull()
+    const marginScope = within(topMarginPanel!)
+    expect(marginScope.getByText('4 funded / 18 tracked')).toBeInTheDocument()
+    expect(screen.getByText('4 funded accounts of 18 tracked')).toBeInTheDocument()
+    expect(marginScope.getByRole('link', { name: '@alice' })).toHaveAttribute(
+      'href',
+      '/wallets/0x1111111111111111111111111111111111111111',
+    )
+    expect(marginScope.getByRole('link', { name: 'smart account' })).toHaveAttribute(
+      'href',
+      '/trading-accounts/0x1111111111111111111111111111111111111111',
+    )
+    expect(marginScope.getByText('Pos 85.00K · Reserved 5.00K · Free 30.00K USDG')).toBeInTheDocument()
+    expect(marginScope.getByText('120,000.00 USDG')).toBeInTheDocument()
+    expect(marginScope.getByText('60.00%')).toBeInTheDocument()
+    expect(marginScope.getByRole('link', { name: 'Treasury' })).toHaveAttribute('href', '/treasury')
+    expect(marginScope.getByText('Accrued protocol fees')).toBeInTheDocument()
+    expect(marginScope.getByText('50,000.00 USDG')).toBeInTheDocument()
+    expect(marginScope.getByText('25.00%')).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: '0x1111…1111' }),
-    ).toHaveAttribute('href', '/trading-accounts/0x1111111111111111111111111111111111111111')
+      marginScope.getByText('Showing top 2 of 4 funded accounts · % of Margin Clearinghouse'),
+    ).toBeInTheDocument()
+  })
+
+  it('shows clean fallback states when Margin Clearinghouse accounts are empty or awaiting backend deploy', () => {
+    manifestQuery.mockReturnValue({
+      data: {
+        ...sampleManifest,
+        tvl: {
+          ...sampleManifest.tvl!,
+          marginAccountsAvailable: undefined,
+          marginAccountsTracked: undefined,
+          marginAccountsFunded: undefined,
+          topMarginAccounts: undefined,
+        },
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    })
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <ProtocolPage />
+      </MemoryRouter>,
+    )
+
+    expect(
+      screen.getByText('Margin Clearinghouse account breakdown awaiting backend deploy.'),
+    ).toBeInTheDocument()
+    unmount()
+
+    manifestQuery.mockReturnValue({
+      data: {
+        ...sampleManifest,
+        tvl: {
+          ...sampleManifest.tvl!,
+          marginAccountsAvailable: true,
+          marginAccountsTracked: 18,
+          marginAccountsFunded: 0,
+          marginAccountsSumAssets: '0',
+          topMarginAccounts: [],
+        },
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    })
+
+    show()
+
+    expect(
+      screen.getByText('No tracked accounts currently hold USDG inside MarginClearinghouse.'),
+    ).toBeInTheDocument()
   })
 
   it('fails closed cleanly when Stage 4 backend endpoint returns 404', () => {

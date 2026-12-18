@@ -3,21 +3,31 @@ module Plether.Handlers.InsightsProtocol
   , LiveEngineRiskParams (..)
   , ManifestContractSpec (..)
   , ContractCodeCheck (..)
+  , ClearinghouseAccountBuckets (..)
+  , TopMarginAccount (..)
+  , MarginAccountSummary (..)
   , ProtocolTvlSummary (..)
   , getProtocolManifestResponse
   , computeProtocolTvl
+  , computeMarginAccountSummary
+  , attachMarginAccounts
+  , emptyMarginAccountSummary
   , computeTvlShareBps
   , decodeProtocolStatus
   , decodeEngineRiskParams
+  , decodeClearinghouseAccountBuckets
   , decodeSingleUint
   , decodeSingleBool
+  , decodeSingleAddress
   , classifyParameterDrift
   , extractManifestContracts
   , extractManifestEconomics
+  , extractManifestTreasuryAddress
   , verifyRuntimeCodeHash
   , phaseLabel
   ) where
 
+import Control.Applicative ((<|>))
 import Control.Concurrent.Async (Concurrently (..), mapConcurrently, runConcurrently)
 import Control.Exception (SomeAsyncException, SomeException, displayException, fromException, throwIO, try)
 import Plether.Logging (field, logWarnEvery)
@@ -31,7 +41,7 @@ import Data.Char (isHexDigit)
 import Data.Either (isRight)
 import Data.List (sortOn)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, listToMaybe)
 import Data.Ord (Down (..))
 import Data.Scientific (Scientific, floatingOrInteger)
 import qualified Data.Set as Set
@@ -99,6 +109,49 @@ data ContractCodeCheck = ContractCodeCheck
   }
   deriving stock (Eq, Show)
 
+data ClearinghouseAccountBuckets = ClearinghouseAccountBuckets
+  { cabSettlementBalanceAssets :: Integer
+  , cabTotalLockedMarginAssets :: Integer
+  , cabActivePositionMarginAssets :: Integer
+  , cabOtherLockedMarginAssets :: Integer
+  , cabFreeSettlementAssets :: Integer
+  }
+  deriving stock (Eq, Show)
+
+data TopMarginAccount = TopMarginAccount
+  { tmaAddress :: Text
+  , tmaDiscordUsername :: Maybe Text
+  , tmaIsKernelAccount :: Bool
+  , tmaIsProtocolTreasury :: Bool
+  , tmaSettlementBalanceAssets :: Integer
+  , tmaFreeSettlementAssets :: Integer
+  , tmaActivePositionMarginAssets :: Integer
+  , tmaOtherLockedMarginAssets :: Integer
+  , tmaTotalLockedMarginAssets :: Integer
+  }
+  deriving stock (Eq, Show)
+
+data MarginAccountSummary = MarginAccountSummary
+  { masAvailable :: Bool
+  , masTracked :: Int
+  , masFunded :: Int
+  , masFailedReads :: Int
+  , masSumAssets :: Integer
+  , masTopAccounts :: [TopMarginAccount]
+  }
+  deriving stock (Eq, Show)
+
+emptyMarginAccountSummary :: MarginAccountSummary
+emptyMarginAccountSummary =
+  MarginAccountSummary
+    { masAvailable = False
+    , masTracked = 0
+    , masFunded = 0
+    , masFailedReads = 0
+    , masSumAssets = 0
+    , masTopAccounts = []
+    }
+
 data ProtocolTvlSummary = ProtocolTvlSummary
   { ptsTotalTvlAssets :: Integer
   , ptsProtocolContractsTvlAssets :: Integer
@@ -120,6 +173,7 @@ data ProtocolTvlSummary = ProtocolTvlSummary
   , ptsIsComplete :: Bool
   , ptsContractHoldings :: [(ManifestContractSpec, Integer)]
   , ptsTopKernelAccounts :: [(Text, Integer)]
+  , ptsMarginAccounts :: MarginAccountSummary
   }
   deriving stock (Eq, Show)
 
@@ -156,12 +210,12 @@ getCachedContractCodeChecks client blockNum contracts =
       (all (\c -> maybe False (const True) (cccVerified c)))
       (mapConcurrently (fetchContractCodeCheck client blockNum) contracts)
 
--- | Batch all 19 protocol status & risk parameter eth_calls into 1 single
+-- | Batch all 20 protocol status, treasury & risk parameter eth_calls into 1 single
 -- atomic Multicall3 aggregate3 call at blockNum.
 fetchProtocolParamsMulticall
   :: EthClient
   -> Integer
-  -> IO (Maybe LiveProtocolStatus, Maybe Bool, Maybe Bool, LiveParameterReads)
+  -> IO (Maybe LiveProtocolStatus, Maybe Bool, Maybe Bool, Maybe Text, LiveParameterReads)
 fetchProtocolParamsMulticall client blockNum = do
   let engine = Manifest.cfdEngineAddress
       router = Manifest.orderRouterAddress
@@ -194,23 +248,26 @@ fetchProtocolParamsMulticall client blockNum = do
         , mk oracle "adverseConfidenceMultiplierBps()"
         , mk oracle "orderExecutionStalenessLimit()"
         , mk oracle "liquidationStalenessLimit()"
+        , mk engine "protocolTreasury()"
         ]
       decWith f r = if Multicall.resultSuccess r then f (Multicall.resultData r) else Nothing
       decU = decWith decodeSingleUint
       decB = decWith decodeSingleBool
+      decA = decWith decodeSingleAddress
   mRes <- timeout 4000000 $ observeIo $ Multicall.multicallAtBlock client calls blockNum
   pure $ case mRes of
-    Just (Just (Right [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, r16, r17, r18])) ->
+    Just (Just (Right [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, r16, r17, r18, r19])) ->
       ( decWith decodeProtocolStatus r0
       , decB r1
       , decB r2
+      , decA r19
       , LiveParameterReads
           (decWith decodeEngineRiskParams r3, decU r4, decU r5, decU r6)
           (decU r7, decU r8, decU r9, decU r10)
           (decU r11, decU r12, decU r13, decU r14)
           (decU r15, decU r16, decU r17, decU r18)
       )
-    _ -> (Nothing, Nothing, Nothing, emptyLiveParams)
+    _ -> (Nothing, Nothing, Nothing, Nothing, emptyLiveParams)
 
 getProtocolManifestResponse
   :: Maybe DbPool
@@ -240,12 +297,22 @@ computeProtocolManifestResponse mPool client cfg mKernel = do
       economics = extractManifestEconomics root
       contractAddressSet = Set.fromList (map (T.toLower . mcsAddress) contracts)
       settlementToken = T.toLower Manifest.settlementTokenAddress
+      clearinghouseAddr = T.toLower Manifest.marginClearinghouseAddress
+      mManifestTreasury = extractManifestTreasuryAddress root
 
-  (latestBlockRes, (kernelDbAvailable, kernelAddresses)) <-
+  (latestBlockRes, (kernelDbAvailable, kernelAddresses, marginDbAvailable, marginDbAddresses, discordHandles)) <-
     runConcurrently $
       (,)
         <$> Concurrently (ethBlockNumber client)
-        <*> Concurrently (fetchKnownKernelTradingAccounts mPool cfg mKernel contractAddressSet)
+        <*> Concurrently (fetchKnownProtocolAccounts mPool cfg mKernel contractAddressSet)
+
+  let kernelAddrSet = Set.fromList (map T.toLower kernelAddresses)
+      initialMarginCandidates =
+        Set.toList $
+          Set.fromList $
+            marginDbAddresses
+              ++ kernelAddresses
+              ++ catMaybes [mManifestTreasury]
 
   (rpcAvailable, verifiedBlock, liveStatus, housePoolPaused, degradedMode, liveParams, codeChecks, contractBalanceMap, mTvlSummary) <-
     case latestBlockRes of
@@ -262,9 +329,9 @@ computeProtocolManifestResponse mPool client cfg mKernel = do
           , Nothing
           )
       Right blockNum -> do
-        ((statusRes, hpPaused, degMode, liveReads), checks, contractBalances, kernelBalances) <-
+        ((statusRes, hpPaused, degMode, mLiveTreasury, liveReads), checks, contractBalances, kernelBalances, initialMarginBuckets) <-
           runConcurrently $
-            (,,,)
+            (,,,,)
               <$> Concurrently (fetchProtocolParamsMulticall client blockNum)
               <*> Concurrently (getCachedContractCodeChecks client blockNum contracts)
               <*> Concurrently (fetchUsdgBalancesAtBlock client settlementToken blockNum (map mcsAddress contracts))
@@ -273,10 +340,36 @@ computeProtocolManifestResponse mPool client cfg mKernel = do
                     then fetchUsdgBalancesAtBlock client settlementToken blockNum kernelAddresses
                     else pure []
                 )
+              <*> Concurrently
+                ( if marginDbAvailable && not (T.null clearinghouseAddr)
+                    then fetchClearinghouseBucketsAtBlock client clearinghouseAddr blockNum initialMarginCandidates
+                    else pure []
+                )
+
+        let activeTreasury = mLiveTreasury <|> mManifestTreasury
+            scannedSet = Set.fromList (map (T.toLower . fst) initialMarginBuckets)
+        extraTreasuryBuckets <-
+          case mLiveTreasury of
+            Just liveT
+              | marginDbAvailable
+                  && not (T.null clearinghouseAddr)
+                  && not (Set.member (T.toLower liveT) scannedSet) ->
+                  fetchClearinghouseBucketsAtBlock client clearinghouseAddr blockNum [liveT]
+            _ -> pure []
 
         let contractPairs = zip contracts (map snd contractBalances)
             balMap = Map.fromList [(T.toLower addr, mBal) | (addr, mBal) <- contractBalances]
-            tvlSummary = computeProtocolTvl contractPairs kernelDbAvailable kernelBalances
+            marginSummary =
+              computeMarginAccountSummary
+                marginDbAvailable
+                kernelAddrSet
+                activeTreasury
+                discordHandles
+                (initialMarginBuckets ++ extraTreasuryBuckets)
+            tvlSummary =
+              attachMarginAccounts
+                marginSummary
+                (computeProtocolTvl contractPairs kernelDbAvailable kernelBalances)
 
         pure
           ( True
@@ -666,6 +759,21 @@ decodeEngineRiskParams bytes
   where
     w n = decodeUint256 $ BS.take 32 $ BS.drop (n * 32) bytes
 
+decodeClearinghouseAccountBuckets :: ByteString -> Maybe ClearinghouseAccountBuckets
+decodeClearinghouseAccountBuckets bytes
+  | BS.length bytes /= 160 = Nothing
+  | otherwise =
+      Just
+        ClearinghouseAccountBuckets
+          { cabSettlementBalanceAssets = w 0
+          , cabTotalLockedMarginAssets = w 1
+          , cabActivePositionMarginAssets = w 2
+          , cabOtherLockedMarginAssets = w 3
+          , cabFreeSettlementAssets = w 4
+          }
+  where
+    w n = decodeUint256 $ BS.take 32 $ BS.drop (n * 32) bytes
+
 decodeSingleUint :: ByteString -> Maybe Integer
 decodeSingleUint bytes
   | BS.length bytes /= 32 = Nothing
@@ -678,6 +786,16 @@ decodeSingleBool bytes
       0 -> Just False
       1 -> Just True
       _ -> Nothing
+
+decodeSingleAddress :: ByteString -> Maybe Text
+decodeSingleAddress bytes
+  | BS.length bytes /= 32 = Nothing
+  | not (BS.all (== 0) (BS.take 12 bytes)) = Nothing
+  | otherwise =
+      let addrHex = "0x" <> TE.decodeUtf8 (B16.encode (BS.drop 12 bytes))
+       in if addrHex == "0x0000000000000000000000000000000000000000"
+            then Nothing
+            else Just (T.toLower addrHex)
 
 phaseLabel :: Integer -> Text
 phaseLabel 0 = "bootstrap"
@@ -750,6 +868,15 @@ extractManifestEconomics root =
         | (k, val) <- KM.toList entries
         , Just scalar <- [jsonScalarToText val]
         ]
+
+extractManifestTreasuryAddress :: Value -> Maybe Text
+extractManifestTreasuryAddress root = do
+  rel <- lookupObject "release" root
+  raw <- lookupText "deploymentTimeProtocolTreasury" rel
+  let norm = T.toLower (T.strip raw)
+  if isHexAddress40 norm && norm /= "0x0000000000000000000000000000000000000000"
+    then Just norm
+    else Nothing
 
 extractReleaseMetadata :: Value -> Value
 extractReleaseMetadata root =
@@ -865,7 +992,51 @@ computeProtocolTvl rawContractPairs kernelAvailable rawKernelPairs =
         , ptsIsComplete = isComplete
         , ptsContractHoldings = contractHoldings
         , ptsTopKernelAccounts = take 10 fundedKernel
+        , ptsMarginAccounts = emptyMarginAccountSummary
         }
+
+computeMarginAccountSummary
+  :: Bool
+  -> Set.Set Text
+  -> Maybe Text
+  -> Map.Map Text Text
+  -> [(Text, Maybe ClearinghouseAccountBuckets)]
+  -> MarginAccountSummary
+computeMarginAccountSummary available kernelSet mTreasury handles rawPairs =
+  let normTreasury = T.toLower . T.strip <$> mTreasury
+      dedup = dedupByKey (T.toLower . fst) rawPairs
+      failed = length [() | (_, Nothing) <- dedup]
+      funded =
+        sortOn
+          (\a -> (Down (tmaSettlementBalanceAssets a), tmaAddress a))
+          [ TopMarginAccount
+              { tmaAddress = normAddr
+              , tmaDiscordUsername = Map.lookup normAddr handles
+              , tmaIsKernelAccount = Set.member normAddr kernelSet
+              , tmaIsProtocolTreasury = maybe False (== normAddr) normTreasury
+              , tmaSettlementBalanceAssets = cabSettlementBalanceAssets buckets
+              , tmaFreeSettlementAssets = cabFreeSettlementAssets buckets
+              , tmaActivePositionMarginAssets = cabActivePositionMarginAssets buckets
+              , tmaOtherLockedMarginAssets = cabOtherLockedMarginAssets buckets
+              , tmaTotalLockedMarginAssets = cabTotalLockedMarginAssets buckets
+              }
+          | (addr, Just buckets) <- dedup
+          , let normAddr = T.toLower addr
+          , cabSettlementBalanceAssets buckets > 0
+          ]
+      sumAssets = sum (map tmaSettlementBalanceAssets funded)
+   in MarginAccountSummary
+        { masAvailable = available
+        , masTracked = length dedup
+        , masFunded = length funded
+        , masFailedReads = failed
+        , masSumAssets = sumAssets
+        , masTopAccounts = take 10 funded
+        }
+
+attachMarginAccounts :: MarginAccountSummary -> ProtocolTvlSummary -> ProtocolTvlSummary
+attachMarginAccounts marginSummary tvlSummary =
+  tvlSummary {ptsMarginAccounts = marginSummary}
 
 tvlSummaryToJson :: Integer -> Maybe ProtocolTvlSummary -> Value
 tvlSummaryToJson blockNum Nothing =
@@ -944,6 +1115,23 @@ tvlSummaryToJson blockNum (Just ProtocolTvlSummary {..}) =
             ]
         | (addr, bal) <- ptsTopKernelAccounts
         ]
+      MarginAccountSummary {..} = ptsMarginAccounts
+      topMarginJson =
+        [ object
+            [ "address" .= tmaAddress
+            , "discordUsername" .= tmaDiscordUsername
+            , "isKernelAccount" .= tmaIsKernelAccount
+            , "isProtocolTreasury" .= tmaIsProtocolTreasury
+            , "assets" .= show tmaSettlementBalanceAssets
+            , "freeAssets" .= show tmaFreeSettlementAssets
+            , "positionMarginAssets" .= show tmaActivePositionMarginAssets
+            , "otherLockedAssets" .= show tmaOtherLockedMarginAssets
+            , "totalLockedAssets" .= show tmaTotalLockedMarginAssets
+            , "shareOfClearinghouseBps" .= computeTvlShareBps tmaSettlementBalanceAssets ptsMarginClearinghouseAssets
+            , "shareBps" .= computeTvlShareBps tmaSettlementBalanceAssets ptsTotalTvlAssets
+            ]
+        | TopMarginAccount {..} <- masTopAccounts
+        ]
    in object
         [ "available" .= True
         , "isComplete" .= ptsIsComplete
@@ -966,9 +1154,15 @@ tvlSummaryToJson blockNum (Just ProtocolTvlSummary {..}) =
         , "kernelAccountsTracked" .= ptsKernelAccountsTracked
         , "kernelAccountsFunded" .= ptsKernelAccountsFunded
         , "kernelAccountsFailedReads" .= ptsKernelAccountsFailedReads
+        , "marginAccountsAvailable" .= masAvailable
+        , "marginAccountsTracked" .= masTracked
+        , "marginAccountsFunded" .= masFunded
+        , "marginAccountsFailedReads" .= masFailedReads
+        , "marginAccountsSumAssets" .= show masSumAssets
         , "buckets" .= buckets
         , "contractHoldings" .= contractHoldingsJson
         , "topKernelAccounts" .= topKernelJson
+        , "topMarginAccounts" .= topMarginJson
         ]
 
 fetchUsdgBalancesAtBlock :: EthClient -> Text -> Integer -> [Text] -> IO [(Text, Maybe Integer)]
@@ -1001,17 +1195,68 @@ fetchUsdgBalancesAtBlock client tokenAddr blockNum addrs = do
           (addr, Just (decodeUint256 (Multicall.resultData res)))
       | otherwise = (addr, Nothing)
 
-fetchKnownKernelTradingAccounts
+fetchClearinghouseBucketsAtBlock
+  :: EthClient
+  -> Text
+  -> Integer
+  -> [Text]
+  -> IO [(Text, Maybe ClearinghouseAccountBuckets)]
+fetchClearinghouseBucketsAtBlock _ _ _ [] = pure []
+fetchClearinghouseBucketsAtBlock client clearinghouseAddr blockNum addrs = do
+  let batches = chunksOf 50 addrs
+  batchResults <- mapConcurrently fetchBatch batches
+  pure (concat batchResults)
+  where
+    fetchBatch :: [Text] -> IO [(Text, Maybe ClearinghouseAccountBuckets)]
+    fetchBatch batch = do
+      let calls =
+            [ Multicall.Call
+                { Multicall.callTarget = clearinghouseAddr
+                , Multicall.callAllowFailure = True
+                , Multicall.callCalldata =
+                    encodeCall "getAccountAssetBuckets(address)" [encodeAddress addr]
+                }
+            | addr <- batch
+            ]
+      mRes <- timeout 4000000 $ observeIo $ Multicall.multicallAtBlock client calls blockNum
+      pure $ case mRes of
+        Just (Just (Right results)) | length results == length batch ->
+          zipWith decodeOne batch results
+        _ ->
+          map (\addr -> (addr, Nothing)) batch
+
+    decodeOne :: Text -> Multicall.CallResult -> (Text, Maybe ClearinghouseAccountBuckets)
+    decodeOne addr res
+      | Multicall.resultSuccess res =
+          (addr, decodeClearinghouseAccountBuckets (Multicall.resultData res))
+      | otherwise = (addr, Nothing)
+
+fetchKnownProtocolAccounts
   :: Maybe DbPool
   -> Config
   -> Maybe KernelGatewayConfig
   -> Set.Set Text
-  -> IO (Bool, [Text])
-fetchKnownKernelTradingAccounts Nothing _ _ _ = pure (False, [])
-fetchKnownKernelTradingAccounts (Just pool) cfg mKernel excludeContracts = do
+  -> IO (Bool, [Text], Bool, [Text], Map.Map Text Text)
+fetchKnownProtocolAccounts Nothing _ _ _ = pure (False, [], False, [], Map.empty)
+fetchKnownProtocolAccounts (Just pool) cfg mKernel excludeContracts = do
   let chainId = cfgPerpsChainId cfg
-  mRows <-
-    timeout 3000000 $
+      rawRouter = T.toLower (T.strip (cfgPerpsOrderRouter cfg))
+      router = if T.null rawRouter then T.toLower Manifest.orderRouterAddress else rawRouter
+      rawEngine = T.toLower (T.strip (cfgPerpsCfdEngine cfg))
+      engine = if T.null rawEngine then T.toLower Manifest.cfdEngineAddress else rawEngine
+      zeroAddr = "0x0000000000000000000000000000000000000000" :: Text
+      normalizeValid rows =
+        Set.toList $
+          Set.fromList
+            [ norm
+            | Only raw <- rows
+            , let norm = T.toLower (T.strip raw)
+            , isHexAddress40 norm
+            , norm /= zeroAddr
+            , not (Set.member norm excludeContracts)
+            ]
+  mRes <-
+    timeout 3500000 $
       observeIo $
         withDb pool $ \conn -> do
           prepRows <-
@@ -1058,29 +1303,87 @@ fetchKnownKernelTradingAccounts (Just pool) cfg mKernel excludeContracts = do
                         (Only chainId)
                         :: IO [Only Text]
                     )
-          divRows <-
+          divHandleRows <-
             fromMaybe []
               <$> observeIo
                 ( query_
                     conn
-                    "SELECT DISTINCT LOWER(trading_account) FROM insights_divisions_links \
-                    \WHERE trading_account IS NOT NULL"
+                    "SELECT LOWER(trading_account), TRUE, discord_username FROM insights_divisions_links \
+                    \WHERE trading_account IS NOT NULL \
+                    \UNION ALL \
+                    \SELECT LOWER(legacy_trading_account), FALSE, discord_username FROM insights_divisions_links \
+                    \WHERE legacy_trading_account IS NOT NULL"
+                    :: IO [(Text, Bool, Text)]
+                )
+          mActivityRows <-
+            observeIo
+              ( query
+                  conn
+                  "SELECT DISTINCT LOWER(account) FROM perps_account_activity \
+                  \WHERE chain_id = ? AND release_router = ? AND account IS NOT NULL \
+                  \UNION \
+                  \SELECT DISTINCT LOWER(actor) FROM perps_account_activity \
+                  \WHERE chain_id = ? AND release_router = ? AND actor IS NOT NULL"
+                  (chainId, router, chainId, router)
+                  :: IO [Only Text]
+              )
+          eventRows <-
+            fromMaybe []
+              <$> observeIo
+                ( query
+                    conn
+                    "SELECT DISTINCT LOWER(account) FROM perps_events \
+                    \WHERE chain_id = ? AND release_router = ? AND account IS NOT NULL"
+                    (chainId, router)
                     :: IO [Only Text]
                 )
-          pure (prepRows ++ opRows ++ divRows)
-  case mRows of
-    Just (Just rows) ->
-      let validAddrs =
-            Set.toList $
-              Set.fromList
-                [ norm
-                | Only raw <- rows
-                , let norm = T.toLower (T.strip raw)
-                , isHexAddress40 norm
-                , not (Set.member norm excludeContracts)
-                ]
-       in pure (True, validAddrs)
-    _ -> pure (False, [])
+          liqCandidateRows <-
+            fromMaybe []
+              <$> observeIo
+                ( query
+                    conn
+                    "SELECT DISTINCT LOWER(account) FROM perps_liquidation_candidates \
+                    \WHERE chain_id = ? AND LOWER(cfd_engine) = ?"
+                    (chainId, engine)
+                    :: IO [Only Text]
+                )
+          hasTxSendersTable <-
+            fromMaybe False . fmap (maybe False fromOnly . listToMaybe)
+              <$> observeIo
+                ( query_
+                    conn
+                    "SELECT to_regclass(format('%I.insights_tx_senders', current_schema())) IS NOT NULL"
+                    :: IO [Only Bool]
+                )
+          txSenderRows <-
+            if hasTxSendersTable
+              then
+                fromMaybe []
+                  <$> observeIo
+                    ( query
+                        conn
+                        "SELECT DISTINCT LOWER(sender_address) FROM insights_tx_senders \
+                        \WHERE chain_id = ?"
+                        (Only chainId)
+                        :: IO [Only Text]
+                    )
+              else pure []
+          let currentDivAddrRows = [Only addr | (addr, True, _) <- divHandleRows]
+              legacyDivAddrRows = [Only addr | (addr, False, _) <- divHandleRows]
+              handlesMap =
+                Map.fromList
+                  [ (T.toLower (T.strip addr), T.strip handle)
+                  | (addr, _, handle) <- divHandleRows
+                  , not (T.null (T.strip handle))
+                  ]
+              kernelAddrs = normalizeValid (prepRows ++ opRows ++ currentDivAddrRows)
+              marginAddrs =
+                normalizeValid
+                  (fromMaybe [] mActivityRows ++ eventRows ++ liqCandidateRows ++ txSenderRows ++ legacyDivAddrRows)
+          pure (True, kernelAddrs, isJust mActivityRows, marginAddrs, handlesMap)
+  case mRes of
+    Just (Just result) -> pure result
+    _ -> pure (False, [], False, [], Map.empty)
 
 isHexAddress40 :: Text -> Bool
 isHexAddress40 addr =

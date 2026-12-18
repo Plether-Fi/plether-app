@@ -128,6 +128,20 @@ export interface ProtocolTvlKernelAccount {
   shareBps: number | null
 }
 
+export interface ProtocolTvlMarginAccount {
+  address: string
+  discordUsername?: string | null
+  isKernelAccount?: boolean
+  isProtocolTreasury?: boolean
+  assets: string
+  freeAssets: string
+  positionMarginAssets: string
+  otherLockedAssets: string
+  totalLockedAssets?: string
+  shareOfClearinghouseBps: number | null
+  shareBps: number | null
+}
+
 export interface ProtocolTvlSummary {
   available: boolean
   isComplete: boolean
@@ -150,9 +164,15 @@ export interface ProtocolTvlSummary {
   kernelAccountsTracked?: number
   kernelAccountsFunded?: number
   kernelAccountsFailedReads?: number
+  marginAccountsAvailable?: boolean
+  marginAccountsTracked?: number
+  marginAccountsFunded?: number
+  marginAccountsFailedReads?: number
+  marginAccountsSumAssets?: string
   buckets?: ProtocolTvlBucket[]
   contractHoldings?: ProtocolTvlContractHolding[]
   topKernelAccounts?: ProtocolTvlKernelAccount[]
+  topMarginAccounts?: ProtocolTvlMarginAccount[]
 }
 
 export const PROTOCOL_CORE_GITHUB_REPO = 'Plether-Fi/plether-core'
