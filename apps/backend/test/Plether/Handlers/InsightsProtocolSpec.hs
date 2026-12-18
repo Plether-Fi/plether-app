@@ -4,23 +4,33 @@ import Data.Aeson (Value (..), object, (.=))
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Base16 as B16
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
+import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
-import Plether.Ethereum.Abi (encodeUint256, keccak256)
+import Plether.Ethereum.Abi (encodeAddress, encodeUint256, keccak256)
 import Plether.Handlers.InsightsProtocol
-  ( ContractCodeCheck (..)
+  ( ClearinghouseAccountBuckets (..)
+  , ContractCodeCheck (..)
   , LiveEngineRiskParams (..)
   , LiveProtocolStatus (..)
   , ManifestContractSpec (..)
+  , MarginAccountSummary (..)
   , ProtocolTvlSummary (..)
+  , TopMarginAccount (..)
+  , attachMarginAccounts
   , classifyParameterDrift
+  , computeMarginAccountSummary
   , computeProtocolTvl
   , computeTvlShareBps
+  , decodeClearinghouseAccountBuckets
   , decodeEngineRiskParams
   , decodeProtocolStatus
+  , decodeSingleAddress
   , decodeSingleBool
   , decodeSingleUint
   , extractManifestContracts
   , extractManifestEconomics
+  , extractManifestTreasuryAddress
   , phaseLabel
   , verifyRuntimeCodeHash
   )
@@ -167,3 +177,91 @@ spec = describe "Plether.Handlers.InsightsProtocol" $ do
     ptsKernelAccountsFailedReads partial `shouldBe` 1
     ptsIsComplete noDb `shouldBe` False
     ptsKernelAccountsAvailable noDb `shouldBe` False
+
+  it "decodes MarginClearinghouse.getAccountAssetBuckets and protocolTreasury address payloads" $ do
+    let bucketsPayload =
+          BS.concat
+            [ encodeUint256 250_000_000 -- settlementBalanceAssets
+            , encodeUint256 175_000_000 -- totalLockedMarginAssets
+            , encodeUint256 150_000_000 -- activePositionMarginAssets
+            , encodeUint256 25_000_000 -- otherLockedMarginAssets
+            , encodeUint256 75_000_000 -- freeSettlementAssets
+            ]
+    decodeClearinghouseAccountBuckets bucketsPayload
+      `shouldBe` Just
+        ClearinghouseAccountBuckets
+          { cabSettlementBalanceAssets = 250_000_000
+          , cabTotalLockedMarginAssets = 175_000_000
+          , cabActivePositionMarginAssets = 150_000_000
+          , cabOtherLockedMarginAssets = 25_000_000
+          , cabFreeSettlementAssets = 75_000_000
+          }
+    decodeClearinghouseAccountBuckets (BS.replicate 128 0) `shouldBe` Nothing
+
+    let treasuryAddr = "0x3b93f0045c2bc988a011e78ef7eb444860fb6c19"
+    decodeSingleAddress (encodeAddress treasuryAddr) `shouldBe` Just treasuryAddr
+    decodeSingleAddress (encodeAddress "0x0000000000000000000000000000000000000000") `shouldBe` Nothing
+    decodeSingleAddress (BS.cons 1 (BS.drop 1 (encodeAddress treasuryAddr))) `shouldBe` Nothing
+    decodeSingleAddress (BS.replicate 20 0x11) `shouldBe` Nothing
+    extractManifestTreasuryAddress
+      (object ["release" .= object ["deploymentTimeProtocolTreasury" .= ("0x3b93F0045c2Bc988A011E78EF7EB444860FB6C19" :: T.Text)]])
+      `shouldBe` Just treasuryAddr
+    extractManifestTreasuryAddress
+      (object ["release" .= object ["deploymentTimeProtocolTreasury" .= ("0x0000000000000000000000000000000000000000" :: T.Text)]])
+      `shouldBe` Nothing
+
+  it "ranks top MarginClearinghouse accounts, tags treasury/kernel/discord, and caps at 10" $ do
+    let acctTrader = "0x1111111111111111111111111111111111111111"
+        acctTreasury = "0x2222222222222222222222222222222222222222"
+        acctZero = "0x3333333333333333333333333333333333333333"
+        acctFailed = "0x4444444444444444444444444444444444444444"
+        extraAccounts =
+          [ ("0x00000000000000000000000000000000000000a" <> T.pack (show i), Just (ClearinghouseAccountBuckets (toInteger (i + 1) * 10_000_000) 0 0 0 (toInteger (i + 1) * 10_000_000)))
+          | i <- [0 :: Int .. 9]
+          ]
+        marginSummary =
+          computeMarginAccountSummary
+            True
+            (Set.fromList [acctTrader])
+            (Just "0x2222222222222222222222222222222222222222")
+            (Map.fromList [(acctTrader, "alice")])
+            ( [ (acctTrader, Just (ClearinghouseAccountBuckets 400_000_000 320_000_000 300_000_000 20_000_000 80_000_000))
+              , ("0x1111111111111111111111111111111111111111", Just (ClearinghouseAccountBuckets 999_000_000 0 0 0 999_000_000))
+              , (acctTreasury, Just (ClearinghouseAccountBuckets 150_000_000 0 0 0 150_000_000))
+              , (acctZero, Just (ClearinghouseAccountBuckets 0 0 0 0 0))
+              , (acctFailed, Nothing)
+              ]
+                ++ extraAccounts
+            )
+        ch = ManifestContractSpec "marginClearinghouse" "0x0000000000000000000000000000000000000004" "0x04"
+        attached = attachMarginAccounts marginSummary (computeProtocolTvl [(ch, Just 1_100_000_000)] True [])
+    masAvailable (ptsMarginAccounts attached) `shouldBe` True
+    masTracked (ptsMarginAccounts attached) `shouldBe` 14
+    masFunded (ptsMarginAccounts attached) `shouldBe` 12
+    masFailedReads (ptsMarginAccounts attached) `shouldBe` 1
+    masSumAssets (ptsMarginAccounts attached) `shouldBe` 1_100_000_000
+    length (masTopAccounts (ptsMarginAccounts attached)) `shouldBe` 10
+    take 2 (masTopAccounts (ptsMarginAccounts attached))
+      `shouldBe` [ TopMarginAccount
+                    { tmaAddress = acctTrader
+                    , tmaDiscordUsername = Just "alice"
+                    , tmaIsKernelAccount = True
+                    , tmaIsProtocolTreasury = False
+                    , tmaSettlementBalanceAssets = 400_000_000
+                    , tmaFreeSettlementAssets = 80_000_000
+                    , tmaActivePositionMarginAssets = 300_000_000
+                    , tmaOtherLockedMarginAssets = 20_000_000
+                    , tmaTotalLockedMarginAssets = 320_000_000
+                    }
+                 , TopMarginAccount
+                    { tmaAddress = acctTreasury
+                    , tmaDiscordUsername = Nothing
+                    , tmaIsKernelAccount = False
+                    , tmaIsProtocolTreasury = True
+                    , tmaSettlementBalanceAssets = 150_000_000
+                    , tmaFreeSettlementAssets = 150_000_000
+                    , tmaActivePositionMarginAssets = 0
+                    , tmaOtherLockedMarginAssets = 0
+                    , tmaTotalLockedMarginAssets = 0
+                    }
+                 ]

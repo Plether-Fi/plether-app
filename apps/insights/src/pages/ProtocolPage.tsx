@@ -89,6 +89,19 @@ function formatTvlAssetDisplay(raw: string | null | undefined): string {
   return val >= 10_000_000_000_000n ? formatCompactAssets(raw) : formatAssets(raw)
 }
 
+function parseUnsignedBigInt(raw: string | null | undefined): bigint {
+  if (!raw || !/^\d+$/.test(raw)) return 0n
+  try {
+    return BigInt(raw)
+  } catch {
+    return 0n
+  }
+}
+
+function formatCompactUsdgBare(raw: string | null | undefined): string {
+  return formatCompactAssets(raw).replace(/\s+USDG$/, '')
+}
+
 function paramStatusPill(status: ProtocolParameterStatus): { tone: StatusTone; label: string } {
   switch (status) {
     case 'match':
@@ -905,7 +918,10 @@ export function ProtocolPage() {
                                 <div className="mt-2.5 border-t border-brand-border/15 pt-2 font-mono text-[10px] text-content-tertiary">
                                   {bucket.key === 'kernel_v4_accounts'
                                     ? `${String(bucket.addressCount)} funded wallet${bucket.addressCount === 1 ? '' : 's'} of ${String(data.tvl?.kernelAccountsTracked ?? 0)} tracked`
-                                    : `${String(bucket.addressCount)} funded contract${bucket.addressCount === 1 ? '' : 's'}`}
+                                    : bucket.key === 'margin_clearinghouse' &&
+                                        data.tvl?.marginAccountsAvailable
+                                      ? `${String(data.tvl.marginAccountsFunded ?? 0)} funded account${data.tvl.marginAccountsFunded === 1 ? '' : 's'} of ${String(data.tvl.marginAccountsTracked ?? 0)} tracked`
+                                      : `${String(bucket.addressCount)} funded contract${bucket.addressCount === 1 ? '' : 's'}`}
                                 </div>
                               )}
                             </div>
@@ -965,52 +981,150 @@ export function ProtocolPage() {
 
                     <div className="min-w-0 space-y-2.5">
                       <div className="flex items-baseline justify-between gap-2">
-                        <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-chart-blue">
-                          Top Funded Kernel v4 Trading Accounts
+                        <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                          Top Margin Clearinghouse Accounts
                         </h3>
                         <span className="font-mono text-[11px] text-content-tertiary">
-                          {String(data.tvl.kernelAccountsFunded ?? 0)} funded /{' '}
-                          {String(data.tvl.kernelAccountsTracked ?? 0)} tracked
+                          {data.tvl.marginAccountsAvailable
+                            ? `${String(data.tvl.marginAccountsFunded ?? 0)} funded / ${String(data.tvl.marginAccountsTracked ?? 0)} tracked`
+                            : 'Ledger pending'}
                         </span>
                       </div>
-                      {data.tvl.topKernelAccounts && data.tvl.topKernelAccounts.length > 0 ? (
-                        <ul className="divide-y divide-brand-border/15 border border-brand-border/20 bg-app-bg">
-                          {data.tvl.topKernelAccounts.map((acct) => (
-                            <li
-                              key={acct.address}
-                              className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
-                            >
-                              <div className="flex min-w-0 items-center gap-2">
-                                <AddressAvatar address={acct.address} size={16} />
-                                <Link
-                                  to={`/trading-accounts/${acct.address}`}
-                                  className="font-mono font-semibold text-brand-peach hover:underline"
+                      {data.tvl.topMarginAccounts && data.tvl.topMarginAccounts.length > 0 ? (
+                        <div className="border border-brand-border/20 bg-app-bg">
+                          <ul className="divide-y divide-brand-border/15">
+                            {data.tvl.topMarginAccounts.map((acct) => {
+                              const posLocked = parseUnsignedBigInt(acct.positionMarginAssets)
+                              const otherLocked = parseUnsignedBigInt(acct.otherLockedAssets)
+                              const freeAmt = parseUnsignedBigInt(acct.freeAssets)
+                              const splitParts: string[] = []
+                              if (posLocked > 0n) {
+                                splitParts.push(`Pos ${formatCompactUsdgBare(acct.positionMarginAssets)}`)
+                              }
+                              if (otherLocked > 0n) {
+                                splitParts.push(`Reserved ${formatCompactUsdgBare(acct.otherLockedAssets)}`)
+                              }
+                              if (freeAmt > 0n || splitParts.length === 0) {
+                                splitParts.push(`Free ${formatCompactUsdgBare(acct.freeAssets)}`)
+                              }
+                              const splitLabel =
+                                acct.isProtocolTreasury && posLocked === 0n && otherLocked === 0n
+                                  ? 'Accrued protocol fees'
+                                  : `${splitParts.join(' · ')} USDG`
+                              const handle = acct.discordUsername?.trim()
+                                ? `@${acct.discordUsername.trim().replace(/^@/, '')}`
+                                : null
+                              const shareBps = acct.shareOfClearinghouseBps ?? acct.shareBps
+                              return (
+                                <li
+                                  key={acct.address}
+                                  className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
                                 >
-                                  {shortAddress(acct.address)}
-                                </Link>
-                                <Link
-                                  to={`/wallets/${acct.address}`}
-                                  className="font-mono text-[11px] text-content-tertiary hover:text-content-primary hover:underline"
-                                >
-                                  wallet
-                                </Link>
-                              </div>
-                              <div className="flex shrink-0 items-baseline gap-2.5 font-mono tabular-nums">
-                                <span className="font-semibold text-content-primary">
-                                  {formatAssets(acct.assets)}
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <AddressAvatar address={acct.address} size={16} />
+                                      <Link
+                                        to={`/wallets/${acct.address}`}
+                                        title={acct.address}
+                                        className={
+                                          handle
+                                            ? 'font-sans font-semibold text-brand-peach hover:underline'
+                                            : 'font-mono font-semibold text-brand-peach hover:underline'
+                                        }
+                                      >
+                                        {handle ?? shortAddress(acct.address)}
+                                      </Link>
+                                      {handle ? (
+                                        <span className="font-mono text-[11px] text-content-tertiary">
+                                          {shortAddress(acct.address)}
+                                        </span>
+                                      ) : null}
+                                      {acct.isProtocolTreasury ? (
+                                        <Link
+                                          to="/treasury"
+                                          className="border border-brand-peach/35 bg-brand-peach/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-brand-peach transition-colors hover:bg-brand-peach/20"
+                                        >
+                                          Treasury
+                                        </Link>
+                                      ) : null}
+                                      {acct.isKernelAccount ? (
+                                        <Link
+                                          to={`/trading-accounts/${acct.address}`}
+                                          className="font-mono text-[11px] text-content-tertiary hover:text-content-primary hover:underline"
+                                        >
+                                          smart account
+                                        </Link>
+                                      ) : null}
+                                    </div>
+                                    <div className="mt-0.5 pl-6 font-mono text-[10px] tabular-nums text-content-tertiary">
+                                      {splitLabel}
+                                    </div>
+                                  </div>
+                                  <div
+                                    className="flex shrink-0 items-baseline gap-2.5 font-mono tabular-nums"
+                                    title={
+                                      acct.shareOfClearinghouseBps != null
+                                        ? `${formatTvlShareBps(acct.shareOfClearinghouseBps)} of Margin Clearinghouse${
+                                            acct.shareBps != null
+                                              ? ` (${formatTvlShareBps(acct.shareBps)} of total TVL)`
+                                              : ''
+                                          }`
+                                        : undefined
+                                    }
+                                  >
+                                    <span className="font-semibold text-content-primary">
+                                      {formatAssets(acct.assets)}
+                                    </span>
+                                    <span className="w-14 text-right text-[11px] text-content-tertiary">
+                                      {formatTvlShareBps(shareBps)}
+                                    </span>
+                                  </div>
+                                </li>
+                              )
+                            })}
+                          </ul>
+                          {(() => {
+                            const topCount = data.tvl.topMarginAccounts.length
+                            const fundedTotal = data.tvl.marginAccountsFunded ?? topCount
+                            const failedReads = data.tvl.marginAccountsFailedReads ?? 0
+                            const clearinghouseBig = parseUnsignedBigInt(
+                              data.tvl.marginClearinghouseAssets,
+                            )
+                            const trackedSumBig = parseUnsignedBigInt(
+                              data.tvl.marginAccountsSumAssets,
+                            )
+                            const hasPartialSum =
+                              data.tvl.marginAccountsSumAssets != null &&
+                              clearinghouseBig > 0n &&
+                              trackedSumBig < clearinghouseBig
+                            return (
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-border/15 px-3.5 py-2 font-mono text-[10px] text-content-tertiary">
+                                <span>
+                                  {fundedTotal > topCount
+                                    ? `Showing top ${String(topCount)} of ${String(fundedTotal)} funded accounts · % of Margin Clearinghouse`
+                                    : `Shares are % of Margin Clearinghouse (${formatTvlAssetDisplay(data.tvl.marginClearinghouseAssets)})`}
                                 </span>
-                                <span className="w-14 text-right text-[11px] text-content-tertiary">
-                                  {formatTvlShareBps(acct.shareBps)}
-                                </span>
+                                {failedReads > 0 ? (
+                                  <span className="text-brand-yellow">
+                                    {String(failedReads)} account read{failedReads === 1 ? '' : 's'}{' '}
+                                    failed
+                                  </span>
+                                ) : hasPartialSum ? (
+                                  <span>
+                                    Tracked sum: {formatTvlAssetDisplay(data.tvl.marginAccountsSumAssets)}
+                                  </span>
+                                ) : null}
                               </div>
-                            </li>
-                          ))}
-                        </ul>
+                            )
+                          })()}
+                        </div>
                       ) : (
                         <div className="border border-brand-border/20 bg-app-bg px-3.5 py-4 text-xs text-content-tertiary">
-                          {data.tvl.kernelAccountsAvailable
-                            ? 'All tracked Kernel v4 trading accounts currently hold 0.00 USDG outside MarginClearinghouse.'
-                            : 'Kernel v4 trading account ledger is currently unavailable.'}
+                          {data.tvl.marginAccountsAvailable === true
+                            ? 'No tracked accounts currently hold USDG inside MarginClearinghouse.'
+                            : data.tvl.marginAccountsAvailable === false
+                              ? 'Margin Clearinghouse account ledger is currently unavailable.'
+                              : 'Margin Clearinghouse account breakdown awaiting backend deploy.'}
                         </div>
                       )}
                     </div>
