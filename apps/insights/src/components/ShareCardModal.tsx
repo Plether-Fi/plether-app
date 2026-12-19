@@ -57,7 +57,13 @@ export function ShareCardModal({
         ? `${pageOrigin}/oracle/updates/${encodeURIComponent(activeCard.data.updateId)}`
         : `${pageOrigin}/oracle`
     }
+    if (activeCard.data.kind === 'open_trade' && activeCard.data.txHash) {
+      return `${pageOrigin}/tx/${encodeURIComponent(activeCard.data.txHash.toLowerCase())}`
+    }
     const account = activeCard.data.account.toLowerCase()
+    if (activeCard.data.kind === 'position_lifecycle' && activeCard.data.positionId) {
+      return `${pageOrigin}/wallets/${account}/positions/${encodeURIComponent(activeCard.data.positionId)}`
+    }
     if (activeCard.data.kind === 'trade' && activeCard.id.startsWith('trade-')) {
       const tradeId = activeCard.id.slice('trade-'.length)
       return `${pageOrigin}/wallets/${account}?trade=${encodeURIComponent(tradeId)}`
