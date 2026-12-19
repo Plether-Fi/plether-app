@@ -57,6 +57,8 @@ oracle_updater_private_key_ssm_parameter_name        = "/plether/mainnet/oracle-
 liquidation_keeper_private_key_ssm_parameter_name    = "/plether/mainnet/liquidation-keeper-private-key"
 lp_settlement_private_key_ssm_parameter_name         = "/plether/mainnet/lp-settlement-private-key"
 protection_worker_private_key_ssm_parameter_name     = "/plether/mainnet/protection-worker-private-key"
+# Must point at a dedicated non-master PostgreSQL role (e.g. plether_app), never the
+# RDS-managed `plether` master user whose Secrets Manager password auto-rotates every 7 days.
 database_url_ssm_parameter_name                      = "/plether/mainnet/database-url"
 posthog_otlp_authorization_header_ssm_parameter_name = "/plether/mainnet/posthog-otlp-authorization-header"
 aa_proxy_origin_token_ssm_parameter_name             = "/plether/mainnet/aa-proxy-origin-token"

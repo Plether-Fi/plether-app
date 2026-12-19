@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { OracleBasketComponent } from '../api'
+import { currencyColor } from '../utils/currencyColor'
 import { formatPrice } from '../utils/format'
+import { SlidingGroup } from './SlidingGroup'
 
 export type BasketChartMode = 'value' | 'weight'
 
@@ -27,17 +29,6 @@ interface SliceItem {
   startAngle: number
   endAngle: number
 }
-
-const CURRENCY_PALETTE: Record<string, string> = {
-  'EUR/USD': '#FFB78B',
-  'JPY/USD': '#7CC4FA',
-  'GBP/USD': '#6EE7B7',
-  'CAD/USD': '#FCD34D',
-  'SEK/USD': '#C4B5FD',
-  'CHF/USD': '#FB7185',
-}
-
-const FALLBACK_COLORS = ['#FFB78B', '#7CC4FA', '#6EE7B7', '#FCD34D', '#C4B5FD', '#FB7185']
 
 const DONUT_VIEWBOX_SIZE = 240
 const DONUT_CENTER = DONUT_VIEWBOX_SIZE / 2
@@ -124,7 +115,7 @@ export function OracleBasketPieChart({
         symbol: comp.symbol,
         feedSymbol: comp.feedSymbol,
         feedId: comp.feedId,
-        color: CURRENCY_PALETTE[comp.symbol] ?? FALLBACK_COLORS[idx % FALLBACK_COLORS.length],
+        color: currencyColor(comp.symbol, idx),
         targetWeightBps,
         effectiveShareBps,
         activeBps: Math.max(0, activeBps),
@@ -186,20 +177,22 @@ export function OracleBasketPieChart({
           </p>
         </div>
 
-        <div
+        <SlidingGroup
+          indicatorClassName="bg-brand-peach/20"
           className="inline-flex flex-wrap border border-brand-border/35 bg-surface-canvas p-0.5 font-mono text-[11px]"
           role="group"
           aria-label="Basket pie chart mode"
         >
           <button
             type="button"
+            aria-pressed={activeMode === 'value'}
             disabled={!hasEffectiveShares}
             onClick={() => {
               setMode('value')
             }}
             className={`px-2.5 py-1 transition-colors ${
               activeMode === 'value'
-                ? 'bg-brand-peach/20 font-semibold text-brand-peach'
+                ? 'font-semibold text-brand-peach'
                 : 'text-content-secondary hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40'
             }`}
           >
@@ -207,18 +200,19 @@ export function OracleBasketPieChart({
           </button>
           <button
             type="button"
+            aria-pressed={activeMode === 'weight'}
             onClick={() => {
               setMode('weight')
             }}
             className={`px-2.5 py-1 transition-colors ${
               activeMode === 'weight'
-                ? 'bg-brand-peach/20 font-semibold text-brand-peach'
+                ? 'font-semibold text-brand-peach'
                 : 'text-content-secondary hover:text-content-primary'
             }`}
           >
             Target Weights
           </button>
-        </div>
+        </SlidingGroup>
       </div>
 
       <div className="grid items-center gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
@@ -239,7 +233,7 @@ export function OracleBasketPieChart({
                 cy={DONUT_CENTER}
                 r={DONUT_TRACK_RADIUS}
                 fill="none"
-                stroke="rgba(255, 255, 255, 0.04)"
+                stroke="color-mix(in srgb, var(--color-content-primary) 4%, transparent)"
                 strokeWidth={DONUT_TRACK_WIDTH}
               />
               {slices.map((slice) => {
@@ -259,9 +253,9 @@ export function OracleBasketPieChart({
                     d={path}
                     fill={slice.color}
                     fillOpacity={isDimmed ? 0.35 : 0.94}
-                    stroke={isFocused ? '#FFFFFF' : 'rgba(13, 10, 12, 0.7)'}
+                    stroke={isFocused ? 'var(--color-content-primary)' : 'color-mix(in srgb, var(--color-app-bg) 70%, transparent)'}
                     strokeWidth={isFocused ? 1.75 : 1}
-                    className="cursor-pointer transition-all duration-150 outline-none focus-visible:stroke-white focus-visible:stroke-2"
+                    className="cursor-pointer transition-all duration-150 outline-none focus-visible:stroke-content-primary focus-visible:stroke-2"
                     tabIndex={0}
                     role="button"
                     aria-label={`${slice.symbol} ${formatBpsPercent(slice.activeBps)}`}
@@ -341,7 +335,7 @@ export function OracleBasketPieChart({
             </div>
           </div>
 
-          <p className="mt-2.5 text-center font-mono text-[10px] uppercase tracking-[0.12em] text-brand-peach/85">
+          <p className="mt-2.5 text-center font-mono text-[10px] uppercase tracking-[0.12em] text-brand-peach">
             {activeMode === 'value' ? '6-FX Value Share' : '6-FX Target Wt'}
           </p>
         </div>

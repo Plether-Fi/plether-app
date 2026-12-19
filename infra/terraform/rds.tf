@@ -39,8 +39,13 @@ resource "aws_db_instance" "postgres" {
   ca_cert_identifier    = var.db_ca_cert_identifier
   apply_immediately     = var.db_apply_immediately
 
-  db_name                     = var.db_snapshot_identifier == null ? "plether" : null
-  username                    = var.db_snapshot_identifier == null ? var.db_username : null
+  db_name  = var.db_snapshot_identifier == null ? "plether" : null
+  username = var.db_snapshot_identifier == null ? var.db_username : null
+  # NOTE: manage_master_user_password enables AWS Secrets Manager automatic 7-day
+  # password rotation on the RDS master user (`var.db_username`). Runtime ECS tasks
+  # consuming static SSM `database_url_ssm_parameter_name` MUST authenticate as a
+  # dedicated non-master PostgreSQL role (e.g. `plether_app`), never the rotating
+  # master user. See docs/runbooks/rds-pitr-recovery.md.
   manage_master_user_password = var.db_snapshot_identifier == null && var.db_manage_master_user_password ? true : null
   password                    = var.db_snapshot_identifier == null && !var.db_manage_master_user_password ? var.db_password : null
 

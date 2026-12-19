@@ -39,6 +39,8 @@ import qualified Data.Text.Encoding as TextEncoding
 import Data.Time (UTCTime, addUTCTime, getCurrentTime)
 import Data.Time.Clock.POSIX (utcTimeToPOSIXSeconds)
 import Database.PostgreSQL.Simple (Connection, Only (..), close, connectPostgreSQL, execute, execute_, query, query_, withTransaction)
+import Plether.Database.Insights.Registration (RegistrationCleanupResult (..))
+import Plether.Insights.Registration.Cleanup (runRegistrationCleanupOnce)
 import Plether.Handlers.InsightsExecution
   ( ensureTxSenderCacheTable
   , fetchLiquidationQuality
@@ -719,6 +721,27 @@ insightsDatabaseSpec databaseUrl =
                 mssLinksAlreadyPresent s `shouldBe` 2
                 mssPublicationAlreadySeeded s `shouldBe` True
                 mssPublicationSeeded s `shouldBe` False
+
+    it "prunes expired standalone Divisions sessions and rate-limit buckets without touching active rows" $
+      withInsightsDatabase databaseUrl $ \pool -> withDb pool $ \conn -> do
+        ensureDivisionsSchema conn
+        void $ execute_ conn "DELETE FROM insights_divisions_link_sessions"
+        void $ execute_ conn "DELETE FROM insights_registration_rate_limits"
+        void $ execute_ conn
+          "INSERT INTO insights_divisions_link_sessions (session_digest, expires_at) \
+          \VALUES (decode('0101010101010101010101010101010101010101010101010101010101010101','hex'), NOW() - INTERVAL '10 minutes'), \
+          \       (decode('0202020202020202020202020202020202020202020202020202020202020202','hex'), NOW() + INTERVAL '30 minutes')"
+        void $ execute_ conn
+          "INSERT INTO insights_registration_rate_limits (scope_digest, window_epoch_minute, request_count) \
+          \VALUES (decode('0303030303030303030303030303030303030303030303030303030303030303','hex'), 100, 1), \
+          \       (decode('0404040404040404040404040404040404040404040404040404040404040404','hex'), FLOOR(EXTRACT(EPOCH FROM NOW()) / 60)::BIGINT + 5, 1)"
+        result <- runRegistrationCleanupOnce False True conn
+        rcrCleanedRecords result `shouldBe` 2
+        rcrMayHaveMore result `shouldBe` False
+        (query_ conn "SELECT COUNT(*) FROM insights_divisions_link_sessions" :: IO [Only Integer])
+          `shouldReturn` [Only 1]
+        (query_ conn "SELECT COUNT(*) FROM insights_registration_rate_limits" :: IO [Only Integer])
+          `shouldReturn` [Only 1]
 
     it "recovers Divisions depositFor funding from its receipt once and still requires the indexed custody transfer" $
       withInsightsDatabase databaseUrl $ \pool -> do

@@ -1,5 +1,10 @@
 dofile('posthog-projection.lua')
 
+local chartCode,_,chart = project_posthog('plether-api-firelens-test',0,{
+  event='api_chart_db_limit_exceeded',SeverityText='WARN',http_route='/private',limit=4})
+assert(chartCode==2 and chart.event=='api_chart_db_limit_exceeded' and chart.SeverityNumber==13)
+assert(chart.http_route==nil and chart.limit==nil)
+
 for _, reason in ipairs({'RPC_RANGE_LIMIT', 'RPC_RATE_LIMIT', 'RPC_TIMEOUT', 'RPC_INVALID_RESPONSE', 'RPC_UNAVAILABLE'}) do
   local _,_,safe = project_posthog('test',0,{event='aa_reconciler_rpc_unavailable',reason_code=reason,
     reason='https://private.invalid/token',error='signed private calldata',rpc_url='secret'})
@@ -53,19 +58,27 @@ assert(safe.error==nil and safe.order_ids==nil and safe.signer_balance_wei==nil 
 assert(safe.attempt_id==raw.attempt_id and safe.duration_ms==12 and safe.SeverityNumber==17)
 assert(safe.resource.attributes['user.address']==nil)
 assert(raw.message:find('0x') and raw.error=='secret raw payload') -- CloudWatch copy unchanged
-local _,_,unknown=project_posthog('plether-alto-firelens-test',0,{msg='secret',err={stack='secret'},attempt_id='0xdead',reason_code='phc_secret'})
-assert(unknown.message=='unclassified_service_log' and unknown.attempt_id==nil and unknown.reason_code==nil)
+local codeUnknown,_,unknown=project_posthog('plether-alto-firelens-test',0,{msg='secret',err={stack='secret'},attempt_id='0xdead',reason_code='phc_secret'})
+assert(codeUnknown==-1 and unknown.message=='unclassified_service_log' and unknown.attempt_id==nil and unknown.reason_code==nil)
+for _, sev in ipairs({'TRACE','DEBUG','INFO'}) do
+  local dropCode,_,dropped = project_posthog('plether-api-firelens-test',0,{event='api_foreground_request_completed',SeverityText=sev,duration_ms=12})
+  assert(dropCode==-1 and dropped.message=='unclassified_service_log')
+end
+for _, sev in ipairs({'WARN','ERROR','FATAL'}) do
+  local keepCode,_,kept = project_posthog('plether-api-firelens-test',0,{event='unexpected_service_failure',SeverityText=sev,error='secret'})
+  assert(keepCode==2 and kept.message=='unclassified_service_log' and kept.SeverityText==sev and kept.error==nil)
+end
 for _, malformed in ipairs({'raw secret payload', 123, false, {resource='secret',event={},duration_ms=0/0,reason_code='https://secret.invalid'}}) do
   local _,_,projected = project_posthog('plether-alto-firelens-test',0,malformed)
   assert(type(projected)=='table' and projected.message=='unclassified_service_log')
   assert(projected.reason_code==nil and projected.duration_ms==nil)
 end
 local broken = setmetatable({}, {__index=function() error('credential payload') end})
-local _,_,failure = project_posthog('plether-alto-firelens-test',0,broken)
-assert(failure.message=='diagnostic_projection_failed')
+local failureCode,_,failure = project_posthog('plether-alto-firelens-test',0,broken)
+assert(failureCode==2 and failure.message=='diagnostic_projection_failed')
 assert(failure.error==nil and failure.log==nil)
-local _,_,credential = project_posthog('plether-alto-firelens-test',0,{event='AKIAEXAMPLECREDENTIAL',stage='private_alphanumeric_secret',reason_code='MY_PRIVATE_SECRET'})
-assert(credential.message=='unclassified_service_log' and credential.stage==nil and credential.reason_code==nil)
+local credCode,_,credential = project_posthog('plether-alto-firelens-test',0,{event='AKIAEXAMPLECREDENTIAL',stage='private_alphanumeric_secret',reason_code='MY_PRIVATE_SECRET'})
+assert(credCode==-1 and credential.message=='unclassified_service_log' and credential.stage==nil and credential.reason_code==nil)
 print('PostHog projection privacy fixtures passed')
 for _,reason in ipairs({'KEEPER_SAME_BLOCK','KEEPER_ENGINE_FAILURE','KEEPER_INSUFFICIENT_GAS'}) do
   local original = { event='keeper_order_deferral_summary', reason_code=reason,

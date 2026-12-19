@@ -147,6 +147,7 @@ function executionContext() {
 function workerEnv(overrides: Record<string, unknown> = {}) {
   return {
     BACKEND_URL: 'https://backend.example',
+    CHART_LIMITER: { fetch: async () => new Response(null, { status: 204 }) },
     ASSETS: { fetch: vi.fn() },
     ...overrides,
   }
@@ -537,6 +538,8 @@ describe('Perps public edge caching', () => {
     }
 
     const trailingSlashUrls = [
+      'https://app.example/api/perps/v1/perps/basket/%63andles/current?interval=900',
+      'https://app.example/api/perps/v1/perps/basket//history?range=7d&interval=300',
       'https://app.example/api/perps/v1/perps/basket/candles/current/?rand12345',
       'https://app.example/api/perps/v1/perps/basket/latest/?rand12345',
       'https://app.example/api/perps/v1/?rand12345',
@@ -950,7 +953,49 @@ describe('Perps public edge caching', () => {
     expect(fetchMock.mock.calls.filter(([input]) => !isCurrentCandleFetch(input))).toHaveLength(2)
   })
 
-  it('does not serve a cached generation when the authoritative identity probe fails', async () => {
+  it.each([429, 503])('stops at a %i identity response even on a warm cache', async (status) => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000)
+    const cache = new MemoryCache()
+    vi.stubGlobal('caches', { default: cache })
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(currentCandleResponse())
+      .mockResolvedValueOnce(candlePageResponse())
+      .mockResolvedValueOnce(new Response('busy', {
+        status, headers: {
+          'Retry-After': '7', 'Cache-Control': 'public', 'X-Plether-Candle-Validated-At': '1800000000',
+        },
+      }))
+    vi.stubGlobal('fetch', fetchMock)
+    const url = 'https://app.example/api/perps/v1/perps/basket/candles?interval=300&cursor=1800000000'
+    const context = executionContext()
+    const seeded = await worker.fetch(new Request(url), workerEnv(), context)
+    await Promise.all(context.promises)
+    expect(seeded.headers.get('X-Plether-Edge-Cache')).toBe('MISS')
+
+    const next = executionContext()
+    const response = await worker.fetch(new Request(url), workerEnv(), next)
+    expect(response.status).toBe(status)
+    expect(response.headers.get('Retry-After')).toBe('7')
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    expect(response.headers.get('X-Plether-Edge-Cache')).toBeNull()
+    await expect(response.text()).resolves.toBe('busy')
+    expect(next.promises).toHaveLength(0)
+    expect(cache.put).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not fetch a page after an unclassified 503 without retry guidance', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000)
+    const fetchMock = vi.fn(async () => new Response('unavailable', { status: 503 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const url = 'https://app.example/api/perps/v1/perps/basket/candles?interval=300&cursor=1800000000'
+    const response = await worker.fetch(new Request(url), workerEnv(), executionContext())
+    expect(response.status).toBe(503)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['incomplete identity', 'current-only coverage failure'])('bypasses shared history for %s', async (failure) => {
     vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000)
     const cache = new MemoryCache()
     vi.stubGlobal('caches', { default: cache })
@@ -959,9 +1004,11 @@ describe('Perps public edge caching', () => {
     const fetchMock = vi.fn(async (input: unknown) => {
       if (isCurrentCandleFetch(input)) {
         probeCount += 1
-        return probeCount === 1
-          ? currentCandleResponse(candleIdentity(7))
-          : new Response('unavailable', { status: 503 })
+        if (probeCount === 1) return currentCandleResponse(candleIdentity(7))
+        if (failure === 'incomplete identity') return jsonResponse()
+        return Response.json({ error: { code: 'NETWORK_ERROR', message: 'Stale current coverage' } }, {
+          status: 503, headers: { 'X-Plether-Candle-Validated-At': '1800000000' },
+        })
       }
       pageCount += 1
       return candlePageResponse(candleIdentity(pageCount === 1 ? 7 : 8))

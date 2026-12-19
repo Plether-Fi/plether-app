@@ -335,6 +335,9 @@ runLatestOnce providerGate manager ethClient pool cfg = do
     Left err -> pure $ Left err
     Right update -> cacheBasketUpdate ethClient pool cfg Nothing update
 
+priceGapRecoveryChainSupported :: Integer -> Bool
+priceGapRecoveryChainSupported chainId = chainId == 421_614 || chainId == 42161
+
 runClosedPriceGapRecovery
   :: Manager
   -> EthClient
@@ -346,8 +349,8 @@ runClosedPriceGapRecovery
   -> T.Text
   -> IO (Either T.Text PriceGapRecoveryResult)
 runClosedPriceGapRecovery manager ethClient pool cfg expectedCoverageEnd recoverBefore requestedBy requestReference
-  | cfgPerpsChainId cfg /= 421_614 =
-      pure $ Left "Closed price-gap recovery is restricted to Sepolia chain 421614"
+  | not $ priceGapRecoveryChainSupported (cfgPerpsChainId cfg) =
+      pure $ Left "Closed price-gap recovery is restricted to Arbitrum Sepolia (421614) and Arbitrum One (42161)"
   | not $ candleWritesEnabled cfg =
       pure $ Left "Closed price-gap recovery requires PERPS_CANDLE_WRITE_MODE=dual"
   | otherwise = do
@@ -421,7 +424,7 @@ runLivePriceGapRecovery
 runLivePriceGapRecovery manager client pool cfg args =
   case (waExpectedCoverageEnd args, waRecoverBefore args) of
     (Just start, Just deadline)
-      | cfgPerpsChainId cfg == 421_614
+      | priceGapRecoveryChainSupported (cfgPerpsChainId cfg)
       , candleWritesEnabled cfg
       , Just key <- cfgPythApiKey cfg
       , not (T.null $ T.strip key) -> do
@@ -466,7 +469,7 @@ runLivePriceGapRecovery manager client pool cfg args =
                                 recoverLiveBasketPriceCoverageGap conn defaultBasketSeriesId start end deadline samples
                                   (cfgPerpsCandleLatenessSeconds cfg))
                         _ -> pure $ Left "Fresh signed Pyth/RPC validation failed"
-    _ -> pure $ Left "Live price recovery requires Sepolia, dual writes, authenticated Pyth, and bounded arguments"
+    _ -> pure $ Left "Live price recovery requires Arbitrum Sepolia or Arbitrum One, dual writes, authenticated Pyth, and bounded arguments"
 
 verifyLatestRecoveryPayload
   :: EthClient

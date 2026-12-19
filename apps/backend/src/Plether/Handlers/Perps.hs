@@ -83,7 +83,7 @@ import Plether.Config
   ( Config (..)
   , perpsCandleRollupReadEnabled
   )
-import Plether.Database (DbPool, withDb)
+import Plether.Database (DbPool, withChartDb, withDb)
 import Database.PostgreSQL.Simple (Connection)
 import Database.PostgreSQL.Simple.Transaction
   ( IsolationLevel (RepeatableRead)
@@ -221,7 +221,7 @@ loadBasketCandlePage
 loadBasketCandlePage pool cfg interval cursor = do
   now <- floor <$> getPOSIXTime
   poolStartedAt <- getMonotonicTimeNSec
-  (mDefinition, page, poolWaitNs, queryNs) <- withDb pool $ \conn -> do
+  (mDefinition, page, poolWaitNs, queryNs) <- withChartDb pool $ \conn -> do
     connectionReadyAt <- getMonotonicTimeNSec
     let poolWaitNs = connectionReadyAt - poolStartedAt
     queryStartedAt <- getMonotonicTimeNSec
@@ -403,7 +403,7 @@ loadBasketCurrentCandleSnapshot
 loadBasketCurrentCandleSnapshot pool cfg now interval = do
   snapshotStartedAt <- getPOSIXTime
   poolStartedAt <- getMonotonicTimeNSec
-  (mDefinition, current, poolWaitNs, queryNs) <- withDb pool $ \conn -> do
+  (mDefinition, current, poolWaitNs, queryNs) <- withChartDb pool $ \conn -> do
     connectionReadyAt <- getMonotonicTimeNSec
     let poolWaitNs = connectionReadyAt - poolStartedAt
     queryStartedAt <- getMonotonicTimeNSec
@@ -1135,7 +1135,7 @@ getLegacyBasketHistoryTimed pool cfg params = do
       maxPoints = fromIntegral $ min maxBasketHistoryPoints ((rangeSeconds `div` interval) + 4)
 
   poolStartedAt <- getMonotonicTimeNSec
-  (rows, volumeRows, poolWaitNs, snapshotQueryNs, volumeQueryNs, snapshotRows, volumeRowsCount) <- withDb pool $ \conn -> do
+  (rows, volumeRows, poolWaitNs, snapshotQueryNs, volumeQueryNs, snapshotRows, volumeRowsCount) <- withChartDb pool $ \conn -> do
     connectionReadyAt <- getMonotonicTimeNSec
     let poolWaitNs = connectionReadyAt - poolStartedAt
 
@@ -1210,7 +1210,7 @@ getRollupBasketHistoryTimed pool cfg params = do
       closedThrough = (now `div` interval) * interval
       maximumRows = fromIntegral maxBasketHistoryPoints
   poolStartedAt <- getMonotonicTimeNSec
-  (result, poolWaitNs, queryNs) <- withDb pool $ \conn -> withCandleReadSnapshot conn $ do
+  (result, poolWaitNs, queryNs) <- withChartDb pool $ \conn -> withCandleReadSnapshot conn $ do
     connectionReadyAt <- getMonotonicTimeNSec
     let poolWaitNs = connectionReadyAt - poolStartedAt
     queryStartedAt <- getMonotonicTimeNSec

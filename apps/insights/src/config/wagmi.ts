@@ -39,8 +39,8 @@ export const insightsChain = resolved.chain
 export const privyConfig = {
   loginMethods: ['email', 'google', 'passkey'],
   appearance: {
-    theme: '#250917',
-    accentColor: '#FF572D',
+    theme: '#200b18',
+    accentColor: '#ffb79b',
     logo: '/logomark.svg',
     landingHeader: 'Connect',
     showWalletLoginFirst: false,

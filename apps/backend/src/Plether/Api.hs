@@ -2,11 +2,15 @@ module Plether.Api
   ( app
   , appWithReleaseState
   , appWithKernelAa
+  , corsMiddleware
+  , corsMiddlewareWith
+  , apiDefaultHandler
+  , classifyUnhandledException
   , perpsReleaseMiddleware
   , handleBasketCurrentCandleAt
   ) where
 
-import Control.Exception (evaluate)
+import Control.Exception (IOException, SomeAsyncException, SomeException (..), displayException, evaluate, fromException, throwIO)
 import Control.Monad (when)
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson (FromJSON (..), ToJSON, withObject, (.:), (.:?), (.=))
@@ -24,12 +28,15 @@ import qualified Data.Text.Encoding
 import Data.Text.Encoding.Error (lenientDecode)
 import qualified Data.Text.Lazy as LT
 import Data.Time.Clock.POSIX (getPOSIXTime)
+import Data.Typeable (typeOf)
 import Data.Word (Word64)
+import Database.PostgreSQL.Simple (SqlError (..))
 import GHC.Clock (getMonotonicTimeNSec)
 import Network.HTTP.Types.Header (hCacheControl, hPragma)
-import Network.HTTP.Types.Status (status200, status400, status403, status404, status426, status429, status500, status503)
+import Network.HTTP.Types.Status (Status, statusCode, status200, status400, status403, status404, status413, status422, status426, status429, status500, status503)
 import Network.HTTP.Client (Manager)
-import Network.Wai (Middleware, pathInfo, queryString, requestHeaders, responseLBS)
+import Network.Wai (Middleware, pathInfo, queryString, requestHeaders, requestMethod, responseLBS)
+import Network.Wai.Handler.Warp (InvalidRequest (RequestHeaderFieldsTooLarge))
 import Network.Wai.Middleware.Cors
   ( CorsResourcePolicy (..)
   , cors
@@ -83,7 +90,8 @@ import Plether.Handlers.Perps
   , getPythUpdate
   , getRevealPayload
   )
-import Plether.Logging (field, logInfo, logInfoEvery, logWarn)
+import Plether.Logging (field, logErrorEvery, logInfo, logInfoEvery, logWarn, logWarnEvery)
+import Plether.RequestLogging (normalizeRouteSegments)
 import Plether.Handlers.PerpsHistory
   ( getPerpsAccountActivity
   , getPerpsAccountOrders
@@ -185,10 +193,10 @@ import Plether.Handlers.InsightsRegistration
   ( registerInsightsRegistrationRoutes
   , verifyOwnedTradingAccountForDeployment
   )
-import Plether.Handlers.DivisionsRegistration (DiscordConfig, registerDivisionsRegistrationRoutes)
+import Plether.Handlers.DivisionsRegistration (DiscordConfig, discordPublicOrigin, registerDivisionsRegistrationRoutes)
 import Plether.Handlers.LegalTerms (registerLegalTermsRoutes)
 import Plether.Handlers.PasskeyNames (registerPasskeyNameRoutes)
-import Plether.Database (DbPool)
+import Plether.Database (ChartDbBusy (..), DbPool)
 import Plether.Database.ExecutionProgress (validExecutionVersion)
 import Plether.Database.VaultActivity (VaultActivityDeployment (..))
 import Plether.Handlers.VaultActivity
@@ -229,7 +237,11 @@ import qualified Plether.Types.Error as E
 import Plether.Utils.Address (isValidAddress)
 import Web.Scotty
   ( ActionM
+  , ErrorHandler
+  , Handler (..)
+  , ScottyException (..)
   , ScottyM
+  , defaultHandler
   , get
   , header
   , jsonData
@@ -289,6 +301,7 @@ appWithKernelAa = appWithReleaseAndKernelAa Manifest.releaseIsDeployed
 
 appWithReleaseAndKernelAa :: Bool -> Maybe KernelGatewayConfig -> AppCache -> EthClient -> EthClient -> Config -> Maybe DbPool -> Manager -> RateLimiter -> FaucetGuardState -> IO Aeson.Value -> Maybe DiscordConfig -> ScottyM ()
 appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool manager rpcLimiter faucetGuardState getReadiness discordConfig = do
+  defaultHandler apiDefaultHandler
   middleware $ perpsReleaseMiddleware deployed
   post "/api/rpc" $ handlePublicRpc (cfgPerpsChainId cfg)
     (kgcOriginToken <$> kernelAa)
@@ -300,7 +313,7 @@ appWithReleaseAndKernelAa deployed kernelAa cache client perpsClient cfg mPool m
       Just kernel | maybe False (constantTimeTextEq $ kgcOriginToken kernel) supplied ->
         liftIO getReadiness >>= json
       _ -> status status403 >> json (Aeson.object ["error" .= ("Forbidden" :: Text)])
-  middleware $ corsMiddleware cfg
+  middleware $ corsMiddleware cfg discordConfig
   middleware $ gzip defaultGzipSettings {gzipFiles = GzipCompress}
 
   case mPool of
@@ -1519,6 +1532,135 @@ logBasketHistoryTimings params fetch bodyBytes timings =
           (\(metric, duration) -> field (Key.fromText $ metric <> "_ms") $ durationMilliseconds duration)
           (basketHistoryTimingMetrics timings)
 
+-- | Global Scotty exception handler. Preserves HTTP status semantics for
+-- Scotty's own request/JSON parsing errors, maps PostgreSQL connectivity and
+-- resource failures to structured 503 JSON responses, and ensures unexpected
+-- synchronous exceptions never produce bare empty 500s or leak raw exception
+-- text (hosts, SQL, or credentials).
+apiDefaultHandler :: ErrorHandler IO
+apiDefaultHandler = Handler $ \(err :: SomeException) ->
+  case fromException err :: Maybe SomeAsyncException of
+    Just _ -> liftIO $ throwIO err
+    Nothing | Just (ChartDbBusy limit) <- fromException err -> do
+      route <- normalizeRouteSegments . pathInfo <$> request
+      liftIO $ logWarnEvery 10 "api_chart_db_limit_exceeded"
+        "Chart database concurrency limit exceeded"
+        [field "http_route" route, field "limit" limit]
+      setHeader "Cache-Control" "no-store"
+      setHeader "Retry-After" "1"
+      handleServiceUnavailable $ E.mkError E.RateLimited "Server is temporarily overloaded; retry shortly"
+    Nothing -> case fromException err :: Maybe ScottyException of
+      Just scottyErr -> handleScottyException scottyErr
+      Nothing -> do
+        waiReq <- request
+        let method = Data.Text.Encoding.decodeUtf8With lenientDecode $ requestMethod waiReq
+            route = normalizeRouteSegments $ pathInfo waiReq
+            (st, category, apiErr, mRetryAfter, mSqlState) = classifyUnhandledException err
+            exType = exceptionTypeName err
+        liftIO $
+          logErrorEvery
+            10
+            ("api_unhandled_exception:" <> category)
+            "API handler failed with an unhandled exception"
+            ( [ field "http_method" method
+              , field "http_route" route
+              , field "http_status_code" (statusCode st)
+              , field "error_category" category
+              , field "exception_type" exType
+              ]
+                <> maybe [] (\code -> [field "sql_state" code]) mSqlState
+            )
+        setHeader "Cache-Control" "no-store"
+        case mRetryAfter of
+          Just retryAfter -> setHeader "Retry-After" (LT.fromStrict retryAfter)
+          Nothing -> pure ()
+        status st
+        json apiErr
+
+handleScottyException :: ScottyException -> ActionM ()
+handleScottyException scottyErr = do
+  setHeader "Cache-Control" "no-store"
+  case scottyErr of
+    RequestTooLarge ->
+      status status413 >> json (E.invalidAmount "Request body is too large")
+    MalformedJSON _ _ ->
+      status status400 >> json (E.invalidAmount "Malformed JSON request body")
+    FailedToParseJSON _ _ ->
+      status status422 >> json (E.invalidAmount "Invalid JSON request body")
+    PathParameterNotFound _ ->
+      status status500 >> json (E.mkError E.InternalError "Internal server error")
+    QueryParameterNotFound _ ->
+      status status400 >> json (E.invalidAmount "Missing required query parameter")
+    FormFieldNotFound _ ->
+      status status400 >> json (E.invalidAmount "Missing required form field")
+    FailedToParseParameter _ _ _ ->
+      status status400 >> json (E.invalidAmount "Invalid request parameter")
+    WarpRequestException RequestHeaderFieldsTooLarge ->
+      status status413 >> json (E.invalidAmount "Request headers are too large")
+    WarpRequestException _ ->
+      status status400 >> json (E.invalidAmount "Malformed HTTP request")
+    WaiRequestParseException _ ->
+      status status413 >> json (E.invalidAmount "Request body is too large")
+    ResourceTException _ ->
+      status status500 >> json (E.mkError E.InternalError "Internal server error")
+
+classifyUnhandledException :: SomeException -> (Status, Text, E.ApiError, Maybe Text, Maybe Text)
+classifyUnhandledException err =
+  case fromException err :: Maybe SqlError of
+    Just sqlErr ->
+      let stateText = Data.Text.Encoding.decodeUtf8With lenientDecode (sqlState sqlErr)
+       in if isUnavailableSqlState stateText
+            then
+              ( status503
+              , "database_unavailable"
+              , E.mkError E.InternalError "Database temporarily unavailable; retry shortly"
+              , Just "5"
+              , Just stateText
+              )
+            else
+              ( status500
+              , "database_error"
+              , E.mkError E.InternalError "Internal server error"
+              , Nothing
+              , Just stateText
+              )
+    Nothing ->
+      case fromException err :: Maybe IOException of
+        Just ioErr | isDatabaseUnavailableIoMessage (T.pack $ displayException ioErr) ->
+          ( status503
+          , "database_unavailable"
+          , E.mkError E.InternalError "Database temporarily unavailable; retry shortly"
+          , Just "5"
+          , Nothing
+          )
+        _ ->
+          ( status500
+          , "internal_error"
+          , E.mkError E.InternalError "Internal server error"
+          , Nothing
+          , Nothing
+          )
+
+isUnavailableSqlState :: Text -> Bool
+isUnavailableSqlState stateText =
+  any (`T.isPrefixOf` stateText) ["08", "28", "53", "57", "58"]
+
+isDatabaseUnavailableIoMessage :: Text -> Bool
+isDatabaseUnavailableIoMessage rawMessage =
+  let lowered = T.toLower rawMessage
+   in any
+        (`T.isInfixOf` lowered)
+        [ "libpq:"
+        , "database backend pid unavailable"
+        , "could not connect to server"
+        , "connection to server at"
+        , "server closed the connection unexpectedly"
+        , "terminating connection due to administrator command"
+        ]
+
+exceptionTypeName :: SomeException -> Text
+exceptionTypeName (SomeException inner) = T.pack $ show $ typeOf inner
+
 handleError :: ApiError -> ActionM ()
 handleError err = do
   setHeader "Content-Type" "application/json"
@@ -1703,14 +1845,20 @@ vaultActivityDeployment cfg =
     , vadDeploymentBlock = cfgVaultHistoryDeploymentBlock cfg
     }
 
-corsMiddleware :: Config -> Middleware
-corsMiddleware cfg = cors $ \waiRequest -> Just $
-  if isRegistrationPath $ pathInfo waiRequest
-    then registrationPolicy
-    else policy
-  where
-    origins = cfgCorsOrigins cfg
+corsMiddleware :: Config -> Maybe DiscordConfig -> Middleware
+corsMiddleware cfg discordConfig =
+  corsMiddlewareWith
+    (cfgCorsOrigins cfg)
+    (rcPublicOrigin <$> cfgRegistrationConfig cfg)
+    (discordPublicOrigin <$> discordConfig)
 
+corsMiddlewareWith :: [Text] -> Maybe Text -> Maybe Text -> Middleware
+corsMiddlewareWith origins competitionOrigin divisionsOrigin = cors $ \waiRequest -> Just $
+  case registrationOriginsForPath $ pathInfo waiRequest of
+    Just allowedOrigins ->
+      policy {corsOrigins = Just (allowedOrigins, True)}
+    Nothing -> policy
+  where
     policy =
       simpleCorsResourcePolicy
         { corsOrigins = Just (map encodeUtf8 origins, True)
@@ -1719,18 +1867,15 @@ corsMiddleware cfg = cors $ \waiRequest -> Just $
         , corsExposedHeaders = Just ["Server-Timing", "Retry-After"]
         }
 
-    registrationPolicy =
-      policy
-        { corsOrigins =
-            Just
-              ( maybe [] (pure . encodeUtf8 . rcPublicOrigin) (cfgRegistrationConfig cfg)
-              , True
-              )
-        }
-
-    isRegistrationPath = \case
-      "api" : "insights" : "v1" : "competitions" : _ : "registrations" : _ -> True
-      _ -> False
+    registrationOriginsForPath = \case
+      "api" : "insights" : "v1" : "competitions" : _ : "registrations" : _ ->
+        Just $ maybe [] (pure . encodeUtf8) competitionOrigin
+      "api" : "insights" : "v1" : "divisions" : "registrations" : _ ->
+        -- When Divisions registration is enabled, lock CORS strictly to its
+        -- canonical origin. When disabled (e.g. archived Sepolia), fall back
+        -- to normal CORS so the route reaches Scotty and cleanly returns 404.
+        (\origin -> [encodeUtf8 origin]) <$> divisionsOrigin
+      _ -> Nothing
 
     encodeUtf8 :: Text -> Data.ByteString.ByteString
     encodeUtf8 = Data.Text.Encoding.encodeUtf8

@@ -57,6 +57,7 @@ import {
   shortAddress,
 } from '../utils/format'
 import { deriveTradeBreakdown } from '../utils/tradeBreakdown'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 function unsigned(value: string | null | undefined): bigint | null {
   return value != null && /^\d+$/.test(value) ? BigInt(value) : null
@@ -72,7 +73,7 @@ function ExactPlxy({ value }: { value: bigint | null }) {
   return (
     <span className="whitespace-nowrap font-mono tabular-nums text-content-primary">
       <span>{whole}.{head}</span>
-      {tail ? <span className="text-[11px] opacity-40">{tail}</span> : null}
+      {tail ? <span className="text-[11px] text-content-tertiary">{tail}</span> : null}
       <span className="text-xs font-normal text-content-tertiary"> PLXY</span>
     </span>
   )
@@ -841,13 +842,14 @@ export function TransactionPage() {
           <p className="text-xs font-medium text-content-secondary">
             Events in this transaction ({events.length})
           </p>
-          <div className="flex flex-wrap gap-2">
+          <SlidingGroup role="group" aria-label="Choose an event" className="flex flex-wrap gap-2">
             {events.map((ev, index) => {
               const evLog = extractLogIndex(ev.id)
               const active = ev.id === selectedEvent.id
               return (
                 <button
                   key={ev.id}
+                  aria-pressed={active}
                   type="button"
                   onClick={() => {
                     if (evLog) {
@@ -856,8 +858,8 @@ export function TransactionPage() {
                   }}
                   className={`cursor-pointer border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     active
-                      ? 'border-brand-orange bg-brand-orange text-content-primary'
-                      : 'border-brand-border/35 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                      ? 'border-transparent text-brand-peach'
+                      : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                   }`}
                 >
                   #{index + 1} {ev.activityType}
@@ -866,7 +868,7 @@ export function TransactionPage() {
                 </button>
               )
             })}
-          </div>
+          </SlidingGroup>
         </section>
       ) : null}
 

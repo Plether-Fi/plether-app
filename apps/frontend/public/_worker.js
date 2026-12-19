@@ -297,6 +297,7 @@ const CANDLE_INTERVALS = new Set([
 ]);
 const CANDLES_PATH = '/api/perps/v1/perps/basket/candles';
 const CURRENT_CANDLE_PATH = '/api/perps/v1/perps/basket/candles/current';
+const CHART_PATHS = new Set([CANDLES_PATH, CURRENT_CANDLE_PATH, PUBLIC_BASKET_HISTORY_PATH]);
 const PUBLIC_HISTORY_QUERY_KEYS = new Set(['range', 'interval', 'includeComponents']);
 const PUBLIC_HISTORY_VARIANTS = new Set([
   // Live-volume refreshes use a 24-hour window at the active resolution.
@@ -689,6 +690,20 @@ export function validatePublicPerpsEdgeRequest(request, url = new URL(request.ur
     return edgeJsonErrorResponse(404, 'NOT_FOUND', 'Route not found.');
   }
 
+  // The backend routes decoded path segments. Only canonical chart paths may
+  // reach it so validation, admission and caching all agree on the route.
+  if (url.pathname.includes('%') || url.pathname.includes('//')) {
+    let decoded;
+    try {
+      decoded = decodeURIComponent(url.pathname).replace(/\/+/g, '/').replace(/\/$/, '');
+    } catch {
+      return edgeJsonErrorResponse(400, 'INVALID_AMOUNT', 'Invalid path encoding.');
+    }
+    if (CHART_PATHS.has(decoded)) {
+      return edgeJsonErrorResponse(404, 'NOT_FOUND', 'Route not found.');
+    }
+  }
+
   if (request.method !== 'GET' && request.method !== 'HEAD') return undefined;
 
   if (url.pathname === CURRENT_CANDLE_PATH) {
@@ -969,6 +984,15 @@ function getCandleVariantCacheKey(url, identity, pageState) {
 async function probeCandleDatasetIdentity(variant) {
   try {
     const response = await variant.fetchIdentity();
+    // Only the admitted current handler stamps its validation clock. A
+    // coverage failure there can leave history usable. Admission failures
+    // have no stamp, and database overload carries explicit retry guidance.
+    const currentValidationFailed = response.status === 503 &&
+      /^\d+$/.test(response.headers.get('X-Plether-Candle-Validated-At') ?? '') &&
+      !response.headers.has('Retry-After');
+    if (response.status === 429 || (response.status === 503 && !currentValidationFailed)) {
+      return noStoreResponse(response);
+    }
     if (
       response.status !== 200 ||
       !response.headers.get('Content-Type')?.toLowerCase().includes('application/json')
@@ -1110,11 +1134,12 @@ async function fetchPublicResponse(
   if (candleVariant !== undefined) {
     // Never consult a historical-page cache entry until the origin has supplied
     // the authoritative identity for this exact interval. A failed or malformed
-    // probe deliberately degrades to an uncached origin page. Candle rewrites,
+    // probe can fall back to an uncached page unless the origin is busy. Candle rewrites,
     // generation changes, and coverage-watermark publications commit
     // atomically at the origin, so this probe is the request's state
     // linearization point; a later commit belongs to the next request.
     const identity = await probeCandleDatasetIdentity(candleVariant);
+    if (identity instanceof Response) return identity;
     if (identity === undefined) return fetchUncachedCandlePage();
     const pageState = getCandlePageState(
       identity,
@@ -2749,6 +2774,19 @@ export async function handleBridgeApiRequest(request, url, env) {
   return edgeJsonErrorResponse(404, 'NOT_FOUND', 'Route not found.');
 }
 
+async function admitChartRequest(request, env) {
+  // All chart variants share a client budget. Send only Cloudflare's client
+  // identity to the private binding, never credentials, URLs or request bodies.
+  const result = await env.CHART_LIMITER.fetch('https://chart-limiter.internal/', {
+    headers: { 'X-Chart-Client': request.headers.get('CF-Connecting-IP') ?? '' },
+  });
+  if (result.status === 204) return;
+  if (result.status !== 429) throw new Error('Chart rate limiter unavailable');
+  const response = edgeJsonErrorResponse(429, 'RATE_LIMITED', 'Too many chart requests. Retry shortly.');
+  response.headers.set('Retry-After', '10');
+  return response;
+}
+
 const requestHandler = {
   async fetch(request, env, context) {
     const url = new URL(request.url);
@@ -2765,6 +2803,11 @@ const requestHandler = {
       if (url.pathname.startsWith(prefix) || url.pathname === prefix.slice(0, -1)) {
         const edgeValidationError = validatePublicPerpsEdgeRequest(request, url);
         if (edgeValidationError) return edgeValidationError;
+
+        if (CHART_PATHS.has(url.pathname)) {
+          const denied = await admitChartRequest(request, env);
+          if (denied) return denied;
+        }
 
         const origin = env.BACKEND_URL ?? envKeys.map(key => env[key]).find(Boolean);
         if (!origin) return new Response('Backend not configured', { status: 502 });

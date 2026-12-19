@@ -207,6 +207,50 @@ function sanitizeStringValue(value: string): string {
     .replace(BEARER_TOKEN_PATTERN, 'Bearer [redacted]')
 }
 
+const ALLOWED_DEPLOYMENT_NAMES = new Set(['sepolia', 'mainnet'])
+
+export function resolveDeploymentName(hostname?: string): 'sepolia' | 'mainnet' | undefined {
+  const envValue = (envString('VITE_DEPLOYMENT_ENV') ?? envString('VITE_AA_DIAGNOSTIC_DEPLOYMENT'))?.toLowerCase()
+  if (envValue && ALLOWED_DEPLOYMENT_NAMES.has(envValue)) {
+    return envValue as 'sepolia' | 'mainnet'
+  }
+  const host = (
+    hostname ??
+    (typeof globalThis !== 'undefined' && 'location' in globalThis ? globalThis.location.hostname : undefined)
+  )?.toLowerCase()
+  if (host === 'app.plether.com') return 'mainnet'
+  if (host === 'app.sepolia.plether.com') return 'sepolia'
+  return undefined
+}
+
+export function stripUrlQueryAndHash(rawUrl: string): string | undefined {
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return undefined
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return undefined
+    const sanitizedPath = sanitizeStringValue(parsed.pathname)
+    return `${parsed.origin}${sanitizedPath}`.slice(0, MAX_LOG_BODY_LENGTH)
+  } catch {
+    return undefined
+  }
+}
+
+function resolveSanitizedLogUrl(explicitUrl?: unknown): string | undefined {
+  if (typeof explicitUrl === 'string') {
+    const stripped = stripUrlQueryAndHash(explicitUrl)
+    if (stripped) return stripped
+  }
+  const currentHref =
+    typeof globalThis !== 'undefined' && 'location' in globalThis
+      ? globalThis.location.href
+      : undefined
+  if (typeof currentHref === 'string') {
+    return stripUrlQueryAndHash(currentHref)
+  }
+  return undefined
+}
+
 export function sanitizeFrontendLogBody(body: string): string {
   return sanitizeStringValue(body.trim()).slice(0, MAX_LOG_BODY_LENGTH)
 }
@@ -249,10 +293,20 @@ export function sanitizeFrontendLogRecord(record: CaptureLogOptions): CaptureLog
   const body = sanitizeFrontendLogBody(record.body)
   if (!body) return null
 
+  const attributes = sanitizeFrontendLogAttributes(record.attributes)
+  // posthog-js populates OTLP `url.full` from raw `window.location.href` before
+  // merging user attributes. Explicitly overwrite it with origin + sanitized
+  // pathname so OAuth callback parameters (e.g. privy_oauth_code, privy_oauth_state)
+  // and URL fragments are never exported.
+  const safeUrl = resolveSanitizedLogUrl(record.attributes?.['url.full'])
+  if (safeUrl) {
+    attributes['url.full'] = safeUrl
+  }
+
   return {
     ...record,
     body,
-    attributes: sanitizeFrontendLogAttributes(record.attributes),
+    attributes,
   }
 }
 
@@ -296,6 +350,7 @@ export function createAnalyticsConfig(
     api_host: envString('VITE_POSTHOG_HOST') ?? DEFAULT_POSTHOG_HOST,
     defaults: '2026-05-30',
     disable_persistence: true,
+    disable_capture_url_hashes: true,
     person_profiles: 'never',
     capture_pageview: false,
     capture_pageleave: false,
@@ -303,17 +358,32 @@ export function createAnalyticsConfig(
     capture_dead_clicks: false,
     capture_exceptions: false,
     before_send: (event) => {
-      if (event.event !== '$exception') return event
-      // Do not attach arbitrary SDK/browser context (URLs, referrers, etc.) to
-      // sanitized exceptions. Retain only grouping, release and session fields.
-      // `token` is the SDK's public project ingestion key, not a wallet/RPC
-      // credential. Removing it makes the final exception payload unauthenticated.
-      return { ...event, properties: Object.fromEntries(Object.entries(event.properties).filter(([key]) => EXCEPTION_ALLOWED_KEYS.has(key))) }
+      if (event.event === '$exception') {
+        // Do not attach arbitrary SDK/browser context (URLs, referrers, etc.) to
+        // sanitized exceptions. Retain only grouping, release and session fields.
+        // `token` is the SDK's public project ingestion key, not a wallet/RPC
+        // credential. Removing it makes the final exception payload unauthenticated.
+        return { ...event, properties: Object.fromEntries(Object.entries(event.properties).filter(([key]) => EXCEPTION_ALLOWED_KEYS.has(key))) }
+      }
+      const urlKeys = new Set(['$current_url', '$referrer', '$initial_current_url', '$initial_referrer'])
+      const sanitizedEntries: [string, unknown][] = []
+      for (const [key, value] of Object.entries(event.properties)) {
+        if (urlKeys.has(key) && typeof value === 'string') {
+          const safe = stripUrlQueryAndHash(value)
+          if (safe) sanitizedEntries.push([key, safe])
+          continue
+        }
+        sanitizedEntries.push([key, value])
+      }
+      return { ...event, properties: Object.fromEntries(sanitizedEntries) }
     },
     logs: {
       serviceName: DEFAULT_LOG_SERVICE_NAME,
       environment: logEnvironment,
       serviceVersion: BUILD_COMMIT,
+      resourceAttributes: {
+        'deployment.environment.name': logEnvironment,
+      },
       captureConsoleLogs: false,
       maxBufferSize: 100,
       maxLogsPerInterval: 100,
@@ -387,7 +457,7 @@ export function initAnalytics(): Promise<void> {
   initializationScheduled = true
 
   const replaySampleRate = parseReplaySampleRate(envString('VITE_POSTHOG_REPLAY_SAMPLE_RATE'))
-  const logEnvironment = envString('VITE_DEPLOYMENT_ENV') ?? DEFAULT_LOG_ENVIRONMENT
+  const logEnvironment = resolveDeploymentName() ?? envString('VITE_DEPLOYMENT_ENV') ?? DEFAULT_LOG_ENVIRONMENT
 
   initializationPromise = import('posthog-js').then(({ default: posthog }) => {
     if (getAnalyticsConsentPreference() !== 'granted') {
@@ -441,10 +511,10 @@ export function isAnalyticsEnabled(): boolean {
 
 export function captureAnalyticsEvent(eventName: string, properties?: AnalyticsProperties): void {
   if (getAnalyticsConsentPreference() !== 'granted') return
+  const deploymentName = resolveDeploymentName()
   const sanitizedProperties = sanitizeAnalyticsProperties({
     ...properties,
-    ...((envString('VITE_DEPLOYMENT_ENV') ?? envString('VITE_AA_DIAGNOSTIC_DEPLOYMENT')) === 'sepolia'
-      ? { deployment_name: 'sepolia' } : {}),
+    ...(deploymentName ? { deployment_name: deploymentName } : {}),
   })
   if (!posthogClient) {
     enqueueCapture({ kind: 'event', eventName, properties: sanitizedProperties })
@@ -459,13 +529,13 @@ export function captureFrontendLog(
   attributes?: Record<string, unknown>
 ): void {
   if (getAnalyticsConsentPreference() !== 'granted') return
+  const deploymentName = resolveDeploymentName()
   const record = sanitizeFrontendLogRecord({
     body,
     level,
     attributes: {
       ...attributes,
-      ...((envString('VITE_DEPLOYMENT_ENV') ?? envString('VITE_AA_DIAGNOSTIC_DEPLOYMENT')) === 'sepolia'
-        ? { deployment_name: 'sepolia' } : {}),
+      ...(deploymentName ? { deployment_name: deploymentName } : {}),
     },
   })
   if (!record) return
@@ -481,7 +551,7 @@ export function captureReactException(error: unknown, info: { componentStack?: s
   try {
     const safe = sanitizedReactException(error, info.componentStack)
     const properties = { component_stack: safe.componentStack, error_category: category,
-      build_commit: BUILD_COMMIT, deployment_name: envString('VITE_DEPLOYMENT_ENV') ?? DEFAULT_LOG_ENVIRONMENT,
+      build_commit: BUILD_COMMIT, deployment_name: resolveDeploymentName() ?? envString('VITE_DEPLOYMENT_ENV') ?? DEFAULT_LOG_ENVIRONMENT,
       ...(supportReference && /^ui-[a-z0-9-]{1,60}$/.test(supportReference) ? { support_reference: supportReference } : {}) }
     if (!posthogClient) {
       // Startup crashes must not wait for the page load/idle scheduling path.

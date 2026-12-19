@@ -53,6 +53,7 @@ import { WalletMetric as Metric } from '../components/WalletMetric'
 import { CurrentBadge } from '../divisions/CurrentBadge'
 import { formatReturn } from '../divisions/engine'
 import { useDivisions, useLiveDivisions } from '../divisions/query'
+import { usePanelSlide } from '../hooks/usePanelSlide'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain, vaultsAppUrl } from '../utils/chain'
 import {
@@ -63,6 +64,7 @@ import {
   isWalletAddress,
   shortAddress,
 } from '../utils/format'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 type InspectorTab = 'overview' | 'exposure' | 'trades' | 'protections' | 'lp' | 'events' | 'divisions'
 type ActivityFilter = 'all' | 'Open' | 'Close' | 'Liquidated' | 'other'
@@ -167,6 +169,7 @@ function TradingAccountInspector({ address }: { address: string }) {
   const liveQuery = useLiveDivisions()
   const publicationQuery = useDivisions()
   const activeTab = parseTabParam(searchParams.get('tab'))
+  const tabPanel = usePanelSlide(VALID_TABS.indexOf(activeTab), { resize: true })
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>('all')
   const [lpChartRange, setLpChartRange] = useState<LiquidityAttributionRange>('7d')
 
@@ -509,7 +512,7 @@ function TradingAccountInspector({ address }: { address: string }) {
           </p>
           <Link
             to={`/protocol/contracts/${pinnedContract.key}`}
-            className="shrink-0 border border-brand-peach bg-brand-peach px-3 py-1.5 font-mono text-xs font-semibold text-app-bg transition-colors hover:bg-brand-orange hover:text-content-primary"
+            className="shrink-0 border border-brand-peach bg-brand-peach px-3 py-1.5 font-mono text-xs font-semibold text-app-bg transition-colors hover:bg-brand-peach/90 hover:text-on-accent"
           >
             Open Smart Contract Page →
           </Link>
@@ -696,7 +699,7 @@ function TradingAccountInspector({ address }: { address: string }) {
         </div>
       ) : null}
 
-      <div
+      <SlidingGroup
         role="tablist"
         aria-label="Trading Account sections"
         className="flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-brand-border/25 pb-2"
@@ -720,21 +723,21 @@ function TradingAccountInspector({ address }: { address: string }) {
               }}
               className={`shrink-0 whitespace-nowrap border px-4 py-2.5 text-sm font-semibold transition-colors ${
                 isSelected
-                  ? 'border-brand-orange bg-brand-orange text-content-primary'
-                  : 'border-brand-border/25 bg-surface-panel text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
+                  ? 'border-transparent text-brand-peach'
+                  : 'border-brand-border/25 text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
               }`}
             >
               {tab.label}
               {tab.count !== undefined ? (
-                <span className="ml-1.5 font-mono text-xs opacity-80">({tab.count})</span>
+                <span className="ml-1.5 font-mono text-xs">({tab.count})</span>
               ) : null}
             </button>
           )
         })}
-      </div>
+      </SlidingGroup>
 
       {activeTab === 'overview' ? (
-        <div role="tabpanel" className="space-y-8">
+        <div ref={tabPanel} role="tabpanel" className="space-y-8">
           <WalletBalanceChart
             points={enrichedBalanceHistory}
             activity={summary?.activity ?? []}
@@ -876,7 +879,7 @@ function TradingAccountInspector({ address }: { address: string }) {
       ) : null}
 
       {activeTab === 'exposure' ? (
-        <div role="tabpanel">
+        <div ref={tabPanel} role="tabpanel">
           <WalletExposureSection
             address={address}
             data={exposure}
@@ -893,7 +896,7 @@ function TradingAccountInspector({ address }: { address: string }) {
       ) : null}
 
       {activeTab === 'trades' ? (
-        <section role="tabpanel" aria-labelledby="account-trades-title" className="space-y-4">
+        <section ref={tabPanel} role="tabpanel" aria-labelledby="account-trades-title" className="space-y-4">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
               <h2 id="account-trades-title" className="text-xl font-semibold">
@@ -904,7 +907,7 @@ function TradingAccountInspector({ address }: { address: string }) {
                 receipt reconciliation
               </p>
             </div>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter account activity">
+            <SlidingGroup className="flex flex-wrap gap-1.5" role="group" aria-label="Filter account activity">
               {([
                 ['all', 'All'],
                 ['Open', 'Opens'],
@@ -921,14 +924,14 @@ function TradingAccountInspector({ address }: { address: string }) {
                   }}
                   className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     activityFilter === option
-                      ? 'border-brand-orange bg-brand-orange text-content-primary'
-                      : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
+                      ? 'border-transparent text-brand-peach'
+                      : 'border-brand-border/30 text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
                   }`}
                 >
                   {label}
                 </button>
               ))}
-            </div>
+            </SlidingGroup>
           </div>
 
           <Panel>
@@ -1033,7 +1036,7 @@ function TradingAccountInspector({ address }: { address: string }) {
       ) : null}
 
       {activeTab === 'protections' ? (
-        <section role="tabpanel" aria-labelledby="account-protections-title" className="space-y-4">
+        <section ref={tabPanel} role="tabpanel" aria-labelledby="account-protections-title" className="space-y-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="account-protections-title" className="text-xl font-semibold">
               TP/SL Position Protections
@@ -1131,7 +1134,7 @@ function TradingAccountInspector({ address }: { address: string }) {
       ) : null}
 
       {activeTab === 'lp' ? (
-        <section role="tabpanel" aria-labelledby="account-lp-title" className="space-y-6">
+        <section ref={tabPanel} role="tabpanel" aria-labelledby="account-lp-title" className="space-y-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h2 id="account-lp-title" className="text-xl font-semibold">
@@ -1385,40 +1388,42 @@ function TradingAccountInspector({ address }: { address: string }) {
       ) : null}
 
       {activeTab === 'events' ? (
-        <OnchainEventTrace
-          title="On-chain event log"
-          subtitle="Raw indexed contract logs emitted for this Trading Account across Perps, PositionProtectionBook, and LP vaults"
-          events={walletEventsQuery.data?.events ?? []}
-          isLoading={walletEventsQuery.isLoading}
-          isError={walletEventsQuery.isError}
-          awaitingDeploy={isEndpointNotDeployed(walletEventsQuery.error)}
-          errorMessage={walletEventsQuery.error?.message}
-          onRetry={() => void walletEventsQuery.refetch()}
-          hideAccountColumn
-          filters={WALLET_EVENT_SOURCE_TABS}
-          activeFilter={walletEventSource}
-          onFilterChange={setWalletEventSource}
-          pageSize={walletEventPagination.pageSize}
-          page={walletEventPagination.page}
-          hasMore={Boolean(
-            walletEventsQuery.data?.hasMore && walletEventsQuery.data.nextCursor,
-          )}
-          isFetchingPage={walletEventsQuery.isFetching && !walletEventsQuery.isLoading}
-          onPrevPage={walletEventPagination.goPrev}
-          onNextPage={() => {
-            walletEventPagination.goNext(walletEventsQuery.data?.nextCursor)
-          }}
-          onFirstPage={walletEventPagination.goFirst}
-          fromPath={`/wallets/${address}?tab=events`}
-          fromLabel={`Back to ${traderLabel}`}
-          emptyTitle="No on-chain events recorded"
-          emptyMessage="No indexed Perps, TP/SL protection, or LP vault logs match this filter for this Trading Account."
-          caption="Raw on-chain contract events for this Trading Account"
-        />
+        <div ref={tabPanel} role="tabpanel">
+          <OnchainEventTrace
+            title="On-chain event log"
+            subtitle="Raw indexed contract logs emitted for this Trading Account across Perps, PositionProtectionBook, and LP vaults"
+            events={walletEventsQuery.data?.events ?? []}
+            isLoading={walletEventsQuery.isLoading}
+            isError={walletEventsQuery.isError}
+            awaitingDeploy={isEndpointNotDeployed(walletEventsQuery.error)}
+            errorMessage={walletEventsQuery.error?.message}
+            onRetry={() => void walletEventsQuery.refetch()}
+            hideAccountColumn
+            filters={WALLET_EVENT_SOURCE_TABS}
+            activeFilter={walletEventSource}
+            onFilterChange={setWalletEventSource}
+            pageSize={walletEventPagination.pageSize}
+            page={walletEventPagination.page}
+            hasMore={Boolean(
+              walletEventsQuery.data?.hasMore && walletEventsQuery.data.nextCursor,
+            )}
+            isFetchingPage={walletEventsQuery.isFetching && !walletEventsQuery.isLoading}
+            onPrevPage={walletEventPagination.goPrev}
+            onNextPage={() => {
+              walletEventPagination.goNext(walletEventsQuery.data?.nextCursor)
+            }}
+            onFirstPage={walletEventPagination.goFirst}
+            fromPath={`/wallets/${address}?tab=events`}
+            fromLabel={`Back to ${traderLabel}`}
+            emptyTitle="No on-chain events recorded"
+            emptyMessage="No indexed Perps, TP/SL protection, or LP vault logs match this filter for this Trading Account."
+            caption="Raw on-chain contract events for this Trading Account"
+          />
+        </div>
       ) : null}
 
       {activeTab === 'divisions' ? (
-        <section role="tabpanel" aria-labelledby="account-divisions-history-title" className="space-y-4">
+        <section ref={tabPanel} role="tabpanel" aria-labelledby="account-divisions-history-title" className="space-y-4">
           <h2 id="account-divisions-history-title" className="text-xl font-semibold">
             Published Divisions history
           </h2>

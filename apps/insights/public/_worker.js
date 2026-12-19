@@ -16,6 +16,8 @@ import {
   resolveRouteOgMeta,
   rewriteHtmlOgTags,
 } from '../src/og/ogMeta.js';
+import { collectReferenceDays, historyUrl } from '../src/hedge/ecb.ts';
+import { referencePath } from '../src/hedge/reference.ts';
 
 const API_PREFIX = '/api/insights/v1';
 const OG_CACHE_TTL_SECONDS = 60;
@@ -694,9 +696,49 @@ async function handleOgImageRequest(request, env, ctx, url, ogRoute) {
   }
 }
 
+// One public set of FX quotes for every user. No cookies, scenario values,
+// request headers or query parameters reach the ECB or vary the cache key.
+async function hedgeRates(url, env, ctx) {
+  const key = new Request(new URL(referencePath, url.origin));
+  const cache = globalThis.caches?.default;
+  const cached = await cache?.match(key).catch(() => undefined);
+  if (cached) return cached;
+
+  let response;
+  try {
+    const source = await fetch(historyUrl, { signal: AbortSignal.timeout(6000), redirect: 'error' });
+    if (!source.ok || !source.body) throw new Error('ECB archive unavailable');
+    const days = await collectReferenceDays(source.body);
+    response = Response.json(days, {
+      headers: { 'Cache-Control': 'public, max-age=3600', 'X-Rates-Source': 'ecb' },
+    });
+  } catch {
+    const snapshot = await env.ASSETS.fetch(key).catch(() => undefined);
+    if (!snapshot?.ok || isHtmlResponse(snapshot)) {
+      return new Response('Reference rates unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+    }
+    response = new Response(snapshot.body, {
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300', 'X-Rates-Source': 'snapshot' },
+    });
+  }
+  if (cache && ctx?.waitUntil) ctx.waitUntil(cache.put(key, response.clone()).catch(() => undefined));
+  return response;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    if ((url.pathname === '/hedge' || url.pathname === '/hedge/') && (request.method === 'GET' || request.method === 'HEAD')) {
+      const target = new URL('/sandbox', url);
+      target.search = url.search;
+      return applyResponseHeaders(Response.redirect(target, 308), url.pathname);
+    }
+
+    if (url.pathname === referencePath && (request.method === 'GET' || request.method === 'HEAD')) {
+      const rates = await hedgeRates(url, env, ctx);
+      return applyResponseHeaders(request.method === 'HEAD' ? new Response(null, rates) : rates, url.pathname);
+    }
 
     const ogRoute = parseOgImageRoute(url.pathname);
     if (ogRoute) {

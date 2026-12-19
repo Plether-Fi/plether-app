@@ -26,6 +26,7 @@ import {
   ContractValueView,
   type ContractAddressLookup,
 } from './ContractValueView'
+import { SlidingGroup } from '../SlidingGroup'
 
 export interface ContractMethodCardProps {
   mode: 'read' | 'write'
@@ -193,7 +194,7 @@ export function ContractMethodCard({
 
   const mutabilityBadgeClass =
     fn.stateMutability === 'pure'
-      ? 'border-[#7CC4FA]/40 bg-[#7CC4FA]/10 text-[#7CC4FA]'
+      ? 'border-chart-blue/40 bg-chart-blue/10 text-chart-blue'
       : fn.stateMutability === 'view'
         ? 'border-positive/35 bg-positive/10 text-positive'
         : fn.stateMutability === 'payable'
@@ -223,7 +224,7 @@ export function ContractMethodCard({
               {fn.stateMutability}
             </span>
             {fn.isLikelyAdmin ? (
-              <span className="border border-brand-orange/45 bg-brand-orange/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-brand-peach">
+              <span className="border border-brand-orange/45 bg-brand-orange/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-negative">
                 Admin / Config
               </span>
             ) : null}
@@ -375,7 +376,7 @@ export function ContractMethodCard({
                     </div>
 
                     {isBool ? (
-                      <div className="flex items-center gap-2" id={inputId}>
+                      <SlidingGroup className="flex items-center gap-2" id={inputId}>
                         {(['true', 'false'] as const).map((option) => {
                           const active = val.trim().toLowerCase() === option
                           return (
@@ -388,15 +389,15 @@ export function ContractMethodCard({
                               }}
                               className={`border px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
                                 active
-                                  ? 'border-brand-orange bg-brand-orange text-content-primary'
-                                  : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                                  ? 'border-transparent text-brand-peach'
+                                  : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
                               }`}
                             >
                               {option}
                             </button>
                           )
                         })}
-                      </div>
+                      </SlidingGroup>
                     ) : isComplex ? (
                       <textarea
                         id={inputId}
@@ -452,10 +453,16 @@ export function ContractMethodCard({
                 >
                   msg.value (payable)
                 </label>
-                <div className="flex items-center gap-1">
+                <SlidingGroup
+                  role="group"
+                  aria-label="Payment unit"
+                  indicatorClassName="border border-brand-yellow bg-brand-yellow/15"
+                  className="flex items-center gap-1"
+                >
                   {(['eth', 'wei'] as const).map((unit) => (
                     <button
                       key={unit}
+                      aria-pressed={valueUnit === unit}
                       type="button"
                       onClick={() => {
                         setValueUnit(unit)
@@ -463,14 +470,14 @@ export function ContractMethodCard({
                       }}
                       className={`border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
                         valueUnit === unit
-                          ? 'border-brand-yellow bg-brand-yellow/15 text-brand-yellow'
-                          : 'border-brand-border/25 bg-surface-panel text-content-tertiary hover:text-content-primary'
+                          ? 'border-transparent text-brand-yellow'
+                          : 'border-brand-border/25 text-content-tertiary hover:text-content-primary'
                       }`}
                     >
                       {unit}
                     </button>
                   ))}
-                </div>
+                </SlidingGroup>
               </div>
               <input
                 id={`${baseId}-msg-value`}
@@ -497,7 +504,7 @@ export function ContractMethodCard({
               type="button"
               disabled={isRunning}
               onClick={() => void handleRun()}
-              className="border border-brand-orange bg-brand-orange px-3.5 py-1.5 font-mono text-xs font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg disabled:cursor-not-allowed disabled:opacity-50"
+              className="border primary-action px-3.5 py-1.5 font-mono text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isRunning
                 ? mode === 'read'
