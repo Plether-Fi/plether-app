@@ -286,4 +286,24 @@ describe('Kernel ETH funding', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The verified Trading Account does not match this wallet.')
     expect(writeText).toHaveBeenCalledTimes(1)
   })
+
+  it('formats ETH funding quantities when unfocused and unformats while focused', async () => {
+    renderPanel()
+    fireEvent.click(await screen.findByRole('button', { name: 'Add ETH' }))
+    const input = screen.getByRole('textbox', { name: 'ETH to add' })
+
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: '1000.5' } })
+    expect(input).toHaveValue('1000.5')
+
+    fireEvent.blur(input)
+    expect(input).toHaveValue('1,000.5')
+
+    fireEvent.focus(input)
+    expect(input).toHaveValue('1000.5')
+
+    fireEvent.change(input, { target: { value: '1,250.25' } })
+    expect(input).toHaveValue('1250.25')
+    expect(screen.getByRole('button', { name: 'Send ETH from Owner Wallet' })).toBeEnabled()
+  })
 })

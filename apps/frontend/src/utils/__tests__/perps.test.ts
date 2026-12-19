@@ -64,7 +64,11 @@ describe('DXY display price helpers', () => {
 describe('perps position size quantum', () => {
   it('parses a formatted PLXY quantity at position-size precision', () => {
     expect(parsePerpsPositionSize('4 900')).toBe(4_900n * 10n ** 18n)
+    expect(parsePerpsPositionSize('4,900')).toBe(4_900n * 10n ** 18n)
     expect(parsePerpsPositionSize('3 389 329.5585835346486935')).toBe(
+      3_389_329_558_583_534_648_693_500n
+    )
+    expect(parsePerpsPositionSize('3,389,329.5585835346486935')).toBe(
       3_389_329_558_583_534_648_693_500n
     )
   })
@@ -72,6 +76,7 @@ describe('perps position size quantum', () => {
   it('treats incomplete or invalid PLXY quantity input as zero', () => {
     expect(parsePerpsPositionSize('')).toBe(0n)
     expect(parsePerpsPositionSize('.')).toBe(0n)
+    expect(parsePerpsPositionSize('1,5')).toBe(0n)
     expect(parsePerpsPositionSize('not a number')).toBe(0n)
   })
 

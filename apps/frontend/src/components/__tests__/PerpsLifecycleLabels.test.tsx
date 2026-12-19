@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { HttpRequestError } from 'viem'
 import { getPerpsErrorMessage } from '../../utils/perpsErrors'
+import { formatQuantityInput } from '../../utils/quantityInput'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -439,7 +440,7 @@ describe('perps lifecycle labels', () => {
     expectReward()
     fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     expect(screen.getByText('Preparing sponsored transaction')).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Order quantity', hidden: true })).toHaveValue(quantity.toString())
+    expect(screen.getByRole('textbox', { name: 'Order quantity', hidden: true })).toHaveValue(formatQuantityInput(quantity.toString()))
     expectReward()
     const commitInput = perpsTradingMocks.commitOrder.mock.calls[0][0]
     act(() => commitInput.onStatus('awaiting-signature'))
@@ -1187,8 +1188,8 @@ describe('perps lifecycle labels', () => {
     const leverageInput = screen.getByRole('spinbutton', { name: 'Leverage' })
     const leverageSlider = screen.getByRole('slider', { name: 'Leverage slider' })
 
-    expect(leverageInput).toHaveValue(5)
-    expect((leverageSlider as HTMLInputElement).value).toBe('5')
+    expect(leverageInput).toHaveValue(10)
+    expect((leverageSlider as HTMLInputElement).value).toBe('10')
 
     fireEvent.change(leverageInput, { target: { value: '12' } })
 
@@ -1437,12 +1438,12 @@ describe('perps lifecycle labels', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Max' }))
 
-    expect(screen.getByRole('textbox')).toHaveValue('1 500')
+    expect(screen.getByRole('textbox')).toHaveValue('1,500')
 
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '0' } })
     fireEvent.click(screen.getByRole('button', { name: /Current Position/ }))
 
-    expect(screen.getByRole('textbox')).toHaveValue('1 500')
+    expect(screen.getByRole('textbox')).toHaveValue('1,500')
   })
 
   it('fills an opening Max from the lens quote', () => {
@@ -1864,7 +1865,12 @@ describe('perps lifecycle labels', () => {
     fireEvent.click(screen.getByRole('button', { name: label }))
     const dialog = screen.getByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: /Max:/ }))
-    expect(within(dialog).getByRole('textbox', { name: 'Amount' })).toHaveValue(input)
+    const amountInput = within(dialog).getByRole('textbox', { name: 'Amount' })
+    expect(amountInput).toHaveValue(input)
+    fireEvent.blur(amountInput)
+    expect(amountInput).toHaveValue(formatQuantityInput(input))
+    fireEvent.focus(amountInput)
+    expect(amountInput).toHaveValue(input)
     expect(within(dialog).queryByText(/Amount exceeds/)).not.toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: label })).toBeEnabled()
     fireEvent.click(within(dialog).getByRole('button', { name: label }))
@@ -2274,7 +2280,7 @@ describe('perps lifecycle labels', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Max' }))
 
     expect(screen.getByRole('textbox', { name: 'Order quantity' }))
-      .toHaveValue('5 000')
+      .toHaveValue('5,000')
     expect(screen.getByRole('button', { name: 'Review Close' })).toBeEnabled()
   })
 
@@ -2658,13 +2664,13 @@ describe('perps lifecycle labels', () => {
     await waitFor(() => {
       expect(screen.getByRole('dialog')).toBeInTheDocument()
     })
-    expect(screen.getByRole('textbox', { hidden: true })).toHaveValue('2 000')
+    expect(screen.getByRole('textbox', { hidden: true })).toHaveValue('2,000')
     expect(screen.getByRole('button', { name: 'Review Close', hidden: true })).toBeEnabled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Refresh oracle price', hidden: true }))
 
     await waitFor(() => {
-      expect(screen.getByRole('textbox', { hidden: true })).toHaveValue('2 000')
+      expect(screen.getByRole('textbox', { hidden: true })).toHaveValue('2,000')
     })
     expect(screen.queryByText(/already reserved by pending close orders/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Review Close', hidden: true })).toBeEnabled()
@@ -4297,7 +4303,11 @@ describe('perps lifecycle labels', () => {
     fireEvent.click(within(alert).getByRole('button', { name: 'Add margin' }))
     expect(screen.getByRole('heading', { name: 'Edit position margin' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Cover close-only:/ }))
-    expect(screen.getByRole('textbox')).toHaveValue('1 080.000001')
+    expect(screen.getByRole('textbox')).toHaveValue('1,080.000001')
+    fireEvent.focus(screen.getByRole('textbox'))
+    expect(screen.getByRole('textbox')).toHaveValue('1080.000001')
+    fireEvent.blur(screen.getByRole('textbox'))
+    expect(screen.getByRole('textbox')).toHaveValue('1,080.000001')
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
     rerender(
@@ -4499,8 +4509,11 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByLabelText('Reduce only')).not.toBeChecked()
 
     const quantityInput = screen.getByLabelText('Order quantity')
+    fireEvent.focus(quantityInput)
     fireEvent.change(quantityInput, { target: { value: '01200' } })
     expect(quantityInput).toHaveValue('1200')
+    fireEvent.blur(quantityInput)
+    expect(quantityInput).toHaveValue('1,200')
   })
 
   it('links ETH-paid UserOperations in the commit modal to the trading account insights page and avoids -0.0 VPI', () => {

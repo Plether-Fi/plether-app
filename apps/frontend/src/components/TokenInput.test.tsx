@@ -60,4 +60,33 @@ describe('TokenInput amount shortcuts', () => {
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '3' } })
     expect(screen.getByRole('button', { name: 'Max', pressed: false })).toBeInTheDocument()
   })
+
+  it('formats values with commas when unfocused and shows raw digits while focused', () => {
+    function InputWithState() {
+      const [value, setValue] = useState('')
+      return <TokenInput value={value} onChange={setValue} token={token} balance={9_007_199_254_740_993n} showAmountShortcuts />
+    }
+    render(<InputWithState />)
+    const input = screen.getByRole('textbox')
+
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: '1000' } })
+    expect(input).toHaveValue('1000')
+
+    fireEvent.blur(input)
+    expect(input).toHaveValue('1,000')
+
+    fireEvent.focus(input)
+    expect(input).toHaveValue('1000')
+
+    fireEvent.change(input, { target: { value: '1,250.50' } })
+    expect(input).toHaveValue('1250.50')
+    fireEvent.blur(input)
+    expect(input).toHaveValue('1,250.50')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Max', exact: true }))
+    expect(input).toHaveValue('9,007,199,254.740993')
+    fireEvent.focus(input)
+    expect(input).toHaveValue('9007199254.740993')
+  })
 })

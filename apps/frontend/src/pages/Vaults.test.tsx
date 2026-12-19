@@ -1245,7 +1245,7 @@ describe('Vaults page', () => {
     fireEvent.click(deposits.getByRole('button', { name: '25%', exact: true }))
     expect(screen.getByLabelText('Amount to deposit')).toHaveValue('250')
     fireEvent.click(deposits.getByRole('button', { name: 'Max', exact: true }))
-    expect(screen.getByLabelText('Amount to deposit')).toHaveValue('1000')
+    expect(screen.getByLabelText('Amount to deposit')).toHaveValue('1,000')
 
     fireEvent.click(screen.getByRole('button', { name: 'withdraw', exact: true }))
     const withdrawals = within(screen.getByRole('group', { name: 'Amount to withdraw shortcuts' }))

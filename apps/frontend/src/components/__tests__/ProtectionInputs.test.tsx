@@ -81,4 +81,16 @@ describe('ProtectionInputs paired fields', () => {
     expect(screen.getByLabelText('Stop loss (%)')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByText(/Liquidation would occur before this stop loss/)).toBeVisible()
   })
+
+  it('formats values of 1000 or more when unfocused and unformats while focused', () => {
+    render(<Harness />)
+    const tpPercent = screen.getByLabelText('Take profit (%)')
+    fireEvent.focus(tpPercent)
+    fireEvent.change(tpPercent, { target: { value: '1000' } })
+    expect(tpPercent).toHaveValue('1000')
+    fireEvent.blur(tpPercent)
+    expect(tpPercent).toHaveValue('1,000')
+    fireEvent.focus(tpPercent)
+    expect(tpPercent).toHaveValue('1000')
+  })
 })

@@ -90,6 +90,7 @@ import {
   type PerpsDirection,
   type PerpsOracleFreshness,
 } from '../utils/perps'
+import { unformatQuantityInput } from '../utils/quantityInput'
 import {
   calculateRawBasketOracleConfidenceSpreadPercent,
   formatAdverseConfidenceMultiplier,
@@ -401,6 +402,7 @@ const MIN_OPEN_BOUNTY_ASSETS_RAW = 10_000n
 const MAX_OPEN_BOUNTY_ASSETS_RAW = 250_000n
 const SUMMARY_CLOSE_DUST_ASSETS_RAW = 10_000n
 const ORACLE_PRICE_FRESH_SECONDS = 60
+const DEFAULT_LEVERAGE = 10
 const DEFAULT_MAX_LEVERAGE = 50
 const PREVIEW_LOADING_VALUE = 'Loading'
 const PREVIEW_UNAVAILABLE_VALUE = 'Unavailable'
@@ -1650,7 +1652,7 @@ function AccountSummaryRow({
 }
 
 function isNumericInput(value: string): boolean {
-  return /^[0-9., ]*$/.test(value)
+  return /^\d*(?:\.\d*)?$/.test(value)
 }
 
 interface PerpsValidationIssue {
@@ -1732,7 +1734,7 @@ export function PerpsTradeTicket({
   initialDirection = 'long',
   initialOrderQuantity = '0',
   initialReduceOnly = false,
-  initialLeverage = 5,
+  initialLeverage = DEFAULT_LEVERAGE,
   initialMarginAction,
   initialMarginActionAmount = '',
   initialIntradayLeverageConfirmationOpen = false,
@@ -2833,8 +2835,8 @@ export function PerpsTradeTicket({
       : undefined
   const maxOrderSizeRaw = isReducingCurrentPosition ? availableCloseSizeRaw : maxOpenSizeRaw
   const maxOrderDisplaySizeRaw = isReducingCurrentPosition ? availableCloseSizeRaw : maxOpenDisplaySizeRaw
-  const maxOrderQuantityDisplayAmount = formatPerpsPositionSize(maxOrderDisplaySizeRaw, 0)
-  const maxOrderQuantityInputAmount = formatPerpsPositionSize(maxOrderSizeRaw, 0)
+  const maxOrderQuantityDisplayAmount = unformatQuantityInput(formatPerpsPositionSize(maxOrderDisplaySizeRaw, 0))
+  const maxOrderQuantityInputAmount = unformatQuantityInput(formatPerpsPositionSize(maxOrderSizeRaw, 0))
   const canUseMaxOrderQuantity = maxOrderSizeRaw > 0n &&
     (isReducingCurrentPosition || (!maxOpenQuote.isPending && !maxOpenQuote.isFetching && !maxOpenQuote.error))
   const isMaxOrderQuantitySelected = isReducingCurrentPosition ? isFullCloseIntent : isMaxOpenIntent
@@ -2849,7 +2851,7 @@ export function PerpsTradeTicket({
   const currentPositionFillSizeRaw = currentPosition?.exists
     ? isReducingCurrentPosition ? availableCloseSizeRaw : currentPosition.size
     : fallbackCurrentPositionSizeRaw
-  const currentPositionFillQuantity = formatPerpsPositionSize(currentPositionFillSizeRaw, 0)
+  const currentPositionFillQuantity = unformatQuantityInput(formatPerpsPositionSize(currentPositionFillSizeRaw, 0))
   const canUseCurrentPosition = isReducingCurrentPosition
     ? canUseMaxOrderQuantity
     : hasCurrentPositionDisplayAmount && currentPositionFillSizeRaw > 0n
@@ -2857,7 +2859,7 @@ export function PerpsTradeTicket({
     dxyExposureToSizeDelta(parsePerpsAssets(availableToTradeDisplayAmount), oraclePriceRaw) ?? 0n,
     'down'
   )
-  const availableToTradeFillQuantity = formatPerpsPositionSize(availableToTradeFillSizeRaw, 0)
+  const availableToTradeFillQuantity = unformatQuantityInput(formatPerpsPositionSize(availableToTradeFillSizeRaw, 0))
   const effectiveOrderSizeRaw = isFullCloseIntent && isReducingCurrentPosition
     ? availableCloseSizeRaw
     : isMaxOpenIntent && !isReducingCurrentPosition && !isReviewOpen ? maxOpenSizeRaw : enteredOrderSizeRaw
@@ -3598,7 +3600,7 @@ export function PerpsTradeTicket({
   useEffect(() => {
     if (reviewSnapshot?.maxSize && preparedOrder) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- sync quantity input to reviewed max-size request delta
-      setOrderQuantity(formatPerpsPositionSize(preparedOrder.request.sizeDelta, 0))
+      setOrderQuantity(unformatQuantityInput(formatPerpsPositionSize(preparedOrder.request.sizeDelta, 0)))
     }
   }, [reviewSnapshot?.maxSize, preparedOrder])
   const preparationError = isReviewOpen && preparation.matches ? preparation.error : undefined
@@ -4874,7 +4876,7 @@ export function PerpsTradeTicket({
     setIsReduceOnly(true)
     setIsFullCloseIntent(true)
     setIsMaxOpenIntent(false)
-    setOrderQuantity(formatPerpsPositionSize(availableCloseSizeRaw, 0))
+    setOrderQuantity(unformatQuantityInput(formatPerpsPositionSize(availableCloseSizeRaw, 0)))
     setIsReviewOpen(true)
   }, [
     availableCloseSizeRaw,
@@ -4901,7 +4903,7 @@ export function PerpsTradeTicket({
     trackPerpsButtonClicked(isMaximum ? 'fill_max_quantity' : `fill_order_quantity_${percentage.toString()}`, commonAnalyticsProperties)
     setIsFullCloseIntent(isMaximum && isReducingCurrentPosition)
     setIsMaxOpenIntent(isMaximum && !isReducingCurrentPosition)
-    setOrderQuantity(formatPerpsPositionSize(sizeDelta, 0))
+    setOrderQuantity(unformatQuantityInput(formatPerpsPositionSize(sizeDelta, 0)))
   }
 
   return (
@@ -4985,12 +4987,14 @@ export function PerpsTradeTicket({
         <div>
           <Input
             label="Order quantity"
+            formatQuantity
             value={orderQuantityInputValue}
             onChange={(event) => {
-              if (isNumericInput(event.target.value)) {
+              const nextValue = unformatQuantityInput(event.target.value)
+              if (isNumericInput(nextValue)) {
                 setIsFullCloseIntent(false)
                 setIsMaxOpenIntent(false)
-                setOrderQuantity(event.target.value.replace(/^0+(?=\d)/, ''))
+                setOrderQuantity(nextValue.replace(/^0+(?=\d)/, ''))
               }
             }}
             rightElement={<TokenLabel token="PLXY" />}
@@ -6678,11 +6682,13 @@ export function PerpsTradeTicket({
           <div className="space-y-2">
             <Input
               label="Amount"
+              formatQuantity
               value={marginActionAmount}
               disabled={isMarginActionPending}
               onChange={(event) => {
-                if (isNumericInput(event.target.value)) {
-                  setMarginActionAmount(event.target.value)
+                const nextValue = unformatQuantityInput(event.target.value)
+                if (isNumericInput(nextValue)) {
+                  setMarginActionAmount(nextValue)
                   setMarginActionStatus('idle')
                   setMarginActionError(undefined)
                 }

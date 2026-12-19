@@ -1,5 +1,6 @@
 import { formatUnits, isHex, parseUnits, type Hex } from 'viem'
 import { getScopedApiBaseUrl } from '../api/client'
+import { unformatQuantityInput } from './quantityInput'
 import {
   PERPS_DECIMALS,
   PERPS_POSITION_SIZE_QUANTUM,
@@ -22,7 +23,7 @@ export interface PerpsBasketComponentPrice {
 }
 
 export function cleanNumericInput(value: string): string {
-  return value.replaceAll(' ', '').replaceAll(',', '.')
+  return unformatQuantityInput(value).replaceAll(' ', '')
 }
 
 export function parsePerpsAssets(value: string): bigint {

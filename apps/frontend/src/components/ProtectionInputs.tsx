@@ -1,10 +1,11 @@
 import { PERPS_SETTLEMENT_TOKEN_LABEL } from '../contracts/perpsAddresses'
 import { formatLiquidationPrice } from '../utils/perpsRisk'
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { formatUnits } from 'viem'
 import { hasProtectionPositionBasis, protectionParamsFromInputs, protectionReturnPercent, type ProtectionDraft, type PositionProtectionParams } from '../contracts/positionProtection'
 import { formatPerpsNumber } from '../utils/perps'
 import { protectionDistance, protectionPrice, type ProtectionPriceContext } from '../utils/positionProtection'
+import { formatQuantityInput, unformatQuantityInput } from '../utils/quantityInput'
 import { InfoTooltip } from './ui/InfoTooltip'
 import { TokenAmount } from './ui/TokenAmount'
 import { TokenLabel } from './ui/TokenLabel'
@@ -17,6 +18,7 @@ interface ProtectionInputsProps extends ProtectionPriceContext {
 
 export function ProtectionInputs({ value, onChange, disabled = false, direction, rawMark, cap, position, liquidationPrice, liquidationThreshold }: ProtectionInputsProps) {
   const id = useId()
+  const [focusedField, setFocusedField] = useState<string | null>(null)
   const context = { direction, rawMark, cap, position, liquidationPrice, liquidationThreshold }
   const marketReady = rawMark !== undefined && cap !== undefined && rawMark > 0n && rawMark < cap
 
@@ -57,20 +59,28 @@ export function ProtectionInputs({ value, onChange, disabled = false, direction,
             <span className="text-[10px] font-normal uppercase tracking-wider text-content-secondary">Optional</span>
           </div>
           <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-3">
-          {(['price', 'percent'] as const).map(mode => <div key={mode} className="min-w-0">
-            <label htmlFor={`${id}-${key}-${mode}`} className="sr-only">{mode === 'price' ? 'Price' : isProfit ? 'Gain' : 'Loss'}</label>
-            <div className={`flex items-center border-b pb-2 focus-within:border-[#FFAB96] ${error ? 'border-brand-orange' : 'border-brand-border/40'}`}>
-            <input
-              id={`${id}-${key}-${mode}`} inputMode="decimal" autoComplete="off" aria-label={`${label} (${mode === 'percent' ? '%' : PERPS_SETTLEMENT_TOKEN_LABEL})`}
-              aria-invalid={Boolean(error)} aria-describedby={`${id}-${key}-hint`}
-              value={mode === 'price' ? price : percent} placeholder={mode === 'price' ? 'Price' : isProfit ? 'Gain' : 'Loss'}
-              onChange={event => { onChange({ ...value, [modeKey]: mode, [key]: event.target.value }) }}
-              className="min-w-0 w-full bg-transparent text-lg tabular-nums text-content-primary placeholder:text-content-secondary/40 focus:outline-none"
-            />
-            <span className="ml-2 shrink-0 text-xs text-content-secondary">{mode === 'percent' ? '%' : <TokenLabel token={PERPS_SETTLEMENT_TOKEN_LABEL} />}</span>
+          {(['price', 'percent'] as const).map(mode => {
+            const fieldKey = `${key}-${mode}`
+            const rawValue = mode === 'price' ? price : percent
+            const displayedValue = focusedField === fieldKey && !disabled
+              ? unformatQuantityInput(rawValue)
+              : formatQuantityInput(rawValue)
+            return <div key={mode} className="min-w-0">
+              <label htmlFor={`${id}-${key}-${mode}`} className="sr-only">{mode === 'price' ? 'Price' : isProfit ? 'Gain' : 'Loss'}</label>
+              <div className={`flex items-center border-b pb-2 focus-within:border-[#FFAB96] ${error ? 'border-brand-orange' : 'border-brand-border/40'}`}>
+              <input
+                id={`${id}-${key}-${mode}`} inputMode="decimal" autoComplete="off" aria-label={`${label} (${mode === 'percent' ? '%' : PERPS_SETTLEMENT_TOKEN_LABEL})`}
+                aria-invalid={Boolean(error)} aria-describedby={`${id}-${key}-hint`}
+                value={displayedValue} placeholder={mode === 'price' ? 'Price' : isProfit ? 'Gain' : 'Loss'}
+                onFocus={() => { setFocusedField(fieldKey) }}
+                onBlur={() => { setFocusedField(current => (current === fieldKey ? null : current)) }}
+                onChange={event => { onChange({ ...value, [modeKey]: mode, [key]: unformatQuantityInput(event.target.value) }) }}
+                className="min-w-0 w-full bg-transparent text-lg tabular-nums text-content-primary placeholder:text-content-secondary/40 focus:outline-none"
+              />
+              <span className="ml-2 shrink-0 text-xs text-content-secondary">{mode === 'percent' ? '%' : <TokenLabel token={PERPS_SETTLEMENT_TOKEN_LABEL} />}</span>
+              </div>
             </div>
-          </div>
-          )}
+          })}
           </div>
           <p id={`${id}-${key}-hint`} className={`mt-2 text-xs leading-5 ${error ? 'text-brand-orange' : 'text-content-secondary'}`}>{hint}</p>
           {value[key] ? <button type="button" className="mt-2 text-xs text-content-secondary underline underline-offset-4 hover:text-content-primary" onClick={() => { onChange({ ...value, [key]: '' }) }}>Remove {label.toLowerCase()}</button> : null}
