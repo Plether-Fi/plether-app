@@ -618,6 +618,15 @@ export function TransactionPage() {
   const positionHref = matchedPosition
     ? positionPath(selectedEvent.account, matchedPosition.positionId)
     : `/wallets/${selectedEvent.account.toLowerCase()}?tab=exposure`
+  const pageOrigin =
+    typeof window !== 'undefined' && window.location.origin.startsWith('http')
+      ? window.location.origin
+      : 'https://insights.plether.com'
+  const selectedLogIndex = extractLogIndex(selectedEvent.id)
+  const txShareUrl =
+    events.length > 1 && selectedLogIndex
+      ? `${pageOrigin}/tx/${normalizedHash}?log=${encodeURIComponent(selectedLogIndex)}`
+      : `${pageOrigin}/tx/${normalizedHash}`
 
   return (
     <div ref={receiptTopRef} className="space-y-6">
@@ -678,6 +687,7 @@ export function TransactionPage() {
             <div className="flex items-center gap-2">
               {isClose && selectedEvent.pnlAssets != null ? (
                 <ShareCardModal
+                  shareUrl={txShareUrl}
                   cards={[
                     {
                       id: `trade-${selectedEvent.id}`,
@@ -706,6 +716,7 @@ export function TransactionPage() {
                 />
               ) : selectedEvent.activityType === 'Open' ? (
                 <ShareCardModal
+                  shareUrl={txShareUrl}
                   cards={[
                     {
                       id: `open-${selectedEvent.id}`,
