@@ -1,7 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useInsightsStatus } from '../api'
 import { useLiveDivisionsSummary } from '../divisions/query'
+import { usePanelSlide } from '../hooks/usePanelSlide'
+import { usePresence } from '../hooks/usePresence'
 import {
   NAV_PILLARS,
   resolveActivePillar,
@@ -11,12 +13,16 @@ import {
 import { resolvePerpsChain, withInsightsSource } from '../utils/chain'
 import { formatUtc } from '../utils/format'
 import { GlobalSearch } from './GlobalSearch'
+import { ThemeToggle } from './InsightsTheme'
+import { SlidingGroup } from './SlidingGroup'
+
+const pageOrder = NAV_PILLARS.flatMap(pillar => pillar.tabs.length ? pillar.tabs.map(tab => tab.to) : [pillar.to])
 
 function pillarLinkClass(isActive: boolean): string {
   return [
-    'whitespace-nowrap border px-3.5 py-2 text-sm font-semibold leading-5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-peach',
+    'whitespace-nowrap border px-2.5 py-2 text-sm font-semibold leading-5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-peach xl:px-3.5',
     isActive
-      ? 'border-brand-orange bg-brand-orange text-content-primary'
+      ? 'border-transparent text-brand-peach'
       : 'border-transparent text-content-secondary hover:border-brand-orange/45 hover:bg-brand-orange/10 hover:text-content-primary',
   ].join(' ')
 }
@@ -31,7 +37,10 @@ function SectionSubNav() {
 
   return (
     <div className="border-b border-brand-border/30 bg-surface-panel/70">
-      <nav
+      <SlidingGroup
+        as="nav"
+        key={pillar.id}
+        indicatorClassName="border-b-2 border-brand-orange"
         aria-label={`${pillar.label} sections`}
         className="scrollbar-none mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-3 sm:px-6 lg:px-8"
       >
@@ -44,7 +53,7 @@ function SectionSubNav() {
               aria-current={isCurrent ? 'page' : undefined}
               className={`relative shrink-0 whitespace-nowrap border-b-2 px-3.5 py-3 text-[13px] font-semibold transition-colors sm:text-sm ${
                 isCurrent
-                  ? 'border-brand-orange text-content-primary'
+                  ? 'border-transparent text-content-primary'
                   : 'border-transparent text-content-secondary hover:border-brand-border/60 hover:text-content-primary'
               }`}
             >
@@ -52,7 +61,7 @@ function SectionSubNav() {
             </Link>
           )
         })}
-      </nav>
+      </SlidingGroup>
     </div>
   )
 }
@@ -63,24 +72,35 @@ function Header() {
   const activePillar = resolveActivePillar(location.pathname)
   const [drawerOpenAtPath, setDrawerOpenAtPath] = useState<string | null>(null)
   const mobileOpen = drawerOpenAtPath === location.pathname
+  const drawer = usePresence(mobileOpen, 120)
+  const menuButton = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!mobileOpen) return
+    const header = menuButton.current?.closest('header')
+    function dismissOutside(event: Event) {
+      if (event.target instanceof Node && !header?.contains(event.target)) setDrawerOpenAtPath(null)
+    }
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         setDrawerOpenAtPath(null)
+        menuButton.current?.focus({ preventScroll: true })
       }
     }
     document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('pointerdown', dismissOutside)
+    document.addEventListener('focusin', dismissOutside)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('pointerdown', dismissOutside)
+      document.removeEventListener('focusin', dismissOutside)
     }
   }, [mobileOpen])
 
   return (
-    <header className="sticky top-0 z-40 border-b border-brand-border/30 bg-surface-panel">
+    <header className="insights-header sticky top-0 z-40 border-b border-brand-border/30 bg-surface-panel">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-3 py-3 sm:px-6 sm:py-3.5 lg:px-8">
-        <div className="flex min-w-0 shrink-0 items-center gap-6 xl:gap-8">
+        <div className="flex min-w-0 shrink-0 items-center gap-4 xl:gap-8">
           <Link
             to="/"
             className="flex shrink-0 items-center gap-2.5 py-0.5 transition-opacity hover:opacity-90"
@@ -88,7 +108,7 @@ function Header() {
           >
             <img src="/logomark.svg" alt="" className="h-7 w-7 shrink-0" />
             <img src="/logotype.svg" alt="Plether" className="hidden h-5 w-auto sm:block" />
-            <span className="flex items-center border-l border-brand-border/35 pl-2.5">
+            <span className="insights-wordmark flex items-center border-l border-brand-border/35 pl-2.5">
               <img
                 src="/insights-logotype.svg"
                 alt="Insights"
@@ -97,7 +117,8 @@ function Header() {
             </span>
           </Link>
 
-          <nav
+          <SlidingGroup
+            as="nav"
             className="hidden shrink-0 items-center gap-1.5 lg:flex"
             aria-label="Primary navigation"
           >
@@ -110,16 +131,17 @@ function Header() {
                   aria-current={isActive ? 'page' : undefined}
                   className={pillarLinkClass(isActive)}
                 >
-                  {pillar.label}
+                  <span className="insights-label">{pillar.label}</span>
                 </Link>
               )
             })}
-          </nav>
+          </SlidingGroup>
         </div>
 
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5 sm:flex-none">
-          <GlobalSearch className="w-full max-w-[230px] sm:w-56 xl:w-64" />
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5 sm:flex-initial">
+          <GlobalSearch className="w-full max-w-[230px] sm:w-56 lg:w-44 xl:w-64" />
           <button
+            ref={menuButton}
             type="button"
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
@@ -131,14 +153,17 @@ function Header() {
           >
             <span aria-hidden="true">{mobileOpen ? '✕' : '☰'}</span>
           </button>
+          <ThemeToggle />
         </div>
       </div>
 
-      {mobileOpen ? (
+      {drawer.mounted ? (
         <nav
           id="mobile-nav-drawer"
           aria-label="Mobile navigation"
-          className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-brand-border/25 bg-surface-panel px-4 py-4 lg:hidden"
+          inert={drawer.exiting}
+          aria-hidden={drawer.exiting || undefined}
+          className="insights-drawer absolute inset-x-0 top-full max-h-[calc(100dvh-100%)] overflow-y-auto overscroll-contain border-y border-brand-border/25 bg-surface-panel px-4 py-4 lg:hidden"
         >
           <div className="mx-auto max-w-7xl space-y-4">
             {visiblePillars.map((pillar) => {
@@ -148,16 +173,17 @@ function Header() {
                   <div key={pillar.id}>
                     <Link
                       to={pillar.to}
+                      aria-current={isActivePillar ? 'page' : undefined}
                       onClick={() => {
                         setDrawerOpenAtPath(null)
                       }}
                       className={`block border px-3 py-2 text-sm font-semibold transition-colors ${
                         isActivePillar
-                          ? 'border-brand-orange bg-brand-orange text-content-primary'
+                          ? 'selected-control'
                           : 'border-brand-border/25 bg-app-bg text-content-primary hover:border-brand-peach'
                       }`}
                     >
-                      {pillar.label}
+                      <span className="insights-label">{pillar.label}</span>
                     </Link>
                   </div>
                 )
@@ -186,7 +212,7 @@ function Header() {
                           }`}
                         >
                           <div className="flex items-center justify-between text-xs font-semibold">
-                            <span>{tab.label}</span>
+                            <span className="insights-label">{tab.label}</span>
                             {isTabActive ? (
                               <span className="font-mono text-[10px] text-brand-peach">Active</span>
                             ) : null}
@@ -218,7 +244,7 @@ function Footer() {
   const healthy = snapshot !== null || statusQuery.data?.healthy === true
   const checking = live.isLoading && statusQuery.isLoading
   const linkClass =
-    'text-content-secondary transition-colors hover:text-content-primary hover:underline hover:underline-offset-4'
+    'text-content-secondary transition-colors hover:text-content-primary'
 
   return (
     <footer className="mt-auto border-t border-brand-border/30 bg-surface-panel/50">
@@ -226,16 +252,16 @@ function Footer() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <span>© 2026 Plether Labs Limited</span>
           <a href={withInsightsSource(chain.tradeAppUrl)} className={linkClass}>
-            Trade ({chain.shortName}) ↗
+            <span className="insights-label">Trade ({chain.shortName})</span> ↗
           </a>
           <a href={`${chain.tradeAppUrl}/terms`} target="_blank" rel="noopener" className={linkClass}>
-            Terms
+            <span className="insights-label">Terms</span>
           </a>
           <a href={`${chain.tradeAppUrl}/privacy`} target="_blank" rel="noopener" className={linkClass}>
-            Privacy
+            <span className="insights-label">Privacy</span>
           </a>
           <a href={`${chain.tradeAppUrl}/risk`} target="_blank" rel="noopener" className={linkClass}>
-            Risk Disclosure
+            <span className="insights-label">Risk Disclosure</span>
           </a>
         </div>
         <div
@@ -262,16 +288,18 @@ function Footer() {
 
 export function Layout({ children }: { children: ReactNode }) {
   const location = useLocation()
+  const { pillar, activeTab } = resolveSectionSubNav(location.pathname)
+  const content = usePanelSlide<HTMLElement>(pageOrder.indexOf(activeTab?.to ?? pillar.to))
 
   useEffect(() => {
     document.title = resolveRouteTitle(location.pathname)
   }, [location.pathname])
 
   return (
-    <div className="flex min-h-screen min-h-dvh flex-col overflow-x-clip bg-app-bg text-content-primary">
+    <div className="insights-layout flex min-h-screen min-h-dvh flex-col overflow-x-clip bg-app-bg text-content-primary">
       <Header />
       <SectionSubNav />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-5 sm:px-6 sm:py-7 lg:px-8">
+      <main ref={content} className="mx-auto w-full max-w-7xl flex-1 px-3 py-5 sm:px-6 sm:py-7 lg:px-8">
         {children}
       </main>
       <Footer />

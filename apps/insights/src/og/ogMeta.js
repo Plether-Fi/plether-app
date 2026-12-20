@@ -145,6 +145,16 @@ export function resolveRouteOgMeta(url) {
     };
   }
 
+  if (pathname === '/sandbox' || pathname === '/sandbox/') {
+    return {
+      title: 'FX Sandbox — Plether Insights',
+      description: 'See how exchange rates affect your spending and sales to overseas customers. Compare outcomes with and without a PLXY hedge.',
+      imageUrl: defaultImage,
+      imageAlt: 'Plether Insights',
+      canonicalUrl: `${origin}/sandbox`,
+    };
+  }
+
   if (pathname === '/execution' || pathname.startsWith('/execution/')) {
     return {
       title: 'Execution Quality & Trade Feed — Plether Insights',

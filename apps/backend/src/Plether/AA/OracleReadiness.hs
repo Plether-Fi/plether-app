@@ -2,6 +2,7 @@
 module Plether.AA.OracleReadiness (oracleReadiness, readOracleReadiness, classifyOracle, classifyProtectionOracle, decodePolicy) where
 
 import Control.Concurrent.Async (Concurrently(..), runConcurrently)
+import Control.Exception (SomeAsyncException, SomeException, fromException, throwIO, try)
 import Data.Aeson (fromJSON, Result(..))
 import qualified Data.ByteString as BS
 import Data.Text (Text)
@@ -14,6 +15,7 @@ import Plether.Ethereum.Abi (encodeCall, encodeBool, encodeUint256, decodeUint25
 import Plether.Ethereum.Client (EthClient, CallParams(..), ethCallAtBlock)
 import Plether.Ethereum.Contracts.Perps (OrderExecutionPolicy(..))
 import Plether.Ethereum.Rpc (ethLatestBlock, ethGetBlockByNumber, RpcBlock(..))
+import Plether.Logging (logWarnEvery)
 import Plether.Perps.Release (perpsV2PublicLens)
 
 decodePolicy :: BS.ByteString -> Maybe OrderExecutionPolicy
@@ -63,7 +65,7 @@ readOracleReadiness oracle client loadPayload = do
           <*> Concurrently (call oracle "getLatestPrice(uint8)" [encodeUint256 1])
           <*> Concurrently (call oracle "orderExecutionStalenessLimit()" [])
           <*> Concurrently (call perpsV2PublicLens "getProtocolStatus()" [])
-          <*> Concurrently loadPayload
+          <*> Concurrently (observePayload loadPayload)
       canonical <- ethGetBlockByNumber client (rpcBlockNumber block)
       now <- floor <$> getPOSIXTime
       let uint result = either (const Nothing) (\b -> if BS.length b == 32 then Just $ decodeUint256 b else Nothing) result
@@ -89,3 +91,17 @@ readOracleReadiness oracle client loadPayload = do
  where
   unavailable = (("unknown","ORACLE_UNAVAILABLE"),("unknown","ORACLE_UNAVAILABLE"),("unknown","ORACLE_UNAVAILABLE"))
   validHex t = T.isPrefixOf "0x" t && T.length t > 2 && even (T.length t) && T.all (`elem` ("0123456789abcdefABCDEF" :: String)) (T.drop 2 t)
+  observePayload :: IO (Maybe PythUpdatePayloadRow) -> IO (Maybe PythUpdatePayloadRow)
+  observePayload action = do
+    result <- try action
+    case result of
+      Right value -> pure value
+      Left (err :: SomeException) -> case fromException err :: Maybe SomeAsyncException of
+        Just _ -> throwIO err
+        Nothing -> do
+          logWarnEvery
+            60
+            "oracle_readiness_payload_unavailable"
+            "Oracle readiness payload lookup failed; degrading oracle readiness to unavailable"
+            []
+          pure Nothing

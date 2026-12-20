@@ -210,7 +210,9 @@ test('healthy markets refresh on the ordinary cadence, while lag bypasses it', a
   f.state.mark = 995n
   assert.equal((await f.iterate()).status, 'synchronized')
   assert.equal(f.state.writes, 1)
-  f.state.now += 30_000; f.state.publishes.fill(999)
+  f.state.now += 40_000; f.state.publishes.fill(998)
+  assert.equal((await f.iterate()).status, 'healthy')
+  f.state.now += 5000; f.state.publishes.fill(999)
   assert.equal((await f.iterate()).status, 'synchronized')
   assert.equal(f.state.writes, 2)
 })
@@ -221,7 +223,7 @@ test('fresh accepted prices and old Pyth storage do not create a repair loop', a
   f.state.stored = 1n
   f.state.publishes.fill(995)
   assert.equal((await f.iterate()).status, 'synchronized')
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 8; i++) {
     f.state.now += 5000
     assert.equal((await f.iterate()).status, 'healthy')
   }
@@ -359,7 +361,7 @@ test('scheduled refresh and repair preflight and sign at the same gas limit', as
   const iterate = createOracleWorker({ ...f.options, account, walletClient: createWalletClient(clientOptions) })
 
   assert.equal((await iterate()).status, 'synchronized')
-  f.state.now += 30_000
+  f.state.now += 45_000
   f.state.publishes.fill(995)
   assert.equal((await iterate()).status, 'synchronized')
   assert.equal(estimateCalls, 2)
@@ -614,7 +616,7 @@ test('same-block freshness checks reuse health reads, but same-height reorgs do 
   assert.equal(f.state.reads.filter(read => read.functionName === 'getLatestPrice').length, 2)
   assert.equal(f.state.reads.filter(read => read.functionName === 'getAcceptedBasketMark').length, 2)
 
-  f.state.now += 30_000
+  f.state.now += 45_000
   f.state.publishes.fill(995)
   f.publicClient.getBalance = async () => { hash = '0xbbb'; f.state.mark = 999n; return 1000n }
   assert.equal((await f.iterate()).status, 'waiting_for_payload')
@@ -968,7 +970,7 @@ test('fetch errors back off 5/10/20/30 seconds without RPC work and recover befo
   fail = false
   f.state.publishes.fill(995)
   assert.equal((await iterate()).status, 'synchronized')
-  f.state.now += 30_000
+  f.state.now += 45_000
   fail = true
   await assert.rejects(iterate(), /backend unavailable/)
   fail = false
@@ -985,7 +987,7 @@ test('healthy dry runs retain the normal polling cadence', async () => {
   assert.equal((await iterate()).status, 'dry_run')
   f.state.now += 5000
   assert.equal((await iterate()).status, 'healthy')
-  f.state.now += 25_000
+  f.state.now += 40_000
   assert.equal((await iterate()).status, 'dry_run')
   assert.equal(f.state.writes, 0)
 })

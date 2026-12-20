@@ -9,10 +9,12 @@ import {
   isAnalyticsEnabled,
   resetAnalyticsForTests,
   resolveAnalyticsEnvironment,
+  resolveDeploymentName,
   sanitizeAnalyticsProperties,
   sanitizeFrontendLogAttributes,
   sanitizeFrontendLogRecord,
   setAnalyticsConsentPreference,
+  stripUrlQueryAndHash,
 } from './client'
 
 const posthogMock = vi.hoisted(() => ({
@@ -220,15 +222,38 @@ describe('analytics client', () => {
 
   it('configures privacy-safe structured logs with deployment metadata', () => {
     expect(createAnalyticsConfig(0.05, 'sepolia')).toEqual(expect.objectContaining({
+      disable_capture_url_hashes: true,
       logs: expect.objectContaining({
         serviceName: 'plether-web',
         environment: 'sepolia',
         serviceVersion: expect.any(String),
+        resourceAttributes: {
+          'deployment.environment.name': 'sepolia',
+        },
         captureConsoleLogs: false,
         maxLogsPerInterval: 100,
         beforeSend: sanitizeFrontendLogRecord,
       }),
     }))
+  })
+
+  it('strips query parameters and hashes from URLs on regular events in before_send', () => {
+    const before = createAnalyticsConfig(0.05, 'mainnet').before_send
+    if (typeof before !== 'function') throw new Error('missing before_send filter')
+    const result = before({
+      uuid: 'test',
+      event: 'perps button clicked',
+      properties: {
+        surface: 'perps',
+        $current_url: 'https://app.plether.com/perps?privy_oauth_code=secret_code&privy_oauth_state=secret_state#frag',
+        $referrer: 'https://auth.privy.io/callback?code=secret',
+      },
+    })
+    expect(result?.properties).toEqual({
+      surface: 'perps',
+      $current_url: 'https://app.plether.com/perps',
+      $referrer: 'https://auth.privy.io/',
+    })
   })
 
   it('allow-lists structured log attributes and redacts embedded sensitive values', () => {
@@ -251,21 +276,31 @@ describe('analytics client', () => {
     })
   })
 
-  it('sanitizes log records before they enter the PostHog buffer', () => {
+  it('sanitizes log records and strips OAuth query strings from url.full before they enter the PostHog buffer', () => {
     expect(sanitizeFrontendLogRecord({
       body: 'request failed for 0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B',
       level: 'error',
       attributes: {
         component: 'api_client',
         authorization: 'Bearer secret',
+        'url.full': 'https://app.plether.com/perps?privy_oauth_code=secret_code&privy_oauth_state=secret_state#frag',
       },
     })).toEqual({
       body: 'request failed for [redacted]',
       level: 'error',
       attributes: {
         component: 'api_client',
+        'url.full': 'https://app.plether.com/perps',
       },
     })
+  })
+
+  it('strips query parameters, fragments, credentials, and embedded addresses from logged URLs', () => {
+    expect(stripUrlQueryAndHash('https://app.plether.com/?privy_oauth_code=abc&privy_oauth_state=def#token'))
+      .toBe('https://app.plether.com/')
+    expect(stripUrlQueryAndHash('https://app.plether.com/user/0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B?code=1'))
+      .toBe('https://app.plether.com/user/[redacted]')
+    expect(stripUrlQueryAndHash('javascript:alert(1)')).toBeUndefined()
   })
 
   it('accepts only fixed endpoint and response-format values and valid Cloudflare Ray IDs', () => {
@@ -290,7 +325,7 @@ describe('analytics client', () => {
     expect(() => captureFrontendLog('error', 'Sponsored operation failed', { stage: 'submitting' })).not.toThrow()
   })
 
-  it('adds the Sepolia diagnostic filter only to the explicitly selected profile', async () => {
+  it('attaches deployment_name on both sepolia and mainnet events and logs', async () => {
     vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test')
     vi.stubEnv('VITE_DEPLOYMENT_ENV', 'sepolia')
     setAnalyticsConsentPreference('granted')
@@ -301,6 +336,33 @@ describe('analytics client', () => {
       env: 'sepolia',
       deployment_name: 'sepolia',
     })
+    captureFrontendLog('error', 'frontend api request failed', { component: 'api_client' })
+    expect(posthogMock.captureLog).toHaveBeenCalledWith(expect.objectContaining({
+      attributes: expect.objectContaining({ component: 'api_client', env: 'sepolia', deployment_name: 'sepolia' }),
+    }))
+
+    resetAnalyticsForTests()
+    vi.clearAllMocks()
+    vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test')
+    vi.stubEnv('VITE_DEPLOYMENT_ENV', 'mainnet')
+    setAnalyticsConsentPreference('granted')
+    await initAnalytics()
+    captureAnalyticsEvent('perps sponsored operation', { stage: 'submitting' })
+    expect(posthogMock.capture).toHaveBeenCalledWith('perps sponsored operation', {
+      stage: 'submitting',
+      env: 'mainnet',
+      deployment_name: 'mainnet',
+    })
+    captureFrontendLog('error', 'frontend api request failed', { component: 'api_client' })
+    expect(posthogMock.captureLog).toHaveBeenCalledWith(expect.objectContaining({
+      attributes: expect.objectContaining({ component: 'api_client', env: 'mainnet', deployment_name: 'mainnet' }),
+    }))
+  })
+
+  it('infers deployment_name from canonical Plether hostnames when VITE_DEPLOYMENT_ENV is absent', () => {
+    expect(resolveDeploymentName('app.plether.com')).toBe('mainnet')
+    expect(resolveDeploymentName('app.sepolia.plether.com')).toBe('sepolia')
+    expect(resolveDeploymentName('localhost')).toBeUndefined()
   })
 
   it('attaches consistent env=mainnet and allowlisted coarse src tags across consented events, logs, and exceptions', async () => {

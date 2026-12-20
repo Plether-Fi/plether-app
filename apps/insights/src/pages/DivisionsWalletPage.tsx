@@ -409,7 +409,7 @@ function TraderDetails({ address }: { address: string }) {
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <Link
               to={`/wallets/${address}`}
-              className="inline-flex items-center gap-1.5 border border-brand-orange bg-brand-orange px-4 py-2 text-xs font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg"
+              className="inline-flex items-center gap-1.5 border primary-action px-4 py-2 text-xs font-semibold transition-colors"
             >
               Open Trading Account →
             </Link>

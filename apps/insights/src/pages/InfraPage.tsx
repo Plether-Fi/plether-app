@@ -22,6 +22,7 @@ import { EmptyState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
 import { formatUtc } from '../utils/format'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 const CATEGORY_TABS: { key: InfraServiceCategory; label: string }[] = [
   { key: 'all', label: 'All services' },
@@ -644,7 +645,7 @@ export function InfraPage() {
                   passing ECS task, heartbeat freshness, and funding checks.
                 </p>
               </div>
-              <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Service category">
+              <SlidingGroup className="flex flex-wrap gap-1.5" role="tablist" aria-label="Service category">
                 {CATEGORY_TABS.map((tab) => {
                   const active = categoryFilter === tab.key
                   return (
@@ -658,15 +659,15 @@ export function InfraPage() {
                       }}
                       className={`border px-2.5 py-1 text-xs font-semibold transition-colors ${
                         active
-                          ? 'border-brand-orange bg-brand-orange text-content-primary'
-                          : 'border-brand-border/35 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                          ? 'border-transparent text-brand-peach'
+                          : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                       }`}
                     >
                       {tab.label}
                     </button>
                   )
                 })}
-              </div>
+              </SlidingGroup>
             </div>
 
             <ServiceFleetStrip

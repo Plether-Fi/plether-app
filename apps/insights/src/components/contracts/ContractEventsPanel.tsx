@@ -21,6 +21,7 @@ import { CopyButton } from '../ActionButtons'
 import { OnchainEventTrace } from '../OnchainEventTrace'
 import { TxHashLink } from '../TxHashLink'
 import { EmptyState, Panel } from '../ui'
+import { SlidingGroup } from '../SlidingGroup'
 
 const RPC_SPAN_OPTIONS = [2_500, 10_000, 25_000, 50_000] as const
 
@@ -94,7 +95,7 @@ export function ContractEventLogsPanel({
           <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
             Log source
           </span>
-          <div className="flex items-center gap-1" role="group" aria-label="Event log source">
+          <SlidingGroup className="flex items-center gap-1" role="group" aria-label="Event log source">
             <button
               type="button"
               aria-pressed={logSource === 'indexed'}
@@ -103,8 +104,8 @@ export function ContractEventLogsPanel({
               }}
               className={`border px-3 py-1 font-mono text-xs font-semibold transition-colors ${
                 logSource === 'indexed'
-                  ? 'border-brand-orange bg-brand-orange text-content-primary'
-                  : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                  ? 'border-transparent text-brand-peach'
+                  : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
               }`}
             >
               Indexed Feed
@@ -117,13 +118,13 @@ export function ContractEventLogsPanel({
               }}
               className={`border px-3 py-1 font-mono text-xs font-semibold transition-colors ${
                 logSource === 'rpc'
-                  ? 'border-brand-orange bg-brand-orange text-content-primary'
-                  : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                  ? 'border-transparent text-brand-peach'
+                  : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
               }`}
             >
               Live RPC Scan (eth_getLogs)
             </button>
-          </div>
+          </SlidingGroup>
         </div>
 
         {events.length > 0 ? (
@@ -217,7 +218,7 @@ export function ContractEventLogsPanel({
                 type="button"
                 disabled={rpcScanning}
                 onClick={() => void handleRpcScan()}
-                className="border border-brand-orange bg-brand-orange px-3.5 py-1.5 font-mono text-xs font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg disabled:cursor-not-allowed disabled:opacity-50"
+                className="border primary-action px-3.5 py-1.5 font-mono text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {rpcScanning ? 'Scanning…' : 'Scan recent logs'}
               </button>
@@ -458,7 +459,7 @@ export function ContractDeclaredEventsPanel({
                             }`}
                           >
                             {inp.indexed ? (
-                              <span className="text-[9px] uppercase tracking-[0.06em] opacity-80">
+                              <span className="text-[9px] uppercase tracking-[0.06em]">
                                 indexed
                               </span>
                             ) : null}

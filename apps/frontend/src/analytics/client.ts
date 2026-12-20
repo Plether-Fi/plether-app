@@ -256,6 +256,50 @@ function sanitizeStringValue(value: string): string {
     .replace(BEARER_TOKEN_PATTERN, 'Bearer [redacted]')
 }
 
+const ALLOWED_DEPLOYMENT_NAMES = new Set(['sepolia', 'mainnet'])
+
+export function resolveDeploymentName(hostname?: string): 'sepolia' | 'mainnet' | undefined {
+  const envValue = (envString('VITE_DEPLOYMENT_ENV') ?? envString('VITE_AA_DIAGNOSTIC_DEPLOYMENT'))?.toLowerCase()
+  if (envValue && ALLOWED_DEPLOYMENT_NAMES.has(envValue)) {
+    return envValue as 'sepolia' | 'mainnet'
+  }
+  const host = (
+    hostname ??
+    (typeof globalThis !== 'undefined' && 'location' in globalThis ? globalThis.location.hostname : undefined)
+  )?.toLowerCase()
+  if (host === 'app.plether.com') return 'mainnet'
+  if (host === 'app.sepolia.plether.com') return 'sepolia'
+  return undefined
+}
+
+export function stripUrlQueryAndHash(rawUrl: string): string | undefined {
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return undefined
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return undefined
+    const sanitizedPath = sanitizeStringValue(parsed.pathname)
+    return `${parsed.origin}${sanitizedPath}`.slice(0, MAX_LOG_BODY_LENGTH)
+  } catch {
+    return undefined
+  }
+}
+
+function resolveSanitizedLogUrl(explicitUrl?: unknown): string | undefined {
+  if (typeof explicitUrl === 'string') {
+    const stripped = stripUrlQueryAndHash(explicitUrl)
+    if (stripped) return stripped
+  }
+  const currentHref =
+    typeof globalThis !== 'undefined' && 'location' in globalThis
+      ? globalThis.location.href
+      : undefined
+  if (typeof currentHref === 'string') {
+    return stripUrlQueryAndHash(currentHref)
+  }
+  return undefined
+}
+
 export function sanitizeFrontendLogBody(body: string): string {
   return sanitizeStringValue(body.trim()).slice(0, MAX_LOG_BODY_LENGTH)
 }
@@ -302,10 +346,20 @@ export function sanitizeFrontendLogRecord(
   const body = sanitizeFrontendLogBody(record.body)
   if (!body) return null
 
+  const attributes = sanitizeFrontendLogAttributes(record.attributes)
+  // posthog-js populates OTLP `url.full` from raw `window.location.href` before
+  // merging user attributes. Explicitly overwrite it with origin + sanitized
+  // pathname so OAuth callback parameters (e.g. privy_oauth_code, privy_oauth_state)
+  // and URL fragments are never exported.
+  const safeUrl = resolveSanitizedLogUrl(record.attributes?.['url.full'])
+  if (safeUrl) {
+    attributes['url.full'] = safeUrl
+  }
+
   return {
     ...record,
     body,
-    attributes: sanitizeFrontendLogAttributes(record.attributes),
+    attributes,
   }
 }
 
@@ -503,6 +557,9 @@ export function createAnalyticsConfig(
       serviceName: DEFAULT_LOG_SERVICE_NAME,
       environment: logEnvironment,
       serviceVersion: BUILD_COMMIT,
+      resourceAttributes: {
+        'deployment.environment.name': logEnvironment,
+      },
       captureConsoleLogs: false,
       maxBufferSize: 100,
       maxLogsPerInterval: 100,

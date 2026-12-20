@@ -12,6 +12,7 @@ import {
 import {
   PERPS_CANDLE_CURRENT_POLL_INTERVAL_MS,
   PERPS_CANDLE_PAGE_BUCKETS,
+  retryChartReadOnce,
 } from '../api/candlePolicy'
 import {
   parsePerpsDisplayPriceCap,
@@ -235,7 +236,7 @@ function createApiDataSource(queryClient: QueryClient | undefined): PletherChart
               // query immediately stale ensures every visible polling tick reaches
               // that boundary instead of skipping alternate ticks locally.
               staleTime: 0,
-              retry: retryTransientFailureOnce,
+              retry: retryChartReadOnce,
             }),
             sharedSignal
           )
@@ -369,13 +370,6 @@ function abortReason(signal: AbortSignal): Error {
   return signal.reason instanceof Error
     ? signal.reason
     : new DOMException('The operation was aborted', 'AbortError')
-}
-
-function retryTransientFailureOnce(failureCount: number, error: unknown): boolean {
-  if (isAbortError(error)) return false
-  const status = (error as { status?: number }).status
-  if (status !== undefined && status >= 400 && status < 500) return false
-  return failureCount < 1
 }
 
 function isAbortError(error: unknown): boolean {

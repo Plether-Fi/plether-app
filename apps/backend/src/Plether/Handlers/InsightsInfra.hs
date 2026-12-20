@@ -33,7 +33,7 @@ import Network.HTTP.Client (Manager)
 import Plether.AA.Kernel (KernelProfile (..))
 import Plether.AA.KernelGateway (KernelGatewayConfig (..), KernelSponsorshipConfig (..), kernelScope)
 import Plether.AA.OracleReadiness (oracleReadiness)
-import Plether.AA.Readiness (Check (..), aggregateFunding)
+import Plether.AA.Readiness (Check (..), aggregateFunding, resolveFundingQueryConfig)
 import Plether.Cache (SingleFlightCache, newRefreshingSingleFlightCache, runSingleFlightCache)
 import Plether.Config (Config (..))
 import Plether.Database (DbPool, withDb)
@@ -515,10 +515,10 @@ activeAltoTarget _ mKernel =
 fetchFundingMap :: DbPool -> Config -> IO (Map.Map Text (Text, Text))
 fetchFundingMap pool cfg = do
   mInv <- lookupEnv "AA_FUNDING_INVENTORY_ID"
-  let invId = maybe "" T.pack mInv
-  if T.null invId
-    then pure Map.empty
-    else do
+  mComps <- lookupEnv "AA_FUNDING_COMPONENTS"
+  case resolveFundingQueryConfig mInv mComps of
+    Nothing -> pure Map.empty
+    Just (invId, comps) -> do
       mRows <- observeIo $ withDb pool $ \conn ->
         query
           conn
@@ -532,11 +532,10 @@ fetchFundingMap pool cfg = do
       pure $ case mRows of
         Nothing -> Map.empty
         Just rows ->
-          let comps = ["alto", "keeper", "oracle", "liquidation", "protection", "lp_settlement"]
-           in Map.fromList
-                [ (c, let Check _ st r = aggregateFunding c [(s, re) | (comp, s, re) <- rows, comp == c] in (st, r))
-                | c <- comps
-                ]
+          Map.fromList
+            [ (c, let Check _ st r = aggregateFunding c [(s, re) | (comp, s, re) <- rows, comp == c] in (st, r))
+            | c <- comps
+            ]
 
 probeOraclePipeline :: DbPool -> EthClient -> Config -> Integer -> IO OracleTelemetry
 probeOraclePipeline pool client cfg nowSec = do

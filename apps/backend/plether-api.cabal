@@ -435,6 +435,7 @@ test-suite plether-api-test
         Plether.Database.ExecutionProgressSpec
         Plether.AA.OrderDiagnosticsSpec
         Plether.CacheSpec
+        Plether.ApiSpec
         Plether.Api.BackgroundWorkersSpec
         Plether.ConfigSpec
         Plether.Utils.NumericSpec
@@ -450,6 +451,7 @@ test-suite plether-api-test
         Plether.Ethereum.Contracts.TrancheVaultSpec
         Plether.Ethereum.RpcSpec
         Plether.Ethereum.TransactionSpec
+        Plether.IndexerSpec
         Plether.Indexer.ContractsSpec
         Plether.Indexer.EventsSpec
         Plether.Handlers.InsightsRegistrationSpec

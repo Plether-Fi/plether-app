@@ -5,6 +5,7 @@ import type { ContractNatSpecDocs } from '../../contracts/registry'
 import { shortHash } from '../../api/protocol'
 import { CopyButton } from '../ActionButtons'
 import { EmptyState, Panel } from '../ui'
+import { SlidingGroup } from '../SlidingGroup'
 
 type SelectorFilter = 'all' | 'read' | 'write' | 'event' | 'error'
 
@@ -112,7 +113,7 @@ export function ContractAbiPanel({
       case 'write':
         return 'border-brand-peach/40 bg-brand-peach/10 text-brand-peach'
       case 'event':
-        return 'border-[#7CC4FA]/40 bg-[#7CC4FA]/10 text-[#7CC4FA]'
+        return 'border-chart-blue/40 bg-chart-blue/10 text-chart-blue'
       case 'error':
         return 'border-brand-orange/45 bg-brand-orange/15 text-brand-orange'
     }
@@ -190,7 +191,7 @@ export function ContractAbiPanel({
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Selector categories">
+          <SlidingGroup className="flex flex-wrap gap-1.5" role="tablist" aria-label="Selector categories">
             {(
               [
                 { id: 'all', label: 'All', count: allSelectors.length },
@@ -212,16 +213,16 @@ export function ContractAbiPanel({
                   }}
                   className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     active
-                      ? 'border-brand-orange bg-brand-orange text-content-primary'
-                      : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                      ? 'border-transparent text-brand-peach'
+                      : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                   }`}
                 >
                   {tab.label}{' '}
-                  <span className="ml-1 font-mono opacity-75">{String(tab.count)}</span>
+                  <span className="ml-1 font-mono">{String(tab.count)}</span>
                 </button>
               )
             })}
-          </div>
+          </SlidingGroup>
 
           <input
             type="search"

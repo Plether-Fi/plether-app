@@ -1,5 +1,6 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { InsightsThemeProvider, ThemeToggle } from './InsightsTheme'
 import { TurnstileWidget } from './TurnstileWidget'
 
 function setTurnstileApi(api: {
@@ -41,6 +42,28 @@ describe('TurnstileWidget', () => {
 
     view.unmount()
     expect(remove).toHaveBeenCalledWith('widget-id')
+  })
+
+  it('matches the app theme and disposes the previous challenge when switching', () => {
+    const remove = vi.fn()
+    const themes: unknown[] = []
+    setTurnstileApi({
+      render: (_container, options) => {
+        themes.push(options.theme)
+        return 'widget-' + String(themes.length)
+      },
+      remove,
+    })
+    render(
+      <InsightsThemeProvider initial="white">
+        <ThemeToggle />
+        <TurnstileWidget siteKey="site-key" onToken={vi.fn()} resetKey={0} />
+      </InsightsThemeProvider>,
+    )
+    expect(themes).toEqual(['light'])
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to Plum theme' }))
+    expect(remove).toHaveBeenCalledWith('widget-1')
+    expect(themes).toEqual(['light', 'dark'])
   })
 
   it('fails visibly when the Cloudflare script cannot load', () => {

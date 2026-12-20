@@ -1,0 +1,105 @@
+name: Sync Discord Division Roles
+
+on:
+  schedule:
+    # Divisions publish automatically every Monday at 00:00 UTC.
+    # Run at 00:30 UTC, plus an idempotent 03:00 UTC safety catch-up pass.
+    - cron: '30 0 * * 1'
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Dry-run previews changes; apply updates Discord roles
+        required: true
+        type: choice
+        default: dry-run
+        options:
+          - dry-run
+          - apply
+      only:
+        description: Optional comma-separated Discord handles to limit the run (leave blank for all)
+        required: false
+        default: ''
+        type: string
+
+concurrency:
+  group: sync-discord-division-roles
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    name: Sync Plether Divisions Discord roles
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: divisions-discord-sync
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out reviewed role sync script from master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          persist-credentials: false
+          sparse-checkout: |
+            .github/workflows/sync-discord-division-roles.yml
+            scripts/sync-discord-division-roles.mjs
+            scripts/sync-discord-division-roles.test.mjs
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+
+      - name: Verify role sync unit tests
+        run: node --test scripts/sync-discord-division-roles.test.mjs
+
+      - name: Sync Discord Division roles
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_ONLY: ${{ inputs.only }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${DISCORD_BOT_TOKEN:-}" ]; then
+            echo "::error title=Missing Discord bot token::Set DISCORD_BOT_TOKEN in the divisions-discord-sync environment."
+            exit 1
+          fi
+
+          args=(
+            scripts/sync-discord-division-roles.mjs
+            --output-json discord-division-role-sync.json
+            --step-summary "$GITHUB_STEP_SUMMARY"
+          )
+
+          if [ "$EVENT_NAME" = "schedule" ] || [ "$INPUT_MODE" = "apply" ]; then
+            args+=(--apply)
+          else
+            args+=(--dry-run)
+          fi
+
+          if [ -n "${INPUT_ONLY:-}" ]; then
+            if [[ ! "$INPUT_ONLY" =~ ^[A-Za-z0-9._,@[:space:]-]+$ ]]; then
+              echo "::error title=Invalid handle filter::only must contain comma-separated Discord usernames."
+              exit 1
+            fi
+            args+=(--only "$INPUT_ONLY")
+          fi
+
+          node "${args[@]}"
+
+      - name: Retain sync report artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: discord-division-role-sync-${{ github.run_id }}
+          path: discord-division-role-sync.json
+          if-no-files-found: warn
+          retention-days: 90

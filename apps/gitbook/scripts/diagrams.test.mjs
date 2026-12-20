@@ -9,7 +9,7 @@ const content = id => JSON.stringify(get(id).blocks)
 
 test('every generated asset has exactly one synchronized article reference', () => {
   const assetRoot = new URL('../.gitbook/assets/diagrams/', import.meta.url)
-  assert.equal(readdirSync(assetRoot).filter(name => name.endsWith('.svg')).length, 34)
+  assert.equal(readdirSync(assetRoot).filter(name => name.endsWith('.svg')).length, 35)
   for (const d of diagrams) {
     const article = readFileSync(new URL(`../${d.source}`, import.meta.url), 'utf8')
     assert.equal(article.split(`/${d.id}.svg)`).length - 1, 1)
@@ -18,9 +18,9 @@ test('every generated asset has exactly one synchronized article reference', () 
   }
 })
 
-test('all 34 diagrams have unique IDs, source articles and review evidence', () => {
-  assert.equal(diagrams.length, 34)
-  assert.equal(new Set(diagrams.map(d => d.id)).size, 34)
+test('all 35 diagrams have unique IDs, source articles and review evidence', () => {
+  assert.equal(diagrams.length, 35)
+  assert.equal(new Set(diagrams.map(d => d.id)).size, 35)
   for (const d of diagrams) {
     assert.match(d.source, /\.md$/)
     assert.ok(d.description.length > 40)

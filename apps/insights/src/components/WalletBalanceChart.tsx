@@ -8,7 +8,9 @@ import {
 } from '../api/wallets'
 import { useContainerWidth } from '../hooks/useContainerWidth'
 import { formatAssets, formatCompactAssets, formatSignedAssets, formatUtc } from '../utils/format'
+import { ChartTimeAxis } from './ChartTimeAxis'
 import { EmptyState, LoadingState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 interface WalletBalanceChartProps {
   points: BalanceHistoryPoint[]
@@ -33,21 +35,11 @@ const CHART_HEIGHT = 276
 const PAD_LEFT = 12
 const PAD_RIGHT = 88
 const PAD_TOP = 18
-const PAD_BOTTOM = 30
+const PAD_BOTTOM = 34
 
 function parseAssetUnits(raw: string): number {
   const numeric = Number(raw)
   return Number.isFinite(numeric) ? numeric / 1_000_000 : 0
-}
-
-function formatShortDate(unixSeconds: number, showTime: boolean): string {
-  const date = new Date(unixSeconds * 1000)
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    ...(showTime ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}),
-    timeZone: 'UTC',
-  })
 }
 
 function formatDeltaSummary(startAssets: bigint, endAssets: bigint): {
@@ -84,9 +76,9 @@ function buildStepAfterPath(coords: { x: number; y: number }[]): string {
 }
 
 function markerFill(pt: BalanceHistoryPoint, strokeColor: string): string {
-  if (pt.eventType === 'Deposit') return '#34d399'
-  if (pt.eventType === 'Withdraw' || pt.eventType === 'Liquidated') return '#ff572d'
-  if (pt.eventType === 'Open' || pt.eventType === 'Close') return '#ffab96'
+  if (pt.eventType === 'Deposit') return 'var(--color-positive-dark)'
+  if (pt.eventType === 'Withdraw' || pt.eventType === 'Liquidated') return 'var(--color-brand-orange)'
+  if (pt.eventType === 'Open' || pt.eventType === 'Close') return 'var(--color-chart-accent)'
   return strokeColor
 }
 
@@ -103,7 +95,7 @@ export function WalletBalanceChart({
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
   const gradientId = useId().replace(/:/g, '')
   const [chartBoxRef, measuredWidth] = useContainerWidth(DEFAULT_CHART_WIDTH)
-  const chartWidth = Math.max(320, measuredWidth)
+  const chartWidth = Math.max(260, measuredWidth)
 
   const nowUnix = useMemo(() => {
     if (observedAt) {
@@ -136,14 +128,14 @@ export function WalletBalanceChart({
 
     const minTs = balanceSeries[0].timestamp
     const maxTs = balanceSeries[balanceSeries.length - 1].timestamp
-    const tsSpan = Math.max(maxTs - minTs, 1)
+    const tsSpan = maxTs - minTs
 
     const plotW = chartWidth - PAD_LEFT - PAD_RIGHT
     const plotH = CHART_HEIGHT - PAD_TOP - PAD_BOTTOM
 
     const coords = balanceSeries.map((pt, idx) => {
       const val = values[idx]
-      const xRatio = balanceSeries.length === 1 ? 0.5 : (pt.timestamp - minTs) / tsSpan
+      const xRatio = tsSpan === 0 ? 0.5 : (pt.timestamp - minTs) / tsSpan
       const x = PAD_LEFT + xRatio * plotW
       const y = PAD_TOP + (1 - (val - minVal) / rangeVal) * plotH
       const prevAssets = idx > 0 ? BigInt(balanceSeries[idx - 1].balanceAssets) : null
@@ -167,14 +159,6 @@ export function WalletBalanceChart({
       return { y, rawAssets: String(Math.round(val * 1_000_000)) }
     })
 
-    const xTicks =
-      balanceSeries.length >= 2
-        ? [0, 0.25, 0.5, 0.75, 1].map((t) => ({
-            x: PAD_LEFT + t * plotW,
-            ts: Math.round(minTs + t * (maxTs - minTs)),
-          }))
-        : [{ x: PAD_LEFT + plotW / 2, ts: minTs }]
-
     const startBig = BigInt(balanceSeries[0].balanceAssets)
     const endBig = BigInt(balanceSeries[balanceSeries.length - 1].balanceAssets)
     const minBig = balanceSeries.reduce(
@@ -192,7 +176,8 @@ export function WalletBalanceChart({
       areaPath,
       startRefY,
       yTicks,
-      xTicks,
+      minTs,
+      maxTs,
       plotRight: chartWidth - PAD_RIGHT,
       plotBottom: PAD_TOP + plotH,
       delta: formatDeltaSummary(startBig, endBig),
@@ -217,7 +202,7 @@ export function WalletBalanceChart({
 
     const minTs = pnlSeries.points[0].timestamp
     const maxTs = pnlSeries.points[pnlSeries.points.length - 1].timestamp
-    const tsSpan = Math.max(maxTs - minTs, 1)
+    const tsSpan = maxTs - minTs
 
     const plotW = chartWidth - PAD_LEFT - PAD_RIGHT
     const plotH = CHART_HEIGHT - PAD_TOP - PAD_BOTTOM
@@ -228,7 +213,7 @@ export function WalletBalanceChart({
     const coords = pnlSeries.points.map((pt, idx) => {
       const cumVal = cumValues[idx]
       const tradeVal = tradeValues[idx]
-      const xRatio = pnlSeries.points.length === 1 ? 0.5 : (pt.timestamp - minTs) / tsSpan
+      const xRatio = tsSpan === 0 ? 0.5 : (pt.timestamp - minTs) / tsSpan
       const x = PAD_LEFT + xRatio * plotW
       const y = PAD_TOP + (1 - (cumVal - minVal) / rangeVal) * plotH
       const rawBarH = (Math.abs(tradeVal) / maxAbsTrade) * maxBarHeight
@@ -251,14 +236,6 @@ export function WalletBalanceChart({
       return { y, rawAssets: String(Math.round(val * 1_000_000)) }
     })
 
-    const xTicks =
-      pnlSeries.points.length >= 2
-        ? [0, 0.25, 0.5, 0.75, 1].map((t) => ({
-            x: PAD_LEFT + t * plotW,
-            ts: Math.round(minTs + t * (maxTs - minTs)),
-          }))
-        : [{ x: PAD_LEFT + plotW / 2, ts: minTs }]
-
     const totalBig = BigInt(pnlSeries.totalPnlAssets)
     const totalDecided = pnlSeries.wins + pnlSeries.losses
     const winRatePct = totalDecided > 0 ? ((pnlSeries.wins / totalDecided) * 100).toFixed(1) : null
@@ -269,7 +246,8 @@ export function WalletBalanceChart({
       areaPath,
       zeroY,
       yTicks,
-      xTicks,
+      minTs,
+      maxTs,
       plotRight: chartWidth - PAD_RIGHT,
       plotBottom: PAD_TOP + plotH,
       positive: totalBig > 0n,
@@ -297,11 +275,11 @@ export function WalletBalanceChart({
   const strokeColor =
     mode === 'balance'
       ? balanceGeometry?.delta.negative
-        ? '#ff572d'
-        : '#34d399'
+        ? 'var(--color-brand-orange)'
+        : 'var(--color-positive-dark)'
       : pnlGeometry?.negative
-        ? '#ff572d'
-        : '#34d399'
+        ? 'var(--color-brand-orange)'
+        : 'var(--color-positive-dark)'
 
   function handlePointerMove(event: React.PointerEvent<SVGSVGElement>) {
     const activeCoords = mode === 'balance' ? balanceGeometry?.coords : pnlGeometry?.coords
@@ -474,7 +452,8 @@ export function WalletBalanceChart({
 
         <div className="flex flex-wrap items-center gap-2">
           {hasPnlOption ? (
-            <div
+            <SlidingGroup
+              indicatorClassName="bg-surface-raised"
               role="group"
               aria-label="Chart metric mode"
               className="inline-flex shrink-0 border border-brand-border/30 bg-app-bg p-0.5"
@@ -488,7 +467,7 @@ export function WalletBalanceChart({
                 }}
                 className={`cursor-pointer px-2.5 py-1 text-xs font-semibold transition-colors ${
                   mode === 'balance'
-                    ? 'bg-surface-raised text-content-primary'
+                    ? 'text-content-primary'
                     : 'text-content-secondary hover:text-content-primary'
                 }`}
               >
@@ -503,16 +482,17 @@ export function WalletBalanceChart({
                 }}
                 className={`cursor-pointer px-2.5 py-1 text-xs font-semibold transition-colors ${
                   mode === 'pnl'
-                    ? 'bg-surface-raised text-content-primary'
+                    ? 'text-content-primary'
                     : 'text-content-secondary hover:text-content-primary'
                 }`}
               >
                 Cumulative PnL
               </button>
-            </div>
+            </SlidingGroup>
           ) : null}
 
-          <div
+          <SlidingGroup
+            indicatorClassName="selected-control"
             role="group"
             aria-label="Balance chart timeframe"
             className="inline-flex shrink-0 border border-brand-border/30 bg-app-bg p-0.5"
@@ -530,7 +510,7 @@ export function WalletBalanceChart({
                   }}
                   className={`cursor-pointer px-3 py-1 font-mono text-xs font-semibold transition-colors ${
                     active
-                      ? 'bg-brand-orange text-content-primary'
+                      ? 'text-brand-peach'
                       : 'text-content-secondary hover:text-content-primary'
                   }`}
                 >
@@ -538,7 +518,7 @@ export function WalletBalanceChart({
                 </button>
               )
             })}
-          </div>
+          </SlidingGroup>
         </div>
       </div>
 
@@ -567,17 +547,14 @@ export function WalletBalanceChart({
                 </linearGradient>
               </defs>
 
-              {balanceGeometry.xTicks.map((tick, idx) => (
-                <line
-                  key={`vx-${String(idx)}`}
-                  x1={tick.x}
-                  x2={tick.x}
-                  y1={PAD_TOP}
-                  y2={balanceGeometry.plotBottom}
-                  stroke="currentColor"
-                  strokeOpacity="0.06"
-                />
-              ))}
+              <ChartTimeAxis
+                start={balanceGeometry.minTs}
+                end={balanceGeometry.maxTs}
+                left={PAD_LEFT}
+                right={balanceGeometry.plotRight}
+                top={PAD_TOP}
+                bottom={balanceGeometry.plotBottom}
+              />
 
               {balanceGeometry.yTicks.map((tick, idx) => (
                 <g key={`hy-${String(idx)}`}>
@@ -607,7 +584,7 @@ export function WalletBalanceChart({
                   x2={balanceGeometry.plotRight}
                   y1={balanceGeometry.startRefY}
                   y2={balanceGeometry.startRefY}
-                  stroke="#ffab96"
+                  stroke="var(--color-chart-accent)"
                   strokeOpacity="0.3"
                   strokeDasharray="4 4"
                 />
@@ -641,7 +618,7 @@ export function WalletBalanceChart({
                         r={2.8}
                         fill={markerFill(c.pt, strokeColor)}
                         fillOpacity={0.85}
-                        stroke="#1a0912"
+                        stroke="var(--color-app-bg)"
                         strokeWidth="1.2"
                       />
                     )
@@ -680,7 +657,7 @@ export function WalletBalanceChart({
                     cy={activeBalancePoint.y}
                     r="4.5"
                     fill={strokeColor}
-                    stroke="#1a0912"
+                    stroke="var(--color-app-bg)"
                     strokeWidth="2"
                   />
                 </g>
@@ -698,29 +675,11 @@ export function WalletBalanceChart({
                     cy={balanceGeometry.coords[balanceGeometry.coords.length - 1].y}
                     r="3.8"
                     fill={strokeColor}
-                    stroke="#1a0912"
+                    stroke="var(--color-app-bg)"
                     strokeWidth="1.6"
                   />
                 </g>
               )}
-
-              {balanceGeometry.xTicks.map((tick, idx) => (
-                <text
-                  key={`xl-${String(idx)}`}
-                  x={tick.x}
-                  y={CHART_HEIGHT - 6}
-                  textAnchor={
-                    idx === 0
-                      ? 'start'
-                      : idx === balanceGeometry.xTicks.length - 1
-                        ? 'end'
-                        : 'middle'
-                  }
-                  className="fill-content-tertiary font-mono text-[10px]"
-                >
-                  {formatShortDate(tick.ts, timeframe === '7d')}
-                </text>
-              ))}
             </svg>
             <p className="mt-1 text-[11px] text-content-tertiary">
               Settlement &amp; trader-claim balance reconstructed from canonical{' '}
@@ -772,10 +731,10 @@ export function WalletBalanceChart({
                       x2="0"
                       y2={PAD_TOP + plotH}
                     >
-                      <stop offset="0%" stopColor="#34d399" />
-                      <stop offset={`${splitPct.toFixed(3)}%`} stopColor="#34d399" />
-                      <stop offset={`${splitPct.toFixed(3)}%`} stopColor="#ff572d" />
-                      <stop offset="100%" stopColor="#ff572d" />
+                      <stop offset="0%" stopColor="var(--color-positive-dark)" />
+                      <stop offset={`${splitPct.toFixed(3)}%`} stopColor="var(--color-positive-dark)" />
+                      <stop offset={`${splitPct.toFixed(3)}%`} stopColor="var(--color-brand-orange)" />
+                      <stop offset="100%" stopColor="var(--color-brand-orange)" />
                     </linearGradient>
                     <linearGradient
                       id={gradientId}
@@ -785,27 +744,24 @@ export function WalletBalanceChart({
                       x2="0"
                       y2={PAD_TOP + plotH}
                     >
-                      <stop offset="0%" stopColor="#34d399" stopOpacity="0.22" />
-                      <stop offset={`${splitPct.toFixed(3)}%`} stopColor="#34d399" stopOpacity="0.02" />
-                      <stop offset={`${splitPct.toFixed(3)}%`} stopColor="#ff572d" stopOpacity="0.02" />
-                      <stop offset="100%" stopColor="#ff572d" stopOpacity="0.22" />
+                      <stop offset="0%" stopColor="var(--color-positive-dark)" stopOpacity="0.22" />
+                      <stop offset={`${splitPct.toFixed(3)}%`} stopColor="var(--color-positive-dark)" stopOpacity="0.02" />
+                      <stop offset={`${splitPct.toFixed(3)}%`} stopColor="var(--color-brand-orange)" stopOpacity="0.02" />
+                      <stop offset="100%" stopColor="var(--color-brand-orange)" stopOpacity="0.22" />
                     </linearGradient>
                   </>
                 )
               })()}
             </defs>
 
-            {pnlGeometry.xTicks.map((tick, idx) => (
-              <line
-                key={`pvx-${String(idx)}`}
-                x1={tick.x}
-                x2={tick.x}
-                y1={PAD_TOP}
-                y2={pnlGeometry.plotBottom}
-                stroke="currentColor"
-                strokeOpacity="0.06"
-              />
-            ))}
+            <ChartTimeAxis
+              start={pnlGeometry.minTs}
+              end={pnlGeometry.maxTs}
+              left={PAD_LEFT}
+              right={pnlGeometry.plotRight}
+              top={PAD_TOP}
+              bottom={pnlGeometry.plotBottom}
+            />
 
             {pnlGeometry.yTicks.map((tick, idx) => (
               <g key={`phy-${String(idx)}`}>
@@ -834,14 +790,14 @@ export function WalletBalanceChart({
               x2={pnlGeometry.plotRight}
               y1={pnlGeometry.zeroY}
               y2={pnlGeometry.zeroY}
-              stroke="#ffab96"
+              stroke="var(--color-chart-accent)"
               strokeOpacity="0.38"
               strokeDasharray="4 4"
             />
 
             {pnlGeometry.coords.map((c, idx) => {
               if (c.barH <= 0) return null
-              const barColor = c.tradeVal >= 0 ? '#34d399' : '#ff572d'
+              const barColor = c.tradeVal >= 0 ? 'var(--color-positive-dark)' : 'var(--color-brand-orange)'
               const isHovered = hoveredIndex === idx
               return (
                 <rect
@@ -881,8 +837,8 @@ export function WalletBalanceChart({
                   cx={c.x}
                   cy={c.y}
                   r={3}
-                  fill={c.tradeVal >= 0 ? '#34d399' : '#ff572d'}
-                  stroke="#1a0912"
+                  fill={c.tradeVal >= 0 ? 'var(--color-positive-dark)' : 'var(--color-brand-orange)'}
+                  stroke="var(--color-app-bg)"
                   strokeWidth="1.2"
                 />
               )
@@ -920,7 +876,7 @@ export function WalletBalanceChart({
                   cy={activePnlPoint.y}
                   r="4.5"
                   fill={strokeColor}
-                  stroke="#1a0912"
+                  stroke="var(--color-app-bg)"
                   strokeWidth="2"
                 />
               </g>
@@ -938,29 +894,11 @@ export function WalletBalanceChart({
                   cy={pnlGeometry.coords[pnlGeometry.coords.length - 1].y}
                   r="3.8"
                   fill={strokeColor}
-                  stroke="#1a0912"
+                  stroke="var(--color-app-bg)"
                   strokeWidth="1.6"
                 />
               </g>
             )}
-
-            {pnlGeometry.xTicks.map((tick, idx) => (
-              <text
-                key={`pxl-${String(idx)}`}
-                x={tick.x}
-                y={CHART_HEIGHT - 6}
-                textAnchor={
-                  idx === 0
-                    ? 'start'
-                    : idx === pnlGeometry.xTicks.length - 1
-                      ? 'end'
-                      : 'middle'
-                }
-                className="fill-content-tertiary font-mono text-[10px]"
-              >
-                {formatShortDate(tick.ts, timeframe === '7d')}
-              </text>
-            ))}
           </svg>
           <p className="mt-1 text-[11px] text-content-tertiary">
             Cumulative directional realized PnL across indexed Close and Liquidation fills (bars

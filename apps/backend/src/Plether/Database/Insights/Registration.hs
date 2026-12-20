@@ -34,6 +34,7 @@ module Plether.Database.Insights.Registration
   , storeVerifiedWallet
   , clearVerifiedWallet
   , registrationRateLimitAllowed
+  , cleanupExpiredRegistrationRateLimits
   , cleanupExpiredRegistrationSecrets
   , completeRegistration
   , listRegistrationEmailsForRotation
@@ -1092,19 +1093,23 @@ cleanupExpiredRegistrationSecrets connection = do
     \ AND NOT EXISTS (SELECT 1 FROM insights_registration_sessions s WHERE s.application_id=a.registration_id)\
     \ ORDER BY a.created_at LIMIT 500 FOR UPDATE OF a SKIP LOCKED)\
     \ DELETE FROM insights_registration_applications a USING orphaned o WHERE a.registration_id=o.registration_id"
-  rateWindows <- execute_ connection
-    "WITH expired AS (\
-    \ SELECT scope_digest, window_epoch_minute FROM insights_registration_rate_limits\
-    \ WHERE window_epoch_minute < FLOOR(EXTRACT(EPOCH FROM NOW()) / 60)::BIGINT - 10\
-    \ ORDER BY window_epoch_minute LIMIT 1000 FOR UPDATE SKIP LOCKED)\
-    \ DELETE FROM insights_registration_rate_limits r USING expired e\
-    \ WHERE r.scope_digest=e.scope_digest AND r.window_epoch_minute=e.window_epoch_minute"
+  rateWindows <- cleanupExpiredRegistrationRateLimits connection
   let counts = [followLeases, oauthSecrets, walletSecrets, sessions, applications, rateWindows]
   pure $
     RegistrationCleanupResult
       { rcrCleanedRecords = sum counts
       , rcrMayHaveMore = any (>= 500) counts
       }
+
+cleanupExpiredRegistrationRateLimits :: Connection -> IO Int64
+cleanupExpiredRegistrationRateLimits connection =
+  execute_ connection
+    "WITH expired AS (\
+    \ SELECT scope_digest, window_epoch_minute FROM insights_registration_rate_limits\
+    \ WHERE window_epoch_minute < FLOOR(EXTRACT(EPOCH FROM NOW()) / 60)::BIGINT - 10\
+    \ ORDER BY window_epoch_minute LIMIT 1000 FOR UPDATE SKIP LOCKED)\
+    \ DELETE FROM insights_registration_rate_limits r USING expired e\
+    \ WHERE r.scope_digest=e.scope_digest AND r.window_epoch_minute=e.window_epoch_minute"
 
 completeRegistration
   :: Connection

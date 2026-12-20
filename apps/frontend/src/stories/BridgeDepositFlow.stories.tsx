@@ -546,6 +546,10 @@ export const FullDepositModal: Story = {
   },
 }
 
+export const BridgeSwapQuote: Story = {
+  render: () => <InteractiveDepositModalPreview />,
+}
+
 export const QuoteHighImpactConfirm: Story = {
   render: () => (
     <div className="min-h-screen bg-app-bg p-6">
