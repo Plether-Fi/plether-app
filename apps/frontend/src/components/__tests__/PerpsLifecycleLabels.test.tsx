@@ -1740,7 +1740,7 @@ describe('perps lifecycle labels', () => {
           unrealizedPnlAssets: 0n, maintenanceMarginAssets: 0n, liquidatable: false,
         }} />)
       expect(screen.queryByLabelText('Leverage')).not.toBeInTheDocument()
-      expect(screen.queryByLabelText('Intraday leverage')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText(/Intraday leverage/)).not.toBeInTheDocument()
       expect(screen.getByText('Current leverage').closest('div')).toHaveTextContent('5x')
       const dialog = screen.getByRole('dialog')
       await waitFor(() => {
@@ -2102,7 +2102,7 @@ describe('perps lifecycle labels', () => {
       />
     )
 
-    expect(screen.getByText('Minimum new position is 1 117.22 USDG.')).toBeInTheDocument()
+    expect(screen.getByText('Minimum new position is 1 100 PLXY (1 117.22 USDG).')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Review Long' })).toBeDisabled()
   })
 
@@ -2455,7 +2455,7 @@ describe('perps lifecycle labels', () => {
       />
     )
 
-    const intradayCheckbox = screen.getByLabelText('Intraday leverage')
+    const intradayCheckbox = screen.getByLabelText('Intraday leverage (up to 294x)')
 
     expect(intradayCheckbox).not.toBeChecked()
     expect(screen.getByText('50x')).toBeInTheDocument()

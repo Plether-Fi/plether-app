@@ -353,7 +353,7 @@ function LivePerps() {
             activePositionProtectionId={perpsAccount.activePositionProtectionId}
             activePositionProtection={perpsAccount.activePositionProtection}
             protectionConfiguration={protectionConfiguration}
-            protectionCapPrice={perpsAccount.capPrice}
+            protectionCapPrice={perpsAccount.capPrice ?? perpsMarket.raw.capPrice}
             maxPendingOrders={perpsAccount.maxPendingOrders}
             firstPendingOrderId={perpsAccount.firstPendingOrderId}
             firstPendingOrderExpiryTime={perpsAccount.firstPendingOrderExpiryTime}
@@ -376,7 +376,7 @@ function LivePerps() {
           <DxyBasketPanel
             entryPriceRaw={perpsAccount.position?.exists ? perpsAccount.position.entryPrice : undefined}
             liquidationPriceRaw={perpsAccount.position?.liquidationPrice}
-            capPrice={perpsAccount.capPrice}
+            capPrice={perpsAccount.capPrice ?? perpsMarket.raw.capPrice}
             takeProfitPriceRaw={perpsAccount.activePositionProtection?.takeProfitTriggerPrice}
             stopLossPriceRaw={perpsAccount.activePositionProtection?.stopLossTriggerPrice}
             marketPhase={perpsMarket.marketPhase}
@@ -388,9 +388,9 @@ function LivePerps() {
         <div className="min-w-0 xl:clear-left xl:float-left xl:w-[calc(100%_-_clamp(340px,28vw,380px)_-_1.5rem)]">
           <PerpsAccountPanel
             positionProtection={perpsAccount.activePositionProtection}
-            protectionCapPrice={perpsAccount.capPrice}
+            protectionCapPrice={perpsAccount.capPrice ?? perpsMarket.raw.capPrice}
             onOpenProtectionEdit={handleOpenProtectionEdit}
-            protectionContent={PROTECTION_RELEASE_ENABLED || perpsAccount.activePositionProtection ? <PerpsProtectionPanel protection={perpsAccount.activePositionProtection} position={perpsAccount.position} rawMark={perpsMarket.raw.markPrice} cap={perpsAccount.capPrice} configuration={protectionConfiguration} pendingOrders={perpsAccount.pendingOrders.length} availableFreeSettlementAssets={perpsAccount.carryProjection?.freeSettlementAssets} initialOpenEdit={openProtectionEditOnMount} onRefresh={handleAccountRefreshVoid} /> : undefined}
+            protectionContent={PROTECTION_RELEASE_ENABLED || perpsAccount.activePositionProtection ? <PerpsProtectionPanel protection={perpsAccount.activePositionProtection} position={perpsAccount.position} rawMark={perpsMarket.raw.markPrice} cap={perpsAccount.capPrice ?? perpsMarket.raw.capPrice} configuration={protectionConfiguration} pendingOrders={perpsAccount.pendingOrders.length} availableFreeSettlementAssets={perpsAccount.carryProjection?.freeSettlementAssets} initialOpenEdit={openProtectionEditOnMount} onRefresh={handleAccountRefreshVoid} /> : undefined}
             position={perpsAccount.position}
             equityAssets={perpsAccount.positionEquityAssets}
             freeBuyingPowerAssets={perpsAccount.freeBuyingPowerAssets}
