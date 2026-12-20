@@ -208,6 +208,7 @@ function LivePerps() {
   const perpsAccount = usePerpsAccount(perpsMarket.raw.markPrice)
   const legalGateBlocking = useLegalTermsGateStore(isLegalTermsGateBlocking)
   const sponsoredChoicePending = useSponsoredTransactionsChoicePending(perpsIdentity.kernelGasPreferenceScope)
+  const analyticsConsent = useSettingsStore(state => state.analyticsConsent)
   const onboardingDismissed = useSettingsStore(state => isSepoliaDeployment()
     ? state.sepoliaWelcomeDismissed : hasAcceptedCurrentLegal(state))
   const [isHistoryTabActive, setIsHistoryTabActive] = useState(false)
@@ -246,10 +247,10 @@ function LivePerps() {
   }, [])
 
   useEffect(() => {
-    if (trackedPageViewRef.current) return
+    if (analyticsConsent !== 'granted' || trackedPageViewRef.current) return
     trackedPageViewRef.current = true
     trackPerpsPageViewed()
-  }, [])
+  }, [analyticsConsent])
 
   useEffect(() => {
     const interval = window.setInterval(() => {

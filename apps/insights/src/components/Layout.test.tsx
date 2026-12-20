@@ -124,4 +124,25 @@ describe('Layout unified navigation', () => {
       expect(resolveSectionSubNav(path).show).toBe(expectedSubNav)
     }
   })
+
+  it('preserves first-party referrers and tags Insights-to-App links with ?src=insights', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Layout>
+          <div>body</div>
+        </Layout>
+      </MemoryRouter>,
+    )
+
+    const footer = screen.getByRole('contentinfo')
+    expect(within(footer).getByRole('link', { name: /Trade \(Arb Sepolia\)/i })).toHaveAttribute(
+      'href',
+      'https://app.sepolia.plether.com/?src=insights',
+    )
+    for (const label of ['Terms', 'Privacy', 'Risk Disclosure']) {
+      const link = within(footer).getByRole('link', { name: label })
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener')
+    }
+  })
 })

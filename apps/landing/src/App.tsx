@@ -102,14 +102,42 @@ export function getRouteMeta(pathname: string): RouteMeta {
   }
 }
 
+const ALLOWED_ATTRIBUTION_SOURCES = new Set(['x_brand', 'x_founder', 'insights'])
+
+function readAllowedAttributionSource(): string | undefined {
+  if (typeof window === 'undefined') return undefined
+  const raw = new URLSearchParams(window.location.search).get('src')?.trim().toLowerCase()
+  return raw && ALLOWED_ATTRIBUTION_SOURCES.has(raw) ? raw : undefined
+}
+
+function appendAttributionSource(baseUrl: string, source: string | undefined): string {
+  if (!source) return baseUrl
+  const url = new URL(baseUrl)
+  url.searchParams.set('src', source)
+  return url.toString()
+}
+
+function useAttributedAppUrls(): { appUrl: string; sepoliaAppUrl: string } {
+  const [source, setSource] = useState<string | undefined>(undefined)
+
+  useEffect(() => {
+    setSource(readAllowedAttributionSource())
+  }, [])
+
+  return {
+    appUrl: appendAttributionSource(APP_URL, source),
+    sepoliaAppUrl: appendAttributionSource(SEPOLIA_APP_URL, source),
+  }
+}
+
 const MOBILE_MENU_ITEMS = [
-  { href: APP_URL, label: 'Launch App', opensInNewWindow: true },
-  { href: X_URL, label: 'X', opensInNewWindow: true },
-  { href: DISCORD_URL, label: 'Discord', opensInNewWindow: true },
-  { href: BLOG_URL, label: 'Blog', opensInNewWindow: true },
-  { href: DOCS_URL, label: 'Read Docs', opensInNewWindow: true },
-  { href: MANIFESTO_URL, label: 'Manifesto' },
-  { href: AUDITS_URL, label: 'Audit Reports', opensInNewWindow: true },
+  { href: APP_URL, label: 'Launch App', opensInNewWindow: true, firstParty: true, isMainApp: true },
+  { href: X_URL, label: 'X', opensInNewWindow: true, firstParty: false, isMainApp: false },
+  { href: DISCORD_URL, label: 'Discord', opensInNewWindow: true, firstParty: false, isMainApp: false },
+  { href: BLOG_URL, label: 'Blog', opensInNewWindow: true, firstParty: true, isMainApp: false },
+  { href: DOCS_URL, label: 'Read Docs', opensInNewWindow: true, firstParty: true, isMainApp: false },
+  { href: MANIFESTO_URL, label: 'Manifesto', opensInNewWindow: false, firstParty: true, isMainApp: false },
+  { href: AUDITS_URL, label: 'Audit Reports', opensInNewWindow: true, firstParty: false, isMainApp: false },
 ]
 
 const TRUST_ITEMS = [
@@ -305,7 +333,7 @@ const SiteFooter = memo(function SiteFooter({ footerRef }: { footerRef?: RefObje
           <nav className="footer__nav" aria-label="Footer navigation">
             <a href={X_URL} target="_blank" rel="noopener noreferrer">X</a>
             <DividerDot />
-            <a href={DOCS_URL} target="_blank" rel="noopener noreferrer">Docs</a>
+            <a href={DOCS_URL} target="_blank" rel="noopener">Docs</a>
             <DividerDot />
             <a href={MANIFESTO_URL}>Manifesto</a>
             <DividerDot />
@@ -322,9 +350,11 @@ const SiteFooter = memo(function SiteFooter({ footerRef }: { footerRef?: RefObje
 const SiteHeader = memo(function SiteHeader({
   theme,
   headerRef,
+  appUrl = APP_URL,
 }: {
   theme: HeaderTheme
   headerRef: RefObject<HTMLElement | null>
+  appUrl?: string
 }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const toggleButtonRef = useRef<HTMLButtonElement | null>(null)
@@ -389,9 +419,9 @@ const SiteHeader = memo(function SiteHeader({
             <DividerDot />
             <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a>
             <DividerDot />
-            <a href={BLOG_URL} target="_blank" rel="noopener noreferrer">Blog</a>
+            <a href={BLOG_URL} target="_blank" rel="noopener">Blog</a>
             <DividerDot />
-            <a className="launch-button launch-button--nav" href={APP_URL} target="_blank" rel="noopener noreferrer">
+            <a className="launch-button launch-button--nav" href={appUrl} target="_blank" rel="noopener">
               <span className="button-label">Launch App</span>
             </a>
           </nav>
@@ -436,11 +466,11 @@ const SiteHeader = memo(function SiteHeader({
           <nav className="mobile-menu__nav" aria-label="Mobile navigation">
             {MOBILE_MENU_ITEMS.map((item) => (
               <a
-                href={item.href}
+                href={item.isMainApp ? appUrl : item.href}
                 key={item.label}
                 onClick={() => setIsMenuOpen(false)}
                 target={item.opensInNewWindow ? '_blank' : undefined}
-                rel={item.opensInNewWindow ? 'noopener noreferrer' : undefined}
+                rel={item.opensInNewWindow ? (item.firstParty ? 'noopener' : 'noopener noreferrer') : undefined}
               >
                 {item.label}
               </a>
@@ -700,6 +730,7 @@ function LandingPage() {
   const isTrustSlideInitializedRef = useRef(false)
 
   const [headerTheme, setHeaderTheme] = useState<HeaderTheme>('orange')
+  const { appUrl } = useAttributedAppUrls()
   const [isExposureAnimationActive, setIsExposureAnimationActive] = useState(false)
   const [isBuiltAnimationActive, setIsBuiltAnimationActive] = useState(false)
   const [activeTrustSlideIndex, setActiveTrustSlideIndex] = useState(0)
@@ -892,7 +923,7 @@ function LandingPage() {
   return (
     <>
       <SkipLink />
-      <SiteHeader theme={headerTheme} headerRef={headerRef} />
+      <SiteHeader theme={headerTheme} headerRef={headerRef} appUrl={appUrl} />
       <main id="main-content" className="landing-page">
         <section className="landing-section landing-section--hero">
           <div className="hero" aria-labelledby="hero-title">
@@ -904,10 +935,10 @@ function LandingPage() {
               <div className="hero__actions">
                 <p>Immutable contracts.<br />No ADL. MEV-resistant.<br />Settled in USDG.</p>
                 <div className="button-row">
-                  <a className="launch-button" href={APP_URL} target="_blank" rel="noopener noreferrer">
+                  <a className="launch-button" href={appUrl} target="_blank" rel="noopener">
                     <span className="button-label">Launch App</span>
                   </a>
-                  <a className="docs-button" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
+                  <a className="docs-button" href={DOCS_URL} target="_blank" rel="noopener">
                     <span className="button-label">Read Docs</span>
                   </a>
                 </div>
@@ -1032,7 +1063,7 @@ function LandingPage() {
                 here.
               </a>
             </h2>
-            <a className="launch-button cta__button" href={APP_URL} target="_blank" rel="noopener noreferrer">
+            <a className="launch-button cta__button" href={appUrl} target="_blank" rel="noopener">
               <span className="button-label">Launch App</span>
             </a>
           </div>
@@ -1046,11 +1077,12 @@ function LandingPage() {
 
 function ManifestoPage() {
   const headerRef = useRef<HTMLElement | null>(null)
+  const { appUrl } = useAttributedAppUrls()
 
   return (
     <div className="manifesto-shell">
       <SkipLink />
-      <SiteHeader theme="light" headerRef={headerRef} />
+      <SiteHeader theme="light" headerRef={headerRef} appUrl={appUrl} />
       <main id="main-content" className="manifesto-page" aria-labelledby="manifesto-title">
         <article className="manifesto">
           <h1 id="manifesto-title">Manifesto</h1>
@@ -1112,11 +1144,12 @@ function MediaAssetPreview({ asset }: { asset: (typeof MEDIA_ASSETS)[number] }) 
 
 function MediaKitPage() {
   const headerRef = useRef<HTMLElement | null>(null)
+  const { appUrl } = useAttributedAppUrls()
 
   return (
     <div className="media-kit-shell">
       <SkipLink />
-      <SiteHeader theme="light" headerRef={headerRef} />
+      <SiteHeader theme="light" headerRef={headerRef} appUrl={appUrl} />
       <main id="main-content" className="media-kit-page" aria-labelledby="media-kit-title">
         <section className="media-kit">
           <h1 id="media-kit-title">Media kit</h1>
@@ -1164,11 +1197,12 @@ function MediaKitPage() {
 
 function ExitPage() {
   const headerRef = useRef<HTMLElement | null>(null)
+  const { appUrl, sepoliaAppUrl } = useAttributedAppUrls()
 
   return (
     <div className="manifesto-shell">
       <SkipLink />
-      <SiteHeader theme="light" headerRef={headerRef} />
+      <SiteHeader theme="light" headerRef={headerRef} appUrl={appUrl} />
       <main id="main-content" className="exit-page" aria-labelledby="exit-title">
         <article className="exit">
           <p className="exit__eyebrow">Restricted Jurisdiction Notice</p>
@@ -1206,9 +1240,9 @@ function ExitPage() {
           <div className="exit__actions" aria-label="Available options">
             <a
               className="exit-button exit-button--primary"
-              href={SEPOLIA_APP_URL}
+              href={sepoliaAppUrl}
               target="_blank"
-              rel="noopener noreferrer"
+              rel="noopener"
             >
               <span className="button-label">Launch Testnet</span>
             </a>
@@ -1216,7 +1250,7 @@ function ExitPage() {
               className="exit-button exit-button--secondary"
               href={ONCHAIN_EXIT_DOCS_URL}
               target="_blank"
-              rel="noopener noreferrer"
+              rel="noopener"
             >
               <span className="button-label">Onchain Exit Guide</span>
             </a>
@@ -1236,11 +1270,12 @@ function ExitPage() {
 
 function NotFoundPage() {
   const headerRef = useRef<HTMLElement | null>(null)
+  const { appUrl } = useAttributedAppUrls()
 
   return (
     <div className="manifesto-shell">
       <SkipLink />
-      <SiteHeader theme="light" headerRef={headerRef} />
+      <SiteHeader theme="light" headerRef={headerRef} appUrl={appUrl} />
       <main id="main-content" className="not-found-page" aria-labelledby="not-found-title">
         <section className="not-found">
           <p className="not-found__code">404</p>

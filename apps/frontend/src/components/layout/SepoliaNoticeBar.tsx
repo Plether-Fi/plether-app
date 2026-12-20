@@ -22,7 +22,7 @@ export function SepoliaNoticeBar() {
         <a
           href={`${INSIGHTS_BASE_URL}/register`}
           target="_blank"
-          rel="noopener noreferrer"
+          rel="noopener"
           className="font-bold underline underline-offset-4"
         >
           Link your wallet ↗

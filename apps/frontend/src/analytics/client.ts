@@ -1,5 +1,6 @@
 import type {
   CaptureLogOptions,
+  CaptureResult,
   LogAttributes,
   LogSeverityLevel,
   PostHogConfig,
@@ -7,6 +8,19 @@ import type {
 } from 'posthog-js'
 import { BUILD_COMMIT } from '../config/buildInfo'
 import { STORAGE_KEYS } from '../config/constants'
+import { isSepoliaDeployment } from '../utils/deployment'
+import {
+  getEntryAttributionSource,
+  isAllowedAnalyticsEnv,
+  isAllowedAttributionSource,
+  parseAllowedAnalyticsEnv,
+  resetEntryAttributionForTests,
+  sanitizeAnalyticsCurrentUrl,
+  sanitizeAnalyticsPathname,
+  sanitizeAnalyticsReferrer,
+  sanitizeAnalyticsReferringDomain,
+  type AnalyticsEnv,
+} from './attribution'
 import { sanitizedReactException } from './reactErrors'
 import { API_ENDPOINTS, API_RESPONSE_FORMATS, validCloudflareRayId } from '../api/diagnostics'
 
@@ -19,9 +33,19 @@ export type AnalyticsProperties = Record<string, AnalyticsPropertyValue>
 const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com'
 const DEFAULT_REPLAY_SAMPLE_RATE = 0.05
 const DEFAULT_LOG_SERVICE_NAME = 'plether-web'
-const DEFAULT_LOG_ENVIRONMENT = import.meta.env.DEV ? 'development' : 'production'
 const MAX_LOG_BODY_LENGTH = 256
 const MAX_LOG_ATTRIBUTE_STRING_LENGTH = 128
+
+const MAINNET_HOSTS = new Set([
+  'app.plether.com',
+  'plether.pages.dev',
+])
+
+const SEPOLIA_HOSTS = new Set([
+  'app.sepolia.plether.com',
+  'sepolia.plether.com',
+  'plether-testnet.pages.dev',
+])
 
 const ALLOWED_PROPERTY_KEYS = new Set([
   'attempt_id',
@@ -29,7 +53,9 @@ const ALLOWED_PROPERTY_KEYS = new Set([
   'build_commit',
   'stage',
   'outcome',
+  'env',
   'deployment_name',
+  'src',
   'component',
   'occurrence_count',
   'account_mode',
@@ -179,6 +205,29 @@ function envString(name: string): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
 }
 
+export function resolveAnalyticsEnvironment(): AnalyticsEnv {
+  const configured = parseAllowedAnalyticsEnv(
+    envString('VITE_DEPLOYMENT_ENV') ?? envString('VITE_AA_DIAGNOSTIC_DEPLOYMENT')
+  )
+  if (configured) return configured
+
+  if (typeof window !== 'undefined') {
+    const hostname = window.location.hostname.toLowerCase()
+    if (MAINNET_HOSTS.has(hostname)) return 'mainnet'
+    if (SEPOLIA_HOSTS.has(hostname)) return 'sepolia'
+  }
+
+  if (import.meta.env.DEV || import.meta.env.MODE === 'test') return 'development'
+  return isSepoliaDeployment() ? 'sepolia' : 'mainnet'
+}
+
+function analyticsEnvironmentProperties(): AnalyticsProperties {
+  const env = resolveAnalyticsEnvironment()
+  return env === 'mainnet' || env === 'sepolia'
+    ? { env, deployment_name: env }
+    : { env }
+}
+
 function parseReplaySampleRate(value: string | undefined): number {
   if (value === undefined) return DEFAULT_REPLAY_SAMPLE_RATE
   const parsed = Number(value)
@@ -222,6 +271,8 @@ export function sanitizeFrontendLogAttributes(
 
   const sanitized: LogAttributes = {}
   for (const [key, value] of Object.entries(attributes)) {
+    if (key === 'env' && !isAllowedAnalyticsEnv(value)) continue
+    if (key === 'src' && !isAllowedAttributionSource(value)) continue
     if (key === 'endpoint' && !(API_ENDPOINTS as readonly unknown[]).includes(value)) continue
     if (key === 'response_format' && !(API_RESPONSE_FORMATS as readonly unknown[]).includes(value)) continue
     if (key === 'cf_ray' && !validCloudflareRayId(value)) continue
@@ -245,7 +296,9 @@ export function sanitizeFrontendLogAttributes(
   return sanitized
 }
 
-export function sanitizeFrontendLogRecord(record: CaptureLogOptions): CaptureLogOptions | null {
+export function sanitizeFrontendLogRecord(
+  record: Omit<CaptureLogOptions, 'attributes'> & { attributes?: Record<string, unknown> }
+): CaptureLogOptions | null {
   const body = sanitizeFrontendLogBody(record.body)
   if (!body) return null
 
@@ -261,6 +314,8 @@ export function sanitizeAnalyticsProperties(properties?: AnalyticsProperties): P
 
   const sanitized: Properties = {}
   for (const [key, value] of Object.entries(properties)) {
+    if (key === 'env' && !isAllowedAnalyticsEnv(value)) continue
+    if (key === 'src' && !isAllowedAttributionSource(value)) continue
     if (key === 'support_reference' && (typeof value !== 'string' || !/^(?:ui-[a-z0-9-]{1,60}|(?:tx-)?[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.test(value))) continue
     if (key === 'attempt_id' && (typeof value !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value))) continue
     if (key === 'contract_error' && (typeof value !== 'string' || !CONTRACT_ERROR_PATTERN.test(value))) continue
@@ -285,8 +340,147 @@ const EXCEPTION_ALLOWED_KEYS = new Set([
   'token', '$exception_list', '$exception_level', '$exception_fingerprint',
   '$exception_type', '$exception_message', '$exception_source', '$exception_handled',
   '$session_id', '$window_id', 'distinct_id', '$lib', '$lib_version',
-  'component_stack', 'error_category', 'build_commit', 'deployment_name', 'support_reference',
+  'component_stack', 'error_category', 'build_commit', 'env', 'deployment_name', 'support_reference',
 ])
+
+const STRIPPED_EVENT_PROPERTY_KEYS = new Set([
+  '$search',
+  '$search_engine',
+  'ph_keyword',
+  '$set',
+  '$set_once',
+  '$anon_distinct_id',
+  '$user_id',
+  '$fbc',
+  '$fbp',
+  'gad_source',
+  'mc_cid',
+  'gclid',
+  'gclsrc',
+  'dclid',
+  'gbraid',
+  'wbraid',
+  'fbclid',
+  'twclid',
+  'li_fat_id',
+  'msclkid',
+  'ttclid',
+  'igshid',
+  'rdt_cid',
+  'epik',
+  'qclid',
+  'sccid',
+  'irclid',
+  '_kx',
+  'yclid',
+  'sclid',
+])
+
+function stripAttributionKeyPrefix(key: string): string {
+  if (key.startsWith('$initial_')) return key.slice('$initial_'.length)
+  if (key.startsWith('$session_entry_')) return key.slice('$session_entry_'.length)
+  return key
+}
+
+function shouldStripBeforeSendKey(key: string): boolean {
+  if (STRIPPED_EVENT_PROPERTY_KEYS.has(key)) return true
+  const baseKey = stripAttributionKeyPrefix(key)
+  if (STRIPPED_EVENT_PROPERTY_KEYS.has(baseKey)) return true
+  if (baseKey.startsWith('utm_')) return true
+  return false
+}
+
+function sanitizePostHogEvent(event: CaptureResult): CaptureResult {
+  if (event.event === '$exception') {
+    // Do not attach arbitrary SDK/browser context (URLs, referrers, etc.) to
+    // sanitized exceptions. Retain only grouping, release and session fields.
+    // `token` is the SDK's public project ingestion key, not a wallet/RPC
+    // credential. Removing it makes the final exception payload unauthenticated.
+    return {
+      ...event,
+      properties: Object.fromEntries(
+        Object.entries(event.properties).filter(([key]) => EXCEPTION_ALLOWED_KEYS.has(key))
+      ),
+    }
+  }
+
+  const rawProperties: Record<string, unknown> = event.properties
+  const sanitizedReferrer = '$referrer' in rawProperties
+    ? sanitizeAnalyticsReferrer(rawProperties.$referrer)
+    : undefined
+  const sanitizedInitialReferrer = '$initial_referrer' in rawProperties
+    ? sanitizeAnalyticsReferrer(rawProperties.$initial_referrer)
+    : undefined
+  const sanitizedSessionEntryReferrer = '$session_entry_referrer' in rawProperties
+    ? sanitizeAnalyticsReferrer(rawProperties.$session_entry_referrer)
+    : undefined
+
+  const sanitizedProperties: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(rawProperties)) {
+    if (shouldStripBeforeSendKey(key)) continue
+    if (key === 'src') {
+      if (isAllowedAttributionSource(value)) sanitizedProperties[key] = value
+      continue
+    }
+    if (key === 'env') {
+      if (isAllowedAnalyticsEnv(value)) sanitizedProperties[key] = value
+      continue
+    }
+    if (key === '$current_url' || key === '$session_entry_url' || key.endsWith('_url')) {
+      const cleaned = sanitizeAnalyticsCurrentUrl(value)
+      if (cleaned) sanitizedProperties[key] = sanitizeStringValue(cleaned)
+      continue
+    }
+    if (key === '$pathname' || key === '$session_entry_pathname' || key.endsWith('_pathname')) {
+      const cleaned = sanitizeAnalyticsPathname(value)
+      if (cleaned) sanitizedProperties[key] = sanitizeStringValue(cleaned)
+      continue
+    }
+    if (key === '$referrer') {
+      if (sanitizedReferrer) sanitizedProperties[key] = sanitizedReferrer
+      continue
+    }
+    if (key === '$initial_referrer') {
+      if (sanitizedInitialReferrer) sanitizedProperties[key] = sanitizedInitialReferrer
+      continue
+    }
+    if (key === '$session_entry_referrer') {
+      if (sanitizedSessionEntryReferrer) sanitizedProperties[key] = sanitizedSessionEntryReferrer
+      continue
+    }
+    if (key.endsWith('_referrer')) {
+      const cleaned = sanitizeAnalyticsReferrer(value)
+      if (cleaned) sanitizedProperties[key] = cleaned
+      continue
+    }
+    if (key === '$referring_domain') {
+      const cleaned = sanitizeAnalyticsReferringDomain(value, sanitizedReferrer)
+      if (cleaned) sanitizedProperties[key] = cleaned
+      continue
+    }
+    if (key === '$initial_referring_domain') {
+      const cleaned = sanitizeAnalyticsReferringDomain(value, sanitizedInitialReferrer)
+      if (cleaned) sanitizedProperties[key] = cleaned
+      continue
+    }
+    if (key === '$session_entry_referring_domain') {
+      const cleaned = sanitizeAnalyticsReferringDomain(value, sanitizedSessionEntryReferrer)
+      if (cleaned) sanitizedProperties[key] = cleaned
+      continue
+    }
+    if (key === 'token') {
+      sanitizedProperties[key] = value
+      continue
+    }
+    if (typeof value === 'string') {
+      sanitizedProperties[key] = sanitizeStringValue(value)
+      continue
+    }
+    sanitizedProperties[key] = value
+  }
+
+  return { ...event, properties: sanitizedProperties }
+}
 
 export function createAnalyticsConfig(
   replaySampleRate: number,
@@ -297,19 +491,14 @@ export function createAnalyticsConfig(
     defaults: '2026-05-30',
     disable_persistence: true,
     person_profiles: 'never',
+    save_campaign_params: false,
+    disable_capture_url_hashes: true,
     capture_pageview: false,
     capture_pageleave: false,
     autocapture: false,
     capture_dead_clicks: false,
     capture_exceptions: false,
-    before_send: (event) => {
-      if (event.event !== '$exception') return event
-      // Do not attach arbitrary SDK/browser context (URLs, referrers, etc.) to
-      // sanitized exceptions. Retain only grouping, release and session fields.
-      // `token` is the SDK's public project ingestion key, not a wallet/RPC
-      // credential. Removing it makes the final exception payload unauthenticated.
-      return { ...event, properties: Object.fromEntries(Object.entries(event.properties).filter(([key]) => EXCEPTION_ALLOWED_KEYS.has(key))) }
-    },
+    before_send: sanitizePostHogEvent,
     logs: {
       serviceName: DEFAULT_LOG_SERVICE_NAME,
       environment: logEnvironment,
@@ -387,7 +576,7 @@ export function initAnalytics(): Promise<void> {
   initializationScheduled = true
 
   const replaySampleRate = parseReplaySampleRate(envString('VITE_POSTHOG_REPLAY_SAMPLE_RATE'))
-  const logEnvironment = envString('VITE_DEPLOYMENT_ENV') ?? DEFAULT_LOG_ENVIRONMENT
+  const logEnvironment = resolveAnalyticsEnvironment()
 
   initializationPromise = import('posthog-js').then(({ default: posthog }) => {
     if (getAnalyticsConsentPreference() !== 'granted') {
@@ -441,10 +630,11 @@ export function isAnalyticsEnabled(): boolean {
 
 export function captureAnalyticsEvent(eventName: string, properties?: AnalyticsProperties): void {
   if (getAnalyticsConsentPreference() !== 'granted') return
+  const entrySource = getEntryAttributionSource()
   const sanitizedProperties = sanitizeAnalyticsProperties({
     ...properties,
-    ...((envString('VITE_DEPLOYMENT_ENV') ?? envString('VITE_AA_DIAGNOSTIC_DEPLOYMENT')) === 'sepolia'
-      ? { deployment_name: 'sepolia' } : {}),
+    ...analyticsEnvironmentProperties(),
+    ...(entrySource ? { src: entrySource } : {}),
   })
   if (!posthogClient) {
     enqueueCapture({ kind: 'event', eventName, properties: sanitizedProperties })
@@ -464,8 +654,7 @@ export function captureFrontendLog(
     level,
     attributes: {
       ...attributes,
-      ...((envString('VITE_DEPLOYMENT_ENV') ?? envString('VITE_AA_DIAGNOSTIC_DEPLOYMENT')) === 'sepolia'
-        ? { deployment_name: 'sepolia' } : {}),
+      ...analyticsEnvironmentProperties(),
     },
   })
   if (!record) return
@@ -480,8 +669,9 @@ export function captureReactException(error: unknown, info: { componentStack?: s
   if (getAnalyticsConsentPreference() !== 'granted') return
   try {
     const safe = sanitizedReactException(error, info.componentStack)
+    const env = resolveAnalyticsEnvironment()
     const properties = { component_stack: safe.componentStack, error_category: category,
-      build_commit: BUILD_COMMIT, deployment_name: envString('VITE_DEPLOYMENT_ENV') ?? DEFAULT_LOG_ENVIRONMENT,
+      build_commit: BUILD_COMMIT, env, deployment_name: env,
       ...(supportReference && /^ui-[a-z0-9-]{1,60}$/.test(supportReference) ? { support_reference: supportReference } : {}) }
     if (!posthogClient) {
       // Startup crashes must not wait for the page load/idle scheduling path.
@@ -499,4 +689,5 @@ export function resetAnalyticsForTests(): void {
   initialized = false
   pendingCaptures = []
   analyticsConsentPreference = undefined
+  resetEntryAttributionForTests()
 }

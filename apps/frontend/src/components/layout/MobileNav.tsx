@@ -49,7 +49,7 @@ export function MobileNav() {
         <a
           href={leaderboardUrl}
           target="_blank"
-          rel="noopener noreferrer"
+          rel="noopener"
           className="flex min-h-mobile-nav flex-1 flex-col items-center justify-center gap-0.5 px-3 py-1 text-content-secondary transition-colors hover:text-brand-yellow"
         >
           <span className="material-symbols-outlined text-lg">leaderboard</span>

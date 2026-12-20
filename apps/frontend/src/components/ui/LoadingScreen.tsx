@@ -3,6 +3,7 @@ import { Button } from './Button'
 import { ModalActions } from './ModalActions'
 import { ModalStepList } from './ModalStepList'
 import { getLoadingProgress, type LoadingStep } from './loadingProgress'
+import { externalLinkRel } from '../../utils/firstPartyLink'
 
 export type { LoadingStep }
 
@@ -72,7 +73,7 @@ export function LoadingScreen({
                 <a
                   href={transactionUrl}
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel={externalLinkRel(transactionUrl)}
                   className="group inline-flex min-h-11 w-full items-center justify-center gap-2 border border-positive bg-positive px-4 py-2 text-base font-medium text-app-bg transition-[color,background-color,border-color,box-shadow] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#00CC77] hover:bg-[#00CC77] hover:shadow-[0_0_18px_-4px_rgba(0,255,153,0.45)] motion-reduce:transition-none"
                 >
                   <span className="button-underline-label">Show transaction</span>
