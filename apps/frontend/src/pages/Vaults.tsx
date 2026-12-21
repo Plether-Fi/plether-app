@@ -10,7 +10,8 @@ import {
   type ReactNode,
 } from 'react'
 import { formatUnits, parseUnits, zeroAddress, type Address } from 'viem'
-import { useAccount, useChainId, useReadContracts } from 'wagmi'
+import { getAccount } from '@wagmi/core'
+import { useAccount, useChainId, useConfig, useReadContracts } from 'wagmi'
 import { Link, useParams } from 'react-router-dom'
 import { captureAnalyticsEvent } from '../analytics/client'
 import { useSettingsStore } from '../stores/settingsStore'
@@ -4550,7 +4551,7 @@ export function VaultPreviewModal({
               </Button>
             }
             primary={
-              <Button type="button" variant="accent" onClick={onSubmit}>
+              <Button type="button" variant="accent" disabled={!canSubmit} onClick={onSubmit}>
                 Try again
               </Button>
             }
@@ -4674,6 +4675,7 @@ function VaultActionPanel({
   liveData,
   snapshot,
   performance,
+  ownerAddress,
   isConnected,
   isWrongNetwork,
   onConnect,
@@ -4689,6 +4691,7 @@ function VaultActionPanel({
   liveData: TrancheLiveData
   snapshot: VaultsSnapshot
   performance?: CompleteVaultPerformance
+  ownerAddress?: Address
   isConnected: boolean
   isWrongNetwork: boolean
   onConnect: () => void
@@ -4701,15 +4704,36 @@ function VaultActionPanel({
   onViewRequests: () => void
 }) {
   const { ready: walletReady, configured: walletConfigured, connectionError: walletConnectionError } = useWalletActions()
+  const config = useConfig()
   const [mode, setMode] = useState<ActionMode>('deposit')
   const [amount, setAmount] = useState('')
   const [showPreview, setShowPreview] = useState(false)
   const [reviewQuote, setReviewQuote] = useState<{
+    mode: ActionMode
+    amount: string
+    amountRaw: bigint
+    ownerAddress: Address
+    inputVersion: number
     estimatedShares: number
     estimatedSharesRaw: bigint
   }>()
   const [isRefreshingQuote, setIsRefreshingQuote] = useState(false)
   const [quoteRefreshError, setQuoteRefreshError] = useState<string>()
+  const [trackedOwnerAddress, setTrackedOwnerAddress] = useState(ownerAddress)
+  const reviewInputKey = `${mode}:${amount}:${ownerAddress?.toLowerCase() ?? ''}`
+  const reviewInputStateRef = useRef({ key: reviewInputKey, version: 0 })
+  const quoteRequestId = useRef(0)
+  const activeQuoteInputVersionRef = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    if (reviewInputStateRef.current.key !== reviewInputKey) {
+      reviewInputStateRef.current = {
+        key: reviewInputKey,
+        version: reviewInputStateRef.current.version + 1,
+      }
+      quoteRequestId.current += 1
+      activeQuoteInputVersionRef.current = null
+    }
+  }, [reviewInputKey])
   const withdrawalCooldownRemaining = useWithdrawalCooldownRemaining(
     liveData.withdrawalCooldownEndsAt
   )
@@ -4772,6 +4796,15 @@ function VaultActionPanel({
       onRefreshRequests()
     },
   })
+  if (trackedOwnerAddress?.toLowerCase() !== ownerAddress?.toLowerCase()) {
+    setTrackedOwnerAddress(ownerAddress)
+    setReviewQuote(undefined)
+    setIsRefreshingQuote(false)
+    setQuoteRefreshError(undefined)
+    if (!vaultTransactions.isRunning) {
+      setShowPreview(false)
+    }
+  }
   const {
     data: quoteData,
     isLoading: isQuoteLoading,
@@ -4858,9 +4891,14 @@ function VaultActionPanel({
     || redeemLimitExceeded
     || actionBlocked
     || quoteUnavailable
+  const reviewQuoteMatchesForm = reviewQuote?.mode === mode
+    && reviewQuote.amount === amount
+    && reviewQuote.amountRaw === amountRaw
+    && reviewQuote.ownerAddress.toLowerCase() === ownerAddress?.toLowerCase()
   const canSubmitTransaction = isConnected
     && !isWrongNetwork
     && !formInvalid
+    && reviewQuoteMatchesForm
     && (mode === 'withdraw' || depositMode === 'Open for deposits')
   const zeroShareQuoteMessage = mode === 'deposit'
     ? 'This amount quotes 0 vault shares right now. Increase the amount or wait until deposits reopen.'
@@ -4902,6 +4940,15 @@ function VaultActionPanel({
         : `Switch to ${PERPS_NETWORK_NAME}`
       : mode === 'deposit' ? 'Review deposit' : 'Review withdrawal'
 
+  function invalidateReviewState() {
+    quoteRequestId.current += 1
+    activeQuoteInputVersionRef.current = null
+    setShowPreview(false)
+    setReviewQuote(undefined)
+    setIsRefreshingQuote(false)
+    setQuoteRefreshError(undefined)
+  }
+
   async function handlePrimaryAction() {
     if (!isConnected) {
       onConnect()
@@ -4913,11 +4960,28 @@ function VaultActionPanel({
       return
     }
 
+    const inputVersion = reviewInputStateRef.current.version
+    if (
+      formInvalid
+      || !ownerAddress
+      || isRefreshingQuote
+      || activeQuoteInputVersionRef.current === inputVersion
+    ) {
+      return
+    }
+
+    const requestId = ++quoteRequestId.current
+    activeQuoteInputVersionRef.current = inputVersion
+    const isCurrentRequest = () => requestId === quoteRequestId.current
+      && inputVersion === reviewInputStateRef.current.version
+      && getAccount(config).address?.toLowerCase() === ownerAddress.toLowerCase()
+
     setIsRefreshingQuote(true)
     setQuoteRefreshError(undefined)
 
     try {
       const refreshedQuote = await refetchQuote()
+      if (!isCurrentRequest()) return
       const refreshedResults = refreshedQuote.data as readonly ContractResult[] | undefined
       const refreshedSharesRaw = asBigInt(
         readResult(refreshedResults, mode === 'deposit' ? 0 : 1)
@@ -4933,26 +4997,48 @@ function VaultActionPanel({
       }
 
       setReviewQuote({
+        mode,
+        amount,
+        amountRaw,
+        ownerAddress,
+        inputVersion,
         estimatedShares: Number(formatUnits(refreshedSharesRaw, SHARE_DECIMALS)),
         estimatedSharesRaw: refreshedSharesRaw,
       })
       vaultTransactions.reset()
       setShowPreview(true)
     } catch {
-      setQuoteRefreshError('The latest estimate could not be refreshed. Please try again.')
+      if (isCurrentRequest()) {
+        setQuoteRefreshError('The latest estimate could not be refreshed. Please try again.')
+      }
     } finally {
-      setIsRefreshingQuote(false)
+      if (requestId === quoteRequestId.current) {
+        activeQuoteInputVersionRef.current = null
+        setIsRefreshingQuote(false)
+      }
     }
   }
 
   function handleTransactionSubmit() {
-    if (!canSubmitTransaction) return
+    if (
+      !showPreview
+      || !reviewQuote
+      || !canSubmitTransaction
+      || reviewQuote.inputVersion !== reviewInputStateRef.current.version
+    ) {
+      return
+    }
+
+    if (getAccount(config).address?.toLowerCase() !== reviewQuote.ownerAddress.toLowerCase()) {
+      invalidateReviewState()
+      return
+    }
 
     vaultTransactions.reset()
-    if (mode === 'deposit') {
-      vaultTransactions.requestDeposit(amountRaw)
+    if (reviewQuote.mode === 'deposit') {
+      vaultTransactions.requestDeposit(reviewQuote.amountRaw)
     } else {
-      if (reviewQuote?.estimatedSharesRaw === undefined || reviewQuote.estimatedSharesRaw === 0n) return
+      if (reviewQuote.estimatedSharesRaw === 0n) return
       vaultTransactions.requestRedeem(reviewQuote.estimatedSharesRaw)
     }
   }
@@ -4961,10 +5047,10 @@ function VaultActionPanel({
     if (vaultTransactions.isRunning) return
     const shouldClearForm = vaultTransactions.isSuccess
     setShowPreview(false)
+    setReviewQuote(undefined)
     vaultTransactions.reset()
     if (shouldClearForm) {
       setAmount('')
-      setReviewQuote(undefined)
     }
   }
 
@@ -5010,8 +5096,7 @@ function VaultActionPanel({
                     onClick={() => {
                       setMode(item)
                       setAmount('')
-                      setReviewQuote(undefined)
-                      setQuoteRefreshError(undefined)
+                      invalidateReviewState()
                     }}
                     className={`segmented-tab-button group relative px-4 py-2 text-sm font-semibold capitalize focus-visible:outline-none motion-reduce:transition-none after:pointer-events-none after:absolute after:inset-0 after:z-20 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-current ${
                       selected
@@ -5030,8 +5115,7 @@ function VaultActionPanel({
             value={amount}
             onChange={(nextAmount) => {
               setAmount(nextAmount)
-              setReviewQuote(undefined)
-              setQuoteRefreshError(undefined)
+              invalidateReviewState()
             }}
             token={{ symbol: PERPS_SETTLEMENT_TOKEN_LABEL, decimals: ASSETS_DECIMALS }}
             balance={isConnected ? maxAmount : undefined}
@@ -5232,13 +5316,13 @@ function VaultActionPanel({
       </aside>
 
       <VaultPreviewModal
-        isOpen={showPreview}
+        isOpen={showPreview && (reviewQuoteMatchesForm || vaultTransactions.status !== 'idle')}
         onClose={handlePreviewClose}
         onReset={vaultTransactions.reset}
         onViewRequest={handleViewRequest}
-        mode={mode}
+        mode={reviewQuote?.mode ?? mode}
         tranche={tranche}
-        amount={amount}
+        amount={reviewQuote?.amount ?? amount}
         estimatedShares={reviewQuote?.estimatedShares}
         depositMode={depositMode}
         sharePrice={liveData.sharePrice}
@@ -5275,7 +5359,7 @@ interface VaultDetailProps {
   switchError?: string
 }
 
-type VaultDetailViewProps = Omit<VaultDetailProps, 'ownerAddress'> & {
+type VaultDetailViewProps = VaultDetailProps & {
   vaultActivity: VaultActivityViewState
   vaultRequests: VaultRequestsViewState
   epochCountdownSeconds?: number
@@ -5304,6 +5388,7 @@ function VaultDetail({
   return (
     <VaultDetailView
       {...viewProps}
+      ownerAddress={ownerAddress}
       vaultActivity={vaultActivity}
       vaultRequests={vaultRequests}
     />
@@ -5317,6 +5402,7 @@ export function VaultDetailView({
   tranche,
   snapshot,
   history,
+  ownerAddress,
   isConnected,
   isWrongNetwork,
   onConnect,
@@ -5645,6 +5731,7 @@ export function VaultDetailView({
               liveData={liveData}
               snapshot={snapshot}
               performance={performance}
+              ownerAddress={ownerAddress}
               isConnected={isConnected}
               isWrongNetwork={isWrongNetwork}
               onConnect={onConnect}
