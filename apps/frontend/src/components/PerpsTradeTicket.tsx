@@ -1867,7 +1867,7 @@ export function PerpsTradeTicket({
   const marginActionRequest = usePerpsUiStore((s) => s.marginActionRequest)
   const clearMarginActionRequest = usePerpsUiStore((s) => s.clearMarginActionRequest)
   const [direction, setDirection] = useState<Direction>(initialDirection)
-  const [isReduceOnlyState, setIsReduceOnly] = useState(initialReduceOnly)
+  const [isReduceOnlyState, setIsReduceOnlyState] = useState(initialReduceOnly)
   const isReduceOnlyDisabled = enableLiveTrading && !isConnected
   const isReduceOnly = isReduceOnlyDisabled ? false : isReduceOnlyState
   const [isIntradayLeverageEnabled, setIsIntradayLeverageEnabled] = useState(false)
@@ -2719,7 +2719,7 @@ export function PerpsTradeTicket({
   const prevHasCurrentPositionRef = useRef(hasCurrentPosition)
   useEffect(() => {
     if ((prevHasCurrentPositionRef.current && !hasCurrentPosition) || isReduceOnlyDisabled) {
-      setIsReduceOnly(false)
+      setIsReduceOnlyState(false)
     }
     prevHasCurrentPositionRef.current = hasCurrentPosition
   }, [hasCurrentPosition, isReduceOnlyDisabled])
@@ -4940,7 +4940,7 @@ export function PerpsTradeTicket({
       resetOrderQuantity()
     }
     if (shouldClearReduceOnly) {
-      setIsReduceOnly(false)
+      setIsReduceOnlyState(false)
     }
     setIsReviewOpen(false)
   }
@@ -4957,7 +4957,7 @@ export function PerpsTradeTicket({
     handledClosePositionRequestRef.current = closePositionRequestId
     resetReviewLifecycle()
     setDirection(currentPosition?.direction ?? currentPositionSide)
-    setIsReduceOnly(true)
+    setIsReduceOnlyState(true)
     setIsFullCloseIntent(true)
     setIsMaxOpenIntent(false)
     setOrderQuantity(unformatQuantityInput(formatPerpsPositionSize(availableCloseSizeRaw, 0)))
@@ -5169,7 +5169,7 @@ export function PerpsTradeTicket({
                 })
                 setIsFullCloseIntent(false)
                 setIsMaxOpenIntent(false)
-                setIsReduceOnly(event.target.checked)
+                setIsReduceOnlyState(event.target.checked)
               }}
               className="h-4 w-4 accent-[#FFAB96] disabled:cursor-not-allowed disabled:opacity-50"
             />

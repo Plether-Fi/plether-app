@@ -195,7 +195,7 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
   const isEmbeddedSelected = selectedOwnerWallet?.walletClientType === 'privy'
   const embeddedSessionAuthorized = !isEmbeddedSelected
     || authenticated
-    || (freshLoginAddress !== null && selectedOwnerWallet.address.toLowerCase() === freshLoginAddress.toLowerCase())
+    || selectedOwnerWallet.address.toLowerCase() === freshLoginAddress?.toLowerCase()
   const availableOwner = embeddedSessionAuthorized ? selectedOwnerWallet?.address : undefined
   const accessTokenReader = optionalAccessTokenReader(getAccessToken)
   const requiresTokenCheck =
