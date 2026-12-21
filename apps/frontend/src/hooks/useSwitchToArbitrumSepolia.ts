@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useSwitchChain } from 'wagmi'
 import { PERPS_ACTIVE_CHAIN_ID, PERPS_NETWORK_NAME } from '../contracts/perpsChain'
+import { isWalletConnectChainNotApprovedError } from '../wallet/walletConnectSession'
 
 function getErrorText(error: unknown): string {
   if (!error) return ''
@@ -23,6 +24,10 @@ function getErrorText(error: unknown): string {
 }
 
 function getSwitchHelpMessage(error: unknown): string {
+  if (isWalletConnectChainNotApprovedError(error)) {
+    return `Your WalletConnect session does not include ${PERPS_NETWORK_NAME}. Select or enable ${PERPS_NETWORK_NAME} in your wallet, then disconnect and reconnect.`
+  }
+
   const errorText = getErrorText(error).toLowerCase()
 
   if (errorText.includes('wallet_addethereumchain') || errorText.includes('missing or invalid')) {

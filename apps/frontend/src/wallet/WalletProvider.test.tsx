@@ -11,6 +11,7 @@ interface MockWallet {
   meta: { name: string }
   disconnect: () => void
   switchChain?: (chainId: number) => Promise<void>
+  getEthereumProvider?: () => Promise<unknown>
 }
 
 const mocks = vi.hoisted(() => {
@@ -521,5 +522,84 @@ describe('Privy wallet actions', () => {
       expect(sessionStorage.getItem('plether.privy.test-privy-app.owner')).toBe(ownerAddress)
     })
     expect(switchChain).not.toHaveBeenCalled()
+  })
+
+  it('omits privyConfig.defaultChain while ordering the active chain first so WalletConnect does not force unapproved chains', () => {
+    render(tree())
+    expect(mocks.privyConfig).toBeDefined()
+    expect(mocks.privyConfig).not.toHaveProperty('defaultChain')
+    const supported = mocks.privyConfig?.supportedChains as { id: number }[] | undefined
+    expect(supported?.[0]?.id).toBe(421614)
+  })
+
+  it('skips auto-switch and heals chainId when a WalletConnect session did not approve the default chain', async () => {
+    const switchChain = vi.fn().mockResolvedValue(undefined)
+    const setDefaultChain = vi.fn((caipChain: string) => {
+      wcProvider.chainId = Number(caipChain.replace('eip155:', ''))
+    })
+    const wcProvider = {
+      isWalletConnect: true,
+      chainId: 421614,
+      session: {
+        namespaces: {
+          eip155: {
+            accounts: [`eip155:1:${ownerAddress}`],
+          },
+        },
+      },
+      signer: { setDefaultChain },
+    }
+    const external: MockWallet = {
+      address: ownerAddress,
+      walletClientType: 'wallet_connect',
+      chainId: 'eip155:1',
+      meta: { name: 'MetaMask Mobile' },
+      disconnect: vi.fn(),
+      switchChain,
+      getEthereumProvider: vi.fn().mockResolvedValue({ walletProvider: wcProvider }),
+    }
+    const { rerender } = render(tree())
+    act(() => { actions.connect() })
+    mocks.wallets = [external]
+    act(() => { mocks.callbacks?.onSuccess({ wallet: { address: ownerAddress } }) })
+    rerender(tree())
+    await waitFor(() => {
+      expect(setDefaultChain).toHaveBeenCalledWith('eip155:1')
+    })
+    expect(wcProvider.chainId).toBe(1)
+    expect(switchChain).not.toHaveBeenCalled()
+  })
+
+  it('still auto-switches a WalletConnect wallet when its session already approved the default chain', async () => {
+    const switchChain = vi.fn().mockResolvedValue(undefined)
+    const wcProvider = {
+      isWalletConnect: true,
+      chainId: 1,
+      session: {
+        namespaces: {
+          eip155: {
+            accounts: [`eip155:1:${ownerAddress}`, `eip155:421614:${ownerAddress}`],
+          },
+        },
+      },
+      signer: { setDefaultChain: vi.fn() },
+    }
+    const external: MockWallet = {
+      address: ownerAddress,
+      walletClientType: 'wallet_connect',
+      chainId: 'eip155:1',
+      meta: { name: 'MetaMask Mobile' },
+      disconnect: vi.fn(),
+      switchChain,
+      getEthereumProvider: vi.fn().mockResolvedValue({ walletProvider: wcProvider }),
+    }
+    const { rerender } = render(tree())
+    act(() => { actions.connect() })
+    mocks.wallets = [external]
+    act(() => { mocks.callbacks?.onSuccess({ wallet: { address: ownerAddress } }) })
+    rerender(tree())
+    await waitFor(() => {
+      expect(switchChain).toHaveBeenCalledWith(421614)
+    })
   })
 })
