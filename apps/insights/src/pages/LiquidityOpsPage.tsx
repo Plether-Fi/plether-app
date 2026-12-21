@@ -35,7 +35,7 @@ import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
-import { resolvePerpsChain, vaultsAppUrl } from '../utils/chain'
+import { resolvePerpsChain, vaultsAppUrl, withInsightsSource } from '../utils/chain'
 import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
 import { SlidingGroup } from '../components/SlidingGroup'
 
@@ -1000,7 +1000,7 @@ export function LiquidityOpsPage() {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-brand-border/20 pt-4 text-sm font-semibold">
-        <a href={vaultsAppUrl(chainId)} className="text-brand-peach hover:underline">
+        <a href={withInsightsSource(vaultsAppUrl(chainId))} className="text-brand-peach hover:underline">
           Live TVL, share prices, return breakdown &amp; deposits on App ↗
         </a>
       </div>

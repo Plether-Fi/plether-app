@@ -1,4 +1,5 @@
 import { getInsightsTxUrl } from '../../utils/insights'
+import { externalLinkRel } from '../../utils/firstPartyLink'
 import { CopyButton } from './CopyButton'
 
 export type TransactionHashLinkSize = 'xs' | 'sm' | 'md'
@@ -64,7 +65,7 @@ export function TransactionHashLink({
       <a
         href={resolvedHref}
         target="_blank"
-        rel="noopener noreferrer"
+        rel={externalLinkRel(resolvedHref)}
         aria-label={ariaLabel}
         title={resolvedTitle}
         className={[

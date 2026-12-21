@@ -16,7 +16,7 @@ export function SepoliaNoticeBar() {
         <a
           href="https://app.plether.com"
           target="_blank"
-          rel="noopener noreferrer"
+          rel="noopener"
           className="inline-block font-bold underline underline-offset-4"
         >
           Trade with real USDG on Arbitrum One <span aria-hidden="true">↗</span>

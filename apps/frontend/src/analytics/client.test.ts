@@ -8,6 +8,7 @@ import {
   initAnalytics,
   isAnalyticsEnabled,
   resetAnalyticsForTests,
+  resolveAnalyticsEnvironment,
   resolveDeploymentName,
   sanitizeAnalyticsProperties,
   sanitizeFrontendLogAttributes,
@@ -100,6 +101,7 @@ describe('analytics client', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.unstubAllEnvs()
+    window.history.replaceState({}, '', '/')
     resetAnalyticsForTests()
     vi.clearAllMocks()
   })
@@ -177,6 +179,7 @@ describe('analytics client', () => {
     expect(posthogMock.capture).toHaveBeenCalledWith('perps button clicked', {
       button_id: 'review_trade',
       surface: 'perps',
+      env: 'development',
     })
   })
 
@@ -249,7 +252,7 @@ describe('analytics client', () => {
     expect(result?.properties).toEqual({
       surface: 'perps',
       $current_url: 'https://app.plether.com/perps',
-      $referrer: 'https://auth.privy.io/callback',
+      $referrer: 'https://auth.privy.io/',
     })
   })
 
@@ -328,10 +331,14 @@ describe('analytics client', () => {
     setAnalyticsConsentPreference('granted')
     await initAnalytics()
     captureAnalyticsEvent('perps sponsored operation', { stage: 'submitting' })
-    expect(posthogMock.capture).toHaveBeenCalledWith('perps sponsored operation', { stage: 'submitting', deployment_name: 'sepolia' })
+    expect(posthogMock.capture).toHaveBeenCalledWith('perps sponsored operation', {
+      stage: 'submitting',
+      env: 'sepolia',
+      deployment_name: 'sepolia',
+    })
     captureFrontendLog('error', 'frontend api request failed', { component: 'api_client' })
     expect(posthogMock.captureLog).toHaveBeenCalledWith(expect.objectContaining({
-      attributes: expect.objectContaining({ component: 'api_client', deployment_name: 'sepolia' }),
+      attributes: expect.objectContaining({ component: 'api_client', env: 'sepolia', deployment_name: 'sepolia' }),
     }))
 
     resetAnalyticsForTests()
@@ -341,10 +348,14 @@ describe('analytics client', () => {
     setAnalyticsConsentPreference('granted')
     await initAnalytics()
     captureAnalyticsEvent('perps sponsored operation', { stage: 'submitting' })
-    expect(posthogMock.capture).toHaveBeenCalledWith('perps sponsored operation', { stage: 'submitting', deployment_name: 'mainnet' })
+    expect(posthogMock.capture).toHaveBeenCalledWith('perps sponsored operation', {
+      stage: 'submitting',
+      env: 'mainnet',
+      deployment_name: 'mainnet',
+    })
     captureFrontendLog('error', 'frontend api request failed', { component: 'api_client' })
     expect(posthogMock.captureLog).toHaveBeenCalledWith(expect.objectContaining({
-      attributes: expect.objectContaining({ component: 'api_client', deployment_name: 'mainnet' }),
+      attributes: expect.objectContaining({ component: 'api_client', env: 'mainnet', deployment_name: 'mainnet' }),
     }))
   })
 
@@ -352,5 +363,111 @@ describe('analytics client', () => {
     expect(resolveDeploymentName('app.plether.com')).toBe('mainnet')
     expect(resolveDeploymentName('app.sepolia.plether.com')).toBe('sepolia')
     expect(resolveDeploymentName('localhost')).toBeUndefined()
+  })
+
+  it('attaches consistent env=mainnet and allowlisted coarse src tags across consented events, logs, and exceptions', async () => {
+    vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test')
+    vi.stubEnv('VITE_DEPLOYMENT_ENV', 'mainnet')
+    window.history.replaceState({}, '', '/?src=x_brand&wallet=0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B&secret=1')
+    setAnalyticsConsentPreference('granted')
+    await initAnalytics()
+
+    expect(resolveAnalyticsEnvironment()).toBe('mainnet')
+    expect(posthogMock.init).toHaveBeenCalledWith(
+      'phc_test',
+      expect.objectContaining({
+        disable_persistence: true,
+        person_profiles: 'never',
+        save_campaign_params: false,
+        disable_capture_url_hashes: true,
+        logs: expect.objectContaining({ environment: 'mainnet' }),
+      })
+    )
+
+    captureAnalyticsEvent('perps page viewed', { surface: 'perps' })
+    expect(posthogMock.capture).toHaveBeenCalledWith('perps page viewed', {
+      surface: 'perps',
+      env: 'mainnet',
+      deployment_name: 'mainnet',
+      src: 'x_brand',
+    })
+
+    captureFrontendLog('warn', 'oracle sync delayed', { component: 'oracle' })
+    expect(posthogMock.captureLog).toHaveBeenCalledWith(expect.objectContaining({
+      attributes: expect.objectContaining({
+        component: 'oracle',
+        env: 'mainnet',
+        deployment_name: 'mainnet',
+      }),
+    }))
+
+    captureReactException(new Error('render failed'), {}, 'caught')
+    expect(posthogMock.captureException).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({
+      env: 'mainnet',
+      deployment_name: 'mainnet',
+    }))
+  })
+
+  it('drops unallowlisted src and env values during sanitization', () => {
+    expect(sanitizeAnalyticsProperties({
+      surface: 'perps',
+      src: 'x_founder',
+      env: 'mainnet',
+    })).toEqual({
+      surface: 'perps',
+      src: 'x_founder',
+      env: 'mainnet',
+    })
+
+    expect(sanitizeAnalyticsProperties({
+      surface: 'perps',
+      src: 'untrusted_campaign',
+      env: 'arbitrary_env',
+    })).toEqual({
+      surface: 'perps',
+    })
+  })
+
+  it('strips raw query strings, hashes, campaign params, and person-linking fields in before_send while keeping origin-only referrer', () => {
+    const beforeSend = createAnalyticsConfig(0.05, 'mainnet').before_send
+    if (typeof beforeSend !== 'function') throw new Error('missing before_send filter')
+
+    const result = beforeSend({
+      uuid: 'test-attribution',
+      event: 'perps page viewed',
+      properties: {
+        token: 'phc_public_project_key',
+        surface: 'perps',
+        env: 'mainnet',
+        src: 'insights',
+        $current_url: 'https://app.plether.com/vaults?src=insights&wallet=0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B#secret',
+        $pathname: '/vaults?token=secret#frag',
+        $referrer: 'https://plether.com/manifesto?ref_secret=123#frag',
+        $referring_domain: 'plether.com',
+        $initial_referrer: 'https://plether.com/manifesto?ref_secret=123',
+        $initial_referring_domain: 'plether.com',
+        $search: '?wallet=0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B',
+        ph_keyword: 'private search',
+        utm_source: 'twitter',
+        utm_campaign: 'raw_campaign',
+        gclid: 'click_id_123',
+        fbclid: 'fb_123',
+        $set: { email: 'user@example.com' },
+        $set_once: { $initial_utm_source: 'twitter' },
+      },
+    })
+
+    expect(result?.properties).toEqual({
+      token: 'phc_public_project_key',
+      surface: 'perps',
+      env: 'mainnet',
+      src: 'insights',
+      $current_url: 'https://app.plether.com/vaults',
+      $pathname: '/vaults',
+      $referrer: 'https://plether.com/',
+      $referring_domain: 'plether.com',
+      $initial_referrer: 'https://plether.com/',
+      $initial_referring_domain: 'plether.com',
+    })
   })
 })

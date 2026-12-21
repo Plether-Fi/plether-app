@@ -25,6 +25,7 @@ import { BridgeProgressCard } from './BridgeProgressCard'
 import { BridgeQuoteSummary } from './BridgeQuoteSummary'
 import { BridgeTokenIcon } from './BridgeTokenIcon'
 import { BridgeTokenSelect } from './BridgeTokenSelect'
+import { unformatQuantityInput } from '../utils/quantityInput'
 
 export interface BridgeDepositFlowProps {
   ownerAddress?: Address
@@ -253,14 +254,16 @@ export function BridgeDepositFlow({
       <div className="space-y-2">
         <Input
           label="Amount"
+          formatQuantity
           value={amountInput}
           disabled={bridgeDeposit.isBusy}
           onChange={(event) => {
-            if (isNumericInput(event.target.value)) {
-              if (event.target.value.length > 0 && manualTokenSelection?.chainId !== selectedChain.chainId) {
+            const nextValue = unformatQuantityInput(event.target.value)
+            if (isNumericInput(nextValue)) {
+              if (nextValue.length > 0 && manualTokenSelection?.chainId !== selectedChain.chainId) {
                 setManualTokenSelection({ chainId: selectedChain.chainId, address: selectedToken.address })
               }
-              setAmountInput(event.target.value)
+              setAmountInput(nextValue)
               setHighImpactConfirmed(false)
               bridgeDeposit.resetError()
             }

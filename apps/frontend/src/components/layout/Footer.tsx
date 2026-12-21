@@ -15,7 +15,7 @@ export function Footer() {
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 page-gutter py-4 text-center text-xs text-content-secondary lg:flex-row lg:text-left">
           <span>&copy; 2026 Plether Labs Limited. All rights reserved.</span>
           <nav className="flex flex-wrap justify-center gap-x-4 gap-y-2 lg:justify-end">
-            <a href="https://docs.plether.com" target="_blank" rel="noopener noreferrer" className={footerLinkClass}>
+            <a href="https://docs.plether.com" target="_blank" rel="noopener" className={footerLinkClass}>
               <span className="button-underline-label">Docs</span>
             </a>
             <a href="https://plether.com/discord" target="_blank" rel="noopener noreferrer" className={footerLinkClass}>

@@ -20,6 +20,6 @@ describe('DocsLink', () => {
     )
     expect(link).not.toHaveClass('border-b-2')
     expect(link).toHaveAttribute('target', '_blank')
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(link).toHaveAttribute('rel', 'noopener')
   })
 })

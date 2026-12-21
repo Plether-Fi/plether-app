@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { externalLinkRel } from '../../utils/firstPartyLink'
 
 export type InsightsLinkButtonSize = 'xs' | 'sm' | 'md'
 
@@ -39,7 +40,7 @@ export function InsightsLinkButton({
     <a
       href={href}
       target="_blank"
-      rel="noopener noreferrer"
+      rel={externalLinkRel(href)}
       aria-label={ariaLabel}
       title={title ?? ariaLabel ?? 'Open on Plether Insights'}
       className={[

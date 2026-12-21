@@ -366,6 +366,41 @@ describe('BridgeDepositFlow', () => {
     expect(screen.getByText(/Arbitrum One · Margin Account \(1-click\)/i)).toBeVisible()
     expect(screen.getByRole('button', { name: /^Bridge & deposit$/i })).toBeEnabled()
   })
+
+  it('formats entered and pasted bridge amounts when unfocused and shows raw digits while focused', () => {
+    hookMocks.balances.tokenBalances = new Map([[BASE_USDC.toLowerCase(), 2_500_500_000n]])
+    render(
+      <BridgeDepositFlow
+        ownerAddress={OWNER}
+        connectedChainId={8453}
+        isConnected
+        ownerArbUsdgBalance={0n}
+        usesGaslessMarginDeposit
+        bridgeDeposit={createDepositStub()}
+        onConnect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    const amountInput = screen.getByLabelText('Amount')
+    fireEvent.focus(amountInput)
+    fireEvent.change(amountInput, { target: { value: '1500' } })
+    expect(amountInput).toHaveValue('1500')
+
+    fireEvent.blur(amountInput)
+    expect(amountInput).toHaveValue('1 500')
+
+    fireEvent.focus(amountInput)
+    expect(amountInput).toHaveValue('1500')
+
+    fireEvent.change(amountInput, { target: { value: '1,250.25' } })
+    expect(amountInput).toHaveValue('1250.25')
+    fireEvent.blur(amountInput)
+    expect(amountInput).toHaveValue('1 250.25')
+
+    fireEvent.click(screen.getByRole('button', { name: /Max:/i }))
+    expect(amountInput).toHaveValue('2 500.5')
+  })
 })
 
 describe('WrongNetworkBanner during Bridge Deposit modal', () => {

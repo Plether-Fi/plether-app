@@ -133,7 +133,7 @@ There is no onchain margin call or grace period. Once liquidatable, any permissi
 
 ## Intraday leverage
 
-**Intraday leverage** removes the normal `50x` UI leverage cap while the market is open so experienced traders can access live-session leverage closer to onchain bounds. Its entry cap equals `floor(10,000 / max(activeMaintenanceBps, initialMarginBps + executionFeeBps))` — **`294x`** under current `30 bps` initial margin and `4 bps` execution fee (and lower whenever FAD `200 bps` applies).
+**Intraday leverage** removes the normal `50x` UI leverage cap while the market is open so experienced traders can access live-session leverage up to the onchain initial-margin bound. Its post-trade equity entry cap equals `floor(10,000 / max(activeMaintenanceBps, initialMarginBps))` — **`333x`** under current `30 bps` initial margin (and `50x` whenever FAD `200 bps` applies), with execution fees, positive VPI, and the liquidation reserve funded separately on top of base equity.
 
 There is **no margin call or grace period** — liquidation remains full and immediate. Tiny price ticks, VPI, carry, fees, or the jump to `2.00%` maintenance margin at Friday `16:50` NY close-only can liquidate a high-leverage position immediately, so add margin or reduce before market close-only.
 

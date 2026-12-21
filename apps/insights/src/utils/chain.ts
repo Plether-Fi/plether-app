@@ -74,3 +74,9 @@ export function vaultsAppUrl(chainId?: number | null): string {
   const chain = resolvePerpsChain(chainId)
   return `${chain.tradeAppUrl}/vaults`
 }
+
+export function withInsightsSource(url: string): string {
+  const parsed = new URL(url)
+  parsed.searchParams.set('src', 'insights')
+  return parsed.toString()
+}

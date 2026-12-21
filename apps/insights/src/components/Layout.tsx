@@ -10,7 +10,7 @@ import {
   resolveRouteTitle,
   resolveSectionSubNav,
 } from '../navigation/routes'
-import { resolvePerpsChain } from '../utils/chain'
+import { resolvePerpsChain, withInsightsSource } from '../utils/chain'
 import { formatUtc } from '../utils/format'
 import { GlobalSearch } from './GlobalSearch'
 import { ThemeToggle } from './InsightsTheme'
@@ -251,16 +251,16 @@ function Footer() {
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 text-xs text-content-secondary sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <span>© 2026 Plether Labs Limited</span>
-          <a href={chain.tradeAppUrl} className={linkClass}>
+          <a href={withInsightsSource(chain.tradeAppUrl)} className={linkClass}>
             <span className="insights-label">Trade ({chain.shortName})</span> ↗
           </a>
-          <a href={`${chain.tradeAppUrl}/terms`} target="_blank" rel="noopener noreferrer" className={linkClass}>
+          <a href={`${chain.tradeAppUrl}/terms`} target="_blank" rel="noopener" className={linkClass}>
             <span className="insights-label">Terms</span>
           </a>
-          <a href={`${chain.tradeAppUrl}/privacy`} target="_blank" rel="noopener noreferrer" className={linkClass}>
+          <a href={`${chain.tradeAppUrl}/privacy`} target="_blank" rel="noopener" className={linkClass}>
             <span className="insights-label">Privacy</span>
           </a>
-          <a href={`${chain.tradeAppUrl}/risk`} target="_blank" rel="noopener noreferrer" className={linkClass}>
+          <a href={`${chain.tradeAppUrl}/risk`} target="_blank" rel="noopener" className={linkClass}>
             <span className="insights-label">Risk Disclosure</span>
           </a>
         </div>

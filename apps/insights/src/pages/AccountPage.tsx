@@ -55,7 +55,7 @@ import { formatReturn } from '../divisions/engine'
 import { useDivisions, useLiveDivisions } from '../divisions/query'
 import { usePanelSlide } from '../hooks/usePanelSlide'
 import { useProtocolContext } from '../hooks/useProtocolContext'
-import { resolvePerpsChain, vaultsAppUrl } from '../utils/chain'
+import { resolvePerpsChain, vaultsAppUrl, withInsightsSource } from '../utils/chain'
 import {
   formatAssets,
   formatCompactAssets,
@@ -1146,7 +1146,7 @@ function TradingAccountInspector({ address }: { address: string }) {
               </p>
             </div>
             <a
-              href={vaultsAppUrl(chainId)}
+              href={withInsightsSource(vaultsAppUrl(chainId))}
               className="text-xs font-semibold text-brand-peach hover:underline"
             >
               Manage LP deposits on Main App ↗
