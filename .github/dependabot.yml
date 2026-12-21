@@ -12,8 +12,9 @@ updates:
       # Blocked on typescript-eslint (<6.1.0) until TypeScript 7.1 programmatic API support lands.
       - dependency-name: "typescript"
         versions: [">=7.0.0"]
-      # Upgrade Storybook 11 atomically across storybook, @storybook/*, eslint-plugin-storybook,
-      # and @testing-library/jest-dom (storybook@10 pins jest-dom@6.9.1; jest-dom@8 also requires vitest@5).
+      # Upgrade Storybook 11 + Vitest 5 atomically across storybook, @storybook/*,
+      # eslint-plugin-storybook, vitest, @vitest/*, and @testing-library/jest-dom
+      # (storybook@10 pins jest-dom@6.9.1; jest-dom@8 requires vitest@5; vitest@5 conflicts with @vitest/*@4).
       - dependency-name: "storybook"
         versions: [">=11.0.0"]
       - dependency-name: "@storybook/*"
@@ -22,6 +23,15 @@ updates:
         versions: [">=11.0.0"]
       - dependency-name: "@testing-library/jest-dom"
         versions: [">=7.0.0"]
+      - dependency-name: "vitest"
+        versions: [">=5.0.0"]
+      - dependency-name: "@vitest/*"
+        versions: [">=5.0.0"]
+      # Major migrations handled intentionally rather than via automated PRs.
+      - dependency-name: "better-result"
+        versions: [">=3.0.0"]
+      - dependency-name: "ox"
+        versions: [">=1.0.0"]
     groups:
       dev-dependencies:
         dependency-type: development
