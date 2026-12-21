@@ -231,4 +231,38 @@ describe('WalletTermsAcceptanceModal', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Back to app' }))
     await screen.findByText('Terms of Service, Privacy Policy, and Risk Disclosure')
   })
+
+  it('shows a reconnect prompt if an unapproved WalletConnect chainId RPC error escapes signing', async () => {
+    mockAccount.address = WALLET_A
+    mockAccount.isConnected = true
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        walletAddress: WALLET_A.toLowerCase(),
+        termsVersion: CURRENT_TERMS_VERSION,
+        currentTermsVersion: CURRENT_TERMS_VERSION,
+        accepted: false,
+      }),
+    )
+    mockSignMessageAsync.mockRejectedValueOnce(
+      new Error(
+        'An unknown RPC error occurred. Details: Missing or invalid. request() chainId: eip155:421614 Version: viem@2.58.14',
+      ),
+    )
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <WalletTermsAcceptanceModal />
+      </MemoryRouter>,
+    )
+
+    await screen.findByText('Terms of Service, Privacy Policy, and Risk Disclosure')
+    const checkboxes = screen.getAllByRole('checkbox')
+    fireEvent.click(checkboxes[0])
+    fireEvent.click(checkboxes[1])
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }))
+
+    await screen.findByRole('alert')
+    expect(screen.getByRole('alert')).toHaveTextContent('Your wallet session does not support signing on the active network')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('viem@2.58.14')
+  })
 })

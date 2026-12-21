@@ -14,6 +14,7 @@ import {
 } from '../stores/legalTermsGateStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useWalletActions } from '../wallet/useWalletActions'
+import { isWalletConnectUnapprovedChainError } from '../wallet/walletConnectSession'
 import { Alert, Button, Modal, ModalActions } from './ui'
 import { externalLinkRel } from '../utils/firstPartyLink'
 
@@ -170,9 +171,11 @@ function WalletTermsAcceptanceDialog({
       setErrorMessage(
         isUserRejectedSignatureError(error)
           ? 'Signature was rejected in your wallet. Sign to confirm and stay connected, or click Decline to disconnect.'
-          : error instanceof Error
-            ? error.message
-            : 'Could not obtain a wallet signature. Try again or click Decline to disconnect.',
+          : isWalletConnectUnapprovedChainError(error)
+            ? 'Your wallet session does not support signing on the active network. Click Decline to disconnect, then reconnect your wallet and try again.'
+            : error instanceof Error
+              ? error.message
+              : 'Could not obtain a wallet signature. Try again or click Decline to disconnect.',
       )
       return
     }
