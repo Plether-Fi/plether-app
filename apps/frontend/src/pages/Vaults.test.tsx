@@ -133,6 +133,8 @@ const mocks = vi.hoisted(() => ({
   vaultRequestRedeem: vi.fn(),
   vaultRequestRedeemFromClaimableDeposit: vi.fn(),
   vaultReset: vi.fn(),
+  vaultIsRunning: false,
+  vaultStatus: 'idle' as 'idle' | 'running' | 'success' | 'error',
   scrollIntoView: vi.fn(),
 }))
 
@@ -206,10 +208,10 @@ vi.mock('../hooks', () => ({
     claimDepositShares: mocks.vaultClaimDepositShares,
     claimRedeem: mocks.vaultClaimRedeem,
     claimRedeemRefund: mocks.vaultClaimRedeemRefund,
-    isRunning: false,
-    isSuccess: false,
-    isError: false,
-    status: 'idle',
+    isRunning: mocks.vaultIsRunning,
+    isSuccess: mocks.vaultStatus === 'success',
+    isError: mocks.vaultStatus === 'error',
+    status: mocks.vaultStatus,
     phase: 'idle',
     steps: [],
     currentStepIndex: -1,
@@ -464,6 +466,8 @@ describe('Vaults page', () => {
     mocks.vaultHolders = []
     mocks.vaultOverviewActivity = []
     mocks.vaultHistory = undefined
+    mocks.vaultIsRunning = false
+    mocks.vaultStatus = 'idle'
   })
 
   it('discards a pending withdrawal review after the amount changes', async () => {
@@ -539,7 +543,7 @@ describe('Vaults page', () => {
     expect(mocks.vaultRequestRedeem).not.toHaveBeenCalled()
   })
 
-  it('prevents a second review quote from starting before the first resolves', async () => {
+  it('prevents a duplicate review quote while the same input is pending', async () => {
     mocks.account.address = '0x1111111111111111111111111111111111111111'
     mocks.account.isConnected = true
     mocks.readContractsData = liveReadFixture()
@@ -551,15 +555,53 @@ describe('Vaults page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'withdraw' }))
     fireEvent.change(screen.getByLabelText('Amount to withdraw'), { target: { value: '100' } })
     fireEvent.click(screen.getByRole('button', { name: 'Review withdrawal' }))
-    fireEvent.change(screen.getByLabelText('Amount to withdraw'), { target: { value: '200' } })
 
     const reviewButton = screen.getByRole('button', { name: 'Review withdrawal' })
     expect(reviewButton).toBeDisabled()
     fireEvent.click(reviewButton)
     expect(mocks.quoteRefetch).toHaveBeenCalledTimes(1)
+
+    fireEvent.change(screen.getByLabelText('Amount to withdraw'), { target: { value: '200' } })
     fireEvent.change(screen.getByLabelText('Amount to withdraw'), { target: { value: '100' } })
     await act(async () => { oldQuote.resolve(shares(50)); await oldQuote.promise })
     expect(screen.queryByRole('dialog', { name: 'Withdrawal flow' })).not.toBeInTheDocument()
+  })
+
+  it('allows starting a fresh review after editing the amount and ignores out-of-order stale quotes', async () => {
+    mocks.account.address = '0x1111111111111111111111111111111111111111'
+    mocks.account.isConnected = true
+    mocks.readContractsData = liveReadFixture()
+    mocks.quoteContractsData = [success(shares(50)), success(shares(50))]
+    const oldQuote = pendingQuote()
+    const newQuote = pendingQuote()
+    mocks.quoteRefetch
+      .mockReturnValueOnce(oldQuote.promise)
+      .mockReturnValueOnce(newQuote.promise)
+
+    renderVaults('/vaults/senior')
+    fireEvent.click(screen.getByRole('button', { name: 'withdraw' }))
+    fireEvent.change(screen.getByLabelText('Amount to withdraw'), { target: { value: '100' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Review withdrawal' }))
+
+    mocks.quoteContractsData = [success(shares(100)), success(shares(100))]
+    fireEvent.change(screen.getByLabelText('Amount to withdraw'), { target: { value: '200' } })
+
+    const reviewButton = screen.getByRole('button', { name: 'Review withdrawal' })
+    expect(reviewButton).toBeEnabled()
+    fireEvent.click(reviewButton)
+    expect(mocks.quoteRefetch).toHaveBeenCalledTimes(2)
+
+    await act(async () => { newQuote.resolve(shares(100)); await newQuote.promise })
+    const preview = await screen.findByRole('dialog', { name: 'Withdrawal flow' })
+    expect(within(preview).getByText('USDG to withdraw').parentElement).toHaveTextContent('200')
+    expect(within(preview).getByText('Estimated shares used').parentElement).toHaveTextContent('100')
+
+    await act(async () => { oldQuote.resolve(shares(50)); await oldQuote.promise })
+    expect(within(preview).getByText('USDG to withdraw').parentElement).toHaveTextContent('200')
+    expect(within(preview).getByText('Estimated shares used').parentElement).toHaveTextContent('100')
+
+    fireEvent.click(within(preview).getByRole('button', { name: 'Confirm withdrawal' }))
+    expect(mocks.vaultRequestRedeem).toHaveBeenCalledWith(shares(100))
   })
 
   it('submits the shares from an unchanged withdrawal review', async () => {
@@ -646,10 +688,83 @@ describe('Vaults page', () => {
       </MemoryRouter>
     )
     expect(screen.queryByRole('dialog', { name: 'Withdrawal flow' })).not.toBeInTheDocument()
+
+    mocks.account.address = '0x1111111111111111111111111111111111111111'
+    view.rerender(
+      <MemoryRouter initialEntries={['/vaults/senior']}>
+        <Routes>
+          <Route path="/vaults" element={<Vaults />} />
+          <Route path="/vaults/:trancheId" element={<Vaults />} />
+        </Routes>
+      </MemoryRouter>
+    )
+    expect(screen.queryByRole('dialog', { name: 'Withdrawal flow' })).not.toBeInTheDocument()
     expect(mocks.vaultRequestRedeem).not.toHaveBeenCalled()
   })
 
-  it('rejects withdrawal confirmation when the wallet account changes before a rerender', async () => {
+  it('preserves entered mode and amount when connecting a wallet', () => {
+    mocks.readContractsData = liveReadFixture()
+    mocks.quoteContractsData = [success(shares(50)), success(shares(50))]
+
+    const view = renderVaults('/vaults/senior')
+    fireEvent.click(screen.getByRole('button', { name: 'withdraw' }))
+    fireEvent.change(screen.getByLabelText('Amount to withdraw'), { target: { value: '100' } })
+
+    mocks.account.address = '0x1111111111111111111111111111111111111111'
+    mocks.account.isConnected = true
+    view.rerender(
+      <MemoryRouter initialEntries={['/vaults/senior']}>
+        <Routes>
+          <Route path="/vaults" element={<Vaults />} />
+          <Route path="/vaults/:trancheId" element={<Vaults />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(screen.getByLabelText('Amount to withdraw')).toHaveValue('100')
+    expect(screen.getByRole('button', { name: 'Review withdrawal' })).toBeEnabled()
+  })
+
+  it('keeps an active withdrawal modal open if the account changes mid-transaction and blocks retry', async () => {
+    mocks.account.address = '0x1111111111111111111111111111111111111111'
+    mocks.account.isConnected = true
+    mocks.readContractsData = liveReadFixture()
+    mocks.quoteContractsData = [success(shares(50)), success(shares(50))]
+
+    const view = renderVaults('/vaults/senior')
+    fireEvent.click(screen.getByRole('button', { name: 'withdraw' }))
+    fireEvent.change(screen.getByLabelText('Amount to withdraw'), { target: { value: '100' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Review withdrawal' }))
+    expect(await screen.findByRole('dialog', { name: 'Withdrawal flow' })).toBeInTheDocument()
+
+    mocks.vaultIsRunning = true
+    mocks.vaultStatus = 'running'
+    mocks.account.address = '0x2222222222222222222222222222222222222222'
+    view.rerender(
+      <MemoryRouter initialEntries={['/vaults/senior']}>
+        <Routes>
+          <Route path="/vaults" element={<Vaults />} />
+          <Route path="/vaults/:trancheId" element={<Vaults />} />
+        </Routes>
+      </MemoryRouter>
+    )
+    expect(screen.getByRole('dialog', { name: 'Withdrawal flow' })).toBeInTheDocument()
+
+    mocks.vaultIsRunning = false
+    mocks.vaultStatus = 'error'
+    view.rerender(
+      <MemoryRouter initialEntries={['/vaults/senior']}>
+        <Routes>
+          <Route path="/vaults" element={<Vaults />} />
+          <Route path="/vaults/:trancheId" element={<Vaults />} />
+        </Routes>
+      </MemoryRouter>
+    )
+    const preview = screen.getByRole('dialog', { name: 'Withdrawal flow' })
+    expect(within(preview).getByRole('button', { name: 'Try again' })).toBeDisabled()
+  })
+
+  it('rejects withdrawal confirmation and closes the modal when the wallet account changes before a rerender', async () => {
     mocks.account.address = '0x1111111111111111111111111111111111111111'
     mocks.account.isConnected = true
     mocks.readContractsData = liveReadFixture()
@@ -664,6 +779,7 @@ describe('Vaults page', () => {
     mocks.account.address = '0x2222222222222222222222222222222222222222'
     fireEvent.click(within(preview).getByRole('button', { name: 'Confirm withdrawal' }))
     expect(mocks.vaultRequestRedeem).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog', { name: 'Withdrawal flow' })).not.toBeInTheDocument()
   })
 
   it('shows current Senior limit usage including protected capital and pending deposits', () => {

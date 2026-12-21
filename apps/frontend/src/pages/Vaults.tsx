@@ -4549,7 +4549,7 @@ export function VaultPreviewModal({
               </Button>
             }
             primary={
-              <Button type="button" variant="accent" onClick={onSubmit}>
+              <Button type="button" variant="accent" disabled={!canSubmit} onClick={onSubmit}>
                 Try again
               </Button>
             }
@@ -4717,11 +4717,21 @@ function VaultActionPanel({
   }>()
   const [isRefreshingQuote, setIsRefreshingQuote] = useState(false)
   const [quoteRefreshError, setQuoteRefreshError] = useState<string>()
-  const reviewInputVersion = useRef(0)
+  const [trackedOwnerAddress, setTrackedOwnerAddress] = useState(ownerAddress)
+  const reviewInputKey = `${mode}:${amount}:${ownerAddress?.toLowerCase() ?? ''}`
+  const reviewInputStateRef = useRef({ key: reviewInputKey, version: 0 })
   const quoteRequestId = useRef(0)
+  const activeQuoteInputVersionRef = useRef<number | null>(null)
   useLayoutEffect(() => {
-    reviewInputVersion.current += 1
-  }, [mode, amount, ownerAddress])
+    if (reviewInputStateRef.current.key !== reviewInputKey) {
+      reviewInputStateRef.current = {
+        key: reviewInputKey,
+        version: reviewInputStateRef.current.version + 1,
+      }
+      quoteRequestId.current += 1
+      activeQuoteInputVersionRef.current = null
+    }
+  }, [reviewInputKey])
   const withdrawalCooldownRemaining = useWithdrawalCooldownRemaining(
     liveData.withdrawalCooldownEndsAt
   )
@@ -4784,6 +4794,15 @@ function VaultActionPanel({
       onRefreshRequests()
     },
   })
+  if (trackedOwnerAddress?.toLowerCase() !== ownerAddress?.toLowerCase()) {
+    setTrackedOwnerAddress(ownerAddress)
+    setReviewQuote(undefined)
+    setIsRefreshingQuote(false)
+    setQuoteRefreshError(undefined)
+    if (!vaultTransactions.isRunning) {
+      setShowPreview(false)
+    }
+  }
   const {
     data: quoteData,
     isLoading: isQuoteLoading,
@@ -4873,7 +4892,7 @@ function VaultActionPanel({
   const reviewQuoteMatchesForm = reviewQuote?.mode === mode
     && reviewQuote.amount === amount
     && reviewQuote.amountRaw === amountRaw
-    && reviewQuote.ownerAddress === ownerAddress
+    && reviewQuote.ownerAddress.toLowerCase() === ownerAddress?.toLowerCase()
   const canSubmitTransaction = isConnected
     && !isWrongNetwork
     && !formInvalid
@@ -4919,6 +4938,15 @@ function VaultActionPanel({
         : `Switch to ${PERPS_NETWORK_NAME}`
       : mode === 'deposit' ? 'Review deposit' : 'Review withdrawal'
 
+  function invalidateReviewState() {
+    quoteRequestId.current += 1
+    activeQuoteInputVersionRef.current = null
+    setShowPreview(false)
+    setReviewQuote(undefined)
+    setIsRefreshingQuote(false)
+    setQuoteRefreshError(undefined)
+  }
+
   async function handlePrimaryAction() {
     if (!isConnected) {
       onConnect()
@@ -4930,12 +4958,21 @@ function VaultActionPanel({
       return
     }
 
-    if (formInvalid || !ownerAddress || isRefreshingQuote) return
+    const inputVersion = reviewInputStateRef.current.version
+    if (
+      formInvalid
+      || !ownerAddress
+      || isRefreshingQuote
+      || activeQuoteInputVersionRef.current === inputVersion
+    ) {
+      return
+    }
 
-    const inputVersion = reviewInputVersion.current
     const requestId = ++quoteRequestId.current
+    activeQuoteInputVersionRef.current = inputVersion
     const isCurrentRequest = () => requestId === quoteRequestId.current
-      && inputVersion === reviewInputVersion.current
+      && inputVersion === reviewInputStateRef.current.version
+      && getAccount(config).address?.toLowerCase() === ownerAddress.toLowerCase()
 
     setIsRefreshingQuote(true)
     setQuoteRefreshError(undefined)
@@ -4973,21 +5010,31 @@ function VaultActionPanel({
         setQuoteRefreshError('The latest estimate could not be refreshed. Please try again.')
       }
     } finally {
-      if (requestId === quoteRequestId.current) setIsRefreshingQuote(false)
+      if (requestId === quoteRequestId.current) {
+        activeQuoteInputVersionRef.current = null
+        setIsRefreshingQuote(false)
+      }
     }
   }
 
   function handleTransactionSubmit() {
     if (
       !showPreview
+      || !reviewQuote
       || !canSubmitTransaction
-      || reviewQuote.inputVersion !== reviewInputVersion.current
-      || getAccount(config).address?.toLowerCase() !== reviewQuote.ownerAddress.toLowerCase()
-    ) return
+      || reviewQuote.inputVersion !== reviewInputStateRef.current.version
+    ) {
+      return
+    }
+
+    if (getAccount(config).address?.toLowerCase() !== reviewQuote.ownerAddress.toLowerCase()) {
+      invalidateReviewState()
+      return
+    }
 
     vaultTransactions.reset()
-    if (mode === 'deposit') {
-      vaultTransactions.requestDeposit(amountRaw)
+    if (reviewQuote.mode === 'deposit') {
+      vaultTransactions.requestDeposit(reviewQuote.amountRaw)
     } else {
       if (reviewQuote.estimatedSharesRaw === 0n) return
       vaultTransactions.requestRedeem(reviewQuote.estimatedSharesRaw)
@@ -4998,10 +5045,10 @@ function VaultActionPanel({
     if (vaultTransactions.isRunning) return
     const shouldClearForm = vaultTransactions.isSuccess
     setShowPreview(false)
+    setReviewQuote(undefined)
     vaultTransactions.reset()
     if (shouldClearForm) {
       setAmount('')
-      setReviewQuote(undefined)
     }
   }
 
@@ -5047,8 +5094,7 @@ function VaultActionPanel({
                     onClick={() => {
                       setMode(item)
                       setAmount('')
-                      setReviewQuote(undefined)
-                      setQuoteRefreshError(undefined)
+                      invalidateReviewState()
                     }}
                     className={`segmented-tab-button group relative px-4 py-2 text-sm font-semibold capitalize focus-visible:outline-none motion-reduce:transition-none after:pointer-events-none after:absolute after:inset-0 after:z-20 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-current ${
                       selected
@@ -5067,8 +5113,7 @@ function VaultActionPanel({
             value={amount}
             onChange={(nextAmount) => {
               setAmount(nextAmount)
-              setReviewQuote(undefined)
-              setQuoteRefreshError(undefined)
+              invalidateReviewState()
             }}
             token={{ symbol: PERPS_SETTLEMENT_TOKEN_LABEL, decimals: ASSETS_DECIMALS }}
             balance={isConnected ? maxAmount : undefined}
@@ -5269,13 +5314,13 @@ function VaultActionPanel({
       </aside>
 
       <VaultPreviewModal
-        isOpen={showPreview && reviewQuoteMatchesForm}
+        isOpen={showPreview && (reviewQuoteMatchesForm || vaultTransactions.status !== 'idle')}
         onClose={handlePreviewClose}
         onReset={vaultTransactions.reset}
         onViewRequest={handleViewRequest}
-        mode={mode}
+        mode={reviewQuote?.mode ?? mode}
         tranche={tranche}
-        amount={amount}
+        amount={reviewQuote?.amount ?? amount}
         estimatedShares={reviewQuote?.estimatedShares}
         depositMode={depositMode}
         sharePrice={liveData.sharePrice}
@@ -5679,7 +5724,7 @@ export function VaultDetailView({
         }`}>
           <div className="lg:sticky" style={{ top: stickyElementTop }}>
             <VaultActionPanel
-              key={`${tranche.id}:${ownerAddress ?? ''}`}
+              key={tranche.id}
               tranche={tranche}
               liveData={liveData}
               snapshot={snapshot}
