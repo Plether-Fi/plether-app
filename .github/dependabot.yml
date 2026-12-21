@@ -12,9 +12,16 @@ updates:
       # Blocked on typescript-eslint (<6.1.0) until TypeScript 7.1 programmatic API support lands.
       - dependency-name: "typescript"
         versions: [">=7.0.0"]
-      # Keep @eslint/js on v9 until eslint is upgraded to v10 together across apps.
-      - dependency-name: "@eslint/js"
-        versions: [">=10.0.0"]
+      # Upgrade Storybook 11 atomically across storybook, @storybook/*, eslint-plugin-storybook,
+      # and @testing-library/jest-dom (storybook@10 pins jest-dom@6.9.1; jest-dom@8 also requires vitest@5).
+      - dependency-name: "storybook"
+        versions: [">=11.0.0"]
+      - dependency-name: "@storybook/*"
+        versions: [">=11.0.0"]
+      - dependency-name: "eslint-plugin-storybook"
+        versions: [">=11.0.0"]
+      - dependency-name: "@testing-library/jest-dom"
+        versions: [">=7.0.0"]
     groups:
       dev-dependencies:
         dependency-type: development
@@ -46,9 +53,6 @@ updates:
       # Blocked on typescript-eslint (<6.1.0) until TypeScript 7.1 programmatic API support lands.
       - dependency-name: "typescript"
         versions: [">=7.0.0"]
-      # Keep @eslint/js on v9 until eslint is upgraded to v10 together across apps.
-      - dependency-name: "@eslint/js"
-        versions: [">=10.0.0"]
     groups:
       insights-dependencies:
         patterns:

@@ -379,6 +379,7 @@ export function parseSolidityInput(raw: string, param: AbiParameter): unknown {
     } catch (err) {
       throw new Error(
         `Invalid JSON for ${param.type}: ${err instanceof Error ? err.message : 'parse error'}`,
+        { cause: err },
       )
     }
     return coerceStructuredValue(parsed, param)

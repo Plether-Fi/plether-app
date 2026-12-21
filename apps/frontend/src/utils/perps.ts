@@ -499,7 +499,8 @@ async function fetchPerpsPythUpdatePayloadUncached(publishTime?: number): Promis
     throw new Error(
       `Could not fetch Pyth update data from the backend. Check that the backend is running and configured with PYTH_HERMES_URL. ${
         error instanceof Error ? error.message : ''
-      }`.trim()
+      }`.trim(),
+      { cause: error }
     )
   }
 
@@ -608,7 +609,8 @@ export async function fetchPerpsRevealPayload(
     throw new Error(
       `Could not fetch cached reveal payload from the backend. Check that the backend and plether-basket-worker are running. ${
         error instanceof Error ? error.message : ''
-      }`.trim()
+      }`.trim(),
+      { cause: error }
     )
   }
 

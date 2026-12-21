@@ -457,7 +457,8 @@ async function fetchJson<T>(url: URL, signal?: AbortSignal): Promise<T> {
     throw new Error(
       `Could not reach backend history API. Check that the backend and plether-perps-indexer are running. ${
         error instanceof Error ? error.message : ''
-      }`.trim()
+      }`.trim(),
+      { cause: error }
     )
   }
 

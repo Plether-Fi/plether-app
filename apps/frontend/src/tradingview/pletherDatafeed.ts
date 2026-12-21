@@ -1079,7 +1079,6 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
       }
       if (this.subscriptions.get(listenerGuid) !== subscription) return
       currentResponse = await loadCurrent(true)
-      didRevalidate = true
       this.validateCurrentCandleResponse(currentResponse, intervalSeconds)
       currentVolumeCoverageState = this.volumeCoverageState(
         currentResponse,

@@ -234,7 +234,7 @@ export function Tooltip({
     const clampedLeft = Math.min(Math.max(left, VIEWPORT_MARGIN_PX), maxLeft)
     const clampedTop = Math.min(Math.max(top, VIEWPORT_MARGIN_PX), maxTop)
 
-    let arrowOffset = ARROW_EDGE_INSET_PX
+    let arrowOffset: number
     if (placement === 'top' || placement === 'bottom') {
       const triggerCenterX = triggerRect.left + triggerRect.width / 2
       const rawOffset = triggerCenterX - clampedLeft
