@@ -344,7 +344,6 @@ function LivePerps() {
             accountError={perpsAccount.error}
             currentPosition={perpsAccount.position}
             currentPositionSide={perpsAccount.position?.direction}
-            currentPositionAmount={perpsAccount.display.positionNotional}
             closePositionRequestId={closePositionRequestId}
             pendingOrders={perpsAccount.pendingOrders}
             orderHistory={perpsHistory.orderHistory}

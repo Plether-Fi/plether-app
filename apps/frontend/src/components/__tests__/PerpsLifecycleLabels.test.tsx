@@ -1434,14 +1434,16 @@ describe('perps lifecycle labels', () => {
       />
     )
 
-    expect(screen.getAllByText('1 553.25').length).toBeGreaterThan(0)
+    const currentPositionButton = screen.getByRole('button', { name: /Current Position/ })
+    expect(currentPositionButton).toHaveTextContent('1 500')
+    expect(currentPositionButton).toHaveTextContent('PLXY')
 
     fireEvent.click(screen.getByRole('button', { name: 'Max' }))
 
     expect(screen.getByRole('textbox')).toHaveValue('1,500')
 
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '0' } })
-    fireEvent.click(screen.getByRole('button', { name: /Current Position/ }))
+    fireEvent.click(currentPositionButton)
 
     expect(screen.getByRole('textbox')).toHaveValue('1,500')
   })

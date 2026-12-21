@@ -406,11 +406,11 @@ const ORACLE_PRICE_FRESH_SECONDS = 60
 const DEFAULT_LEVERAGE = 10
 const DEFAULT_MAX_LEVERAGE = 50
 const UNCONSTRAINED_PREVIEW_BUDGET_FLOOR_ASSETS = 10_000_000_000n
-const FALLBACK_DISCONNECTED_MIN_PRESET_SIZE = 2_000n * 10n ** 18n
-const DISCONNECTED_FIXED_PRESET_SIZES = [
+const DISCONNECTED_PRESET_SIZES = [
+  1_500n * 10n ** 18n,
   5_000n * 10n ** 18n,
-  10_000n * 10n ** 18n,
-  50_000n * 10n ** 18n,
+  20_000n * 10n ** 18n,
+  100_000n * 10n ** 18n,
 ] as const
 const PREVIEW_LOADING_VALUE = 'Loading'
 const PREVIEW_UNAVAILABLE_VALUE = 'Unavailable'
@@ -2702,11 +2702,8 @@ export function PerpsTradeTicket({
     ?? parsePerpsAssets(currentPositionAmount ?? (enableLiveTrading ? '0' : CURRENT_POSITION_AMOUNT))
   const currentPositionDxyExposureRaw = currentPosition?.dxyExposureAssets ?? currentPositionRawNotional
   const currentPositionDisplayAmount = currentPosition?.exists
-    ? formatPerpsAssets(currentPositionDxyExposureRaw)
+    ? formatPerpsPositionSize(currentPosition.size, 0)
     : currentPositionAmount ?? (enableLiveTrading ? '0' : CURRENT_POSITION_AMOUNT)
-  const currentPositionExposureInputAmount = currentPosition?.exists
-    ? formatPerpsAssets(currentPositionDxyExposureRaw, 6)
-    : currentPositionDisplayAmount
   const unrealizedPnlRaw = currentPosition?.exists ? currentPosition.unrealizedPnlAssets : undefined
   const accountSummaryPnlTone = unrealizedPnlRaw === undefined || unrealizedPnlRaw === 0n
     ? 'default'
@@ -2718,7 +2715,9 @@ export function PerpsTradeTicket({
   const canUseAvailableToTrade = availableToTradeRaw !== undefined
     ? availableToTradeRaw > 0n
     : parseAmount(availableToTradeDisplayAmount) > 0
-  const hasCurrentPositionDisplayAmount = parseAmount(currentPositionExposureInputAmount) > 0
+  const hasCurrentPositionDisplayAmount = currentPosition?.exists
+    ? currentPosition.size > 0n
+    : parseAmount(currentPositionDisplayAmount) > 0
   const enteredOrderSizeRaw = parsePerpsPositionSize(orderQuantity)
   const hasCurrentPosition = Boolean(currentPosition?.exists && currentPositionDxyExposureRaw > 0n)
   const prevHasCurrentPositionRef = useRef(hasCurrentPosition)
@@ -2857,7 +2856,7 @@ export function PerpsTradeTicket({
     sizeDelta: quantizePerpsPositionSize(maxOrderDisplaySizeRaw * BigInt(percentage) / 100n, 'down'),
   }))
   const fallbackCurrentPositionSizeRaw = quantizePerpsPositionSize(
-    dxyExposureToSizeDelta(parsePerpsAssets(currentPositionExposureInputAmount), oraclePriceRaw) ?? 0n,
+    parsePerpsPositionSize(currentPositionDisplayAmount),
     'down'
   )
   const currentPositionFillSizeRaw = currentPosition?.exists
@@ -2921,9 +2920,10 @@ export function PerpsTradeTicket({
           maxProtectionRewardsAssets
         )
       : undefined
-  const openMarginBudget = accountOpenMarginBudget !== undefined
-    ? maxBigInt(accountOpenMarginBudget, unconstrainedPreviewMarginBudget)
-    : unconstrainedPreviewMarginBudget
+  const simulateUnfundedPreview = !isConnectedOnActiveChain || quoteAvailableToTradeRaw === 0n
+  const openMarginBudget = simulateUnfundedPreview
+    ? unconstrainedPreviewMarginBudget
+    : accountOpenMarginBudget
   const openMarginInputs = useMemo(() => ({
     account: previewAccount,
     side: directionToPerpsSide(effectiveOrderDirection),
@@ -2931,14 +2931,16 @@ export function PerpsTradeTicket({
     marginBudget: openMarginBudget,
     oraclePrice: quoteCalculationOraclePriceRaw,
     selectedMaxLeverageBps: Math.round(activeLeverage * 10_000),
+    simulateFundedBalance: simulateUnfundedPreview,
   }), [previewAccount, effectiveOrderDirection, orderSizeDelta, openMarginBudget,
-    quoteCalculationOraclePriceRaw, activeLeverage])
+    quoteCalculationOraclePriceRaw, activeLeverage, simulateUnfundedPreview])
   const openMarginEditKey = orderPreparationKey([
     previewAccount,
     effectiveOrderDirection,
     orderSizeDelta,
     maxProtectionRewardsAssets,
     Math.round(activeLeverage * 10_000),
+    simulateUnfundedPreview,
   ])
   const debouncedOpenMarginEditKey = useDebouncedValue(openMarginEditKey, TRADE_PREVIEW_DEBOUNCE_MS)
   const shouldQuoteOpenMargin = enableLiveTrading &&
@@ -3264,18 +3266,21 @@ export function PerpsTradeTicket({
   const disconnectedPresetSizes = useMemo(() => {
     const minSize = effectiveMinOpenSizeRaw !== undefined && effectiveMinOpenSizeRaw > 0n
       ? effectiveMinOpenSizeRaw
-      : FALLBACK_DISCONNECTED_MIN_PRESET_SIZE
-    const unique: bigint[] = [minSize]
-    for (const candidate of DISCONNECTED_FIXED_PRESET_SIZES) {
-      if (candidate > minSize && !unique.includes(candidate)) {
+      : 0n
+    const unique: bigint[] = []
+    for (const candidate of DISCONNECTED_PRESET_SIZES) {
+      if (candidate >= minSize && !unique.includes(candidate)) {
         unique.push(candidate)
       }
     }
-    for (const multiplier of [2n, 5n, 10n, 25n]) {
-      if (unique.length >= 4) break
-      const next = quantizePerpsPositionSize(minSize * multiplier, 'up')
-      if (next > minSize && !unique.includes(next)) {
-        unique.push(next)
+    if (unique.length < 4 && minSize > 0n) {
+      if (!unique.includes(minSize)) unique.unshift(minSize)
+      for (const multiplier of [2n, 5n, 10n, 25n]) {
+        if (unique.length >= 4) break
+        const next = quantizePerpsPositionSize(minSize * multiplier, 'up')
+        if (next > minSize && !unique.includes(next)) {
+          unique.push(next)
+        }
       }
     }
     return unique.slice(0, 4)
@@ -5068,7 +5073,7 @@ export function PerpsTradeTicket({
           />
           <AccountContextRow
             label="Current Position"
-            value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={currentPositionDisplayAmount} amountClassName="button-underline-label" />}
+            value={<TokenAmount token="PLXY" amount={currentPositionDisplayAmount} amountClassName="button-underline-label" />}
             disabled={!canUseCurrentPosition}
             onClick={() => {
               if (canUseCurrentPosition) {

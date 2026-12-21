@@ -1062,10 +1062,10 @@ describe('Perps trade preview debounce', () => {
 
       const shortcuts = within(screen.getByRole('group', { name: 'Order quantity shortcuts' }))
       expect(shortcuts.getAllByRole('button').map((button) => button.textContent)).toEqual([
-        '1,100',
+        '1,500',
         '5,000',
-        '10,000',
-        '50,000',
+        '20,000',
+        '100,000',
       ])
       for (const button of shortcuts.getAllByRole('button')) {
         expect(button).toBeEnabled()
@@ -1099,11 +1099,11 @@ describe('Perps trade preview debounce', () => {
 
       render(<PerpsTradeTicket {...marketProps} />)
 
-      const preset10k = within(screen.getByRole('group', { name: 'Order quantity shortcuts' }))
-        .getByRole('button', { name: '10,000' })
-      fireEvent.click(preset10k)
-      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('10,000')
-      expect(preset10k).toHaveAttribute('aria-pressed', 'true')
+      const preset20k = within(screen.getByRole('group', { name: 'Order quantity shortcuts' }))
+        .getByRole('button', { name: '20,000' })
+      fireEvent.click(preset20k)
+      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('20,000')
+      expect(preset20k).toHaveAttribute('aria-pressed', 'true')
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(600)
@@ -1112,8 +1112,14 @@ describe('Perps trade preview debounce', () => {
       expect(wagmiMocks.openMargin).toHaveBeenLastCalledWith(
         expect.objectContaining({
           account: zeroAddress,
-          sizeDelta: 10_000n * 10n ** 18n,
+          sizeDelta: 20_000n * 10n ** 18n,
+          simulateFundedBalance: true,
           enabled: true,
+        })
+      )
+      expect(wagmiMocks.openMargin).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          simulateFundedBalance: true,
         })
       )
       expect(wagmiMocks.openMargin.mock.calls.at(-1)?.[0].marginBudget).toBeGreaterThan(0n)
@@ -1160,6 +1166,7 @@ describe('Perps trade preview debounce', () => {
         expect.objectContaining({
           account: zeroAddress,
           sizeDelta: 10_000n * 10n ** 18n,
+          simulateFundedBalance: true,
           enabled: true,
         })
       )
@@ -1191,6 +1198,11 @@ describe('Perps trade preview debounce', () => {
         await vi.advanceTimersByTimeAsync(600)
       })
 
+      expect(wagmiMocks.openMargin).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          simulateFundedBalance: true,
+        })
+      )
       expect(wagmiMocks.openMargin.mock.calls.at(-1)?.[0].marginBudget).toBeGreaterThan(0n)
       expect(screen.getByText('Liquidation price').closest('div')).toHaveTextContent('0.9200')
       expect(screen.getByText(/Deposit .* USDG more before committing this order\./)).toBeInTheDocument()
