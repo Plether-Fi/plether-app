@@ -1867,7 +1867,9 @@ export function PerpsTradeTicket({
   const marginActionRequest = usePerpsUiStore((s) => s.marginActionRequest)
   const clearMarginActionRequest = usePerpsUiStore((s) => s.clearMarginActionRequest)
   const [direction, setDirection] = useState<Direction>(initialDirection)
-  const [isReduceOnly, setIsReduceOnly] = useState(initialReduceOnly)
+  const [isReduceOnlyState, setIsReduceOnly] = useState(initialReduceOnly)
+  const isReduceOnlyDisabled = enableLiveTrading && !isConnected
+  const isReduceOnly = isReduceOnlyDisabled ? false : isReduceOnlyState
   const [isIntradayLeverageEnabled, setIsIntradayLeverageEnabled] = useState(false)
   const [isIntradayLeverageConfirmationOpen, setIsIntradayLeverageConfirmationOpen] = useState(
     initialIntradayLeverageConfirmationOpen
@@ -2716,11 +2718,11 @@ export function PerpsTradeTicket({
   const hasCurrentPosition = Boolean(currentPosition?.exists && currentPositionDxyExposureRaw > 0n)
   const prevHasCurrentPositionRef = useRef(hasCurrentPosition)
   useEffect(() => {
-    if (prevHasCurrentPositionRef.current && !hasCurrentPosition) {
+    if ((prevHasCurrentPositionRef.current && !hasCurrentPosition) || isReduceOnlyDisabled) {
       setIsReduceOnly(false)
     }
     prevHasCurrentPositionRef.current = hasCurrentPosition
-  }, [hasCurrentPosition])
+  }, [hasCurrentPosition, isReduceOnlyDisabled])
   const isOppositePositionDirection = hasCurrentPosition && currentPosition !== undefined && direction !== currentPosition.direction
   const isReducingCurrentPosition = isReviewOpen && reviewSnapshot ? reviewSnapshot.isClose : hasCurrentPosition && (isReduceOnly || isOppositePositionDirection)
   const isOracleFrozenClose = oracleFrozen && isReducingCurrentPosition
@@ -5143,7 +5145,7 @@ export function PerpsTradeTicket({
           </div>
           {!isReducingCurrentPosition && maxOpenQuoteMessage ? (
             <p role="status" className="mt-1 text-xs text-content-secondary">{maxOpenQuoteMessage}</p>
-          ) : !isReduceOnly && !isReducingCurrentPosition ? (
+          ) : showDisconnectedQuantityPresets ? (
             <p className="mt-1.5 text-xs text-content-secondary">
               {effectiveMinOpenSizeRaw !== undefined && effectiveMinOpenSizeRaw > 0n
                 ? `Min ${formatPerpsPositionSize(effectiveMinOpenSizeRaw, 0)} PLXY · 100 PLXY increments`
@@ -5158,7 +5160,9 @@ export function PerpsTradeTicket({
               id="perps-reduce-only"
               type="checkbox"
               checked={isReduceOnly}
+              disabled={isReduceOnlyDisabled}
               onChange={(event) => {
+                if (isReduceOnlyDisabled) return
                 trackPerpsButtonClicked('toggle_reduce_only', {
                   ...commonAnalyticsProperties,
                   reduce_only: event.target.checked,
@@ -5167,11 +5171,13 @@ export function PerpsTradeTicket({
                 setIsMaxOpenIntent(false)
                 setIsReduceOnly(event.target.checked)
               }}
-              className="h-4 w-4 accent-[#FFAB96]"
+              className="h-4 w-4 accent-[#FFAB96] disabled:cursor-not-allowed disabled:opacity-50"
             />
             <span className="inline-flex items-center gap-1.5">
               <label
-                className="cursor-pointer text-sm font-semibold transition-colors hover:text-[#FFAB96]"
+                className={isReduceOnlyDisabled
+                  ? 'cursor-not-allowed text-sm font-semibold text-content-secondary opacity-50'
+                  : 'cursor-pointer text-sm font-semibold transition-colors hover:text-[#FFAB96]'}
                 htmlFor="perps-reduce-only"
               >
                 Reduce only

@@ -388,7 +388,7 @@ describe('BridgeDepositFlow', () => {
     expect(amountInput).toHaveValue('1500')
 
     fireEvent.blur(amountInput)
-    expect(amountInput).toHaveValue('1,500')
+    expect(amountInput).toHaveValue('1 500')
 
     fireEvent.focus(amountInput)
     expect(amountInput).toHaveValue('1500')
@@ -396,10 +396,10 @@ describe('BridgeDepositFlow', () => {
     fireEvent.change(amountInput, { target: { value: '1,250.25' } })
     expect(amountInput).toHaveValue('1250.25')
     fireEvent.blur(amountInput)
-    expect(amountInput).toHaveValue('1,250.25')
+    expect(amountInput).toHaveValue('1 250.25')
 
     fireEvent.click(screen.getByRole('button', { name: /Max:/i }))
-    expect(amountInput).toHaveValue('2,500.5')
+    expect(amountInput).toHaveValue('2 500.5')
   })
 })
 

@@ -89,7 +89,7 @@ describe('ProtectionInputs paired fields', () => {
     fireEvent.change(tpPercent, { target: { value: '1000' } })
     expect(tpPercent).toHaveValue('1000')
     fireEvent.blur(tpPercent)
-    expect(tpPercent).toHaveValue('1,000')
+    expect(tpPercent).toHaveValue('1 000')
     fireEvent.focus(tpPercent)
     expect(tpPercent).toHaveValue('1000')
   })

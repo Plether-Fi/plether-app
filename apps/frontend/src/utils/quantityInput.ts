@@ -2,12 +2,12 @@ const PLAIN_QUANTITY_PATTERN = /^(-?)(\d*)(?:\.(\d*))?$/
 const COMMA_GROUPED_QUANTITY_PATTERN = /^(-?)(\d{1,3}(?:,\d{3})+)(?:\.(\d*))?$/
 const SPACE_GROUPED_QUANTITY_PATTERN = /^(-?)(\d{1,3}(?:[ \u00A0\u202F]\d{3})+)(?:\.(\d*))?$/
 
-function insertCommas(digits: string): string {
+function insertSpaces(digits: string): string {
   if (digits.length <= 3) return digits
   const firstGroupLength = digits.length % 3 || 3
   let formatted = digits.slice(0, firstGroupLength)
   for (let index = firstGroupLength; index < digits.length; index += 3) {
-    formatted += `,${digits.slice(index, index + 3)}`
+    formatted += ` ${digits.slice(index, index + 3)}`
   }
   return formatted
 }
@@ -54,7 +54,7 @@ export function unformatQuantityInput(value: string): string {
 }
 
 /**
- * Format a numeric quantity input value with comma thousands separators while
+ * Format a numeric quantity input value with space thousands separators while
  * preserving exact decimal precision, trailing zeros, and leading/trailing dots.
  * Non-numeric or incomplete values without digits are returned unchanged.
  */
@@ -82,6 +82,6 @@ export function formatQuantityInput(value: string): string {
   }
 
   const normalizedInteger = integerDigits ? integerDigits.replace(/^0+(?=\d)/, '') : ''
-  const formattedInteger = insertCommas(normalizedInteger)
+  const formattedInteger = insertSpaces(normalizedInteger)
   return `${sign}${formattedInteger}${fraction !== undefined ? `.${fraction}` : ''}`
 }

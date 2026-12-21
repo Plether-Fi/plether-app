@@ -1440,12 +1440,12 @@ describe('perps lifecycle labels', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Max' }))
 
-    expect(screen.getByRole('textbox')).toHaveValue('1,500')
+    expect(screen.getByRole('textbox')).toHaveValue('1 500')
 
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '0' } })
     fireEvent.click(currentPositionButton)
 
-    expect(screen.getByRole('textbox')).toHaveValue('1,500')
+    expect(screen.getByRole('textbox')).toHaveValue('1 500')
   })
 
   it('fills an opening Max from the lens quote', () => {
@@ -2282,7 +2282,7 @@ describe('perps lifecycle labels', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Max' }))
 
     expect(screen.getByRole('textbox', { name: 'Order quantity' }))
-      .toHaveValue('5,000')
+      .toHaveValue('5 000')
     expect(screen.getByRole('button', { name: 'Review Close' })).toBeEnabled()
   })
 
@@ -2666,13 +2666,13 @@ describe('perps lifecycle labels', () => {
     await waitFor(() => {
       expect(screen.getByRole('dialog')).toBeInTheDocument()
     })
-    expect(screen.getByRole('textbox', { hidden: true })).toHaveValue('2,000')
+    expect(screen.getByRole('textbox', { hidden: true })).toHaveValue('2 000')
     expect(screen.getByRole('button', { name: 'Review Close', hidden: true })).toBeEnabled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Refresh oracle price', hidden: true }))
 
     await waitFor(() => {
-      expect(screen.getByRole('textbox', { hidden: true })).toHaveValue('2,000')
+      expect(screen.getByRole('textbox', { hidden: true })).toHaveValue('2 000')
     })
     expect(screen.queryByText(/already reserved by pending close orders/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Review Close', hidden: true })).toBeEnabled()
@@ -4305,11 +4305,11 @@ describe('perps lifecycle labels', () => {
     fireEvent.click(within(alert).getByRole('button', { name: 'Add margin' }))
     expect(screen.getByRole('heading', { name: 'Edit position margin' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Cover close-only:/ }))
-    expect(screen.getByRole('textbox')).toHaveValue('1,080.000001')
+    expect(screen.getByRole('textbox')).toHaveValue('1 080.000001')
     fireEvent.focus(screen.getByRole('textbox'))
     expect(screen.getByRole('textbox')).toHaveValue('1080.000001')
     fireEvent.blur(screen.getByRole('textbox'))
-    expect(screen.getByRole('textbox')).toHaveValue('1,080.000001')
+    expect(screen.getByRole('textbox')).toHaveValue('1 080.000001')
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
     rerender(
@@ -4480,6 +4480,7 @@ describe('perps lifecycle labels', () => {
   })
 
   it('clears Reduce only when an open position closes to flat and normalizes leading zeros in order quantity', () => {
+    mockIsConnected = true
     const openPosition = {
       exists: true,
       direction: 'long' as const,
@@ -4515,7 +4516,7 @@ describe('perps lifecycle labels', () => {
     fireEvent.change(quantityInput, { target: { value: '01200' } })
     expect(quantityInput).toHaveValue('1200')
     fireEvent.blur(quantityInput)
-    expect(quantityInput).toHaveValue('1,200')
+    expect(quantityInput).toHaveValue('1 200')
   })
 
   it('links ETH-paid UserOperations in the commit modal to the trading account insights page and avoids -0.0 VPI', () => {

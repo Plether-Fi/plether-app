@@ -27,7 +27,7 @@ describe('Input quantity formatting', () => {
     render(<ControlledQuantityInput />)
     const input = screen.getByLabelText('Quantity')
 
-    expect(input).toHaveValue('1,000')
+    expect(input).toHaveValue('1 000')
     expect(input).toHaveAttribute('inputmode', 'decimal')
 
     fireEvent.focus(input)
@@ -39,7 +39,7 @@ describe('Input quantity formatting', () => {
 
     fireEvent.blur(input)
     expect(onBlur).toHaveBeenCalledTimes(1)
-    expect(input).toHaveValue('1,234,567.89')
+    expect(input).toHaveValue('1 234 567.89')
   })
 
   it('formats the value immediately if disabled while focused', () => {
@@ -54,7 +54,7 @@ describe('Input quantity formatting', () => {
     rerender(
       <Input label="Quantity" formatQuantity disabled value="25000" onChange={() => undefined} />
     )
-    expect(input).toHaveValue('25,000')
+    expect(input).toHaveValue('25 000')
   })
 
   it('does not format values unless formatQuantity is enabled', () => {

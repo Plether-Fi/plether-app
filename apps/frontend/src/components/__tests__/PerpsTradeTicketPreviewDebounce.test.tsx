@@ -237,7 +237,7 @@ describe('Perps trade preview debounce', () => {
     it('fills each percentage of the quoted maximum', () => {
       wagmiMocks.maxQuote.mockReturnValue(maximum(405_200n))
       render(<PerpsTradeTicket {...props} />)
-      for (const [percentage, amount] of [['25%', '101,300'], ['50%', '202,600'], ['75%', '303,900'], ['Max', '405,200']]) {
+      for (const [percentage, amount] of [['25%', '101 300'], ['50%', '202 600'], ['75%', '303 900'], ['Max', '405 200']]) {
         fireEvent.click(shortcuts().getByRole('button', { name: percentage === 'Max' ? 'Max' : percentage }))
         expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue(amount)
       }
@@ -342,16 +342,16 @@ describe('Perps trade preview debounce', () => {
       render(<PerpsTradeTicket {...props} />)
       expect(shortcuts().getByRole('button', { name: 'Max', pressed: false })).toBeInTheDocument()
       fireEvent.click(shortcuts().getByRole('button', { name: 'Max' }))
-      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('10,000')
+      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('10 000')
       expect(shortcuts().getByRole('button', { name: 'Max', pressed: true })).toBeInTheDocument()
       fireEvent.change(screen.getByRole('slider', { name: 'Leverage slider' }), { target: { value: '5' } })
-      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('5,000')
+      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('5 000')
       expect(shortcuts().getByRole('button', { name: 'Max', pressed: true })).toBeInTheDocument()
       fireEvent.click(shortcuts().getByRole('button', { name: '50%' }))
-      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('2,500')
+      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('2 500')
       expect(shortcuts().getByRole('button', { name: 'Max', pressed: false })).toBeInTheDocument()
       fireEvent.change(screen.getByRole('slider', { name: 'Leverage slider' }), { target: { value: '10' } })
-      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('2,500')
+      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('2 500')
       await act(async () => { await vi.advanceTimersByTimeAsync(500) })
       fireEvent.click(screen.getByRole('button', { name: 'Review Long' }))
       expect(wagmiMocks.prepareOrder).toHaveBeenLastCalledWith(expect.objectContaining({
@@ -383,9 +383,9 @@ describe('Perps trade preview debounce', () => {
       render(<PerpsTradeTicket initialReduceOnly currentPosition={{ ...existingLongPosition, size: 9_550n * 10n ** 18n }}
         oraclePriceRaw={98_580_000n} oraclePublishTime={1_700_000_000} />)
       fireEvent.click(shortcuts().getByRole('button', { name: '25%' }))
-      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('2,300')
+      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('2 300')
       fireEvent.click(shortcuts().getByRole('button', { name: 'Max' }))
-      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('9,550')
+      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('9 550')
       expect(screen.queryByText('Order quantity must be a multiple of 100 PLXY.')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Review Close' })).toBeEnabled()
     })
@@ -399,10 +399,10 @@ describe('Perps trade preview debounce', () => {
     render(<PerpsTradeTicket enableLiveTrading initialLeverage={10} oraclePriceRaw={100_000_000n}
       oraclePublishTime={1_700_000_000} availableToTradeRaw={1_000_000_000n} />)
     fireEvent.click(screen.getByRole('button', { name: 'Max' }))
-    expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('10,000')
+    expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('10 000')
     fireEvent.change(screen.getByRole('slider', { name: 'Leverage slider' }), { target: { value: '5' } })
     expect(wagmiMocks.maxQuote).toHaveBeenLastCalledWith(expect.objectContaining({ selectedMaxLeverageBps: 50_000 }))
-    expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('5,000')
+    expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('5 000')
     fireEvent.change(screen.getByRole('textbox', { name: 'Order quantity' }), { target: { value: '100' } })
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Leverage' }), { target: { value: '20' } })
     expect(wagmiMocks.maxQuote).toHaveBeenLastCalledWith(expect.objectContaining({ selectedMaxLeverageBps: 200_000 }))
@@ -413,7 +413,7 @@ describe('Perps trade preview debounce', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(500) })
     fireEvent.click(screen.getByRole('button', { name: 'Review Long' }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
-    expect(quantity).toHaveValue('10,000')
+    expect(quantity).toHaveValue('10 000')
   })
 
   it('prepares while the ticket is idle, reuses the result on opening, and never submits in the background', async () => {
@@ -898,7 +898,7 @@ describe('Perps trade preview debounce', () => {
     expect(options.contracts[0]?.functionName).toBe('previewOpen')
     expect(options.contracts[0]?.args?.[2]).toBe(4_900n * 10n ** 18n)
     expect(screen.getByRole('textbox', { name: 'Order quantity' }))
-      .toHaveValue('4,900')
+      .toHaveValue('4 900')
     expect(screen.queryByText(/^Rounded down to/)).not.toBeInTheDocument()
 
     const previewPanel = screen.getByText('Preview').parentElement
@@ -1062,15 +1062,16 @@ describe('Perps trade preview debounce', () => {
 
       const shortcuts = within(screen.getByRole('group', { name: 'Order quantity shortcuts' }))
       expect(shortcuts.getAllByRole('button').map((button) => button.textContent)).toEqual([
-        '1,500',
-        '5,000',
-        '20,000',
-        '100,000',
+        '1 500',
+        '5 000',
+        '20 000',
+        '100 000',
       ])
       for (const button of shortcuts.getAllByRole('button')) {
         expect(button).toBeEnabled()
       }
       expect(screen.getByText('Min 1 100 PLXY · 100 PLXY increments')).toBeInTheDocument()
+      expect(screen.getByRole('checkbox', { name: 'Reduce only' })).toBeDisabled()
       expect(screen.getByLabelText('Intraday leverage (up to 333x)')).toBeInTheDocument()
 
       const preview = within(screen.getByText('Preview').parentElement!)
@@ -1100,9 +1101,9 @@ describe('Perps trade preview debounce', () => {
       render(<PerpsTradeTicket {...marketProps} />)
 
       const preset20k = within(screen.getByRole('group', { name: 'Order quantity shortcuts' }))
-        .getByRole('button', { name: '20,000' })
+        .getByRole('button', { name: '20 000' })
       fireEvent.click(preset20k)
-      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('20,000')
+      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('20 000')
       expect(preset20k).toHaveAttribute('aria-pressed', 'true')
 
       await act(async () => {
@@ -1206,6 +1207,8 @@ describe('Perps trade preview debounce', () => {
       expect(wagmiMocks.openMargin.mock.calls.at(-1)?.[0].marginBudget).toBeGreaterThan(0n)
       expect(screen.getByText('Liquidation price').closest('div')).toHaveTextContent('0.9200')
       expect(screen.getByText(/Deposit .* USDG more before committing this order\./)).toBeInTheDocument()
+      expect(screen.queryByText(/100 PLXY increments/)).not.toBeInTheDocument()
+      expect(screen.getByRole('checkbox', { name: 'Reduce only' })).toBeEnabled()
       expect(screen.getByRole('button', { name: 'Review Long' })).toBeDisabled()
     })
   })

@@ -297,7 +297,7 @@ describe('Kernel ETH funding', () => {
     expect(input).toHaveValue('1000.5')
 
     fireEvent.blur(input)
-    expect(input).toHaveValue('1,000.5')
+    expect(input).toHaveValue('1 000.5')
 
     fireEvent.focus(input)
     expect(input).toHaveValue('1000.5')
