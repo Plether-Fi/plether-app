@@ -79,6 +79,7 @@ import {
   formatPerpsAssets,
   getOpenSlippageOptions,
   getPerpsTargetPrice,
+  notionalAssetsToQuantizedSizeDelta,
   notionalAssetsToSizeDelta,
   oraclePriceToDisplayDxyPrice,
   parsePerpsPositionSize,
@@ -90,6 +91,7 @@ import {
   type PerpsDirection,
   type PerpsOracleFreshness,
 } from '../utils/perps'
+import { formatQuantityInput, unformatQuantityInput } from '../utils/quantityInput'
 import {
   calculateRawBasketOracleConfidenceSpreadPercent,
   formatAdverseConfidenceMultiplier,
@@ -401,9 +403,18 @@ const MIN_OPEN_BOUNTY_ASSETS_RAW = 10_000n
 const MAX_OPEN_BOUNTY_ASSETS_RAW = 250_000n
 const SUMMARY_CLOSE_DUST_ASSETS_RAW = 10_000n
 const ORACLE_PRICE_FRESH_SECONDS = 60
+const DEFAULT_LEVERAGE = 10
 const DEFAULT_MAX_LEVERAGE = 50
+const UNCONSTRAINED_PREVIEW_BUDGET_FLOOR_ASSETS = 10_000_000_000n
+const DISCONNECTED_PRESET_SIZES = [
+  1_500n * 10n ** 18n,
+  5_000n * 10n ** 18n,
+  20_000n * 10n ** 18n,
+  100_000n * 10n ** 18n,
+] as const
 const PREVIEW_LOADING_VALUE = 'Loading'
 const PREVIEW_UNAVAILABLE_VALUE = 'Unavailable'
+const PREVIEW_EMPTY_VALUE = '--'
 const COMPACT_PREVIEW_ROW_LABELS = new Set([
   'PLXY Perp price',
   'Order exposure',
@@ -975,23 +986,18 @@ function leverageBoundaryFromMarginBps(marginBps: bigint | undefined): number | 
 function estimatedEntryMaxLeverage({
   maintenanceMarginBps,
   initialMarginBps,
-  executionFeeBps,
 }: {
   maintenanceMarginBps: bigint | undefined
   initialMarginBps: bigint | undefined
-  executionFeeBps: bigint | undefined
 }): number | undefined {
   if (
     maintenanceMarginBps === undefined ||
     maintenanceMarginBps <= 0n ||
     initialMarginBps === undefined ||
-    initialMarginBps <= 0n ||
-    executionFeeBps === undefined ||
-    executionFeeBps < 0n
+    initialMarginBps <= 0n
   ) return undefined
 
-  const entryMarginBps = initialMarginBps + executionFeeBps
-  return leverageBoundaryFromMarginBps(maxBigInt(maintenanceMarginBps, entryMarginBps))
+  return leverageBoundaryFromMarginBps(maxBigInt(maintenanceMarginBps, initialMarginBps))
 }
 
 function directionLabel(direction: Direction): string {
@@ -1650,7 +1656,7 @@ function AccountSummaryRow({
 }
 
 function isNumericInput(value: string): boolean {
-  return /^[0-9., ]*$/.test(value)
+  return /^\d*(?:\.\d*)?$/.test(value)
 }
 
 interface PerpsValidationIssue {
@@ -1732,7 +1738,7 @@ export function PerpsTradeTicket({
   initialDirection = 'long',
   initialOrderQuantity = '0',
   initialReduceOnly = false,
-  initialLeverage = 5,
+  initialLeverage = DEFAULT_LEVERAGE,
   initialMarginAction,
   initialMarginActionAmount = '',
   initialIntradayLeverageConfirmationOpen = false,
@@ -1861,7 +1867,9 @@ export function PerpsTradeTicket({
   const marginActionRequest = usePerpsUiStore((s) => s.marginActionRequest)
   const clearMarginActionRequest = usePerpsUiStore((s) => s.clearMarginActionRequest)
   const [direction, setDirection] = useState<Direction>(initialDirection)
-  const [isReduceOnly, setIsReduceOnly] = useState(initialReduceOnly)
+  const [isReduceOnlyState, setIsReduceOnly] = useState(initialReduceOnly)
+  const isReduceOnlyDisabled = enableLiveTrading && !isConnected
+  const isReduceOnly = isReduceOnlyDisabled ? false : isReduceOnlyState
   const [isIntradayLeverageEnabled, setIsIntradayLeverageEnabled] = useState(false)
   const [isIntradayLeverageConfirmationOpen, setIsIntradayLeverageConfirmationOpen] = useState(
     initialIntradayLeverageConfirmationOpen
@@ -2054,7 +2062,6 @@ export function PerpsTradeTicket({
   const intradayEntryMaxLeverage = estimatedEntryMaxLeverage({
     maintenanceMarginBps,
     initialMarginBps,
-    executionFeeBps,
   })
   const intradayMaxLeverage = intradayEntryMaxLeverage ?? DEFAULT_MAX_LEVERAGE
   const canEnableIntradayLeverage = intradayEntryMaxLeverage !== undefined &&
@@ -2691,11 +2698,8 @@ export function PerpsTradeTicket({
     ?? parsePerpsAssets(currentPositionAmount ?? (enableLiveTrading ? '0' : CURRENT_POSITION_AMOUNT))
   const currentPositionDxyExposureRaw = currentPosition?.dxyExposureAssets ?? currentPositionRawNotional
   const currentPositionDisplayAmount = currentPosition?.exists
-    ? formatPerpsAssets(currentPositionDxyExposureRaw)
+    ? formatPerpsPositionSize(currentPosition.size, 0)
     : currentPositionAmount ?? (enableLiveTrading ? '0' : CURRENT_POSITION_AMOUNT)
-  const currentPositionExposureInputAmount = currentPosition?.exists
-    ? formatPerpsAssets(currentPositionDxyExposureRaw, 6)
-    : currentPositionDisplayAmount
   const unrealizedPnlRaw = currentPosition?.exists ? currentPosition.unrealizedPnlAssets : undefined
   const accountSummaryPnlTone = unrealizedPnlRaw === undefined || unrealizedPnlRaw === 0n
     ? 'default'
@@ -2707,16 +2711,18 @@ export function PerpsTradeTicket({
   const canUseAvailableToTrade = availableToTradeRaw !== undefined
     ? availableToTradeRaw > 0n
     : parseAmount(availableToTradeDisplayAmount) > 0
-  const hasCurrentPositionDisplayAmount = parseAmount(currentPositionExposureInputAmount) > 0
+  const hasCurrentPositionDisplayAmount = currentPosition?.exists
+    ? currentPosition.size > 0n
+    : parseAmount(currentPositionDisplayAmount) > 0
   const enteredOrderSizeRaw = parsePerpsPositionSize(orderQuantity)
   const hasCurrentPosition = Boolean(currentPosition?.exists && currentPositionDxyExposureRaw > 0n)
   const prevHasCurrentPositionRef = useRef(hasCurrentPosition)
   useEffect(() => {
-    if (prevHasCurrentPositionRef.current && !hasCurrentPosition) {
+    if ((prevHasCurrentPositionRef.current && !hasCurrentPosition) || isReduceOnlyDisabled) {
       setIsReduceOnly(false)
     }
     prevHasCurrentPositionRef.current = hasCurrentPosition
-  }, [hasCurrentPosition])
+  }, [hasCurrentPosition, isReduceOnlyDisabled])
   const isOppositePositionDirection = hasCurrentPosition && currentPosition !== undefined && direction !== currentPosition.direction
   const isReducingCurrentPosition = isReviewOpen && reviewSnapshot ? reviewSnapshot.isClose : hasCurrentPosition && (isReduceOnly || isOppositePositionDirection)
   const isOracleFrozenClose = oracleFrozen && isReducingCurrentPosition
@@ -2809,8 +2815,11 @@ export function PerpsTradeTicket({
   const quoteAvailableToTradeRaw = shouldSyncAvailableImmediately
     ? availableToTradeRaw
     : settledPreviewMarket.availableToTrade
+  const isCorrectChain = chainId === PERPS_ARBITRUM_SEPOLIA_CHAIN_ID
+  const isConnectedOnActiveChain = isConnected && isCorrectChain
+  const previewAccount = isConnectedOnActiveChain && address ? address : zeroAddress
   const maxOpenQuote = usePerpsMaxOpenQuote({
-    enabled: enableLiveTrading && isConnected && chainId === PERPS_ARBITRUM_SEPOLIA_CHAIN_ID &&
+    enabled: enableLiveTrading && isConnectedOnActiveChain &&
       !isReducingCurrentPosition && !isReduceOnly && !oracleFrozen,
     account: address,
     side: directionToPerpsSide(effectiveOrderDirection),
@@ -2833,8 +2842,8 @@ export function PerpsTradeTicket({
       : undefined
   const maxOrderSizeRaw = isReducingCurrentPosition ? availableCloseSizeRaw : maxOpenSizeRaw
   const maxOrderDisplaySizeRaw = isReducingCurrentPosition ? availableCloseSizeRaw : maxOpenDisplaySizeRaw
-  const maxOrderQuantityDisplayAmount = formatPerpsPositionSize(maxOrderDisplaySizeRaw, 0)
-  const maxOrderQuantityInputAmount = formatPerpsPositionSize(maxOrderSizeRaw, 0)
+  const maxOrderQuantityDisplayAmount = unformatQuantityInput(formatPerpsPositionSize(maxOrderDisplaySizeRaw, 0))
+  const maxOrderQuantityInputAmount = unformatQuantityInput(formatPerpsPositionSize(maxOrderSizeRaw, 0))
   const canUseMaxOrderQuantity = maxOrderSizeRaw > 0n &&
     (isReducingCurrentPosition || (!maxOpenQuote.isPending && !maxOpenQuote.isFetching && !maxOpenQuote.error))
   const isMaxOrderQuantitySelected = isReducingCurrentPosition ? isFullCloseIntent : isMaxOpenIntent
@@ -2843,13 +2852,13 @@ export function PerpsTradeTicket({
     sizeDelta: quantizePerpsPositionSize(maxOrderDisplaySizeRaw * BigInt(percentage) / 100n, 'down'),
   }))
   const fallbackCurrentPositionSizeRaw = quantizePerpsPositionSize(
-    dxyExposureToSizeDelta(parsePerpsAssets(currentPositionExposureInputAmount), oraclePriceRaw) ?? 0n,
+    parsePerpsPositionSize(currentPositionDisplayAmount),
     'down'
   )
   const currentPositionFillSizeRaw = currentPosition?.exists
     ? isReducingCurrentPosition ? availableCloseSizeRaw : currentPosition.size
     : fallbackCurrentPositionSizeRaw
-  const currentPositionFillQuantity = formatPerpsPositionSize(currentPositionFillSizeRaw, 0)
+  const currentPositionFillQuantity = unformatQuantityInput(formatPerpsPositionSize(currentPositionFillSizeRaw, 0))
   const canUseCurrentPosition = isReducingCurrentPosition
     ? canUseMaxOrderQuantity
     : hasCurrentPositionDisplayAmount && currentPositionFillSizeRaw > 0n
@@ -2857,7 +2866,7 @@ export function PerpsTradeTicket({
     dxyExposureToSizeDelta(parsePerpsAssets(availableToTradeDisplayAmount), oraclePriceRaw) ?? 0n,
     'down'
   )
-  const availableToTradeFillQuantity = formatPerpsPositionSize(availableToTradeFillSizeRaw, 0)
+  const availableToTradeFillQuantity = unformatQuantityInput(formatPerpsPositionSize(availableToTradeFillSizeRaw, 0))
   const effectiveOrderSizeRaw = isFullCloseIntent && isReducingCurrentPosition
     ? availableCloseSizeRaw
     : isMaxOpenIntent && !isReducingCurrentPosition && !isReviewOpen ? maxOpenSizeRaw : enteredOrderSizeRaw
@@ -2894,25 +2903,43 @@ export function PerpsTradeTicket({
   // funds the position's reserves and selected leverage for every size.
   const estimatedKeeperBountyAssets = isReducingCurrentPosition ? 0n : estimateOpenBountyAssetsRaw(contractNotionalAssets)
   const quoteEstimatedKeeperBountyAssets = isReducingCurrentPosition ? 0n : estimateOpenBountyAssetsRaw(quoteContractNotionalAssets)
+  const unconstrainedPreviewMarginBudget =
+    (quoteContractNotionalAssets + (currentPosition?.estimatedNotionalAssets ?? 0n)) * 3n +
+    UNCONSTRAINED_PREVIEW_BUDGET_FLOOR_ASSETS
+  const accountOpenMarginBudget =
+    isConnectedOnActiveChain &&
+    quoteAvailableToTradeRaw !== undefined &&
+    maxProtectionRewardsAssets !== undefined
+      ? perpsMaxOpenMarginBudget(
+          quoteAvailableToTradeRaw,
+          quoteEstimatedKeeperBountyAssets,
+          maxProtectionRewardsAssets
+        )
+      : undefined
+  const simulateUnfundedPreview = !isConnectedOnActiveChain || quoteAvailableToTradeRaw === 0n
+  const openMarginBudget = simulateUnfundedPreview
+    ? unconstrainedPreviewMarginBudget
+    : accountOpenMarginBudget
   const openMarginInputs = useMemo(() => ({
-    account: address,
+    account: previewAccount,
     side: directionToPerpsSide(effectiveOrderDirection),
     sizeDelta: orderSizeDelta,
-    marginBudget: quoteAvailableToTradeRaw !== undefined && maxProtectionRewardsAssets !== undefined
-      ? perpsMaxOpenMarginBudget(quoteAvailableToTradeRaw, quoteEstimatedKeeperBountyAssets, maxProtectionRewardsAssets) : undefined,
+    marginBudget: openMarginBudget,
     oraclePrice: quoteCalculationOraclePriceRaw,
     selectedMaxLeverageBps: Math.round(activeLeverage * 10_000),
-  }), [address, effectiveOrderDirection, orderSizeDelta, quoteAvailableToTradeRaw, maxProtectionRewardsAssets,
-    quoteEstimatedKeeperBountyAssets, quoteCalculationOraclePriceRaw, activeLeverage])
+    simulateFundedBalance: simulateUnfundedPreview,
+  }), [previewAccount, effectiveOrderDirection, orderSizeDelta, openMarginBudget,
+    quoteCalculationOraclePriceRaw, activeLeverage, simulateUnfundedPreview])
   const openMarginEditKey = orderPreparationKey([
-    address,
+    previewAccount,
     effectiveOrderDirection,
     orderSizeDelta,
     maxProtectionRewardsAssets,
     Math.round(activeLeverage * 10_000),
+    simulateUnfundedPreview,
   ])
   const debouncedOpenMarginEditKey = useDebouncedValue(openMarginEditKey, TRADE_PREVIEW_DEBOUNCE_MS)
-  const shouldQuoteOpenMargin = enableLiveTrading && isConnected && chainId === PERPS_ARBITRUM_SEPOLIA_CHAIN_ID &&
+  const shouldQuoteOpenMargin = enableLiveTrading &&
     !isReducingCurrentPosition && !isReviewOpen && orderSizeDelta > 0n && isOrderQuantityAligned &&
     quoteCalculationOraclePriceRaw !== undefined && quoteCalculationOraclePriceRaw > 0n && (oraclePublishTime ?? 0) > 0
   const isOpenMarginDebouncing = shouldQuoteOpenMargin && debouncedOpenMarginEditKey !== openMarginEditKey
@@ -2981,28 +3008,25 @@ export function PerpsTradeTicket({
     leverage: activeLeverage,
     dxyExposureAssets: summaryDxyExposureAssets,
   })
-  const openFundingRequirementAssets = marginAssets + estimatedKeeperBountyAssets
+  const openFundingRequirementAssets = marginAssets + estimatedKeeperBountyAssets + (maxProtectionRewardsAssets ?? 0n)
   const marginShortfall = !isReducingCurrentPosition &&
     availableToTradeRaw !== undefined &&
     openFundingRequirementAssets > availableToTradeRaw
     ? openFundingRequirementAssets - availableToTradeRaw
     : 0n
-  const isCorrectChain = chainId === PERPS_ARBITRUM_SEPOLIA_CHAIN_ID
   const isZeroSize = orderSizeDelta <= 0n
   const orderQuantityValidationError = !isZeroSize && !isOrderQuantityAligned
     ? 'Order quantity must be a multiple of 100 PLXY.'
     : undefined
   const previewPublishTime = BigInt(oraclePublishTime ?? 0)
   const hasTradePreviewInputs = enableLiveTrading &&
-    isConnected &&
-    isCorrectChain &&
+    (!isReducingCurrentPosition || isConnectedOnActiveChain) &&
     orderSizeDelta > 0n &&
     isOrderQuantityAligned &&
     oraclePriceRaw !== undefined &&
     oraclePriceRaw > 0n
   const shouldReadTradePreview = enableLiveTrading &&
-    isConnected &&
-    isCorrectChain &&
+    (!isReducingCurrentPosition || isConnectedOnActiveChain) &&
     orderSizeDelta > 0n &&
     isOrderQuantityAligned &&
     quoteOraclePriceRaw !== undefined &&
@@ -3026,7 +3050,7 @@ export function PerpsTradeTicket({
 
     return {
       kind: 'open',
-      account: address ?? zeroAddress,
+      account: previewAccount,
       side: previewRequestSide,
       sizeDelta: orderSizeDelta,
       marginDelta: previewRequestMargin,
@@ -3036,6 +3060,7 @@ export function PerpsTradeTicket({
     address,
     isReducingCurrentPosition,
     orderSizeDelta,
+    previewAccount,
     previewRequestMargin,
     previewRequestSide,
     quoteOraclePriceRaw,
@@ -3219,9 +3244,43 @@ export function PerpsTradeTicket({
         'up'
       )
   const isOpeningFromZero = !currentPosition?.exists && !isReducingCurrentPosition
+  const effectiveMinOpenContractNotionalAssets = isOpeningFromZero
+    ? minOpenNotionalAssets === undefined && minNewPositionNotionalAssets === undefined
+      ? undefined
+      : maxBigInt(minOpenNotionalAssets ?? 0n, minNewPositionNotionalAssets ?? 0n)
+    : minOpenNotionalAssets
+  const effectiveMinOpenSizeRaw =
+    effectiveMinOpenContractNotionalAssets !== undefined &&
+    effectiveMinOpenContractNotionalAssets > 0n &&
+    oraclePriceRaw !== undefined &&
+    oraclePriceRaw > 0n
+      ? notionalAssetsToQuantizedSizeDelta(effectiveMinOpenContractNotionalAssets, oraclePriceRaw, 'up')
+      : undefined
   const effectiveMinOpenDxyExposureAssets = isOpeningFromZero
     ? maxBigInt(minOpenDxyExposureAssets ?? 0n, minNewPositionDxyExposureAssets ?? 0n)
     : minOpenDxyExposureAssets
+  const disconnectedPresetSizes = useMemo(() => {
+    const minSize = effectiveMinOpenSizeRaw !== undefined && effectiveMinOpenSizeRaw > 0n
+      ? effectiveMinOpenSizeRaw
+      : 0n
+    const unique: bigint[] = []
+    for (const candidate of DISCONNECTED_PRESET_SIZES) {
+      if (candidate >= minSize && !unique.includes(candidate)) {
+        unique.push(candidate)
+      }
+    }
+    if (unique.length < 4 && minSize > 0n) {
+      if (!unique.includes(minSize)) unique.unshift(minSize)
+      for (const multiplier of [2n, 5n, 10n, 25n]) {
+        if (unique.length >= 4) break
+        const next = quantizePerpsPositionSize(minSize * multiplier, 'up')
+        if (next > minSize && !unique.includes(next)) {
+          unique.push(next)
+        }
+      }
+    }
+    return unique.slice(0, 4)
+  }, [effectiveMinOpenSizeRaw])
   const selectedOpenDxyCapacityAssets = selectedOpenCapacityAssets === undefined
     ? undefined
     : quantizedDxyExposureFromContractNotional(selectedOpenCapacityAssets, oraclePriceRaw, 'down') ?? selectedOpenCapacityAssets
@@ -3264,6 +3323,63 @@ export function PerpsTradeTicket({
       }
       return { params: protectionParamsFromInputs({ ...protectionDraft, ...protectionPriceContext, rawMark: oraclePriceRaw, cap: protectionCapPrice }) }
     } catch (error) { return { error: error instanceof Error ? error.message : 'Invalid TP/SL triggers' } }
+  })()
+  const openCapacityAndMinValidation: PerpsValidationIssue | undefined = (() => {
+    if (isReducingCurrentPosition || isReduceOnly) return undefined
+    if (
+      selectedOpenDxyCapacityAssets !== undefined &&
+      effectiveMinOpenDxyExposureAssets !== undefined &&
+      selectedOpenDxyCapacityAssets < effectiveMinOpenDxyExposureAssets
+    ) {
+      return {
+        reason: 'size_or_capacity',
+        message: getOpenCapacityUnavailableMessage({
+          direction,
+          isOpeningFromZero,
+          minimumDxyExposureAssets: effectiveMinOpenDxyExposureAssets,
+        }),
+      }
+    }
+    if (
+      effectiveMinOpenDxyExposureAssets !== undefined &&
+      orderDxyExposureAssets < effectiveMinOpenDxyExposureAssets
+    ) {
+      const minimumLabel = isOpeningFromZero ? 'Minimum new position' : 'Minimum order size'
+      const minimumText = effectiveMinOpenSizeRaw !== undefined && effectiveMinOpenSizeRaw > 0n
+        ? `${formatPerpsPositionSize(effectiveMinOpenSizeRaw, 0)} PLXY (${formatPerpsAssets(effectiveMinOpenDxyExposureAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL})`
+        : `${formatPerpsAssets(effectiveMinOpenDxyExposureAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}`
+      return {
+        reason: 'size_or_capacity',
+        message: `${minimumLabel} is ${minimumText}.`,
+      }
+    }
+    if (selectedOpenDxyCapacityAssets !== undefined && orderDxyExposureAssets > selectedOpenDxyCapacityAssets) {
+      return {
+        reason: 'size_or_capacity',
+        message: `Max ${directionLabel(direction)} PLXY Perp exposure is ${formatPerpsAssets(selectedOpenDxyCapacityAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL} before hitting the market skew cap.`,
+      }
+    }
+    return undefined
+  })()
+  const disconnectedSizeValidation: PerpsValidationIssue | undefined = (() => {
+    if (!enableLiveTrading || isConnectedOnActiveChain || isZeroSize) return undefined
+    if (orderQuantityValidationError) {
+      return { reason: 'invalid_size_quantum', message: orderQuantityValidationError }
+    }
+    if (openCapacityAndMinValidation) return openCapacityAndMinValidation
+    if (
+      !isReducingCurrentPosition &&
+      !isReduceOnly &&
+      !isTradePreviewPending &&
+      openPreview !== undefined &&
+      !openPreview.valid
+    ) {
+      return {
+        reason: openRevertValidationReason(openPreview.invalidReason),
+        message: getPerpsOpenRevertMessage(openPreview.invalidReason),
+      }
+    }
+    return undefined
   })()
   const liveValidation: PerpsValidationIssue | undefined = (() => {
     if (!enableLiveTrading) return undefined
@@ -3347,40 +3463,7 @@ export function PerpsTradeTicket({
         message: 'One-step flips are not supported yet. Reduce or close the current position first, then open the other side.',
       }
     }
-    if (
-      !isReducingCurrentPosition &&
-      !isReduceOnly &&
-      selectedOpenDxyCapacityAssets !== undefined &&
-      effectiveMinOpenDxyExposureAssets !== undefined &&
-      selectedOpenDxyCapacityAssets < effectiveMinOpenDxyExposureAssets
-    ) {
-      return {
-        reason: 'size_or_capacity',
-        message: getOpenCapacityUnavailableMessage({
-          direction,
-          isOpeningFromZero,
-          minimumDxyExposureAssets: effectiveMinOpenDxyExposureAssets,
-        }),
-      }
-    }
-    if (
-      !isReducingCurrentPosition &&
-      !isReduceOnly &&
-      effectiveMinOpenDxyExposureAssets !== undefined &&
-      orderDxyExposureAssets < effectiveMinOpenDxyExposureAssets
-    ) {
-      const minimumLabel = isOpeningFromZero ? 'Minimum new position' : 'Minimum order size'
-      return {
-        reason: 'size_or_capacity',
-        message: `${minimumLabel} is ${formatPerpsAssets(effectiveMinOpenDxyExposureAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL}.`,
-      }
-    }
-    if (!isReducingCurrentPosition && !isReduceOnly && selectedOpenDxyCapacityAssets !== undefined && orderDxyExposureAssets > selectedOpenDxyCapacityAssets) {
-      return {
-        reason: 'size_or_capacity',
-        message: `Max ${directionLabel(direction)} PLXY Perp exposure is ${formatPerpsAssets(selectedOpenDxyCapacityAssets)} ${PERPS_SETTLEMENT_TOKEN_LABEL} before hitting the market skew cap.`,
-      }
-    }
+    if (openCapacityAndMinValidation) return openCapacityAndMinValidation
     if (isReduceOnly && !currentPosition?.exists) return { reason: 'no_position', message: 'No current position to reduce.' }
     if (
       isReducingCurrentPosition &&
@@ -3598,7 +3681,7 @@ export function PerpsTradeTicket({
   useEffect(() => {
     if (reviewSnapshot?.maxSize && preparedOrder) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- sync quantity input to reviewed max-size request delta
-      setOrderQuantity(formatPerpsPositionSize(preparedOrder.request.sizeDelta, 0))
+      setOrderQuantity(unformatQuantityInput(formatPerpsPositionSize(preparedOrder.request.sizeDelta, 0)))
     }
   }, [reviewSnapshot?.maxSize, preparedOrder])
   const preparationError = isReviewOpen && preparation.matches ? preparation.error : undefined
@@ -3673,7 +3756,9 @@ export function PerpsTradeTicket({
   const previewVpiAssets = isReducingCurrentPosition
     ? requiresCloseReview ? closeReviewAssessment?.vpiAssets : closePreview?.vpiDeltaAssets
     : activeReviewSummary?.currentAssessment.vpiAssets ?? openPreview?.vpiAssets
-  const previewLensFallbackValue = isTradePreviewPending ? PREVIEW_LOADING_VALUE : PREVIEW_UNAVAILABLE_VALUE
+  const previewLensFallbackValue = isTradePreviewPending
+    ? PREVIEW_LOADING_VALUE
+    : isZeroSize ? PREVIEW_EMPTY_VALUE : PREVIEW_UNAVAILABLE_VALUE
   const previewLensFallbackTone = isTradePreviewPending ? 'muted' : undefined
   const previewVpiAction = formatTradeVpi(
     previewVpiAssets,
@@ -3714,6 +3799,7 @@ export function PerpsTradeTicket({
   const previewVpiValue = previewVpiAction.value
   const previewLiquidationPrice = (() => {
     if (!enableLiveTrading) return formatOptionalPrice(liquidationPrice)
+    if (isZeroSize) return PREVIEW_EMPTY_VALUE
     if (openPreview === undefined) return shouldReadTradePreview ? previewLensFallbackValue : PREVIEW_UNAVAILABLE_VALUE
     if (!openPreview.valid || protectionCapPrice === undefined) return PREVIEW_UNAVAILABLE_VALUE
     if (!openPreview.hasLiquidationPrice) return 'Not in range'
@@ -4874,7 +4960,7 @@ export function PerpsTradeTicket({
     setIsReduceOnly(true)
     setIsFullCloseIntent(true)
     setIsMaxOpenIntent(false)
-    setOrderQuantity(formatPerpsPositionSize(availableCloseSizeRaw, 0))
+    setOrderQuantity(unformatQuantityInput(formatPerpsPositionSize(availableCloseSizeRaw, 0)))
     setIsReviewOpen(true)
   }, [
     availableCloseSizeRaw,
@@ -4901,8 +4987,22 @@ export function PerpsTradeTicket({
     trackPerpsButtonClicked(isMaximum ? 'fill_max_quantity' : `fill_order_quantity_${percentage.toString()}`, commonAnalyticsProperties)
     setIsFullCloseIntent(isMaximum && isReducingCurrentPosition)
     setIsMaxOpenIntent(isMaximum && !isReducingCurrentPosition)
-    setOrderQuantity(formatPerpsPositionSize(sizeDelta, 0))
+    setOrderQuantity(unformatQuantityInput(formatPerpsPositionSize(sizeDelta, 0)))
   }
+
+  function fillPreviewQuantityPreset(sizeDelta: bigint) {
+    if (sizeDelta <= 0n) return
+    trackPerpsButtonClicked('fill_order_quantity_preset', commonAnalyticsProperties)
+    setIsFullCloseIntent(false)
+    setIsMaxOpenIntent(false)
+    setOrderQuantity(unformatQuantityInput(formatPerpsPositionSize(sizeDelta, 0)))
+  }
+
+  const showDisconnectedQuantityPresets =
+    enableLiveTrading && !isConnected && !isReduceOnly && !isReducingCurrentPosition
+  const ticketValidationError = enableLiveTrading && !isConnectedOnActiveChain
+    ? disconnectedSizeValidation?.message
+    : displayedValidationError
 
   return (
     <section className="bg-surface-panel border border-brand-border/30 overflow-visible">
@@ -4969,7 +5069,7 @@ export function PerpsTradeTicket({
           />
           <AccountContextRow
             label="Current Position"
-            value={<TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={currentPositionDisplayAmount} amountClassName="button-underline-label" />}
+            value={<TokenAmount token="PLXY" amount={currentPositionDisplayAmount} amountClassName="button-underline-label" />}
             disabled={!canUseCurrentPosition}
             onClick={() => {
               if (canUseCurrentPosition) {
@@ -4985,42 +5085,72 @@ export function PerpsTradeTicket({
         <div>
           <Input
             label="Order quantity"
+            formatQuantity
             value={orderQuantityInputValue}
             onChange={(event) => {
-              if (isNumericInput(event.target.value)) {
+              const nextValue = unformatQuantityInput(event.target.value)
+              if (isNumericInput(nextValue)) {
                 setIsFullCloseIntent(false)
                 setIsMaxOpenIntent(false)
-                setOrderQuantity(event.target.value.replace(/^0+(?=\d)/, ''))
+                setOrderQuantity(nextValue.replace(/^0+(?=\d)/, ''))
               }
             }}
             rightElement={<TokenLabel token="PLXY" />}
           />
-          <div role="group" aria-label="Order quantity shortcuts" aria-busy={isMaxOpenRefreshing} className="mt-2 grid grid-cols-4 gap-1.5 whitespace-nowrap text-xs font-medium text-content-secondary">
-            {orderQuantityShortcuts.map(({ percentage, sizeDelta }) => (
-              <button
-                key={percentage}
-                type="button"
-                title={`Use ${percentage.toString()}% of maximum order quantity`}
-                disabled={!canUseMaxOrderQuantity || sizeDelta <= 0n}
-                className={`${PRESET_BUTTON_CLASS} border-brand-border/30 bg-transparent ${sizeDelta > 0n && (canUseMaxOrderQuantity || isMaxOpenRefreshing) ? `cursor-pointer ${PRESET_BUTTON_UNSELECTED_CLASS}` : 'disabled:cursor-not-allowed disabled:opacity-50'}`}
-                onClick={() => { fillOrderQuantity(percentage, sizeDelta) }}
-              >
-                {percentage}%
-              </button>
-            ))}
-            <button
-              type="button"
-              title="Use the maximum order quantity"
-              aria-pressed={isMaxOrderQuantitySelected}
-              className={`${PRESET_BUTTON_CLASS} cursor-pointer ${isMaxOrderQuantitySelected ? PRESET_BUTTON_SELECTED_CLASS : PRESET_BUTTON_UNSELECTED_CLASS} ${isMaxOpenRefreshing ? '' : 'disabled:cursor-not-allowed disabled:opacity-50'}`}
-              disabled={!canUseMaxOrderQuantity}
-              onClick={() => { fillOrderQuantity(100, maxOrderSizeRaw) }}
-            >
-              Max
-            </button>
+          <div role="group" aria-label="Order quantity shortcuts" aria-busy={showDisconnectedQuantityPresets ? false : isMaxOpenRefreshing} className="mt-2 grid grid-cols-4 gap-1.5 whitespace-nowrap text-xs font-medium text-content-secondary">
+            {showDisconnectedQuantityPresets ? (
+              disconnectedPresetSizes.map((sizeDelta) => {
+                const rawQuantity = unformatQuantityInput(formatPerpsPositionSize(sizeDelta, 0))
+                const label = formatQuantityInput(rawQuantity)
+                const selected = orderSizeDelta === sizeDelta
+                return (
+                  <button
+                    key={rawQuantity}
+                    type="button"
+                    title={`Preview ${label} PLXY order`}
+                    aria-pressed={selected}
+                    className={`${PRESET_BUTTON_CLASS} cursor-pointer ${selected ? PRESET_BUTTON_SELECTED_CLASS : `border-brand-border/30 bg-transparent ${PRESET_BUTTON_UNSELECTED_CLASS}`}`}
+                    onClick={() => { fillPreviewQuantityPreset(sizeDelta) }}
+                  >
+                    {label}
+                  </button>
+                )
+              })
+            ) : (
+              <>
+                {orderQuantityShortcuts.map(({ percentage, sizeDelta }) => (
+                  <button
+                    key={percentage}
+                    type="button"
+                    title={`Use ${percentage.toString()}% of maximum order quantity`}
+                    disabled={!canUseMaxOrderQuantity || sizeDelta <= 0n}
+                    className={`${PRESET_BUTTON_CLASS} border-brand-border/30 bg-transparent ${sizeDelta > 0n && (canUseMaxOrderQuantity || isMaxOpenRefreshing) ? `cursor-pointer ${PRESET_BUTTON_UNSELECTED_CLASS}` : 'disabled:cursor-not-allowed disabled:opacity-50'}`}
+                    onClick={() => { fillOrderQuantity(percentage, sizeDelta) }}
+                  >
+                    {percentage}%
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  title="Use the maximum order quantity"
+                  aria-pressed={isMaxOrderQuantitySelected}
+                  className={`${PRESET_BUTTON_CLASS} cursor-pointer ${isMaxOrderQuantitySelected ? PRESET_BUTTON_SELECTED_CLASS : PRESET_BUTTON_UNSELECTED_CLASS} ${isMaxOpenRefreshing ? '' : 'disabled:cursor-not-allowed disabled:opacity-50'}`}
+                  disabled={!canUseMaxOrderQuantity}
+                  onClick={() => { fillOrderQuantity(100, maxOrderSizeRaw) }}
+                >
+                  Max
+                </button>
+              </>
+            )}
           </div>
           {!isReducingCurrentPosition && maxOpenQuoteMessage ? (
             <p role="status" className="mt-1 text-xs text-content-secondary">{maxOpenQuoteMessage}</p>
+          ) : showDisconnectedQuantityPresets ? (
+            <p className="mt-1.5 text-xs text-content-secondary">
+              {effectiveMinOpenSizeRaw !== undefined && effectiveMinOpenSizeRaw > 0n
+                ? `Min ${formatPerpsPositionSize(effectiveMinOpenSizeRaw, 0)} PLXY · 100 PLXY increments`
+                : '100 PLXY increments'}
+            </p>
           ) : null}
         </div>
 
@@ -5030,7 +5160,9 @@ export function PerpsTradeTicket({
               id="perps-reduce-only"
               type="checkbox"
               checked={isReduceOnly}
+              disabled={isReduceOnlyDisabled}
               onChange={(event) => {
+                if (isReduceOnlyDisabled) return
                 trackPerpsButtonClicked('toggle_reduce_only', {
                   ...commonAnalyticsProperties,
                   reduce_only: event.target.checked,
@@ -5039,11 +5171,13 @@ export function PerpsTradeTicket({
                 setIsMaxOpenIntent(false)
                 setIsReduceOnly(event.target.checked)
               }}
-              className="h-4 w-4 accent-[#FFAB96]"
+              className="h-4 w-4 accent-[#FFAB96] disabled:cursor-not-allowed disabled:opacity-50"
             />
             <span className="inline-flex items-center gap-1.5">
               <label
-                className="cursor-pointer text-sm font-semibold transition-colors hover:text-[#FFAB96]"
+                className={isReduceOnlyDisabled
+                  ? 'cursor-not-allowed text-sm font-semibold text-content-secondary opacity-50'
+                  : 'cursor-pointer text-sm font-semibold transition-colors hover:text-[#FFAB96]'}
                 htmlFor="perps-reduce-only"
               >
                 Reduce only
@@ -5116,6 +5250,14 @@ export function PerpsTradeTicket({
                 htmlFor="perps-intraday-leverage"
               >
                 Intraday leverage
+                {canEnableIntradayLeverage ? (
+                  <>
+                    {' '}
+                    <span className="font-normal text-content-secondary">
+                      (up to {formatLeverage(intradayMaxLeverage)})
+                    </span>
+                  </>
+                ) : null}
               </label>
               <Tooltip
                 title="Intraday leverage"
@@ -5310,10 +5452,9 @@ export function PerpsTradeTicket({
             <p role="status">{kernelPendingMessage}</p>
             <button type="button" className="font-semibold text-brand-peach underline underline-offset-4" onClick={gasReview.openActivity}>Check activity</button>
           </div>
-        ) : displayedValidationError && displayedValidationError !== sponsorshipPauseMessage && !isZeroSize &&
-        (!enableLiveTrading || (isConnected && isCorrectChain)) ? (
+        ) : ticketValidationError && ticketValidationError !== sponsorshipPauseMessage && !isZeroSize ? (
           <div className="border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">
-            {displayedValidationError}
+            {ticketValidationError}
           </div>
         ) : null}
 
@@ -6365,9 +6506,9 @@ export function PerpsTradeTicket({
 
           <ModalDisclosure summary="Formula & parameters" contentClassName="space-y-3">
             <p className="text-xs leading-5 text-content-secondary">
-              The entry cap uses the stricter of active maintenance margin and initial margin plus the execution fee;
-              it does not treat the maintenance boundary as openable leverage. VPI, carry, opening execution rewards,
-              the minimum liquidation charge floor, and rounding can lower the usable maximum further.
+              The entry cap uses the stricter of active maintenance margin and initial margin for post-trade equity leverage;
+              it does not treat the maintenance boundary as openable leverage. Execution fees, VPI, liquidation reserves,
+              carry, opening execution rewards, and rounding are funded separately on top of base equity.
             </p>
             <div className="space-y-2">
               <AccountSummaryRow label="Normal max leverage" value={formatLeverage(DEFAULT_MAX_LEVERAGE)} />
@@ -6393,10 +6534,9 @@ export function PerpsTradeTicket({
                 label="Estimated entry-cap formula"
                 value={
                   maintenanceMarginBps === undefined ||
-                  initialMarginBps === undefined ||
-                  executionFeeBps === undefined
+                  initialMarginBps === undefined
                     ? PREVIEW_UNAVAILABLE_VALUE
-                    : `floor(10 000 / max(${maintenanceMarginBps.toString()}, ${initialMarginBps.toString()} + ${executionFeeBps.toString()}))`
+                    : `floor(10 000 / max(${maintenanceMarginBps.toString()}, ${initialMarginBps.toString()}))`
                 }
               />
               {orderSizeDelta > 0n ? (
@@ -6410,7 +6550,7 @@ export function PerpsTradeTicket({
 
           {!canEnableIntradayLeverage ? (
             <Alert variant="error" hideIcon>
-              Intraday leverage cannot unlock additional leverage because its maintenance-margin, initial-margin, or execution-fee
+              Intraday leverage cannot unlock additional leverage because its maintenance-margin or initial-margin
               setting is unavailable, or the estimated entry cap is at or below {formatLeverage(DEFAULT_MAX_LEVERAGE)}.
             </Alert>
           ) : null}
@@ -6678,11 +6818,13 @@ export function PerpsTradeTicket({
           <div className="space-y-2">
             <Input
               label="Amount"
+              formatQuantity
               value={marginActionAmount}
               disabled={isMarginActionPending}
               onChange={(event) => {
-                if (isNumericInput(event.target.value)) {
-                  setMarginActionAmount(event.target.value)
+                const nextValue = unformatQuantityInput(event.target.value)
+                if (isNumericInput(nextValue)) {
+                  setMarginActionAmount(nextValue)
                   setMarginActionStatus('idle')
                   setMarginActionError(undefined)
                 }

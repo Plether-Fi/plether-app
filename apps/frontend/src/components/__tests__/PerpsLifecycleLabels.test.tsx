@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { HttpRequestError } from 'viem'
 import { getPerpsErrorMessage } from '../../utils/perpsErrors'
+import { formatQuantityInput } from '../../utils/quantityInput'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -439,7 +440,7 @@ describe('perps lifecycle labels', () => {
     expectReward()
     fireEvent.click(screen.getByRole('button', { name: 'Confirm commit' }))
     expect(screen.getByText('Preparing sponsored transaction')).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Order quantity', hidden: true })).toHaveValue(quantity.toString())
+    expect(screen.getByRole('textbox', { name: 'Order quantity', hidden: true })).toHaveValue(formatQuantityInput(quantity.toString()))
     expectReward()
     const commitInput = perpsTradingMocks.commitOrder.mock.calls[0][0]
     act(() => commitInput.onStatus('awaiting-signature'))
@@ -1187,8 +1188,8 @@ describe('perps lifecycle labels', () => {
     const leverageInput = screen.getByRole('spinbutton', { name: 'Leverage' })
     const leverageSlider = screen.getByRole('slider', { name: 'Leverage slider' })
 
-    expect(leverageInput).toHaveValue(5)
-    expect((leverageSlider as HTMLInputElement).value).toBe('5')
+    expect(leverageInput).toHaveValue(10)
+    expect((leverageSlider as HTMLInputElement).value).toBe('10')
 
     fireEvent.change(leverageInput, { target: { value: '12' } })
 
@@ -1433,14 +1434,16 @@ describe('perps lifecycle labels', () => {
       />
     )
 
-    expect(screen.getAllByText('1 553.25').length).toBeGreaterThan(0)
+    const currentPositionButton = screen.getByRole('button', { name: /Current Position/ })
+    expect(currentPositionButton).toHaveTextContent('1 500')
+    expect(currentPositionButton).toHaveTextContent('PLXY')
 
     fireEvent.click(screen.getByRole('button', { name: 'Max' }))
 
     expect(screen.getByRole('textbox')).toHaveValue('1 500')
 
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '0' } })
-    fireEvent.click(screen.getByRole('button', { name: /Current Position/ }))
+    fireEvent.click(currentPositionButton)
 
     expect(screen.getByRole('textbox')).toHaveValue('1 500')
   })
@@ -1739,7 +1742,7 @@ describe('perps lifecycle labels', () => {
           unrealizedPnlAssets: 0n, maintenanceMarginAssets: 0n, liquidatable: false,
         }} />)
       expect(screen.queryByLabelText('Leverage')).not.toBeInTheDocument()
-      expect(screen.queryByLabelText('Intraday leverage')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText(/Intraday leverage/)).not.toBeInTheDocument()
       expect(screen.getByText('Current leverage').closest('div')).toHaveTextContent('5x')
       const dialog = screen.getByRole('dialog')
       await waitFor(() => {
@@ -1864,7 +1867,12 @@ describe('perps lifecycle labels', () => {
     fireEvent.click(screen.getByRole('button', { name: label }))
     const dialog = screen.getByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: /Max:/ }))
-    expect(within(dialog).getByRole('textbox', { name: 'Amount' })).toHaveValue(input)
+    const amountInput = within(dialog).getByRole('textbox', { name: 'Amount' })
+    expect(amountInput).toHaveValue(input)
+    fireEvent.blur(amountInput)
+    expect(amountInput).toHaveValue(formatQuantityInput(input))
+    fireEvent.focus(amountInput)
+    expect(amountInput).toHaveValue(input)
     expect(within(dialog).queryByText(/Amount exceeds/)).not.toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: label })).toBeEnabled()
     fireEvent.click(within(dialog).getByRole('button', { name: label }))
@@ -2096,7 +2104,7 @@ describe('perps lifecycle labels', () => {
       />
     )
 
-    expect(screen.getByText('Minimum new position is 1 117.22 USDG.')).toBeInTheDocument()
+    expect(screen.getByText('Minimum new position is 1 100 PLXY (1 117.22 USDG).')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Review Long' })).toBeDisabled()
   })
 
@@ -2449,7 +2457,7 @@ describe('perps lifecycle labels', () => {
       />
     )
 
-    const intradayCheckbox = screen.getByLabelText('Intraday leverage')
+    const intradayCheckbox = screen.getByLabelText('Intraday leverage (up to 333x)')
 
     expect(intradayCheckbox).not.toBeChecked()
     expect(screen.getByText('50x')).toBeInTheDocument()
@@ -2462,10 +2470,10 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByText('Maintenance at close-only')).toBeInTheDocument()
     expect(screen.getByText('Current order impact')).toBeInTheDocument()
     expect(screen.getByText('Contract notional')).toBeInTheDocument()
-    expect(screen.getByText('Base equity (50x → 294x)')).toBeInTheDocument()
+    expect(screen.getByText('Base equity (50x → 333x)')).toBeInTheDocument()
     expect(screen.getByText('Maintenance (live → close-only)')).toBeInTheDocument()
     expect(screen.getByText(/When scheduled close-only \(FAD\) begins, maintenance margin increases/i)).toBeInTheDocument()
-    expect(screen.getAllByText('294x').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('333x').length).toBeGreaterThan(0)
     const formulaDisclosure = screen.getByText('Formula & parameters').closest('details')!
     expect(formulaDisclosure).not.toHaveAttribute('open')
 
@@ -2476,8 +2484,8 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByText('Initial-margin boundary')).toBeInTheDocument()
     expect(screen.getByText('Estimated intraday entry cap')).toBeInTheDocument()
     expect(screen.getByText('1000x')).toBeInTheDocument()
-    expect(screen.getByText('333x')).toBeInTheDocument()
-    expect(screen.getByText('floor(10 000 / max(10, 30 + 4))')).toBeInTheDocument()
+    expect(screen.getAllByText('333x').length).toBeGreaterThan(1)
+    expect(screen.getByText('floor(10 000 / max(10, 30))')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Enable intraday leverage' }))
 
@@ -2486,8 +2494,8 @@ describe('perps lifecycle labels', () => {
     await waitFor(() => {
       expect(screen.queryByText('Enable intraday leverage?')).not.toBeInTheDocument()
     })
-    expect(screen.getByText('294x')).toBeInTheDocument()
-    expect(screen.getByLabelText('Leverage slider')).toHaveAttribute('max', '294')
+    expect(screen.getByText('333x')).toBeInTheDocument()
+    expect(screen.getByLabelText('Leverage slider')).toHaveAttribute('max', '333')
   })
 
   it('opens the edit position margin modal from the leverage pencil', () => {
@@ -4298,6 +4306,10 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByRole('heading', { name: 'Edit position margin' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Cover close-only:/ }))
     expect(screen.getByRole('textbox')).toHaveValue('1 080.000001')
+    fireEvent.focus(screen.getByRole('textbox'))
+    expect(screen.getByRole('textbox')).toHaveValue('1080.000001')
+    fireEvent.blur(screen.getByRole('textbox'))
+    expect(screen.getByRole('textbox')).toHaveValue('1 080.000001')
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
     rerender(
@@ -4468,6 +4480,7 @@ describe('perps lifecycle labels', () => {
   })
 
   it('clears Reduce only when an open position closes to flat and normalizes leading zeros in order quantity', () => {
+    mockIsConnected = true
     const openPosition = {
       exists: true,
       direction: 'long' as const,
@@ -4499,8 +4512,11 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByLabelText('Reduce only')).not.toBeChecked()
 
     const quantityInput = screen.getByLabelText('Order quantity')
+    fireEvent.focus(quantityInput)
     fireEvent.change(quantityInput, { target: { value: '01200' } })
     expect(quantityInput).toHaveValue('1200')
+    fireEvent.blur(quantityInput)
+    expect(quantityInput).toHaveValue('1 200')
   })
 
   it('links ETH-paid UserOperations in the commit modal to the trading account insights page and avoids -0.0 VPI', () => {

@@ -82,6 +82,26 @@ databaseDiagnosticsSpec url = before_ assertDedicatedDatabase $ describe "databa
       psFailures snapshot `shouldBe` 1
       withDb pool (\conn -> query_ conn "SELECT 1" :: IO [Only Int]) `shouldReturn` [Only 1]
 
+  it "returns chart capacity on failure and cancellation before and after checkout" $
+    -- A two-connection pool admits one chart operation and retains one slot.
+    bracket (newDbPoolWithMaxConnections 2 url) destroyDbPool $ \pool -> do
+      let chart = withChartDb pool $ \conn -> query_ conn "SELECT 1" :: IO [Only Int]
+          snapshot = readPoolSnapshot $ dbPoolObservation pool
+      withDb pool $ \_ -> withDb pool $ \_ ->
+        withAsync chart $ \queued -> do
+          _ <- waitUntil ((== 1) . psWaiting) snapshot
+          timeout 1_000_000 (try chart) `shouldReturn` Just (Left $ ChartDbBusy 1)
+          cancel queued
+          psWaiting <$> snapshot `shouldReturn` 0
+      entered <- newEmptyMVar
+      release <- newEmptyMVar
+      withAsync (withChartDb pool $ \_ -> putMVar entered () >> takeMVar release) $ \running -> do
+        timeout 2_000_000 (takeMVar entered) `shouldReturn` Just ()
+        cancel running
+      withChartDb pool (\_ -> ioError $ userError "chart failure") `shouldThrow` anyIOException
+      chart `shouldReturn` [Only 1]
+      psActive <$> snapshot `shouldReturn` []
+
   it "captures actual PostgreSQL blockers without SQL or client metadata" $
     withConnection $ \blocker -> withConnection $ \blocked -> withConnection $ \observer -> do
       [Only blockerPid] <- query_ blocker "SELECT pg_backend_pid()" :: IO [Only Int]

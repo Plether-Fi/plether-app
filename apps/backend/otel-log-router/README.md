@@ -25,7 +25,9 @@ projection: stable categories, bounded counters/durations, an optional random
 attempt UUID and selected service/deployment resource attributes. The body is
 the developer-owned event name, never the original message. Alto/Pino raw
 messages, signatures, calldata, addresses, amounts, hashes and exceptions are
-not exported. Unknown log formats retain severity but no original body.
+not exported. Low-severity (`TRACE`, `DEBUG`, `INFO`) unclassified logs are
+dropped from the PostHog stream while preserved in full in CloudWatch; `WARN`,
+`ERROR`, and `FATAL` unclassified logs retain severity with no original body.
 
 Projection exceptions emit a minimal fixed diagnostic, rather than allowing
 Fluent Bit's protected Lua fallback to forward the original record. Run

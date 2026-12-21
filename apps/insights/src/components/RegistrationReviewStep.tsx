@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import type { RegistrationSession } from '../api'
 import { shortAddress } from '../utils/format'
 
-const PRIMARY_BUTTON = 'border border-brand-orange bg-brand-orange px-5 py-2.5 text-sm font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg disabled:cursor-not-allowed disabled:opacity-50'
+const PRIMARY_BUTTON = 'border primary-action px-5 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50'
 
 interface RegistrationReviewStepProps {
   registration: RegistrationSession

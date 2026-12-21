@@ -1,5 +1,6 @@
 module Plether.Insights.SnapshotWorker
   ( runInsightsSnapshotCycle
+  , shouldRunCompetitionSnapshots
   , findLastBlockBeforeTimestamp
   , snapshotToJson
   , ledgerToEquity
@@ -46,7 +47,12 @@ import Plether.Ethereum.Rpc
   ( RpcBlock (..)
   , ethGetBlockByNumber
   )
-import Plether.Insights.Competition (CompetitionRules (..), EquitySnapshot (..), september2026CompetitionSlug)
+import Plether.Insights.Competition
+  ( CompetitionRules (..)
+  , EquitySnapshot (..)
+  , july2026CompetitionSlug
+  , september2026CompetitionSlug
+  )
 import Text.Read (readMaybe)
 
 defaultSnapshotMulticallSize :: Int
@@ -74,6 +80,17 @@ validateSnapshotMulticallSize value
         "INSIGHTS_SNAPSHOT_MULTICALL_SIZE cannot exceed "
           <> show maxSnapshotMulticallSize
   | otherwise = Right value
+
+-- | The July and September 2026 trading competitions are Arbitrum Sepolia
+-- (421614) events. On Arbitrum One mainnet (42161), Divisions is the active
+-- live snapshot pipeline unless a dedicated mainnet competition slug is
+-- configured.
+shouldRunCompetitionSnapshots :: Integer -> Text -> Bool
+shouldRunCompetitionSnapshots chainId competitionSlug
+  | chainId == 42161
+      && competitionSlug `elem` [july2026CompetitionSlug, september2026CompetitionSlug] =
+      False
+  | otherwise = True
 
 -- | Capture one internally consistent Insights update. The perps history
 -- indexer's cursor is already confirmation-delayed, so it is the canonical

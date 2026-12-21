@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { zeroAddress } from 'viem'
 import { relaxedProtectionCloseLimits } from '../../contracts/positionProtection'
 import { prepared } from '../../test/fixtures/preparedOrder'
 import { PerpsTradeTicket } from '../PerpsTradeTicket'
@@ -9,7 +10,9 @@ import * as perpsAnalytics from '../../analytics/perps'
 
 const wagmiMocks = vi.hoisted(() => ({
   useReadContracts: vi.fn(),
-  accountAddress: '0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B',
+  isConnected: true,
+  chainId: 421614,
+  accountAddress: '0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B' as string | undefined,
   prepareOrder: vi.fn(),
   commitOrder: vi.fn(),
   maxQuote: vi.fn(),
@@ -31,10 +34,10 @@ vi.mock('../../perps-aa', () => {
   return {
     findBundlerRequestError: () => undefined,
     usePerpsIdentity: () => ({
-      status: 'ready',
-      ownerAddress: address,
-      accountAddress: wagmiMocks.accountAddress,
-      chainId: 421614,
+      status: wagmiMocks.isConnected ? 'ready' : 'idle',
+      ownerAddress: wagmiMocks.isConnected ? address : undefined,
+      accountAddress: wagmiMocks.isConnected ? wagmiMocks.accountAddress : undefined,
+      chainId: wagmiMocks.chainId,
       isAaManifestConfigured: false,
       sponsorshipEnabled: false,
       manifest: null,
@@ -55,10 +58,10 @@ vi.mock('../../wallet/useWalletActions', () => ({
 vi.mock('wagmi', () => ({
   http: vi.fn(() => ({})),
   useAccount: () => ({
-    address: '0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B',
-    isConnected: true,
+    address: wagmiMocks.isConnected ? '0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B' : undefined,
+    isConnected: wagmiMocks.isConnected,
   }),
-  useChainId: () => 421614,
+  useChainId: () => wagmiMocks.chainId,
   useReadContracts: wagmiMocks.useReadContracts,
   useSimulateContract: () => ({
     error: null,
@@ -149,6 +152,8 @@ describe('Perps trade preview debounce', () => {
     vi.useFakeTimers()
     wagmiMocks.openMargin.mockReset().mockReturnValue({ preview: undefined, error: undefined, isPending: false })
     wagmiMocks.maxQuote.mockReset().mockReturnValue({ quote: undefined, marginDelta: undefined, isPending: false, isFetching: false })
+    wagmiMocks.isConnected = true
+    wagmiMocks.chainId = 421614
     wagmiMocks.accountAddress = '0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B'
     wagmiMocks.useReadContracts.mockReset()
     wagmiMocks.commitOrder.mockReset()
@@ -893,7 +898,7 @@ describe('Perps trade preview debounce', () => {
     expect(options.contracts[0]?.functionName).toBe('previewOpen')
     expect(options.contracts[0]?.args?.[2]).toBe(4_900n * 10n ** 18n)
     expect(screen.getByRole('textbox', { name: 'Order quantity' }))
-      .toHaveValue('4900')
+      .toHaveValue('4 900')
     expect(screen.queryByText(/^Rounded down to/)).not.toBeInTheDocument()
 
     const previewPanel = screen.getByText('Preview').parentElement
@@ -1030,6 +1035,182 @@ describe('Perps trade preview debounce', () => {
     const confirmation = screen.getByRole('dialog')
     expect(within(confirmation).queryByText('Position VPI balance')).not.toBeInTheDocument()
     expect(within(confirmation).getByLabelText('Pay 25.0 USDG')).toBeInTheDocument()
+  })
+
+  describe('Disconnected trade exploration', () => {
+    const marketProps = {
+      enableLiveTrading: true,
+      initialDirection: 'long' as const,
+      oraclePriceRaw: 98_434_897n,
+      oraclePublishTime: 1_700_000_000,
+      protectionCapPrice: 200_000_000n,
+      minOpenNotionalAssets: 100_000_000n,
+      minNewPositionNotionalAssets: 1_000_000_000n,
+      maintenanceMarginBps: 10n,
+      fadMarginBps: 200n,
+      initialMarginBps: 30n,
+      executionFeeBps: 4n,
+    }
+
+    beforeEach(() => {
+      wagmiMocks.isConnected = false
+      wagmiMocks.accountAddress = undefined
+    })
+
+    it('shows clean empty preview placeholders, PLXY presets, and live 333x intraday cap before connecting', () => {
+      render(<PerpsTradeTicket {...marketProps} />)
+
+      const shortcuts = within(screen.getByRole('group', { name: 'Order quantity shortcuts' }))
+      expect(shortcuts.getAllByRole('button').map((button) => button.textContent)).toEqual([
+        '1 500',
+        '5 000',
+        '20 000',
+        '100 000',
+      ])
+      for (const button of shortcuts.getAllByRole('button')) {
+        expect(button).toBeEnabled()
+      }
+      expect(screen.getByText('Min 1 100 PLXY · 100 PLXY increments')).toBeInTheDocument()
+      expect(screen.getByRole('checkbox', { name: 'Reduce only' })).toBeDisabled()
+      expect(screen.getByLabelText('Intraday leverage (up to 333x)')).toBeInTheDocument()
+
+      const preview = within(screen.getByText('Preview').parentElement!)
+      expect(preview.queryByText('Unavailable')).not.toBeInTheDocument()
+      expect(preview.getByText('Liquidation price').closest('div')).toHaveTextContent('--')
+      expect(preview.getByText('VPI').closest('div')).toHaveTextContent('--')
+      fireEvent.click(screen.getByRole('button', { name: 'Show more...' }))
+      expect(preview.getByText('Maintenance margin').closest('div')).toHaveTextContent('--')
+      expect(screen.getByRole('button', { name: 'Connect Wallet' })).toBeEnabled()
+    })
+
+    it('quotes live canonical liquidation price, VPI, and maintenance margin using zeroAddress when a disconnected user clicks a preset', async () => {
+      wagmiMocks.openMargin.mockImplementation(({ sizeDelta }: { sizeDelta: bigint }) => ({
+        preview: {
+          ...openPreviewResult,
+          sizeDelta,
+          postSize: sizeDelta,
+          marginDeltaAssets: 985_000_000n,
+          maintenanceMarginAssets: 9_843_489n,
+          vpiAssets: 12_500_000n,
+          liquidationPrice: 108_000_000n,
+          hasLiquidationPrice: true,
+        },
+        isPending: false,
+      }))
+
+      render(<PerpsTradeTicket {...marketProps} />)
+
+      const preset20k = within(screen.getByRole('group', { name: 'Order quantity shortcuts' }))
+        .getByRole('button', { name: '20 000' })
+      fireEvent.click(preset20k)
+      expect(screen.getByRole('textbox', { name: 'Order quantity' })).toHaveValue('20 000')
+      expect(preset20k).toHaveAttribute('aria-pressed', 'true')
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(600)
+      })
+
+      expect(wagmiMocks.openMargin).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          account: zeroAddress,
+          sizeDelta: 20_000n * 10n ** 18n,
+          simulateFundedBalance: true,
+          enabled: true,
+        })
+      )
+      expect(wagmiMocks.openMargin).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          simulateFundedBalance: true,
+        })
+      )
+      expect(wagmiMocks.openMargin.mock.calls.at(-1)?.[0].marginBudget).toBeGreaterThan(0n)
+
+      const preview = within(screen.getByText('Preview').parentElement!)
+      expect(preview.queryByText('Unavailable')).not.toBeInTheDocument()
+      expect(preview.getByText('Liquidation price').closest('div')).toHaveTextContent('0.9200')
+      expect(preview.getByLabelText('Pay 12.5 USDG')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Show more...' }))
+      expect(preview.getByText('Maintenance margin').closest('div')).toHaveTextContent('9.8')
+      expect(screen.getByRole('button', { name: 'Connect Wallet' })).toBeEnabled()
+      expect(wagmiMocks.prepareOrder).not.toHaveBeenCalled()
+    })
+
+    it('surfaces 100 PLXY increment and minimum position rules while disconnected without disabling Connect Wallet', () => {
+      render(<PerpsTradeTicket {...marketProps} />)
+
+      const input = screen.getByRole('textbox', { name: 'Order quantity' })
+      fireEvent.change(input, { target: { value: '50' } })
+      expect(screen.getByText('Order quantity must be a multiple of 100 PLXY.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Connect Wallet' })).toBeEnabled()
+
+      fireEvent.change(input, { target: { value: '500' } })
+      expect(screen.getByText('Minimum new position is 1 100 PLXY (1 117.22 USDG).')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Connect Wallet' })).toBeEnabled()
+    })
+
+    it('quotes read-only previews on the wrong chain using zeroAddress while keeping Switch Network enabled', async () => {
+      wagmiMocks.isConnected = true
+      wagmiMocks.chainId = 1
+      wagmiMocks.accountAddress = '0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B'
+      wagmiMocks.openMargin.mockReturnValue({
+        preview: { ...openPreviewResult, liquidationPrice: 108_000_000n, hasLiquidationPrice: true },
+        isPending: false,
+      })
+
+      render(<PerpsTradeTicket {...marketProps} initialOrderQuantity="10000" />)
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(600)
+      })
+
+      expect(wagmiMocks.openMargin).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          account: zeroAddress,
+          sizeDelta: 10_000n * 10n ** 18n,
+          simulateFundedBalance: true,
+          enabled: true,
+        })
+      )
+      expect(screen.getByText('Liquidation price').closest('div')).toHaveTextContent('0.9200')
+      expect(screen.getByRole('button', { name: 'Switch Network' })).toBeEnabled()
+    })
+
+    it('keeps live liquidation and VPI previews visible for a connected zero-balance wallet alongside the deposit shortfall message', async () => {
+      wagmiMocks.isConnected = true
+      wagmiMocks.chainId = 421614
+      wagmiMocks.accountAddress = '0x5a71a4094Ec81165Ada48AA4c27dA48ec27E0d6B'
+      wagmiMocks.openMargin.mockReturnValue({
+        preview: {
+          ...openPreviewResult,
+          sizeDelta: 10_000n * 10n ** 18n,
+          postSize: 10_000n * 10n ** 18n,
+          executionPrice: 100_000_000n,
+          marginDeltaAssets: 1_000_000_000n,
+          postEquityAssets: 1_000_000_000n,
+          liquidationPrice: 108_000_000n,
+          hasLiquidationPrice: true,
+        },
+        isPending: false,
+      })
+
+      render(<PerpsTradeTicket {...marketProps} initialOrderQuantity="10000" availableToTradeRaw={0n} />)
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(600)
+      })
+
+      expect(wagmiMocks.openMargin).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          simulateFundedBalance: true,
+        })
+      )
+      expect(wagmiMocks.openMargin.mock.calls.at(-1)?.[0].marginBudget).toBeGreaterThan(0n)
+      expect(screen.getByText('Liquidation price').closest('div')).toHaveTextContent('0.9200')
+      expect(screen.getByText(/Deposit .* USDG more before committing this order\./)).toBeInTheDocument()
+      expect(screen.queryByText(/100 PLXY increments/)).not.toBeInTheDocument()
+      expect(screen.getByRole('checkbox', { name: 'Reduce only' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Review Long' })).toBeDisabled()
+    })
   })
 })
 

@@ -229,7 +229,7 @@ export function WalletPage() {
       ) : null}
 
       {!wallet.eligible && wallet.eligibilityReasons.length > 0 ? (
-        <div className="border border-brand-orange/35 bg-brand-orange/10 px-4 py-3 text-sm text-brand-peach">
+        <div className="border border-brand-orange/35 bg-brand-orange/10 px-4 py-3 text-sm text-negative">
           <strong>Cash-prize eligibility:</strong> {wallet.eligibilityReasons.join(' · ')}
         </div>
       ) : null}

@@ -8,6 +8,7 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Result } from 'better-result';
 import { perpsApi, PlethApiError } from './client';
+import { retryChartReadOnce } from './candlePolicy';
 import type {
   ApiResponse,
   BasketHistoryRange,
@@ -117,7 +118,7 @@ export function usePerpsBasketHistory(
     refetchInterval: (query) => query.state.status === 'error'
       ? policy.errorRefetchIntervalMs
       : policy.refetchIntervalMs,
-    retry: policy.retryTransientFailure ? retryTransientFailureOnce : false,
+    retry: policy.retryTransientFailure ? retryChartReadOnce : false,
   });
 }
 

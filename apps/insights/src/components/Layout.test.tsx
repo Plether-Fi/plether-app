@@ -20,7 +20,7 @@ vi.mock('../divisions/query', () => ({
 }))
 
 describe('Layout unified navigation', () => {
-  it('renders 5 clean top-level pillars, global header search, and collapsible mobile drawer', () => {
+  it('renders the top-level pillars, global header search, and collapsible mobile drawer', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <Layout>
@@ -32,6 +32,7 @@ describe('Layout unified navigation', () => {
     const primaryNav = screen.getByRole('navigation', { name: 'Primary navigation' })
     expect(within(primaryNav).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
     expect(within(primaryNav).getByRole('link', { name: 'Markets' })).toHaveAttribute('href', '/execution')
+    expect(within(primaryNav).getByRole('link', { name: 'FX Sandbox' })).toHaveAttribute('href', '/sandbox')
     expect(within(primaryNav).getByRole('link', { name: 'Liquidity' })).toHaveAttribute('href', '/liquidity')
     expect(within(primaryNav).getByRole('link', { name: 'System' })).toHaveAttribute('href', '/protocol')
     expect(within(primaryNav).getByRole('link', { name: 'Divisions' })).toHaveAttribute('href', '/divisions')
@@ -50,12 +51,19 @@ describe('Layout unified navigation', () => {
     fireEvent.click(menuBtn)
     expect(menuBtn).toHaveAttribute('aria-expanded', 'true')
     const drawer = screen.getByRole('navigation', { name: 'Mobile navigation' })
+    expect(within(drawer).getByRole('link', { name: 'FX Sandbox' })).toHaveAttribute('href', '/sandbox')
     expect(within(drawer).getByRole('link', { name: /Oracle & FX Calendar/i })).toHaveAttribute('href', '/oracle')
     expect(within(drawer).getByRole('link', { name: /Weekly Results/i })).toHaveAttribute('href', '/results')
     expect(within(drawer).getByRole('link', { name: /AWS Infra/i })).toHaveAttribute('href', '/infra')
 
+    within(drawer).getByRole('link', { name: 'FX Sandbox' }).focus()
     fireEvent.keyDown(document, { key: 'Escape' })
+    expect(menuBtn).toHaveFocus()
     expect(screen.queryByRole('navigation', { name: 'Mobile navigation' })).not.toBeInTheDocument()
+
+    fireEvent.click(menuBtn)
+    fireEvent.pointerDown(screen.getByRole('main'))
+    expect(menuBtn).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('shows Tier-2 section tabs on pillar pages and hides them on drill-down detail pages', () => {
@@ -94,6 +102,7 @@ describe('Layout unified navigation', () => {
     const cases: [string, string, boolean][] = [
       ['/', 'overview', false],
       ['/execution', 'markets', true],
+      ['/sandbox', 'hedge', false],
       ['/oracle', 'markets', true],
       ['/oracle/updates/2026935', 'markets', false],
       ['/wallets/0x1111111111111111111111111111111111111111', 'markets', false],
@@ -122,6 +131,27 @@ describe('Layout unified navigation', () => {
     for (const [path, expectedPillar, expectedSubNav] of cases) {
       expect(resolveActivePillar(path).id).toBe(expectedPillar)
       expect(resolveSectionSubNav(path).show).toBe(expectedSubNav)
+    }
+  })
+
+  it('preserves first-party referrers and tags Insights-to-App links with ?src=insights', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Layout>
+          <div>body</div>
+        </Layout>
+      </MemoryRouter>,
+    )
+
+    const footer = screen.getByRole('contentinfo')
+    expect(within(footer).getByRole('link', { name: /Trade \(Arb Sepolia\)/i })).toHaveAttribute(
+      'href',
+      'https://app.sepolia.plether.com/?src=insights',
+    )
+    for (const label of ['Terms', 'Privacy', 'Risk Disclosure']) {
+      const link = within(footer).getByRole('link', { name: label })
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener')
     }
   })
 })

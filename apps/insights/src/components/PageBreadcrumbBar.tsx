@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { SlidingGroup } from './SlidingGroup'
 
 export interface BreadcrumbItem {
   label: string
@@ -53,7 +54,7 @@ export function PageBreadcrumbBar({ items, rightSlot }: PageBreadcrumbBarProps) 
           })}
         </ol>
       </nav>
-      {rightSlot ? <div className="flex shrink-0 flex-wrap items-center gap-2">{rightSlot}</div> : null}
+      {rightSlot ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{rightSlot}</div> : null}
     </div>
   )
 }
@@ -109,7 +110,8 @@ export function WalletPerspectiveSwitcher({
   ]
 
   return (
-    <div
+    <SlidingGroup
+      indicatorClassName="selected-control"
       className="inline-flex items-center border border-brand-border/30 bg-app-bg p-0.5 font-mono text-xs"
       role="navigation"
       aria-label="Account views"
@@ -120,7 +122,7 @@ export function WalletPerspectiveSwitcher({
           <span
             key={item.id}
             aria-current="page"
-            className="bg-brand-orange/20 px-2.5 py-1 font-semibold text-brand-peach"
+            className="px-2.5 py-1 font-semibold text-brand-peach"
           >
             {item.label}
           </span>
@@ -134,6 +136,6 @@ export function WalletPerspectiveSwitcher({
           </Link>
         )
       })}
-    </div>
+    </SlidingGroup>
   )
 }

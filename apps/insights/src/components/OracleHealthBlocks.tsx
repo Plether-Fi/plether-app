@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { OracleHealthBucket, OracleSliceStatus } from '../api'
 import { Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 type OracleWindowId = '1h' | '24h'
 
@@ -109,7 +110,7 @@ export function OracleHealthBlocks({
             near-limit spread warnings, stale market-closed polls, and rejected payloads.
           </p>
         </div>
-        <div className="flex items-center gap-1" role="group" aria-label="Oracle timeline window">
+        <SlidingGroup className="flex items-center gap-1" role="group" aria-label="Oracle timeline window">
           {(['1h', '24h'] as const).map((win) => (
             <button
               key={win}
@@ -121,14 +122,14 @@ export function OracleHealthBlocks({
               }}
               className={`cursor-pointer border px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
                 activeWindow === win
-                  ? 'border-brand-orange bg-brand-orange text-content-primary'
-                  : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                  ? 'border-transparent text-brand-peach'
+                  : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
               }`}
             >
               {win}
             </button>
           ))}
-        </div>
+        </SlidingGroup>
       </div>
 
       {timeline.length > 0 ? (

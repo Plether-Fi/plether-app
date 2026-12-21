@@ -17,6 +17,7 @@ import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
 import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 type KeeperRoleFilter = 'all' | KeeperRoleId
 
@@ -246,7 +247,7 @@ export function KeepersPage() {
                     <span>Orders, epochs, protections &amp; liquidations</span>
                   </div>
                   {(() => {
-                    const colors = ['#6EE7B7', '#FFB78B', '#7CC4FA', '#C4B5FD', '#FDE047']
+                    const colors = ['var(--color-chart-mint)', 'var(--color-chart-amber)', 'var(--color-chart-blue)', 'var(--color-chart-violet)', 'var(--color-chart-gold)']
                     const topKeepers = (statusData?.keepers ?? []).slice(0, 5).filter((k) => (k.shareBps ?? 0) > 0)
                     const assignedBps = topKeepers.reduce((sum, k) => sum + (k.shareBps ?? 0), 0)
                     const remainderBps = Math.max(0, 10000 - assignedBps)
@@ -327,7 +328,7 @@ export function KeepersPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter keepers by role">
+        <SlidingGroup className="flex flex-wrap gap-2" role="group" aria-label="Filter keepers by role">
           <button
             type="button"
             aria-pressed={roleFilter === 'all'}
@@ -336,8 +337,8 @@ export function KeepersPage() {
             }}
             className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
               roleFilter === 'all'
-                ? 'border-brand-orange bg-brand-orange text-content-primary'
-                : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
+                ? 'border-transparent text-brand-peach'
+                : 'border-brand-border/30 text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
             }`}
           >
             All roles
@@ -352,14 +353,14 @@ export function KeepersPage() {
               }}
               className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                 roleFilter === surface.id
-                  ? 'border-brand-orange bg-brand-orange text-content-primary'
-                  : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
+                  ? 'border-transparent text-brand-peach'
+                  : 'border-brand-border/30 text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
               }`}
             >
               {surface.label}
             </button>
           ))}
-        </div>
+        </SlidingGroup>
 
         <Panel>
           {keepersQuery.isLoading ? (

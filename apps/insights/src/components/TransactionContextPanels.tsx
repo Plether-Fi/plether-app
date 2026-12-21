@@ -292,7 +292,7 @@ export function TxProtectionActionsPanel({
                     </span>
                   ) : null}
                   {act.triggeredLeg ? (
-                    <span className="border border-brand-orange/45 bg-brand-orange/15 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-brand-peach">
+                    <span className="border border-brand-peach/45 bg-brand-peach/10 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-brand-peach">
                       Triggered: {act.triggeredLeg}
                     </span>
                   ) : null}
@@ -479,7 +479,7 @@ function trancheBadgeClass(tranche: TxLpVaultActionRecord['tranche']): string {
     return 'border-positive/40 bg-positive/10 text-positive'
   }
   if (tranche === 'junior') {
-    return 'border-brand-orange/45 bg-brand-orange/15 text-brand-peach'
+    return 'border-brand-peach/45 bg-brand-peach/10 text-brand-peach'
   }
   return 'border-brand-border/35 bg-app-bg/60 text-content-secondary'
 }

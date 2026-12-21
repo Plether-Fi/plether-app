@@ -1,7 +1,8 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { DEFAULT_COMPETITION_SLUG } from './api'
 import { Layout } from './components/Layout'
-import { Panel } from './components/ui'
+import { LoadingState, Panel } from './components/ui'
 import { AccountPage } from './pages/AccountPage'
 import { CompetitionArchivePage } from './pages/CompetitionArchivePage'
 import { CompetitionMethodologyPage } from './pages/CompetitionMethodologyPage'
@@ -30,6 +31,13 @@ import { TreasuryPage } from './pages/TreasuryPage'
 import { WalletPage } from './pages/WalletPage'
 import { WeeklyResultsPage } from './pages/WeeklyResultsPage'
 
+const FxSandboxPage = lazy(() => import('./pages/FxSandboxPage'))
+
+function LegacyHedgeRedirect() {
+  const { search, hash } = useLocation()
+  return <Navigate to={{ pathname: '/sandbox', search, hash }} replace />
+}
+
 function LegacyCompetitionWalletRedirect() {
   const { address = '' } = useParams()
   return <Navigate to={`/competitions/${DEFAULT_COMPETITION_SLUG}/wallets/${address}`} replace />
@@ -55,7 +63,7 @@ function NotFoundPage() {
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-sm font-semibold">
         <Link
           to="/"
-          className="border border-brand-orange bg-brand-orange px-4 py-2 text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg"
+          className="border primary-action px-4 py-2 transition-colors"
         >
           Overview
         </Link>
@@ -89,6 +97,8 @@ export default function App() {
         <Routes>
           <Route path="/" element={<OverviewPage />} />
           <Route path="/execution" element={<ExecutionPage />} />
+          <Route path="/sandbox" element={<Suspense fallback={<LoadingState />}><FxSandboxPage /></Suspense>} />
+          <Route path="/hedge" element={<LegacyHedgeRedirect />} />
           <Route path="/oracle" element={<OraclePage />} />
           <Route path="/oracle/updates/:id" element={<OracleUpdateDetailPage />} />
           <Route path="/oracle/feeds/:feedId" element={<OracleFeedDetailPage />} />

@@ -17,21 +17,14 @@ import { UncertaintyBandCell } from '../components/UncertaintyBandCell'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
+import { currencyColor } from '../utils/currencyColor'
 import {
   formatTimeSecondsUtc,
   formatUtcWithSeconds,
   shortAddress,
 } from '../utils/format'
 import { formatBasketImpactBps, formatCapShare } from '../utils/uncertainty'
-
-const CURRENCY_DOT_COLORS: Record<string, string> = {
-  'EUR/USD': '#FFB78B',
-  'JPY/USD': '#7CC4FA',
-  'GBP/USD': '#6EE7B7',
-  'CAD/USD': '#FCD34D',
-  'SEK/USD': '#C4B5FD',
-  'CHF/USD': '#FB7185',
-}
+import { SlidingGroup } from '../components/SlidingGroup'
 
 function formatEightDec(raw: string | null | undefined): string {
   if (!raw || !/^-?\d+$/.test(raw)) return '—'
@@ -244,7 +237,7 @@ function FeedPriceAndUncertaintyChart({
                 x2={width - padRight}
                 y1={y}
                 y2={y}
-                stroke="rgba(255, 171, 150, 0.12)"
+                stroke="color-mix(in srgb, var(--color-brand-border) 12%, transparent)"
                 strokeDasharray="3 4"
               />
             )
@@ -256,7 +249,7 @@ function FeedPriceAndUncertaintyChart({
               x2={width - padRight}
               y1={yPriceAt(baseNum)}
               y2={yPriceAt(baseNum)}
-              stroke="rgba(255, 171, 150, 0.45)"
+              stroke="color-mix(in srgb, var(--color-brand-border) 45%, transparent)"
               strokeDasharray="4 3"
             />
           ) : null}
@@ -273,12 +266,12 @@ function FeedPriceAndUncertaintyChart({
             x2={width - padRight}
             y1={dividerY}
             y2={dividerY}
-            stroke="rgba(255, 171, 150, 0.22)"
+            stroke="color-mix(in srgb, var(--color-brand-border) 22%, transparent)"
           />
           <text
             x={padLeft + 2}
             y={dividerY + 13}
-            fill="#aa98a0"
+            fill="var(--color-content-tertiary)"
             fontSize="10"
             fontFamily="ui-monospace, monospace"
           >
@@ -288,7 +281,7 @@ function FeedPriceAndUncertaintyChart({
             x={width - padRight - 2}
             y={dividerY + 13}
             textAnchor="end"
-            fill="#aa98a0"
+            fill="var(--color-content-tertiary)"
             fontSize="10"
             fontFamily="ui-monospace, monospace"
           >
@@ -303,14 +296,14 @@ function FeedPriceAndUncertaintyChart({
                 x2={width - padRight}
                 y1={barBottom - (basketCapBps / confScaleMax) * barH}
                 y2={barBottom - (basketCapBps / confScaleMax) * barH}
-                stroke="rgba(255, 87, 45, 0.65)"
+                stroke="color-mix(in srgb, var(--color-brand-orange) 65%, transparent)"
                 strokeDasharray="4 3"
               />
               <text
                 x={width - padRight - 2}
                 y={Math.max(barTop + 9, barBottom - (basketCapBps / confScaleMax) * barH - 3)}
                 textAnchor="end"
-                fill="#ffab96"
+                fill="var(--color-chart-accent)"
                 fontSize="9"
                 fontFamily="ui-monospace, monospace"
               >
@@ -325,10 +318,10 @@ function FeedPriceAndUncertaintyChart({
             const h = Math.max(2, Math.min(barH, (d.confBps / confScaleMax) * barH))
             const fill =
               basketCapBps > 0 && d.confBps > basketCapBps
-                ? '#ff572d'
+                ? 'var(--color-brand-orange)'
                 : basketCapBps > 0 && d.confBps >= basketCapBps * 0.7
-                  ? '#f7d977'
-                  : '#00ff99'
+                  ? 'var(--color-brand-yellow)'
+                  : 'var(--color-positive)'
             const isSelected = i === activeIndex
             return (
               <rect
@@ -349,7 +342,7 @@ function FeedPriceAndUncertaintyChart({
             x2={xAt(activeIndex)}
             y1={priceTop}
             y2={barBottom}
-            stroke="rgba(255, 245, 249, 0.3)"
+            stroke="color-mix(in srgb, var(--color-content-primary) 30%, transparent)"
             strokeDasharray="2 3"
           />
           <circle
@@ -357,7 +350,7 @@ function FeedPriceAndUncertaintyChart({
             cy={yPriceAt(active.value)}
             r={3.5}
             fill={accentColor}
-            stroke="#250917"
+            stroke="var(--color-app-bg)"
             strokeWidth={1.5}
           />
 
@@ -384,7 +377,7 @@ function FeedPriceAndUncertaintyChart({
           <text
             x={padLeft + 2}
             y={priceTop - 5}
-            fill="#aa98a0"
+            fill="var(--color-content-tertiary)"
             fontSize="10"
             fontFamily="ui-monospace, monospace"
           >
@@ -393,7 +386,7 @@ function FeedPriceAndUncertaintyChart({
           <text
             x={padLeft + 2}
             y={priceBottom - 4}
-            fill="#aa98a0"
+            fill="var(--color-content-tertiary)"
             fontSize="10"
             fontFamily="ui-monospace, monospace"
           >
@@ -404,7 +397,7 @@ function FeedPriceAndUncertaintyChart({
           <text
             x={padLeft}
             y={height - 6}
-            fill="#aa98a0"
+            fill="var(--color-content-tertiary)"
             fontSize="10"
             fontFamily="ui-monospace, monospace"
           >
@@ -414,7 +407,7 @@ function FeedPriceAndUncertaintyChart({
             x={width / 2}
             y={height - 6}
             textAnchor="middle"
-            fill="#aa98a0"
+            fill="var(--color-content-tertiary)"
             fontSize="10"
             fontFamily="ui-monospace, monospace"
           >
@@ -425,7 +418,7 @@ function FeedPriceAndUncertaintyChart({
             x={width - padRight}
             y={height - 6}
             textAnchor="end"
-            fill="#aa98a0"
+            fill="var(--color-content-tertiary)"
             fontSize="10"
             fontFamily="ui-monospace, monospace"
           >
@@ -447,7 +440,7 @@ export function OracleFeedDetailPage() {
   const data = feedQuery.data
   const chain = resolvePerpsChain(data?.network.chainId ?? protocol.chainId)
   const maxConfLimit = data?.thresholds.maxConfidenceRatioBps ?? 25
-  const dotColor = data ? (CURRENCY_DOT_COLORS[data.feed.symbol] ?? '#FFB78B') : '#FFB78B'
+  const dotColor = currencyColor(data?.feed.symbol ?? '')
 
   const awaitingDeploy =
     feedQuery.isError &&
@@ -513,18 +506,24 @@ export function OracleFeedDetailPage() {
           data ? (
             <>
               {data.allFeeds.length > 0 ? (
-                <nav aria-label="Switch Pyth FX feed" className="flex flex-wrap items-center gap-1.5">
+                <SlidingGroup
+                  as="nav"
+                  indicatorClassName="border border-brand-peach/60 bg-brand-peach/15"
+                  aria-label="Switch Pyth FX feed"
+                  className="flex flex-wrap items-center gap-1.5"
+                >
                   {data.allFeeds.map((item) => {
                     const active = item.feedId.toLowerCase() === data.feed.feedId.toLowerCase()
-                    const itemColor = CURRENCY_DOT_COLORS[item.symbol] ?? '#FFB78B'
+                    const itemColor = currencyColor(item.symbol)
                     return (
                       <Link
                         key={item.feedId}
+                        aria-current={active ? 'page' : undefined}
                         to={oracleFeedPath(item.feedId)}
                         className={`inline-flex h-7 items-center gap-1.5 border px-2 font-mono text-[11px] leading-none transition-colors ${
                           active
-                            ? 'border-brand-peach/60 bg-brand-peach/15 font-semibold text-brand-peach'
-                            : 'border-brand-border/25 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                            ? 'border-transparent font-semibold text-brand-peach'
+                            : 'border-brand-border/25 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                         }`}
                       >
                         <span
@@ -536,7 +535,7 @@ export function OracleFeedDetailPage() {
                       </Link>
                     )
                   })}
-                </nav>
+                </SlidingGroup>
               ) : null}
               {data.latest.updateId ? (
                 <BreadcrumbActionLink to={oracleUpdatePath(data.latest.updateId)}>
@@ -660,19 +659,21 @@ export function OracleFeedDetailPage() {
                   </div>
 
                   {/* Raw vs Normalized toggle */}
-                  <div
+                  <SlidingGroup
+                    indicatorClassName="bg-brand-peach/20"
                     role="group"
                     aria-label="Price display orientation"
                     className="inline-flex border border-brand-border/35 bg-app-bg p-0.5 font-mono text-[11px]"
                   >
                     <button
                       type="button"
+                      aria-pressed={priceMode === 'raw'}
                       onClick={() => {
                         setPriceMode('raw')
                       }}
                       className={`px-2.5 py-1 transition-colors ${
                         priceMode === 'raw'
-                          ? 'bg-brand-peach/20 font-semibold text-brand-peach'
+                          ? 'font-semibold text-brand-peach'
                           : 'text-content-tertiary hover:text-content-primary'
                       }`}
                     >
@@ -680,18 +681,19 @@ export function OracleFeedDetailPage() {
                     </button>
                     <button
                       type="button"
+                      aria-pressed={priceMode === 'normalized'}
                       onClick={() => {
                         setPriceMode('normalized')
                       }}
                       className={`px-2.5 py-1 transition-colors ${
                         priceMode === 'normalized'
-                          ? 'bg-brand-peach/20 font-semibold text-brand-peach'
+                          ? 'font-semibold text-brand-peach'
                           : 'text-content-tertiary hover:text-content-primary'
                       }`}
                     >
                       Normalized ({data.feed.symbol})
                     </button>
-                  </div>
+                  </SlidingGroup>
                 </div>
 
                 {/* Hex Feed ID + verification links */}

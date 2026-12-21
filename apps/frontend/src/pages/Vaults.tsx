@@ -13,6 +13,8 @@ import { formatUnits, parseUnits, zeroAddress, type Address } from 'viem'
 import { getAccount } from '@wagmi/core'
 import { useAccount, useChainId, useConfig, useReadContracts } from 'wagmi'
 import { Link, useParams } from 'react-router-dom'
+import { captureAnalyticsEvent } from '../analytics/client'
+import { useSettingsStore } from '../stores/settingsStore'
 import {
   usePerpsVaultHistory,
   type VaultHistory,
@@ -2200,7 +2202,7 @@ function VaultActivitySection({
                           <a
                             href={getInsightsWalletUrl(holder.address, 'lp')}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener"
                             className="group inline-flex items-center gap-3 text-sm font-medium text-content-primary transition-colors hover:text-brand-peach"
                           >
                             <AddressAvatar address={holder.address} />
@@ -2228,7 +2230,7 @@ function VaultActivitySection({
                     <a
                       href={getInsightsWalletUrl(holder.address, 'lp')}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener"
                       className="group inline-flex items-center gap-3 text-sm font-medium text-content-primary transition-colors hover:text-brand-peach"
                     >
                       <AddressAvatar address={holder.address} />
@@ -2299,7 +2301,7 @@ function VaultActivitySection({
                           <a
                             href={getInsightsWalletUrl(item.account, 'lp')}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener"
                             className="group inline-flex items-center gap-2 text-content-primary transition-colors hover:text-brand-peach"
                           >
                             <AddressAvatar address={item.account} />
@@ -2404,7 +2406,7 @@ export function VaultsOverview({
           <a
             href="https://docs.plether.com/get-started/liquidity-provider-quickstart"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener"
             className="group inline-flex self-start items-center gap-2 border border-brand-border/40 px-4 py-2 text-sm font-semibold text-content-primary transition-colors hover:border-brand-peach hover:text-brand-peach"
           >
             <span className="button-underline-label">
@@ -5787,7 +5789,15 @@ export function Vaults() {
 
 function LiveVaults() {
   const { connect, ready: walletReady, configured: walletConfigured } = useWalletActions()
+  const analyticsConsent = useSettingsStore((state) => state.analyticsConsent)
+  const trackedPageViewRef = useRef(false)
   const { trancheId } = useParams()
+
+  useEffect(() => {
+    if (analyticsConsent !== 'granted' || trackedPageViewRef.current) return
+    trackedPageViewRef.current = true
+    captureAnalyticsEvent('vaults page viewed', { surface: 'vaults' })
+  }, [analyticsConsent])
   const { address, isConnected } = useAccount()
   const chainId = useChainId()
   const {

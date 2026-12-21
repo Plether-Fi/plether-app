@@ -441,8 +441,8 @@ describe('PositionLifecyclePage', () => {
     const priceStops = Array.from(priceSvg.querySelectorAll('linearGradient stop')).map((s) =>
       s.getAttribute('stop-color'),
     )
-    expect(priceStops).toContain('#ff572d')
-    expect(priceStops).toContain('#34d399')
+    expect(priceStops).toContain('var(--color-brand-orange)')
+    expect(priceStops).toContain('var(--color-positive-dark)')
 
     // Toggle chart modes cleanly
     fireEvent.click(screen.getByRole('button', { name: 'Unrealized PnL' }))
@@ -451,8 +451,8 @@ describe('PositionLifecyclePage', () => {
     const pnlStops = Array.from(pnlSvg.querySelectorAll('linearGradient stop')).map((s) =>
       s.getAttribute('stop-color'),
     )
-    expect(pnlStops[0]).toBe('#34d399')
-    expect(pnlStops[pnlStops.length - 1]).toBe('#ff572d')
+    expect(pnlStops[0]).toBe('var(--color-positive-dark)')
+    expect(pnlStops[pnlStops.length - 1]).toBe('var(--color-brand-orange)')
 
     fireEvent.click(screen.getByRole('button', { name: 'Leverage (×)' }))
     expect(screen.getByRole('img', { name: /Position leverage trajectory chart/i })).toBeInTheDocument()

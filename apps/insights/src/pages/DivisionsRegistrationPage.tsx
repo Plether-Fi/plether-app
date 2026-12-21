@@ -18,7 +18,7 @@ import { registrationErrorMessage, registrationNeedsRecovery } from '../utils/re
 const siteKey = typeof import.meta.env.VITE_TURNSTILE_SITE_KEY === 'string'
   ? import.meta.env.VITE_TURNSTILE_SITE_KEY.trim() : ''
 const TURNSTILE_SITE_KEY = siteKey || (import.meta.env.DEV ? '1x00000000000000000000AA' : '')
-const PRIMARY_BUTTON = 'border border-brand-orange bg-brand-orange px-5 py-2.5 text-sm font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg disabled:cursor-not-allowed disabled:opacity-50'
+const PRIMARY_BUTTON = 'border primary-action px-5 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50'
 const SECONDARY_BUTTON = 'border border-brand-border/40 px-5 py-2.5 text-sm font-semibold text-content-primary transition-colors hover:border-brand-peach disabled:cursor-not-allowed disabled:opacity-50'
 const STEPS = ['Spam protection', 'Discord identity', 'Wallet ownership', 'Review'] as const
 
@@ -83,7 +83,7 @@ function WalletStep({ session, onVerified }: { session: DivisionsRegistrationSes
     }
   }
 
-  if (!wallet.configured) return <p role="alert" className="text-brand-peach">Wallet connection is not configured for this deployment.</p>
+  if (!wallet.configured) return <p role="alert" className="text-negative">Wallet connection is not configured for this deployment.</p>
 
   return <div className="space-y-4">
     <p className="text-sm leading-6 text-content-secondary">Connect the owner wallet you use for Plether. You will sign a one-time message; no transaction or funds are involved.</p>
@@ -94,7 +94,7 @@ function WalletStep({ session, onVerified }: { session: DivisionsRegistrationSes
         {pending ? 'Checking wallet…' : chainId === targetChain.chainId ? 'Sign and verify wallet' : `Switch to ${targetChain.name}`}
       </button>
     </div> : <button type="button" className={PRIMARY_BUTTON} disabled={!wallet.ready} onClick={wallet.connect}>Connect wallet</button>}
-    {error && <p role="alert" className="border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-brand-peach">{error}</p>}
+    {error && <p role="alert" className="border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-negative">{error}</p>}
   </div>
 }
 
@@ -181,7 +181,7 @@ export function DivisionsRegistrationPage() {
       </Panel> : loadError ?
       <ErrorState title="Registration could not be loaded" message={loadError} onRetry={() => { void load() }} /> :
       <Panel className="p-5 sm:p-7">
-        {actionError && <p role="alert" className="mb-5 border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-brand-peach">{actionError}</p>}
+        {actionError && <p role="alert" className="mb-5 border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-negative">{actionError}</p>}
         {!session ? <div><p className="text-xs font-semibold uppercase tracking-widest text-brand-peach">Step 1 of 4</p>
           <h2 className="mt-2 text-2xl font-semibold">Confirm you’re human</h2>
           <p className="mt-3 text-sm leading-6 text-content-secondary">This one-time check protects Discord and wallet linking from automated registrations.</p>
@@ -207,8 +207,8 @@ export function DivisionsRegistrationPage() {
             <div className="bg-app-bg p-4 sm:col-span-2"><dt className="text-xs text-content-tertiary">Plether Trading Account</dt><dd className="mt-1 font-mono text-sm" title={session.wallet?.tradingAccount}>{session.wallet && shortAddress(session.wallet.tradingAccount)}</dd></div>
           </dl>
           <div className="mt-5 space-y-3 text-sm leading-6 text-content-secondary">
-            <label className="flex items-start gap-3"><input type="checkbox" checked={acceptRules} onChange={(event) => { setAcceptRules(event.target.checked) }} className="mt-1 accent-brand-orange" /><span>I accept the <Link to="/methodology" className="text-brand-peach underline">Divisions rules</Link>, the <a href="https://app.plether.com/terms" target="_blank" rel="noopener noreferrer" className="text-brand-peach underline">Terms of Service</a>, and the one Discord account per wallet linking rule.</span></label>
-            <label className="flex items-start gap-3"><input type="checkbox" checked={acceptPrivacy} onChange={(event) => { setAcceptPrivacy(event.target.checked) }} className="mt-1 accent-brand-orange" /><span>I understand Plether stores my Discord ID and username with the owner wallet and Trading Account for role linking under the <a href="https://app.plether.com/privacy" target="_blank" rel="noopener noreferrer" className="text-brand-peach underline">Privacy Policy</a>. Linking does not automatically assign a role. Registering makes my Discord handle public beside my Trading Account on the leaderboard.</span></label>
+            <label className="flex items-start gap-3"><input type="checkbox" checked={acceptRules} onChange={(event) => { setAcceptRules(event.target.checked) }} className="mt-1 accent-brand-orange" /><span>I accept the <Link to="/methodology" className="text-brand-peach underline">Divisions rules</Link>, the <a href="https://app.plether.com/terms" target="_blank" rel="noopener" className="text-brand-peach underline">Terms of Service</a>, and the one Discord account per wallet linking rule.</span></label>
+            <label className="flex items-start gap-3"><input type="checkbox" checked={acceptPrivacy} onChange={(event) => { setAcceptPrivacy(event.target.checked) }} className="mt-1 accent-brand-orange" /><span>I understand Plether stores my Discord ID and username with the owner wallet and Trading Account for role linking under the <a href="https://app.plether.com/privacy" target="_blank" rel="noopener" className="text-brand-peach underline">Privacy Policy</a>. Linking does not automatically assign a role. Registering makes my Discord handle public beside my Trading Account on the leaderboard.</span></label>
           </div>
           <button type="button" className={`mt-5 ${PRIMARY_BUTTON}`} disabled={!acceptRules || !acceptPrivacy || pending === 'complete'} onClick={() => { void complete() }}>{pending === 'complete' ? 'Completing…' : 'Complete registration'}</button>
         </div>}
