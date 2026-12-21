@@ -19,7 +19,8 @@ export function isGoogleLoginReturn(key: string, owner: string | null | undefine
     if (params.get('privy_oauth_provider') !== 'google' || !params.get('privy_oauth_state')
       || !params.get('privy_oauth_code') || params.get('privy_oauth_code') === 'error') return false
     const intent = JSON.parse(sessionStorage.getItem(`${key}.google-login`) ?? 'null') as { owner?: unknown; startedAt?: unknown } | null
-    return intent !== null && intent.owner === (owner ?? null) && typeof intent.startedAt === 'number'
+    if (intent === null) return false
+    return intent.owner === (owner ?? null) && typeof intent.startedAt === 'number'
       && Date.now() >= intent.startedAt && Date.now() - intent.startedAt < MAX_AGE_MS
   } catch { return false }
 }
