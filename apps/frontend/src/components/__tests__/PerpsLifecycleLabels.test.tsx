@@ -2457,7 +2457,7 @@ describe('perps lifecycle labels', () => {
       />
     )
 
-    const intradayCheckbox = screen.getByLabelText('Intraday leverage (up to 294x)')
+    const intradayCheckbox = screen.getByLabelText('Intraday leverage (up to 333x)')
 
     expect(intradayCheckbox).not.toBeChecked()
     expect(screen.getByText('50x')).toBeInTheDocument()
@@ -2470,10 +2470,10 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByText('Maintenance at close-only')).toBeInTheDocument()
     expect(screen.getByText('Current order impact')).toBeInTheDocument()
     expect(screen.getByText('Contract notional')).toBeInTheDocument()
-    expect(screen.getByText('Base equity (50x → 294x)')).toBeInTheDocument()
+    expect(screen.getByText('Base equity (50x → 333x)')).toBeInTheDocument()
     expect(screen.getByText('Maintenance (live → close-only)')).toBeInTheDocument()
     expect(screen.getByText(/When scheduled close-only \(FAD\) begins, maintenance margin increases/i)).toBeInTheDocument()
-    expect(screen.getAllByText('294x').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('333x').length).toBeGreaterThan(0)
     const formulaDisclosure = screen.getByText('Formula & parameters').closest('details')!
     expect(formulaDisclosure).not.toHaveAttribute('open')
 
@@ -2484,8 +2484,8 @@ describe('perps lifecycle labels', () => {
     expect(screen.getByText('Initial-margin boundary')).toBeInTheDocument()
     expect(screen.getByText('Estimated intraday entry cap')).toBeInTheDocument()
     expect(screen.getByText('1000x')).toBeInTheDocument()
-    expect(screen.getByText('333x')).toBeInTheDocument()
-    expect(screen.getByText('floor(10 000 / max(10, 30 + 4))')).toBeInTheDocument()
+    expect(screen.getAllByText('333x').length).toBeGreaterThan(1)
+    expect(screen.getByText('floor(10 000 / max(10, 30))')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Enable intraday leverage' }))
 
@@ -2494,8 +2494,8 @@ describe('perps lifecycle labels', () => {
     await waitFor(() => {
       expect(screen.queryByText('Enable intraday leverage?')).not.toBeInTheDocument()
     })
-    expect(screen.getByText('294x')).toBeInTheDocument()
-    expect(screen.getByLabelText('Leverage slider')).toHaveAttribute('max', '294')
+    expect(screen.getByText('333x')).toBeInTheDocument()
+    expect(screen.getByLabelText('Leverage slider')).toHaveAttribute('max', '333')
   })
 
   it('opens the edit position margin modal from the leverage pencil', () => {

@@ -986,23 +986,18 @@ function leverageBoundaryFromMarginBps(marginBps: bigint | undefined): number | 
 function estimatedEntryMaxLeverage({
   maintenanceMarginBps,
   initialMarginBps,
-  executionFeeBps,
 }: {
   maintenanceMarginBps: bigint | undefined
   initialMarginBps: bigint | undefined
-  executionFeeBps: bigint | undefined
 }): number | undefined {
   if (
     maintenanceMarginBps === undefined ||
     maintenanceMarginBps <= 0n ||
     initialMarginBps === undefined ||
-    initialMarginBps <= 0n ||
-    executionFeeBps === undefined ||
-    executionFeeBps < 0n
+    initialMarginBps <= 0n
   ) return undefined
 
-  const entryMarginBps = initialMarginBps + executionFeeBps
-  return leverageBoundaryFromMarginBps(maxBigInt(maintenanceMarginBps, entryMarginBps))
+  return leverageBoundaryFromMarginBps(maxBigInt(maintenanceMarginBps, initialMarginBps))
 }
 
 function directionLabel(direction: Direction): string {
@@ -2065,7 +2060,6 @@ export function PerpsTradeTicket({
   const intradayEntryMaxLeverage = estimatedEntryMaxLeverage({
     maintenanceMarginBps,
     initialMarginBps,
-    executionFeeBps,
   })
   const intradayMaxLeverage = intradayEntryMaxLeverage ?? DEFAULT_MAX_LEVERAGE
   const canEnableIntradayLeverage = intradayEntryMaxLeverage !== undefined &&
@@ -6506,9 +6500,9 @@ export function PerpsTradeTicket({
 
           <ModalDisclosure summary="Formula & parameters" contentClassName="space-y-3">
             <p className="text-xs leading-5 text-content-secondary">
-              The entry cap uses the stricter of active maintenance margin and initial margin plus the execution fee;
-              it does not treat the maintenance boundary as openable leverage. VPI, carry, opening execution rewards,
-              the minimum liquidation charge floor, and rounding can lower the usable maximum further.
+              The entry cap uses the stricter of active maintenance margin and initial margin for post-trade equity leverage;
+              it does not treat the maintenance boundary as openable leverage. Execution fees, VPI, liquidation reserves,
+              carry, opening execution rewards, and rounding are funded separately on top of base equity.
             </p>
             <div className="space-y-2">
               <AccountSummaryRow label="Normal max leverage" value={formatLeverage(DEFAULT_MAX_LEVERAGE)} />
@@ -6534,10 +6528,9 @@ export function PerpsTradeTicket({
                 label="Estimated entry-cap formula"
                 value={
                   maintenanceMarginBps === undefined ||
-                  initialMarginBps === undefined ||
-                  executionFeeBps === undefined
+                  initialMarginBps === undefined
                     ? PREVIEW_UNAVAILABLE_VALUE
-                    : `floor(10 000 / max(${maintenanceMarginBps.toString()}, ${initialMarginBps.toString()} + ${executionFeeBps.toString()}))`
+                    : `floor(10 000 / max(${maintenanceMarginBps.toString()}, ${initialMarginBps.toString()}))`
                 }
               />
               {orderSizeDelta > 0n ? (
@@ -6551,7 +6544,7 @@ export function PerpsTradeTicket({
 
           {!canEnableIntradayLeverage ? (
             <Alert variant="error" hideIcon>
-              Intraday leverage cannot unlock additional leverage because its maintenance-margin, initial-margin, or execution-fee
+              Intraday leverage cannot unlock additional leverage because its maintenance-margin or initial-margin
               setting is unavailable, or the estimated entry cap is at or below {formatLeverage(DEFAULT_MAX_LEVERAGE)}.
             </Alert>
           ) : null}

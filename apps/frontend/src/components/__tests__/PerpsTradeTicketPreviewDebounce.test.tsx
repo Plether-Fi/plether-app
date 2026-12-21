@@ -1048,7 +1048,7 @@ describe('Perps trade preview debounce', () => {
       minNewPositionNotionalAssets: 1_000_000_000n,
       maintenanceMarginBps: 10n,
       fadMarginBps: 200n,
-      initialMarginBps: 26n,
+      initialMarginBps: 30n,
       executionFeeBps: 4n,
     }
 
