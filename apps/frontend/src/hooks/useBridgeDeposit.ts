@@ -45,6 +45,7 @@ export type BridgeDepositStage =
   | 'approving'
   | 'signing_bridge'
   | 'waiting_origin_tx'
+  | 'origin_replaced'
   | 'bridging'
   | 'verifying_receipt'
   | 'ready_to_deposit'
@@ -79,7 +80,7 @@ export interface UseBridgeDepositResult {
     preBridgeArbUsdgBalance: bigint
   }) => Promise<void>
   completeMarginDeposit: () => Promise<void>
-  dismissPending: () => Promise<void>
+  dismissPending: (acknowledgeUnconfirmedOrigin?: boolean) => Promise<void>
   resetError: () => void
   restoreDestinationChainIfSwitched: () => void
 }
@@ -294,6 +295,100 @@ export function useBridgeDeposit({
     finalizeAtomicReceiptCheckRef.current = finalizeAtomicReceiptCheck
   }, [finalizeAtomicReceiptCheck])
 
+  const confirmOriginReceipt = useCallback(async (record: PendingBridgeRecord, runId: number) => {
+    let replacementReason: 'cancelled' | 'replaced' | 'repriced' | undefined
+    let replacementHash: Hex | undefined
+
+    try {
+      const originClient = getPublicClient(wagmiConfig, { chainId: record.fromChainId }) as PublicClient | undefined
+      if (!originClient) throw new Error('Origin network RPC is unavailable.')
+      const receipt = await originClient.waitForTransactionReceipt({
+        hash: record.originTxHash,
+        timeout: RECEIPT_TIMEOUT_MS,
+        onReplaced: ({ reason, transaction }) => {
+          replacementReason = reason
+          replacementHash = transaction.hash
+        },
+      })
+      if (activeRunIdRef.current !== runId) return true
+
+      if (replacementReason === 'cancelled' || replacementReason === 'replaced') {
+        setStage('origin_replaced')
+        setError('Your origin transaction was replaced by a different transaction. Check your wallet activity before starting another deposit.')
+        return true
+      }
+
+      const confirmedRecord = replacementHash && replacementHash !== record.originTxHash
+        ? {
+            ...record,
+            originTxHash: replacementHash,
+            ...(record.lastStatus ? {
+              lastStatus: {
+                ...record.lastStatus,
+                sending: { ...record.lastStatus.sending, txHash: replacementHash },
+              },
+            } : {}),
+          }
+        : record
+      if (confirmedRecord !== record) {
+        await savePendingBridge(confirmedRecord)
+        if (activeRunIdRef.current !== runId) return true
+        setPendingRecord(confirmedRecord)
+        setStatus((current) => current
+          ? { ...current, sending: { ...current.sending, txHash: confirmedRecord.originTxHash } }
+          : current)
+      }
+
+      if (receipt.status !== 'success') {
+        await clearPendingBridge(confirmedRecord.ownerAddress)
+        if (activeRunIdRef.current !== runId) return true
+        setStage('failed')
+        setError(`The ${record.fromChainId === BRIDGE_DESTINATION_CHAIN_ID ? 'swap' : 'bridge'} transaction reverted on ${getBridgeChain(record.fromChainId)?.name ?? 'the origin network'}.`)
+        return true
+      }
+
+      setError(null)
+      if (record.fromChainId === BRIDGE_DESTINATION_CHAIN_ID) {
+        const doneStatus: BridgeStatus = {
+          status: 'DONE',
+          substatus: 'COMPLETED',
+          sending: { txHash: confirmedRecord.originTxHash, chainId: BRIDGE_DESTINATION_CHAIN_ID, amount: record.fromAmount },
+          receiving: {
+            txHash: confirmedRecord.originTxHash,
+            chainId: BRIDGE_DESTINATION_CHAIN_ID,
+            token: {
+              address: BRIDGE_DESTINATION_USDG_ADDRESS,
+              symbol: 'USDG',
+              decimals: 6,
+            },
+          },
+        }
+        setStatus(doneStatus)
+        await updatePendingBridgeStatus(confirmedRecord.ownerAddress, confirmedRecord.originTxHash, doneStatus)
+        if (activeRunIdRef.current !== runId) return true
+        if (confirmedRecord.depositMode === 'atomic_margin') {
+          await finalizeAtomicReceiptCheckRef.current(confirmedRecord, doneStatus, runId, receipt.logs)
+        } else {
+          await finalizeReceiptCheckRef.current(confirmedRecord, doneStatus, runId)
+        }
+      } else {
+        setStage('bridging')
+      }
+      return true
+    } catch {
+      if (activeRunIdRef.current !== runId) return true
+      // An unavailable receipt leaves the submitted transaction's outcome unknown.
+      setStage(record.fromChainId === BRIDGE_DESTINATION_CHAIN_ID ? 'verifying_receipt' : 'bridging')
+      setError('The origin transaction has not been confirmed yet. Plether will keep checking the saved transaction hash.')
+      return false
+    }
+  }, [wagmiConfig])
+
+  const confirmOriginReceiptRef = useRef(confirmOriginReceipt)
+  useEffect(() => {
+    confirmOriginReceiptRef.current = confirmOriginReceipt
+  }, [confirmOriginReceipt])
+
   // Hydrate any in-flight bridge from IndexedDB only when ownerAddress genuinely changes.
   // Never abort an active executeBridge() run when wagmi/Privy momentarily flickers
   // ownerAddress to undefined during a cross-chain wallet_switchEthereumChain call.
@@ -362,6 +457,32 @@ export function useBridgeDeposit({
     }
   }, [ownerAddress])
 
+  // Same-chain swaps have no bridge settlement to poll. Resume the saved
+  // origin receipt after a reload or an RPC timeout.
+  useEffect(() => {
+    if (
+      stage !== 'verifying_receipt' ||
+      pendingRecord?.fromChainId !== BRIDGE_DESTINATION_CHAIN_ID ||
+      pendingRecord.lastStatus?.status === 'DONE' ||
+      status?.status === 'DONE'
+    ) return undefined
+
+    const runId = activeRunIdRef.current
+    let cancelled = false
+    let timerId: number | undefined
+    const checkReceipt = async () => {
+      const resolved = await confirmOriginReceiptRef.current(pendingRecord, runId)
+      if (!resolved && !cancelled && activeRunIdRef.current === runId) {
+        timerId = window.setTimeout(() => { void checkReceipt() }, STATUS_POLL_INTERVAL_MS)
+      }
+    }
+    void checkReceipt()
+    return () => {
+      cancelled = true
+      if (timerId !== undefined) window.clearTimeout(timerId)
+    }
+  }, [pendingRecord, stage, status?.status])
+
   // Poll /api/bridge/v1/status while in 'bridging' stage.
   useEffect(() => {
     if (stage !== 'bridging' || !pendingRecord) return undefined
@@ -385,6 +506,7 @@ export function useBridgeDeposit({
         if (isStaleRun()) return
 
         if (nextStatus.status === 'DONE') {
+          setError(null)
           trackPerpsBridgeEvent('settled', {
             status: nextStatus.status,
             substatus: nextStatus.substatus,
@@ -450,6 +572,10 @@ export function useBridgeDeposit({
     if (!ownerAddress) {
       setError('Connect an EVM wallet before bridging.')
       setStage('failed')
+      return
+    }
+    if (isExecutingRef.current || pendingRecord) {
+      setError('A submitted deposit is still being tracked. Check its status before starting another.')
       return
     }
     const originChain = getBridgeChain(quote.fromChainId)
@@ -676,43 +802,7 @@ export function useBridgeDeposit({
       })
 
       setStage('waiting_origin_tx')
-      const originReceipt = await originPublicClient.waitForTransactionReceipt({
-        hash: txHash,
-        timeout: RECEIPT_TIMEOUT_MS,
-      })
-      if (activeRunIdRef.current !== runId) return
-      if (originReceipt.status !== 'success') {
-        await clearPendingBridge(ownerAddress)
-        setStage('failed')
-        setError(`The ${originChain.isSameChainSwap ? 'swap' : 'bridge'} transaction reverted on ${originChain.name}.`)
-        return
-      }
-
-      if (originChain.chainId === BRIDGE_DESTINATION_CHAIN_ID) {
-        const doneStatus: BridgeStatus = {
-          status: 'DONE',
-          substatus: 'COMPLETED',
-          sending: { txHash, chainId: BRIDGE_DESTINATION_CHAIN_ID, amount: quote.fromAmount },
-          receiving: {
-            txHash,
-            chainId: BRIDGE_DESTINATION_CHAIN_ID,
-            token: {
-              address: BRIDGE_DESTINATION_USDG_ADDRESS,
-              symbol: 'USDG',
-              decimals: 6,
-            },
-          },
-        }
-        setStatus(doneStatus)
-        await updatePendingBridgeStatus(ownerAddress, txHash, doneStatus)
-        if (record.depositMode === 'atomic_margin') {
-          await finalizeAtomicReceiptCheck(record, doneStatus, runId, originReceipt.logs)
-        } else {
-          await finalizeReceiptCheck(record, doneStatus, runId)
-        }
-      } else {
-        setStage('bridging')
-      }
+      await confirmOriginReceipt(record, runId)
     } catch (cause) {
       if (activeRunIdRef.current !== runId) return
       setStage('failed')
@@ -728,7 +818,7 @@ export function useBridgeDeposit({
         isExecutingRef.current = false
       }
     }
-  }, [connectedChainId, depositAdapterAddress, finalizeAtomicReceiptCheck, finalizeReceiptCheck, ownerAddress, switchToChain, tradingAccountAddress, verifyTradingAccount, wagmiConfig])
+  }, [connectedChainId, confirmOriginReceipt, depositAdapterAddress, ownerAddress, pendingRecord, switchToChain, tradingAccountAddress, verifyTradingAccount, wagmiConfig])
 
   const completeMarginDeposit = useCallback(async () => {
     if (!ownerAddress || depositableAmount <= 0n) {
@@ -763,8 +853,15 @@ export function useBridgeDeposit({
     }
   }, [connectedChainId, depositableAmount, onBalanceRefresh, onDepositToMargin, ownerAddress, pendingRecord, switchToChain])
 
-  const dismissPending = useCallback(async () => {
+  const dismissPending = useCallback(async (acknowledgeUnconfirmedOrigin = false) => {
+    if (
+      pendingRecord &&
+      (stage === 'waiting_origin_tx' || stage === 'verifying_receipt' || stage === 'bridging' || stage === 'origin_replaced') &&
+      !acknowledgeUnconfirmedOrigin
+    ) return
+    if (pendingRecord && (!ownerAddress || !isAddressEqual(ownerAddress, pendingRecord.ownerAddress))) return
     activeRunIdRef.current += 1
+    if (acknowledgeUnconfirmedOrigin && pendingRecord) isExecutingRef.current = false
     if (ownerAddress) await clearPendingBridge(ownerAddress)
     setPendingRecord(null)
     setStatus(null)
@@ -772,7 +869,7 @@ export function useBridgeDeposit({
     setCreditedAmount(0n)
     setError(null)
     setStage('idle')
-  }, [ownerAddress])
+  }, [ownerAddress, pendingRecord, stage])
 
   const resetError = useCallback(() => {
     setError(null)

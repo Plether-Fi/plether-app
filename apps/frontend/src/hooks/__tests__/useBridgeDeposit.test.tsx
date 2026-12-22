@@ -40,20 +40,25 @@ vi.mock('../../analytics/perps', () => ({
 
 import {
   clearPendingBridge,
+  getPendingBridge,
   resetBridgeJournalMemoryForTests,
+  savePendingBridge,
 } from '../../bridge/journal'
 import {
   BRIDGE_DESTINATION_USDG_ADDRESS,
   BRIDGE_MARGIN_CLEARINGHOUSE_ADDRESS,
   getBridgeToken,
 } from '../../bridge/registry'
-import type { BridgeQuote } from '../../bridge/types'
+import type { BridgeQuote, PendingBridgeRecord } from '../../bridge/types'
 import { useBridgeDeposit } from '../useBridgeDeposit'
 
 const OWNER: Address = '0x1111111111111111111111111111111111111111'
 const ROUTER: Address = '0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE'
 const ETH_USDT: Address = '0xdAC17F958D2ee523a2206206994597C13D831ec7'
 const BASE_USDC: Address = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+const ARB_USDC: Address = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831'
+const TRADING_ACCOUNT: Address = '0x2222222222222222222222222222222222222222'
+const ADAPTER: Address = '0x4444444444444444444444444444444444444444'
 const TX_HASH: Hex = `0x${'cd'.repeat(32)}`
 const APPROVE_RESET_HASH: Hex = `0x${'11'.repeat(32)}`
 const APPROVE_EXACT_HASH: Hex = `0x${'22'.repeat(32)}`
@@ -93,6 +98,53 @@ function createQuote(overrides: Partial<BridgeQuote> = {}): BridgeQuote {
   }
 }
 
+function savedArbitrumSwap(overrides: Partial<PendingBridgeRecord> = {}): PendingBridgeRecord {
+  return {
+    ownerAddress: OWNER,
+    depositMode: 'atomic_margin',
+    beneficiary: TRADING_ACCOUNT,
+    depositAdapterAddress: ADAPTER,
+    originTxHash: TX_HASH,
+    fromChainId: 42161,
+    fromToken: ARB_USDC,
+    fromTokenSymbol: 'USDC',
+    fromTokenDecimals: 6,
+    fromAmount: '100000000',
+    tool: 'nordstern',
+    toolName: 'Nordstern Finance',
+    expectedUsdgAmount: '99850000',
+    expectedUsdgMin: '99350000',
+    preBridgeArbUsdgBalance: '0',
+    createdAtMs: Date.now(),
+    ...overrides,
+  }
+}
+
+function depositForLog(amount: bigint = 99_740_000n) {
+  return {
+    address: BRIDGE_MARGIN_CLEARINGHOUSE_ADDRESS,
+    topics: encodeEventTopics({
+      abi: marginClearinghouseFundingAbi,
+      eventName: 'DepositFor',
+      args: { payer: ADAPTER, account: TRADING_ACCOUNT },
+    }),
+    data: encodeAbiParameters([{ type: 'uint256' }], [amount]),
+  }
+}
+
+function sameChainAtomicQuote(): BridgeQuote {
+  return createQuote({
+    depositMode: 'atomic_margin',
+    beneficiary: TRADING_ACCOUNT,
+    depositAdapterAddress: ADAPTER,
+    fromChainId: 42161,
+    fromToken: ARB_USDC,
+    tool: 'nordstern',
+    toolName: 'Nordstern Finance',
+    transactionRequest: { chainId: 42161, to: ROUTER, data: '0xa83cbaa3', value: '0' },
+  })
+}
+
 beforeEach(async () => {
   vi.clearAllMocks()
   resetBridgeJournalMemoryForTests()
@@ -100,6 +152,438 @@ beforeEach(async () => {
 })
 
 describe('useBridgeDeposit', () => {
+  it('resumes a saved Arbitrum swap from its origin receipt after reopening', async () => {
+    await savePendingBridge(savedArbitrumSwap())
+    const waitForTransactionReceipt = vi.fn(async () => ({ status: 'success', logs: [depositForLog()] }))
+    const sendTransaction = vi.fn()
+    mockState.getPublicClient.mockReturnValue({
+      chain: { id: 42161, name: 'Arbitrum One' },
+      waitForTransactionReceipt,
+      readContract: vi.fn(async () => 0n),
+    })
+    mockState.getWalletClient.mockResolvedValue({ sendTransaction })
+
+    const { result } = renderHook(() => useBridgeDeposit({
+      ownerAddress: OWNER,
+      tradingAccountAddress: TRADING_ACCOUNT,
+      depositAdapterAddress: ADAPTER,
+      connectedChainId: 42161,
+      onDepositToMargin: vi.fn(async () => undefined),
+    }))
+
+    await waitFor(() => expect(result.current.stage).toBe('completed'))
+    expect(waitForTransactionReceipt).toHaveBeenCalledWith(expect.objectContaining({ hash: TX_HASH }))
+    expect(sendTransaction).not.toHaveBeenCalled()
+    expect(result.current.creditedAmount).toBe(99_740_000n)
+    expect(await getPendingBridge(OWNER)).toBeUndefined()
+  })
+
+  it('keeps the submitted hash and later confirms the same swap after a receipt timeout', async () => {
+    let resolveLaterReceipt!: (receipt: { status: string; logs: ReturnType<typeof depositForLog>[] }) => void
+    const laterReceipt = new Promise<{ status: string; logs: ReturnType<typeof depositForLog>[] }>((resolve) => {
+      resolveLaterReceipt = resolve
+    })
+    const waitForTransactionReceipt = vi.fn()
+      .mockRejectedValueOnce(new Error('Timed out waiting for transaction confirmation'))
+      .mockImplementationOnce(() => laterReceipt)
+    const sendTransaction = vi.fn(async () => TX_HASH)
+    mockState.getPublicClient.mockReturnValue({
+      chain: { id: 42161, name: 'Arbitrum One' },
+      readContract: vi.fn(async ({ functionName }: { functionName: string }) =>
+        functionName === 'allowance' ? 100_000_000n : 0n,
+      ),
+      waitForTransactionReceipt,
+      getBalance: vi.fn(async () => 1_000_000_000_000_000_000n),
+      getGasPrice: vi.fn(async () => 100_000_000n),
+      estimateGas: vi.fn(async () => 300_000n),
+    })
+    mockState.getWalletClient.mockResolvedValue({
+      getAddresses: vi.fn(async () => [OWNER]),
+      getChainId: vi.fn(async () => 42161),
+      sendTransaction,
+    })
+    const { result } = renderHook(() => useBridgeDeposit({
+      ownerAddress: OWNER,
+      tradingAccountAddress: TRADING_ACCOUNT,
+      depositAdapterAddress: ADAPTER,
+      verifyTradingAccount: async () => TRADING_ACCOUNT,
+      connectedChainId: 42161,
+      onDepositToMargin: vi.fn(async () => undefined),
+    }))
+
+    await act(async () => {
+      await result.current.executeBridge({
+        quote: sameChainAtomicQuote(),
+        token: getBridgeToken(42161, ARB_USDC)!,
+        preBridgeArbUsdgBalance: 0n,
+      })
+    })
+
+    await act(async () => {
+      await result.current.dismissPending()
+    })
+    expect(await getPendingBridge(OWNER)).toMatchObject({ originTxHash: TX_HASH })
+    await waitFor(() => expect(waitForTransactionReceipt).toHaveBeenCalledTimes(2))
+    expect(result.current.stage).toBe('verifying_receipt')
+    await act(async () => {
+      resolveLaterReceipt({ status: 'success', logs: [depositForLog()] })
+    })
+    await waitFor(() => expect(result.current.stage).toBe('completed'))
+    expect(sendTransaction).toHaveBeenCalledTimes(1)
+    expect(result.current.creditedAmount).toBe(99_740_000n)
+  })
+
+  it.each(['reverted', 'success'] as const)(
+    'allows an acknowledged restart while the first origin receipt is pending and ignores its late %s result',
+    async (firstReceiptStatus) => {
+      const secondHash: Hex = `0x${'ef'.repeat(32)}`
+      type Receipt = { status: string; logs: ReturnType<typeof depositForLog>[] }
+      let resolveFirstReceipt!: (receipt: Receipt) => void
+      let resolveSecondReceipt!: (receipt: Receipt) => void
+      const firstReceipt = new Promise<Receipt>((resolve) => { resolveFirstReceipt = resolve })
+      const secondReceipt = new Promise<Receipt>((resolve) => { resolveSecondReceipt = resolve })
+      const waitForTransactionReceipt = vi.fn(({ hash }: { hash: Hex }) =>
+        hash === TX_HASH ? firstReceipt : secondReceipt,
+      )
+      const sendTransaction = vi.fn()
+        .mockResolvedValueOnce(TX_HASH)
+        .mockResolvedValueOnce(secondHash)
+      mockState.getPublicClient.mockReturnValue({
+        chain: { id: 42161, name: 'Arbitrum One' },
+        readContract: vi.fn(async ({ functionName }: { functionName: string }) =>
+          functionName === 'allowance' ? 100_000_000n : 0n,
+        ),
+        waitForTransactionReceipt,
+        getBalance: vi.fn(async () => 1_000_000_000_000_000_000n),
+        getGasPrice: vi.fn(async () => 100_000_000n),
+        estimateGas: vi.fn(async () => 300_000n),
+      })
+      mockState.getWalletClient.mockResolvedValue({
+        getAddresses: vi.fn(async () => [OWNER]),
+        getChainId: vi.fn(async () => 42161),
+        sendTransaction,
+      })
+      const { result } = renderHook(() => useBridgeDeposit({
+        ownerAddress: OWNER,
+        tradingAccountAddress: TRADING_ACCOUNT,
+        depositAdapterAddress: ADAPTER,
+        verifyTradingAccount: async () => TRADING_ACCOUNT,
+        connectedChainId: 42161,
+        onDepositToMargin: vi.fn(async () => undefined),
+      }))
+      const params = {
+        quote: sameChainAtomicQuote(),
+        token: getBridgeToken(42161, ARB_USDC)!,
+        preBridgeArbUsdgBalance: 0n,
+      }
+
+      let firstRun!: Promise<void>
+      act(() => { firstRun = result.current.executeBridge(params) })
+      await waitFor(() => expect(waitForTransactionReceipt).toHaveBeenCalledWith(
+        expect.objectContaining({ hash: TX_HASH }),
+      ))
+      expect(await getPendingBridge(OWNER)).toMatchObject({ originTxHash: TX_HASH })
+
+      await act(async () => { await result.current.dismissPending(true) })
+      expect(result.current.stage).toBe('idle')
+      expect(await getPendingBridge(OWNER)).toBeUndefined()
+
+      let secondRun!: Promise<void>
+      act(() => { secondRun = result.current.executeBridge(params) })
+      await waitFor(() => expect(sendTransaction).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(result.current.pendingRecord?.originTxHash).toBe(secondHash))
+      expect(await getPendingBridge(OWNER)).toMatchObject({ originTxHash: secondHash })
+
+      await act(async () => {
+        resolveFirstReceipt({
+          status: firstReceiptStatus,
+          logs: firstReceiptStatus === 'success' ? [depositForLog()] : [],
+        })
+        await firstRun
+      })
+      expect(result.current.stage).toBe('waiting_origin_tx')
+      expect(result.current.pendingRecord?.originTxHash).toBe(secondHash)
+      expect(result.current.error).toBeNull()
+      expect(await getPendingBridge(OWNER)).toMatchObject({ originTxHash: secondHash })
+
+      await act(async () => {
+        resolveSecondReceipt({ status: 'success', logs: [depositForLog()] })
+        await secondRun
+      })
+      expect(result.current.stage).toBe('completed')
+      expect(result.current.creditedAmount).toBe(99_740_000n)
+      expect(await getPendingBridge(OWNER)).toBeUndefined()
+    },
+  )
+
+  it('treats a confirmed origin revert as failed and clears the saved request', async () => {
+    await savePendingBridge(savedArbitrumSwap())
+    const waitForTransactionReceipt = vi.fn(async () => ({ status: 'reverted', logs: [] }))
+    mockState.getPublicClient.mockReturnValue({ waitForTransactionReceipt })
+
+    const { result } = renderHook(() => useBridgeDeposit({
+      ownerAddress: OWNER,
+      connectedChainId: 42161,
+      onDepositToMargin: vi.fn(async () => undefined),
+    }))
+
+    await waitFor(() => expect(result.current.stage).toBe('failed'))
+    expect(result.current.error).toContain('reverted')
+    expect(await getPendingBridge(OWNER)).toBeUndefined()
+    expect(waitForTransactionReceipt).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a replaced origin transaction for an acknowledged restart', async () => {
+    await savePendingBridge(savedArbitrumSwap())
+    const replacementHash: Hex = `0x${'ef'.repeat(32)}`
+    mockState.getPublicClient.mockReturnValue({
+      waitForTransactionReceipt: vi.fn(async ({ onReplaced }: {
+        onReplaced: (replacement: { reason: 'replaced'; transaction: { hash: Hex } }) => void
+      }) => {
+        onReplaced({ reason: 'replaced', transaction: { hash: replacementHash } })
+        return { status: 'success', logs: [] }
+      }),
+    })
+
+    const { result } = renderHook(() => useBridgeDeposit({
+      ownerAddress: OWNER,
+      connectedChainId: 42161,
+      onDepositToMargin: vi.fn(async () => undefined),
+    }))
+
+    await waitFor(() => expect(result.current.stage).toBe('origin_replaced'))
+    expect(await getPendingBridge(OWNER)).toMatchObject({ originTxHash: TX_HASH })
+    await act(async () => { await result.current.dismissPending() })
+    expect(await getPendingBridge(OWNER)).toMatchObject({ originTxHash: TX_HASH })
+    await act(async () => { await result.current.dismissPending(true) })
+    expect(await getPendingBridge(OWNER)).toBeUndefined()
+    expect(result.current.stage).toBe('idle')
+  })
+
+  it('allows an acknowledged restart when the saved origin receipt remains unavailable', async () => {
+    await savePendingBridge(savedArbitrumSwap())
+    mockState.getPublicClient.mockReturnValue({
+      waitForTransactionReceipt: vi.fn(async () => { throw new Error('Transaction not found') }),
+    })
+
+    const { result } = renderHook(() => useBridgeDeposit({
+      ownerAddress: OWNER,
+      connectedChainId: 42161,
+      onDepositToMargin: vi.fn(async () => undefined),
+    }))
+
+    await waitFor(() => expect(result.current.error).toContain('not been confirmed'))
+    expect(result.current.stage).toBe('verifying_receipt')
+    await act(async () => { await result.current.dismissPending() })
+    expect(await getPendingBridge(OWNER)).toMatchObject({ originTxHash: TX_HASH })
+    await act(async () => { await result.current.dismissPending(true) })
+    expect(await getPendingBridge(OWNER)).toBeUndefined()
+    expect(result.current.stage).toBe('idle')
+  })
+
+  it('follows a repriced swap hash through the normal receipt path', async () => {
+    await savePendingBridge(savedArbitrumSwap())
+    const repricedHash: Hex = `0x${'de'.repeat(32)}`
+    mockState.getPublicClient.mockReturnValue({
+      waitForTransactionReceipt: vi.fn(async ({ onReplaced }: {
+        onReplaced: (replacement: { reason: 'repriced'; transaction: { hash: Hex } }) => void
+      }) => {
+        onReplaced({ reason: 'repriced', transaction: { hash: repricedHash } })
+        return { status: 'success', logs: [depositForLog()] }
+      }),
+    })
+
+    const { result } = renderHook(() => useBridgeDeposit({
+      ownerAddress: OWNER,
+      tradingAccountAddress: TRADING_ACCOUNT,
+      depositAdapterAddress: ADAPTER,
+      connectedChainId: 42161,
+      onDepositToMargin: vi.fn(async () => undefined),
+    }))
+
+    await waitFor(() => expect(result.current.stage).toBe('completed'))
+    expect(result.current.status?.sending.txHash).toBe(repricedHash)
+    expect(result.current.creditedAmount).toBe(99_740_000n)
+    expect(await getPendingBridge(OWNER)).toBeUndefined()
+  })
+
+  it('ignores a late receipt after the connected owner changes', async () => {
+    await savePendingBridge(savedArbitrumSwap())
+    const otherOwner: Address = '0x9999999999999999999999999999999999999999'
+    let resolveReceipt!: (receipt: { status: string; logs: ReturnType<typeof depositForLog>[] }) => void
+    const receipt = new Promise<{ status: string; logs: ReturnType<typeof depositForLog>[] }>((resolve) => {
+      resolveReceipt = resolve
+    })
+    mockState.getPublicClient.mockReturnValue({
+      waitForTransactionReceipt: vi.fn(() => receipt),
+    })
+
+    const { result, rerender } = renderHook(
+      ({ ownerAddress }: { ownerAddress: Address }) => useBridgeDeposit({
+        ownerAddress,
+        connectedChainId: 42161,
+        onDepositToMargin: vi.fn(async () => undefined),
+      }),
+      { initialProps: { ownerAddress: OWNER } },
+    )
+    await waitFor(() => expect(result.current.stage).toBe('verifying_receipt'))
+    rerender({ ownerAddress: otherOwner })
+    await waitFor(() => expect(result.current.stage).toBe('idle'))
+    await act(async () => { resolveReceipt({ status: 'success', logs: [depositForLog()] }) })
+
+    expect(result.current.stage).toBe('idle')
+    expect(result.current.creditedAmount).toBe(0n)
+    expect(await getPendingBridge(OWNER)).toMatchObject({ originTxHash: TX_HASH })
+    expect(await getPendingBridge(otherOwner)).toBeUndefined()
+  })
+
+  it('continues polling provider status for a saved cross-chain bridge', async () => {
+    await savePendingBridge(savedArbitrumSwap({
+      depositMode: 'owner_wallet',
+      beneficiary: undefined,
+      depositAdapterAddress: undefined,
+      fromChainId: 8453,
+      fromToken: BASE_USDC,
+      tool: 'across',
+    }))
+    mockState.getStatus.mockResolvedValue(Result.ok({
+      status: 'PENDING',
+      substatus: 'WAIT_SOURCE_CONFIRMATIONS',
+      sending: { txHash: TX_HASH, chainId: 8453 },
+    }))
+    const waitForTransactionReceipt = vi.fn()
+    mockState.getPublicClient.mockReturnValue({ waitForTransactionReceipt })
+
+    const { result } = renderHook(() => useBridgeDeposit({
+      ownerAddress: OWNER,
+      connectedChainId: 42161,
+      onDepositToMargin: vi.fn(async () => undefined),
+    }))
+
+    await waitFor(() => expect(mockState.getStatus).toHaveBeenCalledWith({
+      txHash: TX_HASH,
+      fromChainId: 8453,
+      bridge: 'across',
+    }))
+    expect(result.current.stage).toBe('bridging')
+    expect(waitForTransactionReceipt).not.toHaveBeenCalled()
+  })
+
+  it('keeps a cross-chain origin hash after a receipt timeout and polls provider status', async () => {
+    const sendTransaction = vi.fn(async () => TX_HASH)
+    mockState.getPublicClient.mockReturnValue({
+      chain: { id: 8453, name: 'Base' },
+      readContract: vi.fn(async () => 100_000_000n),
+      waitForTransactionReceipt: vi.fn(async () => { throw new Error('RPC receipt timed out') }),
+      getBalance: vi.fn(async () => 1_000_000_000_000_000_000n),
+      getGasPrice: vi.fn(async () => 100_000_000n),
+      estimateGas: vi.fn(async () => 300_000n),
+    })
+    mockState.getWalletClient.mockResolvedValue({
+      getAddresses: vi.fn(async () => [OWNER]),
+      getChainId: vi.fn(async () => 8453),
+      sendTransaction,
+    })
+    let resolveStatus!: (value: unknown) => void
+    mockState.getStatus.mockImplementation(() => new Promise((resolve) => {
+      resolveStatus = resolve
+    }))
+
+    const { result } = renderHook(() => useBridgeDeposit({
+      ownerAddress: OWNER,
+      connectedChainId: 8453,
+      onDepositToMargin: vi.fn(async () => undefined),
+    }))
+    await act(async () => {
+      await result.current.executeBridge({
+        quote: createQuote(),
+        token: getBridgeToken(8453, BASE_USDC)!,
+        preBridgeArbUsdgBalance: 0n,
+      })
+    })
+
+    await waitFor(() => expect(mockState.getStatus).toHaveBeenCalledWith({
+      txHash: TX_HASH,
+      fromChainId: 8453,
+      bridge: 'across',
+    }))
+    expect(result.current.stage).toBe('bridging')
+    expect(result.current.error).toContain('not been confirmed')
+    expect(await getPendingBridge(OWNER)).toMatchObject({ originTxHash: TX_HASH })
+    await act(async () => {
+      await result.current.executeBridge({
+        quote: createQuote(),
+        token: getBridgeToken(8453, BASE_USDC)!,
+        preBridgeArbUsdgBalance: 0n,
+      })
+    })
+    expect(sendTransaction).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      resolveStatus(Result.ok({
+        status: 'DONE',
+        substatus: 'COMPLETED',
+        sending: { txHash: TX_HASH, chainId: 8453 },
+        receiving: {
+          chainId: 42161,
+          amount: '99850000',
+          token: { address: BRIDGE_DESTINATION_USDG_ADDRESS, symbol: 'USDG', decimals: 6 },
+        },
+      }))
+    })
+    await waitFor(() => expect(result.current.stage).toBe('ready_to_deposit'))
+    expect(result.current.error).toBeNull()
+  })
+
+  it('polls provider status using the mined hash after a cross-chain gas repricing', async () => {
+    const repricedHash: Hex = `0x${'de'.repeat(32)}`
+    mockState.getPublicClient.mockReturnValue({
+      chain: { id: 8453, name: 'Base' },
+      readContract: vi.fn(async () => 100_000_000n),
+      waitForTransactionReceipt: vi.fn(async ({ onReplaced }: {
+        onReplaced: (replacement: { reason: 'repriced'; transaction: { hash: Hex } }) => void
+      }) => {
+        onReplaced({ reason: 'repriced', transaction: { hash: repricedHash } })
+        return { status: 'success', logs: [] }
+      }),
+      getBalance: vi.fn(async () => 1_000_000_000_000_000_000n),
+      getGasPrice: vi.fn(async () => 100_000_000n),
+      estimateGas: vi.fn(async () => 300_000n),
+    })
+    mockState.getWalletClient.mockResolvedValue({
+      getAddresses: vi.fn(async () => [OWNER]),
+      getChainId: vi.fn(async () => 8453),
+      sendTransaction: vi.fn(async () => TX_HASH),
+    })
+    mockState.getStatus.mockResolvedValue(Result.ok({
+      status: 'PENDING',
+      substatus: 'WAIT_DESTINATION_TRANSACTION',
+      sending: { txHash: repricedHash, chainId: 8453 },
+    }))
+
+    const { result } = renderHook(() => useBridgeDeposit({
+      ownerAddress: OWNER,
+      connectedChainId: 8453,
+      onDepositToMargin: vi.fn(async () => undefined),
+    }))
+    await act(async () => {
+      await result.current.executeBridge({
+        quote: createQuote(),
+        token: getBridgeToken(8453, BASE_USDC)!,
+        preBridgeArbUsdgBalance: 0n,
+      })
+    })
+
+    await waitFor(() => expect(mockState.getStatus).toHaveBeenCalledWith({
+      txHash: repricedHash,
+      fromChainId: 8453,
+      bridge: 'across',
+    }))
+    expect(result.current.stage).toBe('bridging')
+    expect(result.current.status?.sending.txHash).toBe(repricedHash)
+    expect(await getPendingBridge(OWNER)).toMatchObject({ originTxHash: repricedHash })
+  })
+
   it('resets Ethereum Mainnet USDT allowance to 0 before exact approval, bridges, and hands off to margin deposit', async () => {
     const ethUsdt = getBridgeToken(1, ETH_USDT)!
     let allowance = 5_000_000n

@@ -97,6 +97,22 @@ function createDepositStub(overrides: Partial<UseBridgeDepositResult> = {}): Use
   }
 }
 
+const pendingArbitrumSwap = {
+  ownerAddress: OWNER,
+  originTxHash: `0x${'ab'.repeat(32)}` as const,
+  fromChainId: 42161 as const,
+  fromToken: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831' as const,
+  fromTokenSymbol: 'USDC',
+  fromTokenDecimals: 6,
+  fromAmount: '100000000',
+  tool: 'nordstern',
+  toolName: 'Nordstern Finance',
+  expectedUsdgAmount: '99850000',
+  expectedUsdgMin: '99350000',
+  preBridgeArbUsdgBalance: '0',
+  createdAtMs: Date.now(),
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   usePerpsUiStore.setState({ bridgeDepositModalOpen: false })
@@ -114,6 +130,58 @@ beforeEach(() => {
 })
 
 describe('BridgeDepositFlow', () => {
+  it('requires an explicit warning acknowledgement before abandoning an unconfirmed swap', () => {
+    const dismissPending = vi.fn(async () => undefined)
+    const { rerender } = render(
+      <BridgeDepositFlow
+        ownerAddress={OWNER}
+        connectedChainId={42161}
+        isConnected
+        ownerArbUsdgBalance={0n}
+        usesGaslessMarginDeposit
+        bridgeDeposit={createDepositStub({
+          stage: 'verifying_receipt',
+          pendingRecord: pendingArbitrumSwap,
+          dismissPending,
+        })}
+        onConnect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop tracking this transaction' }))
+    const restart = screen.getByRole('button', { name: 'Stop tracking and start a new deposit' })
+    expect(restart).toBeDisabled()
+    expect(screen.getByText(/original transaction may still complete/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: /I understand the original transaction/i }))
+    fireEvent.click(restart)
+    expect(dismissPending).toHaveBeenCalledWith(true)
+
+    rerender(
+      <BridgeDepositFlow
+        ownerAddress={OWNER}
+        connectedChainId={42161}
+        isConnected
+        ownerArbUsdgBalance={0n}
+        usesGaslessMarginDeposit
+        bridgeDeposit={createDepositStub({
+          stage: 'verifying_receipt',
+          pendingRecord: pendingArbitrumSwap,
+          status: {
+            status: 'DONE',
+            substatus: 'COMPLETED',
+            sending: { txHash: pendingArbitrumSwap.originTxHash, chainId: 42161 },
+          },
+          dismissPending,
+        })}
+        onConnect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: /Stop tracking/i })).not.toBeInTheDocument()
+  })
+
   it('renders a stable Route placeholder before an amount is entered', () => {
     hookMocks.quoteState.quote = undefined
     hookMocks.quoteState.priceImpact = null
