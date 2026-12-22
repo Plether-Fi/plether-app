@@ -35,7 +35,11 @@ const mocks = vi.hoisted(() => ({
     status: 'failure' | 'success'
     result?: unknown
   }[] | undefined,
+  quoteSharesForAmount: undefined as ((amount: bigint) => bigint) | undefined,
   quoteRefetch: vi.fn(),
+  redeemAssetsData: undefined as bigint | undefined,
+  redeemAssetsError: false,
+  redeemAssetsArgs: vi.fn(),
   readContractsArgs: vi.fn(),
   readContractsData: undefined as readonly {
     status: 'failure' | 'success'
@@ -152,15 +156,25 @@ vi.mock('wagmi', () => ({
     const config = args as {
       contracts?: readonly {
         functionName?: string
+        args?: readonly unknown[]
       }[]
     }
     const isQuoteRead = config.contracts?.[0]?.functionName === 'estimateDepositShares'
+    const quotedAmount = config.contracts?.[1]?.args?.[0]
 
     return {
-      data: isQuoteRead ? mocks.quoteContractsData : mocks.readContractsData,
+      data: isQuoteRead
+        ? mocks.quoteSharesForAmount && typeof quotedAmount === 'bigint'
+          ? [success(0n), success(mocks.quoteSharesForAmount(quotedAmount))]
+          : mocks.quoteContractsData
+        : mocks.readContractsData,
       isLoading: false,
       refetch: isQuoteRead ? mocks.quoteRefetch : mocks.refetch,
     }
+  },
+  useReadContract: (args: unknown) => {
+    mocks.redeemAssetsArgs(args)
+    return { data: mocks.redeemAssetsData, isError: mocks.redeemAssetsError }
   },
 }))
 
@@ -456,6 +470,9 @@ describe('Vaults page', () => {
     mocks.account.isConnected = false
     mocks.chainId = 421614
     mocks.quoteContractsData = undefined
+    mocks.quoteSharesForAmount = undefined
+    mocks.redeemAssetsData = undefined
+    mocks.redeemAssetsError = false
     mocks.quoteRefetch.mockImplementation(async () => ({
       data: mocks.quoteContractsData,
     }))
@@ -469,6 +486,115 @@ describe('Vaults page', () => {
     mocks.vaultIsRunning = false
     mocks.vaultStatus = 'idle'
   })
+
+  it.each([
+    { tranche: 'senior', maxShares: shares(250), maxAssets: 498_750_000n, maxText: '498.75', grossText: '500' },
+    { tranche: 'junior', maxShares: shares(100), maxAssets: 99_750_000n, maxText: '99.75', grossText: '100' },
+  ] as const)('uses fee-aware Max so a frozen $tranche withdrawal remains reviewable', async ({
+    tranche, maxShares, maxAssets, maxText, grossText,
+  }) => {
+    mocks.account.address = '0x1111111111111111111111111111111111111111'
+    mocks.account.isConnected = true
+    mocks.readContractsData = liveReadFixture({ oracleFrozen: true })
+    mocks.redeemAssetsData = maxAssets
+    mocks.quoteSharesForAmount = (amount) => amount > maxAssets ? maxShares + 1n : maxShares
+    mocks.quoteRefetch.mockResolvedValueOnce({ data: [success(0n), success(maxShares)] })
+
+    renderVaults(`/vaults/${tranche}`)
+    fireEvent.click(screen.getByRole('button', { name: 'withdraw' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Max' }))
+
+    expect(screen.getByRole('button', { name: 'Review withdrawal' })).toBeEnabled()
+    expect(screen.getByLabelText('Amount to withdraw')).toHaveValue(maxText)
+    expect(screen.getByText('Estimated position value').parentElement).toHaveTextContent(grossText)
+    expect(screen.getByText('Available to request:').parentElement).toHaveTextContent(maxText)
+    expect(mocks.redeemAssetsArgs).toHaveBeenCalledWith(expect.objectContaining({
+      address: tranche === 'senior' ? PERPS_ARBITRUM_SEPOLIA.seniorVault : PERPS_ARBITRUM_SEPOLIA.juniorVault,
+      functionName: 'estimateRedeemAssets',
+      args: [maxShares],
+    }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review withdrawal' }))
+    const preview = await screen.findByRole('dialog', { name: 'Withdrawal flow' })
+    fireEvent.click(within(preview).getByRole('button', { name: 'Confirm withdrawal' }))
+    expect(mocks.vaultRequestRedeem).toHaveBeenCalledWith(maxShares)
+  })
+
+  it.each([
+    { name: 'an unfrozen eligibility cap', frozen: false, eligibleShares: 100, netAssets: 200_000_000n, maxText: '200' },
+    { name: 'a frozen quote with sub-cent rounding', frozen: true, eligibleShares: 250, netAssets: 498_749_999n, maxText: '498.749999' },
+  ] as const)('uses the exact redeem quote for $name', ({ frozen, eligibleShares, netAssets, maxText }) => {
+    const maxShares = shares(eligibleShares)
+    mocks.account.address = '0x1111111111111111111111111111111111111111'
+    mocks.account.isConnected = true
+    mocks.readContractsData = liveReadFixture({ oracleFrozen: frozen, seniorMaxRequestRedeem: eligibleShares })
+    mocks.redeemAssetsData = netAssets
+    mocks.quoteSharesForAmount = (amount) => amount > netAssets ? maxShares + 1n : maxShares
+
+    renderVaults('/vaults/senior')
+    fireEvent.click(screen.getByRole('button', { name: 'withdraw' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Max' }))
+
+    expect(screen.getByLabelText('Amount to withdraw')).toHaveValue(maxText)
+    expect(screen.getByRole('button', { name: 'Review withdrawal' })).toBeEnabled()
+    expect(screen.getByText('Estimated position value').parentElement).toHaveTextContent('500')
+    expect(mocks.redeemAssetsArgs).toHaveBeenCalledWith(expect.objectContaining({ args: [maxShares] }))
+
+    if (netAssets === 498_749_999n) {
+      fireEvent.change(screen.getByLabelText('Amount to withdraw'), { target: { value: '498.75' } })
+      expect(screen.getByRole('button', { name: 'Review withdrawal' })).toBeDisabled()
+    }
+  })
+
+  it.each(['eligible shares', 'redeem estimate', 'failed redeem estimate with cached data'] as const)(
+    'does not fall back to gross position value when the %s read is unavailable',
+    (missingRead) => {
+      mocks.account.address = '0x1111111111111111111111111111111111111111'
+      mocks.account.isConnected = true
+      const reads = liveReadFixture()
+      mocks.readContractsData = missingRead === 'eligible shares'
+        ? reads.map((result, index) => index === 5 ? { status: 'failure' as const } : result)
+        : reads
+      mocks.redeemAssetsData = missingRead === 'redeem estimate' ? undefined : assets(500)
+      mocks.redeemAssetsError = missingRead === 'failed redeem estimate with cached data'
+
+      renderVaults('/vaults/senior')
+      fireEvent.click(screen.getByRole('button', { name: 'withdraw' }))
+
+      const maxButton = screen.getByRole('button', { name: 'Max' })
+      expect(maxButton).toBeDisabled()
+      fireEvent.click(maxButton)
+      expect(screen.getByLabelText('Amount to withdraw')).toHaveValue('')
+      expect(screen.queryByText('Available to request:')).not.toBeInTheDocument()
+      expect(screen.getByText('Estimated position value').parentElement).toHaveTextContent('500')
+      expect(mocks.redeemAssetsArgs).toHaveBeenCalledWith(expect.objectContaining({
+        query: expect.objectContaining({ enabled: missingRead !== 'eligible shares' }),
+      }))
+    },
+  )
+
+  it.each(['senior', 'junior'] as const)(
+    'keeps %s Max disabled for zero eligible shares even if an older redeem quote exists',
+    (tranche) => {
+      mocks.account.address = '0x1111111111111111111111111111111111111111'
+      mocks.account.isConnected = true
+      mocks.readContractsData = liveReadFixture(tranche === 'senior'
+        ? { seniorMaxRequestRedeem: 0 }
+        : { juniorMaxRequestRedeem: 0 })
+      mocks.redeemAssetsData = assets(500)
+
+      renderVaults(`/vaults/${tranche}`)
+      fireEvent.click(screen.getByRole('button', { name: 'withdraw' }))
+
+      expect(screen.getByRole('button', { name: 'Max' })).toBeDisabled()
+      expect(screen.getByText('Available to request:').parentElement).toHaveTextContent('0')
+      expect(screen.getByText('Estimated position value').parentElement).toHaveTextContent(tranche === 'senior' ? '500' : '100')
+      expect(mocks.redeemAssetsArgs).toHaveBeenCalledWith(expect.objectContaining({
+        args: [0n],
+        query: expect.objectContaining({ enabled: false }),
+      }))
+    },
+  )
 
   it('discards a pending withdrawal review after the amount changes', async () => {
     mocks.account.address = '0x1111111111111111111111111111111111111111'
@@ -1565,10 +1691,11 @@ describe('Vaults page', () => {
     expect(within(section).getByText('11.20%')).toBeInTheDocument()
   })
 
-  it('sizes deposits from the wallet balance and withdrawals from the position value', () => {
+  it('sizes deposits from the wallet balance and unfrozen withdrawals from the redeem quote', () => {
     mocks.account.address = '0x1111111111111111111111111111111111111111'
     mocks.account.isConnected = true
     mocks.readContractsData = liveReadFixture({ walletAssets: 1_000, seniorUserShares: 250 })
+    mocks.redeemAssetsData = assets(500)
 
     renderVaults('/vaults/senior')
     const deposits = within(screen.getByRole('group', { name: 'Amount to deposit shortcuts' }))
