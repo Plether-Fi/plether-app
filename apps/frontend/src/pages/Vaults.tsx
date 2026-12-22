@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { formatUnits, parseUnits, zeroAddress, type Address } from 'viem'
 import { getAccount } from '@wagmi/core'
-import { useAccount, useChainId, useConfig, useReadContracts } from 'wagmi'
+import { useAccount, useChainId, useConfig, useReadContract, useReadContracts } from 'wagmi'
 import { Link, useParams } from 'react-router-dom'
 import { captureAnalyticsEvent } from '../analytics/client'
 import { useSettingsStore } from '../stores/settingsStore'
@@ -4805,6 +4805,18 @@ function VaultActionPanel({
       setShowPreview(false)
     }
   }
+  const { data: estimatedRedeemAssets, isError: redeemEstimateError } = useReadContract({
+    chainId: PERPS_ARBITRUM_SEPOLIA_CHAIN_ID,
+    address: tranche.address,
+    abi: TRANCHE_VAULT_READ_ABI,
+    functionName: 'estimateRedeemAssets',
+    args: [liveData.maxRequestRedeem ?? 0n],
+    query: {
+      enabled: isConnected && mode === 'withdraw' && (liveData.maxRequestRedeem ?? 0n) > 0n,
+      refetchInterval: 60_000,
+      staleTime: 15_000,
+    },
+  })
   const {
     data: quoteData,
     isLoading: isQuoteLoading,
@@ -4841,10 +4853,12 @@ function VaultActionPanel({
   const positionValue = liveData.userShares !== undefined && liveData.sharePrice !== undefined
     ? Number(formatUnits(liveData.userShares, SHARE_DECIMALS)) * liveData.sharePrice
     : undefined
-  const estimatedPositionAssets = positionValue !== undefined && Number.isFinite(positionValue)
-    ? parseUnits(positionValue.toFixed(ASSETS_DECIMALS), ASSETS_DECIMALS)
-    : undefined
-  const maxAmount = mode === 'deposit' ? snapshot.walletAssets : estimatedPositionAssets
+  const maxWithdrawalAssets = liveData.maxRequestRedeem === undefined
+    ? undefined
+    : liveData.maxRequestRedeem === 0n
+      ? 0n
+      : redeemEstimateError ? undefined : asBigInt(estimatedRedeemAssets)
+  const maxAmount = mode === 'deposit' ? snapshot.walletAssets : maxWithdrawalAssets
   const exceedsAvailable = isConnected && maxAmount !== undefined && amountRaw > maxAmount
   const liveDepositLimit = depositMode === 'Open for deposits'
     ? liveData.maxRequestDeposit
@@ -5119,7 +5133,7 @@ function VaultActionPanel({
             }}
             token={{ symbol: PERPS_SETTLEMENT_TOKEN_LABEL, decimals: ASSETS_DECIMALS }}
             balance={isConnected ? maxAmount : undefined}
-            balanceLabel={mode === 'deposit' ? 'Wallet balance:' : 'Estimated position value:'}
+            balanceLabel={mode === 'deposit' ? 'Wallet balance:' : 'Available to request:'}
             label={mode === 'deposit' ? 'Amount to deposit' : 'Amount to withdraw'}
             showAmountShortcuts
             error={inputError}
@@ -5161,7 +5175,7 @@ function VaultActionPanel({
             ) : (
               <>
                 <PreviewRow
-                  label="Position value"
+                  label="Estimated position value"
                   value={positionValue === undefined
                     ? '--'
                     : <TokenAmount token={PERPS_SETTLEMENT_TOKEN_LABEL} amount={POSITION_EXACT_FORMATTER.format(positionValue)} />}
