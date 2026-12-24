@@ -295,4 +295,59 @@ describe('analytics client', () => {
     captureAnalyticsEvent('perps sponsored operation', { stage: 'submitting' })
     expect(posthogMock.capture).toHaveBeenCalledWith('perps sponsored operation', { stage: 'submitting', deployment_name: 'sepolia' })
   })
+
+  it('sanitizes coarse Insights & Macro arrival attribution strictly against the allowlist', () => {
+    expect(sanitizeAnalyticsProperties({
+      surface: 'perps',
+      arrival_source: 'insights',
+      macro_surface: 'nfp',
+      utm_source: 'twitter',
+      event_slug: 'nfp-2027-01-08',
+      raw_url: 'https://app.plether.com/?src=insights&macro=nfp',
+    })).toEqual({
+      surface: 'perps',
+      arrival_source: 'insights',
+      macro_surface: 'nfp',
+    })
+
+    // Drops macro_surface without arrival_source=insights or with unknown values
+    expect(sanitizeAnalyticsProperties({
+      surface: 'perps',
+      macro_surface: 'cpi',
+    })).toEqual({ surface: 'perps' })
+
+    expect(sanitizeAnalyticsProperties({
+      surface: 'perps',
+      arrival_source: 'insights',
+      macro_surface: 'nfp-2027-01-08',
+    })).toEqual({ surface: 'perps', arrival_source: 'insights' })
+
+    for (const surface of ['ppi', 'fomc', 'ecb', 'boj'] as const) {
+      expect(sanitizeAnalyticsProperties({
+        surface: 'perps',
+        arrival_source: 'insights',
+        macro_surface: surface,
+      })).toEqual({
+        surface: 'perps',
+        arrival_source: 'insights',
+        macro_surface: surface,
+      })
+    }
+
+    expect(sanitizeAnalyticsProperties({
+      surface: 'perps',
+      arrival_source: 'insights',
+      macro_surface: 'fomc-2027-01-27',
+    })).toEqual({ surface: 'perps', arrival_source: 'insights' })
+
+    expect(sanitizeFrontendLogAttributes({
+      arrival_source: 'insights',
+      macro_surface: 'hub',
+      component: 'perps_trade_ticket',
+    })).toEqual({
+      arrival_source: 'insights',
+      macro_surface: 'hub',
+      component: 'perps_trade_ticket',
+    })
+  })
 })

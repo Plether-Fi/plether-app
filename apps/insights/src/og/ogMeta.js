@@ -4,6 +4,8 @@ const TRADE_ID_RE = /^0x[0-9a-fA-F]{64}:\d+$/;
 const LOG_INDEX_RE = /^\d+$/;
 const POSITION_ID_RE = /^[a-zA-Z0-9_:-]{1,100}$/;
 const ORACLE_UPDATE_ID_RE = /^(?:latest|\d+)$/i;
+const MACRO_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const MACRO_REVISION_RE = /^\d+$/;
 
 function decodePositionIdSegment(raw) {
   if (typeof raw !== 'string') return null;
@@ -29,11 +31,91 @@ function escapeHtmlAttr(value) {
     .replaceAll("'", '&#39;');
 }
 
-export function resolveRouteOgMeta(url) {
+export function resolveRouteOgMeta(url, options = {}) {
   const origin = url.origin;
   const pathname = url.pathname;
   const canonicalUrl = `${origin}${pathname}`;
   const defaultImage = `${origin}/og/default.png`;
+  const macroManifest = options?.macroManifest ?? null;
+
+  if (pathname === '/macro' || pathname === '/macro/') {
+    return {
+      title: 'Plether Macro — The USD Event Lab — Plether Insights',
+      description: 'Measured PLXY price paths, historical surprise reactions, and live release tracking for US Nonfarm Payrolls (NFP) and US CPI.',
+      imageUrl: `${origin}/og/macro.png`,
+      imageAlt: 'Plether Macro — The USD Event Lab',
+      canonicalUrl: `${origin}/macro`,
+    };
+  }
+
+  if (pathname === '/macro/methodology' || pathname === '/macro/methodology/') {
+    return {
+      title: 'Macro Methodology — Plether Insights',
+      description: 'Timeline alignment, basket normalization, sample exclusions, early excursion formulas, and correction rules for Plether Macro.',
+      imageUrl: `${origin}/og/macro.png`,
+      imageAlt: 'Plether Macro Methodology — Plether Insights',
+      canonicalUrl: `${origin}/macro/methodology`,
+    };
+  }
+
+const MACRO_SERIES_DEFAULT_TITLES = {
+  nfp: { title: 'US Nonfarm Payrolls (NFP)', short: 'US Payrolls (NFP)' },
+  cpi: { title: 'US Consumer Price Index (CPI)', short: 'US CPI' },
+  ppi: { title: 'US Producer Price Index (PPI)', short: 'US PPI' },
+  fomc: { title: 'Federal Reserve Rate Decision (FOMC)', short: 'FOMC' },
+  ecb: { title: 'ECB Monetary Policy Decision', short: 'ECB' },
+  boj: { title: 'Bank of Japan Policy Decision', short: 'BoJ' },
+};
+
+  const macroSlugMatch = pathname.match(/^\/macro\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/);
+  if (macroSlugMatch) {
+    const slug = macroSlugMatch[1];
+    if (Object.prototype.hasOwnProperty.call(MACRO_SERIES_DEFAULT_TITLES, slug)) {
+      const cat = Array.isArray(macroManifest?.catalysts)
+        ? macroManifest.catalysts.find((c) => c?.key === slug)
+        : null;
+      const defaults = MACRO_SERIES_DEFAULT_TITLES[slug];
+      const titleName = cat?.title ?? defaults.title;
+      return {
+        title: `${titleName} — Plether Macro — Plether Insights`,
+        description: cat?.seriesDefinition ?? `Historical PLXY reactions and upcoming release schedule for ${titleName}.`,
+        imageUrl: `${origin}/og/macro/${slug}.png`,
+        imageAlt: `${titleName} — Plether Macro USD Event Lab`,
+        canonicalUrl: `${origin}/macro/${slug}`,
+      };
+    }
+
+    const ev = Array.isArray(macroManifest?.events)
+      ? macroManifest.events.find((item) => item?.slug === slug)
+      : null;
+    if (ev) {
+      const cat = Array.isArray(macroManifest?.catalysts)
+        ? macroManifest.catalysts.find((c) => c?.key === ev.catalyst)
+        : null;
+      const catTitle = cat?.shortTitle ?? MACRO_SERIES_DEFAULT_TITLES[ev.catalyst]?.short ?? String(ev.catalyst).toUpperCase();
+      const rev = Number.isSafeInteger(ev.contentRevision) ? ev.contentRevision : 1;
+      const dateStr = typeof ev.originalScheduledAt === 'string' ? ev.originalScheduledAt.slice(0, 10) : '';
+      const hasRecap = ev.activeWindowRevision !== null && ev.return15mPct !== null;
+      const moveNote = hasRecap
+        ? `PLXY 15m ${ev.return15mPct >= 0 ? '+' : '−'}${Math.abs(ev.return15mPct).toFixed(2)}%${ev.return60mPct != null ? `, 60m ${ev.return60mPct >= 0 ? '+' : '−'}${Math.abs(ev.return60mPct).toFixed(2)}%` : ''}. `
+        : '';
+      return {
+        title: `${catTitle} (${dateStr || ev.referencePeriod}) — Plether Macro`,
+        description: `${moveNote}Measured PLXY reaction path, historical surprise comparisons, and source evidence for ${catTitle} (${ev.referencePeriod}).`,
+        imageUrl: `${origin}/og/macro/${ev.slug}/${String(rev)}.png`,
+        imageAlt: `${catTitle} ${dateStr || ev.referencePeriod} PLXY macro event card`,
+        canonicalUrl: `${origin}/macro/${ev.slug}`,
+      };
+    }
+
+    return {
+      title: 'Page Not Found — Plether Insights',
+      description: 'The requested Plether Macro page could not be found.',
+      imageUrl: defaultImage,
+      imageAlt: 'Plether Insights — Page Not Found',
+      canonicalUrl,
+    };
+  }
 
   const positionMatch = pathname.match(/^\/wallets\/(0x[0-9a-fA-F]{40})\/positions\/([a-zA-Z0-9_:%-]{1,100})\/?$/);
   if (positionMatch) {
@@ -281,6 +363,25 @@ export function resolveRouteOgMeta(url) {
 }
 
 export function parseOgImageRoute(pathname) {
+  if (pathname === '/og/macro.png') {
+    return { kind: 'macro_hub' };
+  }
+  const macroSeriesMatch = pathname.match(/^\/og\/macro\/(nfp|cpi|ppi|fomc|ecb|boj)\.png$/);
+  if (macroSeriesMatch) {
+    return { kind: 'macro_series', catalyst: macroSeriesMatch[1] };
+  }
+  const macroEventMatch = pathname.match(/^\/og\/macro\/([a-z0-9]+(?:-[a-z0-9]+)*)\/(\d+)\.png$/);
+  if (
+    macroEventMatch &&
+    MACRO_SLUG_RE.test(macroEventMatch[1]) &&
+    MACRO_REVISION_RE.test(macroEventMatch[2])
+  ) {
+    return {
+      kind: 'macro_event',
+      slug: macroEventMatch[1],
+      revision: Number(macroEventMatch[2]),
+    };
+  }
   if (pathname === '/og/liquidity.png') {
     return { kind: 'liquidity' };
   }

@@ -74,3 +74,49 @@ export function vaultsAppUrl(chainId?: number | null): string {
   const chain = resolvePerpsChain(chainId)
   return `${chain.tradeAppUrl}/vaults`
 }
+
+export type MacroAttributionTag = 'hub' | 'nfp' | 'cpi' | 'ppi' | 'fomc' | 'ecb' | 'boj'
+
+const ALLOWED_MACRO_TAGS = new Set<string>(['hub', 'nfp', 'cpi', 'ppi', 'fomc', 'ecb', 'boj'])
+
+/**
+ * Attaches coarse, allowlisted Insights attribution parameters to the trading app root.
+ * Never appends event slugs, order parameters, wallet IDs, or UTMs.
+ */
+export function withInsightsSource(
+  baseUrl: string,
+  options?: { macro?: MacroAttributionTag },
+): string {
+  const parsed = new URL(baseUrl)
+  parsed.pathname = '/'
+  parsed.hash = ''
+  parsed.search = ''
+  parsed.searchParams.set('src', 'insights')
+  if (options?.macro && ALLOWED_MACRO_TAGS.has(options.macro)) {
+    parsed.searchParams.set('macro', options.macro)
+  }
+  return parsed.toString()
+}
+
+/**
+ * Resolves the attributed trading app CTA link for Macro surfaces.
+ * Suppresses the CTA (returns null) when the confirmed protocol network mismatches
+ * the published Macro manifest network.
+ */
+export function resolveMacroTradeCta(options: {
+  confirmedChainId: number | null | undefined
+  manifestNetwork: 'mainnet' | 'sepolia'
+  macroTag: MacroAttributionTag
+}): { href: string; label: string; isTestnet: boolean } | null {
+  const effectiveChainId = options.confirmedChainId ?? getDefaultChainId()
+  const chain = resolvePerpsChain(effectiveChainId)
+  const expectedTestnet = options.manifestNetwork === 'sepolia'
+  if (options.confirmedChainId != null && chain.isTestnet !== expectedTestnet) {
+    return null
+  }
+  return {
+    href: withInsightsSource(chain.tradeAppUrl, { macro: options.macroTag }),
+    label: chain.isTestnet ? 'Trade on Plether (Sepolia)' : 'Trade on Plether',
+    isTestnet: chain.isTestnet,
+  }
+}

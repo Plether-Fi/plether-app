@@ -20,12 +20,15 @@ import {
   type ProtocolTradeRecord,
   type TransactionRouteState,
 } from '../api'
+import { selectPrimaryMacroEvent, useMacroManifest } from '../api/macro'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TraderIdentity } from '../components/TraderIdentity'
 import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, Panel, Pnl } from '../components/ui'
 import { CurrentBadge } from '../divisions/CurrentBadge'
 import { useDivisions, useLiveDivisionsSummary } from '../divisions/query'
+import { MacroCountdown } from '../macro/MacroCountdown'
+import { formatReferencePeriod, formatSignedPct } from '../macro/math.ts'
 import { resolvePerpsChain } from '../utils/chain'
 import {
   formatCompactAssets,
@@ -102,6 +105,11 @@ export function OverviewPage() {
   const tradesQuery = useExecutionTrades(5)
   const liveQuery = useLiveDivisionsSummary()
   const publicationQuery = useDivisions()
+  const macroQuery = useMacroManifest()
+  const macroManifest = macroQuery.data?.manifest
+  const macroClockOffsetMs = macroQuery.data?.serverClockOffsetMs ?? 0
+  const macroNowMs = macroQuery.data ? macroQuery.data.fetchedAtMs + macroClockOffsetMs : 0
+  const primaryMacro = selectPrimaryMacroEvent(macroManifest, macroNowMs)
 
   const overview = overviewQuery.data
   const oracle = oracleQuery.data
@@ -382,6 +390,67 @@ export function OverviewPage() {
       </section>
 
       {/* Band 2: Primary Asymmetric 12-Col Split — Markets & Exposure (7) vs Pool Solvency & Treasury (5) */}
+      {primaryMacro ? (
+        <section aria-label="Plether Macro USD Event Lab teaser">
+          <Panel className="overflow-hidden border-brand-peach/35">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                  Plether Macro
+                </span>
+                <StatusPill
+                  tone={primaryMacro.kind === 'live' ? 'live' : primaryMacro.kind === 'upcoming' ? 'ready' : 'unknown'}
+                  label={
+                    primaryMacro.kind === 'live'
+                      ? 'Live window'
+                      : primaryMacro.kind === 'upcoming'
+                        ? 'Next USD catalyst'
+                        : 'Latest replay'
+                  }
+                />
+                <span className="text-sm font-semibold text-content-primary">
+                  {macroManifest?.catalysts.find((c) => c.key === primaryMacro.event.catalyst)?.title ??
+                    primaryMacro.event.catalyst.toUpperCase()}{' '}
+                  · {formatReferencePeriod(primaryMacro.event.referencePeriod)}
+                </span>
+                <span className="font-mono text-xs text-content-tertiary">
+                  {primaryMacro.event.effectiveAt ? formatUtc(primaryMacro.event.effectiveAt) : 'TBA'}
+                  {primaryMacro.kind === 'replay' && primaryMacro.event.return15mPct != null
+                    ? ` · +15m ${formatSignedPct(primaryMacro.event.return15mPct)}`
+                    : ''}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                {primaryMacro.kind !== 'replay' ? (
+                  <MacroCountdown
+                    effectiveAt={primaryMacro.event.effectiveAt}
+                    schedulingStatus={primaryMacro.event.schedulingStatus}
+                    serverClockOffsetMs={macroClockOffsetMs}
+                    compact
+                  />
+                ) : null}
+                <Link
+                  to={`/macro/${primaryMacro.event.slug}`}
+                  className="font-mono text-xs font-semibold text-brand-peach hover:underline"
+                >
+                  {primaryMacro.kind === 'live'
+                    ? 'Watch live →'
+                    : primaryMacro.kind === 'upcoming'
+                      ? 'View playbook →'
+                      : 'View replay →'}
+                </Link>
+                <Link
+                  to="/macro"
+                  className="font-mono text-xs text-content-secondary hover:text-content-primary hover:underline"
+                >
+                  Macro hub →
+                </Link>
+              </div>
+            </div>
+          </Panel>
+        </section>
+      ) : null}
+
       <section aria-label="Markets and Solvency overview" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left (7 cols): Markets & Exposure */}
         <Panel className="flex flex-col justify-between overflow-hidden lg:col-span-7">

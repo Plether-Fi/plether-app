@@ -1,0 +1,227 @@
+import { Link } from 'react-router-dom'
+import { PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
+import { Panel } from '../components/ui'
+import { INDICATIVE_LEVERAGE_DISCLOSURE } from '../macro/math.ts'
+
+export function MacroMethodologyPage() {
+  return (
+    <article className="mx-auto max-w-4xl space-y-6">
+      <PageBreadcrumbBar
+        items={[
+          { label: 'Macro', to: '/macro' },
+          { label: 'Methodology' },
+        ]}
+      />
+
+      <header>
+        <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
+          Plether Macro · Methodology &amp; Calculation Rules
+        </p>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-content-primary sm:text-4xl">
+          How PLXY macro reactions are measured
+        </h1>
+        <p className="mt-3 text-base leading-7 text-content-secondary">
+          Every chart, return, excursion, and social card on Plether Macro comes from one pure,
+          versioned calculation module operating on published 60-second PLXY basket candles.
+        </p>
+      </header>
+
+      <Panel className="space-y-4 p-6">
+        <h2 className="text-xl font-semibold text-content-primary">Worked timeline &amp; variable release windows</h2>
+        <p className="text-sm leading-6 text-content-secondary">
+          For standard minute-aligned US data releases (NFP, CPI, PPI), Plether Macro reads 76
+          sixty-second buckets across <code className="font-mono">[T−16m, T+60m)</code>. For
+          central-bank decisions with a scheduled press conference (FOMC, ECB), the window extends
+          to 106 buckets across <code className="font-mono">[T−16m, T+90m)</code> with a distinct{' '}
+          <code className="font-mono">Presser (+30m)</code> marker. Candle timestamps mark the
+          bucket start; each close is plotted at the bucket end, preserving the exact release-minute
+          jump.
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs font-mono">
+            <thead className="border-b border-brand-border/25 text-content-tertiary">
+              <tr>
+                <th scope="col" className="pb-2 pr-4">Chart label</th>
+                <th scope="col" className="pb-2 pr-4">Source bucket (13:30 UTC print)</th>
+                <th scope="col" className="pb-2">Role</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-brand-border/15 text-content-secondary">
+              <tr><td className="py-2 pr-4 font-semibold text-content-primary">−15m</td><td className="py-2 pr-4">[13:14, 13:15)</td><td className="py-2">Live window opens</td></tr>
+              <tr><td className="py-2 pr-4 font-semibold text-brand-yellow">0m (reference)</td><td className="py-2 pr-4">[13:29, 13:30)</td><td className="py-2">Prior minute close anchor D(0)</td></tr>
+              <tr><td className="py-2 pr-4 font-semibold text-content-primary">+1m</td><td className="py-2 pr-4">[13:30, 13:31)</td><td className="py-2">First post-release minute</td></tr>
+              <tr><td className="py-2 pr-4 font-semibold text-content-primary">+15m</td><td className="py-2 pr-4">[13:44, 13:45)</td><td className="py-2">15-minute / statement checkpoint</td></tr>
+              <tr><td className="py-2 pr-4 font-semibold text-content-primary">+30m (FOMC / ECB)</td><td className="py-2 pr-4">[T+29m, T+30m)</td><td className="py-2">Press conference start anchor D(30)</td></tr>
+              <tr><td className="py-2 pr-4 font-semibold text-content-primary">+60m / +90m</td><td className="py-2 pr-4">[14:29, 14:30) or [T+89m, T+90m)</td><td className="py-2">End of live window / frozen replay</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="text-xs leading-5 text-content-tertiary">
+          The anchor <code className="font-mono">0m</code> is the prior minute close based on the
+          earliest Pyth component publication time in the basket. It is a reference close, not an
+          executable pre-release contract fill. For unscheduled Bank of Japan (BoJ) announcements,
+          Plether Macro tracks the <code className="font-mono">02:30–04:30 UTC</code> Tokyo session
+          in absolute PLXY alongside a separate fixed <code className="font-mono">06:30 UTC</code>{' '}
+          press-conference replay, enabling minute-relative comparisons only if an official verified
+          announcement timestamp is published.
+        </p>
+      </Panel>
+
+      <Panel className="space-y-4 p-6">
+        <h2 className="text-xl font-semibold text-content-primary">Units, scales &amp; data sources</h2>
+        <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-content-secondary">
+          <li>
+            <strong>US Nonfarm Payrolls (NFP):</strong> First reported seasonally adjusted monthly
+            change in total nonfarm payroll employment, stored as signed integers in thousands of
+            jobs (decimal scale 0). Unemployment rate and prior-month revisions are shown as sourced
+            context only.
+          </li>
+          <li>
+            <strong>US CPI &amp; US PPI:</strong> First reported seasonally adjusted monthly change
+            in all-items CPI-U or Final Demand PPI, stored as signed integers in tenths of a
+            percentage point (decimal scale 1, so <code className="font-mono">+0.3%</code> is
+            stored as <code className="font-mono">3</code> and{' '}
+            <code className="font-mono">−0.1%</code> as <code className="font-mono">-1</code>).
+            Core and 12-month rates never drive the headline surprise row.
+          </li>
+          <li>
+            <strong>Central-bank decisions (FOMC, ECB, BoJ):</strong> Policy instruments (FOMC
+            upper-bound target, ECB deposit facility rate, BoJ uncollateralized overnight call
+            target) are stored as integer basis points (e.g., <code className="font-mono">425</code>{' '}
+            displays as <code className="font-mono">4.25%</code>, surprises display in{' '}
+            <code className="font-mono">bps</code>). Policy actions (<em>Hike / Hold / Cut</em>) are
+            derived directly from official central-bank statements. Foreign central-bank surprises
+            carry inverse USD polarity on PLXY (a more hawkish ECB or BoJ strengthens EUR or JPY,
+            which can pull PLXY lower).
+          </li>
+          <li>
+            <strong>Expectation &amp; consensus policy:</strong> Official agencies supply schedules
+            and actuals, not market expectations. Surprise comparisons require a dated, documented
+            pre-release expectation locked at or before <code className="font-mono">T</code> — an
+            economist survey median for data releases, <strong>CME FedWatch</strong> (derived from
+            30-Day Fed Funds futures) for FOMC, or <strong>OIS modal</strong> pricing / survey for
+            ECB and BoJ. Missing pre-release proof leaves the release <em>Unclassified</em>;
+            expectations are never inferred from prior values or later revisions.
+          </li>
+        </ul>
+      </Panel>
+
+      <Panel className="space-y-4 p-6">
+        <h2 className="text-xl font-semibold text-content-primary">
+          Statement vs. Press Conference Reversal (FOMC &amp; ECB)
+        </h2>
+        <div className="overflow-x-auto border-l-2 border-brand-peach bg-app-bg/65 p-4 font-mono text-xs leading-7 text-content-primary">
+          R_stmt = R(+15m) = 100 × (D(15) − D(0)) / D(0)<br />
+          R_presser = 100 × (D(90) − D(30)) / D(30)<br />
+          Noise dead-zone ε = 0.05% (5 bps)
+        </div>
+        <p className="text-sm leading-6 text-content-secondary">
+          For 90-minute central-bank windows, Plether Macro classifies whether the Chair or
+          President&apos;s press conference (<code className="font-mono">+30m → +90m</code>) reversed
+          the initial statement reaction (<code className="font-mono">+15m</code>). Moves smaller
+          than <code className="font-mono">0.05%</code> are treated as flat. A{' '}
+          <strong>Full reversal</strong> or <strong>Partial fade</strong> requires the
+          press-conference leg itself to move strictly opposite to the initial statement direction;
+          if PLXY already crossed back before <code className="font-mono">+30m</code>, it is
+          classified separately as a <strong>Pre-presser reversal</strong> and never attributed to
+          the Q&amp;A. Historical reversal percentages appear only at 5+ directional statements (raw
+          counts with a <em>Small sample</em> badge at 1–4).
+        </p>
+      </Panel>
+
+      <Panel className="space-y-4 p-6">
+        <h2 className="text-xl font-semibold text-content-primary">Formulas &amp; basket normalization</h2>
+        <div className="overflow-x-auto border-l-2 border-brand-orange bg-app-bg/65 p-4 font-mono text-xs leading-7 text-content-primary">
+          Dclose = displayPriceCap − rawClosePrice<br />
+          Dhigh = displayPriceCap − rawLowPrice<br />
+          Dlow = displayPriceCap − rawHighPrice<br />
+          R(k) = 100 × (Dclose(k) − Dclose(0)) / Dclose(0)<br />
+          Downside for long USD (1st 5m) = 100 × max(0, D0 − min(Dlow)) / D0<br />
+          Upside for short USD (1st 5m) = 100 × max(0, max(Dhigh) − D0) / D0<br />
+          Range width = Downside for long USD + Upside for short USD
+        </div>
+        <p className="text-sm leading-6 text-content-secondary">
+          Higher displayed PLXY means a stronger USD. Arithmetic stays lossless in integer units
+          through normalization and rounds only for display. Basket identity is pinned to{' '}
+          <code className="font-mono">dxy-v1</code> (cap <code className="font-mono">200000000</code>).
+          Missing or nonpositive references suppress all relative returns; interior gaps break lines
+          and exclude that horizon from aggregate comparisons while keeping independent horizons
+          (such as a complete +15m when a gap occurs at +45m) valid.
+        </p>
+      </Panel>
+
+      <Panel className="space-y-4 p-6">
+        <h2 className="text-xl font-semibold text-content-primary">
+          Cohort horizons, overlaps, quality &amp; exclusions
+        </h2>
+        <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-content-secondary">
+          <li>
+            <strong>Multi-horizon series cohorts (12m / 24m / 36m):</strong> Series pages compute
+            explicit trailing 12-, 24-, and 36-month cohorts (defaulting to 12m for monthly data
+            releases and 24m for 8-per-year central-bank cycles). Uncovered horizons remain disabled
+            rather than silently falling back. Published event recaps preserve their original frozen
+            peer set and pinned window revisions permanently.
+          </li>
+          <li>
+            <strong>Overlapping windows:</strong> Releases whose live windows intersect another
+            covered release (such as ECB press conferences overlapping US PPI or Retail Sales) are
+            flagged automatically with an <em>Overlap</em> badge and can be excluded client-side via
+            the <em>Exclude overlaps</em> toggle in the Scenario Matrix.
+          </li>
+          <li>
+            <strong>Quality labels:</strong> <em>Observed Pyth basket</em> supports intraminute
+            OHLC excursions across five complete observed minutes. <em>Sampled history</em> (legacy
+            one-sample-per-minute buckets that may carry a leg forward up to 5 minutes) and{' '}
+            <em>Reconstructed PLXY · minute closes</em> compute closes-only ranges. Mixed cohorts
+            use closes across the whole cohort and never blend OHLC extremes with sampled closes.
+          </li>
+          <li>
+            <strong>Display thresholds:</strong> 0 matches shows <em>No matching history</em>; 1–4
+            shows individual returns with a <em>Small sample</em> badge; 5+ shows median and range;
+            6+ complete comparable paths enables pointwise median / 25th–75th percentile bands
+            (linear interpolation at index <code className="font-mono">(n−1)×p</code>) and absolute
+            15m ranking (with explicit ties and denominator including today&apos;s print).
+          </li>
+          <li>
+            <strong>Indicative gross leverage sensitivity (50× / 150× / 333×):</strong> Plether
+            calculates contract notional from the raw basket price (<code className="font-mono">2 − D₀</code>),
+            while P&amp;L uses displayed price changes (<code className="font-mono">D(k) − D₀</code>).
+            Indicative gross sensitivity on margin is therefore{' '}
+            <code className="font-mono">|R(k)| × L × D₀ / (2 − D₀)</code>, paired alongside the
+            observed first-5m adverse PLXY excursion. Theoretical 100%-loss distances are omitted
+            because maintenance liquidation can occur earlier and could be mistaken for a liquidation
+            threshold. {INDICATIVE_LEVERAGE_DISCLOSURE}
+          </li>
+        </ul>
+      </Panel>
+
+      <Panel className="space-y-4 p-6">
+        <h2 className="text-xl font-semibold text-content-primary">
+          Corrections, delays &amp; what chart data can establish
+        </h2>
+        <p className="text-sm leading-6 text-content-secondary">
+          Subsequent BLS economic revisions are recorded separately from editorial corrections to a
+          transcription error. Corrections increment the revision, display a public notice, preserve
+          the original artifact, and never alter the frozen comparison set. Delayed releases suspend
+          countdown timers and scenario highlighting until an official verified time is confirmed;
+          events are never aligned to the largest price move.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          <strong>What minute candles can and cannot establish:</strong> Minute OHLC candles show
+          reference basket levels and first-5m bounds, but cannot determine whether a minute&apos;s
+          high or low occurred first, nor establish executable contract fills, VPI, fees, carry, or
+          exact liquidation timing.
+        </p>
+      </Panel>
+
+      <div>
+        <Link
+          to="/macro"
+          className="inline-flex border border-brand-orange bg-brand-orange px-5 py-2.5 text-sm font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg"
+        >
+          Back to Plether Macro
+        </Link>
+      </div>
+    </article>
+  )
+}

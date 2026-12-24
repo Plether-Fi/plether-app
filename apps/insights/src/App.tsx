@@ -1,7 +1,9 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { DEFAULT_COMPETITION_SLUG } from './api'
+import { useMacroManifest } from './api/macro'
 import { Layout } from './components/Layout'
-import { Panel } from './components/ui'
+import { LoadingState, Panel } from './components/ui'
 import { AccountPage } from './pages/AccountPage'
 import { CompetitionArchivePage } from './pages/CompetitionArchivePage'
 import { CompetitionMethodologyPage } from './pages/CompetitionMethodologyPage'
@@ -29,6 +31,52 @@ import { TransactionPage } from './pages/TransactionPage'
 import { TreasuryPage } from './pages/TreasuryPage'
 import { WalletPage } from './pages/WalletPage'
 import { WeeklyResultsPage } from './pages/WeeklyResultsPage'
+
+const MacroHubPage = lazy(() =>
+  import('./pages/MacroHubPage').then((mod) => ({ default: mod.MacroHubPage })),
+)
+const MacroSeriesPage = lazy(() =>
+  import('./pages/MacroSeriesPage').then((mod) => ({ default: mod.MacroSeriesPage })),
+)
+const MacroEventPage = lazy(() =>
+  import('./pages/MacroEventPage').then((mod) => ({ default: mod.MacroEventPage })),
+)
+const MacroMethodologyPage = lazy(() =>
+  import('./pages/MacroMethodologyPage').then((mod) => ({ default: mod.MacroMethodologyPage })),
+)
+
+function MacroLazyFallback() {
+  return (
+    <Panel>
+      <LoadingState rows={4} />
+    </Panel>
+  )
+}
+
+function MacroSlugRoute() {
+  const { slug = '' } = useParams()
+  const manifestQuery = useMacroManifest()
+
+  if (manifestQuery.isLoading && !manifestQuery.data) {
+    return <MacroLazyFallback />
+  }
+
+  const manifest = manifestQuery.data?.manifest
+  if (!manifest?.features.enabled) {
+    return <NotFoundPage />
+  }
+
+  const matchedCatalyst = manifest.catalysts.find((c) => c.key === slug)
+  if (matchedCatalyst) {
+    return <MacroSeriesPage catalystKey={matchedCatalyst.key} />
+  }
+
+  if (manifest.events.some((e) => e.slug === slug)) {
+    return <MacroEventPage slug={slug} />
+  }
+
+  return <NotFoundPage />
+}
 
 function LegacyCompetitionWalletRedirect() {
   const { address = '' } = useParams()
@@ -89,6 +137,30 @@ export default function App() {
         <Routes>
           <Route path="/" element={<OverviewPage />} />
           <Route path="/execution" element={<ExecutionPage />} />
+          <Route
+            path="/macro"
+            element={
+              <Suspense fallback={<MacroLazyFallback />}>
+                <MacroHubPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/macro/methodology"
+            element={
+              <Suspense fallback={<MacroLazyFallback />}>
+                <MacroMethodologyPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/macro/:slug"
+            element={
+              <Suspense fallback={<MacroLazyFallback />}>
+                <MacroSlugRoute />
+              </Suspense>
+            }
+          />
           <Route path="/oracle" element={<OraclePage />} />
           <Route path="/oracle/updates/:id" element={<OracleUpdateDetailPage />} />
           <Route path="/oracle/feeds/:feedId" element={<OracleFeedDetailPage />} />

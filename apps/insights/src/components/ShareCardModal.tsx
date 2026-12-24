@@ -19,36 +19,53 @@ interface ShareCardModalProps {
   cards: ShareCardOption[]
   initialCardId?: string
   triggerLabel?: string
+  triggerVariant?: 'primary' | 'secondary'
   shareUrl?: string
+  disabledReason?: string | null
+}
+
+function isMacroShareCard(data: ShareCardData): boolean {
+  return data.kind === 'macro_matrix' || data.kind === 'macro_recap'
 }
 
 export function ShareCardModal({
   cards,
   initialCardId,
   triggerLabel = 'Share card',
+  triggerVariant = 'primary',
   shareUrl,
+  disabledReason = null,
 }: ShareCardModalProps) {
   const [isOpen, setIsOpen] = useState(false)
+  const [frozenCards, setFrozenCards] = useState<ShareCardOption[]>(cards)
   const [selectedId, setSelectedId] = useState<string>(initialCardId ?? cards.at(0)?.id ?? '')
-  const [busy, setBusy] = useState<'download' | 'copy' | null>(null)
+  const [busy, setBusy] = useState<'download' | 'copy' | 'link' | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
 
+  const displayCards = isOpen ? frozenCards : cards
   const activeCard =
-    cards.find((card) => card.id === selectedId) ?? cards.at(0)
+    displayCards.find((card) => card.id === selectedId) ?? displayCards.at(0)
 
   const svg = useMemo(
-    () => (isOpen && activeCard ? buildShareCardSvg(activeCard.data) : ''),
-    [isOpen, activeCard],
+    () => (isOpen && activeCard && !disabledReason ? buildShareCardSvg(activeCard.data) : ''),
+    [isOpen, activeCard, disabledReason],
   )
   const previewSrc = useMemo(() => (svg ? svgToDataUrl(svg) : ''), [svg])
-
-  if (!activeCard) return null
 
   const pageOrigin =
     typeof window !== 'undefined' && window.location.origin.startsWith('http')
       ? window.location.origin
       : 'https://insights.plether.com'
+
+  if (!activeCard && !disabledReason) return null
+
   const canonicalCardUrl = (() => {
+    if (!activeCard) {
+      return shareUrl ?? pageOrigin
+    }
+    if (activeCard.data.kind === 'macro_matrix' || activeCard.data.kind === 'macro_recap') {
+      return activeCard.data.canonicalUrl || `${pageOrigin}/macro/${activeCard.data.slug}`
+    }
     if (activeCard.data.kind === 'liquidity_efficiency') {
       return `${pageOrigin}/liquidity`
     }
@@ -72,16 +89,36 @@ export function ShareCardModal({
   })()
 
   const resolvedShareUrl = shareUrl ?? canonicalCardUrl
-  const tweetUrl = buildShareTweetUrl(activeCard.data, resolvedShareUrl)
+  const tweetUrl = activeCard ? buildShareTweetUrl(activeCard.data, resolvedShareUrl) : null
+  const isMacro = activeCard ? isMacroShareCard(activeCard.data) : Boolean(disabledReason)
 
   function openModal() {
+    // Freeze the selected snapshot so live 5s updates do not mutate cards during export.
+    setFrozenCards(cards.map((c) => ({ ...c, data: structuredClone(c.data) })))
     setSelectedId(initialCardId ?? cards.at(0)?.id ?? '')
     setFeedback(null)
     setIsOpen(true)
   }
 
+  async function handleCopyCanonicalLink() {
+    setBusy('link')
+    setFeedback(null)
+    try {
+      if ('clipboard' in navigator && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(resolvedShareUrl)
+        setFeedback('Copied canonical link to clipboard')
+      } else {
+        setFeedback(resolvedShareUrl)
+      }
+    } catch {
+      setFeedback('Could not copy link — copy it directly from the address bar')
+    } finally {
+      setBusy(null)
+    }
+  }
+
   async function handleDownloadPng() {
-    if (!svg || !activeCard) return
+    if (!svg || !activeCard || disabledReason) return
     setBusy('download')
     setFeedback(null)
     try {
@@ -103,7 +140,7 @@ export function ShareCardModal({
   }
 
   async function handleCopyImage() {
-    if (!svg || !activeCard) return
+    if (!svg || !activeCard || disabledReason) return
     setBusy('copy')
     setFeedback(null)
     try {
@@ -127,7 +164,11 @@ export function ShareCardModal({
         type="button"
         aria-haspopup="dialog"
         onClick={openModal}
-        className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border border-brand-orange bg-brand-orange px-3.5 py-2 font-sans text-sm font-semibold leading-5 text-content-primary transition-colors hover:bg-brand-orange/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach"
+        className={
+          triggerVariant === 'secondary'
+            ? 'inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border border-brand-border/35 bg-app-bg/70 px-3.5 py-2 font-sans text-sm font-semibold leading-5 text-content-primary transition-colors hover:border-brand-peach hover:text-brand-peach focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach'
+            : 'inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border border-brand-orange bg-brand-orange px-3.5 py-2 font-sans text-sm font-semibold leading-5 text-content-primary transition-colors hover:bg-brand-orange/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach'
+        }
       >
         <svg
           aria-hidden="true"
@@ -149,9 +190,15 @@ export function ShareCardModal({
 
       <Modal
         isOpen={isOpen}
-        onClose={() => { setIsOpen(false) }}
-        title="Shareable social card"
-        subtitle="Export a verified 2400×1260 retina PNG for X, Discord, or Farcaster"
+        onClose={() => {
+          setIsOpen(false)
+        }}
+        title={isMacro ? 'Share Plether Macro card' : 'Shareable social card'}
+        subtitle={
+          isMacro
+            ? 'Snapshot frozen for export — 2400×1260 PNG derived from the exact Plether Macro view model'
+            : 'Export a verified 2400×1260 retina PNG for X, Discord, or Farcaster'
+        }
         size="2xl"
         busy={busy !== null}
         footer={
@@ -163,80 +210,115 @@ export function ShareCardModal({
             ) : null}
             <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
+                {!disabledReason && activeCard ? (
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      void handleCopyImage()
+                    }}
+                    className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+                  >
+                    {busy === 'copy' ? 'Copying…' : 'Copy image'}
+                  </button>
+                ) : null}
+                {isMacro ? (
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      void handleCopyCanonicalLink()
+                    }}
+                    className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+                  >
+                    {busy === 'link' ? 'Copying…' : 'Copy canonical link'}
+                  </button>
+                ) : null}
+                {tweetUrl && !disabledReason ? (
+                  <a
+                    href={tweetUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 hover:border-brand-peach hover:bg-surface-panel hover:underline hover:underline-offset-4 sm:flex-none"
+                  >
+                    Post on X ↗
+                  </a>
+                ) : null}
+              </div>
+              {!disabledReason && activeCard ? (
                 <button
                   type="button"
                   disabled={busy !== null}
                   onClick={() => {
-                    void handleCopyImage()
+                    void handleDownloadPng()
                   }}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+                  className="inline-flex min-h-11 w-full items-center justify-center border border-brand-peach bg-brand-peach px-4 py-2 text-base font-medium text-app-bg transition-all duration-200 enabled:hover:border-brand-orange enabled:hover:bg-brand-orange enabled:hover:text-content-primary enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                 >
-                  {busy === 'copy' ? 'Copying…' : 'Copy image'}
+                  {busy === 'download' ? 'Exporting PNG…' : 'Download PNG'}
                 </button>
-                <a
-                  href={tweetUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 hover:border-brand-peach hover:bg-surface-panel hover:underline hover:underline-offset-4 sm:flex-none"
-                >
-                  Post on X ↗
-                </a>
-              </div>
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => {
-                  void handleDownloadPng()
-                }}
-                className="inline-flex min-h-11 w-full items-center justify-center border border-brand-peach bg-brand-peach px-4 py-2 text-base font-medium text-app-bg transition-all duration-200 enabled:hover:border-brand-orange enabled:hover:bg-brand-orange enabled:hover:text-content-primary enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-              >
-                {busy === 'download' ? 'Exporting PNG…' : 'Download PNG'}
-              </button>
+              ) : null}
             </div>
           </div>
         }
       >
         <div className="space-y-4 sm:space-y-5">
-          {cards.length > 1 ? (
+          {disabledReason ? (
             <div
-              role="tablist"
-              aria-label="Choose share card type"
-              className="flex flex-wrap gap-1.5"
+              role="status"
+              className="border border-brand-yellow/45 bg-brand-yellow/10 p-4 text-sm text-brand-yellow"
             >
-              {cards.map((card) => {
-                const selected = card.id === activeCard.id
-                return (
-                  <button
-                    key={card.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => {
-                      setSelectedId(card.id)
-                      setFeedback(null)
-                    }}
-                    className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      selected
-                        ? 'border-brand-peach bg-brand-peach text-app-bg'
-                        : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
-                    }`}
-                  >
-                    {card.label}
-                  </button>
-                )
-              })}
+              <p className="font-semibold">Image export temporarily disabled</p>
+              <p className="mt-1 text-xs leading-5 text-content-secondary">{disabledReason}</p>
+              <p className="mt-2 font-mono text-xs text-content-primary break-all">
+                Canonical URL: {resolvedShareUrl}
+              </p>
             </div>
-          ) : null}
+          ) : (
+            <>
+              {displayCards.length > 1 ? (
+                <div
+                  role="tablist"
+                  aria-label="Choose share card type"
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {displayCards.map((card) => {
+                    const selected = card.id === activeCard?.id
+                    return (
+                      <button
+                        key={card.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() => {
+                          setSelectedId(card.id)
+                          setFeedback(null)
+                        }}
+                        className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          selected
+                            ? 'border-brand-peach bg-brand-peach text-app-bg'
+                            : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                        }`}
+                      >
+                        {card.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : null}
 
-          <div className="overflow-hidden border border-brand-border/20 bg-app-bg-deep">
-            <img
-              src={previewSrc}
-              alt={`Preview of ${activeCard.label} share card`}
-              width={1200}
-              height={630}
-              className="block aspect-[1200/630] w-full"
-            />
-          </div>
+              {activeCard ? (
+                <div className="overflow-hidden border border-brand-border/20 bg-app-bg-deep">
+                  <img
+                    src={previewSrc}
+                    alt={`Preview of ${activeCard.label} share card`}
+                    width={1200}
+                    height={630}
+                    className="block aspect-[1200/630] w-full"
+                  />
+                </div>
+              ) : null}
+            </>
+          )}
         </div>
       </Modal>
     </>

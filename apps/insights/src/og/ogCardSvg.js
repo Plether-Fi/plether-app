@@ -1,3 +1,9 @@
+import {
+  buildMacroMatrixCardSvg,
+  buildMacroOgScheduleSvg,
+  buildMacroRecapCardSvg,
+} from '../macro/macroCardSvg.js';
+
 export const OG_CARD_WIDTH = 1200;
 export const OG_CARD_HEIGHT = 630;
 
@@ -893,6 +899,9 @@ export function buildDefaultOgSvg() {
 
 export function buildOgCardSvg(data) {
   if (!data || data.kind === 'default') return buildDefaultOgSvg();
+  if (data.kind === 'macro_matrix') return buildMacroMatrixCardSvg(data);
+  if (data.kind === 'macro_recap') return buildMacroRecapCardSvg(data);
+  if (data.kind === 'macro_schedule') return buildMacroOgScheduleSvg(data);
 
   const networkTag = data.releaseVersion
     ? `${data.networkName} · ${data.releaseVersion}`
@@ -1951,6 +1960,120 @@ export function selectOracleHealthOgCardData(healthPayload) {
     observedAt: data.live.latestPublishTime ?? data.observedAt ?? '',
     priceHistory24h: mapOraclePriceHistory24h(data.priceHistory24h),
     components,
+  };
+}
+
+export function selectMacroHubOgCardData(manifest, origin = 'https://insights.plether.com') {
+  if (!manifest) return null;
+  const nextEv = Array.isArray(manifest.events)
+    ? [...manifest.events]
+        .filter((e) => e.schedulingStatus === 'scheduled' && e.effectiveAt)
+        .sort((a, b) => Date.parse(a.effectiveAt) - Date.parse(b.effectiveAt))[0] ?? null
+    : null;
+  const networkName = manifest.network === 'sepolia' ? 'Arbitrum Sepolia' : 'Arbitrum One';
+  return {
+    kind: 'macro_schedule',
+    title: 'Plether Macro — USD Event Lab',
+    subtitle: 'Measured PLXY price paths & surprise reactions for US NFP and US CPI',
+    effectiveAt: nextEv?.effectiveAt ?? null,
+    evidenceLabel: 'Public read-only telemetry · Pyth FX basket (PLXY)',
+    canonicalUrl: `${origin}/macro`,
+    networkName,
+  };
+}
+
+export function selectMacroSeriesOgCardData(manifest, catalystKey, origin = 'https://insights.plether.com') {
+  const cat = Array.isArray(manifest?.catalysts)
+    ? manifest.catalysts.find((c) => c.key === catalystKey)
+    : null;
+  if (!cat) return null;
+  const nextEv = Array.isArray(manifest.events)
+    ? [...manifest.events]
+        .filter((e) => e.catalyst === catalystKey && e.schedulingStatus === 'scheduled' && e.effectiveAt)
+        .sort((a, b) => Date.parse(a.effectiveAt) - Date.parse(b.effectiveAt))[0] ?? null
+    : null;
+  const networkName = manifest.network === 'sepolia' ? 'Arbitrum Sepolia' : 'Arbitrum One';
+  return {
+    kind: 'macro_schedule',
+    title: cat.title,
+    subtitle: cat.seriesDefinition,
+    effectiveAt: nextEv?.effectiveAt ?? null,
+    evidenceLabel: `${cat.reporter} · ${cat.reportingUnit}`,
+    canonicalUrl: `${origin}/macro/${cat.key}`,
+    networkName,
+  };
+}
+
+export function selectMacroEventOgCardData(eventSnapshot, origin = 'https://insights.plether.com') {
+  if (!eventSnapshot?.event || !eventSnapshot?.catalyst) return null;
+  const { event, catalyst, archivedMetrics, cohort, rank15m, surprise } = eventSnapshot;
+  const networkName = eventSnapshot.network === 'sepolia' ? 'Arbitrum Sepolia' : 'Arbitrum One';
+  const canonicalUrl = `${origin}/macro/${event.slug}`;
+  const refPeriod = event.referencePeriod;
+
+  // Use stable schedule preview until a reviewed archived recap exists (never countdowns!)
+  if (archivedMetrics && (archivedMetrics.return60m?.complete || archivedMetrics.return15m?.complete)) {
+    const horizon = archivedMetrics.return60m?.complete ? '60m' : '15m';
+    const hm = horizon === '60m' ? archivedMetrics.return60m : archivedMetrics.return15m;
+    const returnPct = hm.returnPct;
+    if (returnPct != null && Number.isFinite(returnPct)) {
+      const sign = Math.abs(returnPct) < 0.005 ? '' : returnPct > 0 ? '+' : '−';
+      const returnText = `${sign}${Math.abs(returnPct).toFixed(2)}%`;
+      const maxOff = horizon === '15m' ? 15 : 60;
+      const chartPoints = (archivedMetrics.points || [])
+        .filter((pt) => !pt.provisional && pt.offsetMinutes >= -15 && pt.offsetMinutes <= maxOff)
+        .map((pt) => ({ offsetMinutes: pt.offsetMinutes, returnPct: pt.returnPct }));
+      const exc = archivedMetrics.earlyExcursion;
+      const earlyMovementFact = exc?.complete && exc.rangeWidthPct != null
+        ? `First 5m range ${exc.rangeWidthPct.toFixed(2)}% (${exc.basisLabel})`
+        : 'First 5m excursion unavailable';
+      const lev = horizon === '60m' ? archivedMetrics.leverage60m : archivedMetrics.leverage15m;
+      return {
+        kind: 'macro_recap',
+        slug: event.slug,
+        catalystKey: catalyst.key,
+        catalystTitle: catalyst.title,
+        referencePeriodLabel: refPeriod,
+        effectiveAt: event.effectiveAt,
+        contentRevision: event.contentRevision,
+        horizon,
+        priceOnly: event.values?.firstActual == null,
+        networkName,
+        firstActualText: surprise?.formattedActual ?? null,
+        consensusText: surprise?.formattedConsensus ?? null,
+        surpriseLabel: surprise?.direction && surprise.direction !== 'unclassified' ? surprise.label : null,
+        surpriseDirection: surprise?.direction ?? 'unclassified',
+        returnPct,
+        returnText,
+        secondaryHorizonLabel:
+          horizon === '60m' && archivedMetrics.return15m?.returnPct != null
+            ? `+15m ${archivedMetrics.return15m.returnPct >= 0 ? '+' : '−'}${Math.abs(archivedMetrics.return15m.returnPct).toFixed(2)}%`
+            : null,
+        rankLabel: rank15m?.label ?? null,
+        earlyMovementFact,
+        leverageScale: lev,
+        chartPoints,
+        evidenceLabel: archivedMetrics.evidenceLabel,
+        asOfIso: eventSnapshot.asOf,
+        canonicalUrl,
+      };
+    }
+  }
+
+  return {
+    kind: 'macro_schedule',
+    title: `${catalyst.title} · ${refPeriod}`,
+    subtitle:
+      event.values?.consensus != null && surprise?.formattedConsensus
+        ? `Consensus ${surprise.formattedConsensus} · Historical PLXY scenario matrix & live tracker`
+        : 'Scheduled USD catalyst · Historical PLXY paths & live reaction tracker',
+    effectiveAt: event.effectiveAt,
+    evidenceLabel:
+      cohort?.eligiblePriceCount > 0
+        ? `${String(cohort.eligiblePriceCount)} prior prints · ${cohort.rangeBasisLabel}`
+        : `${catalyst.reporter} · Published schedule`,
+    canonicalUrl,
+    networkName,
   };
 }
 

@@ -1,0 +1,242 @@
+{
+  "schemaVersion": 1,
+  "reservedSlugs": [
+    "nfp",
+    "cpi",
+    "ppi",
+    "fomc",
+    "ecb",
+    "boj",
+    "methodology"
+  ],
+  "catalysts": [
+    {
+      "key": "nfp",
+      "title": "US Nonfarm Payrolls (NFP)",
+      "shortTitle": "US Payrolls (NFP)",
+      "currency": "USD",
+      "category": "data_release",
+      "importance": "tier1",
+      "valueDisplayMode": "signed_change",
+      "windowPostMinutes": 60,
+      "secondaryHorizon": "60m",
+      "defaultCohortMonths": 12,
+      "expectationMethod": "economist_survey",
+      "supportsStatementPresserReversal": false,
+      "reporter": "U.S. Bureau of Labor Statistics (BLS)",
+      "seriesDefinition": "First reported seasonally adjusted monthly change in total nonfarm payroll employment, in thousands of jobs.",
+      "reportingUnit": "thousands of jobs",
+      "unitShort": "k",
+      "decimalScale": 0,
+      "comparisonRuleVersion": "macro-compare-v1",
+      "officialScheduleUrl": "https://www.bls.gov/schedule/2027/01_sched.htm",
+      "archiveUrl": "https://www.bls.gov/bls/news-release/empsit.htm",
+      "surpriseLabels": {
+        "positive": "Above consensus",
+        "zero": "In line",
+        "negative": "Below consensus"
+      },
+      "consensusPolicy": "Reuters poll of economists (median monthly payroll change), locked prior to release T. Missing pre-release proof leaves a release unclassified.",
+      "eventBrief": {
+        "whatItMeasures": "Net monthly change in paid US jobs outside agriculture, published by the BLS as part of the Employment Situation report.",
+        "whyItMovesUsd": "Stronger hiring typically lifts US Treasury yields and trims Fed rate-cut pricing (supporting USD / PLXY); weaker prints tend to pull yields lower — though direction is never guaranteed.",
+        "whipsawDrivers": "Prior two-month payroll revisions, the unemployment rate, and average hourly earnings print at the same second and frequently reverse the first-minute headline spike.",
+        "companionReleases": [
+          "Unemployment rate (U-3)",
+          "Prior-month payroll revisions",
+          "Average hourly earnings (m/m)"
+        ]
+      }
+    },
+    {
+      "key": "cpi",
+      "title": "US Consumer Price Index (CPI)",
+      "shortTitle": "US CPI",
+      "currency": "USD",
+      "category": "data_release",
+      "importance": "tier1",
+      "valueDisplayMode": "signed_change",
+      "windowPostMinutes": 60,
+      "secondaryHorizon": "60m",
+      "defaultCohortMonths": 12,
+      "expectationMethod": "economist_survey",
+      "supportsStatementPresserReversal": false,
+      "reporter": "U.S. Bureau of Labor Statistics (BLS)",
+      "seriesDefinition": "First reported seasonally adjusted monthly percentage change in all-items CPI-U, stored in tenths of a percentage point.",
+      "reportingUnit": "tenths of a percentage point (% m/m)",
+      "unitShort": "%",
+      "decimalScale": 1,
+      "comparisonRuleVersion": "macro-compare-v1",
+      "officialScheduleUrl": "https://www.bls.gov/schedule/2027/01_sched.htm",
+      "archiveUrl": "https://www.bls.gov/bls/news-release/cpi.htm",
+      "surpriseLabels": {
+        "positive": "Hotter",
+        "zero": "In line",
+        "negative": "Cooler"
+      },
+      "consensusPolicy": "Reuters poll of economists (median seasonally adjusted monthly all-items CPI-U change), locked prior to release T. Core and YoY prints are displayed as sourced context only and never drive the headline row.",
+      "eventBrief": {
+        "whatItMeasures": "Seasonally adjusted monthly percentage change in prices paid by US urban consumers across goods and services (all-items CPI-U).",
+        "whyItMovesUsd": "Hotter inflation tends to keep US rate expectations higher for longer (supporting USD / PLXY); cooler inflation tends to ease rate pressure — though pre-print positioning can invert the reaction.",
+        "whipsawDrivers": "Core CPI (ex-food & energy), 12-month headline/core rates, and shelter components print simultaneously and often drive follow-through or reversal after +1m.",
+        "companionReleases": [
+          "Core CPI (m/m, ex-food & energy)",
+          "Headline CPI (y/y)",
+          "Shelter & services components"
+        ]
+      }
+    },
+    {
+      "key": "ppi",
+      "title": "US Producer Price Index (PPI)",
+      "shortTitle": "US PPI",
+      "currency": "USD",
+      "category": "data_release",
+      "importance": "tier2",
+      "valueDisplayMode": "signed_change",
+      "windowPostMinutes": 60,
+      "secondaryHorizon": "60m",
+      "defaultCohortMonths": 12,
+      "expectationMethod": "economist_survey",
+      "supportsStatementPresserReversal": false,
+      "reporter": "U.S. Bureau of Labor Statistics (BLS)",
+      "seriesDefinition": "First reported seasonally adjusted monthly percentage change in Final Demand PPI, stored in tenths of a percentage point.",
+      "reportingUnit": "tenths of a percentage point (% m/m)",
+      "unitShort": "%",
+      "decimalScale": 1,
+      "comparisonRuleVersion": "macro-compare-v1",
+      "officialScheduleUrl": "https://www.bls.gov/schedule/2027/01_sched.htm",
+      "archiveUrl": "https://www.bls.gov/bls/news-release/ppi.htm",
+      "surpriseLabels": {
+        "positive": "Hotter",
+        "zero": "In line",
+        "negative": "Cooler"
+      },
+      "consensusPolicy": "Reuters poll of economists (median seasonally adjusted monthly Final Demand PPI change), locked prior to release T. Missing pre-release proof leaves a release unclassified.",
+      "eventBrief": {
+        "whatItMeasures": "Seasonally adjusted monthly percentage change in wholesale prices received by domestic US producers across final-demand goods, services, and construction.",
+        "whyItMovesUsd": "Several PPI healthcare, airfare, and portfolio-management components feed directly into the Federal Reserve’s preferred PCE inflation gauge — hotter prints often lift US front-end yields and PLXY (USD).",
+        "whipsawDrivers": "Core PPI (ex-food, energy & trade services), prior-month revisions, and simultaneous ECB rate decisions on overlapping Thursdays frequently reverse the initial headline spike.",
+        "companionReleases": [
+          "Final demand 12-month (NSA)",
+          "Final demand goods vs. services",
+          "Prior-month PPI revision"
+        ]
+      }
+    },
+    {
+      "key": "fomc",
+      "title": "FOMC Rate Decision & Press Conference",
+      "shortTitle": "FOMC Rate Decision",
+      "currency": "USD",
+      "category": "central_bank",
+      "importance": "tier1",
+      "valueDisplayMode": "rate_pct_from_bps",
+      "windowPostMinutes": 90,
+      "secondaryHorizon": "90m",
+      "defaultCohortMonths": 24,
+      "expectationMethod": "cme_fedwatch",
+      "supportsStatementPresserReversal": true,
+      "reporter": "Board of Governors of the Federal Reserve System",
+      "seriesDefinition": "FOMC federal funds target range upper bound in integer basis points (e.g. 425 = 4.25%), paired with the +30m Chair press conference window.",
+      "reportingUnit": "basis points (displayed as %)",
+      "unitShort": "%",
+      "decimalScale": 2,
+      "comparisonRuleVersion": "macro-compare-v1",
+      "officialScheduleUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "archiveUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+      "surpriseLabels": {
+        "positive": "Higher than expected",
+        "zero": "As expected",
+        "negative": "Lower than expected"
+      },
+      "consensusPolicy": "CME FedWatch 30-Day Fed Funds futures modal target upper bound locked prior to the 14:00 ET statement. Statement-vs-Presser reversal is tracked across the 90m window.",
+      "eventBrief": {
+        "whatItMeasures": "The Federal Open Market Committee’s target range for the overnight federal funds rate (tracked by upper bound), released with its policy statement and quarterly Summary of Economic Projections (SEP).",
+        "whyItMovesUsd": "US policy rates anchor global dollar carry and Treasury yields. Even when the decision matches CME FedWatch pricing, shifts in the statement language, SEP dot plot, or Chair press conference drive sharp PLXY repricing.",
+        "whipsawDrivers": "Initial 14:00 ET statement moves frequently fade or fully reverse once the Chair press conference begins at T+30m (14:30 ET) and Q&A clarifies the forward rate path.",
+        "companionReleases": [
+          "Policy statement & FOMC vote split",
+          "Quarterly SEP dot plot (Mar/Jun/Sep/Dec)",
+          "Chair press conference at T+30m"
+        ]
+      }
+    },
+    {
+      "key": "ecb",
+      "title": "ECB Deposit Rate & Press Conference",
+      "shortTitle": "ECB Rate Decision",
+      "currency": "EUR",
+      "category": "central_bank",
+      "importance": "tier1",
+      "valueDisplayMode": "rate_pct_from_bps",
+      "windowPostMinutes": 90,
+      "secondaryHorizon": "90m",
+      "defaultCohortMonths": 24,
+      "expectationMethod": "ois_modal",
+      "supportsStatementPresserReversal": true,
+      "reporter": "European Central Bank (ECB)",
+      "seriesDefinition": "ECB Governing Council deposit facility rate in integer basis points (e.g. 275 = 2.75%), released at 14:15 CET/CEST with press conference at T+30m (14:45 CET/CEST).",
+      "reportingUnit": "basis points (displayed as %)",
+      "unitShort": "%",
+      "decimalScale": 2,
+      "comparisonRuleVersion": "macro-compare-v1",
+      "officialScheduleUrl": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",
+      "archiveUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+      "surpriseLabels": {
+        "positive": "Higher than expected",
+        "zero": "As expected",
+        "negative": "Lower than expected"
+      },
+      "consensusPolicy": "Pre-release EUR OIS / Reuters modal deposit facility rate locked prior to the 14:15 CET/CEST announcement. Note EUR/USD makes up 57.6% of PLXY (inverse USD polarity).",
+      "eventBrief": {
+        "whatItMeasures": "The ECB Governing Council’s primary monetary policy steering rate — the deposit facility rate — alongside Eurosystem staff macroeconomic projections on quarterly meetings.",
+        "whyItMovesUsd": "EUR/USD carries a 57.6% weight in the PLXY USD basket with inverse polarity: a hawkish ECB hike or firmer Eurozone inflation outlook typically strengthens EUR and pushes PLXY lower (weaker USD), while dovish guidance lifts PLXY.",
+        "whipsawDrivers": "ECB decisions at 14:15 CEST (12:15 UTC) occasionally overlap US 08:30 ET (12:30 UTC) releases like US PPI, and the T+30m press conference frequently redirects the initial EUR move.",
+        "companionReleases": [
+          "Main Refinancing Operations (MRO) rate",
+          "Quarterly Eurosystem staff projections",
+          "President press conference at T+30m"
+        ]
+      }
+    },
+    {
+      "key": "boj",
+      "title": "Bank of Japan Policy Decision",
+      "shortTitle": "BoJ Rate Decision",
+      "currency": "JPY",
+      "category": "central_bank",
+      "importance": "tier1",
+      "valueDisplayMode": "rate_pct_from_bps",
+      "windowPostMinutes": 60,
+      "secondaryHorizon": "60m",
+      "defaultCohortMonths": 24,
+      "expectationMethod": "ois_modal",
+      "supportsStatementPresserReversal": false,
+      "reporter": "Bank of Japan (BoJ)",
+      "seriesDefinition": "BoJ uncollateralized overnight call rate target in integer basis points (e.g. 150 = 1.50%). Announced within the unscheduled Tokyo midday window (02:30–04:30 UTC), followed by the Governor press conference at 06:30 UTC.",
+      "reportingUnit": "basis points (displayed as %)",
+      "unitShort": "%",
+      "decimalScale": 2,
+      "comparisonRuleVersion": "macro-compare-v1",
+      "officialScheduleUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm",
+      "archiveUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+      "surpriseLabels": {
+        "positive": "Higher than expected",
+        "zero": "As expected",
+        "negative": "Lower than expected"
+      },
+      "consensusPolicy": "Pre-release JPY OIS / Reuters modal policy rate locked by 02:00 UTC before the Tokyo midday window. Decision charts display raw PLXY across 02:30–04:30 UTC without aligning to the largest price move; the 06:30 UTC Governor press conference is tracked in a separate relative window.",
+      "eventBrief": {
+        "whatItMeasures": "The Bank of Japan Policy Board’s target for the uncollateralized overnight call rate, released after each two-day Monetary Policy Meeting (MPM), plus quarterly Outlook Reports (Jan/Apr/Jul/Oct).",
+        "whyItMovesUsd": "USD/JPY carries a 13.6% weight in PLXY with inverse yen polarity: a hawkish BoJ hike or upward inflation revision typically strengthens JPY (lowering USD/JPY and pulling PLXY down), while cautious guidance weakens JPY and lifts PLXY.",
+        "whipsawDrivers": "Because the BoJ does not publish at a fixed minute during the Tokyo midday window (11:30–13:30 JST), traders watch both the unscheduled statement drop and the separate 15:30 JST (06:30 UTC) Governor press conference.",
+        "companionReleases": [
+          "Policy Board vote split",
+          "Quarterly Outlook Report (Jan/Apr/Jul/Oct)",
+          "Governor press conference at 06:30 UTC (15:30 JST)"
+        ]
+      }
+    }
+  ]
+}

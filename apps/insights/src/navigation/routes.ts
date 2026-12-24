@@ -38,6 +38,12 @@ export const NAV_PILLARS: readonly NavPillar[] = [
         shortLabel: 'Oracle',
         description: 'Pyth 6-feed FX basket admission, value-guards & FX freeze schedule',
       },
+      {
+        to: '/macro',
+        label: 'Macro · USD Event Lab',
+        shortLabel: 'Macro',
+        description: 'US NFP & CPI reaction playbooks, live PLXY paths & frozen replays',
+      },
     ],
   },
   {
@@ -155,6 +161,7 @@ export function resolveActivePillar(pathname: string): NavPillar {
   if (
     matchesPrefix(p, '/execution') ||
     matchesPrefix(p, '/oracle') ||
+    matchesPrefix(p, '/macro') ||
     matchesPrefix(p, '/wallets') ||
     matchesPrefix(p, '/tx')
   ) {
@@ -224,6 +231,31 @@ export function resolveRouteTitle(pathname: string): string {
 
   if (p === '/') return `${suffix} — Protocol Command Center`
   if (p === '/execution') return `Execution & FAD Risk — ${suffix}`
+  if (p === '/macro') return `Plether Macro — USD Event Lab — ${suffix}`
+  if (p === '/macro/methodology') return `Macro Methodology — ${suffix}`
+  if (p === '/macro/nfp') return `US Nonfarm Payrolls (NFP) — Plether Macro — ${suffix}`
+  if (p === '/macro/cpi') return `US Consumer Price Index (CPI) — Plether Macro — ${suffix}`
+  if (p === '/macro/ppi') return `US Producer Price Index (PPI) — Plether Macro — ${suffix}`
+  if (p === '/macro/fomc') return `Federal Reserve Rate Decision (FOMC) — Plether Macro — ${suffix}`
+  if (p === '/macro/ecb') return `ECB Monetary Policy Decision — Plether Macro — ${suffix}`
+  if (p === '/macro/boj') return `Bank of Japan Policy Decision — Plether Macro — ${suffix}`
+  if (p.startsWith('/macro/')) {
+    const slug = decodeURIComponent(p.slice('/macro/'.length))
+    if (/^(?:nfp|cpi|ppi|fomc|ecb|boj)-\d{4}-\d{2}-\d{2}(?:-[a-z0-9]+)*$/.test(slug)) {
+      const [series, year, month, day] = slug.split('-')
+      const labels: Record<string, string> = {
+        nfp: 'US Payrolls (NFP)',
+        cpi: 'US CPI',
+        ppi: 'US PPI',
+        fomc: 'FOMC',
+        ecb: 'ECB',
+        boj: 'BoJ',
+      }
+      const label = labels[series] ?? series.toUpperCase()
+      return `${label} ${year}-${month}-${day} — Plether Macro — ${suffix}`
+    }
+    return `Macro Event ${slug} — ${suffix}`
+  }
   if (p === '/oracle') return `Oracle & FX Calendar — ${suffix}`
   if (p.startsWith('/oracle/updates/')) {
     const id = decodeURIComponent(p.slice('/oracle/updates/'.length))

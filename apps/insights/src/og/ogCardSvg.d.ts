@@ -21,6 +21,19 @@ export declare function selectTxOgCardData(
 export declare function selectOracleHealthOgCardData(
   healthPayload?: Record<string, unknown> | null,
 ): Record<string, unknown> | null
+export declare function selectMacroHubOgCardData(
+  manifest?: Record<string, unknown> | null,
+  origin?: string,
+): Record<string, unknown> | null
+export declare function selectMacroSeriesOgCardData(
+  manifest?: Record<string, unknown> | null,
+  catalystKey?: string,
+  origin?: string,
+): Record<string, unknown> | null
+export declare function selectMacroEventOgCardData(
+  eventSnapshot?: Record<string, unknown> | null,
+  origin?: string,
+): Record<string, unknown> | null
 export declare function selectOracleUpdateOgCardData(
   updatePayload?: Record<string, unknown> | null,
 ): Record<string, unknown> | null

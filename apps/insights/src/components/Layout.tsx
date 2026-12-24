@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useInsightsStatus } from '../api'
+import { selectPrimaryMacroEvent, useMacroManifest } from '../api/macro'
 import { useLiveDivisionsSummary } from '../divisions/query'
+import { MacroCountdown } from '../macro/MacroCountdown'
 import {
   NAV_PILLARS,
   resolveActivePillar,
@@ -57,6 +59,51 @@ function SectionSubNav() {
   )
 }
 
+function MacroNavPill({ onNavigate, compact = false }: { onNavigate?: () => void; compact?: boolean }) {
+  const manifestQuery = useMacroManifest()
+  const manifest = manifestQuery.data?.manifest
+  const offsetMs = manifestQuery.data?.serverClockOffsetMs ?? 0
+  const referenceNowMs = manifestQuery.data ? manifestQuery.data.fetchedAtMs + offsetMs : 0
+  const primary = selectPrimaryMacroEvent(manifest, referenceNowMs)
+  if (!primary) return null
+
+  const cat = manifest?.catalysts.find((c) => c.key === primary.event.catalyst)
+  const fullLabel = cat?.shortTitle ?? primary.event.catalyst.toUpperCase()
+  const desktopLabel = primary.event.catalyst === 'boj' ? 'BoJ' : primary.event.catalyst.toUpperCase()
+  const label = compact ? fullLabel : desktopLabel
+  return (
+    <Link
+      to={`/macro/${primary.event.slug}`}
+      onClick={onNavigate}
+      title={`${cat?.title ?? fullLabel} (${primary.event.slug})`}
+      className={`shrink-0 items-center gap-2 whitespace-nowrap border px-2.5 py-1.5 font-mono text-xs transition-colors ${
+        primary.kind === 'live'
+          ? 'border-positive/60 bg-positive/10 text-positive hover:bg-positive/20'
+          : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-brand-peach hover:text-content-primary'
+      } ${compact ? 'inline-flex w-full justify-between' : 'hidden xl:inline-flex'}`}
+    >
+      <span className="font-semibold text-content-primary">
+        {primary.kind === 'live' ? `LIVE · ${label}` : primary.kind === 'upcoming' ? `Next: ${label}` : `Replay: ${label}`}
+      </span>
+      {primary.kind !== 'replay' ? (
+        <MacroCountdown
+          effectiveAt={primary.event.effectiveAt}
+          schedulingStatus={primary.event.schedulingStatus}
+          timingPrecision={primary.event.timingPrecision}
+          sessionWindowLabel={primary.event.sessionWindow?.label}
+          windowPostMinutes={primary.event.windowPostMinutes ?? 60}
+          serverClockOffsetMs={offsetMs}
+          compact
+        />
+      ) : (
+        <span className="text-brand-peach">
+          {(primary.event.effectiveAt ?? primary.event.originalScheduledAt).slice(0, 10)} →
+        </span>
+      )}
+    </Link>
+  )
+}
+
 function Header() {
   const location = useLocation()
   const visiblePillars = NAV_PILLARS
@@ -80,7 +127,7 @@ function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-brand-border/30 bg-surface-panel">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-3 py-3 sm:px-6 sm:py-3.5 lg:px-8">
-        <div className="flex min-w-0 shrink-0 items-center gap-6 xl:gap-8">
+        <div className="flex min-w-0 shrink-0 items-center gap-5 xl:gap-6">
           <Link
             to="/"
             className="flex shrink-0 items-center gap-2.5 py-0.5 transition-opacity hover:opacity-90"
@@ -118,7 +165,8 @@ function Header() {
         </div>
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5 sm:flex-none">
-          <GlobalSearch className="w-full max-w-[230px] sm:w-56 xl:w-64" />
+          <MacroNavPill />
+          <GlobalSearch className="w-full max-w-[210px] sm:w-48 xl:w-52" />
           <button
             type="button"
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
@@ -141,6 +189,12 @@ function Header() {
           className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-brand-border/25 bg-surface-panel px-4 py-4 lg:hidden"
         >
           <div className="mx-auto max-w-7xl space-y-4">
+            <MacroNavPill
+              compact
+              onNavigate={() => {
+                setDrawerOpenAtPath(null)
+              }}
+            />
             {visiblePillars.map((pillar) => {
               const isActivePillar = activePillar.id === pillar.id
               if (pillar.tabs.length === 0) {
