@@ -394,7 +394,7 @@ export async function fetchFreshPythUpdate(backendUrl, { fetchImpl = fetch, orig
 
 /** One serial worker instance retains an unresolved transaction across health ticks. */
 export function createOracleWorker({ account, backendUrl, dryRun = false, maxPayloadAgeSeconds = 50,
-  publicClient, walletClient, pollSeconds = 30, now = Date.now, pause = sleep,
+  publicClient, walletClient, pollSeconds = 45, now = Date.now, pause = sleep,
   fetchPayload = () => fetchCachedPythUpdate(backendUrl),
   fetchFreshPayload = () => fetchFreshPythUpdate(backendUrl), log = emitLog, logEvery = emitLogEvery,
 }) {
@@ -612,7 +612,7 @@ async function main() {
   const rpcUrl = requiredEnv('PERPS_RPC_URL', 'ARBITRUM_SEPOLIA_RPC_URL', 'RPC_URL')
   const backendUrl = process.env.PERPS_ORACLE_UPDATER_BACKEND_URL ?? 'http://127.0.0.1:3001'
   const pollSeconds = positiveInteger(
-    readFlag('--poll-seconds', process.env.PERPS_ORACLE_UPDATER_POLL_SECONDS ?? '30'),
+    readFlag('--poll-seconds', process.env.PERPS_ORACLE_UPDATER_POLL_SECONDS ?? '45'),
     'poll seconds'
   )
   const healthPollSeconds = positiveInteger(

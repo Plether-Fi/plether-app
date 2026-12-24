@@ -73,7 +73,7 @@ function renderSingleValue({
               title={`${knownContract.name} (${value})`}
             >
               <span>{knownContract.name}</span>
-              <span className="text-[11px] opacity-80">{shortAddress(value)}</span>
+              <span className="text-[11px]">{shortAddress(value)}</span>
             </Link>
           ) : normalized === '0x0000000000000000000000000000000000000000' ? (
             <span className="text-content-tertiary" title={value}>
@@ -135,7 +135,7 @@ function renderSingleValue({
                 <span className="font-mono text-[11px] text-content-tertiary">
                   {tupleComponents && itemParam?.name ? itemParam.name : `[${String(idx)}]`}
                   {itemParam ? (
-                    <span className="ml-1 text-[10px] opacity-75">{itemParam.type}</span>
+                    <span className="ml-1 text-[10px]">{itemParam.type}</span>
                   ) : null}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -226,7 +226,7 @@ export function ContractValueView({
       <div className="space-y-1">
         {out.name ? (
           <p className="font-mono text-[11px] text-content-tertiary">
-            {out.name} <span className="opacity-75">({out.type})</span>
+            {out.name} ({out.type})
           </p>
         ) : null}
         {renderSingleValue({ value, param: out, contractsByAddress })}

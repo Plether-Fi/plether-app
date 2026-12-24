@@ -140,4 +140,269 @@ describe('owner signing authority', () => {
       .rejects.toThrow('Your wallet session expired. Please sign in again.')
     expect(onAuthTokenMissing).toHaveBeenCalledOnce()
   })
+
+  it('heals a WalletConnect provider stuck on unapproved chain 421614 so personal_sign succeeds', async () => {
+    const approvedChains = new Set([1, 42161])
+    const wcProvider = {
+      isWalletConnect: true,
+      chainId: 421614,
+      session: {
+        namespaces: {
+          eip155: {
+            accounts: [`eip155:1:${first}`, `eip155:42161:${first}`],
+          },
+        },
+      },
+      signer: {
+        rpcProviders: { eip155: { chainId: 1 } },
+        setDefaultChain: vi.fn((caipChain: string) => {
+          const next = Number(caipChain.replace('eip155:', ''))
+          wcProvider.chainId = next
+          wcProvider.signer.rpcProviders.eip155.chainId = next
+        }),
+      },
+    }
+    const request = vi.fn(async ({ method }: { method: string }) => {
+      if (method === 'personal_sign' && !approvedChains.has(wcProvider.chainId)) {
+        throw new Error(`Missing or invalid. request() chainId: eip155:${String(wcProvider.chainId)}`)
+      }
+      return '0xvalid-signature'
+    })
+    const proxyProvider = {
+      walletProvider: wcProvider,
+      request,
+      on: vi.fn(),
+      removeListener: vi.fn(),
+    } as unknown as EIP1193Provider
+    const source = {
+      address: first,
+      walletClientType: 'wallet_connect',
+      getEthereumProvider: async () => proxyProvider,
+    }
+
+    const guard = createSigningGuard(first, { preferredChainIds: [421614, 42161, 1] })
+    guard.setReady(true)
+    const wrapped = await guard.wrapWallet(source).getEthereumProvider()
+
+    expect(wcProvider.chainId).toBe(1)
+    await expect(wrapped.request({ method: 'personal_sign', params: ['0x1234', first] }))
+      .resolves.toBe('0xvalid-signature')
+    expect(request).toHaveBeenCalledOnce()
+  })
+
+  it('recovers if WalletConnect drifts to unapproved chain 421614 before personal_sign', async () => {
+    const wcProvider = {
+      isWalletConnect: true,
+      chainId: 1,
+      session: {
+        namespaces: {
+          eip155: {
+            accounts: [`eip155:1:${first}`],
+          },
+        },
+      },
+      signer: {
+        rpcProviders: { eip155: { chainId: 1 } },
+        setDefaultChain: vi.fn((caipChain: string) => {
+          const next = Number(caipChain.replace('eip155:', ''))
+          wcProvider.chainId = next
+          wcProvider.signer.rpcProviders.eip155.chainId = next
+        }),
+      },
+    }
+    const request = vi.fn(async ({ method }: { method: string }) => {
+      if (method === 'personal_sign' && wcProvider.chainId !== 1) {
+        throw new Error(`Missing or invalid. request() chainId: eip155:${String(wcProvider.chainId)}`)
+      }
+      return '0xsigned-after-reconcile'
+    })
+    const proxyProvider = {
+      walletProvider: wcProvider,
+      request,
+      on: vi.fn(),
+      removeListener: vi.fn(),
+    } as unknown as EIP1193Provider
+    const source = {
+      address: first,
+      walletClientType: 'wallet_connect',
+      getEthereumProvider: async () => proxyProvider,
+    }
+
+    const guard = createSigningGuard(first, { preferredChainIds: [421614, 42161, 1] })
+    guard.setReady(true)
+    const wrapped = await guard.wrapWallet(source).getEthereumProvider()
+
+    // Simulate a late chainChanged event without session_update.
+    wcProvider.chainId = 421614
+    wcProvider.signer.rpcProviders.eip155.chainId = 421614
+
+    await expect(wrapped.request({ method: 'personal_sign', params: ['0x1234', first] }))
+      .resolves.toBe('0xsigned-after-reconcile')
+    expect(wcProvider.chainId).toBe(1)
+  })
+
+  it('reverts wallet_switchEthereumChain when a WalletConnect wallet does not approve the target chain in session namespaces', async () => {
+    const wcProvider = {
+      isWalletConnect: true,
+      chainId: 1,
+      session: {
+        namespaces: {
+          eip155: {
+            accounts: [`eip155:1:${first}`],
+          },
+        },
+      },
+      signer: {
+        rpcProviders: { eip155: { chainId: 1 } },
+        setDefaultChain: vi.fn((caipChain: string) => {
+          const next = Number(caipChain.replace('eip155:', ''))
+          wcProvider.chainId = next
+          wcProvider.signer.rpcProviders.eip155.chainId = next
+        }),
+      },
+      on: vi.fn(),
+      removeListener: vi.fn(),
+    }
+    const request = vi.fn(async ({ method }: { method: string }) => {
+      if (method === 'wallet_switchEthereumChain') {
+        // Simulates @walletconnect/universal-provider handleSwitchChain mutating
+        // defaultChain even though the wallet never emitted session_update.
+        wcProvider.chainId = 421614
+        wcProvider.signer.rpcProviders.eip155.chainId = 421614
+        return null
+      }
+      return '0xok'
+    })
+    const proxyProvider = {
+      walletProvider: wcProvider,
+      request,
+      on: vi.fn(),
+      removeListener: vi.fn(),
+    } as unknown as EIP1193Provider
+    const source = {
+      address: first,
+      walletClientType: 'wallet_connect',
+      getEthereumProvider: async () => proxyProvider,
+    }
+
+    const guard = createSigningGuard(first, {
+      preferredChainIds: [421614, 1],
+      sessionUpdateTimeoutMs: 10,
+    })
+    guard.setReady(true)
+    const wrapped = await guard.wrapWallet(source).getEthereumProvider()
+
+    await expect(wrapped.request({
+      method: 'wallet_switchEthereumChain',
+      params: [{ chainId: '0x66eee' }],
+    })).rejects.toThrow(/WalletConnect session does not include network 421614/)
+    expect(wcProvider.chainId).toBe(1)
+  })
+
+  it('allows wallet_switchEthereumChain when the WalletConnect session emits session_update with the target chain', async () => {
+    const listeners = new Set<(...args: unknown[]) => void>()
+    const wcProvider = {
+      isWalletConnect: true,
+      chainId: 1,
+      session: {
+        namespaces: {
+          eip155: {
+            accounts: [`eip155:1:${first}`],
+          },
+        },
+      },
+      signer: {
+        rpcProviders: { eip155: { chainId: 1 } },
+        setDefaultChain: vi.fn((caipChain: string) => {
+          wcProvider.chainId = Number(caipChain.replace('eip155:', ''))
+        }),
+      },
+      on: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
+        if (event === 'session_update') listeners.add(fn)
+      }),
+      removeListener: vi.fn((event: string, fn: (...args: unknown[]) => void) => {
+        if (event === 'session_update') listeners.delete(fn)
+      }),
+    }
+    const request = vi.fn(async ({ method }: { method: string }) => {
+      if (method === 'wallet_switchEthereumChain') {
+        wcProvider.chainId = 421614
+        queueMicrotask(() => {
+          wcProvider.session = {
+            namespaces: {
+              eip155: {
+                accounts: [`eip155:1:${first}`, `eip155:421614:${first}`],
+              },
+            },
+          }
+          listeners.forEach((fn) => { fn() })
+        })
+        return null
+      }
+      return '0xok'
+    })
+    const proxyProvider = {
+      walletProvider: wcProvider,
+      request,
+      on: vi.fn(),
+      removeListener: vi.fn(),
+    } as unknown as EIP1193Provider
+    const source = {
+      address: first,
+      walletClientType: 'wallet_connect',
+      getEthereumProvider: async () => proxyProvider,
+    }
+
+    const guard = createSigningGuard(first, {
+      preferredChainIds: [421614, 1],
+      sessionUpdateTimeoutMs: 100,
+    })
+    guard.setReady(true)
+    const wrapped = await guard.wrapWallet(source).getEthereumProvider()
+
+    await expect(wrapped.request({
+      method: 'wallet_switchEthereumChain',
+      params: [{ chainId: '0x66eee' }],
+    })).resolves.toBeNull()
+    expect(wcProvider.chainId).toBe(421614)
+  })
+
+  it('never reroutes eth_sendTransaction onto a different chain when WalletConnect chainId is unapproved', async () => {
+    const wcProvider = {
+      isWalletConnect: true,
+      chainId: 1,
+      session: {
+        namespaces: {
+          eip155: {
+            accounts: [`eip155:1:${first}`],
+          },
+        },
+      },
+      signer: {
+        setDefaultChain: vi.fn(),
+      },
+    }
+    const request = vi.fn(async () => '0xtxhash')
+    const proxyProvider = {
+      walletProvider: wcProvider,
+      request,
+      on: vi.fn(),
+      removeListener: vi.fn(),
+    } as unknown as EIP1193Provider
+    const source = {
+      address: first,
+      walletClientType: 'wallet_connect',
+      getEthereumProvider: async () => proxyProvider,
+    }
+
+    const guard = createSigningGuard(first, { preferredChainIds: [421614, 1] })
+    guard.setReady(true)
+    const wrapped = await guard.wrapWallet(source).getEthereumProvider()
+
+    wcProvider.chainId = 421614
+    await expect(wrapped.request({ method: 'eth_sendTransaction', params: [{ to: second }] }))
+      .rejects.toThrow(/WalletConnect session does not include network 421614/)
+    expect(request).not.toHaveBeenCalled()
+    expect(wcProvider.signer.setDefaultChain).not.toHaveBeenCalled()
+  })
 })

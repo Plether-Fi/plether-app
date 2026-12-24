@@ -45,7 +45,7 @@ Plether actions can pause or fail at different stages — account deployment, ga
 Common blockers include:
 
 * **Active TP/SL protection:** An active TP/SL record can block discretionary orders. Remove untriggered protection in the **TP/SL** tab and wait for confirmation first. Triggered or latched exits cannot be removed while unresolved (see [Take profit and stop loss](take-profit-and-stop-loss.md#understand-every-protection-state)).
-* **Account or size checks:** Insufficient **Available to Trade** (must cover opening margin plus the `0.01–0.25 USDG` opening execution reward), order below the `1,000 USDG` minimum notional, leverage exceeding the initial-margin limit (`50x` normal UI cap / `294x` intraday cap), opposing position already open, or `2` pending orders already active.
+* **Account or size checks:** Insufficient **Available to Trade** (must cover opening margin plus the `0.01–0.25 USDG` opening execution reward), order below the `1,000 USDG` minimum notional, leverage exceeding the initial-margin limit (`50x` normal UI cap / `333x` intraday cap), opposing position already open, or `2` pending orders already active.
 * **Market or pool limits:** `40%` net-pool skew[^skew] cap reached, pool solvency capacity reached, **FAD close-only**, **Oracle frozen**, **Degraded** mode or paused risk commitments.
 
 A reverted commit rolls back atomically with no order or reservation created.
@@ -74,7 +74,7 @@ See [Why is my order pending or failed?](why-is-my-order-pending-or-failed.md) f
 * **Cannot add position margin:** Requires an open position and sufficient free Margin Account USDG *after* the pre-action carry checkpoint. Assigned position margin cannot be removed directly — reducing or closing the position releases it.
 * **Withdrawable is zero or withdrawal failed:** Free USDG is reduced by position margin, pending-order commitments, reserved opening rewards and accrued carry. With an open position, withdrawals are blocked while any pending order exists, must preserve the higher of initial margin and active maintenance/FAD margin, require a fresh live mark and are blocked during **Degraded** mode. Trader withdrawals come from the Margin Clearinghouse and are independent of LP pool payout liquidity.
 
-See [Your Margin Account](your-margin-account.md).
+See [Your Margin Account](your-margin-account.md) and [Deposit via bridge, swap or direct transfer](deposit-via-bridge-swap-or-direct-transfer.md).
 
 ## Execution price, realized PnL, liquidation and pending closes
 

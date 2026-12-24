@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { usePanelSlide } from '../hooks/usePanelSlide'
 import {
   buildShareCardSvg,
   buildShareTweetUrl,
@@ -8,6 +9,7 @@ import {
   type ShareCardData,
 } from '../utils/shareCard'
 import { Modal } from './Modal'
+import { SlidingGroup } from './SlidingGroup'
 
 export interface ShareCardOption {
   id: string
@@ -52,6 +54,7 @@ export function ShareCardModal({
   )
   const previewSrc = useMemo(() => (svg ? svgToDataUrl(svg) : ''), [svg])
 
+  const preview = usePanelSlide(isOpen && activeCard ? displayCards.indexOf(activeCard) : -1)
   const pageOrigin =
     typeof window !== 'undefined' && window.location.origin.startsWith('http')
       ? window.location.origin
@@ -74,7 +77,13 @@ export function ShareCardModal({
         ? `${pageOrigin}/oracle/updates/${encodeURIComponent(activeCard.data.updateId)}`
         : `${pageOrigin}/oracle`
     }
+    if (activeCard.data.kind === 'open_trade' && activeCard.data.txHash) {
+      return `${pageOrigin}/tx/${encodeURIComponent(activeCard.data.txHash.toLowerCase())}`
+    }
     const account = activeCard.data.account.toLowerCase()
+    if (activeCard.data.kind === 'position_lifecycle' && activeCard.data.positionId) {
+      return `${pageOrigin}/wallets/${account}/positions/${encodeURIComponent(activeCard.data.positionId)}`
+    }
     if (activeCard.data.kind === 'trade' && activeCard.id.startsWith('trade-')) {
       const tradeId = activeCard.id.slice('trade-'.length)
       return `${pageOrigin}/wallets/${account}?trade=${encodeURIComponent(tradeId)}`
@@ -167,7 +176,7 @@ export function ShareCardModal({
         className={
           triggerVariant === 'secondary'
             ? 'inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border border-brand-border/35 bg-app-bg/70 px-3.5 py-2 font-sans text-sm font-semibold leading-5 text-content-primary transition-colors hover:border-brand-peach hover:text-brand-peach focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach'
-            : 'inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border border-brand-orange bg-brand-orange px-3.5 py-2 font-sans text-sm font-semibold leading-5 text-content-primary transition-colors hover:bg-brand-orange/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach'
+            : 'inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border primary-action px-3.5 py-2 font-sans text-sm font-semibold leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach'
         }
       >
         <svg
@@ -185,7 +194,7 @@ export function ShareCardModal({
           <circle cx="9.25" cy="9.25" r="1.45" />
           <path d="M4.05 5.35L7.95 3.4M4.05 6.65L7.95 8.6" />
         </svg>
-        <span>{triggerLabel}</span>
+        <span className="insights-label">{triggerLabel}</span>
       </button>
 
       <Modal
@@ -217,9 +226,9 @@ export function ShareCardModal({
                     onClick={() => {
                       void handleCopyImage()
                     }}
-                    className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+                    className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
                   >
-                    {busy === 'copy' ? 'Copying…' : 'Copy image'}
+                    <span className="insights-label">{busy === 'copy' ? 'Copying…' : 'Copy image'}</span>
                   </button>
                 ) : null}
                 {isMacro ? (
@@ -229,9 +238,9 @@ export function ShareCardModal({
                     onClick={() => {
                       void handleCopyCanonicalLink()
                     }}
-                    className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+                    className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
                   >
-                    {busy === 'link' ? 'Copying…' : 'Copy canonical link'}
+                    <span className="insights-label">{busy === 'link' ? 'Copying…' : 'Copy canonical link'}</span>
                   </button>
                 ) : null}
                 {tweetUrl && !disabledReason ? (
@@ -239,9 +248,9 @@ export function ShareCardModal({
                     href={tweetUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 hover:border-brand-peach hover:bg-surface-panel hover:underline hover:underline-offset-4 sm:flex-none"
+                    className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 hover:border-brand-peach hover:bg-surface-panel sm:flex-none"
                   >
-                    Post on X ↗
+                    <span className="insights-label">Post on X</span> ↗
                   </a>
                 ) : null}
               </div>
@@ -252,9 +261,9 @@ export function ShareCardModal({
                   onClick={() => {
                     void handleDownloadPng()
                   }}
-                  className="inline-flex min-h-11 w-full items-center justify-center border border-brand-peach bg-brand-peach px-4 py-2 text-base font-medium text-app-bg transition-all duration-200 enabled:hover:border-brand-orange enabled:hover:bg-brand-orange enabled:hover:text-content-primary enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                  className="inline-flex min-h-11 w-full items-center justify-center border primary-action px-4 py-2 text-base font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                 >
-                  {busy === 'download' ? 'Exporting PNG…' : 'Download PNG'}
+                  <span className="insights-label">{busy === 'download' ? 'Exporting PNG…' : 'Download PNG'}</span>
                 </button>
               ) : null}
             </div>
@@ -276,7 +285,8 @@ export function ShareCardModal({
           ) : (
             <>
               {displayCards.length > 1 ? (
-                <div
+                <SlidingGroup
+                  indicatorClassName="bg-brand-peach"
                   role="tablist"
                   aria-label="Choose share card type"
                   className="flex flex-wrap gap-1.5"
@@ -295,19 +305,19 @@ export function ShareCardModal({
                         }}
                         className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                           selected
-                            ? 'border-brand-peach bg-brand-peach text-app-bg'
-                            : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                            ? 'border-transparent text-on-accent'
+                            : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
                         }`}
                       >
                         {card.label}
                       </button>
                     )
                   })}
-                </div>
+                </SlidingGroup>
               ) : null}
 
               {activeCard ? (
-                <div className="overflow-hidden border border-brand-border/20 bg-app-bg-deep">
+                <div ref={preview} className="overflow-hidden border border-brand-border/20 bg-app-bg-deep">
                   <img
                     src={previewSrc}
                     alt={`Preview of ${activeCard.label} share card`}

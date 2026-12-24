@@ -47,7 +47,7 @@ export function Header() {
             <a
               href={leaderboardUrl}
               target="_blank"
-              rel="noopener noreferrer"
+              rel="noopener"
               className="group inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-transparent px-4 py-2 text-sm font-semibold text-content-secondary transition-colors duration-[240ms] hover:border-[#FF572D]/50 hover:bg-[#FF572D]/15 hover:text-[#FFF5F9] motion-reduce:transition-none"
             >
               <span className="button-underline-label">

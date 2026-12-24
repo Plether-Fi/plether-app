@@ -17,6 +17,7 @@ import { UncertaintyBandCell } from '../components/UncertaintyBandCell'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
+import { currencyColor } from '../utils/currencyColor'
 import {
   computeAggregateBasketUncertaintyBps,
   computeComponentBasketImpactBps,
@@ -29,15 +30,6 @@ import {
   formatUtcWithSeconds,
   shortAddress,
 } from '../utils/format'
-
-const CURRENCY_DOT_COLORS: Record<string, string> = {
-  'EUR/USD': '#FFB78B',
-  'JPY/USD': '#7CC4FA',
-  'GBP/USD': '#6EE7B7',
-  'CAD/USD': '#FCD34D',
-  'SEK/USD': '#C4B5FD',
-  'CHF/USD': '#FB7185',
-}
 
 function statusTone(status: string | undefined): StatusTone {
   if (status === 'admitted') return 'live'
@@ -708,7 +700,7 @@ export function OracleUpdateDetailPage() {
                         const driftExceeded =
                           comp.driftFromMinSeconds != null &&
                           comp.driftFromMinSeconds > data.thresholds.maxComponentDivergenceSeconds
-                        const dotColor = CURRENCY_DOT_COLORS[comp.symbol] ?? '#FFB78B'
+                        const dotColor = currencyColor(comp.symbol)
                         return (
                           <tr
                             key={comp.feedId}

@@ -3,6 +3,7 @@ import Test.Hspec
 import Plether.AA.Readiness
 import Data.Aeson (Value(..), object, toJSON, (.=))
 import Data.Text (Text)
+import qualified Data.Text as T
 import qualified Data.Aeson.KeyMap as KM
 
 spec :: Spec
@@ -21,6 +22,19 @@ spec = describe "Readiness funding evidence" $ do
     aggregateFunding "alto" [("blocked","WORKER_INSUFFICIENT_FUNDS")] `shouldBe` Check "alto" "blocked" "WORKER_INSUFFICIENT_FUNDS"
     aggregateFunding "alto" [] `shouldBe` Check "alto" "unknown" "FUNDING_UNVERIFIED"
     aggregateFunding "alto" [("blocked","READY")] `shouldBe` Check "alto" "unknown" "FUNDING_UNVERIFIED"
+  it "skips funding queries unless both inventory ID and valid funding components are configured" $ do
+    let emptyInventorySha = "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    parseFundingComponents Nothing `shouldBe` []
+    parseFundingComponents (Just "") `shouldBe` []
+    parseFundingComponents (Just "unknown, bogus") `shouldBe` []
+    parseFundingComponents (Just " alto , keeper , bogus ") `shouldBe` ["alto", "keeper"]
+    resolveFundingQueryConfig (Just emptyInventorySha) Nothing `shouldBe` Nothing
+    resolveFundingQueryConfig (Just emptyInventorySha) (Just "") `shouldBe` Nothing
+    resolveFundingQueryConfig Nothing (Just "alto,keeper") `shouldBe` Nothing
+    resolveFundingQueryConfig (Just "   ") (Just "alto") `shouldBe` Nothing
+    resolveFundingQueryConfig (Just emptyInventorySha) (Just "alto,keeper")
+      `shouldBe` Just (T.pack emptyInventorySha, ["alto", "keeper"])
+
   it "keeps LP, oracle updater and liquidation funding out of close blockers" $ do
     let ready = Check "keeper" "ready" "READY"
         oracle = Check "oracle" "ready" "READY"

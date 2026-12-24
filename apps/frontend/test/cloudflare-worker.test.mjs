@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, it, mock } from 'node:test';
 
 import worker, { fetchOriginWithResilience, readJsonWithTimeout } from '../public/_worker.js';
+import chartLimiter from '../chart-limiter/worker.js';
 
 const REQUEST_URL =
   'https://app.plether.com/api/perps/v1/perps/basket/history?range=7d&interval=300';
@@ -54,6 +55,7 @@ function mockOriginFetch(response, durationMs) {
 function workerEnv() {
   return {
     SEPOLIA_BACKEND_URL: 'https://sepolia-api.plether.test',
+    CHART_LIMITER: { fetch: async () => new Response(null, { status: 204 }) },
     ASSETS: {
       fetch() {
         throw new Error('API requests must not reach the asset binding');
@@ -443,6 +445,84 @@ describe('Cloudflare API proxy vault history caching', () => {
     );
     assert.equal(authenticatedResponse.headers.get('X-Plether-Edge-Cache'), null);
     assert.equal(postResponse.headers.get('X-Plether-Edge-Cache'), null);
+  });
+});
+
+describe('Chart admission through the private Cloudflare Worker', () => {
+  it('shares one budget across chart routes and isolates clients and unrelated traffic', async () => {
+    mock.method(Date, 'now', () => 1_800_000_100_000);
+    const counts = new Map();
+    const limits = {
+      CHART_READS: {
+        async limit({ key }) {
+          counts.set(key, (counts.get(key) ?? 0) + 1);
+          return { success: counts.get(key) <= 1 };
+        },
+      },
+    };
+    const env = {
+      ...workerEnv(),
+      CHART_LIMITER: {
+        async fetch(url, options) {
+          const internal = new Request(url, options);
+          assert.deepEqual([...internal.headers.keys()], ['x-chart-client']);
+          assert.equal(internal.body, null);
+          return chartLimiter.fetch(internal, limits);
+        },
+      },
+    };
+    const origin = mock.method(globalThis, 'fetch', async () => Response.json({ ok: true }));
+    const headers = { 'CF-Connecting-IP': '192.0.2.1', Cookie: 'private=1' };
+    const first = await worker.fetch(new Request(CURRENT_CANDLE_URL, { headers }), env);
+    assert.equal(first.status, 200);
+    for (const [url, method] of [[CLOSED_CANDLE_URL, 'GET'], [REQUEST_URL, 'HEAD'], [CURRENT_CANDLE_URL, 'GET']]) {
+      const denied = await worker.fetch(new Request(url, {
+        method, headers: { ...headers, 'X-Forwarded-For': '192.0.2.2', 'X-Chart-Client': '192.0.2.3' },
+      }), env);
+      assert.equal(denied.status, 429);
+      assert.equal(denied.headers.get('Retry-After'), '10');
+      assert.equal(denied.headers.get('Cache-Control'), 'no-store');
+      assert.equal((await denied.json()).error.code, 'RATE_LIMITED');
+    }
+    assert.equal(origin.mock.callCount(), 1);
+    const other = await worker.fetch(new Request(CURRENT_CANDLE_URL, {
+      headers: { 'CF-Connecting-IP': '192.0.2.2' },
+    }), env);
+    const health = await worker.fetch(new Request('https://app.plether.com/api/perps/v1/health', { headers }), env);
+    assert.equal(other.status, 200);
+    assert.equal(health.status, 200);
+    assert.equal(origin.mock.callCount(), 3);
+    assert.deepEqual([...counts], [['192.0.2.1', 4], ['192.0.2.2', 1]]);
+  });
+
+  it('fails closed for charts if the binding is missing or unavailable', async () => {
+    mock.method(console, 'error', () => {});
+    const origin = mock.method(globalThis, 'fetch', async () => Response.json({ ok: true }));
+    for (const binding of [undefined, { fetch: async () => new Response(null, { status: 500 }) }]) {
+      const response = await worker.fetch(new Request(CURRENT_CANDLE_URL), {
+        ...workerEnv(), CHART_LIMITER: binding,
+      });
+      assert.equal(response.status, 503);
+      assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    }
+    assert.equal(origin.mock.callCount(), 0);
+  });
+
+  it('binds distinct private limiters before deploying either Pages environment', () => {
+    const workflow = readFileSync(new URL('../../../.github/workflows/deploy-frontend.yml', import.meta.url), 'utf8');
+    const config = JSON.parse(readFileSync(new URL('../chart-limiter/wrangler.jsonc', import.meta.url), 'utf8'));
+    assert.equal(config.workers_dev, false);
+    assert.equal(config.preview_urls, false);
+    const namespaces = new Set();
+    for (const target of ['mainnet', 'sepolia']) {
+      const { name, ratelimits } = config.env[target];
+      assert.ok(workflow.replaceAll('$TARGET_ENV', target).includes(`service = "${name}"`));
+      assert.equal(ratelimits[0].name, 'CHART_READS');
+      assert.deepEqual(ratelimits[0].simple, { limit: 60, period: 10 });
+      namespaces.add(ratelimits[0].namespace_id);
+    }
+    assert.equal(namespaces.size, 2);
+    assert.match(workflow, /binding = "CHART_LIMITER"[\s\S]+command: deploy --env \$\{\{ inputs.environment \}\}[\s\S]+command: pages deploy/);
   });
 });
 

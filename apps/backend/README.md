@@ -179,7 +179,9 @@ Replay is Sepolia-only, accepts an inclusive range of at most 5,000 blocks, and
 runs from a stable deployed indexer digest without moving its canonical cursor
 or coverage certification.
 
-`recover-closed-price-gap` is also Sepolia-only. It is not a candle backfill:
+`recover-closed-price-gap` and `recover-live-price-gap` are supported on both
+Sepolia and mainnet via the protected `candle-admin.yml` workflow.
+`recover-closed-price-gap` is not a candle backfill:
 it never inserts or rewrites a price. The one-shot basket worker requires an
 empty authenticated Pyth minute-history range for all six feeds, validates the
 latest payload through the deployed Pyth contract, matches that signed state to

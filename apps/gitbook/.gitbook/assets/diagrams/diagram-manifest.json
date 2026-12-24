@@ -1,5 +1,5 @@
 {
-  "diagramCount": 34,
+  "diagramCount": 35,
   "generator": "scripts/generate-diagrams.mjs",
   "reviewedRelease": {
     "version": "v2.3.0",
@@ -456,6 +456,20 @@
         "apps/frontend/src/perps-aa/kernelRuntime.ts",
         "apps/frontend/src/perps-aa/kernelOperationJournal.ts",
         "apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx"
+      ]
+    },
+    {
+      "title": "Bridge, swap or direct transfer",
+      "source": "trading-on-plether-perps/deposit-via-bridge-swap-or-direct-transfer.md",
+      "asset": ".gitbook/assets/diagrams/bridge-and-direct-transfer-funding.svg",
+      "alt": "LI.FI routes connected EVM wallets either atomically through BridgeDepositAdapter into MarginClearinghouse or to your Owner Wallet; Relay deposit addresses settle transfers from exchanges, EVM chains, Solana and Tron to your Owner Wallet before a one-click gasless margin handoff.",
+      "evidence": [
+        "apps/frontend/public/_worker.js",
+        "apps/frontend/contracts/bridge-deposit-adapter/src/BridgeDepositAdapter.sol",
+        "apps/frontend/src/bridge/registry.ts",
+        "apps/frontend/src/bridge/validation.ts",
+        "apps/frontend/src/hooks/useBridgeDeposit.ts",
+        "apps/frontend/src/hooks/useDepositAddress.ts"
       ]
     }
   ]

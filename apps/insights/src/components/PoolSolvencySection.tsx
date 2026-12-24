@@ -363,7 +363,7 @@ export function PoolSolvencySection({
                     ) : null}
                     {claimsPct > 0 ? (
                       <div
-                        className="h-full bg-[#C4B5FD]"
+                        className="h-full bg-chart-violet"
                         style={{ width: `${claimsPct.toFixed(2)}%` }}
                         title={`Senior Trader Claims: ${formatCompactAssets(solv.totalTraderClaimsAssets)}`}
                       />

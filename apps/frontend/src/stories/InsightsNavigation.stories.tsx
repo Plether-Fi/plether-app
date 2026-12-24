@@ -2,13 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useMemo, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
-import { Layout } from '../../../insights/src/components/Layout'
 import {
   BreadcrumbActionLink,
   PageBreadcrumbBar,
   WalletPerspectiveSwitcher,
 } from '../../../insights/src/components/PageBreadcrumbBar'
-import './InsightsPositionBreakdown.css'
+import { InsightsPreviewLayout } from './InsightsPreviewLayout'
 
 const DEMO_WALLET = '0x94d23c1a2b4c5d6e7f8091a2b3c4d5e6f708192a'
 
@@ -52,7 +51,7 @@ function NavigationFrame({
   return (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[initialPath]}>
-        <Layout>{children}</Layout>
+        <InsightsPreviewLayout>{children}</InsightsPreviewLayout>
       </MemoryRouter>
     </QueryClientProvider>
   )

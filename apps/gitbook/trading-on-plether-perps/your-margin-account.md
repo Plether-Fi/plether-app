@@ -40,7 +40,7 @@ USDG balance (total clearinghouse USDG)
 
 #### Swapping or bridging other stablecoins
 
-Inside **`Deposit`**, you can also swap Arbitrum One stablecoins (`USDC`, `USDT`, `DAI`, `USDe`, `USDS`) or bridge from Ethereum, Base, OP Mainnet, Polygon, BNB Chain, Avalanche, Ink, Linea, Solana, or Tron into Arbitrum One USDG and deposit into your Margin Account.
+Inside **`Deposit`**, you can also swap Arbitrum One stablecoins (`USDC`, `USDT`, `DAI`, `USDe`, `USDS`) or bridge from Ethereum, Base, OP Mainnet, Polygon, BNB Chain, Avalanche, Ink, Linea, Solana, or Tron into Arbitrum One USDG and deposit into your Margin Account. See [Deposit via bridge, swap or direct transfer](deposit-via-bridge-swap-or-direct-transfer.md) for supported routes, deposit addresses, and recovery steps.
 
 *(On the Arbitrum Sepolia testnet at [app.sepolia.plether.com](https://app.sepolia.plether.com), **`Get USDG`** mints `100,000 MockUSDG` directly into your Margin Account with zero ETH needed.)*
 
@@ -87,4 +87,4 @@ When pool cash cannot immediately fund a complete fresh close payout, the full f
 3. Order executes → `1,200` moves into position margin (minus execution fee and signed VPI), `0.12` pays the keeper.
 4. Trader adds `300 USDG` via **Add Margin** → `Position margin +300` (after any carry checkpoint), `Available to Trade −300`, exposure unchanged.
 
-See [Check and settle a trader claim](check-and-settle-a-trader-claim.md) and [Gas-sponsored trading and your Plether trading account](gas-sponsored-trading-and-your-plether-trading-account.md) for next steps.
+See [Deposit via bridge, swap or direct transfer](deposit-via-bridge-swap-or-direct-transfer.md), [Check and settle a trader claim](check-and-settle-a-trader-claim.md), and [Gas-sponsored trading and your Plether trading account](gas-sponsored-trading-and-your-plether-trading-account.md) for next steps.

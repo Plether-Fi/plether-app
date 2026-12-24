@@ -497,8 +497,9 @@ Pass criteria for every canonical interval:
 
 Do not use generic candle repair when strict coverage is disabled only with
 `price_watermark_gap`: there may be no missing candle observation to rebuild.
-For a supervised Sepolia migration gap wholly inside the weekly oracle-frozen
-window, first read the minute `coverage_end` from `status`. Then run:
+For a supervised Sepolia or mainnet migration gap wholly inside the weekly
+oracle-frozen window, first read the minute `coverage_end` from `status`. Then
+run (replace `sepolia` with `mainnet` for Arbitrum One):
 
 ```bash
 run_candle_admin sepolia recover-closed-price-gap none \
@@ -526,19 +527,21 @@ The legacy Benchmarks `/v1/shims/tradingview/*` endpoints were retired during
 the August 2026 Pyth Core upgrade and a 404 from that host is not evidence of
 an empty market interval.
 
-### Recover a live-market price watermark gap (Sepolia only)
+### Recover a live-market price watermark gap (Sepolia and mainnet)
 
-Deploy the backend containing `--recover-live-price-gap` before using this
-action. Read `status` to obtain the exact minute **coverage_end**, not
-`finalized_through`. Confirm the underlying RPC incident has ended first.
+Deploy the backend containing `--recover-live-price-gap` (with mainnet support
+when targeting `mainnet`) before using this action. Read `status` to obtain the
+exact minute **coverage_end**, not `finalized_through`. Confirm the underlying
+RPC or database incident has ended first.
 
 ```bash
-run_candle_admin sepolia recover-live-price-gap none \
+run_candle_admin <sepolia|mainnet> recover-live-price-gap none \
   -f from_timestamp=EXACT_MINUTE_COVERAGE_END \
   -f to_timestamp=APPROVED_DEADLINE_EXCLUSIVE
 ```
 
-The protected confirmation is `RUN RECOVER-LIVE-PRICE-GAP ON SEPOLIA`.
+The protected confirmation is `RUN RECOVER-LIVE-PRICE-GAP ON SEPOLIA` or
+`RUN RECOVER-LIVE-PRICE-GAP ON MAINNET`.
 The deadline is an authorization expiry, not a promised future coverage end.
 The task derives a recent minute-aligned end at least 120 seconds behind the
 clock and fetches authenticated Pyth Pro history from the expected anchor
@@ -1156,9 +1159,40 @@ compatibility history route to return `200`, and both incomplete and
 uninitialized coverage alarms to be `OK` before dispatching the frontend from
 the verified `master` commit.
 
-The worker allowlist normalizes only exact
-candle query shapes, uses single-flight origin refreshes, short TTLs for the
-active/current candle, and long stale-while-revalidate for closed pages. Before
+Deploy the backend first. Each API process admits at most 64 chart requests
+within its 256 foreground slots. Historical pages, current candles (including
+identity checks) and compatibility history share this limit. A full bucket
+returns a non-cacheable 503 with retry guidance. Health checks and long polls
+retain their separate handling.
+
+Within each API process, chart reads can use up to 4 of the 16 foreground
+database connections. This leaves 12 available for orders, accounts and other
+foreground work. The separate background pool is unchanged. Cache hits and
+callers sharing an in-flight read use no extra connections. Refreshes and
+both history sources count against the same chart limit.
+
+When all four slots are busy, additional chart loads return `503 RATE_LIMITED`
+with `Cache-Control: no-store` and `Retry-After: 1` before joining the pool queue.
+Look for `api_chart_db_limit_exceeded` in the API logs. The warning is throttled
+to once per 10 seconds. Check foreground pool wait times and order latency
+alongside the warning before changing the limit.
+
+The frontend workflow deploys a private `plether-chart-limiter-<environment>`
+Worker before publishing Pages. The Cloudflare deploy token needs Workers
+Scripts edit access in addition to Pages permissions. Pages calls this Worker
+through `CHART_LIMITER`. A missing or failed binding returns 503 for charts.
+Keep the service available until all Pages builds using it have been retired.
+
+The initial allowance is 60 reads per 10 seconds per Cloudflare client IP
+across the three chart routes. Each environment uses its own namespace in
+`apps/frontend/chart-limiter/wrangler.jsonc`. A single visible chart polls
+every five seconds and may also fetch several pages on navigation. Check
+shared-network and multi-tab usage before adjusting the allowance. Cloudflare
+[rate limits](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)
+are approximate and local to each edge location. Retain the API ceiling.
+
+The Worker allowlist normalizes exact candle queries. It uses short TTLs for
+the active/current candle and long stale-while-revalidate for closed pages. Before
 serving a closed-page cache entry, the worker obtains the authoritative current
 series identity from origin and includes `seriesId`, `configurationHash`,
 `displayPriceCap`, `volumeChainId`, `volumeRouter`, and `datasetGeneration` in
@@ -1168,17 +1202,21 @@ through its full boundary and its volume is either wholly before the scoped
 coverage start or finalized through that boundary; terminal and partially
 covered pages retain the active TTL. Coverage boundaries are part of the
 internal page-state key, so normal watermark advances do not churn immutable
-pages while a backwards coverage extension cannot reuse stale null volume. If
-that probe is unavailable or incomplete, it bypasses the shared page cache;
-if a fetched page does not match the probed identity, it is not cached.
+pages while a backwards coverage extension cannot reuse stale null volume.
+An incomplete identity or a current-only coverage failure can still use an
+uncached page. A quota or overload response stops the request immediately.
+Pages with a mismatched identity remain uncached.
 
 Pass criteria:
 
 - a normal browser chart load uses no more than two history pages plus the
   current endpoint; each edge history request may also perform one bounded
   current-identity origin read before serving a generation-bound cache entry;
-- repeated concurrent cache misses produce one origin request per worker
-  isolate/cache key;
+- an edge quota rejection returns 429 with retry guidance before any origin
+  work, and an overloaded identity check starts no page request or refresh;
+- concurrent misses may issue independent Worker requests. Verify the API
+  combines overlapping loads for the same key and still admits account and
+  order requests when the chart allowance is full;
 - a corrected or reorg-invalidated generation cannot serve an older cached
   fork, including to a first-time browser with no local identity baseline;
 - raw `2 - price` display conversion swaps high and low correctly;

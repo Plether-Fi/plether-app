@@ -1,5 +1,15 @@
 -- Advisory observations only: never consumed by authorization or reconciliation.
-module Plether.AA.Readiness (newReadiness, Check(..), snapshotValue, classifyFunding, aggregateFunding, snapshotWithWorkers) where
+module Plether.AA.Readiness
+  ( newReadiness
+  , Check(..)
+  , snapshotValue
+  , classifyFunding
+  , aggregateFunding
+  , snapshotWithWorkers
+  , supportedFundingComponents
+  , parseFundingComponents
+  , resolveFundingQueryConfig
+  ) where
 
 import Control.Concurrent (forkIO, threadDelay)
 import Control.Concurrent.Async (concurrently)
@@ -79,12 +89,27 @@ observe action = do
       Just _ -> throwIO err
       Nothing -> pure Nothing
 
+supportedFundingComponents :: [Text]
+supportedFundingComponents = ["alto","keeper","oracle","liquidation","protection","lp_settlement"]
+
+parseFundingComponents :: Maybe String -> [Text]
+parseFundingComponents =
+  maybe [] (filter (`elem` supportedFundingComponents) . map T.strip . T.splitOn "," . T.pack)
+
+resolveFundingQueryConfig :: Maybe String -> Maybe String -> Maybe (Text, [Text])
+resolveFundingQueryConfig mInventoryId mComponents =
+  let invId = maybe "" (T.strip . T.pack) mInventoryId
+      comps = parseFundingComponents mComponents
+   in if T.null invId || null comps
+        then Nothing
+        else Just (invId, comps)
+
 newReadiness :: Config -> Maybe KernelGatewayConfig -> Maybe DbPool -> EthClient -> IO (IO Value)
 newReadiness cfg mKernel mPool client = do
   enforced <- (== Just "true") <$> lookupEnv "AA_READINESS_ENFORCEMENT_ENABLED"
   -- Public categorical configuration only; no signer secrets enter the API.
-  inventory <- maybe [] (filter (`elem` ["alto","keeper","oracle","liquidation","protection","lp_settlement"]) . T.splitOn "," . T.pack) <$> lookupEnv "AA_FUNDING_COMPONENTS"
-  inventoryId <- maybe "" T.pack <$> lookupEnv "AA_FUNDING_INVENTORY_ID"
+  inventory <- parseFundingComponents <$> lookupEnv "AA_FUNDING_COMPONENTS"
+  inventoryId <- maybe "" (T.strip . T.pack) <$> lookupEnv "AA_FUNDING_INVENTORY_ID"
   initial <- floor . (*1000) <$> getPOSIXTime
   cache <- newMVar $ snapshotValue initial False [Check "readiness" "unknown" "READINESS_UNAVAILABLE"] [] []
   case (mKernel, mPool) of
@@ -154,6 +179,7 @@ newReadiness cfg mKernel mPool client = do
   lowerValue (String x) = String $ T.toLower x
   lowerValue x = x
   fundingChecks [] _ _ = pure []
+  fundingChecks _ inventoryId _ | T.null inventoryId = pure []
   fundingChecks inventory inventoryId pool = do
     result <- observe (withDb pool $ \conn -> query conn
       "SELECT component,CASE WHEN observed_at > clock_timestamp()-interval '15 seconds' AND observed_at <= clock_timestamp() THEN state ELSE 'unknown' END,CASE WHEN observed_at > clock_timestamp()-interval '15 seconds' AND observed_at <= clock_timestamp() THEN reason ELSE 'FUNDING_UNVERIFIED' END FROM aa_funding_observations WHERE chain_id=? AND deployment=? AND inventory_id=? LIMIT 17"

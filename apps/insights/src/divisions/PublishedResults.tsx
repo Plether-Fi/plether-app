@@ -52,7 +52,7 @@ export function Announcements({ publication }: { publication: DivisionPublicatio
         ) : null}
       </div>
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-sky-200">
+        <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-chart-blue">
           Diamond roster
         </h3>
         <p className="mt-2 text-sm leading-6">

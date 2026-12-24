@@ -6,7 +6,7 @@ import { createPublicClient, createWalletClient, http } from 'viem'
 import { arbitrum, arbitrumSepolia } from 'viem/chains'
 import { privateKeyToAccount } from 'viem/accounts'
 import { ProtectionWorker } from './worker.mjs'
-import { json } from './policy.mjs'
+import { json, shouldEmitHeartbeat } from './policy.mjs'
 
 function positive(name, fallback) {
   const value = Number(process.env[name] ?? fallback)
@@ -56,18 +56,28 @@ async function main() {
     })
     await worker.verifyDeployment()
     const interval = positive('PROTECTION_WORKER_POLL_SECONDS', 5)
+    const heartbeatLogIntervalMs = positive('PROTECTION_WORKER_HEARTBEAT_LOG_SECONDS', 30) * 1000
+    const runOnce = process.argv.includes('--once')
+    let lastHeartbeatAtMs = null
+    let lastHeartbeatCaughtUp = null
     do {
       try {
         const indexed = await worker.index()
         if (executionEnabled && await publicClient.getBalance({ address: account.address }) < 1_000_000_000_000_000n) log('error', 'protection_signer_low_balance', { account: account.address })
         if (indexed.caughtUp) await worker.evaluate()
-        log('info', 'protection_worker_heartbeat', { ...indexed, executionEnabled })
-        if (process.argv.includes('--once')) break
+        const nowMs = Date.now()
+        const caughtUp = Boolean(indexed.caughtUp)
+        if (shouldEmitHeartbeat({ nowMs, lastEmittedAtMs: lastHeartbeatAtMs, intervalMs: heartbeatLogIntervalMs, caughtUp, lastCaughtUp: lastHeartbeatCaughtUp, force: runOnce })) {
+          log('info', 'protection_worker_heartbeat', { ...indexed, executionEnabled })
+          lastHeartbeatAtMs = nowMs
+          lastHeartbeatCaughtUp = caughtUp
+        }
+        if (runOnce) break
         await setTimeout(indexed.caughtUp ? interval * 1000 : 100)
       } catch (error) {
         // RPC errors can embed authorization URLs or request bodies. Log names only.
         log('error', 'protection_worker_failed', { error: error.name })
-        if (process.argv.includes('--once')) throw error
+        if (runOnce) throw error
         await setTimeout(interval * 1000)
       }
     } while (!stopped)

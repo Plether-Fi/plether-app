@@ -16,6 +16,7 @@ import {
   formatUtc,
 } from '../utils/format'
 import { EmptyState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 interface PositionLifecycleChartProps {
   position: PositionLifecycleDetail
@@ -59,10 +60,10 @@ function shortTime(unixSeconds: number, showDate: boolean): string {
 }
 
 function actionDotColor(action: string): string {
-  if (action === 'Open' || action === 'Scale-in') return '#34d399'
-  if (action === 'Add margin') return '#f5c451'
-  if (action === 'Liquidated') return '#ff572d'
-  return '#ffab96'
+  if (action === 'Open' || action === 'Scale-in') return 'var(--color-positive-dark)'
+  if (action === 'Add margin') return 'var(--color-chart-gold)'
+  if (action === 'Liquidated') return 'var(--color-brand-orange)'
+  return 'var(--color-chart-accent)'
 }
 
 function extractProtectionLevels(protections: PositionProtectionEvent[]): {
@@ -252,7 +253,7 @@ export function PositionLifecycleChart({
         refLinesRaw.push({
           y: yOf(entryDisplay),
           label: `Entry ${entryDisplay.toFixed(4)}`,
-          color: '#ffab96',
+          color: 'var(--color-chart-accent)',
           dashed: true,
         })
       }
@@ -260,7 +261,7 @@ export function PositionLifecycleChart({
         refLinesRaw.push({
           y: yOf(liqPlotVal),
           label: `Liq ${liqPlotVal.toFixed(4)}`,
-          color: '#ff572d',
+          color: 'var(--color-brand-orange)',
           dashed: true,
         })
       }
@@ -268,7 +269,7 @@ export function PositionLifecycleChart({
         refLinesRaw.push({
           y: yOf(tpPlotVal),
           label: `TP ${tpPlotVal.toFixed(4)}`,
-          color: '#34d399',
+          color: 'var(--color-positive-dark)',
           dashed: true,
         })
       }
@@ -276,7 +277,7 @@ export function PositionLifecycleChart({
         refLinesRaw.push({
           y: yOf(slPlotVal),
           label: `SL ${slPlotVal.toFixed(4)}`,
-          color: '#f5c451',
+          color: 'var(--color-chart-gold)',
           dashed: true,
         })
       }
@@ -431,7 +432,7 @@ export function PositionLifecycleChart({
           </p>
         </div>
 
-        <div className="flex items-center gap-1" role="group" aria-label="Position chart view">
+        <SlidingGroup className="flex items-center gap-1" role="group" aria-label="Position chart view">
           {(
             [
               ['price', 'Price & Levels'],
@@ -449,14 +450,14 @@ export function PositionLifecycleChart({
               }}
               className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                 mode === id
-                  ? 'border-brand-orange bg-brand-orange text-content-primary'
-                  : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                  ? 'border-transparent text-brand-peach'
+                  : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
               }`}
             >
               {label}
             </button>
           ))}
-        </div>
+        </SlidingGroup>
       </div>
 
       {!chart || !activePt ? (
@@ -514,17 +515,17 @@ export function PositionLifecycleChart({
                   ? Math.max(0, Math.min(100, ((splitY - PAD_TOP) / plotH) * 100))
                   : 50
               const aboveColor =
-                mode === 'price' && position.side === 'short' ? '#ff572d' : '#34d399'
+                mode === 'price' && position.side === 'short' ? 'var(--color-brand-orange)' : 'var(--color-positive-dark)'
               const belowColor =
-                mode === 'price' && position.side === 'short' ? '#34d399' : '#ff572d'
+                mode === 'price' && position.side === 'short' ? 'var(--color-positive-dark)' : 'var(--color-brand-orange)'
               const strokeGradId = `${gradBaseId}-stroke`
               const fillGradId = `${gradBaseId}-fill`
               const activeDotColor =
                 mode === 'leverage'
-                  ? '#ffab96'
+                  ? 'var(--color-chart-accent)'
                   : parseUsdg(activePt.unrealizedPnlAssets) < 0
-                    ? '#ff572d'
-                    : '#34d399'
+                    ? 'var(--color-brand-orange)'
+                    : 'var(--color-positive-dark)'
 
               return (
                 <svg
@@ -595,7 +596,7 @@ export function PositionLifecycleChart({
                       y1={chart.zeroY}
                       x2={chartWidth - PAD_RIGHT}
                       y2={chart.zeroY}
-                      stroke="#9a8c8f"
+                      stroke="var(--color-content-tertiary)"
                       strokeOpacity={0.45}
                       strokeDasharray="4 4"
                     />
@@ -627,7 +628,7 @@ export function PositionLifecycleChart({
 
                   {/* High/Low candle band */}
                   {chart.bandPath ? (
-                    <path d={chart.bandPath} fill="#ffab96" fillOpacity={0.09} />
+                    <path d={chart.bandPath} fill="var(--color-chart-accent)" fillOpacity={0.09} />
                   ) : null}
 
                   {/* Translucent split green / orange area to baseline */}
@@ -639,7 +640,7 @@ export function PositionLifecycleChart({
                   <path
                     d={chart.linePath}
                     fill="none"
-                    stroke={hasSplit ? `url(#${strokeGradId})` : '#ffab96'}
+                    stroke={hasSplit ? `url(#${strokeGradId})` : 'var(--color-chart-accent)'}
                     strokeWidth={2}
                     strokeLinejoin="round"
                   />
@@ -652,7 +653,7 @@ export function PositionLifecycleChart({
                         cy={dot.y}
                         r={5.5}
                         fill={dot.color}
-                        stroke="#14080e"
+                        stroke="var(--color-app-bg)"
                         strokeWidth={1.75}
                       >
                         <title>
@@ -670,7 +671,7 @@ export function PositionLifecycleChart({
                         y1={PAD_TOP}
                         x2={chart.coords[activeIdx].x}
                         y2={PAD_TOP + plotH}
-                        stroke="#ffab96"
+                        stroke="var(--color-chart-accent)"
                         strokeOpacity={0.45}
                         strokeDasharray="3 3"
                       />
@@ -679,7 +680,7 @@ export function PositionLifecycleChart({
                         cy={chart.coords[activeIdx].y}
                         r={4.5}
                         fill={activeDotColor}
-                        stroke="#14080e"
+                        stroke="var(--color-app-bg)"
                         strokeWidth={1.5}
                       />
                     </g>

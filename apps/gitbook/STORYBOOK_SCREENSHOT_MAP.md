@@ -32,6 +32,7 @@ The links below assume Storybook is available at `http://localhost:6006`.
 | Market-phase banner | `PerpsMarketStatePanel` | Current application component with deterministic countdown text |
 | New-order TP/SL checkbox and trigger inputs | `PerpsTradeTicket.stories.tsx` | Current application component with illustrative values; capture focuses on the trading controls |
 | Active protection, queued and latched closes, and activity | `PositionProtection.stories.tsx` | Current application components with illustrative protection and worker fixtures; Storybook-only preview notice omitted from captures |
+| Bridge / Swap (LI.FI), Transfer / CEX (Relay), gasless handoff and partial recovery modals | `BridgeDepositFlow.stories.tsx` | Current application components with deterministic mainnet-style quote, Relay deposit address and recovery fixtures |
 | Vault overview, detail, position, activity and transaction previews | `VaultsDocumentation.stories.tsx` | Current production Vaults components with deterministic pool, history, account and request fixtures |
 
 ## How PnL is calculated
@@ -97,6 +98,15 @@ The links below assume Storybook is available at `http://localhost:6006`.
 | --- | --- | --- | --- |
 | `trading-on-plether-perps/your-margin-account.md:59` | Position-margin form | [Edit Position Margin](http://localhost:6006/?path=/story/perps-account-panel--edit-position-margin) | Current component, illustrative values |
 
+## Deposit via bridge, swap or direct transfer
+
+| Documentation reference | Required visual | Storybook target | Coverage |
+| --- | --- | --- | --- |
+| `trading-on-plether-perps/deposit-via-bridge-swap-or-direct-transfer.md:27` | Deposit margin modal on the Bridge / Swap tab with a Base USDC to Arbitrum One USDG quote | [Bridge Swap Quote](http://localhost:6006/?path=/story/perps-bridge-deposit--bridge-swap-quote) | Current component, illustrative values, no wallet transactions |
+| `trading-on-plether-perps/deposit-via-bridge-swap-or-direct-transfer.md:90` | Relay deposit address and QR code awaiting an incoming transfer | [Transfer CEX Deposit Address](http://localhost:6006/?path=/story/perps-bridge-deposit--transfer-cex-deposit-address) | Current component, illustrative values, no wallet transactions |
+| `trading-on-plether-perps/deposit-via-bridge-swap-or-direct-transfer.md:99` | Funds arrived banner and one-click gasless Deposit to margin handoff | [Transfer CEX Funds Arrived](http://localhost:6006/?path=/story/perps-bridge-deposit--transfer-cex-funds-arrived) | Current component, illustrative values, no wallet transactions |
+| `trading-on-plether-perps/deposit-via-bridge-swap-or-direct-transfer.md:105` | Partial bridge recovery screen with one-click Swap USDC to USDG button | [Partial Swap Recovery](http://localhost:6006/?path=/story/perps-bridge-deposit--partial-swap-recovery) | Current component, illustrative values, no wallet transactions |
+
 ## Take profit and stop loss
 
 | Documentation reference | Required visual | Storybook target | Coverage |
@@ -120,7 +130,7 @@ The links below assume Storybook is available at `http://localhost:6006`.
 
 The counts below cover the Storybook screenshots only.
 
-- Screenshot references found: **27**
-- Unique screenshot assets: **20**
-- References mapped to a Storybook target: **27**
+- Screenshot references found: **31**
+- Unique screenshot assets: **24**
+- References mapped to a Storybook target: **31**
 - Unmapped references: **0**

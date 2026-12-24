@@ -4,6 +4,7 @@ import { QueryClient } from '@tanstack/react-query'
 import '@fontsource/uncut-sans/latin.css'
 import './index.css'
 import App from './App'
+import { InsightsThemeProvider } from './components/InsightsTheme'
 import { InsightsApiError } from './api'
 import { WalletProvider } from './wallet/WalletProvider'
 
@@ -40,8 +41,10 @@ if (!root) throw new Error('Root element not found')
 
 createRoot(root).render(
   <StrictMode>
-    <WalletProvider queryClient={queryClient}>
-      <App />
-    </WalletProvider>
+    <InsightsThemeProvider>
+      <WalletProvider queryClient={queryClient}>
+        <App />
+      </WalletProvider>
+    </InsightsThemeProvider>
   </StrictMode>,
 )

@@ -8,7 +8,7 @@ import type {
 } from '../../../insights/src/api/positions'
 import { WalletExposureSection } from '../../../insights/src/components/WalletExposureSection'
 import { PositionLifecyclePage } from '../../../insights/src/pages/PositionLifecyclePage'
-import './InsightsPositionBreakdown.css'
+import { InsightsPreviewLayout } from './InsightsPreviewLayout'
 
 const DEMO_ACCOUNT = '0x7c9a4e10d2b8f6132904a5c1b8e2d74f6091a3b2'
 
@@ -563,7 +563,7 @@ const DEMO_CLOSED_LIFECYCLE: PositionDetailResponse = {
 function WalletExposureStoryHost({ data }: { data: WalletExposureResponse }) {
   return (
     <MemoryRouter>
-      <div className="min-h-screen bg-[#14080e] p-6 text-[#f5efe6] sm:p-10">
+      <div className="min-h-screen bg-app-bg p-6 text-content-primary sm:p-10">
         <div className="mx-auto max-w-6xl">
           <WalletExposureSection
             address={data.account}
@@ -585,6 +585,7 @@ function PositionLifecycleStoryHost({ data }: { data: PositionDetailResponse }) 
     const client = new QueryClient({
       defaultOptions: {
         queries: {
+          enabled: false,
           retry: false,
           refetchInterval: false,
           staleTime: Infinity,
@@ -606,13 +607,11 @@ function PositionLifecycleStoryHost({ data }: { data: PositionDetailResponse }) 
   return (
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[`/wallets/${data.account}/positions/${data.position.positionId}`]}>
-        <div className="min-h-screen bg-[#14080e] p-6 text-[#f5efe6] sm:p-10">
-          <div className="mx-auto max-w-6xl">
-            <Routes>
-              <Route path="/wallets/:address/positions/:positionId" element={<PositionLifecyclePage />} />
-            </Routes>
-          </div>
-        </div>
+        <InsightsPreviewLayout>
+          <Routes>
+            <Route path="/wallets/:address/positions/:positionId" element={<PositionLifecyclePage />} />
+          </Routes>
+        </InsightsPreviewLayout>
       </MemoryRouter>
     </QueryClientProvider>
   )

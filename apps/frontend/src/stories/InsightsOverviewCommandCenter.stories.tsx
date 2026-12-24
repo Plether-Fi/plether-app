@@ -2,9 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { MemoryRouter } from 'react-router-dom'
-import { Layout } from '../../../insights/src/components/Layout'
+import { expect, fireEvent, within } from 'storybook/test'
 import { OverviewPage } from '../../../insights/src/pages/OverviewPage'
-import './InsightsPositionBreakdown.css'
+import { InsightsPreviewLayout } from './InsightsPreviewLayout'
 
 const SAMPLE_TX_1 = '0x5faa91c3481a9f0c2e4182b6f174d33a9032bc01a7e2c9a18d71c002f3aa406a'
 const SAMPLE_TX_2 = '0x8d651c6c3592e10a566f221becf3d1e1dea33dc0dc8dfffc72946e57840b0443'
@@ -295,9 +295,9 @@ function SeededOverview({ degraded = false }: { degraded?: boolean }) {
   return (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/']}>
-        <Layout>
+        <InsightsPreviewLayout>
           <OverviewPage />
-        </Layout>
+        </InsightsPreviewLayout>
       </MemoryRouter>
     </QueryClientProvider>
   )
@@ -315,6 +315,18 @@ export default meta
 
 export const LiveHealthyProtocol: StoryObj = {
   render: () => <SeededOverview />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement)
+    const page = view.getByRole('main')
+    const getColor = () => getComputedStyle(page).getPropertyValue('--color-app-bg')
+    const plum = getColor()
+    const toggle = view.getByRole('button', { name: 'Switch to White theme' })
+    await fireEvent.click(toggle)
+    await expect(toggle).toHaveAccessibleName('Switch to Plum theme')
+    await expect(getColor()).not.toBe(plum)
+    await fireEvent.click(toggle)
+    await expect(getColor()).toBe(plum)
+  },
 }
 
 export const FadWarningAndDegraded: StoryObj = {

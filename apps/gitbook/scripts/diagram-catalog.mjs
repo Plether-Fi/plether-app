@@ -204,6 +204,20 @@ export const diagrams = [
     'Claim coverage and settlement precede account credit. Live-position credit is pledged, so withdrawal requires eligible free USDG and a separate authorized action.', [
       flow(step('Onchain coverage check', 'Contract verifies pool cash covers all outstanding claims.', 'warning'), step('Authorize settlement', 'Submit Settle Claim from the owning Trading Account.', 'accent')), claimCredit,
       flow(step('Review Withdrawable', 'Only eligible free USDG can leave the account.'), step('Authorize withdrawal', 'A separate operation sends USDG to the owner wallet.', 'success'))], ['claim', 'accounts', 'aa']),
+  spec('bridge-and-direct-transfer-funding', trade('deposit-via-bridge-swap-or-direct-transfer'), 'Bridge, swap or direct transfer', 'MAINNET FUNDING',
+    'LI.FI routes connected EVM wallets either atomically through BridgeDepositAdapter into MarginClearinghouse or to your Owner Wallet; Relay deposit addresses settle transfers from exchanges, EVM chains, Solana and Tron to your Owner Wallet before a one-click gasless margin handoff.', [
+      section('Two cross-chain conversion rails'),
+      lanes(
+        lane('Bridge / Swap (LI.FI)', 'success',
+          step('Origin wallet tx', 'Exact approve + sign on 9 EVM chains.'),
+          step('LI.FI swap / bridge', 'Routes into Arbitrum One USDG.'),
+          step('Margin or fallback', 'Adapter credits margin (1 tx); else Owner Wallet.')),
+        lane('Transfer / CEX (Relay)', 'accent',
+          step('Deposit address', 'Send any amount from CEX, EVM, Solana or Tron.'),
+          step('Owner Wallet USDG', 'Relay settles USDG to your Owner Wallet.'),
+          step('1-click handoff', 'Sign one gasless EIP-3009 deposit.'))),
+      flow(step('Arbitrum One MarginClearinghouse', 'Credits free USDG under your Kernel v4 Trading Account — works before first deployment.', 'accent')),
+      note('Fallback deliveries and EVM refunds return to your self-custody Owner Wallet, never an exchange hot wallet. Non-EVM transfers require a self-custody Solana or Tron refund address.')], ['bridgeFunding']),
 ]
 
 export const evidence = {
@@ -222,4 +236,5 @@ export const evidence = {
   accounts: ['packages/perps/src/MarginClearinghouse.sol', 'packages/perps/src/CfdEngineSettlementSidecar.sol:validateWithdraw', 'https://github.com/Plether-Fi/plether-core/blob/e35cf0e0e9b880e07812e36321dee98bd299dcbd/packages/perps-aa-client/src/actions.ts'],
   aa: ['apps/frontend/src/perps-aa/kernelRuntime.ts', 'apps/frontend/src/perps-aa/kernelOperationJournal.ts', 'apps/frontend/src/perps-aa/KernelAttemptRecoveryControls.tsx'],
   kernelArchitecture: ['apps/backend/src/Plether/AA/Kernel.hs', 'apps/backend/src/Plether/AA/Policy.hs', 'apps/frontend/src/perps-aa/kernelAccount.ts', 'apps/frontend/src/perps-aa/kernelWalletPayment.ts', 'apps/frontend/src/perps-aa/PerpsAaProvider.tsx'],
+  bridgeFunding: ['apps/frontend/public/_worker.js', 'apps/frontend/contracts/bridge-deposit-adapter/src/BridgeDepositAdapter.sol', 'apps/frontend/src/bridge/registry.ts', 'apps/frontend/src/bridge/validation.ts', 'apps/frontend/src/hooks/useBridgeDeposit.ts', 'apps/frontend/src/hooks/useDepositAddress.ts'],
 }

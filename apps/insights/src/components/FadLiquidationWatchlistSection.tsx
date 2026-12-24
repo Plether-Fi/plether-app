@@ -18,6 +18,7 @@ import {
 import { StatusPill, type StatusTone } from './StatusPill'
 import { TraderIdentity } from './TraderIdentity'
 import { EmptyState, ErrorState, LoadingState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 type DangerFilter = 'endangered' | 'would_liquidate' | 'critical' | 'at_risk' | 'all'
 
@@ -300,7 +301,8 @@ export function FadLiquidationWatchlistSection({
 
           {/* Filter Tabs & Search Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-border/20 bg-app-bg/40 px-5 py-3">
-            <div
+            <SlidingGroup
+              indicatorClassName="border border-brand-peach/60 bg-brand-peach/15"
               className="flex flex-wrap items-center gap-1.5"
               role="tablist"
               aria-label="Filter FAD watchlist"
@@ -318,15 +320,15 @@ export function FadLiquidationWatchlistSection({
                     }}
                     className={`border px-2.5 py-1 font-mono text-xs transition-colors ${
                       active
-                        ? 'border-brand-peach/60 bg-brand-peach/15 font-semibold text-brand-peach'
-                        : 'border-brand-border/25 bg-app-bg text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
+                        ? 'border-transparent font-semibold text-brand-peach'
+                        : 'border-brand-border/25 text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
                     }`}
                   >
                     {tab.label} ({String(tab.count)})
                   </button>
                 )
               })}
-            </div>
+            </SlidingGroup>
 
             <div className="flex items-center gap-2">
               <input

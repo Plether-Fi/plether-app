@@ -23,6 +23,7 @@ import { StatCard } from './StatCard'
 import { StatusPill, type StatusTone } from './StatusPill'
 import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from './ui'
 import { WalletExposureChart } from './WalletExposureChart'
+import { SlidingGroup } from './SlidingGroup'
 
 type PositionFilter = 'all' | 'open' | 'closed' | 'liquidated' | 'long' | 'short'
 
@@ -427,7 +428,7 @@ export function WalletExposureSection({
               liquidation proximity, and step-by-step fills
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap gap-1.5" role="group" aria-label="Filter positions">
+          <SlidingGroup className="flex shrink-0 flex-wrap gap-1.5" role="group" aria-label="Filter positions">
             {(
               [
                 ['all', `All (${String(positions.length)})`],
@@ -445,14 +446,14 @@ export function WalletExposureSection({
                 onClick={() => { setFilter(opt) }}
                 className={`border px-2.5 py-1 text-xs font-semibold transition-colors ${
                   filter === opt
-                    ? 'border-brand-orange bg-brand-orange text-content-primary'
-                    : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                    ? 'border-transparent text-brand-peach'
+                    : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                 }`}
               >
                 {label}
               </button>
             ))}
-          </div>
+          </SlidingGroup>
         </div>
 
         <Panel>

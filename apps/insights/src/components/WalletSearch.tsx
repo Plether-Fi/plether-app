@@ -62,7 +62,7 @@ export function WalletSearch({
         />
         <button
           type="submit"
-          className={`shrink-0 border border-l-0 border-brand-border/35 bg-surface-raised font-semibold text-brand-peach transition-colors hover:border-brand-orange hover:bg-brand-orange hover:text-content-primary ${
+          className={`shrink-0 border border-l-0 border-brand-border/35 bg-surface-raised font-semibold text-brand-peach transition-colors hover:border-brand-orange hover:bg-brand-peach/90 hover:text-on-accent ${
             compact ? 'px-3 py-1.5 text-xs' : 'px-3.5 py-2 text-sm sm:px-4 sm:py-2.5'
           }`}
         >
@@ -70,7 +70,7 @@ export function WalletSearch({
         </button>
       </div>
       {error ? (
-        <p id={errorId} role="alert" className="mt-1.5 text-xs text-brand-peach">
+        <p id={errorId} role="alert" className="mt-1.5 text-xs text-negative">
           {error}
         </p>
       ) : null}

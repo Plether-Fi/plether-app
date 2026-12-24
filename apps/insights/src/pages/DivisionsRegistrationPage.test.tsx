@@ -61,11 +61,12 @@ describe('Discord registration', () => {
     expect(screen.queryByRole('button', { name: 'Update leaderboard visibility' })).not.toBeInTheDocument()
     expect(api.completeDivisionsRegistration).not.toHaveBeenCalled()
   })
-  it('signs the Discord challenge with the selected Privy owner', async () => {
+  it('signs the Discord challenge with the selected Privy owner and lowercases the signature', async () => {
+    walletMocks.signMessage.mockResolvedValueOnce('0xAbCdEfSigned')
     api.getDivisionsRegistrationSession.mockResolvedValue({ ...session, steps: { ...session.steps, wallet: 'pending' } })
     render(<MemoryRouter><DivisionsRegistrationPage /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { name: 'Sign and verify wallet' }))
-    await waitFor(() => expect(api.verifyDivisionsWallet).toHaveBeenCalledWith('csrf', walletMocks.address, '0xsigned'))
+    await waitFor(() => expect(api.verifyDivisionsWallet).toHaveBeenCalledWith('csrf', walletMocks.address, '0xabcdefsigned'))
     expect(walletMocks.signMessage).toHaveBeenCalledWith({ account: walletMocks.address, message: 'Verify wallet ownership' })
   })
 

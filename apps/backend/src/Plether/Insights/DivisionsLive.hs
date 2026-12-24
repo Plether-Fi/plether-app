@@ -2,6 +2,8 @@ module Plether.Insights.DivisionsLive
   ( ensureDivisionsLiveSchema
   , ensureDivisionsLiveSchemaForChain
   , runDivisionsLiveCycle
+  , divisionsLiveActiveAt
+  , getDivisionsSnapshotPublicationHealth
   , rankDivisions
   , LiveScore (..)
   , pinDivisionsWeekReleases
@@ -9,7 +11,7 @@ module Plether.Insights.DivisionsLive
   , divisionsPublicationsQuery
   ) where
 
-import Control.Monad (forM, forM_, unless, when)
+import Control.Monad (forM, forM_, unless, void, when)
 import Data.Aeson (Value, object, (.=), encode, eitherDecodeStrict')
 import qualified Data.ByteString.Lazy as LBS
 import Data.Int (Int64)
@@ -18,8 +20,9 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
+import Data.Time (UTCTime)
 import Data.Time.Clock.POSIX (getPOSIXTime)
-import Database.PostgreSQL.Simple (Connection, Only (..), Query, execute, execute_, query)
+import Database.PostgreSQL.Simple (Connection, Only (..), Query, execute, execute_, query, withTransaction)
 import Plether.Config (Config (..))
 import Plether.Database (DbPool, withDb)
 import Plether.Database.Schema (PerpsIndexerStatusRow (..), getPerpsIndexerStatus)
@@ -170,6 +173,28 @@ divisionsPublicationsQuery =
   \ 'router',p.release_router,'version',p.release_version,'assetSymbol',p.asset_symbol)))::text, \
   \p.older_week,p.newer_week FROM weeks p \
   \WHERE (?::BIGINT IS NULL OR p.week_start=?) ORDER BY p.week_start DESC LIMIT 1"
+
+divisionsLiveActiveAt :: Integer -> Integer -> Bool
+divisionsLiveActiveAt chainId nowEpoch =
+  chainId == 42161 && nowEpoch >= mainnetFirstLiveWeekStart
+
+-- | Report committed Divisions live snapshot publication health using the same
+-- contract as 'getSnapshotPublicationHealth': Nothing when inactive on this
+-- chain or before launch, Just Nothing when active without a committed capture
+-- yet, and Just (Just ts) with the latest committed snapshot timestamp.
+getDivisionsSnapshotPublicationHealth :: Connection -> Integer -> Text -> IO (Maybe (Maybe UTCTime))
+getDivisionsSnapshotPublicationHealth conn chainId router = do
+  now <- floor <$> getPOSIXTime
+  if not (divisionsLiveActiveAt chainId now)
+    then pure Nothing
+    else withTransaction conn $ do
+      void $ execute_ conn "SET LOCAL lock_timeout='1s'; SET LOCAL statement_timeout='5s'"
+      rows <- query conn
+        "SELECT MAX(captured_at) FROM divisions_live_snapshots WHERE chain_id=? AND LOWER(release_router)=?"
+        (chainId, T.toLower router) :: IO [Only (Maybe UTCTime)]
+      pure $ case rows of
+        [Only latest] -> Just latest
+        _ -> Just Nothing
 
 -- Active Divisions live capture and weekly publication run on Arbitrum One
 -- (42161). Sepolia (421614) is discontinued after Dec 6 (1796590800) and

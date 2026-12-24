@@ -294,6 +294,21 @@ jobs:
           if [ -n "$BRIDGE_DEPOSIT_ADAPTER_ADDRESS" ]; then
             printf 'BRIDGE_DEPOSIT_ADAPTER_ADDRESS = "%s"\n' "$BRIDGE_DEPOSIT_ADAPTER_ADDRESS" >> wrangler.toml
           fi
+          cat >> wrangler.toml <<EOF
+
+          [[services]]
+          binding = "CHART_LIMITER"
+          service = "plether-chart-limiter-$TARGET_ENV"
+          EOF
+
+      - name: Deploy private chart limiter
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: 4.103.0
+          workingDirectory: apps/frontend/chart-limiter
+          command: deploy --env ${{ inputs.environment }}
 
       - name: Ensure Pages project
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3

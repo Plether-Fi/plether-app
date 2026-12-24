@@ -1,0 +1,202 @@
+/* Match the trading UI's segmented controls, tabs and action labels. */
+:root {
+  --insights-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-insights-switching] * {
+  transition: none !important;
+}
+
+.insights-tabs {
+  position: relative;
+  isolation: isolate;
+  scroll-behavior: smooth;
+}
+
+.insights-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+  transition:
+    transform 260ms var(--insights-ease),
+    width 260ms var(--insights-ease),
+    height 260ms var(--insights-ease);
+}
+
+.insights-tabs > :is(button, a) {
+  transition:
+    color 200ms var(--insights-ease),
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.insights-header .insights-tabs > a {
+  transition-duration: 240ms;
+}
+
+.insights-tabs > :is(button, a):focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .insights-tabs > button:enabled:where([aria-pressed='false'], [aria-selected='false']):hover {
+    background-color: color-mix(in srgb, var(--color-brand-peach) 8%, transparent);
+  }
+}
+
+.insights-label {
+  position: relative;
+}
+
+.insights-label::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -2px;
+  height: 1px;
+  background-color: currentColor;
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 420ms var(--insights-ease), opacity 300ms ease;
+}
+
+:is(a, button:enabled):focus-visible .insights-label::after {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  :is(a, button:enabled):hover .insights-label::after {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+/* Inline text links can wrap onto multiple lines. Give each line its own rule. */
+.insights-layout :is(a, button)[class~='hover:underline']:not(:has(img, svg), .block) {
+  text-decoration: none;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 0 1px;
+  transition: color 200ms var(--insights-ease), background-size 420ms var(--insights-ease);
+}
+
+.insights-layout :is(a, button:enabled)[class~='hover:underline']:focus-visible {
+  background-size: 100% 1px;
+}
+
+:is(.primary-action, .insights-theme, .lab-button, .quiz-choice, .quiz-currencies button) {
+  transition-property: color, background-color, border-color, box-shadow, filter;
+  transition-duration: 260ms;
+  transition-timing-function: var(--insights-ease);
+}
+
+/* Text-only actions have no separate label or icon. Keep the line inside the padding. */
+.primary-action:not(:has(.insights-label)) {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-origin: content-box;
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 0 1px;
+  transition-property: color, background-color, border-color, box-shadow, filter, background-size;
+  transition-duration: 260ms, 260ms, 260ms, 260ms, 260ms, 420ms;
+}
+
+.primary-action:focus-visible {
+  background-size: 100% 1px;
+}
+
+:is(.primary-action, .insights-theme, .lab-button, .quiz-choice, .quiz-currencies button):not(:disabled):active {
+  filter: brightness(.95);
+}
+
+@media (hover: hover) {
+  .insights-layout :is(a, button:enabled)[class~='hover:underline']:hover,
+  .primary-action:not(:disabled):hover {
+    background-size: 100% 1px;
+  }
+
+  :is(.lab-button, .quiz-choice, .quiz-currencies button):enabled:hover {
+    box-shadow: 0 0 14px -4px color-mix(in srgb, var(--color-brand-border) 28%, transparent);
+  }
+
+  :is(.primary-action, .guide-content .lab-export):not(:disabled):hover {
+    box-shadow: 0 0 18px -4px color-mix(in srgb, var(--color-brand-peach) 45%, transparent);
+  }
+}
+
+.insights-drawer {
+  animation: insights-popover-enter 140ms var(--insights-ease);
+}
+
+.insights-drawer[inert] {
+  animation: insights-popover-exit 120ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@keyframes insights-popover-enter {
+  from { opacity: .01; transform: translate3d(0, -4px, 0); }
+}
+
+@keyframes insights-popover-exit {
+  to { opacity: 0; transform: translate3d(0, -4px, 0); }
+}
+
+.modal-backdrop-exit, .modal-panel-exit {
+  animation: insights-modal-exit 150ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.modal-panel-exit { --modal-exit-y: 12px; }
+@media (min-width: 640px) {
+  .modal-panel-exit { --modal-exit-y: 6px; }
+}
+
+@keyframes insights-modal-exit {
+  to { opacity: 0; transform: translate3d(0, var(--modal-exit-y, 0px), 0); }
+}
+
+.insights-copy-ring {
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  border: 1px solid var(--color-positive);
+  animation: insights-copy-ring 380ms ease-out both;
+}
+
+@keyframes insights-copy-ring {
+  from { opacity: .65; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.28); }
+}
+
+.insights-copy-check {
+  animation: insights-copy-check 280ms var(--insights-ease);
+}
+
+.insights-copy-return {
+  animation: insights-copy-return 160ms ease-out;
+}
+
+@keyframes insights-copy-check {
+  from { opacity: .01; transform: scale(.55) rotate(-14deg); }
+  65% { opacity: 1; transform: scale(1.12) rotate(2deg); }
+  to { transform: scale(1); }
+}
+
+@keyframes insights-copy-return {
+  from { opacity: .01; transform: scale(.82); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .insights-tabs > *, .insights-label::after,
+  .insights-layout :is(button, a), .modal-panel-enter button {
+    transition: none !important;
+  }
+  .insights-drawer, .insights-copy-check, .insights-copy-return,
+  .modal-backdrop-enter, .modal-panel-enter, .modal-backdrop-exit, .modal-panel-exit {
+    animation: none !important;
+  }
+  .insights-copy-ring { display: none; }
+}

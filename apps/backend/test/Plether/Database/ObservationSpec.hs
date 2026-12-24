@@ -8,6 +8,13 @@ import Data.Aeson (encode)
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.IORef
 import Data.List (isInfixOf)
+import Plether.Database
+  ( backgroundDbPoolMaxConnections
+  , dbPoolMaxConnections
+  , dbPoolObservation
+  , destroyDbPool
+  , newDbPoolWithMaxConnections
+  )
 import Plether.Database.Diagnostics (diagnosticConnectionString, snapshotValue)
 import Plether.Database.Observation
 import Test.Hspec hiding (after, pending)
@@ -140,3 +147,12 @@ spec = describe "database pool observation" $ do
       "postgres://localhost/example?connect_timeout=2"
     diagnosticConnectionString "postgresql://localhost/example?sslmode=require" `shouldBe`
       "postgresql://localhost/example?sslmode=require&connect_timeout=2"
+
+  it "sizes the dedicated background worker pool below the foreground API pool and isolates its observation" $ do
+    backgroundDbPoolMaxConnections `shouldSatisfy` (> 0)
+    backgroundDbPoolMaxConnections `shouldSatisfy` (< dbPoolMaxConnections)
+    bgPool <- newDbPoolWithMaxConnections backgroundDbPoolMaxConnections "host=localhost dbname=unused"
+    snap <- readPoolSnapshot (dbPoolObservation bgPool)
+    psActive snap `shouldBe` []
+    psAcquired snap `shouldBe` 0
+    destroyDbPool bgPool

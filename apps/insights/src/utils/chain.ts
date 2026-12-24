@@ -80,17 +80,20 @@ export type MacroAttributionTag = 'hub' | 'nfp' | 'cpi' | 'ppi' | 'fomc' | 'ecb'
 const ALLOWED_MACRO_TAGS = new Set<string>(['hub', 'nfp', 'cpi', 'ppi', 'fomc', 'ecb', 'boj'])
 
 /**
- * Attaches coarse, allowlisted Insights attribution parameters to the trading app root.
- * Never appends event slugs, order parameters, wallet IDs, or UTMs.
+ * Attaches coarse, allowlisted Insights attribution parameters to a Plether app URL.
+ * When a Macro tag is supplied, normalizes to the trading app root and never appends
+ * event slugs, order parameters, wallet IDs, or UTMs.
  */
 export function withInsightsSource(
   baseUrl: string,
   options?: { macro?: MacroAttributionTag },
 ): string {
   const parsed = new URL(baseUrl)
-  parsed.pathname = '/'
-  parsed.hash = ''
-  parsed.search = ''
+  if (options?.macro) {
+    parsed.pathname = '/'
+    parsed.hash = ''
+    parsed.search = ''
+  }
   parsed.searchParams.set('src', 'insights')
   if (options?.macro && ALLOWED_MACRO_TAGS.has(options.macro)) {
     parsed.searchParams.set('macro', options.macro)

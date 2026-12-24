@@ -1,4 +1,4 @@
-export type NavPillarId = 'overview' | 'markets' | 'liquidity' | 'system' | 'divisions'
+export type NavPillarId = 'overview' | 'markets' | 'hedge' | 'liquidity' | 'system' | 'divisions'
 
 export interface NavSectionTab {
   to: string
@@ -45,6 +45,12 @@ export const NAV_PILLARS: readonly NavPillar[] = [
         description: 'US NFP & CPI reaction playbooks, live PLXY paths & frozen replays',
       },
     ],
+  },
+  {
+    id: 'hedge',
+    label: 'FX Sandbox',
+    to: '/sandbox',
+    tabs: [],
   },
   {
     id: 'liquidity',
@@ -141,6 +147,8 @@ export const NAV_PILLARS: readonly NavPillar[] = [
   },
 ] as const
 
+const pillarsById = Object.fromEntries(NAV_PILLARS.map(pillar => [pillar.id, pillar])) as Record<NavPillarId, NavPillar>
+
 function normalizePath(pathname: string): string {
   const trimmed = pathname.trim()
   if (!trimmed || trimmed === '/') return '/'
@@ -165,11 +173,13 @@ export function resolveActivePillar(pathname: string): NavPillar {
     matchesPrefix(p, '/wallets') ||
     matchesPrefix(p, '/tx')
   ) {
-    return NAV_PILLARS[1]
+    return pillarsById.markets
   }
 
+  if (p === '/sandbox') return pillarsById.hedge
+
   if (matchesPrefix(p, '/liquidity') || matchesPrefix(p, '/treasury')) {
-    return NAV_PILLARS[2]
+    return pillarsById.liquidity
   }
 
   if (
@@ -179,7 +189,7 @@ export function resolveActivePillar(pathname: string): NavPillar {
     matchesPrefix(p, '/sponsored') ||
     matchesPrefix(p, '/infra')
   ) {
-    return NAV_PILLARS[3]
+    return pillarsById.system
   }
 
   if (
@@ -190,10 +200,10 @@ export function resolveActivePillar(pathname: string): NavPillar {
     matchesPrefix(p, '/archive') ||
     matchesPrefix(p, '/competitions')
   ) {
-    return NAV_PILLARS[4]
+    return pillarsById.divisions
   }
 
-  return NAV_PILLARS[0]
+  return pillarsById.overview
 }
 
 /**
@@ -256,6 +266,7 @@ export function resolveRouteTitle(pathname: string): string {
     }
     return `Macro Event ${slug} — ${suffix}`
   }
+  if (p === '/sandbox') return `FX Sandbox — ${suffix}`
   if (p === '/oracle') return `Oracle & FX Calendar — ${suffix}`
   if (p.startsWith('/oracle/updates/')) {
     const id = decodeURIComponent(p.slice('/oracle/updates/'.length))

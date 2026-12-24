@@ -32,3 +32,9 @@ export function admittedPayload(row, now, maxAge) {
     Array.isArray(row.update_data) && row.update_data.length > 0 &&
     row.update_data.every(value => typeof value === 'string' && /^0x(?:[0-9a-fA-F]{2})+$/.test(value))
 }
+
+export function shouldEmitHeartbeat({ nowMs, lastEmittedAtMs, intervalMs, caughtUp, lastCaughtUp, force = false }) {
+  if (force || lastEmittedAtMs === null) return true
+  if (caughtUp !== lastCaughtUp) return true
+  return nowMs < lastEmittedAtMs || nowMs - lastEmittedAtMs >= intervalMs
+}

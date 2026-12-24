@@ -16,7 +16,7 @@ describe('TransactionHashLink', () => {
     const link = screen.getByRole('link', { name: 'Open transaction on Plether Insights' })
     expect(link).toHaveAttribute('href', `https://insights.plether.com/tx/${SAMPLE_HASH}`)
     expect(link).toHaveAttribute('target', '_blank')
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(link).toHaveAttribute('rel', 'noopener')
     expect(link).toHaveAttribute('title', `Open ${SAMPLE_HASH} on Plether Insights`)
     expect(link).toHaveTextContent('0x92f7…edf4')
     expect(link).toHaveClass('font-mono', 'group')
@@ -65,6 +65,19 @@ describe('TransactionHashLink', () => {
 
     const link = screen.getByRole('link', { name: 'Open custom transaction' })
     expect(link).toHaveTextContent('0xabc')
+    expect(link).toHaveAttribute('rel', 'noopener')
     expect(screen.getByRole('button', { name: 'Copy custom hash' })).toBeInTheDocument()
+  })
+
+  it('retains noreferrer for third-party explorer links', () => {
+    render(
+      <TransactionHashLink
+        hash={SAMPLE_HASH}
+        href={`https://arbiscan.io/tx/${SAMPLE_HASH}`}
+        ariaLabel="Open on Arbiscan"
+      />
+    )
+
+    expect(screen.getByRole('link', { name: 'Open on Arbiscan' })).toHaveAttribute('rel', 'noopener noreferrer')
   })
 })

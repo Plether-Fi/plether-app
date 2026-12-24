@@ -559,7 +559,7 @@ loadConfig = do
       let chainId = fromMaybe 11155111 (readMaybe chainIdStr)
           indexerStartBlock = fromMaybe 0 (readMaybe indexerBlockStr)
           port = fromMaybe 3001 (readMaybe portStr)
-          corsOrigins = filter (not . T.null) $ map T.strip $ T.splitOn " " $ T.pack corsStr
+          corsOrigins = filter (not . T.null) $ map T.strip $ T.split (\c -> c == ' ' || c == ',') $ T.pack corsStr
           pythBackfillDays = fromMaybe 7 (readMaybe pythBackfillDaysStr)
           pythSampleIntervalSeconds = fromMaybe 60 (readMaybe pythSampleIntervalStr)
           pythIngestionEnabled = parseBool pythIngestionStr

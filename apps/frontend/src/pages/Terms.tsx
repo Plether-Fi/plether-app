@@ -143,7 +143,7 @@ export function Terms() {
           <a
             href="https://plether.com/exit"
             target="_blank"
-            rel="noopener noreferrer"
+            rel="noopener"
             className="inline-flex items-baseline gap-0.5 text-brand-peach hover:text-content-primary"
           >
             <span className="underline underline-offset-4">plether.com/exit</span>

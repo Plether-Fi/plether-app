@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useInsightsTheme } from '../theme'
 
 const TURNSTILE_SCRIPT_ID = 'cloudflare-turnstile-script'
 const TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
@@ -23,6 +24,7 @@ export function TurnstileWidget({
   onToken: (token: string | null) => void
   resetKey: number
 }) {
+  const theme = useInsightsTheme()
   const reactId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
@@ -48,7 +50,7 @@ export function TurnstileWidget({
       widgetId = turnstile.render(containerRef.current, {
         sitekey: siteKey,
         action: 'competition_registration',
-        theme: 'dark',
+        theme: theme === 'white' ? 'light' : 'dark',
         callback: (token: string) => { onToken(token) },
         'expired-callback': () => { onToken(null) },
         'error-callback': () => {
@@ -82,11 +84,11 @@ export function TurnstileWidget({
       onToken(null)
       if (widgetId) getTurnstileApi()?.remove(widgetId)
     }
-  }, [onToken, reactId, resetKey, siteKey])
+  }, [onToken, reactId, resetKey, siteKey, theme])
 
   if (siteKey.length === 0) {
     return (
-      <p className="border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-brand-peach" role="alert">
+      <p className="border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-negative" role="alert">
         Registration spam protection is not configured.
       </p>
     )
@@ -95,7 +97,7 @@ export function TurnstileWidget({
   return (
     <div>
       <div ref={containerRef} id={`turnstile-${reactId.replace(/:/g, '')}`} className="min-h-16" />
-      {error ? <p className="mt-2 text-sm text-brand-peach" role="alert">{error}</p> : null}
+      {error ? <p className="mt-2 text-sm text-negative" role="alert">{error}</p> : null}
     </div>
   )
 }

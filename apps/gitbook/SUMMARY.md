@@ -19,6 +19,7 @@
 * [Take profit and stop loss](trading-on-plether-perps/take-profit-and-stop-loss.md)
 * [Read your position and account health](trading-on-plether-perps/read-your-position-and-account-health.md)
 * [Your Margin Account](trading-on-plether-perps/your-margin-account.md)
+* [Deposit via bridge, swap or direct transfer](trading-on-plether-perps/deposit-via-bridge-swap-or-direct-transfer.md)
 * [Check and settle a trader claim](trading-on-plether-perps/check-and-settle-a-trader-claim.md)
 * [Gas-sponsored trading and your Plether trading account](trading-on-plether-perps/gas-sponsored-trading-and-your-plether-trading-account.md)
 * [Why is my order pending or failed?](trading-on-plether-perps/why-is-my-order-pending-or-failed.md)

@@ -46,8 +46,8 @@ export function EmailLoginOption({ onClick, label = 'Log in with Email', options
         onClick={() => { setError(null); onClick() }}
         style={{
           display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 56,
-          padding: '14px 16px', border: '1px solid rgba(255, 171, 150, 0.4)',
-          borderRadius: 'var(--privy-border-radius-md)', background: '#250917', color: '#FFF5F9',
+          padding: '14px 16px', border: '1px solid color-mix(in srgb, var(--color-brand-border) 40%, transparent)',
+          borderRadius: 'var(--privy-border-radius-md)', background: 'var(--color-app-bg)', color: 'var(--color-content-primary)',
           textAlign: 'left', fontSize: 16, fontWeight: 500, cursor: 'pointer',
         }}
       >
@@ -60,8 +60,8 @@ export function EmailLoginOption({ onClick, label = 'Log in with Email', options
       {options.map(option => (
         <button key={option.label} type="button" onClick={() => { void selectOption(option) }} disabled={passkeyDisabled(option)}
           style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 56, marginTop: 8,
-            padding: '14px 16px', border: '1px solid rgba(255, 171, 150, 0.4)',
-            borderRadius: 'var(--privy-border-radius-md)', background: '#250917', color: '#FFF5F9',
+            padding: '14px 16px', border: '1px solid color-mix(in srgb, var(--color-brand-border) 40%, transparent)',
+            borderRadius: 'var(--privy-border-radius-md)', background: 'var(--color-app-bg)', color: 'var(--color-content-primary)',
             textAlign: 'left', fontSize: 16, fontWeight: 500, cursor: passkeyDisabled(option) ? 'default' : 'pointer',
             opacity: passkeyDisabled(option) ? 0.65 : 1 }}>
           {option.icon === 'google' ? <img src="/google.svg" alt="" aria-hidden="true" width="24" height="24" /> : null}
@@ -69,18 +69,18 @@ export function EmailLoginOption({ onClick, label = 'Log in with Email', options
         </button>
       ))}
       {error ? <span role="alert" style={{ display: 'block', marginTop: 12, padding: 12,
-        border: '1px solid rgba(255, 87, 45, 0.5)', background: 'rgba(255, 87, 45, 0.1)',
-        color: '#FFAB96', fontSize: 14, lineHeight: 1.5 }}>{error}</span> : null}
+        border: '1px solid color-mix(in srgb, var(--color-negative) 50%, transparent)', background: 'color-mix(in srgb, var(--color-negative) 10%, transparent)',
+        color: 'var(--color-negative)', fontSize: 14, lineHeight: 1.5 }}>{error}</span> : null}
       {hasPasskey && !passkeySupported ? (
-        <span style={{ display: 'block', marginTop: 10, color: '#D8CBD0', fontSize: 12, lineHeight: 1.5 }}>
+        <span style={{ display: 'block', marginTop: 10, color: 'var(--color-content-secondary)', fontSize: 12, lineHeight: 1.5 }}>
           Passkeys need an HTTPS domain or localhost.{localhostUrl ? <> <a href={localhostUrl}
-              style={{ color: '#FFF5F9', textDecoration: 'underline' }}>Open localhost to use passkeys</a>.</> : null}
+              style={{ color: 'var(--color-content-primary)', textDecoration: 'underline' }}>Open localhost to use passkeys</a>.</> : null}
         </span>
       ) : null}
-      <span style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0 4px', color: '#D8CBD0', fontSize: 11 }}>
-        <span style={{ height: 1, flex: 1, background: 'rgba(255, 171, 150, 0.2)' }} />
+      <span style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0 4px', color: 'var(--color-content-secondary)', fontSize: 11 }}>
+        <span style={{ height: 1, flex: 1, background: 'var(--privy-color-foreground-4)' }} />
         OR CONNECT A WALLET
-        <span style={{ height: 1, flex: 1, background: 'rgba(255, 171, 150, 0.2)' }} />
+        <span style={{ height: 1, flex: 1, background: 'var(--privy-color-foreground-4)' }} />
       </span>
     </span>
   )

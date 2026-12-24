@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { externalLinkRel } from '../../utils/firstPartyLink'
 import { usePresence } from '../../hooks/usePresence'
 import {
   decrementActiveTooltips,
@@ -233,7 +234,7 @@ export function Tooltip({
     const clampedLeft = Math.min(Math.max(left, VIEWPORT_MARGIN_PX), maxLeft)
     const clampedTop = Math.min(Math.max(top, VIEWPORT_MARGIN_PX), maxTop)
 
-    let arrowOffset = ARROW_EDGE_INSET_PX
+    let arrowOffset: number
     if (placement === 'top' || placement === 'bottom') {
       const triggerCenterX = triggerRect.left + triggerRect.width / 2
       const rawOffset = triggerCenterX - clampedLeft
@@ -398,7 +399,7 @@ export function Tooltip({
                     href={docsLink.href}
                     aria-label={`Read: ${docsLink.title}`}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel={externalLinkRel(docsLink.href)}
                     className="group inline-flex w-full items-start justify-between gap-2 text-xs font-medium leading-snug text-[#FFAB96] transition-colors hover:text-content-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFAB96]"
                   >
                     <span className="button-underline-label inline-block min-w-0">

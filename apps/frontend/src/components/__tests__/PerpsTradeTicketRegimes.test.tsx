@@ -843,7 +843,7 @@ describe('perps ticket oracle regime matrix', () => {
       'https://insights.plether.com/wallets/0x5a71a4094ec81165ada48aa4c27da48ec27e0d6b/positions/42'
     )
     expect(insightsLink).toHaveAttribute('target', '_blank')
-    expect(insightsLink).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(insightsLink).toHaveAttribute('rel', 'noopener')
   })
 
   it('links to position details on Plether Insights for a partial close without inline close accounting', () => {

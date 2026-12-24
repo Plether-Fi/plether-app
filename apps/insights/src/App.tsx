@@ -44,6 +44,7 @@ const MacroEventPage = lazy(() =>
 const MacroMethodologyPage = lazy(() =>
   import('./pages/MacroMethodologyPage').then((mod) => ({ default: mod.MacroMethodologyPage })),
 )
+const FxSandboxPage = lazy(() => import('./pages/FxSandboxPage'))
 
 function MacroLazyFallback() {
   return (
@@ -78,6 +79,11 @@ function MacroSlugRoute() {
   return <NotFoundPage />
 }
 
+function LegacyHedgeRedirect() {
+  const { search, hash } = useLocation()
+  return <Navigate to={{ pathname: '/sandbox', search, hash }} replace />
+}
+
 function LegacyCompetitionWalletRedirect() {
   const { address = '' } = useParams()
   return <Navigate to={`/competitions/${DEFAULT_COMPETITION_SLUG}/wallets/${address}`} replace />
@@ -103,7 +109,7 @@ function NotFoundPage() {
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-sm font-semibold">
         <Link
           to="/"
-          className="border border-brand-orange bg-brand-orange px-4 py-2 text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg"
+          className="border primary-action px-4 py-2 transition-colors"
         >
           Overview
         </Link>
@@ -161,6 +167,15 @@ export default function App() {
               </Suspense>
             }
           />
+          <Route
+            path="/sandbox"
+            element={
+              <Suspense fallback={<LoadingState />}>
+                <FxSandboxPage />
+              </Suspense>
+            }
+          />
+          <Route path="/hedge" element={<LegacyHedgeRedirect />} />
           <Route path="/oracle" element={<OraclePage />} />
           <Route path="/oracle/updates/:id" element={<OracleUpdateDetailPage />} />
           <Route path="/oracle/feeds/:feedId" element={<OracleFeedDetailPage />} />

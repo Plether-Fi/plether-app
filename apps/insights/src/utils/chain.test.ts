@@ -30,6 +30,8 @@ describe('Perps chain resolution', () => {
     expect(explorerTxUrl('0xdef', ARBITRUM_ONE_CHAIN_ID)).toBe('https://arbiscan.io/tx/0xdef')
     expect(vaultsAppUrl(ARBITRUM_ONE_CHAIN_ID)).toBe('https://app.plether.com/vaults')
     expect(vaultsAppUrl(ARBITRUM_SEPOLIA_CHAIN_ID)).toBe('https://app.sepolia.plether.com/vaults')
+    expect(withInsightsSource(chain.tradeAppUrl)).toBe('https://app.plether.com/?src=insights')
+    expect(withInsightsSource(vaultsAppUrl(ARBITRUM_ONE_CHAIN_ID))).toBe('https://app.plether.com/vaults?src=insights')
   })
 
   it('builds attributed Macro trading root URLs and suppresses CTA on network mismatch', () => {

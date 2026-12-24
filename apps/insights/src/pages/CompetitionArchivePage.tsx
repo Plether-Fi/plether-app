@@ -104,7 +104,7 @@ export function CompetitionArchivePage() {
           <form onSubmit={submitSearch} role="search" className="flex w-full max-w-md">
             <label htmlFor="trader-search" className="sr-only">Search traders</label>
             <input id="trader-search" type="search" value={search} onChange={(event) => { setSearch(event.target.value) }} placeholder="Search alias or wallet" autoComplete="off" className="min-w-0 flex-1 border border-brand-border/35 bg-app-bg px-4 py-2.5 text-sm text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none" />
-            <button type="submit" className="border border-brand-orange bg-brand-orange px-4 py-2.5 text-sm font-semibold hover:bg-brand-peach hover:text-app-bg">Search</button>
+            <button type="submit" className="border primary-action px-4 py-2.5 text-sm font-semibold">Search</button>
           </form>
         </div>
         <LeaderboardContent slug={competitionData.slug} search={debouncedSearch} competitionStatus={competitionData.status} />

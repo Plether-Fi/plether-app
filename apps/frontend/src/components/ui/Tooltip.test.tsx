@@ -49,7 +49,7 @@ describe('Tooltip', () => {
     const link = screen.getByRole('link', { name: DOCS_LINK_TEXT })
     expect(link).toHaveAttribute('href', DOCS_LINK.href)
     expect(link).toHaveAttribute('target', '_blank')
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(link).toHaveAttribute('rel', 'noopener')
     expect(link.querySelector('.button-underline-label')).not.toBeNull()
     expect(screen.queryByRole('link', { name: 'Learn more...' })).not.toBeInTheDocument()
     expect(screen.getByText(DOCS_LINK.title)).toHaveClass('italic')

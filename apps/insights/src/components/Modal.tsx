@@ -1,5 +1,6 @@
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { memo, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { usePresence } from '../hooks/usePresence'
 import {
   getModalLayerZIndex,
   isTopModalLayer,
@@ -37,6 +38,11 @@ const sizeStyles: Record<ModalSize, string> = {
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+// Callers can clear their data as soon as the dialog closes.
+const ModalBody = memo(function ModalBody({ children }: { children: ReactNode; exiting: boolean }) {
+  return children
+}, (_, next) => next.exiting)
+
 export function Modal({
   isOpen,
   onClose,
@@ -53,6 +59,7 @@ export function Modal({
   bodyClassName = 'p-4 sm:p-6',
   inertBackground = true,
 }: ModalProps) {
+  const { mounted, exiting } = usePresence(isOpen, 150)
   const modalId = useId()
   const titleId = useId()
   const subtitleId = useId()
@@ -66,7 +73,7 @@ export function Modal({
     onCloseRef.current = onClose
   }, [onClose])
 
-  const canDismiss = dismissible && !busy
+  const canDismiss = isOpen && dismissible && !busy
   const hasTitleRow =
     title !== undefined || subtitle !== undefined || headerActions !== undefined
   const hasHeader = hasTitleRow || headerContent !== undefined
@@ -165,17 +172,19 @@ export function Modal({
     }
   }, [isOpen])
 
-  if (!isOpen) return null
+  if (!mounted) return null
 
   return createPortal(
     <div
       ref={overlayRef}
       style={{ zIndex }}
+      inert={exiting}
+      aria-hidden={exiting || undefined}
       className="fixed inset-0 flex items-end justify-center p-0 sm:items-center sm:p-4"
     >
       <div
-        data-modal-backdrop="true"
-        className={`modal-backdrop-enter absolute inset-0 bg-app-bg/80 backdrop-blur-sm ${
+        data-modal-backdrop={isOpen ? 'true' : undefined}
+        className={`${exiting ? 'modal-backdrop-exit' : 'modal-backdrop-enter'} absolute inset-0 bg-app-bg/80 backdrop-blur-sm ${
           canDismiss ? 'cursor-pointer' : ''
         }`}
         onClick={canDismiss ? () => { onCloseRef.current() } : undefined}
@@ -183,9 +192,9 @@ export function Modal({
 
       <div
         ref={modalRef}
-        className={`modal-panel-enter relative flex max-h-[92dvh] w-full ${sizeStyles[size]} flex-col overflow-hidden border-t border-brand-border/40 bg-surface-panel text-content-primary shadow-2xl shadow-black/50 focus:outline-none sm:max-h-[calc(100dvh-2rem)] sm:border`}
-        role="dialog"
-        aria-modal="true"
+        className={`${exiting ? 'modal-panel-exit' : 'modal-panel-enter'} relative flex max-h-[92dvh] w-full ${sizeStyles[size]} flex-col overflow-hidden border-t border-brand-border/40 bg-surface-panel text-content-primary shadow-2xl shadow-black/50 focus:outline-none sm:max-h-[calc(100dvh-2rem)] sm:border`}
+        role={exiting ? undefined : 'dialog'}
+        aria-modal={isOpen || undefined}
         aria-busy={busy || undefined}
         aria-labelledby={title && !ariaLabel ? titleId : undefined}
         aria-label={ariaLabel ?? (title ? undefined : 'Dialog')}
@@ -232,7 +241,9 @@ export function Modal({
             footer ? '' : 'pb-[env(safe-area-inset-bottom)] sm:pb-0'
           }`}
         >
-          <div className={bodyClassName}>{children}</div>
+          <div className={bodyClassName}>
+            <ModalBody exiting={exiting}>{children}</ModalBody>
+          </div>
         </div>
 
         {footer ? (

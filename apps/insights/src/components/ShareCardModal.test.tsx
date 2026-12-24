@@ -112,4 +112,66 @@ describe('ShareCardModal', () => {
       expect.stringContaining(encodeURIComponent('/oracle/updates/481920')),
     )
   })
+
+  it('uses canonical /wallets/:account/positions/:id and /tx/:txHash links for lifecycle and open trade cards', () => {
+    const txHash = `0x${'b'.repeat(64)}`
+    const lifecycleAndOpenCards: ShareCardOption[] = [
+      {
+        id: 'lifecycle-pos-333903547-26',
+        label: 'Position Lifecycle',
+        data: {
+          kind: 'position_lifecycle',
+          traderLabel: '@alice_fx',
+          account,
+          networkName: 'Arbitrum One',
+          releaseVersion: 'v2.1.0',
+          market: 'PLXY-PERP',
+          side: 'long',
+          status: 'closed',
+          positionId: 'pos-333903547-26',
+          netPnlAssets: '125000000',
+          roiBps: 4200,
+          entryPrice: '94240442',
+          exitOrMarkPrice: '93840000',
+          peakNotionalAssets: '10000000000',
+          maxLeverageLabel: '333×',
+          mfePnlAssets: '140000000',
+          maePnlAssets: '-15000000',
+          liqBufferLabel: '0.18%',
+          durationLabel: '15m',
+        },
+      },
+      {
+        id: `open-${txHash}:8`,
+        label: 'Opened Position Receipt',
+        data: {
+          kind: 'open_trade',
+          traderLabel: '@alice_fx',
+          account,
+          networkName: 'Arbitrum One',
+          releaseVersion: 'v2.1.0',
+          market: 'PLXY-PERP',
+          side: 'short',
+          price: '94240442',
+          sizeDelta: '10000000000000000000000',
+          notionalAssets: '10000000000',
+          occurredAt: '2026-12-09T19:00:00Z',
+          txHash,
+        },
+      },
+    ]
+
+    render(<ShareCardModal cards={lifecycleAndOpenCards} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
+    expect(screen.getByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
+      'href',
+      expect.stringContaining(encodeURIComponent(`/wallets/${account}/positions/pos-333903547-26`)),
+    )
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Opened Position Receipt' }))
+    expect(screen.getByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
+      'href',
+      expect.stringContaining(encodeURIComponent(`/tx/${txHash}`)),
+    )
+  })
 })

@@ -174,13 +174,13 @@ export function ExactUsdgAmount({
       : isZero
         ? 'text-content-tertiary'
         : value > 0n && signed
-          ? 'text-positive/90'
+          ? 'text-positive'
           : 'text-content-primary'
 
   return (
     <span className={`whitespace-nowrap font-mono tabular-nums ${primaryTone}`}>
       <span>{primary}</span>
-      {subCents ? <span className="text-[11px] opacity-40">{subCents}</span> : null}
+      {subCents ? <span className="text-[11px] text-content-tertiary">{subCents}</span> : null}
       {unit ? <span className="text-xs font-normal text-content-tertiary">{unit}</span> : null}
     </span>
   )

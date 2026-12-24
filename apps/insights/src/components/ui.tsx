@@ -11,7 +11,7 @@ export function Panel({ children, className = '' }: { children: ReactNode; class
 
 export function StatusBadge({ eligible, label, neutral = false, title }: { eligible: boolean; label?: string; neutral?: boolean; title?: string }) {
   return (
-    <span title={title} className={`inline-flex whitespace-nowrap items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${neutral ? 'border-brand-border/35 bg-surface-panel text-content-secondary' : eligible ? 'border-positive/35 bg-positive/10 text-positive' : 'border-brand-orange/40 bg-brand-orange/10 text-brand-peach'}`}>
+    <span title={title} className={`inline-flex whitespace-nowrap items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${neutral ? 'border-brand-border/35 bg-surface-panel text-content-secondary' : eligible ? 'border-positive/35 bg-positive/10 text-positive' : 'border-brand-orange/40 bg-brand-orange/10 text-negative'}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${neutral ? 'bg-content-secondary' : eligible ? 'bg-positive' : 'bg-brand-orange'}`} />
       {label ?? (eligible ? 'Eligible' : 'Not eligible')}
     </span>
@@ -84,7 +84,7 @@ export function ErrorState({ title = 'Unable to load data', message, onRetry }: 
       <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-full border border-brand-orange/40 bg-brand-orange/10 text-brand-orange" aria-hidden="true">!</div>
       <h2 className="text-lg font-semibold">{title}</h2>
       <p className="mx-auto mt-2 max-w-lg text-sm text-content-secondary">{message ?? 'The Insights API did not respond. Please try again in a moment.'}</p>
-      {onRetry ? <button type="button" onClick={onRetry} className="mt-5 border border-brand-orange bg-brand-orange px-4 py-2 text-sm font-semibold hover:bg-brand-peach hover:text-app-bg">Try again</button> : null}
+      {onRetry ? <button type="button" onClick={onRetry} className="mt-5 border primary-action px-4 py-2 text-sm font-semibold">Try again</button> : null}
     </Panel>
   )
 }

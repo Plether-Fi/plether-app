@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import {
   formatSharePriceWad,
   type LiquidityAttributionRange,
@@ -10,8 +10,10 @@ import type {
 } from '../api/wallets'
 import { useContainerWidth } from '../hooks/useContainerWidth'
 import { formatAssets, formatCompactAssets, formatUtc } from '../utils/format'
-import { buildLpPositionValueSeries } from '../utils/lpPositionValue'
+import { buildLpPositionValueSeries, type LpPositionValuePoint } from '../utils/lpPositionValue'
+import { ChartTimeAxis } from './ChartTimeAxis'
 import { EmptyState, LoadingState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 export interface LpPositionValueChartProps {
   balances: AccountVaultBalance[]
@@ -39,12 +41,13 @@ const CHART_HEIGHT = 264
 const PAD_LEFT = 12
 const PAD_RIGHT = 92
 const PAD_TOP = 18
-const PAD_BOTTOM = 30
+const PAD_BOTTOM = 34
 
-const SENIOR_COLOR = '#f2cf71'
-const JUNIOR_COLOR = '#ffab96'
-const DEPOSIT_MARKER_COLOR = '#f2cf71'
-const REDEEM_MARKER_COLOR = '#ff572d'
+const SELECTED_CONTROL = 'selected-control shadow-[inset_0_-2px_0_currentColor]'
+const SENIOR_COLOR = 'var(--color-chart-gold)'
+const JUNIOR_COLOR = 'var(--color-chart-accent)'
+const DEPOSIT_MARKER_COLOR = 'var(--color-chart-gold)'
+const REDEEM_MARKER_COLOR = 'var(--color-brand-orange)'
 
 function parseAssetUnits(raw: string): number {
   const num = Number(raw)
@@ -54,16 +57,6 @@ function parseAssetUnits(raw: string): number {
 function parseSharePriceWad(raw: string): number {
   const num = Number(raw)
   return Number.isFinite(num) ? num / 1e18 : 0
-}
-
-function formatShortDate(unixSeconds: number, showTime: boolean): string {
-  const date = new Date(unixSeconds * 1000)
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    ...(showTime ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}),
-    timeZone: 'UTC',
-  })
 }
 
 function formatSignedPercent(pct: number): string {
@@ -132,6 +125,27 @@ function isRedeemEvent(eventName: string): boolean {
   return lower.includes('redeem') || lower.includes('withdraw')
 }
 
+function SummaryMetric({ label, className = 'text-content-secondary', children }: {
+  label: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <span className="flex flex-wrap items-baseline justify-between gap-x-1">
+      {label} <span className={`font-mono ${className}`}>{children}</span>
+    </span>
+  )
+}
+
+function SnapshotDetails({ point }: { point: LpPositionValuePoint }) {
+  return (
+    <span className="flex flex-wrap justify-between gap-x-2 max-sm:text-[11px] max-sm:leading-4">
+      <span>Block {Number(point.blockNumber).toLocaleString('en-US')}</span>{' '}
+      <span>{formatUtc(new Date(point.timestamp * 1000).toISOString())}</span>
+    </span>
+  )
+}
+
 export function LpPositionValueChart({
   balances,
   requestEvents = [],
@@ -148,7 +162,7 @@ export function LpPositionValueChart({
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
   const gradientId = useId().replace(/:/g, '')
   const [chartBoxRef, measuredWidth] = useContainerWidth(DEFAULT_CHART_WIDTH)
-  const chartWidth = Math.max(320, measuredWidth)
+  const chartWidth = Math.max(260, measuredWidth)
 
   const series = useMemo(
     () => buildLpPositionValueSeries(balances, attribution),
@@ -222,14 +236,6 @@ export function LpPositionValueChart({
       const y = PAD_TOP + t * plotH
       return { y, rawAssets: String(Math.round(val * 1_000_000)) }
     })
-
-    const xTicks =
-      pts.length >= 2
-        ? [0, 0.25, 0.5, 0.75, 1].map((t) => ({
-            x: PAD_LEFT + t * plotW,
-            ts: Math.round(minTs + t * (maxTs - minTs)),
-          }))
-        : [{ x: PAD_LEFT + plotW / 2, ts: minTs }]
 
     const startBig = BigInt(pts[0].totalAssets)
     const endBig = BigInt(pts[pts.length - 1].totalAssets)
@@ -316,7 +322,8 @@ export function LpPositionValueChart({
       juniorBandPath,
       startRefY: coords[0].y,
       yTicks,
-      xTicks,
+      minTs,
+      maxTs,
       plotRight: chartWidth - PAD_RIGHT,
       plotBottom: baselineY,
       delta: formatDeltaSummary(startBig, endBig),
@@ -433,14 +440,6 @@ export function LpPositionValueChart({
       }
     })
 
-    const xTicks =
-      pts.length >= 2
-        ? [0, 0.25, 0.5, 0.75, 1].map((t) => ({
-            x: PAD_LEFT + t * plotW,
-            ts: Math.round(minTs + t * (maxTs - minTs)),
-          }))
-        : [{ x: PAD_LEFT + plotW / 2, ts: minTs }]
-
     const first = pts[0]
     const last = pts[pts.length - 1]
     const primaryStartWad = series.hasJunior
@@ -460,7 +459,8 @@ export function LpPositionValueChart({
       singleAreaPath,
       zeroY: useReturnScale ? yAt(0) : null,
       yTicks,
-      xTicks,
+      minTs,
+      maxTs,
       plotRight: chartWidth - PAD_RIGHT,
       plotBottom: baselineY,
       primaryDelta,
@@ -495,15 +495,20 @@ export function LpPositionValueChart({
     return []
   }, [safeHoverIdx, valueGeometry])
 
+  const firstEvent = hoveredEvents.at(0)
+  const eventLabel = firstEvent
+    ? `${firstEvent.eventName} #${firstEvent.requestId}${hoveredEvents.length > 1 ? ` +${String(hoveredEvents.length - 1)}` : ''}`
+    : null
+
   if (!series.hasSenior && !series.hasJunior) {
     return null
   }
 
   const valueStrokeColor = valueGeometry?.delta.negative
-    ? '#ff572d'
+    ? 'var(--color-brand-orange)'
     : valueGeometry?.delta.positive
-      ? '#34d399'
-      : '#ffab96'
+      ? 'var(--color-positive-dark)'
+      : 'var(--color-chart-accent)'
 
   const handlePointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
     if (activeCoords.length === 0) return
@@ -531,8 +536,8 @@ export function LpPositionValueChart({
 
   return (
     <Panel className="overflow-hidden">
-      <div className="flex flex-col justify-between gap-3 border-b border-brand-border/15 px-5 py-4 lg:flex-row lg:items-center">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-col justify-between gap-3 border-b border-brand-border/15 px-4 py-4 sm:px-5 lg:flex-row lg:items-center">
+        <div className="@container min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <h3 className="text-base font-semibold">
               {mode === 'value'
@@ -544,7 +549,7 @@ export function LpPositionValueChart({
             {mode === 'value' && valueGeometry ? (
               <span
                 title={`Hypothetical change if current attributed shares were held across the full ${rangeLabel} window`}
-                className="inline-flex items-baseline gap-1.5 font-mono text-xs tabular-nums"
+                className="inline-flex flex-wrap items-baseline gap-x-1.5 font-mono text-xs tabular-nums"
               >
                 <span
                   className={`font-semibold ${
@@ -558,7 +563,7 @@ export function LpPositionValueChart({
                   {valueGeometry.delta.deltaText}
                   {valueGeometry.delta.pctText ? ` (${valueGeometry.delta.pctText})` : ''}
                 </span>
-                <span className="text-[11px] text-content-tertiary">
+                <span className="whitespace-nowrap text-[11px] text-content-tertiary">
                   if held {rangeLabel}
                 </span>
               </span>
@@ -581,101 +586,73 @@ export function LpPositionValueChart({
             ) : null}
           </div>
 
-          <p className="mt-1 min-h-[1.25rem] truncate text-xs text-content-tertiary">
+          {/* Reserve the readout rows so inspecting a snapshot doesn't move the plot. */}
+          <p
+            className={`mt-2 grid content-start gap-x-4 gap-y-1 text-xs text-content-tertiary
+              sm:mt-1 sm:flex sm:min-h-9 sm:flex-wrap sm:items-baseline @3xl:min-h-4
+              ${mode === 'value' ? 'max-sm:min-h-19' : ''}`}
+          >
             {mode === 'value' ? (
               activeValuePoint ? (
                 <>
-                  <span className="font-mono text-content-primary">
+                  <SummaryMetric label="Value" className="text-content-primary">
                     ≈ {formatAssets(activeValuePoint.pt.totalAssets)}
-                  </span>
+                  </SummaryMetric>
                   {isMultiTranche ? (
-                    <span>
-                      {' '}
-                      · Sr{' '}
-                      <span className="font-mono text-brand-yellow">
+                    <>
+                      <SummaryMetric label="Senior" className="text-chart-gold">
                         {formatCompactAssets(activeValuePoint.pt.seniorAssets)}
-                      </span>{' '}
-                      / Jr{' '}
-                      <span className="font-mono text-brand-peach">
+                      </SummaryMetric>
+                      <SummaryMetric label="Junior" className="text-chart-accent">
                         {formatCompactAssets(activeValuePoint.pt.juniorAssets)}
-                      </span>
-                    </span>
+                      </SummaryMetric>
+                    </>
                   ) : (
-                    <span>
-                      {' '}
-                      · Price{' '}
-                      <span className="font-mono text-content-secondary">
-                        {formatSharePriceWad(
-                          series.hasJunior
-                            ? activeValuePoint.pt.juniorSharePriceWad
-                            : activeValuePoint.pt.seniorSharePriceWad,
-                          assetSymbol,
-                        )}
-                      </span>
-                    </span>
+                    <SummaryMetric label="Price">
+                      {formatSharePriceWad(
+                        series.hasJunior
+                          ? activeValuePoint.pt.juniorSharePriceWad
+                          : activeValuePoint.pt.seniorSharePriceWad,
+                        assetSymbol,
+                      )}
+                    </SummaryMetric>
                   )}
-                  {hoveredEvents.length > 0 ? (
-                    <span>
-                      {' '}
-                      ·{' '}
-                      <span
-                        className={`font-mono font-semibold ${
-                          hoveredEvents[0].isRedeem ? 'text-brand-orange' : 'text-brand-yellow'
-                        }`}
-                      >
-                        {hoveredEvents[0].eventName} #{hoveredEvents[0].requestId}
-                        {hoveredEvents.length > 1 ? ` +${String(hoveredEvents.length - 1)}` : ''}
-                      </span>
-                    </span>
-                  ) : null}
-                  <span>
-                    {' '}
-                    · Block {Number(activeValuePoint.pt.blockNumber).toLocaleString('en-US')} ·{' '}
-                    {formatUtc(new Date(activeValuePoint.pt.timestamp * 1000).toISOString())}
-                  </span>
+                  <SnapshotDetails point={activeValuePoint.pt} />
                 </>
               ) : valueGeometry ? (
                 isMultiTranche ? (
                   <>
-                    Latest{' '}
-                    <span className="font-mono text-content-primary">
+                    <SummaryMetric label="Latest" className="text-content-primary">
                       ≈ {formatAssets(valueGeometry.endAssets)}
-                    </span>{' '}
-                    · Senior{' '}
-                    <span className="font-mono text-brand-yellow">
+                    </SummaryMetric>
+                    <SummaryMetric label="Senior" className="text-chart-gold">
                       {formatCompactAssets(valueGeometry.latestSeniorAssets)}
                       {valueGeometry.seniorSharePct !== null
                         ? ` (${valueGeometry.seniorSharePct.toFixed(1)}%)`
                         : ''}
-                    </span>{' '}
-                    · Junior{' '}
-                    <span className="font-mono text-brand-peach">
+                    </SummaryMetric>
+                    <SummaryMetric label="Junior" className="text-chart-accent">
                       {formatCompactAssets(valueGeometry.latestJuniorAssets)}
                       {valueGeometry.juniorSharePct !== null
                         ? ` (${valueGeometry.juniorSharePct.toFixed(1)}%)`
                         : ''}
-                    </span>{' '}
-                    ·{' '}
+                    </SummaryMetric>
                     <span className="font-mono text-content-secondary">
                       {valueGeometry.coords.length} snapshots
                     </span>
                   </>
                 ) : (
                   <>
-                    Start{' '}
-                    <span className="font-mono text-content-secondary">
+                    <SummaryMetric label="Start">
                       {formatAssets(valueGeometry.startAssets)}
-                    </span>{' '}
-                    · Latest{' '}
-                    <span className="font-mono text-content-primary">
+                    </SummaryMetric>
+                    <SummaryMetric label="Latest" className="text-content-primary">
                       ≈ {formatAssets(valueGeometry.endAssets)}
-                    </span>{' '}
-                    · Range{' '}
-                    <span className="font-mono text-content-secondary">
+                    </SummaryMetric>
+                    <SummaryMetric label="Range">
                       {formatCompactAssets(valueGeometry.minAssets)} –{' '}
                       {formatCompactAssets(valueGeometry.maxAssets)}
-                    </span>{' '}
-                    ·{' '}
+                    </SummaryMetric>
                     <span className="font-mono text-content-secondary">
                       {valueGeometry.coords.length} snapshots
                     </span>
@@ -687,69 +664,47 @@ export function LpPositionValueChart({
             ) : activePricePoint ? (
               <>
                 {series.hasSenior && activePricePoint.pt.seniorSharePriceWad ? (
-                  <span>
-                    Senior{' '}
-                    <span className="font-mono text-brand-yellow">
-                      {useReturnScale && activePricePoint.seniorPct !== null
-                        ? `${formatSignedPercent(activePricePoint.seniorPct)} (${formatSharePriceWad(activePricePoint.pt.seniorSharePriceWad, assetSymbol)})`
-                        : formatSharePriceWad(activePricePoint.pt.seniorSharePriceWad, assetSymbol)}
-                    </span>
-                  </span>
+                  <SummaryMetric label="Senior" className="text-chart-gold">
+                    {useReturnScale && activePricePoint.seniorPct !== null
+                      ? `${formatSignedPercent(activePricePoint.seniorPct)} (${formatSharePriceWad(activePricePoint.pt.seniorSharePriceWad, assetSymbol)})`
+                      : formatSharePriceWad(activePricePoint.pt.seniorSharePriceWad, assetSymbol)}
+                  </SummaryMetric>
                 ) : null}
-                {isMultiTranche ? ' · ' : null}
                 {series.hasJunior && activePricePoint.pt.juniorSharePriceWad ? (
-                  <span>
-                    Junior{' '}
-                    <span className="font-mono text-brand-peach">
-                      {useReturnScale && activePricePoint.juniorPct !== null
-                        ? `${formatSignedPercent(activePricePoint.juniorPct)} (${formatSharePriceWad(activePricePoint.pt.juniorSharePriceWad, assetSymbol)})`
-                        : formatSharePriceWad(activePricePoint.pt.juniorSharePriceWad, assetSymbol)}
-                    </span>
-                  </span>
+                  <SummaryMetric label="Junior" className="text-chart-accent">
+                    {useReturnScale && activePricePoint.juniorPct !== null
+                      ? `${formatSignedPercent(activePricePoint.juniorPct)} (${formatSharePriceWad(activePricePoint.pt.juniorSharePriceWad, assetSymbol)})`
+                      : formatSharePriceWad(activePricePoint.pt.juniorSharePriceWad, assetSymbol)}
+                  </SummaryMetric>
                 ) : null}
-                <span>
-                  {' '}
-                  · Block {Number(activePricePoint.pt.blockNumber).toLocaleString('en-US')} ·{' '}
-                  {formatUtc(new Date(activePricePoint.pt.timestamp * 1000).toISOString())}
-                </span>
+                <SnapshotDetails point={activePricePoint.pt} />
               </>
             ) : priceGeometry ? (
               <>
                 {series.hasSenior && series.points[series.points.length - 1]?.seniorSharePriceWad ? (
-                  <span>
-                    Senior{' '}
-                    <span className="font-mono text-brand-yellow">
-                      {formatSharePriceWad(
-                        series.points[series.points.length - 1].seniorSharePriceWad,
-                        assetSymbol,
-                      )}
-                      {priceGeometry.seniorEndPct !== null
-                        ? ` (${formatSignedPercent(priceGeometry.seniorEndPct)})`
-                        : ''}
-                    </span>
-                  </span>
+                  <SummaryMetric label="Senior" className="text-chart-gold">
+                    {formatSharePriceWad(
+                      series.points[series.points.length - 1].seniorSharePriceWad,
+                      assetSymbol,
+                    )}
+                    {priceGeometry.seniorEndPct !== null
+                      ? ` (${formatSignedPercent(priceGeometry.seniorEndPct)})`
+                      : ''}
+                  </SummaryMetric>
                 ) : null}
-                {isMultiTranche ? ' · ' : null}
                 {series.hasJunior && series.points[series.points.length - 1]?.juniorSharePriceWad ? (
-                  <span>
-                    Junior{' '}
-                    <span className="font-mono text-brand-peach">
-                      {formatSharePriceWad(
-                        series.points[series.points.length - 1].juniorSharePriceWad,
-                        assetSymbol,
-                      )}
-                      {priceGeometry.juniorEndPct !== null
-                        ? ` (${formatSignedPercent(priceGeometry.juniorEndPct)})`
-                        : ''}
-                    </span>
-                  </span>
+                  <SummaryMetric label="Junior" className="text-chart-accent">
+                    {formatSharePriceWad(
+                      series.points[series.points.length - 1].juniorSharePriceWad,
+                      assetSymbol,
+                    )}
+                    {priceGeometry.juniorEndPct !== null
+                      ? ` (${formatSignedPercent(priceGeometry.juniorEndPct)})`
+                      : ''}
+                  </SummaryMetric>
                 ) : null}
-                <span>
-                  {' '}
-                  ·{' '}
-                  <span className="font-mono text-content-secondary">
-                    {priceGeometry.coords.length} hourly snapshots
-                  </span>
+                <span className="font-mono text-content-secondary">
+                  {priceGeometry.coords.length} hourly snapshots
                 </span>
               </>
             ) : (
@@ -758,11 +713,12 @@ export function LpPositionValueChart({
           </p>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <div
+        <div className="grid shrink-0 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <SlidingGroup
+            indicatorClassName={SELECTED_CONTROL}
             role="group"
             aria-label="LP chart mode"
-            className="inline-flex shrink-0 border border-brand-border/30 bg-app-bg p-0.5"
+            className="grid grid-cols-2 border border-brand-border/30 bg-app-bg p-0.5 sm:inline-flex"
           >
             <button
               type="button"
@@ -771,9 +727,9 @@ export function LpPositionValueChart({
                 setMode('value')
                 setHoveredIndex(null)
               }}
-              className={`cursor-pointer px-2.5 py-1 text-xs font-semibold transition-colors ${
+              className={`cursor-pointer px-2.5 py-1 max-sm:min-h-9 text-xs font-semibold transition-colors ${
                 mode === 'value'
-                  ? 'bg-surface-raised text-content-primary'
+                  ? 'text-brand-peach'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
@@ -786,20 +742,21 @@ export function LpPositionValueChart({
                 setMode('price')
                 setHoveredIndex(null)
               }}
-              className={`cursor-pointer px-2.5 py-1 text-xs font-semibold transition-colors ${
+              className={`cursor-pointer px-2.5 py-1 max-sm:min-h-9 text-xs font-semibold transition-colors ${
                 mode === 'price'
-                  ? 'bg-surface-raised text-content-primary'
+                  ? 'text-brand-peach'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
               Share Price
             </button>
-          </div>
+          </SlidingGroup>
 
-          <div
+          <SlidingGroup
+            indicatorClassName={SELECTED_CONTROL}
             role="group"
             aria-label="LP chart timeframe"
-            className="inline-flex shrink-0 border border-brand-border/30 bg-app-bg p-0.5"
+            className="grid grid-cols-3 border border-brand-border/30 bg-app-bg p-0.5 sm:inline-flex"
           >
             {RANGES.map((item) => {
               const active = range === item.id
@@ -812,9 +769,9 @@ export function LpPositionValueChart({
                     onRangeChange(item.id)
                     setHoveredIndex(null)
                   }}
-                  className={`cursor-pointer px-3 py-1 font-mono text-xs font-semibold transition-colors ${
+                  className={`cursor-pointer px-3 py-1 max-sm:min-h-9 font-mono text-xs font-semibold transition-colors ${
                     active
-                      ? 'bg-brand-orange text-content-primary'
+                      ? 'text-brand-peach'
                       : 'text-content-secondary hover:text-content-primary'
                   }`}
                 >
@@ -822,7 +779,7 @@ export function LpPositionValueChart({
                 </button>
               )
             })}
-          </div>
+          </SlidingGroup>
         </div>
       </div>
 
@@ -863,17 +820,14 @@ export function LpPositionValueChart({
               </linearGradient>
             </defs>
 
-            {valueGeometry.xTicks.map((tick, idx) => (
-              <line
-                key={`vx-${String(idx)}`}
-                x1={tick.x}
-                x2={tick.x}
-                y1={PAD_TOP}
-                y2={valueGeometry.plotBottom}
-                stroke="currentColor"
-                strokeOpacity="0.06"
-              />
-            ))}
+            <ChartTimeAxis
+              start={valueGeometry.minTs}
+              end={valueGeometry.maxTs}
+              left={PAD_LEFT}
+              right={valueGeometry.plotRight}
+              top={PAD_TOP}
+              bottom={valueGeometry.plotBottom}
+            />
 
             {valueGeometry.yTicks.map((tick, idx) => (
               <g key={`hy-${String(idx)}`}>
@@ -890,7 +844,7 @@ export function LpPositionValueChart({
                   x={valueGeometry.plotRight + 10}
                   y={tick.y + 3.5}
                   textAnchor="start"
-                  className="fill-content-tertiary font-mono text-[10px]"
+                  className="fill-content-tertiary font-mono text-[11px]"
                 >
                   {formatCompactAssets(tick.rawAssets)}
                 </text>
@@ -903,7 +857,7 @@ export function LpPositionValueChart({
                 x2={valueGeometry.plotRight}
                 y1={valueGeometry.startRefY}
                 y2={valueGeometry.startRefY}
-                stroke="#ffab96"
+                stroke="var(--color-chart-accent)"
                 strokeOpacity="0.3"
                 strokeDasharray="4 4"
               />
@@ -982,7 +936,7 @@ export function LpPositionValueChart({
                   />
                   <polygon
                     points={diamond}
-                    fill="#1a0912"
+                    fill="var(--color-app-bg)"
                     stroke={markerColor}
                     strokeWidth="1.8"
                   >
@@ -1018,7 +972,7 @@ export function LpPositionValueChart({
                     cy={activeValuePoint.seniorY}
                     r="4"
                     fill={SENIOR_COLOR}
-                    stroke="#1a0912"
+                    stroke="var(--color-app-bg)"
                     strokeWidth="1.8"
                   />
                 ) : null}
@@ -1034,7 +988,7 @@ export function LpPositionValueChart({
                   cy={activeValuePoint.y}
                   r="4.5"
                   fill={isMultiTranche ? JUNIOR_COLOR : valueStrokeColor}
-                  stroke="#1a0912"
+                  stroke="var(--color-app-bg)"
                   strokeWidth="2"
                 />
               </g>
@@ -1047,7 +1001,7 @@ export function LpPositionValueChart({
                     cy={valueGeometry.coords[valueGeometry.coords.length - 1].seniorY ?? 0}
                     r="3.4"
                     fill={SENIOR_COLOR}
-                    stroke="#1a0912"
+                    stroke="var(--color-app-bg)"
                     strokeWidth="1.5"
                   />
                 ) : null}
@@ -1063,32 +1017,14 @@ export function LpPositionValueChart({
                   cy={valueGeometry.coords[valueGeometry.coords.length - 1].y}
                   r="3.8"
                   fill={isMultiTranche ? JUNIOR_COLOR : valueStrokeColor}
-                  stroke="#1a0912"
+                  stroke="var(--color-app-bg)"
                   strokeWidth="1.6"
                 />
               </g>
             )}
-
-            {valueGeometry.xTicks.map((tick, idx) => (
-              <text
-                key={`xl-${String(idx)}`}
-                x={tick.x}
-                y={CHART_HEIGHT - 6}
-                textAnchor={
-                  idx === 0
-                    ? 'start'
-                    : idx === valueGeometry.xTicks.length - 1
-                      ? 'end'
-                      : 'middle'
-                }
-                className="fill-content-tertiary font-mono text-[10px]"
-              >
-                {formatShortDate(tick.ts, range === '7d')}
-              </text>
-            ))}
           </svg>
 
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-content-tertiary">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-content-tertiary">
             <span>
               Mark-to-market value of current attributed shares ({singleTrancheLabel}) priced at each
               hourly <code className="font-mono">convertToAssets</code> snapshot (not historical
@@ -1098,20 +1034,20 @@ export function LpPositionValueChart({
               <span className="inline-flex flex-wrap items-center gap-3 font-mono">
                 {isMultiTranche ? (
                   <>
-                    <span className="inline-flex items-center gap-1.5 text-brand-yellow">
+                    <span className="inline-flex items-center gap-1.5 text-chart-gold">
                       <span
                         aria-hidden="true"
-                        className="inline-block h-2.5 w-2.5 border border-brand-yellow bg-brand-yellow/25"
+                        className="inline-block h-2.5 w-2.5 border border-chart-gold bg-chart-gold/25"
                       />
                       Senior
                       {valueGeometry.seniorSharePct !== null
                         ? ` (${valueGeometry.seniorSharePct.toFixed(1)}%)`
                         : ''}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 text-brand-peach">
+                    <span className="inline-flex items-center gap-1.5 text-chart-accent">
                       <span
                         aria-hidden="true"
-                        className="inline-block h-2.5 w-2.5 border border-brand-peach bg-brand-peach/25"
+                        className="inline-block h-2.5 w-2.5 border border-chart-accent bg-chart-accent/25"
                       />
                       Junior
                       {valueGeometry.juniorSharePct !== null
@@ -1121,12 +1057,12 @@ export function LpPositionValueChart({
                   </>
                 ) : null}
                 {valueGeometry.hasDepositMarkers ? (
-                  <span className="inline-flex items-center gap-1.5 text-brand-yellow">
+                  <span className="inline-flex items-center gap-1.5 text-chart-gold">
                     <span
                       aria-hidden="true"
-                      className="inline-block h-2 w-2 rotate-45 border border-brand-yellow bg-app-bg"
+                      className="inline-block h-2 w-2 rotate-45 border border-chart-gold bg-app-bg"
                     />
-                    Deposit event
+                    {firstEvent && !firstEvent.isRedeem ? eventLabel : 'Deposit event'}
                   </span>
                 ) : null}
                 {valueGeometry.hasRedeemMarkers ? (
@@ -1135,7 +1071,7 @@ export function LpPositionValueChart({
                       aria-hidden="true"
                       className="inline-block h-2 w-2 rotate-45 border border-brand-orange bg-app-bg"
                     />
-                    Redeem event
+                    {firstEvent?.isRedeem ? eventLabel : 'Redeem event'}
                   </span>
                 ) : null}
               </span>
@@ -1170,17 +1106,14 @@ export function LpPositionValueChart({
               </linearGradient>
             </defs>
 
-            {priceGeometry.xTicks.map((tick, idx) => (
-              <line
-                key={`pvx-${String(idx)}`}
-                x1={tick.x}
-                x2={tick.x}
-                y1={PAD_TOP}
-                y2={priceGeometry.plotBottom}
-                stroke="currentColor"
-                strokeOpacity="0.06"
-              />
-            ))}
+            <ChartTimeAxis
+              start={priceGeometry.minTs}
+              end={priceGeometry.maxTs}
+              left={PAD_LEFT}
+              right={priceGeometry.plotRight}
+              top={PAD_TOP}
+              bottom={priceGeometry.plotBottom}
+            />
 
             {priceGeometry.yTicks.map((tick, idx) => (
               <g key={`phy-${String(idx)}`}>
@@ -1197,7 +1130,7 @@ export function LpPositionValueChart({
                   x={priceGeometry.plotRight + 10}
                   y={tick.y + 3.5}
                   textAnchor="start"
-                  className="fill-content-tertiary font-mono text-[10px]"
+                  className="fill-content-tertiary font-mono text-[11px]"
                 >
                   {tick.label}
                 </text>
@@ -1210,7 +1143,7 @@ export function LpPositionValueChart({
                 x2={priceGeometry.plotRight}
                 y1={priceGeometry.zeroY}
                 y2={priceGeometry.zeroY}
-                stroke="#ffab96"
+                stroke="var(--color-chart-accent)"
                 strokeOpacity="0.35"
                 strokeDasharray="4 4"
               />
@@ -1249,7 +1182,7 @@ export function LpPositionValueChart({
                   x2={activePricePoint.x}
                   y1={PAD_TOP}
                   y2={priceGeometry.plotBottom}
-                  stroke="#ffab96"
+                  stroke="var(--color-chart-accent)"
                   strokeOpacity="0.45"
                   strokeDasharray="2 3"
                 />
@@ -1259,7 +1192,7 @@ export function LpPositionValueChart({
                     cy={activePricePoint.seniorY}
                     r="4.5"
                     fill={SENIOR_COLOR}
-                    stroke="#1a0912"
+                    stroke="var(--color-app-bg)"
                     strokeWidth="2"
                   />
                 ) : null}
@@ -1269,33 +1202,15 @@ export function LpPositionValueChart({
                     cy={activePricePoint.juniorY}
                     r="4.5"
                     fill={JUNIOR_COLOR}
-                    stroke="#1a0912"
+                    stroke="var(--color-app-bg)"
                     strokeWidth="2"
                   />
                 ) : null}
               </g>
             ) : null}
-
-            {priceGeometry.xTicks.map((tick, idx) => (
-              <text
-                key={`pxl-${String(idx)}`}
-                x={tick.x}
-                y={CHART_HEIGHT - 6}
-                textAnchor={
-                  idx === 0
-                    ? 'start'
-                    : idx === priceGeometry.xTicks.length - 1
-                      ? 'end'
-                      : 'middle'
-                }
-                className="fill-content-tertiary font-mono text-[10px]"
-              >
-                {formatShortDate(tick.ts, range === '7d')}
-              </text>
-            ))}
           </svg>
 
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-content-tertiary">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-content-tertiary">
             <span>
               {useReturnScale
                 ? `Indexed percentage change from ${rangeLabel} window start (canonical convertToAssets).`
@@ -1304,19 +1219,20 @@ export function LpPositionValueChart({
             {isMultiTranche ? (
               <div className="flex flex-wrap items-center gap-3">
                 <span className="inline-flex items-center gap-3 font-mono">
-                  <span className="inline-flex items-center gap-1.5 text-brand-yellow">
-                    <span className="inline-block h-0.5 w-3 bg-brand-yellow" />
+                  <span className="inline-flex items-center gap-1.5 text-chart-gold">
+                    <span className="inline-block h-0.5 w-3 bg-chart-gold" />
                     Senior
                   </span>
-                  <span className="inline-flex items-center gap-1.5 text-brand-peach">
-                    <span className="inline-block h-0.5 w-3 bg-brand-peach" />
+                  <span className="inline-flex items-center gap-1.5 text-chart-accent">
+                    <span className="inline-block h-0.5 w-3 bg-chart-accent" />
                     Junior
                   </span>
                 </span>
-                <div
+                <SlidingGroup
+                  indicatorClassName={SELECTED_CONTROL}
                   role="group"
                   aria-label="Share price Y-axis scale"
-                  className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 font-mono text-[10px]"
+                  className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 font-mono text-[11px]"
                 >
                   <button
                     type="button"
@@ -1324,9 +1240,9 @@ export function LpPositionValueChart({
                     onClick={() => {
                       setPriceScale('return')
                     }}
-                    className={`cursor-pointer px-2 py-0.5 font-semibold transition-colors ${
+                    className={`cursor-pointer px-2 py-0.5 max-sm:min-h-9 font-semibold transition-colors ${
                       priceScale === 'return'
-                        ? 'bg-surface-raised text-content-primary'
+                        ? 'text-brand-peach'
                         : 'text-content-secondary hover:text-content-primary'
                     }`}
                   >
@@ -1338,15 +1254,15 @@ export function LpPositionValueChart({
                     onClick={() => {
                       setPriceScale('price')
                     }}
-                    className={`cursor-pointer px-2 py-0.5 font-semibold transition-colors ${
+                    className={`cursor-pointer px-2 py-0.5 max-sm:min-h-9 font-semibold transition-colors ${
                       priceScale === 'price'
-                        ? 'bg-surface-raised text-content-primary'
+                        ? 'text-brand-peach'
                         : 'text-content-secondary hover:text-content-primary'
                     }`}
                   >
                     {assetSymbol}
                   </button>
-                </div>
+                </SlidingGroup>
               </div>
             ) : null}
           </div>

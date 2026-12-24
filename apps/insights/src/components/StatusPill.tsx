@@ -18,7 +18,7 @@ const TONE_STYLES: Record<StatusTone, { container: string; dot: string }> = {
     dot: 'bg-brand-yellow',
   },
   blocked: {
-    container: 'border-brand-orange/45 bg-brand-orange/15 text-brand-peach',
+    container: 'border-brand-orange/45 bg-brand-orange/15 text-negative',
     dot: 'bg-brand-orange',
   },
   unknown: {

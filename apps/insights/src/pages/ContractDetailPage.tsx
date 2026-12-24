@@ -36,14 +36,16 @@ import {
   resolvePublicRpcUrl,
   type ZeroArgReadResult,
 } from '../contracts/rpc'
+import { usePanelSlide } from '../hooks/usePanelSlide'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
 import { formatAssets, shortAddress } from '../utils/format'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 type ContractTabId = 'overview' | 'read' | 'write' | 'logs' | 'events' | 'abi'
 type WriteMethodFilter = 'all' | 'user' | 'admin' | 'payable'
 
-const VALID_TABS = new Set<ContractTabId>(['overview', 'read', 'write', 'logs', 'events', 'abi'])
+const VALID_TABS: readonly ContractTabId[] = ['overview', 'read', 'write', 'logs', 'events', 'abi']
 
 const CATEGORY_LABEL: Record<ProtocolContractCategory, string> = {
   core: 'Core',
@@ -168,7 +170,8 @@ export function ContractDetailPage() {
   const publicClient = useMemo(() => getContractPublicClient(chain.chainId), [chain.chainId])
 
   const rawTab = (searchParams.get('tab') ?? 'overview').toLowerCase() as ContractTabId
-  const activeTab: ContractTabId = VALID_TABS.has(rawTab) ? rawTab : 'overview'
+  const activeTab: ContractTabId = VALID_TABS.includes(rawTab) ? rawTab : 'overview'
+  const tabPanel = usePanelSlide(contract ? VALID_TABS.indexOf(activeTab) : -1, { resize: true })
   const rawEventParam = searchParams.get('event')?.trim()
   const selectedLogEvent = rawEventParam && rawEventParam.length > 0 ? rawEventParam : 'all'
 
@@ -506,7 +509,7 @@ export function ContractDetailPage() {
           <div className="flex flex-wrap gap-3 text-sm font-semibold">
             <Link
               to="/protocol#contracts"
-              className="border border-brand-orange bg-brand-orange px-3.5 py-1.5 text-content-primary hover:bg-brand-peach hover:text-app-bg"
+              className="border primary-action px-3.5 py-1.5"
             >
               Browse all {String(manifest.contracts.length)} verified contracts
             </Link>
@@ -663,7 +666,8 @@ export function ContractDetailPage() {
 
           {/* Section Tabs */}
           <div className="border-b border-brand-border/25">
-            <nav
+            <SlidingGroup
+              as="nav"
               aria-label="Contract detail sections"
               role="tablist"
               className="flex flex-wrap gap-1.5 pb-3"
@@ -702,23 +706,23 @@ export function ContractDetailPage() {
                     }}
                     className={`border px-3.5 py-2 text-xs font-semibold transition-colors ${
                       active
-                        ? 'border-brand-orange bg-brand-orange text-content-primary'
-                        : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                        ? 'border-transparent text-brand-peach'
+                        : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
                     }`}
                   >
                     {tab.label}
                     {tab.count !== null ? (
-                      <span className="ml-1.5 font-mono opacity-80">{String(tab.count)}</span>
+                      <span className="ml-1.5 font-mono">{String(tab.count)}</span>
                     ) : null}
                   </button>
                 )
               })}
-            </nav>
+            </SlidingGroup>
           </div>
 
           {/* TAB 1: OVERVIEW & LIVE STATE */}
           {activeTab === 'overview' ? (
-            <div className="space-y-6">
+            <div ref={tabPanel} role="tabpanel" className="space-y-6">
               {/* Contract NatSpec Specification */}
               {contractDocs && (contractDocs.title || contractDocs.notice || contractDocs.details) ? (
                 <section aria-labelledby="contract-natspec-title" className="space-y-3">
@@ -1073,7 +1077,7 @@ export function ContractDetailPage() {
 
           {/* TAB 2: READ CONTRACT */}
           {activeTab === 'read' ? (
-            <section aria-labelledby="read-contract-title" className="space-y-4">
+            <section ref={tabPanel} role="tabpanel" aria-labelledby="read-contract-title" className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 id="read-contract-title" className="text-lg font-semibold">
@@ -1213,7 +1217,7 @@ export function ContractDetailPage() {
 
           {/* TAB 3: WRITE SIMULATOR & CALLDATA BUILDER */}
           {activeTab === 'write' ? (
-            <section aria-labelledby="write-sim-title" className="space-y-4">
+            <section ref={tabPanel} role="tabpanel" aria-labelledby="write-sim-title" className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 id="write-sim-title" className="text-lg font-semibold">
@@ -1311,7 +1315,7 @@ export function ContractDetailPage() {
 
               {/* Filter & search bar */}
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Write method filters">
+                <SlidingGroup className="flex flex-wrap gap-1.5" role="group" aria-label="Write method filters">
                   {(
                     [
                       { id: 'all', label: 'All' },
@@ -1331,15 +1335,15 @@ export function ContractDetailPage() {
                         }}
                         className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                           active
-                            ? 'border-brand-orange bg-brand-orange text-content-primary'
-                            : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                            ? 'border-transparent text-brand-peach'
+                            : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                         }`}
                       >
                         {item.label}
                       </button>
                     )
                   })}
-                </div>
+                </SlidingGroup>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <input
@@ -1420,46 +1424,52 @@ export function ContractDetailPage() {
 
           {/* TAB 4: EVENT LOGS (INDEXED + RPC) */}
           {activeTab === 'logs' ? (
-            <ContractEventLogsPanel
-              key={contract.key}
-              contract={contract}
-              abi={abi}
-              events={inspected.events}
-              publicClient={publicClient}
-              selectedEventName={selectedLogEvent}
-              onSelectedEventNameChange={setSelectedLogEvent}
-            />
+            <div ref={tabPanel} role="tabpanel">
+              <ContractEventLogsPanel
+                key={contract.key}
+                contract={contract}
+                abi={abi}
+                events={inspected.events}
+                publicClient={publicClient}
+                selectedEventName={selectedLogEvent}
+                onSelectedEventNameChange={setSelectedLogEvent}
+              />
+            </div>
           ) : null}
 
           {/* TAB 5: DECLARED ABI EVENTS */}
           {activeTab === 'events' ? (
-            <ContractDeclaredEventsPanel
-              key={contract.key}
-              events={inspected.events}
-              eventDocs={contractDocs?.events}
-              onInspectEventLogs={setSelectedLogEvent}
-            />
+            <div ref={tabPanel} role="tabpanel">
+              <ContractDeclaredEventsPanel
+                key={contract.key}
+                events={inspected.events}
+                eventDocs={contractDocs?.events}
+                onInspectEventLogs={setSelectedLogEvent}
+              />
+            </div>
           ) : null}
 
           {/* TAB 6: ABI & SELECTORS */}
           {activeTab === 'abi' ? (
-            abi.length > 0 ? (
-              <ContractAbiPanel
-                key={contract.key}
-                contractName={contract.name}
-                abi={abi}
-                abiSha256={abiQuery.entry?.abiSha256 ?? null}
-                inspected={inspected}
-                docs={contractDocs}
-              />
-            ) : (
-              <Panel>
-                <EmptyState
-                  title={`ABI not yet bundled for ${contract.name}`}
-                  message="Run npm run contracts:generate-abis with the pinned plether-core release bundle or Foundry artifacts to include this contract's full JSON ABI and selector table."
+            <div ref={tabPanel} role="tabpanel">
+              {abi.length > 0 ? (
+                <ContractAbiPanel
+                  key={contract.key}
+                  contractName={contract.name}
+                  abi={abi}
+                  abiSha256={abiQuery.entry?.abiSha256 ?? null}
+                  inspected={inspected}
+                  docs={contractDocs}
                 />
-              </Panel>
-            )
+              ) : (
+                <Panel>
+                  <EmptyState
+                    title={`ABI not yet bundled for ${contract.name}`}
+                    message="Run npm run contracts:generate-abis with the pinned plether-core release bundle or Foundry artifacts to include this contract's full JSON ABI and selector table."
+                  />
+                </Panel>
+              )}
+            </div>
           ) : null}
         </>
       )}

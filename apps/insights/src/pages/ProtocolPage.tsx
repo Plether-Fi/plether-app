@@ -41,6 +41,7 @@ import {
   formatUtc,
   shortAddress,
 } from '../utils/format'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 type ParamFilter = 'all' | ProtocolParameterCategory
 type ContractFilter = 'all' | ProtocolContractCategory
@@ -71,10 +72,10 @@ const CONTRACT_CATEGORY_LABEL: Record<ProtocolContractCategory, string> = {
 }
 
 const TVL_BUCKET_COLORS: Record<string, string> = {
-  lp_vaults: '#6EE7B7',
-  margin_clearinghouse: '#FFB78B',
-  kernel_v4_accounts: '#7CC4FA',
-  other_contracts: '#C4B5FD',
+  lp_vaults: 'var(--color-chart-mint)',
+  margin_clearinghouse: 'var(--color-chart-amber)',
+  kernel_v4_accounts: 'var(--color-chart-blue)',
+  other_contracts: 'var(--color-chart-violet)',
 }
 
 function formatTvlShareBps(bps: number | null | undefined): string {
@@ -773,7 +774,7 @@ export function ProtocolPage() {
                         <div className="text-[11px] text-content-tertiary">
                           Kernel v4 smart wallets
                         </div>
-                        <div className="mt-0.5 font-semibold tabular-nums text-[#7CC4FA]">
+                        <div className="mt-0.5 font-semibold tabular-nums text-chart-blue">
                           {formatTvlAssetDisplay(data.tvl.kernelTradingAccountsAssets)}
                         </div>
                         <div className="mt-0.5 text-[10px] text-content-tertiary">
@@ -807,7 +808,7 @@ export function ProtocolPage() {
                           const sharePct =
                             bucket.shareBps != null ? Math.max(0, bucket.shareBps / 100) : 0
                           if (sharePct <= 0) return null
-                          const color = TVL_BUCKET_COLORS[bucket.key] ?? '#FFB78B'
+                          const color = TVL_BUCKET_COLORS[bucket.key] ?? 'var(--color-chart-amber)'
                           return (
                             <div
                               key={bucket.key}
@@ -824,7 +825,7 @@ export function ProtocolPage() {
 
                       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         {data.tvl.buckets.map((bucket) => {
-                          const color = TVL_BUCKET_COLORS[bucket.key] ?? '#FFB78B'
+                          const color = TVL_BUCKET_COLORS[bucket.key] ?? 'var(--color-chart-amber)'
                           const isLp = bucket.key === 'lp_vaults'
                           return (
                             <div
@@ -964,7 +965,7 @@ export function ProtocolPage() {
 
                     <div className="min-w-0 space-y-2.5">
                       <div className="flex items-baseline justify-between gap-2">
-                        <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#7CC4FA]">
+                        <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-chart-blue">
                           Top Funded Kernel v4 Trading Accounts
                         </h3>
                         <span className="font-mono text-[11px] text-content-tertiary">
@@ -1371,7 +1372,7 @@ export function ProtocolPage() {
               ) : null}
             </div>
 
-            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Parameter categories">
+            <SlidingGroup className="flex flex-wrap gap-1.5" role="tablist" aria-label="Parameter categories">
               {PARAM_TABS.map((tab) => {
                 const count =
                   tab.id === 'all'
@@ -1387,16 +1388,16 @@ export function ProtocolPage() {
                     onClick={() => { setParamFilter(tab.id) }}
                     className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                       active
-                        ? 'border-brand-orange bg-brand-orange text-content-primary'
-                        : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                        ? 'border-transparent text-brand-peach'
+                        : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                     }`}
                   >
                     {tab.label}{' '}
-                    <span className="ml-1 font-mono opacity-75">{count}</span>
+                    <span className="ml-1 font-mono">{count}</span>
                   </button>
                 )
               })}
-            </div>
+            </SlidingGroup>
 
             <Panel>
               {filteredParams.length > 0 ? (
@@ -1461,7 +1462,7 @@ export function ProtocolPage() {
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Contract categories">
+              <SlidingGroup className="flex flex-wrap gap-1.5" role="tablist" aria-label="Contract categories">
                 {CONTRACT_TABS.map((tab) => {
                   const count =
                     tab.id === 'all'
@@ -1477,16 +1478,16 @@ export function ProtocolPage() {
                       onClick={() => { setContractFilter(tab.id) }}
                       className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                         active
-                          ? 'border-brand-orange bg-brand-orange text-content-primary'
-                          : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                          ? 'border-transparent text-brand-peach'
+                          : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                       }`}
                     >
                       {tab.label}{' '}
-                      <span className="ml-1 font-mono opacity-75">{count}</span>
+                      <span className="ml-1 font-mono">{count}</span>
                     </button>
                   )
                 })}
-              </div>
+              </SlidingGroup>
 
               <div className="w-full sm:w-72">
                 <label htmlFor="protocol-contract-search" className="sr-only">

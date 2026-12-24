@@ -53,7 +53,7 @@ import Plether.Config
   , PerpsCandleReadMode (PerpsCandleReadsRollup)
   , PerpsCandleWriteMode (PerpsCandleWritesDual)
   )
-import Plether.Database (DbPool, newDbPool, withDb, destroyDbPool)
+import Plether.Database (DbPool, chartDbMaxConnections, newDbPool, withChartDb, withDb, destroyDbPool)
 import Plether.Insights.Competition
   ( CompetitionReleaseManifest (..)
   , july2026Competition
@@ -614,7 +614,11 @@ candleRollupSpec databaseUrl =
           (simpleHeaders beforeResponse)
           `shouldBe` [("X-Plether-Candle-Validated-At", BS8.pack $ show beforeGrace)]
 
-        cachedResponse <- currentCandleResponse cache pool config beforeGrace
+        -- A warm hit must still work when every chart checkout is occupied.
+        let holdCharts 0 action = action
+            holdCharts n action = withChartDb pool $ \_ -> holdCharts (n - 1) action
+        cachedResponse <- holdCharts chartDbMaxConnections $
+          currentCandleResponse cache pool config beforeGrace
         shouldBe (simpleStatus cachedResponse) status200
         let serverTimingValues =
               map snd $

@@ -17,9 +17,11 @@ test('live recovery checks the source revision of the pinned API digest before r
   assert.ok(apiStep.indexOf(guard) < apiStep.indexOf('aws ecs register-task-definition'))
   assert.match(guard, /\^\[0-9a-f\]\{40\}\$/)
   assert.match(guard, /BasketWorker\.hs\?ref=\$deployed_commit/)
-  const marker = guard.match(/grep -Fxq '([^']+)'/)?.[1]
-  assert.ok(marker)
-  assert.ok(workerSource.split('\n').includes(marker), 'capability marker matches the compiled worker source')
+  const markers = [...guard.matchAll(/grep -Fxq '([^']+)'/g)].map((match) => match[1])
+  assert.equal(markers.length, 2, 'guard checks both general and mainnet live-recovery capability markers')
+  for (const marker of markers) {
+    assert.ok(workerSource.split('\n').includes(marker), `capability marker matches the compiled worker source: ${marker}`)
+  }
   assert.match(guard, /exit 1/)
   assert.match(apiStep, /GH_TOKEN: \$\{\{ github.token \}\}/)
 })
@@ -27,18 +29,24 @@ test('live recovery checks the source revision of the pinned API digest before r
 test('live recovery accepts a commit tag or the unique immutable commit for the running digest', (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'candle-release-'))
   t.after(() => rmSync(directory, { recursive: true, force: true }))
-  const taskDefinitionPath = join(directory, 'task.json')
-  writeFileSync(taskDefinitionPath, JSON.stringify(taskDefinition()))
+  const sepoliaTaskDefinitionPath = join(directory, 'task-sepolia.json')
+  const mainnetTaskDefinitionPath = join(directory, 'task-mainnet.json')
+  writeFileSync(sepoliaTaskDefinitionPath, JSON.stringify(taskDefinition('sepolia')))
+  writeFileSync(mainnetTaskDefinitionPath, JSON.stringify(taskDefinition('mainnet')))
   const commit = 'a'.repeat(40)
   const digest = `sha256:${'b'.repeat(64)}`
-  const repository = '932542905614.dkr.ecr.ap-southeast-1.amazonaws.com/plether-api-sepolia'
-  const pinned = `${repository}@${digest}`
-  const marker = guard.match(/grep -Fxq '([^']+)'/)?.[1]
+  const sepoliaRepository = '932542905614.dkr.ecr.ap-southeast-1.amazonaws.com/plether-api-sepolia'
+  const mainnetRepository = '932542905614.dkr.ecr.ap-southeast-1.amazonaws.com/plether-api'
+  const sepoliaPinned = `${sepoliaRepository}@${digest}`
+  const mainnetPinned = `${mainnetRepository}@${digest}`
+  const markers = [...guard.matchAll(/grep -Fxq '([^']+)'/g)].map((match) => match[1])
+  const [liveMarker, mainnetMarker] = markers
+  const allMarkers = `${liveMarker}\n${mainnetMarker}`
   const script = `set -euo pipefail
     aws() {
       case "$2" in
-        describe-repositories) printf '%s\\n' "$REPOSITORY_RESPONSE" ;;
-        describe-images) [[ " $* " == *" imageDigest=$image_digest "* ]] && printf '%s\\n' "$IMAGE_RESPONSE" ;;
+        describe-repositories) [[ " $* " == *" --repository-names $EXPECTED_REPOSITORY_NAME "* ]] && printf '%s\\n' "$REPOSITORY_RESPONSE" ;;
+        describe-images) [[ " $* " == *" --repository-name $EXPECTED_REPOSITORY_NAME "* && " $* " == *" imageDigest=$image_digest "* ]] && printf '%s\\n' "$IMAGE_RESPONSE" ;;
         *) return 1 ;;
       esac
     }
@@ -50,22 +58,44 @@ test('live recovery accepts a commit tag or the unique immutable commit for the 
     ${guard}
   `
   const cases = [
-    ['legacy commit reference', true, { source_image: `${repository}:${commit}`, IMAGE_RESPONSE: '' }],
-    ['immutable digest reference', true, {}],
+    ['sepolia legacy commit reference', true, { source_image: `${sepoliaRepository}:${commit}`, IMAGE_RESPONSE: '' }],
+    ['sepolia immutable digest reference', true, {}],
+    ['sepolia legacy worker marker only', true, { WORKER_MARKER: liveMarker }],
+    ['mainnet immutable digest reference', true, {
+      TARGET_ENV: 'mainnet', task_definition_file: mainnetTaskDefinitionPath,
+      EXPECTED_REPOSITORY_NAME: 'plether-api',
+      image_repository: mainnetRepository, source_image: mainnetPinned, pinned_image: mainnetPinned,
+      WORKER_MARKER: allMarkers,
+    }],
+    ['mainnet rejects suffixed repository name', false, {
+      TARGET_ENV: 'mainnet', task_definition_file: mainnetTaskDefinitionPath,
+      EXPECTED_REPOSITORY_NAME: 'plether-api',
+      image_repository: '932542905614.dkr.ecr.ap-southeast-1.amazonaws.com/plether-api-mainnet',
+      source_image: `932542905614.dkr.ecr.ap-southeast-1.amazonaws.com/plether-api-mainnet@${digest}`,
+      pinned_image: `932542905614.dkr.ecr.ap-southeast-1.amazonaws.com/plether-api-mainnet@${digest}`,
+      WORKER_MARKER: allMarkers,
+    }],
+    ['mainnet rejects sepolia-only worker revision', false, {
+      TARGET_ENV: 'mainnet', task_definition_file: mainnetTaskDefinitionPath,
+      EXPECTED_REPOSITORY_NAME: 'plether-api',
+      image_repository: mainnetRepository, source_image: mainnetPinned, pinned_image: mainnetPinned,
+      WORKER_MARKER: liveMarker,
+    }],
     ['mutable release repository', false, { mutability: 'MUTABLE' }],
     ['unmapped digest', false, { tags: ['latest'] }],
     ['ambiguous digest', false, { tags: [commit, 'c'.repeat(40)] }],
     ['different digest in ECR', false, { resultDigest: `sha256:${'c'.repeat(64)}` }],
-    ['different running digest', false, { pinned_image: `${repository}@sha256:${'c'.repeat(64)}` }],
+    ['different running digest', false, { pinned_image: `${sepoliaRepository}@sha256:${'c'.repeat(64)}` }],
     ['unsupported worker revision', false, { WORKER_MARKER: '' }],
   ]
   for (const [name, expected, overrides] of cases) {
     const { mutability = 'IMMUTABLE', tags = [commit], resultDigest = digest, ...env } = overrides
     const result = spawnSync('bash', ['-c', script], { encoding: 'utf8', env: {
       ...process.env, ACTION: 'recover-live-price-gap', TARGET_ENV: 'sepolia', AWS_REGION: 'ap-southeast-1',
-      GITHUB_REPOSITORY: 'Plether-Fi/plether-app', RUNNER_TEMP: directory, task_definition_file: taskDefinitionPath,
-      image_repository: repository, image_digest: digest, source_image: pinned, pinned_image: pinned,
-      EXPECTED_COMMIT: commit, WORKER_MARKER: marker,
+      GITHUB_REPOSITORY: 'Plether-Fi/plether-app', RUNNER_TEMP: directory, task_definition_file: sepoliaTaskDefinitionPath,
+      EXPECTED_REPOSITORY_NAME: 'plether-api-sepolia',
+      image_repository: sepoliaRepository, image_digest: digest, source_image: sepoliaPinned, pinned_image: sepoliaPinned,
+      EXPECTED_COMMIT: commit, WORKER_MARKER: allMarkers,
       REPOSITORY_RESPONSE: JSON.stringify({ repositories: [{ imageTagMutability: mutability }] }),
       IMAGE_RESPONSE: JSON.stringify({ imageDetails: [{ imageDigest: resultDigest, imageTags: tags }] }),
       ...env,
@@ -82,7 +112,8 @@ test('live recovery uses the bounded worker command and protected audit identity
   assert.match(workflow, /--recover-before/)
   assert.match(workflow, /--requested-by/)
   assert.match(workflow, /--request-reference/)
-  assert.match(workflow, /\[ "\$TARGET_ENV" != "sepolia" \]/)
+  assert.match(workflow, /\[ "\$TARGET_ENV" != "sepolia" \] && \[ "\$TARGET_ENV" != "mainnet" \]/)
+  assert.match(workflow, /\[ "\$CONFIRMATION" != "RUN \$\{ACTION\^\^\} ON \$\{TARGET_ENV\^\^\}" \]/)
 })
 const filter = apiStep?.match(/'\(\[\.containerDefinitions\[\][\s\S]*?' \\\n\s+"\$task_definition_file"/)?.[0].split("' \\\n")[0].slice(1)
 assert.ok(filter, 'extract the actual API task identity check from the workflow')

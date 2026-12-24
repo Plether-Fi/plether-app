@@ -791,6 +791,23 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     }),
   })
 
+  it.each([['GET', '/hedge'], ['HEAD', '/hedge/']])('redirects %s %s to FX Sandbox with its query intact', async (method, path) => {
+    const url = new URL(path + '?goal=revenue&ref=demo%20link', 'https://insights.plether.com')
+    const env = { ASSETS: spaAssets() }
+    const response = await worker.fetch(new Request(url, { method }), env)
+    expect(response.status).toBe(308)
+    expect(response.headers.get('Location')).toBe('https://insights.plether.com/sandbox?goal=revenue&ref=demo%20link')
+    expect(env.ASSETS.fetch).not.toHaveBeenCalled()
+  })
+
+  it.each(['/sandbox', '/sandbox/?goal=expenses'])('uses the canonical FX Sandbox URL for %s previews', async path => {
+    const response = await worker.fetch(new Request('https://insights.plether.com' + path), { ASSETS: spaAssets() })
+    expect(response.status).toBe(200)
+    const html = await response.text()
+    expect(html).toContain('<title>FX Sandbox — Plether Insights</title>')
+    expect(html).toContain('property="og:url" content="https://insights.plether.com/sandbox"')
+  })
+
   it('rewrites wallet, trade, position, and Divisions routes to dynamic og:image cards', async () => {
     const assetEnv = { ASSETS: spaAssets() }
 

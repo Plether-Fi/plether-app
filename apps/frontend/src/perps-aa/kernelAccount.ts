@@ -290,15 +290,15 @@ export async function verifyKernelAccountAndStateAtBlock(
   } catch (error) {
     switch (extractKernelReviewErrorName(error)) {
       case 'KernelReview__ProfileMismatch':
-        throw new Error('The Kernel account profile could not be verified onchain')
+        throw new Error('The Kernel account profile could not be verified onchain', { cause: error })
       case 'KernelReview__UnsupportedOwner':
         throw new UnsupportedKernelOwnerError()
       case 'KernelReview__AccountRuntimeMismatch':
-        throw new Error('The Trading Account runtime does not match the reviewed Kernel profile')
+        throw new Error('The Trading Account runtime does not match the reviewed Kernel profile', { cause: error })
       case 'KernelReview__AccountStateMismatch':
-        throw new Error('The Trading Account implementation, root validator or owner does not match the reviewed Kernel profile')
+        throw new Error('The Trading Account implementation, root validator or owner does not match the reviewed Kernel profile', { cause: error })
       case 'KernelReview__ClientIntentAlreadyCommitted':
-        throw new Error('This client intent was already committed. Check order activity before a fresh review.')
+        throw new Error('This client intent was already committed. Check order activity before a fresh review.', { cause: error })
       default:
         throw error
     }
