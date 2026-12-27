@@ -1421,7 +1421,7 @@ jobs:
                 | map({key: .name, value: .value})
                 | from_entries;
               def canonical_positive_decimal:
-                type == "string" and test("^[1-9][0-9]*$");
+                type == "string" and test("\\A[1-9][0-9]*\\z");
               def canonical_nonzero_hash:
                 type == "string"
                 and test("^0x[0-9a-f]{64}$")
@@ -1457,6 +1457,7 @@ jobs:
                 );
               def kernel_configuration($main; $environment):
                 (($main.secrets // []) | map(.name) | sort) as $secrets
+                | ($environment | has("AA_KERNEL_RECONCILER_IDLE_POLL_SECONDS")) as $has_idle_poll
                 | ($secrets == ["AA_SECURITY_RPC_URL", "DATABASE_URL", "PERPS_RPC_URL"]
                    or $secrets == ["AA_SECURITY_RPC_URL", "DATABASE_URL", "PERPS_RPC_AUTH_TOKEN", "PERPS_RPC_URL"])
                 and (($main.environment // []) | map(.name) | sort) == ([
@@ -1464,6 +1465,7 @@ jobs:
                       "AA_KERNEL_SPONSORSHIP_JSON",
                       "AA_KERNEL_MAX_SAFE_LAG_SECONDS",
                       "AA_KERNEL_RECONCILER_POLL_SECONDS",
+                      (if $has_idle_poll then "AA_KERNEL_RECONCILER_IDLE_POLL_SECONDS" else empty end),
                       "AA_KERNEL_RECONCILER_BATCH_BLOCKS",
                       "AA_KERNEL_RECONCILER_FAILURE_PAUSE_SECONDS",
                       "HOME", "PERPS_CHAIN_ID", "TMPDIR"
@@ -1472,6 +1474,12 @@ jobs:
                 and $environment.TMPDIR == "/tmp"
                 and $environment.PERPS_CHAIN_ID == $expected_chain_id
                 and ($environment.AA_KERNEL_RECONCILER_POLL_SECONDS | canonical_positive_decimal and (tonumber <= 60))
+                and (($has_idle_poll | not) or (
+                  $environment.AA_KERNEL_RECONCILER_IDLE_POLL_SECONDS
+                  | canonical_positive_decimal
+                    and (tonumber >= ($environment.AA_KERNEL_RECONCILER_POLL_SECONDS | tonumber))
+                    and (tonumber <= 60)
+                ))
                 and ($environment.AA_KERNEL_RECONCILER_BATCH_BLOCKS | canonical_positive_decimal and (tonumber <= ([2000, $max_log_range] | min)))
                 and ($environment.AA_KERNEL_MAX_SAFE_LAG_SECONDS | canonical_positive_decimal and (tonumber >= 60) and (tonumber <= 1800))
                 and $environment.AA_KERNEL_RECONCILER_FAILURE_PAUSE_SECONDS == "60"

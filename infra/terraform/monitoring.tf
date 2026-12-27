@@ -1317,6 +1317,64 @@ resource "aws_cloudwatch_metric_alarm" "aa_reconciler_heartbeat_missing" {
   ok_actions          = local.operations_alarm_recovery_actions
 }
 
+locals {
+  # Older revisions emit caught-up heartbeats even when issuance is paused.
+  # Only enable the new alarms on deployments opting into scan telemetry.
+  aa_reconciler_scan_alerts = local.self_hosted_aa_resource_count == 1 && var.aa_reconciler_desired_count == 1 && var.aa_reconciler_idle_poll_seconds != null ? {
+    "issuance-paused" = {
+      field       = "issuance_paused"
+      pattern     = "{ $.container_name = \"plether-aa-reconciler\" && $.issuance_paused >= 0 }"
+      unit        = "Count"
+      threshold   = 1
+      period      = 60
+      missing     = "ignore"
+      description = "Kernel gas sponsorship issuance is durably paused. Verify the reconciler ledger and both RPC providers before resuming."
+    }
+    "verification-age" = {
+      field     = "last_success_age_seconds"
+      pattern   = "{ $.container_name = \"plether-aa-reconciler\" && $.event = \"kernel_aa_reconciliation_scan\" && $.last_success_age_seconds >= 0 }"
+      unit      = "Seconds"
+      threshold = 90
+      # Allow the longest valid (60s) sleep plus time to verify a scan.
+      period      = tonumber(var.aa_reconciler_idle_poll_seconds) >= 30 ? 120 : 60
+      missing     = "breaching"
+      description = "The Kernel reconciler reported a verification age of at least 90s or stopped reporting it. The API requires a successful verification within 120s."
+    }
+  } : {}
+}
+
+resource "aws_cloudwatch_log_metric_filter" "aa_reconciler_scan" {
+  for_each = local.aa_reconciler_scan_alerts
+
+  name           = "plether-${local.deployment_name}-aa-reconciler-${each.key}"
+  pattern        = each.value.pattern
+  log_group_name = aws_cloudwatch_log_group.ecs.name
+
+  metric_transformation {
+    name      = "AaReconciler-${each.key}-${local.deployment_name}"
+    namespace = "Plether/Operations"
+    value     = "$.${each.value.field}"
+    unit      = each.value.unit
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "aa_reconciler_scan" {
+  for_each = local.aa_reconciler_scan_alerts
+
+  alarm_name          = "plether-${local.deployment_name}-aa-reconciler-${each.key}"
+  alarm_description   = each.value.description
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = aws_cloudwatch_log_metric_filter.aa_reconciler_scan[each.key].metric_transformation[0].name
+  namespace           = aws_cloudwatch_log_metric_filter.aa_reconciler_scan[each.key].metric_transformation[0].namespace
+  period              = each.value.period
+  statistic           = "Maximum"
+  threshold           = each.value.threshold
+  treat_missing_data  = each.value.missing
+  alarm_actions       = compact([var.operations_alarm_sns_topic_arn])
+  ok_actions          = local.operations_alarm_recovery_actions
+}
+
 resource "aws_cloudwatch_log_metric_filter" "aa_reconciler_paymaster_low_deposit" {
   count = local.self_hosted_aa_resource_count
 

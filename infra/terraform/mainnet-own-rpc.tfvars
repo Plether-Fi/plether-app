@@ -12,3 +12,5 @@ liquidation_worker_poll_seconds = "2"
 protection_worker_poll_seconds  = "2"
 perps_indexer_poll_seconds      = "2"
 aa_reconciler_poll_seconds      = "2"
+# Keep the active cadence for idle scans pending Sepolia validation.
+aa_reconciler_idle_poll_seconds = null

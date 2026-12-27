@@ -50,15 +50,14 @@ function makeClient(head: bigint, matchAtChunk: number, nonce = 6n) {
     [nonce, true, 12_345n, 54_321n]
   )
   const padded = (addr: Address): Hex => `0x000000000000000000000000${addr.slice(2).toLowerCase()}`
-  let callIndex = 0
-  const getLogs = vi.fn().mockImplementation(async () => {
-    const current = callIndex
-    callIndex += 1
-    return current === matchAtChunk ? [makeMatchedLog(matchedBlock, nonce)] : []
-  })
+  const getLogs = vi.fn(async ({ fromBlock, toBlock }: { fromBlock: bigint; toBlock: bigint }) =>
+    fromBlock <= matchedBlock && matchedBlock <= toBlock ? [makeMatchedLog(matchedBlock, nonce)] : [])
+  const readContract = vi.fn().mockResolvedValue(nonce + 1n)
+  const getBlock = vi.fn().mockResolvedValue({ number: matchedBlock, hash: blockHash })
   const client = {
     getBlockNumber: vi.fn().mockResolvedValue(head),
     getLogs,
+    readContract,
     getTransactionReceipt: vi.fn().mockResolvedValue({
       transactionHash: txHash,
       blockHash,
@@ -78,18 +77,53 @@ function makeClient(head: bigint, matchAtChunk: number, nonce = 6n) {
         },
       ],
     }),
-    getBlock: vi.fn().mockResolvedValue({ number: matchedBlock, hash: blockHash }),
+    getBlock,
   } as unknown as PublicClient
-  return { client, getLogs }
+  return { client, getLogs, readContract, getBlock }
 }
 
 describe('readKernelBundledInclusion', () => {
   it('stops on the first 1,000-block chunk when the op is in the latest window', async () => {
-    const { client, getLogs } = makeClient(10_000n, 0)
+    const { client, getLogs, readContract } = makeClient(10_000n, 0)
     const receipt = await readKernelBundledInclusion(client, makeAttempt())
     expect(receipt).toMatchObject({ userOpHash, success: true, actualGasCost: 12_345n })
     expect(getLogs).toHaveBeenCalledTimes(1)
+    expect(readContract).not.toHaveBeenCalled()
     expect(getLogs).toHaveBeenCalledWith(expect.objectContaining({ fromBlock: 9_001n, toBlock: 10_000n }))
+  })
+
+  it('does not request a nonce or older logs for a fresh pending operation', async () => {
+    const { client, getLogs, readContract } = makeClient(10_000n, 6)
+    await expect(readKernelBundledInclusion(client, { ...makeAttempt(), createdAt: Date.now() })).resolves.toBeUndefined()
+    expect(getLogs).toHaveBeenCalledTimes(1)
+    expect(readContract).not.toHaveBeenCalled()
+  })
+
+  it('skips five older windows for an unconsumed root nonce and rechecks even at the same height', async () => {
+    const { client, getLogs, readContract } = makeClient(10_000n, 2)
+    const attempt = { ...makeAttempt(), createdAt: Date.now() - 180_000 }
+    readContract.mockResolvedValueOnce(6n)
+    await expect(readKernelBundledInclusion(client, attempt)).resolves.toBeUndefined()
+    expect(getLogs).toHaveBeenCalledTimes(1)
+    expect(readContract).toHaveBeenCalledWith(expect.objectContaining({
+      address: entryPoint, functionName: 'getNonce', args: [sender, 0n], blockNumber: 10_000n,
+    }))
+    await expect(readKernelBundledInclusion(client, attempt)).resolves.toMatchObject({ userOpHash, success: true })
+    expect(readContract).toHaveBeenCalledTimes(2)
+    expect(getLogs).toHaveBeenCalledTimes(4)
+  })
+
+  it('retains the full scan when the nonce read fails', async () => {
+    const { client, getLogs, readContract } = makeClient(10_000n, 5)
+    readContract.mockRejectedValueOnce(new Error('state unavailable'))
+    await expect(readKernelBundledInclusion(client, makeAttempt())).resolves.toMatchObject({ userOpHash })
+    expect(getLogs).toHaveBeenCalledTimes(6)
+  })
+
+  it('still rejects a reorged receipt when the nonce has advanced', async () => {
+    const { client, getBlock } = makeClient(10_000n, 2)
+    getBlock.mockResolvedValueOnce({ number: 7_950n, hash: toHex(4n, { size: 32 }) })
+    await expect(readKernelBundledInclusion(client, makeAttempt())).resolves.toBeUndefined()
   })
 
   it('walks back in 1,000-block chunks to find ops older than 1,000 blocks', async () => {
