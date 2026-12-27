@@ -19,6 +19,63 @@ test('workers-only scope targets the consolidated service for both sepolia and m
   }
 })
 
+test('scoped reconciler release never deploys any other backend service', () => {
+  for (const environment of ['sepolia', 'mainnet']) {
+    assert.deepEqual(matrix(environment, 'reconciler'), [{
+      environment, task_suffix: '-aa-reconciler', service_name: 'plether-aa-reconciler', container_name: 'plether-aa-reconciler',
+    }])
+  }
+  const preflight = source.match(/case "\$SCOPE:\$IDLE:\$BOOTSTRAP" in[\s\S]*?esac/)?.[0]
+  assert.ok(preflight)
+  const allowed = (scope, idle, bootstrap = 'false') => spawnSync('bash', ['-c', preflight], {
+    env: { SCOPE: scope, IDLE: idle, BOOTSTRAP: bootstrap },
+  }).status === 0
+  for (const scope of ['all', 'api', 'workers', 'reconciler']) {
+    assert.ok(allowed(scope, 'preserve'))
+    assert.equal(allowed(scope, 'preserve', 'true'), scope !== 'reconciler')
+    for (const idle of ['2', '5', '10']) assert.equal(allowed(scope, idle), scope === 'reconciler')
+  }
+  assert.ok(!allowed('other', 'preserve'))
+  assert.ok(!allowed('workers:preserve', 'preserve'))
+  assert.ok(!allowed('reconciler', 'preserve:false'))
+  assert.ok(!allowed('reconciler', '5', 'true'))
+  for (const idle of ['0', '1', '05', '60', '5\n', '']) assert.ok(!allowed('reconciler', idle))
+})
+
+test('idle promotion changes only the verified worker setting and supports rollback', () => {
+  const filter = source.split('name: Promote idle cadence')[1]?.match(/--arg router "\$ROUTER" '([\s\S]*?)' task-def.json/)?.[1]
+  assert.ok(filter)
+  const fixture = {
+    containerDefinitions: [
+      { name: 'plether-aa-reconciler', image: 'app', environment: [
+        { name: 'AA_KERNEL_RECONCILER_POLL_SECONDS', value: '2' },
+        { name: 'AA_KERNEL_RECONCILER_FAILURE_PAUSE_SECONDS', value: '60' },
+      ] },
+      { name: 'aa-reconciler-tmp-init', image: 'app', environment: [] },
+      { name: 'otel-log-router', image: 'router', environment: [] },
+    ],
+  }
+  const run = (td, idle, app = 'app', router = 'router') =>
+    spawnSync('jq', ['-e', '--arg', 'idle', idle, '--arg', 'app', app, '--arg', 'router', router, filter],
+      { input: JSON.stringify(td), encoding: 'utf8' })
+  let task = fixture
+  for (const value of ['5', '10', '2']) {
+    const result = run(task, value)
+    assert.equal(result.status, 0, result.stderr)
+    task = JSON.parse(result.stdout)
+    const expected = structuredClone(fixture)
+    expected.containerDefinitions[0].environment.push({ name: 'AA_KERNEL_RECONCILER_IDLE_POLL_SECONDS', value })
+    assert.deepEqual(task, expected)
+    assert.notEqual(run(task, value).status, 0)
+  }
+  assert.notEqual(run(fixture, '5', 'different').status, 0)
+  assert.notEqual(run(fixture, '5', 'app', 'different').status, 0)
+  assert.notEqual(run(fixture, '15').status, 0)
+  const slower = structuredClone(fixture)
+  slower.containerDefinitions[0].environment[0].value = '4'
+  assert.notEqual(run(slower, '5').status, 0)
+})
+
 test('all-service and API scopes preserve parity across mainnet and sepolia', () => {
   const expected = ['plether-api', 'plether-workers', 'plether-basket-worker', 'plether-perps-indexer', 'plether-liquidation-worker', 'plether-aa-reconciler', 'plether-position-protection-worker']
   for (const environment of ['mainnet', 'sepolia']) {

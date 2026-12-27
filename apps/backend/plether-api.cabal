@@ -422,6 +422,7 @@ test-suite plether-api-test
         Plether.AA.ContractErrorsSpec
         Plether.AA.KernelSpec
         Plether.AA.KernelGatewaySpec
+        Plether.AA.KernelReconcilerSpec
         Plether.AA.KernelDeploymentFixture
         Plether.AA.RecoveryCapabilitySpec
         Plether.AA.PaymasterSpec

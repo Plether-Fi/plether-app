@@ -80,6 +80,55 @@ Prepare with `version: 1`, a random 32-byte `preparationId`, `mode` of `"eth"` o
 
 Verify initial deployment with each payment mode, then switch the payer for a subsequent operation on the same account. Confirm onchain payer and actual gas, exact hash parity, and recovery from an uncertain relay response. The ETH path must remain available during a sponsor-only pause. Check an ETH-paid operation creates no sponsorship authorization and uses no KMS call. Capture readiness and canonical evidence before enabling either mode on a fresh deployment.
 
+## Recovering from a dual-provider outage
+
+The public [mainnet status](https://insights.plether.com/api/insights/v1/sponsored/status)
+and [Sepolia status](https://insights.sepolia.plether.com/api/insights/v1/sponsored/status)
+distinguish the admission gate from an on-chain pause. A deposit top-up or an
+on-chain unpause cannot clear a database safety pause.
+
+1. Establish the outage timeline from both providers, gateway and node logs.
+   Review every subsequent inconsistency and paymaster warning. The ledger
+   preserves the first pause reason even if a different fault occurs later.
+   Stop if any inconsistency remains unresolved.
+2. Require both replicas to report sustained healthy primary probes and
+   strict reads. Check the latest, safe and finalized comparisons. Verify
+   public admission, the signer address against the enabled KMS public key,
+   deposit, bundler and budget. Keep the primary on its authenticated
+   `/primary` route and the secondary independently operated.
+3. Check that the normal reconciler has continuously scanned from its saved
+   cursor and is logging fresh `kernel_aa_reconciliation_caught_up` events.
+   It can still scan while issuance is paused. If pruned state prevents
+   progress, obtain independently verified historical evidence and replay
+   every interval under separate review. Never edit a cursor to jump a gap.
+4. Run [recover-kernel-sponsorship.mjs](../../apps/backend/scripts/recover-kernel-sponsorship.mjs)
+   with Node 26 in a private one-off task. Use the deployed reconciler's
+   image, network, public Kernel settings and four secret references
+   (`DATABASE_URL`, `PERPS_RPC_URL`, `PERPS_RPC_AUTH_TOKEN` and
+   `AA_SECURITY_RPC_URL`). No signing permission is needed. The script uses
+   the protection worker's pinned dependencies. Supply the reviewed script
+   as the Node entry point. Never pass secrets as command arguments.
+5. Run with no arguments first. The tool requires the exact unavailability
+   pause, no pending sponsored operations or open liabilities, recent ledger
+   activity and an unchanged agreed safe boundary matching the ledger.
+   It checks deployment and runtime pins, deposit and pause state through
+   the Plether gateway and the chain-specific Alchemy secondary. A provider
+   change requires reviewing the endpoint allowlist first.
+6. Review the dry run's `verified` value against the intended network,
+   deployment, paymaster, height and hash. Record it with the incident and
+   operator identity. Check the latest production caught-up log at that
+   height and rule out any subsequent failure. A ledger write alone can also
+   result from a repeated pause. Supply the log's safe height and Unix time
+   in seconds within two minutes of the event. Only after approval run with
+   `--resume '<verified>' --caught-up '<height>@<unix-seconds>'`.
+   A moved boundary, changed row or busy sponsor lock requires a new review.
+   The command clears only the scoped outage reason under the same advisory
+   lock used for sponsorship. It leaves the success timestamp null.
+7. Require a subsequent production verification, fresh public status, healthy
+   deposit and a true `readiness.sponsored` in `plether_getKernelManifest`.
+   Check ETH and wallet readiness, monitor for another pause and verify the
+   first real settlement. Do not generate a user operation to test readiness.
+
 ## Frontend review and operation recovery
 
 Build the fresh site with `VITE_PERPS_KERNEL_AA_DEPLOYMENT` set to the exact `deployment` value from `AA_KERNEL_PROFILE_JSON`. The frontend requires the selected gateway profile and the compiled Perps release to match. The wallet header opens Trading Account activity even with no history. Its **Gas sponsorship** switch saves the mode per deployment, chain and account. Reviews show the selected payer and the maximum ETH charge for a user-paid operation. A preference change invalidates an unsigned review. The browser signs and submits the reviewed bytes under the shared account lane and keeps the recovery token local.

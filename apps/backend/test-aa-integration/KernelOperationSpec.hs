@@ -10,7 +10,8 @@ import Data.Time (addUTCTime, getCurrentTime)
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Database.PostgreSQL.Simple (Connection, Only (..), execute, execute_, withTransaction)
 import Numeric (showHex)
-import Plether.AA.KernelReconciler (ensureKernelReconcilerSchema)
+import Plether.AA.KernelReconciler
+  ( KernelReconcilerConfig (..), ReconcilerActivity (..), ensureKernelReconcilerSchema, readReconcilerActivity )
 import Plether.Database.AaRateLimit (consumeAaRateLimit, consumeAaRateLimits)
 import Plether.Database.KernelOperation
 import Plether.Database.TestnetFunding (ensureMarginFundingSchema, requireKernelMarginFundingSchema)
@@ -389,6 +390,33 @@ kernelOperationSpec withFixture = describe "Kernel PostgreSQL operation lifecycl
         settleKernelSponsorship conn scope paymaster digest included `shouldReturn` True
       acceptKernelOperation conn scope (kpId prepared) client digest signed `shouldReturn` OperationPreparationMismatch
       status conn scope digest `shouldReturn` Nothing
+
+  it "detects new reservations, signed liabilities and durable pauses only in the active scope" $
+    withKernel $ \conn -> do
+      now <- floor <$> getPOSIXTime
+      let other = scope {ksDeployment = "other-release"}
+          cfg = KernelReconcilerConfig scope (hashOf 'b') paymaster (hashOf 'c') 10 (hashOf 'd') 2 10 1000 1 60 600
+          activity = readReconcilerActivity conn cfg
+      seedSponsor conn scope now
+      seedSponsor conn other now
+      otherPrepared <- preparation other Sponsored "other" 4
+      authorize conn otherPrepared (hashOf 'e') now
+      pendingSponsorship <$> activity `shouldReturn` False
+      issuancePaused <$> activity `shouldReturn` False
+      prepared <- preparation scope Sponsored "reserved" 5
+      let draft = KernelSponsorshipDraft scope paymaster "reserved" "reserved"
+            client sender 5 100 (now - 1) (now + 60) (kpUnsignedOperation prepared)
+          budget = KernelSponsorBudget 100 1000 1000 1000 1000 1000 1000
+      reserved <- reserveKernelSponsorship conn budget draft
+      fmap kspStatus reserved `shouldBe` Right "reserved"
+      pendingSponsorship <$> activity `shouldReturn` True
+      storeKernelSponsorshipSignature conn scope paymaster "reserved" client "0x3333" (hashOf 'a') `shouldReturn` True
+      expireAt conn (now + 60)
+      pendingSponsorship <$> activity `shouldReturn` True
+      expireAt conn (now + 61)
+      pendingSponsorship <$> activity `shouldReturn` False
+      void $ execute_ conn "UPDATE aa_kernel_reconciler_state SET paused_reason='fixture',last_success_at=NULL"
+      activity `shouldReturn` ReconcilerActivity True False Nothing
 
   it "expires only the selected sponsor scope after its inclusive validity bound" $
     withKernel $ \conn -> do
