@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -115,6 +116,114 @@ test('live recovery uses the bounded worker command and protected audit identity
   assert.match(workflow, /\[ "\$TARGET_ENV" != "sepolia" \] && \[ "\$TARGET_ENV" != "mainnet" \]/)
   assert.match(workflow, /\[ "\$CONFIRMATION" != "RUN \$\{ACTION\^\^\} ON \$\{TARGET_ENV\^\^\}" \]/)
 })
+const reopenedAction = 'recover-reopened-price-gap'
+const reopenedEnv = {
+  ACTION: reopenedAction, TARGET_ENV: 'mainnet', SCOPE: 'none', ECS_CONTAINER: 'plether-api',
+  CONFIRMATION: 'RUN RECOVER-REOPENED-PRICE-GAP ON MAINNET',
+  FROM_TIMESTAMP: '1798200000', TO_TIMESTAMP: '1798400000', HISTORY_START_TIMESTAMP: '',
+  BOUNDARY: '', FROM_BLOCK: '', TO_BLOCK: '', CHUNK_SECONDS: '86400',
+  STATEMENT_TIMEOUT_MS: '1800000', LOCK_TIMEOUT_MS: '', THROTTLE_MS: '250',
+  EXPECTED_DATABASE_HOST: '', GITHUB_SHA: 'a'.repeat(40), GITHUB_REPOSITORY: 'Plether-Fi/plether-app',
+  HISTORY_REQUESTED_BY: 'operator', HISTORY_REQUEST_REFERENCE: 'github:Plether-Fi/plether-app:run:12345678901',
+}
+function step(name) {
+  return workflow.split('- name: ' + name + '\n')[1].split('\n      - name: ')[0]
+}
+const buildCommand = step('Build allowlisted command override').split('run: |\n')[1]
+const sourcePin = buildCommand.match(/"\$script_sha256" != "([^"]+)"/)[1]
+const sha256 = value => createHash('sha256').update(value).digest('hex')
+
+test('reopened recovery requires a confirmed mainnet minute anchor, deadline and stable writers', () => {
+  assert.ok(workflow.includes('          - ' + reopenedAction + '\n'))
+  assert.match(step('Require stable dual-write workers'), /if: .*inputs.action == 'recover-reopened-price-gap'/)
+  assert.match(step('Record immutable execution evidence'), /PROTECTED_REQUESTED_BY: .*'recover-reopened-price-gap'.*github.actor/)
+  assert.match(step('Record immutable execution evidence'), /PROTECTED_REQUEST_REFERENCE: .*'recover-reopened-price-gap'.*github.run_id/)
+  assert.match(step('Wait for terminal status'), /recover-reopened-price-gap" \]; then\s+deadline=.*\+ 900/)
+  const validation = step('Validate operation').split('run: |\n')[1]
+  for (const [accepted, overrides] of [
+    [true, {}],
+    [false, { TARGET_ENV: 'sepolia', CONFIRMATION: 'RUN RECOVER-REOPENED-PRICE-GAP ON SEPOLIA' }],
+    [false, { CONFIRMATION: 'RUN RECOVER-LIVE-PRICE-GAP ON MAINNET' }],
+    [false, { SCOPE: 'price' }], [false, { FROM_TIMESTAMP: '' }], [false, { TO_TIMESTAMP: '' }],
+    [false, { FROM_TIMESTAMP: '1798200001' }], [false, { TO_TIMESTAMP: '1798200000' }],
+    [false, { TO_TIMESTAMP: 'not-an-integer' }], [false, { FROM_BLOCK: '1' }],
+  ]) {
+    const env = { ...reopenedEnv, ...overrides }
+    // macOS ships Bash 3, which lacks Bash 4's uppercase expansion.
+    const script = process.platform === 'darwin'
+      ? validation.replace(/\$\{(ACTION|TARGET_ENV)\^\^\}/g, (_, key) => env[key].toUpperCase())
+      : validation
+    const result = spawnSync('bash', ['-c', script], { env, encoding: 'utf8' })
+    assert.ifError(result.error)
+    assert.equal(result.status === 0, accepted, JSON.stringify([overrides, result.stdout, result.stderr]))
+  }
+})
+
+function buildOverride(t, source, pin = sourcePin, overrides = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'candle-override-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const script = `
+    gh() {
+      [[ "$#" == 4 && "$1" == api &&
+         "$2" == "repos/Plether-Fi/plether-app/contents/apps/backend/scripts/recover-reopened-price-gap.mjs?ref=${reopenedEnv.GITHUB_SHA}" &&
+         "$3" == --header && "$4" == 'Accept: application/vnd.github.raw+json' ]] || return 1
+      printf '%s' "$SOURCE"
+    }
+    ${buildCommand.replace(sourcePin, pin)}
+  `
+  const result = spawnSync('bash', ['-c', script], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, ...reopenedEnv, RUNNER_TEMP: dir, GITHUB_OUTPUT: join(dir, 'output'), SOURCE: source, ...overrides },
+  })
+  assert.ifError(result.error)
+  if (result.status !== 0) return { error: result.stdout + result.stderr }
+  const raw = readFileSync(join(dir, 'candle-admin-overrides.json'), 'utf8')
+  return { raw, command: JSON.parse(raw), evidence: readFileSync(join(dir, 'output'), 'utf8') }
+}
+
+test('reopened recovery uses one reviewed script argument and rejects modified or oversized overrides', t => {
+  const source = 'const literal = "$(exit 1)";\n'
+  const pin = sha256(source)
+  const result = buildOverride(t, source, pin)
+  assert.equal(result.error, undefined)
+  assert.deepEqual(result.command, { containerOverrides: [{
+    name: 'plether-api',
+    command: ['node', '--input-type=module', '-e', source, reopenedEnv.FROM_TIMESTAMP, reopenedEnv.TO_TIMESTAMP,
+      reopenedEnv.HISTORY_REQUESTED_BY, reopenedEnv.HISTORY_REQUEST_REFERENCE],
+  }] })
+  assert.ok(result.evidence.includes('reopened_script_sha256=' + pin))
+  assert.match(buildOverride(t, source + ' ', pin).error, /reviewed SHA-256/)
+  for (const invalid of [{ GITHUB_SHA: 'master' }, { HISTORY_REQUESTED_BY: '' }, { HISTORY_REQUEST_REFERENCE: '' },
+    { TARGET_ENV: 'sepolia' }, { ECS_CONTAINER: 'plether-perps-indexer' }]) {
+    assert.match(buildOverride(t, source, pin, invalid).error, /target or audit identity/)
+  }
+  const atLimit = source + 'a'.repeat(8192 - Buffer.byteLength(result.raw))
+  assert.equal(Buffer.byteLength(buildOverride(t, atLimit, sha256(atLimit)).raw), 8192)
+  assert.match(buildOverride(t, atLimit + 'a', sha256(atLimit + 'a')).error, /8192-byte/)
+})
+
+test('the checked-in reopened recovery matches the pinned digest and fits the deployed ECS command', t => {
+  const source = readFileSync(new URL('../apps/backend/scripts/recover-reopened-price-gap.mjs', import.meta.url), 'utf8')
+  assert.equal(sourcePin, sha256(source))
+  const result = buildOverride(t, source, sourcePin, { HISTORY_REQUESTED_BY: 'a'.repeat(39) })
+  assert.equal(result.error, undefined)
+  assert.ok(Buffer.byteLength(result.raw) <= 8192)
+  assert.equal(result.command.containerOverrides[0].command[3], source)
+})
+
+test('existing price-gap recoveries continue using the deployed worker without fetching a script', t => {
+  for (const action of ['recover-closed-price-gap', 'recover-live-price-gap']) {
+    const result = buildOverride(t, '', sourcePin, { ACTION: action })
+    assert.equal(result.error, undefined)
+    assert.deepEqual(result.command.containerOverrides[0].command, [
+      'plether-basket-worker', '--' + action,
+      '--expected-coverage-end', reopenedEnv.FROM_TIMESTAMP, '--recover-before', reopenedEnv.TO_TIMESTAMP,
+      '--requested-by', reopenedEnv.HISTORY_REQUESTED_BY, '--request-reference', reopenedEnv.HISTORY_REQUEST_REFERENCE,
+    ])
+    assert.doesNotMatch(result.evidence, /reopened_script_sha256/)
+  }
+})
+
 const filter = apiStep?.match(/'\(\[\.containerDefinitions\[\][\s\S]*?' \\\n\s+"\$task_definition_file"/)?.[0].split("' \\\n")[0].slice(1)
 assert.ok(filter, 'extract the actual API task identity check from the workflow')
 
