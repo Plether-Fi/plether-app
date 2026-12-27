@@ -9,8 +9,10 @@ import {
   BRIDGE_ORIGIN_CHAINS,
   getBridgeChain,
   getBridgeToken,
+  isBridgeDepositBuildEnabled,
 } from '../bridge/registry'
-import type { BridgeOriginChainId, BridgeRuntimeConfig } from '../bridge/types'
+import { bitpontFundingUrl } from '../bridge/bitpont'
+import { BridgeRouteUnavailableError, type BridgeOriginChainId, type BridgeRuntimeConfig } from '../bridge/types'
 import {
   DEFAULT_PRICE_IMPACT_THRESHOLDS,
   formatBridgeTokenAmount,
@@ -198,6 +200,13 @@ export function BridgeDepositFlow({
   const isBlockedByImpact = quoteState.priceImpact?.level === 'blocked'
   const needsImpactConfirm = quoteState.priceImpact?.level === 'confirm' && !highImpactConfirmed
   const hasZeroOriginGas = balances.nativeBalance !== undefined && balances.nativeBalance === 0n
+  const fundingUrl =
+    isConnected && ownerAddress && parsedAmount > 0n && !exceedsBalance && !hasZeroOriginGas &&
+    !bridgeDeposit.isBusy && !bridgeDeposit.pendingRecord && !bridgeDeposit.error && !isBlockedByImpact &&
+    !quoteState.quote && !quoteState.isDebouncing && !quoteState.isFetching && !quoteState.isLoading &&
+    quoteState.error instanceof BridgeRouteUnavailableError && isBridgeDepositBuildEnabled()
+      ? bitpontFundingUrl(bridgeConfig, selectedChain.chainId, selectedToken.address)
+      : undefined
 
   const canSubmit = Boolean(
     isConnected &&
@@ -350,6 +359,18 @@ export function BridgeDepositFlow({
         <Alert variant="error" hideIcon>
           {bridgeDeposit.error}
         </Alert>
+      ) : null}
+
+      {fundingUrl ? (
+        <aside className="space-y-1 text-sm text-content-secondary">
+          <a className="text-brand-peach underline" href={fundingUrl} target="_blank" rel="noopener noreferrer">
+            {isSameChainSwap ? 'Swap' : 'Bridge'} USDC to Arbitrum USDG on Bitpont ↗
+          </a>
+          <p>
+            Review the new quote and fees on Bitpont. Receive USDG in your Owner Wallet, then return
+            to deposit it into margin separately.
+          </p>
+        </aside>
       ) : null}
 
       <ModalActions
