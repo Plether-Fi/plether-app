@@ -2077,7 +2077,9 @@ jobs:
           umask 077
 
           overrides_file="$RUNNER_TEMP/candle-admin-overrides.json"
-          reopened_script=/dev/null
+          payload=""
+          script_sha256=""
+          loader=""
           if [ "$ACTION" = "recover-reopened-price-gap" ]; then
             if [[ "$TARGET_ENV" != "mainnet" || "$ECS_CONTAINER" != "plether-api" || "$SCOPE" != "none" ||
                   ! "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ || -z "$HISTORY_REQUESTED_BY" || -z "$HISTORY_REQUEST_REFERENCE" ]]; then
@@ -2093,6 +2095,19 @@ jobs:
               exit 1
             fi
             echo "reopened_script_sha256=$script_sha256" >> "$GITHUB_OUTPUT"
+            # ECS measures the service-side serialization, which can be larger
+            # than the compact CLI input. Verify the same bytes after transport.
+            payload=$(gzip -n -9 -c < "$reopened_script" | base64 | tr -d '\n')
+            loader='
+              import { gunzipSync } from "node:zlib"
+              import { createHash } from "node:crypto"
+              const [payload, pin] = process.argv.splice(1, 2)
+              const source = gunzipSync(Buffer.from(payload, "base64"))
+              if (createHash("sha256").update(source).digest("hex") !== pin) {
+                throw Error("Recovery digest mismatch")
+              }
+              await import("data:text/javascript;base64," + source.toString("base64"))
+            '
           fi
           effective_lock_timeout="$LOCK_TIMEOUT_MS"
           if [ -z "$effective_lock_timeout" ]; then
@@ -2103,7 +2118,9 @@ jobs:
             fi
           fi
           jq -c -n -j \
-            --rawfile reopened_script "$reopened_script" \
+            --arg loader "$loader" \
+            --arg payload "$payload" \
+            --arg pin "$script_sha256" \
             --arg container "$ECS_CONTAINER" \
             --arg action "$ACTION" \
             --arg scope "$SCOPE" \
@@ -2170,7 +2187,7 @@ jobs:
               elif $action == "recover-reopened-price-gap" then
                 {containerOverrides: [{
                   name: $container,
-                  command: ["node", "--input-type=module", "-e", $reopened_script,
+                  command: ["node", "--input-type=module", "-e", $loader, $payload, $pin,
                             $from, $to, $history_requested_by, $history_request_reference]
                 }]}
               elif $action == "recover-closed-price-gap" or $action == "recover-live-price-gap" then
@@ -2198,6 +2215,10 @@ jobs:
             ' > "$overrides_file"
 
           override_bytes=$(wc -c < "$overrides_file")
+          if [[ "$ACTION" == "recover-reopened-price-gap" ]] && (( override_bytes > 6144 )); then
+            echo "::error::Compressed recovery exceeds the 6144-byte command budget."
+            exit 1
+          fi
           if (( override_bytes > 8192 )); then
             echo "::error::The serialized command exceeds the 8192-byte ECS override limit."
             exit 1
