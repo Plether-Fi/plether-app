@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { gunzipSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -181,25 +182,40 @@ function buildOverride(t, source, pin = sourcePin, overrides = {}) {
   return { raw, command: JSON.parse(raw), evidence: readFileSync(join(dir, 'output'), 'utf8') }
 }
 
-test('reopened recovery uses one reviewed script argument and rejects modified or oversized overrides', t => {
-  const source = 'const literal = "$(exit 1)";\n'
+test('reopened recovery preserves module arguments and rejects modified or oversized overrides', t => {
+  const source = 'import { createRequire } from "node:module"\nconst literal = "$(exit 1)"\nawait Promise.resolve()\nconsole.log(JSON.stringify(process.argv.slice(1)))\n'
   const pin = sha256(source)
   const result = buildOverride(t, source, pin)
   assert.equal(result.error, undefined)
+  const command = result.command.containerOverrides[0].command
+  const args = [reopenedEnv.FROM_TIMESTAMP, reopenedEnv.TO_TIMESTAMP,
+    reopenedEnv.HISTORY_REQUESTED_BY, reopenedEnv.HISTORY_REQUEST_REFERENCE]
   assert.deepEqual(result.command, { containerOverrides: [{
     name: 'plether-api',
-    command: ['node', '--input-type=module', '-e', source, reopenedEnv.FROM_TIMESTAMP, reopenedEnv.TO_TIMESTAMP,
-      reopenedEnv.HISTORY_REQUESTED_BY, reopenedEnv.HISTORY_REQUEST_REFERENCE],
+    command: ['node', '--input-type=module', '-e', command[3], command[4], pin, ...args],
   }] })
+  const run = cmd => spawnSync(process.execPath, cmd.slice(1), { encoding: 'utf8', env: {} })
+  const ok = run(command)
+  assert.equal(ok.status, 0, ok.stderr)
+  assert.deepEqual(JSON.parse(ok.stdout), args)
+  const tampered = [...command]
+  tampered[5] = sha256(source + ' ')
+  const refused = run(tampered)
+  assert.notEqual(refused.status, 0)
+  assert.equal(refused.stdout, '')
+  assert.match(refused.stderr, /Recovery digest mismatch/)
   assert.ok(result.evidence.includes('reopened_script_sha256=' + pin))
   assert.match(buildOverride(t, source + ' ', pin).error, /reviewed SHA-256/)
   for (const invalid of [{ GITHUB_SHA: 'master' }, { HISTORY_REQUESTED_BY: '' }, { HISTORY_REQUEST_REFERENCE: '' },
     { TARGET_ENV: 'sepolia' }, { ECS_CONTAINER: 'plether-perps-indexer' }]) {
     assert.match(buildOverride(t, source, pin, invalid).error, /target or audit identity/)
   }
-  const atLimit = source + 'a'.repeat(8192 - Buffer.byteLength(result.raw))
-  assert.equal(Buffer.byteLength(buildOverride(t, atLimit, sha256(atLimit)).raw), 8192)
-  assert.match(buildOverride(t, atLimit + 'a', sha256(atLimit + 'a')).error, /8192-byte/)
+  const oversized = Array.from({ length: 170 }, (_, i) => sha256(String(i))).join('')
+  assert.match(buildOverride(t, oversized, sha256(oversized)).error, /6144-byte/)
+  const longReference = 'x'.repeat(8200)
+  assert.match(buildOverride(t, '', sourcePin, {
+    ACTION: 'recover-live-price-gap', HISTORY_REQUEST_REFERENCE: longReference,
+  }).error, /8192-byte/)
 })
 
 test('the checked-in reopened recovery matches the pinned digest and fits the deployed ECS command', t => {
@@ -207,8 +223,10 @@ test('the checked-in reopened recovery matches the pinned digest and fits the de
   assert.equal(sourcePin, sha256(source))
   const result = buildOverride(t, source, sourcePin, { HISTORY_REQUESTED_BY: 'a'.repeat(39) })
   assert.equal(result.error, undefined)
-  assert.ok(Buffer.byteLength(result.raw) <= 8192)
-  assert.equal(result.command.containerOverrides[0].command[3], source)
+  assert.ok(Buffer.byteLength(result.raw) <= 6144)
+  const command = result.command.containerOverrides[0].command
+  assert.equal(command[5], sourcePin)
+  assert.equal(gunzipSync(Buffer.from(command[4], 'base64')).toString(), source)
 })
 
 test('existing price-gap recoveries continue using the deployed worker without fetching a script', t => {
