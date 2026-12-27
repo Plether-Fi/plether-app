@@ -67,17 +67,23 @@ configured directly through `aa_kernel_profile_json`,
 
 The own-RPC overlays keep active reconciliation at 2 seconds. Sepolia opts in
 to 5-second idle scans. Mainnet retains its active interval for every scan.
-Deploy the compatible image first and confirm `kernel_aa_reconciliation_scan`
-logs show fresh verification and `issuance_paused=0`. Then review the Terraform
-plan for the reconciler revision and the two scan alarms. ECS ignores Terraform
-changes to the service's selected task definition, and the backend workflow
-preserves the selected revision's environment. Promote the reviewed revision
-explicitly and verify the startup log and scan cadence on the running task.
+Use the protected backend workflow from master with `bootstrap=false` and
+`deployment_scope=reconciler`. First select `reconciler_idle=preserve` to
+update the image without changing cadence. Confirm `kernel_aa_reconciliation_scan`
+logs show fresh verification and `issuance_paused=0`. Review the Terraform
+plan for the two scan alarms. ECS ignores Terraform changes to the service's
+selected task definition.
+
+To promote the interval, dispatch the same scoped workflow on the same SHA
+with `reconciler_idle=5`. It requires the already selected application and log
+router digests to match the verified release and the active interval to be
+2 seconds. If master has moved, review the intervening changes before staging
+another image. Verify the startup log and scan cadence on the running task.
 
 Check active and idle scans, verification age, pauses, and managed RPC volume
 before considering a 10-second trial or enabling mainnet. For a cadence
-rollback, set `aa_reconciler_idle_poll_seconds` equal to the active interval
-and promote that revision. This retains both scan alarms. Omitting the setting
+rollback, select `reconciler_idle=2` and keep the deployment overlay in sync
+with that setting. This retains both scan alarms. Omitting the setting
 also removes those alarms. A cadence change never clears a durable pause.
 
 ## Retained runtime images
