@@ -571,6 +571,42 @@ history responses across all seven intervals. Reload the public chart and
 verify rendering. An already-complete dataset rejects a repeated run without
 changing any data. If any check fails, do not bypass coverage validation.
 
+### Recover a scheduled holiday gap after the market reopens
+
+Use the protected `recover-reopened-price-gap` action only for Arbitrum One
+when the minute coverage end is inside an on-chain holiday that ends at
+17:00 New York time on Friday. The weekend must end exactly 48 hours later
+at 17:00 on Sunday. The unverified closed span is limited to 72 hours and
+the observed live span to 24 hours. DST transitions fail this check.
+
+Check the minute coverage end, all seven price rows and the latest writer
+heartbeat before dispatch. Confirm that there is no competing deployment or
+repair. Use the existing protected candle administration workflow from master.
+Set the deadline to a Unix timestamp less than an hour ahead.
+
+```bash
+run_candle_admin mainnet recover-reopened-price-gap none \
+  -f from_timestamp=EXACT_MINUTE_COVERAGE_END \
+  -f to_timestamp=APPROVED_DEADLINE_EXCLUSIVE
+```
+
+The workflow checks the script digest at its exact commit and runs it on
+the pinned API image. It checks the calendar and a fresh engine mark against
+the primary node. It requires empty authenticated histories for all six FX
+feeds during the closure and an actual close for each feed in every elapsed
+live minute through the safe end. The transaction holds both maintenance and
+price dataset locks. It checks existing candles against observed prices at
+every elapsed interval, including Sunday's shortened daily candle when closed.
+It advances only the shared price coverage generation, bounds and finalization
+flags. It cannot fill missing prices. If any evidence disagrees, investigate
+the discrepancy and leave strict coverage enabled.
+
+Require the `basket_reopened_gap_recovered` event, a subsequent complete
+writer heartbeat and successful current and historical responses with valid
+price and volume coverage on every interval. Check the rendered price and
+directional volume studies. For changes to the recovery script, update its
+SHA-256 in the workflow and run the task identity and PostgreSQL tests.
+
 ### Operator-selected price-history target
 
 After the target/progress migration and target-capable basket worker are
