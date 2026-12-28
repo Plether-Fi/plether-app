@@ -547,17 +547,23 @@ export function ProtocolPage() {
 
   const protocolShareCards: ShareCardOption[] = (() => {
     if (!data) return []
-    const drifted = data.parameters.filter(
-      (p) => p.status === 'drifted' && p.liveValue != null && p.manifestDefault != null,
-    )
-    const liveParams = data.parameters.filter((p) => p.liveValue != null)
-    const candidates = (drifted.length > 0 ? drifted : liveParams).slice(0, 4)
-    return candidates.map((param) => {
-      const oldVal =
-        param.manifestDefault != null
-          ? formatProtocolParamValue(param.manifestDefault, param.unit)
-          : formatProtocolParamValue(param.liveValue, param.unit)
+    const drifted = data.parameters
+      .filter(
+        (p) =>
+          p.status === 'drifted' &&
+          p.liveValue != null &&
+          p.manifestDefault != null &&
+          p.liveValue !== p.manifestDefault,
+      )
+      .slice(0, 4)
+    return drifted.map((param) => {
+      const oldVal = formatProtocolParamValue(param.manifestDefault, param.unit)
       const newVal = formatProtocolParamValue(param.liveValue, param.unit)
+      const matchedContract = data.contracts.find(
+        (c) =>
+          c.name.toLowerCase() === param.contract.toLowerCase() ||
+          c.key.toLowerCase() === param.contract.toLowerCase(),
+      )
       return {
         id: `protocol-param-${param.key}`,
         label: param.label,
@@ -565,12 +571,12 @@ export function ProtocolPage() {
           kind: 'protocol_timelock',
           networkName: chain.name,
           releaseVersion: data.network.releaseVersion,
-          phase: 'executed',
+          phase: 'verified_drift',
           parameterName: param.label,
           oldValue: oldVal,
           newValue: newVal,
-          contractName: param.contract,
-          contractId: param.contract,
+          contractName: matchedContract?.name ?? param.contract,
+          contractId: matchedContract?.key ?? param.contract,
           effectiveAt: data.observedAt,
           blockNumber: data.verifiedAtBlock,
           rationale: param.description,

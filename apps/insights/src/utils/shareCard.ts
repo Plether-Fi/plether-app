@@ -189,7 +189,7 @@ export interface ProtocolTimelockShareCardData {
   kind: 'protocol_timelock'
   networkName: string
   releaseVersion?: string | null
-  phase: 'queued' | 'executed'
+  phase: 'queued' | 'executed' | 'verified_drift'
   parameterName: string
   oldValue: string
   newValue: string
@@ -208,6 +208,7 @@ export interface TradingSummaryShareCardData {
   releaseVersion?: string | null
   badgeLabel?: string | null
   periodLabel: string
+  activityWindowLabel?: string | null
   headlineMetricAssets?: string | null
   headlineValueOverride?: string | null
   deltaBps?: number | null
@@ -216,6 +217,7 @@ export interface TradingSummaryShareCardData {
   longOiAssets?: string | null
   shortOiAssets?: string | null
   executedFills?: number | null
+  fillRateBps?: number | null
   medianLatencySeconds?: number | null
   activeTraders?: number | null
   badDebtAssets?: string | null
@@ -883,31 +885,47 @@ function renderOracle24hChart(
 
 function wrapCardLines(text: string, maxChars: number, maxLines: number): string[] {
   const words = text.trim().split(/\s+/).filter(Boolean)
-  if (words.length === 0) return []
+  if (words.length === 0 || maxLines <= 0) return []
   const lines: string[] = []
   let current = ''
+  let truncated = false
+
   for (const word of words) {
     const candidate = current ? `${current} ${word}` : word
-    if (candidate.length <= maxChars || !current) {
+    if (candidate.length <= maxChars) {
       current = candidate
+    } else if (!current) {
+      if (lines.length === maxLines - 1) {
+        current = `${word.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`
+        truncated = true
+        break
+      }
+      lines.push(`${word.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`)
+      current = ''
+    } else if (lines.length === maxLines - 1) {
+      truncated = true
+      break
     } else {
       lines.push(current)
       current = word
-      if (lines.length === maxLines - 1) break
     }
   }
-  const remainingIndex = words.length
-  if (lines.length < maxLines && current) {
-    lines.push(current)
-  }
-  if (lines.length === maxLines) {
-    const consumedWords = lines.join(' ').split(/\s+/).length
-    if (consumedWords < remainingIndex) {
-      const last = lines[maxLines - 1]
-      lines[maxLines - 1] = `${last.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`
+
+  if (current) {
+    if (truncated) {
+      const trimmed =
+        current.length >= maxChars
+          ? current.slice(0, Math.max(1, maxChars - 1)).trimEnd()
+          : current.trimEnd()
+      lines.push(trimmed.endsWith('…') ? trimmed : `${trimmed}…`)
+    } else if (current.length > maxChars) {
+      lines.push(`${current.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`)
+    } else {
+      lines.push(current)
     }
   }
-  return lines
+
+  return lines.slice(0, maxLines)
 }
 
 function renderSummaryRightVisual(
@@ -915,6 +933,7 @@ function renderSummaryRightVisual(
   longOiRaw: string | null | undefined,
   shortOiRaw: string | null | undefined,
   accent: string,
+  badDebtVerifiedZero = false,
 ): string {
   const boxX = 630
   const boxW = 510
@@ -965,10 +984,11 @@ function renderSummaryRightVisual(
       <rect x="${String(boxX + longW)}" y="${String(oiBarY)}" width="${String(shortW)}" height="12" fill="#ff572d" fill-opacity="0.85" />
     `
   } else if (!hasBars) {
+    const headline = badDebtVerifiedZero ? '0 BAD DEBT · 0 ADL' : 'O(1) SOLVENCY GATE'
     oiSvg = `
       <rect x="${String(boxX)}" y="196" width="${String(boxW)}" height="156" fill="#3b212d" fill-opacity="0.32" stroke="${accent}" stroke-opacity="0.3" stroke-width="1.2" />
       <text x="${String(boxX + 26)}" y="240" fill="#aa98a0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" letter-spacing="1.2">SOLVENCY INVARIANT</text>
-      <text x="${String(boxX + 26)}" y="286" fill="#00ff99" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="30" font-weight="800">0 BAD DEBT · 0 ADL</text>
+      <text x="${String(boxX + 26)}" y="286" fill="#00ff99" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="30" font-weight="800">${headline}</text>
       <text x="${String(boxX + 26)}" y="324" fill="#d8cbd0" font-family="${SHARE_SANS_FONT}" font-size="16" font-weight="500">Every position bounded at entry by O(1) pool reserve gate</text>
     `
   }
@@ -1491,8 +1511,13 @@ export function buildShareCardSvg(data: ShareCardData): string {
   if (data.kind === 'protocol_timelock') {
     const categoryColor = '#8B5CF6'
     const isExecuted = data.phase === 'executed'
-    const statusColor = isExecuted ? '#00ff99' : '#f2cf71'
-    const statusLabel = isExecuted ? 'TIMELOCK EXECUTED' : 'TIMELOCK QUEUED'
+    const isVerifiedDrift = data.phase === 'verified_drift'
+    const statusColor = isExecuted || isVerifiedDrift ? '#00ff99' : '#f2cf71'
+    const statusLabel = isExecuted
+      ? 'TIMELOCK EXECUTED'
+      : isVerifiedDrift
+        ? 'LIVE OVERRIDE'
+        : 'TIMELOCK QUEUED'
     const catPillW = pillWidth('PROTOCOL PARAM')
     const statusPillX = 60 + catPillW + 12
     const statusPillW = pillWidth(statusLabel)
@@ -1510,25 +1535,27 @@ export function buildShareCardSvg(data: ShareCardData): string {
     const oldFont = fitStatFontSize(data.oldValue, 430, 44)
     const newFont = fitStatFontSize(data.newValue, 470, 48)
     const rationaleText = data.rationale
-      ? wrapCardLines(data.rationale, 96, 1)[0]
+      ? (wrapCardLines(data.rationale, 96, 1)[0] ?? '')
       : isExecuted
         ? 'Verified live on-chain parameter update after public timelock delay.'
-        : 'Queued behind public timelock — verify calldata and bounds on Insights.'
+        : isVerifiedDrift
+          ? 'Live on-chain parameter differs from the pinned release manifest default.'
+          : 'Queued behind public timelock — verify calldata and bounds on Insights.'
 
     const stats: RibbonItem[] = [
       { label: 'Contract', value: data.contractName },
       {
-        label: 'Phase',
-        value: isExecuted ? 'Live on-chain' : 'Queued',
+        label: isVerifiedDrift ? 'Status' : 'Phase',
+        value: isExecuted ? 'Live on-chain' : isVerifiedDrift ? 'Verified on-chain' : 'Queued',
         accent: statusColor,
         dotColor: statusColor,
       },
       {
-        label: isExecuted ? 'Executed (UTC)' : 'Earliest ETA (UTC)',
+        label: isExecuted ? 'Executed (UTC)' : isVerifiedDrift ? 'Verified (UTC)' : 'Earliest ETA (UTC)',
         value: formatShareCardUtc(data.effectiveAt),
       },
       {
-        label: data.blockNumber ? 'Block' : 'Transaction',
+        label: data.blockNumber ? (isVerifiedDrift ? 'Verified block' : 'Block') : 'Transaction',
         value: data.blockNumber
           ? `#${Number(data.blockNumber).toLocaleString('en-US')}`
           : data.txHash
@@ -1537,17 +1564,25 @@ export function buildShareCardSvg(data: ShareCardData): string {
       },
     ]
 
+    const leftBoxLabel = isExecuted ? 'PREVIOUS VALUE' : isVerifiedDrift ? 'RELEASE DEFAULT' : 'CURRENT VALUE'
+    const rightBoxLabel = isExecuted ? 'LIVE VALUE' : isVerifiedDrift ? 'LIVE ON-CHAIN' : 'PROPOSED VALUE'
+    const eyebrow = isExecuted
+      ? 'Protocol Update Executed'
+      : isVerifiedDrift
+        ? 'Verified Parameter Override'
+        : 'Protocol Timelock Queued'
+
     const body = `
       ${renderPill(60, 134, 'PROTOCOL PARAM', '#8B5CF628', '#8B5CF6AA', '#e9d5ff')}
       ${renderPill(statusPillX, 134, statusLabel, `${statusColor}22`, `${statusColor}88`, statusColor)}
       ${delayPillSvg}
       <text x="60" y="214" fill="#aa98a0" font-family="${SHARE_SANS_FONT}" font-size="16" font-weight="600" letter-spacing="1.4">${escapeXml(data.parameterName.toUpperCase())}</text>
       <rect x="60" y="232" width="460" height="106" fill="#3b212d" fill-opacity="0.34" stroke="#ffab96" stroke-opacity="0.22" stroke-width="1.2" />
-      <text x="84" y="262" fill="#aa98a0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" letter-spacing="1.2">${isExecuted ? 'PREVIOUS VALUE' : 'CURRENT VALUE'}</text>
+      <text x="84" y="262" fill="#aa98a0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" letter-spacing="1.2">${leftBoxLabel}</text>
       <text x="84" y="314" fill="#d8cbd0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${String(oldFont)}" font-weight="700">${escapeXml(data.oldValue)}</text>
       <path d="M548 285 H612 M598 271 L612 285 L598 299" fill="none" stroke="${categoryColor}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
       <rect x="640" y="232" width="500" height="106" fill="${statusColor}" fill-opacity="0.1" stroke="${statusColor}" stroke-opacity="0.65" stroke-width="1.5" />
-      <text x="664" y="262" fill="${statusColor}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" letter-spacing="1.2">${isExecuted ? 'LIVE VALUE' : 'PROPOSED VALUE'}</text>
+      <text x="664" y="262" fill="${statusColor}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" letter-spacing="1.2">${rightBoxLabel}</text>
       <text x="664" y="314" fill="${statusColor}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${String(newFont)}" font-weight="800">${escapeXml(data.newValue)}</text>
       <text x="60" y="378" fill="#d8cbd0" font-family="${SHARE_SANS_FONT}" font-size="18" font-weight="500">${escapeXml(rationaleText)}</text>
       ${renderMetricRibbon(stats, 412)}
@@ -1556,7 +1591,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
     const footerPrefix = data.txHash ? `tx ${shortAddress(data.txHash)}` : null
     return renderFrame(
       categoryColor,
-      isExecuted ? 'Protocol Update Executed' : 'Protocol Timelock Queued',
+      eyebrow,
       data.networkName,
       data.releaseVersion,
       'Protocol Governance',
@@ -1571,7 +1606,10 @@ export function buildShareCardSvg(data: ShareCardData): string {
   if (data.kind === 'trading_summary') {
     const categoryColor = '#F2CF71'
     const badgeLabel = (data.badgeLabel?.trim() ? data.badgeLabel : 'WEEKLY TAPE').toUpperCase()
-    const badDebtZero = !data.badDebtAssets || data.badDebtAssets === '0'
+    const hasBadDebt = data.badDebtAssets != null && data.badDebtAssets.trim() !== ''
+    const badDebtZero = hasBadDebt && data.badDebtAssets === '0'
+    const windowTag = data.activityWindowLabel?.trim() ?? ''
+    const windowSuffix = windowTag ? ` (${windowTag})` : ''
     const catPillW = pillWidth('TRADING SUMMARY')
     const badgePillX = 60 + catPillW + 12
     const badgePillW = pillWidth(badgeLabel)
@@ -1587,19 +1625,27 @@ export function buildShareCardSvg(data: ShareCardData): string {
     const deltaBps =
       data.deltaBps != null && Number.isFinite(data.deltaBps) ? data.deltaBps : null
     const deltaColor = deltaBps != null && deltaBps < 0 ? '#ff572d' : '#00ff99'
+    const hasDeltaArrow = deltaBps != null && deltaBps !== 0
+    const deltaArrowSvg =
+      deltaBps != null && deltaBps > 0
+        ? `<polygon points="60,352 65,342 70,352" fill="${deltaColor}" />`
+        : deltaBps != null && deltaBps < 0
+          ? `<polygon points="60,342 70,342 65,352" fill="${deltaColor}" />`
+          : ''
     const deltaText =
-      deltaBps != null
-        ? `${deltaBps > 0 ? '▲ ' : deltaBps < 0 ? '▼ ' : ''}${(Math.abs(deltaBps) / 100).toFixed(1)}% vs prior`
-        : null
+      deltaBps != null ? `${(Math.abs(deltaBps) / 100).toFixed(1)}% vs prior` : null
     const subParts = [
       deltaText,
-      data.activeTraders != null ? `${data.activeTraders.toLocaleString('en-US')} active traders` : null,
+      data.activeTraders != null
+        ? `${data.activeTraders.toLocaleString('en-US')} active traders${windowSuffix}`
+        : null,
     ].filter((part): part is string => Boolean(part))
-    const subLine = wrapCardLines(
-      subParts.length > 0 ? subParts.join(' · ') : 'Verified Arbitrum One perps telemetry',
-      46,
-      1,
-    )[0]
+    const subLine =
+      wrapCardLines(
+        subParts.length > 0 ? subParts.join(' · ') : 'Verified Arbitrum One perps telemetry',
+        46,
+        1,
+      )[0] ?? ''
     const footerSub = data.observedAt
       ? `Observed ${formatShareCardUtc(data.observedAt)} UTC`
       : 'Execution & OI Forensics'
@@ -1608,6 +1654,28 @@ export function buildShareCardSvg(data: ShareCardData): string {
       data.medianLatencySeconds != null && Number.isFinite(data.medianLatencySeconds)
         ? `${data.medianLatencySeconds < 10 ? data.medianLatencySeconds.toFixed(1) : Math.round(data.medianLatencySeconds).toString()}s p50`
         : '—'
+    const fillRateBps =
+      data.fillRateBps != null && Number.isFinite(data.fillRateBps) ? data.fillRateBps : null
+    const fourthStat: RibbonItem = hasBadDebt
+      ? {
+          label: 'Bad debt / ADL',
+          value: badDebtZero ? '0 USDG · 0 ADL' : formatCompactAssets(data.badDebtAssets ?? '0'),
+          accent: badDebtZero ? '#00ff99' : '#ff572d',
+          dotColor: badDebtZero ? '#00ff99' : '#ff572d',
+        }
+      : fillRateBps != null
+        ? {
+            label: `Fill rate${windowSuffix}`,
+            value: `${(fillRateBps / 100).toFixed(2)}%`,
+            accent: fillRateBps >= 9800 ? '#00ff99' : fillRateBps >= 9500 ? '#f2cf71' : '#ff572d',
+            dotColor: fillRateBps >= 9800 ? '#00ff99' : fillRateBps >= 9500 ? '#f2cf71' : '#ff572d',
+          }
+        : {
+            label: 'Risk engine',
+            value: 'Zero ADL',
+            accent: '#00ff99',
+            dotColor: '#00ff99',
+          }
     const stats: RibbonItem[] = [
       {
         label: data.peakOiAssets ? 'Peak / Gross OI' : '24h Volume',
@@ -1618,19 +1686,14 @@ export function buildShareCardSvg(data: ShareCardData): string {
             : '—',
       },
       {
-        label: 'Executed fills',
+        label: `Executed fills${windowSuffix}`,
         value: data.executedFills != null ? data.executedFills.toLocaleString('en-US') : '—',
       },
       {
-        label: 'Median latency',
+        label: `Median latency${windowSuffix}`,
         value: latencyText,
       },
-      {
-        label: 'Bad debt / ADL',
-        value: badDebtZero ? '0 USDG · 0 ADL' : formatCompactAssets(data.badDebtAssets ?? '0'),
-        accent: badDebtZero ? '#00ff99' : '#ff572d',
-        dotColor: badDebtZero ? '#00ff99' : '#ff572d',
-      },
+      fourthStat,
     ]
 
     const body = `
@@ -1639,8 +1702,9 @@ export function buildShareCardSvg(data: ShareCardData): string {
       ${zeroAdlPillSvg}
       <text x="60" y="218" fill="#aa98a0" font-family="${SHARE_SANS_FONT}" font-size="16" font-weight="600" letter-spacing="1.4">${escapeXml(data.periodLabel.toUpperCase())}</text>
       <text x="60" y="302" fill="${categoryColor}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${String(heroFontSize)}" font-weight="800">${escapeXml(heroText)}</text>
-      <text x="60" y="354" fill="${deltaBps != null ? deltaColor : '#d8cbd0'}" font-family="${SHARE_SANS_FONT}" font-size="18" font-weight="600">${escapeXml(subLine)}</text>
-      ${renderSummaryRightVisual(data.dailyActivitySeries, data.longOiAssets, data.shortOiAssets, categoryColor)}
+      ${deltaArrowSvg}
+      <text x="${hasDeltaArrow ? '78' : '60'}" y="354" fill="${deltaBps != null ? deltaColor : '#d8cbd0'}" font-family="${SHARE_SANS_FONT}" font-size="18" font-weight="600">${escapeXml(subLine)}</text>
+      ${renderSummaryRightVisual(data.dailyActivitySeries, data.longOiAssets, data.shortOiAssets, categoryColor, badDebtZero)}
       ${renderMetricRibbon(stats, 412)}
     `
 
@@ -1847,15 +1911,25 @@ export function buildShareTweetUrl(data: ShareCardData, pageUrl: string): string
     headline =
       data.phase === 'executed'
         ? `Protocol update live on ${data.networkName}: ${data.parameterName} is now ${data.newValue} (was ${data.oldValue}) on ${data.contractName}.`
-        : `Protocol update queued${delayPart}: ${data.parameterName} ${data.oldValue} → ${data.newValue} on ${data.contractName}. Verify onchain.`
+        : data.phase === 'verified_drift'
+          ? `Live parameter on ${data.networkName}: ${data.parameterName} is ${data.newValue} (release default ${data.oldValue}) on ${data.contractName}.`
+          : `Protocol update queued${delayPart}: ${data.parameterName} ${data.oldValue} → ${data.newValue} on ${data.contractName}. Verify onchain.`
   } else if (data.kind === 'trading_summary') {
     const metric =
       data.headlineValueOverride ??
       (data.headlineMetricAssets ? formatCompactAssets(data.headlineMetricAssets) : null)
+    const windowTag = data.activityWindowLabel?.trim() ?? ''
+    const windowSuffix = windowTag ? ` (${windowTag})` : ''
     const parts = [
       metric ? `${metric} ${data.periodLabel}` : null,
-      data.executedFills != null ? `${data.executedFills.toLocaleString('en-US')} fills` : null,
-      !data.badDebtAssets || data.badDebtAssets === '0' ? '0 bad debt / 0 ADL' : null,
+      data.executedFills != null
+        ? `${data.executedFills.toLocaleString('en-US')} fills${windowSuffix}`
+        : null,
+      data.badDebtAssets === '0'
+        ? '0 bad debt / 0 ADL'
+        : data.fillRateBps != null && Number.isFinite(data.fillRateBps)
+          ? `${(data.fillRateBps / 100).toFixed(2)}% fill rate${windowSuffix}`
+          : null,
     ].filter((p): p is string => Boolean(p))
     headline =
       parts.length > 0

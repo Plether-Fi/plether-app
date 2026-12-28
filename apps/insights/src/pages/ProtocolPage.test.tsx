@@ -450,4 +450,33 @@ describe('ProtocolPage (Stage 4 Contracts, Parameters & Safety Controls)', () =>
     expect(within(contractsTable).getByText('HousePool')).toBeInTheDocument()
     expect(within(contractsTable).queryByText('CfdEngine')).not.toBeInTheDocument()
   })
+
+  it('offers verified drift share cards only when parameters differ from manifest defaults and uses canonical contract keys', async () => {
+    show()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share param card' }))
+    const postLink = await screen.findByRole('link', { name: 'Post on X ↗' })
+    expect(postLink).toHaveAttribute(
+      'href',
+      expect.stringContaining(encodeURIComponent('/protocol/contracts/cfdEngine')),
+    )
+    expect(postLink).toHaveAttribute('href', expect.stringContaining('release+default'))
+  })
+
+  it('hides the Share param card button when no parameters are drifted', () => {
+    manifestQuery.mockReturnValue({
+      data: {
+        ...sampleManifest,
+        verification: { ...sampleManifest.verification, driftedParameters: 0 },
+        parameters: sampleManifest.parameters.filter((p) => p.status !== 'drifted'),
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    })
+
+    show()
+
+    expect(screen.queryByRole('button', { name: 'Share param card' })).not.toBeInTheDocument()
+  })
 })

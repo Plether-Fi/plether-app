@@ -835,33 +835,51 @@ function renderBauhausAvatar(address) {
 
 function wrapCardLines(text, maxChars, maxLines) {
   const words = String(text ?? '').trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [];
+  if (words.length === 0 || maxLines <= 0) return [];
   const lines = [];
   let current = '';
-  for (const word of words) {
+  let truncated = false;
+
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i];
     const candidate = current ? `${current} ${word}` : word;
-    if (candidate.length <= maxChars || !current) {
+    if (candidate.length <= maxChars) {
       current = candidate;
+    } else if (!current) {
+      if (lines.length === maxLines - 1) {
+        current = `${word.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`;
+        truncated = true;
+        break;
+      }
+      lines.push(`${word.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`);
+      current = '';
+    } else if (lines.length === maxLines - 1) {
+      truncated = true;
+      break;
     } else {
       lines.push(current);
       current = word;
-      if (lines.length === maxLines - 1) break;
     }
   }
-  if (lines.length < maxLines && current) {
-    lines.push(current);
-  }
-  if (lines.length === maxLines) {
-    const consumedWords = lines.join(' ').split(/\s+/).length;
-    if (consumedWords < words.length) {
-      const last = lines[maxLines - 1];
-      lines[maxLines - 1] = `${last.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`;
+
+  if (current) {
+    if (truncated) {
+      const trimmed =
+        current.length >= maxChars
+          ? current.slice(0, Math.max(1, maxChars - 1)).trimEnd()
+          : current.trimEnd();
+      lines.push(trimmed.endsWith('…') ? trimmed : `${trimmed}…`);
+    } else if (current.length > maxChars) {
+      lines.push(`${current.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`);
+    } else {
+      lines.push(current);
     }
   }
-  return lines;
+
+  return lines.slice(0, maxLines);
 }
 
-function renderSummaryRightVisual(series, longOiRaw, shortOiRaw, accent) {
+function renderSummaryRightVisual(series, longOiRaw, shortOiRaw, accent, badDebtVerifiedZero = false) {
   const boxX = 630;
   const boxW = 510;
   const validVals = Array.isArray(series)
@@ -913,10 +931,11 @@ function renderSummaryRightVisual(series, longOiRaw, shortOiRaw, accent) {
       <rect x="${String(boxX + longW)}" y="${String(oiBarY)}" width="${String(shortW)}" height="12" fill="#ff572d" fill-opacity="0.85" />
     `;
   } else if (!hasBars) {
+    const headline = badDebtVerifiedZero ? '0 BAD DEBT · 0 ADL' : 'O(1) SOLVENCY GATE';
     oiSvg = `
       <rect x="${String(boxX)}" y="196" width="${String(boxW)}" height="156" fill="#3b212d" fill-opacity="0.32" stroke="${accent}" stroke-opacity="0.3" stroke-width="1.2" />
       <text x="${String(boxX + 26)}" y="240" fill="#aa98a0" font-family="${MONO_FONT}" font-size="13" font-weight="700" letter-spacing="1.2">SOLVENCY INVARIANT</text>
-      <text x="${String(boxX + 26)}" y="286" fill="#00ff99" font-family="${MONO_FONT}" font-size="30" font-weight="700">0 BAD DEBT · 0 ADL</text>
+      <text x="${String(boxX + 26)}" y="286" fill="#00ff99" font-family="${MONO_FONT}" font-size="30" font-weight="700">${headline}</text>
       <text x="${String(boxX + 26)}" y="324" fill="#d8cbd0" font-family="${SANS_FONT}" font-size="16" font-weight="500">Every position bounded at entry by O(1) pool reserve gate</text>
     `;
   }
@@ -1498,8 +1517,13 @@ export function buildOgCardSvg(data) {
   if (data.kind === 'protocol_timelock') {
     const categoryColor = '#8B5CF6';
     const isExecuted = data.phase === 'executed';
-    const statusColor = isExecuted ? '#00ff99' : '#f2cf71';
-    const statusLabel = isExecuted ? 'TIMELOCK EXECUTED' : 'TIMELOCK QUEUED';
+    const isVerifiedDrift = data.phase === 'verified_drift';
+    const statusColor = isExecuted || isVerifiedDrift ? '#00ff99' : '#f2cf71';
+    const statusLabel = isExecuted
+      ? 'TIMELOCK EXECUTED'
+      : isVerifiedDrift
+        ? 'LIVE OVERRIDE'
+        : 'TIMELOCK QUEUED';
     const catPillW = pillWidth('PROTOCOL PARAM');
     const statusPillX = 60 + catPillW + 12;
     const statusPillW = pillWidth(statusLabel);
@@ -1518,25 +1542,27 @@ export function buildOgCardSvg(data) {
     const oldFont = fitStatFontSize(oldVal, 430, 44);
     const newFont = fitStatFontSize(newVal, 470, 48);
     const rationaleText = data.rationale
-      ? wrapCardLines(data.rationale, 96, 1)[0]
+      ? (wrapCardLines(data.rationale, 96, 1)[0] ?? '')
       : isExecuted
         ? 'Verified live on-chain parameter update after public timelock delay.'
-        : 'Queued behind public timelock — verify calldata and bounds on Insights.';
+        : isVerifiedDrift
+          ? 'Live on-chain parameter differs from the pinned release manifest default.'
+          : 'Queued behind public timelock — verify calldata and bounds on Insights.';
     const contractName = String(data.contractName || 'Protocol');
     const stats = [
       { label: 'Contract', value: contractName },
       {
-        label: 'Phase',
-        value: isExecuted ? 'Live on-chain' : 'Queued',
+        label: isVerifiedDrift ? 'Status' : 'Phase',
+        value: isExecuted ? 'Live on-chain' : isVerifiedDrift ? 'Verified on-chain' : 'Queued',
         accent: statusColor,
         dotColor: statusColor,
       },
       {
-        label: isExecuted ? 'Executed (UTC)' : 'Earliest ETA (UTC)',
+        label: isExecuted ? 'Executed (UTC)' : isVerifiedDrift ? 'Verified (UTC)' : 'Earliest ETA (UTC)',
         value: formatUtcShort(data.effectiveAt),
       },
       {
-        label: data.blockNumber ? 'Block' : 'Transaction',
+        label: data.blockNumber ? (isVerifiedDrift ? 'Verified block' : 'Block') : 'Transaction',
         value: data.blockNumber
           ? `#${Number(data.blockNumber).toLocaleString('en-US')}`
           : data.txHash
@@ -1544,17 +1570,24 @@ export function buildOgCardSvg(data) {
             : 'On-chain',
       },
     ];
+    const leftBoxLabel = isExecuted ? 'PREVIOUS VALUE' : isVerifiedDrift ? 'RELEASE DEFAULT' : 'CURRENT VALUE';
+    const rightBoxLabel = isExecuted ? 'LIVE VALUE' : isVerifiedDrift ? 'LIVE ON-CHAIN' : 'PROPOSED VALUE';
+    const eyebrow = isExecuted
+      ? 'Protocol Update Executed'
+      : isVerifiedDrift
+        ? 'Verified Parameter Override'
+        : 'Protocol Timelock Queued';
     const body = `
       ${renderPill(60, 134, 'PROTOCOL PARAM', '#8B5CF628', '#8B5CF6AA', '#e9d5ff')}
       ${renderPill(statusPillX, 134, statusLabel, `${statusColor}22`, `${statusColor}88`, statusColor)}
       ${delayPillSvg}
       <text x="60" y="214" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">${escapeXml(String(data.parameterName || 'Parameter').toUpperCase())}</text>
       <rect x="60" y="232" width="460" height="106" fill="#3b212d" fill-opacity="0.34" stroke="#ffab96" stroke-opacity="0.22" stroke-width="1.2" />
-      <text x="84" y="262" fill="#aa98a0" font-family="${MONO_FONT}" font-size="12" font-weight="700" letter-spacing="1.2">${isExecuted ? 'PREVIOUS VALUE' : 'CURRENT VALUE'}</text>
+      <text x="84" y="262" fill="#aa98a0" font-family="${MONO_FONT}" font-size="12" font-weight="700" letter-spacing="1.2">${leftBoxLabel}</text>
       <text x="84" y="314" fill="#d8cbd0" font-family="${MONO_FONT}" font-size="${String(oldFont)}" font-weight="700">${escapeXml(oldVal)}</text>
       <path d="M548 285 H612 M598 271 L612 285 L598 299" fill="none" stroke="${categoryColor}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
       <rect x="640" y="232" width="500" height="106" fill="${statusColor}" fill-opacity="0.1" stroke="${statusColor}" stroke-opacity="0.65" stroke-width="1.5" />
-      <text x="664" y="262" fill="${statusColor}" font-family="${MONO_FONT}" font-size="12" font-weight="700" letter-spacing="1.2">${isExecuted ? 'LIVE VALUE' : 'PROPOSED VALUE'}</text>
+      <text x="664" y="262" fill="${statusColor}" font-family="${MONO_FONT}" font-size="12" font-weight="700" letter-spacing="1.2">${rightBoxLabel}</text>
       <text x="664" y="314" fill="${statusColor}" font-family="${MONO_FONT}" font-size="${String(newFont)}" font-weight="700">${escapeXml(newVal)}</text>
       <text x="60" y="378" fill="#d8cbd0" font-family="${SANS_FONT}" font-size="18" font-weight="500">${escapeXml(rationaleText)}</text>
       ${renderMetricRibbon(stats, 412)}
@@ -1562,7 +1595,7 @@ export function buildOgCardSvg(data) {
     const footerRight = data.txHash ? `tx ${shortAddress(data.txHash)} · ${networkTag}` : networkTag;
     return renderFrame({
       accentGlow: categoryColor,
-      eyebrow: isExecuted ? 'Protocol Update Executed' : 'Protocol Timelock Queued',
+      eyebrow,
       footerLeftPrimary: 'Protocol Governance',
       footerLeftSecondary: contractName,
       footerAvatarAddress: null,
@@ -1575,7 +1608,10 @@ export function buildOgCardSvg(data) {
   if (data.kind === 'trading_summary') {
     const categoryColor = '#F2CF71';
     const badgeLabel = String(data.badgeLabel || 'WEEKLY TAPE').toUpperCase();
-    const badDebtZero = !data.badDebtAssets || String(data.badDebtAssets) === '0';
+    const hasBadDebt = data.badDebtAssets != null && String(data.badDebtAssets).trim() !== '';
+    const badDebtZero = hasBadDebt && String(data.badDebtAssets) === '0';
+    const windowTag = data.activityWindowLabel ? String(data.activityWindowLabel).trim() : '';
+    const windowSuffix = windowTag ? ` (${windowTag})` : '';
     const catPillW = pillWidth('TRADING SUMMARY');
     const badgePillX = 60 + catPillW + 12;
     const badgePillW = pillWidth(badgeLabel);
@@ -1589,19 +1625,27 @@ export function buildOgCardSvg(data) {
     const deltaBps =
       data.deltaBps != null && Number.isFinite(Number(data.deltaBps)) ? Number(data.deltaBps) : null;
     const deltaColor = deltaBps != null && deltaBps < 0 ? '#ff572d' : '#00ff99';
+    const hasDeltaArrow = deltaBps != null && deltaBps !== 0;
+    const deltaArrowSvg =
+      deltaBps != null && deltaBps > 0
+        ? `<polygon points="60,352 65,342 70,352" fill="${deltaColor}" />`
+        : deltaBps != null && deltaBps < 0
+          ? `<polygon points="60,342 70,342 65,352" fill="${deltaColor}" />`
+          : '';
     const deltaText =
-      deltaBps != null
-        ? `${deltaBps > 0 ? '▲ ' : deltaBps < 0 ? '▼ ' : ''}${(Math.abs(deltaBps) / 100).toFixed(1)}% vs prior`
-        : null;
+      deltaBps != null ? `${(Math.abs(deltaBps) / 100).toFixed(1)}% vs prior` : null;
     const subParts = [
       deltaText,
-      data.activeTraders != null ? `${Number(data.activeTraders).toLocaleString('en-US')} active traders` : null,
+      data.activeTraders != null
+        ? `${Number(data.activeTraders).toLocaleString('en-US')} active traders${windowSuffix}`
+        : null,
     ].filter(Boolean);
-    const subLine = wrapCardLines(
-      subParts.length > 0 ? subParts.join(' · ') : 'Verified Arbitrum One perps telemetry',
-      46,
-      1,
-    )[0];
+    const subLine =
+      wrapCardLines(
+        subParts.length > 0 ? subParts.join(' · ') : 'Verified Arbitrum One perps telemetry',
+        46,
+        1,
+      )[0] ?? '';
     const footerSub = data.observedAt
       ? `Observed ${formatUtcShort(data.observedAt)} UTC`
       : 'Execution & OI Forensics';
@@ -1611,6 +1655,30 @@ export function buildOgCardSvg(data) {
         : null;
     const latencyText =
       medSec != null ? `${medSec < 10 ? medSec.toFixed(1) : String(Math.round(medSec))}s p50` : '—';
+    const fillRateBps =
+      data.fillRateBps != null && Number.isFinite(Number(data.fillRateBps))
+        ? Number(data.fillRateBps)
+        : null;
+    const fourthStat = hasBadDebt
+      ? {
+          label: 'Bad debt / ADL',
+          value: badDebtZero ? '0 USDG · 0 ADL' : formatCompactUsdg(String(data.badDebtAssets)),
+          accent: badDebtZero ? '#00ff99' : '#ff572d',
+          dotColor: badDebtZero ? '#00ff99' : '#ff572d',
+        }
+      : fillRateBps != null
+        ? {
+            label: `Fill rate${windowSuffix}`,
+            value: `${(fillRateBps / 100).toFixed(2)}%`,
+            accent: fillRateBps >= 9800 ? '#00ff99' : fillRateBps >= 9500 ? '#f2cf71' : '#ff572d',
+            dotColor: fillRateBps >= 9800 ? '#00ff99' : fillRateBps >= 9500 ? '#f2cf71' : '#ff572d',
+          }
+        : {
+            label: 'Risk engine',
+            value: 'Zero ADL',
+            accent: '#00ff99',
+            dotColor: '#00ff99',
+          };
     const stats = [
       {
         label: data.peakOiAssets ? 'Peak / Gross OI' : '24h Volume',
@@ -1621,19 +1689,14 @@ export function buildOgCardSvg(data) {
             : '—',
       },
       {
-        label: 'Executed fills',
+        label: `Executed fills${windowSuffix}`,
         value: data.executedFills != null ? Number(data.executedFills).toLocaleString('en-US') : '—',
       },
       {
-        label: 'Median latency',
+        label: `Median latency${windowSuffix}`,
         value: latencyText,
       },
-      {
-        label: 'Bad debt / ADL',
-        value: badDebtZero ? '0 USDG · 0 ADL' : formatCompactUsdg(String(data.badDebtAssets)),
-        accent: badDebtZero ? '#00ff99' : '#ff572d',
-        dotColor: badDebtZero ? '#00ff99' : '#ff572d',
-      },
+      fourthStat,
     ];
     const body = `
       ${renderPill(60, 134, 'TRADING SUMMARY', '#F2CF7128', '#F2CF71AA', '#F2CF71')}
@@ -1641,8 +1704,9 @@ export function buildOgCardSvg(data) {
       ${zeroAdlPillSvg}
       <text x="60" y="218" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">${escapeXml(String(data.periodLabel || 'VOLUME').toUpperCase())}</text>
       <text x="60" y="302" fill="${categoryColor}" font-family="${MONO_FONT}" font-size="${String(heroFontSize)}" font-weight="700">${escapeXml(heroText)}</text>
-      <text x="60" y="354" fill="${deltaBps != null ? deltaColor : '#d8cbd0'}" font-family="${SANS_FONT}" font-size="18" font-weight="700">${escapeXml(subLine)}</text>
-      ${renderSummaryRightVisual(data.dailyActivitySeries, data.longOiAssets, data.shortOiAssets, categoryColor)}
+      ${deltaArrowSvg}
+      <text x="${hasDeltaArrow ? '78' : '60'}" y="354" fill="${deltaBps != null ? deltaColor : '#d8cbd0'}" font-family="${SANS_FONT}" font-size="18" font-weight="700">${escapeXml(subLine)}</text>
+      ${renderSummaryRightVisual(data.dailyActivitySeries, data.longOiAssets, data.shortOiAssets, categoryColor, badDebtZero)}
       ${renderMetricRibbon(stats, 412)}
     `;
     return renderFrame({
@@ -2437,18 +2501,20 @@ export function selectTradingSummaryOgCardData(qualityPayload, efficiencyPayload
     releaseVersion,
     badgeLabel: vol7d ? '7D TAPE' : '24H TAPE',
     periodLabel: vol7d ? '7D NOTIONAL VOLUME' : '24H NOTIONAL VOLUME',
+    activityWindowLabel: vol7d ? '24h' : null,
     headlineMetricAssets: vol7d ?? (vol24h != null ? String(vol24h) : null),
     volume24hAssets: vol24h != null ? String(vol24h) : null,
     peakOiAssets: effSummary?.currentGrossOiAssets ? String(effSummary.currentGrossOiAssets) : null,
     longOiAssets: effSummary?.currentLongOiAssets ? String(effSummary.currentLongOiAssets) : null,
     shortOiAssets: effSummary?.currentShortOiAssets ? String(effSummary.currentShortOiAssets) : null,
     executedFills: typeof cohort24h?.executedOrders === 'number' ? cohort24h.executedOrders : null,
+    fillRateBps: typeof cohort24h?.fillRateBps === 'number' ? cohort24h.fillRateBps : null,
     medianLatencySeconds:
       typeof quality?.executionLatency?.seconds?.p50 === 'number'
         ? quality.executionLatency.seconds.p50
         : null,
     activeTraders: typeof cohort24h?.activeAccounts === 'number' ? cohort24h.activeAccounts : null,
-    badDebtAssets: '0',
+    badDebtAssets: null,
     dailyActivitySeries: timelineBuckets,
     observedAt: quality?.observedAt ?? eff?.observedAt ?? null,
   };

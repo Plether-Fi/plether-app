@@ -688,6 +688,24 @@ describe('shareCard SVG & social helpers', () => {
     expect(timelockExecOg).toContain('#334,120,450')
     expect(buildShareTweetUrl(timelockExecuted, `https://insights.plether.com/tx/${txHash}`)).toContain('Protocol+update+live')
 
+    const verifiedDrift = {
+      ...timelockQueued,
+      phase: 'verified_drift' as const,
+      delayLabel: null,
+      blockNumber: '334120450',
+    }
+    const verifiedDriftSvg = buildShareCardSvg(verifiedDrift)
+    expect(verifiedDriftSvg).toContain('LIVE OVERRIDE')
+    expect(verifiedDriftSvg).toContain('RELEASE DEFAULT')
+    expect(verifiedDriftSvg).toContain('LIVE ON-CHAIN')
+    expect(verifiedDriftSvg).toContain('VERIFIED (UTC)')
+    expect(verifiedDriftSvg).toContain('VERIFIED BLOCK')
+    expect(verifiedDriftSvg).not.toContain('TIMELOCK EXECUTED')
+    expect(buildOgCardSvg(verifiedDrift)).toContain('LIVE OVERRIDE')
+    expect(buildShareTweetUrl(verifiedDrift, 'https://insights.plether.com/protocol/contracts/cfdEngine')).toContain(
+      'release+default+0.04%25',
+    )
+
     const summaryData = {
       kind: 'trading_summary' as const,
       networkName: 'Arbitrum One',
@@ -713,8 +731,16 @@ describe('shareCard SVG & social helpers', () => {
     expect(summarySvg).toContain('2.45M USDG')
     expect(summarySvg).toContain('LONG 55%')
     expect(summarySvg).toContain('SHORT 45%')
+    expect(summarySvg).toContain('<polygon points="60,352 65,342 70,352" fill="#00ff99" />')
+    expect(summarySvg).not.toContain('▲')
+    expect(summarySvg).not.toContain('▼')
     expect(summarySvg).not.toContain('$')
     expect(shareCardFilename(summaryData)).toBe('plether-trading_summary.png')
+
+    const summaryOgSvg = buildOgCardSvg(summaryData)
+    expect(summaryOgSvg).toContain('<polygon points="60,352 65,342 70,352" fill="#00ff99" />')
+    expect(summaryOgSvg).not.toContain('▲')
+    expect(summaryOgSvg).not.toContain('▼')
 
     expect(parseOgImageRoute('/og/execution.png')).toEqual({ kind: 'execution' })
     expect(resolveRouteOgMeta(new URL('https://insights.plether.com/execution')).imageUrl).toBe(
@@ -726,7 +752,7 @@ describe('shareCard SVG & social helpers', () => {
           network: { chainId: 42161, releaseVersion: 'v2.3.0' },
           observedAt: '2026-12-19T21:00:00Z',
           volume24hAssets: '500000000000',
-          orderReliability: [{ windowSeconds: 86400, executedOrders: 92, activeAccounts: 19 }],
+          orderReliability: [{ windowSeconds: 86400, executedOrders: 92, activeAccounts: 19, fillRateBps: 9850 }],
           executionLatency: { seconds: { p50: 2.5 } },
         },
       },
@@ -745,11 +771,20 @@ describe('shareCard SVG & social helpers', () => {
     expect(ogSummary).toMatchObject({
       kind: 'trading_summary',
       networkName: 'Arbitrum One',
+      activityWindowLabel: '24h',
       executedFills: 92,
+      fillRateBps: 9850,
       activeTraders: 19,
       medianLatencySeconds: 2.5,
+      badDebtAssets: null,
     })
-    expect(buildOgCardSvg(ogSummary)).toContain('2.45M USDG')
+    const ogSummarySvg = buildOgCardSvg(ogSummary)
+    expect(ogSummarySvg).toContain('2.45M USDG')
+    expect(ogSummarySvg).toContain('19 active traders (24h)')
+    expect(ogSummarySvg).toContain('EXECUTED FILLS (24H)')
+    expect(ogSummarySvg).toContain('FILL RATE (24H)')
+    expect(ogSummarySvg).toContain('98.50%')
+    expect(ogSummarySvg).not.toContain('0 BAD DEBT · 0 ADL')
 
     const partnershipData = {
       kind: 'partnership_lockup' as const,
@@ -757,8 +792,10 @@ describe('shareCard SVG & social helpers', () => {
       releaseVersion: 'v2.3.0',
       badgeLabel: '#POWEREDBYPYTH',
       partnerName: 'Pyth & Co',
-      headline: 'Six Pyth FX Feeds Powering Up to 333x Onchain Dollar Perps',
-      subline: 'Atomic 6-currency oracle admission with live confidence telemetry.',
+      headline:
+        'Six Pyth FX Feeds Powering Up to 333x Onchain Dollar Perps Across Every Arbitrum Session With Verified Confidence Telemetry',
+      subline:
+        'Atomic 6-currency oracle admission with live confidence telemetry and deterministic guard verification across all active markets.',
       proofPills: ['Arbitrum One', '6 Pyth FX Feeds', 'USDG'],
       shareUrl: 'https://insights.plether.com/oracle',
     }
@@ -767,7 +804,14 @@ describe('shareCard SVG & social helpers', () => {
     expect(partnerSvg).toContain('PARTNERSHIP')
     expect(partnerSvg).toContain('PYTH &amp; CO')
     expect(partnerSvg).toContain('#POWEREDBYPYTH')
+    // Wrapped 2-line headline fills the second line cleanly instead of breaking after one word
+    expect(partnerSvg).toContain('Across Every Arbitrum Session With Verified Confidence…')
+    // Single-line subline truncates with ellipsis when exceeding maxChars
+    expect(partnerSvg).toContain('Atomic 6-currency oracle admission with live confidence telemetry and deterministic guard…')
     expect(shareCardFilename(partnershipData)).toBe('plether-partnership-pyth-co.png')
-    expect(buildOgCardSvg(partnershipData)).toContain('PYTH &amp; CO')
+    const partnerOgSvg = buildOgCardSvg(partnershipData)
+    expect(partnerOgSvg).toContain('PYTH &amp; CO')
+    expect(partnerOgSvg).toContain('Across Every Arbitrum Session With Verified Confidence…')
+    expect(partnerOgSvg).toContain('Atomic 6-currency oracle admission with live confidence telemetry and deterministic guard…')
   })
 })
