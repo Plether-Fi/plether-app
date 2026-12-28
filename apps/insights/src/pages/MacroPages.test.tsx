@@ -315,20 +315,15 @@ describe('Plether Macro UI & Integration workflows', () => {
 
     renderWithQuery(<MacroHubPage />)
 
-    await waitFor(() => {
-      expect(screen.getByTestId('featured-discovery-card')).toBeInTheDocument()
-    })
-    expect(screen.getByTestId('featured-discovery-card')).toHaveAttribute(
-      'href',
-      '/macro/nfp-2026-12-04',
-    )
-    expect(screen.getByText(/Replay the move/i)).toBeInTheDocument()
-    expect(screen.getByTestId('primary-macro-event-link')).toHaveAttribute(
-      'href',
-      '/macro/nfp-2027-01-08',
-    )
-    // Primary featured event is not duplicated in the following schedule list
-    expect(screen.queryByText(/Following on schedule/i)).not.toBeInTheDocument()
+    const replay = await screen.findByRole('button', { name: 'Replay 4 Dec NFP' })
+    expect(screen.getByRole('link', { name: /Event playbook/ })).toHaveAttribute('href', '/macro/nfp-2027-01-08')
+    expect(screen.getByLabelText(/Time until release/)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /PLXY percentage change/ })).toBeInTheDocument()
+    fireEvent.click(replay)
+    expect(await screen.findByRole('link', { name: /Full replay/ })).toHaveAttribute('href', '/macro/nfp-2026-12-04')
+    expect(screen.getByRole('heading', { name: 'Replay checkpoints' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to release history' }))
+    expect(screen.getByRole('heading', { name: /Past releases/ })).toBeInTheDocument()
     expect(screen.queryByText(/What is PLXY\?/i)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Trade on Plether/i })).toHaveAttribute(
       'href',
@@ -347,12 +342,7 @@ describe('Plether Macro UI & Integration workflows', () => {
 
     renderWithQuery(<MacroHubPage />)
 
-    await waitFor(() => {
-      expect(screen.getByTestId('primary-macro-event-link')).toHaveAttribute(
-        'href',
-        '/macro/nfp-2026-12-04',
-      )
-    })
+    expect(await screen.findByRole('link', { name: /Full replay/ })).toHaveAttribute('href', '/macro/nfp-2026-12-04')
     expect(screen.queryByText(/T−/)).not.toBeInTheDocument()
   })
 
@@ -735,7 +725,7 @@ describe('Plether Macro UI & Integration workflows', () => {
     expect(screen.getByTestId('statement-presser-series-stats')).toHaveTextContent(/n = 3 complete 90m/i)
   })
 
-  it('supports P2.4 multi-currency Hub filters (USD/EUR/JPY, Tier 1 only), Upcoming Quarter calendar, BoJ Dual-Window event replay, and Phase 2 Methodology', async () => {
+  it('keeps the complete calendar, BoJ dual-window replay and methodology accessible without an invented release minute', async () => {
     vi.setSystemTime(new Date('2026-12-23T12:00:00Z'))
 
     const globalCatalysts: MacroCatalystsCatalog = {
@@ -1073,35 +1063,24 @@ describe('Plether Macro UI & Integration workflows', () => {
     const builtGlobal = buildMacroArtifacts(globalCatalysts, globalEvents, windows, { targetNetwork: 'mainnet' })
     installMacroFetchMock(builtGlobal)
 
-    // 1. Multi-currency Hub page with inline 90-day calendar toggle + impact sorting (no currency filter clutter above hero)
     const { unmount: unmountHub } = renderWithQuery(<MacroHubPage />, ['/macro'])
-    await waitFor(() => {
-      expect(screen.getByText(/How the dollar reacts to global macro catalysts/i)).toBeInTheDocument()
-    })
-    expect(screen.queryByTestId('macro-hub-filters')).not.toBeInTheDocument()
-    expect(screen.getByText(/Why EUR moves PLXY \(inverse USD\)/i)).toBeInTheDocument()
-    expect(screen.getByText(/Why JPY moves PLXY \(inverse USD\)/i)).toBeInTheDocument()
-    // Primary is BoJ (soonest Jan 22) with Tokyo session window label and NO fake T− countdown
-    expect(screen.getAllByText(/Tokyo session \(02:30–04:30 UTC\)/i).length).toBeGreaterThanOrEqual(1)
+    expect(await screen.findByRole('heading', { name: /Tokyo session/ })).toBeInTheDocument()
+    expect(screen.getByText(/Press conference ·/)).toHaveTextContent('06:30 UTC')
+    expect(screen.getByRole('link', { name: /18 Dec 2026.*Replay/ })).toHaveAttribute('href', '/macro/boj-2026-12-18')
     expect(screen.queryByText(/T−/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /PLXY percentage change/ })).not.toBeInTheDocument()
 
-    // Toggle full 90-day calendar inline inside the schedule band -> shows January 2027 & February 2027, Tokyo window & Overlap badges
-    const quarterBtn = document.querySelector('[data-schedule-view="quarter"]') as HTMLButtonElement
-    fireEvent.click(quarterBtn)
-    const quarterCal = screen.getByTestId('upcoming-quarter-calendar')
-    expect(quarterCal).toHaveTextContent(/January 2027/)
-    expect(quarterCal).toHaveTextContent(/February 2027/)
-    expect(quarterCal).toHaveTextContent(/Tokyo window/)
-    expect(quarterCal).toHaveTextContent(/Overlap/)
-
-    // Switch back to compact queue & verify catalyst impact sort controls render
-    const compactBtn = document.querySelector('[data-schedule-view="next"]') as HTMLButtonElement
-    fireEvent.click(compactBtn)
-    expect(screen.queryByTestId('upcoming-quarter-calendar')).not.toBeInTheDocument()
-    const moveSortBtn = document.querySelector('[data-series-sort="move15m"]') as HTMLButtonElement
-    expect(moveSortBtn).not.toBeNull()
-    fireEvent.click(moveSortBtn)
-    expect(moveSortBtn.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Full calendar' }))
+    const calendar = screen.getByRole('dialog', { name: /Release calendar/ })
+    expect(calendar).toHaveTextContent(/January 2027/)
+    expect(calendar).toHaveTextContent(/February 2027/)
+    expect(calendar).toHaveTextContent(/Tokyo window/)
+    expect(calendar).toHaveTextContent(/Overlap/)
+    const sort = screen.getByRole('button', { name: 'Sort by median 15m move' })
+    fireEvent.click(sort)
+    expect(sort).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     unmountHub()
 
     // 2. BoJ Dual-Window Event Page (Decision Tokyo Session raw_plxy -> Press Conference minute-aligned)
@@ -1129,23 +1108,17 @@ describe('Plether Macro UI & Integration workflows', () => {
     expect(screen.getByText(/02:30–04:30 UTC/i)).toBeInTheDocument()
   })
 
-  it('shows hero historical preview & collapsible series briefs on Hub, filters upcoming mini charts, displays Awaiting consensus, and disables redundant 24m FOMC tab when no deeper data exists', async () => {
+  it('shows a collapsible series brief, filters playbook charts, and disables redundant FOMC horizons', async () => {
     vi.setSystemTime(new Date('2026-12-23T12:00:00Z'))
 
-    // 1. Hub hero preview + collapsed Why it moves USD toggle
     const baseBuilt = makeBuiltFixtures()
     installMacroFetchMock(baseBuilt)
     const { unmount: unmountHub } = renderWithQuery(<MacroHubPage />, ['/macro'])
-    await waitFor(() => {
-      expect(screen.getByTestId('hero-historical-preview')).toBeInTheDocument()
-    })
-    expect(screen.getByTestId('hero-historical-preview')).toHaveTextContent(/Last release/i)
-    const briefToggle = document.querySelector('[data-series-brief-toggle="nfp"]') as HTMLButtonElement
-    expect(briefToggle).not.toBeNull()
-    expect(briefToggle.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.queryByText(/First reported SA monthly change in nonfarm payrolls/i)).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Past releases/ })).toBeInTheDocument()
+    const briefToggle = screen.getByText('About US Payrolls (NFP)')
+    expect(briefToggle.closest('details')).not.toHaveAttribute('open')
     fireEvent.click(briefToggle)
-    expect(briefToggle.getAttribute('aria-expanded')).toBe('true')
+    expect(briefToggle.closest('details')).toHaveAttribute('open')
     expect(screen.getByText(/First reported SA monthly change in nonfarm payrolls/i)).toBeInTheDocument()
     unmountHub()
 

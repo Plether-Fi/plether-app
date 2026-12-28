@@ -1,4 +1,4 @@
-export type NavPillarId = 'overview' | 'markets' | 'hedge' | 'liquidity' | 'system' | 'divisions'
+export type NavPillarId = 'overview' | 'markets' | 'macro' | 'hedge' | 'liquidity' | 'system' | 'divisions'
 
 export interface NavSectionTab {
   to: string
@@ -38,11 +38,24 @@ export const NAV_PILLARS: readonly NavPillar[] = [
         shortLabel: 'Oracle',
         description: 'Pyth 6-feed FX basket admission, value-guards & FX freeze schedule',
       },
+    ],
+  },
+  {
+    id: 'macro',
+    label: 'Macro',
+    to: '/macro',
+    tabs: [
       {
         to: '/macro',
-        label: 'Macro · USD Event Lab',
-        shortLabel: 'Macro',
-        description: 'US NFP & CPI reaction playbooks, live PLXY paths & frozen replays',
+        label: 'Events',
+        shortLabel: 'Events',
+        description: 'Compare PLXY reactions, replay a release or follow the next event live',
+      },
+      {
+        to: '/macro/risk-scanner',
+        label: 'Risk scanner',
+        shortLabel: 'Risk scanner',
+        description: 'Compare historical adverse moves for long and short USD exposure',
       },
     ],
   },
@@ -169,13 +182,13 @@ export function resolveActivePillar(pathname: string): NavPillar {
   if (
     matchesPrefix(p, '/execution') ||
     matchesPrefix(p, '/oracle') ||
-    matchesPrefix(p, '/macro') ||
     matchesPrefix(p, '/wallets') ||
     matchesPrefix(p, '/tx')
   ) {
     return pillarsById.markets
   }
 
+  if (matchesPrefix(p, '/macro')) return pillarsById.macro
   if (p === '/sandbox') return pillarsById.hedge
 
   if (matchesPrefix(p, '/liquidity') || matchesPrefix(p, '/treasury')) {
@@ -241,7 +254,8 @@ export function resolveRouteTitle(pathname: string): string {
 
   if (p === '/') return `${suffix} — Protocol Command Center`
   if (p === '/execution') return `Execution & FAD Risk — ${suffix}`
-  if (p === '/macro') return `Plether Macro — USD Event Lab — ${suffix}`
+  if (p === '/macro') return `Macro Events — ${suffix}`
+  if (p === '/macro/risk-scanner') return `Macro Risk Scanner — ${suffix}`
   if (p === '/macro/methodology') return `Macro Methodology — ${suffix}`
   if (p === '/macro/nfp') return `US Nonfarm Payrolls (NFP) — Plether Macro — ${suffix}`
   if (p === '/macro/cpi') return `US Consumer Price Index (CPI) — Plether Macro — ${suffix}`

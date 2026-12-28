@@ -32,6 +32,7 @@ describe('Layout unified navigation', () => {
     const primaryNav = screen.getByRole('navigation', { name: 'Primary navigation' })
     expect(within(primaryNav).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
     expect(within(primaryNav).getByRole('link', { name: 'Markets' })).toHaveAttribute('href', '/execution')
+    expect(within(primaryNav).getByRole('link', { name: 'Macro' })).toHaveAttribute('href', '/macro')
     expect(within(primaryNav).getByRole('link', { name: 'FX Sandbox' })).toHaveAttribute('href', '/sandbox')
     expect(within(primaryNav).getByRole('link', { name: 'Liquidity' })).toHaveAttribute('href', '/liquidity')
     expect(within(primaryNav).getByRole('link', { name: 'System' })).toHaveAttribute('href', '/protocol')
@@ -53,6 +54,8 @@ describe('Layout unified navigation', () => {
     const drawer = screen.getByRole('navigation', { name: 'Mobile navigation' })
     expect(within(drawer).getByRole('link', { name: 'FX Sandbox' })).toHaveAttribute('href', '/sandbox')
     expect(within(drawer).getByRole('link', { name: /Oracle & FX Calendar/i })).toHaveAttribute('href', '/oracle')
+    expect(within(drawer).getByRole('link', { name: /^Events/ })).toHaveAttribute('href', '/macro')
+    expect(within(drawer).getByRole('link', { name: /^Risk scanner/ })).toHaveAttribute('href', '/macro/risk-scanner')
     expect(within(drawer).getByRole('link', { name: /Weekly Results/i })).toHaveAttribute('href', '/results')
     expect(within(drawer).getByRole('link', { name: /AWS Infra/i })).toHaveAttribute('href', '/infra')
 
@@ -98,17 +101,34 @@ describe('Layout unified navigation', () => {
     expect(screen.queryByRole('navigation', { name: 'Markets sections' })).not.toBeInTheDocument()
   })
 
+  it('places Events and Risk scanner under a single active Macro pillar', () => {
+    render(
+      <MemoryRouter initialEntries={['/macro/risk-scanner?side=short']}>
+        <Layout><div>scanner</div></Layout>
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('link', { name: 'Macro' })).toHaveAttribute('aria-current', 'page')
+    const sections = screen.getByRole('navigation', { name: 'Macro sections' })
+    expect(within(sections).getByRole('link', { name: 'Events' })).not.toHaveAttribute('aria-current')
+    expect(within(sections).getByRole('link', { name: 'Risk scanner' })).toHaveAttribute('aria-current', 'page')
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }))
+    const drawer = screen.getByRole('navigation', { name: 'Mobile navigation' })
+    expect(within(drawer).getByRole('link', { name: /^Events/ })).not.toHaveAttribute('aria-current')
+    expect(within(drawer).getByRole('link', { name: /^Risk scanner/ })).toHaveAttribute('aria-current', 'page')
+  })
+
   it('maps every route in Plether Insights to an unambiguous parent pillar', () => {
     const cases: [string, string, boolean][] = [
       ['/', 'overview', false],
       ['/execution', 'markets', true],
       ['/sandbox', 'hedge', false],
       ['/oracle', 'markets', true],
-      ['/macro', 'markets', true],
-      ['/macro/nfp', 'markets', false],
-      ['/macro/cpi', 'markets', false],
-      ['/macro/methodology', 'markets', false],
-      ['/macro/nfp-2027-01-08', 'markets', false],
+      ['/macro', 'macro', true],
+      ['/macro/risk-scanner', 'macro', true],
+      ['/macro/nfp', 'macro', false],
+      ['/macro/cpi', 'macro', false],
+      ['/macro/methodology', 'macro', false],
+      ['/macro/nfp-2027-01-08', 'macro', false],
       ['/oracle/updates/2026935', 'markets', false],
       ['/wallets/0x1111111111111111111111111111111111111111', 'markets', false],
       ['/wallets/0x1111111111111111111111111111111111111111/positions/12', 'markets', false],

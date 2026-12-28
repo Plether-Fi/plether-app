@@ -216,6 +216,7 @@ export function buildMacroSitemapXml(
     manifest.network === 'mainnet' && manifest.features.enabled
       ? [
           '/macro',
+          '/macro/risk-scanner',
           '/macro/methodology',
           ...manifest.catalysts.map((c) => `/macro/${c.key}`),
           ...manifest.events.map((e) => `/macro/${e.slug}`),

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react'
-import { keepPreviousData, QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query'
 import { isValidMacroManifest } from '../macro/windowAdapter.js'
 import type {
   MacroCatalystKey,
@@ -311,24 +311,28 @@ export function useMacroManifest(): {
   }
 }
 
-export function useMacroSeriesSnapshot(catalystKey: MacroCatalystKey | null) {
-  const manifestQuery = useMacroManifestInternal(catalystKey !== null)
-  const manifest = manifestQuery.data?.manifest
+export function macroSeriesOptions(manifest: MacroManifest | undefined, catalystKey: MacroCatalystKey | null) {
   const assetPath = catalystKey && manifest ? manifest.seriesAssets[catalystKey] : undefined
-
-  const seriesQuery = useQuery({
+  return queryOptions({
     queryKey: ['insights', 'macro', 'series', catalystKey, assetPath],
-    queryFn: ({ signal }) => {
+    queryFn: async ({ signal }) => {
       if (!assetPath) {
         throw new Error('Missing Macro series asset path.')
       }
-      return getMacroSeriesSnapshot(assetPath, signal)
+      const snapshot = await getMacroSeriesSnapshot(assetPath, signal)
+      if (snapshot.catalyst.key !== catalystKey) throw new Error('Unexpected Macro series.')
+      return snapshot
     },
     enabled: Boolean(catalystKey && assetPath && manifest?.features.enabled),
     staleTime: Infinity,
-    placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
   })
+}
+
+export function useMacroSeriesSnapshot(catalystKey: MacroCatalystKey | null) {
+  const manifestQuery = useMacroManifestInternal(catalystKey !== null)
+  const manifest = manifestQuery.data?.manifest
+  const seriesQuery = useQuery(macroSeriesOptions(manifest, catalystKey))
 
   return {
     manifestQuery,

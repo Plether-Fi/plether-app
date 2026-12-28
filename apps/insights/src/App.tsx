@@ -152,6 +152,14 @@ export default function App() {
             }
           />
           <Route
+            path="/macro/risk-scanner"
+            element={
+              <Suspense fallback={<MacroLazyFallback />}>
+                <MacroHubPage view="risk" />
+              </Suspense>
+            }
+          />
+          <Route
             path="/macro/methodology"
             element={
               <Suspense fallback={<MacroLazyFallback />}>

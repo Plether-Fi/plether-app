@@ -21,10 +21,42 @@ export function MacroMethodologyPage() {
           How PLXY macro reactions are measured
         </h1>
         <p className="mt-3 text-base leading-7 text-content-secondary">
-          Every chart, return, excursion, and social card on Plether Macro comes from one pure,
-          versioned calculation module operating on published 60-second PLXY basket candles.
+          Plether Macro measures the PLXY dollar basket using published 60-second candles.
+          Events and Risk scanner both use the same archived minute closes.
         </p>
       </header>
+
+      <Panel className="space-y-4 p-6">
+        <h2 className="text-xl font-semibold text-content-primary">Comparing releases and scanning risk</h2>
+        <p className="text-sm leading-6 text-content-secondary">
+          In <Link className="text-brand-peach underline" to="/macro">Events</Link>, Pre is the last close
+          before a release. Choose a start minute A and an end minute B. The change between closes
+          is <code className="font-mono">100 × (D(B) / D(A) − 1)</code>. Changing the chart baseline
+          only changes the plotted paths. The table keeps both the full and the selected move visible.
+          For a Pre start, the final column shows the largest drop from Pre.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          All includes every compatible, timed release in the published archive with continuous
+          closes from Pre through B. Forecast filters also require a classified surprise. The counts
+          compare the same releases at both starts. Flat moves count toward neither direction.
+          Median size uses absolute changes from A to B. With two to four releases, the largest move
+          keeps its sign. A single release shows the difference between the highest and lowest closes
+          as a percentage of the starting close.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          The <Link className="text-brand-peach underline" to="/macro/risk-scanner">Risk scanner</Link> checks
+          every close after A through B for a fall against a long or a rise against a short.
+          The largest adverse move is zero if no close goes against that side. A release counts once
+          when the move reaches or exceeds the selected threshold, even if it later reverses.
+          The overlay marks the first such close. Median adverse includes zeros and requires at least
+          five releases. Ranking uses the fraction that reached the threshold, then the worst move.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          Overlapping releases stay in the comparison. Sessions without a verified decision minute
+          are excluded. Minute closes can miss intraminute moves. These are historical index changes
+          before leverage, fees or execution costs. They cannot establish a stop fill or predict the next release.
+        </p>
+      </Panel>
 
       <Panel className="space-y-4 p-6">
         <h2 className="text-xl font-semibold text-content-primary">Worked timeline &amp; variable release windows</h2>

@@ -1701,6 +1701,7 @@ function MacroStoryFrame({
         <Layout>
           <Routes>
             <Route path="/macro" element={<MacroHubPage />} />
+            <Route path="/macro/risk-scanner" element={<MacroHubPage view="risk" />} />
             <Route path="/macro/methodology" element={<MacroMethodologyPage />} />
             <Route path="/macro/nfp" element={<MacroSeriesPage catalystKey="nfp" />} />
             <Route path="/macro/cpi" element={<MacroSeriesPage catalystKey="cpi" />} />
@@ -1731,7 +1732,7 @@ const meta: Meta = {
 export default meta
 
 export const HubOverview: StoryObj = {
-  name: '1. Macro Hub (/macro)',
+  name: '1. Macro Events (/macro)',
   render: () => (
     <MacroStoryFrame
       initialPath="/macro"
@@ -1739,6 +1740,19 @@ export const HubOverview: StoryObj = {
       simulatedNowIso="2027-01-07T13:30:00Z"
     >
       <MacroHubPage />
+    </MacroStoryFrame>
+  ),
+}
+
+export const RiskScanner: StoryObj = {
+  name: 'Macro Risk scanner (/macro/risk-scanner)',
+  render: () => (
+    <MacroStoryFrame
+      initialPath="/macro/risk-scanner"
+      dataset={GLOBAL_PHASE2B_DATASET}
+      simulatedNowIso="2027-01-07T13:30:00Z"
+    >
+      <MacroHubPage view="risk" />
     </MacroStoryFrame>
   ),
 }

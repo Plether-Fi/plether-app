@@ -40,11 +40,21 @@ export function resolveRouteOgMeta(url, options = {}) {
 
   if (pathname === '/macro' || pathname === '/macro/') {
     return {
-      title: 'Plether Macro — The USD Event Lab — Plether Insights',
-      description: 'Measured PLXY price paths, historical surprise reactions, and live release tracking for US Nonfarm Payrolls (NFP) and US CPI.',
+      title: 'Macro Events — Plether Insights',
+      description: 'Compare PLXY moves after economic releases and rate decisions. Explore forecast surprises, replay minute closes and follow the next event live.',
       imageUrl: `${origin}/og/macro.png`,
       imageAlt: 'Plether Macro — The USD Event Lab',
       canonicalUrl: `${origin}/macro`,
+    };
+  }
+
+  if (pathname === '/macro/risk-scanner' || pathname === '/macro/risk-scanner/') {
+    return {
+      title: 'Macro Risk Scanner — Plether Insights',
+      description: 'Compare adverse PLXY moves for long or short USD exposure across past releases. Choose a time window and threshold, then inspect each path.',
+      imageUrl: `${origin}/og/macro.png`,
+      imageAlt: 'Plether Macro release calendar',
+      canonicalUrl: `${origin}/macro/risk-scanner`,
     };
   }
 

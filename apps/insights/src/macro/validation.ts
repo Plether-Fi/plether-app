@@ -466,7 +466,7 @@ export function validateMacroCatalog(
   const catalystByKey = new Map<string, MacroCatalyst>(
     catalystsCatalog.catalysts.map((c) => [c.key, c]),
   )
-  const reserved = new Set(catalystsCatalog.reservedSlugs)
+  const reserved = new Set([...catalystsCatalog.reservedSlugs, 'risk-scanner'])
   const asOfMs = Date.parse(options.nowIso ?? eventsCatalog.asOf)
 
   if ((eventsCatalog.schemaVersion as number) !== 1) {

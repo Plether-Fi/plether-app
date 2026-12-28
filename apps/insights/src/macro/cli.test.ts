@@ -107,6 +107,7 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
 
     const sitemap = readFileSync(join(outPublic, 'sitemap.xml'), 'utf8')
     expect(sitemap).toContain('https://insights.plether.com/macro')
+    expect(sitemap).toContain('https://insights.plether.com/macro/risk-scanner')
     expect(sitemap).toContain('https://insights.plether.com/macro/nfp-2027-01-08')
     expect(sitemap).toContain('https://insights.plether.com/macro/cpi-2027-01-13')
     expect(sitemap).toContain('https://insights.plether.com/macro/ppi-2027-01-14')

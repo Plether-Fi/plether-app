@@ -1967,6 +1967,15 @@ describe('Plether Macro Pages Worker routes, R2 manifest precedence, live window
     expect(notFoundRes.status).toBe(404)
     expect(notFoundRes.headers.get('cache-control')).toBe('no-store')
 
+    const scanner = await worker.fetch(
+      new Request('https://insights.plether.com/macro/risk-scanner?side=short&start=5'),
+      env,
+    )
+    expect(scanner.status).toBe(200)
+    const scannerHtml = await scanner.text()
+    expect(scannerHtml).toContain('Macro Risk Scanner — Plether Insights')
+    expect(scannerHtml).toContain('property="og:url" content="https://insights.plether.com/macro/risk-scanner"')
+
     // Valid event direct load -> 200 with canonical URL (no tracking params) & versioned OG image
     const eventHtmlRes = await worker.fetch(
       new Request('https://insights.plether.com/macro/cpi-2026-12-10?utm_source=x'),

@@ -90,13 +90,13 @@
 }
 
 html {
-  min-width: 320px;
+  min-width: min(320px, 100%);
   min-height: 100%;
   background: var(--color-app-bg);
 }
 
 body {
-  min-width: 320px;
+  min-width: min(320px, 100%);
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0;
@@ -151,7 +151,7 @@ input[type='search'] {
   filter: brightness(0) saturate(100%) invert(17%) sepia(19%) saturate(1144%) hue-rotate(111deg);
 }
 
-.insights-layout main h1:not(.font-mono, .sr-only) {
+.insights-layout main h1:not(.font-mono, .sr-only, .macro-desk h1) {
   font-family: var(--font-display);
   font-weight: 400;
   letter-spacing: -.045em;

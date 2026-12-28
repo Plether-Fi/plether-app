@@ -6,9 +6,9 @@ import { useLiveDivisionsSummary } from '../divisions/query'
 import { usePanelSlide } from '../hooks/usePanelSlide'
 import { usePresence } from '../hooks/usePresence'
 import { MacroCountdown } from '../macro/MacroCountdown'
+import { dateLabel, eventTime, symbol } from '../macro/desk/format'
 import {
   NAV_PILLARS,
-  resolveActivePillar,
   resolveRouteTitle,
   resolveSectionSubNav,
 } from '../navigation/routes'
@@ -22,7 +22,7 @@ const pageOrder = NAV_PILLARS.flatMap(pillar => pillar.tabs.length ? pillar.tabs
 
 function pillarLinkClass(isActive: boolean): string {
   return [
-    'whitespace-nowrap border px-2.5 py-2 text-sm font-semibold leading-5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-peach xl:px-3.5',
+    'whitespace-nowrap border px-2 py-2 text-sm font-semibold leading-5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-peach xl:px-3',
     isActive
       ? 'border-transparent text-brand-peach'
       : 'border-transparent text-content-secondary hover:border-brand-orange/45 hover:bg-brand-orange/10 hover:text-content-primary',
@@ -44,7 +44,7 @@ function SectionSubNav() {
         key={pillar.id}
         indicatorClassName="border-b-2 border-brand-orange"
         aria-label={`${pillar.label} sections`}
-        className="scrollbar-none mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-3 sm:px-6 lg:px-8"
+        className="scrollbar-none mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-3 sm:gap-2 sm:px-6 lg:px-8"
       >
         {pillar.tabs.map((tab) => {
           const isCurrent = activeTab?.to === tab.to
@@ -53,7 +53,7 @@ function SectionSubNav() {
               key={tab.to}
               to={tab.to}
               aria-current={isCurrent ? 'page' : undefined}
-              className={`relative shrink-0 whitespace-nowrap border-b-2 px-3.5 py-3 text-[13px] font-semibold transition-colors sm:text-sm ${
+              className={`relative shrink-0 whitespace-nowrap border-b-2 px-2.5 py-3 text-[13px] font-semibold transition-colors sm:px-3.5 sm:text-sm ${
                 isCurrent
                   ? 'border-transparent text-content-primary'
                   : 'border-transparent text-content-secondary hover:border-brand-border/60 hover:text-content-primary'
@@ -63,6 +63,11 @@ function SectionSubNav() {
             </Link>
           )
         })}
+        {pillar.id === 'macro' ? (
+          <Link to="/macro/methodology" className="ml-auto shrink-0 py-3 text-xs font-semibold text-content-tertiary hover:text-brand-peach">
+            Methodology
+          </Link>
+        ) : null}
       </SlidingGroup>
     </div>
   )
@@ -78,8 +83,7 @@ function MacroNavPill({ onNavigate, compact = false }: { onNavigate?: () => void
 
   const cat = manifest?.catalysts.find((c) => c.key === primary.event.catalyst)
   const fullLabel = cat?.shortTitle ?? primary.event.catalyst.toUpperCase()
-  const desktopLabel = primary.event.catalyst === 'boj' ? 'BoJ' : primary.event.catalyst.toUpperCase()
-  const label = compact ? fullLabel : desktopLabel
+  const desktopLabel = symbol(primary.event.catalyst)
   return (
     <Link
       to={`/macro/${primary.event.slug}`}
@@ -89,12 +93,13 @@ function MacroNavPill({ onNavigate, compact = false }: { onNavigate?: () => void
         primary.kind === 'live'
           ? 'border-positive/60 bg-positive/10 text-positive hover:bg-positive/20'
           : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-brand-peach hover:text-content-primary'
-      } ${compact ? 'inline-flex w-full justify-between' : 'hidden xl:inline-flex'}`}
+      } ${compact ? 'inline-flex w-full flex-wrap justify-between' : 'hidden xl:inline-flex'}`}
     >
       <span className="font-semibold text-content-primary">
-        {primary.kind === 'live' ? `LIVE · ${label}` : primary.kind === 'upcoming' ? `Next: ${label}` : `Replay: ${label}`}
+        {primary.kind === 'live' ? `LIVE · ${desktopLabel}` : primary.kind === 'replay' ? `Replay · ${desktopLabel}` :
+          compact ? `Next · ${desktopLabel}` : `${desktopLabel} · ${dateLabel(eventTime(primary.event))}`}
       </span>
-      {primary.kind !== 'replay' ? (
+      {compact && (primary.kind !== 'replay' ? (
         <MacroCountdown
           effectiveAt={primary.event.effectiveAt}
           schedulingStatus={primary.event.schedulingStatus}
@@ -108,7 +113,7 @@ function MacroNavPill({ onNavigate, compact = false }: { onNavigate?: () => void
         <span className="text-brand-peach">
           {(primary.event.effectiveAt ?? primary.event.originalScheduledAt).slice(0, 10)} →
         </span>
-      )}
+      ))}
     </Link>
   )
 }
@@ -116,7 +121,7 @@ function MacroNavPill({ onNavigate, compact = false }: { onNavigate?: () => void
 function Header() {
   const location = useLocation()
   const visiblePillars = NAV_PILLARS
-  const activePillar = resolveActivePillar(location.pathname)
+  const { pillar: activePillar, activeTab } = resolveSectionSubNav(location.pathname)
   const [drawerOpenAtPath, setDrawerOpenAtPath] = useState<string | null>(null)
   const mobileOpen = drawerOpenAtPath === location.pathname
   const drawer = usePresence(mobileOpen, 120)
@@ -147,14 +152,14 @@ function Header() {
   return (
     <header className="insights-header sticky top-0 z-40 border-b border-brand-border/30 bg-surface-panel">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-3 py-3 sm:px-6 sm:py-3.5 lg:px-8">
-        <div className="flex min-w-0 shrink-0 items-center gap-4 xl:gap-6">
+        <div className="flex min-w-0 shrink-0 items-center gap-3 xl:gap-5">
           <Link
             to="/"
             className="flex shrink-0 items-center gap-2.5 py-0.5 transition-opacity hover:opacity-90"
             aria-label="Plether Insights home"
           >
             <img src="/logomark.svg" alt="" className="h-7 w-7 shrink-0" />
-            <img src="/logotype.svg" alt="Plether" className="hidden h-5 w-auto sm:block" />
+            <img src="/logotype.svg" alt="Plether" className="hidden h-5 w-auto sm:block lg:max-[1090px]:hidden" />
             <span className="insights-wordmark flex items-center border-l border-brand-border/35 pl-2.5">
               <img
                 src="/insights-logotype.svg"
@@ -166,7 +171,7 @@ function Header() {
 
           <SlidingGroup
             as="nav"
-            className="hidden shrink-0 items-center gap-1.5 lg:flex"
+            className="hidden shrink-0 items-center gap-0.5 lg:flex xl:gap-1"
             aria-label="Primary navigation"
           >
             {visiblePillars.map((pillar) => {
@@ -186,8 +191,8 @@ function Header() {
         </div>
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5 sm:flex-initial">
-          <MacroNavPill />
-          <GlobalSearch className="w-full max-w-[210px] sm:w-48 lg:w-44 xl:w-48" />
+          {activePillar.id !== 'macro' ? <MacroNavPill /> : null}
+          <GlobalSearch className="w-full min-w-0 max-w-[210px] sm:w-48 lg:w-44 xl:w-48" />
           <button
             ref={menuButton}
             type="button"
@@ -250,12 +255,14 @@ function Header() {
                   </p>
                   <div className="grid gap-1 sm:grid-cols-2">
                     {pillar.tabs.map((tab) => {
-                      const isTabActive =
-                        location.pathname === tab.to || location.pathname.startsWith(`${tab.to}/`)
+                      const isTabActive = pillar.id === 'macro'
+                        ? isActivePillar && (activeTab?.to ?? '/macro') === tab.to
+                        : location.pathname === tab.to || location.pathname.startsWith(`${tab.to}/`)
                       return (
                         <Link
                           key={tab.to}
                           to={tab.to}
+                          aria-current={isTabActive ? 'page' : undefined}
                           onClick={() => {
                             setDrawerOpenAtPath(null)
                           }}

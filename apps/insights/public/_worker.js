@@ -701,7 +701,7 @@ async function loadMacroAssetJson(env, requestUrl, assetPath) {
 function isValidMacroPageRoute(pathname, manifest) {
   if (!manifest || !manifest.features?.enabled) return false;
   const trimmed = pathname.endsWith('/') && pathname.length > 1 ? pathname.slice(0, -1) : pathname;
-  if (trimmed === '/macro' || trimmed === '/macro/methodology') return true;
+  if (trimmed === '/macro' || trimmed === '/macro/methodology' || trimmed === '/macro/risk-scanner') return true;
   const match = /^\/macro\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(trimmed);
   if (!match) return false;
   const slug = match[1];
