@@ -30,6 +30,7 @@ import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { OnchainEventTrace } from '../components/OnchainEventTrace'
 import { OraclePriceLink } from '../components/OraclePriceLink'
+import { ShareCardModal, type ShareCardOption } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { DashboardHeading, EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
@@ -544,6 +545,46 @@ export function ProtocolPage() {
     ? data.parameters.filter((p) => p.status === 'live_only').length
     : 0
 
+  const protocolShareCards: ShareCardOption[] = (() => {
+    if (!data) return []
+    const drifted = data.parameters
+      .filter(
+        (p) =>
+          p.status === 'drifted' &&
+          p.liveValue != null &&
+          p.manifestDefault != null &&
+          p.liveValue !== p.manifestDefault,
+      )
+      .slice(0, 4)
+    return drifted.map((param) => {
+      const oldVal = formatProtocolParamValue(param.manifestDefault, param.unit)
+      const newVal = formatProtocolParamValue(param.liveValue, param.unit)
+      const matchedContract = data.contracts.find(
+        (c) =>
+          c.name.toLowerCase() === param.contract.toLowerCase() ||
+          c.key.toLowerCase() === param.contract.toLowerCase(),
+      )
+      return {
+        id: `protocol-param-${param.key}`,
+        label: param.label,
+        data: {
+          kind: 'protocol_timelock',
+          networkName: chain.name,
+          releaseVersion: data.network.releaseVersion,
+          phase: 'verified_drift',
+          parameterName: param.label,
+          oldValue: oldVal,
+          newValue: newVal,
+          contractName: matchedContract?.name ?? param.contract,
+          contractId: matchedContract?.key ?? param.contract,
+          effectiveAt: data.observedAt,
+          blockNumber: data.verifiedAtBlock,
+          rationale: param.description,
+        },
+      }
+    })
+  })()
+
   return (
     <div className="space-y-6 sm:space-y-8">
       <DataFreshnessBanner
@@ -566,7 +607,11 @@ export function ProtocolPage() {
           real-time risk parameters compared to release defaults, and emergency pause controls.
         </DashboardHeading>
 
-        {data?.settlementToken ? (
+        <div className="flex flex-wrap items-end gap-3">
+          {protocolShareCards.length > 0 ? (
+            <ShareCardModal cards={protocolShareCards} triggerLabel="Share param card" />
+          ) : null}
+          {data?.settlementToken ? (
           <div className="min-w-0 max-w-full border border-brand-border/30 bg-surface-panel px-4 py-2.5 text-xs">
             <p className="text-content-tertiary">Canonical settlement asset</p>
             <div className="mt-1 flex flex-wrap items-center gap-2 font-mono">
@@ -593,7 +638,8 @@ export function ProtocolPage() {
               ) : null}
             </div>
           </div>
-        ) : null}
+          ) : null}
+        </div>
       </header>
 
       {/* Compact Verification Verdict Ribbon — promotes Total Protocol TVL above the fold */}

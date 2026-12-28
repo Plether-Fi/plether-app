@@ -833,6 +833,116 @@ function renderBauhausAvatar(address) {
   return `<g transform="translate(60, 552)"><rect width="24" height="24" fill="#1B0711" />${shapes}<rect x="0.5" y="0.5" width="23" height="23" fill="none" stroke="#FFAB96" stroke-opacity="0.28" stroke-width="1" /></g>`;
 }
 
+function wrapCardLines(text, maxChars, maxLines) {
+  const words = String(text ?? '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0 || maxLines <= 0) return [];
+  const lines = [];
+  let current = '';
+  let truncated = false;
+
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i];
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length <= maxChars) {
+      current = candidate;
+    } else if (!current) {
+      if (lines.length === maxLines - 1) {
+        current = `${word.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`;
+        truncated = true;
+        break;
+      }
+      lines.push(`${word.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`);
+      current = '';
+    } else if (lines.length === maxLines - 1) {
+      truncated = true;
+      break;
+    } else {
+      lines.push(current);
+      current = word;
+    }
+  }
+
+  if (current) {
+    if (truncated) {
+      const trimmed =
+        current.length >= maxChars
+          ? current.slice(0, Math.max(1, maxChars - 1)).trimEnd()
+          : current.trimEnd();
+      lines.push(trimmed.endsWith('…') ? trimmed : `${trimmed}…`);
+    } else if (current.length > maxChars) {
+      lines.push(`${current.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`);
+    } else {
+      lines.push(current);
+    }
+  }
+
+  return lines.slice(0, maxLines);
+}
+
+function renderSummaryRightVisual(series, longOiRaw, shortOiRaw, accent, badDebtVerifiedZero = false) {
+  const boxX = 630;
+  const boxW = 510;
+  const validVals = Array.isArray(series)
+    ? series.map((v) => (v != null && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0))
+    : [];
+  const hasBars = validVals.length >= 2 && validVals.some((v) => v > 0);
+
+  let barsSvg = '';
+  if (hasBars) {
+    const bars = validVals.slice(-14);
+    const maxVal = Math.max(...bars, 1);
+    const chartY = 198;
+    const chartH = 104;
+    const gap = 8;
+    const barW = Math.max(10, Math.floor((boxW - gap * (bars.length - 1)) / bars.length));
+    const totalBarsW = bars.length * barW + (bars.length - 1) * gap;
+    const startX = boxX + (boxW - totalBarsW);
+    const rects = bars
+      .map((v, idx) => {
+        const h = Math.max(4, Math.round((v / maxVal) * chartH));
+        const x = startX + idx * (barW + gap);
+        const y = chartY + chartH - h;
+        const isLast = idx === bars.length - 1;
+        return `<rect x="${String(x)}" y="${String(y)}" width="${String(barW)}" height="${String(h)}" fill="${accent}" fill-opacity="${isLast ? '0.95' : '0.45'}" />`;
+      })
+      .join('');
+    barsSvg = `
+      <text x="${String(boxX)}" y="182" fill="#aa98a0" font-family="${MONO_FONT}" font-size="12" font-weight="700" letter-spacing="1.2">RECENT ACTIVITY CADENCE</text>
+      <line x1="${String(boxX)}" y1="${String(chartY + chartH)}" x2="${String(boxX + boxW)}" y2="${String(chartY + chartH)}" stroke="#ffab96" stroke-opacity="0.22" stroke-width="1" />
+      ${rects}
+    `;
+  }
+
+  const longMag = typeof longOiRaw === 'string' && /^\d+$/.test(longOiRaw) ? Number(BigInt(longOiRaw)) : 0;
+  const shortMag = typeof shortOiRaw === 'string' && /^\d+$/.test(shortOiRaw) ? Number(BigInt(shortOiRaw)) : 0;
+  const oiTotal = longMag + shortMag;
+  const oiBarY = hasBars ? 344 : 254;
+  let oiSvg = '';
+  if (oiTotal > 0) {
+    const longPct = (longMag / oiTotal) * 100;
+    const shortPct = 100 - longPct;
+    const longW = Math.max(8, Math.min(boxW - 8, Math.round((boxW * longPct) / 100)));
+    const shortW = Math.max(0, boxW - longW);
+    oiSvg = `
+      <text x="${String(boxX)}" y="${String(oiBarY - 12)}" fill="#00ff99" font-family="${MONO_FONT}" font-size="13" font-weight="700">LONG ${longPct.toFixed(0)}%</text>
+      <text x="${String(boxX + boxW)}" y="${String(oiBarY - 12)}" text-anchor="end" fill="#ff572d" font-family="${MONO_FONT}" font-size="13" font-weight="700">SHORT ${shortPct.toFixed(0)}%</text>
+      <rect x="${String(boxX)}" y="${String(oiBarY)}" width="${String(boxW)}" height="12" fill="#1b0711" stroke="#ffab96" stroke-opacity="0.25" stroke-width="1" />
+      <rect x="${String(boxX)}" y="${String(oiBarY)}" width="${String(longW)}" height="12" fill="#00ff99" fill-opacity="0.85" />
+      <rect x="${String(boxX + longW)}" y="${String(oiBarY)}" width="${String(shortW)}" height="12" fill="#ff572d" fill-opacity="0.85" />
+    `;
+  } else if (!hasBars) {
+    const headline = badDebtVerifiedZero ? '0 BAD DEBT · 0 ADL' : 'O(1) SOLVENCY GATE';
+    oiSvg = `
+      <rect x="${String(boxX)}" y="196" width="${String(boxW)}" height="156" fill="#3b212d" fill-opacity="0.32" stroke="${accent}" stroke-opacity="0.3" stroke-width="1.2" />
+      <text x="${String(boxX + 26)}" y="240" fill="#aa98a0" font-family="${MONO_FONT}" font-size="13" font-weight="700" letter-spacing="1.2">SOLVENCY INVARIANT</text>
+      <text x="${String(boxX + 26)}" y="286" fill="#00ff99" font-family="${MONO_FONT}" font-size="30" font-weight="700">${headline}</text>
+      <text x="${String(boxX + 26)}" y="324" fill="#d8cbd0" font-family="${SANS_FONT}" font-size="16" font-weight="500">Every position bounded at entry by O(1) pool reserve gate</text>
+    `;
+  }
+
+  return `<g data-chart="trading-summary">${barsSvg}${oiSvg}</g>`;
+}
+
 function renderFrame({
   accentGlow,
   eyebrow,
@@ -841,6 +951,7 @@ function renderFrame({
   footerAvatarAddress,
   footerRight,
   bodySvg,
+  topAccentBar = null,
 }) {
   const hasAvatar = Boolean(footerAvatarAddress);
   const leftTextX = hasAvatar ? 96 : 60;
@@ -863,6 +974,7 @@ function renderFrame({
   <rect width="${String(OG_CARD_WIDTH)}" height="${String(OG_CARD_HEIGHT)}" fill="url(#bg-grad)" />
   <rect width="${String(OG_CARD_WIDTH)}" height="${String(OG_CARD_HEIGHT)}" fill="url(#grid-lines)" />
   <rect width="${String(OG_CARD_WIDTH)}" height="${String(OG_CARD_HEIGHT)}" fill="url(#ambient-glow)" />
+  ${topAccentBar ? `<rect x="0" y="0" width="${String(OG_CARD_WIDTH)}" height="6" fill="${topAccentBar}" />` : ''}
 
   <g transform="translate(600, 315) scale(1.0345) translate(-600, -315)">
     ${renderBrandLockup()}
@@ -1399,6 +1511,275 @@ export function buildOgCardSvg(data) {
       footerAvatarAddress: null,
       footerRight: networkTag,
       bodySvg: body,
+    });
+  }
+
+  if (data.kind === 'protocol_timelock') {
+    const categoryColor = '#8B5CF6';
+    const isExecuted = data.phase === 'executed';
+    const isVerifiedDrift = data.phase === 'verified_drift';
+    const statusColor = isExecuted || isVerifiedDrift ? '#00ff99' : '#f2cf71';
+    const statusLabel = isExecuted
+      ? 'TIMELOCK EXECUTED'
+      : isVerifiedDrift
+        ? 'LIVE OVERRIDE'
+        : 'TIMELOCK QUEUED';
+    const catPillW = pillWidth('PROTOCOL PARAM');
+    const statusPillX = 60 + catPillW + 12;
+    const statusPillW = pillWidth(statusLabel);
+    const delayPillSvg = data.delayLabel
+      ? renderPill(
+          statusPillX + statusPillW + 12,
+          134,
+          String(data.delayLabel).toUpperCase(),
+          '#3b212d',
+          '#8B5CF666',
+          '#e9d5ff',
+        )
+      : '';
+    const oldVal = String(data.oldValue ?? '—');
+    const newVal = String(data.newValue ?? '—');
+    const oldFont = fitStatFontSize(oldVal, 430, 44);
+    const newFont = fitStatFontSize(newVal, 470, 48);
+    const rationaleText = data.rationale
+      ? (wrapCardLines(data.rationale, 96, 1)[0] ?? '')
+      : isExecuted
+        ? 'Verified live on-chain parameter update after public timelock delay.'
+        : isVerifiedDrift
+          ? 'Live on-chain parameter differs from the pinned release manifest default.'
+          : 'Queued behind public timelock — verify calldata and bounds on Insights.';
+    const contractName = String(data.contractName || 'Protocol');
+    const stats = [
+      { label: 'Contract', value: contractName },
+      {
+        label: isVerifiedDrift ? 'Status' : 'Phase',
+        value: isExecuted ? 'Live on-chain' : isVerifiedDrift ? 'Verified on-chain' : 'Queued',
+        accent: statusColor,
+        dotColor: statusColor,
+      },
+      {
+        label: isExecuted ? 'Executed (UTC)' : isVerifiedDrift ? 'Verified (UTC)' : 'Earliest ETA (UTC)',
+        value: formatUtcShort(data.effectiveAt),
+      },
+      {
+        label: data.blockNumber ? (isVerifiedDrift ? 'Verified block' : 'Block') : 'Transaction',
+        value: data.blockNumber
+          ? `#${Number(data.blockNumber).toLocaleString('en-US')}`
+          : data.txHash
+            ? shortAddress(data.txHash)
+            : 'On-chain',
+      },
+    ];
+    const leftBoxLabel = isExecuted ? 'PREVIOUS VALUE' : isVerifiedDrift ? 'RELEASE DEFAULT' : 'CURRENT VALUE';
+    const rightBoxLabel = isExecuted ? 'LIVE VALUE' : isVerifiedDrift ? 'LIVE ON-CHAIN' : 'PROPOSED VALUE';
+    const eyebrow = isExecuted
+      ? 'Protocol Update Executed'
+      : isVerifiedDrift
+        ? 'Verified Parameter Override'
+        : 'Protocol Timelock Queued';
+    const body = `
+      ${renderPill(60, 134, 'PROTOCOL PARAM', '#8B5CF628', '#8B5CF6AA', '#e9d5ff')}
+      ${renderPill(statusPillX, 134, statusLabel, `${statusColor}22`, `${statusColor}88`, statusColor)}
+      ${delayPillSvg}
+      <text x="60" y="214" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">${escapeXml(String(data.parameterName || 'Parameter').toUpperCase())}</text>
+      <rect x="60" y="232" width="460" height="106" fill="#3b212d" fill-opacity="0.34" stroke="#ffab96" stroke-opacity="0.22" stroke-width="1.2" />
+      <text x="84" y="262" fill="#aa98a0" font-family="${MONO_FONT}" font-size="12" font-weight="700" letter-spacing="1.2">${leftBoxLabel}</text>
+      <text x="84" y="314" fill="#d8cbd0" font-family="${MONO_FONT}" font-size="${String(oldFont)}" font-weight="700">${escapeXml(oldVal)}</text>
+      <path d="M548 285 H612 M598 271 L612 285 L598 299" fill="none" stroke="${categoryColor}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+      <rect x="640" y="232" width="500" height="106" fill="${statusColor}" fill-opacity="0.1" stroke="${statusColor}" stroke-opacity="0.65" stroke-width="1.5" />
+      <text x="664" y="262" fill="${statusColor}" font-family="${MONO_FONT}" font-size="12" font-weight="700" letter-spacing="1.2">${rightBoxLabel}</text>
+      <text x="664" y="314" fill="${statusColor}" font-family="${MONO_FONT}" font-size="${String(newFont)}" font-weight="700">${escapeXml(newVal)}</text>
+      <text x="60" y="378" fill="#d8cbd0" font-family="${SANS_FONT}" font-size="18" font-weight="500">${escapeXml(rationaleText)}</text>
+      ${renderMetricRibbon(stats, 412)}
+    `;
+    const footerRight = data.txHash ? `tx ${shortAddress(data.txHash)} · ${networkTag}` : networkTag;
+    return renderFrame({
+      accentGlow: categoryColor,
+      eyebrow,
+      footerLeftPrimary: 'Protocol Governance',
+      footerLeftSecondary: contractName,
+      footerAvatarAddress: null,
+      footerRight,
+      bodySvg: body,
+      topAccentBar: categoryColor,
+    });
+  }
+
+  if (data.kind === 'trading_summary') {
+    const categoryColor = '#F2CF71';
+    const badgeLabel = String(data.badgeLabel || 'WEEKLY TAPE').toUpperCase();
+    const hasBadDebt = data.badDebtAssets != null && String(data.badDebtAssets).trim() !== '';
+    const badDebtZero = hasBadDebt && String(data.badDebtAssets) === '0';
+    const windowTag = data.activityWindowLabel ? String(data.activityWindowLabel).trim() : '';
+    const windowSuffix = windowTag ? ` (${windowTag})` : '';
+    const catPillW = pillWidth('TRADING SUMMARY');
+    const badgePillX = 60 + catPillW + 12;
+    const badgePillW = pillWidth(badgeLabel);
+    const zeroAdlPillSvg = badDebtZero
+      ? renderPill(badgePillX + badgePillW + 12, 134, '0 BAD DEBT · 0 ADL', '#00ff9920', '#00ff9988', '#00ff99')
+      : '';
+    const heroText =
+      data.headlineValueOverride ??
+      (data.headlineMetricAssets ? formatCompactUsdg(String(data.headlineMetricAssets)) : 'Unavailable');
+    const heroFontSize = heroText.length <= 12 ? 66 : heroText.length <= 16 ? 54 : 42;
+    const deltaBps =
+      data.deltaBps != null && Number.isFinite(Number(data.deltaBps)) ? Number(data.deltaBps) : null;
+    const deltaColor = deltaBps != null && deltaBps < 0 ? '#ff572d' : '#00ff99';
+    const hasDeltaArrow = deltaBps != null && deltaBps !== 0;
+    const deltaArrowSvg =
+      deltaBps != null && deltaBps > 0
+        ? `<polygon points="60,352 65,342 70,352" fill="${deltaColor}" />`
+        : deltaBps != null && deltaBps < 0
+          ? `<polygon points="60,342 70,342 65,352" fill="${deltaColor}" />`
+          : '';
+    const deltaText =
+      deltaBps != null ? `${(Math.abs(deltaBps) / 100).toFixed(1)}% vs prior` : null;
+    const subParts = [
+      deltaText,
+      data.activeTraders != null
+        ? `${Number(data.activeTraders).toLocaleString('en-US')} active traders${windowSuffix}`
+        : null,
+    ].filter(Boolean);
+    const subLine =
+      wrapCardLines(
+        subParts.length > 0 ? subParts.join(' · ') : 'Verified Arbitrum One perps telemetry',
+        46,
+        1,
+      )[0] ?? '';
+    const footerSub = data.observedAt
+      ? `Observed ${formatUtcShort(data.observedAt)} UTC`
+      : 'Execution & OI Forensics';
+    const medSec =
+      data.medianLatencySeconds != null && Number.isFinite(Number(data.medianLatencySeconds))
+        ? Number(data.medianLatencySeconds)
+        : null;
+    const latencyText =
+      medSec != null ? `${medSec < 10 ? medSec.toFixed(1) : String(Math.round(medSec))}s p50` : '—';
+    const fillRateBps =
+      data.fillRateBps != null && Number.isFinite(Number(data.fillRateBps))
+        ? Number(data.fillRateBps)
+        : null;
+    const fourthStat = hasBadDebt
+      ? {
+          label: 'Bad debt / ADL',
+          value: badDebtZero ? '0 USDG · 0 ADL' : formatCompactUsdg(String(data.badDebtAssets)),
+          accent: badDebtZero ? '#00ff99' : '#ff572d',
+          dotColor: badDebtZero ? '#00ff99' : '#ff572d',
+        }
+      : fillRateBps != null
+        ? {
+            label: `Fill rate${windowSuffix}`,
+            value: `${(fillRateBps / 100).toFixed(2)}%`,
+            accent: fillRateBps >= 9800 ? '#00ff99' : fillRateBps >= 9500 ? '#f2cf71' : '#ff572d',
+            dotColor: fillRateBps >= 9800 ? '#00ff99' : fillRateBps >= 9500 ? '#f2cf71' : '#ff572d',
+          }
+        : {
+            label: 'Risk engine',
+            value: 'Zero ADL',
+            accent: '#00ff99',
+            dotColor: '#00ff99',
+          };
+    const stats = [
+      {
+        label: data.peakOiAssets ? 'Peak / Gross OI' : '24h Volume',
+        value: data.peakOiAssets
+          ? formatCompactUsdg(String(data.peakOiAssets))
+          : data.volume24hAssets
+            ? formatCompactUsdg(String(data.volume24hAssets))
+            : '—',
+      },
+      {
+        label: `Executed fills${windowSuffix}`,
+        value: data.executedFills != null ? Number(data.executedFills).toLocaleString('en-US') : '—',
+      },
+      {
+        label: `Median latency${windowSuffix}`,
+        value: latencyText,
+      },
+      fourthStat,
+    ];
+    const body = `
+      ${renderPill(60, 134, 'TRADING SUMMARY', '#F2CF7128', '#F2CF71AA', '#F2CF71')}
+      ${renderPill(badgePillX, 134, badgeLabel, '#3b212d', '#ffab9666', '#fff5f9')}
+      ${zeroAdlPillSvg}
+      <text x="60" y="218" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">${escapeXml(String(data.periodLabel || 'VOLUME').toUpperCase())}</text>
+      <text x="60" y="302" fill="${categoryColor}" font-family="${MONO_FONT}" font-size="${String(heroFontSize)}" font-weight="700">${escapeXml(heroText)}</text>
+      ${deltaArrowSvg}
+      <text x="${hasDeltaArrow ? '78' : '60'}" y="354" fill="${deltaBps != null ? deltaColor : '#d8cbd0'}" font-family="${SANS_FONT}" font-size="18" font-weight="700">${escapeXml(subLine)}</text>
+      ${renderSummaryRightVisual(data.dailyActivitySeries, data.longOiAssets, data.shortOiAssets, categoryColor, badDebtZero)}
+      ${renderMetricRibbon(stats, 412)}
+    `;
+    return renderFrame({
+      accentGlow: categoryColor,
+      eyebrow: 'Protocol Trading Summary',
+      footerLeftPrimary: 'PLXY-PERP Tape',
+      footerLeftSecondary: footerSub,
+      footerAvatarAddress: null,
+      footerRight: networkTag,
+      bodySvg: body,
+      topAccentBar: categoryColor,
+    });
+  }
+
+  if (data.kind === 'partnership_lockup') {
+    const categoryColor = '#3B82F6';
+    const badgeLabel = String(data.badgeLabel || 'ECOSYSTEM').toUpperCase();
+    const catPillW = pillWidth('PARTNERSHIP');
+    const badgePillX = 60 + catPillW + 12;
+    const partnerName = String(data.partnerName || 'Partner').trim();
+    const lockupPartner = partnerName.toUpperCase();
+    const lockupText = `PLETHER × ${lockupPartner}`;
+    const lockupFont = lockupText.length <= 22 ? 54 : lockupText.length <= 30 ? 44 : 36;
+    const headlineLines = wrapCardLines(data.headline || '', 62, 2);
+    const headlineSvg = headlineLines
+      .map(
+        (line, idx) =>
+          `<text x="60" y="${String(312 + idx * 36)}" fill="#fff5f9" font-family="${SANS_FONT}" font-size="27" font-weight="700">${escapeXml(line)}</text>`,
+      )
+      .join('');
+    const sublineY = headlineLines.length > 1 ? 386 : 356;
+    const sublineSvg = data.subline
+      ? `<text x="60" y="${String(sublineY)}" fill="#d8cbd0" font-family="${SANS_FONT}" font-size="18" font-weight="500">${escapeXml(wrapCardLines(data.subline, 96, 1)[0] ?? '')}</text>`
+      : '';
+    const defaultMetrics = [
+      { label: 'Network', value: data.networkName || 'Arbitrum One' },
+      { label: 'Partner', value: partnerName, accent: '#93c5fd' },
+      { label: 'Settlement', value: 'USDG' },
+      { label: 'Security', value: 'Cantina Audited', accent: '#00ff99' },
+    ];
+    const metricsFromPills =
+      Array.isArray(data.proofPills) && data.proofPills.length > 0
+        ? data.proofPills.slice(0, 4).map((pill, idx) => ({
+            label: idx === 0 ? 'Stack' : idx === 1 ? 'Verification' : idx === 2 ? 'Settlement' : 'Status',
+            value: String(pill),
+            accent: idx === 0 ? '#93c5fd' : undefined,
+          }))
+        : defaultMetrics;
+    const stats =
+      Array.isArray(data.metrics) && data.metrics.length > 0
+        ? data.metrics.slice(0, 4).map((m) => ({
+            label: String(m.label || ''),
+            value: String(m.value || ''),
+            accent: m.accent,
+          }))
+        : metricsFromPills;
+    const body = `
+      ${renderPill(60, 134, 'PARTNERSHIP', '#3B82F628', '#3B82F6AA', '#93c5fd')}
+      ${renderPill(badgePillX, 134, badgeLabel, '#3b212d', '#ffab9666', '#fff5f9')}
+      <text x="60" y="252" fill="#fff5f9" font-family="${SANS_FONT}" font-size="${String(lockupFont)}" font-weight="700" letter-spacing="-0.8">PLETHER <tspan fill="${categoryColor}">×</tspan> ${escapeXml(lockupPartner)}</text>
+      ${headlineSvg}
+      ${sublineSvg}
+      ${renderMetricRibbon(stats, 412)}
+    `;
+    return renderFrame({
+      accentGlow: categoryColor,
+      eyebrow: 'Ecosystem & Partnership',
+      footerLeftPrimary: `Plether × ${partnerName}`,
+      footerLeftSecondary: 'Onchain Macro',
+      footerAvatarAddress: null,
+      footerRight: networkTag,
+      bodySvg: body,
+      topAccentBar: categoryColor,
     });
   }
 
@@ -2090,5 +2471,51 @@ export function selectOracleUpdateOgCardData(updatePayload) {
     observedAt: upd.maxPublishTime ?? '',
     priceHistory24h: mapOraclePriceHistory24h(data.priceHistory24h),
     components: mapOracleComponents(data.components),
+  };
+}
+
+export function selectTradingSummaryOgCardData(qualityPayload, efficiencyPayload = null) {
+  const quality = qualityPayload?.data ?? qualityPayload;
+  const eff = efficiencyPayload?.data ?? efficiencyPayload;
+  const effSummary = eff?.summary ?? null;
+  if (!quality && !effSummary) return null;
+
+  const chainId = quality?.network?.chainId ?? eff?.network?.chainId ?? null;
+  const releaseVersion = quality?.network?.releaseVersion ?? eff?.network?.releaseVersion ?? null;
+  const cohort24h = Array.isArray(quality?.orderReliability)
+    ? quality.orderReliability.find((row) => row?.windowSeconds === 86400) ?? quality.orderReliability[0]
+    : null;
+  const vol7d = effSummary?.volume7dAssets && String(effSummary.volume7dAssets) !== '0'
+    ? String(effSummary.volume7dAssets)
+    : null;
+  const vol24h = quality?.volume24hAssets ?? effSummary?.volume24hAssets ?? null;
+  const timelineBuckets = Array.isArray(cohort24h?.timeline)
+    ? cohort24h.timeline.map((b) => (typeof b?.executedOrders === 'number' ? b.executedOrders : 0))
+    : Array.isArray(eff?.series7d)
+      ? eff.series7d.map((b) => (typeof b?.annualizedTurnoverDailyX100 === 'number' ? b.annualizedTurnoverDailyX100 : 0))
+      : [];
+
+  return {
+    kind: 'trading_summary',
+    networkName: networkLabelForChain(chainId),
+    releaseVersion,
+    badgeLabel: vol7d ? '7D TAPE' : '24H TAPE',
+    periodLabel: vol7d ? '7D NOTIONAL VOLUME' : '24H NOTIONAL VOLUME',
+    activityWindowLabel: vol7d ? '24h' : null,
+    headlineMetricAssets: vol7d ?? (vol24h != null ? String(vol24h) : null),
+    volume24hAssets: vol24h != null ? String(vol24h) : null,
+    peakOiAssets: effSummary?.currentGrossOiAssets ? String(effSummary.currentGrossOiAssets) : null,
+    longOiAssets: effSummary?.currentLongOiAssets ? String(effSummary.currentLongOiAssets) : null,
+    shortOiAssets: effSummary?.currentShortOiAssets ? String(effSummary.currentShortOiAssets) : null,
+    executedFills: typeof cohort24h?.executedOrders === 'number' ? cohort24h.executedOrders : null,
+    fillRateBps: typeof cohort24h?.fillRateBps === 'number' ? cohort24h.fillRateBps : null,
+    medianLatencySeconds:
+      typeof quality?.executionLatency?.seconds?.p50 === 'number'
+        ? quality.executionLatency.seconds.p50
+        : null,
+    activeTraders: typeof cohort24h?.activeAccounts === 'number' ? cohort24h.activeAccounts : null,
+    badDebtAssets: null,
+    dailyActivitySeries: timelineBuckets,
+    observedAt: quality?.observedAt ?? eff?.observedAt ?? null,
   };
 }

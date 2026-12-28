@@ -85,6 +85,23 @@ export function ShareCardDialog({
         ? `${pageOrigin}/oracle/updates/${encodeURIComponent(activeCard.data.updateId)}`
         : `${pageOrigin}/oracle`
     }
+    if (activeCard.data.kind === 'protocol_timelock') {
+      if (activeCard.data.phase === 'executed' && activeCard.data.txHash) {
+        return `${pageOrigin}/tx/${encodeURIComponent(activeCard.data.txHash.toLowerCase())}`
+      }
+      if (activeCard.data.contractId) {
+        return `${pageOrigin}/protocol/contracts/${encodeURIComponent(activeCard.data.contractId)}`
+      }
+      return `${pageOrigin}/protocol`
+    }
+    if (activeCard.data.kind === 'trading_summary') {
+      return `${pageOrigin}/execution`
+    }
+    if (activeCard.data.kind === 'partnership_lockup') {
+      return activeCard.data.shareUrl && /^https?:\/\//i.test(activeCard.data.shareUrl)
+        ? activeCard.data.shareUrl
+        : pageOrigin
+    }
     if (activeCard.data.kind === 'open_trade' && activeCard.data.txHash) {
       return `${pageOrigin}/tx/${encodeURIComponent(activeCard.data.txHash.toLowerCase())}`
     }

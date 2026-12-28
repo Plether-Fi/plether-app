@@ -38,3 +38,7 @@ export declare function selectMacroEventOgCardData(
 export declare function selectOracleUpdateOgCardData(
   updatePayload?: Record<string, unknown> | null,
 ): Record<string, unknown> | null
+export declare function selectTradingSummaryOgCardData(
+  qualityPayload?: Record<string, unknown> | null,
+  efficiencyPayload?: Record<string, unknown> | null,
+): Record<string, unknown> | null

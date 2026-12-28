@@ -852,11 +852,16 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(badTradeHtml).toContain(`property="og:image" content="https://insights.plether.com/og/wallet/${wallet}.png"`)
     expect(badTradeHtml).not.toContain('evil')
 
-    // Non-wallet routes get the static branded default card.
+    // Execution route uses the dynamic trading summary OG card.
     const execRes = await worker.fetch(new Request('https://insights.plether.com/execution'), assetEnv)
     const execHtml = await execRes.text()
-    expect(execHtml).toContain('property="og:image" content="https://insights.plether.com/og/default.png"')
+    expect(execHtml).toContain('property="og:image" content="https://insights.plether.com/og/execution.png"')
     expect(execHtml).toContain('Execution Quality')
+
+    // Non-card routes still get the static branded default card.
+    const protocolRes = await worker.fetch(new Request('https://insights.plether.com/protocol'), assetEnv)
+    const protocolHtml = await protocolRes.text()
+    expect(protocolHtml).toContain('property="og:image" content="https://insights.plether.com/og/default.png"')
   })
 
   it('renders wallet account, closed trade, live position, and Divisions PNG thumbnails via the SVG renderer', async () => {
@@ -1330,6 +1335,70 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(renderedSvgs[3]).toContain('0.13%')
     expect(renderedSvgs[3]).toContain('data-chart="oracle-24h"')
     expect(renderedSvgs[3]).toContain('stroke="#ff572d" stroke-width="3.2"')
+  })
+
+  it('renders /og/execution.png from execution quality and liquidity efficiency and falls back on backend failure', async () => {
+    const renderedSvgs: string[] = []
+    setSvgToPngRenderer(async (svg: string) => {
+      renderedSvgs.push(svg)
+      return new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a])
+    })
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const target = String(input)
+      if (target.includes('/api/insights/v1/execution/quality')) {
+        return Response.json({
+          data: {
+            network: { chainId: 42161, releaseVersion: 'v2.3.0' },
+            observedAt: '2026-12-19T21:00:00Z',
+            volume24hAssets: '500000000000',
+            orderReliability: [
+              { windowSeconds: 86400, executedOrders: 92, activeAccounts: 19, fillRateBps: 9850 },
+            ],
+            executionLatency: { seconds: { p50: 2.5 } },
+          },
+        })
+      }
+      if (target.includes('/api/insights/v1/liquidity/efficiency')) {
+        return Response.json({
+          data: {
+            network: { chainId: 42161, releaseVersion: 'v2.3.0' },
+            observedAt: '2026-12-19T21:00:00Z',
+            summary: {
+              volume7dAssets: '2450000000000',
+              currentGrossOiAssets: '420000000000',
+              currentLongOiAssets: '231000000000',
+              currentShortOiAssets: '189000000000',
+            },
+          },
+        })
+      }
+      return new Response('not found', { status: 404 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const env = {
+      INSIGHTS_BACKEND_URL: 'https://backend.example.com',
+      ASSETS: spaAssets(),
+    }
+
+    const res = await worker.fetch(new Request('https://insights.plether.com/og/execution.png'), env)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('image/png')
+    expect(renderedSvgs).toHaveLength(1)
+    expect(renderedSvgs[0]).toContain('7D NOTIONAL VOLUME')
+    expect(renderedSvgs[0]).toContain('2.45M USDG')
+    expect(renderedSvgs[0]).toContain('EXECUTED FILLS (24H)')
+    expect(renderedSvgs[0]).toContain('FILL RATE (24H)')
+    expect(renderedSvgs[0]).toContain('98.50%')
+    expect(renderedSvgs[0]).not.toContain('0 BAD DEBT · 0 ADL')
+
+    // Backend failure falls back to /og/default.png without calling the renderer again
+    fetchMock.mockResolvedValue(new Response('error', { status: 503 }))
+    const fallbackRes = await worker.fetch(new Request('https://insights.plether.com/og/execution.png'), env)
+    expect(fallbackRes.status).toBe(200)
+    expect(fallbackRes.headers.get('content-type')).toBe('image/png')
+    expect(renderedSvgs).toHaveLength(1)
   })
 
   it('rewrites OG metadata for /protocol, /sponsored, and /infra', async () => {

@@ -11,6 +11,7 @@ export type OgImageRoute =
   | { kind: 'macro_series'; catalyst: 'nfp' | 'cpi' | 'ppi' | 'fomc' | 'ecb' | 'boj' }
   | { kind: 'macro_event'; slug: string; revision: number }
   | { kind: 'liquidity' }
+  | { kind: 'execution' }
   | { kind: 'oracle'; updateId: string | null }
   | { kind: 'position_lifecycle'; account: string; positionId: string }
   | { kind: 'tx'; txHash: string }

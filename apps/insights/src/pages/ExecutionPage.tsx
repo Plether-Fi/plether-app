@@ -21,6 +21,7 @@ import {
   OrderOutcomeProportionCard,
 } from '../components/ExecutionVisuals'
 import { OrderProtectionsInlineChecklist } from '../components/OrderProtectionsChecklist'
+import { ShareCardModal, type ShareCardOption } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
 import { VpiImpact } from '../components/VpiImpact'
@@ -129,6 +130,31 @@ export function ExecutionPage() {
       tradeFilter === 'all' ? true : row.activityType === tradeFilter,
     ) ?? []
 
+  const executionShareCards: ShareCardOption[] = quality
+    ? [
+        {
+          id: 'trading-summary-24h',
+          label: '24h Trading Summary',
+          data: {
+            kind: 'trading_summary',
+            networkName: chain.name,
+            releaseVersion,
+            badgeLabel: '24H TAPE',
+            periodLabel: '24H NOTIONAL VOLUME',
+            headlineMetricAssets: quality.volume24hAssets,
+            volume24hAssets: quality.volume24hAssets,
+            executedFills: cohort24h?.executedOrders ?? null,
+            fillRateBps: cohort24h?.fillRateBps ?? null,
+            medianLatencySeconds: quality.executionLatency.seconds.p50 ?? null,
+            activeTraders: cohort24h?.activeAccounts ?? null,
+            badDebtAssets: null,
+            dailyActivitySeries: cohort24h?.timeline?.map((b) => b.executedOrders) ?? [],
+            observedAt: quality.observedAt,
+          },
+        },
+      ]
+    : []
+
   return (
     <div className="space-y-8">
       <DataFreshnessBanner
@@ -150,7 +176,7 @@ export function ExecutionPage() {
         }
       />
 
-      <header>
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <DashboardHeading
           label="Trader Execution &amp; Market Forensics"
           title="Order Reliability, Protections, Liquidations &amp; Trade Tape"
@@ -160,6 +186,9 @@ export function ExecutionPage() {
           protection coverage, liquidation activity, and every executed fill across all Trading
           Accounts.
         </DashboardHeading>
+        {executionShareCards.length > 0 ? (
+          <ShareCardModal cards={executionShareCards} triggerLabel="Share summary" />
+        ) : null}
       </header>
 
       {awaitingDeploy ? (

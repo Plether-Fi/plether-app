@@ -186,4 +186,65 @@ describe('ShareCardModal', () => {
       expect.stringContaining(encodeURIComponent(`/tx/${txHash}`)),
     )
   })
+
+  it('routes protocol_timelock, trading_summary, and partnership_lockup cards to their canonical URLs', async () => {
+    const newTemplateCards: ShareCardOption[] = [
+      {
+        id: 'timelock-queued',
+        label: 'Timelock Queued',
+        data: {
+          kind: 'protocol_timelock',
+          networkName: 'Arbitrum One',
+          phase: 'queued',
+          parameterName: 'Execution Fee',
+          oldValue: '0.04%',
+          newValue: '0.02%',
+          contractName: 'CfdEngine',
+          contractId: 'cfdEngine',
+          delayLabel: '48h timelock',
+        },
+      },
+      {
+        id: 'summary-tape',
+        label: 'Weekly Tape',
+        data: {
+          kind: 'trading_summary',
+          networkName: 'Arbitrum One',
+          periodLabel: '7D VOLUME',
+          headlineMetricAssets: '2450000000000',
+          executedFills: 318,
+        },
+      },
+      {
+        id: 'partner-pyth',
+        label: 'Pyth Spotlight',
+        data: {
+          kind: 'partnership_lockup',
+          networkName: 'Arbitrum One',
+          partnerName: 'Pyth Network',
+          headline: '6-Currency Pyth FX Basket Live on Arbitrum One',
+          shareUrl: 'https://insights.plether.com/oracle',
+        },
+      },
+    ]
+
+    render(<ShareCardModal cards={newTemplateCards} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
+    expect(await screen.findByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
+      'href',
+      expect.stringContaining(encodeURIComponent('/protocol/contracts/cfdEngine')),
+    )
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Weekly Tape' }))
+    expect(screen.getByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
+      'href',
+      expect.stringContaining(encodeURIComponent('/execution')),
+    )
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Pyth Spotlight' }))
+    expect(screen.getByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
+      'href',
+      expect.stringContaining(encodeURIComponent('https://insights.plether.com/oracle')),
+    )
+  })
 })

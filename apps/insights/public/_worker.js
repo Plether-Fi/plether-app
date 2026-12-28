@@ -18,6 +18,7 @@ import {
   selectOracleHealthOgCardData,
   selectOracleUpdateOgCardData,
   selectPositionLifecycleOgCardData,
+  selectTradingSummaryOgCardData,
   selectTxOgCardData,
   selectWalletOgCardData,
 } from '../src/og/ogCardSvg.js';
@@ -1127,6 +1128,12 @@ async function handleOgImageRequest(request, env, ctx, url, ogRoute) {
       `${API_PREFIX}/liquidity/efficiency`,
     );
     cardData = selectLiquidityEfficiencyOgCardData(efficiencyPayload);
+  } else if (ogRoute.kind === 'execution') {
+    const [qualityPayload, efficiencyPayload] = await Promise.all([
+      fetchBackendJsonForOg(env, backendOrigin, `${API_PREFIX}/execution/quality`),
+      fetchBackendJsonForOg(env, backendOrigin, `${API_PREFIX}/liquidity/efficiency`),
+    ]);
+    cardData = selectTradingSummaryOgCardData(qualityPayload, efficiencyPayload);
   } else if (ogRoute.kind === 'position_lifecycle') {
     const positionPayload = await fetchBackendJsonForOg(
       env,
