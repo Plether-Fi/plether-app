@@ -201,7 +201,7 @@ export function PerpsPoolLiquidityDetails({
       </div>
 
       <div className="mt-4 flex flex-wrap items-start justify-between gap-2 border-t border-brand-border/20 pt-3 text-[11px] leading-4 text-content-secondary">
-        <p className="min-w-0 flex-1">
+        <p className="min-w-0 grow basis-64">
           Free liquidity alone does not set trade size. Vault balances are accounting values;
           Junior absorbs losses first. Withdrawals depend on liquidity at hourly processing.
         </p>
@@ -209,9 +209,8 @@ export function PerpsPoolLiquidityDetails({
           <DocsLink
             href={docsLink.href}
             title={docsLink.title}
-            className="shrink-0"
           >
-            Learn more
+            {docsLink.title}
           </DocsLink>
         ) : null}
       </div>

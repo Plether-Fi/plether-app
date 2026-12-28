@@ -1081,6 +1081,7 @@ describe('Perps trade preview debounce', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Show more...' }))
       expect(preview.getByText('Maintenance margin').closest('div')).toHaveTextContent('--')
       expect(screen.getByRole('button', { name: 'Connect Wallet' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Connect Wallet' })).toHaveClass('!text-app-bg')
     })
 
     it('quotes live canonical liquidation price, VPI, and maintenance margin using zeroAddress when a disconnected user clicks a preset', async () => {

@@ -15,7 +15,7 @@ const SponsoredOperationHistoryButton = lazy(() => import('../SponsoredOperation
 
 const SUPPORTED_CHAIN_IDS: number[] = [mainnet.id, sepolia.id, arbitrum.id, arbitrumSepolia.id, anvil.id]
 const WALLET_BUTTON_CLASS =
-  'group inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-[#FF572D] bg-[#FF572D] px-2 py-2 text-[#FFF5F9] transition-[color,background-color,border-color,box-shadow] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] enabled:hover:border-[#FFF5F9] enabled:hover:bg-[#FFF5F9] enabled:hover:text-[#250917] enabled:hover:shadow-[0_0_16px_-4px_rgba(255,245,249,0.4)] motion-reduce:transition-none sm:gap-2 sm:px-4'
+  'group inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-[#FF572D] bg-[#FF572D] px-2 py-2 text-app-bg transition-[color,background-color,border-color,box-shadow] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] enabled:hover:border-[#FFF5F9] enabled:hover:bg-[#FFF5F9] enabled:hover:text-[#250917] enabled:hover:shadow-[0_0_16px_-4px_rgba(255,245,249,0.4)] motion-reduce:transition-none sm:gap-2 sm:px-4'
 const SWITCH_NETWORK_BUTTON_CLASS =
   'group inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap border border-[#FFAB96] bg-[#FFAB96] px-2 py-2 text-xs font-semibold text-[#250917] transition-[color,background-color,border-color,box-shadow] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] enabled:hover:border-[#FFAB96] enabled:hover:bg-[#250917] enabled:hover:text-[#FFAB96] motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50 xl:w-auto xl:px-3'
 

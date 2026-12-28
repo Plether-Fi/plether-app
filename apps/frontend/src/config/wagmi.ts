@@ -1,5 +1,4 @@
-import { createConfig } from '@privy-io/wagmi'
-import { http, type Config } from 'wagmi'
+import { createConfig, http, type Config } from 'wagmi'
 import {
   arbitrum,
   arbitrumSepolia,
@@ -146,6 +145,10 @@ export const walletChains = isSepoliaDeployment()
     ] as const)
 
 export const config: Config<typeof walletChains> = createConfig({
+  // Match @privy-io/wagmi's createConfig without loading the login SDK.
+  // Only Privy's bridge may hydrate and register wallet connectors.
+  ssr: true,
+  multiInjectedProviderDiscovery: false,
   chains: walletChains,
   batch: {
     [arbitrumSepolia.id]: { multicall: { batchSize: 4096, wait: 16 } },

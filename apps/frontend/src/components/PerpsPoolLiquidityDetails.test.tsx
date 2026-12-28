@@ -43,9 +43,9 @@ describe('PerpsPoolLiquidityDetails', () => {
     expect(screen.getAllByText('6.8M USDG')).toHaveLength(1)
     expect(screen.getByText('Senior is at its protected balance')).toBeVisible()
     expect(screen.getByText(/Withdrawals depend on liquidity at hourly processing/)).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Read: Pool liquidity' })).toHaveAttribute(
-      'href', 'https://docs.plether.com/providing-liquidity'
-    )
+    const poolLink = screen.getByRole('link', { name: 'Read: Pool liquidity' })
+    expect(poolLink).toHaveTextContent('Pool liquidity')
+    expect(poolLink).toHaveAttribute('href', 'https://docs.plether.com/providing-liquidity')
   })
 
   it('explains a nearly reserved pool without advertising executable capacity', () => {

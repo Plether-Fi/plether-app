@@ -5,7 +5,7 @@
  * automatic caching, refetching, and state management.
  */
 
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { queryOptions, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Result } from 'better-result';
 import { perpsApi, PlethApiError } from './client';
 import { retryChartReadOnce } from './candlePolicy';
@@ -122,8 +122,8 @@ export function usePerpsBasketHistory(
   });
 }
 
-export function usePerpsBasketLatest() {
-  return useQuery({
+export function perpsBasketLatestOptions() {
+  return queryOptions({
     queryKey: apiQueryKeys.perps.basketLatest(),
     queryFn: async ({ signal }) => unwrapResult(await perpsApi.getPerpsBasketLatest(signal)),
     staleTime: 5 * 1000,
@@ -131,6 +131,10 @@ export function usePerpsBasketLatest() {
     retry: retryTransientFailureOnce,
     retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 10_000),
   });
+}
+
+export function usePerpsBasketLatest() {
+  return useQuery(perpsBasketLatestOptions());
 }
 
 export function usePerpsMarketStats() {

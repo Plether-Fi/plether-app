@@ -9,10 +9,9 @@ import {
   selectDefaultDepositTab,
   usePendingDepositWatcher,
 } from '../hooks/usePendingDepositWatcher'
-import { PerpsBridgeDepositTab } from './PerpsBridgeDepositTab'
-import { PerpsDepositAddressTab } from './PerpsDepositAddressTab'
+import { lazyWithRetry as lazy } from '../utils/lazyWithRetry'
 import { readinessBlocker, readinessMessage, useTradingReadiness } from '../perps-aa/readiness'
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { SponsoredExecutionStatus } from '@plether-fi/perps-aa-client'
 import { useChainId, useReadContracts } from 'wagmi'
 import { formatUnits, zeroAddress, type Hex } from 'viem'
@@ -148,6 +147,9 @@ import {
   type TooltipDocsLink,
 } from './ui'
 import { PRESET_BUTTON_CLASS, PRESET_BUTTON_SELECTED_CLASS, PRESET_BUTTON_UNSELECTED_CLASS } from './ui/presetButtonStyles'
+
+const PerpsBridgeDepositTab = lazy(() => import('./PerpsBridgeDepositTab').then((module) => ({ default: module.PerpsBridgeDepositTab })))
+const PerpsDepositAddressTab = lazy(() => import('./PerpsDepositAddressTab').then((module) => ({ default: module.PerpsDepositAddressTab })))
 
 type Direction = PerpsDirection
 export type TradeLifecycleState =
@@ -394,7 +396,7 @@ const CLOSE_SLIPPAGE_OPTIONS = [0, 0.05, 0.25, 0.5, 1]
 const MIN_OPEN_SLIPPAGE_PERCENT = 0.25
 const DEFAULT_LIVE_SLIPPAGE = 0.25
 const DEFAULT_ORACLE_FROZEN_SLIPPAGE = 0
-const CONNECT_WALLET_ACTION_BUTTON_CLASS = '!border-[#FF572D] !bg-[#FF572D] !text-[#FFF5F9] enabled:hover:!border-[#FFF5F9] enabled:hover:!bg-[#FFF5F9] enabled:hover:!text-[#250917] enabled:hover:!shadow-[0_0_16px_-4px_rgba(255,245,249,0.4)]'
+const CONNECT_WALLET_ACTION_BUTTON_CLASS = '!border-brand-orange !bg-brand-orange !text-app-bg enabled:hover:!border-content-primary enabled:hover:!bg-content-primary enabled:hover:!shadow-[0_0_16px_-4px_rgba(255,245,249,0.4)]'
 const EXECUTION_FEE_BPS = 4
 const ASSETS_UNIT = 1_000_000n
 const PREVIEW_ASSETS_DECIMALS = 1
@@ -1066,6 +1068,7 @@ function DxyPricePreviewValue({
       {freshness && freshnessTooltip ? (
         <Tooltip title="PLXY Perp price" content={freshnessTooltip} position="top" className={INFO_TOOLTIP_PANEL_CLASS_NAME}>
           <span
+            role="img"
             aria-label={`PLXY Perp price ${freshness}`}
             className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`}
             tabIndex={0}
@@ -1172,24 +1175,28 @@ function PreviewRows({
   onSlippageClick?: () => void
   slippageConfig?: ReactNode
 }) {
+  const slippageValueId = useId()
   return (
     <dl className="space-y-2">
       {rows.map((row) => {
         if (row.label === 'Max slippage' && onSlippageClick) {
           return (
-            <div key={row.label}>
-              <button
-                type="button"
-                aria-expanded={Boolean(slippageConfig)}
-                className="group flex min-h-6 w-full flex-nowrap items-start justify-between gap-x-3 text-left text-sm text-[#FFAB96] transition-colors hover:text-content-primary"
-                onClick={onSlippageClick}
-              >
-                <span className="button-underline-label">{row.label}</span>
-                <span className="ml-auto flex min-h-6 shrink-0 items-center justify-end whitespace-nowrap text-right font-normal">
-                  {row.value}
-                </span>
-              </button>
-              {slippageConfig}
+            <div key={row.label} className="grid text-sm text-[#FFAB96] transition-colors hover:text-content-primary">
+              <dt className="col-start-1 row-start-1">
+                <button
+                  type="button"
+                  aria-expanded={Boolean(slippageConfig)}
+                  aria-describedby={slippageValueId}
+                  className="group flex min-h-6 w-full items-start text-left"
+                  onClick={onSlippageClick}
+                >
+                  <span className="button-underline-label">{row.label}</span>
+                </button>
+              </dt>
+              <dd id={slippageValueId} className="pointer-events-none col-start-1 row-start-1 flex min-h-6 items-center justify-end whitespace-nowrap font-normal">
+                {row.value}
+              </dd>
+              {slippageConfig ? <dd>{slippageConfig}</dd> : null}
             </div>
           )
         }
@@ -1209,6 +1216,7 @@ function PreviewRows({
                   docsLink={row.tooltipDocsLink}
                 >
                   <span
+                    role="img"
                     aria-label={`${row.label} info`}
                     className={INFO_TOOLTIP_TRIGGER_CLASS_NAME}
                     tabIndex={0}
@@ -1641,6 +1649,7 @@ function AccountSummaryRow({
             docsLink={tooltipDocsLink}
           >
             <span
+              role="img"
               aria-label={`${label} info`}
               className={INFO_TOOLTIP_TRIGGER_CLASS_NAME}
               tabIndex={0}
@@ -1942,7 +1951,8 @@ export function PerpsTradeTicket({
   const [marginDepositSource, setMarginDepositSource] = useState<'owner' | 'account'>('owner')
   const [depositTab, setDepositTab] = useState<'direct' | 'bridge' | 'transfer'>('direct')
   const [isBridgeSigningBusy, setIsBridgeSigningBusy] = useState(false)
-  const bridgeConfig = useBridgeConfig()
+  // Connected owners need background deposit tracking even with the modal closed.
+  const bridgeConfig = useBridgeConfig({ enabled: enableLiveTrading && (isConnected || marginAction === 'deposit') })
   const isBridgeDepositAvailable = enableLiveTrading && bridgeConfig.isEnabled
   const isDepositAddressAvailable = isBridgeDepositAvailable && bridgeConfig.config?.depositAddressEnabled === true
   const isEmbeddedOwnerWallet = Boolean(
@@ -1990,6 +2000,11 @@ export function PerpsTradeTicket({
     active: marginAction !== null,
   })
   const displayedMarginView = marginModalTransition.displayedKey
+  const ExternalDepositTab = displayedMarginView === 'bridge' && isBridgeDepositAvailable
+    ? PerpsBridgeDepositTab
+    : displayedMarginView === 'transfer' && isDepositAddressAvailable
+      ? PerpsDepositAddressTab
+      : undefined
   const [locallyConfirmedFundingBalances, setLocallyConfirmedFundingBalances] = useState<{
     ownerWallet: bigint
     tradingAccount: bigint
@@ -4425,7 +4440,8 @@ export function PerpsTradeTicket({
     enabled: autoDepositOnConnect,
     balance: settlementBalanceAssetsRaw,
     depositOpen: marginAction === 'deposit',
-    canOpen: !walletModalOpen && marginAction === null && !isReviewOpen
+    // Let the automatic prompt choose from all available funding methods.
+    canOpen: !bridgeConfig.isLoading && !walletModalOpen && marginAction === null && !isReviewOpen
       && !kernelOperationPending,
     onOpen: openDeposit,
   })
@@ -5190,6 +5206,7 @@ export function PerpsTradeTicket({
                 docsLink={DOCS_LINKS.reduceOnly}
               >
                 <span
+                  role="img"
                   aria-label="Reduce only info"
                   className={INFO_TOOLTIP_TRIGGER_CLASS_NAME}
                   tabIndex={0}
@@ -5267,6 +5284,7 @@ export function PerpsTradeTicket({
                 docsLink={DOCS_LINKS.intradayLeverage}
               >
                 <span
+                  role="img"
                   aria-label="Intraday leverage info"
                   className={INFO_TOOLTIP_TRIGGER_CLASS_NAME}
                   tabIndex={0}
@@ -5402,7 +5420,7 @@ export function PerpsTradeTicket({
                                 aria-pressed={selected}
                                 className={`segmented-tab-button relative inline-flex min-h-7 cursor-pointer items-center justify-center px-1 text-xs font-semibold tabular-nums focus-visible:outline-none motion-reduce:transition-none after:pointer-events-none after:absolute after:inset-0 after:z-20 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-current ${
                                   selected
-                                    ? 'text-content-primary'
+                                    ? 'text-app-bg'
                                     : 'text-content-secondary hover:bg-[#3B212D]/70 hover:text-content-primary'
                                 }`}
                                 onClick={() => {
@@ -5442,7 +5460,7 @@ export function PerpsTradeTicket({
         </div>
 
         {sponsorshipPauseMessage && (
-          <div className="space-y-2 border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">
+          <div className="space-y-2 border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-peach">
             <p role="status">{sponsorshipPauseMessage}</p>
             {gasReview ? <PerpsGasReview gas={gasReview} showAvailabilityNotice={false} /> : null}
           </div>
@@ -5453,7 +5471,7 @@ export function PerpsTradeTicket({
             <button type="button" className="font-semibold text-brand-peach underline underline-offset-4" onClick={gasReview.openActivity}>Check activity</button>
           </div>
         ) : ticketValidationError && ticketValidationError !== sponsorshipPauseMessage && !isZeroSize ? (
-          <div className="border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-orange">
+          <div className="border border-brand-orange/30 bg-brand-orange/10 p-3 text-sm text-brand-peach">
             {ticketValidationError}
           </div>
         ) : null}
@@ -5592,7 +5610,7 @@ export function PerpsTradeTicket({
               pendingDepositBanner.tone === 'arrived'
                 ? 'border-positive/40 bg-positive/10 text-positive'
                 : pendingDepositBanner.tone === 'attention'
-                  ? 'border-brand-orange/45 bg-brand-orange/10 text-brand-orange'
+                  ? 'border-brand-orange/45 bg-brand-orange/10 text-brand-peach'
                   : 'border-brand-peach/35 bg-brand-peach/10 text-brand-peach',
             ].join(' ')}
           >
@@ -6662,53 +6680,32 @@ export function PerpsTradeTicket({
             data-modal-content-transition={marginModalTransition.phase}
             className={`space-y-4 sm:space-y-5 ${marginModalTransition.className}`}
           >
-          {marginAction === 'deposit' && isBridgeDepositAvailable && displayedMarginView === 'bridge' ? (
-            <PerpsBridgeDepositTab
-              ownerAddress={identity.ownerAddress}
-              tradingAccountAddress={identity.accountAddress}
-              connectedChainId={chainId}
-              isConnected={isConnected}
-              ownerArbUsdgBalance={effectiveOwnerWalletBalance}
-              bridgeConfig={bridgeConfig.config}
-              usesGaslessMarginDeposit={supportsOwnerDepositAuthorization && !offersDirectDeposit}
-              onBalanceRefresh={() => {
-                void onAccountRefresh?.()
-              }}
-              onDepositToMargin={handleBridgeMarginHandoff}
-              onConnect={connect}
-              onClose={() => {
-                if (!isBridgeSigningBusy) {
-                  setMarginAction(null)
-                  setConfirmedDirectDeposit(null)
-                  setLocallyConfirmedFundingBalances(null)
-                }
-              }}
-              onSigningBusyChange={setIsBridgeSigningBusy}
-              onPendingChange={pendingDeposits.refresh}
-            />
-          ) : marginAction === 'deposit' && isDepositAddressAvailable && displayedMarginView === 'transfer' ? (
-            <PerpsDepositAddressTab
-              ownerAddress={identity.ownerAddress}
-              connectedChainId={chainId}
-              isConnected={isConnected}
-              ownerArbUsdgBalance={effectiveOwnerWalletBalance}
-              bridgeConfig={bridgeConfig.config}
-              usesGaslessMarginDeposit={supportsOwnerDepositAuthorization && !offersDirectDeposit}
-              onBalanceRefresh={() => {
-                void onAccountRefresh?.()
-              }}
-              onDepositToMargin={handleBridgeMarginHandoff}
-              onConnect={connect}
-              onClose={() => {
-                if (!isBridgeSigningBusy) {
-                  setMarginAction(null)
-                  setConfirmedDirectDeposit(null)
-                  setLocallyConfirmedFundingBalances(null)
-                }
-              }}
-              onSigningBusyChange={setIsBridgeSigningBusy}
-              onPendingChange={pendingDeposits.refresh}
-            />
+          {marginAction === 'deposit' && ExternalDepositTab ? (
+            <Suspense fallback={<p role="status" className="py-6 text-center text-sm text-content-secondary">Loading deposit options…</p>}>
+              <ExternalDepositTab
+                ownerAddress={identity.ownerAddress}
+                tradingAccountAddress={identity.accountAddress}
+                connectedChainId={chainId}
+                isConnected={isConnected}
+                ownerArbUsdgBalance={effectiveOwnerWalletBalance}
+                bridgeConfig={bridgeConfig.config}
+                usesGaslessMarginDeposit={supportsOwnerDepositAuthorization && !offersDirectDeposit}
+                onBalanceRefresh={() => {
+                  void onAccountRefresh?.()
+                }}
+                onDepositToMargin={handleBridgeMarginHandoff}
+                onConnect={connect}
+                onClose={() => {
+                  if (!isBridgeSigningBusy) {
+                    setMarginAction(null)
+                    setConfirmedDirectDeposit(null)
+                    setLocallyConfirmedFundingBalances(null)
+                  }
+                }}
+                onSigningBusyChange={setIsBridgeSigningBusy}
+                onPendingChange={pendingDeposits.refresh}
+              />
+            </Suspense>
           ) : marginAction === 'deposit' && displayedMarginView === 'direct-confirmed' && confirmedDirectDeposit !== null ? (
             <div className="space-y-4">
               <ModalStatusCard

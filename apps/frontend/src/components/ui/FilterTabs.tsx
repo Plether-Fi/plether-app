@@ -80,7 +80,7 @@ export function FilterTabs<T extends string = string>({
                 'filter-tab-button relative inline-flex cursor-pointer items-center justify-center font-semibold uppercase tracking-wider focus-visible:outline-none motion-reduce:transition-none after:pointer-events-none after:absolute after:inset-0 after:z-20 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-current',
                 BUTTON_SIZE_CLASSES[size],
                 active
-                  ? 'text-content-primary'
+                  ? 'text-app-bg'
                   : 'text-content-secondary hover:bg-[#3B212D]/60 hover:text-content-primary',
               ].join(' ')}
             >
