@@ -148,6 +148,7 @@ library
         Plether.Perps.CandleFinalizerProbe
         Plether.Perps.CandleAdmin
         Plether.Perps.ClosedPriceGap
+        Plether.Perps.ReopeningCalendar
         Plether.Perps.HistoryIndexer
         Plether.Perps.Release
         Plether.Perps.Workers
@@ -275,6 +276,7 @@ executable plether-basket-worker
     main-is:          BasketWorker.hs
     build-depends:
         async >= 2.2,
+        mtl >= 2.3,
         base >= 4.17 && < 5,
         plether-api,
         aeson >= 2.1,
@@ -493,6 +495,7 @@ test-suite plether-api-test
         Plether.Perps.ExecutionTraceSpec
         Plether.Perps.CandleFinalizerProbeSpec
         Plether.Perps.ClosedPriceGapSpec
+        Plether.Perps.ReopeningCalendarSpec
         Plether.Perps.HistoryIndexerSpec
         Plether.Perps.IndexerOptionsSpec
         Plether.Perps.ReleaseSpec
