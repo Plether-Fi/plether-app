@@ -4039,7 +4039,62 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 275,
+        "forecast": 275,
+        "details": [
+          {
+            "label": "MRO rate",
+            "value": "2.90%",
+            "sourceLabel": "ECB Governing Council Decision (Dec 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          },
+          {
+            "label": "Projections",
+            "value": "Quarterly Eurosystem staff projections",
+            "sourceLabel": "ECB Governing Council Decision (Dec 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          }
+        ],
+        "currencies": {
+          "start": 107383373,
+          "changes": {
+            "1": {
+              "EUR": -6863,
+              "JPY": 4839,
+              "GBP": 1416,
+              "CAD": 539,
+              "SEK": -429,
+              "CHF": 189
+            },
+            "15": {
+              "EUR": -10295,
+              "JPY": 8527,
+              "GBP": -3186,
+              "CAD": 3293,
+              "SEK": -394,
+              "CHF": -265
+            },
+            "60": {
+              "EUR": 95101,
+              "JPY": 16542,
+              "GBP": 25219,
+              "CAD": 10470,
+              "SEK": 4025,
+              "CHF": 8834
+            },
+            "90": {
+              "EUR": 79414,
+              "JPY": 20954,
+              "GBP": 41501,
+              "CAD": 17276,
+              "SEK": 7021,
+              "CHF": 11091
+            }
+          }
+        }
+      }
     },
     {
       "slug": "ecb-2026-10-29",
@@ -4520,7 +4575,56 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 250,
+        "forecast": 250,
+        "details": [
+          {
+            "label": "MRO rate",
+            "value": "2.65%",
+            "sourceLabel": "ECB Governing Council Decision (Oct 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          }
+        ],
+        "currencies": {
+          "start": 103886448,
+          "changes": {
+            "1": {
+              "EUR": 3921,
+              "JPY": -1961,
+              "GBP": 885,
+              "CAD": 1084,
+              "SEK": 519,
+              "CHF": 42
+            },
+            "15": {
+              "EUR": 36275,
+              "JPY": -938,
+              "GBP": 708,
+              "CAD": 5860,
+              "SEK": -150,
+              "CHF": -374
+            },
+            "60": {
+              "EUR": -31864,
+              "JPY": -13408,
+              "GBP": -10884,
+              "CAD": 4077,
+              "SEK": -2544,
+              "CHF": -2120
+            },
+            "90": {
+              "EUR": -105886,
+              "JPY": -15795,
+              "GBP": -27343,
+              "CAD": -4016,
+              "SEK": -12988,
+              "CHF": -6578
+            }
+          }
+        }
+      }
     },
     {
       "slug": "ecb-2026-09-10",
@@ -5005,7 +5109,62 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 250,
+        "forecast": 250,
+        "details": [
+          {
+            "label": "MRO rate",
+            "value": "2.65%",
+            "sourceLabel": "ECB Governing Council Decision (Sep 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          },
+          {
+            "label": "Projections",
+            "value": "Quarterly Eurosystem staff projections",
+            "sourceLabel": "ECB Governing Council Decision (Sep 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          }
+        ],
+        "currencies": {
+          "start": 100714968,
+          "changes": {
+            "1": {
+              "EUR": 10295,
+              "JPY": -810,
+              "GBP": 1150,
+              "CAD": 1308,
+              "SEK": 2112,
+              "CHF": 260
+            },
+            "15": {
+              "EUR": -32354,
+              "JPY": 5904,
+              "GBP": -2124,
+              "CAD": -1047,
+              "SEK": 2586,
+              "CHF": 563
+            },
+            "60": {
+              "EUR": 74023,
+              "JPY": -5649,
+              "GBP": 18937,
+              "CAD": 10782,
+              "SEK": 15462,
+              "CHF": 6481
+            },
+            "90": {
+              "EUR": -1960,
+              "JPY": -13622,
+              "GBP": 5044,
+              "CAD": 3858,
+              "SEK": 10125,
+              "CHF": 130
+            }
+          }
+        }
+      }
     },
     {
       "slug": "ecb-2026-07-23",
@@ -5486,7 +5645,56 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 225,
+        "forecast": 225,
+        "details": [
+          {
+            "label": "MRO rate",
+            "value": "2.40%",
+            "sourceLabel": "ECB Governing Council Decision (Jul 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          }
+        ],
+        "currencies": {
+          "start": 102941119,
+          "changes": {
+            "1": {
+              "EUR": 24511,
+              "JPY": 575,
+              "GBP": 1947,
+              "CAD": 2144,
+              "SEK": 1968,
+              "CHF": 900
+            },
+            "15": {
+              "EUR": 48531,
+              "JPY": 7972,
+              "GBP": 6548,
+              "CAD": 6301,
+              "SEK": 5074,
+              "CHF": 3642
+            },
+            "60": {
+              "EUR": 127455,
+              "JPY": 26667,
+              "GBP": 22565,
+              "CAD": 7560,
+              "SEK": 11550,
+              "CHF": 7789
+            },
+            "90": {
+              "EUR": 79414,
+              "JPY": 29225,
+              "GBP": 15220,
+              "CAD": 2648,
+              "SEK": 3438,
+              "CHF": 2486
+            }
+          }
+        }
+      }
     },
     {
       "slug": "ecb-2026-06-11",
@@ -5971,7 +6179,62 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 225,
+        "forecast": 225,
+        "details": [
+          {
+            "label": "MRO rate",
+            "value": "2.40%",
+            "sourceLabel": "ECB Governing Council Decision (Jun 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          },
+          {
+            "label": "Projections",
+            "value": "Quarterly Eurosystem staff projections",
+            "sourceLabel": "ECB Governing Council Decision (Jun 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          }
+        ],
+        "currencies": {
+          "start": 101796985,
+          "changes": {
+            "1": {
+              "EUR": -24511,
+              "JPY": 85,
+              "GBP": -1947,
+              "CAD": -1086,
+              "SEK": -702,
+              "CHF": -1027
+            },
+            "15": {
+              "EUR": 33825,
+              "JPY": 3389,
+              "GBP": 11326,
+              "CAD": 2044,
+              "SEK": 5146,
+              "CHF": 2098
+            },
+            "60": {
+              "EUR": 41178,
+              "JPY": 980,
+              "GBP": 14777,
+              "CAD": 9190,
+              "SEK": 3941,
+              "CHF": 1607
+            },
+            "90": {
+              "EUR": 9804,
+              "JPY": -512,
+              "GBP": 10441,
+              "CAD": 10910,
+              "SEK": 375,
+              "CHF": -849
+            }
+          }
+        }
+      }
     },
     {
       "slug": "ecb-2026-04-30",
@@ -6452,7 +6715,56 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 200,
+        "forecast": 200,
+        "details": [
+          {
+            "label": "MRO rate",
+            "value": "2.15%",
+            "sourceLabel": "ECB Governing Council Decision (Apr 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          }
+        ],
+        "currencies": {
+          "start": 100089821,
+          "changes": {
+            "1": {
+              "EUR": 26472,
+              "JPY": 6800,
+              "GBP": 4336,
+              "CAD": 2139,
+              "SEK": 3013,
+              "CHF": 602
+            },
+            "15": {
+              "EUR": 21570,
+              "JPY": 23662,
+              "GBP": -3628,
+              "CAD": 1136,
+              "SEK": -1432,
+              "CHF": -3804
+            },
+            "60": {
+              "EUR": 57355,
+              "JPY": 22788,
+              "GBP": -2301,
+              "CAD": 200,
+              "SEK": 7219,
+              "CHF": -6638
+            },
+            "90": {
+              "EUR": 69610,
+              "JPY": 33211,
+              "GBP": -2832,
+              "CAD": 67,
+              "SEK": 10459,
+              "CHF": -2086
+            }
+          }
+        }
+      }
     },
     {
       "slug": "ecb-2026-03-19",
@@ -6500,7 +6812,12 @@
       "exclusionReasons": [
         "missing_price_window",
         "missing_consensus_proof"
-      ]
+      ],
+      "context": {
+        "actual": null,
+        "forecast": null,
+        "details": []
+      }
     },
     {
       "slug": "ecb-2026-02-05",
@@ -6548,7 +6865,12 @@
       "exclusionReasons": [
         "missing_price_window",
         "missing_consensus_proof"
-      ]
+      ],
+      "context": {
+        "actual": null,
+        "forecast": null,
+        "details": []
+      }
     }
   ]
 }

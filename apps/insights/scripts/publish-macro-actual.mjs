@@ -456,7 +456,7 @@ export function preparePublishedActualManifest({
   }
 
   const targetSlugs = new Set(normalizedUpdates.map((u) => u.slug));
-  const { catalysts, events, windowsByKey } = loadMacroInputs(dataDir);
+  const { catalysts, events, windowsByKey, currencyMoves } = loadMacroInputs(dataDir);
   const updatedCatalog = structuredClone(events);
   const mergedSlugs = mergeLiveR2EventsIntoCatalog(
     updatedCatalog,
@@ -567,6 +567,7 @@ export function preparePublishedActualManifest({
   }
 
   const built = buildMacroArtifacts(catalysts, updatedCatalog, windowsByKey, {
+    currencyMoves,
     targetNetwork,
     nowIso,
   });

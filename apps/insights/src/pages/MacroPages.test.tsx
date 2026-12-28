@@ -480,19 +480,19 @@ describe('Plether Macro UI & Integration workflows', () => {
     expect(screen.queryByRole('button', { name: 'Download PNG' })).not.toBeInTheDocument()
   })
 
-  it('supports table row chart isolation, scenario filtering, ShareCardModal on archived replay, and MacroMethodologyPage', async () => {
+  it('links series inspection to the archived replay, ShareCardModal, and MacroMethodologyPage', async () => {
     const built = makeBuiltFixtures()
     installMacroFetchMock(built)
 
     const { unmount } = renderWithQuery(<MacroSeriesPage catalystKey="nfp" />, ['/macro/nfp'])
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'US Nonfarm Payrolls (NFP)' })).toBeInTheDocument()
-    })
-    const isolateBtn = screen.getAllByRole('button', { name: 'Isolate' })[0]
-    fireEvent.click(isolateBtn)
-    expect(screen.getByText(/Isolating release:/i)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Show all paths' }))
-    expect(screen.queryByText(/Isolating release:/i)).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'US payrolls & the dollar' })).toBeVisible()
+    const timeline = screen.getByRole('slider', { name: 'Release timeline' })
+    expect(timeline).toHaveAttribute('aria-valuemax', '0')
+    expect(timeline).toHaveAttribute('aria-valuetext', expect.stringContaining('4 Dec 2026'))
+    expect(screen.getByRole('link', { name: 'Replay 4 Dec 2026 NFP' })).toHaveAttribute('href', '/macro/nfp-2026-12-04')
+    expect(screen.queryByRole('region', { name: 'Compare releases' })).toBeNull()
+    fireEvent.click(screen.getByText('Release history'))
+    expect(screen.getByRole('link', { name: '4 Dec 2026' })).toHaveAttribute('href', '/macro/nfp-2026-12-04')
     unmount()
 
     // Archived replay shows correction note & working ShareCardModal with Macro recap card
@@ -514,7 +514,7 @@ describe('Plether Macro UI & Integration workflows', () => {
     expect(screen.getByText(/\[13:29, 13:30\)/)).toBeInTheDocument()
   })
 
-  it('renders FOMC 90m Event Recap with Statement-vs-Presser Reversal, +30m presser marker, and +90m share card, plus Series 12m/24m/36m tabs, Hike/Hold/Cut, and Exclude overlaps filters', async () => {
+  it('renders FOMC 90m Event Recap with Statement-vs-Presser Reversal, +30m presser marker, and +90m share card, plus available series horizons, policy and overlap filters', async () => {
     const fomcCatalog: MacroCatalystsCatalog = {
       schemaVersion: 1,
       reservedSlugs: ['nfp', 'cpi', 'ppi', 'fomc', 'ecb', 'boj', 'methodology'],
@@ -716,38 +716,22 @@ describe('Plether Macro UI & Integration workflows', () => {
     expect(screen.getByRole('tab', { name: '+90m Recap' })).toBeInTheDocument()
     unmountEvent()
 
-    // 2. FOMC Series Page with 12m/24m/36m tabs, Statement-vs-Presser stats, Cut filter & Exclude overlaps
+    // Only show available periods. The reversal count tracks the same filtered meetings.
     renderWithQuery(<MacroSeriesPage catalystKey="fomc" />, ['/macro/fomc'])
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'FOMC Rate Decision & Press Conference' })).toBeInTheDocument()
-    })
-    const tabs = screen.getByTestId('horizon-cohort-tabs')
-    const tab12 = tabs.querySelector('[data-horizon-tab="12m"]') as HTMLButtonElement
-    const tab24 = tabs.querySelector('[data-horizon-tab="24m"]') as HTMLButtonElement
-    const tab36 = tabs.querySelector('[data-horizon-tab="36m"]') as HTMLButtonElement
-    expect(tab24.getAttribute('aria-pressed')).toBe('true')
-    expect(tab12.disabled).toBe(false)
-    expect(tab36.disabled).toBe(true)
-
-    const statsPanel = screen.getByTestId('statement-presser-series-stats')
-    expect(statsPanel).toHaveTextContent(/Full Reversal Rate/i)
-    expect(statsPanel).toHaveTextContent(/n = 6 complete 90m/i)
-
-    // Switch to 12m -> drops the two 2025 meetings (4 releases remain)
+    const periods = within(await screen.findByRole('group', { name: 'History period' }))
+    const tab12 = periods.getByRole('button', { name: '12m' })
+    const tab24 = periods.getByRole('button', { name: '24m' })
+    expect(tab24).toHaveAttribute('aria-pressed', 'true')
+    expect(periods.queryByRole('button', { name: '36m' })).toBeNull()
+    fireEvent.click(screen.getByText('About FOMC and the data'))
+    expect(screen.getByText(/Across 6 complete 90-minute windows/)).toBeVisible()
     fireEvent.click(tab12)
-    expect(screen.getByTestId('statement-presser-series-stats')).toHaveTextContent(/n = 4 complete 90m/i)
-
-    // Switch back to 24m, then toggle Exclude overlaps (1) -> drops 2026-11-05
+    expect(screen.getByText(/Across 4 complete 90-minute windows/)).toBeVisible()
     fireEvent.click(tab24)
-    const overlapToggle = screen.getByTestId('toggle-exclude-overlaps')
-    expect(overlapToggle).toHaveTextContent(/Exclude overlaps \(1\)/)
-    fireEvent.click(overlapToggle)
-    expect(screen.getByTestId('statement-presser-series-stats')).toHaveTextContent(/n = 5 complete 90m/i)
-
-    // Filter strictly to Cut decisions -> 3 meetings (2026-12, 2026-09, 2025-10)
-    const cutBtn = document.querySelector('[data-policy-filter="cut"]') as HTMLButtonElement
-    fireEvent.click(cutBtn)
-    expect(screen.getByTestId('statement-presser-series-stats')).toHaveTextContent(/n = 3 complete 90m/i)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Exclude overlaps (1)' }))
+    expect(screen.getByText(/Across 5 complete 90-minute windows/)).toBeVisible()
+    fireEvent.click(within(screen.getByRole('group', { name: 'Policy action' })).getByRole('button', { name: /cut/i }))
+    expect(screen.getByText(/Across 3 complete 90-minute windows/)).toBeVisible()
   })
 
   it('keeps the complete calendar, BoJ dual-window replay and methodology accessible without an invented release minute', async () => {
@@ -1134,7 +1118,7 @@ describe('Plether Macro UI & Integration workflows', () => {
     expect(screen.getByText(/02:30–04:30 UTC/i)).toBeInTheDocument()
   })
 
-  it('shows a collapsible series brief, filters playbook charts, and disables redundant FOMC horizons', async () => {
+  it('shows a collapsible series brief, filters playbook charts, and hides redundant FOMC horizons', async () => {
     vi.setSystemTime(new Date('2026-12-23T12:00:00Z'))
 
     const baseBuilt = makeBuiltFixtures()
@@ -1251,7 +1235,7 @@ describe('Plether Macro UI & Integration workflows', () => {
     expect(within(history).getAllByRole('link')).toHaveLength(2)
     unmountEvent()
 
-    // 3. FOMC Series with only 12m releases disables 24m (no duplicate identical cohorts)
+    // 3. FOMC Series with only 12m releases hides 24m (no duplicate identical cohorts)
     const fomcOnly12mCatalog: MacroCatalystsCatalog = {
       schemaVersion: 1,
       reservedSlugs: ['fomc', 'methodology'],
@@ -1325,14 +1309,10 @@ describe('Plether Macro UI & Integration workflows', () => {
     )
     installMacroFetchMock(builtFomc12m)
     renderWithQuery(<MacroSeriesPage catalystKey="fomc" />, ['/macro/fomc'])
-    await waitFor(() => {
-      expect(screen.getByTestId('horizon-cohort-tabs')).toBeInTheDocument()
-    })
-    const tabs = screen.getByTestId('horizon-cohort-tabs')
-    const tab12 = tabs.querySelector('[data-horizon-tab="12m"]') as HTMLButtonElement
-    const tab24 = tabs.querySelector('[data-horizon-tab="24m"]') as HTMLButtonElement
-    expect(tab12.disabled).toBe(false)
-    expect(tab12.getAttribute('aria-pressed')).toBe('true')
-    expect(tab24.disabled).toBe(true)
+    expect(await screen.findByText('No published results or price history yet.')).toBeVisible()
+    expect(screen.queryByRole('group', { name: 'History period' })).toBeNull()
+    expect(screen.queryByRole('slider')).toBeNull()
+    fireEvent.click(screen.getByText('Release history'))
+    expect(screen.getByRole('link', { name: '9 Dec 2026' })).toHaveAttribute('href', '/macro/fomc-2026-12-09')
   })
 })

@@ -2484,12 +2484,12 @@
     }
   ],
   "seriesAssets": {
-    "nfp": "/macro/assets/series-nfp-0d9016e9c8f3.json",
-    "cpi": "/macro/assets/series-cpi-31f563e94b68.json",
-    "ppi": "/macro/assets/series-ppi-a882fba476f5.json",
-    "fomc": "/macro/assets/series-fomc-3a281d181f9d.json",
-    "ecb": "/macro/assets/series-ecb-ea6ecd36aa9e.json",
-    "boj": "/macro/assets/series-boj-1e1cac3eb182.json"
+    "nfp": "/macro/assets/series-nfp-93ceafa7aa1d.json",
+    "cpi": "/macro/assets/series-cpi-75e0d25eec2e.json",
+    "ppi": "/macro/assets/series-ppi-d3d02e61cb92.json",
+    "fomc": "/macro/assets/series-fomc-d2c76f2a1988.json",
+    "ecb": "/macro/assets/series-ecb-1970356805a6.json",
+    "boj": "/macro/assets/series-boj-85013ba8ffbf.json"
   },
   "hubSummaries": {
     "nfp": {

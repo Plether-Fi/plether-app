@@ -12,6 +12,7 @@ import {
   selectFeaturedDiscovery,
   type PeerEvaluationInput,
 } from './math.ts'
+import { seriesContext, type CurrencyArchive } from './seriesContext.ts'
 import { validateMacroCatalog, type MacroValidationIssue } from './validation.ts'
 import type {
   MacroCatalyst,
@@ -231,6 +232,7 @@ export function buildMacroSitemapXml(
 }
 
 export interface BuildMacroOptions {
+  currencyMoves?: CurrencyArchive
   targetNetwork?: MacroNetworkTarget
   siteOrigin?: string
   nowIso?: string
@@ -338,6 +340,27 @@ export function buildMacroArtifacts(
     )
   }
 
+  // Timed conferences are distinct from the BoJ's untimed decision session.
+  // Compute each once, for both the series and the individual replay.
+  const conferences = new Map<string, { window: MacroWindowFile; metrics: MacroWindowMetrics }>()
+  for (const event of publishedEvents) {
+    if (!event.pressConferenceWindow || event.activePressConferenceWindowRevision == null) continue
+    const window = windowsByKey.get(event.slug + '/presser-' + String(event.activePressConferenceWindowRevision))
+    if (!window) continue
+    const metrics = computeWindowMetrics({
+      effectiveAt: event.pressConferenceWindow.scheduledAt,
+      displayPriceCap: window.displayPriceCap,
+      sourceType: window.sourceType,
+      finalizedCandles: window.candles,
+      windowPostMinutes: 60,
+      supportsStatementPresserReversal: false,
+      mode: 'relative',
+      windowStart: window.windowStart,
+      windowEnd: window.windowEnd,
+    })
+    conferences.set(event.slug, { window, metrics })
+  }
+
   const files: Record<string, string> = {}
   const seriesSnapshots: Partial<Record<MacroCatalystKey, MacroSeriesSnapshot>> = {}
   const seriesAssets: Partial<Record<MacroCatalystKey, string>> = {}
@@ -413,9 +436,12 @@ export function buildMacroArtifacts(
 
     const releases = seriesEvents.flatMap((e) => {
       const ev = evalBySlug.get(e.slug)
-      return ev
-        ? [toSeriesReleaseRow(ev, catalyst, cohort.rangeBasis, autoOverlapsBySlug.get(e.slug)?.slugs ?? [])]
-        : []
+      if (!ev) return []
+      const row = toSeriesReleaseRow(ev, catalyst, cohort.rangeBasis, autoOverlapsBySlug.get(e.slug)?.slugs ?? [])
+      if (e.schedulingStatus === 'released') {
+        row.context = seriesContext(ev, options.currencyMoves, conferences.get(e.slug))
+      }
+      return [row]
     })
 
     const hubSummary = buildHubSeriesSummary(catalyst.key, cohort, releases, {
@@ -539,25 +565,8 @@ export function buildMacroArtifacts(
         ? computeAbs15mRank(evaluated.metrics.return15m.returnPct, eligiblePriorReturns)
         : null
 
-    // Optional separate Press Conference Window archive (e.g., BoJ 06:15–07:30 UTC anchored at 06:30 UTC)
-    const archivedPressConferenceWindow =
-      event.activePressConferenceWindowRevision != null
-        ? (windowsByKey.get(`${event.slug}/presser-${String(event.activePressConferenceWindowRevision)}`) ?? null)
-        : null
-    const archivedPressConferenceMetrics =
-      archivedPressConferenceWindow && event.pressConferenceWindow
-        ? computeWindowMetrics({
-            effectiveAt: event.pressConferenceWindow.scheduledAt,
-            displayPriceCap: archivedPressConferenceWindow.displayPriceCap,
-            sourceType: archivedPressConferenceWindow.sourceType,
-            finalizedCandles: archivedPressConferenceWindow.candles,
-            windowPostMinutes: 60,
-            supportsStatementPresserReversal: false,
-            mode: 'relative',
-            windowStart: archivedPressConferenceWindow.windowStart,
-            windowEnd: archivedPressConferenceWindow.windowEnd,
-          })
-        : null
+    const archivedPressConferenceWindow = conferences.get(event.slug)?.window ?? null
+    const archivedPressConferenceMetrics = conferences.get(event.slug)?.metrics ?? null
 
     const idxAll = chronologicalAll.findIndex((item) => item.slug === event.slug)
     const nextEvent =

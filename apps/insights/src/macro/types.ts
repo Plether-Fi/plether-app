@@ -466,7 +466,35 @@ export interface MacroHorizonCohortEntry {
   cohort: MacroCohortComparison
 }
 
+// Signed changes in PLXY display units (1e-8), relative to the same start.
+// Only the series snapshot needs these. Frozen event peers keep their original shape.
+export interface MacroCurrencyMoves {
+  start: number
+  changes: Partial<Record<string, Record<import('../hedge/reference').IndexCurrency, number>>>
+}
+
+export interface MacroSeriesContext {
+  actual: number | null
+  forecast: number | null
+  details: MacroSecondaryContextItem[]
+  currencies?: MacroCurrencyMoves
+  session?: {
+    firstClose: string
+    lastClose: string
+    returnPct: number
+    rangePct: number
+    minutesBetween: number
+  }
+  conference?: {
+    scheduledAt: string
+    return60mPct: number
+    evidenceLabel: string
+    currencies?: MacroCurrencyMoves
+  }
+}
+
 export interface MacroSeriesReleaseRow {
+  context?: MacroSeriesContext
   slug: string
   catalyst: MacroCatalystKey
   referencePeriod: string

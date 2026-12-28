@@ -200,7 +200,7 @@ export async function renderMacroCardToPng({
 
   // Fall back to building from dataDir when --actual / --write-event is used or no built manifest exists
   if (!snapshot) {
-    const { catalysts, events, windowsByKey } = loadMacroInputs(dataDir);
+    const { catalysts, events, windowsByKey, currencyMoves } = loadMacroInputs(dataDir);
     workingCatalog = structuredClone(events);
     const event = workingCatalog.events.find((e) => e.slug === slug);
     if (!event) {
@@ -231,6 +231,7 @@ export async function renderMacroCardToPng({
     }
 
     const built = buildMacroArtifacts(catalysts, workingCatalog, windowsByKey, {
+      currencyMoves,
       targetNetwork: resolvedNetwork,
       nowIso: effectiveNowIso,
     });

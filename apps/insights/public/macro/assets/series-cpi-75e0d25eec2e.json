@@ -3192,7 +3192,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": -1,
+        "forecast": -1,
+        "details": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "+0.2%",
+            "sourceLabel": "BLS Consumer Price Index (Nov 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_12102026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "+3.7%",
+            "sourceLabel": "BLS Consumer Price Index (Nov 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_12102026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 106217477,
+          "changes": {
+            "1": {
+              "EUR": 41668,
+              "JPY": 7781,
+              "GBP": 8672,
+              "CAD": 3480,
+              "SEK": 4758,
+              "CHF": 4144
+            },
+            "15": {
+              "EUR": 63238,
+              "JPY": 1876,
+              "GBP": 13804,
+              "CAD": 12505,
+              "SEK": 6907,
+              "CHF": 5188
+            },
+            "60": {
+              "EUR": 140201,
+              "JPY": 17608,
+              "GBP": 39732,
+              "CAD": 23334,
+              "SEK": 11104,
+              "CHF": 9860
+            }
+          }
+        }
+      }
     },
     {
       "slug": "cpi-2026-11-10",
@@ -3542,7 +3589,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 4,
+        "forecast": 3,
+        "details": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "+0.3%",
+            "sourceLabel": "BLS Consumer Price Index (Oct 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_11102026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "Omitted (Oct 2025 lapse in appropriations)",
+            "sourceLabel": "BLS Consumer Price Index (Oct 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_11102026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 103420612,
+          "changes": {
+            "1": {
+              "EUR": 140201,
+              "JPY": 18460,
+              "GBP": 24335,
+              "CAD": 13726,
+              "SEK": 13741,
+              "CHF": 8503
+            },
+            "15": {
+              "EUR": 115690,
+              "JPY": 24834,
+              "GBP": 20884,
+              "CAD": 16031,
+              "SEK": 10126,
+              "CHF": 8250
+            },
+            "60": {
+              "EUR": 99513,
+              "JPY": 33318,
+              "GBP": 27343,
+              "CAD": 13539,
+              "SEK": 14896,
+              "CHF": 10696
+            }
+          }
+        }
+      }
     },
     {
       "slug": "cpi-2026-10-14",
@@ -3892,7 +3986,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 6,
+        "forecast": 6,
+        "details": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "+0.3%",
+            "sourceLabel": "BLS Consumer Price Index (Sep 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_10142026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "+3.7%",
+            "sourceLabel": "BLS Consumer Price Index (Sep 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_10142026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 103813522,
+          "changes": {
+            "1": {
+              "EUR": 194614,
+              "JPY": 23149,
+              "GBP": 38670,
+              "CAD": 17958,
+              "SEK": 17769,
+              "CHF": 11682
+            },
+            "15": {
+              "EUR": 288245,
+              "JPY": 32358,
+              "GBP": 51943,
+              "CAD": 31117,
+              "SEK": 27341,
+              "CHF": 17921
+            },
+            "60": {
+              "EUR": 333834,
+              "JPY": 37261,
+              "GBP": 64509,
+              "CAD": 37130,
+              "SEK": 34281,
+              "CHF": 19385
+            }
+          }
+        }
+      }
     },
     {
       "slug": "cpi-2026-09-11",
@@ -4242,7 +4383,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 4,
+        "forecast": 4,
+        "details": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "+0.3%",
+            "sourceLabel": "BLS Consumer Price Index (Aug 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_09112026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "+3.4%",
+            "sourceLabel": "BLS Consumer Price Index (Aug 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_09112026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 100836872,
+          "changes": {
+            "1": {
+              "EUR": 106377,
+              "JPY": 43400,
+              "GBP": 26369,
+              "CAD": 9935,
+              "SEK": 10690,
+              "CHF": 7938
+            },
+            "15": {
+              "EUR": 12256,
+              "JPY": -22980,
+              "GBP": 7256,
+              "CAD": 2145,
+              "SEK": 2685,
+              "CHF": 2063
+            },
+            "60": {
+              "EUR": -36766,
+              "JPY": -38349,
+              "GBP": -2921,
+              "CAD": 2275,
+              "SEK": -1298,
+              "CHF": 430
+            }
+          }
+        }
+      }
     },
     {
       "slug": "cpi-2026-08-12",
@@ -4592,7 +4780,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 1,
+        "forecast": 1,
+        "details": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "+0.2%",
+            "sourceLabel": "BLS Consumer Price Index (Jul 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_08122026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "+3.4%",
+            "sourceLabel": "BLS Consumer Price Index (Jul 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_08122026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 101462711,
+          "changes": {
+            "1": {
+              "EUR": 54414,
+              "JPY": 12982,
+              "GBP": 14513,
+              "CAD": 3930,
+              "SEK": 8100,
+              "CHF": 5028
+            },
+            "15": {
+              "EUR": -57845,
+              "JPY": -13003,
+              "GBP": -9203,
+              "CAD": -4126,
+              "SEK": -6020,
+              "CHF": -3129
+            },
+            "60": {
+              "EUR": -38236,
+              "JPY": -10466,
+              "GBP": -2035,
+              "CAD": -3352,
+              "SEK": -2341,
+              "CHF": -2303
+            }
+          }
+        }
+      }
     },
     {
       "slug": "cpi-2026-07-14",
@@ -4942,7 +5177,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": -4,
+        "forecast": -1,
+        "details": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "0.0%",
+            "sourceLabel": "BLS Consumer Price Index (Jun 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_07142026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "+3.5%",
+            "sourceLabel": "BLS Consumer Price Index (Jun 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_07142026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 102677238,
+          "changes": {
+            "1": {
+              "EUR": -212752,
+              "JPY": -38711,
+              "GBP": -41235,
+              "CAD": -15733,
+              "SEK": -24741,
+              "CHF": -17792
+            },
+            "15": {
+              "EUR": -214713,
+              "JPY": -34639,
+              "GBP": -39643,
+              "CAD": -25453,
+              "SEK": -22726,
+              "CHF": -18713
+            },
+            "60": {
+              "EUR": -175986,
+              "JPY": -23320,
+              "GBP": -12211,
+              "CAD": -24505,
+              "SEK": -19425,
+              "CHF": -16872
+            }
+          }
+        }
+      }
     },
     {
       "slug": "cpi-2026-06-10",
@@ -5292,7 +5574,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 5,
+        "forecast": 5,
+        "details": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "+0.2%",
+            "sourceLabel": "BLS Consumer Price Index (May 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_06102026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "+4.2%",
+            "sourceLabel": "BLS Consumer Price Index (May 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_06102026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 101648789,
+          "changes": {
+            "1": {
+              "EUR": -22550,
+              "JPY": -2323,
+              "GBP": -4070,
+              "CAD": -965,
+              "SEK": -5252,
+              "CHF": -1523
+            },
+            "15": {
+              "EUR": -63238,
+              "JPY": -2728,
+              "GBP": -10530,
+              "CAD": -2188,
+              "SEK": -8968,
+              "CHF": -5200
+            },
+            "60": {
+              "EUR": -54414,
+              "JPY": -1236,
+              "GBP": -9911,
+              "CAD": -6376,
+              "SEK": -9085,
+              "CHF": -4796
+            }
+          }
+        }
+      }
     },
     {
       "slug": "cpi-2026-05-12",
@@ -5642,7 +5971,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 6,
+        "forecast": 6,
+        "details": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "+0.4%",
+            "sourceLabel": "BLS Consumer Price Index (Apr 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_05122026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "+3.8%",
+            "sourceLabel": "BLS Consumer Price Index (Apr 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_05122026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 100015378,
+          "changes": {
+            "1": {
+              "EUR": 16667,
+              "JPY": 3262,
+              "GBP": 5840,
+              "CAD": 1728,
+              "SEK": 1531,
+              "CHF": 1357
+            },
+            "15": {
+              "EUR": -30393,
+              "JPY": -2579,
+              "GBP": -8053,
+              "CAD": 2127,
+              "SEK": -2324,
+              "CHF": -2013
+            },
+            "60": {
+              "EUR": 5392,
+              "JPY": -170,
+              "GBP": 885,
+              "CAD": 6245,
+              "SEK": 4685,
+              "CHF": 1918
+            }
+          }
+        }
+      }
     },
     {
       "slug": "cpi-2026-04-10",
@@ -5992,7 +6368,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 9,
+        "forecast": 9,
+        "details": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "+0.2%",
+            "sourceLabel": "BLS Consumer Price Index (Mar 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_04102026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "+3.3%",
+            "sourceLabel": "BLS Consumer Price Index (Mar 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_04102026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 100439056,
+          "changes": {
+            "1": {
+              "EUR": -29903,
+              "JPY": -10104,
+              "GBP": -7344,
+              "CAD": -131,
+              "SEK": -5153,
+              "CHF": -2297
+            },
+            "15": {
+              "EUR": -16177,
+              "JPY": -3112,
+              "GBP": -6548,
+              "CAD": -1438,
+              "SEK": -3019,
+              "CHF": -413
+            },
+            "60": {
+              "EUR": -93141,
+              "JPY": -2089,
+              "GBP": -20087,
+              "CAD": -8637,
+              "SEK": -16144,
+              "CHF": -10453
+            }
+          }
+        }
+      }
     },
     {
       "slug": "cpi-2026-03-11",
@@ -6040,7 +6463,12 @@
       "exclusionReasons": [
         "missing_price_window",
         "missing_consensus_proof"
-      ]
+      ],
+      "context": {
+        "actual": null,
+        "forecast": null,
+        "details": []
+      }
     },
     {
       "slug": "cpi-2026-02-13",
@@ -6088,7 +6516,12 @@
       "exclusionReasons": [
         "missing_price_window",
         "missing_consensus_proof"
-      ]
+      ],
+      "context": {
+        "actual": null,
+        "forecast": null,
+        "details": []
+      }
     },
     {
       "slug": "cpi-2026-01-13",
@@ -6136,7 +6569,12 @@
       "exclusionReasons": [
         "missing_price_window",
         "missing_consensus_proof"
-      ]
+      ],
+      "context": {
+        "actual": null,
+        "forecast": null,
+        "details": []
+      }
     }
   ]
 }

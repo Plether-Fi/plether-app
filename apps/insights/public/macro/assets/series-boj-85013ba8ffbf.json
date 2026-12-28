@@ -1244,7 +1244,73 @@
       "eligibleForExcursion": false,
       "exclusionReasons": [
         "unscheduled_minute_window"
-      ]
+      ],
+      "context": {
+        "actual": 150,
+        "forecast": 150,
+        "details": [
+          {
+            "label": "Policy Board vote",
+            "value": "7–2 majority",
+            "sourceLabel": "Bank of Japan MPM Statement (Dec 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ],
+        "currencies": {
+          "start": 107199504,
+          "changes": {
+            "119": {
+              "EUR": 29903,
+              "JPY": -4690,
+              "GBP": 7345,
+              "CAD": 1861,
+              "SEK": 2381,
+              "CHF": 875
+            }
+          }
+        },
+        "session": {
+          "firstClose": "2026-12-18T02:31:00Z",
+          "lastClose": "2026-12-18T04:30:00Z",
+          "returnPct": 0.03514475216228955,
+          "rangePct": 0.05956090990869203,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-12-18T06:30:00Z",
+          "return60mPct": 0.1388592072471381,
+          "evidenceLabel": "Reconstructed PLXY · minute closes",
+          "currencies": {
+            "start": 107122893,
+            "changes": {
+              "1": {
+                "EUR": 1471,
+                "JPY": -747,
+                "GBP": 177,
+                "CAD": -481,
+                "SEK": 35,
+                "CHF": -38
+              },
+              "15": {
+                "EUR": 12255,
+                "JPY": 895,
+                "GBP": -708,
+                "CAD": -361,
+                "SEK": 573,
+                "CHF": 801
+              },
+              "60": {
+                "EUR": 90689,
+                "JPY": 26134,
+                "GBP": 10796,
+                "CAD": 9726,
+                "SEK": 6949,
+                "CHF": 4456
+              }
+            }
+          }
+        }
+      }
     },
     {
       "slug": "boj-2026-10-30",
@@ -1772,7 +1838,79 @@
       "eligibleForExcursion": false,
       "exclusionReasons": [
         "unscheduled_minute_window"
-      ]
+      ],
+      "context": {
+        "actual": 125,
+        "forecast": 125,
+        "details": [
+          {
+            "label": "Policy Board vote",
+            "value": "8–1 majority",
+            "sourceLabel": "Bank of Japan MPM Statement (Oct 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          },
+          {
+            "label": "Report",
+            "value": "Quarterly Outlook Report",
+            "sourceLabel": "Bank of Japan MPM Statement (Oct 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ],
+        "currencies": {
+          "start": 103376330,
+          "changes": {
+            "119": {
+              "EUR": 28922,
+              "JPY": -18482,
+              "GBP": 1682,
+              "CAD": 1727,
+              "SEK": -1210,
+              "CHF": 2538
+            }
+          }
+        },
+        "session": {
+          "firstClose": "2026-10-30T02:31:00Z",
+          "lastClose": "2026-10-30T04:30:00Z",
+          "returnPct": 0.014681310508894593,
+          "rangePct": 0.12390457273922656,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-10-30T06:30:00Z",
+          "return60mPct": -0.023440205236445733,
+          "evidenceLabel": "Reconstructed PLXY · minute closes",
+          "currencies": {
+            "start": 103416330,
+            "changes": {
+              "1": {
+                "EUR": 5882,
+                "JPY": 3880,
+                "GBP": 1947,
+                "CAD": 832,
+                "SEK": 778,
+                "CHF": 760
+              },
+              "15": {
+                "EUR": 33334,
+                "JPY": 1045,
+                "GBP": 6637,
+                "CAD": 1727,
+                "SEK": 3236,
+                "CHF": 2405
+              },
+              "60": {
+                "EUR": -1961,
+                "JPY": -8334,
+                "GBP": -9291,
+                "CAD": -4159,
+                "SEK": 517,
+                "CHF": -1013
+              }
+            }
+          }
+        }
+      }
     },
     {
       "slug": "boj-2026-09-18",
@@ -2300,7 +2438,73 @@
       "eligibleForExcursion": false,
       "exclusionReasons": [
         "unscheduled_minute_window"
-      ]
+      ],
+      "context": {
+        "actual": 125,
+        "forecast": 125,
+        "details": [
+          {
+            "label": "Policy Board vote",
+            "value": "Majority hike (+25 bps)",
+            "sourceLabel": "Bank of Japan MPM Statement (Sep 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ],
+        "currencies": {
+          "start": 101916798,
+          "changes": {
+            "119": {
+              "EUR": -42649,
+              "JPY": 69129,
+              "GBP": -10353,
+              "CAD": -5429,
+              "SEK": -5088,
+              "CHF": -7701
+            }
+          }
+        },
+        "session": {
+          "firstClose": "2026-09-18T02:31:00Z",
+          "lastClose": "2026-09-18T04:30:00Z",
+          "returnPct": -0.002051673562186441,
+          "rangePct": 0.10086561000472834,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-09-18T06:30:00Z",
+          "return60mPct": 0.0424560777226465,
+          "evidenceLabel": "Reconstructed PLXY · minute closes",
+          "currencies": {
+            "start": 101983043,
+            "changes": {
+              "1": {
+                "EUR": 3921,
+                "JPY": -852,
+                "GBP": 354,
+                "CAD": 1147,
+                "SEK": 467,
+                "CHF": 336
+              },
+              "15": {
+                "EUR": -2942,
+                "JPY": -27775,
+                "GBP": 442,
+                "CAD": 637,
+                "SEK": -1701,
+                "CHF": -168
+              },
+              "60": {
+                "EUR": 16177,
+                "JPY": 14410,
+                "GBP": 5044,
+                "CAD": 4268,
+                "SEK": 1342,
+                "CHF": 2057
+              }
+            }
+          }
+        }
+      }
     },
     {
       "slug": "boj-2026-07-31",
@@ -2828,7 +3032,79 @@
       "eligibleForExcursion": false,
       "exclusionReasons": [
         "unscheduled_minute_window"
-      ]
+      ],
+      "context": {
+        "actual": 100,
+        "forecast": 100,
+        "details": [
+          {
+            "label": "Policy Board vote",
+            "value": "8–1 majority",
+            "sourceLabel": "Bank of Japan MPM Statement (Jul 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          },
+          {
+            "label": "Report",
+            "value": "Quarterly Outlook Report",
+            "sourceLabel": "Bank of Japan MPM Statement (Jul 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ],
+        "currencies": {
+          "start": 101876589,
+          "changes": {
+            "119": {
+              "EUR": 13236,
+              "JPY": 12811,
+              "GBP": 7433,
+              "CAD": 1207,
+              "SEK": 356,
+              "CHF": 2105
+            }
+          }
+        },
+        "session": {
+          "firstClose": "2026-07-31T02:31:00Z",
+          "lastClose": "2026-07-31T04:30:00Z",
+          "returnPct": 0.03646372573387479,
+          "rangePct": 0.08073886337126474,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-07-31T06:30:00Z",
+          "return60mPct": 0.05844416932215725,
+          "evidenceLabel": "Reconstructed PLXY · minute closes",
+          "currencies": {
+            "start": 101811696,
+            "changes": {
+              "1": {
+                "EUR": 11765,
+                "JPY": 7716,
+                "GBP": 1947,
+                "CAD": 509,
+                "SEK": 1161,
+                "CHF": 1010
+              },
+              "15": {
+                "EUR": 38236,
+                "JPY": 11510,
+                "GBP": 9557,
+                "CAD": 1844,
+                "SEK": 3697,
+                "CHF": 3248
+              },
+              "60": {
+                "EUR": 32354,
+                "JPY": 13258,
+                "GBP": 7787,
+                "CAD": 2416,
+                "SEK": 221,
+                "CHF": 3467
+              }
+            }
+          }
+        }
+      }
     },
     {
       "slug": "boj-2026-06-16",
@@ -3356,7 +3632,73 @@
       "eligibleForExcursion": false,
       "exclusionReasons": [
         "unscheduled_minute_window"
-      ]
+      ],
+      "context": {
+        "actual": 100,
+        "forecast": 100,
+        "details": [
+          {
+            "label": "Policy Board vote",
+            "value": "Majority hike (+25 bps)",
+            "sourceLabel": "Bank of Japan MPM Statement (Jun 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ],
+        "currencies": {
+          "start": 101405320,
+          "changes": {
+            "119": {
+              "EUR": 42158,
+              "JPY": 16201,
+              "GBP": 7875,
+              "CAD": 11521,
+              "SEK": 5567,
+              "CHF": 3566
+            }
+          }
+        },
+        "session": {
+          "firstClose": "2026-06-16T02:31:00Z",
+          "lastClose": "2026-06-16T04:30:00Z",
+          "returnPct": 0.08568386747362682,
+          "rangePct": 0.11589924473390556,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-06-16T06:30:00Z",
+          "return60mPct": -0.09002382369138079,
+          "evidenceLabel": "Reconstructed PLXY · minute closes",
+          "currencies": {
+            "start": 101480915,
+            "changes": {
+              "1": {
+                "EUR": 981,
+                "JPY": 980,
+                "GBP": -177,
+                "CAD": -381,
+                "SEK": 397,
+                "CHF": 226
+              },
+              "15": {
+                "EUR": -14216,
+                "JPY": -2409,
+                "GBP": -4513,
+                "CAD": -2606,
+                "SEK": -2906,
+                "CHF": -812
+              },
+              "60": {
+                "EUR": -61276,
+                "JPY": 3304,
+                "GBP": -14867,
+                "CAD": -6424,
+                "SEK": -9612,
+                "CHF": -2482
+              }
+            }
+          }
+        }
+      }
     },
     {
       "slug": "boj-2026-04-28",
@@ -3884,7 +4226,79 @@
       "eligibleForExcursion": false,
       "exclusionReasons": [
         "unscheduled_minute_window"
-      ]
+      ],
+      "context": {
+        "actual": 75,
+        "forecast": 75,
+        "details": [
+          {
+            "label": "Policy Board vote",
+            "value": "Split hold (hawkish dissents)",
+            "sourceLabel": "Bank of Japan MPM Statement (Apr 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          },
+          {
+            "label": "Report",
+            "value": "Quarterly Outlook Report",
+            "sourceLabel": "Bank of Japan MPM Statement (Apr 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ],
+        "currencies": {
+          "start": 100287972,
+          "changes": {
+            "119": {
+              "EUR": -10785,
+              "JPY": -38668,
+              "GBP": -7433,
+              "CAD": -2685,
+              "SEK": -842,
+              "CHF": -600
+            }
+          }
+        },
+        "session": {
+          "firstClose": "2026-04-28T02:31:00Z",
+          "lastClose": "2026-04-28T04:30:00Z",
+          "returnPct": -0.060837804158595965,
+          "rangePct": 0.10698192201952626,
+          "minutesBetween": 119
+        },
+        "conference": {
+          "scheduledAt": "2026-04-28T06:30:00Z",
+          "return60mPct": 0.06785210410403553,
+          "evidenceLabel": "Reconstructed PLXY · minute closes",
+          "currencies": {
+            "start": 100318186,
+            "changes": {
+              "1": {
+                "EUR": 490,
+                "JPY": 426,
+                "GBP": 266,
+                "CAD": 537,
+                "SEK": -543,
+                "CHF": -276
+              },
+              "15": {
+                "EUR": 18138,
+                "JPY": 596,
+                "GBP": 3540,
+                "CAD": 135,
+                "SEK": 2961,
+                "CHF": 1978
+              },
+              "60": {
+                "EUR": 37746,
+                "JPY": 17223,
+                "GBP": 5929,
+                "CAD": 1544,
+                "SEK": 388,
+                "CHF": 5238
+              }
+            }
+          }
+        }
+      }
     },
     {
       "slug": "boj-2026-03-19",
@@ -3933,7 +4347,12 @@
         "unscheduled_minute_window",
         "missing_price_window",
         "missing_consensus_proof"
-      ]
+      ],
+      "context": {
+        "actual": null,
+        "forecast": null,
+        "details": []
+      }
     },
     {
       "slug": "boj-2026-01-23",
@@ -3982,7 +4401,12 @@
         "unscheduled_minute_window",
         "missing_price_window",
         "missing_consensus_proof"
-      ]
+      ],
+      "context": {
+        "actual": null,
+        "forecast": null,
+        "details": []
+      }
     }
   ]
 }

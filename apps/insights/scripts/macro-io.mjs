@@ -36,7 +36,9 @@ export function loadMacroInputs(dataDir = MACRO_DATA_DIR) {
       }
     }
   }
-  return { catalysts, events, windowsByKey };
+  const moves = join(dataDir, 'currency-moves.json');
+  const currencyMoves = existsSync(moves) ? JSON.parse(readFileSync(moves, 'utf8')) : {};
+  return { catalysts, events, windowsByKey, currencyMoves };
 }
 
 export function parseCliArgs(argv) {

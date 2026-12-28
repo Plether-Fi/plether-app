@@ -191,16 +191,36 @@ export function MacroMethodologyPage() {
       </Panel>
 
       <Panel className="space-y-4 p-6">
+        <h2 className="text-xl font-semibold text-content-primary">Comparing dates and dollar breadth</h2>
+        <p className="text-sm leading-6 text-content-secondary">
+          On each category page, the two plots share release dates. The comparison starts with
+          the most recent pair with the same actual, forecast and policy action. If no pair
+          matches, it compares the latest release with a similar surprise in the same direction
+          or the preceding release. The selection is independent of the PLXY returns.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          Each currency contributes its weighted basket value at the start minus its value at
+          the end, divided by the starting PLXY and multiplied by 10,000 for basis points.
+          A positive contribution means the dollar rose against that currency. Breadth counts
+          currencies equally, so it can differ in direction from the weighted index.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
+          All six Pyth FX feeds must have synchronized minute closes for the breakdown.
+          Reconstructed prices must match every archived minute. Observed and sampled prices
+          can use different timestamps. When the returns differ, the chart keeps the archived
+          PLXY return and the currency panel shows the minute-close return separately.
+        </p>
+      </Panel>
+
+      <Panel className="space-y-4 p-6">
         <h2 className="text-xl font-semibold text-content-primary">
           Cohort horizons, overlaps, quality &amp; exclusions
         </h2>
         <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-content-secondary">
           <li>
-            <strong>Multi-horizon series cohorts (12m / 24m / 36m):</strong> Series pages compute
-            explicit trailing 12-, 24-, and 36-month cohorts (defaulting to 12m for monthly data
-            releases and 24m for 8-per-year central-bank cycles). Uncovered horizons remain disabled
-            rather than silently falling back. Published event recaps preserve their original frozen
-            peer set and pinned window revisions permanently.
+            Category pages offer 12, 24 or 36 months of history when a longer period adds
+            releases. Monthly reports default to 12 months and central banks to 24 months
+            where available. Published event recaps keep their original peers and price windows.
           </li>
           <li>
             When two release windows overlap, such as an ECB press conference and US PPI,

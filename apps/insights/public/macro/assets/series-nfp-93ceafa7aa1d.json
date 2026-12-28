@@ -3180,7 +3180,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": -6,
+        "forecast": 90,
+        "details": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.0%",
+            "sourceLabel": "BLS Employment Situation (Nov 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_12042026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "Oct revised to +144k; Sep revised to +3k",
+            "sourceLabel": "BLS Employment Situation (Nov 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_12042026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 106513729,
+          "changes": {
+            "1": {
+              "EUR": -154907,
+              "JPY": -35450,
+              "GBP": -29910,
+              "CAD": -33138,
+              "SEK": -11064,
+              "CHF": -12347
+            },
+            "15": {
+              "EUR": -219125,
+              "JPY": -42484,
+              "GBP": -45661,
+              "CAD": -49553,
+              "SEK": -21081,
+              "CHF": -14242
+            },
+            "60": {
+              "EUR": -80395,
+              "JPY": -27840,
+              "GBP": -27167,
+              "CAD": -30295,
+              "SEK": -7698,
+              "CHF": -6752
+            }
+          }
+        }
+      }
     },
     {
       "slug": "nfp-2026-11-06",
@@ -3530,7 +3577,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 165,
+        "forecast": 65,
+        "details": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.1%",
+            "sourceLabel": "BLS Employment Situation (Oct 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_11062026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "Sep revised to +60k; Aug revised to +186k",
+            "sourceLabel": "BLS Employment Situation (Oct 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_11062026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 103681683,
+          "changes": {
+            "1": {
+              "EUR": 72551,
+              "JPY": 16989,
+              "GBP": 13893,
+              "CAD": 23619,
+              "SEK": 6207,
+              "CHF": 5778
+            },
+            "15": {
+              "EUR": 88238,
+              "JPY": 9507,
+              "GBP": 17432,
+              "CAD": 21797,
+              "SEK": 9412,
+              "CHF": 5396
+            },
+            "60": {
+              "EUR": 152946,
+              "JPY": 5947,
+              "GBP": 37608,
+              "CAD": 37354,
+              "SEK": 18421,
+              "CHF": 11452
+            }
+          }
+        }
+      }
     },
     {
       "slug": "nfp-2026-10-02",
@@ -3880,7 +3974,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 29,
+        "forecast": 90,
+        "details": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.2%",
+            "sourceLabel": "BLS Employment Situation (Sep 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_10022026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "Aug revised to +133k; Jul revised to -10k",
+            "sourceLabel": "BLS Employment Situation (Sep 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_10022026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 103643100,
+          "changes": {
+            "1": {
+              "EUR": -53433,
+              "JPY": -29673,
+              "GBP": -15132,
+              "CAD": -9129,
+              "SEK": -5476,
+              "CHF": -9888
+            },
+            "15": {
+              "EUR": -39217,
+              "JPY": -26241,
+              "GBP": -12389,
+              "CAD": -4192,
+              "SEK": -4961,
+              "CHF": -2132
+            },
+            "60": {
+              "EUR": -96081,
+              "JPY": -10914,
+              "GBP": -16990,
+              "CAD": -3822,
+              "SEK": -11549,
+              "CHF": 6007
+            }
+          }
+        }
+      }
     },
     {
       "slug": "nfp-2026-09-04",
@@ -4230,7 +4371,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 162,
+        "forecast": 56,
+        "details": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.1%",
+            "sourceLabel": "BLS Employment Situation (Aug 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_09042026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "Jul revised to +21k; Jun revised to +31k",
+            "sourceLabel": "BLS Employment Situation (Aug 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_09042026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 100735161,
+          "changes": {
+            "1": {
+              "EUR": 182850,
+              "JPY": 56937,
+              "GBP": 35838,
+              "CAD": 37581,
+              "SEK": 15713,
+              "CHF": 15484
+            },
+            "15": {
+              "EUR": 132848,
+              "JPY": 24046,
+              "GBP": 31060,
+              "CAD": 46035,
+              "SEK": 12676,
+              "CHF": 14661
+            },
+            "60": {
+              "EUR": 54904,
+              "JPY": -37048,
+              "GBP": 16371,
+              "CAD": 30937,
+              "SEK": 2340,
+              "CHF": 6062
+            }
+          }
+        }
+      }
     },
     {
       "slug": "nfp-2026-08-07",
@@ -4580,7 +4768,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": -23,
+        "forecast": 80,
+        "details": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.1%",
+            "sourceLabel": "BLS Employment Situation (Jul 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_08072026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "Jun revised to +20k; May revised to +63k",
+            "sourceLabel": "BLS Employment Situation (Jul 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_08072026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 101615652,
+          "changes": {
+            "1": {
+              "EUR": -178437,
+              "JPY": -51373,
+              "GBP": -31590,
+              "CAD": -25931,
+              "SEK": -22055,
+              "CHF": -11501
+            },
+            "15": {
+              "EUR": -222556,
+              "JPY": -93835,
+              "GBP": -45660,
+              "CAD": -29007,
+              "SEK": -20127,
+              "CHF": -18947
+            },
+            "60": {
+              "EUR": -204909,
+              "JPY": -80385,
+              "GBP": -50261,
+              "CAD": -33753,
+              "SEK": -15546,
+              "CHF": -15220
+            }
+          }
+        }
+      }
     },
     {
       "slug": "nfp-2026-07-02",
@@ -4930,7 +5165,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 57,
+        "forecast": 110,
+        "details": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.2%",
+            "sourceLabel": "BLS Employment Situation (Jun 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_07022026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "May revised to +129k; Apr revised to +148k",
+            "sourceLabel": "BLS Employment Situation (Jun 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_07022026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 102844719,
+          "changes": {
+            "1": {
+              "EUR": -188732,
+              "JPY": -31527,
+              "GBP": -36369,
+              "CAD": -17457,
+              "SEK": -18353,
+              "CHF": -14524
+            },
+            "15": {
+              "EUR": -350012,
+              "JPY": -64525,
+              "GBP": -64951,
+              "CAD": -40466,
+              "SEK": -32226,
+              "CHF": -26318
+            },
+            "60": {
+              "EUR": -201477,
+              "JPY": -34234,
+              "GBP": -49112,
+              "CAD": -25217,
+              "SEK": -20355,
+              "CHF": -15143
+            }
+          }
+        }
+      }
     },
     {
       "slug": "nfp-2026-06-05",
@@ -5280,7 +5562,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 172,
+        "forecast": 85,
+        "details": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.3%",
+            "sourceLabel": "BLS Employment Situation (May 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_06052026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "Apr revised to +179k; Mar revised to +214k",
+            "sourceLabel": "BLS Employment Situation (May 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_06052026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 100968071,
+          "changes": {
+            "1": {
+              "EUR": 89709,
+              "JPY": 8591,
+              "GBP": 18405,
+              "CAD": -12376,
+              "SEK": 9250,
+              "CHF": 8288
+            },
+            "15": {
+              "EUR": 138730,
+              "JPY": 11575,
+              "GBP": 28847,
+              "CAD": -4597,
+              "SEK": 14622,
+              "CHF": 12396
+            },
+            "60": {
+              "EUR": 249028,
+              "JPY": 22489,
+              "GBP": 50969,
+              "CAD": 517,
+              "SEK": 27184,
+              "CHF": 20174
+            }
+          }
+        }
+      }
     },
     {
       "slug": "nfp-2026-05-08",
@@ -5630,7 +5959,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 115,
+        "forecast": 62,
+        "details": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.3%",
+            "sourceLabel": "BLS Employment Situation (Apr 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_05082026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "Mar revised to +185k; Feb revised to -156k",
+            "sourceLabel": "BLS Employment Situation (Apr 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_05082026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 99674055,
+          "changes": {
+            "1": {
+              "EUR": 5392,
+              "JPY": -3645,
+              "GBP": 708,
+              "CAD": 13102,
+              "SEK": 218,
+              "CHF": -566
+            },
+            "15": {
+              "EUR": -57355,
+              "JPY": -13621,
+              "GBP": -8848,
+              "CAD": 16639,
+              "SEK": -6232,
+              "CHF": -4907
+            },
+            "60": {
+              "EUR": -60296,
+              "JPY": -21274,
+              "GBP": -8672,
+              "CAD": 26899,
+              "SEK": -4182,
+              "CHF": -4954
+            }
+          }
+        }
+      }
     },
     {
       "slug": "nfp-2026-04-03",
@@ -5980,7 +6356,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 178,
+        "forecast": 60,
+        "details": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.3%",
+            "sourceLabel": "BLS Employment Situation (Mar 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_04032026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "Feb revised to -133k; Jan revised to +160k",
+            "sourceLabel": "BLS Employment Situation (Mar 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_04032026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 101707282,
+          "changes": {
+            "1": {
+              "EUR": 58336,
+              "JPY": 6608,
+              "GBP": 12211,
+              "CAD": 1480,
+              "SEK": 6947,
+              "CHF": 4384
+            },
+            "15": {
+              "EUR": 55394,
+              "JPY": -86,
+              "GBP": 13273,
+              "CAD": 3216,
+              "SEK": 3327,
+              "CHF": 5054
+            },
+            "60": {
+              "EUR": 60296,
+              "JPY": -1429,
+              "GBP": 18937,
+              "CAD": 6430,
+              "SEK": 4904,
+              "CHF": 2820
+            }
+          }
+        }
+      }
     },
     {
       "slug": "nfp-2026-03-06",
@@ -6028,7 +6451,12 @@
       "exclusionReasons": [
         "missing_price_window",
         "missing_consensus_proof"
-      ]
+      ],
+      "context": {
+        "actual": null,
+        "forecast": null,
+        "details": []
+      }
     },
     {
       "slug": "nfp-2026-02-06",
@@ -6076,7 +6504,12 @@
       "exclusionReasons": [
         "missing_price_window",
         "missing_consensus_proof"
-      ]
+      ],
+      "context": {
+        "actual": null,
+        "forecast": null,
+        "details": []
+      }
     },
     {
       "slug": "nfp-2026-01-09",
@@ -6124,7 +6557,12 @@
       "exclusionReasons": [
         "missing_price_window",
         "missing_consensus_proof"
-      ]
+      ],
+      "context": {
+        "actual": null,
+        "forecast": null,
+        "details": []
+      }
     }
   ]
 }

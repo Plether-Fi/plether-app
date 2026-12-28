@@ -29,7 +29,7 @@
 .md-release-time strong { font-weight: 550; white-space: nowrap; }
 .md-release-time summary, .md-leverage summary { cursor: pointer; }
 .md-release-time details[open] { width: 100%; }
-.md-release-time details p { margin-top: var(--space-6); color: var(--md-sub); }
+.md-release-time details p { margin-top: var(--space-6); color: var(--md-sub); overflow-wrap: anywhere; }
 .md-print { grid-area: 1 / 2 / 3; display: grid; grid-template-columns: repeat(3, 1fr); align-self: center; }
 .md-print > div { min-width: clamp(calc(6 * var(--space-16)), 10.5cqw, calc(9 * var(--space-16))); border-left: 1px solid var(--md-rule); padding-left: clamp(var(--space-12), 2cqw, var(--space-28)); }
 .md-print dt, .md-early-risk dt, .md-checkpoint-strip dt { font-weight: 450; color: var(--md-sub); font-size: var(--text-xs); }

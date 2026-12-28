@@ -4039,7 +4039,68 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 425,
+        "forecast": 425,
+        "details": [
+          {
+            "label": "Target range",
+            "value": "4.00%–4.25%",
+            "sourceLabel": "Federal Reserve FOMC Statement (Dec 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "FOMC vote",
+            "value": "12–0 unanimous",
+            "sourceLabel": "Federal Reserve FOMC Statement (Dec 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "Projections",
+            "value": "Quarterly SEP / dot plot",
+            "sourceLabel": "Federal Reserve FOMC Statement (Dec 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          }
+        ],
+        "currencies": {
+          "start": 106129333,
+          "changes": {
+            "1": {
+              "EUR": 90199,
+              "JPY": 14005,
+              "GBP": 20264,
+              "CAD": 18655,
+              "SEK": 9691,
+              "CHF": 5655
+            },
+            "15": {
+              "EUR": 277950,
+              "JPY": 31250,
+              "GBP": 60969,
+              "CAD": 32140,
+              "SEK": 26814,
+              "CHF": 17026
+            },
+            "60": {
+              "EUR": -50982,
+              "JPY": -8761,
+              "GBP": -5044,
+              "CAD": 4152,
+              "SEK": 127,
+              "CHF": -3912
+            },
+            "90": {
+              "EUR": 5392,
+              "JPY": -5819,
+              "GBP": 7610,
+              "CAD": 13786,
+              "SEK": 6706,
+              "CHF": -78
+            }
+          }
+        }
+      }
     },
     {
       "slug": "fomc-2026-10-28",
@@ -4520,7 +4581,62 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 400,
+        "forecast": 400,
+        "details": [
+          {
+            "label": "Target range",
+            "value": "3.75%–4.00%",
+            "sourceLabel": "Federal Reserve FOMC Statement (Oct 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "FOMC vote",
+            "value": "10–2 (2 dissents)",
+            "sourceLabel": "Federal Reserve FOMC Statement (Oct 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          }
+        ],
+        "currencies": {
+          "start": 103930836,
+          "changes": {
+            "1": {
+              "EUR": -3922,
+              "JPY": -427,
+              "GBP": -2035,
+              "CAD": -1584,
+              "SEK": -1483,
+              "CHF": -539
+            },
+            "15": {
+              "EUR": 7843,
+              "JPY": 2728,
+              "GBP": -1150,
+              "CAD": -570,
+              "SEK": 1871,
+              "CHF": 664
+            },
+            "60": {
+              "EUR": -63237,
+              "JPY": -16201,
+              "GBP": -14246,
+              "CAD": -11799,
+              "SEK": -6452,
+              "CHF": -3237
+            },
+            "90": {
+              "EUR": -108827,
+              "JPY": -31059,
+              "GBP": -24157,
+              "CAD": -25095,
+              "SEK": -11417,
+              "CHF": -6939
+            }
+          }
+        }
+      }
     },
     {
       "slug": "fomc-2026-09-16",
@@ -5001,7 +5117,68 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 400,
+        "forecast": 400,
+        "details": [
+          {
+            "label": "Target range",
+            "value": "3.75%–4.00%",
+            "sourceLabel": "Federal Reserve FOMC Statement (Sep 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "FOMC vote",
+            "value": "12–0 unanimous",
+            "sourceLabel": "Federal Reserve FOMC Statement (Sep 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "Projections",
+            "value": "Quarterly SEP / dot plot",
+            "sourceLabel": "Federal Reserve FOMC Statement (Sep 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          }
+        ],
+        "currencies": {
+          "start": 101372683,
+          "changes": {
+            "1": {
+              "EUR": 58335,
+              "JPY": 9294,
+              "GBP": 11946,
+              "CAD": 6744,
+              "SEK": 4846,
+              "CHF": 3833
+            },
+            "15": {
+              "EUR": 182849,
+              "JPY": 38562,
+              "GBP": 34156,
+              "CAD": 14632,
+              "SEK": 19214,
+              "CHF": 13124
+            },
+            "60": {
+              "EUR": 334815,
+              "JPY": 81046,
+              "GBP": 60615,
+              "CAD": 36235,
+              "SEK": 38716,
+              "CHF": 28250
+            },
+            "90": {
+              "EUR": 356875,
+              "JPY": 103897,
+              "GBP": 63889,
+              "CAD": 35024,
+              "SEK": 42762,
+              "CHF": 30262
+            }
+          }
+        }
+      }
     },
     {
       "slug": "fomc-2026-07-29",
@@ -5482,7 +5659,62 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 375,
+        "forecast": 375,
+        "details": [
+          {
+            "label": "Target range",
+            "value": "3.50%–3.75%",
+            "sourceLabel": "Federal Reserve FOMC Statement (Jul 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "FOMC vote",
+            "value": "9–3 (3 dissents)",
+            "sourceLabel": "Federal Reserve FOMC Statement (Jul 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          }
+        ],
+        "currencies": {
+          "start": 103025647,
+          "changes": {
+            "1": {
+              "EUR": -147064,
+              "JPY": -23257,
+              "GBP": -32033,
+              "CAD": -15934,
+              "SEK": -8617,
+              "CHF": -11340
+            },
+            "15": {
+              "EUR": -156378,
+              "JPY": -22532,
+              "GBP": -31944,
+              "CAD": -17764,
+              "SEK": -16840,
+              "CHF": -12282
+            },
+            "60": {
+              "EUR": -274519,
+              "JPY": -37539,
+              "GBP": -56013,
+              "CAD": -33192,
+              "SEK": -27387,
+              "CHF": -20045
+            },
+            "90": {
+              "EUR": -277950,
+              "JPY": -31229,
+              "GBP": -50527,
+              "CAD": -34903,
+              "SEK": -26560,
+              "CHF": -19400
+            }
+          }
+        }
+      }
     },
     {
       "slug": "fomc-2026-06-17",
@@ -5963,7 +6195,68 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 375,
+        "forecast": 375,
+        "details": [
+          {
+            "label": "Target range",
+            "value": "3.50%–3.75%",
+            "sourceLabel": "Federal Reserve FOMC Statement (Jun 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "FOMC vote",
+            "value": "12–0 unanimous",
+            "sourceLabel": "Federal Reserve FOMC Statement (Jun 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "Projections",
+            "value": "Quarterly SEP / dot plot",
+            "sourceLabel": "Federal Reserve FOMC Statement (Jun 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          }
+        ],
+        "currencies": {
+          "start": 101374938,
+          "changes": {
+            "1": {
+              "EUR": 229910,
+              "JPY": 16585,
+              "GBP": 37166,
+              "CAD": 11592,
+              "SEK": 17161,
+              "CHF": 16644
+            },
+            "15": {
+              "EUR": 249518,
+              "JPY": 20635,
+              "GBP": 46103,
+              "CAD": 18545,
+              "SEK": 25796,
+              "CHF": 18264
+            },
+            "60": {
+              "EUR": 278931,
+              "JPY": 24195,
+              "GBP": 57341,
+              "CAD": 25361,
+              "SEK": 28277,
+              "CHF": 20242
+            },
+            "90": {
+              "EUR": 487271,
+              "JPY": 40651,
+              "GBP": 107249,
+              "CAD": 45558,
+              "SEK": 52586,
+              "CHF": 35541
+            }
+          }
+        }
+      }
     },
     {
       "slug": "fomc-2026-04-29",
@@ -6444,7 +6737,62 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 375,
+        "forecast": 375,
+        "details": [
+          {
+            "label": "Target range",
+            "value": "3.50%–3.75%",
+            "sourceLabel": "Federal Reserve FOMC Statement (Apr 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "FOMC vote",
+            "value": "8–4 (4 dissents)",
+            "sourceLabel": "Federal Reserve FOMC Statement (Apr 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          }
+        ],
+        "currencies": {
+          "start": 100564770,
+          "changes": {
+            "1": {
+              "EUR": 19118,
+              "JPY": 3389,
+              "GBP": 3716,
+              "CAD": 3604,
+              "SEK": 2451,
+              "CHF": 1097
+            },
+            "15": {
+              "EUR": 61276,
+              "JPY": 10189,
+              "GBP": 15662,
+              "CAD": 9604,
+              "SEK": 10223,
+              "CHF": 5841
+            },
+            "60": {
+              "EUR": 75002,
+              "JPY": 10019,
+              "GBP": 14070,
+              "CAD": 7338,
+              "SEK": 10655,
+              "CHF": 5568
+            },
+            "90": {
+              "EUR": 62747,
+              "JPY": 10850,
+              "GBP": 12388,
+              "CAD": 7071,
+              "SEK": 11657,
+              "CHF": 3699
+            }
+          }
+        }
+      }
     },
     {
       "slug": "fomc-2026-03-18",
@@ -6492,7 +6840,12 @@
       "exclusionReasons": [
         "missing_price_window",
         "missing_consensus_proof"
-      ]
+      ],
+      "context": {
+        "actual": null,
+        "forecast": null,
+        "details": []
+      }
     },
     {
       "slug": "fomc-2026-01-28",
@@ -6540,7 +6893,12 @@
       "exclusionReasons": [
         "missing_price_window",
         "missing_consensus_proof"
-      ]
+      ],
+      "context": {
+        "actual": null,
+        "forecast": null,
+        "details": []
+      }
     }
   ]
 }

@@ -12,8 +12,9 @@ export function runMacroCheck({
   verifyBuilt = false,
   nowIso,
 } = {}) {
-  const { catalysts, events, windowsByKey } = loadMacroInputs(dataDir);
+  const { catalysts, events, windowsByKey, currencyMoves } = loadMacroInputs(dataDir);
   const built = buildMacroArtifacts(catalysts, events, windowsByKey, {
+    currencyMoves,
     targetNetwork,
     nowIso,
   });

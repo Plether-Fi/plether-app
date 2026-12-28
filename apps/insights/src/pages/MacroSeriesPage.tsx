@@ -1,445 +1,225 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { useMacroSeriesSnapshot } from '../api/macro'
-import { BreadcrumbActionLink, PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
-import { ErrorState, LoadingState, Panel } from '../components/ui'
-import { useProtocolContext } from '../hooks/useProtocolContext'
-import { EvidenceNote } from '../macro/EvidenceNote'
-import { MacroCountdown } from '../macro/MacroCountdown'
-import {
-  buildCohortComparisonFromRows,
-  formatReferencePeriod,
-  subtractUtcMonthsMs,
-} from '../macro/math.ts'
-import { ReactionChart } from '../macro/ReactionChart'
-import { ReleaseTable } from '../macro/ReleaseTable'
-import { ScenarioMatrix } from '../macro/ScenarioMatrix'
-import { StatementPresserSeriesPanel } from '../macro/StatementPresserCard'
-import type {
-  MacroCatalystKey,
-  MacroCohortHorizonKey,
-  MacroCohortHorizonMonths,
-  MacroEventMarker,
-  MacroPolicyAction,
-  MacroSurpriseDirection,
-} from '../macro/types.ts'
-import { resolveMacroTradeCta } from '../utils/chain'
+import { useQuery } from '@tanstack/react-query'
+import { Link, useSearchParams } from 'react-router-dom'
+import { macroSeriesOptions, selectPrimaryMacroEvent, useMacroSeriesSnapshot } from '../api/macro'
+import { SlidingGroup } from '../components/SlidingGroup'
+import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { formatUtc } from '../utils/format'
+import { overlaps } from '../macro/desk/analysis'
+import { Move, Segments } from '../macro/desk/Controls'
+import { dateLabel, eventTime, symbol } from '../macro/desk/format'
+import { changeParams, seriesLink, type ParamChanges } from '../macro/desk/selection'
+import { SeriesChart } from '../macro/desk/SeriesChart'
+import { SeriesCompare } from '../macro/desk/SeriesCompare'
+import { SeriesDetail } from '../macro/desk/SeriesDetail'
+import { horizonLabel, reaction, seriesStudy, seriesTakeaway, type Study } from '../macro/desk/series'
+import type { MacroCatalystKey, MacroManifest, MacroSeriesSnapshot } from '../macro/types'
+import '../macro/desk/desk.css'
+import '../macro/desk/playbook.css'
+import '../macro/desk/series.css'
 
-export interface MacroSeriesPageProps {
-  catalystKey: MacroCatalystKey
+const subjects = {
+  nfp: 'US payrolls', cpi: 'US CPI', ppi: 'US PPI',
+  fomc: 'Fed decisions', ecb: 'ECB decisions', boj: 'BoJ decisions',
 }
 
-const HORIZON_OPTIONS: readonly {
-  key: MacroCohortHorizonKey
-  months: MacroCohortHorizonMonths
-  label: string
-}[] = [
-  { key: '12m', months: 12, label: '12m' },
-  { key: '24m', months: 24, label: '24m' },
-  { key: '36m', months: 36, label: '36m' },
-]
-
-function defaultHorizonKeyFor(months: MacroCohortHorizonMonths | undefined): MacroCohortHorizonKey {
-  if (months === 36) return '36m'
-  if (months === 24) return '24m'
-  return '12m'
-}
-
-export function MacroSeriesPage({ catalystKey }: MacroSeriesPageProps) {
-  const protocol = useProtocolContext()
-  const { manifest, snapshot, seriesQuery, manifestQuery, serverClockOffsetMs, isStaleNotice } =
-    useMacroSeriesSnapshot(catalystKey)
-
-  const [horizonOverride, setHorizonOverride] = useState<MacroCohortHorizonKey | null>(null)
-  const [selectedDirection, setSelectedDirection] = useState<
-    Exclude<MacroSurpriseDirection, 'unclassified'> | null
-  >(null)
-  const [excludeOverlaps, setExcludeOverlaps] = useState(false)
-  const [policyActionFilter, setPolicyActionFilter] = useState<MacroPolicyAction | null>(null)
-  const [isolatedSlug, setIsolatedSlug] = useState<string | null>(null)
-
-  const preferredDefaultKey = defaultHorizonKeyFor(
-    snapshot?.defaultHorizonMonths ??
-      (snapshot?.catalyst.category === 'central_bank' ? 24 : 12),
-  )
-  const defaultHorizonKey: MacroCohortHorizonKey =
-    snapshot?.cohortsByHorizon && !snapshot.cohortsByHorizon[preferredDefaultKey].available
-      ? (HORIZON_OPTIONS.find((opt) => snapshot.cohortsByHorizon?.[opt.key].available)?.key ?? '12m')
-      : preferredDefaultKey
-  const activeHorizonKey: MacroCohortHorizonKey =
-    horizonOverride && snapshot?.cohortsByHorizon?.[horizonOverride].available
-      ? horizonOverride
-      : defaultHorizonKey
-  const activeHorizonMonths: MacroCohortHorizonMonths =
-    activeHorizonKey === '36m' ? 36 : activeHorizonKey === '24m' ? 24 : 12
-
-  const selectedHorizonEntry = snapshot?.cohortsByHorizon?.[activeHorizonKey] ?? null
-  const baseCohort = selectedHorizonEntry?.cohort ?? snapshot?.cohort ?? null
-
-  const { horizonPastReleases, upcomingReleases } = useMemo(() => {
-    if (!snapshot) return { horizonPastReleases: [], upcomingReleases: [] }
-    const asOfMs = Date.parse(snapshot.asOf)
-    const cutoffMs = subtractUtcMonthsMs(asOfMs, activeHorizonMonths)
-    const past: typeof snapshot.releases = []
-    const upcoming: typeof snapshot.releases = []
-    for (const row of snapshot.releases) {
-      const t = Date.parse(row.effectiveAt ?? row.originalScheduledAt)
-      const isPast = row.schedulingStatus === 'released' || (Number.isFinite(t) && t <= asOfMs)
-      if (!isPast) {
-        upcoming.push(row)
-      } else if (!snapshot.cohortsByHorizon || (Number.isFinite(t) && t >= cutoffMs)) {
-        past.push(row)
-      }
-    }
-    return { horizonPastReleases: past, upcomingReleases: upcoming }
-  }, [activeHorizonMonths, snapshot])
-
-  const activeCohort = useMemo(() => {
-    if (!snapshot || !baseCohort) return null
-    if (!excludeOverlaps && !policyActionFilter) return baseCohort
-    return buildCohortComparisonFromRows(snapshot.catalyst, horizonPastReleases, {
-      excludeOverlaps,
-      policyActionFilter,
-      horizonMonths: activeHorizonMonths,
-      fallbackReferenceDisplayClose: baseCohort.referenceDisplayClose,
-    })
-  }, [
-    activeHorizonMonths,
-    baseCohort,
-    excludeOverlaps,
-    horizonPastReleases,
-    policyActionFilter,
-    snapshot,
-  ])
-
-  const filteredOverlayPeers = useMemo(() => {
-    return horizonPastReleases.filter((r) => {
-      if (excludeOverlaps && r.overlappingReleases.length > 0) return false
-      if (policyActionFilter && r.policyAction !== policyActionFilter) return false
-      if (selectedDirection && r.surprise.direction !== selectedDirection) return false
-      return true
-    })
-  }, [excludeOverlaps, horizonPastReleases, policyActionFilter, selectedDirection])
-
-  const filteredTableReleases = useMemo(() => {
-    const includeUpcoming = !selectedDirection && !policyActionFilter && !excludeOverlaps
-    return includeUpcoming ? [...upcomingReleases, ...filteredOverlayPeers] : filteredOverlayPeers
-  }, [
-    excludeOverlaps,
-    filteredOverlayPeers,
-    policyActionFilter,
-    selectedDirection,
-    upcomingReleases,
-  ])
-
-  if ((manifestQuery.isLoading || seriesQuery.isLoading) && !snapshot) {
-    return (
-      <Panel>
-        <LoadingState rows={5} />
-      </Panel>
-    )
-  }
-
-  if ((manifestQuery.isError || seriesQuery.isError) && !snapshot) {
-    return (
-      <ErrorState
-        title="Unable to load Macro series"
-        message={seriesQuery.error?.message ?? manifestQuery.error?.message}
-        onRetry={() => {
-          void manifestQuery.refetch()
-          void seriesQuery.refetch()
-        }}
-      />
-    )
-  }
-
-  if (!snapshot || !manifest || !activeCohort) return null
-
-  const { catalyst } = snapshot
-  const windowPostMinutes: 60 | 90 = catalyst.windowPostMinutes === 90 ? 90 : 60
-  const isCentralBank = catalyst.category === 'central_bank'
-  const supportsReversal = catalyst.supportsStatementPresserReversal === true
-  const secondaryHorizon: '60m' | '90m' =
-    catalyst.secondaryHorizon ?? (windowPostMinutes === 90 ? '90m' : '60m')
-
-  const defaultSeriesMarkers: MacroEventMarker[] = supportsReversal
-    ? [{ offsetMinutes: 30, atIso: '', kind: 'press_conference', label: 'Presser (+30m)' }]
-    : []
-
-  const nowMs = (manifestQuery.data?.fetchedAtMs ?? Date.parse(manifest.asOf)) + serverClockOffsetMs
-  const nextScheduled =
-    [...snapshot.releases]
-      .filter(
-        (r) =>
-          (r.schedulingStatus === 'scheduled' || r.schedulingStatus === 'rescheduled') &&
-          r.effectiveAt &&
-          Date.parse(r.effectiveAt) > nowMs,
-      )
-      .sort((a, b) => Date.parse(a.effectiveAt ?? '') - Date.parse(b.effectiveAt ?? ''))
-      .at(0) ?? null
-
-  const tradeCta = resolveMacroTradeCta({
-    confirmedChainId: protocol.chainId,
-    manifestNetwork: manifest.network,
-    macroTag: catalystKey,
-  })
-
-  const filterSummaryParts: string[] = []
-  if (selectedDirection) filterSummaryParts.push(catalyst.surpriseLabels[selectedDirection])
-  if (policyActionFilter) filterSummaryParts.push(`Decision: ${policyActionFilter.toUpperCase()}`)
-  if (excludeOverlaps) filterSummaryParts.push('Overlaps excluded')
-
+function SeriesNav({ manifest, active, now }: { manifest: MacroManifest; active: MacroCatalystKey; now: number }) {
+  const events = manifest.events.filter(event => event.catalyst === active)
+  const next = selectPrimaryMacroEvent(manifest, now, events)
   return (
-    <div className="space-y-6">
-      <PageBreadcrumbBar
-        items={[
-          { label: 'Macro', to: '/macro' },
-          { label: catalyst.title },
-        ]}
-        rightSlot={
-          <>
-            <BreadcrumbActionLink to="/macro/methodology">Methodology</BreadcrumbActionLink>
-            {tradeCta ? (
-              <a
-                href={tradeCta.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-7 items-center gap-1 border border-brand-peach bg-brand-peach px-3 font-mono text-xs font-semibold text-app-bg transition-colors hover:border-content-primary hover:bg-content-primary hover:text-app-bg"
-              >
-                {tradeCta.label} ↗
-              </a>
-            ) : null}
-          </>
-        }
-      />
-
-      <header className="space-y-2">
-        <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-interactive">
-          {catalyst.reporter} · {catalyst.currency}
-        </p>
-        <h1 className="text-2xl font-bold tracking-tight text-content-primary sm:text-3xl">
-          {catalyst.title}
-        </h1>
-        <p className="max-w-3xl text-sm leading-6 text-content-secondary">
-          {catalyst.eventBrief?.whatItMeasures ?? catalyst.seriesDefinition}{' '}
-          {catalyst.eventBrief ? catalyst.eventBrief.whyItMovesUsd : ''}{' '}
-          <a
-            href={catalyst.archiveUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-mono text-xs text-interactive hover:underline"
-          >
-            Official {catalyst.reporter} archive{'\u00A0↗'}
-          </a>
-        </p>
-      </header>
-
-      {nextScheduled ? (
-        <Panel className="flex flex-wrap items-center justify-between gap-4 border-brand-peach/40 p-5">
-          <div className="space-y-1">
-            <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-interactive">
-              Next Confirmed Release · {formatReferencePeriod(nextScheduled.referencePeriod)}
-            </p>
-            <p className="font-mono text-sm font-semibold text-content-primary">
-              {nextScheduled.effectiveAt ? formatUtc(nextScheduled.effectiveAt) : 'TBA'}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <MacroCountdown
-              effectiveAt={nextScheduled.effectiveAt}
-              schedulingStatus={nextScheduled.schedulingStatus}
-              timingPrecision={nextScheduled.timingPrecision}
-              windowPostMinutes={windowPostMinutes}
-              serverClockOffsetMs={serverClockOffsetMs}
-              compact
-            />
-            <Link
-              to={`/macro/${nextScheduled.slug}`}
-              className="border border-brand-peach bg-brand-peach px-3 py-2 text-xs font-semibold text-app-bg transition-colors hover:border-content-primary hover:bg-content-primary hover:text-app-bg"
-            >
-              Open playbook →
-            </Link>
-          </div>
-        </Panel>
-      ) : null}
-
-      {/* Explicit 12m / 24m / 36m cohort horizon + central-bank decision filter bar */}
-      {snapshot.cohortsByHorizon ? (
-        <div
-          className="flex flex-wrap items-center justify-between gap-3 border border-brand-border/25 bg-surface-panel px-4 py-3"
-          data-testid="horizon-cohort-tabs"
-        >
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs font-semibold uppercase tracking-kicker text-content-tertiary">
-                Historical window
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Cohort history horizon">
-                {HORIZON_OPTIONS.map((opt) => {
-                  const entry = snapshot.cohortsByHorizon?.[opt.key]
-                  const available = entry?.available === true
-                  const active = activeHorizonKey === opt.key
-                  const countLabel = entry
-                    ? `${String(entry.eligiblePriceCount)}/${String(entry.totalInventoriedInHorizon)}`
-                    : '0/0'
-                  return (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      disabled={!available}
-                      aria-pressed={active}
-                      data-horizon-tab={opt.key}
-                      title={
-                        available
-                          ? `${opt.label} cohort: ${countLabel} priced releases`
-                          : `Insufficient historical coverage beyond shorter horizons for ${opt.label}`
-                      }
-                      onClick={() => {
-                        setHorizonOverride(opt.key)
-                        setIsolatedSlug(null)
-                      }}
-                      className={`action-target gap-1 border px-3 py-1 font-mono text-xs font-semibold transition-colors ${
-                        active
-                          ? 'border-interactive bg-interactive text-on-accent'
-                          : available
-                            ? 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-interactive hover:text-interactive'
-                            : 'cursor-not-allowed border-brand-border/15 bg-app-bg/40 text-content-tertiary/60'
-                      }`}
-                    >
-                      <span>{opt.label}</span>{' '}
-                      <span className="text-2xs opacity-80">
-                        {available ? `(${countLabel})` : '(No deeper data)'}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            {isCentralBank ? (
-              <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs" role="group" aria-label="Filter series by policy action">
-                <span className="text-xs font-semibold uppercase tracking-kicker text-content-tertiary">
-                  Decision
-                </span>
-                {(
-                  [
-                    { value: null, label: 'All' },
-                    { value: 'hike', label: 'Hike' },
-                    { value: 'hold', label: 'Hold' },
-                    { value: 'cut', label: 'Cut' },
-                  ] as const
-                ).map((opt) => {
-                  const active = policyActionFilter === opt.value
-                  return (
-                    <button
-                      key={opt.label}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        setPolicyActionFilter(opt.value)
-                        setIsolatedSlug(null)
-                      }}
-                      className={`action-target border px-2.5 py-1 font-semibold transition-colors ${
-                        active
-                          ? 'border-interactive bg-interactive text-on-accent'
-                          : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-interactive hover:text-interactive'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  )
-                })}
-              </div>
-            ) : null}
-          </div>
-          <span className="font-mono text-xs text-content-tertiary">
-            {activeCohort.dateRange
-              ? `${activeCohort.dateRange.start.slice(0, 10)} → ${activeCohort.dateRange.end.slice(0, 10)}`
-              : 'No priced releases in horizon'}
-          </span>
-        </div>
-      ) : null}
-
-      <Panel className="space-y-3 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold text-content-primary">
-              Normalized PLXY Reaction Overlay (−15m to +{String(windowPostMinutes)}m)
-            </h2>
-            <p className="text-xs text-content-tertiary">
-              {activeCohort.pointwiseBand
-                ? `Showing pointwise median & 25th–75th percentile band across ${String(activeCohort.completeOverlayCount)} complete paths.`
-                : `Showing individual comparable paths (${String(activeCohort.completeOverlayCount)} complete; pointwise band requires 6+).`}
-            </p>
-          </div>
-          <span className="font-mono text-xs text-content-secondary">
-            {filterSummaryParts.length > 0
-              ? `Filtered: ${filterSummaryParts.join(' · ')}`
-              : `All ${activeHorizonKey} historical paths`}
-          </span>
-        </div>
-
-        <ReactionChart
-          mode="relative"
-          peers={filteredOverlayPeers}
-          pointwiseBand={selectedDirection ? null : activeCohort.pointwiseBand}
-          isolatedPeerSlug={isolatedSlug}
-          onClearIsolation={() => {
-            setIsolatedSlug(null)
-          }}
-          maxOffset={windowPostMinutes}
-          markers={defaultSeriesMarkers}
-        />
-      </Panel>
-
-      {supportsReversal && activeCohort.statementPresserStats ? (
-        <StatementPresserSeriesPanel
-          stats={activeCohort.statementPresserStats}
-          catalystShortTitle={catalyst.shortTitle}
-        />
-      ) : null}
-
-      <ScenarioMatrix
-        cohort={activeCohort}
-        selectedDirection={selectedDirection}
-        onSelectDirection={(dir) => {
-          setSelectedDirection(dir)
-          setIsolatedSlug(null)
-        }}
-        definitionNote={catalyst.consensusPolicy}
-        overlapCount={baseCohort?.overlapCount ?? activeCohort.overlapCount ?? 0}
-        excludeOverlaps={excludeOverlaps}
-        onToggleExcludeOverlaps={(next) => {
-          setExcludeOverlaps(next)
-          setIsolatedSlug(null)
-        }}
-        showPolicyActionFilter={isCentralBank}
-        policyActionFilter={policyActionFilter}
-        onSelectPolicyAction={(action) => {
-          setPolicyActionFilter(action)
-          setIsolatedSlug(null)
-        }}
-      />
-
-      <ReleaseTable
-        releases={filteredTableReleases}
-        rangeBasis={activeCohort.rangeBasis}
-        selectedSlug={isolatedSlug}
-        onSelectSlug={(slug) => {
-          setIsolatedSlug(slug)
-        }}
-        secondaryHorizon={secondaryHorizon}
-        showPolicyAction={isCentralBank}
-        showReversalColumn={supportsReversal}
-        caption={`${catalyst.title} historical release reactions`}
-      />
-
-      <EvidenceNote
-        evidenceLabel={`${catalyst.shortTitle} · ${activeCohort.rangeBasisLabel}`}
-        disclosure={catalyst.consensusPolicy}
-        staleNotice={isStaleNotice}
-      />
+    <div className="series-nav">
+      <Link to={seriesLink(active)} className="md-link">← Events</Link>
+      <SlidingGroup as="nav" className="md-segments" aria-label="Event categories">
+        {manifest.catalysts.filter(cat => manifest.seriesAssets[cat.key]).map(cat => (
+          <Link key={cat.key} to={'/macro/' + cat.key} aria-current={active === cat.key ? 'page' : undefined}>
+            {symbol(cat.key)}
+          </Link>
+        ))}
+      </SlidingGroup>
+      {next && next.kind !== 'replay' && (
+        <Link to={'/macro/' + next.event.slug} className="md-link">
+          {next.kind === 'live' ? 'Live' : 'Next'} {symbol(active)} · {dateLabel(eventTime(next.event))} →
+        </Link>
+      )}
     </div>
   )
+}
+
+function SeriesFilters({ study, change }: { study: Study; change: (update: ParamChanges) => void }) {
+  const { months, period, decisions, policy, count, exclude, items } = study
+  const from = items.at(0)
+  const to = items.at(-1)
+  return (
+    <div className="series-filters">
+      {months.length > 1 ? (
+        <SlidingGroup role="group" className="md-segments" aria-label="History period">
+          {months.map(n => (
+            <button type="button" key={n} aria-pressed={n === period}
+              onClick={() => { change({ months: n, policy: null }) }}>{n}m</button>
+          ))}
+        </SlidingGroup>
+      ) : from && to ? (
+        <span className="md-label">{from !== to && dateLabel(from.date, from.date.slice(0, 4) !== to.date.slice(0, 4)) + ' – '}
+          {dateLabel(to.date, true)} · {items.length} {items.length === 1 ? 'release' : 'releases'}</span>
+      ) : null}
+      {decisions.length > 1 && (
+        <SlidingGroup role="group" className="md-segments" aria-label="Policy action">
+          <button type="button" aria-pressed={!policy} onClick={() => { change({ policy: null }) }}>All</button>
+          {decisions.map(action => (
+            <button type="button" className="capitalize" key={action} aria-pressed={action === policy}
+              onClick={() => { change({ policy: action }) }}>{action}</button>
+          ))}
+        </SlidingGroup>
+      )}
+      {count > 0 && (
+        <label>
+          <input type="checkbox" checked={exclude} onChange={() => { change({ overlaps: exclude ? null : 'exclude' }) }} />
+          Exclude overlaps ({count})
+        </label>
+      )}
+    </div>
+  )
+}
+
+function Archive({ study }: { study: Study }) {
+  const { archive, end, catalyst } = study
+  if (!archive.length) return null
+  return (
+    <details className="series-archive md-priors">
+      <summary>Release history <span className="md-muted">· {archive.length}</span><i className="md-chevron" /></summary>
+      <table>
+        <caption className="sr-only">{symbol(catalyst.key)} archive by release date</caption>
+        <thead><tr>
+          <th scope="col">Release</th><th scope="col">Actual</th><th scope="col">Forecast</th>
+          <th scope="col">PLXY · {horizonLabel(end)}</th><th className="md-table-extra" scope="col">Price source</th>
+        </tr></thead>
+        <tbody>
+          {archive.slice().reverse().map(item => {
+            const { row } = item
+            const value = reaction(item, end)
+            return (
+              <tr key={row.slug}>
+                <th scope="row">
+                  <Link to={'/macro/' + row.slug}>{dateLabel(item.date, true)}{overlaps(row).length > 0 && '*'}</Link>
+                </th>
+                <td className="md-mono">{row.firstActualText ?? '—'}</td>
+                <td className="md-mono">{item.forecast == null ? '—' : row.consensusText}</td>
+                <td>{value == null ? '—' : <Move value={value} />}</td>
+                <td className="md-table-extra md-muted">{end === 'Conference'
+                  ? row.context?.conference?.evidenceLabel ?? 'Unavailable' : row.evidenceLabel}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      <p className="md-note">{study.count > 0 && !study.exclude && '* Overlapping releases. '}
+        A dash marks missing or unverified data. Select a date for the full release.</p>
+    </details>
+  )
+}
+
+function SeriesSources({ study }: { study: Study }) {
+  const { catalyst, stats } = study
+  return (
+    <div className="md-sources md-event-sources">
+      <details>
+        <summary>About {symbol(catalyst.key)} and the data</summary>
+        <p>{catalyst.seriesDefinition} {catalyst.consensusPolicy}</p>
+        <p>Dates are publication dates in UTC. Actuals are the first published figures.
+          {' '}{catalyst.key === 'boj'
+            ? 'The Tokyo session compares its first and last minute closes. Its range uses the highest and lowest closes relative to the first. The exact decision minute is unknown. The press conference has a separate 60-minute window.'
+            : 'PLXY changes are measured from the last close before release. Missing minutes break the comparison.'}</p>
+        {catalyst.key === 'ppi' && <p>CPI and PPI are matched by reference month. They are published separately and either may come first.</p>}
+        {catalyst.key === 'ecb' && <p>The policy gap uses the latest published Fed upper bound at the time of each ECB decision.</p>}
+        {stats && <p>Across {stats.eligibleCount} complete 90-minute windows, {stats.fullReversalCount} full reversals.
+          {' '}Statement moves use the first 15 minutes. Conference moves run from +30 to +90 minutes.
+          {' '}The directional threshold is {stats.noiseFloorPct}%.</p>}
+        <p>Currency contributions use six synchronized Pyth FX minute closes and Plether basket weights.
+          Positive values lift PLXY. A basis point (bp) is 0.01%. The sum can differ from observed or sampled returns.
+          These are historical reference prices. Trading costs are excluded.</p>
+        <a className="md-link" href={catalyst.archiveUrl} target="_blank" rel="noopener noreferrer">Official {catalyst.reporter} archive ↗</a>
+      </details>
+      <Link className="md-link" to="/macro/methodology">Methodology →</Link>
+    </div>
+  )
+}
+
+function History({ snapshot, manifest, now, stale }: {
+  snapshot: MacroSeriesSnapshot
+  manifest: MacroManifest
+  now: number
+  stale: boolean
+}) {
+  const { key } = snapshot.catalyst
+  const related = key === 'ppi' ? 'cpi' : key === 'ecb' ? 'fomc' : null
+  const benchmark = useQuery(macroSeriesOptions(manifest, related))
+  const [params, setParams] = useSearchParams()
+  const [cursor, setCursor] = useState<string>()
+  const study = useMemo(() => seriesStudy(snapshot, params, benchmark.data), [snapshot, params, benchmark.data])
+  const { items, end } = study
+  const current = items.findIndex(item => item.row.slug === cursor)
+  const index = current < 0 ? items.length - 1 : current
+  const select = (i: number | null) => { setCursor(i == null ? undefined : items[i].row.slug) }
+  const change = (update: ParamChanges) => { setParams(changeParams(params, update), { replace: true }) }
+  const filter = (update: ParamChanges) => {
+    setCursor(undefined)
+    change({ a: null, b: null, ...update })
+  }
+
+  return (
+    <div className="macro-desk">
+      <SeriesNav manifest={manifest} active={key} now={now} />
+      <article className="md-playbook series-page">
+        <header className="series-heading">
+          <div>
+            <h1>{subjects[key]} &amp; the dollar</h1>
+            {items.length > 0 && <p>{seriesTakeaway(study)}</p>}
+          </div>
+          <div className="series-window">
+            <span className="md-label">PLXY window</span>
+            <Segments label="PLXY window" value={end} options={study.horizons}
+              onChange={value => { change({ end: String(value).toLowerCase() }) }} />
+          </div>
+        </header>
+        <div className="md-live-notices" role="status">
+          {stale && <p>Refresh failed. Showing the last verified Macro snapshot.</p>}
+          {benchmark.isError && related && <p>{symbol(related)} comparison is unavailable. <button className="md-link" type="button"
+            onClick={() => { void benchmark.refetch() }}>Retry</button></p>}
+        </div>
+        <div className="series-main">
+          <div className="series-plots">
+            {items.length ? <SeriesChart study={study} index={index} select={select} /> :
+              <p className="md-no-chart" role="status">{study.policy || study.exclude ? 'No matching releases.' : 'No published results or price history yet.'}</p>}
+          </div>
+          {items.length > 0 && <SeriesDetail study={study} index={index} select={select} />}
+          <SeriesFilters study={study} change={filter} />
+        </div>
+        {items.length > 1 && <SeriesCompare study={study} params={params} change={change} selected={items[index]} />}
+        <Archive study={study} />
+        <SeriesSources study={study} />
+      </article>
+      <footer className="md-publication">
+        <span>PLXY · Pyth FX · Updated {formatUtc(snapshot.asOf)}</span>
+        <Link to="/macro/risk-scanner" className="md-link">Risk scanner →</Link>
+      </footer>
+    </div>
+  )
+}
+
+export function MacroSeriesPage({ catalystKey }: { catalystKey: MacroCatalystKey }) {
+  const { manifest, snapshot, seriesQuery, manifestQuery, serverClockOffsetMs, isStaleNotice } =
+    useMacroSeriesSnapshot(catalystKey)
+  if ((manifestQuery.isLoading || seriesQuery.isLoading) && !snapshot) {
+    return <Panel><LoadingState rows={5} /></Panel>
+  }
+  if ((manifestQuery.isError || seriesQuery.isError) && !snapshot) {
+    return <ErrorState pageHeading title="Unable to load Macro series" message={seriesQuery.error?.message ?? manifestQuery.error?.message}
+      onRetry={() => {
+        if (!manifest || manifestQuery.isError) void manifestQuery.refetch()
+        if (seriesQuery.isError) void seriesQuery.refetch()
+      }} />
+  }
+  if (!snapshot || !manifest) return <EmptyState pageHeading title="Series unavailable" message="No archive is published for this category." />
+  return <History key={catalystKey} snapshot={snapshot} manifest={manifest} stale={isStaleNotice}
+    now={(manifestQuery.data?.fetchedAtMs ?? Date.parse(manifest.asOf)) + serverClockOffsetMs} />
 }

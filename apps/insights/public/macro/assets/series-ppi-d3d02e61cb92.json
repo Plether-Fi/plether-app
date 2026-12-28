@@ -3236,7 +3236,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": -1,
+        "forecast": -2,
+        "details": [
+          {
+            "label": "Final demand 12-month (NSA)",
+            "value": "+5.7%",
+            "sourceLabel": "BLS Producer Price Index (Nov 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_12152026.htm"
+          },
+          {
+            "label": "Goods / Services (m/m SA)",
+            "value": "−1.4% / +0.5%",
+            "sourceLabel": "BLS Producer Price Index (Nov 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_12152026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 107269209,
+          "changes": {
+            "1": {
+              "EUR": 9804,
+              "JPY": 725,
+              "GBP": 2655,
+              "CAD": -781,
+              "SEK": 841,
+              "CHF": 681
+            },
+            "15": {
+              "EUR": -3432,
+              "JPY": 2920,
+              "GBP": 5309,
+              "CAD": -961,
+              "SEK": 1117,
+              "CHF": -720
+            },
+            "60": {
+              "EUR": -52453,
+              "JPY": 3560,
+              "GBP": -3628,
+              "CAD": -3484,
+              "SEK": -4178,
+              "CHF": -1970
+            }
+          }
+        }
+      }
     },
     {
       "slug": "ppi-2026-11-13",
@@ -3586,7 +3633,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 3,
+        "forecast": 4,
+        "details": [
+          {
+            "label": "Final demand 12-month (NSA)",
+            "value": "+6.5%",
+            "sourceLabel": "BLS Producer Price Index (Oct 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_11132026.htm"
+          },
+          {
+            "label": "Prior-month revision",
+            "value": "Sep revised to +1.4%",
+            "sourceLabel": "BLS Producer Price Index (Oct 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_11132026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 104752101,
+          "changes": {
+            "1": {
+              "EUR": -16177,
+              "JPY": -4008,
+              "GBP": -3274,
+              "CAD": -2581,
+              "SEK": -1008,
+              "CHF": -814
+            },
+            "15": {
+              "EUR": -23530,
+              "JPY": -1258,
+              "GBP": -8938,
+              "CAD": -4733,
+              "SEK": -2312,
+              "CHF": -1180
+            },
+            "60": {
+              "EUR": 37746,
+              "JPY": 2408,
+              "GBP": 2389,
+              "CAD": -4672,
+              "SEK": 3567,
+              "CHF": 162
+            }
+          }
+        }
+      }
     },
     {
       "slug": "ppi-2026-10-15",
@@ -3936,7 +4030,48 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 13,
+        "forecast": 5,
+        "details": [
+          {
+            "label": "Final demand energy (m/m SA)",
+            "value": "+10.8%",
+            "sourceLabel": "BLS Producer Price Index (Sep 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_10152026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 103749084,
+          "changes": {
+            "1": {
+              "EUR": 25981,
+              "JPY": 3240,
+              "GBP": 4513,
+              "CAD": 4762,
+              "SEK": 2130,
+              "CHF": 1283
+            },
+            "15": {
+              "EUR": -16668,
+              "JPY": -13749,
+              "GBP": -2920,
+              "CAD": -310,
+              "SEK": -3483,
+              "CHF": -2486
+            },
+            "60": {
+              "EUR": -15687,
+              "JPY": -27541,
+              "GBP": -2301,
+              "CAD": 680,
+              "SEK": -4789,
+              "CHF": -9090
+            }
+          }
+        }
+      }
     },
     {
       "slug": "ppi-2026-09-10",
@@ -4290,7 +4425,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 4,
+        "forecast": 4,
+        "details": [
+          {
+            "label": "Final demand 12-month (NSA)",
+            "value": "+5.4%",
+            "sourceLabel": "BLS Producer Price Index (Aug 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_09102026.htm"
+          },
+          {
+            "label": "Goods / Services (m/m SA)",
+            "value": "+1.1% / +0.1%",
+            "sourceLabel": "BLS Producer Price Index (Aug 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_09102026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 100688496,
+          "changes": {
+            "1": {
+              "EUR": 21080,
+              "JPY": 3837,
+              "GBP": 4248,
+              "CAD": 2486,
+              "SEK": 1894,
+              "CHF": 1600
+            },
+            "15": {
+              "EUR": 102455,
+              "JPY": 5010,
+              "GBP": 20264,
+              "CAD": 10980,
+              "SEK": 7369,
+              "CHF": 6090
+            },
+            "60": {
+              "EUR": 95592,
+              "JPY": -13067,
+              "GBP": 19291,
+              "CAD": 7062,
+              "SEK": 12037,
+              "CHF": 3242
+            }
+          }
+        }
+      }
     },
     {
       "slug": "ppi-2026-08-13",
@@ -4640,7 +4822,48 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 0,
+        "forecast": 2,
+        "details": [
+          {
+            "label": "Prior-month revision",
+            "value": "Jun revised to −0.1%",
+            "sourceLabel": "BLS Producer Price Index (Jul 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_08132026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 101650962,
+          "changes": {
+            "1": {
+              "EUR": -2451,
+              "JPY": -1428,
+              "GBP": -443,
+              "CAD": 0,
+              "SEK": 207,
+              "CHF": -691
+            },
+            "15": {
+              "EUR": -490,
+              "JPY": -4369,
+              "GBP": -5044,
+              "CAD": -4045,
+              "SEK": -3110,
+              "CHF": -1642
+            },
+            "60": {
+              "EUR": -20099,
+              "JPY": -5883,
+              "GBP": -10796,
+              "CAD": -7515,
+              "SEK": -5686,
+              "CHF": -3458
+            }
+          }
+        }
+      }
     },
     {
       "slug": "ppi-2026-07-15",
@@ -4990,7 +5213,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": -3,
+        "forecast": 0,
+        "details": [
+          {
+            "label": "Final demand 12-month (NSA)",
+            "value": "+5.5%",
+            "sourceLabel": "BLS Producer Price Index (Jun 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_07152026.htm"
+          },
+          {
+            "label": "Final demand energy (m/m SA)",
+            "value": "−6.4%",
+            "sourceLabel": "BLS Producer Price Index (Jun 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_07152026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 102661255,
+          "changes": {
+            "1": {
+              "EUR": -18137,
+              "JPY": -3730,
+              "GBP": -3186,
+              "CAD": -1577,
+              "SEK": -2261,
+              "CHF": -1824
+            },
+            "15": {
+              "EUR": -54413,
+              "JPY": -10125,
+              "GBP": -11150,
+              "CAD": -9852,
+              "SEK": -6868,
+              "CHF": -6609
+            },
+            "60": {
+              "EUR": -51472,
+              "JPY": -7439,
+              "GBP": -13539,
+              "CAD": -3976,
+              "SEK": -6569,
+              "CHF": -8134
+            }
+          }
+        }
+      }
     },
     {
       "slug": "ppi-2026-06-11",
@@ -5344,7 +5614,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 11,
+        "forecast": 6,
+        "details": [
+          {
+            "label": "Final demand 12-month (NSA)",
+            "value": "+6.5%",
+            "sourceLabel": "BLS Producer Price Index (May 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_06112026.htm"
+          },
+          {
+            "label": "Final demand goods (m/m SA)",
+            "value": "+2.8%",
+            "sourceLabel": "BLS Producer Price Index (May 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_06112026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 101854813,
+          "changes": {
+            "1": {
+              "EUR": -20099,
+              "JPY": -1237,
+              "GBP": -4336,
+              "CAD": -1214,
+              "SEK": -1834,
+              "CHF": -982
+            },
+            "15": {
+              "EUR": -17648,
+              "JPY": -831,
+              "GBP": -2389,
+              "CAD": 830,
+              "SEK": 522,
+              "CHF": -134
+            },
+            "60": {
+              "EUR": -15197,
+              "JPY": -2984,
+              "GBP": -796,
+              "CAD": 5233,
+              "SEK": -3045,
+              "CHF": -2411
+            }
+          }
+        }
+      }
     },
     {
       "slug": "ppi-2026-05-13",
@@ -5694,7 +6011,48 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 14,
+        "forecast": 5,
+        "details": [
+          {
+            "label": "Notable move",
+            "value": "Largest monthly final-demand rise since Mar 2022",
+            "sourceLabel": "BLS Producer Price Index (Apr 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_05132026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 100265921,
+          "changes": {
+            "1": {
+              "EUR": 26472,
+              "JPY": 2664,
+              "GBP": 6371,
+              "CAD": 1730,
+              "SEK": 2935,
+              "CHF": 1726
+            },
+            "15": {
+              "EUR": -2451,
+              "JPY": -86,
+              "GBP": 885,
+              "CAD": -3327,
+              "SEK": 1470,
+              "CHF": 1026
+            },
+            "60": {
+              "EUR": 5392,
+              "JPY": -171,
+              "GBP": -2301,
+              "CAD": -1863,
+              "SEK": 1883,
+              "CHF": 1399
+            }
+          }
+        }
+      }
     },
     {
       "slug": "ppi-2026-04-14",
@@ -6044,7 +6402,54 @@
       "eligibleForPrice": true,
       "eligibleForSurprise": true,
       "eligibleForExcursion": true,
-      "exclusionReasons": []
+      "exclusionReasons": [],
+      "context": {
+        "actual": 5,
+        "forecast": 11,
+        "details": [
+          {
+            "label": "Final demand 12-month (NSA)",
+            "value": "+4.0%",
+            "sourceLabel": "BLS Producer Price Index (Mar 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_04142026.htm"
+          },
+          {
+            "label": "Prior-month revision",
+            "value": "Feb revised to +0.5%",
+            "sourceLabel": "BLS Producer Price Index (Mar 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_04142026.htm"
+          }
+        ],
+        "currencies": {
+          "start": 99744249,
+          "changes": {
+            "1": {
+              "EUR": -14707,
+              "JPY": -5414,
+              "GBP": -2124,
+              "CAD": 396,
+              "SEK": -1148,
+              "CHF": -611
+            },
+            "15": {
+              "EUR": 21079,
+              "JPY": -1534,
+              "GBP": 1239,
+              "CAD": 1981,
+              "SEK": 3354,
+              "CHF": 750
+            },
+            "60": {
+              "EUR": 19608,
+              "JPY": 3624,
+              "GBP": 8937,
+              "CAD": -3503,
+              "SEK": 8362,
+              "CHF": 2813
+            }
+          }
+        }
+      }
     },
     {
       "slug": "ppi-2026-03-12",
@@ -6092,7 +6497,12 @@
       "exclusionReasons": [
         "missing_price_window",
         "missing_consensus_proof"
-      ]
+      ],
+      "context": {
+        "actual": null,
+        "forecast": null,
+        "details": []
+      }
     },
     {
       "slug": "ppi-2026-02-12",
@@ -6140,7 +6550,12 @@
       "exclusionReasons": [
         "missing_price_window",
         "missing_consensus_proof"
-      ]
+      ],
+      "context": {
+        "actual": null,
+        "forecast": null,
+        "details": []
+      }
     },
     {
       "slug": "ppi-2026-01-14",
@@ -6188,7 +6603,12 @@
       "exclusionReasons": [
         "missing_price_window",
         "missing_consensus_proof"
-      ]
+      ],
+      "context": {
+        "actual": null,
+        "forecast": null,
+        "details": []
+      }
     }
   ]
 }
