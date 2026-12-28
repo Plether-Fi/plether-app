@@ -1477,6 +1477,98 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(apiRes.headers.get('x-plether-geo-restriction')).toBeNull()
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+
+  it('captures verified ?ref= and /r/<code> onto *.plether.com without clobbering existing cookies on 404/503', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const env = {
+      INSIGHTS_BACKEND_URL: 'https://backend.example.com',
+      ALB_ORIGIN_SECRET: 'origin-secret',
+      ASSETS: assets,
+    }
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: { code: 'k7m4p9x2' } }), { status: 200 }),
+    )
+    const okRes = await worker.fetch(
+      new Request('https://insights.plether.com/divisions?ref=K7M4P9X2&q=alice'),
+      env,
+    )
+    expect(okRes.status).toBe(302)
+    expect(okRes.headers.get('Location')).toBe('https://insights.plether.com/divisions?q=alice')
+    expect(okRes.headers.get('Set-Cookie')).toContain('plether_ref=k7m4p9x2; Domain=plether.com;')
+    expect(okRes.headers.get('Cache-Control')).toBe('private, no-store, max-age=0')
+
+    fetchMock.mockResolvedValueOnce(new Response('not found', { status: 404 }))
+    const invalidRes = await worker.fetch(
+      new Request('https://insights.plether.com/?ref=nonexistent', {
+        headers: { Cookie: 'plether_ref=k7m4p9x2' },
+      }),
+      env,
+    )
+    expect(invalidRes.status).toBe(302)
+    expect(invalidRes.headers.get('Set-Cookie')).toBeNull()
+
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ data: { code: 'partner_1' } }), { status: 200 }))
+    const sepoliaRes = await worker.fetch(
+      new Request('https://insights.sepolia.plether.com/r/partner_1'),
+      env,
+    )
+    expect(sepoliaRes.status).toBe(302)
+    expect(sepoliaRes.headers.get('Location')).toBe('https://insights.sepolia.plether.com/')
+    expect(sepoliaRes.headers.get('Set-Cookie')).toContain('plether_ref_sepolia=partner_1; Domain=sepolia.plether.com;')
+  })
+
+  it('keeps public Insights edge caching active when only plether_ref cookie is present and blocks cross-origin code generation', async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ data: { ok: true } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const env = {
+      INSIGHTS_BACKEND_URL: 'https://backend.example.com',
+      ASSETS: assets,
+    }
+
+    // Request with ONLY plether_ref cookie remains edge-cached and strips Cookie upstream.
+    const refCachedRes = await worker.fetch(
+      new Request('https://insights.plether.com/api/insights/v1/referrals/leaderboard', {
+        headers: { Cookie: 'plether_ref=k7m4p9x2' },
+      }),
+      env,
+    )
+    expect(refCachedRes.status).toBe(200)
+    const [, refInit] = fetchMock.mock.calls[0] as [unknown, RequestInit & { cf?: { cacheEverything?: boolean } }]
+    expect(refInit.cf?.cacheEverything).toBe(true)
+    expect((refInit.headers as Headers).has('Cookie')).toBe(false)
+
+    // Request with __Host-plether_divisions session cookie still bypasses edge cache.
+    await worker.fetch(
+      new Request('https://insights.plether.com/api/insights/v1/referrals/leaderboard', {
+        headers: { Cookie: 'plether_ref=k7m4p9x2; __Host-plether_divisions=secret' },
+      }),
+      env,
+    )
+    const [, sessionInit] = fetchMock.mock.calls[1] as [unknown, RequestInit & { cf?: { cacheEverything?: boolean } }]
+    expect(sessionInit.cf).toBeUndefined()
+
+    // Cross-origin POST /api/insights/v1/referrals/codes is blocked at edge.
+    const badOriginRes = await worker.fetch(
+      new Request('https://insights.plether.com/api/insights/v1/referrals/codes', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://evil.example',
+          'Content-Type': 'application/json',
+        },
+        body: '{}',
+      }),
+      env,
+    )
+    expect(badOriginRes.status).toBe(403)
+    expect(badOriginRes.headers.get('Cache-Control')).toBe('private, no-store, max-age=0')
+  })
 })
 
 describe('Plether Macro Pages Worker routes, R2 manifest precedence, live window adapter, and OG unfurls', () => {

@@ -19,6 +19,7 @@ import Plether.Perps.ExecutionProgressSpec (executionProgressSpec)
 import Plether.Perps.ProtectionExecutionSpec (protectionExecutionSpec)
 import Plether.Vaults.ActivityDatabaseSpec (vaultActivityDatabaseSpec)
 import Plether.Vaults.ActivityIndexerIntegrationSpec (vaultActivityIndexerIntegrationSpec)
+import Plether.Referrals.DatabaseSpec (referralsDatabaseSpec)
 import System.Environment (lookupEnv)
 import System.Exit (die)
 import Test.Hspec (hspec)
@@ -48,6 +49,7 @@ main = do
         registrationDatabaseSpec $ T.pack value
         vaultActivityDatabaseSpec $ T.pack value
         vaultActivityIndexerIntegrationSpec $ T.pack value
+        referralsDatabaseSpec $ T.pack value
     Nothing
       | required ->
           die

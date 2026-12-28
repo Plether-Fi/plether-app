@@ -6,6 +6,9 @@ import './index.css'
 import App from './App'
 import { InsightsThemeProvider } from './components/InsightsTheme'
 import { InsightsApiError } from './api/client'
+import { captureReferralFromUrl } from './utils/referralCookie'
+
+captureReferralFromUrl()
 
 const queryClient = new QueryClient({
   defaultOptions: {

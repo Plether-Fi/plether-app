@@ -34,6 +34,7 @@ Plether Insights (`apps/insights`) is Plether's **Perps-only Protocol & Infrastr
 | `/keepers` | **Permissionless Keepers Monitor** — dynamically detects every on-chain keeper (`tx.from`) across Order execution, LP settlement, TP/SL protection, Liquidation, and Oracle update transactions: executions & share %, latency (`p50`/`p95`), live ETH balance, bounties earned, and recent tx feed (no special-casing for Plether-run keepers) | Traders + LPs + Keepers | Stage 2 / 5 |
 | `/divisions` | **Plether Divisions** — live weekly rankings, tier ladder, Discord registration count | Traders | Existing (moved from `/`) |
 | `/results` | **Weekly Results Archive** — published weekly Divisions results | Traders | Existing |
+| `/referrals` | **Silver+ Referral Program** — affiliate link generator (Silver+ & partners), active-trader leaderboard, recent verified connections | Traders + Partners | Referral Program |
 | `/methodology` | **Divisions Methodology** — scoring & tier progression rules | Traders | Existing |
 | `/register` | **Link Discord** — Discord OAuth + owner wallet verification | Traders | Existing |
 | `/wallets/:address` | **Public Trading Account Inspector** — Divisions rank/badge, open position & margin health, receipt-level trade history, TP/SL protections, LP request history | Traders + LPs | Stage 0 → 3 |
@@ -61,6 +62,11 @@ All endpoints return the standard Plether envelope `{ "data": ..., "meta": { "ch
 | `/api/insights/v1/keepers/status` | GET, HEAD | 15s | All on-chain detected keepers (`tx.from`): roles, executions, share %, latency, live ETH balance, bounties |
 | `/api/insights/v1/keepers/activity` | GET, HEAD | 15s | Paginated recent permissionless keeper transactions (orders, LP settlements, protections, liquidations, oracle) |
 | `/api/insights/v1/wallets/0x<40-hex>/summary` | GET, HEAD | 15s | Public Trading Account summary |
+| `/api/insights/v1/wallets/0x<40-hex>/referrals` | GET, HEAD | 15s | Public verified (`assigned`) referral profile for Trading Account |
+| `/api/insights/v1/referrals/codes/:code` | GET, HEAD | 30s | Active referral code validation preview |
+| `/api/insights/v1/referrals/overview` | GET, HEAD | 15s | Public referral program KPIs |
+| `/api/insights/v1/referrals/leaderboard` | GET, HEAD | 15s | Public referrers ranked by active referred traders |
+| `/api/insights/v1/referrals/recent` | GET, HEAD | 15s | Recent verified (`assigned`) referral connections |
 | `/api/insights/v1/protocol/manifest` | GET, HEAD | 60s | Verified contracts, runtime hashes, live economic parameters, pause flags |
 | `/api/insights/v1/infra/status` | GET, HEAD | 15s | Action readiness, workers, AA health, Pyth freshness, indexer lag, RPC status |
 | `/api/insights/v1/divisions/*` | GET, HEAD | 15s | Existing (`stats`, `traders`, `live`, `current`, `history`) |

@@ -6,7 +6,7 @@ module Plether.Insights.Divisions
   , mainnetV23OrderRouter, isDivisionsDiscontinuedOnChain
   , publicationTime, divisionTimestamp
   , DivisionRelease (..), divisionReleaseForWeek, divisionReleaseForWeekForChain
-  , divisionWeekStart, publishedWallets
+  , divisionWeekStart, publishedWallets, tiers, isSilverOrHigher
   ) where
 
 import Control.Monad (unless)
@@ -101,6 +101,10 @@ rankScores scores = zip sorted $ go 1 Nothing sorted
 
 tiers :: [Text]
 tiers = ["Iron", "Bronze", "Silver", "Gold", "Platinum", "Diamond"]
+
+isSilverOrHigher :: Text -> Bool
+isSilverOrHigher tier =
+  tier `elem` (["Silver", "Gold", "Platinum", "Diamond"] :: [Text])
 
 -- Parse only the immutable state needed to advance, and reject corrupt state.
 previousState :: Value -> Parser (Integer, Integer, Map.Map Text (Int, Int))

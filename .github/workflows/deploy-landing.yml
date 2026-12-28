@@ -55,9 +55,41 @@ jobs:
           test -s dist/404.html
           test -s dist/_headers
           test -s dist/_redirects
+          test -s dist/_worker.js
           test -s dist/og-image.png
           grep -q 'rel="preload" as="font"' dist/index.html
           grep -q 'Settled in USDG.' dist/index.html
+
+      - name: Generate Cloudflare Pages wrangler config
+        working-directory: apps/landing
+        env:
+          MAINNET_BACKEND_URL: ${{ vars.MAINNET_BACKEND_URL }}
+        run: |
+          cat > wrangler.toml <<EOF
+          name = "plether-landing"
+          pages_build_output_dir = "dist"
+          compatibility_date = "2026-07-17"
+
+          [vars]
+          MAINNET_BACKEND_URL = "${MAINNET_BACKEND_URL}"
+          INSIGHTS_PUBLIC_ORIGIN = "https://insights.plether.com"
+          EOF
+
+      - name: Configure ALB origin secret on Pages
+        working-directory: apps/landing
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ALB_ORIGIN_SECRET: ${{ secrets.ALB_ORIGIN_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ALB_ORIGIN_SECRET" ]; then
+            echo "ALB_ORIGIN_SECRET is not configured for plether-landing; skipping Pages origin secret sync (falling back to public Insights code lookup)."
+            exit 0
+          fi
+          printf '%s\n' "$ALB_ORIGIN_SECRET" |
+            npx --yes wrangler@4.103.0 pages secret put ALB_ORIGIN_SECRET \
+              --project-name=plether-landing
 
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v3

@@ -247,4 +247,70 @@ describe('ShareCardModal', () => {
       expect.stringContaining(encodeURIComponent('https://insights.plether.com/oracle')),
     )
   })
+
+  it('supports toggling, selecting, and entering a referral link for the card preview and X share URL', async () => {
+    render(
+      <ShareCardModal
+        cards={CARDS}
+        referralCodes={[
+          {
+            code: 'K7M3P9Q2',
+            source: 'self_service',
+            active: true,
+            partnerLabel: null,
+            eligibleTier: 'Silver',
+            eligibleWeekStart: 1796590800,
+            createdAt: '2026-12-01T10:00:00Z',
+          },
+          {
+            code: 'alpha-desk',
+            source: 'partner',
+            active: true,
+            partnerLabel: 'Alpha Desk',
+            eligibleTier: null,
+            eligibleWeekStart: null,
+            createdAt: '2026-12-01T10:00:00Z',
+          },
+        ]}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
+
+    // Unchecked by default when viewer wallet isn't connected, with unlock guidance link
+    const toggle = await screen.findByRole('checkbox', { name: /Include referral link/i })
+    expect(toggle).not.toBeChecked()
+    expect(screen.getByText(/Silver division/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /How to unlock/i })).toHaveAttribute('href', '/referrals')
+    expect(screen.getByRole('link', { name: 'Post on X ↗' }).getAttribute('href')).not.toContain('ref%3D')
+
+    // Quick-pick button enables referral with first code
+    fireEvent.click(screen.getByRole('button', { name: /Use K7M3P9Q2/i }))
+    expect(toggle).toBeChecked()
+    expect(screen.getByRole('textbox', { name: 'Referral code' })).toHaveValue('K7M3P9Q2')
+    expect(screen.getByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('ref%3DK7M3P9Q2'),
+    )
+    const imgWithRef = screen.getByAltText('Preview of Divisions Badge share card')
+    expect(decodeURIComponent(imgWithRef.getAttribute('src') ?? '')).toContain('app.sepolia.plether.com/?ref=K7M3P9Q2')
+
+    // Switching to partner code chip updates both SVG preview and X intent URL
+    fireEvent.click(screen.getByRole('button', { name: 'alpha-desk' }))
+    expect(screen.getByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('ref%3Dalpha-desk'),
+    )
+    expect(decodeURIComponent(imgWithRef.getAttribute('src') ?? '')).toContain('app.sepolia.plether.com/?ref=alpha-desk')
+
+    // Entering an invalid code shows validation feedback and strips ref from URL
+    fireEvent.change(screen.getByRole('textbox', { name: 'Referral code' }), { target: { value: 'a' } })
+    expect(screen.getByText(/Use 3–32 letters, numbers, hyphens, or underscores/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Post on X ↗' }).getAttribute('href')).not.toContain('ref%3D')
+
+    // Turning off removes referral link cleanly
+    fireEvent.click(toggle)
+    expect(toggle).not.toBeChecked()
+    expect(decodeURIComponent(imgWithRef.getAttribute('src') ?? '')).not.toContain('data-referral-badge')
+  })
 })

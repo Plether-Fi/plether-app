@@ -9,6 +9,7 @@ const protocolContext = vi.hoisted(() => vi.fn())
 const walletSummaryQuery = vi.hoisted(() => vi.fn())
 const walletExposureQuery = vi.hoisted(() => vi.fn())
 const walletEventsQuery = vi.hoisted(() => vi.fn())
+const walletReferralsQuery = vi.hoisted(() => vi.fn())
 const fadRiskQuery = vi.hoisted(() => vi.fn())
 const protocolManifestQuery = vi.hoisted(() => vi.fn())
 const liquidityAttributionQuery = vi.hoisted(() => vi.fn())
@@ -21,6 +22,7 @@ vi.mock('../api', async (importOriginal) => ({
   useWalletSummary: walletSummaryQuery,
   useWalletExposure: walletExposureQuery,
   useWalletEvents: walletEventsQuery,
+  useWalletReferrals: walletReferralsQuery,
   useMarketFadRisk: fadRiskQuery,
   useProtocolManifest: protocolManifestQuery,
   useLiquidityAttribution: liquidityAttributionQuery,
@@ -106,6 +108,13 @@ beforeEach(() => {
     refetch: vi.fn(),
   })
   walletExposureQuery.mockReturnValue({
+    data: undefined,
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  })
+  walletReferralsQuery.mockReturnValue({
     data: undefined,
     isLoading: false,
     isError: false,
@@ -580,5 +589,68 @@ describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
     expect(screen.getAllByText('1,250.50 shares').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText('Share price unavailable')).toBeInTheDocument()
     expect(screen.queryByText(/≈ .* USDG/)).not.toBeInTheDocument()
+  })
+
+  it('displays header Referred by metadata and verified referrals in the Referrals tab', () => {
+    const referrerAddr = `0x${'c'.repeat(40)}`
+    const refereeAddr = `0x${'d'.repeat(40)}`
+    walletReferralsQuery.mockReturnValue({
+      data: {
+        account: testAccount,
+        divisionsDiscontinued: false,
+        referredBy: {
+          tradingAccount: referrerAddr,
+          discordUsername: 'mentor_fx',
+          partnerLabel: null,
+          currentTier: 'Gold',
+          code: 'k7m4p9x2',
+          assignedAt: '2026-12-10T10:00:00Z',
+        },
+        affiliate: {
+          eligible: true,
+          requiredTier: 'Silver',
+          currentTier: 'Silver',
+          codes: [
+            {
+              code: 'mycode88',
+              source: 'self_service',
+              active: true,
+              partnerLabel: null,
+              eligibleTier: 'Silver',
+              eligibleWeekStart: 1796590800,
+              createdAt: '2026-12-12T00:00:00Z',
+            },
+          ],
+          totalReferred: 1,
+          activeReferred: 1,
+          rankedReferred: 0,
+        },
+        referrals: {
+          items: [
+            {
+              tradingAccount: refereeAddr,
+              discordUsername: 'invited_trader',
+              currentTier: null,
+              hasTraded: true,
+              code: 'mycode88',
+              assignedAt: '2026-12-14T12:00:00Z',
+            },
+          ],
+          total: 1,
+          limit: 25,
+          offset: 0,
+        },
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    })
+
+    renderAt(`/wallets/${testAccount}?tab=referrals`)
+    expect(screen.getAllByText('@mentor_fx').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('Referrer · 1 referred')).toBeInTheDocument()
+    expect(screen.getByText('@invited_trader')).toBeInTheDocument()
+    expect(screen.getByText('Active Trader')).toBeInTheDocument()
   })
 })

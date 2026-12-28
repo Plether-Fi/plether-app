@@ -58,6 +58,9 @@ library
         Plether.Api.BackgroundWorkers
         Plether.Legal.TermsAcceptance
         Plether.Handlers.LegalTerms
+        Plether.Referrals.Code
+        Plether.Referrals
+        Plether.Handlers.Referrals
         Plether.Passkeys.Auth
         Plether.Passkeys.Names
         Plether.Handlers.PasskeyNames
@@ -547,6 +550,7 @@ test-suite plether-api-test
         Plether.Types.ProtocolSpec
         Plether.Types.PerpsSpec
         Plether.Legal.TermsAcceptanceSpec
+        Plether.ReferralsSpec
     build-depends:
         base >= 4.17 && < 5,
         plether-api,
@@ -599,6 +603,7 @@ test-suite plether-api-integration-test
         Plether.Keeper.LpSettlementDatabaseSpec
         Plether.Keeper.LiquidationMonitoringSpec
         Plether.Keeper.PythCachePairSpec
+        Plether.Referrals.DatabaseSpec
         Plether.Keeper.LpSettlementWorkerSpec
         Plether.Insights.DatabaseSpec
         Plether.Insights.RegistrationDatabaseSpec

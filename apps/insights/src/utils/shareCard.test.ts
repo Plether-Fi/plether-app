@@ -12,6 +12,7 @@ import { parseOgImageRoute, resolveRouteOgMeta } from '../og/ogMeta.js'
 import {
   SHARE_CARD_HEIGHT,
   SHARE_CARD_WIDTH,
+  appendReferralToShareUrl,
   buildShareCardSvg,
   buildShareTweetUrl,
   escapeXml,
@@ -813,5 +814,75 @@ describe('shareCard SVG & social helpers', () => {
     expect(partnerOgSvg).toContain('PYTH &amp; CO')
     expect(partnerOgSvg).toContain('Across Every Arbitrum Session With Verified Confidence…')
     expect(partnerOgSvg).toContain('Atomic 6-currency oracle admission with live confidence telemetry and deterministic guard…')
+  })
+
+  it('renders referral link badge on mainnet and Sepolia cards and preserves query params in share URLs', () => {
+    const mainnetSvg = buildShareCardSvg(
+      {
+        kind: 'division',
+        traderLabel: '@alpha_trader',
+        account,
+        networkName: 'Arbitrum One',
+        tier: 'Gold',
+        rank: 2,
+        weeklyReturnLabel: '+18.40%',
+        activeDays: 5,
+        weekLabel: 'Ended 11 Dec 2026',
+        provisional: false,
+      },
+      { referralCode: 'K7M3P9Q2' },
+    )
+    expect(mainnetSvg).toContain('data-referral-badge="true"')
+    expect(mainnetSvg).toContain('>REF</text>')
+    expect(mainnetSvg).toContain('>plether.com/r/K7M3P9Q2</text>')
+    expect(mainnetSvg).toContain('>Arbitrum One</text>')
+
+    const sepoliaSvg = buildShareCardSvg(
+      {
+        kind: 'position',
+        traderLabel: '@alpha_trader',
+        account,
+        networkName: 'Arbitrum Sepolia',
+        releaseVersion: 'v2.2.0',
+        market: 'PLXY-PERP',
+        side: 'long',
+        size: '500000000000000000000',
+        entryPrice: '94500000',
+        marginAssets: '200000000',
+        unrealizedPnlAssets: '50000000',
+        liquidatable: false,
+      },
+      { referralCode: 'alpha-desk' },
+    )
+    expect(sepoliaSvg).toContain('data-referral-badge="true"')
+    expect(sepoliaSvg).toContain('>app.sepolia.plether.com/?ref=alpha-desk</text>')
+
+    // Invalid referral codes are ignored without emitting a badge
+    const invalidSvg = buildShareCardSvg(
+      {
+        kind: 'division',
+        traderLabel: '@alpha_trader',
+        account,
+        networkName: 'Arbitrum One',
+        tier: 'Gold',
+        rank: 2,
+        weeklyReturnLabel: '+18.40%',
+        activeDays: 5,
+        weekLabel: 'Ended 11 Dec 2026',
+        provisional: false,
+      },
+      { referralCode: 'bad code!' },
+    )
+    expect(invalidSvg).not.toContain('data-referral-badge="true"')
+
+    expect(
+      appendReferralToShareUrl(`https://insights.plether.com/wallets/${account}?card=position`, 'K7M3P9Q2'),
+    ).toBe(`https://insights.plether.com/wallets/${account}?card=position&ref=K7M3P9Q2`)
+    expect(
+      appendReferralToShareUrl(`https://insights.plether.com/divisions/wallets/${account}`, 'alpha-desk'),
+    ).toBe(`https://insights.plether.com/divisions/wallets/${account}?ref=alpha-desk`)
+    expect(
+      appendReferralToShareUrl(`https://insights.plether.com/wallets/${account}`, null),
+    ).toBe(`https://insights.plether.com/wallets/${account}`)
   })
 })
