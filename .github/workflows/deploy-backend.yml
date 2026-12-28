@@ -1,5 +1,5 @@
 name: Deploy Backend
-run-name: Backend / ${{ inputs.environment }} / scope=${{ inputs.deployment_scope }} / bootstrap=${{ inputs.bootstrap }} / ${{ github.sha }}
+run-name: Backend / ${{ inputs.environment }} / scope=${{ inputs.deployment_scope }} / idle=${{ inputs.reconciler_idle }} / bootstrap=${{ inputs.bootstrap }} / ${{ github.sha }}
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ on:
         default: false
         type: boolean
       deployment_scope:
-        description: Deploy all backend services, only the API, or only Sepolia consolidated workers
+        description: Select all services, the API, consolidated workers, or only the AA reconciler
         required: false
         default: all
         type: choice
@@ -25,6 +25,13 @@ on:
           - all
           - api
           - workers
+          - reconciler
+      reconciler_idle:
+        description: Idle seconds for the already deployed reconciler release (reconciler scope only)
+        type: choice
+        required: false
+        default: preserve
+        options: [preserve, '2', '5', '10']
 
 concurrency:
   # Shared with candle-admin.yml; never replace the deployed writer mode while
@@ -48,6 +55,20 @@ jobs:
       deployments: read
 
     steps:
+      - name: Validate deployment scope and idle interval
+        env:
+          SCOPE: ${{ inputs.deployment_scope }}
+          IDLE: ${{ inputs.reconciler_idle }}
+          BOOTSTRAP: ${{ inputs.bootstrap && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          case "$SCOPE:$IDLE:$BOOTSTRAP" in
+            all:preserve:true|workers:preserve:true|api:preserve:true) ;;
+            all:preserve:false|workers:preserve:false|api:preserve:false) ;;
+            reconciler:preserve:false|reconciler:2:false|reconciler:5:false|reconciler:10:false) ;;
+            *) echo "::error::Invalid deployment scope, idle interval or bootstrap mode"; exit 1 ;;
+          esac
+
       - name: Verify protected environment and master-only policy
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1249,7 +1270,7 @@ jobs:
     strategy:
       matrix:
         # Both Sepolia and mainnet mirror the same consolidated worker + AA + protection topology.
-        include: ${{ fromJson((inputs.deployment_scope == 'workers') && format('[{{"environment":"{0}","task_suffix":"-workers","service_name":"plether-workers","container_name":"plether-keeper"}}]', inputs.environment) || (inputs.deployment_scope == 'api') && format('[{{"environment":"{0}","task_suffix":"","service_name":"plether-api","container_name":"plether-api"}}]', inputs.environment) || format('[{{"environment":"{0}","task_suffix":"","service_name":"plether-api","container_name":"plether-api"}},{{"environment":"{0}","task_suffix":"-workers","service_name":"plether-workers","container_name":"plether-keeper"}},{{"environment":"{0}","task_suffix":"-basket-worker","service_name":"plether-basket-worker","container_name":"plether-basket-worker"}},{{"environment":"{0}","task_suffix":"-perps-indexer","service_name":"plether-perps-indexer","container_name":"plether-perps-indexer"}},{{"environment":"{0}","task_suffix":"-liquidation-worker","service_name":"plether-liquidation-worker","container_name":"plether-liquidation-worker"}},{{"environment":"{0}","task_suffix":"-aa-reconciler","service_name":"plether-aa-reconciler","container_name":"plether-aa-reconciler"}},{{"environment":"{0}","task_suffix":"-protection-worker","service_name":"plether-position-protection-worker","container_name":"plether-position-protection-worker"}}]', inputs.environment)) }}
+        include: ${{ fromJson((inputs.deployment_scope == 'reconciler') && format('[{{"environment":"{0}","task_suffix":"-aa-reconciler","service_name":"plether-aa-reconciler","container_name":"plether-aa-reconciler"}}]', inputs.environment) || (inputs.deployment_scope == 'workers') && format('[{{"environment":"{0}","task_suffix":"-workers","service_name":"plether-workers","container_name":"plether-keeper"}}]', inputs.environment) || (inputs.deployment_scope == 'api') && format('[{{"environment":"{0}","task_suffix":"","service_name":"plether-api","container_name":"plether-api"}}]', inputs.environment) || format('[{{"environment":"{0}","task_suffix":"","service_name":"plether-api","container_name":"plether-api"}},{{"environment":"{0}","task_suffix":"-workers","service_name":"plether-workers","container_name":"plether-keeper"}},{{"environment":"{0}","task_suffix":"-basket-worker","service_name":"plether-basket-worker","container_name":"plether-basket-worker"}},{{"environment":"{0}","task_suffix":"-perps-indexer","service_name":"plether-perps-indexer","container_name":"plether-perps-indexer"}},{{"environment":"{0}","task_suffix":"-liquidation-worker","service_name":"plether-liquidation-worker","container_name":"plether-liquidation-worker"}},{{"environment":"{0}","task_suffix":"-aa-reconciler","service_name":"plether-aa-reconciler","container_name":"plether-aa-reconciler"}},{{"environment":"{0}","task_suffix":"-protection-worker","service_name":"plether-position-protection-worker","container_name":"plether-position-protection-worker"}}]', inputs.environment)) }}
 
     steps:
       - name: Configure AWS credentials
@@ -1349,6 +1370,13 @@ jobs:
             exit 1
           fi
 
+      - name: Require a running reconciler for a scoped release
+        if: inputs.deployment_scope == 'reconciler'
+        env:
+          SERVICE: ${{ matrix.service_name }}
+          COUNT: ${{ steps.task-definition-status.outputs.desired_count }}
+        run: test "$SERVICE" = plether-aa-reconciler && test "$COUNT" = 1
+
       - name: Read the task definition currently selected by the service
         if: steps.task-definition-status.outputs.exists == 'true'
         id: selected_task
@@ -1421,7 +1449,7 @@ jobs:
                 | map({key: .name, value: .value})
                 | from_entries;
               def canonical_positive_decimal:
-                type == "string" and test("^[1-9][0-9]*$");
+                type == "string" and test("\\A[1-9][0-9]*\\z");
               def canonical_nonzero_hash:
                 type == "string"
                 and test("^0x[0-9a-f]{64}$")
@@ -1457,6 +1485,7 @@ jobs:
                 );
               def kernel_configuration($main; $environment):
                 (($main.secrets // []) | map(.name) | sort) as $secrets
+                | ($environment | has("AA_KERNEL_RECONCILER_IDLE_POLL_SECONDS")) as $has_idle_poll
                 | ($secrets == ["AA_SECURITY_RPC_URL", "DATABASE_URL", "PERPS_RPC_URL"]
                    or $secrets == ["AA_SECURITY_RPC_URL", "DATABASE_URL", "PERPS_RPC_AUTH_TOKEN", "PERPS_RPC_URL"])
                 and (($main.environment // []) | map(.name) | sort) == ([
@@ -1464,6 +1493,7 @@ jobs:
                       "AA_KERNEL_SPONSORSHIP_JSON",
                       "AA_KERNEL_MAX_SAFE_LAG_SECONDS",
                       "AA_KERNEL_RECONCILER_POLL_SECONDS",
+                      (if $has_idle_poll then "AA_KERNEL_RECONCILER_IDLE_POLL_SECONDS" else empty end),
                       "AA_KERNEL_RECONCILER_BATCH_BLOCKS",
                       "AA_KERNEL_RECONCILER_FAILURE_PAUSE_SECONDS",
                       "HOME", "PERPS_CHAIN_ID", "TMPDIR"
@@ -1472,6 +1502,12 @@ jobs:
                 and $environment.TMPDIR == "/tmp"
                 and $environment.PERPS_CHAIN_ID == $expected_chain_id
                 and ($environment.AA_KERNEL_RECONCILER_POLL_SECONDS | canonical_positive_decimal and (tonumber <= 60))
+                and (($has_idle_poll | not) or (
+                  $environment.AA_KERNEL_RECONCILER_IDLE_POLL_SECONDS
+                  | canonical_positive_decimal
+                    and (tonumber >= ($environment.AA_KERNEL_RECONCILER_POLL_SECONDS | tonumber))
+                    and (tonumber <= 60)
+                ))
                 and ($environment.AA_KERNEL_RECONCILER_BATCH_BLOCKS | canonical_positive_decimal and (tonumber <= ([2000, $max_log_range] | min)))
                 and ($environment.AA_KERNEL_MAX_SAFE_LAG_SECONDS | canonical_positive_decimal and (tonumber >= 60) and (tonumber <= 1800))
                 and $environment.AA_KERNEL_RECONCILER_FAILURE_PAUSE_SECONDS == "60"
@@ -1546,6 +1582,27 @@ jobs:
             echo "::error title=AA reconciler task-definition preflight failed::Apply the reviewed $TARGET_ENV reconciler Terraform topology before deploying its image. A stopped bootstrap definition may leave all four paymaster deployment-anchor values empty; a running definition, or a configured stopped definition, must provide the complete canonical anchor."
             exit 1
           fi
+
+      - name: Promote idle cadence on the selected, verified reconciler release
+        if: inputs.deployment_scope == 'reconciler' && inputs.reconciler_idle != 'preserve'
+        env:
+          IDLE: ${{ inputs.reconciler_idle }}
+          APP: ${{ needs.build.outputs.image }}
+          ROUTER: ${{ needs.build.outputs.log_router_image }}
+        run: |
+          set -euo pipefail
+          jq -e --arg idle "$IDLE" --arg app "$APP" --arg router "$ROUTER" '
+            def worker: .containerDefinitions[] | select(.name == "plether-aa-reconciler");
+            def setting($name): [worker.environment[] | select(.name == $name) | .value];
+            select(($idle == "2" or $idle == "5" or $idle == "10")
+              and setting("AA_KERNEL_RECONCILER_POLL_SECONDS") == ["2"]
+              and setting("AA_KERNEL_RECONCILER_IDLE_POLL_SECONDS") != [$idle]
+              and [worker.image] == [$app]
+              and [.containerDefinitions[] | select(.name == "otel-log-router").image] == [$router])
+            | (worker.environment) |= (map(select(.name != "AA_KERNEL_RECONCILER_IDLE_POLL_SECONDS"))
+              + [{name:"AA_KERNEL_RECONCILER_IDLE_POLL_SECONDS",value:$idle}])
+          ' task-def.json > task-def.idle.json
+          mv task-def.idle.json task-def.json
 
       - name: Validate Sepolia faucet guard configuration
         if: matrix.environment == 'sepolia' && matrix.task_suffix == '' && steps.task-definition-status.outputs.exists == 'true'

@@ -1,5 +1,9 @@
 module Plether.AA.KernelReconciler
   ( KernelReconcilerConfig (..)
+  , ReconcilerActivity (..)
+  , readReconcilerActivity
+  , nextReconciliationDelay
+  , waitForReconciliation
   , ensureKernelReconcilerSchema
   , validateKernelReconcilerConfig
   , runKernelReconciler
@@ -48,7 +52,7 @@ import Plether.Database.KernelOperation
   )
 import Plether.Ethereum.Abi (decodeUint256, encodeAddress, encodeCall, keccak256)
 import Plether.Ethereum.Client (CallParams (..), EthClient, ethCallAtBlock, rpcCall, withoutRpcFallback)
-import Plether.Logging (field, logError, logInfoEvery, logWarnEvery)
+import Plether.Logging (field, logError, logInfo, logInfoEvery, logWarnEvery)
 
 data KernelReconcilerConfig = KernelReconcilerConfig
   { krcScope :: KernelScope
@@ -58,12 +62,19 @@ data KernelReconcilerConfig = KernelReconcilerConfig
   , krcStartBlock :: Integer
   , krcStartBlockHash :: Text
   , krcPollSeconds :: Int
+  , krcIdlePollSeconds :: Int
   , krcBatchBlocks :: Integer
   , krcMinDepositWei :: Integer
   , krcFailurePauseSeconds :: Integer
   , krcMaxSafeLagSeconds :: Integer
   }
   deriving stock (Eq, Show)
+
+data ReconcilerActivity = ReconcilerActivity
+  { issuancePaused :: Bool
+  , pendingSponsorship :: Bool
+  , lastSuccessAgeSeconds :: Maybe Int
+  } deriving stock (Eq, Show)
 
 data ReconcileFailure = TemporarilyUnavailable Text | InconsistentEvidence Text
   deriving stock (Eq, Show)
@@ -99,11 +110,37 @@ validateKernelReconcilerConfig cfg = do
   unless (inRange 1 (2 ^ (63 :: Int) - 1) (krcStartBlock cfg)
     && inRange 1 60 (krcPollSeconds cfg) && inRange 1 2_000 (krcBatchBlocks cfg)
     && inRange 1 (2 ^ (256 :: Int) - 1) (krcMinDepositWei cfg)
-    && inRange (max 5 $ fromIntegral $ krcPollSeconds cfg) 300 (krcFailurePauseSeconds cfg)
+    && inRange (krcPollSeconds cfg) 60 (krcIdlePollSeconds cfg)
+    && inRange (max 5 $ fromIntegral $ krcIdlePollSeconds cfg) 300 (krcFailurePauseSeconds cfg)
     && inRange 60 1_800 (krcMaxSafeLagSeconds cfg)) $
     Left "Kernel reconciliation settings exceed the reviewed canary bounds"
  where
   inRange lo hi n = n >= lo && n <= hi
+
+-- This only schedules the next complete dual-provider scan. A missing, stale
+-- or paused ledger cannot qualify for idle polling. The current scan must also
+-- have verified an unchanged cursor through the final shared safe head.
+nextReconciliationDelay :: KernelReconcilerConfig -> BlockHeader -> BlockHeader -> BlockHeader
+  -> Bool -> ReconcilerActivity -> Int
+nextReconciliationDelay cfg cursor target safe depositHealthy activity
+  | cursor == target && target == safe && depositHealthy && canIdle activity = krcIdlePollSeconds cfg
+  | otherwise = krcPollSeconds cfg
+
+canIdle :: ReconcilerActivity -> Bool
+canIdle activity = not (issuancePaused activity || pendingSponsorship activity)
+  && maybe False (\age -> age >= 0 && age < 120) (lastSuccessAgeSeconds activity)
+
+-- Check the indexed sponsorship ledger at the active cadence so reservations
+-- made during an idle wait need not wait for the full idle timeout. No RPCs,
+-- state mutations or refresh of the issuance heartbeat occur in this wait.
+waitForReconciliation :: (Int -> IO ()) -> IO ReconcilerActivity -> Int -> Int -> IO ()
+waitForReconciliation sleepSeconds checkActivity active = wait
+ where
+  wait remaining = do
+    sleepSeconds $ min active remaining
+    when (remaining > active) $ do
+      activity <- checkActivity
+      when (canIdle activity) $ wait (remaining - active)
 
 -- The caller must configure administratively independent RPC providers. A
 -- leadership lock avoids duplicate scans. Scoped transaction locks still fence
@@ -114,22 +151,28 @@ runKernelReconciler pool ordinaryPrimary ordinarySecondary cfg = do
   failedSince <- newIORef Nothing
   withDb pool $ \leader -> withDbAdvisoryLock leader leaderKey $ forever $ do
     assertLeadership leader
-    result <- try @ReconcileFailure $ reconcileCycle pool primary secondary cfg
+    result <- try @ReconcileFailure $ do
+      delay <- reconcileCycle pool primary secondary cfg
+      waitForReconciliation sleepSeconds (readReconcilerActivity leader cfg) (krcPollSeconds cfg) delay
     case result of
       Right () -> writeIORef failedSince Nothing
       Left (InconsistentEvidence reason) -> do
         pauseIssuance pool cfg reason
-        logError "kernel_aa_reconciliation_paused" "Kernel sponsorship paused after inconsistent chain evidence" [field "reason" reason]
+        logError "kernel_aa_reconciliation_paused" "Kernel sponsorship paused after inconsistent chain evidence"
+          [field "reason" reason, field "issuance_paused" (1 :: Int)]
         throwIO $ InconsistentEvidence reason
       Left (TemporarilyUnavailable reason) -> do
         now <- wallTime
         since <- fromMaybe now <$> readIORef failedSince
         writeIORef failedSince $ Just since
-        logWarnEvery 30 "kernel_aa_reconciliation_unavailable" "Kernel reconciliation could not verify chain evidence" [field "reason" reason]
-        when (now - since >= krcFailurePauseSeconds cfg) $
+        let pauseRequired = now - since >= krcFailurePauseSeconds cfg
+        when pauseRequired $
           pauseIssuance pool cfg "dual-provider reconciliation unavailable beyond configured threshold"
-    threadDelay $ krcPollSeconds cfg * 1_000_000
+        logWarnEvery 30 "kernel_aa_reconciliation_unavailable" "Kernel reconciliation could not verify chain evidence"
+          ([field "reason" reason, field "failure_seconds" (now - since)] ++ [field "issuance_paused" (1 :: Int) | pauseRequired])
+        sleepSeconds $ krcPollSeconds cfg
  where
+  sleepSeconds seconds = threadDelay $ seconds * 1_000_000
   primary = withoutRpcFallback ordinaryPrimary
   secondary = withoutRpcFallback ordinarySecondary
   scope = krcScope cfg
@@ -145,7 +188,7 @@ runKernelReconciler pool ordinaryPrimary ordinarySecondary cfg = do
       (unsignedKey `div` wordLimit, unsignedKey `mod` wordLimit) :: IO [Only Bool]
     unless (rows == [Only True]) $ fail "Kernel reconciliation leadership lock was lost"
 
-reconcileCycle :: DbPool -> EthClient -> EthClient -> KernelReconcilerConfig -> IO ()
+reconcileCycle :: DbPool -> EthClient -> EthClient -> KernelReconcilerConfig -> IO Int
 reconcileCycle pool primary secondary cfg =
   runExceptT verify >>= either throwIO pure
  where
@@ -204,15 +247,27 @@ reconcileCycle pool primary secondary cfg =
     unless (safe == safeHeaderAgain && deployment == deploymentAgain) $
       throwE $ InconsistentEvidence "Kernel paymaster attestation blocks changed during reconciliation"
     liftIO $ do
-      publishProgress pool cfg cursor target events revertsByOp caughtUp depositHealthy
+      activity <- publishProgress pool cfg cursor target events revertsByOp caughtUp depositHealthy
+      let delay = nextReconciliationDelay cfg cursor target safeAgain depositHealthy activity
+      logInfo "kernel_aa_reconciliation_scan" "Kernel sponsorship scan committed"
+        [ field "idle" $ fromEnum (delay > krcPollSeconds cfg)
+        , field "poll_seconds" delay
+        , field "issuance_paused" $ fromEnum (issuancePaused activity)
+        , field "pending_sponsorship" $ fromEnum (pendingSponsorship activity)
+        , field "last_success_age_seconds" $ lastSuccessAgeSeconds activity
+        , field "cursor_lag_blocks" $ bhNumber safeAgain - bhNumber target
+        , field "safe_block" $ bhNumber target
+        , field "deposit_healthy" depositHealthy
+        ]
       unless depositHealthy $
         logWarnEvery 30 "kernel_aa_paymaster_unavailable" "Kernel paymaster is paused or underfunded" []
       when (caughtUp && depositHealthy) $
         logInfoEvery 60 "kernel_aa_reconciliation_caught_up" "Kernel sponsorship reconciliation reached the dual-provider safe boundary"
           [field "safe_block" (bhNumber target), field "event_count" (length events)]
+      pure delay
 
   findCursor safe = do
-    row <- liftIO $ withDb pool $ \conn -> readCursor conn cfg
+    (row, _) <- liftIO $ withDb pool $ \conn -> readCursor conn cfg
     case row of
       Just cursor -> pure cursor
       Nothing -> do
@@ -279,28 +334,39 @@ registerScope conn cfg = do
     \paymaster_code_hash,start_block,start_block_hash) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING"
     (deployment, chainId, entryPoint, paymaster, krcEntryPointCodeHash cfg, krcPaymasterCodeHash cfg, krcStartBlock cfg, krcStartBlockHash cfg)
 
-readCursor :: Connection -> KernelReconcilerConfig -> IO (Maybe BlockHeader)
+-- Reuse the cursor read under the sponsor lock for polling and telemetry.
+-- The partial active index covers both unsigned reservations and signed
+-- liabilities, including those awaiting safe-chain expiry.
+readCursor :: Connection -> KernelReconcilerConfig -> IO (Maybe BlockHeader, ReconcilerActivity)
 readCursor conn cfg = do
   rows <- query conn
-    "SELECT entry_point_code_hash,paymaster_code_hash,start_block,start_block_hash,safe_block,safe_block_hash,safe_timestamp\
-    \ FROM aa_kernel_reconciler_state WHERE deployment=? AND chain_id=? AND entry_point=? AND paymaster=?"
-    (identity cfg) :: IO [(Text, Text, Integer, Text, Maybe Integer, Maybe Text, Maybe Integer)]
+    "SELECT entry_point_code_hash,paymaster_code_hash,start_block,start_block_hash,safe_block,safe_block_hash,safe_timestamp,\
+    \ r.paused_reason IS NOT NULL, EXISTS (SELECT 1 FROM aa_kernel_sponsorships s\
+    \ WHERE (s.deployment,s.chain_id,s.entry_point,s.paymaster) = (r.deployment,r.chain_id,r.entry_point,r.paymaster)\
+    \ AND s.status IN ('reserved','signed')),\
+    \ FLOOR(EXTRACT(EPOCH FROM clock_timestamp()-r.last_success_at))::bigint\
+    \ FROM aa_kernel_reconciler_state r WHERE r.deployment=? AND r.chain_id=? AND r.entry_point=? AND r.paymaster=?"
+    (identity cfg)
   case rows of
-    [] -> pure Nothing
-    [(epHash, pmHash, start, startHash, number, hashValue, timestamp)] -> do
+    [] -> pure (Nothing, ReconcilerActivity False False Nothing)
+    [(epHash, pmHash, start, startHash, number, hashValue, timestamp, paused, pending, age)] -> do
       unless ((epHash, pmHash, start, startHash) == (krcEntryPointCodeHash cfg, krcPaymasterCodeHash cfg, krcStartBlock cfg, krcStartBlockHash cfg)) $
         throwIO $ InconsistentEvidence "Kernel reconciler scope is bound to different deployment pins"
-      case (number, hashValue, timestamp) of
+      cursor <- case (number, hashValue, timestamp) of
         (Just height, Just hash, Just time) -> pure $ Just $ BlockHeader height hash time
         (Nothing, Nothing, Nothing) -> pure Nothing
         _ -> throwIO $ InconsistentEvidence "Kernel reconciler has an incomplete cursor"
+      pure (cursor, ReconcilerActivity paused pending age)
     _ -> throwIO $ InconsistentEvidence "Kernel reconciler scope is ambiguous"
+
+readReconcilerActivity :: Connection -> KernelReconcilerConfig -> IO ReconcilerActivity
+readReconcilerActivity conn cfg = snd <$> readCursor conn cfg
 
 initializeCursor :: DbPool -> KernelReconcilerConfig -> BlockHeader -> IO BlockHeader
 initializeCursor pool cfg initial = withDb pool $ \conn -> withTransaction conn $ do
   lockKernelSponsorScope conn (krcScope cfg) (krcPaymaster cfg)
   registerScope conn cfg
-  existing <- readCursor conn cfg
+  (existing, _) <- readCursor conn cfg
   case existing of
     Just _ -> throwIO $ InconsistentEvidence "Kernel cursor unexpectedly appeared under the leadership lock"
     Nothing -> do
@@ -309,15 +375,16 @@ initializeCursor pool cfg initial = withDb pool $ \conn -> withTransaction conn 
       setCursor conn cfg initial False False
       pure initial
 
-publishProgress :: DbPool -> KernelReconcilerConfig -> BlockHeader -> BlockHeader -> [UserOperationEvent] -> Map.Map (Text, Text) BS.ByteString -> Bool -> Bool -> IO ()
+publishProgress :: DbPool -> KernelReconcilerConfig -> BlockHeader -> BlockHeader -> [UserOperationEvent] -> Map.Map (Text, Text) BS.ByteString -> Bool -> Bool -> IO ReconcilerActivity
 publishProgress pool cfg previous target events revertsByOp caughtUp depositHealthy = withDb pool $ \conn -> withTransaction conn $ do
   lockKernelSponsorScope conn scope paymaster
-  actual <- readCursor conn cfg
+  (actual, activity) <- readCursor conn cfg
   unless (actual == Just previous) $ throwIO $ InconsistentEvidence "Kernel cursor changed before settlement"
   mapM_ (settle conn) events
   expireKernelSponsorshipsThrough conn scope paymaster (bhTimestamp target)
   void $ pruneAaRateWindows conn
   setCursor conn cfg target caughtUp depositHealthy
+  pure activity
  where
   scope = krcScope cfg
   paymaster = krcPaymaster cfg

@@ -49,6 +49,7 @@ runKernel profile sponsor safeLag = do
   poll <- kernelIntSetting "AA_KERNEL_RECONCILER_POLL_SECONDS" 5 1 60
   batch <- kernelIntSetting "AA_KERNEL_RECONCILER_BATCH_BLOCKS" 250 1 2000
   pauseAfter <- kernelIntSetting "AA_KERNEL_RECONCILER_FAILURE_PAUSE_SECONDS" 60 (max 5 poll) 300
+  idlePoll <- kernelIntSetting "AA_KERNEL_RECONCILER_IDLE_POLL_SECONDS" poll poll (min 60 pauseAfter)
   pool <- newDbPool databaseUrl
   schemaResult <- try @SomeException $ withDb pool $ \conn -> do
     ensureAaRateLimitSchema conn
@@ -64,6 +65,7 @@ runKernel profile sponsor safeLag = do
     , field "paymaster" $ kscPaymaster sponsor
     , field "start_block" $ kscDeploymentBlock sponsor
     , field "poll_seconds" poll
+    , field "idle_poll_seconds" idlePoll
     , field "batch_blocks" batch
     , field "minimum_deposit_wei" $ kscMinDepositWei sponsor
     , field "failure_pause_seconds" pauseAfter
@@ -77,6 +79,7 @@ runKernel profile sponsor safeLag = do
     , krcStartBlock = kscDeploymentBlock sponsor
     , krcStartBlockHash = kscDeploymentBlockHash sponsor
     , krcPollSeconds = fromInteger poll
+    , krcIdlePollSeconds = fromInteger idlePoll
     , krcBatchBlocks = batch
     , krcMinDepositWei = kscMinDepositWei sponsor
     , krcFailurePauseSeconds = pauseAfter

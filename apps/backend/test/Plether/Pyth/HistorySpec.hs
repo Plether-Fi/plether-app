@@ -21,6 +21,8 @@ import Test.Hspec
 
 spec :: Spec
 spec = do
+  it "rejects contradictory no_data responses before treating a closure as empty" $
+    decodeTradingViewCloseHistory "{\"s\":\"no_data\",\"t\":[60],\"c\":[1]}" `shouldSatisfy` isLeft
   describe "deriveEarliestBasketGridTimestamp" $ do
     it "aligns an arbitrary selected target to the first complete sampling bucket" $
       deriveEarliestBasketGridTimestamp 60 1_800_000 30 (Just 121)
