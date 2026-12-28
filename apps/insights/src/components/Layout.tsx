@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useInsightsStatus, useOverview } from '../api'
+import { selectPrimaryMacroEvent, useMacroManifest } from '../api/macro'
 import { usePanelSlide } from '../hooks/usePanelSlide'
 import { usePresence } from '../hooks/usePresence'
+import { MacroCountdown } from '../macro/MacroCountdown'
+import { dateLabel, eventTime, symbol } from '../macro/desk/format'
 import {
   NAV_PILLARS,
   resolveActivePillar,
@@ -19,7 +22,7 @@ const pageOrder = NAV_PILLARS.flatMap(pillar => pillar.tabs.length ? pillar.tabs
 
 function pillarLinkClass(isActive: boolean): string {
   return [
-    'whitespace-nowrap border px-2.5 py-2 text-sm font-semibold leading-5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-interactive xl:px-4',
+    'whitespace-nowrap border px-2 py-2 text-sm font-semibold leading-5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-interactive xl:px-3',
     isActive
       ? 'border-transparent text-interactive'
       : 'border-transparent text-content-secondary hover:border-interactive/45 hover:bg-interactive/10 hover:text-content-primary',
@@ -67,11 +70,56 @@ function SectionSubNav() {
   )
 }
 
+function MacroNavPill({ onNavigate, compact = false }: { onNavigate?: () => void; compact?: boolean }) {
+  const manifestQuery = useMacroManifest()
+  const manifest = manifestQuery.data?.manifest
+  const offsetMs = manifestQuery.data?.serverClockOffsetMs ?? 0
+  const referenceNowMs = manifestQuery.data ? manifestQuery.data.fetchedAtMs + offsetMs : 0
+  const primary = selectPrimaryMacroEvent(manifest, referenceNowMs)
+  if (!primary) return null
+
+  const cat = manifest?.catalysts.find((c) => c.key === primary.event.catalyst)
+  const fullLabel = cat?.shortTitle ?? primary.event.catalyst.toUpperCase()
+  const desktopLabel = symbol(primary.event.catalyst)
+  return (
+    <Link
+      to={`/macro/${primary.event.slug}`}
+      onClick={onNavigate}
+      title={`${cat?.title ?? fullLabel} (${primary.event.slug})`}
+      className={`min-h-header-action shrink-0 items-center gap-2 whitespace-nowrap border px-2.5 py-1.5 font-mono text-xs transition-colors ${
+        primary.kind === 'live'
+          ? 'border-interactive/60 bg-interactive/10 text-interactive hover:bg-interactive/20'
+          : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-interactive hover:text-interactive'
+      } ${compact ? 'inline-flex w-full flex-wrap justify-between' : 'hidden xl:inline-flex'}`}
+    >
+      <span className="font-semibold text-content-primary">
+        {primary.kind === 'live' ? `LIVE · ${desktopLabel}` : primary.kind === 'replay' ? `Replay · ${desktopLabel}` :
+          compact ? `Next · ${desktopLabel}` : `${desktopLabel} · ${dateLabel(eventTime(primary.event))}`}
+      </span>
+      {compact && (primary.kind !== 'replay' ? (
+        <MacroCountdown
+          effectiveAt={primary.event.effectiveAt}
+          schedulingStatus={primary.event.schedulingStatus}
+          timingPrecision={primary.event.timingPrecision}
+          sessionWindowLabel={primary.event.sessionWindow?.label}
+          windowPostMinutes={primary.event.windowPostMinutes ?? 60}
+          serverClockOffsetMs={offsetMs}
+          compact
+        />
+      ) : (
+        <span className="text-brand-peach">
+          {(primary.event.effectiveAt ?? primary.event.originalScheduledAt).slice(0, 10)} →
+        </span>
+      ))}
+    </Link>
+  )
+}
+
 function Header() {
   const location = useLocation()
   const path = location.pathname.replace(/\/$/, '') || '/'
   const visiblePillars = NAV_PILLARS
-  const activePillar = resolveActivePillar(location.pathname)
+  const { pillar: activePillar } = resolveSectionSubNav(location.pathname)
   const [drawerOpenAtPath, setDrawerOpenAtPath] = useState<string | null>(null)
   const mobileOpen = drawerOpenAtPath === location.pathname
   const drawer = usePresence(mobileOpen, 120)
@@ -102,14 +150,14 @@ function Header() {
   return (
     <header className="insights-header sticky top-0 z-40 border-b border-brand-border/30 bg-surface-panel">
       <div className="insights-shell flex items-center justify-between gap-3 py-3 sm:gap-4 sm:py-4">
-        <div className="flex min-w-0 shrink-0 items-center gap-3 xl:gap-8">
+        <div className="flex min-w-0 shrink-0 items-center gap-3 xl:gap-5">
           <Link
             to="/"
             className="flex min-h-header-action min-w-header-action shrink-0 items-center gap-2.5 transition-opacity hover:opacity-90"
             aria-label="Plether Insights home"
           >
             <img src="/logomark.svg" alt="" className="h-7 w-7 shrink-0" />
-            <img src="/logotype.svg" alt="Plether" className="hidden h-5 w-auto sm:block" />
+            <img src="/logotype.svg" alt="Plether" className="hidden h-5 w-auto sm:block lg:max-xl:hidden" />
             <span className="insights-wordmark hidden items-center border-l border-brand-border/35 pl-2.5 xs:flex">
               <img
                 src="/insights-logotype.svg"
@@ -121,7 +169,7 @@ function Header() {
 
           <SlidingGroup
             as="nav"
-            className="hidden shrink-0 items-center gap-1.5 lg:flex"
+            className="hidden shrink-0 items-center gap-0.5 lg:flex xl:gap-1"
             aria-label="Primary navigation"
           >
             {visiblePillars.map((pillar) => {
@@ -141,7 +189,8 @@ function Header() {
         </div>
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-initial">
-          <GlobalSearch className="w-full min-w-0 xs:max-w-64 sm:w-56 lg:w-44 xl:w-64" />
+          {activePillar.id !== 'macro' ? <MacroNavPill /> : null}
+          <GlobalSearch className="w-full min-w-0 xs:max-w-64 sm:w-56 lg:w-40 xl:w-48" />
           <button
             ref={menuButton}
             type="button"
@@ -168,6 +217,12 @@ function Header() {
           className="insights-drawer absolute inset-x-0 top-full max-h-[calc(100dvh-100%)] overflow-y-auto overscroll-contain border-y border-brand-border/25 bg-surface-panel py-4 lg:hidden"
         >
           <div className="insights-shell space-y-4">
+            <MacroNavPill
+              compact
+              onNavigate={() => {
+                setDrawerOpenAtPath(null)
+              }}
+            />
             {visiblePillars.map((pillar) => {
               const isActivePillar = activePillar.id === pillar.id
               if (pillar.tabs.length === 0) {
@@ -192,7 +247,8 @@ function Header() {
                 )
               }
 
-              const activeTab = pillar.tabs.find(tab => path === tab.to || path.startsWith(`${tab.to}/`))
+              const activeTab = pillar.tabs.find(tab => path === tab.to)
+                ?? pillar.tabs.find(tab => path.startsWith(`${tab.to}/`))
               const activeGroup = isActivePillar && !activeTab
               return (
                 <div key={pillar.id} className="space-y-1.5">

@@ -152,6 +152,10 @@ const keeperData = {
 
 export function fixtureData(pathname, routePath = '/') {
   const endpoint = pathname.replace(/^\/api\/insights\/v1\//, '/')
+  // Macro reads the chain from the overview. Event prices come from the published archive.
+  if (endpoint === '/overview' && (routePath === '/macro' || routePath.startsWith('/macro/'))) {
+    return overview[endpoint]
+  }
   const page = { '/': overview, '/keepers': keeperData, '/oracle': oracle }[routePath]
   return common[endpoint] ?? page?.[endpoint]
 }

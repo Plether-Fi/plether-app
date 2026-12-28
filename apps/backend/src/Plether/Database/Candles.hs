@@ -11,6 +11,7 @@ module Plether.Database.Candles
   , RollupKind (..)
   , MarketVolumeRollupSnapshot (..)
   , canonicalCandleIntervals
+  , currentBasketConfigurationHash
   , defaultBasketSeriesId
   , ensureCandleSchema
   , vacuumCandlePageTables
@@ -1613,6 +1614,9 @@ basketDefinitionConfiguration =
 hashConfiguration :: Value -> Text
 hashConfiguration configuration =
   "sha256:" <> T.pack (show (hashlazy (encode configuration) :: Digest SHA256))
+
+currentBasketConfigurationHash :: Text
+currentBasketConfigurationHash = hashConfiguration basketDefinitionConfiguration
 
 getBasketCandlePage
   :: Connection -> Text -> Integer -> Text -> Integer -> Integer -> IO CandlePage

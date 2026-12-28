@@ -10,11 +10,14 @@ import { BUILD_COMMIT } from '../config/buildInfo'
 import { STORAGE_KEYS } from '../config/constants'
 import { isSepoliaDeployment } from '../utils/deployment'
 import {
+  ALLOWED_ARRIVAL_SOURCES,
+  ALLOWED_MACRO_SURFACES,
   getEntryAttributionSource,
   isAllowedAnalyticsEnv,
   isAllowedAttributionSource,
   parseAllowedAnalyticsEnv,
   resetEntryAttributionForTests,
+  resetInsightsAttributionForTests,
   sanitizeAnalyticsCurrentUrl,
   sanitizeAnalyticsPathname,
   sanitizeAnalyticsReferrer,
@@ -60,6 +63,7 @@ const ALLOWED_PROPERTY_KEYS = new Set([
   'occurrence_count',
   'account_mode',
   'action_kind',
+  'arrival_source',
   'button_id',
   'chain_state',
   'close_reason',
@@ -74,6 +78,7 @@ const ALLOWED_PROPERTY_KEYS = new Set([
   'contract_function',
   'assessment_point',
   'lifecycle_state',
+  'macro_surface',
   'manifest_version',
   'market_phase',
   'modal_id',
@@ -326,6 +331,15 @@ export function sanitizeFrontendLogAttributes(
     if (key === 'revert_selector' && (typeof value !== 'string' || !REVERT_SELECTOR_PATTERN.test(value))) continue
     if (key === 'revert_source' && (typeof value !== 'string' || !ALLOWED_REVERT_SOURCES.has(value))) continue
     if (key === 'onchain_included' && typeof value !== 'boolean') continue
+    if (key === 'arrival_source' && (typeof value !== 'string' || !ALLOWED_ARRIVAL_SOURCES.has(value))) continue
+    if (
+      key === 'macro_surface' &&
+      (typeof value !== 'string' ||
+        !ALLOWED_MACRO_SURFACES.has(value) ||
+        attributes.arrival_source !== 'insights')
+    ) {
+      continue
+    }
     if (!ALLOWED_LOG_ATTRIBUTE_KEYS.has(key) || value === undefined || value === null) continue
 
     if (typeof value === 'string') {
@@ -376,6 +390,15 @@ export function sanitizeAnalyticsProperties(properties?: AnalyticsProperties): P
     if (key === 'revert_selector' && (typeof value !== 'string' || !REVERT_SELECTOR_PATTERN.test(value))) continue
     if (key === 'revert_source' && (typeof value !== 'string' || !ALLOWED_REVERT_SOURCES.has(value))) continue
     if (key === 'onchain_included' && typeof value !== 'boolean') continue
+    if (key === 'arrival_source' && (typeof value !== 'string' || !ALLOWED_ARRIVAL_SOURCES.has(value))) continue
+    if (
+      key === 'macro_surface' &&
+      (typeof value !== 'string' ||
+        !ALLOWED_MACRO_SURFACES.has(value) ||
+        properties.arrival_source !== 'insights')
+    ) {
+      continue
+    }
     if (shouldDropProperty(key) || value === undefined || value === null) continue
 
     if (typeof value === 'string') {
@@ -474,6 +497,20 @@ function sanitizePostHogEvent(event: CaptureResult): CaptureResult {
     if (shouldStripBeforeSendKey(key)) continue
     if (key === 'src') {
       if (isAllowedAttributionSource(value)) sanitizedProperties[key] = value
+      continue
+    }
+    if (key === 'arrival_source') {
+      if (typeof value === 'string' && ALLOWED_ARRIVAL_SOURCES.has(value)) sanitizedProperties[key] = value
+      continue
+    }
+    if (key === 'macro_surface') {
+      if (
+        typeof value === 'string' &&
+        ALLOWED_MACRO_SURFACES.has(value) &&
+        rawProperties.arrival_source === 'insights'
+      ) {
+        sanitizedProperties[key] = value
+      }
       continue
     }
     if (key === 'env') {
@@ -746,5 +783,6 @@ export function resetAnalyticsForTests(): void {
   initialized = false
   pendingCaptures = []
   analyticsConsentPreference = undefined
+  resetInsightsAttributionForTests()
   resetEntryAttributionForTests()
 }

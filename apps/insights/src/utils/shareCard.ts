@@ -4,6 +4,15 @@ import { getOfficialBadgePaths } from '../divisions/badgeArtwork'
 import type { Tier } from '../divisions/rules'
 import { formatPlxyQuantity } from '../api/wallets'
 import { buildAddressAvatarInnerSvg } from './addressAvatar'
+import {
+  buildMacroMatrixCardSvg,
+  buildMacroRecapCardSvg,
+  macroCardText,
+} from '../macro/macroCardSvg.js'
+import type {
+  MacroMatrixCardPayload,
+  MacroRecapCardPayload,
+} from '../macro/viewModel.ts'
 import { formatAssets, formatCompactAssets, formatPrice, formatUtc, shortAddress } from './format'
 
 export const SHARE_CARD_WIDTH = 1200
@@ -176,6 +185,9 @@ export interface OraclePriceShareCardData {
   components?: OracleShareComponent[]
 }
 
+export type MacroMatrixShareCardData = MacroMatrixCardPayload
+export type MacroRecapShareCardData = MacroRecapCardPayload
+
 export type ShareCardData =
   | TradeShareCardData
   | OpenTradeShareCardData
@@ -185,6 +197,8 @@ export type ShareCardData =
   | AccountShareCardData
   | LiquidityEfficiencyShareCardData
   | OraclePriceShareCardData
+  | MacroMatrixShareCardData
+  | MacroRecapShareCardData
 
 const TIER_COLORS: Record<string, { primary: string; secondary: string; glow: string }> = {
   iron: { primary: '#FFAB96', secondary: '#F2CF71', glow: '#FFAB96' },
@@ -860,6 +874,12 @@ function renderFrame(
 }
 
 export function buildShareCardSvg(data: ShareCardData): string {
+  if (data.kind === 'macro_matrix') {
+    return buildMacroMatrixCardSvg(data, renderEmbeddedFontStyle())
+  }
+  if (data.kind === 'macro_recap') {
+    return buildMacroRecapCardSvg(data, renderEmbeddedFontStyle())
+  }
   if (data.kind === 'trade') {
     const pnl = formatSignedUsdg(data.realizedPnlAssets)
     const color = toneHex(pnl.tone)
@@ -1348,6 +1368,19 @@ export function svgToDataUrl(svg: string): string {
 }
 
 export function shareCardFilename(data: ShareCardData): string {
+  if ((data.kind === 'macro_matrix' || data.kind === 'macro_recap') && data.story) {
+    const safeSlug = data.slug.replace(/[^a-z0-9_-]/gi, '').toLowerCase()
+    const horizon = data.story.type === 'move' && data.kind === 'macro_recap' ? '-' + data.horizon : ''
+    return `plether-macro-${safeSlug}-r${String(data.contentRevision)}-${data.story.type}${horizon}.png`
+  }
+  if (data.kind === 'macro_matrix') {
+    const safeSlug = data.slug.replace(/[^a-z0-9_-]/gi, '').toLowerCase()
+    return `plether-macro-matrix-${safeSlug}-r${String(data.contentRevision)}.png`
+  }
+  if (data.kind === 'macro_recap') {
+    const safeSlug = data.slug.replace(/[^a-z0-9_-]/gi, '').toLowerCase()
+    return `plether-macro-recap-${safeSlug}-r${String(data.contentRevision)}-${data.horizon}.png`
+  }
   if (data.kind === 'liquidity_efficiency') {
     return 'plether-liquidity-efficiency.png'
   }
@@ -1361,7 +1394,9 @@ export function shareCardFilename(data: ShareCardData): string {
 
 export function buildShareTweetUrl(data: ShareCardData, pageUrl: string): string {
   let headline: string
-  if (data.kind === 'liquidity_efficiency') {
+  if (data.kind === 'macro_matrix' || data.kind === 'macro_recap') {
+    headline = macroCardText(data)
+  } else if (data.kind === 'liquidity_efficiency') {
     const turn24 = data.turnover24hX100 != null ? `${(data.turnover24hX100 / 100).toFixed(2)}x` : null
     const turn7 = data.turnover7dAvgDailyX100 != null ? `${(data.turnover7dAvgDailyX100 / 100).toFixed(2)}x/d` : null
     const oiPct = data.grossOiToPoolBps != null ? `${(data.grossOiToPoolBps / 100).toFixed(1)}%` : null

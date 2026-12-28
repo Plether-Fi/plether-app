@@ -19,6 +19,7 @@ import {
 import { ChartTimeAxis } from './ChartTimeAxis'
 import { EmptyState, Panel, Pnl } from './ui'
 import { SlidingGroup } from './SlidingGroup'
+import { ThresholdGradient } from './ThresholdGradient'
 
 interface PositionLifecycleChartProps {
   position: PositionLifecycleDetail
@@ -474,14 +475,7 @@ export function PositionLifecycleChart({
             {(() => {
               const splitY = chart.splitBaselineY
               const hasSplit = splitY != null && (mode === 'pnl' || mode === 'price')
-              const splitPct =
-                splitY != null
-                  ? Math.max(0, Math.min(100, ((splitY - PAD_TOP) / plotH) * 100))
-                  : 50
-              const aboveColor =
-                mode === 'price' && position.side === 'short' ? 'var(--color-brand-orange)' : 'var(--color-positive-dark)'
-              const belowColor =
-                mode === 'price' && position.side === 'short' ? 'var(--color-positive-dark)' : 'var(--color-brand-orange)'
+
               const strokeGradId = `${gradBaseId}-stroke`
               const fillGradId = `${gradBaseId}-fill`
               const activePnl = parseUsdg(activePt.unrealizedPnlAssets)
@@ -502,36 +496,10 @@ export function PositionLifecycleChart({
                     valueText: `${formatUtc(activePt.occurredAt)}, mark ${formatPrice(activePt.rawPrice)}, unrealized P&L ${formatSignedAssets(activePt.unrealizedPnlAssets)}, leverage ${formatLeverageX100(activePt.leverageX100)}`,
                   })}
                 >
-                  {hasSplit ? (
-                    <defs>
-                      <linearGradient
-                        id={strokeGradId}
-                        gradientUnits="userSpaceOnUse"
-                        x1="0"
-                        y1={PAD_TOP}
-                        x2="0"
-                        y2={PAD_TOP + plotH}
-                      >
-                        <stop offset="0%" stopColor={aboveColor} />
-                        <stop offset={`${splitPct.toFixed(3)}%`} stopColor={aboveColor} />
-                        <stop offset={`${splitPct.toFixed(3)}%`} stopColor={belowColor} />
-                        <stop offset="100%" stopColor={belowColor} />
-                      </linearGradient>
-                      <linearGradient
-                        id={fillGradId}
-                        gradientUnits="userSpaceOnUse"
-                        x1="0"
-                        y1={PAD_TOP}
-                        x2="0"
-                        y2={PAD_TOP + plotH}
-                      >
-                        <stop offset="0%" stopColor={aboveColor} stopOpacity="0.22" />
-                        <stop offset={`${splitPct.toFixed(3)}%`} stopColor={aboveColor} stopOpacity="0.02" />
-                        <stop offset={`${splitPct.toFixed(3)}%`} stopColor={belowColor} stopOpacity="0.02" />
-                        <stop offset="100%" stopColor={belowColor} stopOpacity="0.24" />
-                      </linearGradient>
-                    </defs>
-                  ) : null}
+                  {hasSplit && (
+                    <ThresholdGradient id={gradBaseId} top={PAD_TOP} bottom={PAD_TOP + plotH} baseline={splitY}
+                      inverted={mode === 'price' && position.side === 'short'} />
+                  )}
 
                   <ChartTimeAxis
                     start={chart.coords[0].pt.timestamp}

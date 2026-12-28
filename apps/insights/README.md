@@ -308,6 +308,33 @@ node scripts/refresh-hedge-rates.mjs
 npm test -- src/hedge src/pages/FxSandboxPage.test.tsx
 ```
 
+## Macro category data
+
+The category views read the same published releases and price windows as the
+event pages. Optional currency attribution is stored in
+`data/macro/currency-moves.json`, keyed by release, window part and revision.
+Each entry includes the source window digest, reconstructed starting PLXY and
+six signed changes in 1e-8 display units. A missing or stale entry leaves the
+currency breakdown unavailable. The archived return stays intact.
+
+For new or revised price windows, run the following from `apps/insights` with
+`PYTH_API_KEY` set in the shell for the first command only. A single release
+can be refreshed with `npm run macro:currencies -- --slug cpi-2026-10-14`.
+
+```sh
+npm run macro:currencies
+npm run macro:build
+npm run macro:check -- --verify-built
+```
+
+Only the first command contacts Pyth. It fetches complete synchronized FX
+minute closes for the six dxy-v1 components and skips unchanged window
+digests. Reconstructed windows must reproduce every archived close exactly.
+Observed or sampled windows can have different price timestamps. Category
+views label their independent minute-close calculation separately. Review
+and commit the derived archive and rebuilt public snapshots together. Builds
+and browser requests need no Pyth credential.
+
 ## Local development
 
 ```sh

@@ -13,7 +13,10 @@ module Plether.Pyth.History
   , fetchBasketSnapshotAt
   , fetchBasketHistoryActivity
   , fetchContinuousBasketHistory
+  , fetchTradingViewComponentWindow
   , deriveContinuousBasketHistory
+  , scientificCloseToPythPrice
+  , validateCloseSeries
   , legacyObservationId
   , runBasketBackfill
   , startBasketHistoryIngestor

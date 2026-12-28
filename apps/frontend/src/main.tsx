@@ -7,7 +7,7 @@ import '@fontsource/uncut-sans/latin-600.css'
 import '@fontsource/uncut-sans/latin-700.css'
 import './index.css'
 import App from './App'
-import { captureEntryAttribution } from './analytics/attribution'
+import { captureEntryAttribution, captureInsightsAttributionOnce } from './analytics/attribution'
 import { captureFrontendLog, captureReactException, scheduleAnalyticsInitialization } from './analytics/client'
 import { PerpsAaProvider } from './perps-aa/PerpsAaProvider'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
@@ -15,6 +15,7 @@ import { WalletProvider } from './wallet/WalletProvider'
 import { WalletTelemetry } from './wallet/WalletTelemetry'
 
 captureEntryAttribution()
+captureInsightsAttributionOnce()
 scheduleAnalyticsInitialization()
 
 // Start fetching the initial route chunk immediately alongside provider mount

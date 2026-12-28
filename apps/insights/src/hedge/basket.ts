@@ -1,4 +1,4 @@
-import { currencies, indexCurrencies, type Currency, type IndexCurrency, type ReferenceDay } from './reference'
+import { currencies, indexCurrencies, type Currency, type IndexCurrency, type ReferenceDay } from './reference.ts'
 
 // Match Plether.Pyth.Basket.basketComponents (Arbitrum One, Core v2.3.0).
 // The effective shares change with spot prices. Each contribution is floored
@@ -26,13 +26,17 @@ export interface Market {
   raw: bigint
 }
 
+export function componentValue8(code: IndexCurrency, usdPerUnit8: bigint) {
+  const [weight, base] = coefficients[code]
+  return usdPerUnit8 * weight * 10_000n / base
+}
+
 function priceMarket(date: string, rates: Rates): Market {
   const contributions = {} as Market['contributions']
   let raw = 0n
   for (const code of indexCurrencies) {
-    const [weight, base] = coefficients[code]
     const spot8 = rates[code] * priceScale / fxScale
-    contributions[code] = spot8 * weight * 10_000n / base
+    contributions[code] = componentValue8(code, spot8)
     raw += contributions[code]
   }
   if (raw <= 0n || raw >= cap) throw new RangeError('Outside the PLXY price range')
