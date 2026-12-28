@@ -82,7 +82,7 @@ function buildSyntheticWindow(
 
   for (let offset = -15; offset <= 60; offset += 1) {
     const ts = tSec + (offset - 1) * 60
-    let retPct = 0
+    let retPct: number
     if (offset < 0) {
       retPct = Math.sin((offset + 15) * 0.4) * 0.015
     } else if (offset === 0) {
@@ -696,7 +696,7 @@ function buildFomcPhase2StoryDataset(): StoryMacroDataset {
     const candles: MacroMinuteCandle[] = []
     for (let off = -15; off <= 90; off += 1) {
       const ts = tSec + (off - 1) * 60
-      let retPct = 0
+      let retPct: number
       if (off < 0) retPct = Math.sin((off + 15) * 0.4) * 0.012
       else if (off === 0) retPct = 0
       else if (off <= 15) retPct = (shape.r15 * off) / 15
