@@ -14,6 +14,7 @@ export interface EventHeaderProps {
   serverClockOffsetMs: number
   onPhaseBoundary?: (nowMs: number) => void
   shareAction?: ReactNode
+  takeaway?: string | null
 }
 
 function formatLocalSecondary(iso: string | null): string | null {
@@ -54,6 +55,7 @@ export function EventHeader({
   serverClockOffsetMs,
   onPhaseBoundary,
   shareAction,
+  takeaway = null,
 }: EventHeaderProps) {
   const [briefExpanded, setBriefExpanded] = useState(false)
   const pill = phaseStatusPill(vm)
@@ -69,9 +71,9 @@ export function EventHeader({
 
   return (
     <Panel className="overflow-hidden">
-      {/* Primary identity & actions */}
-      <div className="space-y-3 p-5 sm:p-6">
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+      {/* Primary identity, key takeaway (above the fold on mobile), & actions */}
+      <div className="space-y-3 p-4 sm:p-6">
+        <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-start">
           <div className="min-w-0 max-w-2xl space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-peach">
@@ -102,17 +104,11 @@ export function EventHeader({
               ) : null}
             </div>
 
-            <h1 className="text-2xl font-bold tracking-tight text-content-primary sm:text-3xl">
+            <h1 className="text-xl font-bold tracking-tight text-content-primary sm:text-3xl">
               {vm.catalystTitle}
             </h1>
 
-            {brief ? (
-              <p className="text-sm leading-5 text-content-secondary">
-                {brief.whatItMeasures}
-              </p>
-            ) : null}
-
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-0.5 text-sm">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs sm:text-sm">
               <span className="font-mono font-semibold text-content-primary">
                 {vm.effectiveAt
                   ? formatUtc(vm.effectiveAt)
@@ -129,6 +125,15 @@ export function EventHeader({
                 </span>
               ) : null}
             </div>
+
+            {takeaway ? (
+              <p
+                data-testid="macro-takeaway"
+                className="mt-2 border-l-2 border-brand-peach bg-app-bg/60 px-3 py-2 text-sm font-medium leading-5 text-content-primary"
+              >
+                {takeaway}
+              </p>
+            ) : null}
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2.5">
@@ -151,7 +156,7 @@ export function EventHeader({
                 href={tradeCta.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 border border-brand-orange bg-brand-orange px-3.5 py-2 text-sm font-semibold text-content-primary transition-colors hover:border-brand-peach hover:bg-brand-peach hover:text-app-bg"
+                className="inline-flex items-center gap-1.5 border border-brand-peach bg-brand-peach px-3.5 py-2 text-sm font-semibold text-app-bg transition-colors hover:border-content-primary hover:bg-content-primary hover:text-app-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-peach focus-visible:ring-offset-2 focus-visible:ring-offset-app-bg"
               >
                 <span>{tradeCta.label}</span>
                 <span aria-hidden="true">↗</span>
@@ -180,40 +185,45 @@ export function EventHeader({
         ) : null}
       </div>
 
-      {/* Flush 3-column release numbers strip */}
-      <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/25 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <div className="px-5 py-3.5 sm:px-6">
-          <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-content-tertiary">
+      {/* Flush 3-column release numbers strip (stays 3-col horizontal even on 390px phones) */}
+      <dl className="grid grid-cols-3 divide-x divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/25">
+        <div className="px-3 py-2.5 sm:px-6 sm:py-3.5">
+          <dt className="font-mono text-[10px] uppercase tracking-[0.1em] text-content-tertiary">
             Previous
           </dt>
-          <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
+          <dd className="mt-0.5 font-mono text-base font-bold tabular-nums text-content-primary sm:mt-1 sm:text-xl">
             {vm.previousText ?? 'Unavailable'}
           </dd>
         </div>
-        <div className="px-5 py-3.5 sm:px-6">
-          <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-content-tertiary">
+        <div className="px-3 py-2.5 sm:px-6 sm:py-3.5">
+          <dt className="font-mono text-[10px] uppercase tracking-[0.1em] text-content-tertiary">
             Consensus
           </dt>
-          <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
-            {vm.consensusText ?? 'Unclassified'}
+          <dd className="mt-0.5 font-mono text-base font-bold tabular-nums text-content-primary sm:mt-1 sm:text-xl">
+            {vm.consensusText ??
+              (vm.schedulingStatus === 'cancelled'
+                ? 'Unavailable'
+                : vm.phase === 'upcoming' || vm.phase === 'live_waiting'
+                  ? 'Awaiting consensus'
+                  : 'Unclassified')}
           </dd>
           {event.values.consensus ? (
-            <p className="mt-0.5 text-[11px] text-content-tertiary">
+            <p className="mt-0.5 hidden text-[11px] text-content-tertiary sm:block">
               {event.values.consensus.pollDefinition}
             </p>
           ) : null}
         </div>
-        <div className="px-5 py-3.5 sm:px-6">
-          <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-content-tertiary">
+        <div className="px-3 py-2.5 sm:px-6 sm:py-3.5">
+          <dt className="font-mono text-[10px] uppercase tracking-[0.1em] text-content-tertiary">
             First Actual
           </dt>
-          <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
+          <dd className="mt-0.5 font-mono text-base font-bold tabular-nums text-content-primary sm:mt-1 sm:text-xl">
             {vm.firstActualText ??
               (vm.awaitingOfficialResult ? 'Awaiting official result' : 'Pending')}
           </dd>
           {vm.surprise.formattedDelta ? (
-            <p className="mt-0.5 font-mono text-[11px] text-brand-peach">
-              Surprise {vm.surprise.formattedDelta} ({vm.surprise.label})
+            <p className="mt-0.5 font-mono text-[10px] text-brand-peach sm:text-[11px]">
+              {vm.surprise.formattedDelta} ({vm.surprise.label})
             </p>
           ) : null}
         </div>
@@ -275,23 +285,26 @@ export function EventHeader({
         </div>
 
         {brief && briefExpanded ? (
-          <div className="grid grid-cols-1 gap-5 border-t border-brand-border/15 px-5 py-4 sm:px-6 md:grid-cols-2">
-            <div className="space-y-1">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
-                Dollar (PLXY) impact
-              </p>
-              <p className="text-xs leading-5 text-content-secondary">{brief.whyItMovesUsd}</p>
-            </div>
-            <div className="space-y-1">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
-                Whipsaw drivers
-              </p>
-              <p className="text-xs leading-5 text-content-secondary">
-                {brief.whipsawDrivers}
-                {brief.companionReleases.length > 0
-                  ? ` Also released at T: ${brief.companionReleases.join(', ')}.`
-                  : ''}
-              </p>
+          <div className="space-y-3 border-t border-brand-border/15 px-5 py-4 sm:px-6">
+            <p className="text-xs leading-5 text-content-secondary">{brief.whatItMeasures}</p>
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              <div className="space-y-1">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
+                  Dollar (PLXY) impact
+                </p>
+                <p className="text-xs leading-5 text-content-secondary">{brief.whyItMovesUsd}</p>
+              </div>
+              <div className="space-y-1">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
+                  Whipsaw drivers
+                </p>
+                <p className="text-xs leading-5 text-content-secondary">
+                  {brief.whipsawDrivers}
+                  {brief.companionReleases.length > 0
+                    ? ` Also released at T: ${brief.companionReleases.join(', ')}.`
+                    : ''}
+                </p>
+              </div>
             </div>
           </div>
         ) : null}

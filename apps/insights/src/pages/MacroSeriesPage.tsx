@@ -59,10 +59,14 @@ export function MacroSeriesPage({ catalystKey }: MacroSeriesPageProps) {
   const [policyActionFilter, setPolicyActionFilter] = useState<MacroPolicyAction | null>(null)
   const [isolatedSlug, setIsolatedSlug] = useState<string | null>(null)
 
-  const defaultHorizonKey = defaultHorizonKeyFor(
+  const preferredDefaultKey = defaultHorizonKeyFor(
     snapshot?.defaultHorizonMonths ??
       (snapshot?.catalyst.category === 'central_bank' ? 24 : 12),
   )
+  const defaultHorizonKey: MacroCohortHorizonKey =
+    snapshot?.cohortsByHorizon && !snapshot.cohortsByHorizon[preferredDefaultKey].available
+      ? (HORIZON_OPTIONS.find((opt) => snapshot.cohortsByHorizon?.[opt.key].available)?.key ?? '12m')
+      : preferredDefaultKey
   const activeHorizonKey: MacroCohortHorizonKey =
     horizonOverride && snapshot?.cohortsByHorizon?.[horizonOverride].available
       ? horizonOverride
@@ -201,7 +205,7 @@ export function MacroSeriesPage({ catalystKey }: MacroSeriesPageProps) {
                 href={tradeCta.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-7 items-center gap-1 border border-brand-peach bg-brand-peach px-3 font-mono text-xs font-semibold text-app-bg hover:border-brand-orange hover:bg-brand-orange hover:text-content-primary"
+                className="inline-flex h-7 items-center gap-1 border border-brand-peach bg-brand-peach px-3 font-mono text-xs font-semibold text-app-bg transition-colors hover:border-content-primary hover:bg-content-primary hover:text-app-bg"
               >
                 {tradeCta.label} ↗
               </a>
@@ -252,7 +256,7 @@ export function MacroSeriesPage({ catalystKey }: MacroSeriesPageProps) {
             />
             <Link
               to={`/macro/${nextScheduled.slug}`}
-              className="border border-brand-orange bg-brand-orange px-3.5 py-2 text-xs font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg"
+              className="border border-brand-peach bg-brand-peach px-3.5 py-2 text-xs font-semibold text-app-bg transition-colors hover:border-content-primary hover:bg-content-primary hover:text-app-bg"
             >
               Open playbook →
             </Link>

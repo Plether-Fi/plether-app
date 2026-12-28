@@ -316,12 +316,20 @@ describe('Plether Macro UI & Integration workflows', () => {
     renderWithQuery(<MacroHubPage />)
 
     await waitFor(() => {
-      expect(screen.getByText(/How the dollar reacts to US macro prints/i)).toBeInTheDocument()
+      expect(screen.getByTestId('featured-discovery-card')).toBeInTheDocument()
     })
-    expect(screen.getByRole('link', { name: /View playbook/i })).toHaveAttribute('href', '/macro/nfp-2027-01-08')
+    expect(screen.getByTestId('featured-discovery-card')).toHaveAttribute(
+      'href',
+      '/macro/nfp-2026-12-04',
+    )
+    expect(screen.getByText(/Replay the move/i)).toBeInTheDocument()
+    expect(screen.getByTestId('primary-macro-event-link')).toHaveAttribute(
+      'href',
+      '/macro/nfp-2027-01-08',
+    )
     // Primary featured event is not duplicated in the following schedule list
     expect(screen.queryByText(/Following on schedule/i)).not.toBeInTheDocument()
-    expect(screen.getByText(/What is PLXY\?/i)).toBeInTheDocument()
+    expect(screen.queryByText(/What is PLXY\?/i)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Trade on Plether/i })).toHaveAttribute(
       'href',
       'https://app.plether.com/?src=insights&macro=hub',
@@ -340,7 +348,7 @@ describe('Plether Macro UI & Integration workflows', () => {
     renderWithQuery(<MacroHubPage />)
 
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: /View latest replay/i })).toHaveAttribute(
+      expect(screen.getByTestId('primary-macro-event-link')).toHaveAttribute(
         'href',
         '/macro/nfp-2026-12-04',
       )
@@ -1065,15 +1073,19 @@ describe('Plether Macro UI & Integration workflows', () => {
     const builtGlobal = buildMacroArtifacts(globalCatalysts, globalEvents, windows, { targetNetwork: 'mainnet' })
     installMacroFetchMock(builtGlobal)
 
-    // 1. Multi-currency Hub page with filters + Upcoming Quarter view
+    // 1. Multi-currency Hub page with inline 90-day calendar toggle + impact sorting (no currency filter clutter above hero)
     const { unmount: unmountHub } = renderWithQuery(<MacroHubPage />, ['/macro'])
     await waitFor(() => {
       expect(screen.getByText(/How the dollar reacts to global macro catalysts/i)).toBeInTheDocument()
     })
+    expect(screen.queryByTestId('macro-hub-filters')).not.toBeInTheDocument()
     expect(screen.getByText(/Why EUR moves PLXY \(inverse USD\)/i)).toBeInTheDocument()
     expect(screen.getByText(/Why JPY moves PLXY \(inverse USD\)/i)).toBeInTheDocument()
+    // Primary is BoJ (soonest Jan 22) with Tokyo session window label and NO fake T− countdown
+    expect(screen.getAllByText(/Tokyo session \(02:30–04:30 UTC\)/i).length).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByText(/T−/)).not.toBeInTheDocument()
 
-    // Toggle Upcoming Quarter calendar view -> shows January 2027 & February 2027, Tokyo window & Overlap badges
+    // Toggle full 90-day calendar inline inside the schedule band -> shows January 2027 & February 2027, Tokyo window & Overlap badges
     const quarterBtn = document.querySelector('[data-schedule-view="quarter"]') as HTMLButtonElement
     fireEvent.click(quarterBtn)
     const quarterCal = screen.getByTestId('upcoming-quarter-calendar')
@@ -1082,20 +1094,14 @@ describe('Plether Macro UI & Integration workflows', () => {
     expect(quarterCal).toHaveTextContent(/Tokyo window/)
     expect(quarterCal).toHaveTextContent(/Overlap/)
 
-    // Filter strictly to JPY -> primary is BoJ with Tokyo session window label and NO fake T− countdown
-    const jpyBtn = document.querySelector('[data-currency-filter="JPY"]') as HTMLButtonElement
-    fireEvent.click(jpyBtn)
-    expect(screen.getAllByText(/Tokyo session \(02:30–04:30 UTC\)/i).length).toBeGreaterThanOrEqual(1)
-    expect(screen.queryByText(/T−/)).not.toBeInTheDocument()
-    expect(screen.queryByText('US Producer Price Index (PPI)')).not.toBeInTheDocument()
-
-    // Reset currency to ALL, filter to Tier 1 only -> hides PPI (Tier 2), keeps ECB & BoJ
-    const allCurBtn = document.querySelector('[data-currency-filter="ALL"]') as HTMLButtonElement
-    fireEvent.click(allCurBtn)
-    const tier1Btn = document.querySelector('[data-importance-filter="tier1"]') as HTMLButtonElement
-    fireEvent.click(tier1Btn)
-    expect(screen.queryByText('US Producer Price Index (PPI)')).not.toBeInTheDocument()
-    expect(screen.getAllByText('ECB Deposit Rate & Press Conference').length).toBeGreaterThanOrEqual(1)
+    // Switch back to compact queue & verify catalyst impact sort controls render
+    const compactBtn = document.querySelector('[data-schedule-view="next"]') as HTMLButtonElement
+    fireEvent.click(compactBtn)
+    expect(screen.queryByTestId('upcoming-quarter-calendar')).not.toBeInTheDocument()
+    const moveSortBtn = document.querySelector('[data-series-sort="move15m"]') as HTMLButtonElement
+    expect(moveSortBtn).not.toBeNull()
+    fireEvent.click(moveSortBtn)
+    expect(moveSortBtn.getAttribute('aria-pressed')).toBe('true')
     unmountHub()
 
     // 2. BoJ Dual-Window Event Page (Decision Tokyo Session raw_plxy -> Press Conference minute-aligned)
@@ -1121,5 +1127,212 @@ describe('Plether Macro UI & Integration workflows', () => {
     expect(screen.getByText(/Statement vs\. Press Conference Reversal \(FOMC & ECB\)/i)).toBeInTheDocument()
     expect(screen.getByText(/CME FedWatch/i)).toBeInTheDocument()
     expect(screen.getByText(/02:30–04:30 UTC/i)).toBeInTheDocument()
+  })
+
+  it('shows hero historical preview & collapsible series briefs on Hub, filters upcoming mini charts, displays Awaiting consensus, and disables redundant 24m FOMC tab when no deeper data exists', async () => {
+    vi.setSystemTime(new Date('2026-12-23T12:00:00Z'))
+
+    // 1. Hub hero preview + collapsed Why it moves USD toggle
+    const baseBuilt = makeBuiltFixtures()
+    installMacroFetchMock(baseBuilt)
+    const { unmount: unmountHub } = renderWithQuery(<MacroHubPage />, ['/macro'])
+    await waitFor(() => {
+      expect(screen.getByTestId('hero-historical-preview')).toBeInTheDocument()
+    })
+    expect(screen.getByTestId('hero-historical-preview')).toHaveTextContent(/Last release/i)
+    const briefToggle = document.querySelector('[data-series-brief-toggle="nfp"]') as HTMLButtonElement
+    expect(briefToggle).not.toBeNull()
+    expect(briefToggle.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByText(/First reported SA monthly change in nonfarm payrolls/i)).not.toBeInTheDocument()
+    fireEvent.click(briefToggle)
+    expect(briefToggle.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText(/First reported SA monthly change in nonfarm payrolls/i)).toBeInTheDocument()
+    unmountHub()
+
+    // 2. Upcoming playbook filters mini charts when Below consensus is selected & shows Awaiting consensus when consensus is null
+    const noConsensusCatalog = makeBuiltFixtures()
+    const baseEvents = [
+      {
+        ...noConsensusCatalog.eventSnapshots['nfp-2027-01-08'].event,
+        values: {
+          ...noConsensusCatalog.eventSnapshots['nfp-2027-01-08'].event.values,
+          consensus: null,
+        },
+      },
+      noConsensusCatalog.eventSnapshots['nfp-2026-12-04'].event,
+      {
+        ...noConsensusCatalog.eventSnapshots['nfp-2026-12-04'].event,
+        slug: 'nfp-2026-11-06',
+        referencePeriod: '2026-10',
+        originalScheduledAt: '2026-11-06T13:30:00Z',
+        effectiveAt: '2026-11-06T13:30:00Z',
+        values: {
+          ...noConsensusCatalog.eventSnapshots['nfp-2026-12-04'].event.values,
+          consensus: {
+            scaledInt: 120,
+            sourceLabel: 'Survey',
+            sourceUrl: 'https://www.reuters.com/',
+            publishedAt: '2026-11-05T12:00:00Z',
+            capturedAt: '2026-11-05T12:00:00Z',
+            pollDefinition: 'Median poll',
+            vintageAt: '2026-11-05T12:00:00Z',
+            lockedAt: '2026-11-06T13:30:00Z',
+          },
+          firstActual: {
+            scaledInt: 180,
+            sourceLabel: 'BLS',
+            sourceUrl: 'https://www.bls.gov/bls/news-release/empsit.htm',
+            publishedAt: '2026-11-06T13:30:00Z',
+            capturedAt: '2026-11-06T13:30:00Z',
+            verifiedAt: '2026-11-06T13:30:00Z',
+          },
+        },
+      },
+    ]
+    const novSec = Math.floor(Date.parse('2026-11-06T13:30:00Z') / 1000)
+    const decSec = Math.floor(Date.parse('2026-12-04T13:30:00Z') / 1000)
+    const twoPeerWindows = new Map([
+      [
+        'nfp-2026-12-04/1',
+        noConsensusCatalog.eventSnapshots['nfp-2026-12-04'].archivedWindow!,
+      ],
+      [
+        'nfp-2026-11-06/1',
+        {
+          ...noConsensusCatalog.eventSnapshots['nfp-2026-12-04'].archivedWindow!,
+          slug: 'nfp-2026-11-06',
+          effectiveAt: '2026-11-06T13:30:00Z',
+          windowStart: novSec - 960,
+          windowEnd: novSec + 3600,
+          coverageStart: novSec - 86400,
+          coverageEnd: decSec + 86400,
+          finalizedThrough: novSec + 7200,
+          candles: makeTestCandles('2026-11-06T13:30:00Z', 60),
+        },
+      ],
+    ])
+    const builtPlaybook = buildMacroArtifacts(
+      TEST_CATALYSTS,
+      {
+        schemaVersion: 1,
+        publicationId: 'macro-test-filter-r1',
+        asOf: '2026-12-23T12:00:00Z',
+        network: 'mainnet',
+        features: { enabled: true, liveEnabled: true, exportsEnabled: true },
+        expectedBasket: {
+          seriesId: 'dxy-v1',
+          configurationHash: 'sha256:test',
+          displayPriceCap: '200000000',
+        },
+        events: baseEvents,
+      },
+      twoPeerWindows,
+      { targetNetwork: 'mainnet' },
+    )
+    installMacroFetchMock(builtPlaybook)
+
+    const { unmount: unmountEvent } = renderWithQuery(
+      <MacroEventPage slug="nfp-2027-01-08" />,
+      ['/macro/nfp-2027-01-08'],
+    )
+    await waitFor(() => {
+      expect(screen.getByTestId('upcoming-peer-mini-charts')).toBeInTheDocument()
+    })
+    expect(screen.getByText('Awaiting consensus')).toBeInTheDocument()
+
+    const miniPanel = screen.getByTestId('upcoming-peer-mini-charts')
+    expect(miniPanel.querySelectorAll('a[href^="/macro/nfp-"]')).toHaveLength(2)
+
+    // Select Below consensus -> filters mini charts down to strictly 2026-12-04
+    fireEvent.click(screen.getByRole('button', { name: 'Below consensus' }))
+    expect(miniPanel.querySelectorAll('a[href^="/macro/nfp-"]')).toHaveLength(1)
+    expect(miniPanel).toHaveTextContent('2026-12-04')
+    expect(miniPanel).not.toHaveTextContent('2026-11-06')
+    expect(miniPanel).toHaveTextContent(/Filtered Releases — Below consensus/i)
+    unmountEvent()
+
+    // 3. FOMC Series with only 12m releases disables 24m (no duplicate identical cohorts)
+    const fomcOnly12mCatalog: MacroCatalystsCatalog = {
+      schemaVersion: 1,
+      reservedSlugs: ['fomc', 'methodology'],
+      catalysts: [
+        {
+          key: 'fomc',
+          title: 'FOMC Rate Decision & Press Conference',
+          shortTitle: 'FOMC Rate Decision',
+          currency: 'USD',
+          category: 'central_bank',
+          importance: 'tier1',
+          valueDisplayMode: 'rate_pct_from_bps',
+          windowPostMinutes: 90,
+          secondaryHorizon: '90m',
+          defaultCohortMonths: 24,
+          expectationMethod: 'cme_fedwatch',
+          supportsStatementPresserReversal: true,
+          reporter: 'Federal Reserve',
+          seriesDefinition: 'FOMC target rate.',
+          reportingUnit: 'bps',
+          unitShort: '%',
+          decimalScale: 2,
+          comparisonRuleVersion: 'macro-compare-v1',
+          officialScheduleUrl: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm',
+          archiveUrl: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm',
+          surpriseLabels: { positive: 'Higher than expected', zero: 'As expected', negative: 'Lower than expected' },
+          consensusPolicy: 'CME FedWatch modal target rate.',
+        },
+      ],
+    }
+    const builtFomc12m = buildMacroArtifacts(
+      fomcOnly12mCatalog,
+      {
+        schemaVersion: 1,
+        publicationId: 'macro-fomc-12m-r1',
+        asOf: '2026-12-23T12:00:00Z',
+        network: 'mainnet',
+        features: { enabled: true, liveEnabled: true, exportsEnabled: true },
+        expectedBasket: {
+          seriesId: 'dxy-v1',
+          configurationHash: 'sha256:test',
+          displayPriceCap: '200000000',
+        },
+        events: [
+          {
+            slug: 'fomc-2026-12-09',
+            catalyst: 'fomc',
+            referencePeriod: '2026-12',
+            originalScheduledAt: '2026-12-09T19:00:00Z',
+            effectiveAt: '2026-12-09T19:00:00Z',
+            timingPrecision: 'confirmed_minute',
+            schedulingStatus: 'released',
+            scheduleNotice: null,
+            scheduleHistory: [],
+            scheduleSource: { label: 'Federal Reserve', url: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm' },
+            checkedAt: '2026-12-23T11:00:00Z',
+            contentRevision: 1,
+            supersededRevision: null,
+            published: true,
+            network: 'all',
+            liveEnabled: false,
+            overlappingReleases: [],
+            values: { previousAsKnown: null, consensus: null, firstActual: null, revisions: [], corrections: [], secondaryContext: [] },
+            activeWindowRevision: null,
+            frozenComparisonSet: null,
+          },
+        ],
+      },
+      new Map(),
+      { targetNetwork: 'mainnet' },
+    )
+    installMacroFetchMock(builtFomc12m)
+    renderWithQuery(<MacroSeriesPage catalystKey="fomc" />, ['/macro/fomc'])
+    await waitFor(() => {
+      expect(screen.getByTestId('horizon-cohort-tabs')).toBeInTheDocument()
+    })
+    const tabs = screen.getByTestId('horizon-cohort-tabs')
+    const tab12 = tabs.querySelector('[data-horizon-tab="12m"]') as HTMLButtonElement
+    const tab24 = tabs.querySelector('[data-horizon-tab="24m"]') as HTMLButtonElement
+    expect(tab12.disabled).toBe(false)
+    expect(tab12.getAttribute('aria-pressed')).toBe('true')
+    expect(tab24.disabled).toBe(true)
   })
 })

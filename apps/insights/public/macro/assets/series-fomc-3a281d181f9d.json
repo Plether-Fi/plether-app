@@ -40,20 +40,206 @@
       ]
     }
   },
-  "defaultHorizonMonths": 24,
+  "defaultHorizonMonths": 12,
   "hubSummary": {
     "catalyst": "fomc",
     "comparableReleaseCount": 6,
+    "activeHorizonMonths": 12,
     "medianAbs15mPct": 0.27430553855723616,
     "medianFirst5mRangePct": 0.22541698351679307,
     "rangeBasis": "sampled_closes",
     "rangeBasisLabel": "Sampled minute closes",
+    "latestReplay": {
+      "slug": "fomc-2026-12-09",
+      "effectiveAt": "2026-12-09T19:00:00Z",
+      "referencePeriod": "2026-12",
+      "return15mPct": 0.4228237517159527,
+      "return60mPct": -0.06753661979010656,
+      "return90mPct": 0.025357797753660188,
+      "rangeWidthPct": 0.2569484012347604,
+      "surpriseLabel": "As expected",
+      "windowPostMinutes": 90,
+      "sparklinePoints": [
+        {
+          "offsetMinutes": -15,
+          "returnPct": 0.0357
+        },
+        {
+          "offsetMinutes": -12,
+          "returnPct": 0.0276
+        },
+        {
+          "offsetMinutes": -10,
+          "returnPct": 0.0331
+        },
+        {
+          "offsetMinutes": -9,
+          "returnPct": 0.0378
+        },
+        {
+          "offsetMinutes": -6,
+          "returnPct": 0.0336
+        },
+        {
+          "offsetMinutes": -5,
+          "returnPct": 0.0281
+        },
+        {
+          "offsetMinutes": -3,
+          "returnPct": 0.0128
+        },
+        {
+          "offsetMinutes": 0,
+          "returnPct": 0
+        },
+        {
+          "offsetMinutes": 1,
+          "returnPct": 0.1329
+        },
+        {
+          "offsetMinutes": 2,
+          "returnPct": 0.1835
+        },
+        {
+          "offsetMinutes": 3,
+          "returnPct": 0.2152
+        },
+        {
+          "offsetMinutes": 5,
+          "returnPct": 0.2569
+        },
+        {
+          "offsetMinutes": 6,
+          "returnPct": 0.3523
+        },
+        {
+          "offsetMinutes": 9,
+          "returnPct": 0.2986
+        },
+        {
+          "offsetMinutes": 10,
+          "returnPct": 0.3308
+        },
+        {
+          "offsetMinutes": 12,
+          "returnPct": 0.3982
+        },
+        {
+          "offsetMinutes": 15,
+          "returnPct": 0.4228
+        },
+        {
+          "offsetMinutes": 18,
+          "returnPct": 0.4014
+        },
+        {
+          "offsetMinutes": 20,
+          "returnPct": 0.3694
+        },
+        {
+          "offsetMinutes": 21,
+          "returnPct": 0.3513
+        },
+        {
+          "offsetMinutes": 24,
+          "returnPct": 0.388
+        },
+        {
+          "offsetMinutes": 27,
+          "returnPct": 0.371
+        },
+        {
+          "offsetMinutes": 30,
+          "returnPct": 0.3488
+        },
+        {
+          "offsetMinutes": 33,
+          "returnPct": 0.3028
+        },
+        {
+          "offsetMinutes": 36,
+          "returnPct": 0.3262
+        },
+        {
+          "offsetMinutes": 39,
+          "returnPct": 0.1705
+        },
+        {
+          "offsetMinutes": 42,
+          "returnPct": 0.1343
+        },
+        {
+          "offsetMinutes": 45,
+          "returnPct": 0.0376
+        },
+        {
+          "offsetMinutes": 48,
+          "returnPct": 0.0829
+        },
+        {
+          "offsetMinutes": 51,
+          "returnPct": 0.037
+        },
+        {
+          "offsetMinutes": 54,
+          "returnPct": 0.0003
+        },
+        {
+          "offsetMinutes": 57,
+          "returnPct": -0.1117
+        },
+        {
+          "offsetMinutes": 60,
+          "returnPct": -0.0675
+        },
+        {
+          "offsetMinutes": 63,
+          "returnPct": -0.0975
+        },
+        {
+          "offsetMinutes": 66,
+          "returnPct": -0.0566
+        },
+        {
+          "offsetMinutes": 69,
+          "returnPct": -0.0117
+        },
+        {
+          "offsetMinutes": 72,
+          "returnPct": -0.0264
+        },
+        {
+          "offsetMinutes": 75,
+          "returnPct": 0.0135
+        },
+        {
+          "offsetMinutes": 78,
+          "returnPct": 0.0816
+        },
+        {
+          "offsetMinutes": 81,
+          "returnPct": 0.1272
+        },
+        {
+          "offsetMinutes": 84,
+          "returnPct": 0.0916
+        },
+        {
+          "offsetMinutes": 87,
+          "returnPct": 0.0235
+        },
+        {
+          "offsetMinutes": 90,
+          "returnPct": 0.0254
+        }
+      ]
+    },
     "sparseFallback": null
   },
   "cohort": {
     "classifierVersion": "macro-classify-v1",
     "calculationVersion": "macro-calc-v1",
-    "horizonMonths": 24,
+    "horizonMonths": 12,
     "totalPriors": 8,
     "eligiblePriceCount": 6,
     "eligibleSurpriseCount": 6,
@@ -1663,7 +1849,7 @@
     "24m": {
       "horizonKey": "24m",
       "months": 24,
-      "available": true,
+      "available": false,
       "eligiblePriceCount": 6,
       "totalInventoriedInHorizon": 8,
       "cohort": {

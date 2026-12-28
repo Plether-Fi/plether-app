@@ -21,6 +21,7 @@ import {
   derivePolicyAction,
   evaluatePeerEligibility,
   formatScaledValue,
+  selectFeaturedDiscovery,
   subtractUtcMonthsMs,
   type PeerEvaluationInput,
 } from '../../../insights/src/macro/math.ts'
@@ -469,7 +470,10 @@ function buildStoryDataset(enrichedPeers = false): StoryMacroDataset {
       const p = evalBySlug.get(e.slug)
       return p ? [toSeriesRow(p, catalyst, cohort.rangeBasis)] : []
     })
-    const hubSummary = buildHubSeriesSummary(catalyst.key, cohort, releases)
+    const hubSummary = buildHubSeriesSummary(catalyst.key, cohort, releases, {
+      windowPostMinutes: catalyst.windowPostMinutes ?? 60,
+      activeHorizonMonths: 12,
+    })
     hubSummaries[catalyst.key] = hubSummary
     seriesSnapshots[catalyst.key] = {
       schemaVersion: 1,
@@ -587,6 +591,11 @@ function buildStoryDataset(enrichedPeers = false): StoryMacroDataset {
     seriesAssets,
     hubSummaries,
     coverageSummary,
+    featuredDiscovery: selectFeaturedDiscovery(
+      Array.from(evalBySlug.values()),
+      catalystByKey,
+      '2026-12-23T14:30:00Z',
+    ),
     events: manifestEvents,
   }
 
@@ -932,26 +941,31 @@ function buildFomcPhase2StoryDataset(): StoryMacroDataset {
     cohortsByHorizon[spec.key] = {
       horizonKey: spec.key,
       months: spec.months,
-      available: hasDeeper || (spec.months === 24 && inHorizon.length > 0),
+      available: hasDeeper,
       eligiblePriceCount: hCohort.eligiblePriceCount,
       totalInventoriedInHorizon: inHorizon.length,
       cohort: hCohort,
     }
   }
 
-  const seriesCohort = cohortsByHorizon['24m'].cohort
+  const effectiveDefaultKey: MacroCohortHorizonKey = cohortsByHorizon['24m'].available ? '24m' : '12m'
+  const effectiveDefaultMonths: MacroCohortHorizonMonths = effectiveDefaultKey === '24m' ? 24 : 12
+  const seriesCohort = cohortsByHorizon[effectiveDefaultKey].cohort
   const seriesReleases = sortedDesc.flatMap((e) => {
     const p = evalBySlug.get(e.slug)
     return p ? [toSeriesRow(p, fomcCatalyst, seriesCohort.rangeBasis)] : []
   })
-  const hubSummary = buildHubSeriesSummary('fomc', seriesCohort, seriesReleases)
+  const hubSummary = buildHubSeriesSummary('fomc', seriesCohort, seriesReleases, {
+    windowPostMinutes: 90,
+    activeHorizonMonths: effectiveDefaultMonths,
+  })
   const seriesSnapshots: Partial<Record<MacroCatalystKey, MacroSeriesSnapshot>> = {
     fomc: {
       schemaVersion: 1,
       publicationId: 'macro-story-fomc-p2',
       asOf: asOfIso,
       catalyst: fomcCatalyst,
-      defaultHorizonMonths: 24,
+      defaultHorizonMonths: effectiveDefaultMonths,
       hubSummary,
       cohort: seriesCohort,
       cohortsByHorizon,

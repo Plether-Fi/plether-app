@@ -177,7 +177,13 @@ export function ReleaseTable({
                   ) : null}
                   <td className="whitespace-nowrap px-3 py-3 text-content-secondary">
                     {row.surprise.direction === 'unclassified' ? (
-                      <span className="text-content-tertiary">Unclassified</span>
+                      <span className="text-content-tertiary">
+                        {row.schedulingStatus === 'scheduled' || row.schedulingStatus === 'rescheduled'
+                          ? row.consensusText
+                            ? 'Upcoming'
+                            : 'Awaiting consensus'
+                          : 'Unclassified'}
+                      </span>
                     ) : (
                       <span className="font-semibold text-content-primary">
                         {row.surprise.label}
@@ -306,7 +312,13 @@ export function ReleaseTable({
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-content-secondary">
-                    {row.surprise.direction === 'unclassified' ? 'Unclassified' : row.surprise.label}
+                    {row.surprise.direction === 'unclassified'
+                      ? row.schedulingStatus === 'scheduled' || row.schedulingStatus === 'rescheduled'
+                        ? row.consensusText
+                          ? 'Upcoming'
+                          : 'Awaiting consensus'
+                        : 'Unclassified'
+                      : row.surprise.label}
                   </span>
                   {showPolicyAction && row.policyAction ? (
                     <span

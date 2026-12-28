@@ -487,23 +487,6 @@ export function ScenarioMatrix({
                   )}
                 </div>
               </div>
-
-              {/* Subtle filter affordance footer */}
-              {row.eligibleReturnCount > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectDirection(isSelected ? null : row.direction)
-                  }}
-                  className={`w-full border-t border-brand-border/15 px-4 py-2 text-left font-mono text-[11px] transition-colors sm:px-5 ${
-                    isSelected
-                      ? 'bg-brand-peach/15 font-semibold text-brand-peach'
-                      : 'bg-app-bg/25 text-content-tertiary hover:bg-app-bg/50 hover:text-brand-peach'
-                  }`}
-                >
-                  {isSelected ? '✓ Filtering chart & table · Click to reset' : 'Filter chart & table →'}
-                </button>
-              ) : null}
             </div>
           )
         })}

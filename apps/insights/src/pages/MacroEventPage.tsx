@@ -117,8 +117,18 @@ function PeerMiniChartCard({
           No price window
         </div>
       )}
-      <p className="mt-1 truncate font-mono text-[10px] text-content-tertiary">
-        {peer.surprise.direction === 'unclassified' ? 'Unclassified' : peer.surprise.label} · {peer.evidenceLabel}
+      <p
+        className="mt-1 truncate font-mono text-[10px] text-content-tertiary"
+        title={`${peer.surprise.direction === 'unclassified' ? 'Unclassified' : peer.surprise.label} · ${peer.evidenceLabel}`}
+      >
+        {peer.surprise.direction === 'unclassified' ? 'Unclassified' : peer.surprise.label} ·{' '}
+        {peer.evidenceLabel.startsWith('Observed')
+          ? 'Observed'
+          : peer.evidenceLabel.startsWith('Reconstructed')
+            ? 'Reconstructed'
+            : peer.evidenceLabel.startsWith('Sampled')
+              ? 'Sampled'
+              : peer.evidenceLabel}
       </p>
     </Link>
   )
@@ -328,7 +338,13 @@ export function MacroEventPage({ slug }: MacroEventPageProps) {
     />
   )
 
-  const recentMiniPeers = snapshot.peers.slice(0, 6)
+  const recentMiniPeers = filteredPeers.slice(0, 6)
+  const hasMiniPeerFilter =
+    selectedDirection !== null || policyActionFilter !== null || excludeOverlaps
+  const miniPeerFilterLabelParts: string[] = []
+  if (selectedDirection) miniPeerFilterLabelParts.push(catalyst.surpriseLabels[selectedDirection])
+  if (policyActionFilter) miniPeerFilterLabelParts.push(`Decision: ${policyActionFilter.toUpperCase()}`)
+  if (excludeOverlaps) miniPeerFilterLabelParts.push('Overlaps excluded')
   const availableLeverageHorizons: MacroHorizon[] = []
   if (displayMetrics?.return15m.returnPct != null) availableLeverageHorizons.push('15m')
   if (displayMetrics?.return60m.returnPct != null) availableLeverageHorizons.push('60m')
@@ -383,6 +399,7 @@ export function MacroEventPage({ slug }: MacroEventPageProps) {
           setPhaseClockMs(now - serverClockOffsetMs)
         }}
         shareAction={shareAction}
+        takeaway={viewModel.phase === 'recap' ? (displayMetrics?.takeaway ?? null) : null}
       />
 
       {/* Main Panel changes IN PLACE based on phase */}
@@ -411,34 +428,59 @@ export function MacroEventPage({ slug }: MacroEventPageProps) {
           />
 
           <Panel className="space-y-4 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-semibold text-content-primary">
-                  Previous Six Releases — PLXY Reaction Paths
-                </h2>
-                <p className="text-xs text-content-tertiary">
-                  Click any prior release to inspect its full{' '}
-                  {windowPostMinutes === 90 ? '106-minute' : '76-minute'} replay and early excursion.
-                </p>
+            <div data-testid="upcoming-peer-mini-charts" className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-content-primary">
+                    {hasMiniPeerFilter
+                      ? `Filtered Releases — ${miniPeerFilterLabelParts.join(' · ')} (${String(filteredPeers.length)})`
+                      : 'Previous Six Releases — PLXY Reaction Paths'}
+                  </h2>
+                  <p className="text-xs text-content-tertiary">
+                    {hasMiniPeerFilter
+                      ? `Showing ${String(recentMiniPeers.length)} of ${String(filteredPeers.length)} matching prior release${filteredPeers.length === 1 ? '' : 's'}. Click any card to inspect its full ${windowPostMinutes === 90 ? '106-minute' : '76-minute'} replay.`
+                      : `Click any prior release to inspect its full ${windowPostMinutes === 90 ? '106-minute' : '76-minute'} replay and early excursion.`}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {hasMiniPeerFilter ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDirection(null)
+                        setPolicyActionFilter(null)
+                        setExcludeOverlaps(false)
+                        setIsolatedPeerSlug(null)
+                      }}
+                      className="border border-brand-peach/50 bg-app-bg px-2.5 py-1 font-mono text-[11px] font-semibold text-brand-peach transition-colors hover:bg-brand-peach hover:text-app-bg"
+                    >
+                      Reset filter
+                    </button>
+                  ) : null}
+                  <span className="font-mono text-xs text-content-secondary">
+                    Basis: {activeCohort.rangeBasisLabel}
+                  </span>
+                </div>
               </div>
-              <span className="font-mono text-xs text-content-secondary">
-                Basis: {activeCohort.rangeBasisLabel}
-              </span>
-            </div>
 
-            {recentMiniPeers.length > 0 ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {recentMiniPeers.map((peer) => (
-                  <PeerMiniChartCard
-                    key={peer.slug}
-                    peer={peer}
-                    windowPostMinutes={windowPostMinutes}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-content-tertiary">No prior releases recorded yet.</p>
-            )}
+              {recentMiniPeers.length > 0 ? (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {recentMiniPeers.map((peer) => (
+                    <PeerMiniChartCard
+                      key={peer.slug}
+                      peer={peer}
+                      windowPostMinutes={windowPostMinutes}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-content-tertiary">
+                  {hasMiniPeerFilter
+                    ? 'No prior releases match the active filter.'
+                    : 'No prior releases recorded yet.'}
+                </p>
+              )}
+            </div>
           </Panel>
         </section>
       ) : (
@@ -491,15 +533,6 @@ export function MacroEventPage({ slug }: MacroEventPageProps) {
 
           {/* Primary Chart & Recap KPIs */}
           <Panel className="space-y-4 p-5">
-            {viewModel.phase === 'recap' && displayMetrics?.takeaway ? (
-              <p
-                data-testid="macro-takeaway"
-                className="border-l-2 border-brand-peach bg-app-bg/60 px-3.5 py-2.5 text-sm font-medium text-content-primary"
-              >
-                {displayMetrics.takeaway}
-              </p>
-            ) : null}
-
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-content-primary">
@@ -747,7 +780,6 @@ export function MacroEventPage({ slug }: MacroEventPageProps) {
         newestBucketStartSec={activeNewestBucketStartSec}
         finalizedThroughSec={activeFinalizedThroughSec}
         staleNotice={isStaleNotice}
-        showPlxyPrimer
       />
     </div>
   )

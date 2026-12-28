@@ -504,13 +504,33 @@ export interface MacroSeriesReleaseRow {
   exclusionReasons: string[]
 }
 
+export interface MacroHubSparklinePoint {
+  offsetMinutes: number
+  returnPct: number
+}
+
+export interface MacroHubLatestReplay {
+  slug: string
+  effectiveAt: string | null
+  referencePeriod: string
+  return15mPct: number | null
+  return60mPct: number | null
+  return90mPct?: number | null
+  rangeWidthPct: number | null
+  surpriseLabel: string | null
+  windowPostMinutes: 60 | 90
+  sparklinePoints: MacroHubSparklinePoint[]
+}
+
 export interface MacroHubSeriesSummary {
   catalyst: MacroCatalystKey
   comparableReleaseCount: number
+  activeHorizonMonths?: MacroCohortHorizonMonths
   medianAbs15mPct: number | null
   medianFirst5mRangePct: number | null
   rangeBasis: MacroRangeBasis
   rangeBasisLabel: string
+  latestReplay?: MacroHubLatestReplay | null
   sparseFallback: {
     slug: string
     effectiveAt: string | null
@@ -587,6 +607,21 @@ export interface MacroCoverageReport {
   >
 }
 
+export interface MacroFeaturedDiscovery {
+  slug: string
+  catalyst: MacroCatalystKey
+  catalystShortTitle: string
+  effectiveAt: string
+  dateLabel: string
+  headline: string
+  return1mPct: number | null
+  return15mPct: number
+  return60mPct: number | null
+  return90mPct?: number | null
+  windowPostMinutes: 60 | 90
+  sparklinePoints: MacroHubSparklinePoint[]
+}
+
 export interface MacroManifest {
   schemaVersion: 1
   publicationId: string
@@ -600,6 +635,7 @@ export interface MacroManifest {
   events: MacroManifestEventSummary[]
   seriesAssets: Partial<Record<MacroCatalystKey, string>>
   hubSummaries: Partial<Record<MacroCatalystKey, MacroHubSeriesSummary>>
+  featuredDiscovery?: MacroFeaturedDiscovery | null
   coverageSummary: Partial<
     Record<
       MacroCatalystKey,

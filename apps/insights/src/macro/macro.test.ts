@@ -1304,4 +1304,45 @@ describe('Plether Macro pure math & calculation rules', () => {
     expect(resolveEventPhase(bojEvent, Date.parse('2026-12-18T03:00:00Z'))).toBe('live_reaction')
     expect(resolveEventPhase(bojEvent, Date.parse('2026-12-18T04:30:00Z'))).toBe('recap')
   })
+
+  it('deterministically selects the highest-signal verified replay for featuredDiscovery from the real checked-in catalog', () => {
+    const dataDir = resolve(process.cwd(), 'data/macro')
+    const catalysts = JSON.parse(
+      readFileSync(resolve(dataDir, 'catalysts.json'), 'utf8'),
+    ) as MacroCatalystsCatalog
+    const events = JSON.parse(
+      readFileSync(resolve(dataDir, 'events.json'), 'utf8'),
+    ) as MacroEventsCatalog
+    const windows = new Map<string, MacroWindowFile>()
+    for (const ev of events.events) {
+      if (ev.activeWindowRevision !== null) {
+        const winPath = resolve(dataDir, `windows/${ev.slug}/${ev.activeWindowRevision}.json`)
+        windows.set(
+          `${ev.slug}/${ev.activeWindowRevision}`,
+          JSON.parse(readFileSync(winPath, 'utf8')) as MacroWindowFile,
+        )
+      }
+      if (ev.activePressConferenceWindowRevision !== undefined && ev.activePressConferenceWindowRevision !== null) {
+        const rev = ev.activePressConferenceWindowRevision
+        const winPath = resolve(dataDir, `windows/${ev.slug}/presser-${rev}.json`)
+        windows.set(
+          `${ev.slug}/presser-${rev}`,
+          JSON.parse(readFileSync(winPath, 'utf8')) as MacroWindowFile,
+        )
+      }
+    }
+
+    const built = buildMacroArtifacts(catalysts, events, windows, { targetNetwork: 'mainnet' })
+    const discovery = built.manifest.featuredDiscovery
+    expect(discovery).not.toBeNull()
+    expect(discovery?.slug).toBe('fomc-2026-12-09')
+    expect(discovery?.dateLabel).toBe('December 9')
+    expect(discovery?.headline).toBe(
+      'The Fed met expectations. The dollar jumped 0.42% and gave it all back within an hour.',
+    )
+    expect(discovery?.return1mPct).toBeCloseTo(0.1329, 3)
+    expect(discovery?.return15mPct).toBeCloseTo(0.4228, 3)
+    expect(discovery?.return60mPct).toBeCloseTo(-0.0675, 3)
+    expect(discovery?.sparklinePoints.length).toBeGreaterThanOrEqual(15)
+  })
 })

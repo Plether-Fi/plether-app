@@ -9,6 +9,7 @@ import {
   derivePolicyAction,
   evaluatePeerEligibility,
   formatScaledValue,
+  selectFeaturedDiscovery,
   type PeerEvaluationInput,
 } from './math.ts'
 import { validateMacroCatalog, type MacroValidationIssue } from './validation.ts'
@@ -393,16 +394,21 @@ export function buildMacroArtifacts(
       cohortsByHorizon[spec.key] = {
         horizonKey: spec.key,
         months: spec.months,
-        available: hasDeeperCoverage || (spec.months === defaultHorizonMonths && inHorizonEvents.length > 0),
+        available: hasDeeperCoverage,
         eligiblePriceCount: horizonCohort.eligiblePriceCount,
         totalInventoriedInHorizon: inHorizonEvents.length,
         cohort: horizonCohort,
       }
     }
 
-    const defaultKey: MacroCohortHorizonKey =
+    const preferredDefaultKey: MacroCohortHorizonKey =
       defaultHorizonMonths === 36 ? '36m' : defaultHorizonMonths === 24 ? '24m' : '12m'
-    const cohort = cohortsByHorizon[defaultKey].cohort
+    const effectiveDefaultKey: MacroCohortHorizonKey = cohortsByHorizon[preferredDefaultKey].available
+      ? preferredDefaultKey
+      : ((['12m', '24m', '36m'] as const).find((k) => cohortsByHorizon[k].available) ?? '12m')
+    const effectiveDefaultHorizonMonths: MacroCohortHorizonMonths =
+      effectiveDefaultKey === '36m' ? 36 : effectiveDefaultKey === '24m' ? 24 : 12
+    const cohort = cohortsByHorizon[effectiveDefaultKey].cohort
 
     const releases = seriesEvents.flatMap((e) => {
       const ev = evalBySlug.get(e.slug)
@@ -411,7 +417,10 @@ export function buildMacroArtifacts(
         : []
     })
 
-    const hubSummary = buildHubSeriesSummary(catalyst.key, cohort, releases)
+    const hubSummary = buildHubSeriesSummary(catalyst.key, cohort, releases, {
+      windowPostMinutes: catalyst.windowPostMinutes ?? 60,
+      activeHorizonMonths: effectiveDefaultHorizonMonths,
+    })
     hubSummaries[catalyst.key] = hubSummary
 
     const snapshot: MacroSeriesSnapshot = {
@@ -419,7 +428,7 @@ export function buildMacroArtifacts(
       publicationId: eventsCatalog.publicationId,
       asOf: eventsCatalog.asOf,
       catalyst,
-      defaultHorizonMonths,
+      defaultHorizonMonths: effectiveDefaultHorizonMonths,
       hubSummary,
       cohort,
       cohortsByHorizon,
@@ -626,6 +635,12 @@ export function buildMacroArtifacts(
     })
   }
 
+  const featuredDiscovery = selectFeaturedDiscovery(
+    [...evalBySlug.values()],
+    catalystByKey,
+    eventsCatalog.asOf,
+  )
+
   const manifest: MacroManifest = {
     schemaVersion: 1,
     publicationId: eventsCatalog.publicationId,
@@ -639,6 +654,7 @@ export function buildMacroArtifacts(
     events: manifestEvents,
     seriesAssets,
     hubSummaries,
+    featuredDiscovery,
     coverageSummary,
   }
 

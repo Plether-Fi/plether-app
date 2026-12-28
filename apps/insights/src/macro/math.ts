@@ -8,6 +8,7 @@ import type {
   MacroEarlyExcursion,
   MacroEventPhase,
   MacroEventRecord,
+  MacroFeaturedDiscovery,
   MacroHorizon,
   MacroHorizonReturn,
   MacroHubSeriesSummary,
@@ -1850,21 +1851,267 @@ export function computeAbs15mRank(
   }
 }
 
+const SPARKLINE_KEY_OFFSETS = new Set([-15, -10, -5, 0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 75, 90])
+
+function buildCompactSparklinePoints(
+  overlayPoints: readonly { offsetMinutes: number; returnPct: number | null }[],
+  maxOffset: 60 | 90,
+): { offsetMinutes: number; returnPct: number }[] {
+  const valid = overlayPoints.filter(
+    (pt): pt is { offsetMinutes: number; returnPct: number } =>
+      pt.returnPct !== null && Number.isFinite(pt.returnPct) && pt.offsetMinutes <= maxOffset,
+  )
+  if (valid.length === 0) return []
+  const lastOffset = valid[valid.length - 1].offsetMinutes
+  return valid
+    .filter(
+      (pt) =>
+        SPARKLINE_KEY_OFFSETS.has(pt.offsetMinutes) ||
+        pt.offsetMinutes === lastOffset ||
+        pt.offsetMinutes % 3 === 0,
+    )
+    .map((pt) => ({
+      offsetMinutes: pt.offsetMinutes,
+      returnPct: Math.round(pt.returnPct * 10_000) / 10_000,
+    }))
+}
+
+const DISCOVERY_MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const
+
+function discoverySubject(catalystKey: MacroCatalyst['key'], shortTitle: string): string {
+  switch (catalystKey) {
+    case 'fomc':
+      return 'The Fed'
+    case 'ecb':
+      return 'The ECB'
+    case 'boj':
+      return 'The BoJ'
+    case 'nfp':
+      return 'US payrolls'
+    case 'cpi':
+      return 'US CPI'
+    case 'ppi':
+      return 'US PPI'
+    default:
+      return shortTitle
+  }
+}
+
+function formatDiscoveryDateLabel(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10)
+  return `${DISCOVERY_MONTH_NAMES[d.getUTCMonth()]} ${String(d.getUTCDate())}`
+}
+
+function buildDiscoveryHeadline(
+  catalyst: MacroCatalyst,
+  surprise: MacroSurpriseClassification,
+  r15m: number,
+  r60m: number | null,
+): string {
+  const subject = discoverySubject(catalyst.key, catalyst.shortTitle)
+  const actual = surprise.formattedActual
+  const cons = surprise.formattedConsensus
+  const isInflation = catalyst.key === 'cpi' || catalyst.key === 'ppi'
+  const isCentralBank = catalyst.category === 'central_bank'
+
+  let lead = ''
+  if (surprise.direction === 'zero') {
+    lead = `${subject} met expectations.`
+  } else if (surprise.direction === 'positive') {
+    const pair = actual && cons ? ` (${actual} vs ${cons})` : ''
+    lead = isInflation
+      ? `${subject} printed hotter${pair}.`
+      : isCentralBank
+        ? `${subject} surprised higher${pair}.`
+        : `${subject} beat consensus${pair}.`
+  } else if (surprise.direction === 'negative') {
+    const pair = actual && cons ? ` (${actual} vs ${cons})` : ''
+    lead = isInflation
+      ? `${subject} printed cooler${pair}.`
+      : isCentralBank
+        ? `${subject} surprised lower${pair}.`
+        : `${subject} missed consensus${pair}.`
+  } else if (actual) {
+    lead = `${subject} printed ${actual}.`
+  }
+
+  const abs15 = Math.abs(r15m)
+  const verb = r15m >= 0 ? 'jumped' : 'dropped'
+  const mag15 = `${abs15.toFixed(2)}%`
+  let reaction: string
+  if (r60m !== null && abs15 >= 0.15 && r15m * r60m <= 0) {
+    reaction = `The dollar ${verb} ${mag15} and gave it all back within an hour.`
+  } else if (r60m !== null && Math.abs(r60m) <= abs15 * 0.55) {
+    reaction = `The dollar ${verb} ${mag15}, then faded to ${formatSignedPct(r60m)} within an hour.`
+  } else if (r60m !== null && Math.abs(r60m) >= abs15 * 1.25) {
+    reaction = `The dollar ${verb} ${mag15} in 15 minutes and extended to ${formatSignedPct(r60m)} within an hour.`
+  } else if (r60m !== null) {
+    reaction = `The dollar ${verb} ${mag15} in 15 minutes and held ${formatSignedPct(r60m)} at 60m.`
+  } else {
+    reaction = `The dollar ${verb} ${mag15} in the first 15 minutes.`
+  }
+
+  return lead ? `${lead} ${reaction}` : reaction
+}
+
+/**
+ * Deterministically selects the most compelling verified recent replay for the
+ * above-the-fold Hub Discovery Spotlight, prioritizing full givebacks / reversals
+ * on in-line or marquee prints, then largest recent verified PLXY moves.
+ */
+export function selectFeaturedDiscovery(
+  evaluatedEvents: readonly PeerEvaluationInput[],
+  catalystByKey: ReadonlyMap<MacroCatalyst['key'], MacroCatalyst>,
+  asOfIso: string,
+): MacroFeaturedDiscovery | null {
+  const asOfMs = Date.parse(asOfIso)
+  const sixtyDaysMs = 60 * 24 * 3600_000
+  const thirtyDaysMs = 30 * 24 * 3600_000
+
+  const eligible = evaluatedEvents.filter((item) => {
+    if (item.event.activeWindowRevision === null || !item.event.effectiveAt) return false
+    if (!item.metrics?.return15m.complete || item.metrics.return15m.returnPct === null) return false
+    if (!evaluatePeerEligibility(item).eligibleForPrice) return false
+    return catalystByKey.has(item.event.catalyst)
+  })
+
+  if (eligible.length === 0) return null
+
+  const recentPool = eligible.filter((item) => {
+    const t = Date.parse(item.event.effectiveAt ?? '')
+    return Number.isFinite(t) && Number.isFinite(asOfMs) && asOfMs - t <= sixtyDaysMs
+  })
+  const pool = recentPool.length > 0 ? recentPool : eligible
+
+  let best: { item: PeerEvaluationInput; score: number; effMs: number } | null = null
+  for (const item of pool) {
+    const metrics = item.metrics
+    if (!metrics) continue
+    const r15m = metrics.return15m.returnPct
+    if (r15m === null) continue
+    const abs15 = Math.abs(r15m)
+    const r60m = metrics.return60m.complete ? metrics.return60m.returnPct : null
+    const effMs = Date.parse(item.event.effectiveAt ?? '')
+
+    let score = abs15 * 40
+    if (r60m !== null && abs15 >= 0.2 && r15m * r60m <= 0) {
+      score += 100
+      if (item.surprise.direction === 'zero') {
+        score += 40
+      }
+    } else if (metrics.statementPresserReversal?.outcome === 'full_reversal') {
+      score += 90
+    } else if (r60m !== null && abs15 >= 0.25 && Math.abs(r60m) <= abs15 * 0.45) {
+      score += 60
+    }
+    if (Number.isFinite(effMs) && Number.isFinite(asOfMs) && asOfMs - effMs <= thirtyDaysMs) {
+      score += 10
+    }
+
+    if (
+      !best ||
+      score > best.score ||
+      (score === best.score && effMs > best.effMs) ||
+      (score === best.score && effMs === best.effMs && item.event.slug < best.item.event.slug)
+    ) {
+      best = { item, score, effMs }
+    }
+  }
+
+  if (!best) return null
+  const winner = best.item
+  const metrics = winner.metrics
+  const effectiveAt = winner.event.effectiveAt
+  const r15m = metrics?.return15m.returnPct ?? null
+  const catalyst = catalystByKey.get(winner.event.catalyst)
+  if (!metrics || !effectiveAt || r15m === null || !catalyst) return null
+
+  const r1m =
+    metrics.points.find((pt) => !pt.provisional && pt.offsetMinutes === 1)?.returnPct ?? null
+  const r60m = metrics.return60m.complete ? metrics.return60m.returnPct : null
+  const r90m = metrics.return90m?.complete ? metrics.return90m.returnPct : null
+  const windowPostMinutes: 60 | 90 = catalyst.windowPostMinutes === 90 ? 90 : 60
+
+  return {
+    slug: winner.event.slug,
+    catalyst: catalyst.key,
+    catalystShortTitle: catalyst.shortTitle,
+    effectiveAt,
+    dateLabel: formatDiscoveryDateLabel(effectiveAt),
+    headline: buildDiscoveryHeadline(catalyst, winner.surprise, r15m, r60m),
+    return1mPct: r1m,
+    return15mPct: r15m,
+    return60mPct: r60m,
+    ...(r90m !== null ? { return90mPct: r90m } : {}),
+    windowPostMinutes,
+    sparklinePoints: buildCompactSparklinePoints(
+      metrics.points
+        .filter((pt) => !pt.provisional)
+        .map((pt) => ({ offsetMinutes: pt.offsetMinutes, returnPct: pt.returnPct })),
+      60,
+    ),
+  }
+}
+
 export function buildHubSeriesSummary(
   catalystKey: MacroCatalyst['key'],
   cohort: MacroCohortComparison,
   releases: readonly MacroSeriesReleaseRow[],
+  options?: {
+    windowPostMinutes?: 60 | 90
+    activeHorizonMonths?: MacroCohortHorizonMonths
+  },
 ): MacroHubSeriesSummary {
   const latestWithPrice =
     releases.find((row) => row.eligibleForPrice && row.return15mPct !== null) ?? null
+  const windowPostMinutes: 60 | 90 = options?.windowPostMinutes === 90 ? 90 : 60
 
   return {
     catalyst: catalystKey,
     comparableReleaseCount: cohort.eligiblePriceCount,
+    ...(options?.activeHorizonMonths !== undefined
+      ? { activeHorizonMonths: options.activeHorizonMonths }
+      : {}),
     medianAbs15mPct: cohort.medianAbs15mPct,
     medianFirst5mRangePct: cohort.medianFirst5mRangePct,
     rangeBasis: cohort.rangeBasis,
     rangeBasisLabel: cohort.rangeBasisLabel,
+    latestReplay: latestWithPrice
+      ? {
+          slug: latestWithPrice.slug,
+          effectiveAt: latestWithPrice.effectiveAt,
+          referencePeriod: latestWithPrice.referencePeriod,
+          return15mPct: latestWithPrice.return15mPct,
+          return60mPct: latestWithPrice.return60mPct,
+          ...(latestWithPrice.return90mPct !== undefined
+            ? { return90mPct: latestWithPrice.return90mPct }
+            : {}),
+          rangeWidthPct: latestWithPrice.first5mRangePct,
+          surpriseLabel:
+            latestWithPrice.surprise.direction === 'unclassified'
+              ? null
+              : latestWithPrice.surprise.label,
+          windowPostMinutes,
+          sparklinePoints: buildCompactSparklinePoints(
+            latestWithPrice.overlayPoints,
+            windowPostMinutes,
+          ),
+        }
+      : null,
     sparseFallback:
       cohort.medianAbs15mPct === null && latestWithPrice
         ? {
@@ -1872,6 +2119,9 @@ export function buildHubSeriesSummary(
             effectiveAt: latestWithPrice.effectiveAt,
             return15mPct: latestWithPrice.return15mPct,
             return60mPct: latestWithPrice.return60mPct,
+            ...(latestWithPrice.return90mPct !== undefined
+              ? { return90mPct: latestWithPrice.return90mPct }
+              : {}),
             rangeWidthPct: latestWithPrice.first5mRangePct,
             rangeBasisLabel: describeRangeBasis(latestWithPrice.rangeBasis),
             evidenceLabel: latestWithPrice.evidenceLabel,

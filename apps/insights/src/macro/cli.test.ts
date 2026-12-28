@@ -336,7 +336,7 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     expect(browserSvg).toContain('50× INDICATIVE GROSS')
     expect(browserSvg).toContain('150× INDICATIVE GROSS')
     expect(browserSvg).toContain('333× INDICATIVE GROSS')
-    expect(browserSvg).toContain('Indicative gross sensitivity (raw-notional leverage')
+    expect(browserSvg).toContain('Indicative gross before fees, spread &amp; liquidation — not a filled trade')
     expect(browserSvg).not.toContain('100% @')
     expect(browserSvg).not.toContain('100% distance')
     expect(recap15.svg).not.toContain('100% @')

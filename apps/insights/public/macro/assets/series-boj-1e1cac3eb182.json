@@ -40,20 +40,22 @@
       ]
     }
   },
-  "defaultHorizonMonths": 24,
+  "defaultHorizonMonths": 12,
   "hubSummary": {
     "catalyst": "boj",
     "comparableReleaseCount": 0,
+    "activeHorizonMonths": 12,
     "medianAbs15mPct": null,
     "medianFirst5mRangePct": null,
     "rangeBasis": "unavailable",
     "rangeBasisLabel": "Unavailable",
+    "latestReplay": null,
     "sparseFallback": null
   },
   "cohort": {
     "classifierVersion": "macro-classify-v1",
     "calculationVersion": "macro-calc-v1",
-    "horizonMonths": 24,
+    "horizonMonths": 12,
     "totalPriors": 8,
     "eligiblePriceCount": 0,
     "eligibleSurpriseCount": 0,
@@ -333,7 +335,7 @@
     "24m": {
       "horizonKey": "24m",
       "months": 24,
-      "available": true,
+      "available": false,
       "eligiblePriceCount": 0,
       "totalInventoriedInHorizon": 8,
       "cohort": {

@@ -8,7 +8,6 @@ export interface EvidenceNoteProps {
   newestBucketStartSec?: number | null
   finalizedThroughSec?: number | null
   staleNotice?: boolean
-  showPlxyPrimer?: boolean
 }
 
 export function EvidenceNote({
@@ -18,7 +17,6 @@ export function EvidenceNote({
   newestBucketStartSec = null,
   finalizedThroughSec = null,
   staleNotice = false,
-  showPlxyPrimer = false,
 }: EvidenceNoteProps) {
   const newestIso =
     newestBucketStartSec != null ? new Date(newestBucketStartSec * 1000).toISOString() : null
@@ -71,15 +69,6 @@ export function EvidenceNote({
           </p>
         ) : null}
       </div>
-
-      {showPlxyPrimer ? (
-        <div className="border border-brand-border/20 bg-surface-panel/70 px-4 py-3 text-xs leading-5 text-content-secondary">
-          <strong className="text-content-primary">What is PLXY?</strong> PLXY is Plether&apos;s
-          6-currency USD index basket (EUR, JPY, GBP, CAD, SEK, CHF via Pyth Hermes). Higher
-          displayed PLXY means a stronger US dollar. Macro charts track reference basket closes,
-          which are distinct from perpetual contract fill prices.
-        </div>
-      ) : null}
     </aside>
   )
 }
