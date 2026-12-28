@@ -141,7 +141,10 @@ describe('PoolSolvencySection', () => {
 
     // Book ↔ Engine Invariant Ledger is collapsed by default
     expect(screen.queryByText('Book ↔ Engine Invariant Ledger')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Inspect book ledger/i }))
+    const ledger = screen.getByRole('button', { name: /Inspect book ledger/i })
+    expect(ledger).toHaveClass('min-h-touch')
+    fireEvent.click(ledger)
+    expect(ledger).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('Book ↔ Engine Invariant Ledger')).toBeInTheDocument()
     expect(screen.getByText(/5,000,000 lots/i)).toBeInTheDocument()
     expect(screen.getAllByText('✓ Match')).toHaveLength(3)

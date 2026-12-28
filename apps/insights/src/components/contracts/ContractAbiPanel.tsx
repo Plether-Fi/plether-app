@@ -128,7 +128,7 @@ export function ContractAbiPanel({
             Contract ABI ({String(abi.length)} items)
           </p>
           {abiSha256 ? (
-            <div className="flex items-center gap-1.5 font-mono text-[11px] text-content-tertiary">
+            <div className="flex items-center gap-1.5 font-mono text-xs text-content-tertiary">
               <span>ABI SHA-256:</span>
               <span title={abiSha256}>{shortHash(abiSha256)}</span>
               <CopyButton value={abiSha256} ariaLabel="Copy ABI SHA-256" />
@@ -139,7 +139,7 @@ export function ContractAbiPanel({
           <button
             type="button"
             onClick={handleCopyAbi}
-            className={`border px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
+            className={`min-h-touch lg:min-h-control border px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
               copiedAbi
                 ? 'border-positive/60 bg-positive/10 text-positive'
                 : 'border-brand-border/35 bg-app-bg text-content-primary hover:border-brand-peach hover:text-brand-peach'
@@ -150,7 +150,7 @@ export function ContractAbiPanel({
           <button
             type="button"
             onClick={handleDownloadAbi}
-            className="border border-brand-border/35 bg-app-bg px-3 py-1.5 font-mono text-xs font-semibold text-content-primary transition-colors hover:border-brand-peach hover:text-brand-peach"
+            className="min-h-touch lg:min-h-control border border-brand-border/35 bg-app-bg px-3 py-1.5 font-mono text-xs font-semibold text-content-primary transition-colors hover:border-brand-peach hover:text-brand-peach"
           >
             Download .abi.json
           </button>
@@ -159,7 +159,7 @@ export function ContractAbiPanel({
             onClick={() => {
               setShowJson((prev) => !prev)
             }}
-            className="border border-brand-border/35 bg-app-bg px-3 py-1.5 font-mono text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
+            className="min-h-touch lg:min-h-control border border-brand-border/35 bg-app-bg px-3 py-1.5 font-mono text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
           >
             {showJson ? 'Hide JSON' : 'Inspect raw JSON'}
           </button>
@@ -168,7 +168,7 @@ export function ContractAbiPanel({
 
       {showJson ? (
         <Panel className="p-4">
-          <pre className="max-h-[480px] overflow-auto border border-brand-border/20 bg-app-bg p-3.5 font-mono text-[11px] leading-5 text-content-secondary">
+          <pre className="max-h-abi overflow-auto border border-brand-border/20 bg-app-bg p-4 font-mono text-xs leading-5 text-content-secondary">
             {abiJsonString}
           </pre>
         </Panel>
@@ -178,7 +178,7 @@ export function ContractAbiPanel({
       <section className="space-y-3" aria-labelledby="selector-dir-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="selector-dir-title" className="text-lg font-semibold">
+            <h2 id="selector-dir-title" className="text-xl font-semibold">
               Selectors, Topics &amp; Custom Errors
             </h2>
             <p className="mt-0.5 text-xs text-content-tertiary">
@@ -211,7 +211,7 @@ export function ContractAbiPanel({
                   onClick={() => {
                     setFilter(tab.id)
                   }}
-                  className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`min-h-touch lg:min-h-control border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     active
                       ? 'border-transparent text-brand-peach'
                       : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
@@ -232,7 +232,7 @@ export function ContractAbiPanel({
             }}
             placeholder="Search name, signature, or 0x…"
             aria-label="Filter selectors and signatures"
-            className="w-full border border-brand-border/35 bg-surface-panel px-3 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none sm:w-72"
+            className="min-h-touch lg:min-h-control w-full border border-brand-border/35 bg-surface-panel px-3 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none sm:w-72"
           />
         </div>
 
@@ -244,25 +244,25 @@ export function ContractAbiPanel({
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] text-left text-xs">
-                <thead className="border-b border-brand-border/25 bg-app-bg/40 text-[11px] uppercase tracking-[0.08em] text-content-tertiary">
+              <table className="block w-full text-left text-xs sm:table sm:min-w-2xl">
+                <thead className="max-sm:sr-only border-b border-brand-border/25 bg-app-bg/40 text-xs uppercase tracking-label text-content-tertiary">
                   <tr>
                     <th scope="col" className="px-4 py-2.5">Type</th>
                     <th scope="col" className="px-4 py-2.5">Selector / Topic0</th>
                     <th scope="col" className="px-4 py-2.5">Canonical signature</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-brand-border/15">
+                <tbody className="max-sm:block divide-y divide-brand-border/15">
                   {filteredSelectors.map((item) => (
-                    <tr key={`${item.kind}:${item.signature}`} className="hover:bg-app-bg/35">
+                    <tr key={`${item.kind}:${item.signature}`} className="hover:bg-app-bg/35 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:items-center max-sm:gap-2 max-sm:p-4 max-sm:[&>td]:p-0">
                       <td className="whitespace-nowrap px-4 py-2.5">
                         <span
-                          className={`inline-block border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${kindBadgeClass(item.kind)}`}
+                          className={`inline-block border px-1.5 py-0.5 font-mono text-2xs font-semibold uppercase tracking-label ${kindBadgeClass(item.kind)}`}
                         >
                           {item.kind}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 font-mono text-content-primary">
+                      <td className="whitespace-nowrap px-4 py-2.5 font-mono text-content-primary max-sm:text-right">
                         <span className="inline-flex items-center gap-1.5">
                           <span title={item.hash}>
                             {item.hash.length > 14 ? shortHash(item.hash) : item.hash}
@@ -270,10 +270,10 @@ export function ContractAbiPanel({
                           <CopyButton value={item.hash} ariaLabel={`Copy selector ${item.hash}`} />
                         </span>
                       </td>
-                      <td className="break-all px-4 py-2.5 font-mono text-content-secondary">
+                      <td className="col-span-2 break-all px-4 py-2.5 font-mono text-content-secondary">
                         <div>{item.signature}</div>
                         {item.doc ? (
-                          <p className="mt-0.5 break-normal font-sans text-[11px] text-content-tertiary">
+                          <p className="mt-0.5 break-normal font-sans text-xs text-content-tertiary">
                             {item.doc}
                           </p>
                         ) : null}

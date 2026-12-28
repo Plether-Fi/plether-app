@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { KeeperDetailResponse } from '../api'
@@ -115,7 +115,8 @@ describe('KeeperDetailPage', () => {
     renderAt(`/keepers/${KEEPER_ADDR}`)
 
     expect(screen.getByRole('heading', { name: '0x5a71…0d6b' })).toBeInTheDocument()
-    expect(screen.getByText('0.0850 ETH')).toBeInTheDocument()
+    expect(screen.getByText('0.0850 ETH')).toHaveClass('text-content-primary')
+    expect(screen.getByText('ETH funded')).toHaveClass('text-positive')
     expect(screen.getByText('71.00% of 24h protocol executions')).toBeInTheDocument()
     expect(screen.getByText('Role breakdown (24h)')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '0xaaaa…aaaa' })).toHaveAttribute(
@@ -130,6 +131,41 @@ describe('KeeperDetailPage', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Liquidation' }))
     expect(screen.queryByRole('link', { name: '0xaaaa…aaaa' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: '0xbbbb…bbbb' })).toBeInTheDocument()
+  })
+
+  it('aligns figures with their headings in the role breakdown and recent executions', () => {
+    renderAt(`/keepers/${KEEPER_ADDR}`)
+    for (const table of screen.getAllByRole('table')) {
+      const headings = within(table).getAllByRole('columnheader')
+      const rows = within(table).getAllByRole('row').slice(1)
+      headings.forEach((heading, index) => {
+        const numeric = /^(Executions|Share|Latency|Bount|Block)/.test(heading.textContent)
+        expect(heading.classList.contains('text-right')).toBe(numeric)
+        for (const row of rows) {
+          expect(within(row).getAllByRole('cell')[index].classList.contains('text-right')).toBe(numeric)
+        }
+      })
+    }
+    const share = screen.getByText('97.18%')
+    expect(share.parentElement).toHaveClass('justify-end')
+    expect(share.nextElementSibling).toBeNull()
+  })
+
+  it('uses a neutral unavailable latency and keeps the warning on the low ETH status', () => {
+    keeperQuery.mockReturnValue({
+      data: {
+        ...SAMPLE_DETAIL,
+        keeper: {
+          ...SAMPLE_DETAIL.keeper,
+          latency: { sampleCount: 0, p50: null, p95: null, p99: null, max: null },
+          ethBalanceWei: '0',
+        },
+      },
+    })
+    renderAt(`/keepers/${KEEPER_ADDR}`)
+    expect(screen.getByText('Unavailable')).toHaveClass('text-content-tertiary')
+    expect(screen.getByText('0.0000 ETH')).toHaveClass('text-content-primary')
+    expect(screen.getByText('Low ETH runway')).toHaveClass('text-warning')
   })
 
   it('rejects invalid EVM addresses cleanly', () => {

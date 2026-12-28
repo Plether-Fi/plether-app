@@ -38,7 +38,7 @@ export const ChartTimeAxis = memo(function ChartTimeAxis({
   const labelY = bottom + (stacked ? 16 : 23)
 
   return (
-    <g className="fill-content-tertiary font-mono text-[11px]">
+    <g className="fill-content-tertiary font-mono text-xs">
       {Array.from({ length: divisions + 1 }, (_, index) => {
         const ratio = divisions === 0 ? 0.5 : index / divisions
         const x = left + ratio * width

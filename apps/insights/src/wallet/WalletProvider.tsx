@@ -328,9 +328,9 @@ function ConnectedWalletProvider({ children, appId }: { children: ReactNode; app
   )
 }
 
-const whitePrivyConfig = {
+const ivoryPrivyConfig = {
   ...privyConfig,
-  appearance: { ...privyConfig.appearance, theme: '#f2f1e9', accentColor: '#156250' },
+  appearance: { ...privyConfig.appearance, theme: '#efeee6', accentColor: '#00636b' },
 } satisfies PrivyClientConfig
 
 export function WalletProvider({ children, queryClient }: { children: ReactNode; queryClient: QueryClient }) {
@@ -344,7 +344,7 @@ export function WalletProvider({ children, queryClient }: { children: ReactNode;
   }
 
   return (
-    <PrivyProvider appId={privyAppId} clientId={privyClientId} config={theme === 'white' ? whitePrivyConfig : privyConfig}>
+    <PrivyProvider appId={privyAppId} clientId={privyClientId} config={theme === 'ivory' ? ivoryPrivyConfig : privyConfig}>
       <QueryClientProvider client={queryClient}>
         <ConnectedWalletProvider appId={privyAppId}>{children}</ConnectedWalletProvider>
       </QueryClientProvider>

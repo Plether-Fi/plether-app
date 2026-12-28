@@ -1,17 +1,21 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_COMPETITION_SLUG, InsightsApiError } from '../api/client'
+import { ARBITRUM_ONE_CHAIN_ID } from '../utils/chain'
 import { waiver } from '../test/receiptEconomics'
 import { rebate } from '../test/receiptEconomics'
 import { WalletPage } from './WalletPage'
 
 const apiMocks = vi.hoisted(() => ({
   useWallet: vi.fn(),
+  useInsightsStatus: vi.fn(),
 }))
 
 vi.mock('../api', async (importOriginal) => ({
   ...await importOriginal<typeof import('../api')>(),
   useWallet: apiMocks.useWallet,
+  useInsightsStatus: apiMocks.useInsightsStatus,
 }))
 
 const address = '0x1111111111111111111111111111111111111111'
@@ -109,6 +113,18 @@ beforeEach(() => {
 })
 
 describe('WalletPage activity costs', () => {
+  it('keeps the requested address in a missing September trader’s Sepolia link', () => {
+    apiMocks.useWallet.mockReturnValue({ isError: true, error: new InsightsApiError('Unknown competition', 404) })
+    apiMocks.useInsightsStatus.mockReturnValue({ data: { chainId: ARBITRUM_ONE_CHAIN_ID } })
+    const path = `/competitions/${DEFAULT_COMPETITION_SLUG}/wallets/${address}`
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes><Route path="/competitions/:slug/wallets/:address" element={<WalletPage />} /></Routes>
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('link', { name: /View trader on Sepolia/ })).toHaveAttribute('href', `https://insights.sepolia.plether.com${path}`)
+  })
+
   it('shows manual fee-share approval while retaining cash-prize ineligibility', () => {
     const current = apiMocks.useWallet.getMockImplementation()?.()
     const approvedAddress = '0x505ae6017be53b8dde88cff349c873eca8dd4cb5'

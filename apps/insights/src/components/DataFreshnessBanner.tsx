@@ -3,15 +3,8 @@ import { formatUtc } from '../utils/format'
 
 const TRANSIENT_LOADING_PREFIXES = ['checking', 'loading']
 
-/**
- * High-signal inline telemetry banner.
- *
- * When a page's telemetry is healthy (`tone === 'live'`), live network / release /
- * block status is already displayed in the sticky header pill, so we omit the
- * redundant top-of-page bar to keep headlines and primary KPIs above the fold.
- * Whenever telemetry is degraded, stale, blocked, or awaiting deployment, we
- * render a prominent inline alert strip.
- */
+// The page observation can differ from the protocol head in the footer.
+// Keep it visible on healthy pages, reserving the full alert for exceptions.
 export function DataFreshnessBanner({
   networkName,
   isTestnet,
@@ -31,9 +24,6 @@ export function DataFreshnessBanner({
   statusLabel: string
   note?: string | null
 }) {
-  if (tone === 'live' || tone === 'ready') {
-    return null
-  }
   if (
     tone === 'unknown' &&
     TRANSIENT_LOADING_PREFIXES.some((prefix) => statusLabel.trim().toLowerCase().startsWith(prefix))
@@ -46,18 +36,29 @@ export function DataFreshnessBanner({
       ? Number(blockNumber).toLocaleString('en-US')
       : null
 
+  if (tone === 'live' || tone === 'ready') {
+    return (
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-content-tertiary">
+        <span>{networkName}{isTestnet ? ' · Testnet' : ''}</span>
+        {releaseVersion ? <span className="text-neutral-info">Core {releaseVersion}</span> : null}
+        {formattedBlock ? <span>Block {formattedBlock}</span> : null}
+        {observedAt ? <span>Observed {formatUtc(observedAt)}</span> : null}
+      </div>
+    )
+  }
+
   const surfaceClass =
     tone === 'blocked'
-      ? 'border-brand-orange/45 bg-brand-orange/10'
+      ? 'border-negative/45 bg-negative/5'
       : tone === 'degraded' || tone === 'stale'
-        ? 'border-brand-yellow/40 bg-brand-yellow/5'
+        ? 'border-warning/40 bg-warning/5'
         : 'border-brand-border/30 bg-app-bg'
 
   return (
     <div
       className={`flex flex-wrap items-center justify-between gap-3 border px-4 py-2.5 text-xs text-content-secondary ${surfaceClass}`}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
         <StatusPill tone={tone} label={statusLabel} />
         <span className="font-mono font-medium text-content-primary">
           {networkName}
@@ -65,21 +66,23 @@ export function DataFreshnessBanner({
         </span>
         {releaseVersion ? (
           <>
-            <span className="text-content-tertiary" aria-hidden="true">·</span>
-            <span className="font-mono text-brand-peach">Core {releaseVersion}</span>
+            <span className="hidden text-content-tertiary sm:inline" aria-hidden="true">·</span>
+            <span className="font-mono text-neutral-info">Core {releaseVersion}</span>
           </>
         ) : null}
         {note ? (
           <>
-            <span className="text-content-tertiary" aria-hidden="true">·</span>
+            <span className="hidden text-content-tertiary sm:inline" aria-hidden="true">·</span>
             <span className="text-content-secondary">{note}</span>
           </>
         ) : null}
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-content-tertiary">
-        {formattedBlock ? <span>Block {formattedBlock}</span> : null}
-        {observedAt ? <span>Observed {formatUtc(observedAt)}</span> : null}
-      </div>
+      {formattedBlock || observedAt ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-content-tertiary">
+          {formattedBlock ? <span>Block {formattedBlock}</span> : null}
+          {observedAt ? <span>Observed {formatUtc(observedAt)}</span> : null}
+        </div>
+      ) : null}
     </div>
   )
 }

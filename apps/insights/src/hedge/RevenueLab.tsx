@@ -40,7 +40,7 @@ function BusinessForm({ setup, result, change }: FormProps) {
         </span>}
       </button>
       <div className="lab-pad lab-fields space-y-4">
-        <h2 className="hidden text-lg font-semibold sm:block">Your renewals</h2>
+        <h2 className="hidden text-xl font-semibold sm:block">Your renewals</h2>
         {fields.map(([key, label, amount]) => (
           <div key={key}>
             <div className="lab-label">{label}</div>

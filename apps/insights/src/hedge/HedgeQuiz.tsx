@@ -13,7 +13,7 @@ export function GuidedHeader({ advanced, goal, description }: IntroProps & { goa
     <SandboxTitle goal={goal} description={description}>
       <button type="button" className="lab-button lab-export" onClick={advanced}>
         <span className="insights-label">Advanced mode</span>
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h3m4 0h5M2 12h6m4 0h2"/><circle cx="7" cy="4" r="2"/><circle cx="10" cy="12" r="2"/></svg>
+        <svg className="size-4" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h3m4 0h5M2 12h6m4 0h2"/><circle cx="7" cy="4" r="2"/><circle cx="10" cy="12" r="2"/></svg>
       </button>
     </SandboxTitle>
   )
@@ -22,7 +22,7 @@ export function GuidedHeader({ advanced, goal, description }: IntroProps & { goa
 export function StorageNote({ scope }: { scope: Persistence }) {
   return (
     <p className="lab-note quiz-storage">
-      <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><rect x="2" y="6" width="10" height="8" rx="1"/><path d="M4 6V4a3 3 0 0 1 6 0v2M7 9v2"/></svg>
+      <svg className="size-4" viewBox="0 0 14 16" aria-hidden="true"><rect x="2" y="6" width="10" height="8" rx="1"/><path d="M4 6V4a3 3 0 0 1 6 0v2M7 9v2"/></svg>
       {scope === 'browser' ? 'This browser remembers your quiz choices.'
         : scope === 'tab' ? 'This browser can only save answers for this tab.'
         : 'Storage is blocked. Answers will reset on reload.'}
@@ -47,12 +47,12 @@ function Choice({ icon, label, detail, pick }: {
 }) {
   return (
     <button className="quiz-choice" type="button" onClick={pick}>
-      <svg className="quiz-icon" width="27" height="27" viewBox="0 0 24 24" aria-hidden="true"><path d={icons[icon]} /></svg>
+      <svg className="quiz-icon size-6" viewBox="0 0 24 24" aria-hidden="true"><path d={icons[icon]} /></svg>
       <span>
         <strong className="insights-label">{label}</strong>
         <span className="quiz-detail">{detail}</span>
       </span>
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+      <svg className="size-4" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
     </button>
   )
 }

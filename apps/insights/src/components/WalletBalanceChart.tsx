@@ -6,10 +6,11 @@ import {
   type BalanceHistoryPoint,
   type BalanceTimeframe,
 } from '../api/wallets'
+import { chartInspection } from './chartInspection'
 import { useContainerWidth } from '../hooks/useContainerWidth'
 import { formatAssets, formatCompactAssets, formatSignedAssets, formatUtc } from '../utils/format'
 import { ChartTimeAxis } from './ChartTimeAxis'
-import { EmptyState, LoadingState, Panel } from './ui'
+import { EmptyState, LoadingState, Panel, Pnl } from './ui'
 import { SlidingGroup } from './SlidingGroup'
 
 interface WalletBalanceChartProps {
@@ -75,11 +76,19 @@ function buildStepAfterPath(coords: { x: number; y: number }[]): string {
   return path
 }
 
-function markerFill(pt: BalanceHistoryPoint, strokeColor: string): string {
-  if (pt.eventType === 'Deposit') return 'var(--color-positive-dark)'
-  if (pt.eventType === 'Withdraw' || pt.eventType === 'Liquidated') return 'var(--color-brand-orange)'
-  if (pt.eventType === 'Open' || pt.eventType === 'Close') return 'var(--color-chart-accent)'
-  return strokeColor
+const balanceStroke = 'var(--color-chart-accent)'
+
+function markerFill(pt: BalanceHistoryPoint): string {
+  if (pt.eventType === 'Deposit') return 'var(--color-chart-blue)'
+  if (pt.eventType === 'Withdraw') return 'var(--color-chart-violet)'
+  if (pt.eventType === 'Liquidated') return 'var(--color-negative)'
+  return balanceStroke
+}
+
+// Each dot represents one fill. Only the line encodes cumulative P&L.
+function fillColor(trade: number) {
+  if (trade === 0) return 'var(--color-neutral-info)'
+  return trade > 0 ? 'var(--color-positive-dark)' : 'var(--color-negative)'
 }
 
 export function WalletBalanceChart({
@@ -256,54 +265,19 @@ export function WalletBalanceChart({
     }
   }, [pnlSeries, chartWidth])
 
-  const activeBalancePoint =
-    mode === 'balance' &&
-    balanceGeometry &&
-    hoveredIndex !== null &&
-    hoveredIndex < balanceGeometry.coords.length
-      ? balanceGeometry.coords[hoveredIndex]
-      : null
-
-  const activePnlPoint =
-    mode === 'pnl' &&
-    pnlGeometry &&
-    hoveredIndex !== null &&
-    hoveredIndex < pnlGeometry.coords.length
-      ? pnlGeometry.coords[hoveredIndex]
-      : null
-
-  const strokeColor =
-    mode === 'balance'
-      ? balanceGeometry?.delta.negative
-        ? 'var(--color-brand-orange)'
-        : 'var(--color-positive-dark)'
-      : pnlGeometry?.negative
-        ? 'var(--color-brand-orange)'
-        : 'var(--color-positive-dark)'
-
-  function handlePointerMove(event: React.PointerEvent<SVGSVGElement>) {
-    const activeCoords = mode === 'balance' ? balanceGeometry?.coords : pnlGeometry?.coords
-    if (!activeCoords || activeCoords.length === 0) return
-    const rect = event.currentTarget.getBoundingClientRect()
-    if (rect.width <= 0) return
-    const relX = ((event.clientX - rect.left) / rect.width) * chartWidth
-    let closestIdx = 0
-    let closestDist = Infinity
-    for (let i = 0; i < activeCoords.length; i += 1) {
-      const dist = Math.abs(activeCoords[i].x - relX)
-      if (dist < closestDist) {
-        closestDist = dist
-        closestIdx = i
-      }
-    }
-    setHoveredIndex(closestIdx)
-  }
+  const count = (mode === 'balance' ? balanceGeometry : pnlGeometry)?.coords.length ?? 0
+  const inspecting = hoveredIndex !== null && hoveredIndex < count
+  const index = inspecting ? hoveredIndex : count - 1
+  const balancePoint = mode === 'balance' ? balanceGeometry?.coords[index] : null
+  const pnlPoint = mode === 'pnl' ? pnlGeometry?.coords[index] : null
+  const activeBalancePoint = inspecting ? balancePoint : null
+  const activePnlPoint = inspecting ? pnlPoint : null
 
   const hasPnlOption = activity.length > 0 || pnlSeries.points.length > 0
 
   return (
     <Panel className="overflow-hidden">
-      <div className="flex flex-col justify-between gap-3 border-b border-brand-border/15 px-5 py-4 lg:flex-row lg:items-center">
+      <div className="flex flex-col justify-between gap-3 border-b border-brand-border/15 px-4 py-4 sm:px-5 lg:flex-row lg:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-base font-semibold">
@@ -401,15 +375,7 @@ export function WalletBalanceChart({
                   {formatSignedAssets(activePnlPoint.pt.cumulativePnlAssets)}
                 </span>{' '}
                 · Fill{' '}
-                <span
-                  className={`font-mono ${
-                    activePnlPoint.pt.tradePnlAssets.startsWith('-')
-                      ? 'text-brand-orange'
-                      : 'text-positive'
-                  }`}
-                >
-                  {formatSignedAssets(activePnlPoint.pt.tradePnlAssets)}
-                </span>{' '}
+                <Pnl value={activePnlPoint.pt.tradePnlAssets} className="font-mono" />{' '}
                 · {activePnlPoint.pt.activityType}
                 {activePnlPoint.pt.side ? ` ${activePnlPoint.pt.side.toUpperCase()}` : ''} ·{' '}
                 {formatUtc(activePnlPoint.pt.occurredAt)}
@@ -425,18 +391,14 @@ export function WalletBalanceChart({
                   <>
                     {' '}
                     · Best{' '}
-                    <span className="font-mono text-positive">
-                      {formatSignedAssets(pnlSeries.bestPnlAssets)}
-                    </span>
+                    <Pnl value={pnlSeries.bestPnlAssets} className="font-mono" />
                   </>
                 ) : null}
                 {pnlSeries.worstPnlAssets ? (
                   <>
                     {' '}
                     · Worst{' '}
-                    <span className="font-mono text-brand-orange">
-                      {formatSignedAssets(pnlSeries.worstPnlAssets)}
-                    </span>
+                    <Pnl value={pnlSeries.worstPnlAssets} className="font-mono" />
                   </>
                 ) : null}{' '}
                 ·{' '}
@@ -465,7 +427,7 @@ export function WalletBalanceChart({
                   setMode('balance')
                   setHoveredIndex(null)
                 }}
-                className={`cursor-pointer px-2.5 py-1 text-xs font-semibold transition-colors ${
+                className={`min-h-touch cursor-pointer px-2.5 py-1 text-xs lg:min-h-control font-semibold transition-colors ${
                   mode === 'balance'
                     ? 'text-content-primary'
                     : 'text-content-secondary hover:text-content-primary'
@@ -480,7 +442,7 @@ export function WalletBalanceChart({
                   setMode('pnl')
                   setHoveredIndex(null)
                 }}
-                className={`cursor-pointer px-2.5 py-1 text-xs font-semibold transition-colors ${
+                className={`min-h-touch cursor-pointer px-2.5 py-1 text-xs lg:min-h-control font-semibold transition-colors ${
                   mode === 'pnl'
                     ? 'text-content-primary'
                     : 'text-content-secondary hover:text-content-primary'
@@ -508,7 +470,7 @@ export function WalletBalanceChart({
                     setTimeframe(tf.id)
                     setHoveredIndex(null)
                   }}
-                  className={`cursor-pointer px-3 py-1 font-mono text-xs font-semibold transition-colors ${
+                  className={`min-h-touch min-w-touch cursor-pointer px-3 py-1 font-mono lg:min-h-control lg:min-w-control text-xs font-semibold transition-colors ${
                     active
                       ? 'text-brand-peach'
                       : 'text-content-secondary hover:text-content-primary'
@@ -527,23 +489,23 @@ export function WalletBalanceChart({
           <LoadingState rows={3} />
         </div>
       ) : mode === 'balance' ? (
-        balanceGeometry && balanceGeometry.coords.length > 0 ? (
+        balanceGeometry && balancePoint ? (
           <div ref={chartBoxRef} className="px-4 pb-3 pt-4 sm:px-5">
             <svg
               viewBox={`0 0 ${String(chartWidth)} ${String(CHART_HEIGHT)}`}
               style={{ height: `${String(CHART_HEIGHT)}px` }}
-              role="img"
               aria-label={`Wallet balance chart over ${timeframe}`}
-              className="block w-full select-none overflow-visible"
-              onPointerMove={handlePointerMove}
-              onPointerLeave={() => {
-                setHoveredIndex(null)
-              }}
+              className="block w-full cursor-crosshair touch-pan-y touch-pinch-zoom select-none overflow-visible"
+              {...chartInspection({
+                count, index, width: chartWidth, select: setHoveredIndex,
+                xAt: i => balanceGeometry.coords[i].x,
+                valueText: `${formatUtc(balancePoint.pt.occurredAt)}, ${balancePoint.pt.eventType}, balance ${formatAssets(balancePoint.pt.balanceAssets)}`,
+              })}
             >
               <defs>
                 <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={strokeColor} stopOpacity="0.24" />
-                  <stop offset="100%" stopColor={strokeColor} stopOpacity="0.01" />
+                  <stop offset="0%" stopColor={balanceStroke} stopOpacity="0.24" />
+                  <stop offset="100%" stopColor={balanceStroke} stopOpacity="0.01" />
                 </linearGradient>
               </defs>
 
@@ -571,7 +533,7 @@ export function WalletBalanceChart({
                     x={balanceGeometry.plotRight + 10}
                     y={tick.y + 3.5}
                     textAnchor="start"
-                    className="fill-content-tertiary font-mono text-[10px]"
+                    className="fill-content-tertiary font-mono text-2xs"
                   >
                     {formatCompactAssets(tick.rawAssets)}
                   </text>
@@ -598,7 +560,7 @@ export function WalletBalanceChart({
                 <path
                   d={balanceGeometry.linePath}
                   fill="none"
-                  stroke={strokeColor}
+                  stroke={balanceStroke}
                   strokeWidth="2.2"
                   strokeLinejoin="round"
                   strokeLinecap="round"
@@ -607,16 +569,14 @@ export function WalletBalanceChart({
 
               {balanceGeometry.coords.length <= 60
                 ? balanceGeometry.coords.map((c, idx) => {
-                    const isHovered = hoveredIndex === idx
-                    const isLast = idx === balanceGeometry.coords.length - 1
-                    if (isHovered || isLast) return null
+                    if (index === idx) return null
                     return (
                       <circle
                         key={`pt-${String(idx)}`}
                         cx={c.x}
                         cy={c.y}
                         r={2.8}
-                        fill={markerFill(c.pt, strokeColor)}
+                        fill={markerFill(c.pt)}
                         fillOpacity={0.85}
                         stroke="var(--color-app-bg)"
                         strokeWidth="1.2"
@@ -632,7 +592,7 @@ export function WalletBalanceChart({
                     x2={activeBalancePoint.x}
                     y1={PAD_TOP}
                     y2={balanceGeometry.plotBottom}
-                    stroke={strokeColor}
+                    stroke={markerFill(balancePoint.pt)}
                     strokeOpacity="0.45"
                     strokeDasharray="2 3"
                   />
@@ -641,47 +601,29 @@ export function WalletBalanceChart({
                     x2={balanceGeometry.plotRight}
                     y1={activeBalancePoint.y}
                     y2={activeBalancePoint.y}
-                    stroke={strokeColor}
+                    stroke={markerFill(balancePoint.pt)}
                     strokeOpacity="0.3"
                     strokeDasharray="2 3"
                   />
-                  <circle
-                    cx={activeBalancePoint.x}
-                    cy={activeBalancePoint.y}
-                    r="8"
-                    fill={strokeColor}
-                    fillOpacity="0.2"
-                  />
-                  <circle
-                    cx={activeBalancePoint.x}
-                    cy={activeBalancePoint.y}
-                    r="4.5"
-                    fill={strokeColor}
-                    stroke="var(--color-app-bg)"
-                    strokeWidth="2"
-                  />
                 </g>
-              ) : (
-                <g>
-                  <circle
-                    cx={balanceGeometry.coords[balanceGeometry.coords.length - 1].x}
-                    cy={balanceGeometry.coords[balanceGeometry.coords.length - 1].y}
-                    r="7"
-                    fill={strokeColor}
-                    fillOpacity="0.2"
-                  />
-                  <circle
-                    cx={balanceGeometry.coords[balanceGeometry.coords.length - 1].x}
-                    cy={balanceGeometry.coords[balanceGeometry.coords.length - 1].y}
-                    r="3.8"
-                    fill={strokeColor}
-                    stroke="var(--color-app-bg)"
-                    strokeWidth="1.6"
-                  />
-                </g>
-              )}
+              ) : null}
+              <circle
+                cx={balancePoint.x}
+                cy={balancePoint.y}
+                r={inspecting ? 8 : 7}
+                fill={markerFill(balancePoint.pt)}
+                fillOpacity="0.2"
+              />
+              <circle
+                cx={balancePoint.x}
+                cy={balancePoint.y}
+                r={inspecting ? 4.5 : 3.8}
+                fill={markerFill(balancePoint.pt)}
+                stroke="var(--color-app-bg)"
+                strokeWidth={inspecting ? 2 : 1.6}
+              />
             </svg>
-            <p className="mt-1 text-[11px] text-content-tertiary">
+            <p className="mt-1 text-xs text-content-tertiary">
               Settlement &amp; trader-claim balance reconstructed from canonical{' '}
               {releaseVersion ?? 'v2.0.0'} execution receipts, deposits/withdrawals, and the live
               CfdEngineAccountLens anchor. Step transitions reflect exact on-chain event timestamps.
@@ -701,18 +643,18 @@ export function WalletBalanceChart({
             }
           />
         )
-      ) : pnlGeometry && pnlGeometry.coords.length > 0 ? (
+      ) : pnlGeometry && pnlPoint ? (
         <div ref={chartBoxRef} className="px-4 pb-3 pt-4 sm:px-5">
           <svg
             viewBox={`0 0 ${String(chartWidth)} ${String(CHART_HEIGHT)}`}
             style={{ height: `${String(CHART_HEIGHT)}px` }}
-            role="img"
             aria-label={`Cumulative realized PnL chart over ${timeframe}`}
-            className="block w-full select-none overflow-visible"
-            onPointerMove={handlePointerMove}
-            onPointerLeave={() => {
-              setHoveredIndex(null)
-            }}
+            className="block w-full cursor-crosshair touch-pan-y touch-pinch-zoom select-none overflow-visible"
+            {...chartInspection({
+              count, index, width: chartWidth, select: setHoveredIndex,
+              xAt: i => pnlGeometry.coords[i].x,
+              valueText: `${formatUtc(pnlPoint.pt.occurredAt)}, fill ${formatSignedAssets(pnlPoint.pt.tradePnlAssets)}, cumulative ${formatSignedAssets(pnlPoint.pt.cumulativePnlAssets)}`,
+            })}
           >
             <defs>
               {(() => {
@@ -778,7 +720,7 @@ export function WalletBalanceChart({
                   x={pnlGeometry.plotRight + 10}
                   y={tick.y + 3.5}
                   textAnchor="start"
-                  className="fill-content-tertiary font-mono text-[10px]"
+                  className="fill-content-tertiary font-mono text-2xs"
                 >
                   {formatCompactAssets(tick.rawAssets)}
                 </text>
@@ -797,7 +739,7 @@ export function WalletBalanceChart({
 
             {pnlGeometry.coords.map((c, idx) => {
               if (c.barH <= 0) return null
-              const barColor = c.tradeVal >= 0 ? 'var(--color-positive-dark)' : 'var(--color-brand-orange)'
+              const barColor = fillColor(c.tradeVal)
               const isHovered = hoveredIndex === idx
               return (
                 <rect
@@ -807,7 +749,7 @@ export function WalletBalanceChart({
                   width={8}
                   height={c.barH}
                   fill={barColor}
-                  fillOpacity={isHovered ? 0.72 : 0.32}
+                  fillOpacity={isHovered ? 1 : 0.8}
                 />
               )
             })}
@@ -828,16 +770,14 @@ export function WalletBalanceChart({
             ) : null}
 
             {pnlGeometry.coords.map((c, idx) => {
-              const isHovered = hoveredIndex === idx
-              const isLast = idx === pnlGeometry.coords.length - 1
-              if (isHovered || isLast) return null
+              if (index === idx) return null
               return (
                 <circle
                   key={`ppt-${c.pt.id}`}
                   cx={c.x}
                   cy={c.y}
                   r={3}
-                  fill={c.tradeVal >= 0 ? 'var(--color-positive-dark)' : 'var(--color-brand-orange)'}
+                  fill={fillColor(c.tradeVal)}
                   stroke="var(--color-app-bg)"
                   strokeWidth="1.2"
                 />
@@ -851,7 +791,7 @@ export function WalletBalanceChart({
                   x2={activePnlPoint.x}
                   y1={PAD_TOP}
                   y2={pnlGeometry.plotBottom}
-                  stroke={strokeColor}
+                  stroke={fillColor(pnlPoint.tradeVal)}
                   strokeOpacity="0.45"
                   strokeDasharray="2 3"
                 />
@@ -860,49 +800,31 @@ export function WalletBalanceChart({
                   x2={pnlGeometry.plotRight}
                   y1={activePnlPoint.y}
                   y2={activePnlPoint.y}
-                  stroke={strokeColor}
+                  stroke={fillColor(pnlPoint.tradeVal)}
                   strokeOpacity="0.3"
                   strokeDasharray="2 3"
                 />
-                <circle
-                  cx={activePnlPoint.x}
-                  cy={activePnlPoint.y}
-                  r="8"
-                  fill={strokeColor}
-                  fillOpacity="0.2"
-                />
-                <circle
-                  cx={activePnlPoint.x}
-                  cy={activePnlPoint.y}
-                  r="4.5"
-                  fill={strokeColor}
-                  stroke="var(--color-app-bg)"
-                  strokeWidth="2"
-                />
               </g>
-            ) : (
-              <g>
-                <circle
-                  cx={pnlGeometry.coords[pnlGeometry.coords.length - 1].x}
-                  cy={pnlGeometry.coords[pnlGeometry.coords.length - 1].y}
-                  r="7"
-                  fill={strokeColor}
-                  fillOpacity="0.2"
-                />
-                <circle
-                  cx={pnlGeometry.coords[pnlGeometry.coords.length - 1].x}
-                  cy={pnlGeometry.coords[pnlGeometry.coords.length - 1].y}
-                  r="3.8"
-                  fill={strokeColor}
-                  stroke="var(--color-app-bg)"
-                  strokeWidth="1.6"
-                />
-              </g>
-            )}
+            ) : null}
+            <circle
+              cx={pnlPoint.x}
+              cy={pnlPoint.y}
+              r={inspecting ? 8 : 7}
+              fill={fillColor(pnlPoint.tradeVal)}
+              fillOpacity="0.2"
+            />
+            <circle
+              cx={pnlPoint.x}
+              cy={pnlPoint.y}
+              r={inspecting ? 4.5 : 3.8}
+              fill={fillColor(pnlPoint.tradeVal)}
+              stroke="var(--color-app-bg)"
+              strokeWidth={inspecting ? 2 : 1.6}
+            />
           </svg>
-          <p className="mt-1 text-[11px] text-content-tertiary">
-            Cumulative directional realized PnL across indexed Close and Liquidation fills (bars
-            show relative per-trade wins/losses; deposits and withdrawals are excluded).
+          <p className="mt-1 text-xs text-content-tertiary">
+            The line shows cumulative directional realized PnL. Bars and dots show gains or losses
+            on individual Close and Liquidation fills. Deposits and withdrawals are excluded.
           </p>
         </div>
       ) : (

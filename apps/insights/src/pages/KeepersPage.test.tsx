@@ -109,23 +109,77 @@ function show() {
 describe('KeepersPage (Stage 2 Permissionless Keepers)', () => {
   it('displays every detected on-chain keeper identically with ETH balance, low-ETH flag, share, and filters', () => {
     show()
-    expect(screen.getByText('3s / 7s')).toBeInTheDocument()
+    expect(screen.getByText('3s / 7s')).toHaveClass('text-content-primary')
 
     const table = screen.getByRole('table', { name: /Permissionless on-chain keepers/ })
     expect(within(table).getByText('0.5000 ETH')).toBeInTheDocument()
-    expect(within(table).getByText('0.0050 ETH')).toBeInTheDocument()
-    expect(within(table).getByText('Low')).toBeInTheDocument()
+    expect(within(table).getByText('0.0050 ETH')).toHaveClass('text-content-primary')
+    expect(within(table).getByText('Low')).toHaveClass('text-warning')
     expect(within(table).getByText('75.00%')).toBeInTheDocument()
     expect(within(table).getByText('25.00%')).toBeInTheDocument()
     expect(screen.queryByText('Alto Bundler')).not.toBeInTheDocument()
-    expect(screen.getAllByText('Indexed')).toHaveLength(4)
-    expect(screen.getByText('Indexer pending')).toBeInTheDocument()
+    const indexed = screen.getAllByText('Indexed')
+    expect(indexed).toHaveLength(4)
+    for (const badge of indexed) expect(badge).toHaveClass('text-neutral-info')
+    expect(screen.getByText('Indexer pending')).toHaveClass('text-warning')
 
     const liqBtn = screen.getByRole('button', { name: 'Liquidation' })
     fireEvent.click(liqBtn)
     expect(liqBtn).toHaveAttribute('aria-pressed', 'true')
     expect(within(table).getByText('0.5000 ETH')).toBeInTheDocument()
     expect(within(table).queryByText('0.0050 ETH')).not.toBeInTheDocument()
+  })
+
+  it('aligns numeric headings and figures, including rows with an ETH warning or share bar', () => {
+    show()
+    for (const table of screen.getAllByRole('table')) {
+      const headings = within(table).getAllByRole('columnheader')
+      const rows = within(table).getAllByRole('row').slice(1)
+      headings.forEach((heading, index) => {
+        const numeric = /^(Executions|Share|Latency|ETH balance|Bount|Last active|Block)/.test(heading.textContent)
+        expect(heading.classList.contains('text-right')).toBe(numeric)
+        for (const row of rows) {
+          expect(within(row).getAllByRole('cell')[index].classList.contains('text-right')).toBe(numeric)
+        }
+      })
+    }
+    const keepers = screen.getByRole('table', { name: /Permissionless on-chain keepers/ })
+    const activity = screen.getByRole('table', { name: /Recent on-chain permissionless keeper executions/ })
+    for (const table of [keepers, activity]) {
+      expect(within(table).getByText('0x1111…1111').closest('td')).toHaveClass('whitespace-nowrap')
+    }
+    for (const value of ['75.00%', '0.0050 ETH']) {
+      const figure = within(keepers).getByText(value)
+      expect(figure.parentElement).toHaveClass('justify-end')
+      expect(figure.nextElementSibling).toBeNull()
+    }
+  })
+
+  it('distinguishes an inactive fleet from a filter with no matches', () => {
+    const status = keepersQuery()
+    keepersQuery.mockReturnValue({
+      ...status,
+      data: {
+        ...status.data,
+        keepers: [],
+        summary: {
+          ...status.data.summary,
+          activeKeepers24h: 0,
+          executions24h: 0,
+          latencyP50Seconds: null,
+          latencyP95Seconds: null,
+        },
+      },
+    })
+    activityQuery.mockReturnValue({ data: { ...activityQuery().data, activity: [] } })
+    show()
+    expect(screen.getByText('0 active keepers (24h)')).toHaveClass('text-warning')
+    expect(screen.getByText('0')).toHaveClass('text-content-primary')
+    expect(screen.getByText('0 active keepers')).toHaveClass('text-content-secondary')
+    expect(screen.getByText('Unavailable')).toHaveClass('text-content-tertiary')
+    expect(screen.getByText('No active keepers')).toBeInTheDocument()
+    expect(screen.getByText('No recent keeper activity')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
   it('fails closed cleanly when Stage 2 Keepers endpoints return 404', () => {

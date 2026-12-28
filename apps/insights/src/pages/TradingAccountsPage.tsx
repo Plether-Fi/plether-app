@@ -14,7 +14,8 @@ import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TraderIdentity } from '../components/TraderIdentity'
 import { TxHashLink } from '../components/TxHashLink'
-import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
+import '../components/wallet-activity.css'
+import { DashboardHeading, EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
 import { formatUtc, shortAddress } from '../utils/format'
@@ -67,13 +68,13 @@ function opStatusBadge(op: KernelOperationItem): { label: string; className: str
     }
     return {
       label: 'Pending',
-      className: 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow',
+      className: 'border-neutral-info/40 bg-neutral-info/10 text-neutral-info',
     }
   }
   if (op.status === 'nonce_consumed') {
     return {
       label: op.cancellationHash ? 'Cancelled' : 'Nonce consumed',
-      className: 'border-brand-peach/40 bg-brand-peach/10 text-brand-peach',
+      className: 'border-neutral-info/40 bg-neutral-info/10 text-neutral-info',
     }
   }
   return {
@@ -197,22 +198,19 @@ export function TradingAccountsPage() {
         note={pipeline?.reconcilerPausedReason ?? undefined}
       />
 
-      <header className="border border-brand-border/30 bg-surface-panel p-5 sm:p-6">
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-peach">
-              ZeroDev Kernel v4 · ERC-4337 EntryPoint v{profile?.entryPointVersion ?? '0.9'}
-            </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-              Trading Accounts (Smart Wallets)
-            </h1>
-            <p className="mt-1.5 max-w-2xl text-sm text-content-secondary">
-              Smart wallet deployment stack, Sponsored vs. ETH-paid gas payment modes, owner-to-account
-              mapping, nonce-lane recovery, and live Kernel operation journal.
-            </p>
-          </div>
-
-        </div>
+      <header>
+        <DashboardHeading
+          label={
+            <>
+              ZeroDev Kernel v4 ·{' '}
+              <span className="inline-block">ERC-4337 EntryPoint v{profile?.entryPointVersion ?? '0.9'}</span>
+            </>
+          }
+          title="Trading Accounts (Smart Wallets)"
+        >
+          Smart wallet deployment stack, Sponsored vs. ETH-paid gas payment modes, owner-to-account
+          mapping, nonce-lane recovery, and live Kernel operation journal.
+        </DashboardHeading>
 
         {controls && pipeline ? (
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-brand-border/20 pt-4 text-xs">
@@ -298,7 +296,7 @@ export function TradingAccountsPage() {
             <Panel className="space-y-5 p-4 sm:p-6">
               <div className="grid gap-4 border-b border-brand-border/20 pb-4 sm:grid-cols-3">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                  <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                     Kernel Smart Accounts
                   </p>
                   <p className="mt-1 font-mono text-3xl font-bold tabular-nums text-content-primary">
@@ -347,20 +345,20 @@ export function TradingAccountsPage() {
               <div>
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
                   <div className="flex flex-wrap items-center gap-4">
-                    <span className="font-semibold text-positive">
+                    <span className="font-semibold text-chart-blue">
                       Sponsored {sponsoredSharePct.toFixed(1)}% (
                       {adoption.sponsoredOpsTotal.toLocaleString('en-US')} ops ·{' '}
                       {adoption.sponsoredOps24h.toLocaleString('en-US')} 24h ·{' '}
-                      {formatSponsoredEthWei(lifecycle.sponsoredGasCostWei, 4)})
+                      <span className="whitespace-nowrap">{formatSponsoredEthWei(lifecycle.sponsoredGasCostWei, 4)})</span>
                     </span>
-                    <span className="font-semibold text-brand-peach">
+                    <span className="font-semibold text-chart-violet">
                       ETH-Paid {ethSharePct.toFixed(1)}% (
                       {adoption.ethOpsTotal.toLocaleString('en-US')} ops ·{' '}
                       {adoption.ethOps24h.toLocaleString('en-US')} 24h ·{' '}
-                      {formatSponsoredEthWei(lifecycle.ethGasCostWei, 4)})
+                      <span className="whitespace-nowrap">{formatSponsoredEthWei(lifecycle.ethGasCostWei, 4)})</span>
                     </span>
                   </div>
-                  <span className="text-[11px] text-content-tertiary">
+                  <span className="text-xs text-content-tertiary">
                     {adoption.cancellationOpsTotal.toLocaleString('en-US')} cancellation-only ETH ops
                   </span>
                 </div>
@@ -368,11 +366,11 @@ export function TradingAccountsPage() {
                   {totalModeOps > 0 ? (
                     <>
                       <div
-                        className="bg-positive transition-all"
+                        className="bg-chart-blue transition-all"
                         style={{ width: `${sponsoredSharePct.toFixed(2)}%` }}
                       />
                       <div
-                        className="bg-brand-peach transition-all"
+                        className="bg-chart-violet transition-all"
                         style={{ width: `${ethSharePct.toFixed(2)}%` }}
                       />
                     </>
@@ -382,37 +380,37 @@ export function TradingAccountsPage() {
 
               <dl className="grid grid-cols-2 gap-2.5 border-t border-brand-border/20 pt-4 sm:grid-cols-3 lg:grid-cols-6">
                 <div className="border border-brand-border/20 bg-app-bg p-3">
-                  <dt className="text-[11px] text-content-tertiary">Prepared</dt>
+                  <dt className="text-xs text-content-tertiary">Prepared</dt>
                   <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-content-primary">
                     {adoption.totalPreparations.toLocaleString('en-US')}
                   </dd>
                 </div>
                 <div className="border border-brand-border/20 bg-app-bg p-3">
-                  <dt className="text-[11px] text-content-tertiary">Included OK</dt>
-                  <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-positive">
+                  <dt className="text-xs text-content-tertiary">Included OK</dt>
+                  <dd className={`mt-1 font-mono text-base font-semibold tabular-nums ${lifecycle.includedSucceeded > 0 ? 'text-positive' : 'text-content-secondary'}`}>
                     {lifecycle.includedSucceeded.toLocaleString('en-US')}
                   </dd>
                 </div>
                 <div className="border border-brand-border/20 bg-app-bg p-3">
-                  <dt className="text-[11px] text-content-tertiary">Included Reverted</dt>
-                  <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-brand-orange">
+                  <dt className="text-xs text-content-tertiary">Included Reverted</dt>
+                  <dd className={`mt-1 font-mono text-base font-semibold tabular-nums ${lifecycle.includedReverted > 0 ? 'text-negative' : 'text-content-secondary'}`}>
                     {lifecycle.includedReverted.toLocaleString('en-US')}
                   </dd>
                 </div>
                 <div className="border border-brand-border/20 bg-app-bg p-3">
-                  <dt className="text-[11px] text-content-tertiary">Pending</dt>
-                  <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-brand-yellow">
+                  <dt className="text-xs text-content-tertiary">Pending</dt>
+                  <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-neutral-info">
                     {lifecycle.pending.toLocaleString('en-US')}
                   </dd>
                 </div>
                 <div className="border border-brand-border/20 bg-app-bg p-3">
-                  <dt className="text-[11px] text-content-tertiary">Nonce Consumed</dt>
-                  <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-brand-peach">
+                  <dt className="text-xs text-content-tertiary">Nonce Consumed</dt>
+                  <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-neutral-info">
                     {lifecycle.nonceConsumed.toLocaleString('en-US')}
                   </dd>
                 </div>
                 <div className="border border-brand-border/20 bg-app-bg p-3">
-                  <dt className="text-[11px] text-content-tertiary">Expired / Cancelled</dt>
+                  <dt className="text-xs text-content-tertiary">Expired / Cancelled</dt>
                   <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-content-secondary">
                     {lifecycle.sponsorshipExpired.toLocaleString('en-US')} /{' '}
                     {lifecycle.cancellationsAccepted.toLocaleString('en-US')}
@@ -426,7 +424,7 @@ export function TradingAccountsPage() {
           {profile ? (
             <section aria-labelledby="kernel-contracts-title" className="space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 id="kernel-contracts-title" className="text-lg font-semibold">
+                <h2 id="kernel-contracts-title" className="text-xl font-semibold">
                   Pinned Kernel v4 Contract Stack
                 </h2>
                 <span className="font-mono text-xs text-content-tertiary">
@@ -436,28 +434,28 @@ export function TradingAccountsPage() {
               </div>
               <Panel>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[720px] text-left text-sm">
+                  <table className="w-full text-left text-sm max-lg:block">
                     <caption className="sr-only">
                       Pinned ZeroDev Kernel v4 smart account contracts and runtime code hashes
                     </caption>
-                    <thead className="border-b border-brand-border/25 text-xs uppercase tracking-[0.08em] text-content-tertiary">
+                    <thead className="max-lg:sr-only border-b border-brand-border/25 text-xs uppercase tracking-label text-content-tertiary">
                       <tr>
                         <th scope="col" className="px-4 py-3">Component</th>
                         <th scope="col" className="px-4 py-3">Contract Address</th>
                         <th scope="col" className="px-4 py-3">Pinned Code Hash / Policy</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-brand-border/15 font-mono text-xs">
+                    <tbody className="max-lg:block divide-y divide-brand-border/15 font-mono text-xs">
                       {pinnedContracts.map((item) => {
                         const showArb = claimArbiscan('address', item.address)
                         return (
-                          <tr key={item.label} className="hover:bg-brand-peach/[0.03]">
+                          <tr key={item.label} className="hover:bg-brand-peach/[0.03] max-lg:grid max-lg:gap-2 max-lg:px-4 max-lg:py-3 max-lg:[&>td]:p-0">
                             <td className="px-4 py-3 font-sans text-xs font-semibold text-content-primary">
                               {item.label}
                             </td>
                             <td className="px-4 py-3">
-                              <div className="inline-flex items-center gap-2">
-                                <span className="text-brand-peach" title={item.address}>
+                              <div className="flex items-center gap-2 max-xs:flex-wrap">
+                                <span className="wrap-anywhere text-brand-peach lg:whitespace-nowrap" title={item.address}>
                                   {item.address}
                                 </span>
                                 <CopyButton value={item.address} />
@@ -472,9 +470,9 @@ export function TradingAccountsPage() {
                             </td>
                             <td className="px-4 py-3 text-content-tertiary">
                               {item.codeHash ? (
-                                <span title={item.codeHash}>
+                                <span className="wrap-anywhere" title={item.codeHash}>
                                   {item.codeHash.startsWith('0x')
-                                    ? shortHash(item.codeHash)
+                                    ? <><span className="lg:hidden">Code hash · </span>{shortHash(item.codeHash)}</>
                                     : item.codeHash}
                                 </span>
                               ) : (
@@ -495,7 +493,7 @@ export function TradingAccountsPage() {
           <section aria-labelledby="kernel-accounts-title" className="space-y-3">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
               <div>
-                <h2 id="kernel-accounts-title" className="text-lg font-semibold">
+                <h2 id="kernel-accounts-title" className="text-xl font-semibold">
                   Kernel Smart Accounts (Sender ↔ Owner)
                 </h2>
                 <p className="mt-0.5 text-xs text-content-tertiary">
@@ -515,7 +513,7 @@ export function TradingAccountsPage() {
                     setAccountSearch(event.target.value)
                   }}
                   placeholder="Filter 0x or @handle"
-                  className="w-full border border-brand-border/35 bg-app-bg px-3 py-1.5 font-mono text-base text-content-primary placeholder:font-sans placeholder:text-xs placeholder:text-content-tertiary focus:border-brand-peach/70 focus:outline-none sm:text-xs"
+                  className="min-h-touch w-full border border-brand-border/35 bg-app-bg px-3 py-1.5 lg:min-h-control font-mono text-base text-content-primary placeholder:font-sans placeholder:text-xs placeholder:text-content-tertiary focus:border-brand-peach/70 focus:outline-none sm:text-xs"
                 />
               </div>
             </div>
@@ -523,11 +521,11 @@ export function TradingAccountsPage() {
             <Panel>
               {filteredAccounts.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[820px] text-left text-sm">
+                  <table className="wallet-activity w-full sm:min-w-3xl text-left text-sm">
                     <caption className="sr-only">
                       ZeroDev Kernel v4 smart accounts and owner wallets
                     </caption>
-                    <thead className="border-b border-brand-border/25 text-xs uppercase tracking-[0.08em] text-content-tertiary">
+                    <thead className="border-b border-brand-border/25 text-xs uppercase tracking-label text-content-tertiary">
                       <tr>
                         <th scope="col" className="px-4 py-3">Smart Account (Sender)</th>
                         <th scope="col" className="px-4 py-3">Owner (Privy / EOA)</th>
@@ -541,48 +539,48 @@ export function TradingAccountsPage() {
                     <tbody className="divide-y divide-brand-border/15">
                       {filteredAccounts.map((acct) => (
                           <tr key={acct.sender} className="hover:bg-brand-peach/[0.03]">
-                            <td className="whitespace-nowrap px-4 py-3">
+                            <td data-field="sender" data-label="Sender" className="whitespace-nowrap px-4 py-3">
                               <TraderIdentity
+                                className="max-w-full"
                                 address={acct.sender}
                                 discordUsername={acct.discordUsername}
                                 to={`/trading-accounts/${acct.sender}`}
-                                avatarSize={18}
                               />
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-content-secondary">
+                            <td data-label="Owner" className="max-sm:text-right whitespace-nowrap px-4 py-3 font-mono text-xs text-content-secondary">
                               <span title={acct.ownerAddress}>
                                 {shortAddress(acct.ownerAddress)}
                               </span>
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
+                            <td data-label="Last mode" className="whitespace-nowrap px-4 py-3 font-mono text-xs">
                               <span
-                                className={`border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                className={`border px-1.5 py-0.5 text-2xs font-semibold uppercase ${
                                   acct.lastMode === 'sponsored'
-                                    ? 'border-positive/40 bg-positive/10 text-positive'
-                                    : 'border-brand-peach/40 bg-brand-peach/10 text-brand-peach'
+                                    ? 'border-chart-blue/40 bg-chart-blue/10 text-chart-blue'
+                                    : 'border-chart-violet/40 bg-chart-violet/10 text-chart-violet'
                                 }`}
                               >
                                 {acct.lastMode === 'sponsored' ? 'Sponsored' : 'ETH-Paid'}
                               </span>
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums">
-                              <span className="text-positive">{acct.sponsoredCount}</span>
+                            <td data-label="Sponsored / ETH" className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums">
+                              <span className="text-chart-blue">{acct.sponsoredCount}</span>
                               <span className="text-content-tertiary"> / </span>
-                              <span className="text-brand-peach">{acct.ethCount}</span>
+                              <span className="text-chart-violet">{acct.ethCount}</span>
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
+                            <td data-label="Included / Pend / Ret" className="max-sm:text-left whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
                               <span className="text-content-primary">{acct.includedCount}</span>
                               <span className="text-content-tertiary"> / </span>
-                              <span className={acct.pendingCount > 0 ? 'text-brand-yellow' : ''}>
+                              <span className={acct.pendingCount > 0 ? 'text-neutral-info' : ''}>
                                 {acct.pendingCount}
                               </span>
                               <span className="text-content-tertiary"> / </span>
                               <span>{acct.retiredCount}</span>
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
+                            <td data-label="Max nonce" className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
                               {acct.highestNonce}
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums text-content-tertiary">
+                            <td data-label="Last active" className="max-sm:col-span-full max-sm:text-left whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums text-content-tertiary">
                               {formatUtc(acct.lastActivityAt)}
                             </td>
                           </tr>
@@ -603,7 +601,7 @@ export function TradingAccountsPage() {
           <section aria-labelledby="kernel-ops-title" className="space-y-3">
             <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-end">
               <div>
-                <h2 id="kernel-ops-title" className="text-lg font-semibold">
+                <h2 id="kernel-ops-title" className="text-xl font-semibold">
                   Kernel Operation Journal (Sponsored &amp; ETH-Paid)
                 </h2>
                 <p className="mt-0.5 text-xs text-content-tertiary">
@@ -613,7 +611,7 @@ export function TradingAccountsPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <SlidingGroup className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter operation mode">
+                <SlidingGroup className="grid grid-cols-2 gap-1 max-xs:w-full xs:flex xs:flex-wrap xs:items-center" role="group" aria-label="Filter operation mode">
                   {(
                     [
                       ['all', 'All Modes'],
@@ -629,7 +627,7 @@ export function TradingAccountsPage() {
                       onClick={() => {
                         setModeFilter(id)
                       }}
-                      className={`cursor-pointer border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                      className={`cursor-pointer border px-2.5 py-1.5 text-xs font-semibold transition-colors min-h-touch lg:min-h-control ${
                         modeFilter === id
                           ? 'border-transparent text-brand-peach'
                           : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
@@ -646,7 +644,7 @@ export function TradingAccountsPage() {
                   onChange={(event) => {
                     setStatusFilter(event.target.value as OpStatusFilter)
                   }}
-                  className="border border-brand-border/35 bg-surface-panel px-2.5 py-1.5 text-xs font-semibold text-content-primary focus:border-brand-peach/70 focus:outline-none"
+                  className="min-h-touch border border-brand-border/35 bg-surface-panel px-2.5 py-1.5 text-xs font-semibold text-content-primary max-xs:w-full lg:min-h-control focus:border-brand-peach/70 focus:outline-none"
                 >
                   <option value="all">All statuses</option>
                   <option value="pending">Pending</option>
@@ -659,11 +657,11 @@ export function TradingAccountsPage() {
             <Panel>
               {filteredOperations.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[760px] text-left text-sm">
+                  <table className="wallet-activity w-full sm:min-w-3xl text-left text-sm">
                     <caption className="sr-only">
                       Recent ZeroDev Kernel v4 UserOperations across Sponsored and ETH-paid gas modes
                     </caption>
-                    <thead className="border-b border-brand-border/25 text-xs uppercase tracking-[0.08em] text-content-tertiary">
+                    <thead className="border-b border-brand-border/25 text-xs uppercase tracking-label text-content-tertiary">
                       <tr>
                         <th scope="col" className="py-3 pl-4 pr-2.5">UserOp</th>
                         <th scope="col" className="px-2.5 py-3">Smart Account</th>
@@ -680,26 +678,27 @@ export function TradingAccountsPage() {
                         const badge = opStatusBadge(op)
                         return (
                           <tr key={op.userOpHash} className="hover:bg-brand-peach/[0.03]">
-                            <td className="whitespace-nowrap py-2.5 pl-4 pr-2.5">
+                            <td data-label="UserOp" className="whitespace-nowrap py-2.5 pl-4 pr-2.5">
                               <span title={op.userOpHash} className="text-content-primary">
                                 {shortAddress(op.userOpHash)}
                               </span>
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-2.5">
+                            <td data-field="sender" data-label="Smart account" className="max-sm:text-right whitespace-nowrap px-2.5 py-2.5">
                               <TraderIdentity
+                                className="max-w-full"
                                 address={op.sender}
                                 to={`/trading-accounts/${op.sender}`}
-                                avatarSize={16}
+                                avatarSize="compact"
                               />
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2.5">
                               <span
-                                className={`border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                className={`border px-1.5 py-0.5 text-2xs font-semibold uppercase ${
                                   op.cancellationOnly
-                                    ? 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow'
+                                    ? 'border-neutral-info/40 bg-neutral-info/10 text-neutral-info'
                                     : op.mode === 'sponsored'
-                                      ? 'border-positive/40 bg-positive/10 text-positive'
-                                      : 'border-brand-peach/40 bg-brand-peach/10 text-brand-peach'
+                                      ? 'border-chart-blue/40 bg-chart-blue/10 text-chart-blue'
+                                      : 'border-chart-violet/40 bg-chart-violet/10 text-chart-violet'
                                 }`}
                               >
                                 {op.cancellationOnly
@@ -709,22 +708,22 @@ export function TradingAccountsPage() {
                                     : 'ETH-Paid'}
                               </span>
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-content-secondary">
+                            <td data-label="Nonce" className="max-sm:order-2 max-sm:text-left whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-content-secondary">
                               {op.nonce}
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-2.5">
+                            <td className="max-sm:order-1 max-sm:text-right whitespace-nowrap px-2.5 py-2.5">
                               <span
-                                className={`inline-block whitespace-nowrap border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${badge.className}`}
+                                className={`inline-block whitespace-nowrap border px-1.5 py-0.5 text-2xs font-semibold uppercase ${badge.className}`}
                               >
                                 {badge.label}
                               </span>
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-content-secondary">
+                            <td data-label="Gas" className="max-sm:order-2 whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums text-content-secondary">
                               {op.actualGasCostWei
                                 ? formatSponsoredEthWei(op.actualGasCostWei, 5)
                                 : '—'}
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-2.5">
+                            <td data-field="receipt" data-label="Tx" className="max-sm:order-3 whitespace-nowrap px-2.5 py-2.5">
                               {op.txHash ? (
                                 <TxHashLink
                                   txHash={op.txHash}
@@ -737,7 +736,7 @@ export function TradingAccountsPage() {
                                 <span className="text-content-tertiary">—</span>
                               )}
                             </td>
-                            <td className="whitespace-nowrap py-2.5 pl-2.5 pr-4 text-right tabular-nums text-content-tertiary">
+                            <td data-label="Created" className="max-sm:order-3 whitespace-nowrap py-2.5 pl-2.5 pr-4 text-right tabular-nums text-content-tertiary">
                               {formatUtc(op.createdAt)}
                             </td>
                           </tr>

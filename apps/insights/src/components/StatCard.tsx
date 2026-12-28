@@ -5,8 +5,8 @@ export type StatTone = 'neutral' | 'positive' | 'negative' | 'warning' | 'accent
 const VALUE_TONES: Record<StatTone, string> = {
   neutral: 'text-content-primary',
   positive: 'text-positive',
-  negative: 'text-brand-orange',
-  warning: 'text-brand-yellow',
+  negative: 'text-negative',
+  warning: 'text-warning',
   accent: 'text-brand-peach',
 }
 

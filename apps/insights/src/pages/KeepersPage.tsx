@@ -13,7 +13,7 @@ import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
-import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
+import { DashboardHeading, EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
 import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
@@ -167,24 +167,21 @@ export function KeepersPage() {
         note="Permissionless tx.from discovery + live eth_getBalance"
       />
 
-      <header className="max-w-3xl space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
-          Permissionless On-Chain Keepers
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Detected Keepers, Latency &amp; ETH Balances
-        </h1>
-        <p className="text-sm leading-6 text-content-secondary">
+      <header>
+        <DashboardHeading
+          label="Permissionless On-Chain Keepers"
+          title="Detected Keepers, Latency &amp; ETH Balances"
+        >
           Protocol execution is permissionless—every address discovered on-chain executing orders,
           settling LP epochs, triggering TP/SL protections, running liquidations, or updating
           oracles is tracked identically, with no special treatment for Plether-run signers.
-        </p>
+        </DashboardHeading>
       </header>
 
       {awaitingDeploy ? (
         <div
           role="status"
-          className="border border-brand-yellow/40 bg-brand-yellow/10 px-4 py-3 text-sm text-brand-yellow"
+          className="border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning"
         >
           <strong>Connected backend does not serve Stage 2 Keepers endpoints yet (HTTP 404).</strong>{' '}
           Deploy the updated backend containing{' '}
@@ -209,14 +206,14 @@ export function KeepersPage() {
             <>
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                  <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                     24h Permissionless Keeper Executions
                   </p>
                   <div className="mt-1 flex flex-wrap items-baseline gap-3">
                     <span className="font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
                       {summary.executions24h.toLocaleString('en-US')}
                     </span>
-                    <span className="font-mono text-sm font-semibold text-positive">
+                    <span className="font-mono text-sm font-semibold tabular-nums text-content-secondary">
                       {summary.activeKeepers24h.toLocaleString('en-US')} active keeper
                       {summary.activeKeepers24h === 1 ? '' : 's'}
                     </span>
@@ -226,7 +223,7 @@ export function KeepersPage() {
                 <dl className="flex flex-wrap gap-x-6 gap-y-2 font-mono text-xs">
                   <div>
                     <dt className="text-content-tertiary">Latency (p50 / p95)</dt>
-                    <dd className="mt-0.5 text-base font-bold tabular-nums text-brand-peach">
+                    <dd className={`mt-0.5 text-base font-bold tabular-nums ${latencyDisplay ? 'text-content-primary' : 'text-content-tertiary'}`}>
                       {latencyDisplay ?? 'Unavailable'}
                     </dd>
                   </div>
@@ -241,8 +238,8 @@ export function KeepersPage() {
 
               {/* Fleet Execution Concentration Bar */}
               {(statusData?.keepers.length ?? 0) > 0 ? (
-                <div className="space-y-1.5 border-t border-brand-border/20 pt-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-content-tertiary">
+                <div className="space-y-1.5 border-t border-brand-border/20 pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-content-tertiary">
                     <span>24h execution share by detected keeper</span>
                     <span>Orders, epochs, protections &amp; liquidations</span>
                   </div>
@@ -272,7 +269,7 @@ export function KeepersPage() {
                             />
                           ) : null}
                         </div>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-content-secondary">
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-content-secondary">
                           {topKeepers.map((k, idx) => (
                             <Link
                               key={k.address}
@@ -323,22 +320,22 @@ export function KeepersPage() {
                 setSearch(event.target.value)
               }}
               placeholder="Filter keeper address (0x…)"
-              className="w-full border border-brand-border/35 bg-app-bg px-4 py-2 text-sm font-mono placeholder:font-sans placeholder:text-content-tertiary"
+              className="min-h-touch w-full border border-brand-border/35 bg-app-bg px-4 py-2 font-mono text-base lg:min-h-control lg:text-sm placeholder:font-sans placeholder:text-content-tertiary"
             />
           </div>
         </div>
 
-        <SlidingGroup className="flex flex-wrap gap-2" role="group" aria-label="Filter keepers by role">
+        <SlidingGroup className="grid grid-cols-2 gap-2 xs:flex xs:flex-wrap" role="group" aria-label="Filter keepers by role">
           <button
             type="button"
             aria-pressed={roleFilter === 'all'}
             onClick={() => {
               setRoleFilter('all')
             }}
-            className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`min-h-touch border px-3 py-1.5 lg:min-h-control text-xs font-semibold transition-colors ${
               roleFilter === 'all'
                 ? 'border-transparent text-brand-peach'
-                : 'border-brand-border/30 text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
+                : 'border-brand-border/30 text-content-secondary hover:border-interactive/50 hover:text-content-primary'
             }`}
           >
             All roles
@@ -351,10 +348,10 @@ export function KeepersPage() {
               onClick={() => {
                 setRoleFilter(surface.id)
               }}
-              className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`min-h-touch border px-3 py-1.5 lg:min-h-control text-xs font-semibold transition-colors ${
                 roleFilter === surface.id
                   ? 'border-transparent text-brand-peach'
-                  : 'border-brand-border/30 text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
+                  : 'border-brand-border/30 text-content-secondary hover:border-interactive/50 hover:text-content-primary'
               }`}
             >
               {surface.label}
@@ -371,120 +368,120 @@ export function KeepersPage() {
               message={keepersQuery.error.message}
               onRetry={() => void keepersQuery.refetch()}
             />
+          ) : filteredKeepers.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-3xl text-left text-sm">
+                <caption className="sr-only">
+                  Permissionless on-chain keepers detected by the indexer
+                </caption>
+                <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
+                  <tr>
+                    <th scope="col" className="px-4 py-3">Keeper address</th>
+                    <th scope="col" className="px-4 py-3">Observed roles</th>
+                    <th scope="col" className="px-4 py-3 text-right">Executions (24h)</th>
+                    <th scope="col" className="px-4 py-3 text-right">Share</th>
+                    <th scope="col" className="px-4 py-3 text-right">Latency (p50 / p95)</th>
+                    <th scope="col" className="px-4 py-3 text-right">ETH balance</th>
+                    <th scope="col" className="px-4 py-3 text-right">Bounties earned</th>
+                    <th scope="col" className="px-4 py-3 text-right">Last active</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredKeepers.map((keeper) => {
+                    const lowEth = isLowEthBalance(keeper.ethBalanceWei)
+                    const sharePct =
+                      keeper.shareBps !== null ? Math.min(100, keeper.shareBps / 100) : 0
+                    return (
+                      <tr
+                        key={keeper.address}
+                        className="border-b border-brand-border/15 last:border-0"
+                      >
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
+                          <Link
+                            to={`/keepers/${keeper.address.toLowerCase()}`}
+                            title={keeper.address}
+                            className="inline-flex items-center gap-2 text-brand-peach hover:underline"
+                          >
+                            <AddressAvatar address={keeper.address} />
+                            {shortAddress(keeper.address)}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap gap-1">
+                            {keeper.roles.map((role) => (
+                              <span
+                                key={role}
+                                className="border border-brand-border/30 bg-app-bg px-2 py-0.5 text-xs font-semibold text-content-secondary"
+                              >
+                                {ROLE_LABELS[role] ?? role}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono tabular-nums">
+                          {keeper.executions24h.toLocaleString('en-US')}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
+                          <div className="flex items-center justify-end">
+                            <div className="hidden h-1.5 w-14 shrink-0 overflow-hidden bg-surface-raised sm:block">
+                              <div
+                                className="h-full bg-chart-accent"
+                                style={{ width: `${sharePct.toFixed(1)}%` }}
+                              />
+                            </div>
+                            <span className="sm:min-w-rate">{formatRateBps(keeper.shareBps)}</span>
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums">
+                          {keeper.latencyP50Seconds !== null || keeper.latencyP95Seconds !== null
+                            ? `${keeper.latencyP50Seconds !== null ? `${String(keeper.latencyP50Seconds)}s` : '—'} / ${keeper.latencyP95Seconds !== null ? `${String(keeper.latencyP95Seconds)}s` : '—'}`
+                            : '—'}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums">
+                          <div className="flex items-center justify-end gap-2">
+                            {lowEth ? <StatusPill tone="degraded" label="Low" /> : null}
+                            <span className={keeper.ethBalanceWei == null ? 'text-content-tertiary' : 'text-content-primary'}>
+                              {formatEthWei(keeper.ethBalanceWei)}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums">
+                          {formatCompactAssets(keeper.bountiesEarnedAssets)}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
+                          <div>
+                            #{Number(keeper.lastActiveBlock).toLocaleString('en-US')}
+                          </div>
+                          <div className="text-xs text-content-tertiary">
+                            {formatUtc(keeper.lastActiveAt)}
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : statusData?.keepers.length === 0 ? (
+            <EmptyState
+              title="No active keepers"
+              message="No keeper executions were recorded in the last 24 hours."
+            />
           ) : (
-            <>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[820px] text-left text-sm">
-                  <caption className="sr-only">
-                    Permissionless on-chain keepers detected by the indexer
-                  </caption>
-                  <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
-                    <tr>
-                      <th scope="col" className="px-4 py-3.5">Keeper address</th>
-                      <th scope="col" className="px-4 py-3.5">Observed roles</th>
-                      <th scope="col" className="px-4 py-3.5">Executions (24h)</th>
-                      <th scope="col" className="px-4 py-3.5">Share</th>
-                      <th scope="col" className="px-4 py-3.5">Latency (p50 / p95)</th>
-                      <th scope="col" className="px-4 py-3.5">ETH balance</th>
-                      <th scope="col" className="px-4 py-3.5">Bounties earned</th>
-                      <th scope="col" className="px-4 py-3.5">Last active</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredKeepers.map((keeper) => {
-                      const lowEth = isLowEthBalance(keeper.ethBalanceWei)
-                      const sharePct =
-                        keeper.shareBps !== null ? Math.min(100, keeper.shareBps / 100) : 0
-                      return (
-                        <tr
-                          key={keeper.address}
-                          className="border-b border-brand-border/15 last:border-0"
-                        >
-                          <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs">
-                            <Link
-                              to={`/keepers/${keeper.address.toLowerCase()}`}
-                              title={keeper.address}
-                              className="inline-flex items-center gap-2 text-brand-peach hover:underline"
-                            >
-                              <AddressAvatar address={keeper.address} size={18} />
-                              {shortAddress(keeper.address)}
-                            </Link>
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <div className="flex flex-wrap gap-1">
-                              {keeper.roles.map((role) => (
-                                <span
-                                  key={role}
-                                  className="border border-brand-border/30 bg-app-bg px-2 py-0.5 text-[11px] font-semibold text-content-secondary"
-                                >
-                                  {ROLE_LABELS[role] ?? role}
-                                </span>
-                              ))}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3.5 font-mono tabular-nums">
-                            {keeper.executions24h.toLocaleString('en-US')}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono text-xs tabular-nums">
-                                {formatRateBps(keeper.shareBps)}
-                              </span>
-                              <div className="hidden h-1.5 w-14 overflow-hidden bg-surface-raised sm:block">
-                                <div
-                                  className="h-full bg-brand-peach"
-                                  style={{ width: `${sharePct.toFixed(1)}%` }}
-                                />
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
-                            {keeper.latencyP50Seconds !== null || keeper.latencyP95Seconds !== null
-                              ? `${keeper.latencyP50Seconds !== null ? `${String(keeper.latencyP50Seconds)}s` : '—'} / ${keeper.latencyP95Seconds !== null ? `${String(keeper.latencyP95Seconds)}s` : '—'}`
-                              : '—'}
-                          </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
-                            <div className="flex items-center gap-2">
-                              <span className={lowEth ? 'text-brand-yellow' : 'text-content-primary'}>
-                                {formatEthWei(keeper.ethBalanceWei)}
-                              </span>
-                              {lowEth ? <StatusPill tone="degraded" label="Low" /> : null}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
-                            {formatCompactAssets(keeper.bountiesEarnedAssets)}
-                          </td>
-                          <td className="px-4 py-3.5 text-xs text-content-secondary">
-                            <div className="font-mono">
-                              #{Number(keeper.lastActiveBlock).toLocaleString('en-US')}
-                            </div>
-                            <div className="text-[11px] text-content-tertiary">
-                              {formatUtc(keeper.lastActiveAt)}
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              {filteredKeepers.length === 0 ? (
-                <EmptyState
-                  title={
-                    statusData
-                      ? 'No matching keepers'
-                      : 'Keeper discovery feed awaiting backend endpoint'
-                  }
-                  message={
-                    statusData
-                      ? 'No detected on-chain keepers match the active role and address filters.'
-                      : selectedSurface
-                        ? `Once /api/insights/v1/keepers/status is connected, every on-chain address detected executing ${selectedSurface.label.toLowerCase()} (${selectedSurface.contract}) will appear here.`
-                        : 'Once /api/insights/v1/keepers/status is connected, every on-chain address detected across permissionless protocol keeper surfaces will appear here with live ETH balances and latency.'
-                  }
-                />
-              ) : null}
-            </>
+            <EmptyState
+              title={
+                statusData
+                  ? 'No matching keepers'
+                  : 'Keeper discovery feed awaiting backend endpoint'
+              }
+              message={
+                statusData
+                  ? 'No detected on-chain keepers match the active role and address filters.'
+                  : selectedSurface
+                    ? `Once /api/insights/v1/keepers/status is connected, every on-chain address detected executing ${selectedSurface.label.toLowerCase()} (${selectedSurface.contract}) will appear here.`
+                    : 'Once /api/insights/v1/keepers/status is connected, every on-chain address detected across permissionless protocol keeper surfaces will appear here with live ETH balances and latency.'
+              }
+            />
           )}
         </Panel>
       </section>
@@ -498,12 +495,12 @@ export function KeepersPage() {
             AA bundler &amp; infra readiness →
           </Link>
         </div>
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {ROLE_SURFACES.map((surface) => (
             <Panel key={surface.id} className="flex flex-col gap-2 p-4">
               <div>
                 <StatusPill
-                  tone={surface.indexingStatus === 'indexed' ? 'live' : 'unknown'}
+                  tone={surface.indexingStatus === 'indexed' ? 'info' : 'degraded'}
                   label={surface.indexingStatus === 'indexed' ? 'Indexed' : 'Indexer pending'}
                 />
               </div>
@@ -540,17 +537,17 @@ export function KeepersPage() {
             />
           ) : filteredActivity.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left text-sm">
+              <table className="w-full min-w-2xl sm:min-w-3xl text-left text-sm">
                 <caption className="sr-only">Recent on-chain permissionless keeper executions</caption>
                 <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                   <tr>
-                    <th scope="col" className="px-4 py-3.5">Time (UTC)</th>
-                    <th scope="col" className="px-4 py-3.5">Tx</th>
-                    <th scope="col" className="px-4 py-3.5">Role</th>
-                    <th scope="col" className="px-4 py-3.5">Keeper</th>
-                    <th scope="col" className="px-4 py-3.5">Latency</th>
-                    <th scope="col" className="px-4 py-3.5">Bounty</th>
-                    <th scope="col" className="px-4 py-3.5">Block</th>
+                    <th scope="col" className="px-3 py-3 sm:px-4">Time (UTC)</th>
+                    <th scope="col" className="px-3 py-3 sm:px-4">Tx</th>
+                    <th scope="col" className="px-3 py-3 sm:px-4">Role</th>
+                    <th scope="col" className="px-3 py-3 sm:px-4">Keeper</th>
+                    <th scope="col" className="px-3 py-3 sm:px-4 text-right">Latency</th>
+                    <th scope="col" className="px-3 py-3 sm:px-4 text-right">Bounty</th>
+                    <th scope="col" className="px-3 py-3 sm:px-4 text-right">Block</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -559,37 +556,37 @@ export function KeepersPage() {
                       key={`${item.txHash}-${item.role}-${String(index)}`}
                       className="border-b border-brand-border/15 last:border-0"
                     >
-                      <td className="px-4 py-3.5 text-xs text-content-secondary">
+                      <td className="whitespace-nowrap px-3 py-3 sm:px-4 font-mono text-xs tabular-nums text-content-secondary">
                         {formatUtc(item.occurredAt)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5">
+                      <td className="whitespace-nowrap px-3 py-3 sm:px-4">
                         <TxHashLink
                           txHash={item.txHash}
                           state={{ from: '/keepers', fromLabel: 'Back to Keepers' }}
                         />
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="px-3 py-3 sm:px-4">
                         <span className="border border-brand-border/30 bg-app-bg px-2 py-0.5 text-xs font-semibold text-content-secondary">
                           {ROLE_LABELS[item.role] ?? item.role}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-xs">
+                      <td className="whitespace-nowrap px-3 py-3 sm:px-4 font-mono text-xs">
                         <Link
                           to={`/keepers/${item.keeperAddress.toLowerCase()}`}
                           title={item.keeperAddress}
                           className="inline-flex items-center gap-2 text-brand-peach hover:underline"
                         >
-                          <AddressAvatar address={item.keeperAddress} size={16} />
+                          <AddressAvatar address={item.keeperAddress} size="compact" />
                           {shortAddress(item.keeperAddress)}
                         </Link>
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                      <td className="px-3 py-3 sm:px-4 text-right font-mono text-xs tabular-nums">
                         {item.latencySeconds !== null ? `${String(item.latencySeconds)}s` : '—'}
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                      <td className="whitespace-nowrap px-3 py-3 sm:px-4 text-right font-mono text-xs tabular-nums">
                         {item.bountyAssets ? formatCompactAssets(item.bountyAssets) : '—'}
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                      <td className="px-3 py-3 sm:px-4 text-right font-mono text-xs tabular-nums">
                         {Number(item.blockNumber).toLocaleString('en-US')}
                       </td>
                     </tr>
@@ -597,6 +594,11 @@ export function KeepersPage() {
                 </tbody>
               </table>
             </div>
+          ) : activityData?.activity.length === 0 ? (
+            <EmptyState
+              title="No recent keeper activity"
+              message="The activity feed has no recent transactions."
+            />
           ) : (
             <EmptyState
               title={

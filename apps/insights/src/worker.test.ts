@@ -1277,8 +1277,9 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(posPng.status).toBe(200)
     expect(renderedSvgs[0]).toContain('POSITION LIFECYCLE AUDIT')
     expect(renderedSvgs[0]).toContain('OPEN LONG')
-    expect(renderedSvgs[0]).toContain('+3,052.48 USDG')
-    expect(renderedSvgs[0]).toContain('+3.03% ROI')
+    expect(renderedSvgs[0]).toContain('DIRECTIONAL PNL (INCL. UNREALIZED)')
+    expect(renderedSvgs[0]).toContain('+3,052.49 USDG')
+    expect(renderedSvgs[0]).toContain('+3.03% ROI before costs')
     expect(renderedSvgs[0]).toContain('33.0×')
     expect(renderedSvgs[0]).toContain('2.68%')
     expect(renderedSvgs[0]).toContain('Held 2h 43m')
@@ -1291,7 +1292,7 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(txPng.status).toBe(200)
     expect(renderedSvgs[1]).toContain('OPENED POSITION RECEIPT')
     expect(renderedSvgs[1]).toContain('OPENED LONG')
-    expect(renderedSvgs[1]).toContain('3,167,798.21 USDG')
+    expect(renderedSvgs[1]).toContain('3,167,798.22 USDG')
 
     const oracleHtml = await (
       await worker.fetch(new Request('https://insights.plether.com/oracle'), env)
