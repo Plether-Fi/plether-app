@@ -137,12 +137,12 @@ export function ShareCardModal({
         type="button"
         aria-haspopup="dialog"
         onClick={openModal}
-        className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border primary-action px-3.5 py-2 font-sans text-sm font-semibold leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach"
+        className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border primary-action px-4 py-2 font-sans text-sm font-semibold leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach"
       >
         <svg
           aria-hidden="true"
           viewBox="0 0 12 12"
-          className="h-3.5 w-3.5 shrink-0"
+          className="size-4 shrink-0"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.5"
@@ -179,7 +179,7 @@ export function ShareCardModal({
                   onClick={() => {
                     void handleCopyImage()
                   }}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+                  className="inline-flex min-h-touch flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
                 >
                   <span className="insights-label">{busy === 'copy' ? 'Copying…' : 'Copy image'}</span>
                 </button>
@@ -187,7 +187,7 @@ export function ShareCardModal({
                   href={tweetUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 hover:border-brand-peach hover:bg-surface-panel sm:flex-none"
+                  className="inline-flex min-h-touch flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 hover:border-brand-peach hover:bg-surface-panel sm:flex-none"
                 >
                   <span className="insights-label">Post on X</span> ↗
                 </a>
@@ -198,7 +198,7 @@ export function ShareCardModal({
                 onClick={() => {
                   void handleDownloadPng()
                 }}
-                className="inline-flex min-h-11 w-full items-center justify-center border primary-action px-4 py-2 text-base font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                className="inline-flex min-h-touch w-full items-center justify-center border primary-action px-4 py-2 text-base font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
                 <span className="insights-label">{busy === 'download' ? 'Exporting PNG…' : 'Download PNG'}</span>
               </button>

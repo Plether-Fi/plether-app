@@ -1,12 +1,14 @@
 import { createContext, useContext } from 'react'
 import { readStored, saveStored } from './utils/browserPreferences'
 
-export type InsightsTheme = 'plum' | 'white'
+export type InsightsTheme = 'plum' | 'ivory'
 export const themeKey = 'plether.insights.theme.v1'
 const previousThemeKey = 'plether.insights.hedge.theme.v1'
 
 function parseTheme(raw: string): InsightsTheme | null {
-  return raw === 'plum' || raw === 'white' ? raw : null
+  // Match public/theme-init.js for visitors who selected the original light theme.
+  if (raw === 'white') return 'ivory'
+  return raw === 'plum' || raw === 'ivory' ? raw : null
 }
 
 export function readTheme(): InsightsTheme {

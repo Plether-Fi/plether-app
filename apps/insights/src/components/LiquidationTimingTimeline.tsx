@@ -154,7 +154,7 @@ function StalenessBudgetGauge({
   return (
     <div className="space-y-2.5 border-t border-brand-border/20 pt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
+        <p className="font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
           Liquidation Oracle Staleness Budget (PletherOracle Cap: {String(limitSeconds)}s)
         </p>
         <p className="font-mono text-xs tabular-nums text-content-primary">
@@ -165,7 +165,7 @@ function StalenessBudgetGauge({
 
       <div className="relative pb-6 pt-5">
         <div
-          className="pointer-events-none absolute top-0 -translate-x-1/2 whitespace-nowrap font-mono text-[10px] font-semibold"
+          className="pointer-events-none absolute top-0 -translate-x-1/2 whitespace-nowrap font-mono text-2xs font-semibold"
           style={{ left: `${Math.max(10, Math.min(90, pinPos)).toFixed(2)}%` }}
         >
           <span className="border border-brand-border/40 bg-app-bg px-1.5 py-0.5 text-content-primary">
@@ -204,11 +204,11 @@ function StalenessBudgetGauge({
 
         <div
           aria-hidden="true"
-          className={`absolute top-[18px] h-3.5 w-3.5 -translate-x-1/2 rounded-full border-2 border-app-bg shadow ${pinBg}`}
+          className={`absolute top-pin-offset size-pin -translate-x-1/2 rounded-full border-2 border-app-bg shadow ${pinBg}`}
           style={{ left: `${pinPos.toFixed(2)}%` }}
         />
 
-        <div className="relative mt-1.5 h-4 font-mono text-[10px] text-content-tertiary">
+        <div className="relative mt-1.5 h-4 font-mono text-2xs text-content-tertiary">
           <span className="absolute left-0">0s</span>
           <span
             className="absolute -translate-x-1/2 whitespace-nowrap tabular-nums"
@@ -228,7 +228,7 @@ function StalenessBudgetGauge({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-content-tertiary">
+      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-content-tertiary">
         <span className="tabular-nums">
           {headroom >= 0
             ? `${String(headroom)}s headroom before PletherOracle__StalePrice rejection`
@@ -339,21 +339,21 @@ export function LiquidationTimingTimelinePanel({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+              <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                 Liquidation Execution Timing
               </p>
-              <span className="border border-brand-border/35 bg-app-bg px-2 py-0.5 font-mono text-[11px] text-content-secondary">
+              <span className="border border-brand-border/35 bg-app-bg px-2 py-0.5 font-mono text-xs text-content-secondary">
                 {batch?.isBatch
                   ? `Batch #${String((batch.batchIndex ?? 0) + 1)} of ${String(batch.totalItems)}`
                   : 'Permissionless'}
               </span>
               {side ? (
                 <span
-                  className={`font-mono text-[11px] font-semibold uppercase ${
+                  className={`font-mono text-xs font-semibold uppercase ${
                     side === 'long'
-                      ? 'text-positive'
+                      ? 'text-chart-blue'
                       : side === 'short'
-                        ? 'text-brand-orange'
+                        ? 'text-chart-violet'
                         : 'text-content-tertiary'
                   }`}
                 >
@@ -362,7 +362,7 @@ export function LiquidationTimingTimelinePanel({
               ) : null}
               {breachCount != null && breachCount > 0 ? (
                 <span
-                  className={`border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                  className={`border px-1.5 py-0.5 font-mono text-2xs font-semibold uppercase ${
                     breachCount === 1
                       ? 'border-positive/40 bg-positive/10 text-positive'
                       : 'border-brand-yellow/45 bg-brand-yellow/10 text-brand-yellow'
@@ -417,24 +417,24 @@ export function LiquidationTimingTimelinePanel({
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-stretch">
           {/* Stage 1: Became Liquidatable (First Breach Oracle Update) — falls back to Position Opened */}
           {hasFirstBreach ? (
-            <div className="flex min-w-0 flex-col justify-between border border-brand-peach/35 bg-app-bg/60 p-3.5">
+            <div className="flex min-w-0 flex-col justify-between border border-brand-peach/35 bg-app-bg/60 p-4">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-brand-peach/50 bg-brand-peach/15 font-mono text-[10px] font-bold text-brand-peach">
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-brand-peach/50 bg-brand-peach/15 font-mono text-2xs font-bold text-brand-peach">
                       1
                     </span>
-                    <p className="truncate font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
+                    <p className="truncate font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
                       Became Liquidatable
                     </p>
                   </div>
-                  <span className="shrink-0 whitespace-nowrap border border-brand-peach/40 bg-brand-peach/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-brand-peach">
+                  <span className="shrink-0 whitespace-nowrap border border-brand-peach/40 bg-brand-peach/10 px-1.5 py-0.5 font-mono text-2xs uppercase text-brand-peach">
                     {timing.firstBreachTriggerKind === 'adverse_confidence'
                       ? 'Adverse conf.'
                       : '1st breach'}
                   </span>
                 </div>
-                <p className="mt-2 whitespace-nowrap font-mono text-[11px] font-semibold tabular-nums text-content-primary">
+                <p className="mt-2 whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-content-primary">
                   {breachMax
                     ? breachMin && breachMin !== breachMax
                       ? `${formatTimeSecondsUtc(breachMin)} → ${formatTimeSecondsUtc(breachMax)} UTC`
@@ -442,7 +442,7 @@ export function LiquidationTimingTimelinePanel({
                     : 'Not recorded'}
                 </p>
               </div>
-              <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-[11px] text-content-tertiary">
+              <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-xs text-content-tertiary">
                 <div className="flex items-center justify-between gap-2">
                   <span className="whitespace-nowrap">Breach mark</span>
                   <span className="whitespace-nowrap tabular-nums">
@@ -486,30 +486,30 @@ export function LiquidationTimingTimelinePanel({
               </div>
             </div>
           ) : (
-            <div className="flex min-w-0 flex-col justify-between border border-brand-border/25 bg-app-bg/60 p-3.5">
+            <div className="flex min-w-0 flex-col justify-between border border-brand-border/25 bg-app-bg/60 p-4">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-brand-peach/50 bg-brand-peach/15 font-mono text-[10px] font-bold text-brand-peach">
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-brand-peach/50 bg-brand-peach/15 font-mono text-2xs font-bold text-brand-peach">
                       1
                     </span>
-                    <p className="truncate font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
+                    <p className="truncate font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
                       Position Opened
                     </p>
                   </div>
                   {entryLeverageLabel ? (
-                    <span className="shrink-0 whitespace-nowrap border border-brand-border/35 bg-app-bg px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-content-secondary">
+                    <span className="shrink-0 whitespace-nowrap border border-brand-border/35 bg-app-bg px-1.5 py-0.5 font-mono text-2xs tabular-nums text-content-secondary">
                       {entryLeverageLabel}
                     </span>
                   ) : null}
                 </div>
-                <p className="mt-2 whitespace-nowrap font-mono text-[11px] font-semibold tabular-nums text-content-primary">
+                <p className="mt-2 whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-content-primary">
                   {timing.positionOpenedAt
                     ? formatUtcWithSeconds(timing.positionOpenedAt)
                     : 'Open not indexed'}
                 </p>
               </div>
-              <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-[11px] text-content-tertiary">
+              <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-xs text-content-tertiary">
                 <div className="flex items-center justify-between gap-2">
                   <span>Block</span>
                   <span className="whitespace-nowrap tabular-nums text-content-secondary">
@@ -553,11 +553,11 @@ export function LiquidationTimingTimelinePanel({
                 >
                   {isSameBreachUpdate ? '0s' : formatSignedDelta(breachToExecSecs)}
                 </span>
-                <span className="mt-1 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.06em] text-content-tertiary">
+                <span className="mt-1 whitespace-nowrap font-mono text-2xs uppercase tracking-label text-content-tertiary">
                   {isSameBreachUpdate ? 'Same update' : 'Breach → Exec'}
                 </span>
                 {breachCount != null && breachCount > 0 ? (
-                  <span className="whitespace-nowrap font-mono text-[10px] tabular-nums text-content-tertiary">
+                  <span className="whitespace-nowrap font-mono text-2xs tabular-nums text-content-tertiary">
                     {breachCount === 1
                       ? '1st breach tick'
                       : `${String(breachCount)} breach ticks`}
@@ -571,11 +571,11 @@ export function LiquidationTimingTimelinePanel({
                     ? formatDurationCompact(timing.holdDurationSeconds)
                     : '—'}
                 </span>
-                <span className="mt-1 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.06em] text-content-tertiary">
+                <span className="mt-1 whitespace-nowrap font-mono text-2xs uppercase tracking-label text-content-tertiary">
                   Position Held
                 </span>
                 {timing.holdBlocks != null ? (
-                  <span className="whitespace-nowrap font-mono text-[10px] tabular-nums text-content-tertiary">
+                  <span className="whitespace-nowrap font-mono text-2xs tabular-nums text-content-tertiary">
                     +{timing.holdBlocks.toLocaleString('en-US')} blk
                   </span>
                 ) : null}
@@ -585,19 +585,19 @@ export function LiquidationTimingTimelinePanel({
           </div>
 
           {/* Stage 2: Execution Mark Published */}
-          <div className="flex min-w-0 flex-col justify-between border border-brand-border/25 bg-app-bg/60 p-3.5">
+          <div className="flex min-w-0 flex-col justify-between border border-brand-border/25 bg-app-bg/60 p-4">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-brand-yellow/50 bg-brand-yellow/15 font-mono text-[10px] font-bold text-brand-yellow">
+                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-brand-yellow/50 bg-brand-yellow/15 font-mono text-2xs font-bold text-brand-yellow">
                     2
                   </span>
-                  <p className="truncate font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
+                  <p className="truncate font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
                     {hasFirstBreach ? 'Execution Mark Published' : 'Oracle Mark Published'}
                   </p>
                 </div>
                 <span
-                  className={`shrink-0 whitespace-nowrap border px-1.5 py-0.5 font-mono text-[10px] uppercase ${
+                  className={`shrink-0 whitespace-nowrap border px-1.5 py-0.5 font-mono text-2xs uppercase ${
                     oracleFrozen
                       ? 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
                       : 'border-positive/40 bg-positive/10 text-positive'
@@ -606,7 +606,7 @@ export function LiquidationTimingTimelinePanel({
                   {oracleFrozen ? 'Frozen' : 'Live'}
                 </span>
               </div>
-              <p className="mt-2 whitespace-nowrap font-mono text-[11px] font-semibold tabular-nums text-content-primary">
+              <p className="mt-2 whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-content-primary">
                 {oracleMax
                   ? oracleMin && oracleMin !== oracleMax
                     ? `${formatTimeSecondsUtc(oracleMin)} → ${formatTimeSecondsUtc(oracleMax)} UTC`
@@ -614,7 +614,7 @@ export function LiquidationTimingTimelinePanel({
                   : 'Not recorded'}
               </p>
             </div>
-            <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-[11px] text-content-tertiary">
+            <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-xs text-content-tertiary">
               <div className="flex items-center justify-between gap-2">
                 <span className="whitespace-nowrap">6-feed spread</span>
                 <span className="whitespace-nowrap tabular-nums text-content-secondary">
@@ -656,11 +656,11 @@ export function LiquidationTimingTimelinePanel({
               >
                 {formatSignedDelta(lagSeconds)}
               </span>
-              <span className="mt-1 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.06em] text-content-tertiary">
+              <span className="mt-1 whitespace-nowrap font-mono text-2xs uppercase tracking-label text-content-tertiary">
                 Oracle → Liquidate
               </span>
               {stalenessLimit != null ? (
-                <span className="whitespace-nowrap font-mono text-[10px] tabular-nums text-content-tertiary">
+                <span className="whitespace-nowrap font-mono text-2xs tabular-nums text-content-tertiary">
                   Cap {String(stalenessLimit)}s
                 </span>
               ) : null}
@@ -669,26 +669,26 @@ export function LiquidationTimingTimelinePanel({
           </div>
 
           {/* Stage 3: Liquidated On-Chain */}
-          <div className="flex min-w-0 flex-col justify-between border border-brand-orange/30 bg-brand-orange/5 p-3.5">
+          <div className="flex min-w-0 flex-col justify-between border border-brand-orange/30 bg-brand-orange/5 p-4">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-brand-orange/55 bg-brand-orange/20 font-mono text-[10px] font-bold text-brand-orange">
+                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-brand-orange/55 bg-brand-orange/20 font-mono text-2xs font-bold text-brand-orange">
                     3
                   </span>
-                  <p className="truncate font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
+                  <p className="truncate font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
                     Liquidated On-Chain
                   </p>
                 </div>
-                <span className="shrink-0 whitespace-nowrap font-mono text-[10px] uppercase text-brand-orange">
+                <span className="shrink-0 whitespace-nowrap font-mono text-2xs uppercase text-brand-orange">
                   {batch?.result ?? 'Liquidated'}
                 </span>
               </div>
-              <p className="mt-2 whitespace-nowrap font-mono text-[11px] font-semibold tabular-nums text-content-primary">
+              <p className="mt-2 whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-content-primary">
                 {formatUtcWithSeconds(occurredAt)}
               </p>
             </div>
-            <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-[11px] text-content-tertiary">
+            <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-xs text-content-tertiary">
               <div className="flex items-center justify-between gap-2">
                 <span>Block</span>
                 <span className="whitespace-nowrap tabular-nums text-content-secondary">
@@ -732,7 +732,7 @@ export function LiquidationTimingTimelinePanel({
         {/* Reaction Split Bar (Breach -> Exec vs Exec -> On-chain, or Publish -> Relay -> Block when same update) */}
         {breachToExecPct != null && execToLiqPct != null ? (
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
               <div className="flex flex-wrap items-center gap-4">
                 <span className="text-brand-yellow">
                   First breach → Execution mark: {formatSignedDelta(breachToExecSecs)} (
@@ -766,7 +766,7 @@ export function LiquidationTimingTimelinePanel({
           </div>
         ) : pubToFetchPct != null && fetchToLiqPct != null ? (
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
               <div className="flex flex-wrap items-center gap-4">
                 <span className="text-brand-yellow">
                   Publish → Relay ingest: {formatSignedDelta(pubToFetch)} (

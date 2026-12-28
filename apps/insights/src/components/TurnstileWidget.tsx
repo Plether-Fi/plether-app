@@ -50,7 +50,7 @@ export function TurnstileWidget({
       widgetId = turnstile.render(containerRef.current, {
         sitekey: siteKey,
         action: 'competition_registration',
-        theme: theme === 'white' ? 'light' : 'dark',
+        theme: theme === 'ivory' ? 'light' : 'dark',
         callback: (token: string) => { onToken(token) },
         'expired-callback': () => { onToken(null) },
         'error-callback': () => {
@@ -96,8 +96,8 @@ export function TurnstileWidget({
 
   return (
     <div>
-      <div ref={containerRef} id={`turnstile-${reactId.replace(/:/g, '')}`} className="min-h-16" />
-      {error ? <p className="mt-2 text-sm text-negative" role="alert">{error}</p> : null}
+      <div ref={containerRef} id={`turnstile-${reactId.replace(/:/g, '')}`} className={error ? undefined : 'min-h-16'} />
+      {error ? <p className="mt-2 border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-negative" role="alert">{error}</p> : null}
     </div>
   )
 }

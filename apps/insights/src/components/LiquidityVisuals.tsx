@@ -82,7 +82,7 @@ export function SettlementContinuityStrip({
     <div className="space-y-3 border border-brand-border/25 bg-app-bg p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-content-secondary">
+          <span className="text-xs font-semibold uppercase tracking-kicker text-content-secondary">
             {mode === 'settlements' ? 'Epoch settlement continuity' : 'Attribution report continuity'}
           </span>
           <span className="font-mono text-xs text-content-tertiary">
@@ -90,7 +90,7 @@ export function SettlementContinuityStrip({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] tabular-nums">
+        <div className="flex flex-wrap items-center gap-3 font-mono text-xs tabular-nums">
           <span className="inline-flex items-center gap-1.5 text-positive">
             <span className="h-2 w-2 rounded-full bg-positive" aria-hidden="true" />
             {clearCount} clear
@@ -117,7 +117,7 @@ export function SettlementContinuityStrip({
       >
         {blocks.map((block) => {
           const isSelected = activeBlock.id === block.id
-          const className = `min-w-[6px] flex-1 cursor-pointer transition-colors ${blockBgClass(block.level, isSelected)}`
+          const className = `min-w-1.5 flex-1 cursor-pointer transition-colors ${blockBgClass(block.level, isSelected)}`
           if (block.epoch != null) {
             return (
               <Link
@@ -161,7 +161,7 @@ export function SettlementContinuityStrip({
           <span className="text-content-tertiary">·</span>
           <span className="text-content-secondary">{activeBlock.detail}</span>
         </div>
-        <span className="font-mono text-[11px] text-content-tertiary">
+        <span className="font-mono text-xs text-content-tertiary">
           {formatUtc(activeBlock.timestamp)}
         </span>
       </div>
@@ -179,7 +179,7 @@ export function ResidualAccuracyMeter({ report }: { report: ReturnReportAudit })
   const residualSevere = accuracy.residualPct != null && accuracy.residualPct >= 5
 
   return (
-    <div className="min-w-[170px] space-y-1.5">
+    <div className="min-w-44 space-y-1.5">
       <div className="flex items-center justify-between gap-2">
         {accuracy.exact ? (
           <StatusPill tone="ready" label="Exact (0.00)" />
@@ -189,7 +189,7 @@ export function ResidualAccuracyMeter({ report }: { report: ReturnReportAudit })
             label={formatCompactAssets(report.unexplainedUsdg)}
           />
         )}
-        <span className="font-mono text-[11px] tabular-nums text-content-secondary">
+        <span className="font-mono text-xs tabular-nums text-content-secondary">
           {accuracy.attributedPct != null ? `${accuracy.attributedPct.toFixed(2)}%` : '—'}
         </span>
       </div>
@@ -211,7 +211,7 @@ export function ResidualAccuracyMeter({ report }: { report: ReturnReportAudit })
         {!accuracy.exact && accuracy.residualPct != null && accuracy.residualPct > 0 ? (
           <div
             className={residualSevere ? 'bg-brand-orange' : 'bg-brand-yellow'}
-            style={{ width: `${String(accuracy.residualPct)}%`, minWidth: '3px' }}
+            style={{ width: `${String(accuracy.residualPct)}%`, minWidth: 'var(--space-4)' }}
           />
         ) : null}
       </div>

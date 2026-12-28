@@ -59,7 +59,7 @@ export function GuidedLesson({ profile, retake, advanced, scope, snapshot, perso
                 <option value="history">Replay</option>
                 <option value="stress">Simulation</option>
               </select>
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4" /></svg>
+              <svg className="size-3" viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4" /></svg>
             </label>
             <span className="guide-eyebrow">{personalized ? 'Your numbers' : 'Sample amounts'}</span>
           </div>

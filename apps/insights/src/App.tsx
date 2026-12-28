@@ -47,7 +47,7 @@ function NotFoundPage() {
   const location = useLocation()
   return (
     <Panel className="mx-auto max-w-2xl p-8 text-center">
-      <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
+      <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
         404 · Not Found
       </p>
       <h1 className="mt-2 text-2xl font-semibold text-content-primary sm:text-3xl">
@@ -55,12 +55,12 @@ function NotFoundPage() {
       </h1>
       <p className="mt-3 text-sm leading-6 text-content-secondary">
         No Insights view exists at{' '}
-        <code className="break-all border border-brand-border/25 bg-app-bg px-1.5 py-0.5 font-mono text-xs text-content-primary">
+        <code className="inline-block max-w-full wrap-anywhere border border-brand-border/25 bg-app-bg px-1.5 py-0.5 font-mono text-xs text-content-primary">
           {location.pathname}
         </code>
         .
       </p>
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-sm font-semibold">
+      <div className="mt-6 grid grid-cols-2 justify-center gap-3 text-sm font-semibold sm:flex [&>a]:inline-flex [&>a]:min-h-touch [&>a]:items-center [&>a]:justify-center lg:[&>a]:min-h-control">
         <Link
           to="/"
           className="border primary-action px-4 py-2 transition-colors"

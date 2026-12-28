@@ -17,7 +17,9 @@ import { PositionLifecycleChart } from '../components/PositionLifecycleChart'
 import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
+import { VpiImpact } from '../components/VpiImpact'
 import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/ui'
+import '../components/wallet-activity.css'
 import { ExcursionMiniBar } from '../components/WalletExposureSection'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
@@ -26,23 +28,17 @@ import {
   formatCompactAssets,
   formatPrice,
   formatRoi,
-  formatSignedAssets,
   formatUtc,
   isWalletAddress,
   shortAddress,
 } from '../utils/format'
 
 function statusTone(status: 'open' | 'closed' | 'liquidated'): StatusTone {
-  if (status === 'open') return 'live'
-  if (status === 'liquidated') return 'blocked'
-  return 'unknown'
+  return status === 'liquidated' ? 'blocked' : 'info'
 }
 
 function actionTone(action: string): StatusTone {
-  if (action === 'Open' || action === 'Scale-in') return 'live'
-  if (action === 'Liquidated') return 'blocked'
-  if (action === 'Add margin') return 'degraded'
-  return 'unknown'
+  return action === 'Liquidated' ? 'blocked' : 'info'
 }
 
 export function PositionLifecyclePage() {
@@ -66,6 +62,7 @@ export function PositionLifecyclePage() {
           ]}
         />
         <ErrorState
+          pageHeading
           title="Invalid Trading Account address"
           message="Expected a 42-character hexadecimal Arbitrum address."
         />
@@ -141,12 +138,14 @@ export function PositionLifecyclePage() {
         isNotFound ? (
           <Panel>
             <EmptyState
+              pageHeading
               title="Position lifecycle not found"
               message={`No reconstructed position matching "${positionId}" was found for ${shortAddress(address)} on ${releaseVersion ?? 'this release'}.`}
             />
           </Panel>
         ) : (
           <ErrorState
+            pageHeading
             title="Could not load position lifecycle"
             message={query.error instanceof Error ? query.error.message : 'Unexpected API error'}
             onRetry={() => void query.refetch()}
@@ -155,10 +154,10 @@ export function PositionLifecyclePage() {
       ) : (
         <>
           {/* Clean Header */}
-          <header className="flex flex-col justify-between gap-4 border border-brand-border/25 bg-surface-panel p-6 sm:flex-row sm:items-center">
+          <header className="flex flex-col justify-between gap-4 border border-brand-border/25 bg-surface-panel p-4 sm:flex-row sm:items-center sm:p-6">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-peach">
+                <span className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                   Position Lifecycle
                 </span>
                 <StatusPill tone={statusTone(pos.status)} label={pos.status} />
@@ -167,11 +166,11 @@ export function PositionLifecyclePage() {
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <AddressAvatar address={address} size={32} />
+                <AddressAvatar address={address} size="detail" />
                 <h1 className="text-2xl font-semibold sm:text-3xl">
                   <span
                     className={
-                      pos.side === 'long' ? 'text-positive' : 'text-brand-orange'
+                      pos.side === 'long' ? 'text-chart-blue' : 'text-chart-violet'
                     }
                   >
                     {pos.side.toUpperCase()}
@@ -248,10 +247,10 @@ export function PositionLifecyclePage() {
 
           {/* Unified Position Performance & Risk Hero */}
           <Panel className="overflow-hidden">
-            <div className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-4 p-4 sm:p-6">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
-                  {pos.status === 'open' ? 'Net PnL (incl. uPnL)' : 'Realized Net PnL'}
+                <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
+                  {pos.status === 'open' ? 'Directional PnL (incl. unrealized)' : 'Directional realized PnL'}
                 </p>
                 <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
                   <Pnl value={pos.netPnlAssets} />
@@ -261,6 +260,9 @@ export function PositionLifecyclePage() {
                     ? `${formatRoi(pos.roiBps)} ROI on ${formatCompactAssets(pos.peakMarginAssets)} peak margin`
                     : `Peak margin ${formatCompactAssets(pos.peakMarginAssets)}`}
                 </p>
+                <p className="mt-1 text-xs text-content-secondary">
+                  {pos.roiBps != null ? 'PnL and ROI exclude' : 'PnL excludes'} fees, VPI and settlement adjustments.
+                </p>
               </div>
 
               <div className="text-left font-mono sm:text-right">
@@ -268,12 +270,12 @@ export function PositionLifecyclePage() {
                   {pos.status === 'open' ? 'Current Liq Buffer' : 'Closest Liq Buffer'}
                 </p>
                 <p
-                  className={`mt-1 text-2xl font-bold tabular-nums ${
+                  className={`mt-1 text-2xl font-bold tabular-nums sm:text-4xl ${
                     pos.status === 'liquidated' || liqBuffer.tone === 'negative'
                       ? 'text-brand-orange'
                       : liqBuffer.tone === 'warning'
-                        ? 'text-brand-yellow'
-                        : 'text-positive'
+                        ? 'text-warning'
+                        : liqBuffer.tone === 'positive' ? 'text-positive' : 'text-content-tertiary'
                   }`}
                 >
                   {pos.status === 'liquidated' ? '0.00% (Liq)' : liqBuffer.text}
@@ -287,24 +289,24 @@ export function PositionLifecyclePage() {
             </div>
 
             <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-              <div className="px-4 py-3.5 sm:px-6">
+              <div className="px-4 py-3 sm:px-6">
                 <dt className="text-xs text-content-tertiary">Peak Exposure &amp; Leverage</dt>
-                <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-brand-peach">
+                <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-neutral-info">
                   {formatCompactAssets(pos.peakNotionalAssets)}
                 </dd>
-                <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                   {formatLeverageX100(pos.entryLeverageX100)} entry ·{' '}
                   {formatLeverageX100(pos.maxLeverageX100)} max · {formatPlxyQuantity(pos.peakSize)}
                 </p>
               </div>
-              <div className="px-4 py-3.5 sm:px-6">
+              <div className="px-4 py-3 sm:px-6">
                 <dt className="text-xs text-content-tertiary">Excursion (MFE / MAE)</dt>
-                <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-content-primary">
+                <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
                   {BigInt(pos.mfePnlAssets) > 0n ? '+' : ''}
                   {formatCompactAssets(pos.mfePnlAssets).replace(' USDG', '')} /{' '}
                   {formatCompactAssets(pos.maePnlAssets)}
                 </dd>
-                <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                   {pos.captureRatioBps != null
                     ? `Captured ${formatPositionBpsPercent(pos.captureRatioBps)} of peak MFE`
                     : `Peak ${formatPositionBpsPercent(pos.mfeBps, true)} / Worst ${formatPositionBpsPercent(pos.maeBps, true)}`}
@@ -323,8 +325,8 @@ export function PositionLifecyclePage() {
 
           {/* Side-by-side Context Panels: Excursion & Risk Anatomy + Economics & Protections */}
           <div className="grid gap-4 lg:grid-cols-2">
-            <Panel className="p-5 sm:p-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+            <Panel className="p-4 sm:p-6">
+              <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                 Excursion &amp; Liquidation Anatomy
               </p>
               <p className="mt-1 text-xs text-content-tertiary">
@@ -342,26 +344,26 @@ export function PositionLifecyclePage() {
 
               <div className="mt-4 grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-3 sm:gap-3">
                 <div className="border border-brand-orange/25 bg-brand-orange/[0.04] p-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-brand-orange">
+                  <p className="text-2xs font-semibold uppercase tracking-wider text-brand-orange">
                     MAE (Worst)
                   </p>
                   <p className="mt-1 font-mono text-sm font-semibold text-brand-orange">
                     {formatCompactAssets(pos.maePnlAssets)}
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                  <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {pos.maePrice ? `@ ${formatPrice(pos.maePrice)}` : '—'} ·{' '}
                     {formatPositionBpsPercent(pos.maeBps, true)}
                   </p>
                 </div>
 
                 <div className="border border-brand-border/25 bg-app-bg p-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-content-tertiary">
-                    {pos.status === 'open' ? 'Current Net' : 'Actual Exit'}
+                  <p className="text-2xs font-semibold uppercase tracking-wider text-content-tertiary">
+                    {pos.status === 'open' ? 'Current PnL' : 'Exit PnL'}
                   </p>
                   <p className="mt-1 font-mono text-sm font-semibold">
                     <Pnl value={pos.netPnlAssets} />
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                  <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {pos.captureRatioBps != null
                       ? `${formatPositionBpsPercent(pos.captureRatioBps)} MFE cap`
                       : 'Marker on bar'}
@@ -369,13 +371,13 @@ export function PositionLifecyclePage() {
                 </div>
 
                 <div className="border border-positive/25 bg-positive/[0.04] p-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-positive">
+                  <p className="text-2xs font-semibold uppercase tracking-wider text-positive">
                     MFE (Peak)
                   </p>
                   <p className="mt-1 font-mono text-sm font-semibold text-positive">
                     +{formatCompactAssets(pos.mfePnlAssets)}
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                  <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {pos.mfePrice ? `@ ${formatPrice(pos.mfePrice)}` : '—'} ·{' '}
                     {formatPositionBpsPercent(pos.mfeBps, true)}
                   </p>
@@ -383,7 +385,7 @@ export function PositionLifecyclePage() {
               </div>
 
               <div className="mt-5 border-t border-brand-border/20 pt-4 text-xs">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
                   <span className="font-semibold text-content-secondary">
                     Closest liquidation proximity
                   </span>
@@ -394,7 +396,7 @@ export function PositionLifecyclePage() {
                   </span>
                 </div>
                 {pos.closestLiquidationAt ? (
-                  <p className="mt-1 font-mono text-[11px] text-content-tertiary">
+                  <p className="mt-1 font-mono text-xs text-content-tertiary">
                     Tightest point observed {formatUtc(pos.closestLiquidationAt)} · Liq price{' '}
                     {pos.liquidationPrice ? formatPrice(pos.liquidationPrice) : 'Out of range'}
                   </p>
@@ -402,68 +404,51 @@ export function PositionLifecyclePage() {
               </div>
             </Panel>
 
-            <Panel className="p-5 sm:p-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+            <Panel className="p-4 sm:p-6">
+              <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                 Economics &amp; Armed Protections
               </p>
               <dl className="mt-4 divide-y divide-brand-border/15 text-xs">
-                <div className="flex items-center justify-between py-2">
+                <div className="flex items-baseline justify-between gap-2 py-2">
                   <dt className="text-content-secondary">Peak position size</dt>
                   <dd className="font-mono font-semibold text-content-primary">
                     {formatPlxyQuantity(pos.peakSize)}
                   </dd>
                 </div>
-                <div className="flex items-center justify-between py-2">
+                <div className="flex items-baseline justify-between gap-2 py-2">
                   <dt className="text-content-secondary">Peak locked margin</dt>
                   <dd className="font-mono text-content-primary">
                     {formatAssets(pos.peakMarginAssets)}
                   </dd>
                 </div>
-                <div className="flex items-center justify-between py-2">
-                  <dt className="text-content-secondary">Realized PnL</dt>
+                <div className="flex items-baseline justify-between gap-2 py-2">
+                  <dt className="text-content-secondary">Directional realized PnL</dt>
                   <dd className="font-mono font-semibold">
                     <Pnl value={pos.realizedPnlAssets} />
                   </dd>
                 </div>
                 {pos.status === 'open' ? (
-                  <div className="flex items-center justify-between py-2">
+                  <div className="flex items-baseline justify-between gap-2 py-2">
                     <dt className="text-content-secondary">Unrealized PnL (live)</dt>
                     <dd className="font-mono font-semibold">
                       <Pnl value={pos.unrealizedPnlAssets} />
                     </dd>
                   </div>
                 ) : null}
-                <div className="flex items-center justify-between py-2">
+                <div className="flex items-baseline justify-between gap-2 py-2">
                   <dt className="text-content-secondary">Execution fees</dt>
                   <dd className="font-mono text-content-primary">
                     {formatAssets(pos.totalFeesAssets)}
                   </dd>
                 </div>
-                <div className="flex items-center justify-between py-2">
-                  <dt className="text-content-secondary">Net VPI impact / rebate</dt>
-                  {(() => {
-                    const vpiRaw = /^-?\d+$/.test(pos.totalVpiAssets)
-                      ? BigInt(pos.totalVpiAssets)
-                      : 0n
-                    // Receipt convention: positive vpiAssets = charge paid by trader; negative = rebate received.
-                    const accountImpact = -vpiRaw
-                    const tone =
-                      accountImpact > 0n
-                        ? 'text-positive'
-                        : accountImpact < 0n
-                          ? 'text-brand-orange'
-                          : 'text-content-primary'
-                    return (
-                      <dd className={`font-mono ${tone}`}>
-                        {accountImpact === 0n
-                          ? formatAssets('0')
-                          : formatSignedAssets(accountImpact.toString())}
-                      </dd>
-                    )
-                  })()}
+                <div className="flex items-baseline justify-between gap-2 py-2">
+                  <dt className="text-content-secondary">Net VPI</dt>
+                  <dd className="text-right font-mono">
+                    <VpiImpact vpiAssets={pos.totalVpiAssets} />
+                  </dd>
                 </div>
                 {BigInt(pos.totalKeeperBountyAssets) > 0n ? (
-                  <div className="flex items-center justify-between py-2">
+                  <div className="flex items-baseline justify-between gap-2 py-2">
                     <dt className="text-content-secondary">Liquidation keeper bounty</dt>
                     <dd className="font-mono text-brand-orange">
                       {formatAssets(pos.totalKeeperBountyAssets)}
@@ -473,7 +458,7 @@ export function PositionLifecyclePage() {
               </dl>
 
               <div className="mt-4 border-t border-brand-border/20 pt-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-content-tertiary">
+                <p className="text-xs font-semibold uppercase tracking-wider text-content-tertiary">
                   TP / SL Protection Events ({data.protections.length})
                 </p>
                 {data.protections.length > 0 ? (
@@ -488,7 +473,7 @@ export function PositionLifecyclePage() {
                       return (
                         <li
                           key={`${pr.protectionId}-${pr.blockNumber}-${String(pr.logIndex)}`}
-                          className="flex items-center justify-between gap-2 border border-brand-border/20 bg-app-bg px-3 py-1.5 font-mono text-[11px]"
+                          className="flex items-center justify-between gap-2 border border-brand-border/20 bg-app-bg px-3 py-1.5 font-mono text-xs"
                         >
                           <span className="text-content-primary">
                             #{pr.protectionId} · {pr.eventName}
@@ -516,14 +501,14 @@ export function PositionLifecyclePage() {
                 Position lifecycle timeline ({data.events.length})
               </h2>
               <p className="mt-1 text-xs text-content-tertiary">
-                Every on-chain fill, scale-in, margin adjustment, partial close, and termination in chronological order
+                Each fill shows directional PnL before costs. Open a transaction to see the account change for that fill.
               </p>
             </div>
 
             <Panel>
               {data.events.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[780px] text-left text-sm">
+                  <table className="wallet-activity w-full sm:min-w-3xl text-left text-sm">
                     <caption className="sr-only">
                       Chronological position lifecycle events from open to close
                     </caption>
@@ -532,10 +517,10 @@ export function PositionLifecyclePage() {
                         <th scope="col" className="whitespace-nowrap py-3 pl-4 pr-3">Time (UTC)</th>
                         <th scope="col" className="whitespace-nowrap px-3 py-3">Tx</th>
                         <th scope="col" className="whitespace-nowrap px-3 py-3">Action</th>
-                        <th scope="col" className="whitespace-nowrap px-3 py-3">Price</th>
-                        <th scope="col" className="whitespace-nowrap px-3 py-3">Size Δ / Total</th>
-                        <th scope="col" className="whitespace-nowrap px-3 py-3">Margin &amp; Lev</th>
-                        <th scope="col" className="whitespace-nowrap px-3 py-3">Liq After</th>
+                        <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">Price</th>
+                        <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">Size Δ / Total</th>
+                        <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">Margin &amp; Lev</th>
+                        <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">Liq After</th>
                         <th scope="col" className="whitespace-nowrap px-3 py-3">Protections</th>
                         <th scope="col" className="whitespace-nowrap py-3 pl-3 pr-4 text-right">PnL / Fee</th>
                       </tr>
@@ -546,19 +531,19 @@ export function PositionLifecyclePage() {
                           key={ev.id}
                           className="border-b border-brand-border/15 last:border-0 hover:bg-app-bg/35"
                         >
-                          <td className="whitespace-nowrap py-3 pl-4 pr-3 align-top font-mono text-xs text-content-secondary">
+                          <td data-field="time" className="whitespace-nowrap py-3 pl-4 pr-3 align-top font-mono text-xs text-content-secondary">
                             {formatUtc(ev.occurredAt)}
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3 align-top">
+                          <td data-field="tx" className="whitespace-nowrap px-3 py-3 align-top">
                             <TxHashLink txHash={ev.txHash} eventId={ev.id} />
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 align-top">
                             <StatusPill tone={actionTone(ev.action)} label={ev.action} />
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3 align-top font-mono text-xs tabular-nums text-content-primary">
+                          <td data-label="Price" className="whitespace-nowrap px-3 py-3 align-top text-right font-mono text-xs tabular-nums text-content-primary">
                             {ev.price ? formatPrice(ev.price) : '—'}
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3 align-top font-mono text-xs tabular-nums">
+                          <td data-label="Size Δ / Total" className="whitespace-nowrap px-3 py-3 align-top text-right font-mono text-xs tabular-nums max-sm:text-left">
                             {ev.sizeDelta !== '0' ? (
                               <div className="text-content-secondary">
                                 {ev.sizeDelta.startsWith('-') ? '−' : '+'}
@@ -569,43 +554,43 @@ export function PositionLifecyclePage() {
                                 +{formatCompactAssets(ev.marginDeltaAssets)} margin
                               </div>
                             )}
-                            <div className="mt-0.5 text-[11px] font-semibold text-content-primary">
+                            <div className="mt-0.5 text-xs font-semibold text-content-primary">
                               →{' '}
                               {ev.resultingSize === '0'
                                 ? 'Flat'
                                 : formatPlxyQuantity(ev.resultingSize)}
                             </div>
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3 align-top font-mono text-xs tabular-nums">
+                          <td data-label="Margin & Lev" className="whitespace-nowrap px-3 py-3 align-top text-right font-mono text-xs tabular-nums">
                             <div className="text-content-primary">
                               {formatCompactAssets(ev.resultingMarginAssets)}
                             </div>
-                            <div className="mt-0.5 text-[11px] text-brand-peach">
+                            <div className="mt-0.5 text-xs text-brand-peach">
                               {ev.resultingLeverageX100 > 0
                                 ? formatLeverageX100(ev.resultingLeverageX100)
                                 : '0×'}
                             </div>
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3 align-top font-mono text-xs tabular-nums text-content-secondary">
+                          <td data-label="Liq After" className="whitespace-nowrap px-3 py-3 align-top text-right font-mono text-xs tabular-nums text-content-secondary max-sm:text-left">
                             {ev.resultingLiquidationPrice
                               ? formatPrice(ev.resultingLiquidationPrice)
                               : '—'}
                           </td>
-                          <td className="px-3 py-3 align-top">
+                          <td data-field="protections" data-label="Protections" className={`px-3 py-3 align-top ${ev.activityType === 'Open' ? '' : 'max-sm:hidden'}`}>
                             {ev.activityType === 'Open' ? (
                               <OrderProtectionsInlineChecklist protections={ev.orderProtections} />
                             ) : (
                               <span className="font-mono text-xs text-content-tertiary">—</span>
                             )}
                           </td>
-                          <td className="whitespace-nowrap py-3 pl-3 pr-4 align-top text-right font-mono text-xs tabular-nums">
+                          <td data-label="PnL / Fee" className="whitespace-nowrap py-3 pl-3 pr-4 align-top text-right font-mono text-xs tabular-nums">
                             {ev.pnlAssets != null ? (
                               <div>
                                 <Pnl value={ev.pnlAssets} />
                               </div>
                             ) : null}
                             {ev.feeAssets != null && ev.feeAssets !== '0' ? (
-                              <div className="text-[11px] text-content-tertiary">
+                              <div className="text-xs text-content-tertiary">
                                 Fee {formatCompactAssets(ev.feeAssets)}
                               </div>
                             ) : ev.pnlAssets == null ? (

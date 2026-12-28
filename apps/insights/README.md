@@ -178,10 +178,11 @@ reuse competition cash-prize eligibility.
 ## Insights themes
 
 Use the sun or moon at the top right of the header on any Insights page to
-switch between Plum (the default) and White. The setting is shared across
+switch between Plum (the default) and Ivory. The setting is shared across
 routes, dialogs and charts. The browser remembers it under
 `plether.insights.theme.v1`. Until a new choice is saved, the existing
-`plether.insights.hedge.theme.v1` preference is honored.
+`plether.insights.hedge.theme.v1` preference is honored. An existing `white`
+preference opens Ivory on the first paint. New choices use `plum` or `ivory`.
 
 ## FX Sandbox
 
@@ -414,9 +415,15 @@ ID, secret, and callback are provisioned.
 
 ## Validation
 
+For frontend work, first read [DESIGN.md](DESIGN.md) and follow the
+[Insights frontend skill](.agents/skills/insights-frontend-design/SKILL.md).
+`npm run design:check` includes lint, all ten consistency checks and the
+Chromium screenshot review. Install Chromium with `npx playwright install chromium`
+if needed. Inspect the screenshots and cover any changed states outside the default matrix.
+
 ```sh
 npm test
-npm run lint
+npm run design:check
 npm run build
 ```
 

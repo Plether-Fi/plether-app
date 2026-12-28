@@ -209,7 +209,10 @@ describe('TransactionPage', () => {
     expect(screen.queryByText('Verified execution receipt')).not.toBeInTheDocument()
     expect(screen.getByText(sampleTxHash)).toBeInTheDocument()
     expect(screen.getByText('Protocol fee assessed')).toBeInTheDocument()
-    expect(screen.getByText('Gross VPI charge')).toBeInTheDocument()
+    const directional = screen.getByText('Directional realized PnL').parentElement
+    expect(directional).toHaveTextContent('+1,250.00 USDG')
+    expect(directional).toHaveTextContent('Before fees, VPI & adjustments')
+    expect(screen.getByText('Gross VPI charge').parentElement).toHaveTextContent('−1.250000 USDG')
     expect(screen.getByText('Actual account change')).toBeInTheDocument()
     expect(screen.getByText('Fully closed')).toBeInTheDocument()
     const closeShareBtn = screen.getByRole('button', { name: 'Share card' })

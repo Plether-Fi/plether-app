@@ -78,7 +78,7 @@ export function CommittedOrdersPanel({ orders }: { orders: CommittedOrderRecord[
         <div>
           <h2
             id="tx-committed-orders-title"
-            className="text-lg font-semibold text-content-primary"
+            className="text-xl font-semibold text-content-primary"
           >
             {orders.length === 1
               ? `Order committed (#${orders[0].orderId})`
@@ -103,7 +103,7 @@ export function CommittedOrdersPanel({ orders }: { orders: CommittedOrderRecord[
           const reason = order.failedConstraint ?? order.failureReason ?? order.terminalReason
           return (
             <Panel key={order.orderId} className="overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-border/20 bg-app-bg/40 px-5 py-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-border/20 bg-app-bg/40 px-5 py-3">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="font-mono text-sm font-bold text-content-primary">
                     Order #{order.orderId}
@@ -112,9 +112,9 @@ export function CommittedOrdersPanel({ orders }: { orders: CommittedOrderRecord[
                     <span
                       className={`font-mono text-xs font-semibold uppercase ${
                         order.side === 'long'
-                          ? 'text-positive'
+                          ? 'text-chart-blue'
                           : order.side === 'short'
-                            ? 'text-brand-orange'
+                            ? 'text-chart-violet'
                             : 'text-content-secondary'
                       }`}
                     >
@@ -122,7 +122,7 @@ export function CommittedOrdersPanel({ orders }: { orders: CommittedOrderRecord[
                     </span>
                   ) : null}
                   {order.executionMode ? (
-                    <span className="border border-brand-border/25 bg-app-bg/60 px-2 py-0.5 font-mono text-[11px] text-content-secondary">
+                    <span className="border border-brand-border/25 bg-app-bg/60 px-2 py-0.5 font-mono text-xs text-content-secondary">
                       {order.executionMode}
                     </span>
                   ) : null}
@@ -139,7 +139,7 @@ export function CommittedOrdersPanel({ orders }: { orders: CommittedOrderRecord[
                         to={`/wallets/${order.account.toLowerCase()}`}
                         className="inline-flex items-center gap-1.5 text-brand-peach hover:underline"
                       >
-                        <AddressAvatar address={order.account} size={16} />
+                        <AddressAvatar address={order.account} size="compact" />
                         {shortAddress(order.account)}
                       </Link>
                     ) : (
@@ -158,7 +158,7 @@ export function CommittedOrdersPanel({ orders }: { orders: CommittedOrderRecord[
                     )}
                   </div>
                   {order.terminalAt ? (
-                    <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                    <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                       {formatUtc(order.terminalAt)}
                     </p>
                   ) : null}
@@ -177,7 +177,7 @@ export function CommittedOrdersPanel({ orders }: { orders: CommittedOrderRecord[
                     ) : null}
                   </p>
                   {reason && order.terminalStatus !== 'Executed' ? (
-                    <p className="mt-0.5 font-mono text-[11px] text-brand-yellow">{reason}</p>
+                    <p className="mt-0.5 font-mono text-xs text-brand-yellow">{reason}</p>
                   ) : null}
                 </div>
 
@@ -187,7 +187,7 @@ export function CommittedOrdersPanel({ orders }: { orders: CommittedOrderRecord[
                     {order.executionPrice ? formatPrice(order.executionPrice) : '—'}
                   </p>
                   {order.oraclePrice ? (
-                    <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                    <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                       Oracle{' '}
                       <OraclePriceLink updateId={order.oracleUpdateId}>
                         {formatPrice(order.oraclePrice)}
@@ -246,7 +246,7 @@ export function TxProtectionActionsPanel({
         <div>
           <h2
             id="tx-protection-actions-title"
-            className="text-lg font-semibold text-content-primary"
+            className="text-xl font-semibold text-content-primary"
           >
             TP/SL Position Protection{actions.length > 1 ? ` (${String(actions.length)})` : ''}
           </h2>
@@ -272,7 +272,7 @@ export function TxProtectionActionsPanel({
 
           return (
             <Panel key={`${String(act.logIndex)}-${act.protectionId}`} className="overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-border/20 bg-app-bg/40 px-5 py-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-border/20 bg-app-bg/40 px-5 py-3">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="font-mono text-sm font-bold text-content-primary">
                     Protection #{act.protectionId}
@@ -282,9 +282,9 @@ export function TxProtectionActionsPanel({
                     <span
                       className={`font-mono text-xs font-semibold uppercase ${
                         act.parentSide === 'long'
-                          ? 'text-positive'
+                          ? 'text-chart-blue'
                           : act.parentSide === 'short'
-                            ? 'text-brand-orange'
+                            ? 'text-chart-violet'
                             : 'text-content-secondary'
                       }`}
                     >
@@ -292,7 +292,7 @@ export function TxProtectionActionsPanel({
                     </span>
                   ) : null}
                   {act.triggeredLeg ? (
-                    <span className="border border-brand-peach/45 bg-brand-peach/10 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-brand-peach">
+                    <span className="border border-brand-peach/45 bg-brand-peach/10 px-2 py-0.5 font-mono text-xs font-semibold uppercase text-brand-peach">
                       Triggered: {act.triggeredLeg}
                     </span>
                   ) : null}
@@ -305,32 +305,32 @@ export function TxProtectionActionsPanel({
               {/* Price Ladder: Stop Loss | Entry Mark | Take Profit */}
               <div className="grid gap-3 border-b border-brand-border/20 bg-app-bg/25 p-5 sm:grid-cols-3">
                 <div
-                  className={`border p-3.5 ${
+                  className={`border p-4 ${
                     slTriggered
                       ? 'border-brand-orange bg-brand-orange/15'
                       : 'border-brand-border/25 bg-app-bg/60'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
+                    <span className="text-xs font-semibold uppercase tracking-kicker text-content-tertiary">
                       Stop Loss Trigger
                     </span>
                     {slTriggered ? (
-                      <span className="font-mono text-[10px] font-semibold uppercase text-brand-orange">
+                      <span className="font-mono text-2xs font-semibold uppercase text-brand-orange">
                         HIT
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-1.5 font-mono text-lg font-bold tabular-nums text-brand-orange">
+                  <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-brand-orange">
                     {act.stopLossTriggerPrice ? formatPrice(act.stopLossTriggerPrice) : 'Not set'}
                   </p>
                 </div>
 
-                <div className="border border-brand-border/25 bg-app-bg/60 p-3.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
+                <div className="border border-brand-border/25 bg-app-bg/60 p-4">
+                  <span className="text-xs font-semibold uppercase tracking-kicker text-content-tertiary">
                     {act.triggerMarkPrice ? 'Trigger Oracle Mark' : 'Parent Entry Mark'}
                   </span>
-                  <p className="mt-1.5 font-mono text-lg font-bold tabular-nums text-content-primary">
+                  <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-content-primary">
                     {act.triggerMarkPrice ? (
                       <OraclePriceLink updateId={act.triggerOracleUpdateId}>
                         {formatPrice(act.triggerMarkPrice)}
@@ -343,30 +343,30 @@ export function TxProtectionActionsPanel({
                     )}
                   </p>
                   {act.triggerMarkPrice && act.parentEntryPrice ? (
-                    <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                    <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                       Entry {formatPrice(act.parentEntryPrice)}
                     </p>
                   ) : null}
                 </div>
 
                 <div
-                  className={`border p-3.5 ${
+                  className={`border p-4 ${
                     tpTriggered
                       ? 'border-positive bg-positive/15'
                       : 'border-brand-border/25 bg-app-bg/60'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
+                    <span className="text-xs font-semibold uppercase tracking-kicker text-content-tertiary">
                       Take Profit Trigger
                     </span>
                     {tpTriggered ? (
-                      <span className="font-mono text-[10px] font-semibold uppercase text-positive">
+                      <span className="font-mono text-2xs font-semibold uppercase text-positive">
                         HIT
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-1.5 font-mono text-lg font-bold tabular-nums text-positive">
+                  <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-positive">
                     {act.takeProfitTriggerPrice
                       ? formatPrice(act.takeProfitTriggerPrice)
                       : 'Not set'}
@@ -382,7 +382,7 @@ export function TxProtectionActionsPanel({
                       to={`/wallets/${act.account.toLowerCase()}`}
                       className="inline-flex items-center gap-1.5 text-brand-peach hover:underline"
                     >
-                      <AddressAvatar address={act.account} size={16} />
+                      <AddressAvatar address={act.account} size="compact" />
                       {shortAddress(act.account)}
                     </Link>
                   </div>
@@ -427,7 +427,7 @@ export function TxProtectionActionsPanel({
                     )}
                   </div>
                   {act.linkedOrderStatus ? (
-                    <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                    <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                       {act.linkedOrderStatus}
                       {act.linkedExecutionPrice
                         ? ` @ ${formatPrice(act.linkedExecutionPrice)}`
@@ -442,7 +442,7 @@ export function TxProtectionActionsPanel({
                     {act.triggerBountyAssets ? formatAssets(act.triggerBountyAssets) : '—'}
                   </p>
                   {act.triggerPublishTime ? (
-                    <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                    <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                       Oracle {formatUtc(act.triggerPublishTime)}
                     </p>
                   ) : null}
@@ -462,24 +462,24 @@ function lpActionMeta(kind: TxLpVaultActionRecord['actionKind']): {
 } {
   switch (kind) {
     case 'deposit_request':
-      return { label: 'Deposit Request', tone: 'ready' }
+      return { label: 'Deposit Request', tone: 'info' }
     case 'redeem_request':
-      return { label: 'Redeem Request', tone: 'degraded' }
+      return { label: 'Redeem Request', tone: 'info' }
     case 'shares_minted':
-      return { label: 'Shares Minted', tone: 'live' }
+      return { label: 'Shares Minted', tone: 'info' }
     case 'shares_burned':
-      return { label: 'Shares Burned', tone: 'degraded' }
+      return { label: 'Shares Burned', tone: 'info' }
     case 'share_transfer':
-      return { label: 'Share Transfer', tone: 'unknown' }
+      return { label: 'Share Transfer', tone: 'info' }
   }
 }
 
 function trancheBadgeClass(tranche: TxLpVaultActionRecord['tranche']): string {
   if (tranche === 'senior') {
-    return 'border-positive/40 bg-positive/10 text-positive'
+    return 'border-chart-gold/40 bg-chart-gold/10 text-chart-gold'
   }
   if (tranche === 'junior') {
-    return 'border-brand-peach/45 bg-brand-peach/10 text-brand-peach'
+    return 'border-chart-accent/45 bg-chart-accent/10 text-chart-accent'
   }
   return 'border-brand-border/35 bg-app-bg/60 text-content-secondary'
 }
@@ -497,7 +497,7 @@ export function LpVaultActivityPanel({ actions }: { actions: TxLpVaultActionReco
         <div>
           <h2
             id="tx-lp-vault-activity-title"
-            className="text-lg font-semibold text-content-primary"
+            className="text-xl font-semibold text-content-primary"
           >
             LP Vault Activity ({actions.length})
           </h2>
@@ -513,7 +513,7 @@ export function LpVaultActivityPanel({ actions }: { actions: TxLpVaultActionReco
         </Link>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         {actions.map((act) => {
           const meta = lpActionMeta(act.actionKind)
           const numericEpoch =
@@ -523,7 +523,7 @@ export function LpVaultActivityPanel({ actions }: { actions: TxLpVaultActionReco
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className={`border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase ${trancheBadgeClass(act.tranche)}`}
+                    className={`border px-2 py-0.5 font-mono text-xs font-semibold uppercase ${trancheBadgeClass(act.tranche)}`}
                   >
                     {act.tranche === 'unknown' ? 'Vault' : `${act.tranche} Tranche`}
                   </span>
@@ -568,7 +568,7 @@ export function LpVaultActivityPanel({ actions }: { actions: TxLpVaultActionReco
                       to={`/wallets/${act.owner.toLowerCase()}`}
                       className="inline-flex items-center gap-1.5 font-mono text-brand-peach hover:underline"
                     >
-                      <AddressAvatar address={act.owner} size={15} />
+                      <AddressAvatar address={act.owner} size="compact" />
                       {shortAddress(act.owner)}
                     </Link>
                   </DetailRow>
@@ -625,7 +625,7 @@ export function SponsoredOperationPanel({ op }: { op: TxSponsoredOperationRecord
     <Panel className="space-y-4 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-brand-peach">
+          <h2 className="text-sm font-semibold uppercase tracking-kicker text-brand-detail">
             Sponsored UserOperation
           </h2>
           <p className="mt-0.5 text-xs text-content-tertiary">
@@ -648,33 +648,33 @@ export function SponsoredOperationPanel({ op }: { op: TxSponsoredOperationRecord
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="border border-brand-border/25 bg-app-bg/60 p-3.5">
-          <p className="text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+        <div className="border border-brand-border/25 bg-app-bg/60 p-4">
+          <p className="text-xs uppercase tracking-label text-content-tertiary">
             Actual Gas Paid
           </p>
           <p className="mt-1 font-mono text-base font-bold tabular-nums text-content-primary">
             {formatGasEthWei(op.actualGasCostWei)}
           </p>
-          <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+          <p className="mt-0.5 font-mono text-xs text-content-tertiary">
             Sponsored by Plether Paymaster
           </p>
         </div>
 
-        <div className="border border-brand-border/25 bg-app-bg/60 p-3.5">
-          <p className="text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+        <div className="border border-brand-border/25 bg-app-bg/60 p-4">
+          <p className="text-xs uppercase tracking-label text-content-tertiary">
             Authorized Gas Cap
           </p>
           <p className="mt-1 font-mono text-base font-bold tabular-nums text-content-primary">
             {formatGasEthWei(op.maxCostWei)}
           </p>
-          <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+          <p className="mt-0.5 font-mono text-xs text-content-tertiary">
             {savedWei != null ? `Unused headroom: ${formatGasEthWei(savedWei)}` : 'Max signed cost'}
           </p>
         </div>
 
-        <div className="border border-brand-border/25 bg-app-bg/60 p-3.5">
+        <div className="border border-brand-border/25 bg-app-bg/60 p-4">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+            <p className="text-xs uppercase tracking-label text-content-tertiary">
               Budget Utilization
             </p>
             <span className="font-mono text-xs font-semibold tabular-nums text-brand-peach">
@@ -684,12 +684,12 @@ export function SponsoredOperationPanel({ op }: { op: TxSponsoredOperationRecord
           <div className="mt-2.5 h-2 w-full overflow-hidden bg-brand-border/20">
             <div
               className={`h-full ${
-                clampedPct != null && clampedPct > 90 ? 'bg-brand-orange' : 'bg-positive'
+                clampedPct != null && clampedPct > 90 ? 'bg-warning' : 'bg-chart-blue'
               }`}
               style={{ width: `${String(clampedPct ?? 0)}%` }}
             />
           </div>
-          <p className="mt-1.5 font-mono text-[11px] text-content-tertiary">
+          <p className="mt-1.5 font-mono text-xs text-content-tertiary">
             Settled {formatUtc(op.occurredAt)}
           </p>
         </div>
@@ -710,7 +710,7 @@ export function SponsoredOperationPanel({ op }: { op: TxSponsoredOperationRecord
             to={`/wallets/${op.sender.toLowerCase()}`}
             className="inline-flex items-center gap-1.5 font-mono text-brand-peach hover:underline"
           >
-            <AddressAvatar address={op.sender} size={16} />
+            <AddressAvatar address={op.sender} size="compact" />
             {shortAddress(op.sender)}
           </Link>
         </DetailRow>
@@ -807,7 +807,7 @@ export function OrderFailureDiagnosisPanel({
         <div>
           <h2
             id="tx-order-failure-diagnosis-title"
-            className="text-lg font-semibold text-content-primary"
+            className="text-xl font-semibold text-content-primary"
           >
             {failedOrders.length === 1
               ? `Why Order #${failedOrders[0].orderId} did not fill`
@@ -850,7 +850,7 @@ export function OrderFailureDiagnosisPanel({
                       label={order.terminalStatus}
                     />
                     {rawCode ? (
-                      <span className="border border-brand-yellow/40 bg-brand-yellow/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-yellow">
+                      <span className="border border-brand-yellow/40 bg-brand-yellow/10 px-2 py-0.5 font-mono text-xs font-semibold text-brand-yellow">
                         {rawCode}
                       </span>
                     ) : null}
@@ -895,7 +895,7 @@ export function OrderFailureDiagnosisPanel({
                 </div>
                 <div>
                   <span className="text-content-tertiary">Collateral Disposition</span>
-                  <div className="mt-1 font-mono text-positive">
+                  <div className="mt-1 font-mono text-neutral-info">
                     No position change · margin unlocked
                   </div>
                 </div>

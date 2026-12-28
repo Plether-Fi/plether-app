@@ -96,8 +96,10 @@ export function formatUsdgAssets(raw) {
   const value = BigInt(raw);
   const neg = value < 0n;
   const abs = neg ? -value : value;
-  const whole = abs / 1_000_000n;
-  const frac = (abs % 1_000_000n).toString().padStart(6, '0').slice(0, 2);
+  // Match formatAssets in the browser, including rounding up to the next whole USDG.
+  const cents = (abs + 5_000n) / 10_000n;
+  const whole = cents / 100n;
+  const frac = (cents % 100n).toString().padStart(2, '0');
   const formattedWhole = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return `${neg ? '−' : ''}${formattedWhole}.${frac} USDG`;
 }
@@ -130,7 +132,9 @@ function formatPrice18(raw) {
   if (/^\d+$/.test(trimmed)) {
     const units = BigInt(trimmed);
     if (units > 0n && units < 200_000_000n) {
-      return (Number(200_000_000n - units) / 1e8).toFixed(4);
+      return (Number(200_000_000n - units) / 1e8).toLocaleString('en-US', {
+        minimumFractionDigits: 4, maximumFractionDigits: 5,
+      });
     }
     const num = Number(units) / 1e18;
     return Number.isFinite(num) ? num.toFixed(4) : '—';
@@ -1015,7 +1019,7 @@ export function buildOgCardSvg(data) {
     const sideFg = data.side === 'short' ? '#ff572d' : '#00ff99';
     const roiText =
       data.roiBps != null && Number.isFinite(Number(data.roiBps))
-        ? `${Number(data.roiBps) > 0 ? '+' : ''}${(Number(data.roiBps) / 100).toFixed(2)}% ROI`
+        ? `${Number(data.roiBps) > 0 ? '+' : ''}${(Number(data.roiBps) / 100).toFixed(2)}% ROI before costs`
         : null;
     const subParts = [
       `${formatPrice18(data.entryPrice)} → ${data.exitOrMarkPrice ? formatPrice18(data.exitOrMarkPrice) : 'Open'}`,
@@ -1043,7 +1047,7 @@ export function buildOgCardSvg(data) {
     const body = `
       ${renderPill(60, 134, data.market || 'PLXY-PERP', '#3b212d', '#ffab9666', '#fff5f9')}
       ${renderPill(218, 134, sidePillText, `${sideFg}22`, `${sideFg}88`, sideFg)}
-      <text x="60" y="220" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">${data.status === 'open' ? 'NET PNL (INCL. UNREALIZED)' : 'POSITION LIFECYCLE NET PNL'}</text>
+      <text x="60" y="220" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">${data.status === 'open' ? 'DIRECTIONAL PNL (INCL. UNREALIZED)' : 'DIRECTIONAL REALIZED PNL'}</text>
       <text x="60" y="304" fill="${color}" font-family="${MONO_FONT}" font-size="${String(pnlFontSize)}" font-weight="700">${escapeXml(netPnl.text)}</text>
       <text x="60" y="356" fill="#d8cbd0" font-family="${MONO_FONT}" font-size="22" font-weight="700">${escapeXml(subParts.join(' · '))}</text>
       ${renderMetricRibbon(stats, 412)}

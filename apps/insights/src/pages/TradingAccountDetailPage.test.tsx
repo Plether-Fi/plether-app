@@ -11,6 +11,7 @@ vi.mock('../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api')>()
   return {
     ...actual,
+    useOverview: () => ({ data: undefined }),
     useTradingAccountDetail: (...args: unknown[]) => mockUseTradingAccountDetail(...args),
     useInsightsStatus: () => ({
       data: {
@@ -22,10 +23,6 @@ vi.mock('../api', async (importOriginal) => {
     }),
   }
 })
-
-vi.mock('../divisions/query', () => ({
-  useLiveDivisionsSummary: () => ({ data: undefined }),
-}))
 
 const SAMPLE_DETAIL: TradingAccountDetailResponse = {
   network: {

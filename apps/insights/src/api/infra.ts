@@ -243,15 +243,16 @@ export function useInfraStatus() {
   })
 }
 
-export function useOverview() {
+export function useOverview({ refreshMs = 15_000, ...options }: { refreshMs?: number; enabled?: boolean } = {}) {
   const queryClient = useQueryClient()
   const staticPreview = queryClient.getDefaultOptions().queries?.refetchInterval === false
 
   return useQuery({
+    ...options,
     queryKey: infraKeys.overview(),
     queryFn: ({ signal }) => getOverview(signal),
-    staleTime: staticPreview ? Infinity : 15_000,
-    refetchInterval: staticPreview ? false : 15_000,
+    staleTime: staticPreview ? Infinity : refreshMs,
+    refetchInterval: staticPreview ? false : refreshMs,
     retry: (failureCount, error) => {
       if (error instanceof InsightsApiError && error.status === 404) return false
       return failureCount < 1

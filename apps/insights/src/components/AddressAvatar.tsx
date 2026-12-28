@@ -1,24 +1,25 @@
 import { useMemo } from 'react'
 import { deriveAddressAvatar } from '../utils/addressAvatar'
 
+const avatarSizes = { compact: 'size-4', row: 'size-5', detail: 'size-10' }
+export type AvatarSize = keyof typeof avatarSizes
+
 export function AddressAvatar({
   address,
-  size = 20,
+  size = 'row',
   className = '',
 }: {
   address: string
-  size?: number
+  size?: AvatarSize
   className?: string
 }) {
   const spec = useMemo(() => deriveAddressAvatar(address), [address])
 
   return (
     <svg
-      width={size}
-      height={size}
       viewBox="0 0 24 24"
       aria-hidden="true"
-      className={`inline-block shrink-0 align-middle ${className}`}
+      className={`inline-block shrink-0 align-middle ${avatarSizes[size]} ${className}`}
     >
       <rect width="24" height="24" fill={spec.bg} />
       {spec.cells.map((cell) => {

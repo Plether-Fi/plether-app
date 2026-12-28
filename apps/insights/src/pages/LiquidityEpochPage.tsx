@@ -149,7 +149,7 @@ function TrancheSnapshotCard({
     <Panel className="space-y-4 p-5">
       <div className="flex items-baseline justify-between gap-2">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-brand-peach">
+          <p className="font-mono text-xs uppercase tracking-kicker text-brand-detail">
             {subtitle}
           </p>
           <h3 className="mt-1 text-base font-semibold">{title}</h3>
@@ -255,7 +255,7 @@ export function LiquidityEpochPage() {
               {data.previousEpoch != null ? (
                 <Link
                   to={`/liquidity/epochs/${String(data.previousEpoch)}`}
-                  className="border border-brand-border/35 bg-surface-panel px-2.5 py-1 text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
+                  className="action-target border border-brand-border/35 bg-surface-panel px-2.5 py-1 text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
                 >
                   ← #{data.previousEpoch.toLocaleString('en-US')}
                 </Link>
@@ -263,7 +263,7 @@ export function LiquidityEpochPage() {
               {data.nextEpoch != null ? (
                 <Link
                   to={`/liquidity/epochs/${String(data.nextEpoch)}`}
-                  className="border border-brand-border/35 bg-surface-panel px-2.5 py-1 text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
+                  className="action-target border border-brand-border/35 bg-surface-panel px-2.5 py-1 text-content-secondary transition-colors hover:border-brand-peach hover:text-content-primary"
                 >
                   #{data.nextEpoch.toLocaleString('en-US')} →
                 </Link>
@@ -286,7 +286,7 @@ export function LiquidityEpochPage() {
 
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
+          <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
             LP Settlement Epoch
           </p>
           <h1 className="font-mono text-3xl font-semibold tracking-tight sm:text-4xl">
@@ -327,11 +327,11 @@ export function LiquidityEpochPage() {
         </Panel>
       ) : isNotFound ? (
         <Panel className="p-6">
-          <h2 className="text-lg font-semibold">No telemetry found for Epoch #{epoch}</h2>
+          <h2 className="text-xl font-semibold">No telemetry found for Epoch #{epoch}</h2>
           <p className="mt-2 text-sm leading-6 text-content-secondary">
             Either Epoch #{epoch} has no indexed settlement observations, transactions, or vault
             snapshots yet, or this environment has not deployed the{' '}
-            <code className="font-mono text-xs text-content-primary">
+            <code className="wrap-anywhere font-mono text-xs text-content-primary">
               /api/insights/v1/liquidity/epochs/:epoch
             </code>{' '}
             endpoint yet.
@@ -359,7 +359,7 @@ export function LiquidityEpochPage() {
             <Panel className="overflow-hidden">
               <div className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                  <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                     Settlement Status
                   </p>
                   <p
@@ -412,14 +412,14 @@ export function LiquidityEpochPage() {
               </div>
 
               <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-                <div className="px-4 py-3.5 sm:px-6">
+                <div className="px-4 py-3 sm:px-6">
                   <dt className="text-xs text-content-tertiary">Senior Flows (Deposit / Redeem)</dt>
-                  <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-content-primary">
+                  <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
                     {primaryTx
                       ? `${formatCompactAssets(primaryTx.seniorDepositAssets).replace(/ USDG$/, '')} / ${formatCompactAssets(primaryTx.seniorRedeemAssets)}`
                       : 'Unavailable'}
                   </dd>
-                  <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                  <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {primaryTx
                       ? primaryTx.seniorBacklog
                         ? 'Senior backlog flagged'
@@ -427,14 +427,14 @@ export function LiquidityEpochPage() {
                       : 'Awaiting settlement receipt'}
                   </p>
                 </div>
-                <div className="px-4 py-3.5 sm:px-6">
+                <div className="px-4 py-3 sm:px-6">
                   <dt className="text-xs text-content-tertiary">Junior Flows (Deposit / Redeem)</dt>
-                  <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-content-primary">
+                  <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
                     {primaryTx
                       ? `${formatCompactAssets(primaryTx.juniorDepositAssets).replace(/ USDG$/, '')} / ${formatCompactAssets(primaryTx.juniorRedeemAssets)}`
                       : 'Unavailable'}
                   </dd>
-                  <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                  <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {primaryTx
                       ? primaryTx.juniorBacklog
                         ? 'Junior backlog flagged'
@@ -449,7 +449,7 @@ export function LiquidityEpochPage() {
           {/* Vault Snapshot */}
           <section aria-labelledby="epoch-vaults-title" className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="epoch-vaults-title" className="text-lg font-semibold">
+              <h2 id="epoch-vaults-title" className="text-xl font-semibold">
                 Hourly vault state at epoch boundary
               </h2>
               {data.vaultSnapshot ? (
@@ -460,7 +460,7 @@ export function LiquidityEpochPage() {
               ) : null}
             </div>
             {data.vaultSnapshot ? (
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <TrancheSnapshotCard
                   title="Senior Vault"
                   subtitle="Protected Yield Tranche"
@@ -486,21 +486,21 @@ export function LiquidityEpochPage() {
 
           {/* Settlement Attempts Table */}
           <section aria-labelledby="epoch-txs-title" className="space-y-3">
-            <h2 id="epoch-txs-title" className="text-lg font-semibold">
+            <h2 id="epoch-txs-title" className="text-xl font-semibold">
               Settlement transactions ({data.settlements.length})
             </h2>
             <Panel>
               {data.settlements.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[780px] text-left text-sm">
+                  <table className="w-full min-w-3xl text-left text-sm">
                     <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary">
                       <tr>
                         <th scope="col" className="px-4 py-3">Status</th>
                         <th scope="col" className="px-4 py-3">Path</th>
                         <th scope="col" className="px-4 py-3">Cutoff</th>
-                        <th scope="col" className="px-4 py-3">Latency</th>
-                        <th scope="col" className="px-4 py-3">Senior dep / red</th>
-                        <th scope="col" className="px-4 py-3">Junior dep / red</th>
+                        <th scope="col" className="px-4 py-3 text-right">Latency</th>
+                        <th scope="col" className="px-4 py-3 text-right">Senior dep / red</th>
+                        <th scope="col" className="px-4 py-3 text-right">Junior dep / red</th>
                         <th scope="col" className="px-4 py-3">Flags</th>
                         <th scope="col" className="px-4 py-3">Receipt</th>
                       </tr>
@@ -519,32 +519,32 @@ export function LiquidityEpochPage() {
                             key={`${String(row.epoch)}-${row.txHash ?? row.createdAt}`}
                             className="border-b border-brand-border/15 last:border-0"
                           >
-                            <td className="px-4 py-3.5">
+                            <td className="px-4 py-3">
                               <StatusPill tone={txStatusTone(row.status)} label={row.status} />
                             </td>
-                            <td className="px-4 py-3.5 text-xs text-content-secondary">
+                            <td className="px-4 py-3 text-xs text-content-secondary">
                               {EXECUTION_PATH_LABELS[row.executionPath]}
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs text-content-secondary">
+                            <td className="px-4 py-3 font-mono text-xs text-content-secondary">
                               {row.cutoffEpoch ? `#${row.cutoffEpoch}` : '—'}
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                            <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                               {row.confirmationLatencySeconds != null
                                 ? `${String(row.confirmationLatencySeconds)}s`
                                 : '—'}
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                            <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                               {formatCompactAssets(row.seniorDepositAssets)} /{' '}
                               {formatCompactAssets(row.seniorRedeemAssets)}
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                            <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                               {formatCompactAssets(row.juniorDepositAssets)} /{' '}
                               {formatCompactAssets(row.juniorRedeemAssets)}
                             </td>
-                            <td className="px-4 py-3.5 text-xs text-content-secondary">
+                            <td className="px-4 py-3 text-xs text-content-secondary">
                               {flags.length > 0 ? flags.join(' · ') : 'Clean'}
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs">
+                            <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
                               {row.txHash ? <TxHashLink txHash={row.txHash} /> : '—'}
                             </td>
                           </tr>
@@ -566,7 +566,7 @@ export function LiquidityEpochPage() {
           {latestObs ? (
             <section aria-labelledby="epoch-masks-title" className="space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 id="epoch-masks-title" className="text-lg font-semibold">
+                <h2 id="epoch-masks-title" className="text-xl font-semibold">
                   SettlementMonitorLens diagnostics
                 </h2>
                 <div className="inline-flex items-center gap-1.5 font-mono text-xs text-content-secondary">
@@ -577,7 +577,7 @@ export function LiquidityEpochPage() {
                   <ArbiscanButton kind="address" value={data.monitorAddress} chainId={chainId} />
                 </div>
               </div>
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <MaskCard
                   title="Operational blocker mask"
                   description="Blocks keeper submission until cleared (e.g., pending queue preconditions or house pool lock)."
@@ -609,7 +609,7 @@ export function LiquidityEpochPage() {
           {/* Covering Attribution Report */}
           {data.coveringReport ? (
             <section aria-labelledby="epoch-attribution-title" className="space-y-3">
-              <h2 id="epoch-attribution-title" className="text-lg font-semibold">
+              <h2 id="epoch-attribution-title" className="text-xl font-semibold">
                 Covering Junior return attribution audit
               </h2>
               <Panel className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">

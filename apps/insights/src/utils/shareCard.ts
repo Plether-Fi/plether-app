@@ -949,7 +949,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
     const sideFg = data.side === 'short' ? '#ff572d' : '#00ff99'
     const roiText =
       data.roiBps != null && Number.isFinite(data.roiBps)
-        ? `${data.roiBps > 0 ? '+' : ''}${(data.roiBps / 100).toFixed(2)}% ROI`
+        ? `${data.roiBps > 0 ? '+' : ''}${(data.roiBps / 100).toFixed(2)}% ROI before costs`
         : null
     const subParts: string[] = [
       `${formatPrice(data.entryPrice)} → ${data.exitOrMarkPrice ? formatPrice(data.exitOrMarkPrice) : 'Open'}`,
@@ -977,7 +977,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
     const body = `
       ${renderPill(60, 134, data.market, '#3b212d', '#ffab9666', '#fff5f9')}
       ${renderPill(218, 134, sidePillText, `${sideFg}22`, `${sideFg}88`, sideFg)}
-      <text x="60" y="220" fill="#aa98a0" font-family="${SHARE_SANS_FONT}" font-size="16" font-weight="600" letter-spacing="1.4">${data.status === 'open' ? 'NET PNL (INCL. UNREALIZED)' : 'POSITION LIFECYCLE NET PNL'}</text>
+      <text x="60" y="220" fill="#aa98a0" font-family="${SHARE_SANS_FONT}" font-size="16" font-weight="600" letter-spacing="1.4">${data.status === 'open' ? 'DIRECTIONAL PNL (INCL. UNREALIZED)' : 'DIRECTIONAL REALIZED PNL'}</text>
       <text x="60" y="304" fill="${color}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${String(pnlFontSize)}" font-weight="800">${escapeXml(netPnl.text)}</text>
       <text x="60" y="356" fill="#d8cbd0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="22" font-weight="600">${escapeXml(subParts.join(' · '))}</text>
       ${renderMetricRibbon(stats, 412)}
@@ -1390,7 +1390,7 @@ export function buildShareTweetUrl(data: ShareCardData, pageUrl: string): string
     const netPnl = formatSignedUsdg(data.netPnlAssets).text
     const stateLabel =
       data.status === 'open' ? 'Live' : data.status === 'liquidated' ? 'Liquidated' : 'Closed'
-    headline = `${stateLabel} ${data.side.toUpperCase()} ${data.market} lifecycle on Plether: ${netPnl} net PnL (${data.maxLeverageLabel} max lev, held ${data.durationLabel}).`
+    headline = `${stateLabel} ${data.side.toUpperCase()} ${data.market} lifecycle on Plether with ${netPnl} directional PnL before costs (${data.maxLeverageLabel} max lev, held ${data.durationLabel}).`
   } else if (data.kind === 'division') {
     const tierPart = data.tier ? `${data.tier} Division` : 'Plether Divisions'
     const rankPart = data.rank !== null ? `Rank #${String(data.rank)} ` : ''

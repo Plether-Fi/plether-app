@@ -87,12 +87,12 @@ export function LeaderboardPage() {
           role="status"
           className="border border-brand-peach/50 bg-brand-peach/10 p-5 sm:p-6"
         >
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div className="max-w-3xl">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-peach">
+              <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                 Sepolia Testnet Archive
               </p>
-              <h2 className="mt-1 text-lg font-semibold text-content-primary">
+              <h2 className="mt-1 text-xl font-semibold text-content-primary">
                 Plether Divisions has moved to Arbitrum One mainnet
               </h2>
               <p className="mt-1.5 text-sm leading-6 text-content-secondary">
@@ -102,7 +102,7 @@ export function LeaderboardPage() {
                 read-only archive.
               </p>
             </div>
-            <div className="flex shrink-0 flex-wrap gap-3">
+            <div className="flex shrink-0 flex-wrap gap-3 max-xs:flex-col [&_a]:inline-flex [&_a]:min-h-touch [&_a]:items-center [&_a]:justify-center lg:[&_a]:min-h-control">
               <a
                 href={migratedTo}
                 className="border primary-action px-4 py-2 text-xs font-semibold transition-colors"
@@ -121,14 +121,14 @@ export function LeaderboardPage() {
       ) : null}
 
       <section className="border border-brand-border/30 bg-surface-panel p-5 sm:p-6">
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+        <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
           <div className="max-w-3xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-peach">
+            <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
               {discontinued
                 ? 'Weekly Ranked Trading · Archived'
                 : `Weekly Ranked Trading${live?.scoringRelease ? ` · ${live.scoringRelease.version}` : ''}`}
             </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
+            <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
               Plether Divisions
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-content-secondary">
@@ -138,7 +138,7 @@ export function LeaderboardPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold [&_a]:inline-flex [&_a]:min-h-touch [&_a]:items-center lg:[&_a]:min-h-control">
             {discontinued ? (
               <a
                 href={migratedTo}
@@ -166,7 +166,7 @@ export function LeaderboardPage() {
           </div>
         </div>
 
-        <dl className="mt-5 grid gap-4 border-t border-brand-border/20 pt-5 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className={`mt-5 grid gap-4 border-t border-brand-border/20 pt-5 sm:grid-cols-2 ${discontinued ? '' : 'lg:grid-cols-4'}`}>
           <div>
             <dt className="text-xs text-content-tertiary">Wallets registered with Discord</dt>
             <dd aria-live="polite" className="mt-1.5 font-mono text-xl font-semibold text-brand-peach">
@@ -213,7 +213,7 @@ export function LeaderboardPage() {
             <div>
               <dt className="text-xs text-content-tertiary">Final archived Sepolia week</dt>
               <dd className="mt-1.5 font-mono text-sm font-semibold text-content-primary">
-                Week ending {formatUtc(publication.week.closesAt)}
+                Week ending <span className="whitespace-nowrap">{formatUtc(publication.week.closesAt)}</span>
               </dd>
             </div>
           ) : null}
@@ -233,8 +233,8 @@ export function LeaderboardPage() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <SlidingGroup className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter leaderboard">
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <SlidingGroup className="flex flex-wrap items-center gap-1 max-sm:w-full max-sm:[&_button]:grow" role="group" aria-label="Filter leaderboard">
               {LIVE_FILTERS.map((item) => {
                 const active = filter === item.id
                 return (
@@ -246,7 +246,7 @@ export function LeaderboardPage() {
                       setFilter(item.id)
                       setLivePage(0)
                     }}
-                    className={`cursor-pointer border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`min-h-control min-w-touch cursor-pointer border px-2.5 py-1.5 max-lg:min-h-touch text-xs font-semibold transition-colors ${
                       active
                         ? 'border-transparent text-brand-peach'
                         : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
@@ -258,7 +258,7 @@ export function LeaderboardPage() {
               })}
             </SlidingGroup>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 max-xs:w-full">
               <label htmlFor="tier-filter" className="sr-only">
                 Filter by tier
               </label>
@@ -269,7 +269,7 @@ export function LeaderboardPage() {
                   setTierFilter(event.target.value as TierFilter)
                   setLivePage(0)
                 }}
-                className="border border-brand-border/35 bg-surface-panel px-2.5 py-1.5 text-xs font-semibold text-content-primary focus:border-brand-peach/70 focus:outline-none"
+                className="min-h-control border border-brand-border/35 bg-surface-panel px-2.5 max-xs:w-full py-1.5 max-lg:min-h-touch text-xs font-semibold text-content-primary focus:border-brand-peach/70 focus:outline-none"
               >
                 {TIER_FILTER_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -279,7 +279,7 @@ export function LeaderboardPage() {
               </select>
             </div>
 
-            <div className="w-full sm:w-56">
+            <div className="w-full min-w-0 xs:w-auto xs:flex-1 sm:w-52 sm:flex-none">
               <label htmlFor="trader-search" className="sr-only">
                 Search traders
               </label>
@@ -292,7 +292,7 @@ export function LeaderboardPage() {
                   setLivePage(0)
                 }}
                 placeholder="Search wallet or @handle"
-                className="w-full border border-brand-border/35 bg-app-bg px-3 py-1.5 text-base placeholder:text-xs placeholder:text-content-tertiary focus:border-brand-peach/70 focus:outline-none sm:text-xs"
+                className="min-h-control w-full border border-brand-border/35 bg-app-bg px-2 py-1.5 text-base max-lg:min-h-touch placeholder:text-xs placeholder:text-content-tertiary focus:border-brand-peach/70 focus:outline-none sm:text-xs"
               />
             </div>
           </div>
@@ -328,19 +328,19 @@ export function LeaderboardPage() {
 
             <Panel>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[820px] text-left text-sm">
+                <table className="standings w-full text-left text-sm lg:min-w-3xl">
                   <caption className="sr-only">
                     Provisional weekly ranks for current-release wallets
                   </caption>
-                  <thead className="border-b border-brand-border/25 text-xs uppercase tracking-[0.08em] text-content-tertiary">
+                  <thead className="border-b border-brand-border/25 text-xs uppercase tracking-label text-content-tertiary">
                     <tr>
-                      <th scope="col" className="px-4 py-3.5">Rank</th>
-                      <th scope="col" className="px-4 py-3.5">Current badge</th>
-                      <th scope="col" className="px-4 py-3.5">Wallet</th>
-                      <th scope="col" className="px-4 py-3.5">Discord handle</th>
-                      <th scope="col" className="px-4 py-3.5 text-right">Weekly return</th>
-                      <th scope="col" className="px-4 py-3.5 text-right">Active days</th>
-                      <th scope="col" className="px-4 py-3.5 text-right">Explorer</th>
+                      <th scope="col" className="px-4 py-3">Rank</th>
+                      <th scope="col" className="px-4 py-3">Current badge</th>
+                      <th scope="col" className="px-4 py-3">Wallet</th>
+                      <th scope="col" className="px-4 py-3">Discord handle</th>
+                      <th scope="col" className="px-4 py-3 text-right">Weekly return</th>
+                      <th scope="col" className="px-4 py-3 text-right">Active days</th>
+                      <th scope="col" className="px-4 py-3 text-right">Explorer</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-brand-border/15">
@@ -356,19 +356,19 @@ export function LeaderboardPage() {
                               : 'text-content-secondary'
                       return (
                         <tr key={row.address} className="hover:bg-brand-peach/[0.03]">
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                          <td data-field="rank" className="px-4 py-3 font-mono text-xs tabular-nums">
                             {row.rank ?? '—'}
                           </td>
-                          <td className="px-4 py-3.5">
+                          <td data-field="badge" className="px-4 py-3">
                             <CurrentBadge
                               tier={earnedTiers.get(row.address.toLowerCase())}
                               loading={query.isLoading}
                               unavailable={query.isError && !publication}
                             />
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs">
+                          <td data-field="wallet" className="whitespace-nowrap px-4 py-3 font-mono text-xs">
                             <div className="inline-flex items-center gap-2 whitespace-nowrap">
-                              <AddressAvatar address={row.address} size={18} />
+                              <AddressAvatar address={row.address} />
                               <Link
                                 to={`/divisions/wallets/${row.address}`}
                                 title={row.address}
@@ -379,7 +379,7 @@ export function LeaderboardPage() {
                               </Link>
                             </div>
                           </td>
-                          <td className="px-4 py-3.5 text-xs">
+                          <td data-field="handle" className="px-4 py-3 text-xs">
                             {row.discordUsername ? (
                               <span className="break-all font-medium text-content-primary">
                                 @{row.discordUsername}
@@ -391,13 +391,14 @@ export function LeaderboardPage() {
                             )}
                           </td>
                           <td
-                            className={`px-4 py-3.5 text-right font-mono text-xs font-semibold tabular-nums ${returnTone}`}
+                            data-field="return"
+                            className={`px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums ${returnTone}`}
                           >
                             {retBps === null
                               ? '—'
                               : `${retBps > 0 ? '+' : ''}${(retBps / 100).toFixed(2)}%`}
                           </td>
-                          <td className="px-4 py-3.5 text-right font-mono text-xs tabular-nums">
+                          <td data-field="days" className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                             <span
                               className={
                                 row.activeDays >= 2 ? 'text-positive' : 'text-content-secondary'
@@ -406,7 +407,7 @@ export function LeaderboardPage() {
                               {row.activeDays}
                             </span>
                           </td>
-                          <td className="px-4 py-3.5 text-right text-xs font-semibold">
+                          <td data-field="explorer" className="px-4 py-3 text-right text-xs font-semibold">
                             <Link
                               to={`/wallets/${row.address}`}
                               className="text-content-secondary hover:text-brand-peach hover:underline"
@@ -429,12 +430,12 @@ export function LeaderboardPage() {
               ) : null}
 
               {livePageCount > 1 ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-border/20 px-4 py-3.5 text-xs text-content-secondary">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-border/20 px-4 py-3 text-xs text-content-secondary">
                   <span className="font-mono">
                     {liveStandings.length.toLocaleString()} wallets · Page {currentLivePage + 1} of{' '}
                     {livePageCount}
                   </span>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 [&_button]:min-h-touch lg:[&_button]:min-h-control">
                     <button
                       type="button"
                       disabled={currentLivePage === 0}
@@ -474,14 +475,14 @@ export function LeaderboardPage() {
       {publication ? (
         <section aria-labelledby="tiers-title">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="tiers-title" className="text-lg font-semibold">
+            <h2 id="tiers-title" className="text-xl font-semibold">
               Six tiers. A weekly climb.
             </h2>
             <span className="text-xs text-content-tertiary">
               Diamond takes at least five qualifying weeks
             </span>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {TIERS.map((tier) => (
               <Panel key={tier} className="p-4">
                 <TierBadge tier={tier} size="large" showLabel />
@@ -531,7 +532,7 @@ export function LeaderboardPage() {
           </div>
           <Link
             to="/archive/september-2026"
-            className="shrink-0 text-xs text-content-tertiary hover:text-brand-peach hover:underline"
+            className="inline-flex shrink-0 items-center text-xs text-content-tertiary hover:text-brand-peach hover:underline max-lg:min-h-touch"
           >
             September competition archive →
           </Link>

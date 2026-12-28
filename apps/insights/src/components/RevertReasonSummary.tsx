@@ -25,7 +25,7 @@ export function RevertReasonSummary({
         </p>
       ) : null}
       {contractError || revertSelector ? (
-        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
           {contractError ? (
             <code
               className="border border-brand-orange/35 bg-brand-orange/10 px-1.5 py-0.5 text-brand-orange break-words"
