@@ -1,25 +1,20 @@
 import {
   classifySurprise,
   computeAbs15mRank,
-  computeIndicativeGrossSensitivityPct,
   computeWindowMetrics,
   formatReferencePeriod,
   formatScaledValue,
-  formatSignedPct,
   formatStatementPresserOutcomeLabel,
-  formatUnsignedPct,
-  INDICATIVE_LEVERAGE_DISCLOSURE,
-  parseBigIntStrict,
-  PLXY_PRICE_SCALE,
   resolveEventPhase,
+  SAMPLE_MEDIAN_MIN,
 } from './math.ts'
+import { macroCardReturnText } from './macroCardSvg.js'
 import type {
   MacroCatalystKey,
   MacroEventMarker,
   MacroEventPhase,
   MacroEventSnapshot,
   MacroHorizon,
-  MacroIndicativeLeverageScale,
   MacroLiveWindowPayload,
   MacroRankSummary,
   MacroScenarioRow,
@@ -243,8 +238,7 @@ export function buildMacroEventViewModel(options: BuildEventViewModelOptions): M
   }
 }
 
-export interface MacroMatrixCardPayload {
-  kind: 'macro_matrix'
+interface ReleaseCard {
   slug: string
   catalystKey: MacroCatalystKey
   catalystTitle: string
@@ -252,56 +246,44 @@ export interface MacroMatrixCardPayload {
   effectiveAt: string | null
   contentRevision: number
   networkName: string
-  consensusText: string | null
-  previousText: string | null
-  scheduleOnly: boolean
-  scenarios: {
-    direction: 'positive' | 'zero' | 'negative'
-    label: string
-    matchingCount: number
-    summaryText: string
-    moveText: string
-    smallSample: boolean
-  }[]
-  leverageStrip: {
-    leverage: 50 | 150 | 333
-    grossMoveText: string
-  }[]
-  adverseExcursionText: string
-  leverageDisclosure: string
-  evidenceLabel: string
   asOfIso: string
   canonicalUrl: string
 }
 
-export interface MacroRecapCardPayload {
+// Keep the published matrix variant name for existing CLI and export links.
+// The card itself describes one historical magnitude, never a forecast.
+export interface MacroMatrixCardPayload extends ReleaseCard {
+  kind: 'macro_matrix'
+  scheduleOnly: boolean
+  medianAbs15mPct: number | null
+  eligiblePriceCount: number
+  sessionWindow: MacroEventSnapshot['event']['sessionWindow']
+  schedulingStatus: MacroEventViewModel['schedulingStatus']
+}
+
+export interface MacroRecapCardPayload extends ReleaseCard {
   kind: 'macro_recap'
-  slug: string
-  catalystKey: MacroCatalystKey
-  catalystTitle: string
-  referencePeriodLabel: string
-  effectiveAt: string | null
-  contentRevision: number
   horizon: MacroHorizon
   priceOnly: boolean
-  networkName: string
-  firstActualText: string | null
-  consensusText: string | null
-  surpriseLabel: string | null
-  surpriseDirection: MacroSurpriseClassification['direction']
   returnPct: number
   returnText: string
-  secondaryHorizonLabel: string | null
-  rankLabel: string | null
-  earlyMovementFact: string
-  reversalOutcomeLabel?: string | null
-  reversalFact?: string | null
-  markers?: { offsetMinutes: number; label: string }[]
-  leverageScale: MacroIndicativeLeverageScale
-  chartPoints: { offsetMinutes: number; returnPct: number | null }[]
-  evidenceLabel: string
-  asOfIso: string
-  canonicalUrl: string
+  // Retained for the publisher's verification of the frozen release.
+  firstActualText: string | null
+  reversalOutcomeLabel?: string
+}
+
+function releaseCard(vm: MacroEventViewModel, networkName: string, pageOrigin: string): ReleaseCard {
+  return {
+    slug: vm.slug,
+    catalystKey: vm.catalystKey,
+    catalystTitle: vm.catalystTitle,
+    referencePeriodLabel: vm.referencePeriodLabel,
+    effectiveAt: vm.effectiveAt,
+    contentRevision: vm.contentRevision,
+    networkName,
+    asOfIso: vm.asOfIso,
+    canonicalUrl: pageOrigin + vm.canonicalPath,
+  }
 }
 
 export function buildMacroMatrixCardPayload(
@@ -310,67 +292,16 @@ export function buildMacroMatrixCardPayload(
   networkName: string,
   pageOrigin: string,
 ): MacroMatrixCardPayload {
-  const hasMatches = vm.scenarios.some((row) => row.eligibleReturnCount > 0)
-  const cohortMedianAbs = snapshot.cohort.medianAbs15mPct
-  const cohortMedianRange = snapshot.cohort.medianFirst5mRangePct
-
-  const cohortRefD0 = snapshot.cohort.referenceDisplayClose
-  const capBig = parseBigIntStrict(snapshot.archivedWindow?.displayPriceCap ?? '200000000')
-  const displayCap = capBig != null && capBig > 0n ? Number(capBig) / PLXY_PRICE_SCALE : 2
-
-  const leverageStrip = ([50, 150, 333] as const).map((leverage) => {
-    const gross = computeIndicativeGrossSensitivityPct(cohortMedianAbs, leverage, cohortRefD0, displayCap)
-    return {
-      leverage,
-      grossMoveText: gross != null ? `${gross.toFixed(1)}%` : '—',
-    }
-  })
-
+  const { eligiblePriceCount, medianAbs15mPct } = snapshot.cohort
+  const usable = eligiblePriceCount >= SAMPLE_MEDIAN_MIN && medianAbs15mPct != null && Number.isFinite(medianAbs15mPct)
   return {
+    ...releaseCard(vm, networkName, pageOrigin),
     kind: 'macro_matrix',
-    slug: vm.slug,
-    catalystKey: vm.catalystKey,
-    catalystTitle: vm.catalystTitle,
-    referencePeriodLabel: vm.referencePeriodLabel,
-    effectiveAt: vm.effectiveAt,
-    contentRevision: vm.contentRevision,
-    networkName,
-    consensusText: vm.consensusText,
-    previousText: vm.previousText,
-    scheduleOnly: !hasMatches,
-    scenarios: vm.scenarios.map((row) => {
-      let moveText = '—'
-      if (row.eligibleReturnCount === 0) {
-        moveText = 'No matching history'
-      } else if (row.smallSample) {
-        moveText = row.individual15mReturns
-          .slice(0, 3)
-          .map((r) => formatSignedPct(r.return15mPct))
-          .join(', ')
-      } else if (row.median15mPct !== null) {
-        moveText = `${formatSignedPct(row.median15mPct)} med`
-      }
-      return {
-        direction: row.direction,
-        label: row.label,
-        matchingCount: row.eligibleReturnCount,
-        summaryText: row.summaryText,
-        moveText,
-        smallSample: row.smallSample,
-      }
-    }),
-    leverageStrip,
-    adverseExcursionText:
-      cohortMedianRange != null
-        ? `${formatUnsignedPct(cohortMedianRange)} med 5m range (${snapshot.cohort.rangeBasisLabel})`
-        : `5m range: ${snapshot.cohort.rangeBasisLabel}`,
-    leverageDisclosure: INDICATIVE_LEVERAGE_DISCLOSURE,
-    evidenceLabel:
-      snapshot.cohort.eligiblePriceCount > 0
-        ? `${String(snapshot.cohort.eligiblePriceCount)} prior print${snapshot.cohort.eligiblePriceCount === 1 ? '' : 's'} · ${snapshot.cohort.rangeBasisLabel}`
-        : 'Schedule preview · history pending',
-    asOfIso: vm.asOfIso,
-    canonicalUrl: `${pageOrigin}${vm.canonicalPath}`,
+    scheduleOnly: !usable,
+    medianAbs15mPct: usable ? medianAbs15mPct : null,
+    eligiblePriceCount,
+    sessionWindow: snapshot.event.sessionWindow,
+    schedulingStatus: vm.schedulingStatus,
   }
 }
 
@@ -383,85 +314,21 @@ export function buildMacroRecapCardPayload(
 ): MacroRecapCardPayload | null {
   const metrics = vm.metrics
   if (!metrics) return null
-  const horizonMetrics =
-    horizon === '15m'
-      ? metrics.return15m
-      : horizon === '90m'
-        ? (metrics.return90m ?? null)
-        : metrics.return60m
-  if (!horizonMetrics?.complete || horizonMetrics.returnPct === null) return null
+  const checkpoint = horizon === '15m' ? metrics.return15m : horizon === '90m' ? metrics.return90m : metrics.return60m
+  if (!checkpoint?.complete || checkpoint.returnPct === null || !Number.isFinite(checkpoint.returnPct)) return null
 
-  const maxOffset = horizon === '15m' ? 15 : horizon === '90m' ? 90 : 60
-  const chartPoints = metrics.points
-    .filter((pt) => !pt.provisional && pt.offsetMinutes >= -15 && pt.offsetMinutes <= maxOffset)
-    .map((pt) => ({ offsetMinutes: pt.offsetMinutes, returnPct: pt.returnPct }))
-
-  const leverageScale =
-    horizon === '15m'
-      ? metrics.leverage15m
-      : horizon === '90m'
-        ? (metrics.leverage90m ?? metrics.leverage60m)
-        : metrics.leverage60m
-
-  const priceOnly = options?.forcePriceOnly === true || vm.firstActualText === null
-  const earlyMovementFact =
-    metrics.earlyExcursion.complete && metrics.earlyExcursion.rangeWidthPct !== null
-      ? `First 5m range ${formatUnsignedPct(metrics.earlyExcursion.rangeWidthPct)} (Long adverse ${formatUnsignedPct(metrics.earlyExcursion.downsideLongUsdPct)} / Short adverse ${formatUnsignedPct(metrics.earlyExcursion.upsideShortUsdPct)} · ${metrics.earlyExcursion.basisLabel})`
-      : 'First 5m excursion unavailable'
-
-  const secondaryHorizonLabel =
-    (horizon === '60m' || horizon === '90m') && metrics.return15m.returnPct !== null
-      ? `+15m ${formatSignedPct(metrics.return15m.returnPct)}`
-      : horizon === '15m' && metrics.return90m?.complete && metrics.return90m.returnPct !== null
-        ? `+90m ${formatSignedPct(metrics.return90m.returnPct)}`
-        : horizon === '15m' && metrics.return60m.complete && metrics.return60m.returnPct !== null
-          ? `+60m ${formatSignedPct(metrics.return60m.returnPct)}`
-          : null
-
-  const rev = metrics.statementPresserReversal ?? null
-  const includeReversal =
-    horizon === '90m' &&
-    rev !== null &&
-    rev.outcome !== 'insufficient_data' &&
-    rev.statementReturn15mPct !== null &&
-    rev.presserReturnPct !== null
-  const reversalOutcomeLabel = includeReversal
-    ? formatStatementPresserOutcomeLabel(rev.outcome)
-    : null
-  const reversalFact = includeReversal
-    ? `Statement +15m ${formatSignedPct(rev.statementReturn15mPct)} · Presser (+30m→+90m) ${formatSignedPct(rev.presserReturnPct)} · ${reversalOutcomeLabel ?? ''}`
-    : null
-  const cardMarkers = (vm.markers ?? [])
-    .filter((m) => m.offsetMinutes > -15 && m.offsetMinutes <= maxOffset && m.offsetMinutes !== 0)
-    .map((m) => ({ offsetMinutes: m.offsetMinutes, label: m.label }))
-
+  const rev = metrics.statementPresserReversal
+  const reversal = horizon === '90m' && rev && rev.outcome !== 'insufficient_data' &&
+    rev.statementReturn15mPct != null && rev.presserReturnPct != null
+  const { returnPct } = checkpoint
   return {
+    ...releaseCard(vm, networkName, pageOrigin),
     kind: 'macro_recap',
-    slug: vm.slug,
-    catalystKey: vm.catalystKey,
-    catalystTitle: vm.catalystTitle,
-    referencePeriodLabel: vm.referencePeriodLabel,
-    effectiveAt: vm.effectiveAt,
-    contentRevision: vm.contentRevision,
     horizon,
-    priceOnly,
-    networkName,
+    priceOnly: options?.forcePriceOnly === true || vm.firstActualText === null,
     firstActualText: vm.firstActualText,
-    consensusText: vm.consensusText,
-    surpriseLabel: priceOnly || vm.surprise.direction === 'unclassified' ? null : vm.surprise.label,
-    surpriseDirection: priceOnly ? 'unclassified' : vm.surprise.direction,
-    returnPct: horizonMetrics.returnPct,
-    returnText: formatSignedPct(horizonMetrics.returnPct),
-    secondaryHorizonLabel,
-    rankLabel: vm.rank15m?.label ?? null,
-    earlyMovementFact,
-    ...(reversalOutcomeLabel ? { reversalOutcomeLabel } : {}),
-    ...(reversalFact ? { reversalFact } : {}),
-    ...(cardMarkers.length > 0 ? { markers: cardMarkers } : {}),
-    leverageScale,
-    chartPoints,
-    evidenceLabel: metrics.evidenceLabel,
-    asOfIso: vm.asOfIso,
-    canonicalUrl: `${pageOrigin}${vm.canonicalPath}`,
+    returnPct,
+    returnText: macroCardReturnText(returnPct),
+    ...(reversal ? { reversalOutcomeLabel: formatStatementPresserOutcomeLabel(rev.outcome) } : {}),
   }
 }

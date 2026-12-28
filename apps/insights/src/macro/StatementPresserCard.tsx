@@ -1,4 +1,5 @@
 import { Panel } from '../components/ui'
+import { tone } from './desk/format'
 import {
   formatSignedPct,
   formatStatementPresserOutcomeLabel,
@@ -9,137 +10,46 @@ import type {
   MacroStatementPresserStats,
 } from './types.ts'
 
-function outcomePillClass(outcome: MacroStatementPresserOutcome): string {
-  if (outcome === 'full_reversal') {
-    return 'border-brand-orange/60 bg-brand-orange/15 text-brand-peach'
-  }
-  if (outcome === 'fade') {
-    return 'border-brand-yellow/55 bg-brand-yellow/15 text-brand-yellow'
-  }
-  if (outcome === 'continuation') {
-    return 'border-positive/55 bg-positive/15 text-positive'
-  }
-  if (outcome === 'pre_presser_reversal') {
-    return 'border-brand-border/45 bg-surface-raised text-content-secondary'
-  }
-  return 'border-brand-border/30 bg-app-bg text-content-tertiary'
-}
-
-function signedColor(val: number | null): string {
-  if (val == null || val === 0) return 'text-content-primary'
-  return val > 0 ? 'text-positive' : 'text-brand-orange'
-}
-
-export interface StatementPresserRecapCalloutProps {
+export function StatementPresserRecapCallout({ reversal, stats }: {
   reversal: MacroStatementPresserReversal
   stats?: MacroStatementPresserStats | null
-  catalystShortTitle: string
-}
-
-export function StatementPresserRecapCallout({
-  reversal,
-  stats = null,
-  catalystShortTitle,
-}: StatementPresserRecapCalloutProps) {
-  const outcomeLabel = formatStatementPresserOutcomeLabel(reversal.outcome)
-  const noiseFloorLabel = `${reversal.noiseFloorPct.toFixed(2)}%`
-
-  let historicalContext: string | null = null
-  if (stats && stats.directionalStatementCount > 0) {
-    if (stats.fullReversalPct != null && stats.anyOppositePresserPct != null) {
-      historicalContext = `${catalystShortTitle} cohort: full reversal in ${String(stats.fullReversalCount)} of ${String(stats.directionalStatementCount)} directional statements (${stats.fullReversalPct.toFixed(0)}%); opposite press-conference move in ${String(stats.fullReversalCount + stats.fadeCount)} of ${String(stats.directionalStatementCount)} (${stats.anyOppositePresserPct.toFixed(0)}%).`
-    } else {
-      historicalContext = `${catalystShortTitle} cohort (Small sample): full reversal in ${String(stats.fullReversalCount)} of ${String(stats.directionalStatementCount)} directional statements; opposite presser move in ${String(stats.fullReversalCount + stats.fadeCount)} of ${String(stats.directionalStatementCount)}.`
-    }
-  }
-
+}) {
+  const legs = [
+    ['Statement · 0–15m', reversal.statementReturn15mPct],
+    ['Before press · 15–30m', reversal.prePresserDriftPct],
+    ['Press · 30–90m', reversal.presserReturnPct],
+    ['Net · 90m', reversal.totalReturn90mPct],
+  ] as const
   return (
-    <Panel className="overflow-hidden border-brand-peach/30">
-      <div data-testid="statement-presser-recap">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-brand-border/20 px-5 py-4">
-        <div>
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-peach">
-            Statement vs. Press Conference
-          </p>
-          <h2 className="mt-0.5 text-base font-semibold text-content-primary">
-            Did the press conference reverse the initial statement reaction?
-          </h2>
-        </div>
-        <span
-          data-reversal-outcome={reversal.outcome}
-          className={`inline-flex items-center border px-2.5 py-1 font-mono text-xs font-semibold ${outcomePillClass(reversal.outcome)}`}
-        >
-          {outcomeLabel}
-        </span>
+    <section className="md-presser" data-testid="statement-presser-recap">
+      <div className="md-between">
+        <h2>Statement and press conference</h2>
+        <strong className="md-accent" data-reversal-outcome={reversal.outcome}>
+          {formatStatementPresserOutcomeLabel(reversal.outcome)}
+        </strong>
       </div>
-
-      <dl className="grid grid-cols-1 divide-y divide-brand-border/20 bg-app-bg/55 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <div className="px-5 py-3.5">
-          <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-content-tertiary">
-            Statement (+15m)
-          </dt>
-          <dd
-            className={`mt-1 font-mono text-xl font-bold tabular-nums ${signedColor(reversal.statementReturn15mPct)}`}
-          >
-            {formatSignedPct(reversal.statementReturn15mPct)}
-          </dd>
-          <p className="mt-0.5 text-[11px] text-content-tertiary">
-            Reference 0m → +15m close
-          </p>
-        </div>
-
-        <div className="px-5 py-3.5">
-          <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-content-tertiary">
-            Press Conference (+30m → +90m)
-          </dt>
-          <dd
-            className={`mt-1 font-mono text-xl font-bold tabular-nums ${signedColor(reversal.presserReturnPct)}`}
-          >
-            {formatSignedPct(reversal.presserReturnPct)}
-          </dd>
-          <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
-            {reversal.prePresserDriftPct != null
-              ? `Pre-presser (+15m → +30m): ${formatSignedPct(reversal.prePresserDriftPct)}`
-              : 'Measured strictly from +30m presser start'}
-          </p>
-        </div>
-
-        <div className="px-5 py-3.5">
-          <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-content-tertiary">
-            Net 90m Move (+90m)
-          </dt>
-          <dd
-            className={`mt-1 font-mono text-xl font-bold tabular-nums ${signedColor(reversal.totalReturn90mPct)}`}
-          >
-            {formatSignedPct(reversal.totalReturn90mPct)}
-          </dd>
-          <p className="mt-0.5 text-[11px] text-content-tertiary">
-            {reversal.hasInteriorGap
-              ? 'Includes interior minute gap (excluded from aggregates)'
-              : reversal.complete
-                ? 'Complete 90-minute window'
-                : 'Awaiting +90m close'}
-          </p>
-        </div>
+      <dl>
+        {legs.map(([label, change]) => (
+          <div key={label}>
+            <dt className="md-label">{label}</dt>
+            <dd className={change == null ? 'md-muted' : tone(change)}>{formatSignedPct(change)}</dd>
+          </div>
+        ))}
       </dl>
-
-      <div className="space-y-1.5 border-t border-brand-border/20 bg-app-bg/35 px-5 py-3 text-xs">
-        {reversal.summaryText ? (
-          <p className="text-content-primary">{reversal.summaryText}</p>
-        ) : null}
-        {historicalContext ? (
-          <p className="font-mono text-[11px] text-brand-peach">{historicalContext}</p>
-        ) : null}
-        <p className="text-[11px] text-content-tertiary">
-          Deterministic {noiseFloorLabel} (5 bps) noise dead-zone. Reversal attribution requires the
-          press-conference leg (+30m → +90m) to oppose the initial +15m statement direction.
-        </p>
-      </div>
-      </div>
-    </Panel>
+      <p className="md-note">
+        {reversal.hasInteriorGap ? 'Missing minutes exclude this release from reversal statistics. ' :
+          !reversal.complete ? 'Awaiting the +90m close. ' : ''}
+        {stats && stats.directionalStatementCount > 0 && (
+          <>Prior directional statements · {stats.directionalStatementCount} total, {stats.fullReversalCount} full
+            {' '}{stats.fullReversalCount === 1 ? 'reversal' : 'reversals'}, {stats.fadeCount} partial
+            {' '}{stats.fadeCount === 1 ? 'fade' : 'fades'}. {stats.smallSample && 'Small sample. '}</>
+        )}
+        Reversals require an opposing press conference move. The noise floor is {reversal.noiseFloorPct.toFixed(2)}%
+        {' '}({Math.round(reversal.noiseFloorPct * 100)} bps).
+      </p>
+    </section>
   )
 }
-
 export interface StatementPresserSeriesPanelProps {
   stats: MacroStatementPresserStats
   catalystShortTitle: string

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -380,8 +380,9 @@ describe('Plether Macro UI & Integration workflows', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(50)
     })
-    expect(screen.getByText('When the release surprised, how did PLXY react?')).toBeInTheDocument()
-    expect(screen.getByText('Previous Six Releases — PLXY Reaction Paths')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Historical outcomes' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /pre-release close through \+15m for 1 release/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Replay 4 Dec 2026 NFP' })).toBeInTheDocument()
 
     // 2. Advance past T-15m -> Live waiting (raw PLXY, reference pending)
     await act(async () => {
@@ -389,7 +390,10 @@ describe('Plether Macro UI & Integration workflows', () => {
       await vi.advanceTimersByTimeAsync(1_100)
     })
     expect(screen.getByText(/Live · Waiting for release/i)).toBeInTheDocument()
-    expect(screen.getByText(/Pre-Release PLXY Basket Price/i)).toBeInTheDocument()
+    // The boundary enables the live query. Flush its first price response.
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    expect(screen.getByRole('img', { name: /pre-release absolute PLXY price chart/i })).toBeInTheDocument()
+    expect(screen.getByText('Latest close · 13:25 UTC')).toBeInTheDocument()
 
     // 3. Advance past T (simulate suspended tab jump straight to T+20m!) -> Live reaction + awaiting official result
     currentWindowCandles = makeTestCandles('2027-01-08T13:30:00Z', 20)
@@ -399,7 +403,9 @@ describe('Plether Macro UI & Integration workflows', () => {
     })
     expect(screen.getByText(/Live · Reaction/i)).toBeInTheDocument()
     expect(screen.getAllByText(/Awaiting official result/i).length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText(/\+0\.25%/).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByRole('img', { name: /release-relative PLXY/ })).toBeInTheDocument()
+    expect(screen.getByText('Latest close · 13:50 UTC')).toBeInTheDocument()
+    expect(screen.getAllByText('+0.250%').length).toBeGreaterThanOrEqual(1)
 
     // 4. Advance past T+60m -> Recap replay frozen view with takeaway & indicative leverage strip
     currentWindowCandles = makeTestCandles('2027-01-08T13:30:00Z', 60)
@@ -407,12 +413,30 @@ describe('Plether Macro UI & Integration workflows', () => {
       vi.setSystemTime(new Date('2027-01-08T14:35:00Z'))
       await vi.advanceTimersByTimeAsync(6_000)
     })
-    expect(screen.getByText(/Frozen PLXY Release Replay/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'PLXY replay' })).toBeInTheDocument()
     expect(screen.getByTestId('macro-takeaway')).toHaveTextContent(/PLXY rose 0\.25% by \+15m/i)
     expect(screen.getByText(/Indicative gross sensitivity \(raw-notional leverage/i)).toBeInTheDocument()
   })
 
-  it('shows Price delayed when newest bucket is >120s behind clock, disables card export while stale, and keeps playbook usable on outage', async () => {
+  it('keeps historical paths interactive and offers retry when the live price request fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false })
+    vi.setSystemTime(new Date('2027-01-08T13:35:00Z'))
+    const unavailable = vi.fn(() => new Response(null, { status: 503 }))
+    installMacroFetchMock(makeBuiltFixtures(), unavailable)
+    renderWithQuery(<MacroEventPage slug="nfp-2027-01-08" />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    expect(screen.getByText(/Live price stream temporarily unavailable/)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /through \+15m for 1 release/ })).toBeVisible()
+    expect(screen.queryByLabelText('PLXY checkpoints')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh prices' }))
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    expect(unavailable).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Download PNG' })).not.toBeInTheDocument()
+  })
+
+  it('shows Price delayed when newest bucket is >120s behind clock and disables card export while stale', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: false })
     vi.setSystemTime(new Date('2027-01-08T13:35:00Z'))
     const built = makeBuiltFixtures()
@@ -446,12 +470,13 @@ describe('Plether Macro UI & Integration workflows', () => {
     })
 
     expect(screen.getByText(/Price delayed\./i)).toBeInTheDocument()
-    expect(screen.getByText('When the release surprised, how did PLXY react?')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Historical outcomes' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Replay 4 Dec 2026 NFP' })).toBeInTheDocument()
 
     // Open share modal while stale -> PNG export disabled, canonical link offered instead
     fireEvent.click(screen.getByRole('button', { name: 'Share' }))
     expect(screen.getByText(/Image export temporarily disabled/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copy canonical link' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Download PNG' })).not.toBeInTheDocument()
   })
 
@@ -479,7 +504,7 @@ describe('Plether Macro UI & Integration workflows', () => {
       expect(screen.getByText(/Correction \(rev 1\)/i)).toBeInTheDocument()
     })
     fireEvent.click(screen.getByRole('button', { name: 'Share' }))
-    expect(screen.getByText('Share Plether Macro card')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Share event' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Download PNG' })).toBeInTheDocument()
     unmountEvent()
 
@@ -677,9 +702,9 @@ describe('Plether Macro UI & Integration workflows', () => {
       ['/macro/fomc-2026-12-16'],
     )
     await waitFor(() => {
-      expect(screen.getByText(/Frozen PLXY Release Replay \(−15m to \+90m\)/i)).toBeInTheDocument()
+      expect(screen.getByRole('img', { name: /from minus 15m to plus 90m/i })).toBeInTheDocument()
     })
-    expect(screen.getByText('+90m PLXY Return')).toBeInTheDocument()
+    expect(screen.getByLabelText('PLXY checkpoints')).toHaveTextContent('+90m PLXY return')
     expect(container.querySelector('[data-marker-kind="press_conference"]')).not.toBeNull()
     const reversalBox = screen.getByTestId('statement-presser-recap')
     expect(reversalBox).toHaveTextContent(/Full reversal/i)
@@ -1089,16 +1114,17 @@ describe('Plether Macro UI & Integration workflows', () => {
       ['/macro/boj-2026-12-18'],
     )
     await waitFor(() => {
-      expect(screen.getByText(/Tokyo session \(02:30–04:30 UTC\) \(Absolute PLXY\)/i)).toBeInTheDocument()
+      expect(screen.getByRole('img', { name: /absolute PLXY session chart/i })).toBeInTheDocument()
     })
     // No T (0m) anchor marker on unscheduled Tokyo session chart
     expect(container.querySelector('[data-marker-kind="statement"]')).toBeNull()
 
     // Switch to Press conference tab -> minute-aligned replay with T (0m) marker & +15m return
     fireEvent.click(screen.getByRole('button', { name: /Press conference \(06:30 UTC\)/i }))
-    expect(screen.getByText(/Press Conference PLXY Replay \(−15m to \+60m\)/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'PLXY · Press conference' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /from minus 15m to plus 60m/i })).toBeInTheDocument()
     expect(container.querySelector('[data-marker-kind="statement"]')).not.toBeNull()
-    expect(screen.getByText('+15m PLXY Return')).toBeInTheDocument()
+    expect(screen.getByLabelText('PLXY checkpoints')).toHaveTextContent('+15m PLXY return')
     unmountBoj()
 
     // 3. Phase 2 Methodology page documents 90m reversal, CME FedWatch/OIS, and BoJ dual windows
@@ -1208,20 +1234,21 @@ describe('Plether Macro UI & Integration workflows', () => {
       <MacroEventPage slug="nfp-2027-01-08" />,
       ['/macro/nfp-2027-01-08'],
     )
-    await waitFor(() => {
-      expect(screen.getByTestId('upcoming-peer-mini-charts')).toBeInTheDocument()
-    })
-    expect(screen.getByText('Awaiting consensus')).toBeInTheDocument()
+    const history = await screen.findByRole('region', { name: 'Past releases' })
+    expect(screen.getByText('Forecast', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Pending')
+    expect(within(history).getAllByRole('link')).toHaveLength(2)
+    expect(screen.getByRole('img')).toHaveAccessibleName(/for 2 releases/)
 
-    const miniPanel = screen.getByTestId('upcoming-peer-mini-charts')
-    expect(miniPanel.querySelectorAll('a[href^="/macro/nfp-"]')).toHaveLength(2)
-
-    // Select Below consensus -> filters mini charts down to strictly 2026-12-04
-    fireEvent.click(screen.getByRole('button', { name: 'Below consensus' }))
-    expect(miniPanel.querySelectorAll('a[href^="/macro/nfp-"]')).toHaveLength(1)
-    expect(miniPanel).toHaveTextContent('2026-12-04')
-    expect(miniPanel).not.toHaveTextContent('2026-11-06')
-    expect(miniPanel).toHaveTextContent(/Filtered Releases — Below consensus/i)
+    // The scenario selection controls the overlay, the risk panel and the replay links.
+    const below = screen.getByRole('button', { name: /^Below forecast/ })
+    fireEvent.click(below)
+    expect(below).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('img')).toHaveAccessibleName(/for 1 release$/)
+    expect(within(history).getAllByRole('link')).toHaveLength(1)
+    expect(within(history).getByRole('link')).toHaveAttribute('href', '/macro/nfp-2026-12-04')
+    expect(screen.getByRole('region', { name: 'First five minutes' })).toHaveTextContent('1 release ·')
+    fireEvent.click(below)
+    expect(within(history).getAllByRole('link')).toHaveLength(2)
     unmountEvent()
 
     // 3. FOMC Series with only 12m releases disables 24m (no duplicate identical cohorts)

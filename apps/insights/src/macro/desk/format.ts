@@ -30,6 +30,10 @@ export function shortTitle(catalyst: MacroCatalyst) {
   return catalyst.shortTitle.replace(' (NFP)', '').replace('FOMC Rate Decision', 'Fed decision').replace(' Rate Decision', ' decision')
 }
 
+export function eventTitle(catalyst: MacroCatalyst) {
+  return catalyst.title.replace(/ \([A-Z]+\)$/, '').replace(' & Press Conference', '')
+}
+
 export function minute(t: number, origin = 'Pre') {
   return t === 0 ? origin : (t < 0 ? '−' : '+') + String(Math.abs(t)) + 'm'
 }
@@ -43,6 +47,10 @@ export function percent(n: number, digits = 3, signed = false) {
 
 export function tone(n: number) {
   return n > 0 ? 'md-up' : n < 0 ? 'md-down' : 'md-muted'
+}
+
+export function returnColor(value: number) {
+  return value > 0 ? 'var(--color-positive-dark)' : value < 0 ? 'var(--color-brand-orange)' : 'var(--color-content-tertiary)'
 }
 
 export function pathColor(index: number) {

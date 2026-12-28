@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { SlidingGroup } from '../../components/SlidingGroup'
 import type { TimeWindow } from './analysis'
 import { minute, percent, tone } from './format'
 
@@ -9,13 +10,13 @@ export function Segments<T extends string | number>({ label, options, value, onC
   onChange: (value: T) => void
 }) {
   return (
-    <div role="group" aria-label={label} className="md-segments">
+    <SlidingGroup role="group" aria-label={label} className="md-segments" indicatorClassName="md-selection">
       {options.map(option => (
         <button type="button" key={option} aria-pressed={option === value} onClick={() => { onChange(option); }}>
           {typeof option === 'number' ? minute(option) : option}
         </button>
       ))}
-    </div>
+    </SlidingGroup>
   )
 }
 

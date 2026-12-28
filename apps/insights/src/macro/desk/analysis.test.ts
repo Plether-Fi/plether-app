@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { MacroEventSnapshot, MacroManifest, MacroSeriesSnapshot } from '../types'
+import { median, SAMPLE_MEDIAN_MIN } from '../math'
 import { adverse, groupPaths, measureRisk, move, rankSeries, releasePaths } from './analysis'
 import { percent } from './format'
 import { LIMITS, readRisk, readWindow, scannerLink } from './selection'
@@ -17,6 +18,27 @@ const dec = releasePaths(payrolls).find(path => path.row.slug === 'nfp-2026-12-0
 const defaults = { side: 'long', start: 0, end: 15, limit: 0.15 } as const
 
 describe('PLXY release studies', () => {
+  it('reproduces the published 15-minute scenario counts and medians for every timed release', () => {
+    for (const entry of manifest.events) {
+      const { catalyst, peers, cohort } = published<MacroEventSnapshot>(entry.assetPath)
+      const paths = releasePaths({ catalyst, releases: peers })
+      if (entry.timingPrecision === 'day_only') {
+        expect(paths, entry.slug).toHaveLength(0)
+        continue
+      }
+      expect(paths, entry.slug).toHaveLength(cohort.eligiblePriceCount)
+      const sizes = paths.map(path => Math.abs(move(path, 0, 15)))
+      expect(sizes.length >= SAMPLE_MEDIAN_MIN ? median(sizes) : null, entry.slug).toEqual(cohort.medianAbs15mPct)
+      for (const scenario of cohort.scenarios) {
+        const values = groupPaths(paths, scenario.direction).map(path => move(path, 0, 15))
+        expect(values, entry.slug).toHaveLength(scenario.eligibleReturnCount)
+        expect(values.filter(v => v > 0), entry.slug).toHaveLength(scenario.usdUpCount)
+        expect(values.filter(v => v < 0), entry.slug).toHaveLength(scenario.usdDownCount)
+        expect(values.length >= SAMPLE_MEDIAN_MIN ? median(values) : null, entry.slug).toEqual(scenario.median15mPct)
+      }
+    }
+  })
+
   it('matches the source candle closes for every eligible path and selectable window', () => {
     let compared = 0
     for (const snapshot of series) {

@@ -619,7 +619,9 @@ export async function runMacroPhase2Rehearsal({
       dims.width !== 2400 ||
       dims.height !== 1260 ||
       fomcCard.payload.reversalOutcomeLabel !== 'Full reversal' ||
-      !fomcCard.svg.includes('Presser (+30m)') ||
+      !fomcCard.svg.includes('PLXY return after 90 minutes') ||
+      !fomcCard.svg.includes(fomcCard.payload.returnText) ||
+      fomcCard.svg.includes('INDICATIVE GROSS') ||
       fomcCard.svg.includes('100% @')
     ) {
       throw new Error('Drill 1 failed: FOMC 90m card verification mismatch.');

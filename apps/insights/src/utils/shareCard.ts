@@ -7,6 +7,7 @@ import { buildAddressAvatarInnerSvg } from './addressAvatar'
 import {
   buildMacroMatrixCardSvg,
   buildMacroRecapCardSvg,
+  macroCardText,
 } from '../macro/macroCardSvg.js'
 import type {
   MacroMatrixCardPayload,
@@ -1388,17 +1389,8 @@ export function shareCardFilename(data: ShareCardData): string {
 
 export function buildShareTweetUrl(data: ShareCardData, pageUrl: string): string {
   let headline: string
-  if (data.kind === 'macro_matrix') {
-    const est = data.consensusText ? ` (est ${data.consensusText})` : ''
-    headline = `${data.catalystTitle} · ${data.referencePeriodLabel}${est}: historical PLXY reaction matrix & live release tracker on Plether Macro.`
-  } else if (data.kind === 'macro_recap') {
-    const printPart = data.priceOnly
-      ? 'official print pending'
-      : data.firstActualText
-        ? `actual ${data.firstActualText}${data.consensusText ? ` vs ${data.consensusText} est` : ''}${data.surpriseLabel ? ` (${data.surpriseLabel})` : ''}`
-        : 'price-only snapshot'
-    const tailFact = data.reversalFact ?? data.earlyMovementFact
-    headline = `${data.catalystTitle} (${data.referencePeriodLabel}) — ${printPart}: PLXY ${data.returnText} at +${data.horizon}. ${tailFact}.`
+  if (data.kind === 'macro_matrix' || data.kind === 'macro_recap') {
+    headline = macroCardText(data)
   } else if (data.kind === 'liquidity_efficiency') {
     const turn24 = data.turnover24hX100 != null ? `${(data.turnover24hX100 / 100).toFixed(2)}x` : null
     const turn7 = data.turnover7dAvgDailyX100 != null ? `${(data.turnover7dAvgDailyX100 / 100).toFixed(2)}x/d` : null

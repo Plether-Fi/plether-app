@@ -1882,20 +1882,20 @@ function MacroShareCardsShowcase() {
     ...(fomcRecap90 ? [{ id: 'fomc-90m', label: '+90m Recap (FOMC)', data: fomcRecap90 }] : []),
     ...(cpiRecap15 ? [{ id: 'cpi-15m', label: '+15m Recap (CPI)', data: cpiRecap15 }] : []),
     ...(nfpRecap60 ? [{ id: 'nfp-60m', label: '+60m Recap (NFP)', data: nfpRecap60 }] : []),
-    { id: 'nfp-matrix', label: 'Scenario Matrix (Jan NFP)', data: upcomingMatrix },
+    { id: 'nfp-matrix', label: 'Typical move (Jan NFP)', data: upcomingMatrix },
   ]
 
   const cards = [
     {
-      title: 'Scenario Matrix Card (Pre-Release · Jan 8 NFP)',
-      subtitle: '2400×1260 export with 3 historical scenarios + indicative 50×/150×/333× strip',
+      title: 'Upcoming NFP release',
+      subtitle: 'Median absolute PLXY move across eligible releases after 15 minutes',
       svg: buildShareCardSvg(upcomingMatrix),
     },
     ...(fomcRecap90
       ? [
           {
-            title: '+90m Statement-vs-Presser Recap Card (Phase 2 · FOMC)',
-            subtitle: 'Includes +30m Presser marker, Full Reversal badge, and 90m reaction path',
+            title: 'FOMC recap',
+            subtitle: 'PLXY return 90 minutes after the statement',
             svg: buildShareCardSvg(fomcRecap90),
           },
         ]
@@ -1903,8 +1903,8 @@ function MacroShareCardsShowcase() {
     ...(cpiRecap15
       ? [
           {
-            title: '+15m Observed Recap Card (Real Dec 10 CPI)',
-            subtitle: '+0.10% (+60m +0.23%) · Observed intraminute OHLC first-5m excursion',
+            title: 'US CPI recap',
+            subtitle: 'PLXY return 15 minutes after the release',
             svg: buildShareCardSvg(cpiRecap15),
           },
         ]
@@ -1912,8 +1912,8 @@ function MacroShareCardsShowcase() {
     ...(nfpRecap60
       ? [
           {
-            title: '+60m Sampled Recap Card (Real Dec 4 NFP)',
-            subtitle: '−0.17% (+15m −0.37%) · Sampled history disclosure',
+            title: 'US payrolls recap',
+            subtitle: 'PLXY return 60 minutes after the release',
             svg: buildShareCardSvg(nfpRecap60),
           },
         ]

@@ -16,7 +16,7 @@ export interface ReleasePath {
 // The publisher has already checked the basket, reference and +15m eligibility
 // and stripped provisional candles. Only use the contiguous part of each path.
 // A missing +45m close must not invalidate an otherwise complete +15m study.
-export function releasePaths(snapshot: MacroSeriesSnapshot): ReleasePath[] {
+export function releasePaths(snapshot: Pick<MacroSeriesSnapshot, 'releases' | 'catalyst'>): ReleasePath[] {
   const paths: ReleasePath[] = []
   for (const row of snapshot.releases) {
     if (

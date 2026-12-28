@@ -355,11 +355,13 @@ export function useMacroEventSnapshot(slug: string | null) {
 
   const eventQuery = useQuery({
     queryKey: ['insights', 'macro', 'event', slug, assetPath],
-    queryFn: ({ signal }) => {
+    queryFn: async ({ signal }) => {
       if (!assetPath) {
         throw new Error('Missing Macro event asset path.')
       }
-      return getMacroEventSnapshot(assetPath, signal)
+      const snapshot = await getMacroEventSnapshot(assetPath, signal)
+      if (snapshot.event.slug !== slug) throw new Error('Unexpected Macro event.')
+      return snapshot
     },
     enabled: Boolean(slug && assetPath && manifest?.features.enabled),
     staleTime: Infinity,

@@ -1,6 +1,9 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useId, useMemo, useState } from 'react'
+import { ThresholdGradient } from '../components/ThresholdGradient'
 import { useContainerWidth } from '../hooks/useContainerWidth'
 import { formatUtc } from '../utils/format'
+import { percentScale } from './desk/chartScale'
+import { dateLabel, minute, percent, returnColor, tone } from './desk/format'
 import { formatSignedPct } from './math.ts'
 import type {
   MacroDisplayPoint,
@@ -21,6 +24,7 @@ export interface ReactionChartProps {
   markers?: readonly MacroEventMarker[]
   hideReleaseMarker?: boolean
   height?: number
+  compact?: boolean
 }
 
 interface SegmentPoint {
@@ -38,24 +42,28 @@ function formatUtcClockShort(iso: string | null): string {
   return `${hh}:${mm}`
 }
 
-function markerColorHex(kind: MacroEventMarker['kind']): string {
-  if (kind === 'press_conference') return '#6ee7ff'
-  if (kind === 'overlap') return '#f7d977'
-  return '#ffab96'
+function markerColor(kind: MacroEventMarker['kind']): string {
+  if (kind === 'press_conference') return 'var(--color-chart-blue, #6ee7ff)'
+  if (kind === 'overlap') return 'var(--color-brand-yellow, #f7d977)'
+  return 'var(--color-brand-peach, #ffab96)'
 }
 
-function buildSegmentedPath(points: readonly SegmentPoint[]): string {
+function buildSegmentedPath(points: readonly SegmentPoint[], baseline?: number): string {
   if (points.length === 0) return ''
   const parts: string[] = []
-  let prevOffset: number | null = null
+  let prev: SegmentPoint | undefined
+  const zero = baseline?.toFixed(1)
   for (const pt of points) {
-    if (prevOffset === null || pt.offset - prevOffset > 1.15) {
-      parts.push(`M${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
-    } else {
-      parts.push(`L${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
+    const gap = !prev || pt.offset - prev.offset > 1.15
+    // Close the fill at each gap. Missing minutes must stay blank.
+    if (gap && zero != null) {
+      if (prev) parts.push(`L${prev.x.toFixed(1)},${zero} Z`)
+      parts.push(`M${pt.x.toFixed(1)},${zero}`)
     }
-    prevOffset = pt.offset
+    parts.push(`${gap && zero == null ? 'M' : 'L'}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
+    prev = pt
   }
+  if (zero != null && prev) parts.push(`L${prev.x.toFixed(1)},${zero} Z`)
   return parts.join(' ')
 }
 
@@ -71,14 +79,17 @@ export function ReactionChart({
   markers = [],
   hideReleaseMarker = false,
   height = 290,
+  compact = false,
 }: ReactionChartProps) {
   const [containerRef, containerWidth] = useContainerWidth(720)
+  const gradient = useId()
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
 
-  const width = Math.max(280, containerWidth)
-  const padLeft = 58
-  const padRight = 18
-  const padTop = 20
+  const width = Math.max(compact ? 232 : 280, containerWidth)
+  const narrow = compact && width < 450
+  const padLeft = narrow ? 49 : 58
+  const padRight = compact ? 8 : 18
+  const padTop = compact ? 32 : 20
   const padBottom = 32
   const plotW = Math.max(160, width - padLeft - padRight)
   const plotH = Math.max(120, height - padTop - padBottom)
@@ -162,14 +173,18 @@ export function ReactionChart({
     return { min: lo - span * 0.14, max: hi + span * 0.14 }
   }, [effectiveMaxOffset, filteredActive, isolatedPeerSlug, mode, pointwiseBand, visiblePeers])
 
+  const axis = useMemo(() => compact && mode === 'relative'
+    ? percentScale([yDomain.min, yDomain.max], narrow) : null, [compact, mode, narrow, yDomain])
+  const minY = axis?.low ?? yDomain.min
+  const maxY = axis?.high ?? yDomain.max
   const toX = useCallback(
     (offset: number): number => padLeft + ((offset - minOffset) / spanOffset) * plotW,
     [minOffset, padLeft, plotW, spanOffset],
   )
   const toY = useCallback(
     (val: number): number =>
-      padTop + (1 - (val - yDomain.min) / Math.max(yDomain.max - yDomain.min, 1e-9)) * plotH,
-    [padTop, plotH, yDomain.max, yDomain.min],
+      padTop + (1 - (val - minY) / Math.max(maxY - minY, 1e-9)) * plotH,
+    [padTop, plotH, maxY, minY],
   )
 
   const hasRenderableData =
@@ -218,7 +233,7 @@ export function ReactionChart({
 
   const xTicks = useMemo(() => {
     if (isSessionRawMode) {
-      const steps = 4
+      const steps = narrow ? 2 : 4
       const ticks: { offset: number; label: string }[] = []
       const firstPt = filteredActive.at(0)
       const lastPt = filteredActive.at(-1)
@@ -240,8 +255,9 @@ export function ReactionChart({
       return ticks
     }
 
-    const offsets =
-      effectiveMaxOffset === 15
+    const offsets = narrow && effectiveMaxOffset > 15
+      ? effectiveMaxOffset === 90 ? [0, 30, 60, 90] : [0, 15, 30, 45, 60]
+      : effectiveMaxOffset === 15
         ? [-15, -5, 0, 5, 10, 15]
         : effectiveMaxOffset === 90
           ? [-15, 0, 15, 30, 45, 60, 75, 90]
@@ -250,7 +266,7 @@ export function ReactionChart({
       offset: tick,
       label: tick === 0 ? '0m' : tick > 0 ? `+${String(tick)}m` : `−${String(Math.abs(tick))}m`,
     }))
-  }, [effectiveMaxOffset, filteredActive, isSessionRawMode])
+  }, [effectiveMaxOffset, filteredActive, isSessionRawMode, narrow])
 
   const secondaryMarkers = useMemo(
     () =>
@@ -265,16 +281,19 @@ export function ReactionChart({
     [effectiveMaxOffset, isSessionRawMode, markers, minOffset],
   )
 
-  const yTicks = [yDomain.max, (yDomain.max + yDomain.min) / 2, yDomain.min]
+  const yTicks = axis?.ticks ?? [yDomain.max, (yDomain.max + yDomain.min) / 2, yDomain.min]
 
-  const activeLinePath = useMemo(() => {
+  const { activeLinePath, area } = useMemo(() => {
     const segs: SegmentPoint[] = []
     for (const pt of finalizedActive) {
       const val = mode === 'raw_plxy' ? pt.displayClose : pt.returnPct
       if (val == null || !Number.isFinite(val)) continue
       segs.push({ x: toX(pt.offsetMinutes), y: toY(val), offset: pt.offsetMinutes })
     }
-    return buildSegmentedPath(segs)
+    return {
+      activeLinePath: buildSegmentedPath(segs),
+      area: mode === 'relative' ? buildSegmentedPath(segs, toY(0)) : '',
+    }
   }, [finalizedActive, mode, toX, toY])
 
   const provisionalSegment = useMemo(() => {
@@ -297,18 +316,14 @@ export function ReactionChart({
     }
   }, [finalizedActive, mode, provisionalPoint, toX, toY])
 
-  const activeStrokeColor = useMemo(() => {
-    if (mode === 'raw_plxy') return '#ffab96'
-    const last = finalizedActive.at(-1)
-    if (last?.returnPct == null) return '#ffab96'
-    if (last.returnPct > 0) return '#00ff99'
-    if (last.returnPct < 0) return '#ff572d'
-    return '#f7d977'
-  }, [finalizedActive, mode])
+  const absolute = 'var(--color-brand-peach)'
+  const activeStrokeColor = mode === 'relative' ? 'url(#' + gradient + '-stroke)' : absolute
+  const dot = (value?: number | null) => mode === 'relative' && value != null ? returnColor(value) : absolute
+  const singlePeer = !filteredActive.length && visiblePeers.length === 1
 
   function handlePointerMove(clientX: number, rect: DOMRect) {
     if (interactivePoints.length === 0) return
-    const localX = clientX - rect.left
+    const localX = (clientX - rect.left) * width / rect.width
     let nearest = 0
     let bestDist = Infinity
     for (let i = 0; i < interactivePoints.length; i += 1) {
@@ -321,9 +336,19 @@ export function ReactionChart({
     setHoverIdx(nearest)
   }
 
+  const isolated = visiblePeers.find(peer => peer.slug === isolatedPeerSlug)
+  const match = isolated && activeTip && !activeTip.provisional
+    ? isolated.overlayPoints.find(pt => pt.offsetMinutes === activeTip.offsetMinutes) : null
+  const peerName = isolated?.effectiveAt ? dateLabel(isolated.effectiveAt, true) : isolatedPeerSlug
+
   return (
     <div ref={containerRef} className="w-full min-w-0 space-y-2">
-      {isolatedPeerSlug ? (
+      {compact && isolatedPeerSlug ? (
+        <div className="md-between md-comparison-label">
+          <span>Comparing with <b>{peerName}</b></span>
+          <button type="button" className="md-link" onClick={onClearIsolation}>Clear comparison</button>
+        </div>
+      ) : isolatedPeerSlug ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border border-brand-peach/40 bg-brand-orange/10 px-3 py-1.5 text-xs">
           <span className="font-mono text-brand-peach">
             Isolating release: <strong>{isolatedPeerSlug}</strong>
@@ -345,7 +370,7 @@ export function ReactionChart({
           No PLXY minute candles are available for this chart view yet.
         </div>
       ) : (
-        <div className="relative border border-brand-border/20 bg-app-bg/55">
+        <div className={compact ? 'md-active-plot' : 'relative border border-brand-border/20 bg-app-bg/55'}>
           <svg
             role="img"
             aria-label={
@@ -365,6 +390,10 @@ export function ReactionChart({
             }}
             onMouseLeave={() => {
               setHoverIdx(null)
+            }}
+            onBlur={() => { setHoverIdx(null); }}
+            onPointerDown={(e) => {
+              handlePointerMove(e.clientX, e.currentTarget.getBoundingClientRect())
             }}
             onTouchMove={(e) => {
               const touch = e.touches.item(0)
@@ -389,11 +418,14 @@ export function ReactionChart({
               }
             }}
           >
+            {mode === 'relative' && (
+              <ThresholdGradient id={gradient} top={padTop} bottom={padTop + plotH} baseline={toY(0)} />
+            )}
             {/* Horizontal gridlines and Y axis labels */}
             {yTicks.map((val, idx) => {
               const y = toY(val)
               const label =
-                mode === 'raw_plxy' ? val.toFixed(4) : formatSignedPct(val, 2)
+                mode === 'raw_plxy' ? val.toFixed(4) : axis ? percent(val, axis.digits, true) : formatSignedPct(val, 2)
               return (
                 <g key={idx}>
                   <line
@@ -401,7 +433,7 @@ export function ReactionChart({
                     y1={y}
                     x2={padLeft + plotW}
                     y2={y}
-                    stroke="#ffab96"
+                    stroke="var(--color-brand-peach, #ffab96)"
                     strokeOpacity={0.12}
                     strokeWidth={1}
                   />
@@ -409,7 +441,7 @@ export function ReactionChart({
                     x={padLeft - 8}
                     y={y + 4}
                     textAnchor="end"
-                    fill="#aa98a0"
+                    fill="var(--color-content-tertiary, #aa98a0)"
                     fontSize={10}
                     fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                   >
@@ -426,7 +458,7 @@ export function ReactionChart({
                 y1={toY(0)}
                 x2={padLeft + plotW}
                 y2={toY(0)}
-                stroke="#ffab96"
+                stroke="var(--color-brand-peach, #ffab96)"
                 strokeOpacity={0.4}
                 strokeWidth={1}
                 strokeDasharray="4 4"
@@ -441,20 +473,20 @@ export function ReactionChart({
                   y1={padTop}
                   x2={toX(0)}
                   y2={padTop + plotH}
-                  stroke="#f7d977"
+                  stroke="var(--color-brand-yellow, #f7d977)"
                   strokeOpacity={0.75}
                   strokeWidth={1.3}
                   strokeDasharray="3 3"
                 />
                 <text
                   x={toX(0) + 5}
-                  y={padTop + 12}
-                  fill="#f7d977"
+                  y={compact ? 17 : padTop + 12}
+                  fill="var(--color-brand-yellow, #f7d977)"
                   fontSize={10}
                   fontWeight={700}
                   fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                 >
-                  T (0m)
+                  {compact ? 'Release' : 'T (0m)'}
                 </text>
               </g>
             ) : null}
@@ -462,8 +494,8 @@ export function ReactionChart({
             {/* Secondary event markers (e.g. +30m Press Conference for FOMC/ECB) */}
             {secondaryMarkers.map((marker) => {
               const mx = toX(marker.offsetMinutes)
-              const stroke = markerColorHex(marker.kind)
-              const alignRight = mx > padLeft + plotW - 110
+              const stroke = markerColor(marker.kind)
+              const alignRight = mx > padLeft + plotW - (narrow ? 58 : 110)
               return (
                 <g
                   key={`${marker.kind}-${String(marker.offsetMinutes)}`}
@@ -482,14 +514,14 @@ export function ReactionChart({
                   />
                   <text
                     x={alignRight ? mx - 5 : mx + 5}
-                    y={padTop + 12}
+                    y={compact ? 17 : padTop + 12}
                     textAnchor={alignRight ? 'end' : 'start'}
                     fill={stroke}
                     fontSize={10}
                     fontWeight={700}
                     fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                   >
-                    {marker.label}
+                    {narrow && marker.kind === 'press_conference' ? 'Presser' : marker.label}
                   </text>
                 </g>
               )
@@ -507,8 +539,8 @@ export function ReactionChart({
                 .join(' ')
               return (
                 <g data-layer="pointwise-band">
-                  <path d={poly} fill="#ffab96" fillOpacity={0.14} />
-                  <path d={medPath} fill="none" stroke="#ffab96" strokeOpacity={0.65} strokeWidth={1.6} strokeDasharray="5 3" />
+                  <path d={poly} fill="var(--color-brand-peach, #ffab96)" fillOpacity={0.14} />
+                  <path d={medPath} fill="none" stroke="var(--color-brand-peach, #ffab96)" strokeOpacity={0.65} strokeWidth={1.6} strokeDasharray="5 3" />
                 </g>
               )
             })() : null}
@@ -534,9 +566,9 @@ export function ReactionChart({
                       data-peer-slug={peer.slug}
                       d={d}
                       fill="none"
-                      stroke={isIso ? '#ffab96' : '#d8cbd0'}
-                      strokeOpacity={isIso ? 0.95 : 0.34}
-                      strokeWidth={isIso ? 2.4 : 1.3}
+                      stroke={singlePeer ? activeStrokeColor : isIso ? 'var(--color-chart-blue)' : 'var(--color-content-tertiary)'}
+                      strokeOpacity={isIso || singlePeer ? 0.95 : 0.34}
+                      strokeWidth={isIso || singlePeer ? 2.4 : 1.3}
                       strokeLinejoin="round"
                       strokeLinecap="round"
                     />
@@ -545,6 +577,7 @@ export function ReactionChart({
               : null}
 
             {/* Active release finalized path */}
+            {area && !pointwiseBand?.length && <path d={area} fill={'url(#' + gradient + '-fill)'} />}
             {activeLinePath ? (
               <path
                 data-layer="active-path"
@@ -573,8 +606,8 @@ export function ReactionChart({
                   cx={provisionalSegment.x2}
                   cy={provisionalSegment.y2}
                   r={4}
-                  fill="#250917"
-                  stroke={activeStrokeColor}
+                  fill="var(--color-surface-canvas, #250917)"
+                  stroke={dot(provisionalPoint?.returnPct)}
                   strokeWidth={2}
                 />
               </g>
@@ -588,7 +621,7 @@ export function ReactionChart({
                   y1={padTop}
                   x2={activeTip.x}
                   y2={padTop + plotH}
-                  stroke="#fff5f9"
+                  stroke="var(--color-content-primary, #fff5f9)"
                   strokeOpacity={0.35}
                   strokeWidth={1}
                 />
@@ -596,8 +629,8 @@ export function ReactionChart({
                   cx={activeTip.x}
                   cy={activeTip.y}
                   r={4.5}
-                  fill={activeStrokeColor}
-                  stroke="#250917"
+                  fill={dot(activeTip.returnPct)}
+                  stroke="var(--color-surface-canvas, #250917)"
                   strokeWidth={1.5}
                 />
               </g>
@@ -616,7 +649,7 @@ export function ReactionChart({
                       ? 'end'
                       : 'middle'
                 }
-                fill={!isSessionRawMode && tick.offset === 0 ? '#f7d977' : '#aa98a0'}
+                fill={!isSessionRawMode && tick.offset === 0 ? 'var(--color-brand-yellow, #f7d977)' : 'var(--color-content-tertiary, #aa98a0)'}
                 fontSize={10}
                 fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
               >
@@ -625,59 +658,77 @@ export function ReactionChart({
             ))}
           </svg>
 
-          {/* Accessible status/tooltip strip */}
-          <div
-            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-brand-border/15 bg-surface-panel/70 px-3.5 py-2 font-mono text-[11px]"
-            aria-live="off"
-          >
-            {activeTip ? (
-              <>
-                <span className="text-content-primary">
-                  {isSessionRawMode ? (
-                    <strong>{activeTip.utcIso ? formatUtc(activeTip.utcIso) : 'Session minute'}</strong>
-                  ) : (
-                    <>
-                      Offset{' '}
-                      <strong>
-                        {activeTip.offsetMinutes > 0
-                          ? `+${activeTip.offsetMinutes.toFixed(activeTip.provisional ? 1 : 0)}m`
-                          : `${activeTip.offsetMinutes.toFixed(activeTip.provisional ? 1 : 0)}m`}
-                      </strong>
-                      {activeTip.utcIso ? ` · ${formatUtc(activeTip.utcIso)}` : ''}
-                    </>
+          {compact ? (
+            <div className="md-readout" role="status">
+              {activeTip ? (
+                <>
+                  <span>{activeTip.utcIso && formatUtcClockShort(activeTip.utcIso) + ' UTC'}
+                    {!isSessionRawMode && ' · ' + minute(Number(activeTip.offsetMinutes.toFixed(1)), 'Pre')}</span>
+                  <span>PLXY {activeTip.displayClose?.toFixed(4)}</span>
+                  {mode === 'relative' && activeTip.returnPct != null && (
+                    <b className={tone(activeTip.returnPct)}>{percent(activeTip.returnPct, 3, true)}</b>
                   )}
-                </span>
-                <span className="flex flex-wrap items-center gap-3">
-                  {activeTip.displayClose != null ? (
-                    <span className="text-content-secondary">
-                      PLXY <strong className="text-content-primary">{activeTip.displayClose.toFixed(4)}</strong>
-                    </span>
-                  ) : null}
-                  {activeTip.returnPct != null ? (
-                    <span
-                      className={
-                        activeTip.returnPct > 0
-                          ? 'font-semibold text-positive'
-                          : activeTip.returnPct < 0
-                            ? 'font-semibold text-brand-orange'
-                            : 'text-content-primary'
-                      }
-                    >
-                      {formatSignedPct(activeTip.returnPct)}
-                    </span>
-                  ) : null}
-                  <span className="text-content-tertiary">
-                    {activeTip.provisional ? 'In-progress minute' : activeTip.quality}
+                  {match?.returnPct != null && <span className="md-peer-value">{peerName} · {percent(match.returnPct, 3, true)}</span>}
+                  {activeTip.provisional && <span>In progress</span>}
+                </>
+              ) : (
+                <span>Drag or use arrow keys to inspect each minute.{provisionalPoint && ' Dashed segment in progress.'}</span>
+              )}
+            </div>
+          ) : (
+            <div
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-brand-border/15 bg-surface-panel/70 px-3.5 py-2 font-mono text-[11px]"
+              aria-live="off"
+            >
+              {activeTip ? (
+                <>
+                  <span className="text-content-primary">
+                    {isSessionRawMode ? (
+                      <strong>{activeTip.utcIso ? formatUtc(activeTip.utcIso) : 'Session minute'}</strong>
+                    ) : (
+                      <>
+                        Offset{' '}
+                        <strong>
+                          {activeTip.offsetMinutes > 0
+                            ? `+${activeTip.offsetMinutes.toFixed(activeTip.provisional ? 1 : 0)}m`
+                            : `${activeTip.offsetMinutes.toFixed(activeTip.provisional ? 1 : 0)}m`}
+                        </strong>
+                        {activeTip.utcIso ? ` · ${formatUtc(activeTip.utcIso)}` : ''}
+                      </>
+                    )}
                   </span>
+                  <span className="flex flex-wrap items-center gap-3">
+                    {activeTip.displayClose != null ? (
+                      <span className="text-content-secondary">
+                        PLXY <strong className="text-content-primary">{activeTip.displayClose.toFixed(4)}</strong>
+                      </span>
+                    ) : null}
+                    {activeTip.returnPct != null ? (
+                      <span
+                        className={
+                          activeTip.returnPct > 0
+                            ? 'font-semibold text-positive'
+                            : activeTip.returnPct < 0
+                              ? 'font-semibold text-brand-orange'
+                              : 'text-content-primary'
+                        }
+                      >
+                        {formatSignedPct(activeTip.returnPct)}
+                      </span>
+                    ) : null}
+                    <span className="text-content-tertiary">
+                      {activeTip.provisional ? 'In-progress minute' : activeTip.quality}
+                    </span>
+                  </span>
+                </>
+              ) : (
+                <span className="text-content-tertiary">
+                  Hover, tap, or use left/right arrow keys on the chart to inspect minute closes.
+                  {provisionalPoint ? ' Dashed tip marks the mutable in-progress minute.' : ''}
                 </span>
-              </>
-            ) : (
-              <span className="text-content-tertiary">
-                Hover, tap, or use left/right arrow keys on the chart to inspect minute closes.
-                {provisionalPoint ? ' Dashed tip marks the mutable in-progress minute.' : ''}
-              </span>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

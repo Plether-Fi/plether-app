@@ -2006,74 +2006,39 @@ export function selectMacroSeriesOgCardData(manifest, catalystKey, origin = 'htt
 
 export function selectMacroEventOgCardData(eventSnapshot, origin = 'https://insights.plether.com') {
   if (!eventSnapshot?.event || !eventSnapshot?.catalyst) return null;
-  const { event, catalyst, archivedMetrics, cohort, rank15m, surprise } = eventSnapshot;
-  const networkName = eventSnapshot.network === 'sepolia' ? 'Arbitrum Sepolia' : 'Arbitrum One';
-  const canonicalUrl = `${origin}/macro/${event.slug}`;
-  const refPeriod = event.referencePeriod;
-
-  // Use stable schedule preview until a reviewed archived recap exists (never countdowns!)
-  if (archivedMetrics && (archivedMetrics.return60m?.complete || archivedMetrics.return15m?.complete)) {
-    const horizon = archivedMetrics.return60m?.complete ? '60m' : '15m';
-    const hm = horizon === '60m' ? archivedMetrics.return60m : archivedMetrics.return15m;
-    const returnPct = hm.returnPct;
-    if (returnPct != null && Number.isFinite(returnPct)) {
-      const sign = Math.abs(returnPct) < 0.005 ? '' : returnPct > 0 ? '+' : '−';
-      const returnText = `${sign}${Math.abs(returnPct).toFixed(2)}%`;
-      const maxOff = horizon === '15m' ? 15 : 60;
-      const chartPoints = (archivedMetrics.points || [])
-        .filter((pt) => !pt.provisional && pt.offsetMinutes >= -15 && pt.offsetMinutes <= maxOff)
-        .map((pt) => ({ offsetMinutes: pt.offsetMinutes, returnPct: pt.returnPct }));
-      const exc = archivedMetrics.earlyExcursion;
-      const earlyMovementFact = exc?.complete && exc.rangeWidthPct != null
-        ? `First 5m range ${exc.rangeWidthPct.toFixed(2)}% (${exc.basisLabel})`
-        : 'First 5m excursion unavailable';
-      const lev = horizon === '60m' ? archivedMetrics.leverage60m : archivedMetrics.leverage15m;
+  const { event, catalyst, archivedMetrics, cohort } = eventSnapshot;
+  const details = {
+    slug: event.slug,
+    catalystKey: catalyst.key,
+    catalystTitle: catalyst.title,
+    referencePeriodLabel: event.referencePeriod,
+    effectiveAt: event.effectiveAt,
+    schedulingStatus: event.schedulingStatus,
+    contentRevision: event.contentRevision,
+    networkName: eventSnapshot.network === 'sepolia' ? 'Arbitrum Sepolia' : 'Arbitrum One',
+    canonicalUrl: `${origin}/macro/${event.slug}`,
+  };
+  // Match the share dialog's longest completed checkpoint. Only reviewed
+  // archive prices can enter a cached link preview.
+  for (const horizon of ['90m', '60m', '15m']) {
+    const checkpoint = archivedMetrics?.[`return${horizon}`];
+    if (checkpoint?.complete && Number.isFinite(checkpoint.returnPct)) {
       return {
+        ...details,
         kind: 'macro_recap',
-        slug: event.slug,
-        catalystKey: catalyst.key,
-        catalystTitle: catalyst.title,
-        referencePeriodLabel: refPeriod,
-        effectiveAt: event.effectiveAt,
-        contentRevision: event.contentRevision,
         horizon,
         priceOnly: event.values?.firstActual == null,
-        networkName,
-        firstActualText: surprise?.formattedActual ?? null,
-        consensusText: surprise?.formattedConsensus ?? null,
-        surpriseLabel: surprise?.direction && surprise.direction !== 'unclassified' ? surprise.label : null,
-        surpriseDirection: surprise?.direction ?? 'unclassified',
-        returnPct,
-        returnText,
-        secondaryHorizonLabel:
-          horizon === '60m' && archivedMetrics.return15m?.returnPct != null
-            ? `+15m ${archivedMetrics.return15m.returnPct >= 0 ? '+' : '−'}${Math.abs(archivedMetrics.return15m.returnPct).toFixed(2)}%`
-            : null,
-        rankLabel: rank15m?.label ?? null,
-        earlyMovementFact,
-        leverageScale: lev,
-        chartPoints,
-        evidenceLabel: archivedMetrics.evidenceLabel,
-        asOfIso: eventSnapshot.asOf,
-        canonicalUrl,
+        returnPct: checkpoint.returnPct,
       };
     }
   }
 
   return {
-    kind: 'macro_schedule',
-    title: `${catalyst.title} · ${refPeriod}`,
-    subtitle:
-      event.values?.consensus != null && surprise?.formattedConsensus
-        ? `Consensus ${surprise.formattedConsensus} · Historical PLXY scenario matrix & live tracker`
-        : 'Scheduled USD catalyst · Historical PLXY paths & live reaction tracker',
-    effectiveAt: event.effectiveAt,
-    evidenceLabel:
-      cohort?.eligiblePriceCount > 0
-        ? `${String(cohort.eligiblePriceCount)} prior prints · ${cohort.rangeBasisLabel}`
-        : `${catalyst.reporter} · Published schedule`,
-    canonicalUrl,
-    networkName,
+    ...details,
+    kind: 'macro_matrix',
+    medianAbs15mPct: cohort?.medianAbs15mPct,
+    eligiblePriceCount: cohort?.eligiblePriceCount,
+    sessionWindow: event.sessionWindow,
   };
 }
 

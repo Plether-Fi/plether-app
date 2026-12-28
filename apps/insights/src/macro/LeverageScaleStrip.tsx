@@ -1,80 +1,50 @@
-import { formatUnsignedPct } from './math.ts'
-import type { MacroIndicativeLeverageScale } from './types.ts'
+import { useState } from 'react'
+import { Move, Segments } from './desk/Controls'
+import type { MacroIndicativeLeverageScale, MacroWindowMetrics } from './types'
 
-export interface LeverageScaleStripProps {
-  scale: MacroIndicativeLeverageScale
-  compact?: boolean
-}
-
-export function LeverageScaleStrip({ scale, compact = false }: LeverageScaleStripProps) {
-  const directionLabel =
-    scale.favorableDirection === 'long_usd'
-      ? 'Long USD direction'
-      : scale.favorableDirection === 'short_usd'
-        ? 'Short USD direction'
-        : scale.favorableDirection === 'flat'
-          ? 'Flat print'
-          : 'Awaiting finalized move'
-
+export function LeverageScaleStrip({ metrics }: { metrics: MacroWindowMetrics }) {
+  const [leverage, setLeverage] = useState(50)
+  const scales = [metrics.leverage15m, metrics.leverage60m, metrics.leverage90m].filter(
+    (scale): scale is MacroIndicativeLeverageScale => scale?.returnPct != null && scale.notionalScaleFactor != null,
+  )
+  if (!scales.length) return null
+  const first = scales[0]
   return (
-    <section
-      aria-label={`Indicative gross leverage sensitivity for +${scale.horizon}`}
-      className="border border-brand-border/25 bg-app-bg/50"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border/20 px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-peach">
-            Indicative Gross Sensitivity · +{scale.horizon}
-          </span>
-          <span className="font-mono text-[11px] text-content-tertiary">
-            ({directionLabel}
-            {scale.referenceDisplayClose != null && scale.notionalScaleFactor != null
-              ? ` · D₀ ${scale.referenceDisplayClose.toFixed(4)}, ×${scale.notionalScaleFactor.toFixed(2)} raw notional`
-              : ''}
+    <details className="md-leverage">
+      <summary>Leverage sensitivity</summary>
+      <div className="md-between">
+        <h2>Gross move on margin</h2>
+        <Segments label="Raw notional leverage" options={first.tiers.map(tier => String(tier.leverage) + '×')}
+          value={String(leverage) + '×'} onChange={value => { setLeverage(Number.parseInt(value, 10)); }} />
+      </div>
+      <table>
+        <thead><tr>
+          <th scope="col">Time</th><th scope="col">PLXY</th>
+          <th scope="col"><span className="md-up">Long USD</span></th>
+          <th scope="col"><span className="md-down">Short USD</span></th>
+        </tr></thead>
+        <tbody>
+          {scales.map(scale => {
+            const gross = scale.tiers.find(tier => tier.leverage === leverage)?.indicativeGrossMovePct
+            const value = scale.returnPct
+            if (value == null || gross == null) return null
+            // The archive stores an unsigned magnitude. Keep both sides fixed across horizons.
+            const long = Math.sign(value) * gross
+            return (
+              <tr key={scale.horizon}>
+                <th scope="row">+{scale.horizon}</th>
+                <td><Move value={value} /></td>
+                <td><Move value={long} digits={1} /></td>
+                <td><Move value={-long} digits={1} /></td>
+              </tr>
             )
-          </span>
-        </div>
-        <span className="font-mono text-xs text-content-secondary">
-          {scale.adverseExcursionLabel}:{' '}
-          <strong className="tabular-nums text-content-primary">
-            {scale.adverseExcursionPct != null
-              ? formatUnsignedPct(scale.adverseExcursionPct)
-              : 'Unavailable'}
-          </strong>
-        </span>
-      </div>
-
-      <div className={`grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-3 sm:divide-x sm:divide-y-0 ${compact ? 'text-xs' : 'text-sm'}`}>
-        {scale.tiers.map((tier) => (
-          <div key={tier.leverage} className="px-4 py-3">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="font-mono text-xs font-bold text-brand-peach">
-                {String(tier.leverage)}× gross sensitivity
-              </span>
-              <span className="font-mono text-[11px] text-content-tertiary">
-                raw notional
-              </span>
-            </div>
-            <div className="mt-1.5 flex items-baseline justify-between gap-2">
-              <span className="text-xs text-content-tertiary">Gross move on margin</span>
-              <span className="font-mono text-base font-bold tabular-nums text-content-primary">
-                {tier.indicativeGrossMovePct != null
-                  ? `${tier.indicativeGrossMovePct.toFixed(1)}%`
-                  : '—'}
-              </span>
-            </div>
-            {scale.adverseExcursionPct != null ? (
-              <p className="mt-1 font-mono text-[11px] text-content-tertiary">
-                vs. {formatUnsignedPct(scale.adverseExcursionPct)} first-5m adverse move
-              </p>
-            ) : null}
-          </div>
-        ))}
-      </div>
-
-      <p className="border-t border-brand-border/15 px-4 py-2 text-[11px] leading-4 text-content-tertiary">
-        {scale.disclosure}
+          })}
+        </tbody>
+      </table>
+      <p className="md-note">
+        {first.referenceDisplayClose != null && <>Reference PLXY {first.referenceDisplayClose.toFixed(4)} · </>}
+        {first.disclosure}
       </p>
-    </section>
+    </details>
   )
 }

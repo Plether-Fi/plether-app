@@ -11,8 +11,19 @@ import { useCallback, useEffect, useState } from 'react'
 export function useContainerWidth(
   fallbackWidth: number,
 ): [(node: HTMLElement | null) => void, number] {
+  const [ref, width] = useContainerSize(fallbackWidth)
+  return [ref, width]
+}
+
+// Only track height for plots whose containing layout sets both dimensions.
+// Width-only consumers may derive their height from the chart itself.
+export function useContainerSize(
+  fallbackWidth: number,
+  fallbackHeight = 0,
+): [(node: HTMLElement | null) => void, number, number] {
   const [element, setElement] = useState<HTMLElement | null>(null)
   const [width, setWidth] = useState(fallbackWidth)
+  const [height, setHeight] = useState(fallbackHeight)
 
   const refCallback = useCallback((node: HTMLElement | null) => {
     setElement(node)
@@ -23,16 +34,19 @@ export function useContainerWidth(
 
     const update = () => {
       let innerWidth = element.clientWidth
+      let innerHeight = fallbackHeight ? element.clientHeight : 0
       if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
         const style = window.getComputedStyle(element)
         const padLeft = parseFloat(style.paddingLeft) || 0
         const padRight = parseFloat(style.paddingRight) || 0
         innerWidth -= padLeft + padRight
+        if (fallbackHeight) innerHeight -= (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0)
       }
       const next = Math.round(innerWidth)
       if (next > 0) {
         setWidth(next)
       }
+      if (innerHeight > 0) setHeight(Math.round(innerHeight))
     }
 
     update()
@@ -42,7 +56,7 @@ export function useContainerWidth(
     return () => {
       observer.disconnect()
     }
-  }, [element])
+  }, [element, fallbackHeight])
 
-  return [refCallback, width]
+  return [refCallback, width, height]
 }

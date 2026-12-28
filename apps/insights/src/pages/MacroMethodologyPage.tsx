@@ -44,6 +44,14 @@ export function MacroMethodologyPage() {
           as a percentage of the starting close.
         </p>
         <p className="text-sm leading-6 text-content-secondary">
+          On an event page, <em>Past reactions</em> shows the median signed PLXY return for the
+          selected interval and group. The upcoming event card shows the median <em>size</em> of
+          the move from Pre to +15m across all eligible prior releases. A fall and a rise of
+          the same size count equally. Filters on the page leave that card unchanged. With fewer
+          than five eligible releases, the card shows the schedule. A recap card shows the signed
+          return for the selected checkpoint.
+        </p>
+        <p className="text-sm leading-6 text-content-secondary">
           The <Link className="text-brand-peach underline" to="/macro/risk-scanner">Risk scanner</Link> checks
           every close after A through B for a fall against a long or a rise against a short.
           The largest adverse move is zero if no close goes against that side. A release counts once
@@ -52,7 +60,7 @@ export function MacroMethodologyPage() {
           five releases. Ranking uses the fraction that reached the threshold, then the worst move.
         </p>
         <p className="text-sm leading-6 text-content-secondary">
-          Overlapping releases stay in the comparison. Sessions without a verified decision minute
+          The scanner includes overlapping releases. Sessions without a verified decision minute
           are excluded. Minute closes can miss intraminute moves. These are historical index changes
           before leverage, fees or execution costs. They cannot establish a stop fill or predict the next release.
         </p>
@@ -195,10 +203,9 @@ export function MacroMethodologyPage() {
             peer set and pinned window revisions permanently.
           </li>
           <li>
-            <strong>Overlapping windows:</strong> Releases whose live windows intersect another
-            covered release (such as ECB press conferences overlapping US PPI or Retail Sales) are
-            flagged automatically with an <em>Overlap</em> badge and can be excluded client-side via
-            the <em>Exclude overlaps</em> toggle in the Scenario Matrix.
+            When two release windows overlap, such as an ECB press conference and US PPI,
+            select <em>Exclude overlaps</em> under <em>Past reactions</em> to remove those
+            releases from the event comparison.
           </li>
           <li>
             <strong>Quality labels:</strong> <em>Observed Pyth basket</em> supports intraminute
@@ -208,19 +215,20 @@ export function MacroMethodologyPage() {
             use closes across the whole cohort and never blend OHLC extremes with sampled closes.
           </li>
           <li>
-            <strong>Display thresholds:</strong> 0 matches shows <em>No matching history</em>; 1–4
-            shows individual returns with a <em>Small sample</em> badge; 5+ shows median and range;
-            6+ complete comparable paths enables pointwise median / 25th–75th percentile bands
-            (linear interpolation at index <code className="font-mono">(n−1)×p</code>) and absolute
-            15m ranking (with explicit ties and denominator including today&apos;s print).
+            <em>Past reactions</em> skips groups with no releases. Groups with one to four
+            releases show <em>Small sample</em>. The individual returns appear in <em>Past releases</em>.
+            Medians require at least five observations. Six complete comparable paths enable
+            the pointwise median and 25th–75th percentile band (linear interpolation at index{' '}
+            <code className="font-mono">(n−1)×p</code>). The ranking by absolute 15-minute move
+            includes the current release and shows ties.
           </li>
           <li>
-            <strong>Indicative gross leverage sensitivity (50× / 150× / 333×):</strong> Plether
-            calculates contract notional from the raw basket price (<code className="font-mono">2 − D₀</code>),
+            <em>Leverage sensitivity</em> compares a long and a short at the same leverage.
+            Plether calculates contract notional from the raw basket price (<code className="font-mono">2 − D₀</code>),
             while P&amp;L uses displayed price changes (<code className="font-mono">D(k) − D₀</code>).
-            Indicative gross sensitivity on margin is therefore{' '}
-            <code className="font-mono">|R(k)| × L × D₀ / (2 − D₀)</code>, paired alongside the
-            observed first-5m adverse PLXY excursion. Theoretical 100%-loss distances are omitted
+            For a long, the indicative gross return on margin is{' '}
+            <code className="font-mono">R(k) × L × D₀ / (2 − D₀)</code>. A short has the opposite
+            sign. Theoretical 100%-loss distances are omitted
             because maintenance liquidation can occur earlier and could be mistaken for a liquidation
             threshold. {INDICATIVE_LEVERAGE_DISCLOSURE}
           </li>

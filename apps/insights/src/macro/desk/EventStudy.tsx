@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { macroSeriesOptions } from '../../api/macro'
+import { SlidingGroup } from '../../components/SlidingGroup'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui'
 import { MacroCountdown } from '../MacroCountdown'
 import type { MacroCatalyst, MacroManifest } from '../types'
@@ -9,7 +10,7 @@ import { adverse, GROUPS, groupPaths, releasePaths, type Group, type ReleasePath
 import { SAMPLE_MEDIAN_MIN } from '../math'
 import type { CalendarEntry } from './calendar'
 import { Segments, WindowControls } from './Controls'
-import { dateLabel, eventTime, minute, percent, scheduleLabel, symbol } from './format'
+import { dateLabel, eventTime, eventTitle, minute, percent, scheduleLabel, symbol } from './format'
 import { PathsChart } from './PathsChart'
 import { changeParams, CHECKPOINTS, readRisk, readWindow, SCAN_ENDS, scannerLink } from './selection'
 import { Checkpoints, PastReleases, StudyStats } from './StudyResults'
@@ -25,7 +26,7 @@ export function EventHeading({ entry, offset, live, replay, latest, onBack, onRe
 }) {
   const { next, catalyst } = entry
   const values = next?.valuesSummary
-  const title = catalyst.title.replace(/ \([A-Z]+\)$/, '').replace(' & Press Conference', '')
+  const title = eventTitle(catalyst)
   return (
     <header className="md-event-header">
       <h1>{replay ? symbol(catalyst.key) + ' · ' + dateLabel(replay.date, true) : title}</h1>
@@ -94,7 +95,7 @@ function ForecastFilters({ paths, group, onSelect, presser }: {
     )
   }
   return (
-    <div className="md-filters" role="group" aria-label="Actual versus forecast">
+    <SlidingGroup className="md-filters" indicatorClassName="md-filter-line" role="group" aria-label="Actual versus forecast">
       {groups.map(({ key, label, count }) => (
         <button key={key} type="button" aria-pressed={group === key} onClick={() => { onSelect(key); }}
           aria-label={label + ', ' + String(count) + (count === 1 ? ' release' : ' releases')}>
@@ -106,7 +107,7 @@ function ForecastFilters({ paths, group, onSelect, presser }: {
         {groupPaths(paths, group).length < SAMPLE_MEDIAN_MIN ? 'Small sample' : 'Past ' + symbol(paths[0].row.catalyst) + ' releases'}
       </span>
       <span className="md-group-compact">vs forecast</span>
-    </div>
+    </SlidingGroup>
   )
 }
 
@@ -119,7 +120,7 @@ function ReplayRisk({ path, window, source }: { path: ReleasePath; window: TimeW
         const { worst, at } = adverse(path, window, side)
         return (
           <span key={side}>
-            <span className="md-label">Worst against {side}</span>
+            <span className="md-label">Worst against <span className={side === 'long' ? 'md-up' : 'md-down'}>{side}</span></span>
             <b className="md-mono">{percent(worst)}{worst > 0 && ' at ' + minute(at)}</b>
           </span>
         )
@@ -195,7 +196,7 @@ export function EventStudy({ entry, manifest, live, offset, requestedReplay }: {
         {scan ? (
           <div className="md-linked md-between">
             <Link to={scannerLink(catalyst.key, scan)} className="md-link">← Risk scanner</Link>
-            <span>{scan.side === 'long' ? 'Long' : 'Short'} USD · {percent(scan.limit, 2)} adverse move</span>
+            <span className={scan.side === 'long' ? 'md-up' : 'md-down'}>{scan.side === 'long' ? 'Long' : 'Short'} USD · {percent(scan.limit, 2)} adverse move</span>
             <button type="button" className="md-link" onClick={() => { setParams(changeParams(params, { scan: null, side: null, limit: null })); }}>
               Clear overlay
             </button>

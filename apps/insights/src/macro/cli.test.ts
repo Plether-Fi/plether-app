@@ -28,7 +28,8 @@ import {
 import { renderMacroCardToPng } from '../../scripts/render-macro-card.mjs'
 // @ts-expect-error -- CLI scripts are pure ESM .mjs modules
 import { runMacroPhase2Rehearsal } from '../../scripts/rehearse-macro-p2.mjs'
-import { buildShareCardSvg } from '../utils/shareCard'
+import { buildShareCardSvg, buildShareTweetUrl } from '../utils/shareCard'
+import { buildOgCardSvg, selectMacroEventOgCardData } from '../og/ogCardSvg.js'
 
 const tempDirs: string[] = []
 function makeTempDir(prefix: string): string {
@@ -312,7 +313,7 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     expect(r2.store.has('macro/mainnet/current.json')).toBe(false)
   })
 
-  it('defaults macro:card to the published manifest, omits 100%-loss distance, uses Plether raw-notional formula, and supports explicit --price-only mode', async () => {
+  it('exports one PLXY movement from the published manifest across PNG, browser, preview and price-only cards', async () => {
     const outPublic = makeTempDir('macro-pub-')
     const outDir = makeTempDir('macro-cards-')
     runMacroBuild({ publicDir: outPublic, targetNetwork: 'mainnet' })
@@ -330,17 +331,14 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     expect(readPngDimensions(recap15.pngBytes)).toEqual({ width: 2400, height: 1260 })
     expect(recap15.payload.returnText).toBe('+0.10%')
 
-    // Verify exact parity with browser ShareCardModal SVG, corrected Plether raw-notional sensitivity,
-    // and complete omission of theoretical 100%-loss distance on social cards
+    // The exported image has one return. Leverage, paths and other intervals belong on the page.
     const browserSvg = buildShareCardSvg(recap15.payload)
     expect(browserSvg).toContain('+0.10%')
-    expect(browserSvg).toContain('50× INDICATIVE GROSS')
-    expect(browserSvg).toContain('150× INDICATIVE GROSS')
-    expect(browserSvg).toContain('333× INDICATIVE GROSS')
-    expect(browserSvg).toContain('Indicative gross before fees, spread &amp; liquidation — not a filled trade')
-    expect(browserSvg).not.toContain('100% @')
-    expect(browserSvg).not.toContain('100% distance')
-    expect(recap15.svg).not.toContain('100% @')
+    for (const svg of [browserSvg, recap15.svg]) {
+      expect(svg).toContain('PLXY return after 15 minutes')
+      expect(svg).not.toMatch(/INDICATIVE GROSS|×|liquidation|data-chart=|60m|100% @|100% distance/)
+      expect(svg.match(/<text [^>]+>[^<]*%<\/text>/g)).toHaveLength(1)
+    }
 
     // 2. Remote published manifest (e.g. R2-backed /macro/current.json after macro:publish-actual)
     const publishedActual = preparePublishedActualManifest({
@@ -409,7 +407,8 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     expect(remoteCard.sourceKind).toBe('remote_manifest')
     expect(remoteCard.payload.priceOnly).toBe(false)
     expect(remoteCard.payload.firstActualText).toBe('+185k')
-    expect(remoteCard.svg).toContain('+185k')
+    expect(remoteCard.svg).toContain(remoteCard.payload.returnText)
+    expect(remoteCard.svg).not.toContain('+185k')
 
     // 3. Recap without published actual & without --price-only fails closed
     await expect(
@@ -433,7 +432,7 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
       nowIso: '2027-01-08T13:45:10Z',
     })
     expect(priceOnlyCard.payload.priceOnly).toBe(true)
-    expect(priceOnlyCard.svg).toContain('PRICE-ONLY SNAPSHOT')
+    expect(priceOnlyCard.svg).toContain('PLXY return after 15 minutes · Price only')
     expect(priceOnlyCard.svg).not.toContain('100% @')
 
     await expect(
@@ -447,7 +446,7 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
       }),
     ).rejects.toThrow(/Cannot combine --price-only with --actual/i)
 
-    // 5. Matrix / schedule card renders cleanly without 100%-loss distance
+    // 5. The pre-release figure is the magnitude across all eligible prints, never a forecast.
     const matrix = await renderMacroCardToPng({
       slug: 'nfp-2027-01-08',
       horizon: '15m',
@@ -458,7 +457,15 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     })
     expect(readPngDimensions(matrix.pngBytes)).toEqual({ width: 2400, height: 1260 })
     expect(matrix.svg).toContain('US Nonfarm Payrolls (NFP)')
-    expect(matrix.svg).not.toContain('100% @')
+    expect(matrix.svg).toContain('>0.20%</text>')
+    expect(matrix.svg).toContain('Median absolute 15-minute PLXY move · 9 prior releases')
+    expect(matrix.svg).not.toMatch(/×|consensus|scenario|matrix|localhost|127\.0\.0\.1|100% @/i)
+    const tweet = new URL(buildShareTweetUrl(matrix.payload, matrix.payload.canonicalUrl))
+    expect(tweet.searchParams.get('text')).toContain('0.20%')
+    const manifest = JSON.parse(readFileSync(join(outPublic, 'macro/current.json'), 'utf8'))
+    const payroll = manifest.events.find((e: { slug: string }) => e.slug === 'nfp-2027-01-08')
+    const snapshot = JSON.parse(readFileSync(join(outPublic, payroll.assetPath), 'utf8'))
+    expect(buildOgCardSvg(selectMacroEventOgCardData(snapshot))).toBe(matrix.svg)
 
     // 6. Rejects --horizon 90m on 60m catalysts (CPI/NFP)
     await expect(
@@ -471,7 +478,7 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
       }),
     ).rejects.toThrow(/only supported for 90-minute catalysts/i)
 
-    // 7. Renders 90m FOMC recap PNG with +30m presser marker & Statement-vs-Presser Reversal fact
+    // 7. The underlying reversal stays verified. Only the return goes on the image.
     const fomcDataDir = makeTempDir('macro-fomc-data-')
     const fomcPublicDir = makeTempDir('macro-fomc-pub-')
     const fomcT = Math.floor(Date.parse('2026-12-16T19:00:00Z') / 1000)
@@ -649,13 +656,12 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     expect(readPngDimensions(fomc90Card.pngBytes)).toEqual({ width: 2400, height: 1260 })
     expect(fomc90Card.payload.horizon).toBe('90m')
     expect(fomc90Card.payload.reversalOutcomeLabel).toBe('Full reversal')
-    expect(fomc90Card.svg).toContain('+90M RECAP')
-    expect(fomc90Card.svg).toContain('Presser (+30m)')
-    expect(fomc90Card.svg).toContain('Full reversal')
-    expect(fomc90Card.svg).not.toContain('100% @')
     const fomcBrowserSvg = buildShareCardSvg(fomc90Card.payload)
-    expect(fomcBrowserSvg).toContain('Presser (+30m)')
-    expect(fomcBrowserSvg).toContain('Full reversal')
+    for (const svg of [fomc90Card.svg, fomcBrowserSvg]) {
+      expect(svg).toContain(fomc90Card.payload.returnText)
+      expect(svg).toContain('PLXY return after 90 minutes')
+      expect(svg).not.toMatch(/Full reversal|Presser|INDICATIVE|100% @/)
+    }
   }, 20_000)
 
   it('builds P2.0 Pyth 6-feed export manifests for missing historical windows and optional overlap parity checks', () => {

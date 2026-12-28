@@ -11,6 +11,13 @@
   --md-outline: color-mix(in srgb, var(--color-brand-border) 34%, transparent);
   --md-fill: color-mix(in srgb, var(--color-content-secondary) 7%, transparent);
   --md-selected: color-mix(in srgb, var(--md-accent) 13%, transparent);
+  /* Match the trading app's FilterTabs. Insights has a separate light palette. */
+  --md-control: light-dark(var(--color-surface-panel), #250917);
+  --md-control-hover: light-dark(var(--color-surface-raised), rgb(59 33 45 / 60%));
+  --md-control-border: color-mix(in srgb, var(--color-brand-border) 25%, transparent);
+  --md-trade-green: light-dark(var(--color-positive), #00ff99);
+  --md-trade-orange: light-dark(var(--color-brand-orange), #ff572d);
+  --md-control-active: var(--md-trade-orange);
   --md-path-0: light-dark(#a44523, #ffae8b);
   --md-path-1: light-dark(#4a58c0, #b6a7ff);
   --md-path-2: light-dark(#0c7487, #6eddeb);
@@ -24,7 +31,7 @@
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
-.md-events, .md-scanner {
+.md-events, .md-scanner, .md-playbook {
   --pad: clamp(16px, 2.2cqw, 28px);
   border: 1px solid var(--md-rule);
   background: var(--color-surface-canvas);
@@ -98,7 +105,7 @@ p.md-warning { padding-block: 10px; }
 .md-filters button { position: relative; color: var(--md-muted); font-weight: 550; min-height: 42px; white-space: nowrap; font-size: 13.5px; }
 .md-filters button:hover { color: var(--md-ink); }
 .md-filters button[aria-pressed=true] { color: var(--md-accent); }
-.md-filters button[aria-pressed=true]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: currentColor; }
+.md-filter-line { box-shadow: inset 0 -2px var(--md-control-active); }
 .md-n { display: inline-block; padding: 1px 5px; margin-left: 6px; font-size: 11.5px; background: var(--md-fill); }
 [aria-pressed=true] > .md-n { background: var(--md-selected); }
 .md-stats { display: grid; grid-template-columns: 1fr 1.05fr 1fr; margin: 20px 0 17px; }
@@ -114,7 +121,7 @@ p.md-warning { padding-block: 10px; }
 .md-chart-head > div { display: flex; gap: 6px; align-items: center; }
 .md-chart-head strong { font-weight: 650; color: var(--md-ink); }
 .md-chart { position: relative; font-size: 11px; color: var(--md-muted); margin: 4px 0; }
-.md-chart svg { cursor: crosshair; display: block; fill: currentColor; touch-action: pan-y pinch-zoom; user-select: none; }
+.md-chart svg { position: absolute; inset: 0; cursor: crosshair; display: block; fill: currentColor; touch-action: pan-y pinch-zoom; user-select: none; }
 .md-chart polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .md-chart circle { stroke: var(--color-surface-canvas); stroke-width: 1.25; }
 .md-tooltip { position: absolute; top: 4px; pointer-events: none; font-size: 11px; border: 1px solid var(--md-outline); background: var(--color-surface-panel); padding: 7px 10px; box-shadow: 0 4px 18px #15051425; }
@@ -122,12 +129,33 @@ p.md-warning { padding-block: 10px; }
 .md-tooltip .md-mono { font-size: inherit; }
 .md-controls, .md-controls > div, .md-wide { display: flex; gap: 8px; align-items: center; }
 .md-controls { justify-content: space-between; margin-block: 14px; flex-wrap: wrap; }
-.md-segments { display: inline-flex; padding: 3px; gap: 2px; background: var(--md-fill); }
-.md-segments button { flex: 1; padding: 4px 11px; min-height: 29px; color: var(--md-sub); font-size: 13px; font-weight: 550; white-space: nowrap; }
-.md-segments button:hover { background: var(--md-fill); }
-.md-segments button[aria-pressed=true] { background: var(--md-selected); color: var(--md-accent); font-weight: 650; }
+.md-segments { display: inline-flex; overflow: hidden; padding: 4px; background: var(--md-control); border: 1px solid var(--md-control-border); }
+.md-segments .md-selection { background-color: var(--md-control-active); }
+.md-segments button { flex: 1; padding: 4px 11px; min-height: 28px; color: light-dark(var(--md-sub), #d8cbd0); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.md-segments button:is([aria-pressed=true], [aria-selected=true]) { color: #fff5f9; }
+.md-segments.insights-tabs > button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+/* Anchor the indicator to one grid cell so the slide survives viewport resizes. */
+.md-segments[data-direction] { display: inline-grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.md-segments[data-direction] .md-selection {
+  grid-area: 1 / 1 / 2 / 2;
+  inset: 0;
+  transition: transform 260ms var(--insights-ease), background-color 260ms var(--insights-ease);
+}
+.md-segments[data-direction=long] .md-selection { background-color: var(--md-trade-green); }
+.md-segments[data-direction=short] .md-selection { transform: translateX(100%); background-color: var(--md-trade-orange); }
+.md-segments[data-direction] button { transition: color 220ms var(--insights-ease), background-color 150ms ease; }
+.md-segments[data-direction] button[aria-pressed=true] { color: light-dark(white, #250917); }
+.md-segments[data-direction] button[aria-pressed=false]:first-of-type { color: var(--color-positive); }
+.md-segments[data-direction] button[aria-pressed=false]:last-of-type { color: var(--color-brand-orange); }
+@media (hover: hover) {
+  .md-segments.insights-tabs[data-direction] > button[aria-pressed=false]:hover {
+    background-color: light-dark(color-mix(in srgb, currentColor 8%, transparent), #3b212d);
+  }
+  .md-segments.insights-tabs:not([data-direction]) > button:is([aria-pressed=false], [aria-selected=false]):hover,
+  .md-choice select:hover { background-color: var(--md-control-hover); color: var(--md-ink); }
+}
 .md-choice { display: inline-flex; min-width: 0; position: relative; align-items: center; }
-.md-choice select { width: 100%; padding: 0 29px 0 11px; font-size: 13px; min-height: 35px; appearance: none; background: var(--md-fill); border: 1px solid var(--md-rule); cursor: pointer; color: var(--md-ink); }
+.md-choice select { width: 100%; padding: 0 29px 0 11px; font-size: 13px; min-height: 38px; appearance: none; background: var(--md-control); border: 1px solid var(--md-control-border); cursor: pointer; color: var(--md-ink); transition: background-color 150ms ease; }
 .md-choice option, .md-choice optgroup { background: var(--color-surface-panel); color: var(--md-ink); }
 .md-choice svg { pointer-events: none; width: 15px; position: absolute; right: 8px; fill: none; stroke: var(--md-muted); stroke-width: 1.5; }
 .md-wide .md-choice { width: 78px; }
@@ -174,7 +202,7 @@ button.md-row:hover, .md-session-row:hover, button.md-scan-row:hover { backgroun
 .md-scan-controls .md-label { display: block; margin-bottom: 6px; }
 .md-scan-controls :is(.md-segments, .md-choice) { width: 100%; }
 .md-scan-controls .md-segments button { padding: 6px; font-size: 14px; min-height: 34px; }
-.md-scan-controls select { min-height: 40px; font-size: 14px; }
+.md-scan-controls select { min-height: 44px; font-size: 14px; }
 .md-ranking { margin-inline: calc(-1 * var(--pad)); border-top: 1px solid var(--md-rule); }
 .md-scan-row { grid-template-columns: 1.14fr 1.05fr minmax(160px, 1.52fr) 1fr .88fr 14px; padding-inline: var(--pad); }
 button.md-scan-row { min-height: 57px; }
@@ -240,9 +268,8 @@ button.md-scan-row { min-height: 57px; }
   .md-event-header { padding-top: 15px; }
   .md-stats { margin: 16px 0 12px; }
   .md-scan-controls { grid-template-columns: 1fr 1fr; gap: 12px; margin-block: 18px; }
-  .md-scan-controls .md-segments button { min-height: 38px; }
   .md-choice select, .md-scan-controls select, .md-btn, .md-filters button { min-height: 44px; }
-  .md-segments button { min-height: 38px; }
+  .md-segments button { min-height: 34px; }
   .md-row:not(.md-columns) { min-height: 46px; }
   .md-history { padding-block: 12px; }
   .md-bars { display: flex; flex-direction: column; gap: 0; }
@@ -263,7 +290,7 @@ button.md-scan-row { min-height: 57px; }
   .md-session-row { grid-template-columns: 1.25fr 1fr auto; }
 }
 @container macro (max-width: 530px) {
-  .md-events, .md-scanner { --pad: 13px; }
+  .md-events, .md-scanner, .md-playbook { --pad: 13px; }
   .md-rail { gap: 6px; padding-block: 7px; }
   .md-calendar-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .md-calendar-link { border: 1px solid var(--md-rule); }
@@ -322,7 +349,7 @@ button.md-scan-row { min-height: 57px; }
   .md-filters { gap: 10px; }
 }
 @container macro (max-width: 375px) {
-  .md-events, .md-scanner { --pad: 10px; }
+  .md-events, .md-scanner, .md-playbook { --pad: 10px; }
   .md-filters { gap: 9px; }
   .md-filters button { font-size: 12px; }
   .md-row, .md-check { grid-template-columns: 1fr .8fr 1.16fr 1.16fr; }

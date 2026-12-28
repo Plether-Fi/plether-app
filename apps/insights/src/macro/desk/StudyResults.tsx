@@ -121,7 +121,7 @@ export function PastReleases({ paths, window, risk, onReplay, onHighlight }: {
             onClick={() => { onReplay(path); }} onFocus={() => { onHighlight(row.slug); }} onBlur={() => { onHighlight(); }}
             onPointerEnter={() => { onHighlight(row.slug); }} onPointerLeave={() => { onHighlight(); }}>
             <span>
-              <i className="md-dot" style={{ backgroundColor: pathColor(i) }} />
+              {paths.length > 1 && <i className="md-dot" style={{ backgroundColor: pathColor(i) }} />}
               {dateLabel(path.date, years.size > 1)}{other.length > 0 && '*'}
             </span>
             <span className="md-mono md-extra md-muted">{row.consensusText ?? '—'}</span>
@@ -161,7 +161,7 @@ export function Checkpoints({ path, window, presser, onEnd }: {
         <Link className="md-link" to={'/macro/' + row.slug}>Full replay →</Link>
       </div>
       <div className="md-row md-columns md-check">
-        <span>Time</span><span className="md-extra">Phase</span><span>PLXY</span><span>Long USD</span><span>Short USD</span><span />
+        <span>Time</span><span className="md-extra">Phase</span><span>PLXY</span><span className="md-up">Long USD</span><span className="md-down">Short USD</span><span />
       </div>
       {CHECKPOINTS.filter(t => t < path.returns.length).map(t => {
         const close = points?.find(p => p.offsetMinutes === t && p.priceComplete && !p.provisional)?.displayClose

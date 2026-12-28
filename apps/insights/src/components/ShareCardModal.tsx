@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { usePanelSlide } from '../hooks/usePanelSlide'
+import { macroCardText } from '../macro/macroCardSvg.js'
 import {
   buildShareCardSvg,
   buildShareTweetUrl,
@@ -26,7 +27,7 @@ interface ShareCardModalProps {
   disabledReason?: string | null
 }
 
-function isMacroShareCard(data: ShareCardData): boolean {
+function isMacroShareCard(data: ShareCardData): data is Extract<ShareCardData, { kind: 'macro_matrix' | 'macro_recap' }> {
   return data.kind === 'macro_matrix' || data.kind === 'macro_recap'
 }
 
@@ -100,6 +101,9 @@ export function ShareCardModal({
   const resolvedShareUrl = shareUrl ?? canonicalCardUrl
   const tweetUrl = activeCard ? buildShareTweetUrl(activeCard.data, resolvedShareUrl) : null
   const isMacro = activeCard ? isMacroShareCard(activeCard.data) : Boolean(disabledReason)
+  const recapSlug = activeCard?.data.kind === 'macro_recap' ? activeCard.data.slug : null
+  const horizons = recapSlug != null && displayCards.every(({ data }) =>
+    data.kind === 'macro_recap' && data.slug === recapSlug)
 
   function openModal() {
     // Freeze the selected snapshot so live 5s updates do not mutate cards during export.
@@ -115,7 +119,7 @@ export function ShareCardModal({
     try {
       if ('clipboard' in navigator && typeof navigator.clipboard.writeText === 'function') {
         await navigator.clipboard.writeText(resolvedShareUrl)
-        setFeedback('Copied canonical link to clipboard')
+        setFeedback('Link copied')
       } else {
         setFeedback(resolvedShareUrl)
       }
@@ -202,10 +206,19 @@ export function ShareCardModal({
         onClose={() => {
           setIsOpen(false)
         }}
-        title={isMacro ? 'Share Plether Macro card' : 'Shareable social card'}
+        title={isMacro ? 'Share event' : 'Shareable social card'}
+        headerActions={isMacro && (
+          <button type="button" aria-label="Close" disabled={busy !== null}
+            className="-my-2 inline-flex size-10 items-center justify-center text-content-secondary hover:text-content-primary"
+            onClick={() => { setIsOpen(false); }}>
+            <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+              <path d="M2 2l12 12M14 2 2 14" />
+            </svg>
+          </button>
+        )}
         subtitle={
           isMacro
-            ? 'Snapshot frozen for export — 2400×1260 PNG derived from the exact Plether Macro view model'
+            ? undefined
             : 'Export a verified 2400×1260 retina PNG for X, Discord, or Farcaster'
         }
         size="2xl"
@@ -218,7 +231,9 @@ export function ShareCardModal({
               </p>
             ) : null}
             <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className={isMacro
+                ? 'flex gap-2 text-sm max-sm:[&>*]:whitespace-nowrap max-sm:[&>*]:px-1 max-sm:[&>*]:text-[13px]'
+                : 'flex flex-wrap items-center gap-2.5'}>
                 {!disabledReason && activeCard ? (
                   <button
                     type="button"
@@ -240,7 +255,7 @@ export function ShareCardModal({
                     }}
                     className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
                   >
-                    <span className="insights-label">{busy === 'link' ? 'Copying…' : 'Copy canonical link'}</span>
+                    <span className="insights-label">{busy === 'link' ? 'Copying…' : 'Copy link'}</span>
                   </button>
                 ) : null}
                 {tweetUrl && !disabledReason ? (
@@ -250,7 +265,7 @@ export function ShareCardModal({
                     rel="noreferrer"
                     className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 hover:border-brand-peach hover:bg-surface-panel sm:flex-none"
                   >
-                    <span className="insights-label">Post on X</span> ↗
+                    <span className="insights-label mr-1">Post on X</span> ↗
                   </a>
                 ) : null}
               </div>
@@ -285,42 +300,46 @@ export function ShareCardModal({
           ) : (
             <>
               {displayCards.length > 1 ? (
-                <SlidingGroup
-                  indicatorClassName="bg-brand-peach"
-                  role="tablist"
-                  aria-label="Choose share card type"
-                  className="flex flex-wrap gap-1.5"
-                >
-                  {displayCards.map((card) => {
-                    const selected = card.id === activeCard?.id
-                    return (
-                      <button
-                        key={card.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={selected}
-                        onClick={() => {
-                          setSelectedId(card.id)
-                          setFeedback(null)
-                        }}
-                        className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                          selected
-                            ? 'border-transparent text-on-accent'
-                            : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
-                        }`}
-                      >
-                        {card.label}
-                      </button>
-                    )
-                  })}
-                </SlidingGroup>
+                <div className={horizons ? 'macro-desk flex items-center justify-between gap-2' : undefined}>
+                  {horizons && <span className="md-label">PLXY return</span>}
+                  <SlidingGroup
+                    indicatorClassName={horizons ? 'md-selection' : 'bg-brand-peach'}
+                    role="tablist"
+                    aria-label="Choose share card type"
+                    className={horizons ? 'md-segments' : 'flex flex-wrap gap-1.5'}
+                  >
+                    {displayCards.map((card) => {
+                      const selected = card.id === activeCard?.id
+                      return (
+                        <button
+                          key={card.id}
+                          type="button"
+                          role="tab"
+                          aria-label={card.label}
+                          aria-selected={selected}
+                          onClick={() => {
+                            setSelectedId(card.id)
+                            setFeedback(null)
+                          }}
+                          className={horizons ? undefined : `border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                            selected
+                              ? 'border-transparent text-on-accent'
+                              : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                          }`}
+                        >
+                          {horizons && card.data.kind === 'macro_recap' ? '+' + card.data.horizon : card.label}
+                        </button>
+                      )
+                    })}
+                  </SlidingGroup>
+                </div>
               ) : null}
 
               {activeCard ? (
                 <div ref={preview} className="overflow-hidden border border-brand-border/20 bg-app-bg-deep">
                   <img
                     src={previewSrc}
-                    alt={`Preview of ${activeCard.label} share card`}
+                    alt={isMacroShareCard(activeCard.data) ? macroCardText(activeCard.data) : `Preview of ${activeCard.label} share card`}
                     width={1200}
                     height={630}
                     className="block aspect-[1200/630] w-full"

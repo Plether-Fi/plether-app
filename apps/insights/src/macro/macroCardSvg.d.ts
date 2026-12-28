@@ -3,6 +3,8 @@ import type { MacroMatrixCardPayload, MacroRecapCardPayload } from './viewModel.
 export declare const MACRO_CARD_WIDTH: number
 export declare const MACRO_CARD_HEIGHT: number
 export declare function escapeXml(value: unknown): string
+export declare function macroCardText(data: MacroMatrixCardPayload | MacroRecapCardPayload): string
+export declare function macroCardReturnText(value: number): string
 export declare function buildMacroMatrixCardSvg(
   data: MacroMatrixCardPayload,
   embeddedStyle?: string,
