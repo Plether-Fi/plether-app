@@ -59,8 +59,8 @@ export function ReleaseHistory({ paths, palette, window, longer, highlight, isol
             {risk ? (
               <>
                 <th scope="col" className="md-table-extra">Range</th>
-                <th scope="col">Vs <span className="md-up">long</span></th>
-                <th scope="col">Vs <span className="md-down">short</span></th>
+                <th scope="col">Vs <span className="text-chart-blue">long</span></th>
+                <th scope="col">Vs <span className="text-chart-violet">short</span></th>
               </>
             ) : (
               checkpoints.map(({ to, selected }) => selected ? (

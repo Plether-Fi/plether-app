@@ -83,7 +83,15 @@ for (const name of ['plum', 'ivory']) {
         'brand-detail', 'positive', 'negative', 'warning', 'neutral-info', 'chart-blue', 'chart-violet',
         'chart-gold', 'chart-accent', 'chart-cyan', 'chart-lime']) check(role, color(surface))
     }
-    for (const fill of ['interactive', 'trade-green', 'trade-orange']) check('on-accent', color(fill))
+    check('on-accent', color('interactive'))
+    // Macro direction buttons use the same tones as the exposure charts.
+    const control = color(name === 'plum' ? 'app-bg' : 'surface-panel')
+    for (const side of ['chart-blue', 'chart-violet']) {
+      const ink = color(side)
+      const selected = control.map((v, i) => Math.round(v * 0.9 + ink[i] * 0.1))
+      check(side, selected)
+      check(side, control, 0.75, 3)
+    }
     // LiquidityOpsPage.test.tsx verifies the rendered bar and legend use this fill.
     check('chart-accent', color('surface-panel'), 0.8, 3)
     for (const role of ['warning', 'negative']) {

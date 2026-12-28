@@ -10,7 +10,7 @@ export function Segments<T extends string | number>({ label, options, value, onC
   onChange: (value: T) => void
 }) {
   return (
-    <SlidingGroup role="group" aria-label={label} className="md-segments" indicatorClassName="md-selection">
+    <SlidingGroup role="group" aria-label={label} className="md-segments">
       {options.map(option => (
         <button type="button" key={option} aria-pressed={option === value} onClick={() => { onChange(option); }}>
           {typeof option === 'number' ? minute(option) : option}

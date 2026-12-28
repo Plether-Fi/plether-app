@@ -68,7 +68,7 @@ For existing utilities, `brand-peach`, `brand-orange` and `brand-yellow` resolve
 
 Use `chart-blue` and `chart-violet` for long and short exposure, and `chart-gold` and `chart-accent` for senior and junior capital. Keep the same series color in the plot, legend and readout. A short position can be profitable. Show direction separately from signed P&L. Give comparisons a label, sign, marker or line style so color alone never carries the distinction.
 
-Macro uses `trade-green` for Long and `trade-orange` for Short in the USD exposure selector to match the trading ticket. Its selected time controls use the ticket accent in Plum and `interactive` in Ivory. Use `on-accent` for the text. An individual PLXY return changes color at zero. When comparing release dates, use a stable series color per date across the plot, readout and table, with `chart-cyan` and `chart-lime` available for the extra paths.
+Macro uses the default `SlidingGroup` indicator with `interactive` text for time, session and view controls. Use `chart-blue` for Long and `chart-violet` for Short throughout Macro. The USD exposure selector uses the same sliding indicator with a 10% tint and a 75% border in the selected side’s color. An individual PLXY return changes color at zero. When comparing release dates, use a stable series color per date across the plot, readout and table, with `chart-cyan` and `chart-lime` available for the extra paths.
 
 Check actual foreground and background pairs, including tinted badges within banners. Target at least 4.5:1 for normal text and 3:1 for large text and essential graphical marks. Compare both themes on the same route at phone and desktop widths. Check focus, hover, selection, stale data and unavailable data in each.
 

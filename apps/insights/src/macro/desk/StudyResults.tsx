@@ -161,7 +161,7 @@ export function Checkpoints({ path, window, presser, onEnd }: {
         <Link className="md-link" to={'/macro/' + row.slug}>Full replay →</Link>
       </div>
       <div className="md-row md-columns md-check">
-        <span>Time</span><span className="md-extra">Phase</span><span>PLXY</span><span className="md-up">Long USD</span><span className="md-down">Short USD</span><span />
+        <span>Time</span><span className="md-extra">Phase</span><span>PLXY</span><span className="text-chart-blue">Long USD</span><span className="text-chart-violet">Short USD</span><span />
       </div>
       {CHECKPOINTS.filter(t => t < path.returns.length).map(t => {
         const close = points?.find(p => p.offsetMinutes === t && p.priceComplete && !p.provisional)?.displayClose

@@ -120,7 +120,7 @@ function ReplayRisk({ path, window, source }: { path: ReleasePath; window: TimeW
         const { worst, at } = adverse(path, window, side)
         return (
           <span key={side}>
-            <span className="md-label">Worst against <span className={side === 'long' ? 'md-up' : 'md-down'}>{side}</span></span>
+            <span className="md-label">Worst against <span className={side === 'long' ? 'text-chart-blue' : 'text-chart-violet'}>{side}</span></span>
             <b className="md-mono">{percent(worst)}{worst > 0 && ' at ' + minute(at)}</b>
           </span>
         )
@@ -196,7 +196,7 @@ export function EventStudy({ entry, manifest, live, offset, requestedReplay }: {
         {scan ? (
           <div className="md-linked md-between">
             <Link to={scannerLink(catalyst.key, scan)} className="md-link">← Risk scanner</Link>
-            <span className={scan.side === 'long' ? 'md-up' : 'md-down'}>{scan.side === 'long' ? 'Long' : 'Short'} USD · {percent(scan.limit, 2)} adverse move</span>
+            <span className={scan.side === 'long' ? 'text-chart-blue' : 'text-chart-violet'}>{scan.side === 'long' ? 'Long' : 'Short'} USD · {percent(scan.limit, 2)} adverse move</span>
             <button type="button" className="md-link" onClick={() => { setParams(changeParams(params, { scan: null, side: null, limit: null })); }}>
               Clear overlay
             </button>

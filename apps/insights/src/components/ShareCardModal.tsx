@@ -303,7 +303,7 @@ export function ShareCardModal({
                 <div className={horizons ? 'macro-desk flex items-center justify-between gap-2' : undefined}>
                   {horizons && <span className="md-label">PLXY return</span>}
                   <SlidingGroup
-                    indicatorClassName={horizons ? 'md-selection' : 'bg-brand-peach'}
+                    indicatorClassName={horizons ? undefined : 'bg-brand-peach'}
                     role="tablist"
                     aria-label="Choose share card type"
                     className={horizons ? 'md-segments' : 'flex flex-wrap gap-1.5'}

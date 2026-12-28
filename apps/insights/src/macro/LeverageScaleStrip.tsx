@@ -20,8 +20,8 @@ export function LeverageScaleStrip({ metrics }: { metrics: MacroWindowMetrics })
       <table>
         <thead><tr>
           <th scope="col">Time</th><th scope="col">PLXY</th>
-          <th scope="col"><span className="md-up">Long USD</span></th>
-          <th scope="col"><span className="md-down">Short USD</span></th>
+          <th scope="col"><span className="text-chart-blue">Long USD</span></th>
+          <th scope="col"><span className="text-chart-violet">Short USD</span></th>
         </tr></thead>
         <tbody>
           {scales.map(scale => {

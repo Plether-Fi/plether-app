@@ -169,7 +169,7 @@ export function SessionPlaybook({ snapshot, vm, manifest, part, setPart }: Relea
     <>
       <div className="md-session-detail">
         {snapshot.archivedPressConferenceMetrics ? (
-          <SlidingGroup className="md-segments" indicatorClassName="md-selection" role="group" aria-label="Session window">
+          <SlidingGroup className="md-segments" role="group" aria-label="Session window">
             <button type="button" aria-pressed={!conference} onClick={() => { setPart('decision'); }}>Decision window</button>
             <button type="button" aria-pressed={conference} onClick={() => { setPart('press_conference'); }}>
               Press conference{press && ' (' + timeLabel(press.scheduledAt) + ' UTC)'}

@@ -105,9 +105,6 @@
   --color-chart-slate: #adbfce;
   --color-chart-cyan: #6eddeb;
   --color-chart-lime: #badb8a;
-  /* Match the trading ticket on Plum. Ivory needs darker control fills. */
-  --color-trade-green: #00ff99;
-  --color-trade-orange: #ff572d;
   --font-display: Georgia, 'Times New Roman', serif;
   --font-sans: 'Uncut Sans', ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -142,8 +139,6 @@
   --color-chart-slate: #465e73;
   --color-chart-cyan: #0c7185;
   --color-chart-lime: #496720;
-  --color-trade-green: var(--color-positive);
-  --color-trade-orange: var(--color-negative);
 }
 
 @media (width >= 64rem) {

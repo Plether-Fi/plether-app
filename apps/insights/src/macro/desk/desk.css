@@ -13,11 +13,9 @@
   --md-outline: color-mix(in srgb, var(--color-brand-border) 34%, transparent);
   --md-fill: color-mix(in srgb, var(--color-content-secondary) 7%, transparent);
   --md-selected: color-mix(in srgb, var(--md-accent) 13%, transparent);
-  /* Match ticket controls and keep PLXY returns on the Insights palette. */
   --md-control: light-dark(var(--color-surface-panel), var(--color-app-bg));
   --md-control-hover: var(--color-surface-raised);
   --md-control-border: color-mix(in srgb, var(--color-brand-border) 25%, transparent);
-  --md-control-active: light-dark(var(--color-interactive), var(--color-trade-orange));
   --md-path-0: var(--color-chart-amber);
   --md-path-1: var(--color-chart-violet);
   --md-path-2: var(--color-chart-cyan);
@@ -133,27 +131,17 @@ p.md-warning { padding-block: var(--space-10); }
 .md-controls, .md-controls > div, .md-wide { display: flex; gap: var(--space-8); align-items: center; }
 .md-controls { justify-content: space-between; margin-block: var(--space-12); flex-wrap: wrap; }
 .md-segments { display: inline-flex; overflow: hidden; padding: var(--space-2); background: var(--md-control); border: 1px solid var(--md-control-border); }
-.md-segments .md-selection { background-color: var(--md-control-active); }
 .md-segments button { flex: 1 0 auto; min-width: var(--md-target); min-height: var(--md-target); padding: var(--space-4) var(--space-10); color: var(--md-sub); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
-.md-segments button:is([aria-pressed=true], [aria-selected=true]) { color: var(--color-on-accent); }
+.md-segments button:is([aria-pressed=true], [aria-selected=true]) { color: var(--md-accent); }
 .md-segments.insights-tabs > button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-/* Anchor the indicator to one grid cell so the slide survives viewport resizes. */
-.md-segments[data-direction] { display: inline-grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.md-segments[data-direction] .md-selection {
-  grid-area: 1 / 1 / 2 / 2;
-  inset: 0;
-  transition: transform 260ms var(--insights-ease), background-color 260ms var(--insights-ease);
-}
-.md-segments[data-direction=long] .md-selection { background-color: var(--color-trade-green); }
-.md-segments[data-direction=short] .md-selection { transform: translateX(100%); background-color: var(--color-trade-orange); }
-.md-segments[data-direction] button { transition: color 220ms var(--insights-ease), background-color 150ms ease; }
-.md-segments[data-direction] button[aria-pressed=false]:first-of-type { color: var(--color-positive); }
-.md-segments[data-direction] button[aria-pressed=false]:last-of-type { color: var(--color-negative); }
+/* Keep exposure direction separate from signed returns. */
+.md-segments[data-direction] button { flex: 1 1 0; }
+.md-segments[data-direction] button:first-of-type { color: var(--color-chart-blue); }
+.md-segments[data-direction] button:last-of-type { color: var(--color-chart-violet); }
 @media (hover: hover) {
   .md-segments.insights-tabs[data-direction] > button[aria-pressed=false]:hover {
-    background-color: light-dark(color-mix(in srgb, currentColor 8%, transparent), var(--color-surface-raised));
+    background-color: color-mix(in srgb, currentColor 6%, transparent);
   }
-  .md-segments.insights-tabs:not([data-direction]) > button:is([aria-pressed=false], [aria-selected=false]):hover,
   .md-choice select:hover { background-color: var(--md-control-hover); color: var(--md-ink); }
 }
 .md-choice { display: inline-flex; min-width: 0; position: relative; align-items: center; }

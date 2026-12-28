@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { macroSeriesOptions } from '../../api/macro'
+import { SlidingGroup } from '../../components/SlidingGroup'
 import { EmptyState, LoadingState } from '../../components/ui'
 import type { MacroManifest } from '../types'
 import { overlaps, rankSeries, type RiskSettings } from './analysis'
@@ -20,7 +21,7 @@ function ReleaseBars({ result, settings }: { result: RankedResult; settings: Ris
   return (
     <section className="md-inspect" aria-label="Adverse moves by release">
       <div className="md-between">
-        <h2>{shortTitle(catalyst)} · worst move against <span className={settings.side === 'long' ? 'md-up' : 'md-down'}>{settings.side}</span></h2>
+        <h2>{shortTitle(catalyst)} · worst move against <span className={settings.side === 'long' ? 'text-chart-blue' : 'text-chart-violet'}>{settings.side}</span></h2>
         <Link className="md-link" to={scannerLink(catalyst.key, settings, true)}>See paths →</Link>
       </div>
       <p className="md-bar-summary">
@@ -70,7 +71,7 @@ export function RiskScanner({ manifest, calendar }: { manifest: MacroManifest; c
 
   return (
     <section className="md-scanner" aria-label="Risk scanner">
-      <h1>How often did PLXY move against a <span className={side === 'long' ? 'md-up' : 'md-down'}>{side}</span>?</h1>
+      <h1>How often did PLXY move against a <span className={side === 'long' ? 'text-chart-blue' : 'text-chart-violet'}>{side}</span>?</h1>
       <p className="md-intro">
         PLXY {side === 'long' ? 'fell' : 'rose'} <strong>{percent(limit, 2)} or more</strong>
         {' '}from {minute(start, 'the pre-release close')} at any minute close through {minute(end)}.
@@ -78,11 +79,11 @@ export function RiskScanner({ manifest, calendar }: { manifest: MacroManifest; c
       <div className="md-scan-controls">
         <div>
           <span className="md-label">USD exposure</span>
-          <div className="insights-tabs md-segments" role="group" aria-label="USD exposure" data-direction={side}>
-            <span className="insights-indicator md-selection" aria-hidden="true" />
+          <SlidingGroup className="md-segments" role="group" aria-label="USD exposure" data-direction={side}
+            indicatorClassName={side === 'long' ? 'border border-chart-blue/75 bg-chart-blue/10' : 'border border-chart-violet/75 bg-chart-violet/10'}>
             <button type="button" aria-pressed={side === 'long'} onClick={() => { update({ side: 'long' }); }}>Long</button>
             <button type="button" aria-pressed={side === 'short'} onClick={() => { update({ side: 'short' }); }}>Short</button>
-          </div>
+          </SlidingGroup>
         </div>
         <div>
           <span className="md-label">Start</span>
