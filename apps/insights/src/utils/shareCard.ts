@@ -1368,6 +1368,11 @@ export function svgToDataUrl(svg: string): string {
 }
 
 export function shareCardFilename(data: ShareCardData): string {
+  if ((data.kind === 'macro_matrix' || data.kind === 'macro_recap') && data.story) {
+    const safeSlug = data.slug.replace(/[^a-z0-9_-]/gi, '').toLowerCase()
+    const horizon = data.story.type === 'move' && data.kind === 'macro_recap' ? '-' + data.horizon : ''
+    return `plether-macro-${safeSlug}-r${String(data.contentRevision)}-${data.story.type}${horizon}.png`
+  }
   if (data.kind === 'macro_matrix') {
     const safeSlug = data.slug.replace(/[^a-z0-9_-]/gi, '').toLowerCase()
     return `plether-macro-matrix-${safeSlug}-r${String(data.contentRevision)}.png`

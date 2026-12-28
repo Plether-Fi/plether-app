@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Resvg, initWasm } from '@resvg/resvg-wasm';
 import { buildMacroArtifacts } from '../src/macro/builder.ts';
+import { macroShareOptions } from '../src/macro/shareStories.ts';
 import {
   buildMacroMatrixCardSvg,
   buildMacroRecapCardSvg,
@@ -323,10 +324,16 @@ export async function renderMacroCardToPng({
   let svg;
   let payload;
   if (variant === 'matrix') {
-    payload = buildMacroMatrixCardPayload(vm, snapshot, networkName, pageOrigin);
+    const choices = macroShareOptions(vm, snapshot, networkName, pageOrigin);
+    payload = choices.find(card => card.id === 'history' || card.id === 'schedule')?.data ??
+      buildMacroMatrixCardPayload(vm, snapshot, networkName, pageOrigin);
     svg = buildMacroMatrixCardSvg(payload);
   } else {
-    payload = buildMacroRecapCardPayload(vm, horizon, networkName, pageOrigin, {
+    // Keep an explicit horizon and --price-only override. Otherwise pair
+    // the selected move with the same verified surprise as the dialog.
+    const paired = !priceOnly && macroShareOptions(vm, snapshot, networkName, pageOrigin)
+      .find(({ data }) => data.kind === 'macro_recap' && data.horizon === horizon && data.story?.type === 'move');
+    payload = paired?.data ?? buildMacroRecapCardPayload(vm, horizon, networkName, pageOrigin, {
       forcePriceOnly: priceOnly,
     });
     if (!payload) {

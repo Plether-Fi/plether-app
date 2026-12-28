@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { usePanelSlide } from '../hooks/usePanelSlide'
 import { macroCardText } from '../macro/macroCardSvg.js'
 import {
@@ -16,10 +16,13 @@ export interface ShareCardOption {
   id: string
   label: string
   data: ShareCardData
+  imageOnly?: boolean
 }
 
-interface ShareCardModalProps {
-  cards: ShareCardOption[]
+type ShareCardModalProps = (
+  | { cards: ShareCardOption[]; loadMacroCards?: never }
+  | { cards?: never; loadMacroCards: () => Promise<ShareCardOption[]> }
+) & {
   initialCardId?: string
   triggerLabel?: string
   triggerVariant?: 'primary' | 'secondary'
@@ -31,21 +34,41 @@ function isMacroShareCard(data: ShareCardData): data is Extract<ShareCardData, {
   return data.kind === 'macro_matrix' || data.kind === 'macro_recap'
 }
 
+function navigateCards(event: KeyboardEvent<HTMLButtonElement>, index: number, count: number) {
+  let next: number
+  switch (event.key) {
+    case 'ArrowLeft': next = (index + count - 1) % count; break
+    case 'ArrowRight': next = (index + 1) % count; break
+    case 'Home': next = 0; break
+    case 'End': next = count - 1; break
+    default: return
+  }
+  event.preventDefault()
+  const tab = event.currentTarget.parentElement?.querySelectorAll('button')[next]
+  tab?.focus()
+  tab?.click()
+}
+
 export function ShareCardModal({
-  cards,
+  cards = [],
+  loadMacroCards,
   initialCardId,
   triggerLabel = 'Share card',
   triggerVariant = 'primary',
   shareUrl,
-  disabledReason = null,
+  disabledReason: disabledByPage = null,
 }: ShareCardModalProps) {
+  const panelId = useId()
   const [isOpen, setIsOpen] = useState(false)
   const [frozenCards, setFrozenCards] = useState<ShareCardOption[]>(cards)
   const [selectedId, setSelectedId] = useState<string>(initialCardId ?? cards.at(0)?.id ?? '')
-  const [busy, setBusy] = useState<'download' | 'copy' | 'link' | null>(null)
-  const [feedback, setFeedback] = useState<string | null>(null)
+  const [busy, setBusy] = useState<'load' | 'download' | 'copy' | 'link' | null>(null)
+  const [feedback, setFeedback] = useState<{ message: string; error?: boolean } | null>(null)
 
   const displayCards = isOpen ? frozenCards : cards
+  const disabledReason = disabledByPage ?? (isOpen && loadMacroCards && !displayCards.length
+    ? 'Could not load this release. Close and try again or copy the event link.'
+    : null)
   const activeCard =
     displayCards.find((card) => card.id === selectedId) ?? displayCards.at(0)
 
@@ -61,7 +84,7 @@ export function ShareCardModal({
       ? window.location.origin
       : 'https://insights.plether.com'
 
-  if (!activeCard && !disabledReason) return null
+  if (!activeCard && !disabledReason && !loadMacroCards) return null
 
   const canonicalCardUrl = (() => {
     if (!activeCard) {
@@ -98,17 +121,27 @@ export function ShareCardModal({
     return `${pageOrigin}/wallets/${account}`
   })()
 
-  const resolvedShareUrl = shareUrl ?? canonicalCardUrl
+  const isMacro = activeCard ? isMacroShareCard(activeCard.data) : Boolean(loadMacroCards ?? disabledReason)
+  const resolvedShareUrl = isMacro && !disabledReason ? canonicalCardUrl : shareUrl ?? canonicalCardUrl
   const tweetUrl = activeCard ? buildShareTweetUrl(activeCard.data, resolvedShareUrl) : null
-  const isMacro = activeCard ? isMacroShareCard(activeCard.data) : Boolean(disabledReason)
-  const recapSlug = activeCard?.data.kind === 'macro_recap' ? activeCard.data.slug : null
-  const horizons = recapSlug != null && displayCards.every(({ data }) =>
-    data.kind === 'macro_recap' && data.slug === recapSlug)
+  const hasPicker = displayCards.length > 1
 
-  function openModal() {
+  async function openModal() {
+    // The Events desk already has a series. Fetch the full release only on demand.
+    let options = cards
+    if (loadMacroCards && !disabledByPage) {
+      setBusy('load')
+      try {
+        options = await loadMacroCards()
+      } catch {
+        options = []
+      } finally {
+        setBusy(null)
+      }
+    }
     // Freeze the selected snapshot so live 5s updates do not mutate cards during export.
-    setFrozenCards(cards.map((c) => ({ ...c, data: structuredClone(c.data) })))
-    setSelectedId(initialCardId ?? cards.at(0)?.id ?? '')
+    setFrozenCards(options.map((c) => ({ ...c, data: structuredClone(c.data) })))
+    setSelectedId(options.find(card => card.id === initialCardId)?.id ?? options.at(0)?.id ?? '')
     setFeedback(null)
     setIsOpen(true)
   }
@@ -119,12 +152,12 @@ export function ShareCardModal({
     try {
       if ('clipboard' in navigator && typeof navigator.clipboard.writeText === 'function') {
         await navigator.clipboard.writeText(resolvedShareUrl)
-        setFeedback('Link copied')
+        setFeedback({ message: 'Link copied' })
       } else {
-        setFeedback(resolvedShareUrl)
+        setFeedback({ message: resolvedShareUrl })
       }
     } catch {
-      setFeedback('Could not copy link — copy it directly from the address bar')
+      setFeedback({ message: 'Copy link manually · ' + resolvedShareUrl, error: true })
     } finally {
       setBusy(null)
     }
@@ -144,9 +177,9 @@ export function ShareCardModal({
       link.click()
       link.remove()
       URL.revokeObjectURL(url)
-      setFeedback('Downloaded high-res PNG (2400×1260)')
+      setFeedback({ message: 'Downloaded high-res PNG (2400×1260)' })
     } catch {
-      setFeedback('Could not export PNG in this browser')
+      setFeedback({ message: 'Could not export PNG in this browser', error: true })
     } finally {
       setBusy(null)
     }
@@ -154,18 +187,17 @@ export function ShareCardModal({
 
   async function handleCopyImage() {
     if (!svg || !activeCard || disabledReason) return
+    if (typeof ClipboardItem === 'undefined' || !('clipboard' in navigator) || typeof navigator.clipboard.write !== 'function') {
+      return handleDownloadPng()
+    }
     setBusy('copy')
     setFeedback(null)
     try {
-      const blob = await renderShareCardPng(svg)
-      if (typeof ClipboardItem !== 'undefined' && 'clipboard' in navigator) {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
-        setFeedback('Copied PNG image to clipboard')
-      } else {
-        await handleDownloadPng()
-      }
+      // Safari needs the write to start during the tap, before the canvas resolves.
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': renderShareCardPng(svg) })])
+      setFeedback({ message: 'Copied PNG image to clipboard' })
     } catch {
-      setFeedback('Clipboard image copy blocked — use Download PNG instead')
+      setFeedback({ message: 'Clipboard image copy blocked. Use Download PNG.', error: true })
     } finally {
       setBusy(null)
     }
@@ -176,7 +208,9 @@ export function ShareCardModal({
       <button
         type="button"
         aria-haspopup="dialog"
-        onClick={openModal}
+        aria-busy={busy === 'load' || undefined}
+        disabled={busy === 'load'}
+        onClick={() => { void openModal() }}
         className={
           triggerVariant === 'secondary'
             ? 'action-target cursor-pointer items-center gap-2 whitespace-nowrap border border-brand-border/35 bg-app-bg/70 px-4 py-2 font-sans text-sm font-semibold leading-5 text-content-primary transition-colors hover:border-interactive hover:text-interactive focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
@@ -225,9 +259,14 @@ export function ShareCardModal({
         busy={busy !== null}
         footer={
           <div className="space-y-3">
+            {activeCard?.imageOnly && !disabledReason && (
+              <p className="text-sm text-content-secondary" role="status">
+                Copy or download this live image. Links show the event until prices are archived.
+              </p>
+            )}
             {feedback ? (
-              <p role="status" className="text-xs font-medium text-positive">
-                {feedback}
+              <p role="status" className={`break-all text-xs font-medium ${feedback.error ? 'text-warning' : 'text-positive'}`}>
+                {feedback.message}
               </p>
             ) : null}
             <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
@@ -299,35 +338,40 @@ export function ShareCardModal({
             </div>
           ) : (
             <>
-              {displayCards.length > 1 ? (
-                <div className={horizons ? 'macro-desk flex items-center justify-between gap-2' : undefined}>
-                  {horizons && <span className="md-label">PLXY return</span>}
+              {hasPicker ? (
+                <div className={isMacro ? 'macro-desk' : undefined}>
                   <SlidingGroup
-                    indicatorClassName={horizons ? undefined : 'bg-brand-peach'}
+                    indicatorClassName={isMacro ? undefined : 'bg-brand-peach'}
                     role="tablist"
                     aria-label="Choose share card type"
-                    className={horizons ? 'md-segments' : 'flex flex-wrap gap-1.5'}
+                    className={isMacro ? 'md-segments md-card-choices w-full flex-wrap' : 'flex flex-wrap gap-1.5'}
+                    data-count={isMacro ? displayCards.length : undefined}
                   >
-                    {displayCards.map((card) => {
+                    {displayCards.map((card, index) => {
                       const selected = card.id === activeCard?.id
                       return (
                         <button
                           key={card.id}
+                          id={panelId + '-' + card.id}
                           type="button"
                           role="tab"
+                          aria-controls={panelId}
                           aria-label={card.label}
                           aria-selected={selected}
+                          tabIndex={selected ? 0 : -1}
+                          disabled={busy !== null}
+                          onKeyDown={(event) => { navigateCards(event, index, displayCards.length) }}
                           onClick={() => {
                             setSelectedId(card.id)
                             setFeedback(null)
                           }}
-                          className={horizons ? undefined : `border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          className={isMacro ? undefined : `border px-3 py-1.5 text-xs font-semibold transition-colors ${
                             selected
                               ? 'border-transparent text-on-accent'
                               : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
                           }`}
                         >
-                          {horizons && card.data.kind === 'macro_recap' ? '+' + card.data.horizon : card.label}
+                          {card.label}
                         </button>
                       )
                     })}
@@ -336,7 +380,9 @@ export function ShareCardModal({
               ) : null}
 
               {activeCard ? (
-                <div ref={preview} className="overflow-hidden border border-brand-border/20 bg-app-bg-deep">
+                <div ref={preview} id={panelId} role={hasPicker ? 'tabpanel' : undefined}
+                  aria-labelledby={hasPicker ? panelId + '-' + activeCard.id : undefined}
+                  className="overflow-hidden border border-brand-border/20 bg-app-bg-deep">
                   <img
                     src={previewSrc}
                     alt={isMacroShareCard(activeCard.data) ? macroCardText(activeCard.data) : `Preview of ${activeCard.label} share card`}

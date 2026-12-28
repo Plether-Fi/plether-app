@@ -33,6 +33,7 @@ export declare function selectMacroSeriesOgCardData(
 export declare function selectMacroEventOgCardData(
   eventSnapshot?: Record<string, unknown> | null,
   origin?: string,
+  cardId?: string,
 ): Record<string, unknown> | null
 export declare function selectOracleUpdateOgCardData(
   updatePayload?: Record<string, unknown> | null,

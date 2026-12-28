@@ -3,6 +3,8 @@ import {
   buildMacroOgScheduleSvg,
   buildMacroRecapCardSvg,
 } from '../macro/macroCardSvg.js';
+import { buildMacroEventViewModel } from '../macro/viewModel.ts';
+import { macroShareOptions } from '../macro/shareStories.ts';
 
 export const OG_CARD_WIDTH = 1200;
 export const OG_CARD_HEIGHT = 630;
@@ -2008,9 +2010,18 @@ export function selectMacroSeriesOgCardData(manifest, catalystKey, origin = 'htt
   };
 }
 
-export function selectMacroEventOgCardData(eventSnapshot, origin = 'https://insights.plether.com') {
+export function selectMacroEventOgCardData(eventSnapshot, origin = 'https://insights.plether.com', cardId) {
   if (!eventSnapshot?.event || !eventSnapshot?.catalyst) return null;
   const { event, catalyst, archivedMetrics, cohort } = eventSnapshot;
+  const networkName = eventSnapshot.network === 'sepolia' ? 'Arbitrum Sepolia' : 'Arbitrum One';
+  // Cached link previews are pinned to the publication. Never fetch live prices
+  // or take a number supplied by the requester.
+  if (Array.isArray(eventSnapshot.peers) && Array.isArray(cohort?.scenarios) && event.values) {
+    const vm = buildMacroEventViewModel({ snapshot: eventSnapshot, nowMs: Date.parse(eventSnapshot.asOf) });
+    const options = macroShareOptions(vm, eventSnapshot, networkName, origin, cardId);
+    const selected = options.find(card => card.id === cardId) ?? options[0];
+    if (selected) return selected.data;
+  }
   const details = {
     slug: event.slug,
     catalystKey: catalyst.key,
@@ -2019,11 +2030,10 @@ export function selectMacroEventOgCardData(eventSnapshot, origin = 'https://insi
     effectiveAt: event.effectiveAt,
     schedulingStatus: event.schedulingStatus,
     contentRevision: event.contentRevision,
-    networkName: eventSnapshot.network === 'sepolia' ? 'Arbitrum Sepolia' : 'Arbitrum One',
+    networkName,
     canonicalUrl: `${origin}/macro/${event.slug}`,
   };
-  // Match the share dialog's longest completed checkpoint. Only reviewed
-  // archive prices can enter a cached link preview.
+  // Older publishers sent a minimal snapshot with no comparison set.
   for (const horizon of ['90m', '60m', '15m']) {
     const checkpoint = archivedMetrics?.[`return${horizon}`];
     if (checkpoint?.complete && Number.isFinite(checkpoint.returnPct)) {

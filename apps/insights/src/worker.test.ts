@@ -1,6 +1,8 @@
 // @vitest-environment node
 
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { MacroManifest } from './macro/types'
 
 // @ts-expect-error -- the Pages Worker is deployed as a standalone JavaScript entry point.
 import worker, { resetOgFontCache, setSvgToPngRenderer } from '../public/_worker.js'
@@ -2004,6 +2006,54 @@ describe('Plether Macro Pages Worker routes, R2 manifest precedence, live window
     expect(scheduleOg.status).toBe(200)
     expect(renderedSvgs[1]).toContain('08 Jan 2027, 13:30 UTC')
     expect(renderedSvgs[1]).not.toContain('T−') // never countdowns in cached OG images
+  })
+
+  it('preserves the selected Macro card in link previews and isolates each image in the edge cache', async () => {
+    const manifest = JSON.parse(readFileSync('public/macro/current.json', 'utf8')) as MacroManifest
+    const release = manifest.events.find(event => event.slug === 'nfp-2026-12-04')!
+    const page = 'https://insights.plether.com/macro/' + release.slug
+    const image = 'https://insights.plether.com' + release.ogImagePath
+    const assets = makeMacroAssets(manifest)
+    const fallback = assets.fetch.getMockImplementation()!
+    assets.fetch.mockImplementation(async input => {
+      const { pathname } = new URL(input instanceof Request ? input.url : input)
+      return pathname === release.assetPath
+        ? new Response(readFileSync('public' + pathname, 'utf8'), { headers: { 'Content-Type': 'application/json' } })
+        : fallback(input)
+    })
+    const env = { ASSETS: assets }
+    const read = async (url: string) => (await worker.fetch(new Request(url), env)).text()
+    const html = await read(page + '?utm_source=social&card=print')
+    expect(html).toContain(`property="og:url" content="${page}?card=print"`)
+    expect(html).toContain(`property="og:image" content="${image}?card=print"`)
+    expect(html).toContain(`name="twitter:image" content="${image}?card=print"`)
+    expect(html).not.toContain('utm_source')
+    const invalid = await read(page + '?card=print%26extra')
+    expect(invalid).toContain(`property="og:image" content="${image}"`)
+    expect(invalid).toContain(`property="og:url" content="${page}"`)
+
+    // Echo the renderer input to distinguish PNG variants without a WASM dependency.
+    setSvgToPngRenderer(async (svg: string) => new TextEncoder().encode(svg))
+    const cached = new Map<string, Response>()
+    vi.stubGlobal('caches', {
+      default: {
+        match: async (req: Request) => cached.get(req.url)?.clone(),
+        put: async (req: Request, response: Response) => { cached.set(req.url, response) },
+      },
+    })
+    const print = await read(image + '?card=print&source=test')
+    expect(print).toContain('+90k')
+    expect(print).toContain('−6k')
+    const move = await read(image + '?card=move')
+    expect(move).toContain('−0.37%')
+    expect(move).not.toEqual(print)
+    expect(await read(image + '?card=print')).toEqual(print)
+    const adaptive = await read(image)
+    expect(adaptive).not.toEqual(print)
+    expect(await read(image + '?card=unrecognized')).toEqual(adaptive)
+    expect([...cached.keys()]).toEqual([image + '?card=print', image + '?card=move', image])
+    // A valid but unavailable session view also falls back to this release's default.
+    expect(await read(image + '?card=session')).toEqual(adaptive)
   })
 
   it('enforces ?window=decision|press_conference allowlist, serves BoJ dual windows separately, and supports 90m FOMC live windows', async () => {

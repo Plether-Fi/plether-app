@@ -346,14 +346,8 @@ export function useMacroSeriesSnapshot(catalystKey: MacroCatalystKey | null) {
   }
 }
 
-export function useMacroEventSnapshot(slug: string | null) {
-  const manifestQuery = useMacroManifestInternal(slug !== null)
-  const manifest = manifestQuery.data?.manifest
-  const eventSummary =
-    slug && manifest ? manifest.events.find((item) => item.slug === slug) : undefined
-  const assetPath = eventSummary?.assetPath
-
-  const eventQuery = useQuery({
+export function macroEventOptions(slug: string | null, assetPath: string | undefined) {
+  return queryOptions({
     queryKey: ['insights', 'macro', 'event', slug, assetPath],
     queryFn: async ({ signal }) => {
       if (!assetPath) {
@@ -363,10 +357,22 @@ export function useMacroEventSnapshot(slug: string | null) {
       if (snapshot.event.slug !== slug) throw new Error('Unexpected Macro event.')
       return snapshot
     },
-    enabled: Boolean(slug && assetPath && manifest?.features.enabled),
     staleTime: Infinity,
-    placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
+  })
+}
+
+export function useMacroEventSnapshot(slug: string | null) {
+  const manifestQuery = useMacroManifestInternal(slug !== null)
+  const manifest = manifestQuery.data?.manifest
+  const eventSummary =
+    slug && manifest ? manifest.events.find((item) => item.slug === slug) : undefined
+  const assetPath = eventSummary?.assetPath
+
+  const eventQuery = useQuery({
+    ...macroEventOptions(slug, assetPath),
+    enabled: Boolean(slug && assetPath && manifest?.features.enabled),
+    placeholderData: keepPreviousData,
   })
 
   return {

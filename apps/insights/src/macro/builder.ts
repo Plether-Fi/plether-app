@@ -551,9 +551,14 @@ export function buildMacroArtifacts(
           })
 
     const cohort = buildCohortComparison(catalyst, peerEvals)
-    const peerRows = peerEvals.map((p) =>
-      toSeriesReleaseRow(p, catalyst, cohort.rangeBasis, autoOverlapsBySlug.get(p.event.slug)?.slugs ?? []),
-    )
+    const peerRows = peerEvals.map((p) => {
+      const row = toSeriesReleaseRow(p, catalyst, cohort.rangeBasis, autoOverlapsBySlug.get(p.event.slug)?.slugs ?? [])
+      if (p.event.sessionWindow && p.window) {
+        // Use the frozen peer revision for the Tokyo session, not today's series.
+        row.context = seriesContext(p, undefined, conferences.get(p.event.slug))
+      }
+      return row
+    })
 
     const eligiblePriorReturns = peerEvals.flatMap((p) => {
       const ret = p.metrics?.return15m.returnPct
@@ -579,6 +584,10 @@ export function buildMacroArtifacts(
         .find((item) => item.catalyst === event.catalyst) ?? null
 
     const policyAction = derivePolicyAction(event, catalyst)
+    // Carry the same verified FX breakdown as the category page. Consumers of
+    // a frozen event (including the OG worker) need no second manifest lookup.
+    const row = seriesSnapshots[catalyst.key]?.releases.find(r => r.slug === event.slug)
+    const context = row?.context
 
     const snapshot: MacroEventSnapshot = {
       schemaVersion: 1,
@@ -587,6 +596,10 @@ export function buildMacroArtifacts(
       network: targetNetwork,
       catalyst,
       event,
+      ...(context?.currencies || context?.session || context?.conference ? {
+        reactionContext: { currencies: context.currencies, session: context.session, conference: context.conference },
+      } : {}),
+      ...(row?.autoDetectedOverlaps?.length ? { autoDetectedOverlaps: row.autoDetectedOverlaps } : {}),
       policyAction,
       surprise: evaluated.surprise,
       archivedWindow: evaluated.window,

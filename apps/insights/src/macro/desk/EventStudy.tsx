@@ -11,6 +11,7 @@ import { adverse, GROUPS, groupPaths, releasePaths, type Group, type ReleasePath
 import { SAMPLE_MEDIAN_MIN } from '../math'
 import type { CalendarEntry } from './calendar'
 import { Segments, WindowControls } from './Controls'
+import { DeskShare } from './DeskShare'
 import { dateLabel, eventTime, eventTitle, minute, percent, scheduleLabel, symbol } from './format'
 import { PathsChart } from './PathsChart'
 import { changeParams, CHECKPOINTS, readRisk, readWindow, SCAN_ENDS, scannerLink } from './selection'
@@ -28,22 +29,26 @@ export function EventHeading({ entry, offset, live, replay, latest, onBack, onRe
   const { next, catalyst } = entry
   const values = next?.valuesSummary
   const title = eventTitle(catalyst)
+  const release = replay?.row ?? next
   return (
     <header className="md-event-header">
       <h1>{replay ? symbol(catalyst.key) + ' · ' + dateLabel(replay.date, true) : title}</h1>
-      {replay ? (
-        <button type="button" className="md-btn" onClick={onBack} aria-label="Back to release history">
-          ← Back<span className="md-extra">to history</span>
-        </button>
-      ) : latest && onReplay ? (
-        <button type="button" className="md-btn" onClick={() => { onReplay(latest); }}
-          aria-label={'Replay ' + dateLabel(latest.date) + ' ' + symbol(catalyst.key)}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-            <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6M10 8l6 4-6 4Z" />
-          </svg>
-          Replay<span className="md-extra">{dateLabel(latest.date)}</span>
-        </button>
-      ) : null}
+      <div className="md-event-actions">
+        {replay ? (
+          <button type="button" className="md-btn" onClick={onBack} aria-label="Back to release history">
+            ← Back<span className="md-extra">to history</span>
+          </button>
+        ) : latest && onReplay ? (
+          <button type="button" className="md-btn" onClick={() => { onReplay(latest); }}
+            aria-label={'Replay ' + dateLabel(latest.date) + ' ' + symbol(catalyst.key)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6M10 8l6 4-6 4Z" />
+            </svg>
+            Replay<span className="md-extra">{dateLabel(latest.date)}</span>
+          </button>
+        ) : null}
+        {release && <DeskShare key={release.slug} release={release} />}
+      </div>
       <EventMeta catalyst={catalyst} note={!replay && next?.scheduleNotice && <p>{next.scheduleNotice}</p>}
         showNote={next?.schedulingStatus === 'rescheduled'}>
         {replay ? (

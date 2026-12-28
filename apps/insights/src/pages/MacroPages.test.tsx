@@ -713,7 +713,7 @@ describe('Plether Macro UI & Integration workflows', () => {
 
     // Share modal exposes +90m Recap option
     fireEvent.click(screen.getByRole('button', { name: 'Share' }))
-    expect(screen.getByRole('tab', { name: '+90m Recap' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'PLXY +90m' })).toBeInTheDocument()
     unmountEvent()
 
     // Only show available periods. The reversal count tracks the same filtered meetings.

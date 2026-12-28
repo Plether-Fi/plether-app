@@ -619,7 +619,8 @@ export async function runMacroPhase2Rehearsal({
       dims.width !== 2400 ||
       dims.height !== 1260 ||
       fomcCard.payload.reversalOutcomeLabel !== 'Full reversal' ||
-      !fomcCard.svg.includes('PLXY return after 90 minutes') ||
+      fomcCard.payload.story?.type !== 'move' ||
+      !fomcCard.svg.includes('PLXY · 90 min') ||
       !fomcCard.svg.includes(fomcCard.payload.returnText) ||
       fomcCard.svg.includes('INDICATIVE GROSS') ||
       fomcCard.svg.includes('100% @')

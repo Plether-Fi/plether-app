@@ -313,7 +313,7 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     expect(r2.store.has('macro/mainnet/current.json')).toBe(false)
   })
 
-  it('exports one PLXY movement from the published manifest across PNG, browser, preview and price-only cards', async () => {
+  it('pairs each selected PLXY horizon with its published surprise and honors explicit price-only exports', async () => {
     const outPublic = makeTempDir('macro-pub-')
     const outDir = makeTempDir('macro-cards-')
     runMacroBuild({ publicDir: outPublic, targetNetwork: 'mainnet' })
@@ -331,13 +331,15 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     expect(readPngDimensions(recap15.pngBytes)).toEqual({ width: 2400, height: 1260 })
     expect(recap15.payload.returnText).toBe('+0.10%')
 
-    // The exported image has one return. Leverage, paths and other intervals belong on the page.
+    // One release value and one return, with the same path as the browser.
     const browserSvg = buildShareCardSvg(recap15.payload)
     expect(browserSvg).toContain('+0.10%')
     for (const svg of [browserSvg, recap15.svg]) {
-      expect(svg).toContain('PLXY return after 15 minutes')
+      expect(svg).toContain('PLXY · 15 min')
+      expect(svg).toContain('as forecast')
+      expect(svg).toContain('<polyline')
       expect(svg).not.toMatch(/INDICATIVE GROSS|×|liquidation|data-chart=|60m|100% @|100% distance/)
-      expect(svg.match(/<text [^>]+>[^<]*%<\/text>/g)).toHaveLength(1)
+      expect(svg.match(/<text [^>]+>[^<]*%<\/text>/g)).toHaveLength(2)
     }
 
     // 2. Remote published manifest (e.g. R2-backed /macro/current.json after macro:publish-actual)
@@ -446,7 +448,7 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
       }),
     ).rejects.toThrow(/Cannot combine --price-only with --actual/i)
 
-    // 5. The pre-release figure is the magnitude across all eligible prints, never a forecast.
+    // 5. The pre-release card describes prior surprises, never a forecast.
     const matrix = await renderMacroCardToPng({
       slug: 'nfp-2027-01-08',
       horizon: '15m',
@@ -456,12 +458,12 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
       nowIso: '2026-12-23T12:00:00Z',
     })
     expect(readPngDimensions(matrix.pngBytes)).toEqual({ width: 2400, height: 1260 })
-    expect(matrix.svg).toContain('US Nonfarm Payrolls (NFP)')
-    expect(matrix.svg).toContain('>0.20%</text>')
-    expect(matrix.svg).toContain('Median absolute 15-minute PLXY move · 9 prior releases')
+    expect(matrix.svg).toContain('US nonfarm payrolls')
+    expect(matrix.svg).toContain('>8 of 9</text>')
+    expect(matrix.svg).toContain('PLXY at 15 min')
     expect(matrix.svg).not.toMatch(/×|consensus|scenario|matrix|localhost|127\.0\.0\.1|100% @/i)
     const tweet = new URL(buildShareTweetUrl(matrix.payload, matrix.payload.canonicalUrl))
-    expect(tweet.searchParams.get('text')).toContain('0.20%')
+    expect(tweet.searchParams.get('text')).toContain('8 of 9')
     const manifest = JSON.parse(readFileSync(join(outPublic, 'macro/current.json'), 'utf8'))
     const payroll = manifest.events.find((e: { slug: string }) => e.slug === 'nfp-2027-01-08')
     const snapshot = JSON.parse(readFileSync(join(outPublic, payroll.assetPath), 'utf8'))
@@ -659,7 +661,7 @@ describe('Plether Macro CLI workflows (check, build, import, R2 publish-actual, 
     const fomcBrowserSvg = buildShareCardSvg(fomc90Card.payload)
     for (const svg of [fomc90Card.svg, fomcBrowserSvg]) {
       expect(svg).toContain(fomc90Card.payload.returnText)
-      expect(svg).toContain('PLXY return after 90 minutes')
+      expect(svg).toContain('PLXY · 90 min')
       expect(svg).not.toMatch(/Full reversal|Presser|INDICATIVE|100% @/)
     }
   }, 20_000)

@@ -1,3 +1,5 @@
+import { isMacroCardId } from '../macro/shareStories.ts';
+
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 const TX_HASH_RE = /^0x[0-9a-fA-F]{64}$/;
 const TRADE_ID_RE = /^0x[0-9a-fA-F]{64}:\d+$/;
@@ -105,16 +107,18 @@ const MACRO_SERIES_DEFAULT_TITLES = {
       const catTitle = cat?.shortTitle ?? MACRO_SERIES_DEFAULT_TITLES[ev.catalyst]?.short ?? String(ev.catalyst).toUpperCase();
       const rev = Number.isSafeInteger(ev.contentRevision) ? ev.contentRevision : 1;
       const dateStr = typeof ev.originalScheduledAt === 'string' ? ev.originalScheduledAt.slice(0, 10) : '';
+      const card = url.searchParams.get('card');
+      const variant = isMacroCardId(card) ? `?card=${card}` : '';
       const hasRecap = ev.activeWindowRevision !== null && ev.return15mPct !== null;
-      const moveNote = hasRecap
+      const moveNote = hasRecap && !variant
         ? `PLXY 15m ${ev.return15mPct >= 0 ? '+' : '−'}${Math.abs(ev.return15mPct).toFixed(2)}%${ev.return60mPct != null ? `, 60m ${ev.return60mPct >= 0 ? '+' : '−'}${Math.abs(ev.return60mPct).toFixed(2)}%` : ''}. `
         : '';
       return {
         title: `${catTitle} (${dateStr || ev.referencePeriod}) — Plether Macro`,
         description: `${moveNote}Measured PLXY reaction path, historical surprise comparisons, and source evidence for ${catTitle} (${ev.referencePeriod}).`,
-        imageUrl: `${origin}/og/macro/${ev.slug}/${String(rev)}.png`,
-        imageAlt: `${catTitle} ${dateStr || ev.referencePeriod} PLXY macro event card`,
-        canonicalUrl: `${origin}/macro/${ev.slug}`,
+        imageUrl: `${origin}/og/macro/${ev.slug}/${String(rev)}.png${variant}`,
+        imageAlt: `${catTitle} ${dateStr || ev.referencePeriod} Plether Macro event card`,
+        canonicalUrl: `${origin}/macro/${ev.slug}${variant}`,
       };
     }
 

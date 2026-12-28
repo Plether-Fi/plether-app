@@ -1,3 +1,4 @@
+import { isMacroCardId } from '../src/macro/shareStories.ts';
 import {
   archivedSnapshotToLiveWindow,
   fetchLiveMacroWindow,
@@ -1049,7 +1050,10 @@ async function handleOgImageRequest(request, env, ctx, url, ogRoute) {
   const tradeParam = url.searchParams.get('trade');
   const cardParam = url.searchParams.get('card');
   const logParam = url.searchParams.get('log');
-  if (ogRoute.kind === 'wallet') {
+  const macroCardId = ogRoute.kind === 'macro_event' && isMacroCardId(cardParam) ? cardParam : undefined;
+  if (macroCardId) {
+    cacheKeyUrl.searchParams.set('card', macroCardId);
+  } else if (ogRoute.kind === 'wallet') {
     if (isValidTradeIdParam(tradeParam)) {
       cacheKeyUrl.searchParams.set('trade', tradeParam);
     } else if (cardParam === 'position') {
@@ -1098,7 +1102,7 @@ async function handleOgImageRequest(request, env, ctx, url, ogRoute) {
       : null;
     if (ev) {
       const snapshot = await loadMacroAssetJson(env, request.url, ev.assetPath);
-      cardData = selectMacroEventOgCardData(snapshot, url.origin);
+      cardData = selectMacroEventOgCardData(snapshot, url.origin, macroCardId);
     }
   } else if (ogRoute.kind === 'wallet') {
     const summaryPayload = await fetchBackendJsonForOg(

@@ -9,6 +9,7 @@ import {
   SAMPLE_MEDIAN_MIN,
 } from './math.ts'
 import { macroCardReturnText } from './macroCardSvg.js'
+import type { MacroCardStory } from './shareStories.ts'
 import type {
   MacroCatalystKey,
   MacroEventMarker,
@@ -239,6 +240,7 @@ export function buildMacroEventViewModel(options: BuildEventViewModelOptions): M
 }
 
 interface ReleaseCard {
+  story?: MacroCardStory
   slug: string
   catalystKey: MacroCatalystKey
   catalystTitle: string

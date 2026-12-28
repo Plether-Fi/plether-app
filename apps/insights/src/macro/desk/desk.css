@@ -91,7 +91,11 @@ p.md-warning { padding-block: var(--space-10); }
 /* Release details and comparison */
 .md-study, .md-history, .md-sources { padding-inline: var(--pad); }
 .md-event-header { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-8) var(--space-12); padding: var(--space-20) 0 var(--space-12); }
-.md-event-header > .md-btn { grid-column: 2; grid-row: 1 / 3; }
+.md-event-actions { display: flex; gap: var(--space-6); grid-column: 2; grid-row: 1 / 3; }
+.md-event-actions:empty { display: none; }
+.md-event-actions [aria-haspopup="dialog"] { width: var(--md-target); height: var(--md-target); padding: 0; background: transparent; }
+.md-event-actions [aria-busy] { color: var(--md-muted); cursor: wait; }
+.md-event-actions .insights-label { position: absolute; width: var(--hairline); height: var(--hairline); overflow: hidden; clip-path: inset(50%); }
 .md-meta, .md-linked { display: flex; gap: var(--space-6) var(--space-16); flex-wrap: wrap; font-size: var(--text-sm); color: var(--md-muted); align-items: center; }
 .md-meta b { color: var(--md-sub); font-weight: 550; }
 .md-meta > span { white-space: nowrap; }
@@ -168,6 +172,16 @@ p.md-warning { padding-block: var(--space-10); }
 .md-segments button { flex: 1 0 auto; min-width: var(--md-target); min-height: var(--md-target); padding: var(--space-4) var(--space-10); color: var(--md-sub); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
 .md-segments button:is([aria-pressed=true], [aria-selected=true]) { color: var(--md-accent); }
 .md-segments.insights-tabs > button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.md-card-choices button { white-space: normal; text-wrap: balance; }
+@container macro (width < 40rem) {
+  .md-card-choices:is([data-count="5"], [data-count="6"]) button { flex-basis: calc(100% / 3); }
+}
+@container macro (width < 28rem) {
+  .md-card-choices[data-count="4"] button { flex-basis: 50%; }
+}
+@container macro (width < 20rem) {
+  .md-card-choices[data-count="6"] button { flex-basis: 50%; }
+}
 /* Keep exposure direction separate from signed returns. */
 .md-segments[data-direction] button { flex: 1 1 0; }
 .md-segments[data-direction] button:first-of-type { color: var(--color-chart-blue); }
@@ -267,7 +281,7 @@ button.md-scan-row { min-height: calc(4 * var(--space-16)); }
   .md-scan-row .md-mono { font-size: var(--text-xs); }
   .md-chart-head > .md-extra { display: none; }
   .md-row { gap: var(--space-6); }
-  .md-event-header > .md-btn { grid-row: 1; }
+  .md-event-actions { grid-row: 1; }
   .md-event-header .md-meta { grid-column: 1 / -1; }
   .md-segments button { padding-inline: var(--space-8); }
   .md-wide .md-choice { width: calc(5 * var(--space-16)); }

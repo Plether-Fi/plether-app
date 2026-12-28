@@ -1,49 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useMacroEventSnapshot, useMacroEventWindow } from '../api/macro'
-import { ShareCardModal, type ShareCardOption } from '../components/ShareCardModal'
+import { ShareCardModal } from '../components/ShareCardModal'
 import { ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { EventHeader, EventNavigation, EventSources } from '../macro/EventHeader'
 import { EventPlaybook, SessionPlaybook } from '../macro/desk/EventPlaybook'
 import type { MacroEventSnapshot, MacroManifest, MacroWindowPart } from '../macro/types'
-import {
-  buildMacroEventViewModel, buildMacroMatrixCardPayload, buildMacroRecapCardPayload,
-  type MacroEventViewModel,
-} from '../macro/viewModel'
+import { macroShareOptions } from '../macro/shareStories'
+import { buildMacroEventViewModel } from '../macro/viewModel'
 import { resolveMacroTradeCta, resolvePerpsChain } from '../utils/chain'
 import { formatUtc, formatUtcWithSeconds } from '../utils/format'
 import '../macro/desk/desk.css'
 import '../macro/desk/playbook.css'
 
 export interface MacroEventPageProps { slug: string }
-
-function shareOptions(vm: MacroEventViewModel, snapshot: MacroEventSnapshot, chain: string, origin: string) {
-  const options: ShareCardOption[] = []
-  const horizons = [
-    ['15m', vm.canExportRecap15m],
-    ['60m', vm.canExportRecap60m],
-    ['90m', vm.canExportRecap90m],
-  ] as const
-  for (const [horizon, allowed] of horizons) {
-    if (!allowed) continue
-    const data = buildMacroRecapCardPayload(vm, horizon, chain, origin)
-    if (data) options.push({
-      id: 'recap-' + horizon + '-r' + String(vm.contentRevision),
-      label: '+' + horizon + (data.priceOnly ? ' Price-Only' : horizon === '15m' ? ' Snapshot' : ' Recap'),
-      data,
-    })
-  }
-  if (vm.canExportMatrix || options.length === 0) {
-    const data = buildMacroMatrixCardPayload(vm, snapshot, chain, origin)
-    options.push({
-      id: 'matrix-r' + String(vm.contentRevision),
-      label: data.scheduleOnly ? 'Release time' : 'Typical move',
-      data,
-    })
-  }
-  return options
-}
 
 function priceTime(seconds: number) {
   return formatUtcWithSeconds(new Date(seconds * 1000).toISOString())
@@ -90,8 +61,10 @@ function ReleaseDetail({ snapshot, manifest, offset, stale }: {
 
   const origin = typeof window !== 'undefined' && window.location.origin.startsWith('http')
     ? window.location.origin : 'https://insights.plether.com'
-  const options = useMemo(() => shareOptions(vm, snapshot, resolvePerpsChain(chainId).name, origin),
-    [chainId, origin, snapshot, vm])
+  const [params] = useSearchParams()
+  const requestedCard = params.get('card')
+  const options = useMemo(() => macroShareOptions(vm, snapshot, resolvePerpsChain(chainId).name, origin, requestedCard),
+    [chainId, origin, snapshot, vm, requestedCard])
   const trade = resolveMacroTradeCta({ confirmedChainId: chainId, manifestNetwork: snapshot.network, macroTag: catalyst.key })
   const next = manifest.events.find(item => item.slug === snapshot.nextEventSlug)
   const press = part === 'press_conference' ? snapshot.archivedPressConferenceWindow : null
@@ -104,7 +77,7 @@ function ReleaseDetail({ snapshot, manifest, offset, stale }: {
   const historyOnly = vm.phase === 'upcoming' || suspended || archivedWithoutPrices || (!vm.metrics && (outage || unavailable))
   const disabledReason = vm.exportDisabledReason ?? (outage ? 'Live prices are unavailable.' : null)
   const share = (
-    <ShareCardModal cards={options} initialCardId={options.at(-1)?.id} triggerLabel="Share" triggerVariant="secondary"
+    <ShareCardModal cards={options} initialCardId={requestedCard ?? undefined} triggerLabel="Share" triggerVariant="secondary"
       shareUrl={origin + vm.canonicalPath} disabledReason={disabledReason} />
   )
 

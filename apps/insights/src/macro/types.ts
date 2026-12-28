@@ -687,6 +687,8 @@ export interface MacroSeriesSnapshot {
 
 export interface MacroEventSnapshot {
   schemaVersion: 1
+  reactionContext?: Pick<MacroSeriesContext, 'currencies' | 'session' | 'conference'>
+  autoDetectedOverlaps?: string[]
   publicationId: string
   asOf: string
   network: MacroNetworkTarget
