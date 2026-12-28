@@ -306,11 +306,33 @@ function LivePerps() {
         </div>
       ) : null}
       <div className="flex flex-col gap-4 sm:gap-6 xl:flow-root">
-        <div className="min-w-0 xl:float-left xl:mb-6 xl:w-[calc(100%_-_clamp(340px,28vw,380px)_-_1.5rem)]">
+        <div className="flex min-w-0 flex-col gap-4 sm:gap-6 xl:float-left xl:mb-6 xl:w-[calc(100%_-_clamp(340px,28vw,380px)_-_1.5rem)]">
           <PerpsLiveInstrumentPanel perpsMarket={perpsMarket} />
+          <a
+            href="#trading-pane"
+            className="not-focus:sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:bg-brand-peach focus:px-4 focus:py-2 focus:font-semibold focus:text-app-bg"
+          >
+            Skip to trading pane
+          </a>
+          <DxyBasketPanel
+            entryPriceRaw={perpsAccount.position?.exists ? perpsAccount.position.entryPrice : undefined}
+            liquidationPriceRaw={perpsAccount.position?.liquidationPrice}
+            capPrice={perpsAccount.capPrice ?? perpsMarket.raw.capPrice}
+            takeProfitPriceRaw={perpsAccount.activePositionProtection?.takeProfitTriggerPrice}
+            stopLossPriceRaw={perpsAccount.activePositionProtection?.stopLossTriggerPrice}
+            marketPhase={perpsMarket.marketPhase}
+            marketCurrentDuration={marketSchedule.currentDuration}
+            orderHistory={perpsHistory.orderHistory}
+          />
         </div>
 
-        <div className="min-w-0 xl:float-right xl:w-[clamp(340px,28vw,380px)]">
+        <div
+          id="trading-pane"
+          role="region"
+          aria-label="Trading pane"
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-48 sm:scroll-mt-36 xl:float-right xl:w-[clamp(340px,28vw,380px)]"
+        >
           <div className="-mb-px">
             <PerpsMarketStatePanel
               currentPhase={perpsMarket.marketPhase}
@@ -368,19 +390,6 @@ function LivePerps() {
             marketPhase={perpsMarket.marketPhase}
             marketCurrentDuration={marketSchedule.currentDuration}
             onAccountRefresh={handleAccountRefresh}
-          />
-        </div>
-
-        <div className="min-w-0 xl:clear-left xl:float-left xl:mb-6 xl:w-[calc(100%_-_clamp(340px,28vw,380px)_-_1.5rem)]">
-          <DxyBasketPanel
-            entryPriceRaw={perpsAccount.position?.exists ? perpsAccount.position.entryPrice : undefined}
-            liquidationPriceRaw={perpsAccount.position?.liquidationPrice}
-            capPrice={perpsAccount.capPrice ?? perpsMarket.raw.capPrice}
-            takeProfitPriceRaw={perpsAccount.activePositionProtection?.takeProfitTriggerPrice}
-            stopLossPriceRaw={perpsAccount.activePositionProtection?.stopLossTriggerPrice}
-            marketPhase={perpsMarket.marketPhase}
-            marketCurrentDuration={marketSchedule.currentDuration}
-            orderHistory={perpsHistory.orderHistory}
           />
         </div>
 

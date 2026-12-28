@@ -33,6 +33,7 @@ export function MobileNav() {
             <Link
               key={path}
               to={path}
+              aria-current={isActive ? 'page' : undefined}
               className={`
                 flex min-h-mobile-nav flex-1 flex-col items-center justify-center gap-0.5 px-3 py-1 transition-colors
                 ${isActive
@@ -41,7 +42,7 @@ export function MobileNav() {
                 }
               `}
             >
-              <span className="material-symbols-outlined text-lg">{icon}</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-lg">{icon}</span>
               <span className="text-[11px] font-medium">{label}</span>
             </Link>
           )
@@ -52,7 +53,7 @@ export function MobileNav() {
           rel="noopener"
           className="flex min-h-mobile-nav flex-1 flex-col items-center justify-center gap-0.5 px-3 py-1 text-content-secondary transition-colors hover:text-brand-yellow"
         >
-          <span className="material-symbols-outlined text-lg">leaderboard</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-lg">leaderboard</span>
           <span className="text-[11px] font-medium">Leaderboard</span>
         </a>
       </div>

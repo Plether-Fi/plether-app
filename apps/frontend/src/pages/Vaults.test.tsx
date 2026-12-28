@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { renderToString } from 'react-dom/server'
 import { decodeFunctionResult, encodeFunctionResult, type Abi } from 'viem'
 import canonicalAbis from '../contracts/__tests__/fixtures/perps-canonical-source-abis.json'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -88,6 +89,7 @@ const mocks = vi.hoisted(() => ({
     blockNumber: number
     transactionHash: `0x${string}`
   }[],
+  vaultHistoryLoading: false,
   vaultHistory: undefined as {
     range: '7d'
     intervalSeconds: 3600
@@ -175,10 +177,11 @@ vi.mock('../wallet/useWalletActions', () => ({
 vi.mock('../api', () => ({
   usePerpsVaultHistory: () => ({
     data: mocks.vaultHistory === undefined ? undefined : { data: mocks.vaultHistory },
+    isLoading: mocks.vaultHistoryLoading,
   }),
 }))
 
-vi.mock('../hooks', () => ({
+vi.mock('../hooks/useVaultActivity', () => ({
   useVaultActivity: () => ({
     holders: mocks.vaultHolders,
     activity: mocks.vaultOverviewActivity,
@@ -186,6 +189,9 @@ vi.mock('../hooks', () => ({
     isError: false,
     refetch: vi.fn(),
   }),
+}))
+
+vi.mock('../hooks/useVaultRequests', () => ({
   useVaultRequests: () => ({
     depositRequests: mocks.depositRequests,
     redeemRequests: mocks.redeemRequests,
@@ -193,12 +199,18 @@ vi.mock('../hooks', () => ({
     discoveryError: mocks.pendingDiscoveryError,
     refresh: mocks.pendingRefresh,
   }),
+}))
+
+vi.mock('../hooks/useSwitchToArbitrumSepolia', () => ({
   useSwitchToArbitrumSepolia: () => ({
     switchToArbitrumSepolia: mocks.switchToArbitrumSepolia,
     isSwitching: false,
     switchError: null,
     clearSwitchError: mocks.clearSwitchError,
   }),
+}))
+
+vi.mock('../hooks/useVaultTransactions', () => ({
   useVaultTransactions: () => ({
     requestDeposit: mocks.vaultRequestDeposit,
     requestRedeem: mocks.vaultRequestRedeem,
@@ -466,6 +478,7 @@ describe('Vaults page', () => {
     mocks.vaultHolders = []
     mocks.vaultOverviewActivity = []
     mocks.vaultHistory = undefined
+    mocks.vaultHistoryLoading = false
     mocks.vaultIsRunning = false
     mocks.vaultStatus = 'idle'
   })
@@ -883,6 +896,7 @@ describe('Vaults page', () => {
       'https://docs.plether.com/get-started/liquidity-provider-quickstart'
     )
     expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument()
+    expect(screen.getByText('Set aside for trader payouts').tagName).toBe('DD')
 
     const seniorCard = screen.getByRole('link', { name: 'View Senior Vault' })
     const juniorCard = screen.getByRole('link', { name: 'View Junior Vault' })
@@ -905,8 +919,19 @@ describe('Vaults page', () => {
     fireEvent.click(screen.getByRole('link', { name: 'View Senior Vault' }))
 
     expect(screen.getByRole('heading', { name: 'Senior Vault', level: 1 })).toBeInTheDocument()
+    const docsTitle = 'How the shared pool protects Senior and Junior vaults'
+    const docs = screen.getByRole('link', { name: `Read: ${docsTitle}` })
+    expect(docs).toHaveTextContent(docsTitle)
+    expect(docs.closest('dd')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Deposit USDG' })).toBeInTheDocument()
     expect(screen.getAllByText('Deposit status unavailable').length).toBeGreaterThan(0)
+  })
+
+  it('reserves the epoch timer without baking a stale countdown into the public HTML', () => {
+    const markup = renderToString(<MemoryRouter initialEntries={['/vaults']}><Vaults /></MemoryRouter>)
+    expect(markup).toContain('Next processing time in')
+    expect(markup).toContain('--:--')
+    expect(markup).not.toContain('seconds until the next hourly processing time')
   })
 
   it('counts down to the next shared hourly vault epoch', () => {
@@ -1208,7 +1233,27 @@ describe('Vaults page', () => {
     expect((readConfig.contracts[17] as { args?: bigint[] }).args).toEqual([10n ** 27n])
   })
 
-  it('omits every performance surface until complete deployment-matched history exists', () => {
+  it('reserves the APY and chart space while the initial history request is pending', () => {
+    mocks.vaultHistoryLoading = true
+    const overview = renderVaults()
+    for (const card of screen.getAllByRole('link', { name: /^View (Senior|Junior) Vault$/ })) {
+      const apy = within(card).getByText('7d APY')
+      expect(apy.closest('dl')).toHaveClass('grid-cols-3')
+      expect(apy.nextElementSibling).toHaveTextContent('--')
+      expect(within(card).queryByRole('img')).not.toBeInTheDocument()
+      expect(apy.closest('dl')?.nextElementSibling?.firstElementChild).toHaveClass('h-[8.25rem]')
+    }
+
+    overview.unmount()
+    renderVaults('/vaults/senior')
+    const apy = screen.getByText('7d realized APY')
+    expect(apy.closest('dl')).toHaveClass('lg:grid-cols-5')
+    expect(apy.closest('dt')?.nextElementSibling).toHaveTextContent('--')
+    expect(screen.queryByRole('region', { name: 'Performance' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Performance' })).toBeDisabled()
+  })
+
+  it('omits every performance surface when deployment-matched history is incomplete', () => {
     mocks.vaultHistory = {
       ...completeHistoryFixture(),
       coverage: { start: null, end: null, complete: false },

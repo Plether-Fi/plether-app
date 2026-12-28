@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "identifier": "urn:air:app.plether.com:perps:basket",
+      "displayName": "Plether dollar index basket",
+      "type": "application/json",
+      "url": "https://app.plether.com/api/perps/v1/perps/basket/latest",
+      "description": "Latest published basket observation for the PLXY perpetual market on Arbitrum One.",
+      "representativeQueries": [
+        "What is the latest PLXY basket observation?",
+        "Which currencies are in the Plether dollar index?"
+      ]
+    }
+  ]
+}

@@ -23,8 +23,9 @@ const hookMocks = vi.hoisted(() => ({
   chainId: 8453,
 }))
 
+vi.mock('../../config/wagmi', () => ({ anvil: { id: 31337 } }))
+
 vi.mock('wagmi', () => ({
-  http: vi.fn(() => ({})),
   useChainId: () => hookMocks.chainId,
   useSwitchChain: () => ({ switchChainAsync: vi.fn(), isPending: false }),
 }))

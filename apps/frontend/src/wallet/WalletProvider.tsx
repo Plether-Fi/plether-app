@@ -24,6 +24,7 @@ import { arbitrum, arbitrumSepolia } from 'wagmi/chains'
 import { config, walletChains } from '../config/wagmi'
 import { isSepoliaDeployment } from '../utils/deployment'
 import { WalletActionsContext, type WalletActions } from './useWalletActions'
+import { appId, clientId, selectionKey } from './walletConfig'
 import { loadWalletSelection, saveWalletSelection, selectedWallet, type WalletSelection } from './selection'
 import {
   createSigningGuard,
@@ -54,13 +55,6 @@ function optionalAccessTokenReader(value: unknown): (() => Promise<string | null
   return typeof value === 'function' ? (value as () => Promise<string | null>) : undefined
 }
 
-function publicId(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined
-}
-
-const appId = publicId(import.meta.env.VITE_PRIVY_APP_ID)
-const clientId = publicId(import.meta.env.VITE_PRIVY_CLIENT_ID)
-const selectionKey = `plether.privy.${appId ?? 'unconfigured'}.owner`
 const configuredChainId = Number(import.meta.env.VITE_DEFAULT_CHAIN_ID)
 const fallbackChainId = isSepoliaDeployment() ? arbitrumSepolia.id : arbitrum.id
 const defaultChain = walletChains.find(chain => chain.id === configuredChainId)

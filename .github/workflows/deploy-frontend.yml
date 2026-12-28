@@ -70,8 +70,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: tradingview/charting_library
-          # TradingView Advanced Charts v32.0.0. Pin executable third-party code by commit.
-          ref: f2a61ba473ec254b69f9c1377c67e4b81eff853b
+          # TradingView Advanced Charts v32.2.0. Pin executable third-party code by commit.
+          ref: f936c921ba510ba20ac51a71b8b4c5c03c043dbc
           token: ${{ secrets.TRADINGVIEW_GITHUB_TOKEN }}
           persist-credentials: false
           path: .private/tradingview-charting-library

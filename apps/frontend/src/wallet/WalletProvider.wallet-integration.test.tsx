@@ -101,6 +101,7 @@ vi.mock('@privy-io/react-auth/ui', () => ({
 vi.mock('../hooks', async () => import('../hooks/useSwitchToArbitrumSepolia'))
 
 import { config } from '../config/wagmi'
+import { DeferredWalletProvider } from './DeferredWalletProvider'
 import { WalletProvider } from './WalletProvider'
 import { useWalletActions } from './useWalletActions'
 import { ConnectButton } from '../components/wallet/ConnectButton'
@@ -236,6 +237,49 @@ beforeEach(() => {
 afterEach(() => { cleanup() })
 
 describe('WalletProvider and installed Privy/Wagmi bridge integration', () => {
+  it('keeps form input and the active signer in sync through deferred connection and disconnect', async () => {
+    const external = testWallet(0)
+    sdk.wallets = [external.wallet]
+    sessionStorage.setItem(selectionKey, 'disconnected')
+    render(
+      <DeferredWalletProvider queryClient={new QueryClient()}>
+        <MemoryRouter initialEntries={['/vaults']}>
+          <Probe /><ConnectButton /><input aria-label="Amount" />
+        </MemoryRouter>
+      </DeferredWalletProvider>
+    )
+    const amount = screen.getByRole('textbox', { name: 'Amount' })
+    fireEvent.change(amount, { target: { value: '12.3' } })
+    expect(sdk.events.size).toBe(0)
+    expect(actions.signerReady).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Wallet' }))
+    await waitFor(() => { expect(sdk.connect).toHaveBeenCalledTimes(1) })
+    await emit('connect', 'onSuccess', { wallet: external.wallet })
+    await expectConnected(external.account.address)
+    expect(screen.getByRole('button', { name: /^Open wallet account / })).toBeEnabled()
+    await act(async () => { await actions.disconnect() })
+    await expectDisconnected()
+    expect(screen.getByRole('textbox', { name: 'Amount' })).toBe(amount)
+    expect(amount).toHaveValue('12.3')
+    expect(sdk.connect).toHaveBeenCalledTimes(1)
+  })
+
+  it('loads a saved owner immediately and never requests the picker while restoring', async () => {
+    const embedded = testWallet(0, 'privy')
+    sdk.authenticated = true
+    sdk.user = { id: 'returning-user', linkedAccounts: [{ type: 'google_oauth' }] }
+    sdk.wallets = [embedded.wallet]
+    localStorage.setItem(selectionKey, embedded.account.address)
+    render(
+      <DeferredWalletProvider queryClient={new QueryClient()}>
+        <MemoryRouter><Probe /><ConnectButton /></MemoryRouter>
+      </DeferredWalletProvider>
+    )
+    expect(screen.getByRole('button', { name: 'Connecting…' })).toBeDisabled()
+    await expectConnected(embedded.account.address)
+    expect(sdk.connect).not.toHaveBeenCalled()
+  })
+
   it('keeps the header loading through SDK restoration and delayed signer connection without flashing Select Wallet', async () => {
     const embedded = testWallet(0, 'privy')
     let finishProvider!: (provider: typeof embedded.provider) => void

@@ -1,0 +1,15 @@
+# Plether
+
+> Plether offers dollar index perpetuals and USDG liquidity vaults on Arbitrum One.
+
+## Markets
+
+- [PLXY perpetuals](https://app.plether.com/): Dollar index prices and trading.
+- [Vaults](https://app.plether.com/vaults): Compare senior and junior liquidity positions.
+- [Protocol documentation](https://docs.plether.com/): How the protocol and its risks work.
+
+## Policies
+
+- [Terms of Service](https://app.plether.com/terms): Eligibility and access restrictions.
+- [Risk Disclosure](https://app.plether.com/risk)
+- [Privacy Policy](https://app.plether.com/privacy)
