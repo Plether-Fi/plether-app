@@ -1,7 +1,11 @@
 locals {
   aa_reconciler_secondary_rpc_url_parameter_arn = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${trimspace(var.aa_reconciler_secondary_rpc_url_ssm_parameter_name)}"
 
-  kernel_aa_reconciler_environment = [
+  aa_reconciler_idle_environment = var.aa_reconciler_idle_poll_seconds == null ? [] : [
+    { name = "AA_KERNEL_RECONCILER_IDLE_POLL_SECONDS", value = var.aa_reconciler_idle_poll_seconds },
+  ]
+
+  kernel_aa_reconciler_environment = concat([
     { name = "HOME", value = "/tmp" },
     { name = "TMPDIR", value = "/tmp" },
     { name = "PERPS_CHAIN_ID", value = var.perps_chain_id },
@@ -11,7 +15,7 @@ locals {
     { name = "AA_KERNEL_RECONCILER_POLL_SECONDS", value = var.aa_reconciler_poll_seconds },
     { name = "AA_KERNEL_RECONCILER_BATCH_BLOCKS", value = var.aa_reconciler_batch_blocks },
     { name = "AA_KERNEL_RECONCILER_FAILURE_PAUSE_SECONDS", value = "60" },
-  ]
+  ], local.aa_reconciler_idle_environment)
 
   aa_reconciler_log_router_container = merge(local.otel_log_router_container, {
     environment = [

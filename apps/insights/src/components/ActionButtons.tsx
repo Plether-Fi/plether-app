@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { explorerAddressUrl, explorerTxUrl, resolvePerpsChain } from '../utils/chain'
 
-const WRAPPER_CLASS = 'relative inline-block h-6 w-[26px] shrink-0 align-middle'
+const WRAPPER_CLASS = 'relative inline-block size-touch shrink-0 align-middle lg:h-6 lg:w-7'
 
 const BASE_BUTTON_CLASS =
-  'group absolute inset-y-0 right-0 z-10 inline-flex h-6 cursor-pointer items-center overflow-hidden whitespace-nowrap border font-mono text-[11px] font-semibold leading-none transition-colors duration-200 hover:z-30 hover:shadow-lg focus-visible:z-30 focus-visible:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach'
+  'group absolute inset-y-0 right-0 z-10 inline-flex min-w-full cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap border font-mono text-xs font-semibold leading-none transition-colors duration-200 hover:z-30 hover:shadow-lg focus-visible:z-30 focus-visible:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach'
 
 const IDLE_TONE_CLASS =
   'border-brand-border/35 bg-app-bg px-1.5 text-content-secondary hover:border-brand-peach/70 hover:bg-surface-panel hover:text-brand-peach focus-visible:border-brand-peach/70 focus-visible:bg-surface-panel focus-visible:text-brand-peach'
@@ -52,7 +52,7 @@ export function ArbiscanButton({
       >
         <span
           aria-hidden="true"
-          className="max-w-0 overflow-hidden opacity-0 transition-all duration-200 ease-out group-hover:mr-1 group-hover:max-w-[5.5rem] group-hover:opacity-100 group-focus-visible:mr-1 group-focus-visible:max-w-[5.5rem] group-focus-visible:opacity-100"
+          className="max-w-0 overflow-hidden opacity-0 transition-all duration-200 ease-out group-hover:mr-1 group-hover:max-w-24 group-hover:opacity-100 group-focus-visible:mr-1 group-focus-visible:max-w-24 group-focus-visible:opacity-100"
         >
           {chain.explorerName}
         </span>
@@ -97,6 +97,7 @@ export function CopyButton({
   className,
 }: CopyButtonProps) {
   const [copied, setCopied] = useState(false)
+  const [copySequence, setCopySequence] = useState(0)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
@@ -112,6 +113,7 @@ export function CopyButton({
       void navigator.clipboard.writeText(value).catch(() => undefined)
     }
     setCopied(true)
+    setCopySequence(count => count + 1)
     if (timerRef.current !== null) {
       clearTimeout(timerRef.current)
     }
@@ -136,17 +138,18 @@ export function CopyButton({
           aria-hidden="true"
           className={
             copied
-              ? 'mr-1 max-w-[6.5rem] overflow-hidden opacity-100 transition-all duration-200 ease-out'
-              : 'max-w-0 overflow-hidden opacity-0 transition-all duration-200 ease-out group-hover:mr-1 group-hover:max-w-[6.5rem] group-hover:opacity-100 group-focus-visible:mr-1 group-focus-visible:max-w-[6.5rem] group-focus-visible:opacity-100'
+              ? 'mr-1 max-w-28 overflow-hidden opacity-100 transition-all duration-200 ease-out'
+              : 'max-w-0 overflow-hidden opacity-0 transition-all duration-200 ease-out group-hover:mr-1 group-hover:max-w-28 group-hover:opacity-100 group-focus-visible:mr-1 group-focus-visible:max-w-28 group-focus-visible:opacity-100'
           }
         >
           {copied ? copiedLabel : hoverLabel}
         </span>
         {copied ? (
           <svg
+            key={copySequence}
             aria-hidden="true"
             viewBox="0 0 12 12"
-            className="h-3 w-3 shrink-0"
+            className="insights-copy-check h-3 w-3 shrink-0"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.8"
@@ -158,7 +161,7 @@ export function CopyButton({
           <svg
             aria-hidden="true"
             viewBox="0 0 12 12"
-            className="h-3 w-3 shrink-0"
+            className={`h-3 w-3 shrink-0${copySequence ? ' insights-copy-return' : ''}`}
             fill="none"
             stroke="currentColor"
             strokeWidth="1.4"
@@ -169,6 +172,7 @@ export function CopyButton({
           </svg>
         )}
       </button>
+      {copied && <span key={copySequence} aria-hidden="true" className="insights-copy-ring" />}
     </span>
   )
 }

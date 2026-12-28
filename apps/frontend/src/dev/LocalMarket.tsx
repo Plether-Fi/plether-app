@@ -7,6 +7,7 @@ import { EMPTY_PROTECTION_DRAFT, protectionParamsFromInputs, type PositionProtec
 import type { PerpsPosition } from '../hooks/usePerpsAccount'
 import type { ProtectionConfiguration } from '../hooks/useProtectionConfiguration'
 import { protectionPrice, protectionStatusLabel } from '../utils/positionProtection'
+import { formatQuantityInput, unformatQuantityInput } from '../utils/quantityInput'
 import '../index.css'
 
 interface State {
@@ -41,6 +42,7 @@ function LocalMarket() {
   const [size, setSize] = useState('2000')
   const [margin, setMargin] = useState('500')
   const [price, setPrice] = useState('1')
+  const [focusedField, setFocusedField] = useState<'size' | 'margin' | null>(null)
   const [draft, setDraft] = useState({ ...EMPTY_PROTECTION_DRAFT, takeProfit: '1.1', stopLoss: '0.9' })
   let protectionPosition: ProtectionPositionBasis | undefined
   try { protectionPosition = { entryPrice: state?.protocol.lastMarkPrice ?? 0n, size: parseUnits(size, 18), marginAssets: parseUnits(margin, 6) } }
@@ -86,7 +88,7 @@ function LocalMarket() {
         <section className="space-y-4 border border-brand-border bg-surface-panel p-4">
           <h2 className="font-semibold">Open a protected position</h2>
           <div className="flex gap-2">{(['long', 'short'] as const).map(side => <button key={side} aria-pressed={direction === side} className={`${button} ${direction === side ? 'bg-[#FFAB96] !text-app-bg' : ''}`} onClick={() => { setDirection(side); setDraft({ ...EMPTY_PROTECTION_DRAFT, takeProfit: side === 'long' ? '1.1' : '0.9', stopLoss: side === 'long' ? '0.9' : '1.1' }) }}>{side === 'long' ? 'Long' : 'Short'}</button>)}</div>
-          <div className="grid grid-cols-2 gap-3"><label>Quantity · PLXY<input aria-label="Order quantity" className={input} value={size} onChange={e => { setSize(e.target.value) }} /></label><label>Margin · assets<input aria-label="Order margin" className={input} value={margin} onChange={e => { setMargin(e.target.value) }} /></label></div>
+          <div className="grid grid-cols-2 gap-3"><label>Quantity · PLXY<input aria-label="Order quantity" className={input} value={focusedField === 'size' ? unformatQuantityInput(size) : formatQuantityInput(size)} onFocus={() => { setFocusedField('size') }} onBlur={() => { setFocusedField(current => (current === 'size' ? null : current)) }} onChange={e => { setSize(unformatQuantityInput(e.target.value)) }} /></label><label>Margin · assets<input aria-label="Order margin" className={input} value={focusedField === 'margin' ? unformatQuantityInput(margin) : formatQuantityInput(margin)} onFocus={() => { setFocusedField('margin') }} onBlur={() => { setFocusedField(current => (current === 'margin' ? null : current)) }} onChange={e => { setMargin(unformatQuantityInput(e.target.value)) }} /></label></div>
           <ProtectionInputs value={draft} onChange={setDraft} direction={direction} rawMark={state.protocol.lastMarkPrice} cap={state.cap} position={protectionPosition} disabled={busy || state.position.exists || state.pendingOrders > 0} />
           <button className={`${button} bg-[#FFAB96] !text-app-bg`} disabled={busy || state.position.exists || state.pendingOrders > 0} onClick={open}>{busy ? 'Submitting local transaction…' : 'Open with TP/SL on Anvil'}</button>
         </section>

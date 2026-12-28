@@ -420,6 +420,7 @@ export function usePerpsMarket() {
       addresses: PERPS_ARBITRUM_SEPOLIA,
       raw: {
         markPrice,
+        capPrice,
         poolAssets,
         freeAssets,
         seniorPrincipalAssets,

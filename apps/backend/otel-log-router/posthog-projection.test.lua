@@ -1,5 +1,10 @@
 dofile('posthog-projection.lua')
 
+local chartCode,_,chart = project_posthog('plether-api-firelens-test',0,{
+  event='api_chart_db_limit_exceeded',SeverityText='WARN',http_route='/private',limit=4})
+assert(chartCode==2 and chart.event=='api_chart_db_limit_exceeded' and chart.SeverityNumber==13)
+assert(chart.http_route==nil and chart.limit==nil)
+
 for _, reason in ipairs({'RPC_RANGE_LIMIT', 'RPC_RATE_LIMIT', 'RPC_TIMEOUT', 'RPC_INVALID_RESPONSE', 'RPC_UNAVAILABLE'}) do
   local _,_,safe = project_posthog('test',0,{event='aa_reconciler_rpc_unavailable',reason_code=reason,
     reason='https://private.invalid/token',error='signed private calldata',rpc_url='secret'})

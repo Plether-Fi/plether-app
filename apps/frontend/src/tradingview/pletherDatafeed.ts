@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import {
   apiQueryKeys,
   perpsApi,
+  PlethApiError,
   type ApiResponse,
   type PerpsBasketCandle,
   type PerpsBasketCandlePage,
@@ -44,6 +45,43 @@ export const PERPS_CANDLE_MAX_HISTORY_PAGES = 24
 
 const ASSET_ATOMS_PER_ASSET = 1_000_000n
 const INITIAL_CURRENT_CANDLE_WAIT_MS = 250
+const COVERAGE_RETRY_DELAYS_MS = [15_000, 30_000, 60_000, 120_000]
+
+// NETWORK_ERROR also covers invalid identities and other non-recoverable
+// failures. Only retry the explicit transient price watermark failures.
+function isPriceCoverageFailure(error: unknown): boolean {
+  if (!(error instanceof PlethApiError) || error.status !== 503 || error.code !== 'NETWORK_ERROR') {
+    return false
+  }
+  const prefix = /^Network error: (?:Candle rollup page failed strict coverage validation|Current candle rollup failed strict validation): /
+  if (!prefix.test(error.message)) return false
+  const reason = error.message.replace(prefix, '')
+  return reason === 'price coverage is incomplete' ||
+    reason === 'coverage watermark is stale for the configured lateness tolerance' ||
+    reason === 'finalized watermark is stale after the configured publication grace'
+}
+
+function waitForCoverageRetry(delayMs: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.reject(abortReason(signal))
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', onAbort)
+      if (typeof window !== 'undefined') window.removeEventListener('online', resume)
+    }
+    const resume = () => {
+      cleanup()
+      resolve()
+    }
+    const onAbort = () => {
+      cleanup()
+      reject(abortReason(signal))
+    }
+    const timer = setTimeout(resume, delayMs)
+    if (typeof window !== 'undefined') window.addEventListener('online', resume)
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
 
 const SYMBOL_INFO: TradingViewSymbolInfo = {
   name: 'PLXY.P',
@@ -129,6 +167,11 @@ interface CandleDatasetIdentity {
 interface CandleCoverageBoundary {
   coverageStart: number
   datasetGeneration: number
+}
+
+interface HistoryAttempt {
+  remainingPages: number
+  recovering: boolean
 }
 
 interface PrimedCurrentCandle {
@@ -578,6 +621,10 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
   private readonly primedCurrentCandles = new Map<TradingViewResolution, PrimedCurrentCandle>()
   private readonly candleIntervalsNeedingRevalidation = new Set<PerpsCandleIntervalSeconds>()
   private readonly pendingCandleHistoryResets = new Set<PerpsCandleIntervalSeconds>()
+  private readonly lastHistoryResetAt = new Map<PerpsCandleIntervalSeconds, number>()
+  private readonly coverageRetryWaits = new Map<string, SharedRequest<void>>()
+  private readonly interruptedPriceIntervals = new Set<PerpsCandleIntervalSeconds>()
+  private readonly liveVolumeCoverageStates = new Map<PerpsCandleIntervalSeconds, PletherVolumeCoverageState>()
   private readonly publishedVolumeCoverageStates = new Map<
     PerpsCandleIntervalSeconds,
     PletherVolumeCoverageState
@@ -652,12 +699,29 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
     onError: (message: string) => void
   ): void {
     const seriesKind = seriesKindForSymbol(symbolInfo)
-    void this.runHistoryRequest((signal) => this.loadCandleBars(resolution, periodParams, seriesKind, signal))
-      .then((bars) => {
+    const intervalSeconds = candleIntervalForTradingViewResolution(resolution)
+    const startedAt = Date.now()
+    void this.runHistoryRequest(intervalSeconds, async (signal, attempt) => ({
+      bars: await this.loadCandleBars(resolution, periodParams, seriesKind, attempt, signal),
+      recovered: attempt.recovering,
+    }))
+      .then(({ bars, recovered }) => {
         setTimeout(() => {
-          if (!this.destroyed) {
-            if (seriesKind === 'price') this.recordPriceBars(resolution, bars)
-            onResult(bars.map((bar) => ({ ...bar })), { noData: bars.length === 0 })
+          if (this.destroyed) return
+          if (seriesKind === 'price') this.recordPriceBars(resolution, bars)
+          onResult(bars.map((bar) => ({ ...bar })), { noData: bars.length === 0 })
+          // TradingView's original exclusive end still applies after a long
+          // outage. Let it request a fresh live range once, even if neither
+          // symbol has subscribed yet and the current candle is null.
+          if (!recovered || !periodParams.firstDataRequest) return
+          const bucketMs = intervalSeconds * 1000
+          const currentBucket = Math.floor(Date.now() / bucketMs) * bucketMs
+          if (
+            startedAt < currentBucket &&
+            periodParams.to * 1000 <= currentBucket &&
+            (this.lastHistoryResetAt.get(intervalSeconds) ?? -1) < startedAt
+          ) {
+            this.requestCandleHistoryReset(intervalSeconds)
           }
         }, 0)
       })
@@ -738,6 +802,7 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
       firstDataRequest: boolean
     },
     seriesKind: TradingViewSeriesKind,
+    attempt: HistoryAttempt,
     signal?: AbortSignal
   ): Promise<TradingViewBar[]> {
     const getCandlePage = this.dataSource.getCandlePage
@@ -762,6 +827,7 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
     const targetCount = Math.max(1, periodParams.countBack)
     const requestedToMs = periodParams.to * 1000
     const shouldPrimeCurrent = seriesKind === 'price' &&
+      !attempt.recovering &&
       periodParams.firstDataRequest &&
       !this.initializedCandleIntervals.has(intervalSeconds) &&
       this.dataSource.getCurrentCandle !== undefined
@@ -777,24 +843,23 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
     const requestedCursor = candlePageCursorForRequest(periodParams.to, intervalSeconds)
     const localCurrentCursor = candlePageCursorForRequest(Date.now() / 1000, intervalSeconds)
     let cursor = Math.min(requestedCursor, localCurrentCursor)
-    let pageRequestCount = 0
     let requestGeneration: number | undefined
     let requestIdentity: CandleDatasetIdentity | undefined
     let requestCoverageStart: number | undefined
     let requestVolumeCoverageState: PletherVolumeCoverageState | undefined
-    let forceRevalidate = this.candleIntervalsNeedingRevalidation.has(intervalSeconds)
+    let forceRevalidate = attempt.recovering || this.candleIntervalsNeedingRevalidation.has(intervalSeconds)
 
     while (
       barsByTime.size < targetCount &&
-      pageRequestCount < PERPS_CANDLE_MAX_HISTORY_PAGES &&
+      attempt.remainingPages > 0 &&
       !visitedCursors.has(cursor)
     ) {
       visitedCursors.add(cursor)
       const loadPage = (revalidate: boolean) => {
-        if (pageRequestCount >= PERPS_CANDLE_MAX_HISTORY_PAGES) {
+        if (attempt.remainingPages <= 0) {
           throw new Error('The Perps candle history request budget was exhausted')
         }
-        pageRequestCount += 1
+        attempt.remainingPages -= 1
         const request = revalidate
           ? getCandlePage(intervalSeconds, cursor, signal, true)
           : getCandlePage(intervalSeconds, cursor, signal)
@@ -883,6 +948,10 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
         throw new Error('The Perps candle dataset changed while history was loading')
       }
 
+      // Volume availability belongs to the interval and router, so walking
+      // older pages cannot fill an unavailable study. Live price polling
+      // will reset both series when the scope becomes available again.
+      if (seriesKind === 'directional-volume' && pageVolumeCoverageState === 'unavailable') break
       const pageBars = seriesKind === 'directional-volume'
         ? perpsBasketCandlesToDirectionalVolumeBars(page.candles, intervalSeconds)
         : perpsBasketCandlesToTradingViewBars(
@@ -1012,7 +1081,10 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
       await this.pollCurrentCandle(listenerGuid, subscription)
     } catch (error) {
       const current = this.subscriptions.get(listenerGuid)
-      if (current && !isAbortError(error)) {
+      if (current === subscription && !isAbortError(error)) {
+        if (isPriceCoverageFailure(error)) {
+          this.interruptedPriceIntervals.add(current.intervalSeconds)
+        }
         current.failureCount += 1
         current.nextPollAt = Date.now() + Math.min(
           60_000,
@@ -1022,7 +1094,7 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
       // Keep the last bar visible; repeated failures back off to one minute.
     } finally {
       const current = this.subscriptions.get(listenerGuid)
-      if (current) current.polling = false
+      if (current === subscription) current.polling = false
     }
   }
 
@@ -1079,7 +1151,6 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
       }
       if (this.subscriptions.get(listenerGuid) !== subscription) return
       currentResponse = await loadCurrent(true)
-      didRevalidate = true
       this.validateCurrentCandleResponse(currentResponse, intervalSeconds)
       currentVolumeCoverageState = this.volumeCoverageState(
         currentResponse,
@@ -1099,14 +1170,26 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
     }
 
     const current = this.subscriptions.get(listenerGuid)
-    if (!current) return
+    if (current !== subscription) return
 
     const generationAdvanced = this.observeDatasetGeneration(
       intervalSeconds,
       currentResponse.datasetGeneration
     )
     this.candleIntervalsNeedingRevalidation.delete(intervalSeconds)
+    // A successful live response can restore coverage even with a null current
+    // candle. Remember live transitions separately so a stale historical page
+    // cannot cause a reset loop on every poll.
+    const previousVolume = this.liveVolumeCoverageStates.get(intervalSeconds) ??
+      this.publishedVolumeCoverageStates.get(intervalSeconds)
+    this.liveVolumeCoverageStates.set(intervalSeconds, currentVolumeCoverageState)
     this.publishVolumeCoverageState(intervalSeconds, currentVolumeCoverageState)
+    if (
+      this.interruptedPriceIntervals.delete(intervalSeconds) ||
+      (previousVolume === 'unavailable' && currentVolumeCoverageState === 'available')
+    ) {
+      this.requestCandleHistoryReset(intervalSeconds)
+    }
     current.failureCount = 0
     current.nextPollAt = 0
     const candle = currentResponse.candle
@@ -1353,10 +1436,12 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
   }
 
   private requestCandleHistoryReset(intervalSeconds: PerpsCandleIntervalSeconds): void {
+    if (this.destroyed) return
     this.candleCoverageBoundaries.delete(intervalSeconds)
     this.initializedCandleIntervals.delete(intervalSeconds)
     if (this.pendingCandleHistoryResets.has(intervalSeconds)) return
     this.pendingCandleHistoryResets.add(intervalSeconds)
+    this.lastHistoryResetAt.set(intervalSeconds, Date.now())
     this.prepareCandleRevalidation(intervalSeconds)
 
     for (const resolution of TRADINGVIEW_RESOLUTIONS) {
@@ -1392,25 +1477,56 @@ export class PletherDxyDatafeed implements TradingViewDatafeed {
     this.visibilityWaiters.clear()
   }
 
-  private async runHistoryRequest<T>(operation: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  private async runHistoryRequest<T>(
+    intervalSeconds: PerpsCandleIntervalSeconds,
+    operation: (signal: AbortSignal, attempt: HistoryAttempt) => Promise<T>
+  ): Promise<T> {
     // TradingView treats getBars errors as terminal, including on the hidden
     // study symbol. Keep its callback pending during a visibility pause and
     // restart the cancelled traversal with a fresh signal on foregrounding.
+    let retries = 0
+    let retryAt = 0
+    const attempt = { remainingPages: PERPS_CANDLE_MAX_HISTORY_PAGES, recovering: false }
     while (!this.destroyed) {
       if (!this.isDocumentVisible()) {
         await new Promise<void>((resolve) => this.visibilityWaiters.add(resolve))
         continue
       }
       let requestSignal: AbortSignal | undefined
+      const remainingBeforeAttempt = attempt.remainingPages
       try {
-        return await this.runRequest((signal) => {
+        return await this.runRequest(async (signal) => {
           requestSignal = signal
-          return operation(signal)
+          const delay = retryAt - Date.now()
+          if (delay > 0) {
+            // Wake both symbols together so they share a single fixed-page
+            // request. A hidden tab keeps its original deadline and budget.
+            await consumeSharedRequest(
+              this.coverageRetryWaits,
+              `${String(intervalSeconds)}:${String(retries)}`,
+              signal,
+              (sharedSignal) => waitForCoverageRetry(delay, sharedSignal)
+            )
+            if (signal.aborted) throw abortReason(signal)
+          }
+          return operation(signal, attempt)
         })
       } catch (error: unknown) {
-        // Only our visibility cancellation is resumable. Real API failures,
-        // timeouts and unrelated aborts must still reach TradingView's onError.
-        if (!requestSignal?.aborted || requestSignal.reason !== this.visibilityPauseReason) throw error
+        if (requestSignal?.aborted && requestSignal.reason === this.visibilityPauseReason) {
+          attempt.remainingPages = remainingBeforeAttempt
+          continue
+        }
+        if (!isPriceCoverageFailure(error)) throw error
+        // A failed first probe has not traversed any history. Keep it alive
+        // through a prolonged outage even before TradingView subscribes.
+        // Failed multi-page traversals still count towards the page limit.
+        if (attempt.remainingPages === remainingBeforeAttempt - 1) {
+          attempt.remainingPages = remainingBeforeAttempt
+        }
+        if (attempt.remainingPages === 0) throw error
+        attempt.recovering = true
+        retryAt = Date.now() + COVERAGE_RETRY_DELAYS_MS[retries]
+        retries = Math.min(retries + 1, COVERAGE_RETRY_DELAYS_MS.length - 1)
       }
     }
     throw new DOMException('Chart datafeed destroyed', 'AbortError')

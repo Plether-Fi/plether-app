@@ -369,6 +369,15 @@ describe('ProtocolPage (Stage 4 Contracts, Parameters & Safety Controls)', () =>
     ).toBeInTheDocument()
     expect(screen.getByText('1,000,000.00 USDG')).toBeInTheDocument()
     expect(screen.getByText('Complete on-chain sum')).toBeInTheDocument()
+    for (const [name, contract] of [
+      ['HousePool (settled)', 'housePool'],
+      ['Senior Vault (escrow)', 'seniorVault'],
+      ['Junior Vault (escrow)', 'juniorVault'],
+    ]) {
+      const link = screen.getByRole('link', { name })
+      expect(link).toHaveAttribute('href', `/protocol/contracts/${contract}`)
+      expect(link).toHaveClass('action-target')
+    }
     expect(screen.getAllByText('145,000.00 USDG').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText('345,000.00 USDG')).toBeInTheDocument()
     expect(

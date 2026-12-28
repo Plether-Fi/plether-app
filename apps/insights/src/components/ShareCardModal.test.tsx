@@ -42,11 +42,23 @@ const CARDS: ShareCardOption[] = [
 ]
 
 describe('ShareCardModal', () => {
-  it('opens the share studio, switches between available cards, and exposes Download PNG / Copy / X links', () => {
+  it('keeps the open snapshot stable and uses refreshed cards on the next share', async () => {
+    const { rerender } = render(<ShareCardModal cards={CARDS} initialCardId="position" />)
+    const share = screen.getByRole('button', { name: 'Share card' })
+    fireEvent.click(share)
+    expect(await screen.findByAltText('Preview of Open Position share card')).toBeVisible()
+    rerender(<ShareCardModal cards={[CARDS[0]]} />)
+    expect(screen.getByAltText('Preview of Open Position share card')).toBeVisible()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(share)
+    expect(await screen.findByAltText('Preview of Divisions Badge share card')).toBeVisible()
+  })
+
+  it('opens the share studio, switches between available cards, and exposes Download PNG / Copy / X links', async () => {
     render(<ShareCardModal cards={CARDS} triggerLabel="Share card" />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
-    expect(screen.getByText('Shareable social card')).toBeInTheDocument()
+    expect(await screen.findByText('Shareable social card')).toBeInTheDocument()
     expect(screen.getByAltText('Preview of Divisions Badge share card')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download PNG' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Copy image' })).toBeInTheDocument()
@@ -71,7 +83,7 @@ describe('ShareCardModal', () => {
     expect(screen.queryByRole('dialog', { name: 'Shareable social card' })).not.toBeInTheDocument()
   })
 
-  it('renders an Oracle Price snapshot share card with canonical /oracle/updates/:id link', () => {
+  it('renders an Oracle Price snapshot share card with canonical /oracle/updates/:id link', async () => {
     const oracleCard: ShareCardOption = {
       id: 'oracle-update-481920',
       label: 'Oracle Update #481920',
@@ -106,10 +118,72 @@ describe('ShareCardModal', () => {
 
     render(<ShareCardModal cards={[oracleCard]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
-    expect(screen.getByAltText('Preview of Oracle Update #481920 share card')).toBeInTheDocument()
+    expect(await screen.findByAltText('Preview of Oracle Update #481920 share card')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
       'href',
       expect.stringContaining(encodeURIComponent('/oracle/updates/481920')),
+    )
+  })
+
+  it('uses canonical /wallets/:account/positions/:id and /tx/:txHash links for lifecycle and open trade cards', async () => {
+    const txHash = `0x${'b'.repeat(64)}`
+    const lifecycleAndOpenCards: ShareCardOption[] = [
+      {
+        id: 'lifecycle-pos-333903547-26',
+        label: 'Position Lifecycle',
+        data: {
+          kind: 'position_lifecycle',
+          traderLabel: '@alice_fx',
+          account,
+          networkName: 'Arbitrum One',
+          releaseVersion: 'v2.1.0',
+          market: 'PLXY-PERP',
+          side: 'long',
+          status: 'closed',
+          positionId: 'pos-333903547-26',
+          netPnlAssets: '125000000',
+          roiBps: 4200,
+          entryPrice: '94240442',
+          exitOrMarkPrice: '93840000',
+          peakNotionalAssets: '10000000000',
+          maxLeverageLabel: '333×',
+          mfePnlAssets: '140000000',
+          maePnlAssets: '-15000000',
+          liqBufferLabel: '0.18%',
+          durationLabel: '15m',
+        },
+      },
+      {
+        id: `open-${txHash}:8`,
+        label: 'Opened Position Receipt',
+        data: {
+          kind: 'open_trade',
+          traderLabel: '@alice_fx',
+          account,
+          networkName: 'Arbitrum One',
+          releaseVersion: 'v2.1.0',
+          market: 'PLXY-PERP',
+          side: 'short',
+          price: '94240442',
+          sizeDelta: '10000000000000000000000',
+          notionalAssets: '10000000000',
+          occurredAt: '2026-12-09T19:00:00Z',
+          txHash,
+        },
+      },
+    ]
+
+    render(<ShareCardModal cards={lifecycleAndOpenCards} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Share card' }))
+    expect(await screen.findByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
+      'href',
+      expect.stringContaining(encodeURIComponent(`/wallets/${account}/positions/pos-333903547-26`)),
+    )
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Opened Position Receipt' }))
+    expect(screen.getByRole('link', { name: 'Post on X ↗' })).toHaveAttribute(
+      'href',
+      expect.stringContaining(encodeURIComponent(`/tx/${txHash}`)),
     )
   })
 })

@@ -5,6 +5,8 @@ module Plether.Perps.CriticalPathSpec
   , withCriticalPathDatabase
   ) where
 
+import Control.Concurrent (newEmptyMVar, putMVar, takeMVar, threadDelay, tryPutMVar)
+import Control.Concurrent.Async (replicateConcurrently, wait, withAsync)
 import Control.Exception (bracket, finally)
 import Control.Monad (forM_, void)
 import Data.Aeson (Value (..))
@@ -19,8 +21,10 @@ import qualified Data.Text.Encoding as Text
 import Database.PostgreSQL.Simple
   ( Only (..)
   , execute
+  , execute_
   , query
   , query_
+  , withTransaction
   )
 import Network.HTTP.Client
   ( Manager
@@ -45,9 +49,19 @@ import Plether.Config
   , PerpsCandleReadMode (..)
   , PerpsCandleWriteMode (..)
   )
-import Plether.Database (DbPool, newDbPool, withDb, destroyDbPool)
+import Plether.Database
+  ( DbPool
+  , chartDbMaxConnections
+  , dbPoolMaxConnections
+  , dbPoolObservation
+  , destroyDbPool
+  , newDbPool
+  , withDb
+  )
+import Plether.Database.Observation (PoolSnapshot (..), readPoolSnapshot)
 import Plether.Database.Schema
   ( deletePerpsHistoryFromBlock
+  , ensureBasketSnapshotSchema
   , ensurePerpsHistorySchema
   , ensurePerpsKeeperSchema
   , markPerpsKeeperOrderExecuted
@@ -62,6 +76,7 @@ import Plether.Insights.Competition
   )
 import Plether.Perps.CriticalPathFixture
 import Plether.Perps.HistoryIndexer (runPerpsIndexer)
+import System.Timeout (timeout)
 import Test.Hspec
   ( Expectation
   , Spec
@@ -69,12 +84,75 @@ import Test.Hspec
   , expectationFailure
   , it
   , shouldBe
+  , shouldReturn
   )
 import Web.Scotty (scottyApp)
 
 criticalPathSpec :: Text -> Spec
 criticalPathSpec databaseUrl =
-  describe "deterministic Perps critical path" $
+  describe "deterministic Perps critical path" $ do
+    it "keeps account orders available while chart reads saturate their database allowance" $
+      withCriticalPathDatabase databaseUrl $ \pool -> do
+        manager <- newManager defaultManagerSettings
+        let rpcUrl = "http://127.0.0.1:1"
+            config = (testConfig databaseUrl rpcUrl)
+              { cfgPerpsCandleReadMode = PerpsCandleReadsRollup
+              , cfgPerpsCandleReadIntervals = [3600]
+              }
+        api <- makeApiApplication True manager pool config rpcUrl
+        start <- newEmptyMVar
+        firstResponse <- newEmptyMVar
+        let getPath path = runSession (request $ setPath defaultRequest path) api
+            history = "/api/perps/basket/history?range=24h&interval=3600"
+            getComponents = getPath (history <> "&includeComponents=true")
+            componentRead = do
+              response <- getComponents
+              void $ tryPutMVar firstResponse response
+              pure $ simpleStatus response
+            snapshot = readPoolSnapshot $ dbPoolObservation pool
+            awaitActive count = do
+              active <- length . psActive <$> snapshot
+              if active == count then pure () else threadDelay 1000 >> awaitActive count
+            holdOther 0 action = action
+            holdOther n action = withDb pool $ \_ -> holdOther (n - 1) action
+            burst = takeMVar start >> replicateConcurrently (chartDbMaxConnections + 1) componentRead
+        withDb pool ensureBasketSnapshotSchema
+        -- Establish a successful baseline and initialize the Scotty routes
+        -- before measuring database contention on the running application.
+        simpleStatus <$> getComponents `shouldReturn` status200
+        withAsync burst $ \requests -> do
+          -- Only the chart table is locked. No chart query can finish until
+          -- this transaction ends, even on a very fast test database.
+          withDb pool $ \conn -> withTransaction conn $ do
+            void $ execute_ conn "LOCK TABLE perps_basket_snapshots IN ACCESS EXCLUSIVE MODE"
+            putMVar start ()
+            first <- timeout 5_000_000 $ takeMVar firstResponse
+            maybe (expectationFailure "Excess chart request queued") assertChartBusy first
+            timeout 5_000_000 (awaitActive (chartDbMaxConnections + 1)) `shouldReturn` Just ()
+            before <- snapshot
+            forM_
+              [ history
+              , "/api/perps/basket/candles?interval=3600&cursor=1800000"
+              , "/api/perps/basket/candles/current?interval=3600"
+              ] $ \path -> getPath path >>= assertChartBusy
+            after <- snapshot
+            psAcquired after `shouldBe` psAcquired before
+            psWaiting after `shouldBe` 0
+            -- The lock owner occupies one non-chart connection. Hold all
+            -- the others except the last, then exercise the real orders route.
+            let otherHolders = dbPoolMaxConnections - chartDbMaxConnections - 2
+            orders <- timeout 5_000_000 $ holdOther otherHolders $ do
+              ready <- snapshot
+              length (psActive ready) `shouldBe` dbPoolMaxConnections - 1
+              body <- getApiJson api ordersPath
+              served <- snapshot
+              psAcquired served `shouldBe` psAcquired ready + 1
+              assertPath body ["data", "orders"] $ Aeson.toJSON ([] :: [Value])
+            orders `shouldBe` Just ()
+          statuses <- wait requests
+          length (filter (== status200) statuses) `shouldBe` chartDbMaxConnections
+        simpleStatus <$> getComponents `shouldReturn` status200
+
     it "reconciles V2 lifecycle identity, canonical receipts, and reorgs" $
       withScriptedChain $ \chain ->
         withCriticalPathDatabase databaseUrl $ \pool -> do
@@ -96,6 +174,14 @@ criticalPathSpec databaseUrl =
             makeApiApplication True manager pool config (fixtureRpcUrl chain)
           (runScenario manager pool apiApplication chain)
             `finally` assertNoUnexpectedRequests chain
+
+assertChartBusy :: SResponse -> Expectation
+assertChartBusy response = do
+  simpleStatus response `shouldBe` status503
+  lookup "Cache-Control" (simpleHeaders response) `shouldBe` Just "no-store"
+  lookup "Retry-After" (simpleHeaders response) `shouldBe` Just "1"
+  (Aeson.decode (simpleBody response) >>= \body -> lookupPath body ["error", "code"])
+    `shouldBe` Just (String "RATE_LIMITED")
 
 runScenario
   :: Manager

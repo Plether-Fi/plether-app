@@ -10,8 +10,8 @@ import type {
 import { PositionAttributionSection } from '../../../insights/src/components/PositionAttributionSection'
 import { WalletExposureSection } from '../../../insights/src/components/WalletExposureSection'
 import { PositionLifecyclePage } from '../../../insights/src/pages/PositionLifecyclePage'
-import { examplePosition, size } from '../../../insights/src/test/positionAttribution'
-import './InsightsPositionBreakdown.css'
+import { replayPosition } from '../../../insights/src/test/positionAttribution'
+import { InsightsPreviewLayout } from './InsightsPreviewLayout'
 
 const DEMO_ACCOUNT = '0x7c9a4e10d2b8f6132904a5c1b8e2d74f6091a3b2'
 
@@ -563,53 +563,12 @@ const DEMO_CLOSED_LIFECYCLE: PositionDetailResponse = {
   ],
 }
 
-function replayPosition() {
-  const data = examplePosition()
-  const attribution = data.attribution!
-  const entry = attribution.fills.entry!.oracle
-  const exit = attribution.fills.exit!.oracle
-
-  // Give each currency its own path between the fixture's two verified fills.
-  const minutes = (exit.timestamp - entry.timestamp) / 60
-  attribution.samples = Array.from({ length: minutes - 1 }, (_, index) => {
-    const t = (index + 1) / minutes
-    const contributions = Object.fromEntries(
-      Object.entries(entry.contributions).map(([pair, start], i) => {
-        const progress = t + 0.12 * Math.sin((i + 2) * Math.PI * t)
-        const change = Number(exit.contributions[pair]) - Number(start)
-        return [pair, String(Number(start) + Math.round(change * progress))]
-      }),
-    )
-    return {
-      timestamp: entry.timestamp + (index + 1) * 60,
-      updateId: String(Number(entry.updateId) + (index + 1) * 60),
-      basketPrice: String(Object.values(contributions).reduce((sum, value) => sum + Number(value), 0)),
-      contributions,
-    }
-  })
-
-  data.priceSeries = [entry, ...attribution.samples, exit].map(({ timestamp, basketPrice }, i) => {
-    const closed = i === minutes
-    const rawPrice = closed ? data.position.exitPrice! : i === 0 ? data.position.entryPrice : basketPrice
-    const pnl = (BigInt(data.position.entryPrice) - BigInt(rawPrice)) * size / 10n ** 20n
-    return {
-      timestamp, occurredAt: new Date(timestamp * 1000).toISOString(),
-      rawPrice, rawHigh: rawPrice, rawLow: rawPrice,
-      unrealizedPnlAssets: closed ? '0' : String(pnl),
-      positionSize: closed ? '0' : String(size),
-      leverageX100: closed ? 0 : data.position.entryLeverageX100,
-      liquidationPrice: null, distanceToLiquidationBps: null,
-    }
-  })
-  return data
-}
-
 const DEMO_REPLAY = replayPosition()
 
 function WalletExposureStoryHost({ data }: { data: WalletExposureResponse }) {
   return (
     <MemoryRouter>
-      <div className="min-h-screen bg-[#14080e] p-6 text-[#f5efe6] sm:p-10">
+      <div className="min-h-screen bg-app-bg p-6 text-content-primary sm:p-10">
         <div className="mx-auto max-w-6xl">
           <WalletExposureSection
             address={data.account}
@@ -654,13 +613,11 @@ function PositionLifecycleStoryHost({ data }: { data: PositionDetailResponse }) 
   return (
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[`/wallets/${data.account}/positions/${data.position.positionId}`]}>
-        <div className="min-h-screen bg-[#14080e] p-6 text-[#f5efe6] sm:p-10">
-          <div className="mx-auto max-w-6xl">
-            <Routes>
-              <Route path="/wallets/:address/positions/:positionId" element={<PositionLifecyclePage />} />
-            </Routes>
-          </div>
-        </div>
+        <InsightsPreviewLayout>
+          <Routes>
+            <Route path="/wallets/:address/positions/:positionId" element={<PositionLifecyclePage />} />
+          </Routes>
+        </InsightsPreviewLayout>
       </MemoryRouter>
     </QueryClientProvider>
   )

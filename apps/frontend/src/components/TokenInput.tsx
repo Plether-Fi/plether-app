@@ -1,6 +1,8 @@
 import { type ChangeEvent, useId } from 'react'
 import { formatUnits } from 'viem'
+import { useQuantityInputFormat } from '../hooks/useQuantityInputFormat'
 import { formatAmount, formatUsd, parseAmount } from '../utils/formatters'
+import { unformatQuantityInput } from '../utils/quantityInput'
 import { TokenLabel } from './ui'
 import { PRESET_BUTTON_CLASS, PRESET_BUTTON_SELECTED_CLASS, PRESET_BUTTON_UNSELECTED_CLASS } from './ui/presetButtonStyles'
 
@@ -34,9 +36,13 @@ export function TokenInput({
 }: TokenInputProps) {
   const inputId = useId()
   const errorId = `${inputId}-error`
+  const { displayValue, handleFocus, handleBlur } = useQuantityInputFormat({
+    value,
+    disabled,
+  })
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const newValue = e.target.value
+    const newValue = unformatQuantityInput(e.target.value)
     if (newValue === '' || /^\d*\.?\d*$/.test(newValue)) {
       onChange(newValue)
     }
@@ -68,8 +74,10 @@ export function TokenInput({
           type="text"
           id={inputId}
           inputMode="decimal"
-          value={value}
+          value={displayValue}
           onChange={handleChange}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}

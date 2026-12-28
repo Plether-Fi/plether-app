@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { useSwitchChain } from 'wagmi'
 import type { BridgeOriginChainId } from '../bridge/types'
 import { transactionFailureCode } from '../utils/transactionFailure'
+import { isWalletConnectChainNotApprovedError } from '../wallet/walletConnectSession'
 
 function getErrorText(error: unknown): string {
   if (!error) return ''
@@ -22,6 +23,9 @@ function getErrorText(error: unknown): string {
 }
 
 function getSwitchHelpMessage(error: unknown, chainName: string): string {
+  if (isWalletConnectChainNotApprovedError(error)) {
+    return `Your WalletConnect session does not include ${chainName}. Select or enable ${chainName} in your wallet, then disconnect and reconnect.`
+  }
   const errorText = getErrorText(error).toLowerCase()
   if (errorText.includes('wallet_addethereumchain') || errorText.includes('missing or invalid')) {
     return `Your wallet did not add ${chainName} automatically. Open your wallet network selector and choose ${chainName}, or add it manually.`

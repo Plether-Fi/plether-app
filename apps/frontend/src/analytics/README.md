@@ -4,13 +4,32 @@ PostHog is used for anonymous product analytics and transaction diagnostics. Do 
 addresses, transaction hashes, order IDs, signatures, permits, RPC payloads,
 exact input amounts, exact balances, email addresses, or user identifiers.
 
-Allowed properties are intentionally coarse: `surface`, `button_id`,
-`modal_id`, `duration_ms`, `close_reason`, `market_phase`, `lifecycle_state`,
+Allowed properties are intentionally coarse: `env` (`mainnet`, `sepolia`, or
+`development`), `deployment_name`, `src` (only the allowlisted coarse landing
+tags `x_brand`, `x_founder`, or `insights`, read into memory on initial entry
+without cookies, browser storage, or wallet linking), `arrival_source`,
+`macro_surface`, `surface`, `button_id`, `modal_id`, `duration_ms`,
+`close_reason`, `market_phase`, `lifecycle_state`,
 `direction`, `reduce_only`, `connected_state`, `chain_state`,
 `error_category`, `validation_reason`, `size_bucket`, and the non-identifying
 gas-sponsorship fields `manifest_version`, `account_mode`, `action_kind`,
 `sponsorship_status`, `sponsorship_accepted`, `reason_code`, `retry_count`,
-`terminal_outcome`, `wallet_family`, and `wallet_version`.
+`terminal_outcome`, `wallet_family`, and `wallet_version`. Raw query strings,
+URL hashes, UTM/click-ID parameters, and referrer paths/queries are stripped in
+`before_send` before any consented event leaves the browser.
+
+## Coarse Insights & Macro arrival attribution
+
+When a visitor arrives at the trading app root with `src=insights` (and optionally
+`macro=hub`, `macro=nfp`, `macro=cpi`, `macro=ppi`, `macro=fomc`, `macro=ecb`, or
+`macro=boj`), `attribution.ts` captures the allowlisted coarse fields
+(`arrival_source=insights`, `macro_surface=hub|nfp|cpi|ppi|fomc|ecb|boj`) once on entry
+strictly in memory (never in `localStorage`, `sessionStorage`, or cookies).
+`macro_surface` is accepted only when `src=insights` is present and matches the fixed
+allowlist; unknown parameters, UTMs, raw URLs, event slugs, wallet IDs, and exact trade
+values are discarded in both `attribution.ts` and the final sanitizers in `client.ts`.
+When analytics consent is granted, the captured fields attach to `perps page viewed`,
+`perps order commit_started`, and `perps order executed`.
 
 UserOperation and transaction hashes are retained only in the local sponsored
 operation activity store until an approved operational telemetry sink and

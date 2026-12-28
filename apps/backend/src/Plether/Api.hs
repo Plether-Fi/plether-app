@@ -90,7 +90,7 @@ import Plether.Handlers.Perps
   , getPythUpdate
   , getRevealPayload
   )
-import Plether.Logging (field, logErrorEvery, logInfo, logInfoEvery, logWarn)
+import Plether.Logging (field, logErrorEvery, logInfo, logInfoEvery, logWarn, logWarnEvery)
 import Plether.RequestLogging (normalizeRouteSegments)
 import Plether.Handlers.PerpsHistory
   ( getPerpsAccountActivity
@@ -196,7 +196,7 @@ import Plether.Handlers.InsightsRegistration
 import Plether.Handlers.DivisionsRegistration (DiscordConfig, discordPublicOrigin, registerDivisionsRegistrationRoutes)
 import Plether.Handlers.LegalTerms (registerLegalTermsRoutes)
 import Plether.Handlers.PasskeyNames (registerPasskeyNameRoutes)
-import Plether.Database (DbPool)
+import Plether.Database (ChartDbBusy (..), DbPool)
 import Plether.Database.ExecutionProgress (validExecutionVersion)
 import Plether.Database.VaultActivity (VaultActivityDeployment (..))
 import Plether.Handlers.VaultActivity
@@ -1541,6 +1541,14 @@ apiDefaultHandler :: ErrorHandler IO
 apiDefaultHandler = Handler $ \(err :: SomeException) ->
   case fromException err :: Maybe SomeAsyncException of
     Just _ -> liftIO $ throwIO err
+    Nothing | Just (ChartDbBusy limit) <- fromException err -> do
+      route <- normalizeRouteSegments . pathInfo <$> request
+      liftIO $ logWarnEvery 10 "api_chart_db_limit_exceeded"
+        "Chart database concurrency limit exceeded"
+        [field "http_route" route, field "limit" limit]
+      setHeader "Cache-Control" "no-store"
+      setHeader "Retry-After" "1"
+      handleServiceUnavailable $ E.mkError E.RateLimited "Server is temporarily overloaded; retry shortly"
     Nothing -> case fromException err :: Maybe ScottyException of
       Just scottyErr -> handleScottyException scottyErr
       Nothing -> do

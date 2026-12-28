@@ -18,6 +18,7 @@ import {
 import { StatusPill, type StatusTone } from './StatusPill'
 import { TraderIdentity } from './TraderIdentity'
 import { EmptyState, ErrorState, LoadingState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 type DangerFilter = 'endangered' | 'would_liquidate' | 'critical' | 'at_risk' | 'all'
 
@@ -159,7 +160,7 @@ export function FadLiquidationWatchlistSection({
               label={countdownLabel}
             />
             {thresholds ? (
-              <span className="border border-brand-peach/35 bg-brand-peach/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-brand-peach">
+              <span className="border border-brand-peach/35 bg-brand-peach/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-peach">
                 {formatBpsPct(thresholds.maintenanceMarginBps)} →{' '}
                 {formatBpsPct(thresholds.fadMarginBps)} ·{' '}
                 {formatLeverageX100(thresholds.maxFadLeverageX100)} max lev
@@ -185,6 +186,19 @@ export function FadLiquidationWatchlistSection({
           message={error?.message ?? 'Could not evaluate open positions against FAD margin rules.'}
           onRetry={onRetry}
         />
+      ) : data.positions.length === 0 ? (
+        <Panel className="space-y-2 p-5">
+          <h3 className="text-base font-semibold">No positions assessed for FAD</h3>
+          <p className="text-sm text-content-secondary">
+            The latest FAD scan returned no positions to test. Liquidation risk and margin top-ups
+            are unknown.
+          </p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-content-tertiary">
+            <span>Accounts scanned {data.accountsScanned.toLocaleString('en-US')}</span>
+            {cal.nextFadStartsAtUtc ? <span>Next FAD {formatUtc(cal.nextFadStartsAtUtc)}</span> : null}
+            {cal.nextFreezeStartsAtUtc ? <span>Freeze {formatUtc(cal.nextFreezeStartsAtUtc)}</span> : null}
+          </div>
+        </Panel>
       ) : (
         <Panel className="overflow-hidden">
           {/* Asymmetric 12-Col Risk Strip (No Nested Card Boxes) */}
@@ -192,7 +206,7 @@ export function FadLiquidationWatchlistSection({
             {/* Left Hero: Immediate FAD Liquidation Exposure */}
             <div className="space-y-3 lg:col-span-6 lg:border-r lg:border-brand-border/20 lg:pr-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                   Would Liquidate at FAD
                 </p>
                 <span className="font-mono text-xs tabular-nums text-content-tertiary">
@@ -300,7 +314,8 @@ export function FadLiquidationWatchlistSection({
 
           {/* Filter Tabs & Search Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-border/20 bg-app-bg/40 px-5 py-3">
-            <div
+            <SlidingGroup
+              indicatorClassName="border border-brand-peach/60 bg-brand-peach/15"
               className="flex flex-wrap items-center gap-1.5"
               role="tablist"
               aria-label="Filter FAD watchlist"
@@ -318,15 +333,15 @@ export function FadLiquidationWatchlistSection({
                     }}
                     className={`border px-2.5 py-1 font-mono text-xs transition-colors ${
                       active
-                        ? 'border-brand-peach/60 bg-brand-peach/15 font-semibold text-brand-peach'
-                        : 'border-brand-border/25 bg-app-bg text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
+                        ? 'border-transparent font-semibold text-brand-peach'
+                        : 'border-brand-border/25 text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
                     }`}
                   >
                     {tab.label} ({String(tab.count)})
                   </button>
                 )
               })}
-            </div>
+            </SlidingGroup>
 
             <div className="flex items-center gap-2">
               <input
@@ -347,24 +362,20 @@ export function FadLiquidationWatchlistSection({
             <div className="p-6">
               <EmptyState
                 title={
-                  summary.totalOpenPositions === 0
-                    ? 'No open perpetual positions'
-                    : filter === 'endangered' && !search.trim()
-                      ? 'All open positions clear the FAD margin requirement'
-                      : 'No matching positions for current filter'
+                  filter === 'endangered' && !search.trim()
+                    ? 'All open positions clear the FAD margin requirement'
+                    : 'No matching positions for current filter'
                 }
                 message={
-                  summary.totalOpenPositions === 0
-                    ? 'All scanned Trading Accounts are currently flat on PLXY-PERP.'
-                    : filter === 'endangered' && !search.trim()
-                      ? `Every one of the ${String(summary.totalOpenPositions)} active open position${summary.totalOpenPositions === 1 ? '' : 's'} has >1.50% buffer above the ${formatBpsPct(thresholds.fadMarginBps)} FAD maintenance threshold.`
-                      : 'Try switching to "All Open" or clearing your search filter.'
+                  filter === 'endangered' && !search.trim()
+                    ? `Every one of the ${String(summary.totalOpenPositions)} active open position${summary.totalOpenPositions === 1 ? '' : 's'} has >1.50% buffer above the ${formatBpsPct(thresholds.fadMarginBps)} FAD maintenance threshold.`
+                    : 'Try switching to "All Open" or clearing your search filter.'
                 }
               />
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[920px] text-left text-sm">
+              <table className="w-full min-w-4xl text-left text-sm">
                 <caption className="sr-only">
                   Open perpetual positions ranked by FAD liquidation risk
                 </caption>
@@ -412,10 +423,10 @@ export function FadLiquidationWatchlistSection({
                         </td>
                         <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums">
                           <span
-                            className={`mr-2 inline-block border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                            className={`mr-2 inline-block border px-1.5 py-0.5 text-2xs font-semibold uppercase ${
                               pos.side === 'long'
-                                ? 'border-positive/40 bg-positive/10 text-positive'
-                                : 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
+                                ? 'border-chart-blue/40 bg-chart-blue/10 text-chart-blue'
+                                : 'border-chart-violet/40 bg-chart-violet/10 text-chart-violet'
                             }`}
                           >
                             {pos.side}
@@ -439,7 +450,7 @@ export function FadLiquidationWatchlistSection({
                             </span>
                           </div>
                           {carryNum > 0 ? (
-                            <div className="text-[10px] text-content-tertiary">
+                            <div className="text-2xs text-content-tertiary">
                               incl. −{formatCompactAssets(pos.projectedCarryToFadAssets)} carry
                             </div>
                           ) : null}
@@ -449,7 +460,7 @@ export function FadLiquidationWatchlistSection({
                             {pos.fadLiquidationPrice ? formatPrice(pos.fadLiquidationPrice) : '—'}
                           </div>
                           <div
-                            className={`text-[11px] ${
+                            className={`text-xs ${
                               pos.distanceToFadLiquidationBps != null &&
                               pos.distanceToFadLiquidationBps <= 50
                                 ? 'text-brand-orange'

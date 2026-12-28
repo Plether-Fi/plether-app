@@ -24,9 +24,9 @@ export function Announcements({ publication }: { publication: DivisionPublicatio
       .map((address) => namesByAddress.get(address) ?? shortAddress(address))
       .join(', ')
   return (
-    <Panel className="grid gap-6 p-5 sm:grid-cols-3 sm:p-6">
+    <Panel className="grid gap-6 wrap-anywhere p-5 sm:grid-cols-3 sm:p-6">
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach">
+        <h3 className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
           Traders of the Week
         </h3>
         <p className="mt-2 text-sm leading-6">
@@ -35,7 +35,7 @@ export function Announcements({ publication }: { publication: DivisionPublicatio
         <p className="mt-1 text-xs text-content-tertiary">Top 3 weekly percentage returns</p>
       </div>
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach">
+        <h3 className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
           New Gold, Platinum &amp; Diamond
         </h3>
         <ul className="mt-2 space-y-1.5 text-sm">
@@ -52,7 +52,7 @@ export function Announcements({ publication }: { publication: DivisionPublicatio
         ) : null}
       </div>
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-sky-200">
+        <h3 className="text-xs font-semibold uppercase tracking-kicker text-chart-blue">
           Diamond roster
         </h3>
         <p className="mt-2 text-sm leading-6">
@@ -95,9 +95,9 @@ export function Standings({
   return (
     <div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1040px] text-left text-sm">
+        <table className="standings w-full text-left text-sm lg:min-w-4xl lg:max-xl:[&_:is(th,td)]:px-2.5">
           <caption className="sr-only">Published weekly percentage P&amp;L and division badges</caption>
-          <thead className="border-b border-brand-border/25 text-xs uppercase tracking-[0.08em] text-content-tertiary">
+          <thead className="border-b border-brand-border/25 text-xs uppercase tracking-label text-content-tertiary">
             <tr>
               {[
                 'Rank',
@@ -108,8 +108,8 @@ export function Standings({
                 'Active days',
                 'Net P&L',
                 'Weekly outcome',
-              ].map((label) => (
-                <th key={label} scope="col" className="px-4 py-3.5">
+              ].map((label, index) => (
+                <th key={label} scope="col" className={`px-4 py-3 ${index >= 4 && index <= 6 ? 'text-right' : ''}`}>
                   {label}
                 </th>
               ))}
@@ -125,13 +125,13 @@ export function Standings({
                   : 'text-content-secondary'
               return (
                 <tr key={row.address} className="hover:bg-brand-peach/[0.03]">
-                  <td className="px-4 py-3.5 font-mono text-xs tabular-nums">{row.rank ?? '—'}</td>
-                  <td className="px-4 py-3.5">
+                  <td data-field="rank" className="px-4 py-3 font-mono text-xs tabular-nums">{row.rank ?? '—'}</td>
+                  <td data-field="badge" className="px-4 py-3">
                     <TierBadge tier={row.tier} showLabel />
                   </td>
-                  <td className="px-4 py-3.5 font-mono text-xs">
+                  <td data-field="wallet" className="whitespace-nowrap px-4 py-3 font-mono text-xs">
                     <div className="inline-flex items-center gap-2">
-                      <AddressAvatar address={row.address} size={18} />
+                      <AddressAvatar address={row.address} />
                       {linkToCurrentWallet ? (
                         <Link
                           to={`/divisions/wallets/${row.address}`}
@@ -146,7 +146,7 @@ export function Standings({
                       )}
                     </div>
                   </td>
-                  <td className="px-4 py-3.5 text-xs">
+                  <td data-field="handle" className="px-4 py-3 text-xs">
                     {row.displayName ? (
                       <span className="break-all font-medium text-content-primary">
                         @{row.displayName.replace(/^@/, '')}
@@ -157,16 +157,16 @@ export function Standings({
                       </span>
                     )}
                   </td>
-                  <td className={`px-4 py-3.5 font-mono text-xs font-semibold tabular-nums ${retTone}`}>
+                  <td data-field="return" className={`px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums ${retTone}`}>
                     {retText}
                   </td>
-                  <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                  <td data-field="days" className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                     {row.activeDays} / 2
                   </td>
-                  <td className="px-4 py-3.5">
+                  <td data-field="pnl" className="px-4 py-3 text-right font-mono tabular-nums">
                     <Pnl value={row.weeklyPnlAssets} assetKind={assetKind} />
                   </td>
-                  <td className="px-4 py-3.5 text-xs">
+                  <td data-field="outcome" className="px-4 py-3 text-xs">
                     <span
                       className={
                         row.movement === 'promoted'
@@ -185,7 +185,7 @@ export function Standings({
                             : 'Non-qualifying'}
                     </span>
                     {row.nonQualifyingWeeks === 1 ? (
-                      <p className="mt-0.5 text-[11px] text-brand-yellow">
+                      <p className="mt-0.5 text-xs text-brand-yellow">
                         1 of 2 non-qualifying weeks
                       </p>
                     ) : null}
@@ -208,14 +208,14 @@ export function Standings({
             <strong className="text-content-primary">{currentPage.toLocaleString()}</strong> of{' '}
             {totalPages.toLocaleString()}
           </span>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 [&_button]:min-h-touch lg:[&_button]:min-h-control">
             {currentPage > 2 ? (
               <button
                 type="button"
                 onClick={() => {
                   setPageState({ key: listKey, page: 1 })
                 }}
-                className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary"
+                className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary"
               >
                 First
               </button>
@@ -226,7 +226,7 @@ export function Standings({
               onClick={() => {
                 setPageState({ key: listKey, page: Math.max(1, currentPage - 1) })
               }}
-              className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
+              className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
             >
               ← Prev
             </button>
@@ -236,7 +236,7 @@ export function Standings({
               onClick={() => {
                 setPageState({ key: listKey, page: Math.min(totalPages, currentPage + 1) })
               }}
-              className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
+              className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
             >
               Next →
             </button>

@@ -14,7 +14,7 @@ describe('InsightsLinkButton', () => {
     const link = screen.getByRole('link', { name: 'Open transaction on Plether Insights' })
     expect(link).toHaveAttribute('href', 'https://insights.plether.com/tx/0xabc')
     expect(link).toHaveAttribute('target', '_blank')
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(link).toHaveAttribute('rel', 'noopener')
     expect(link).toHaveTextContent('Insights')
   })
 

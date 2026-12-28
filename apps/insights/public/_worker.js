@@ -1,8 +1,20 @@
+import { isMacroCardId } from '../src/macro/shareStories.ts';
+import {
+  archivedSnapshotToLiveWindow,
+  fetchLiveMacroWindow,
+  isValidMacroManifest,
+  isValidMacroSlug,
+  parseMacroWindowPartParam,
+  selectWinningMacroManifest,
+} from '../src/macro/windowAdapter.js';
 import {
   buildDefaultOgSvg,
   buildOgCardSvg,
   selectDivisionOgCardData,
   selectLiquidityEfficiencyOgCardData,
+  selectMacroEventOgCardData,
+  selectMacroHubOgCardData,
+  selectMacroSeriesOgCardData,
   selectOracleHealthOgCardData,
   selectOracleUpdateOgCardData,
   selectPositionLifecycleOgCardData,
@@ -16,8 +28,14 @@ import {
   resolveRouteOgMeta,
   rewriteHtmlOgTags,
 } from '../src/og/ogMeta.js';
+import { collectReferenceDays, historyUrl } from '../src/hedge/ecb.ts';
+import { referencePath } from '../src/hedge/reference.ts';
 
 const API_PREFIX = '/api/insights/v1';
+const MACRO_API_PREFIX = `${API_PREFIX}/macro`;
+const MACRO_MANIFEST_PATH = '/macro/current.json';
+const MACRO_ASSETS_PREFIX = '/macro/assets/';
+const MACRO_WINDOW_CACHE_TTL_SECONDS = 5;
 const OG_CACHE_TTL_SECONDS = 60;
 const OG_ORIGIN_TIMEOUT_MS = 5_000;
 const OG_FONT_ASSET_PATHS = [
@@ -337,6 +355,8 @@ function isHtmlResponse(response) {
 function isNonHtmlStaticAssetPath(pathname) {
   return (
     pathname.startsWith('/assets/') ||
+    pathname.startsWith(MACRO_ASSETS_PREFIX) ||
+    pathname === MACRO_MANIFEST_PATH ||
     pathname === '/divisions/current.json' ||
     NON_HTML_ASSET_EXTENSION_PATTERN.test(pathname)
   );
@@ -351,7 +371,7 @@ function applyResponseHeaders(response, pathname) {
 
   const isCacheableNonHtmlAsset = response.ok && !isHtmlResponse(response);
 
-  if (pathname.startsWith('/assets/')) {
+  if (pathname.startsWith('/assets/') || pathname.startsWith(MACRO_ASSETS_PREFIX)) {
     headers.set(
       'Cache-Control',
       isCacheableNonHtmlAsset
@@ -368,6 +388,11 @@ function applyResponseHeaders(response, pathname) {
       'Cache-Control',
       isCacheableNonHtmlAsset ? 'public, max-age=3600' : 'no-store',
     );
+  } else if (pathname.startsWith('/og/macro/') && pathname.endsWith('.png')) {
+    headers.set(
+      'Cache-Control',
+      isCacheableNonHtmlAsset ? 'public, max-age=3600, s-maxage=3600' : 'no-store',
+    );
   } else if (pathname.startsWith('/og/') && pathname.endsWith('.png')) {
     headers.set(
       'Cache-Control',
@@ -375,7 +400,11 @@ function applyResponseHeaders(response, pathname) {
         ? `public, max-age=${String(OG_CACHE_TTL_SECONDS)}, s-maxage=${String(OG_CACHE_TTL_SECONDS)}`
         : 'no-store',
     );
-  } else if (pathname === '/divisions/current.json' || pathname === `${API_PREFIX}/competitions/current`) {
+  } else if (
+    pathname === MACRO_MANIFEST_PATH ||
+    pathname === '/divisions/current.json' ||
+    pathname === `${API_PREFIX}/competitions/current`
+  ) {
     headers.set('Cache-Control', 'no-store');
   } else if (isRegistrationPath(pathname)) {
     // Registration responses may contain session state or rotate an HttpOnly
@@ -569,6 +598,448 @@ async function serveDefaultOgImage(env, requestUrl, pathname, method) {
   return applyResponseHeaders(new Response(null, { status: 404 }), pathname);
 }
 
+function resolveMacroEnvironmentName(env, url) {
+  if (env?.MACRO_ENV === 'sepolia' || env?.MACRO_ENV === 'mainnet') {
+    return env.MACRO_ENV;
+  }
+  const host = url?.hostname?.toLowerCase() ?? '';
+  if (host.includes('sepolia')) return 'sepolia';
+  return 'mainnet';
+}
+
+function macroJsonError(code, message, status, pathname, extraHeaders = {}) {
+  return applyResponseHeaders(
+    Response.json(
+      { error: { code, message } },
+      {
+        status,
+        headers: {
+          'Cache-Control': 'no-store',
+          ...extraHeaders,
+        },
+      },
+    ),
+    pathname,
+  );
+}
+
+async function loadMacroManifest(env, requestUrl) {
+  const url = new URL(requestUrl);
+  const envName = resolveMacroEnvironmentName(env, url);
+
+  let r2Manifest = null;
+  let assetsManifest = null;
+
+  // 1. Strongly consistent read from environment-scoped Cloudflare R2 object when bound
+  if (env?.MACRO_MANIFEST_R2 && typeof env.MACRO_MANIFEST_R2.get === 'function') {
+    for (const key of [`macro/${envName}/current.json`, 'macro/current.json']) {
+      try {
+        const obj = await env.MACRO_MANIFEST_R2.get(key);
+        if (obj && typeof obj.text === 'function') {
+          const rawText = await obj.text();
+          const parsed = JSON.parse(rawText);
+          if (isValidMacroManifest(parsed)) {
+            r2Manifest = parsed;
+            break;
+          }
+        }
+      } catch {
+        // Ignore malformed or unreachable R2 object and fall back to static Git assets
+      }
+    }
+  }
+
+  // 2. Always also read Git-deployed static manifest so a newer Git deploy supersedes an older R2 object
+  if (env?.ASSETS && typeof env.ASSETS.fetch === 'function') {
+    try {
+      const res = await env.ASSETS.fetch(new URL(MACRO_MANIFEST_PATH, requestUrl));
+      if (res.ok && !isHtmlResponse(res)) {
+        const parsed = await res.json();
+        if (isValidMacroManifest(parsed)) {
+          assetsManifest = parsed;
+        }
+      }
+    } catch {
+      assetsManifest = null;
+    }
+  }
+
+  return selectWinningMacroManifest(r2Manifest, assetsManifest);
+}
+
+async function loadMacroAssetJson(env, requestUrl, assetPath) {
+  if (typeof assetPath !== 'string' || !assetPath.startsWith(MACRO_ASSETS_PREFIX)) return null;
+  const filename = assetPath.slice(MACRO_ASSETS_PREFIX.length);
+  if (!/^[a-z0-9._-]+\.json$/i.test(filename)) return null;
+
+  if (env?.ASSETS && typeof env.ASSETS.fetch === 'function') {
+    try {
+      const res = await env.ASSETS.fetch(new URL(assetPath, requestUrl));
+      if (res.ok && !isHtmlResponse(res)) {
+        return await res.json();
+      }
+    } catch {
+      // Fall through to R2
+    }
+  }
+
+  if (env?.MACRO_MANIFEST_R2 && typeof env.MACRO_MANIFEST_R2.get === 'function') {
+    const url = new URL(requestUrl);
+    const envName = resolveMacroEnvironmentName(env, url);
+    try {
+      const obj = await env.MACRO_MANIFEST_R2.get(`macro/${envName}/assets/${filename}`);
+      if (obj && typeof obj.text === 'function') {
+        return JSON.parse(await obj.text());
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
+
+function isValidMacroPageRoute(pathname, manifest) {
+  if (!manifest || !manifest.features?.enabled) return false;
+  const trimmed = pathname.endsWith('/') && pathname.length > 1 ? pathname.slice(0, -1) : pathname;
+  if (trimmed === '/macro' || trimmed === '/macro/methodology' || trimmed === '/macro/risk-scanner') return true;
+  const match = /^\/macro\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(trimmed);
+  if (!match) return false;
+  const slug = match[1];
+  if (manifest.catalysts.some((c) => c.key === slug)) return true;
+  return manifest.events.some((e) => e.slug === slug);
+}
+
+async function handleMacroManifestRequest(request, env, url) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return macroJsonError('method_not_allowed', 'Only GET and HEAD are allowed.', 405, url.pathname, {
+      Allow: 'GET, HEAD',
+    });
+  }
+  const loaded = await loadMacroManifest(env, request.url);
+  if (!loaded) {
+    return macroJsonError('macro_manifest_not_found', 'Macro manifest is unavailable.', 404, url.pathname);
+  }
+  const serialized = JSON.stringify(loaded.manifest);
+  const headers = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Plether-Macro-Source': loaded.source,
+  };
+  if (loaded.r2Superseded) {
+    headers['X-Plether-Macro-R2-Superseded'] = loaded.supersededReason ?? 'true';
+  }
+  return applyResponseHeaders(
+    new Response(request.method === 'HEAD' ? null : serialized, {
+      status: 200,
+      headers,
+    }),
+    url.pathname,
+  );
+}
+
+async function handleMacroAssetRequest(request, env, url) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return macroJsonError('method_not_allowed', 'Only GET and HEAD are allowed.', 405, url.pathname, {
+      Allow: 'GET, HEAD',
+    });
+  }
+  const filename = url.pathname.slice(MACRO_ASSETS_PREFIX.length);
+  if (!/^[a-z0-9._-]+\.json$/i.test(filename)) {
+    return macroJsonError('macro_asset_not_found', 'Macro asset not found.', 404, url.pathname);
+  }
+
+  if (env?.ASSETS && typeof env.ASSETS.fetch === 'function') {
+    const res = await env.ASSETS.fetch(new URL(url.pathname, request.url));
+    if (res.ok && !isHtmlResponse(res)) {
+      const headers = new Headers(res.headers);
+      headers.set('Content-Type', 'application/json; charset=utf-8');
+      return applyResponseHeaders(
+        new Response(request.method === 'HEAD' ? null : res.body, {
+          status: 200,
+          headers,
+        }),
+        url.pathname,
+      );
+    }
+  }
+
+  if (env?.MACRO_MANIFEST_R2 && typeof env.MACRO_MANIFEST_R2.get === 'function') {
+    const envName = resolveMacroEnvironmentName(env, url);
+    try {
+      const obj = await env.MACRO_MANIFEST_R2.get(`macro/${envName}/assets/${filename}`);
+      if (obj && typeof obj.text === 'function') {
+        const bodyText = await obj.text();
+        return applyResponseHeaders(
+          new Response(request.method === 'HEAD' ? null : bodyText, {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'X-Plether-Macro-Source': 'r2',
+            },
+          }),
+          url.pathname,
+        );
+      }
+    } catch {
+      // Fall through to 404
+    }
+  }
+
+  return macroJsonError('macro_asset_not_found', 'Macro asset not found.', 404, url.pathname);
+}
+
+async function handleMacroWindowRequest(request, env, ctx, url) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return macroJsonError('method_not_allowed', 'Only GET and HEAD are supported.', 405, url.pathname, {
+      Allow: 'GET, HEAD',
+    });
+  }
+  const match = /^\/api\/insights\/v1\/macro\/events\/([^/]+)\/window$/.exec(url.pathname);
+  if (!match || !isValidMacroSlug(match[1])) {
+    return macroJsonError('macro_event_not_found', 'Unknown Macro event.', 404, url.pathname);
+  }
+  const partParsed = parseMacroWindowPartParam(url.searchParams);
+  if (!partParsed.ok) {
+    return macroJsonError(partParsed.code, partParsed.message, 400, url.pathname);
+  }
+  const windowPart = partParsed.windowPart;
+
+  const loaded = await loadMacroManifest(env, request.url);
+  if (!loaded || !loaded.manifest.features.enabled) {
+    return macroJsonError('macro_unavailable', 'Plether Macro is not enabled.', 404, url.pathname);
+  }
+  const manifest = loaded.manifest;
+  const slug = match[1];
+  const eventSummary = manifest.events.find((item) => item.slug === slug);
+  if (!eventSummary) {
+    return macroJsonError('macro_event_not_found', 'Macro event not found.', 404, url.pathname);
+  }
+  if (windowPart === 'press_conference' && !eventSummary.pressConferenceWindow) {
+    return macroJsonError(
+      'macro_window_part_unavailable',
+      'This Macro event does not define a separate press conference window.',
+      404,
+      url.pathname,
+    );
+  }
+
+  const catalystMeta = manifest.catalysts.find((c) => c.key === eventSummary.catalyst);
+  const windowPostMinutes =
+    eventSummary.windowPostMinutes === 90 || catalystMeta?.windowPostMinutes === 90 ? 90 : 60;
+
+  const envName = resolveMacroEnvironmentName(env, url);
+  const cache = typeof caches !== 'undefined' ? caches?.default ?? null : null;
+  const cacheKeyUrl = new URL('/__macro_window_cache', url.origin);
+  cacheKeyUrl.searchParams.set('env', envName);
+  cacheKeyUrl.searchParams.set('slug', slug);
+  cacheKeyUrl.searchParams.set('window', windowPart);
+  cacheKeyUrl.searchParams.set(
+    'effectiveAt',
+    windowPart === 'press_conference'
+      ? eventSummary.pressConferenceWindow?.scheduledAt ?? 'none'
+      : eventSummary.effectiveAt ?? eventSummary.sessionWindow?.startAt ?? 'none',
+  );
+  cacheKeyUrl.searchParams.set('publicationId', manifest.publicationId);
+  const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
+
+  if (cache) {
+    const cached = await cache.match(cacheKey);
+    if (cached) {
+      return request.method === 'HEAD'
+        ? new Response(null, { status: cached.status, headers: cached.headers })
+        : cached;
+    }
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+
+  // Serve frozen archived events directly without touching upstream
+  const hasArchivedWindow =
+    windowPart === 'press_conference'
+      ? eventSummary.activePressConferenceWindowRevision != null
+      : eventSummary.activeWindowRevision !== null;
+  if (hasArchivedWindow) {
+    const snapshot = await loadMacroAssetJson(env, request.url, eventSummary.assetPath);
+    const archived = snapshot ? archivedSnapshotToLiveWindow(snapshot, nowSec, windowPart) : null;
+    if (!archived) {
+      return macroJsonError('macro_archive_unavailable', 'Archived Macro window is unavailable.', 503, url.pathname);
+    }
+    const bodyText = JSON.stringify(archived);
+    const response = applyResponseHeaders(
+      new Response(bodyText, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': `public, max-age=${String(MACRO_WINDOW_CACHE_TTL_SECONDS)}, s-maxage=${String(MACRO_WINDOW_CACHE_TTL_SECONDS)}`,
+        },
+      }),
+      url.pathname,
+    );
+    if (cache) {
+      const putPromise = cache.put(cacheKey, response.clone()).catch(() => undefined);
+      if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(putPromise);
+      else await putPromise;
+    }
+    return request.method === 'HEAD'
+      ? new Response(null, { status: 200, headers: response.headers })
+      : response;
+  }
+
+  if (!manifest.features.liveEnabled || !eventSummary.liveEnabled) {
+    return macroJsonError('macro_live_disabled', 'Live price tracking is currently disabled.', 503, url.pathname);
+  }
+
+  let liveEffectiveAt = eventSummary.effectiveAt;
+  let windowBoundsOverride = null;
+  let windowStartSec = null;
+  let windowEndSec = null;
+
+  if (windowPart === 'press_conference' && eventSummary.pressConferenceWindow) {
+    const pcw = eventSummary.pressConferenceWindow;
+    windowStartSec = Math.floor(Date.parse(pcw.startAt) / 1000);
+    windowEndSec = Math.floor(Date.parse(pcw.endAt) / 1000);
+    liveEffectiveAt = pcw.scheduledAt;
+    windowBoundsOverride = {
+      windowStart: windowStartSec,
+      windowEnd: windowEndSec,
+      effectiveAt: pcw.scheduledAt,
+    };
+  } else if (eventSummary.effectiveAt) {
+    const effSec = Math.floor(Date.parse(eventSummary.effectiveAt) / 1000);
+    windowStartSec = effSec - 960;
+    windowEndSec = effSec + windowPostMinutes * 60;
+  } else if (eventSummary.timingPrecision === 'day_only' && eventSummary.sessionWindow) {
+    windowStartSec = Math.floor(Date.parse(eventSummary.sessionWindow.startAt) / 1000);
+    windowEndSec = Math.floor(Date.parse(eventSummary.sessionWindow.endAt) / 1000);
+    liveEffectiveAt = null;
+    windowBoundsOverride = {
+      windowStart: windowStartSec,
+      windowEnd: windowEndSec,
+      effectiveAt: null,
+    };
+  } else {
+    return macroJsonError('macro_schedule_suspended', 'Release schedule is currently suspended.', 409, url.pathname);
+  }
+
+  const configuredOrigin = env.INSIGHTS_BACKEND_URL ?? env.BACKEND_URL;
+  if (!configuredOrigin) {
+    return macroJsonError('backend_not_configured', 'Insights backend is not configured.', 502, url.pathname);
+  }
+  const backendOrigin = resolveBackendOrigin(configuredOrigin);
+  if (!backendOrigin) {
+    return macroJsonError('backend_configuration_invalid', 'Insights backend configuration is invalid.', 502, url.pathname);
+  }
+
+  const includeCurrent =
+    Number.isFinite(windowStartSec) &&
+    Number.isFinite(windowEndSec) &&
+    nowSec >= windowStartSec &&
+    nowSec < windowEndSec + 1800;
+
+  const fetchUpstreamJson = async (apiPath) => {
+    const backendUrl = new URL(apiPath, backendOrigin);
+    const headers = new Headers({
+      Accept: 'application/json',
+      Host: backendUrl.hostname,
+    });
+    // Strip visitor credentials/Origin and attach only the private server-side origin secret.
+    if (env.ALB_ORIGIN_SECRET) {
+      headers.set('X-Plether-Origin-Secret', env.ALB_ORIGIN_SECRET);
+    }
+
+    let upstreamRes;
+    try {
+      upstreamRes = await fetchOriginWithResilience(
+        backendUrl,
+        {
+          method: 'GET',
+          headers,
+          redirect: 'manual',
+          cache: 'no-store',
+        },
+        {
+          timeoutMs: ORIGIN_READ_TIMEOUT_MS,
+          maxAttempts: MAX_ORIGIN_READ_ATTEMPTS,
+          callerSignal: request.signal,
+        },
+      );
+    } catch (error) {
+      const isTimeout = error instanceof Error && error.name === 'TimeoutError';
+      return {
+        ok: false,
+        status: isTimeout ? 504 : 503,
+        code: isTimeout ? 'macro_upstream_timeout' : 'macro_upstream_unavailable',
+        message: isTimeout ? 'Candle upstream timed out.' : 'Candle upstream is unavailable.',
+        retryAfter: '2',
+      };
+    }
+
+    const retryAfter = upstreamRes.headers.get('Retry-After');
+    if (!upstreamRes.ok) {
+      return {
+        ok: false,
+        status: upstreamRes.status === 429 ? 429 : upstreamRes.status >= 500 ? 503 : 502,
+        code: upstreamRes.status === 429 ? 'macro_upstream_rate_limited' : 'macro_upstream_error',
+        message: `Candle upstream returned HTTP ${String(upstreamRes.status)}.`,
+        retryAfter,
+      };
+    }
+
+    try {
+      const body = await upstreamRes.json();
+      return { ok: true, status: 200, body };
+    } catch {
+      return {
+        ok: false,
+        status: 502,
+        code: 'macro_malformed_json',
+        message: 'Candle upstream returned malformed JSON.',
+      };
+    }
+  };
+
+  const result = await fetchLiveMacroWindow({
+    slug,
+    effectiveAt: liveEffectiveAt,
+    publicationId: manifest.publicationId,
+    nowSec,
+    includeCurrent,
+    expectedBasket: manifest.expectedBasket,
+    windowPostMinutes,
+    windowPart,
+    windowBoundsOverride,
+    fetchJson: fetchUpstreamJson,
+  });
+
+  if (!result.ok) {
+    const extra = result.retryAfter ? { 'Retry-After': result.retryAfter } : {};
+    return macroJsonError(result.code, result.message, result.status, url.pathname, extra);
+  }
+
+  const bodyText = JSON.stringify(result.body);
+  const response = applyResponseHeaders(
+    new Response(bodyText, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': `public, max-age=${String(MACRO_WINDOW_CACHE_TTL_SECONDS)}, s-maxage=${String(MACRO_WINDOW_CACHE_TTL_SECONDS)}`,
+      },
+    }),
+    url.pathname,
+  );
+
+  if (cache) {
+    const putPromise = cache.put(cacheKey, response.clone()).catch(() => undefined);
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(putPromise);
+    else await putPromise;
+  }
+
+  return request.method === 'HEAD'
+    ? new Response(null, { status: 200, headers: response.headers })
+    : response;
+}
+
 async function handleOgImageRequest(request, env, ctx, url, ogRoute) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return applyResponseHeaders(new Response(null, { status: 405 }), url.pathname);
@@ -579,7 +1050,10 @@ async function handleOgImageRequest(request, env, ctx, url, ogRoute) {
   const tradeParam = url.searchParams.get('trade');
   const cardParam = url.searchParams.get('card');
   const logParam = url.searchParams.get('log');
-  if (ogRoute.kind === 'wallet') {
+  const macroCardId = ogRoute.kind === 'macro_event' && isMacroCardId(cardParam) ? cardParam : undefined;
+  if (macroCardId) {
+    cacheKeyUrl.searchParams.set('card', macroCardId);
+  } else if (ogRoute.kind === 'wallet') {
     if (isValidTradeIdParam(tradeParam)) {
       cacheKeyUrl.searchParams.set('trade', tradeParam);
     } else if (cardParam === 'position') {
@@ -599,14 +1073,38 @@ async function handleOgImageRequest(request, env, ctx, url, ogRoute) {
     }
   }
 
+  const isMacroOg =
+    ogRoute.kind === 'macro_hub' ||
+    ogRoute.kind === 'macro_series' ||
+    ogRoute.kind === 'macro_event';
+
   const configuredOrigin = env.INSIGHTS_BACKEND_URL ?? env.BACKEND_URL;
   const backendOrigin = resolveBackendOrigin(configuredOrigin);
-  if (!backendOrigin || !svgToPngRenderer) {
+  if ((!isMacroOg && !backendOrigin) || !svgToPngRenderer) {
     return serveDefaultOgImage(env, request.url, url.pathname, request.method);
   }
 
   let cardData = null;
-  if (ogRoute.kind === 'wallet') {
+  if (ogRoute.kind === 'macro_hub') {
+    const loaded = await loadMacroManifest(env, request.url);
+    cardData = loaded?.manifest?.features?.enabled
+      ? selectMacroHubOgCardData(loaded.manifest, url.origin)
+      : null;
+  } else if (ogRoute.kind === 'macro_series') {
+    const loaded = await loadMacroManifest(env, request.url);
+    cardData = loaded?.manifest?.features?.enabled
+      ? selectMacroSeriesOgCardData(loaded.manifest, ogRoute.catalyst, url.origin)
+      : null;
+  } else if (ogRoute.kind === 'macro_event') {
+    const loaded = await loadMacroManifest(env, request.url);
+    const ev = loaded?.manifest?.features?.enabled
+      ? loaded.manifest.events.find((item) => item.slug === ogRoute.slug)
+      : null;
+    if (ev) {
+      const snapshot = await loadMacroAssetJson(env, request.url, ev.assetPath);
+      cardData = selectMacroEventOgCardData(snapshot, url.origin, macroCardId);
+    }
+  } else if (ogRoute.kind === 'wallet') {
     const summaryPayload = await fetchBackendJsonForOg(
       env,
       backendOrigin,
@@ -694,13 +1192,65 @@ async function handleOgImageRequest(request, env, ctx, url, ogRoute) {
   }
 }
 
+// One public set of FX quotes for every user. No cookies, scenario values,
+// request headers or query parameters reach the ECB or vary the cache key.
+async function hedgeRates(url, env, ctx) {
+  const key = new Request(new URL(referencePath, url.origin));
+  const cache = globalThis.caches?.default;
+  const cached = await cache?.match(key).catch(() => undefined);
+  if (cached) return cached;
+
+  let response;
+  try {
+    const source = await fetch(historyUrl, { signal: AbortSignal.timeout(6000), redirect: 'error' });
+    if (!source.ok || !source.body) throw new Error('ECB archive unavailable');
+    const days = await collectReferenceDays(source.body);
+    response = Response.json(days, {
+      headers: { 'Cache-Control': 'public, max-age=3600', 'X-Rates-Source': 'ecb' },
+    });
+  } catch {
+    const snapshot = await env.ASSETS.fetch(key).catch(() => undefined);
+    if (!snapshot?.ok || isHtmlResponse(snapshot)) {
+      return new Response('Reference rates unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+    }
+    response = new Response(snapshot.body, {
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300', 'X-Rates-Source': 'snapshot' },
+    });
+  }
+  if (cache && ctx?.waitUntil) ctx.waitUntil(cache.put(key, response.clone()).catch(() => undefined));
+  return response;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
+    if ((url.pathname === '/hedge' || url.pathname === '/hedge/') && (request.method === 'GET' || request.method === 'HEAD')) {
+      const target = new URL('/sandbox', url);
+      target.search = url.search;
+      return applyResponseHeaders(Response.redirect(target, 308), url.pathname);
+    }
+
+    if (url.pathname === referencePath && (request.method === 'GET' || request.method === 'HEAD')) {
+      const rates = await hedgeRates(url, env, ctx);
+      return applyResponseHeaders(request.method === 'HEAD' ? new Response(null, rates) : rates, url.pathname);
+    }
+
     const ogRoute = parseOgImageRoute(url.pathname);
     if (ogRoute) {
       return handleOgImageRequest(request, env, ctx, url, ogRoute);
+    }
+
+    if (url.pathname === MACRO_MANIFEST_PATH) {
+      return handleMacroManifestRequest(request, env, url);
+    }
+
+    if (url.pathname.startsWith(MACRO_ASSETS_PREFIX)) {
+      return handleMacroAssetRequest(request, env, url);
+    }
+
+    if (url.pathname === MACRO_API_PREFIX || url.pathname.startsWith(`${MACRO_API_PREFIX}/`)) {
+      return handleMacroWindowRequest(request, env, ctx, url);
     }
 
     if (url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`)) {
@@ -862,13 +1412,29 @@ export default {
       response.ok &&
       isHtmlResponse(response)
     ) {
+      const isMacroRoute = url.pathname === '/macro' || url.pathname.startsWith('/macro/');
+      let macroManifest = null;
+      let forceNotFound = false;
+      if (isMacroRoute) {
+        const loaded = await loadMacroManifest(env, request.url);
+        macroManifest = loaded?.manifest ?? null;
+        if (!isValidMacroPageRoute(url.pathname, macroManifest)) {
+          forceNotFound = true;
+        }
+      }
       const html = await response.text();
-      const rewritten = rewriteHtmlOgTags(html, resolveRouteOgMeta(url));
+      const rewritten = rewriteHtmlOgTags(
+        html,
+        resolveRouteOgMeta(url, { macroManifest: forceNotFound ? null : macroManifest }),
+      );
       const headers = new Headers(response.headers);
       headers.delete('Content-Length');
+      if (forceNotFound) {
+        headers.set('Cache-Control', 'no-store');
+      }
       response = new Response(request.method === 'HEAD' ? null : rewritten, {
-        status: response.status,
-        statusText: response.statusText,
+        status: forceNotFound ? 404 : response.status,
+        statusText: forceNotFound ? 'Not Found' : response.statusText,
         headers,
       });
     }

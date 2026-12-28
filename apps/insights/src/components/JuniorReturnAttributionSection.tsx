@@ -10,6 +10,7 @@ import {
 } from '../utils/juniorReturnAttribution'
 import { StatusPill } from './StatusPill'
 import { ErrorState, LoadingState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 export interface JuniorReturnAttributionSectionProps {
   data: LiquidityAttributionResponse | undefined
@@ -150,7 +151,7 @@ export function JuniorReturnAttributionSection({
     <section aria-labelledby={headingId} className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-peach">
+          <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
             Junior Vault NAV Accounting · {activeRange.toUpperCase()} Return Attribution
           </p>
           <h2 id={headingId} className="mt-1 text-xl font-semibold">
@@ -165,7 +166,8 @@ export function JuniorReturnAttributionSection({
 
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums">
           {onRangeChange ? (
-            <div
+            <SlidingGroup
+              indicatorClassName="bg-brand-peach/20"
               className="inline-flex border border-brand-border/30 bg-surface-panel p-0.5"
               role="group"
               aria-label="Junior return attribution window"
@@ -181,14 +183,14 @@ export function JuniorReturnAttributionSection({
                   aria-pressed={activeRange === opt.id}
                   className={`px-2.5 py-1 transition-colors ${
                     activeRange === opt.id
-                      ? 'bg-brand-peach/20 font-semibold text-brand-peach'
+                      ? 'font-semibold text-brand-peach'
                       : 'text-content-secondary hover:text-content-primary'
                   }`}
                 >
                   {opt.label}
                 </button>
               ))}
-            </div>
+            </SlidingGroup>
           ) : null}
 
           {breakdown ? (
@@ -224,7 +226,7 @@ export function JuniorReturnAttributionSection({
               {/* Audit Provenance & Yield Summary Strip */}
               <div className="grid gap-4 border-b border-brand-border/20 bg-app-bg/45 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4 font-mono text-xs tabular-nums">
                 <div>
-                  <p className="text-[10px] uppercase tracking-wider text-content-tertiary">
+                  <p className="text-2xs uppercase tracking-wider text-content-tertiary">
                     Diluted Share Price ({activeRange})
                   </p>
                   <p className="mt-1 font-semibold text-content-primary">
@@ -232,11 +234,11 @@ export function JuniorReturnAttributionSection({
                     <span className="text-content-tertiary">→</span>{' '}
                     {formatSharePriceWad(breakdown.endDilutedSharePrice)}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-content-tertiary">USDG / share</p>
+                  <p className="mt-0.5 text-xs text-content-tertiary">USDG / share</p>
                 </div>
 
                 <div>
-                  <p className="text-[10px] uppercase tracking-wider text-content-tertiary">
+                  <p className="text-2xs uppercase tracking-wider text-content-tertiary">
                     Gross Yield (Pre-Deductions)
                   </p>
                   <p
@@ -250,13 +252,13 @@ export function JuniorReturnAttributionSection({
                       ? `${formatSigned(breakdown.grossPreDeductionPp, 3)} pp`
                       : '—'}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-content-secondary">
+                  <p className="mt-0.5 text-xs text-content-secondary">
                     {formatSignedUsdg(breakdown.grossPreDeductionUsdg)}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-[10px] uppercase tracking-wider text-content-tertiary">
+                  <p className="text-2xs uppercase tracking-wider text-content-tertiary">
                     Coupon &amp; Dilution Deductions
                   </p>
                   <p className="mt-1 text-sm font-bold text-brand-orange">
@@ -264,19 +266,19 @@ export function JuniorReturnAttributionSection({
                       ? `${formatSigned(breakdown.totalDeductionsPp, 3)} pp`
                       : '—'}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-content-secondary">
+                  <p className="mt-0.5 text-xs text-content-secondary">
                     {formatSignedUsdg(breakdown.totalDeductionsUsdg)}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-[10px] uppercase tracking-wider text-content-tertiary">
+                  <p className="text-2xs uppercase tracking-wider text-content-tertiary">
                     Audit Window &amp; Provenance
                   </p>
                   <p className="mt-1 font-semibold text-content-primary">
                     {formatBlockNum(startBlock)} → {formatBlockNum(endBlock)}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-content-tertiary">
+                  <p className="mt-0.5 text-xs text-content-tertiary">
                     {String(freshHours)}/{String(expectedHours)} fresh hrs
                     {breakdown.sourceBlockCount != null
                       ? ` · ${breakdown.sourceBlockCount.toLocaleString('en-US')} traced blocks`
@@ -460,7 +462,7 @@ export function JuniorReturnAttributionSection({
                 id={tooltipId}
                 role="status"
                 aria-live="polite"
-                className="grid min-h-20 border-t border-brand-border/20 bg-app-bg/50 px-5 py-3.5"
+                className="grid min-h-20 border-t border-brand-border/20 bg-app-bg/50 px-5 py-3"
               >
                 {bars.map((bar) => (
                   <div
@@ -497,10 +499,10 @@ export function JuniorReturnAttributionSection({
               {/* Full Component Accounting Ledger Table */}
               <div className="border-t border-brand-border/20 px-5 py-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                  <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                     Component Accounting Ledger
                   </p>
-                  <span className="font-mono text-[11px] text-content-tertiary">
+                  <span className="font-mono text-xs text-content-tertiary">
                     Schema v4 · Residual{' '}
                     <strong
                       className={
@@ -517,7 +519,7 @@ export function JuniorReturnAttributionSection({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left font-mono text-xs tabular-nums">
                     <thead>
-                      <tr className="border-b border-brand-border/20 text-[10px] uppercase tracking-wider text-content-tertiary">
+                      <tr className="border-b border-brand-border/20 text-2xs uppercase tracking-wider text-content-tertiary">
                         <th className="pb-2 pr-4 font-medium">Component</th>
                         <th className="pb-2 pr-4 font-medium">Category</th>
                         <th className="pb-2 pr-4 text-right font-medium">Contribution</th>
@@ -572,7 +574,7 @@ export function JuniorReturnAttributionSection({
                                 {bar.label}
                               </span>
                             </td>
-                            <td className="py-2 pr-4 text-[11px] text-content-tertiary">
+                            <td className="py-2 pr-4 text-xs text-content-tertiary">
                               {isTotal
                                 ? 'Net Result'
                                 : bar.category ?? 'Reconciliation'}
@@ -596,7 +598,7 @@ export function JuniorReturnAttributionSection({
                             </td>
                             <td className="hidden py-2 text-right sm:table-cell">
                               {isTotal ? (
-                                <span className="text-[11px] text-content-tertiary">Total</span>
+                                <span className="text-xs text-content-tertiary">Total</span>
                               ) : (
                                 <div className="ml-auto h-1.5 w-24 bg-brand-border/15">
                                   <div

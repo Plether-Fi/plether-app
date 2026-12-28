@@ -319,6 +319,11 @@ jobs:
           restore-keys: |
             ubuntu-latest-insights-lint-build-${{ hashFiles('apps/insights/package-lock.json', 'apps/insights/eslint.config.js', 'apps/insights/tsconfig*.json') }}-
 
+      - name: Check and build Macro catalog
+        run: |
+          npm run macro:check
+          npm run macro:build
+
       - name: Lint
         run: npx eslint . --cache --cache-location .eslintcache
 

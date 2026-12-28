@@ -23,6 +23,8 @@ import { StatCard } from './StatCard'
 import { StatusPill, type StatusTone } from './StatusPill'
 import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from './ui'
 import { WalletExposureChart } from './WalletExposureChart'
+import './wallet-activity.css'
+import { SlidingGroup } from './SlidingGroup'
 
 type PositionFilter = 'all' | 'open' | 'closed' | 'liquidated' | 'long' | 'short'
 
@@ -33,9 +35,7 @@ function parseAssetsFloat(raw: string | null | undefined): number {
 }
 
 function positionStatusTone(status: PositionLifecycleSummary['status']): StatusTone {
-  if (status === 'open') return 'live'
-  if (status === 'liquidated') return 'blocked'
-  return 'unknown'
+  return status === 'liquidated' ? 'blocked' : 'info'
 }
 
 export function ExcursionMiniBar({
@@ -60,13 +60,13 @@ export function ExcursionMiniBar({
   const markerLeft = 50 + actualOffset
 
   const heightClass = size === 'lg' ? 'h-3' : 'h-2'
-  const widthClass = size === 'lg' ? 'w-full' : 'w-24'
+  const widthClass = size === 'lg' ? 'w-full' : 'w-full sm:w-24'
 
   return (
     <div className={size === 'lg' ? 'space-y-2' : 'space-y-1'}>
       <div
         className={`relative ${widthClass} ${heightClass} border border-brand-border/25 bg-app-bg`}
-        title={`MAE ${formatCompactAssets(maeAssets)} · Actual ${formatSignedAssets(actualAssets)} · MFE +${formatCompactAssets(mfeAssets)}`}
+        title={`MAE ${formatCompactAssets(maeAssets)} · Directional PnL ${formatSignedAssets(actualAssets)} · MFE +${formatCompactAssets(mfeAssets)}`}
       >
         {/* Adverse bar (left of center) */}
         {maePct > 0 ? (
@@ -91,11 +91,11 @@ export function ExcursionMiniBar({
         />
       </div>
       {size === 'sm' ? (
-        <div className="flex items-center justify-between gap-2 font-mono text-[10px] tabular-nums">
-          <span className="text-brand-orange">
+        <div className="flex items-center justify-between gap-2 font-mono text-2xs tabular-nums">
+          <span className={mae < 0 ? 'text-negative' : 'text-content-tertiary'}>
             {mae < 0 ? formatCompactAssets(maeAssets).replace(' USDG', '') : '0'}
           </span>
-          <span className="text-positive">
+          <span className={mfe > 0 ? 'text-positive' : 'text-content-tertiary'}>
             {mfe > 0 ? `+${formatCompactAssets(mfeAssets).replace(' USDG', '')}` : '0'}
           </span>
         </div>
@@ -136,16 +136,16 @@ export function ActivePositionRiskStrip({
           : 'text-content-tertiary'
 
   return (
-    <div className="border-t border-brand-border/20 bg-app-bg/45 px-5 py-3.5">
+    <div className="border-t border-brand-border/20 bg-app-bg/45 px-5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-3">
           <span className="font-semibold uppercase tracking-wider text-content-tertiary">
             Liquidation proximity
           </span>
-          <span className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 font-mono text-[11px] font-semibold text-brand-peach">
+          <span className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 font-mono text-xs font-semibold text-brand-peach">
             {formatLeverageX100(exposure.effectiveLeverageX100)}
           </span>
-          <span className="font-mono text-[11px] text-content-secondary">
+          <span className="font-mono text-xs text-content-secondary">
             Mark{' '}
             <OraclePriceLink updateId={markOracleUpdateId} allowLatestFallback>
               {formatPrice(exposure.markPrice)}
@@ -258,7 +258,6 @@ export function WalletExposureSection({
                 : `${(100 - longPct).toFixed(0)}% Short`
               : 'Flat'
           }
-          tone={bias.tone}
           detail={`${bias.label} · ${String(summary.longPositions)} Long / ${String(summary.shortPositions)} Short positions`}
         />
         <StatCard
@@ -296,15 +295,15 @@ export function WalletExposureSection({
       {/* Active position highlight strip (only when open) */}
       {activeExposure ? (
         <Panel>
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <StatusPill
-                tone={activeExposure.liquidatable ? 'blocked' : 'live'}
+                tone={activeExposure.liquidatable ? 'blocked' : 'info'}
                 label={activeExposure.liquidatable ? 'Liquidatable' : 'Active exposure'}
               />
               <span
                 className={`font-mono text-sm font-semibold uppercase ${
-                  activeExposure.side === 'long' ? 'text-positive' : 'text-brand-orange'
+                  activeExposure.side === 'long' ? 'text-chart-blue' : 'text-chart-violet'
                 }`}
               >
                 {activeExposure.side} {activeExposure.market}
@@ -314,7 +313,7 @@ export function WalletExposureSection({
                 {formatDurationCompact(activeExposure.durationSeconds)}
               </span>
             </div>
-            <div className="flex items-center gap-4 font-mono text-xs tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-xs tabular-nums">
               <span>
                 <span className="text-content-tertiary">uPnL </span>
                 <Pnl value={activeExposure.unrealizedPnlAssets} />
@@ -337,10 +336,10 @@ export function WalletExposureSection({
 
       {/* Row 2: Directional Bias Visual Split + Exposure/Leverage Over Time */}
       {longPct != null && shortPct != null ? (
-        <Panel className="p-5 sm:p-6">
+        <Panel className="p-4 sm:p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+              <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                 Long vs Short Directional Split
               </p>
               <p className="mt-0.5 text-xs text-content-tertiary">
@@ -355,14 +354,14 @@ export function WalletExposureSection({
           <div className="mt-4 flex h-3 w-full overflow-hidden border border-brand-border/25 bg-app-bg">
             {longPct > 0 ? (
               <div
-                className="h-full bg-positive/75"
+                className="h-full bg-chart-blue/75"
                 style={{ width: `${longPct.toFixed(2)}%` }}
                 title={`Long share: ${longPct.toFixed(1)}%`}
               />
             ) : null}
             {shortPct > 0 ? (
               <div
-                className="h-full bg-brand-orange/75"
+                className="h-full bg-chart-violet/75"
                 style={{ width: `${shortPct.toFixed(2)}%` }}
                 title={`Short share: ${shortPct.toFixed(1)}%`}
               />
@@ -370,19 +369,19 @@ export function WalletExposureSection({
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div className="flex items-center justify-between border border-positive/25 bg-positive/[0.04] px-4 py-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border border-chart-blue/25 bg-chart-blue/[0.04] px-4 py-3 text-xs">
               <div>
-                <p className="font-semibold text-positive">
+                <p className="font-semibold text-chart-blue">
                   Long · {longPct.toFixed(1)}% ({summary.longPositions})
                 </p>
-                <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                   {formatCompactAssets(summary.longNotionalAssets)} notional ·{' '}
                   {formatDurationCompact(summary.longHoldSeconds)} held
                 </p>
               </div>
-              <div className="text-right font-mono">
-                <p className="text-[10px] uppercase tracking-wider text-content-tertiary">
-                  Realized PnL
+              <div className="ml-auto text-right font-mono">
+                <p className="text-2xs uppercase tracking-wider text-content-tertiary">
+                  Directional realized PnL
                 </p>
                 <p className="mt-0.5 text-sm font-semibold">
                   <Pnl value={summary.longRealizedPnlAssets} />
@@ -390,19 +389,19 @@ export function WalletExposureSection({
               </div>
             </div>
 
-            <div className="flex items-center justify-between border border-brand-orange/25 bg-brand-orange/[0.04] px-4 py-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border border-chart-violet/25 bg-chart-violet/[0.04] px-4 py-3 text-xs">
               <div>
-                <p className="font-semibold text-brand-orange">
+                <p className="font-semibold text-chart-violet">
                   Short · {shortPct.toFixed(1)}% ({summary.shortPositions})
                 </p>
-                <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                   {formatCompactAssets(summary.shortNotionalAssets)} notional ·{' '}
                   {formatDurationCompact(summary.shortHoldSeconds)} held
                 </p>
               </div>
-              <div className="text-right font-mono">
-                <p className="text-[10px] uppercase tracking-wider text-content-tertiary">
-                  Realized PnL
+              <div className="ml-auto text-right font-mono">
+                <p className="text-2xs uppercase tracking-wider text-content-tertiary">
+                  Directional realized PnL
                 </p>
                 <p className="mt-0.5 text-sm font-semibold">
                   <Pnl value={summary.shortRealizedPnlAssets} />
@@ -423,11 +422,10 @@ export function WalletExposureSection({
               Position lifecycles (open → close)
             </h2>
             <p className="mt-1 text-xs text-content-tertiary">
-              Inspect any position’s price chart, MFE/MAE excursion anatomy, leverage curve,
-              liquidation proximity, and step-by-step fills
+              Directional PnL includes unrealized PnL on open positions. PnL and ROI on peak margin exclude fees, VPI and settlement adjustments.
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap gap-1.5" role="group" aria-label="Filter positions">
+          <SlidingGroup className="flex shrink-0 flex-wrap gap-1.5" role="group" aria-label="Filter positions">
             {(
               [
                 ['all', `All (${String(positions.length)})`],
@@ -443,33 +441,33 @@ export function WalletExposureSection({
                 type="button"
                 aria-pressed={filter === opt}
                 onClick={() => { setFilter(opt) }}
-                className={`border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                className={`min-h-touch min-w-touch border px-2.5 py-1 text-xs font-semibold transition-colors lg:min-h-control lg:min-w-control ${
                   filter === opt
-                    ? 'border-brand-orange bg-brand-orange text-content-primary'
-                    : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                    ? 'border-transparent text-brand-peach'
+                    : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                 }`}
               >
                 {label}
               </button>
             ))}
-          </div>
+          </SlidingGroup>
         </div>
 
         <Panel>
           {filteredPositions.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] text-left text-sm">
+              <table className="wallet-activity w-full sm:min-w-3xl text-left text-sm">
                 <caption className="sr-only">
                   Reconstructed Trading Account position lifecycles with MFE/MAE and liquidation proximity
                 </caption>
                 <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary">
                   <tr>
                     <th scope="col" className="whitespace-nowrap py-3 pl-4 pr-3">Position</th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3">Entry → Exit</th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3">Peak Size &amp; Lev</th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">Entry → Exit</th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">Peak Size &amp; Lev</th>
                     <th scope="col" className="whitespace-nowrap px-3 py-3">Excursion</th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3">Liq Buffer</th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">Net PnL</th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">Liq Buffer</th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-3 text-right">Directional PnL</th>
                     <th scope="col" className="whitespace-nowrap py-3 pl-3 pr-4 text-right">Details</th>
                   </tr>
                 </thead>
@@ -494,22 +492,22 @@ export function WalletExposureSection({
                         key={pos.positionId}
                         className="border-b border-brand-border/15 transition-colors last:border-0 hover:bg-app-bg/35"
                       >
-                        <td className="whitespace-nowrap py-3.5 pl-4 pr-3 align-top">
-                          <div className="flex items-center gap-2">
+                        <td data-field="position" className="whitespace-nowrap py-3 pl-4 pr-3 align-top">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span
                               className={`font-mono text-xs font-semibold uppercase ${
-                                pos.side === 'long' ? 'text-positive' : 'text-brand-orange'
+                                pos.side === 'long' ? 'text-chart-blue' : 'text-chart-violet'
                               }`}
                             >
                               {pos.side}
                             </span>
                             <StatusPill tone={positionStatusTone(pos.status)} label={pos.status} />
                           </div>
-                          <p className="mt-1 font-mono text-[11px] text-content-tertiary">
+                          <p className="mt-1 font-mono text-xs text-content-tertiary">
                             {formatUtc(pos.openedAt)} · {formatDurationCompact(pos.durationSeconds)}
                           </p>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3.5 align-top font-mono text-xs tabular-nums">
+                        <td data-label="Entry → Exit" className="whitespace-nowrap px-3 py-3 align-top text-right font-mono text-xs tabular-nums max-sm:text-left">
                           <p className="text-content-primary">
                             {formatPrice(pos.entryPrice)} →{' '}
                             {pos.exitPrice ? (
@@ -525,50 +523,50 @@ export function WalletExposureSection({
                               'Open'
                             )}
                           </p>
-                          <p className="mt-1 text-[11px] text-content-tertiary">
+                          <p className="mt-1 text-xs text-content-tertiary">
                             {String(pos.fillCount)} fill{pos.fillCount === 1 ? '' : 's'}
                             {pos.scaleInCount > 0 ? ` · ${String(pos.scaleInCount)} scale-in` : ''}
                             {pos.partialCloseCount > 0 ? ` · ${String(pos.partialCloseCount)} partial` : ''}
                           </p>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3.5 align-top font-mono text-xs tabular-nums">
+                        <td data-label="Peak Size & Lev" className="whitespace-nowrap px-3 py-3 align-top text-right font-mono text-xs tabular-nums">
                           <p className="font-semibold text-content-primary">
                             {formatCompactAssets(pos.peakNotionalAssets)}
                           </p>
-                          <p className="mt-1 text-[11px] text-brand-peach">
+                          <p className="mt-1 text-xs text-brand-peach">
                             {formatLeverageX100(pos.entryLeverageX100)} →{' '}
                             {formatLeverageX100(pos.maxLeverageX100)} max
                           </p>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3.5 align-top">
+                        <td data-label="Excursion" className="whitespace-nowrap px-3 py-3 align-top">
                           <ExcursionMiniBar
                             maeAssets={pos.maePnlAssets}
                             mfeAssets={pos.mfePnlAssets}
                             actualAssets={pos.netPnlAssets}
                           />
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3.5 align-top font-mono text-xs tabular-nums">
+                        <td data-label="Liq Buffer" className="whitespace-nowrap px-3 py-3 align-top text-right font-mono text-xs tabular-nums">
                           <p className={`font-semibold ${liqToneClass}`}>
                             {pos.status === 'liquidated' ? '0.00% (Liq)' : liq.text}
                           </p>
-                          <p className="mt-1 text-[11px] text-content-tertiary">
+                          <p className="mt-1 text-xs text-content-tertiary">
                             {pos.liquidationPrice ? `Liq ${formatPrice(pos.liquidationPrice)}` : 'Safe'}
                           </p>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3.5 align-top text-right font-mono text-xs tabular-nums">
+                        <td data-label="Directional PnL" className="whitespace-nowrap px-3 py-3 align-top text-right font-mono text-xs tabular-nums max-sm:text-left">
                           <p className="font-semibold">
                             <Pnl value={pos.netPnlAssets} />
                           </p>
                           {pos.roiBps != null ? (
-                            <p className="mt-1 text-[11px] text-content-tertiary">
+                            <p className="mt-1 text-xs text-content-tertiary">
                               {formatRoi(pos.roiBps)} ROI
                             </p>
                           ) : null}
                         </td>
-                        <td className="whitespace-nowrap py-3.5 pl-3 pr-4 align-top text-right">
+                        <td className="whitespace-nowrap py-3 pl-3 pr-4 align-top text-right">
                           <Link
                             to={positionPath(address, pos.positionId)}
-                            className="inline-block border border-brand-border/40 px-2.5 py-1 text-xs font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/10"
+                            className="inline-flex min-h-touch items-center border border-brand-border/40 px-2.5 py-1 text-xs font-semibold text-brand-peach transition-colors lg:min-h-control hover:border-brand-peach hover:bg-brand-peach/10"
                           >
                             Lifecycle →
                           </Link>

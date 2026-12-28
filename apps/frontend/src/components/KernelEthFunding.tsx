@@ -17,6 +17,7 @@ import type { KernelActionQuote } from '../perps-aa/kernelRuntime'
 import type { KernelPerpsAaDeploymentManifest } from '../perps-aa/manifest'
 import type { KernelPerpsAaSmartAccountRuntime } from '../perps-aa/runtimeContext'
 import { getExplorerTxUrl } from '../utils/explorer'
+import { unformatQuantityInput } from '../utils/quantityInput'
 import { errorField, transactionErrorRecords, transactionFailureCode } from '../utils/transactionFailure'
 import { Button, CopyButton, Input, TransactionHashLink } from './ui'
 
@@ -253,12 +254,13 @@ export function KernelEthFunding({ runtime, manifest }: {
               <div className="space-y-3 border border-brand-border/25 bg-surface-panel/45 p-3.5">
                 <Input
                   label={form === 'topup' ? 'ETH to add' : 'ETH to withdraw'}
+                  formatQuantity
                   inputMode="decimal"
                   maxLength={80}
                   value={amountText}
                   disabled={busy}
                   onChange={event => {
-                    setAmountText(event.target.value)
+                    setAmountText(unformatQuantityInput(event.target.value))
                     setReviewedWithdrawal(undefined)
                     setNotice(undefined)
                   }}

@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import type { OracleFeedDetailResponse, OracleFeedHistoryPoint } from '../../../insights/src/api/oracle'
 import { OracleFeedDetailPage } from '../../../insights/src/pages/OracleFeedDetailPage'
-import './InsightsPositionBreakdown.css'
+import { InsightsPreviewLayout } from './InsightsPreviewLayout'
 
 const ALL_FEEDS = [
   {
@@ -441,13 +441,11 @@ function OracleFeedHarness({ data }: { data: OracleFeedDetailResponse }) {
   return (
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[`/oracle/feeds/${data.feed.feedId}`]}>
-        <div className="min-h-screen bg-[#0d0a0c] p-4 text-[#f5efe9] sm:p-8">
-          <div className="mx-auto max-w-6xl">
-            <Routes>
-              <Route path="/oracle/feeds/:feedId" element={<OracleFeedDetailPage />} />
-            </Routes>
-          </div>
-        </div>
+        <InsightsPreviewLayout>
+          <Routes>
+            <Route path="/oracle/feeds/:feedId" element={<OracleFeedDetailPage />} />
+          </Routes>
+        </InsightsPreviewLayout>
       </MemoryRouter>
     </QueryClientProvider>
   )

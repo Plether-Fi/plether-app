@@ -3,6 +3,7 @@ import { formatSponsoredEthWei } from '../api/sponsored'
 import type { DailyRevenuePoint } from '../api/treasury'
 import { useContainerWidth } from '../hooks/useContainerWidth'
 import { formatAssets } from '../utils/format'
+import { SlidingGroup } from './SlidingGroup'
 
 export interface TreasuryRevenueChartProps {
   series: DailyRevenuePoint[]
@@ -75,7 +76,7 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-1" role="group" aria-label="Revenue chart window">
+        <SlidingGroup className="flex items-center gap-1" role="group" aria-label="Revenue chart window">
           {(['7d', '30d'] as const).map((opt) => (
             <button
               key={opt}
@@ -85,16 +86,16 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
                 setHoveredIdx(null)
               }}
               aria-pressed={range === opt}
-              className={`border px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
+              className={`min-h-touch lg:min-h-control border px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
                 range === opt
-                  ? 'border-brand-orange bg-brand-orange text-content-primary'
-                  : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                  ? 'border-transparent text-brand-peach'
+                  : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
               }`}
             >
               {opt}
             </button>
           ))}
-        </div>
+        </SlidingGroup>
       </div>
 
       {visible.length === 0 ? (
@@ -122,7 +123,7 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
                     y1={y}
                     x2={width - padRight}
                     y2={y}
-                    stroke="rgba(255,255,255,0.06)"
+                    stroke="color-mix(in srgb, var(--color-content-primary) 6%, transparent)"
                     strokeWidth="1"
                   />
                 )
@@ -157,10 +158,10 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
                       rx={1}
                       fill={
                         isSelected
-                          ? '#FF6B35'
+                          ? 'var(--color-chart-blue)'
                           : val > 0
-                            ? 'rgba(255, 107, 53, 0.52)'
-                            : 'rgba(255, 255, 255, 0.08)'
+                            ? 'color-mix(in srgb, var(--color-chart-blue) 80%, transparent)'
+                            : 'color-mix(in srgb, var(--color-content-primary) 8%, transparent)'
                       }
                     />
                   </g>
@@ -171,7 +172,7 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
               {cumCoords.length > 1 ? (
                 <polyline
                   fill="none"
-                  stroke="#F5B895"
+                  stroke="var(--color-chart-amber)"
                   strokeWidth="2"
                   strokeLinejoin="round"
                   points={polylinePoints}
@@ -184,8 +185,8 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
                   cx={cumCoords[activeIdx].x}
                   cy={cumCoords[activeIdx].y}
                   r={4}
-                  fill="#F5B895"
-                  stroke="#0C0C0D"
+                  fill="var(--color-chart-amber)"
+                  stroke="var(--color-app-bg)"
                   strokeWidth="2"
                 />
               ) : null}
@@ -203,7 +204,7 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
                       x={idx === 0 ? padLeft : idx === visible.length - 1 ? width - padRight : cx}
                       y={height - 6}
                       textAnchor={anchor}
-                      fill="rgba(255,255,255,0.48)"
+                      fill="var(--color-content-tertiary)"
                       fontSize="10"
                       fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                     >
@@ -213,14 +214,14 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
                 })}
             </svg>
 
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-brand-border/15 pt-2.5 text-[11px] text-content-tertiary">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-brand-border/15 pt-2.5 text-xs text-content-tertiary">
               <div className="flex flex-wrap items-center gap-4">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-2.5 w-2.5 bg-brand-orange/80" />
+                  <span className="inline-block h-2.5 w-2.5 bg-chart-blue/80" />
                   Daily execution fees (USDG)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-0.5 w-3.5 bg-brand-peach" />
+                  <span className="inline-block h-0.5 w-4 bg-chart-amber" />
                   Cumulative fees (USDG)
                 </span>
               </div>
@@ -232,29 +233,29 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
 
           <div className="grid grid-cols-2 gap-2 border border-brand-border/20 bg-app-bg p-3 font-mono text-xs sm:grid-cols-3 lg:grid-cols-6">
             <div>
-              <span className="block text-[10px] uppercase tracking-wider text-content-tertiary">
+              <span className="block text-2xs uppercase tracking-wider text-content-tertiary">
                 UTC Day
               </span>
               <span className="font-semibold text-content-primary">{activePoint.dayUtc}</span>
             </div>
             <div>
-              <span className="block text-[10px] uppercase tracking-wider text-content-tertiary">
+              <span className="block text-2xs uppercase tracking-wider text-content-tertiary">
                 Daily Fees
               </span>
-              <span className="font-semibold text-positive">
+              <span className="font-semibold text-chart-blue">
                 {formatAssets(activePoint.executionFeeAssets)}
               </span>
             </div>
             <div>
-              <span className="block text-[10px] uppercase tracking-wider text-content-tertiary">
+              <span className="block text-2xs uppercase tracking-wider text-content-tertiary">
                 Cumulative
               </span>
-              <span className="text-brand-peach">
+              <span className="text-chart-amber">
                 {formatAssets(activePoint.cumulativeExecutionFeeAssets)}
               </span>
             </div>
             <div>
-              <span className="block text-[10px] uppercase tracking-wider text-content-tertiary">
+              <span className="block text-2xs uppercase tracking-wider text-content-tertiary">
                 Volume ({activePoint.executedOrders.toLocaleString('en-US')} fills)
               </span>
               <span className="text-content-secondary">
@@ -262,7 +263,7 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
               </span>
             </div>
             <div>
-              <span className="block text-[10px] uppercase tracking-wider text-content-tertiary">
+              <span className="block text-2xs uppercase tracking-wider text-content-tertiary">
                 Close Assist
               </span>
               <span className="text-content-secondary">
@@ -270,7 +271,7 @@ export function TreasuryRevenueChart({ series }: TreasuryRevenueChartProps) {
               </span>
             </div>
             <div>
-              <span className="block text-[10px] uppercase tracking-wider text-content-tertiary">
+              <span className="block text-2xs uppercase tracking-wider text-content-tertiary">
                 Gas Subsidized
               </span>
               <span className="text-content-secondary">

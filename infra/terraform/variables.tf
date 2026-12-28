@@ -884,7 +884,23 @@ variable "aa_reconciler_desired_count" {
 variable "aa_reconciler_poll_seconds" {
   type        = string
   default     = "5"
-  description = "Delay between Kernel-AA reconciler scans."
+  description = "Delay between active Kernel-AA reconciler scans."
+}
+
+variable "aa_reconciler_idle_poll_seconds" {
+  type        = string
+  default     = null
+  description = "Optional delay after a healthy, caught-up Kernel-AA scan. Omit to keep the active delay for every scan."
+
+  validation {
+    condition = var.aa_reconciler_idle_poll_seconds == null ? true : try(
+      can(regex("^[1-9][0-9]*$", var.aa_reconciler_idle_poll_seconds))
+      && tonumber(var.aa_reconciler_idle_poll_seconds) >= tonumber(var.aa_reconciler_poll_seconds)
+      && tonumber(var.aa_reconciler_idle_poll_seconds) <= 60,
+      false
+    )
+    error_message = "aa_reconciler_idle_poll_seconds must be a canonical positive integer between aa_reconciler_poll_seconds and 60."
+  }
 }
 
 variable "aa_reconciler_batch_blocks" {

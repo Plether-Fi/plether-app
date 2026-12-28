@@ -1,6 +1,8 @@
 // @vitest-environment node
 
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { MacroManifest } from './macro/types'
 
 // @ts-expect-error -- the Pages Worker is deployed as a standalone JavaScript entry point.
 import worker, { resetOgFontCache, setSvgToPngRenderer } from '../public/_worker.js'
@@ -791,6 +793,23 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     }),
   })
 
+  it.each([['GET', '/hedge'], ['HEAD', '/hedge/']])('redirects %s %s to FX Sandbox with its query intact', async (method, path) => {
+    const url = new URL(path + '?goal=revenue&ref=demo%20link', 'https://insights.plether.com')
+    const env = { ASSETS: spaAssets() }
+    const response = await worker.fetch(new Request(url, { method }), env)
+    expect(response.status).toBe(308)
+    expect(response.headers.get('Location')).toBe('https://insights.plether.com/sandbox?goal=revenue&ref=demo%20link')
+    expect(env.ASSETS.fetch).not.toHaveBeenCalled()
+  })
+
+  it.each(['/sandbox', '/sandbox/?goal=expenses'])('uses the canonical FX Sandbox URL for %s previews', async path => {
+    const response = await worker.fetch(new Request('https://insights.plether.com' + path), { ASSETS: spaAssets() })
+    expect(response.status).toBe(200)
+    const html = await response.text()
+    expect(html).toContain('<title>FX Sandbox — Plether Insights</title>')
+    expect(html).toContain('property="og:url" content="https://insights.plether.com/sandbox"')
+  })
+
   it('rewrites wallet, trade, position, and Divisions routes to dynamic og:image cards', async () => {
     const assetEnv = { ASSETS: spaAssets() }
 
@@ -1260,8 +1279,9 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(posPng.status).toBe(200)
     expect(renderedSvgs[0]).toContain('POSITION LIFECYCLE AUDIT')
     expect(renderedSvgs[0]).toContain('OPEN LONG')
-    expect(renderedSvgs[0]).toContain('+3,052.48 USDG')
-    expect(renderedSvgs[0]).toContain('+3.03% ROI')
+    expect(renderedSvgs[0]).toContain('DIRECTIONAL PNL (INCL. UNREALIZED)')
+    expect(renderedSvgs[0]).toContain('+3,052.49 USDG')
+    expect(renderedSvgs[0]).toContain('+3.03% ROI before costs')
     expect(renderedSvgs[0]).toContain('33.0×')
     expect(renderedSvgs[0]).toContain('2.68%')
     expect(renderedSvgs[0]).toContain('Held 2h 43m')
@@ -1274,7 +1294,7 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(txPng.status).toBe(200)
     expect(renderedSvgs[1]).toContain('OPENED POSITION RECEIPT')
     expect(renderedSvgs[1]).toContain('OPENED LONG')
-    expect(renderedSvgs[1]).toContain('3,167,798.21 USDG')
+    expect(renderedSvgs[1]).toContain('3,167,798.22 USDG')
 
     const oracleHtml = await (
       await worker.fetch(new Request('https://insights.plether.com/oracle'), env)
@@ -1387,5 +1407,947 @@ describe('OpenGraph thumbnails and HTML meta rewriting', () => {
     expect(apiRes.status).toBe(200)
     expect(apiRes.headers.get('x-plether-geo-restriction')).toBeNull()
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Plether Macro Pages Worker routes, R2 manifest precedence, live window adapter, and OG unfurls', () => {
+  const sampleManifest = {
+    schemaVersion: 1,
+    publicationId: 'macro-2026-12-23-r1',
+    asOf: '2026-12-23T11:30:00Z',
+    network: 'mainnet',
+    features: { enabled: true, liveEnabled: true, exportsEnabled: true },
+    expectedBasket: {
+      seriesId: 'dxy-v1',
+      configurationHash: 'sha256:7a8c27411ae4bbc7f82a392ac7788d8d356ff4d05c43a50b4332d1446769ad4c',
+      displayPriceCap: '200000000',
+    },
+    reservedSlugs: ['nfp', 'cpi', 'methodology'],
+    catalysts: [
+      {
+        key: 'nfp',
+        title: 'US Nonfarm Payrolls (NFP)',
+        shortTitle: 'US Payrolls (NFP)',
+        currency: 'USD',
+        reporter: 'BLS',
+        seriesDefinition: 'Monthly nonfarm payroll change',
+        reportingUnit: 'thousands of jobs',
+        unitShort: 'k',
+        decimalScale: 0,
+        comparisonRuleVersion: 'macro-compare-v1',
+        officialScheduleUrl: 'https://www.bls.gov/schedule/2027/01_sched.htm',
+        archiveUrl: 'https://www.bls.gov/bls/news-release/empsit.htm',
+        surpriseLabels: { positive: 'Above consensus', zero: 'In line', negative: 'Below consensus' },
+        consensusPolicy: 'Dated poll required',
+      },
+      {
+        key: 'cpi',
+        title: 'US Consumer Price Index (CPI)',
+        shortTitle: 'US CPI',
+        currency: 'USD',
+        reporter: 'BLS',
+        seriesDefinition: 'Monthly CPI-U SA change',
+        reportingUnit: 'tenths of a percentage point',
+        unitShort: '%',
+        decimalScale: 1,
+        comparisonRuleVersion: 'macro-compare-v1',
+        officialScheduleUrl: 'https://www.bls.gov/schedule/2027/01_sched.htm',
+        archiveUrl: 'https://www.bls.gov/bls/news-release/cpi.htm',
+        surpriseLabels: { positive: 'Hotter', zero: 'In line', negative: 'Cooler' },
+        consensusPolicy: 'Dated poll required',
+      },
+    ],
+    events: [
+      {
+        slug: 'nfp-2027-01-08',
+        catalyst: 'nfp',
+        referencePeriod: '2026-12',
+        originalScheduledAt: '2027-01-08T13:30:00Z',
+        effectiveAt: '2027-01-08T13:30:00Z',
+        schedulingStatus: 'scheduled',
+        scheduleNotice: null,
+        contentRevision: 1,
+        activeWindowRevision: null,
+        liveEnabled: true,
+        hasConsensus: false,
+        hasFirstActual: false,
+        surpriseLabel: null,
+        return15mPct: null,
+        return60mPct: null,
+        evidenceLabel: 'Price data unavailable',
+        assetPath: '/macro/assets/event-nfp-2027-01-08-r1-abc123456789.json',
+        ogImagePath: '/og/macro/nfp-2027-01-08/1.png',
+        valuesSummary: { previousText: '−6k', consensusText: null, firstActualText: null },
+      },
+      {
+        slug: 'cpi-2026-12-10',
+        catalyst: 'cpi',
+        referencePeriod: '2026-11',
+        originalScheduledAt: '2026-12-10T13:30:00Z',
+        effectiveAt: '2026-12-10T13:30:00Z',
+        schedulingStatus: 'released',
+        scheduleNotice: null,
+        contentRevision: 1,
+        activeWindowRevision: 1,
+        liveEnabled: false,
+        hasConsensus: false,
+        hasFirstActual: true,
+        surpriseLabel: null,
+        return15mPct: 0.1003,
+        return60mPct: 0.2278,
+        evidenceLabel: 'Observed Pyth basket',
+        assetPath: '/macro/assets/event-cpi-2026-12-10-r1-def123456789.json',
+        ogImagePath: '/og/macro/cpi-2026-12-10/1.png',
+        valuesSummary: { previousText: '+0.4%', consensusText: null, firstActualText: '−0.1%' },
+      },
+    ],
+    seriesAssets: {
+      nfp: '/macro/assets/series-nfp-111111111111.json',
+      cpi: '/macro/assets/series-cpi-222222222222.json',
+    },
+    hubSummaries: {},
+    coverageSummary: {},
+  }
+
+  const archivedCpiEventSnapshot = {
+    schemaVersion: 1,
+    publicationId: 'macro-2026-12-23-r1',
+    asOf: '2026-12-23T11:30:00Z',
+    network: 'mainnet',
+    catalyst: sampleManifest.catalysts[1],
+    event: {
+      slug: 'cpi-2026-12-10',
+      catalyst: 'cpi',
+      referencePeriod: '2026-11',
+      originalScheduledAt: '2026-12-10T13:30:00Z',
+      effectiveAt: '2026-12-10T13:30:00Z',
+      schedulingStatus: 'released',
+      contentRevision: 1,
+      values: { firstActual: { scaledInt: -1 }, consensus: null },
+    },
+    surprise: { direction: 'unclassified', label: 'Unclassified', formattedActual: '−0.1%', formattedConsensus: null },
+    archivedWindow: {
+      slug: 'cpi-2026-12-10',
+      revision: 1,
+      effectiveAt: '2026-12-10T13:30:00Z',
+      windowStart: 1796908440,
+      windowEnd: 1796913000,
+      intervalSeconds: 60,
+      chainId: 42161,
+      seriesId: 'dxy-v1',
+      configurationHash: sampleManifest.expectedBasket.configurationHash,
+      displayPriceCap: '200000000',
+      sourceType: 'published_candles',
+      datasetGeneration: 671088643,
+      coverageStart: 1794096000,
+      coverageEnd: 1798023300,
+      finalizedThrough: 1798023180,
+      candles: [
+        {
+          timestamp: 1796909340,
+          offsetMinutes: 0,
+          rawOpenPrice: '93784752',
+          rawHighPrice: '93784752',
+          rawLowPrice: '93784752',
+          rawClosePrice: '93784752',
+          sampleCount: 12,
+          quality: 'observed',
+          revision: 12,
+          priceComplete: true,
+          volumeComplete: true,
+          tradeCount: 0,
+        },
+      ],
+      missingOffsets: [],
+    },
+    archivedMetrics: {
+      return15m: { complete: true, returnPct: 0.1003 },
+      return60m: { complete: true, returnPct: 0.2278 },
+      points: [
+        { offsetMinutes: -15, returnPct: -0.02, provisional: false },
+        { offsetMinutes: 0, returnPct: 0, provisional: false },
+        { offsetMinutes: 15, returnPct: 0.1003, provisional: false },
+        { offsetMinutes: 60, returnPct: 0.2278, provisional: false },
+      ],
+      earlyExcursion: { complete: true, rangeWidthPct: 0.14, basisLabel: 'Observed intraminute OHLC' },
+      leverage60m: {
+        tiers: [
+          { leverage: 50, indicativeGrossMovePct: 12.6 },
+          { leverage: 150, indicativeGrossMovePct: 37.9 },
+          { leverage: 333, indicativeGrossMovePct: 84.1 },
+        ],
+        adverseExcursionLabel: 'First 5m downside vs long USD',
+        adverseExcursionPct: 0.04,
+        disclosure: 'Indicative gross sensitivity (raw-notional leverage: |R| × L × D₀ / (2 − D₀)) before fees, carry, VPI, spread and earlier maintenance liquidation — not a filled trade.',
+      },
+      evidenceLabel: 'Observed Pyth basket',
+    },
+    cohort: { eligiblePriceCount: 1, rangeBasisLabel: 'Observed intraminute OHLC' },
+  }
+
+  function makeMacroAssets(manifestOverride: unknown = sampleManifest) {
+    return {
+      fetch: vi.fn(async (input: Request | URL | string) => {
+        const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url)
+        if (u.pathname === '/macro/current.json') {
+          if (manifestOverride === null) {
+            return new Response('<html>SPA fallback</html>', {
+              status: 200,
+              headers: { 'Content-Type': 'text/html; charset=utf-8' },
+            })
+          }
+          return Response.json(manifestOverride)
+        }
+        if (u.pathname === '/macro/assets/event-cpi-2026-12-10-r1-def123456789.json') {
+          return Response.json(archivedCpiEventSnapshot)
+        }
+        if (u.pathname === '/macro/assets/event-nfp-2027-01-08-r1-abc123456789.json') {
+          return Response.json({
+            schemaVersion: 1,
+            publicationId: 'macro-2026-12-23-r1',
+            asOf: '2026-12-23T11:30:00Z',
+            network: 'mainnet',
+            catalyst: sampleManifest.catalysts[0],
+            event: {
+              slug: 'nfp-2027-01-08',
+              catalyst: 'nfp',
+              referencePeriod: '2026-12',
+              originalScheduledAt: '2027-01-08T13:30:00Z',
+              effectiveAt: '2027-01-08T13:30:00Z',
+              schedulingStatus: 'scheduled',
+              contentRevision: 1,
+              values: { firstActual: null, consensus: null },
+            },
+            archivedWindow: null,
+            archivedMetrics: null,
+            cohort: { eligiblePriceCount: 1, rangeBasisLabel: 'Sampled minute closes' },
+          })
+        }
+        if (u.pathname.startsWith('/macro/assets/')) {
+          return new Response('<html>SPA fallback</html>', {
+            status: 200,
+            headers: { 'Content-Type': 'text/html; charset=utf-8' },
+          })
+        }
+        if (u.pathname === '/og/default.png') {
+          return new Response(new Uint8Array([137, 80, 78, 71]), {
+            status: 200,
+            headers: { 'Content-Type': 'image/png' },
+          })
+        }
+        return new Response(
+          '<!doctype html><html><head><title>Plether Insights</title></head><body><div id="root"></div></body></html>',
+          { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+        )
+      }),
+    }
+  }
+
+  it('serves /macro/current.json from R2 only when strictly newer than Git ASSETS, falls back on stale/malformed/cross-network R2, serves hot R2 assets, and rejects SPA HTML as JSON 404', async () => {
+    // 1. Strictly newer R2 manifest overrides older Git ASSETS
+    const newerR2Manifest = {
+      ...sampleManifest,
+      publicationId: 'macro-2027-01-08-r2',
+      manifestRevision: 2,
+      asOf: '2027-01-08T13:30:20Z',
+    }
+    const r2HotAsset = { ...archivedCpiEventSnapshot, publicationId: 'macro-2027-01-08-r2' }
+    const r2Bucket = {
+      get: vi.fn(async (key: string) => {
+        if (key === 'macro/mainnet/current.json') {
+          return { text: async () => JSON.stringify(newerR2Manifest) }
+        }
+        if (key === 'macro/mainnet/assets/event-nfp-2027-01-08-r2-hot123456.json') {
+          return { text: async () => JSON.stringify(r2HotAsset) }
+        }
+        return null
+      }),
+    }
+    const r2Res = await worker.fetch(new Request('https://insights.plether.com/macro/current.json'), {
+      ASSETS: makeMacroAssets(),
+      MACRO_MANIFEST_R2: r2Bucket,
+    })
+    expect(r2Res.status).toBe(200)
+    expect(r2Res.headers.get('cache-control')).toBe('no-store')
+    expect(r2Res.headers.get('x-plether-macro-source')).toBe('r2')
+    expect(r2Res.headers.get('x-plether-macro-r2-superseded')).toBeNull()
+    await expect(r2Res.json()).resolves.toMatchObject({ publicationId: 'macro-2027-01-08-r2' })
+
+    // Hot-published hashed asset not yet in static ASSETS is served from R2
+    const hotAssetRes = await worker.fetch(
+      new Request('https://insights.plether.com/macro/assets/event-nfp-2027-01-08-r2-hot123456.json'),
+      { ASSETS: makeMacroAssets(), MACRO_MANIFEST_R2: r2Bucket },
+    )
+    expect(hotAssetRes.status).toBe(200)
+    expect(hotAssetRes.headers.get('x-plether-macro-source')).toBe('r2')
+    expect(hotAssetRes.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
+
+    // 2. Older R2 manifest MUST NOT override a newer Git deployment!
+    const newerGitManifest = {
+      ...sampleManifest,
+      publicationId: 'macro-2027-01-08-r3',
+      manifestRevision: 3,
+      asOf: '2027-01-08T14:40:00Z',
+    }
+    const supersededRes = await worker.fetch(new Request('https://insights.plether.com/macro/current.json'), {
+      ASSETS: makeMacroAssets(newerGitManifest),
+      MACRO_MANIFEST_R2: r2Bucket,
+    })
+    expect(supersededRes.status).toBe(200)
+    expect(supersededRes.headers.get('x-plether-macro-source')).toBe('assets')
+    expect(supersededRes.headers.get('x-plether-macro-r2-superseded')).toBe('superseded_by_git_deploy')
+    await expect(supersededRes.json()).resolves.toMatchObject({ publicationId: 'macro-2027-01-08-r3' })
+
+    // 3. Cross-network R2 manifest (sepolia in mainnet) is rejected in favor of Git ASSETS
+    const crossNetworkR2 = {
+      ...newerR2Manifest,
+      network: 'sepolia',
+      asOf: '2027-01-09T00:00:00Z',
+    }
+    const crossRes = await worker.fetch(new Request('https://insights.plether.com/macro/current.json'), {
+      ASSETS: makeMacroAssets(),
+      MACRO_MANIFEST_R2: {
+        get: vi.fn().mockResolvedValue({ text: async () => JSON.stringify(crossNetworkR2) }),
+      },
+    })
+    expect(crossRes.status).toBe(200)
+    expect(crossRes.headers.get('x-plether-macro-source')).toBe('assets')
+    expect(crossRes.headers.get('x-plether-macro-r2-superseded')).toBe('network_mismatch')
+
+    // 4. Malformed R2 JSON falls back cleanly to static ASSETS
+    const malformedR2Res = await worker.fetch(new Request('https://insights.plether.com/macro/current.json'), {
+      ASSETS: makeMacroAssets(),
+      MACRO_MANIFEST_R2: { get: vi.fn().mockResolvedValue({ text: async () => '{bad json' }) },
+    })
+    expect(malformedR2Res.status).toBe(200)
+    expect(malformedR2Res.headers.get('x-plether-macro-source')).toBe('assets')
+
+    // 5. Missing manifest when Pages returns SPA HTML must return JSON 404 with no-store
+    const missingRes = await worker.fetch(new Request('https://insights.plether.com/macro/current.json'), {
+      ASSETS: makeMacroAssets(null),
+    })
+    expect(missingRes.status).toBe(404)
+    expect(missingRes.headers.get('cache-control')).toBe('no-store')
+    expect(missingRes.headers.get('content-type')).toContain('application/json')
+
+    // Valid hashed macro asset gets immutable header; missing hashed asset returns JSON 404
+    const goodAsset = await worker.fetch(
+      new Request('https://insights.plether.com/macro/assets/event-cpi-2026-12-10-r1-def123456789.json'),
+      { ASSETS: makeMacroAssets() },
+    )
+    expect(goodAsset.status).toBe(200)
+    expect(goodAsset.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
+
+    const badAsset = await worker.fetch(
+      new Request('https://insights.plether.com/macro/assets/missing.json'),
+      { ASSETS: makeMacroAssets() },
+    )
+    expect(badAsset.status).toBe(404)
+    expect(badAsset.headers.get('cache-control')).toBe('no-store')
+    expect(badAsset.headers.get('content-type')).toContain('application/json')
+  })
+
+  it('rejects unsupported methods, query overrides, unknown slugs, and serves archived events directly without upstream reads', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const env = {
+      INSIGHTS_BACKEND_URL: 'https://backend.example.com',
+      ASSETS: makeMacroAssets(),
+    }
+
+    const postRes = await worker.fetch(
+      new Request('https://insights.plether.com/api/insights/v1/macro/events/cpi-2026-12-10/window', { method: 'POST' }),
+      env,
+    )
+    expect(postRes.status).toBe(405)
+    expect(postRes.headers.get('cache-control')).toBe('no-store')
+
+    const queryRes = await worker.fetch(
+      new Request('https://insights.plether.com/api/insights/v1/macro/events/cpi-2026-12-10/window?cursor=1796400000'),
+      env,
+    )
+    expect(queryRes.status).toBe(400)
+    expect(queryRes.headers.get('cache-control')).toBe('no-store')
+
+    const unknownRes = await worker.fetch(
+      new Request('https://insights.plether.com/api/insights/v1/macro/events/unknown-2027-01-01/window'),
+      env,
+    )
+    expect(unknownRes.status).toBe(404)
+    expect(unknownRes.headers.get('cache-control')).toBe('no-store')
+
+    // Archived event returns 200 (GET and HEAD parity) without calling upstream fetch
+    const archivedGet = await worker.fetch(
+      new Request('https://insights.plether.com/api/insights/v1/macro/events/cpi-2026-12-10/window'),
+      env,
+    )
+    expect(archivedGet.status).toBe(200)
+    expect(archivedGet.headers.get('cache-control')).toBe('public, max-age=5, s-maxage=5')
+    const archivedBody = await archivedGet.json()
+    expect(archivedBody.data.archived).toBe(true)
+    expect(archivedBody.data.slug).toBe('cpi-2026-12-10')
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    const archivedHead = await worker.fetch(
+      new Request('https://insights.plether.com/api/insights/v1/macro/events/cpi-2026-12-10/window', { method: 'HEAD' }),
+      env,
+    )
+    expect(archivedHead.status).toBe(200)
+    expect(await archivedHead.text()).toBe('')
+    expect(archivedHead.headers.get('content-type')).toContain('application/json')
+  })
+
+  it('isolates credentials/secrets, retries once on generation rollover, caches validated live responses by 4-part key, and handles timeout/malformed JSON', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2027-01-08T13:32:20Z'))
+    try {
+      const tSec = Math.floor(Date.parse('2027-01-08T13:30:00Z') / 1000)
+      const cursor = Math.ceil((tSec + 120) / 30000) * 30000
+
+      const makePagePayload = (gen: number) => ({
+        meta: { chainId: 42161, blockNumber: 401000000 },
+        data: {
+          intervalSeconds: 60,
+          cursor,
+          seriesId: 'dxy-v1',
+          configurationHash: sampleManifest.expectedBasket.configurationHash,
+          displayPriceCap: '200000000',
+          volumeChainId: 42161,
+          previousCursor: cursor - 30000,
+          coverageStart: tSec - 86400,
+          coverageEnd: tSec + 120,
+          coverageComplete: true,
+          finalizedThrough: tSec + 120,
+          datasetGeneration: gen,
+          candles: [
+            {
+              timestamp: tSec - 60,
+              rawOpenPrice: '94000000',
+              rawHighPrice: '94000000',
+              rawLowPrice: '94000000',
+              rawClosePrice: '94000000',
+              sampleCount: 12,
+              quality: 'observed',
+              revision: 12,
+              priceComplete: true,
+              volumeComplete: true,
+              tradeCount: 0,
+            },
+          ],
+        },
+      })
+
+      const makeCurrentPayload = (gen: number) => ({
+        meta: { chainId: 42161 },
+        data: {
+          intervalSeconds: 60,
+          seriesId: 'dxy-v1',
+          configurationHash: sampleManifest.expectedBasket.configurationHash,
+          displayPriceCap: '200000000',
+          volumeChainId: 42161,
+          coverageStart: tSec - 86400,
+          coverageEnd: tSec + 120,
+          coverageComplete: true,
+          finalizedThrough: tSec + 120,
+          datasetGeneration: gen,
+          candle: {
+            timestamp: tSec + 120,
+            rawOpenPrice: '93900000',
+            rawHighPrice: '93900000',
+            rawLowPrice: '93800000',
+            rawClosePrice: '93850000',
+            sampleCount: 4,
+            quality: 'observed',
+            revision: 4,
+            priceComplete: false,
+            volumeComplete: false,
+            tradeCount: null,
+          },
+        },
+      })
+
+      // First attempt hits generation rollover (page=10, current=11), second attempt succeeds (page=11, current=11)
+      let currentCalls = 0
+      let pageCalls = 0
+      const fetchMock = vi.fn(async (input: URL | string, init?: RequestInit) => {
+        const u = String(input)
+        const hdrs = new Headers(init?.headers)
+        expect(hdrs.get('X-Plether-Origin-Secret')).toBe('top-secret-edge')
+        expect(hdrs.get('Cookie')).toBeNull()
+        expect(hdrs.get('Authorization')).toBeNull()
+        expect(hdrs.get('Origin')).toBeNull()
+
+        if (u.includes('/candles/current')) {
+          currentCalls += 1
+          return Response.json(makeCurrentPayload(11))
+        }
+        pageCalls += 1
+        return Response.json(makePagePayload(pageCalls === 1 ? 10 : 11))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+
+      const cacheStore = new Map<string, Response>()
+      vi.stubGlobal('caches', {
+        default: {
+          match: vi.fn(async (req: Request) => cacheStore.get(req.url)?.clone()),
+          put: vi.fn(async (req: Request, res: Response) => {
+            cacheStore.set(req.url, res)
+          }),
+        },
+      })
+
+      const env = {
+        INSIGHTS_BACKEND_URL: 'https://backend.example.com',
+        ALB_ORIGIN_SECRET: 'top-secret-edge',
+        ASSETS: makeMacroAssets(),
+      }
+
+      const liveRes = await worker.fetch(
+        new Request('https://insights.plether.com/api/insights/v1/macro/events/nfp-2027-01-08/window', {
+          headers: {
+            Cookie: 'session=visitor-secret',
+            Authorization: 'Bearer visitor-token',
+            Origin: 'https://evil.example',
+          },
+        }),
+        env,
+      )
+      expect(liveRes.status).toBe(200)
+      expect(liveRes.headers.get('cache-control')).toBe('public, max-age=5, s-maxage=5')
+      expect(pageCalls).toBe(2)
+      expect(currentCalls).toBe(2)
+      const body = await liveRes.json()
+      expect(body.data.datasetGeneration).toBe(11)
+      expect(body.data.finalizedMinutes).toHaveLength(1)
+      expect(body.data.currentMinute?.timestamp).toBe(tSec + 120)
+
+      // Verify cache key includes env, slug, effectiveAt, publicationId
+      const cachedKey = [...cacheStore.keys()][0]
+      expect(cachedKey).toContain('env=mainnet')
+      expect(cachedKey).toContain('slug=nfp-2027-01-08')
+      expect(cachedKey).toContain('effectiveAt=2027-01-08T13%3A30%3A00Z')
+      expect(cachedKey).toContain('publicationId=macro-2026-12-23-r1')
+
+      // Malformed JSON from upstream returns 502 with no-store (never cached)
+      cacheStore.clear()
+      fetchMock.mockResolvedValueOnce(new Response('not-json', { status: 200 }))
+      const malformedRes = await worker.fetch(
+        new Request('https://insights.plether.com/api/insights/v1/macro/events/nfp-2027-01-08/window'),
+        env,
+      )
+      expect(malformedRes.status).toBe(502)
+      expect(malformedRes.headers.get('cache-control')).toBe('no-store')
+      expect(cacheStore.size).toBe(0)
+
+      // Upstream 429 preserves Retry-After and no-store
+      fetchMock.mockResolvedValueOnce(new Response('slow down', { status: 429, headers: { 'Retry-After': '7' } }))
+      const rateLimitedRes = await worker.fetch(
+        new Request('https://insights.plether.com/api/insights/v1/macro/events/nfp-2027-01-08/window'),
+        env,
+      )
+      expect(rateLimitedRes.status).toBe(429)
+      expect(rateLimitedRes.headers.get('retry-after')).toBe('7')
+      expect(rateLimitedRes.headers.get('cache-control')).toBe('no-store')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('returns real HTTP 404 for unknown /macro slugs on direct load and rewrites social metadata + OG PNGs from published data only', async () => {
+    const renderedSvgs: string[] = []
+    setSvgToPngRenderer(async (svg: string) => {
+      renderedSvgs.push(svg)
+      return new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
+    })
+
+    const env = { ASSETS: makeMacroAssets() }
+
+    // Unknown slug -> REAL HTTP 404
+    const notFoundRes = await worker.fetch(
+      new Request('https://insights.plether.com/macro/not-a-real-event'),
+      env,
+    )
+    expect(notFoundRes.status).toBe(404)
+    expect(notFoundRes.headers.get('cache-control')).toBe('no-store')
+
+    const scanner = await worker.fetch(
+      new Request('https://insights.plether.com/macro/risk-scanner?side=short&start=5'),
+      env,
+    )
+    expect(scanner.status).toBe(200)
+    const scannerHtml = await scanner.text()
+    expect(scannerHtml).toContain('Macro Risk Scanner — Plether Insights')
+    expect(scannerHtml).toContain('property="og:url" content="https://insights.plether.com/macro/risk-scanner"')
+
+    // Valid event direct load -> 200 with canonical URL (no tracking params) & versioned OG image
+    const eventHtmlRes = await worker.fetch(
+      new Request('https://insights.plether.com/macro/cpi-2026-12-10?utm_source=x'),
+      env,
+    )
+    expect(eventHtmlRes.status).toBe(200)
+    const eventHtml = await eventHtmlRes.text()
+    expect(eventHtml).toContain('US CPI (2026-12-10) — Plether Macro')
+    expect(eventHtml).toContain('property="og:url" content="https://insights.plether.com/macro/cpi-2026-12-10"')
+    expect(eventHtml).toContain('property="og:image" content="https://insights.plether.com/og/macro/cpi-2026-12-10/1.png"')
+
+    // Render OG PNGs purely from published assets (no backend origin configured!)
+    const recapOg = await worker.fetch(
+      new Request('https://insights.plether.com/og/macro/cpi-2026-12-10/1.png'),
+      env,
+    )
+    expect(recapOg.status).toBe(200)
+    expect(recapOg.headers.get('content-type')).toBe('image/png')
+    expect(renderedSvgs[0]).toContain('+0.23%')
+
+    const scheduleOg = await worker.fetch(
+      new Request('https://insights.plether.com/og/macro/nfp-2027-01-08/1.png'),
+      env,
+    )
+    expect(scheduleOg.status).toBe(200)
+    expect(renderedSvgs[1]).toContain('08 Jan 2027, 13:30 UTC')
+    expect(renderedSvgs[1]).not.toContain('T−') // never countdowns in cached OG images
+  })
+
+  it('preserves the selected Macro card in link previews and isolates each image in the edge cache', async () => {
+    const manifest = JSON.parse(readFileSync('public/macro/current.json', 'utf8')) as MacroManifest
+    const release = manifest.events.find(event => event.slug === 'nfp-2026-12-04')!
+    const page = 'https://insights.plether.com/macro/' + release.slug
+    const image = 'https://insights.plether.com' + release.ogImagePath
+    const assets = makeMacroAssets(manifest)
+    const fallback = assets.fetch.getMockImplementation()!
+    assets.fetch.mockImplementation(async input => {
+      const { pathname } = new URL(input instanceof Request ? input.url : input)
+      return pathname === release.assetPath
+        ? new Response(readFileSync('public' + pathname, 'utf8'), { headers: { 'Content-Type': 'application/json' } })
+        : fallback(input)
+    })
+    const env = { ASSETS: assets }
+    const read = async (url: string) => (await worker.fetch(new Request(url), env)).text()
+    const html = await read(page + '?utm_source=social&card=print')
+    expect(html).toContain(`property="og:url" content="${page}?card=print"`)
+    expect(html).toContain(`property="og:image" content="${image}?card=print"`)
+    expect(html).toContain(`name="twitter:image" content="${image}?card=print"`)
+    expect(html).not.toContain('utm_source')
+    const invalid = await read(page + '?card=print%26extra')
+    expect(invalid).toContain(`property="og:image" content="${image}"`)
+    expect(invalid).toContain(`property="og:url" content="${page}"`)
+
+    // Echo the renderer input to distinguish PNG variants without a WASM dependency.
+    setSvgToPngRenderer(async (svg: string) => new TextEncoder().encode(svg))
+    const cached = new Map<string, Response>()
+    vi.stubGlobal('caches', {
+      default: {
+        match: async (req: Request) => cached.get(req.url)?.clone(),
+        put: async (req: Request, response: Response) => { cached.set(req.url, response) },
+      },
+    })
+    const print = await read(image + '?card=print&source=test')
+    expect(print).toContain('+90k')
+    expect(print).toContain('−6k')
+    const move = await read(image + '?card=move')
+    expect(move).toContain('−0.37%')
+    expect(move).not.toEqual(print)
+    expect(await read(image + '?card=print')).toEqual(print)
+    const adaptive = await read(image)
+    expect(adaptive).not.toEqual(print)
+    expect(await read(image + '?card=unrecognized')).toEqual(adaptive)
+    expect([...cached.keys()]).toEqual([image + '?card=print', image + '?card=move', image])
+    // A valid but unavailable session view also falls back to this release's default.
+    expect(await read(image + '?card=session')).toEqual(adaptive)
+  })
+
+  it('enforces ?window=decision|press_conference allowlist, serves BoJ dual windows separately, and supports 90m FOMC live windows', async () => {
+    const bojAssetPath = '/macro/assets/event-boj-2026-12-18-r1-boj123456789.json'
+    const bojManifest = {
+      ...sampleManifest,
+      reservedSlugs: ['nfp', 'cpi', 'ppi', 'fomc', 'ecb', 'boj', 'methodology'],
+      catalysts: [
+        ...sampleManifest.catalysts,
+        {
+          key: 'fomc',
+          title: 'Federal Reserve Rate Decision (FOMC)',
+          shortTitle: 'FOMC',
+          currency: 'USD',
+          category: 'central_bank',
+          windowPostMinutes: 90,
+          secondaryHorizon: '90m',
+          expectationMethod: 'cme_fedwatch',
+          supportsStatementPresserReversal: true,
+        },
+        {
+          key: 'boj',
+          title: 'Bank of Japan Policy Decision',
+          shortTitle: 'BoJ',
+          currency: 'JPY',
+          category: 'central_bank',
+          windowPostMinutes: 90,
+          secondaryHorizon: '90m',
+          expectationMethod: 'ois_modal',
+        },
+      ],
+      events: [
+        ...sampleManifest.events,
+        {
+          slug: 'boj-2026-12-18',
+          catalyst: 'boj',
+          referencePeriod: '2026-12',
+          originalScheduledAt: '2026-12-18T03:00:00Z',
+          effectiveAt: null,
+          timingPrecision: 'day_only',
+          windowPostMinutes: 90,
+          sessionWindow: {
+            startAt: '2026-12-18T02:30:00Z',
+            endAt: '2026-12-18T04:30:00Z',
+            label: 'Tokyo Decision Window',
+          },
+          pressConferenceWindow: {
+            scheduledAt: '2026-12-18T06:30:00Z',
+            startAt: '2026-12-18T06:15:00Z',
+            endAt: '2026-12-18T07:30:00Z',
+            label: 'BoJ Governor Press Conference',
+          },
+          schedulingStatus: 'released',
+          scheduleNotice: null,
+          contentRevision: 1,
+          activeWindowRevision: 1,
+          activePressConferenceWindowRevision: 1,
+          liveEnabled: false,
+          hasConsensus: false,
+          hasFirstActual: true,
+          surpriseLabel: null,
+          return15mPct: null,
+          return60mPct: null,
+          evidenceLabel: 'Reconstructed PLXY · minute closes',
+          assetPath: bojAssetPath,
+          ogImagePath: '/og/macro/boj-2026-12-18/1.png',
+          valuesSummary: { previousText: '0.50%', consensusText: null, firstActualText: '0.75%' },
+        },
+        {
+          slug: 'fomc-2027-01-27',
+          catalyst: 'fomc',
+          referencePeriod: '2027-01',
+          originalScheduledAt: '2027-01-27T19:00:00Z',
+          effectiveAt: '2027-01-27T19:00:00Z',
+          timingPrecision: 'confirmed_minute',
+          windowPostMinutes: 90,
+          schedulingStatus: 'scheduled',
+          scheduleNotice: null,
+          contentRevision: 1,
+          activeWindowRevision: null,
+          liveEnabled: true,
+          hasConsensus: true,
+          hasFirstActual: false,
+          surpriseLabel: null,
+          return15mPct: null,
+          return60mPct: null,
+          evidenceLabel: 'Price data unavailable',
+          assetPath: '/macro/assets/event-fomc-2027-01-27-r1-fomc12345678.json',
+          ogImagePath: '/og/macro/fomc-2027-01-27/1.png',
+          valuesSummary: { previousText: '4.25%', consensusText: '4.25%', firstActualText: null },
+        },
+      ],
+    }
+
+    const bojSnapshot = {
+      schemaVersion: 1,
+      publicationId: bojManifest.publicationId,
+      asOf: bojManifest.asOf,
+      catalyst: { key: 'boj', windowPostMinutes: 90 },
+      archivedWindow: {
+        slug: 'boj-2026-12-18',
+        revision: 1,
+        windowPart: 'decision',
+        effectiveAt: null,
+        windowStart: 1797561000,
+        windowEnd: 1797568200,
+        intervalSeconds: 60,
+        chainId: 42161,
+        seriesId: 'dxy-v1',
+        configurationHash: sampleManifest.expectedBasket.configurationHash,
+        displayPriceCap: '200000000',
+        sourceType: 'pyth_reconstructed',
+        datasetGeneration: null,
+        coverageStart: null,
+        coverageEnd: null,
+        finalizedThrough: 1797568200,
+        candles: [],
+        missingOffsets: [],
+      },
+      archivedPressConferenceWindow: {
+        slug: 'boj-2026-12-18',
+        revision: 1,
+        windowPart: 'press_conference',
+        effectiveAt: '2026-12-18T06:30:00Z',
+        windowStart: 1797574500,
+        windowEnd: 1797579000,
+        intervalSeconds: 60,
+        chainId: 42161,
+        seriesId: 'dxy-v1',
+        configurationHash: sampleManifest.expectedBasket.configurationHash,
+        displayPriceCap: '200000000',
+        sourceType: 'published_candles',
+        datasetGeneration: 5,
+        coverageStart: 1797574500,
+        coverageEnd: 1797579000,
+        finalizedThrough: 1797579000,
+        candles: [],
+        missingOffsets: [],
+      },
+    }
+
+    const assets = {
+      fetch: vi.fn(async (input: Request | URL | string) => {
+        const u =
+          input instanceof URL
+            ? input
+            : new URL(typeof input === 'string' ? input : input.url)
+        if (u.pathname === '/macro/current.json') {
+          return new Response(JSON.stringify(bojManifest), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (u.pathname === bojAssetPath) {
+          return new Response(JSON.stringify(bojSnapshot), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response('<!doctype html><html><body>SPA</body></html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html' },
+        })
+      }),
+    }
+
+    const env = {
+      INSIGHTS_BACKEND_URL: 'https://backend.example.com',
+      ASSETS: assets,
+    }
+
+    // 1. Invalid ?window values and extra query params are rejected with 400 no-store
+    const badSelector = await worker.fetch(
+      new Request('https://insights.plether.com/api/insights/v1/macro/events/boj-2026-12-18/window?window=bogus'),
+      env,
+    )
+    expect(badSelector.status).toBe(400)
+    expect(badSelector.headers.get('cache-control')).toBe('no-store')
+
+    const extraParam = await worker.fetch(
+      new Request('https://insights.plether.com/api/insights/v1/macro/events/boj-2026-12-18/window?window=decision&cursor=1'),
+      env,
+    )
+    expect(extraParam.status).toBe(400)
+
+    // 2. ?window=press_conference on an event without a separate pressConferenceWindow returns 404
+    const noPresser = await worker.fetch(
+      new Request('https://insights.plether.com/api/insights/v1/macro/events/cpi-2026-12-10/window?window=press_conference'),
+      env,
+    )
+    expect(noPresser.status).toBe(404)
+
+    // 3. BoJ decision window serves mode='raw_plxy' (effectiveAt=null), while ?window=press_conference serves mode='relative' anchored at 06:30 UTC
+    const bojDecisionRes = await worker.fetch(
+      new Request('https://insights.plether.com/api/insights/v1/macro/events/boj-2026-12-18/window?window=decision'),
+      env,
+    )
+    expect(bojDecisionRes.status).toBe(200)
+    const bojDecisionBody = (await bojDecisionRes.json()) as { data: Record<string, unknown> }
+    expect(bojDecisionBody.data.windowPart).toBe('decision')
+    expect(bojDecisionBody.data.mode).toBe('raw_plxy')
+    expect(bojDecisionBody.data.effectiveAt).toBeNull()
+
+    const bojPresserRes = await worker.fetch(
+      new Request('https://insights.plether.com/api/insights/v1/macro/events/boj-2026-12-18/window?window=press_conference'),
+      env,
+    )
+    expect(bojPresserRes.status).toBe(200)
+    const bojPresserBody = (await bojPresserRes.json()) as { data: Record<string, unknown> }
+    expect(bojPresserBody.data.windowPart).toBe('press_conference')
+    expect(bojPresserBody.data.mode).toBe('relative')
+    expect(bojPresserBody.data.effectiveAt).toBe('2026-12-18T06:30:00Z')
+
+    // 4. Live 90m FOMC window reads up to T+90m (offset +90)
+    const fomcT = Math.floor(Date.parse('2027-01-27T19:00:00Z') / 1000)
+    const fomcEnd = fomcT + 5400
+    const cursor = Math.ceil(fomcEnd / 30000) * 30000
+    const fomcCandle90 = {
+      timestamp: fomcEnd - 60,
+      rawOpenPrice: '94000000',
+      rawHighPrice: '94000000',
+      rawLowPrice: '94000000',
+      rawClosePrice: '94000000',
+      sampleCount: 8,
+      quality: 'observed',
+      revision: 1,
+      priceComplete: true,
+      volumeComplete: true,
+      tradeCount: 0,
+    }
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date((fomcEnd + 30) * 1000))
+      const fetchMock = vi.fn(async (input: Request | URL | string) => {
+        const u =
+          input instanceof URL
+            ? input
+            : new URL(typeof input === 'string' ? input : input.url)
+        if (u.pathname === '/api/perps/basket/candles') {
+          const reqCursor = Number(u.searchParams.get('cursor'))
+          return new Response(
+            JSON.stringify({
+              data: {
+                intervalSeconds: 60,
+                cursor: reqCursor,
+                previousCursor: reqCursor - 30000,
+                seriesId: 'dxy-v1',
+                configurationHash: sampleManifest.expectedBasket.configurationHash,
+                displayPriceCap: '200000000',
+                datasetGeneration: 9,
+                coverageComplete: true,
+                coverageStart: fomcT - 3600,
+                coverageEnd: fomcEnd + 60,
+                finalizedThrough: fomcEnd,
+                candles: reqCursor === cursor ? [fomcCandle90] : [],
+              },
+              meta: { chainId: 42161 },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response(
+          JSON.stringify({
+            data: {
+              intervalSeconds: 60,
+              seriesId: 'dxy-v1',
+              configurationHash: sampleManifest.expectedBasket.configurationHash,
+              displayPriceCap: '200000000',
+              datasetGeneration: 9,
+              coverageComplete: true,
+              coverageStart: fomcT - 3600,
+              coverageEnd: fomcEnd + 60,
+              finalizedThrough: fomcEnd,
+              candle: null,
+            },
+            meta: { chainId: 42161 },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      })
+      vi.stubGlobal('fetch', fetchMock)
+
+      const fomcRes = await worker.fetch(
+        new Request('https://insights.plether.com/api/insights/v1/macro/events/fomc-2027-01-27/window'),
+        env,
+      )
+      expect(fomcRes.status).toBe(200)
+      const fomcBody = (await fomcRes.json()) as {
+        data: { windowPostMinutes: number; finalizedMinutes: { offsetMinutes: number }[] }
+      }
+      expect(fomcBody.data.windowPostMinutes).toBe(90)
+      expect(fomcBody.data.finalizedMinutes.some((c) => c.offsetMinutes === 90)).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -31,7 +31,7 @@ import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { OnchainEventTrace } from '../components/OnchainEventTrace'
 import { OraclePriceLink } from '../components/OraclePriceLink'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
-import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
+import { DashboardHeading, EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
 import {
@@ -41,6 +41,7 @@ import {
   formatUtc,
   shortAddress,
 } from '../utils/format'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 type ParamFilter = 'all' | ProtocolParameterCategory
 type ContractFilter = 'all' | ProtocolContractCategory
@@ -71,10 +72,10 @@ const CONTRACT_CATEGORY_LABEL: Record<ProtocolContractCategory, string> = {
 }
 
 const TVL_BUCKET_COLORS: Record<string, string> = {
-  lp_vaults: '#6EE7B7',
-  margin_clearinghouse: '#FFB78B',
-  kernel_v4_accounts: '#7CC4FA',
-  other_contracts: '#C4B5FD',
+  lp_vaults: 'var(--color-chart-mint)',
+  margin_clearinghouse: 'var(--color-chart-amber)',
+  kernel_v4_accounts: 'var(--color-chart-blue)',
+  other_contracts: 'var(--color-chart-violet)',
 }
 
 function formatTvlShareBps(bps: number | null | undefined): string {
@@ -123,24 +124,22 @@ function SafetyControlTile({
   detail: ReactNode
 }) {
   return (
-    <div className="flex min-w-0 flex-col justify-between gap-2.5 border border-brand-border/25 bg-app-bg p-3.5 sm:p-4">
-      <div className="flex items-start justify-between gap-2.5">
-        <div className="min-w-0 flex-1">
+    <div className="flex min-w-0 flex-col justify-between gap-2.5 border border-brand-border/25 bg-app-bg p-4">
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-content-primary">{label}</p>
-          {sourceTo ? (
-            <Link
-              to={sourceTo}
-              className="mt-0.5 block break-all font-mono text-[11px] text-content-tertiary transition-colors hover:text-brand-peach hover:underline"
-            >
-              {source}
-            </Link>
-          ) : (
-            <p className="mt-0.5 break-all font-mono text-[11px] text-content-tertiary">{source}</p>
-          )}
-        </div>
-        <div className="shrink-0">
           <StatusPill tone={tone} label={statusLabel} />
         </div>
+        {sourceTo ? (
+          <Link
+            to={sourceTo}
+            className="mt-1 block wrap-anywhere font-mono text-xs text-content-tertiary transition-colors hover:text-brand-peach hover:underline"
+          >
+            {source}
+          </Link>
+        ) : (
+          <p className="mt-1 wrap-anywhere font-mono text-xs text-content-tertiary">{source}</p>
+        )}
       </div>
       <p className="text-xs leading-5 text-content-secondary">{detail}</p>
     </div>
@@ -193,25 +192,25 @@ function ParameterRow({ param }: { param: ProtocolParameterRecord }) {
         isDrifted ? 'bg-brand-yellow/[0.04]' : ''
       }`}
     >
-      <td className="px-4 py-3.5 align-top">
+      <td className="px-4 py-3 align-top">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold text-content-primary">{param.label}</span>
           <Link
             to={`/protocol/contracts/${encodeURIComponent(param.contract)}`}
-            className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 font-mono text-[11px] text-content-tertiary transition-colors hover:border-brand-peach/50 hover:text-brand-peach"
+            className="action-target border border-brand-border/25 bg-app-bg px-1.5 py-0.5 font-mono text-xs text-content-tertiary transition-colors hover:border-brand-peach/50 hover:text-brand-peach"
             title={`Inspect ${param.contract} contract page`}
           >
             {param.contract}
           </Link>
           {hint ? (
-            <span className="font-mono text-[11px] text-brand-peach">{hint}</span>
+            <span className="font-mono text-xs text-brand-peach">{hint}</span>
           ) : null}
         </div>
         <p className="mt-1 max-w-xl text-xs leading-5 text-content-secondary">
           {param.description}
         </p>
       </td>
-      <td className="w-[290px] min-w-[240px] px-4 py-3.5 align-top">
+      <td className="w-72 min-w-60 px-4 py-3 align-top">
         <div className="space-y-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span
@@ -226,11 +225,11 @@ function ParameterRow({ param }: { param: ProtocolParameterRecord }) {
               {liveFormatted}
             </span>
             {isDrifted && manifestFormatted ? (
-              <span className="font-mono text-[11px] tabular-nums text-content-tertiary">
+              <span className="font-mono text-xs tabular-nums text-content-tertiary">
                 default {manifestFormatted}
               </span>
             ) : param.manifestDefault == null ? (
-              <span className="font-mono text-[11px] text-content-tertiary">on-chain</span>
+              <span className="font-mono text-xs text-content-tertiary">on-chain</span>
             ) : null}
           </div>
 
@@ -266,13 +265,13 @@ function ParameterRow({ param }: { param: ProtocolParameterRecord }) {
             ) : null}
           </div>
 
-          <div className="flex items-center justify-between font-mono text-[10px] tabular-nums text-content-tertiary">
+          <div className="flex items-center justify-between font-mono text-2xs tabular-nums text-content-tertiary">
             <span>{range.minLabel}</span>
             <span>{range.maxLabel}</span>
           </div>
         </div>
       </td>
-      <td className="whitespace-nowrap px-4 py-3.5 align-top text-right">
+      <td className="whitespace-nowrap px-4 py-3 align-top text-right">
         <StatusPill tone={badge.tone} label={badge.label} />
       </td>
     </tr>
@@ -317,9 +316,9 @@ function ContractRow({
         contract.verified === false ? 'bg-brand-orange/[0.06]' : ''
       }`}
     >
-      <td className="px-4 py-3.5 align-top">
+      <td className="px-4 py-3 align-top">
         <div className="flex items-start gap-2.5">
-          <AddressAvatar address={contract.address} size={18} className="mt-0.5" />
+          <AddressAvatar address={contract.address} className="mt-0.5" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <Link
@@ -328,12 +327,12 @@ function ContractRow({
               >
                 {contract.name}
               </Link>
-              <span className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 text-[11px] text-content-tertiary">
+              <span className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 text-xs text-content-tertiary">
                 {CONTRACT_CATEGORY_LABEL[contract.category]}
               </span>
               <Link
                 to={`/protocol/contracts/${contract.key}`}
-                className="inline-flex items-center gap-1 border border-brand-peach/35 bg-brand-peach/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/20"
+                className="action-target gap-1 border border-brand-peach/35 bg-brand-peach/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/20"
                 aria-label={`Inspect ${contract.name} methods, state, and events`}
               >
                 <span>Inspect →</span>
@@ -343,7 +342,7 @@ function ContractRow({
                   href={github.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 border border-brand-border/25 bg-app-bg px-1.5 py-0.5 text-[11px] font-medium text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-brand-peach"
+                  className="action-target gap-1 border border-brand-border/25 bg-app-bg px-1.5 py-0.5 text-xs font-medium text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-brand-peach"
                   title={`View ${github.path} in ${PROTOCOL_CORE_GITHUB_REPO}@${github.ref.slice(0, 8)}`}
                   aria-label={`View ${contract.name} source on GitHub`}
                 >
@@ -358,7 +357,7 @@ function ContractRow({
           </div>
         </div>
       </td>
-      <td className="whitespace-nowrap px-4 py-3.5 align-top">
+      <td className="whitespace-nowrap px-4 py-3 align-top">
         <div className="flex items-center gap-1.5">
           <CopyableValue value={contract.address} display={shortAddress(contract.address)} />
           {showArbiscan ? (
@@ -371,7 +370,7 @@ function ContractRow({
           ) : null}
         </div>
       </td>
-      <td className="whitespace-nowrap px-4 py-3.5 align-top text-right font-mono text-xs tabular-nums">
+      <td className="whitespace-nowrap px-4 py-3 align-top text-right font-mono text-xs tabular-nums">
         {contract.usdgBalanceAssets != null ? (
           <span
             className={
@@ -386,17 +385,17 @@ function ContractRow({
           <span className="text-content-tertiary">—</span>
         )}
       </td>
-      <td className="whitespace-nowrap px-4 py-3.5 align-top font-mono text-xs text-content-secondary">
+      <td className="whitespace-nowrap px-4 py-3 align-top font-mono text-xs text-content-secondary">
         <div title={hashTitle}>
           <CopyableValue value={contract.expectedCodeHash} display={shortHash(contract.expectedCodeHash)} />
           {contract.verified === false && contract.actualCodeHash ? (
-            <p className="mt-1 text-[11px] text-brand-orange">
+            <p className="mt-1 text-xs text-brand-orange">
               Live: {shortHash(contract.actualCodeHash)}
             </p>
           ) : null}
         </div>
       </td>
-      <td className="whitespace-nowrap px-4 py-3.5 align-top text-right">
+      <td className="whitespace-nowrap px-4 py-3 align-top text-right">
         <StatusPill tone={badge.tone} label={badge.label} />
       </td>
     </tr>
@@ -559,21 +558,16 @@ export function ProtocolPage() {
       />
 
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-3xl space-y-2.5">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
-            Protocol Mechanics &amp; Verification
-          </p>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-4xl">
-            Contracts, Parameters &amp; Safety Controls
-          </h1>
-          <p className="text-sm leading-6 text-content-secondary">
-            Live on-chain bytecode hash verification against the pinned Core release manifest,
-            real-time risk parameters compared to release defaults, and emergency pause controls.
-          </p>
-        </div>
+        <DashboardHeading
+          label="Protocol Mechanics &amp; Verification"
+          title="Contracts, Parameters &amp; Safety Controls"
+        >
+          Live on-chain bytecode hash verification against the pinned Core release manifest,
+          real-time risk parameters compared to release defaults, and emergency pause controls.
+        </DashboardHeading>
 
         {data?.settlementToken ? (
-          <div className="min-w-0 max-w-full border border-brand-border/30 bg-surface-panel px-3.5 py-2.5 text-xs sm:px-4">
+          <div className="min-w-0 max-w-full border border-brand-border/30 bg-surface-panel px-4 py-2.5 text-xs">
             <p className="text-content-tertiary">Canonical settlement asset</p>
             <div className="mt-1 flex flex-wrap items-center gap-2 font-mono">
               <Link
@@ -652,7 +646,7 @@ export function ProtocolPage() {
               ) : null}
             </div>
             {data ? (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-content-tertiary">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-content-tertiary">
                 {data.rpcAvailable ? (
                   <span>
                     {String(data.verification.matchedParameters)} matched · {String(liveOnlyCount)}{' '}
@@ -678,7 +672,7 @@ export function ProtocolPage() {
         </Panel>
       ) : isEndpointMissing ? (
         <Panel className="p-6">
-          <h2 className="text-lg font-semibold">Stage 4 backend deployment pending</h2>
+          <h2 className="text-xl font-semibold">Stage 4 backend deployment pending</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-content-secondary">
             Connected backend does not serve <code className="font-mono text-xs">/api/insights/v1/protocol/manifest</code> yet.
             Once the Stage 4 backend release is deployed to {chain.name}, this page will display live
@@ -689,7 +683,7 @@ export function ProtocolPage() {
             <button
               type="button"
               onClick={() => void manifestQuery.refetch()}
-              className="border border-brand-border/40 px-3.5 py-1.5 text-content-primary hover:border-brand-peach hover:text-brand-peach"
+              className="min-h-touch lg:min-h-control border border-brand-border/40 px-4 py-1.5 text-content-primary hover:border-brand-peach hover:text-brand-peach"
             >
               Recheck endpoint
             </button>
@@ -710,7 +704,7 @@ export function ProtocolPage() {
             <section aria-labelledby="protocol-tvl-title" className="space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <div>
-                  <h2 id="protocol-tvl-title" className="text-lg font-semibold">
+                  <h2 id="protocol-tvl-title" className="text-xl font-semibold">
                     Total Protocol TVL (Contracts &amp; Kernel v4 User Margin)
                   </h2>
                   <p className="mt-1 text-xs text-content-tertiary">
@@ -750,7 +744,7 @@ export function ProtocolPage() {
                 <Panel className="space-y-5 p-4 sm:p-6">
                   <div className="flex flex-wrap items-end justify-between gap-4 border-b border-brand-border/20 pb-5">
                     <div className="min-w-0">
-                      <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                      <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                         Total Value Locked (All Contracts + Kernel v4 Margin)
                       </p>
                       <p className="mt-1 break-words font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
@@ -759,37 +753,37 @@ export function ProtocolPage() {
                     </div>
 
                     <div className="grid w-full grid-cols-1 gap-3 font-mono text-xs sm:w-auto sm:grid-cols-3">
-                      <div className="border border-brand-border/20 bg-app-bg px-3.5 py-2.5">
-                        <div className="text-[11px] text-content-tertiary">Protocol contracts</div>
+                      <div className="border border-brand-border/20 bg-app-bg px-4 py-2.5">
+                        <div className="text-xs text-content-tertiary">Protocol contracts</div>
                         <div className="mt-0.5 font-semibold tabular-nums text-content-primary">
                           {formatTvlAssetDisplay(data.tvl.protocolContractsTvlAssets)}
                         </div>
-                        <div className="mt-0.5 text-[10px] text-content-tertiary">
+                        <div className="mt-0.5 text-2xs text-content-tertiary">
                           {String(data.tvl.contractsWithBalance ?? 0)} funded /{' '}
                           {String(data.tvl.contractsTracked ?? data.contracts.length)} pinned
                         </div>
                       </div>
-                      <div className="border border-brand-border/20 bg-app-bg px-3.5 py-2.5">
-                        <div className="text-[11px] text-content-tertiary">
+                      <div className="border border-brand-border/20 bg-app-bg px-4 py-2.5">
+                        <div className="text-xs text-content-tertiary">
                           Kernel v4 smart wallets
                         </div>
-                        <div className="mt-0.5 font-semibold tabular-nums text-[#7CC4FA]">
+                        <div className="mt-0.5 font-semibold tabular-nums text-chart-blue">
                           {formatTvlAssetDisplay(data.tvl.kernelTradingAccountsAssets)}
                         </div>
-                        <div className="mt-0.5 text-[10px] text-content-tertiary">
+                        <div className="mt-0.5 text-2xs text-content-tertiary">
                           {data.tvl.kernelAccountsAvailable
                             ? `${String(data.tvl.kernelAccountsFunded ?? 0)} funded / ${String(data.tvl.kernelAccountsTracked ?? 0)} tracked`
                             : 'Account ledger unavailable'}
                         </div>
                       </div>
-                      <div className="border border-brand-border/20 bg-app-bg px-3.5 py-2.5">
-                        <div className="text-[11px] text-content-tertiary">
+                      <div className="border border-brand-border/20 bg-app-bg px-4 py-2.5">
+                        <div className="text-xs text-content-tertiary">
                           Combined user margin
                         </div>
                         <div className="mt-0.5 font-semibold tabular-nums text-brand-peach">
                           {formatTvlAssetDisplay(data.tvl.totalTraderMarginAssets)}
                         </div>
-                        <div className="mt-0.5 text-[10px] text-content-tertiary">
+                        <div className="mt-0.5 text-2xs text-content-tertiary">
                           Clearinghouse + Kernel v4
                         </div>
                       </div>
@@ -807,7 +801,7 @@ export function ProtocolPage() {
                           const sharePct =
                             bucket.shareBps != null ? Math.max(0, bucket.shareBps / 100) : 0
                           if (sharePct <= 0) return null
-                          const color = TVL_BUCKET_COLORS[bucket.key] ?? '#FFB78B'
+                          const color = TVL_BUCKET_COLORS[bucket.key] ?? 'var(--color-chart-amber)'
                           return (
                             <div
                               key={bucket.key}
@@ -824,12 +818,12 @@ export function ProtocolPage() {
 
                       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         {data.tvl.buckets.map((bucket) => {
-                          const color = TVL_BUCKET_COLORS[bucket.key] ?? '#FFB78B'
+                          const color = TVL_BUCKET_COLORS[bucket.key] ?? 'var(--color-chart-amber)'
                           const isLp = bucket.key === 'lp_vaults'
                           return (
                             <div
                               key={bucket.key}
-                              className="flex min-w-0 flex-col justify-between border border-brand-border/25 bg-app-bg p-3.5"
+                              className="flex min-w-0 flex-col justify-between border border-brand-border/25 bg-app-bg p-4"
                             >
                               <div>
                                 <div className="flex items-center justify-between gap-2">
@@ -850,58 +844,58 @@ export function ProtocolPage() {
                                 <div className="mt-2 break-words font-mono text-base font-bold tabular-nums text-content-primary">
                                   {formatTvlAssetDisplay(bucket.assets)}
                                 </div>
-                                <p className="mt-1 text-[11px] leading-4 text-content-tertiary">
+                                <p className="mt-1 text-xs leading-4 text-content-tertiary">
                                   {bucket.detail}
                                 </p>
                               </div>
 
                               {isLp ? (
-                                <div className="mt-2.5 space-y-0.5 border-t border-brand-border/15 pt-2 font-mono text-[10px] tabular-nums text-content-tertiary">
+                                <div className="mt-2.5 space-y-0.5 border-t border-brand-border/15 pt-2 font-mono text-2xs tabular-nums text-content-tertiary">
                                   <div
-                                    className="flex justify-between gap-2"
+                                    className="flex items-center justify-between gap-2"
                                     title="Settled Senior & Junior LP liquidity held in HousePool (USDG.balanceOf)"
                                   >
                                     <Link
                                       to="/protocol/contracts/housePool"
-                                      className="transition-colors hover:text-brand-peach hover:underline"
+                                      className="action-target transition-colors hover:text-interactive hover:underline"
                                     >
                                       HousePool (settled)
                                     </Link>
-                                    <span className="text-content-secondary">
+                                    <span className="text-right text-content-secondary">
                                       {formatTvlAssetDisplay(data.tvl?.housePoolAssets)}
                                     </span>
                                   </div>
                                   <div
-                                    className="flex justify-between gap-2"
+                                    className="flex items-center justify-between gap-2"
                                     title="Pending deposits & claimable redemptions held directly in Senior Vault (USDG.balanceOf)"
                                   >
                                     <Link
                                       to="/protocol/contracts/seniorVault"
-                                      className="transition-colors hover:text-brand-peach hover:underline"
+                                      className="action-target transition-colors hover:text-interactive hover:underline"
                                     >
                                       Senior Vault (escrow)
                                     </Link>
-                                    <span className="text-content-secondary">
+                                    <span className="text-right text-content-secondary">
                                       {formatTvlAssetDisplay(data.tvl?.seniorVaultAssets)}
                                     </span>
                                   </div>
                                   <div
-                                    className="flex justify-between gap-2"
+                                    className="flex items-center justify-between gap-2"
                                     title="Pending deposits & claimable redemptions held directly in Junior Vault (USDG.balanceOf)"
                                   >
                                     <Link
                                       to="/protocol/contracts/juniorVault"
-                                      className="transition-colors hover:text-brand-peach hover:underline"
+                                      className="action-target transition-colors hover:text-interactive hover:underline"
                                     >
                                       Junior Vault (escrow)
                                     </Link>
-                                    <span className="text-content-secondary">
+                                    <span className="text-right text-content-secondary">
                                       {formatTvlAssetDisplay(data.tvl?.juniorVaultAssets)}
                                     </span>
                                   </div>
                                 </div>
                               ) : (
-                                <div className="mt-2.5 border-t border-brand-border/15 pt-2 font-mono text-[10px] text-content-tertiary">
+                                <div className="mt-2.5 border-t border-brand-border/15 pt-2 font-mono text-2xs text-content-tertiary">
                                   {bucket.key === 'kernel_v4_accounts'
                                     ? `${String(bucket.addressCount)} funded wallet${bucket.addressCount === 1 ? '' : 's'} of ${String(data.tvl?.kernelAccountsTracked ?? 0)} tracked`
                                     : `${String(bucket.addressCount)} funded contract${bucket.addressCount === 1 ? '' : 's'}`}
@@ -917,10 +911,10 @@ export function ProtocolPage() {
                   <div className="grid gap-4 border-t border-brand-border/20 pt-5 lg:grid-cols-2">
                     <div className="min-w-0 space-y-2.5">
                       <div className="flex items-baseline justify-between gap-2">
-                        <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                        <h3 className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                           Funded Protocol Contracts
                         </h3>
-                        <span className="font-mono text-[11px] text-content-tertiary">
+                        <span className="font-mono text-xs text-content-tertiary">
                           {String(data.tvl.contractHoldings?.length ?? 0)} holding USDG
                         </span>
                       </div>
@@ -929,7 +923,7 @@ export function ProtocolPage() {
                           {data.tvl.contractHoldings.map((holding) => (
                             <li
                               key={holding.key}
-                              className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                              className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
                             >
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
@@ -939,7 +933,7 @@ export function ProtocolPage() {
                                   >
                                     {holding.name}
                                   </Link>
-                                  <span className="font-mono text-[11px] text-content-tertiary">
+                                  <span className="font-mono text-xs text-content-tertiary">
                                     {shortAddress(holding.address)}
                                   </span>
                                 </div>
@@ -948,7 +942,7 @@ export function ProtocolPage() {
                                 <span className="font-semibold text-content-primary">
                                   {formatAssets(holding.assets)}
                                 </span>
-                                <span className="w-14 text-right text-[11px] text-content-tertiary">
+                                <span className="w-14 text-right text-xs text-content-tertiary">
                                   {formatTvlShareBps(holding.shareBps)}
                                 </span>
                               </div>
@@ -956,7 +950,7 @@ export function ProtocolPage() {
                           ))}
                         </ul>
                       ) : (
-                        <div className="border border-brand-border/20 bg-app-bg px-3.5 py-4 text-xs text-content-tertiary">
+                        <div className="border border-brand-border/20 bg-app-bg px-4 py-4 text-xs text-content-tertiary">
                           No pinned protocol contracts currently hold non-zero USDG balances.
                         </div>
                       )}
@@ -964,10 +958,10 @@ export function ProtocolPage() {
 
                     <div className="min-w-0 space-y-2.5">
                       <div className="flex items-baseline justify-between gap-2">
-                        <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#7CC4FA]">
+                        <h3 className="text-xs font-semibold uppercase tracking-kicker text-chart-blue">
                           Top Funded Kernel v4 Trading Accounts
                         </h3>
-                        <span className="font-mono text-[11px] text-content-tertiary">
+                        <span className="font-mono text-xs text-content-tertiary">
                           {String(data.tvl.kernelAccountsFunded ?? 0)} funded /{' '}
                           {String(data.tvl.kernelAccountsTracked ?? 0)} tracked
                         </span>
@@ -977,10 +971,10 @@ export function ProtocolPage() {
                           {data.tvl.topKernelAccounts.map((acct) => (
                             <li
                               key={acct.address}
-                              className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                              className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
                             >
                               <div className="flex min-w-0 items-center gap-2">
-                                <AddressAvatar address={acct.address} size={16} />
+                                <AddressAvatar address={acct.address} size="compact" />
                                 <Link
                                   to={`/trading-accounts/${acct.address}`}
                                   className="font-mono font-semibold text-brand-peach hover:underline"
@@ -989,7 +983,7 @@ export function ProtocolPage() {
                                 </Link>
                                 <Link
                                   to={`/wallets/${acct.address}`}
-                                  className="font-mono text-[11px] text-content-tertiary hover:text-content-primary hover:underline"
+                                  className="font-mono text-xs text-content-tertiary hover:text-content-primary hover:underline"
                                 >
                                   wallet
                                 </Link>
@@ -998,7 +992,7 @@ export function ProtocolPage() {
                                 <span className="font-semibold text-content-primary">
                                   {formatAssets(acct.assets)}
                                 </span>
-                                <span className="w-14 text-right text-[11px] text-content-tertiary">
+                                <span className="w-14 text-right text-xs text-content-tertiary">
                                   {formatTvlShareBps(acct.shareBps)}
                                 </span>
                               </div>
@@ -1006,7 +1000,7 @@ export function ProtocolPage() {
                           ))}
                         </ul>
                       ) : (
-                        <div className="border border-brand-border/20 bg-app-bg px-3.5 py-4 text-xs text-content-tertiary">
+                        <div className="border border-brand-border/20 bg-app-bg px-4 py-4 text-xs text-content-tertiary">
                           {data.tvl.kernelAccountsAvailable
                             ? 'All tracked Kernel v4 trading accounts currently hold 0.00 USDG outside MarginClearinghouse.'
                             : 'Kernel v4 trading account ledger is currently unavailable.'}
@@ -1029,7 +1023,7 @@ export function ProtocolPage() {
           <section aria-labelledby="safety-controls-title" className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <div>
-                <h2 id="safety-controls-title" className="text-lg font-semibold">
+                <h2 id="safety-controls-title" className="text-xl font-semibold">
                   Safety &amp; emergency pause controls
                 </h2>
                 <p className="mt-1 text-xs text-content-tertiary">
@@ -1038,7 +1032,7 @@ export function ProtocolPage() {
                 </p>
               </div>
               {pauseCoordinator ? (
-                <div className="inline-flex items-center gap-1.5 font-mono text-xs text-content-secondary">
+                <div className="inline-flex flex-wrap items-center gap-1.5 font-mono text-xs text-content-secondary">
                   <Link
                     to="/protocol/contracts/emergencyPauseCoordinator"
                     className="transition-colors hover:text-brand-peach hover:underline"
@@ -1291,7 +1285,7 @@ export function ProtocolPage() {
 
                 <dl className="mt-4 grid gap-4 border-t border-brand-border/15 pt-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-brand-border/15">
                   <div className="lg:pr-4">
-                    <dt className="font-mono text-[11px] text-content-tertiary">
+                    <dt className="font-mono text-xs text-content-tertiary">
                       Solvency Coverage
                     </dt>
                     <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-positive">
@@ -1303,18 +1297,18 @@ export function ProtocolPage() {
                     </dd>
                   </div>
                   <div className="lg:px-4">
-                    <dt className="font-mono text-[11px] text-content-tertiary">
+                    <dt className="font-mono text-xs text-content-tertiary">
                       Free Settlement Cash
                     </dt>
                     <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary">
                       {formatCompactAssets(solvency.solvency.freeSettlementAssets)}{' '}
-                      <span className="text-[11px] font-normal text-content-tertiary">
+                      <span className="text-xs font-normal text-content-tertiary">
                         ({formatPoolBpsPercent(solvency.solvency.freeLiquidityShareBps, 1)})
                       </span>
                     </dd>
                   </div>
                   <div className="lg:px-4">
-                    <dt className="font-mono text-[11px] text-content-tertiary">
+                    <dt className="font-mono text-xs text-content-tertiary">
                       Terminal Deficit / Senior
                     </dt>
                     <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary">
@@ -1329,7 +1323,7 @@ export function ProtocolPage() {
                     </dd>
                   </div>
                   <div className="lg:pl-4">
-                    <dt className="font-mono text-[11px] text-content-tertiary">
+                    <dt className="font-mono text-xs text-content-tertiary">
                       Pool Config Timelock
                     </dt>
                     <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-content-primary">
@@ -1346,7 +1340,7 @@ export function ProtocolPage() {
           <section aria-labelledby="parameters-title" className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 id="parameters-title" className="text-lg font-semibold">
+                <h2 id="parameters-title" className="text-xl font-semibold">
                   Live economic &amp; risk parameters
                 </h2>
                 <p className="mt-1 text-xs text-content-tertiary">
@@ -1358,7 +1352,7 @@ export function ProtocolPage() {
                 <button
                   type="button"
                   onClick={() => { setDriftOnly((prev) => !prev) }}
-                  className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`min-h-touch lg:min-h-control border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     driftOnly
                       ? 'border-brand-yellow bg-brand-yellow/15 text-brand-yellow'
                       : 'border-brand-border/35 text-content-secondary hover:border-brand-yellow/60 hover:text-brand-yellow'
@@ -1371,7 +1365,7 @@ export function ProtocolPage() {
               ) : null}
             </div>
 
-            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Parameter categories">
+            <SlidingGroup className="flex flex-wrap gap-1.5" role="tablist" aria-label="Parameter categories">
               {PARAM_TABS.map((tab) => {
                 const count =
                   tab.id === 'all'
@@ -1385,23 +1379,23 @@ export function ProtocolPage() {
                     role="tab"
                     aria-selected={active}
                     onClick={() => { setParamFilter(tab.id) }}
-                    className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`min-h-touch lg:min-h-control border px-3 py-1.5 text-xs font-semibold transition-colors ${
                       active
-                        ? 'border-brand-orange bg-brand-orange text-content-primary'
-                        : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                        ? 'border-transparent text-brand-peach'
+                        : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                     }`}
                   >
                     {tab.label}{' '}
-                    <span className="ml-1 font-mono opacity-75">{count}</span>
+                    <span className="ml-1 font-mono">{count}</span>
                   </button>
                 )
               })}
-            </div>
+            </SlidingGroup>
 
             <Panel>
               {filteredParams.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[720px] text-left text-sm">
+                  <table className="w-full min-w-2xl text-left text-sm">
                     <caption className="sr-only">
                       Live on-chain economic parameters compared to release manifest defaults
                     </caption>
@@ -1431,7 +1425,7 @@ export function ProtocolPage() {
           <section id="contracts" aria-labelledby="contracts-title" className="space-y-3 scroll-mt-24">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 id="contracts-title" className="text-lg font-semibold">
+                <h2 id="contracts-title" className="text-xl font-semibold">
                   Verified contract registry
                 </h2>
                 <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-content-tertiary">
@@ -1461,7 +1455,7 @@ export function ProtocolPage() {
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Contract categories">
+              <SlidingGroup className="flex flex-wrap gap-1.5" role="tablist" aria-label="Contract categories">
                 {CONTRACT_TABS.map((tab) => {
                   const count =
                     tab.id === 'all'
@@ -1475,18 +1469,18 @@ export function ProtocolPage() {
                       role="tab"
                       aria-selected={active}
                       onClick={() => { setContractFilter(tab.id) }}
-                      className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      className={`min-h-touch lg:min-h-control border px-3 py-1.5 text-xs font-semibold transition-colors ${
                         active
-                          ? 'border-brand-orange bg-brand-orange text-content-primary'
-                          : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                          ? 'border-transparent text-brand-peach'
+                          : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                       }`}
                     >
                       {tab.label}{' '}
-                      <span className="ml-1 font-mono opacity-75">{count}</span>
+                      <span className="ml-1 font-mono">{count}</span>
                     </button>
                   )
                 })}
-              </div>
+              </SlidingGroup>
 
               <div className="w-full sm:w-72">
                 <label htmlFor="protocol-contract-search" className="sr-only">
@@ -1498,7 +1492,7 @@ export function ProtocolPage() {
                   value={contractSearch}
                   onChange={(e) => { setContractSearch(e.target.value) }}
                   placeholder="Filter name, role, or 0x…"
-                  className="w-full border border-brand-border/35 bg-surface-panel px-3 py-1.5 text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
+                  className="min-h-touch lg:min-h-control w-full border border-brand-border/35 bg-surface-panel px-3 py-1.5 text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
                 />
               </div>
             </div>
@@ -1506,7 +1500,7 @@ export function ProtocolPage() {
             <Panel>
               {filteredContracts.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[760px] text-left text-sm">
+                  <table className="w-full min-w-3xl text-left text-sm">
                     <caption className="sr-only">
                       Verified on-chain protocol contracts and runtime bytecode hashes
                     </caption>
@@ -1548,12 +1542,12 @@ export function ProtocolPage() {
           </section>
 
           <section aria-labelledby="provenance-title" className="space-y-3">
-            <h2 id="provenance-title" className="text-lg font-semibold">
+            <h2 id="provenance-title" className="text-xl font-semibold">
               Release history &amp; cryptographic provenance
             </h2>
-            <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+            <div className="grid items-start gap-4 lg:grid-cols-2">
               <Panel className="p-5 sm:p-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                   Core Upgrade Timeline
                 </p>
                 <ol className="mt-4 space-y-4">
@@ -1591,7 +1585,7 @@ export function ProtocolPage() {
               </Panel>
 
               <Panel className="p-5 sm:p-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                   Active Release Provenance
                 </p>
                 <dl className="mt-4 divide-y divide-brand-border/15 text-xs">
@@ -1616,7 +1610,7 @@ export function ProtocolPage() {
                         : '—'}
                     </dd>
                   </div>
-                  <div className="flex items-center justify-between gap-4 py-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
                     <dt className="text-content-secondary">Source commit</dt>
                     <dd>
                       {data.release.sourceCommit ? (
@@ -1630,7 +1624,7 @@ export function ProtocolPage() {
                               href={sourceCommitUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 font-semibold text-brand-peach hover:underline"
+                              className="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-brand-peach hover:underline"
                               title={`Inspect commit ${data.release.sourceCommit} on GitHub`}
                             >
                               <GitHubIcon />

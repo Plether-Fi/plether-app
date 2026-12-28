@@ -14,7 +14,7 @@ describe('individual PLXY position attribution', () => {
     expect(final.fillImpact).toBe(-2_000_000n)
     expect(final.costs).toEqual([
       { label: 'Execution fees', value: -8_000_000n },
-      { label: 'VPI charge', value: -4_000_000n },
+      { label: 'VPI', value: -4_000_000n },
       { label: 'Carry', value: -1_750_000n },
       { label: 'Execution rewards', value: -250_000n },
     ])

@@ -7,6 +7,9 @@ export interface RouteOgMeta {
 }
 
 export type OgImageRoute =
+  | { kind: 'macro_hub' }
+  | { kind: 'macro_series'; catalyst: 'nfp' | 'cpi' | 'ppi' | 'fomc' | 'ecb' | 'boj' }
+  | { kind: 'macro_event'; slug: string; revision: number }
   | { kind: 'liquidity' }
   | { kind: 'oracle'; updateId: string | null }
   | { kind: 'position_lifecycle'; account: string; positionId: string }
@@ -14,7 +17,10 @@ export type OgImageRoute =
   | { kind: 'wallet'; account: string }
   | { kind: 'divisions'; account: string }
 
-export declare function resolveRouteOgMeta(url: URL): RouteOgMeta
+export declare function resolveRouteOgMeta(
+  url: URL,
+  options?: { macroManifest?: Record<string, unknown> | null },
+): RouteOgMeta
 export declare function parseOgImageRoute(pathname: string): OgImageRoute | null
 export declare function isValidTradeIdParam(value: unknown): boolean
 export declare function isValidLogIndexParam(value: unknown): boolean

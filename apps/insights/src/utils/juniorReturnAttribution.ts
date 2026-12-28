@@ -12,7 +12,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
     label: 'Net VPI',
     category: 'Protocol Income',
     lines: ['Net VPI'],
-    color: '#5095ee',
+    color: 'var(--color-chart-blue)',
     description: 'VPI charges collected minus rebates paid.',
   },
   {
@@ -20,7 +20,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
     label: 'Liquidation fees',
     category: 'Protocol Income',
     lines: ['Liquidation', 'fees'],
-    color: '#00ff99',
+    color: 'var(--color-positive)',
     description: 'The junior pool’s portion of collected liquidation fees.',
   },
   {
@@ -28,7 +28,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
     label: 'Realized carry',
     category: 'Protocol Income',
     lines: ['Realized', 'carry'],
-    color: '#ad83e0',
+    color: 'var(--color-chart-violet)',
     description: 'Carry actually collected by the pool, excluding uncollected accruals.',
   },
   {
@@ -36,7 +36,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
     label: 'Oracle spread',
     category: 'Protocol Income',
     lines: ['Oracle', 'spread'],
-    color: '#f2cf71',
+    color: 'var(--color-chart-gold)',
     description:
       'Realized oracle spread, including confidence adjustments and frozen-market close spread. Excluded from settled trader PnL to avoid double counting.',
   },
@@ -45,7 +45,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
     label: 'Settled trader PnL',
     category: 'Trading & Terminal NAV',
     lines: ['Settled trader', 'PnL'],
-    color: '#ffab96',
+    color: 'var(--color-chart-accent)',
     description:
       'Settled PnL from the pool’s perspective: trader losses add to returns and trader profits reduce returns. Excludes separately attributed spread, fees and carry.',
   },
@@ -54,7 +54,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
     label: 'Open-position valuation',
     category: 'Trading & Terminal NAV',
     lines: ['Open-position', 'valuation'],
-    color: '#7793a6',
+    color: 'var(--color-chart-slate)',
     description:
       'Effect of changes in outstanding positions’ terminal NAV valuation. Independently measured from TerminalNavBookV2, not a balancing plug.',
   },
@@ -63,7 +63,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
     label: 'Senior coupon',
     category: 'Deductions',
     lines: ['Senior', 'coupon'],
-    color: '#bfc9d7',
+    color: 'var(--color-content-secondary)',
     description: 'Coupon allocated to the senior tranche, deducted from junior returns.',
   },
   {
@@ -71,7 +71,7 @@ export const JUNIOR_RETURN_COMPONENTS = [
     label: 'Maintenance dilution',
     category: 'Deductions',
     lines: ['Maintenance', 'dilution'],
-    color: '#ff572d',
+    color: 'var(--color-brand-orange)',
     description:
       'Reduction in existing LP ownership from issued and accrued maintenance-fee shares. The USDG amount is the economic value of dilution, not a cash expense.',
   },
@@ -296,7 +296,7 @@ export function buildJuniorReturnBreakdown(
       id: 'unexplained',
       label: 'Unexplained difference',
       lines: ['Unexplained', 'difference'],
-      color: '#f2cf71',
+      color: 'var(--color-chart-gold)',
       description:
         'Unexplained difference between the supplied attribution and the observed diluted share-price return. Not assigned to trader PnL or open-position valuation.',
       contributionPp: residualPp,
@@ -309,7 +309,7 @@ export function buildJuniorReturnBreakdown(
     id: 'total',
     label: 'Net junior return',
     lines: ['Net junior', 'return'],
-    color: '#fff5f9',
+    color: 'var(--color-content-primary)',
     description:
       'Ending diluted share price divided by starting diluted share price, minus one. Deposits and withdrawals are excluded from earnings.',
     contributionPp: returnPp,

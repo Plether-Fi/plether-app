@@ -51,7 +51,7 @@ function renderSingleValue({
       <span className="inline-flex flex-wrap items-center gap-2 font-mono text-xs">
         <span className="break-all font-semibold tabular-nums text-content-primary">{raw}</span>
         {hint ? (
-          <span className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 text-[11px] text-brand-peach">
+          <span className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 text-xs text-brand-peach">
             {hint}
           </span>
         ) : null}
@@ -65,15 +65,15 @@ function renderSingleValue({
       const normalized = value.toLowerCase()
       const knownContract = contractsByAddress.get(normalized)
       return (
-        <span className="inline-flex flex-wrap items-center gap-1.5 font-mono text-xs">
+        <span className="inline-flex max-w-full items-center gap-1.5 wrap-anywhere font-mono text-xs">
           {knownContract ? (
             <Link
               to={`/protocol/contracts/${knownContract.key}`}
-              className="inline-flex items-center gap-1.5 border border-brand-peach/35 bg-brand-peach/10 px-2 py-0.5 font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/20"
+              className="action-target flex-wrap gap-x-1.5 gap-y-0.5 border border-brand-peach/35 bg-brand-peach/10 px-2 py-0.5 font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/20"
               title={`${knownContract.name} (${value})`}
             >
               <span>{knownContract.name}</span>
-              <span className="text-[11px] opacity-80">{shortAddress(value)}</span>
+              <span className="text-xs">{shortAddress(value)}</span>
             </Link>
           ) : normalized === '0x0000000000000000000000000000000000000000' ? (
             <span className="text-content-tertiary" title={value}>
@@ -132,10 +132,10 @@ function renderSingleValue({
           return (
             <li key={idx} className="space-y-0.5">
               <div className="flex flex-wrap items-baseline gap-2">
-                <span className="font-mono text-[11px] text-content-tertiary">
+                <span className="font-mono text-xs text-content-tertiary">
                   {tupleComponents && itemParam?.name ? itemParam.name : `[${String(idx)}]`}
                   {itemParam ? (
-                    <span className="ml-1 text-[10px] opacity-75">{itemParam.type}</span>
+                    <span className="ml-1 text-2xs">{itemParam.type}</span>
                   ) : null}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -176,12 +176,12 @@ function renderSingleValue({
         {entries.map(({ key, val, comp }) => (
           <div
             key={key}
-            className="grid gap-1.5 px-3 py-2 sm:grid-cols-[minmax(140px,220px)_1fr] sm:items-baseline"
+            className="grid gap-1.5 px-3 py-2 sm:grid-cols-fields sm:items-baseline"
           >
-            <dt className="min-w-0 font-mono text-[11px] text-content-secondary">
+            <dt className="min-w-0 font-mono text-xs text-content-secondary">
               <span className="break-all font-semibold text-content-primary">{key}</span>
               {comp ? (
-                <span className="ml-1.5 text-[10px] text-content-tertiary">{comp.type}</span>
+                <span className="ml-1.5 text-2xs text-content-tertiary">{comp.type}</span>
               ) : null}
             </dt>
             <dd className="min-w-0">
@@ -225,8 +225,8 @@ export function ContractValueView({
     return (
       <div className="space-y-1">
         {out.name ? (
-          <p className="font-mono text-[11px] text-content-tertiary">
-            {out.name} <span className="opacity-75">({out.type})</span>
+          <p className="font-mono text-xs text-content-tertiary">
+            {out.name} ({out.type})
           </p>
         ) : null}
         {renderSingleValue({ value, param: out, contractsByAddress })}
@@ -241,13 +241,13 @@ export function ContractValueView({
       {outputs.map((out, idx) => (
         <div
           key={`${out.name ?? 'out'}-${String(idx)}`}
-          className="grid gap-1.5 px-3 py-2 sm:grid-cols-[minmax(140px,220px)_1fr] sm:items-baseline"
+          className="grid gap-1.5 px-3 py-2 sm:grid-cols-fields sm:items-baseline"
         >
-          <dt className="font-mono text-[11px] text-content-secondary">
+          <dt className="font-mono text-xs text-content-secondary">
             <span className="font-semibold text-content-primary">
               {out.name?.trim() ? out.name.trim() : `return[${String(idx)}]`}
             </span>
-            <span className="ml-1.5 text-[10px] text-content-tertiary">{out.type}</span>
+            <span className="ml-1.5 text-2xs text-content-tertiary">{out.type}</span>
           </dt>
           <dd className="min-w-0">
             {renderSingleValue({

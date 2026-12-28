@@ -70,7 +70,7 @@ function ParityAuditRow({
 
   return (
     <li
-      className={`flex flex-col justify-between gap-3 px-5 py-3.5 sm:flex-row sm:items-center ${
+      className={`flex flex-col justify-between gap-3 px-5 py-3 sm:flex-row sm:items-center ${
         passed === false ? 'bg-brand-orange/[0.05]' : ''
       }`}
     >
@@ -87,7 +87,7 @@ function ParityAuditRow({
         </div>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-3 sm:justify-end">
-        <span className="font-mono text-[11px] tabular-nums text-content-tertiary">
+        <span className="font-mono text-xs tabular-nums text-content-tertiary">
           {secondary}
         </span>
         <StatusPill tone={tone} label={label} />
@@ -284,7 +284,7 @@ export function PoolSolvencySection({
               {/* Left Focal Hero: Solvency Coverage & Physical Pool Backing */}
               <div className="space-y-3 lg:col-span-5 lg:border-r lg:border-brand-border/20 lg:pr-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                  <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                     Solvency Coverage
                   </p>
                   <span className="font-mono text-xs text-content-tertiary">
@@ -363,7 +363,7 @@ export function PoolSolvencySection({
                     ) : null}
                     {claimsPct > 0 ? (
                       <div
-                        className="h-full bg-[#C4B5FD]"
+                        className="h-full bg-chart-violet"
                         style={{ width: `${claimsPct.toFixed(2)}%` }}
                         title={`Senior Trader Claims: ${formatCompactAssets(solv.totalTraderClaimsAssets)}`}
                       />
@@ -419,7 +419,7 @@ export function PoolSolvencySection({
 
           {/* 2. Two-Column Hairline-Divided Waterfall & Policy Ledger (Zero Nested Boxes) */}
           <Panel className="overflow-hidden">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-brand-border/20 px-5 py-3.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-brand-border/20 px-5 py-3">
               <div>
                 <h3 className="text-sm font-semibold text-content-primary">
                   LP Waterfall, Withdrawal Headroom &amp; Fee Policy
@@ -428,7 +428,7 @@ export function PoolSolvencySection({
                   Live tranche principals, instant withdrawal headroom, VPI balance, and LP rates
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-content-tertiary">
+              <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-content-tertiary">
                 <span>
                   Ordinary Deposits:{' '}
                   <strong
@@ -587,8 +587,8 @@ export function PoolSolvencySection({
 
           {/* 3. Live Custody & Invariant Parity Checklist (Matches Oracle Admission Guard Checklist) */}
           <Panel className="overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border/20 px-5 py-3.5">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border/20 px-5 py-3">
+              <div className="min-w-0 wrap-anywhere">
                 <h3 className="text-sm font-semibold text-content-primary">
                   Live Custody &amp; Invariant Parity Audit
                 </h3>
@@ -597,21 +597,21 @@ export function PoolSolvencySection({
                   <ContractLink
                     contractId="settlementMonitorLens"
                     tab="read"
-                    className="font-mono text-[11px] text-brand-peach hover:underline"
+                    className="font-mono text-xs text-brand-peach hover:underline"
                   >
                     SettlementMonitorLens.getSettlementHealth()
                   </ContractLink>{' '}
                   comparing ERC-20 custody, tranche escrows, and{' '}
                   <ContractLink
                     contractId="terminalNavBookV2"
-                    className="font-mono text-[11px] text-brand-peach hover:underline"
+                    className="font-mono text-xs text-brand-peach hover:underline"
                   >
                     TerminalNavBookV2
                   </ContractLink>{' '}
                   ↔{' '}
                   <ContractLink
                     contractId="cfdEngine"
-                    className="font-mono text-[11px] text-brand-peach hover:underline"
+                    className="font-mono text-xs text-brand-peach hover:underline"
                   >
                     CfdEngine
                   </ContractLink>
@@ -660,7 +660,7 @@ export function PoolSolvencySection({
                       audit.navBookCapMatchesEngine === false ? 'bg-brand-orange/[0.05]' : ''
                     }
                   >
-                    <div className="flex flex-col justify-between gap-3 px-5 py-3.5 sm:flex-row sm:items-center">
+                    <div className="flex flex-col justify-between gap-3 px-5 py-3 lg:flex-row lg:items-center">
                       <div className="flex min-w-0 items-start gap-3">
                         <span
                           className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center border font-mono text-xs font-bold ${
@@ -688,8 +688,8 @@ export function PoolSolvencySection({
                           </p>
                         </div>
                       </div>
-                      <div className="flex shrink-0 flex-wrap items-center gap-3 sm:justify-end">
-                        <span className="font-mono text-[11px] tabular-nums text-content-tertiary">
+                      <div className="flex shrink-0 flex-wrap items-center gap-3 lg:justify-end">
+                        <span className="font-mono text-xs tabular-nums text-content-tertiary">
                           Critical faults: {String(audit.criticalFaults.activeBits.length)} · Dep
                           errors: {String(audit.dependencyFailures.activeBits.length)}
                         </span>
@@ -700,7 +700,7 @@ export function PoolSolvencySection({
                           }}
                           aria-expanded={navLedgerOpen}
                           aria-controls="nav-book-invariant-ledger"
-                          className="border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-[11px] font-medium text-brand-peach transition-colors hover:border-brand-peach/50 hover:bg-brand-peach/10"
+                          className="min-h-touch border border-brand-border/35 bg-app-bg px-2.5 py-1 font-mono text-xs font-medium text-interactive transition-colors hover:border-interactive/50 hover:bg-interactive/10 lg:min-h-control"
                         >
                           {navLedgerOpen ? 'Hide book ledger ▴' : 'Inspect book ledger ▾'}
                         </button>
@@ -763,10 +763,10 @@ export function PoolSolvencySection({
                               className="border-t border-brand-border/20 bg-app-bg/55 px-5 py-4"
                             >
                               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                                <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                                   Book ↔ Engine Invariant Ledger
                                 </p>
-                                <span className="font-mono text-[11px] text-content-tertiary tabular-nums">
+                                <span className="font-mono text-xs text-content-tertiary tabular-nums">
                                   Book v{solv.bookVersion != null ? String(solv.bookVersion) : '—'}{' '}
                                   · Quantum {formatPlxySizeCompact(quantum)} / lot
                                 </span>
@@ -775,7 +775,7 @@ export function PoolSolvencySection({
                               <div className="overflow-x-auto">
                                 <table className="w-full text-left font-mono text-xs tabular-nums">
                                   <thead>
-                                    <tr className="border-b border-brand-border/20 text-[10px] uppercase tracking-wider text-content-tertiary">
+                                    <tr className="border-b border-brand-border/20 text-2xs uppercase tracking-wider text-content-tertiary">
                                       <th className="pb-2 pr-4 font-medium">Invariant</th>
                                       <th className="pb-2 pr-4 font-medium">TerminalNavBookV2</th>
                                       <th className="pb-2 pr-4 font-medium">CfdEngine</th>
@@ -918,13 +918,13 @@ export function PoolSolvencySection({
                 {(audit.criticalFaults.labels && audit.criticalFaults.labels.length > 0) ||
                 (audit.dependencyFailures.labels && audit.dependencyFailures.labels.length > 0) ? (
                   <div className="flex flex-wrap items-center gap-2 border-t border-brand-border/20 bg-brand-orange/[0.04] px-5 py-3">
-                    <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-brand-orange">
+                    <span className="font-mono text-xs font-semibold uppercase tracking-wider text-brand-orange">
                       Active Monitor Flags:
                     </span>
                     {(audit.criticalFaults.labels ?? []).map((label) => (
                       <span
                         key={`crit-${label}`}
-                        className="border border-brand-orange/45 bg-brand-orange/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-orange"
+                        className="border border-brand-orange/45 bg-brand-orange/15 px-2 py-0.5 font-mono text-xs font-semibold text-brand-orange"
                       >
                         {label}
                       </span>
@@ -932,7 +932,7 @@ export function PoolSolvencySection({
                     {(audit.dependencyFailures.labels ?? []).map((label) => (
                       <span
                         key={`dep-${label}`}
-                        className="border border-brand-yellow/45 bg-brand-yellow/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-yellow"
+                        className="border border-brand-yellow/45 bg-brand-yellow/15 px-2 py-0.5 font-mono text-xs font-semibold text-brand-yellow"
                       >
                         Dep: {label}
                       </span>

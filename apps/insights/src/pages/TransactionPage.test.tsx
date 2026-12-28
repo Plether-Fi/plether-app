@@ -203,19 +203,22 @@ afterEach(() => {
 })
 
 describe('TransactionPage', () => {
-  it('renders full execution breakdown, account link, executor, and switches between multiple events', () => {
+  it('renders full execution breakdown, account link, executor, and switches between multiple events', async () => {
     renderTx(`/tx/${sampleTxHash}?log=14`)
 
     expect(screen.queryByText('Verified execution receipt')).not.toBeInTheDocument()
     expect(screen.getByText(sampleTxHash)).toBeInTheDocument()
     expect(screen.getByText('Protocol fee assessed')).toBeInTheDocument()
-    expect(screen.getByText('Gross VPI charge')).toBeInTheDocument()
+    const directional = screen.getByText('Directional realized PnL').parentElement
+    expect(directional).toHaveTextContent('+1,250.00 USDG')
+    expect(directional).toHaveTextContent('Before fees, VPI & adjustments')
+    expect(screen.getByText('Gross VPI charge').parentElement).toHaveTextContent('−1.250000 USDG')
     expect(screen.getByText('Actual account change')).toBeInTheDocument()
     expect(screen.getByText('Fully closed')).toBeInTheDocument()
     const closeShareBtn = screen.getByRole('button', { name: 'Share card' })
     expect(closeShareBtn).toBeInTheDocument()
     fireEvent.click(closeShareBtn)
-    expect(screen.getByAltText('Preview of Closed Position PnL share card')).toBeInTheDocument()
+    expect(await screen.findByAltText('Preview of Closed Position PnL share card')).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.getByRole('link', { name: '0x1111…1111' })).toHaveAttribute(
       'href',
@@ -256,7 +259,7 @@ describe('TransactionPage', () => {
     const openShareBtn = screen.getByRole('button', { name: 'Share card' })
     expect(openShareBtn).toBeInTheDocument()
     fireEvent.click(openShareBtn)
-    expect(screen.getByAltText('Preview of Opened Position Receipt share card')).toBeInTheDocument()
+    expect(await screen.findByAltText('Preview of Opened Position Receipt share card')).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
   })
 

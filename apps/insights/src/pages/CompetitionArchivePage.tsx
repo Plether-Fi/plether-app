@@ -1,9 +1,9 @@
 import { ManualFeeShareCategory } from '../components/FeeShare'
 import { useState, type SyntheticEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { DEFAULT_COMPETITION_SLUG, useArchivedCompetition, useLeaderboard } from '../api'
+import { DEFAULT_COMPETITION_SLUG, InsightsApiError, useArchivedCompetition, useLeaderboard } from '../api'
 import type { Competition } from '../api'
-import { CompetitionHero, CompetitionStats, Leaderboard, LeaderboardTitle, RulesSummary } from '../components/Competition'
+import { CompetitionHero, CompetitionStats, Leaderboard, LeaderboardTitle, RulesSummary, SeptemberArchiveFallback } from '../components/Competition'
 import { ErrorState, LoadingState, Panel, ProvisionalNotice, IntegrityNotice } from '../components/ui'
 import { useDebouncedValue } from '../utils/useDebouncedValue'
 import { isWalletAddress } from '../utils/format'
@@ -49,7 +49,7 @@ function LeaderboardContent({ slug, search, competitionStatus }: { slug: string;
       </Panel>
       {query.hasNextPage ? (
         <div className="text-center">
-          <button type="button" onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage} className="border border-brand-border/40 px-5 py-2.5 text-sm font-semibold text-content-primary transition-colors hover:border-brand-orange hover:bg-brand-orange/10 disabled:cursor-not-allowed disabled:opacity-60">
+          <button type="button" onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage} className="min-h-touch border border-brand-border/40 px-5 py-2.5 text-sm font-semibold text-content-primary transition-colors hover:border-interactive hover:bg-interactive/10 disabled:cursor-not-allowed disabled:opacity-60">
             {query.isFetchingNextPage ? 'Loading…' : 'Load more traders'}
           </button>
         </div>
@@ -76,11 +76,14 @@ export function CompetitionArchivePage() {
     return <div className="space-y-8"><div className="skeleton h-64" /><Panel><LoadingState rows={7} /></Panel></div>
   }
   if (competition.isError) {
-    return <ErrorState title="Competition data is unavailable" message={competition.error.message} onRetry={() => void competition.refetch()} />
+    const error = <ErrorState pageHeading title="Competition data is unavailable" message={competition.error.message} onRetry={() => void competition.refetch()} />
+    return competition.error instanceof InsightsApiError && competition.error.status === 404
+      ? <SeptemberArchiveFallback>{error}</SeptemberArchiveFallback>
+      : error
   }
   const rawCompetitionData = competition.data
   if (!rawCompetitionData) {
-    return <ErrorState title="Competition data is unavailable" />
+    return <ErrorState pageHeading title="Competition data is unavailable" />
   }
   const competitionData = rawCompetitionData
 
@@ -88,7 +91,7 @@ export function CompetitionArchivePage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3 border border-brand-border/25 p-4 text-sm">
         <span>September 2026 competition archive</span>
-        <Link to="/archive/september-2026/methodology" className="text-brand-peach hover:underline">Archived competition rules →</Link>
+        <Link to="/archive/september-2026/methodology" className="inline-flex items-center text-brand-peach hover:underline max-lg:min-h-touch">Archived competition rules →</Link>
       </div>
       <div>
         <CompetitionHero competition={competitionData} archived />
@@ -99,12 +102,12 @@ export function CompetitionArchivePage() {
       <ManualFeeShareCategory competitionSlug={competitionData.slug} />
 
       <section aria-labelledby="leaderboard-title" className="space-y-4">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div id="leaderboard-title"><LeaderboardTitle count={competitionData.participantCount ?? 0} competitionSlug={competitionData.slug} /></div>
           <form onSubmit={submitSearch} role="search" className="flex w-full max-w-md">
             <label htmlFor="trader-search" className="sr-only">Search traders</label>
             <input id="trader-search" type="search" value={search} onChange={(event) => { setSearch(event.target.value) }} placeholder="Search alias or wallet" autoComplete="off" className="min-w-0 flex-1 border border-brand-border/35 bg-app-bg px-4 py-2.5 text-sm text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none" />
-            <button type="submit" className="border border-brand-orange bg-brand-orange px-4 py-2.5 text-sm font-semibold hover:bg-brand-peach hover:text-app-bg">Search</button>
+            <button type="submit" className="border primary-action px-4 py-2.5 text-sm font-semibold">Search</button>
           </form>
         </div>
         <LeaderboardContent slug={competitionData.slug} search={debouncedSearch} competitionStatus={competitionData.status} />

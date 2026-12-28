@@ -18,8 +18,8 @@ import { registrationErrorMessage, registrationNeedsRecovery } from '../utils/re
 const siteKey = typeof import.meta.env.VITE_TURNSTILE_SITE_KEY === 'string'
   ? import.meta.env.VITE_TURNSTILE_SITE_KEY.trim() : ''
 const TURNSTILE_SITE_KEY = siteKey || (import.meta.env.DEV ? '1x00000000000000000000AA' : '')
-const PRIMARY_BUTTON = 'border border-brand-orange bg-brand-orange px-5 py-2.5 text-sm font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg disabled:cursor-not-allowed disabled:opacity-50'
-const SECONDARY_BUTTON = 'border border-brand-border/40 px-5 py-2.5 text-sm font-semibold text-content-primary transition-colors hover:border-brand-peach disabled:cursor-not-allowed disabled:opacity-50'
+const PRIMARY_BUTTON = 'inline-flex min-h-touch items-center justify-center border primary-action px-5 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+const SECONDARY_BUTTON = 'inline-flex min-h-touch items-center justify-center border border-brand-border/40 px-5 py-2.5 text-sm font-semibold text-content-primary transition-colors hover:border-brand-peach disabled:cursor-not-allowed disabled:opacity-50'
 const STEPS = ['Spam protection', 'Discord identity', 'Wallet ownership', 'Review'] as const
 
 function localDevelopmentDiscordUrl(value: string): string | null {
@@ -32,7 +32,7 @@ function localDevelopmentDiscordUrl(value: string): string | null {
 }
 
 function StepRail({ completed }: { completed: number }) {
-  return <ol className="grid grid-cols-4 gap-2" aria-label="Registration progress">
+  return <ol className="grid grid-cols-2 gap-2 xs:grid-cols-4" aria-label="Registration progress">
     {STEPS.map((step, index) => <li key={step} aria-current={index === completed ? 'step' : undefined}
       className={`border-t-2 pt-3 text-xs font-semibold ${index < completed ? 'border-positive text-content-primary' : index === completed ? 'border-brand-peach text-brand-peach' : 'border-brand-border/30 text-content-tertiary'}`}>
       <span className="block font-mono">{String(index + 1).padStart(2, '0')}</span>{step}
@@ -83,7 +83,7 @@ function WalletStep({ session, onVerified }: { session: DivisionsRegistrationSes
     }
   }
 
-  if (!wallet.configured) return <p role="alert" className="text-brand-peach">Wallet connection is not configured for this deployment.</p>
+  if (!wallet.configured) return <p role="alert" className="text-negative">Wallet connection is not configured for this deployment.</p>
 
   return <div className="space-y-4">
     <p className="text-sm leading-6 text-content-secondary">Connect the owner wallet you use for Plether. You will sign a one-time message; no transaction or funds are involved.</p>
@@ -94,7 +94,7 @@ function WalletStep({ session, onVerified }: { session: DivisionsRegistrationSes
         {pending ? 'Checking wallet…' : chainId === targetChain.chainId ? 'Sign and verify wallet' : `Switch to ${targetChain.name}`}
       </button>
     </div> : <button type="button" className={PRIMARY_BUTTON} disabled={!wallet.ready} onClick={wallet.connect}>Connect wallet</button>}
-    {error && <p role="alert" className="border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-brand-peach">{error}</p>}
+    {error && <p role="alert" className="border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-negative">{error}</p>}
   </div>
 }
 
@@ -164,25 +164,25 @@ export function DivisionsRegistrationPage() {
     : session.steps.wallet === 'verified' ? 3 : session.steps.discord === 'verified' ? 2 : 1
 
   return <div className="mx-auto max-w-5xl space-y-6">
-    <header><p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">Plether Divisions</p>
+    <header><p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">Plether Divisions</p>
       <h1 className="mt-3 text-3xl font-semibold sm:text-4xl">Link Discord and wallet</h1>
-      <p className="mt-4 max-w-3xl text-sm leading-6 text-content-secondary sm:text-base">Connect one Discord account to the owner wallet behind your Plether Trading Account. This prepares your account for future Discord roles. Every traded wallet can appear in Divisions rankings, with or without a link.</p>
+      {!registrationClosed && <p className="mt-4 max-w-3xl text-sm leading-6 text-content-secondary sm:text-base">Connect one Discord account to the owner wallet behind your Plether Trading Account. This prepares your account for future Discord roles. Every traded wallet can appear in Divisions rankings, with or without a link.</p>}
     </header>
-    <StepRail completed={completed} />
+    {!registrationClosed && <StepRail completed={completed} />}
     {loading ? <Panel><LoadingState rows={4} /></Panel> : registrationClosed ?
       <Panel className="p-5 sm:p-7">
-        <p className="text-xs font-semibold uppercase tracking-widest text-brand-peach">Sepolia Testnet Archive</p>
+        <p className="text-xs font-semibold uppercase tracking-widest text-brand-detail">Sepolia Testnet Archive</p>
         <h2 className="mt-2 text-2xl font-semibold">Discord linking has moved to Arbitrum One mainnet</h2>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-content-secondary">New Sepolia Divisions registrations are closed. Existing Sepolia registrations and badges through Dec 6 have been migrated to Arbitrum One mainnet.</p>
-        <div className="mt-5 flex flex-wrap gap-3">
+        <div className="mt-5 flex flex-wrap gap-3 max-xs:[&_a]:w-full">
           <a href="https://insights.plether.com/register" className={PRIMARY_BUTTON}>Link on Mainnet ↗</a>
           <Link to="/results" className={SECONDARY_BUTTON}>View Sepolia Archive</Link>
         </div>
       </Panel> : loadError ?
       <ErrorState title="Registration could not be loaded" message={loadError} onRetry={() => { void load() }} /> :
       <Panel className="p-5 sm:p-7">
-        {actionError && <p role="alert" className="mb-5 border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-brand-peach">{actionError}</p>}
-        {!session ? <div><p className="text-xs font-semibold uppercase tracking-widest text-brand-peach">Step 1 of 4</p>
+        {actionError && <p role="alert" className="mb-5 border border-brand-orange/40 bg-brand-orange/10 p-3 text-sm text-negative">{actionError}</p>}
+        {!session ? <div><p className="text-xs font-semibold uppercase tracking-widest text-brand-detail">Step 1 of 4</p>
           <h2 className="mt-2 text-2xl font-semibold">Confirm you’re human</h2>
           <p className="mt-3 text-sm leading-6 text-content-secondary">This one-time check protects Discord and wallet linking from automated registrations.</p>
           <div className="mt-5"><TurnstileWidget siteKey={TURNSTILE_SITE_KEY} onToken={setTurnstileToken} resetKey={turnstileReset} /></div>
@@ -191,15 +191,15 @@ export function DivisionsRegistrationPage() {
           <h2 className="mt-2 text-2xl font-semibold">Discord and wallet linked</h2>
           <p className="mt-3 text-sm leading-6 text-content-secondary">Your Discord account <strong className="text-content-primary">{session.identity?.username}</strong> is linked to owner wallet <span className="font-mono text-content-primary">{session.wallet && shortAddress(session.wallet.ownerAddress)}</span>. Your Discord handle appears beside your Trading Account on the leaderboard. This link does not change ranking eligibility. Discord roles will become available separately.</p>
           <div className="mt-5 flex flex-wrap gap-3"><Link to="/divisions" className={PRIMARY_BUTTON}>View Divisions</Link><a href="https://plether.com/discord" target="_blank" rel="noreferrer" className={SECONDARY_BUTTON}>Join Discord ↗</a></div>
-        </div> : completed === 1 ? <div><p className="text-xs font-semibold uppercase tracking-widest text-brand-peach">Step 2 of 4</p>
+        </div> : completed === 1 ? <div><p className="text-xs font-semibold uppercase tracking-widest text-brand-detail">Step 2 of 4</p>
           <h2 className="mt-2 text-2xl font-semibold">Sign in with Discord</h2>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-content-secondary">Discord will share your account ID and username. We use the ID to keep each account linked to one wallet. We do not request your email or permission to post.</p>
           <button type="button" className={`mt-5 ${PRIMARY_BUTTON}`} disabled={pending === 'discord'} onClick={() => { void connectDiscord() }}>{pending === 'discord' ? 'Opening Discord…' : 'Continue with Discord'}</button>
-        </div> : completed === 2 ? <div><p className="text-xs font-semibold uppercase tracking-widest text-brand-peach">Step 3 of 4</p>
+        </div> : completed === 2 ? <div><p className="text-xs font-semibold uppercase tracking-widest text-brand-detail">Step 3 of 4</p>
           <h2 className="mt-2 text-2xl font-semibold">Verify your wallet</h2>
           <p className="mt-3 text-sm text-content-secondary">Discord connected as <strong className="text-content-primary">{session.identity?.username}</strong>.</p>
           <div className="mt-5"><WalletStep session={session} onVerified={setSession} /></div>
-        </div> : <div><p className="text-xs font-semibold uppercase tracking-widest text-brand-peach">Step 4 of 4</p>
+        </div> : <div><p className="text-xs font-semibold uppercase tracking-widest text-brand-detail">Step 4 of 4</p>
           <h2 className="mt-2 text-2xl font-semibold">Review your link</h2>
           <dl className="mt-5 grid gap-px bg-brand-border/20 sm:grid-cols-2">
             <div className="bg-app-bg p-4"><dt className="text-xs text-content-tertiary">Discord account</dt><dd className="mt-1 font-semibold">{session.identity?.username}</dd></div>
@@ -207,8 +207,8 @@ export function DivisionsRegistrationPage() {
             <div className="bg-app-bg p-4 sm:col-span-2"><dt className="text-xs text-content-tertiary">Plether Trading Account</dt><dd className="mt-1 font-mono text-sm" title={session.wallet?.tradingAccount}>{session.wallet && shortAddress(session.wallet.tradingAccount)}</dd></div>
           </dl>
           <div className="mt-5 space-y-3 text-sm leading-6 text-content-secondary">
-            <label className="flex items-start gap-3"><input type="checkbox" checked={acceptRules} onChange={(event) => { setAcceptRules(event.target.checked) }} className="mt-1 accent-brand-orange" /><span>I accept the <Link to="/methodology" className="text-brand-peach underline">Divisions rules</Link>, the <a href="https://app.plether.com/terms" target="_blank" rel="noopener noreferrer" className="text-brand-peach underline">Terms of Service</a>, and the one Discord account per wallet linking rule.</span></label>
-            <label className="flex items-start gap-3"><input type="checkbox" checked={acceptPrivacy} onChange={(event) => { setAcceptPrivacy(event.target.checked) }} className="mt-1 accent-brand-orange" /><span>I understand Plether stores my Discord ID and username with the owner wallet and Trading Account for role linking under the <a href="https://app.plether.com/privacy" target="_blank" rel="noopener noreferrer" className="text-brand-peach underline">Privacy Policy</a>. Linking does not automatically assign a role. Registering makes my Discord handle public beside my Trading Account on the leaderboard.</span></label>
+            <label className="flex items-start gap-3"><input type="checkbox" checked={acceptRules} onChange={(event) => { setAcceptRules(event.target.checked) }} className="mt-1 accent-interactive" /><span>I accept the <Link to="/methodology" className="text-brand-peach underline">Divisions rules</Link>, the <a href="https://app.plether.com/terms" target="_blank" rel="noopener" className="text-brand-peach underline">Terms of Service</a>, and the one Discord account per wallet linking rule.</span></label>
+            <label className="flex items-start gap-3"><input type="checkbox" checked={acceptPrivacy} onChange={(event) => { setAcceptPrivacy(event.target.checked) }} className="mt-1 accent-interactive" /><span>I understand Plether stores my Discord ID and username with the owner wallet and Trading Account for role linking under the <a href="https://app.plether.com/privacy" target="_blank" rel="noopener" className="text-brand-peach underline">Privacy Policy</a>. Linking does not automatically assign a role. Registering makes my Discord handle public beside my Trading Account on the leaderboard.</span></label>
           </div>
           <button type="button" className={`mt-5 ${PRIMARY_BUTTON}`} disabled={!acceptRules || !acceptPrivacy || pending === 'complete'} onClick={() => { void complete() }}>{pending === 'complete' ? 'Completing…' : 'Complete registration'}</button>
         </div>}

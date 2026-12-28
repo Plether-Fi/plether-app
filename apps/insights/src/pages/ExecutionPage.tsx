@@ -23,10 +23,12 @@ import {
 import { OrderProtectionsInlineChecklist } from '../components/OrderProtectionsChecklist'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
-import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/ui'
+import { VpiImpact } from '../components/VpiImpact'
+import { DashboardHeading, EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
 import { formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 type TradeTypeFilter = 'all' | 'Open' | 'Close' | 'Liquidated'
 
@@ -41,8 +43,7 @@ function windowLabel(seconds: number): string {
 }
 
 function tradeTone(activityType: ProtocolTradeRecord['activityType']): StatusTone {
-  if (activityType === 'Open') return 'live'
-  if (activityType === 'Close') return 'unknown'
+  if (activityType === 'Open' || activityType === 'Close') return 'info'
   if (activityType === 'Liquidated') return 'blocked'
   return 'unknown'
 }
@@ -149,19 +150,16 @@ export function ExecutionPage() {
         }
       />
 
-      <header className="max-w-3xl space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
-          Trader Execution &amp; Market Forensics
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Order Reliability, Protections, Liquidations &amp; Trade Tape
-        </h1>
-        <p className="text-sm leading-6 text-content-secondary">
+      <header>
+        <DashboardHeading
+          label="Trader Execution &amp; Market Forensics"
+          title="Order Reliability, Protections, Liquidations &amp; Trade Tape"
+        >
           Protocol-wide execution telemetry beyond the main app’s price chart and trade ticket—
           auditing canonical keeper fill/expiration cohorts, commit-to-execution latency, TP/SL
           protection coverage, liquidation activity, and every executed fill across all Trading
           Accounts.
-        </p>
+        </DashboardHeading>
       </header>
 
       {awaitingDeploy ? (
@@ -195,13 +193,13 @@ export function ExecutionPage() {
                 {/* Primary Hero: 24h Notional Volume & Active Scope */}
                 <div className="space-y-3 lg:col-span-6 lg:border-r lg:border-brand-border/20 lg:pr-6">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                    <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                       24h Notional Volume
                     </p>
                     <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
                       {formatCompactAssets(quality.volume24hAssets)}
                     </p>
-                    <p className="mt-1 font-mono text-[11px] tabular-nums text-content-tertiary">
+                    <p className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
                       {quality.orderVolume24hAssets != null && quality.liquidationVolume24hAssets != null
                         ? `Orders ${formatCompactAssets(quality.orderVolume24hAssets)} · Liquidations ${formatCompactAssets(quality.liquidationVolume24hAssets)}`
                         : 'All executed fills & liquidations'}
@@ -245,7 +243,7 @@ export function ExecutionPage() {
                       <span className="text-sm font-semibold text-content-primary">
                         {quality.protections.activeProtections.toLocaleString('en-US')}
                       </span>
-                      <span className="ml-2 text-[11px] text-content-tertiary">
+                      <span className="ml-2 text-xs text-content-tertiary">
                         {String(quality.protections.triggered24h)} trig ·{' '}
                         {String(quality.protections.cancelled24h)} cancel ·{' '}
                         {String(quality.protections.expired24h)} exp
@@ -264,7 +262,7 @@ export function ExecutionPage() {
                       >
                         {quality.liquidations.liquidations24h.toLocaleString('en-US')}
                       </span>
-                      <span className="ml-2 text-[11px] text-content-tertiary">
+                      <span className="ml-2 text-xs text-content-tertiary">
                         Bounties {formatCompactAssets(quality.liquidations.bountiesPaid24hAssets)}
                       </span>
                     </dd>
@@ -331,18 +329,18 @@ export function ExecutionPage() {
             />
           ) : quality && quality.orderReliability.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] text-left text-sm">
+              <table className="w-full min-w-3xl text-right text-sm">
                 <caption className="sr-only">Canonical keeper order reliability windows</caption>
                 <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                   <tr>
-                    <th scope="col" className="px-4 py-3.5">Window</th>
-                    <th scope="col" className="px-4 py-3.5">Committed</th>
-                    <th scope="col" className="px-4 py-3.5">Executed</th>
-                    <th scope="col" className="px-4 py-3.5">Fill rate</th>
-                    <th scope="col" className="px-4 py-3.5">Expired (r=2)</th>
-                    <th scope="col" className="px-4 py-3.5">Other failed</th>
-                    <th scope="col" className="px-4 py-3.5">Pending</th>
-                    <th scope="col" className="px-4 py-3.5">Affected accounts</th>
+                    <th scope="col" className="px-4 py-3 text-left">Window</th>
+                    <th scope="col" className="px-4 py-3">Committed</th>
+                    <th scope="col" className="px-4 py-3">Executed</th>
+                    <th scope="col" className="px-4 py-3">Fill rate</th>
+                    <th scope="col" className="px-4 py-3">Expired (r=2)</th>
+                    <th scope="col" className="px-4 py-3">Other failed</th>
+                    <th scope="col" className="px-4 py-3">Pending</th>
+                    <th scope="col" className="px-4 py-3">Affected accounts</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -351,27 +349,27 @@ export function ExecutionPage() {
                       key={cohort.windowSeconds}
                       className="border-b border-brand-border/15 last:border-0"
                     >
-                      <td className="px-4 py-3.5 font-semibold">{windowLabel(cohort.windowSeconds)}</td>
-                      <td className="px-4 py-3.5 font-mono tabular-nums">
+                      <td className="whitespace-nowrap px-4 py-3 text-left font-semibold">{windowLabel(cohort.windowSeconds)}</td>
+                      <td className="px-4 py-3 font-mono tabular-nums">
                         {cohort.totalOrders.toLocaleString('en-US')}
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-positive tabular-nums">
+                      <td className={`px-4 py-3 font-mono tabular-nums ${cohort.executedOrders > 0 ? 'text-positive' : 'text-content-tertiary'}`}>
                         {cohort.executedOrders.toLocaleString('en-US')}
                       </td>
-                      <td className="px-4 py-3.5 font-mono tabular-nums">
+                      <td className="px-4 py-3 font-mono tabular-nums">
                         {formatRateBps(cohort.fillRateBps)}
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-brand-orange tabular-nums">
+                      <td className={`px-4 py-3 font-mono tabular-nums ${cohort.expiredOrders > 0 ? 'text-negative' : 'text-content-tertiary'}`}>
                         {cohort.expiredOrders.toLocaleString('en-US')} (
                         {formatRateBps(cohort.expiryRateBps)})
                       </td>
-                      <td className="px-4 py-3.5 font-mono tabular-nums">
+                      <td className="px-4 py-3 font-mono tabular-nums">
                         {cohort.otherFailedOrders.toLocaleString('en-US')}
                       </td>
-                      <td className="px-4 py-3.5 font-mono tabular-nums">
+                      <td className="px-4 py-3 font-mono tabular-nums">
                         {cohort.pendingOrders.toLocaleString('en-US')}
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                      <td className="px-4 py-3 font-mono text-xs tabular-nums">
                         {cohort.affectedAccounts}/{cohort.activeAccounts} (repeat:{' '}
                         {cohort.repeatAffectedAccounts})
                       </td>
@@ -396,10 +394,10 @@ export function ExecutionPage() {
               Protocol-wide trade &amp; liquidation tape
             </h2>
             <p className="mt-1 text-xs text-content-tertiary">
-              Every executed Open, Close, and Liquidation across all Trading Accounts
+              Directional realized PnL excludes fees, VPI and adjustments. Open a transaction to see the account change.
             </p>
           </div>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter trade tape">
+          <SlidingGroup className="flex flex-wrap gap-1.5" role="group" aria-label="Filter trade tape">
             {([
               ['all', 'All fills'],
               ['Open', 'Opens'],
@@ -415,14 +413,14 @@ export function ExecutionPage() {
                 }}
                 className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   tradeFilter === option
-                    ? 'border-brand-orange bg-brand-orange text-content-primary'
-                    : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-orange/50 hover:text-content-primary'
+                    ? 'border-transparent text-brand-peach'
+                    : 'border-brand-border/30 text-content-secondary hover:border-interactive/50 hover:text-content-primary'
                 }`}
               >
                 {label}
               </button>
             ))}
-          </div>
+          </SlidingGroup>
         </div>
 
         <Panel>
@@ -436,21 +434,21 @@ export function ExecutionPage() {
             />
           ) : visibleTrades.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[960px] text-left text-sm">
+              <table className="w-full min-w-5xl text-left text-sm">
                 <caption className="sr-only">Recent protocol-wide executed trades and liquidations</caption>
                 <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                   <tr>
-                    <th scope="col" className="px-4 py-3.5">Time (UTC)</th>
-                    <th scope="col" className="px-4 py-3.5">Tx</th>
-                    <th scope="col" className="px-4 py-3.5">Type</th>
-                    <th scope="col" className="px-4 py-3.5">Side</th>
-                    <th scope="col" className="px-4 py-3.5">Trading Account</th>
-                    <th scope="col" className="px-4 py-3.5">Notional</th>
-                    <th scope="col" className="px-4 py-3.5">Realized PnL</th>
-                    <th scope="col" className="px-4 py-3.5">VPI / Spread</th>
-                    <th scope="col" className="px-4 py-3.5">Protections</th>
-                    <th scope="col" className="px-4 py-3.5">Latency</th>
-                    <th scope="col" className="px-4 py-3.5">Exposure</th>
+                    <th scope="col" className="px-3 py-3">Time (UTC)</th>
+                    <th scope="col" className="px-3 py-3">Tx</th>
+                    <th scope="col" className="px-3 py-3">Type</th>
+                    <th scope="col" className="px-3 py-3">Side</th>
+                    <th scope="col" className="px-3 py-3">Trading Account</th>
+                    <th scope="col" className="px-3 py-3 text-right">Notional</th>
+                    <th scope="col" className="px-3 py-3 text-right">Realized PnL</th>
+                    <th scope="col" className="px-3 py-3 text-right">VPI / Spread</th>
+                    <th scope="col" className="px-3 py-3">Protections</th>
+                    <th scope="col" className="px-3 py-3 text-right">Latency</th>
+                    <th scope="col" className="px-3 py-3">Exposure</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -464,23 +462,23 @@ export function ExecutionPage() {
                     }
                     return (
                       <tr key={trade.id} className="border-b border-brand-border/15 last:border-0">
-                        <td className="px-4 py-3.5 text-xs text-content-secondary">
+                        <td className="whitespace-nowrap px-3 py-3 text-xs text-content-secondary">
                           {formatUtc(trade.occurredAt)}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3.5">
+                        <td className="whitespace-nowrap px-3 py-3">
                           <TxHashLink txHash={trade.txHash} eventId={trade.id} state={txState} />
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td className="px-3 py-3">
                           <StatusPill tone={tradeTone(trade.activityType)} label={trade.activityType} />
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs uppercase">
+                        <td className="px-3 py-3 font-mono text-xs uppercase">
                           {trade.side ? (
                             <span
                               className={
                                 trade.side === 'long'
-                                  ? 'text-positive'
+                                  ? 'text-chart-blue'
                                   : trade.side === 'short'
-                                    ? 'text-brand-orange'
+                                    ? 'text-chart-violet'
                                     : 'text-content-tertiary'
                               }
                             >
@@ -490,61 +488,35 @@ export function ExecutionPage() {
                             '—'
                           )}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs">
-                          <TraderIdentity address={trade.account} avatarSize={16} showCopy />
+                        <td className="px-3 py-3 font-mono text-xs">
+                          <TraderIdentity address={trade.account} avatarSize="compact" showCopy />
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                        <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-xs tabular-nums">
                           {(() => {
                             const notional = resolveTradeNotionalAssets(trade)
                             return notional != null ? formatCompactAssets(notional) : '—'
                           })()}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs">
+                        <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-xs">
                           {trade.pnlAssets != null ? <Pnl value={trade.pnlAssets} /> : '—'}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
-                          {(() => {
-                            if (trade.vpiAssets != null && /^-?\d+$/.test(trade.vpiAssets) && trade.vpiAssets !== '0') {
-                              // Receipt convention: positive vpiAssets = charge paid by trader; negative = rebate.
-                              const impact = -BigInt(trade.vpiAssets)
-                              const tone = impact > 0n ? 'text-positive' : 'text-brand-orange'
-                              const prefix = impact > 0n ? '+' : ''
-                              return (
-                                <span className={tone}>
-                                  {prefix}
-                                  {formatCompactAssets(impact.toString())}
-                                </span>
-                              )
-                            }
-                            if (
-                              trade.frozenCloseSpreadAssets != null &&
-                              trade.frozenCloseSpreadAssets !== '0'
-                            ) {
-                              return (
-                                <span className="text-brand-orange">
-                                  Spread {formatCompactAssets(trade.frozenCloseSpreadAssets)}
-                                </span>
-                              )
-                            }
-                            return trade.vpiAssets != null
-                              ? formatCompactAssets(trade.vpiAssets)
-                              : '—'
-                          })()}
+                        <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-xs tabular-nums">
+                          <VpiImpact vpiAssets={trade.vpiAssets} frozenCloseSpreadAssets={trade.frozenCloseSpreadAssets} />
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td className="whitespace-nowrap px-3 py-3">
                           {trade.activityType === 'Open' ? (
                             <OrderProtectionsInlineChecklist protections={trade.orderProtections} />
                           ) : (
                             <span className="font-mono text-xs text-content-tertiary">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                        <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-xs tabular-nums">
                           {trade.latencySeconds != null ? `${String(trade.latencySeconds)}s` : '—'}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3.5">
+                        <td className="whitespace-nowrap px-3 py-3">
                           <Link
                             to={`/wallets/${trade.account.toLowerCase()}?tab=exposure`}
-                            className="inline-block border border-brand-border/25 px-2 py-1 text-xs font-medium text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-brand-peach"
+                            className="action-target border border-brand-border/25 px-2 py-1 text-xs font-medium text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-brand-peach"
                             title={`Inspect ${shortAddress(trade.account)} market exposure & position lifecycles`}
                           >
                             Exposure →

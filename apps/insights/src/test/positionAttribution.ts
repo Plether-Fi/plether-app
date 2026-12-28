@@ -85,3 +85,44 @@ export function examplePosition(): PositionDetailResponse {
     },
   }
 }
+
+export function replayPosition() {
+  const data = examplePosition()
+  const attribution = data.attribution!
+  const entry = attribution.fills.entry!.oracle
+  const exit = attribution.fills.exit!.oracle
+
+  // Give each currency its own path between the fixture's two verified fills.
+  const minutes = (exit.timestamp - entry.timestamp) / 60
+  attribution.samples = Array.from({ length: minutes - 1 }, (_, index) => {
+    const t = (index + 1) / minutes
+    const contributions = Object.fromEntries(
+      Object.entries(entry.contributions).map(([pair, start], i) => {
+        const progress = t + 0.12 * Math.sin((i + 2) * Math.PI * t)
+        const change = Number(exit.contributions[pair]) - Number(start)
+        return [pair, String(Number(start) + Math.round(change * progress))]
+      }),
+    )
+    return {
+      timestamp: entry.timestamp + (index + 1) * 60,
+      updateId: String(Number(entry.updateId) + (index + 1) * 60),
+      basketPrice: String(Object.values(contributions).reduce((sum, value) => sum + Number(value), 0)),
+      contributions,
+    }
+  })
+
+  data.priceSeries = [entry, ...attribution.samples, exit].map(({ timestamp, basketPrice }, i) => {
+    const closed = i === minutes
+    const rawPrice = closed ? data.position.exitPrice! : i === 0 ? data.position.entryPrice : basketPrice
+    const pnl = (BigInt(data.position.entryPrice) - BigInt(rawPrice)) * size / 10n ** 20n
+    return {
+      timestamp, occurredAt: new Date(timestamp * 1000).toISOString(),
+      rawPrice, rawHigh: rawPrice, rawLow: rawPrice,
+      unrealizedPnlAssets: closed ? '0' : String(pnl),
+      positionSize: closed ? '0' : String(size),
+      leverageX100: closed ? 0 : data.position.entryLeverageX100,
+      liquidationPrice: null, distanceToLiquidationBps: null,
+    }
+  })
+  return data
+}

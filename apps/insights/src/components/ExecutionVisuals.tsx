@@ -6,6 +6,8 @@ import {
   type OrderReliabilityCohort,
 } from '../api'
 import { EmptyState, Panel } from './ui'
+import { IntervalTimeline } from './IntervalTimeline'
+import { SlidingGroup } from './SlidingGroup'
 
 function cohortTitle(seconds: number): string {
   if (seconds === 3600) return '1 hour'
@@ -79,7 +81,7 @@ function outcomeBlockClass(kind: OutcomeKind): string {
     case 'failed':
       return 'bg-brand-orange hover:bg-brand-orange/90'
     case 'empty':
-      return 'bg-surface-panel/80 hover:bg-surface-panel'
+      return 'bg-neutral-info/70 hover:bg-neutral-info'
   }
 }
 
@@ -105,13 +107,13 @@ export function OrderOutcomeProportionCard({
     <div className="space-y-2.5 border border-brand-border/20 bg-app-bg p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex items-baseline gap-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-content-secondary">
+          <span className="text-xs font-semibold uppercase tracking-kicker text-content-secondary">
             {cohortTitle(cohort.windowSeconds)}
           </span>
           <span className="font-mono text-base font-semibold tabular-nums text-content-primary">
             {formatRateBps(cohort.fillRateBps)}
           </span>
-          <span className="text-[11px] text-content-tertiary">filled</span>
+          <span className="text-xs text-content-tertiary">filled</span>
         </div>
         <span className="font-mono text-xs tabular-nums text-content-tertiary">
           {total.toLocaleString('en-US')} {total === 1 ? 'order' : 'orders'}
@@ -120,46 +122,29 @@ export function OrderOutcomeProportionCard({
 
       {timeline ? (
         <div className="space-y-1.5">
-          <div
-            className="flex h-6 w-full items-stretch gap-[3px]"
-            role="group"
-            aria-label={`${cohortTitle(cohort.windowSeconds)} order timeline: ${String(cohort.executedOrders)} executed, ${String(cohort.expiredOrders)} expired, ${String(cohort.otherFailedOrders)} failed`}
-          >
-            {timeline.map((bucket, index) => {
-              const kind = classifyBucket(bucket)
-              const active = selectedIndex === index
-              const tip = bucketTooltip(bucket)
-              return (
-                <button
-                  key={bucket.bucketStart}
-                  type="button"
-                  title={tip}
-                  aria-label={tip}
-                  aria-pressed={active}
-                  onClick={() => {
-                    setSelectedIndex((prev) => (prev === index ? null : index))
-                  }}
-                  className={`flex-1 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-content-primary ${outcomeBlockClass(kind)} ${
-                    active ? 'ring-1 ring-content-primary' : ''
-                  }`}
-                />
-              )
-            })}
-          </div>
-          <div className="flex items-center justify-between font-mono text-[10px] text-content-tertiary">
+          <IntervalTimeline
+            label={`${cohortTitle(cohort.windowSeconds)} order timeline`}
+            intervals={timeline}
+            index={selectedIndex ?? timeline.length - 1}
+            onSelect={setSelectedIndex}
+            onClear={() => { setSelectedIndex(null) }}
+            describe={bucketTooltip}
+            color={(bucket) => outcomeBlockClass(classifyBucket(bucket))}
+          />
+          <div className="flex items-center justify-between font-mono text-2xs text-content-tertiary">
             <span>{cohortStartLabel(cohort.windowSeconds)}</span>
             <span>{bucketWidthLabel(cohort.windowSeconds, timeline.length)}</span>
             <span>Now</span>
           </div>
           {selectedBucket ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 border border-brand-border/25 bg-surface-panel/60 px-2.5 py-1.5 font-mono text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border border-brand-border/25 bg-surface-panel/60 px-2.5 py-1.5 font-mono text-xs">
               <span className="text-content-primary">{bucketTooltip(selectedBucket)}</span>
               <button
                 type="button"
                 onClick={() => {
                   setSelectedIndex(null)
                 }}
-                className="text-[10px] text-content-tertiary hover:text-content-primary"
+                className="min-h-touch min-w-touch text-xs text-interactive hover:underline lg:min-h-control"
               >
                 Clear
               </button>
@@ -206,17 +191,19 @@ export function OrderOutcomeProportionCard({
               </>
             ) : null}
           </div>
-          <p className="font-mono text-[10px] text-content-tertiary">
+          <p className="font-mono text-2xs text-content-tertiary">
             Chronological per-window blocks activate after backend deploy
           </p>
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[11px] tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-xs tabular-nums">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="inline-flex items-center gap-1.5 text-content-secondary">
             <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden="true" />
-            <span className="text-positive">{cohort.executedOrders.toLocaleString('en-US')}</span>
+            <span className={cohort.executedOrders > 0 ? 'text-positive' : 'text-content-tertiary'}>
+              {cohort.executedOrders.toLocaleString('en-US')}
+            </span>
             <span className="text-content-tertiary">exec</span>
           </span>
           <span className="inline-flex items-center gap-1.5 text-content-secondary">
@@ -295,14 +282,19 @@ export function ExecutionLatencyWhisker({
               {dist.sampleCount === 1 ? 'fill' : 'fills'})
             </p>
           </div>
-          <div className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 text-xs font-semibold">
+          <SlidingGroup
+            role="group"
+            aria-label="Latency unit"
+            indicatorClassName="selected-control"
+            className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 text-xs font-semibold"
+          >
             <button
               type="button"
               aria-pressed={mode === 'seconds'}
               onClick={() => { setMode('seconds') }}
-              className={`px-2.5 py-1 transition-colors ${
+              className={`min-h-touch px-2.5 py-1 transition-colors lg:min-h-control ${
                 mode === 'seconds'
-                  ? 'bg-brand-orange text-content-primary'
+                  ? 'text-brand-peach'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
@@ -312,15 +304,15 @@ export function ExecutionLatencyWhisker({
               type="button"
               aria-pressed={mode === 'blocks'}
               onClick={() => { setMode('blocks') }}
-              className={`px-2.5 py-1 transition-colors ${
+              className={`min-h-touch px-2.5 py-1 transition-colors lg:min-h-control ${
                 mode === 'blocks'
-                  ? 'bg-brand-orange text-content-primary'
+                  ? 'text-brand-peach'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
               Blocks
             </button>
-          </div>
+          </SlidingGroup>
         </div>
 
         {hasSamples ? (
@@ -337,7 +329,7 @@ export function ExecutionLatencyWhisker({
                 {/* 0 -> p50 core median band */}
                 {p50Pos != null ? (
                   <div
-                    className="absolute left-0 h-2 bg-positive/35"
+                    className="absolute left-0 h-2 bg-chart-blue/35"
                     style={{ width: `${String(p50Pos)}%` }}
                   />
                 ) : null}
@@ -345,7 +337,7 @@ export function ExecutionLatencyWhisker({
                 {/* p50 -> p95 interquartile/tail band */}
                 {p50Pos != null && p95Pos != null && p95Pos >= p50Pos ? (
                   <div
-                    className="absolute h-2 bg-brand-peach/50"
+                    className="absolute h-2 bg-chart-violet/50"
                     style={{
                       left: `${String(p50Pos)}%`,
                       width: `${String(Math.max(1, p95Pos - p50Pos))}%`,
@@ -356,7 +348,7 @@ export function ExecutionLatencyWhisker({
                 {/* p95 -> p99 tail whisker */}
                 {p95Pos != null && p99Pos != null && p99Pos >= p95Pos ? (
                   <div
-                    className="absolute h-1 bg-brand-yellow/75"
+                    className="absolute h-1 bg-chart-gold/75"
                     style={{
                       left: `${String(p95Pos)}%`,
                       width: `${String(Math.max(0.5, p99Pos - p95Pos))}%`,
@@ -367,7 +359,7 @@ export function ExecutionLatencyWhisker({
                 {/* p99 -> max extreme tail whisker */}
                 {p99Pos != null && maxPos != null && maxPos >= p99Pos ? (
                   <div
-                    className="absolute h-0.5 bg-brand-orange/85"
+                    className="absolute h-0.5 bg-chart-amber/85"
                     style={{
                       left: `${String(p99Pos)}%`,
                       width: `${String(Math.max(0.5, maxPos - p99Pos))}%`,
@@ -381,7 +373,7 @@ export function ExecutionLatencyWhisker({
                 {/* p50 median dot */}
                 {p50Pos != null ? (
                   <span
-                    className="absolute h-3 w-3 -translate-x-1/2 rounded-full border border-app-bg bg-positive"
+                    className="absolute h-3 w-3 -translate-x-1/2 rounded-full border border-app-bg bg-chart-blue"
                     style={{ left: `${String(p50Pos)}%` }}
                     title={`p50 median: ${formatLatencyVal(dist.p50, unit)}`}
                   />
@@ -390,7 +382,7 @@ export function ExecutionLatencyWhisker({
                 {/* p95 dot */}
                 {p95Pos != null ? (
                   <span
-                    className="absolute h-2.5 w-2.5 -translate-x-1/2 rounded-full border border-app-bg bg-brand-peach"
+                    className="absolute h-2.5 w-2.5 -translate-x-1/2 rounded-full border border-app-bg bg-chart-violet"
                     style={{ left: `${String(p95Pos)}%` }}
                     title={`p95: ${formatLatencyVal(dist.p95, unit)}`}
                   />
@@ -399,7 +391,7 @@ export function ExecutionLatencyWhisker({
                 {/* p99 tick */}
                 {p99Pos != null ? (
                   <span
-                    className="absolute h-3.5 w-0.5 -translate-x-1/2 bg-brand-yellow"
+                    className="absolute h-4 w-0.5 -translate-x-1/2 bg-chart-gold"
                     style={{ left: `${String(p99Pos)}%` }}
                     title={`p99: ${formatLatencyVal(dist.p99, unit)}`}
                   />
@@ -408,14 +400,14 @@ export function ExecutionLatencyWhisker({
                 {/* max end-cap */}
                 {maxPos != null ? (
                   <span
-                    className="absolute h-4 w-0.5 -translate-x-1/2 bg-brand-orange"
+                    className="absolute h-4 w-0.5 -translate-x-1/2 bg-chart-amber"
                     style={{ left: `${String(maxPos)}%` }}
                     title={`Max: ${formatLatencyVal(dist.max, unit)}`}
                   />
                 ) : null}
               </div>
 
-              <div className="mt-2 flex items-center justify-between font-mono text-[10px] tabular-nums text-content-tertiary">
+              <div className="mt-2 flex items-center justify-between font-mono text-2xs tabular-nums text-content-tertiary">
                 <span>0{unit}</span>
                 <span>{formatLatencyVal(dist.max ?? scaleMax, unit)} max</span>
               </div>
@@ -423,38 +415,38 @@ export function ExecutionLatencyWhisker({
 
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               <div className="border border-brand-border/20 bg-app-bg px-3 py-2.5">
-                <div className="flex items-center gap-1.5 text-[11px] text-content-tertiary">
-                  <span className="h-2 w-2 rounded-full bg-positive" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 text-xs text-content-tertiary">
+                  <span className="h-2 w-2 rounded-full bg-chart-blue" aria-hidden="true" />
                   <span>p50 median</span>
                 </div>
-                <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-positive">
+                <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-chart-blue">
                   {formatLatencyVal(dist.p50, unit)}
                 </p>
               </div>
               <div className="border border-brand-border/20 bg-app-bg px-3 py-2.5">
-                <div className="flex items-center gap-1.5 text-[11px] text-content-tertiary">
-                  <span className="h-2 w-2 rounded-full bg-brand-peach" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 text-xs text-content-tertiary">
+                  <span className="h-2 w-2 rounded-full bg-chart-violet" aria-hidden="true" />
                   <span>p95</span>
                 </div>
-                <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-brand-peach">
+                <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-chart-violet">
                   {formatLatencyVal(dist.p95, unit)}
                 </p>
               </div>
               <div className="border border-brand-border/20 bg-app-bg px-3 py-2.5">
-                <div className="flex items-center gap-1.5 text-[11px] text-content-tertiary">
-                  <span className="h-2 w-0.5 bg-brand-yellow" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 text-xs text-content-tertiary">
+                  <span className="h-2 w-0.5 bg-chart-gold" aria-hidden="true" />
                   <span>p99</span>
                 </div>
-                <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-brand-yellow">
+                <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-chart-gold">
                   {formatLatencyVal(dist.p99, unit)}
                 </p>
               </div>
               <div className="border border-brand-border/20 bg-app-bg px-3 py-2.5">
-                <div className="flex items-center gap-1.5 text-[11px] text-content-tertiary">
-                  <span className="h-2 w-0.5 bg-brand-orange" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 text-xs text-content-tertiary">
+                  <span className="h-2 w-0.5 bg-chart-amber" aria-hidden="true" />
                   <span>Max</span>
                 </div>
-                <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-brand-orange">
+                <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-chart-amber">
                   {formatLatencyVal(dist.max, unit)}
                 </p>
               </div>

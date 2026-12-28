@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   InsightsApiError,
+  formatDurationCompact,
   isValidOracleFeedId,
   oracleFeedPath,
   oracleUpdatePath,
@@ -15,23 +16,18 @@ import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
 import { UncertaintyBandCell } from '../components/UncertaintyBandCell'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
+import { chartInspection } from '../components/chartInspection'
+import { useContainerWidth } from '../hooks/useContainerWidth'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
+import { currencyColor } from '../utils/currencyColor'
 import {
   formatTimeSecondsUtc,
   formatUtcWithSeconds,
   shortAddress,
 } from '../utils/format'
 import { formatBasketImpactBps, formatCapShare } from '../utils/uncertainty'
-
-const CURRENCY_DOT_COLORS: Record<string, string> = {
-  'EUR/USD': '#FFB78B',
-  'JPY/USD': '#7CC4FA',
-  'GBP/USD': '#6EE7B7',
-  'CAD/USD': '#FCD34D',
-  'SEK/USD': '#C4B5FD',
-  'CHF/USD': '#FB7185',
-}
+import { SlidingGroup } from '../components/SlidingGroup'
 
 function formatEightDec(raw: string | null | undefined): string {
   if (!raw || !/^-?\d+$/.test(raw)) return '—'
@@ -101,6 +97,7 @@ function FeedPriceAndUncertaintyChart({
   basketCapBps,
 }: FeedPriceChartProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
+  const [chartRef, width] = useContainerWidth(960)
 
   const parsed = points
     .map((pt) => {
@@ -133,7 +130,6 @@ function FeedPriceAndUncertaintyChart({
     )
   }
 
-  const width = 960
   const height = 292
   const padLeft = 12
   const padRight = 12
@@ -169,7 +165,7 @@ function FeedPriceAndUncertaintyChart({
 
   const xAt = (i: number) => padLeft + (i / (parsed.length - 1)) * plotW
   const yPriceAt = (v: number) => priceTop + (1 - (v - domainMin) / domainSpan) * priceH
-  const barWidth = Math.max(3, Math.min(14, (plotW / parsed.length) * 0.68))
+  const barWidth = Math.min(14, (plotW / parsed.length) * 0.68)
 
   const linePath = parsed
     .map((d, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yPriceAt(d.value).toFixed(1)}`)
@@ -198,16 +194,16 @@ function FeedPriceAndUncertaintyChart({
   const decimals = mode === 'raw' ? Math.min(5, Math.max(2, Math.abs(exponent ?? -5))) : 5
   const activeConfColor =
     active.confBps != null && basketCapBps > 0 && active.confBps > basketCapBps
-      ? 'text-brand-orange'
+      ? 'text-negative'
       : active.confBps != null && basketCapBps > 0 && active.confBps >= basketCapBps * 0.7
-        ? 'text-brand-yellow'
-        : 'text-positive'
+        ? 'text-warning'
+        : 'text-neutral-info'
 
   return (
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs">
         <div className="flex flex-wrap items-center gap-2 text-content-secondary">
-          <span className="font-semibold text-content-primary">
+          <span className="font-semibold" style={{ color: accentColor }}>
             {pairLabel} · {active.value.toFixed(decimals)}
           </span>
           {active.confBps != null ? (
@@ -219,20 +215,20 @@ function FeedPriceAndUncertaintyChart({
             </span>
           ) : null}
         </div>
-        <span className="text-[11px] text-content-tertiary">
+        <span className="text-xs text-content-tertiary">
           {formatUtcWithSeconds(active.pt.timestamp)}
         </span>
       </div>
 
-      <div className="relative border border-brand-border/20 bg-app-bg/70 p-2">
+      <div ref={chartRef} className="relative border border-brand-border/20 bg-app-bg/70 p-2">
         <svg
           viewBox={`0 0 ${String(width)} ${String(height)}`}
-          className="h-72 w-full select-none"
-          role="img"
+          className="h-auto w-full cursor-crosshair touch-pan-y touch-pinch-zoom select-none font-mono text-2xs"
           aria-label={`24-hour ${pairLabel} spot price and uncertainty chart`}
-          onMouseLeave={() => {
-            setHoveredIdx(null)
-          }}
+          {...chartInspection({
+            count: parsed.length, index: activeIndex, width, xAt, select: setHoveredIdx,
+            valueText: `${formatUtcWithSeconds(active.pt.timestamp)}, ${pairLabel} ${active.value.toFixed(decimals)}, ${active.confBps == null ? 'uncertainty unavailable' : '±' + active.confBps.toFixed(1) + ' bps'}`,
+          })}
         >
           {/* Price pane horizontal gridlines */}
           {[0, 0.5, 1].map((frac) => {
@@ -244,7 +240,7 @@ function FeedPriceAndUncertaintyChart({
                 x2={width - padRight}
                 y1={y}
                 y2={y}
-                stroke="rgba(255, 171, 150, 0.12)"
+                stroke="color-mix(in srgb, var(--color-brand-border) 12%, transparent)"
                 strokeDasharray="3 4"
               />
             )
@@ -256,7 +252,7 @@ function FeedPriceAndUncertaintyChart({
               x2={width - padRight}
               y1={yPriceAt(baseNum)}
               y2={yPriceAt(baseNum)}
-              stroke="rgba(255, 171, 150, 0.45)"
+              stroke="color-mix(in srgb, var(--color-brand-border) 45%, transparent)"
               strokeDasharray="4 3"
             />
           ) : null}
@@ -273,24 +269,21 @@ function FeedPriceAndUncertaintyChart({
             x2={width - padRight}
             y1={dividerY}
             y2={dividerY}
-            stroke="rgba(255, 171, 150, 0.22)"
+            stroke="color-mix(in srgb, var(--color-brand-border) 22%, transparent)"
           />
           <text
             x={padLeft + 2}
             y={dividerY + 13}
-            fill="#aa98a0"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
+            fill="var(--color-content-tertiary)"
           >
-            Uncertainty (± bps) · Peak ±{maxObservedConf.toFixed(1)} bps
+            <tspan className="hidden xs:inline">Uncertainty (± bps) · </tspan>
+            Peak ±{maxObservedConf.toFixed(1)} bps
           </text>
           <text
             x={width - padRight - 2}
             y={dividerY + 13}
             textAnchor="end"
-            fill="#aa98a0"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
+            fill="var(--color-content-tertiary)"
           >
             Scale 0–±{confScaleMax.toFixed(1)} bps
           </text>
@@ -303,16 +296,14 @@ function FeedPriceAndUncertaintyChart({
                 x2={width - padRight}
                 y1={barBottom - (basketCapBps / confScaleMax) * barH}
                 y2={barBottom - (basketCapBps / confScaleMax) * barH}
-                stroke="rgba(255, 87, 45, 0.65)"
+                stroke="color-mix(in srgb, var(--color-negative) 65%, transparent)"
                 strokeDasharray="4 3"
               />
               <text
                 x={width - padRight - 2}
                 y={Math.max(barTop + 9, barBottom - (basketCapBps / confScaleMax) * barH - 3)}
                 textAnchor="end"
-                fill="#ffab96"
-                fontSize="9"
-                fontFamily="ui-monospace, monospace"
+                fill="var(--color-chart-accent)"
               >
                 ±{String(basketCapBps)} bps basket cap
               </text>
@@ -325,10 +316,10 @@ function FeedPriceAndUncertaintyChart({
             const h = Math.max(2, Math.min(barH, (d.confBps / confScaleMax) * barH))
             const fill =
               basketCapBps > 0 && d.confBps > basketCapBps
-                ? '#ff572d'
+                ? 'var(--color-negative)'
                 : basketCapBps > 0 && d.confBps >= basketCapBps * 0.7
-                  ? '#f7d977'
-                  : '#00ff99'
+                  ? 'var(--color-warning)'
+                  : 'var(--color-neutral-info)'
             const isSelected = i === activeIndex
             return (
               <rect
@@ -349,7 +340,7 @@ function FeedPriceAndUncertaintyChart({
             x2={xAt(activeIndex)}
             y1={priceTop}
             y2={barBottom}
-            stroke="rgba(255, 245, 249, 0.3)"
+            stroke="color-mix(in srgb, var(--color-content-primary) 30%, transparent)"
             strokeDasharray="2 3"
           />
           <circle
@@ -357,45 +348,22 @@ function FeedPriceAndUncertaintyChart({
             cy={yPriceAt(active.value)}
             r={3.5}
             fill={accentColor}
-            stroke="#250917"
+            stroke="var(--color-app-bg)"
             strokeWidth={1.5}
           />
-
-          {/* Interactive hit slices covering both panes */}
-          {parsed.map((d, i) => {
-            const sliceW = plotW / parsed.length
-            const x = Math.max(padLeft, xAt(i) - sliceW / 2)
-            return (
-              <rect
-                key={`${d.pt.timestamp}-${String(i)}`}
-                x={x}
-                y={priceTop}
-                width={sliceW}
-                height={barBottom - priceTop}
-                fill="transparent"
-                onMouseEnter={() => {
-                  setHoveredIdx(i)
-                }}
-              />
-            )
-          })}
 
           {/* Price axis labels */}
           <text
             x={padLeft + 2}
             y={priceTop - 5}
-            fill="#aa98a0"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
+            fill="var(--color-content-tertiary)"
           >
             High {spotMax.toFixed(decimals)}
           </text>
           <text
             x={padLeft + 2}
             y={priceBottom - 4}
-            fill="#aa98a0"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
+            fill="var(--color-content-tertiary)"
           >
             Low {spotMin.toFixed(decimals)}
           </text>
@@ -404,9 +372,7 @@ function FeedPriceAndUncertaintyChart({
           <text
             x={padLeft}
             y={height - 6}
-            fill="#aa98a0"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
+            fill="var(--color-content-tertiary)"
           >
             {formatAxisTimeUtc(parsed[0].pt.timestamp)} UTC
           </text>
@@ -414,20 +380,18 @@ function FeedPriceAndUncertaintyChart({
             x={width / 2}
             y={height - 6}
             textAnchor="middle"
-            fill="#aa98a0"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
+            fill="var(--color-content-tertiary)"
           >
-            {formatAxisTimeUtc(parsed[Math.floor(parsed.length / 2)].pt.timestamp)} UTC ·{' '}
+            <tspan className="hidden xs:inline">
+              {formatAxisTimeUtc(parsed[Math.floor(parsed.length / 2)].pt.timestamp)} UTC ·{' '}
+            </tspan>
             {String(parsed.length)} samples
           </text>
           <text
             x={width - padRight}
             y={height - 6}
             textAnchor="end"
-            fill="#aa98a0"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
+            fill="var(--color-content-tertiary)"
           >
             {formatAxisTimeUtc(parsed[parsed.length - 1].pt.timestamp)} UTC
           </text>
@@ -447,13 +411,17 @@ export function OracleFeedDetailPage() {
   const data = feedQuery.data
   const chain = resolvePerpsChain(data?.network.chainId ?? protocol.chainId)
   const maxConfLimit = data?.thresholds.maxConfidenceRatioBps ?? 25
-  const dotColor = data ? (CURRENCY_DOT_COLORS[data.feed.symbol] ?? '#FFB78B') : '#FFB78B'
+  const dotColor = currencyColor(data?.feed.symbol ?? '')
 
   const awaitingDeploy =
     feedQuery.isError &&
     feedQuery.error instanceof InsightsApiError &&
     feedQuery.error.status === 404 &&
     !validParam
+
+  const age = data?.latest.ageSeconds
+  const limit = data?.thresholds.orderStalenessLimitSeconds
+  const ageTone: StatusTone = age == null || limit == null ? 'info' : age > limit ? 'stale' : 'live'
 
   const basketExceeded =
     data?.latest.aggregateBasketUncertaintyBps != null &&
@@ -513,18 +481,24 @@ export function OracleFeedDetailPage() {
           data ? (
             <>
               {data.allFeeds.length > 0 ? (
-                <nav aria-label="Switch Pyth FX feed" className="flex flex-wrap items-center gap-1.5">
+                <SlidingGroup
+                  as="nav"
+                  indicatorClassName="border border-brand-peach/60 bg-brand-peach/15"
+                  aria-label="Switch Pyth FX feed"
+                  className="grid w-full grid-cols-3 gap-1.5 xs:flex xs:w-auto xs:flex-wrap"
+                >
                   {data.allFeeds.map((item) => {
                     const active = item.feedId.toLowerCase() === data.feed.feedId.toLowerCase()
-                    const itemColor = CURRENCY_DOT_COLORS[item.symbol] ?? '#FFB78B'
+                    const itemColor = currencyColor(item.symbol)
                     return (
                       <Link
                         key={item.feedId}
+                        aria-current={active ? 'page' : undefined}
                         to={oracleFeedPath(item.feedId)}
-                        className={`inline-flex h-7 items-center gap-1.5 border px-2 font-mono text-[11px] leading-none transition-colors ${
+                        className={`inline-flex min-h-touch items-center justify-center gap-1.5 border px-2 font-mono text-xs leading-none transition-colors lg:min-h-control ${
                           active
-                            ? 'border-brand-peach/60 bg-brand-peach/15 font-semibold text-brand-peach'
-                            : 'border-brand-border/25 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                            ? 'border-transparent font-semibold text-brand-peach'
+                            : 'border-brand-border/25 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                         }`}
                       >
                         <span
@@ -536,7 +510,7 @@ export function OracleFeedDetailPage() {
                       </Link>
                     )
                   })}
-                </nav>
+                </SlidingGroup>
               ) : null}
               {data.latest.updateId ? (
                 <BreadcrumbActionLink to={oracleUpdatePath(data.latest.updateId)}>
@@ -551,6 +525,7 @@ export function OracleFeedDetailPage() {
       {!validParam ? (
         <Panel className="p-6">
           <EmptyState
+            pageHeading
             title="Invalid Pyth FX feed identifier"
             message="Provide one of the 6 canonical PLXY 32-byte Pyth feed IDs (0x...) or currency pair slugs (e.g. eur-usd, usd-jpy)."
           />
@@ -562,12 +537,14 @@ export function OracleFeedDetailPage() {
       ) : awaitingDeploy ? (
         <Panel className="p-6">
           <EmptyState
+            pageHeading
             title="Pyth Feed endpoint awaiting backend deployment"
             message="Deploy GET /api/insights/v1/oracle/feeds/:feedId to inspect per-feed Pyth FX telemetry."
           />
         </Panel>
       ) : feedQuery.isError ? (
         <ErrorState
+          pageHeading
           title="Unable to load Pyth feed telemetry"
           message={feedQuery.error.message}
           onRetry={() => void feedQuery.refetch()}
@@ -584,28 +561,23 @@ export function OracleFeedDetailPage() {
                     style={{ backgroundColor: dotColor }}
                     aria-hidden="true"
                   />
-                  <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-brand-peach">
+                  <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                     Pyth FX Feed · {data.feed.pythSymbol}
                   </p>
                   <StatusPill
-                    tone={
-                      data.latest.ageSeconds != null &&
-                      data.thresholds.orderStalenessLimitSeconds != null &&
-                      data.latest.ageSeconds > data.thresholds.orderStalenessLimitSeconds
-                        ? 'degraded'
-                        : 'live'
-                    }
+                    tone={ageTone}
                     label={
-                      data.latest.ageSeconds != null
-                        ? `Persisted · ${String(data.latest.ageSeconds)}s old`
-                        : 'Persisted'
+                      age == null
+                        ? 'Persisted'
+                        : `${ageTone === 'stale' ? 'Stale' : 'Persisted'} · ${formatDurationCompact(age)} old`
                     }
+                    title={age == null ? undefined : `Persisted feed · ${String(age)}s old`}
                   />
-                  <span className="border border-brand-border/30 bg-app-bg px-2 py-0.5 font-mono text-[11px] text-content-secondary">
+                  <span className="border border-brand-border/30 bg-app-bg px-2 py-0.5 font-mono text-xs text-content-secondary">
                     {data.feed.historyChannel}
                   </span>
                   {data.feed.inverted ? (
-                    <span className="border border-brand-yellow/40 bg-brand-yellow/10 px-2 py-0.5 font-mono text-[11px] text-brand-yellow">
+                    <span className="border border-neutral-info/40 bg-neutral-info/10 px-2 py-0.5 font-mono text-xs text-neutral-info">
                       Inverted → {data.feed.symbol}
                     </span>
                   ) : null}
@@ -617,7 +589,7 @@ export function OracleFeedDetailPage() {
                       {priceMode === 'raw'
                         ? formatRawPythPrice(data.latest.rawPrice, data.feed.exponent)
                         : formatEightDec(data.latest.price)}
-                      <span className="ml-2 text-lg font-medium text-content-secondary">
+                      <span className="ml-2 text-xl font-medium text-content-secondary">
                         {priceMode === 'raw' ? data.feed.feedSymbol : data.feed.symbol}
                       </span>
                     </h1>
@@ -627,11 +599,11 @@ export function OracleFeedDetailPage() {
                           className={
                             basketExceeded ||
                             (maxConfLimit > 0 && data.latest.confidenceBps > maxConfLimit)
-                              ? 'text-brand-orange'
+                              ? 'text-negative'
                               : maxConfLimit > 0 &&
                                   data.latest.confidenceBps >= maxConfLimit * 0.7
-                                ? 'text-brand-yellow'
-                                : 'text-positive'
+                                ? 'text-warning'
+                                : 'text-neutral-info'
                           }
                         >
                           ±{data.latest.confidenceBps.toFixed(1)} bps uncertainty
@@ -643,7 +615,7 @@ export function OracleFeedDetailPage() {
                             data.latest.change24hBps > 0
                               ? 'text-positive'
                               : data.latest.change24hBps < 0
-                                ? 'text-brand-orange'
+                                ? 'text-negative'
                                 : 'text-content-secondary'
                           }
                         >
@@ -660,19 +632,21 @@ export function OracleFeedDetailPage() {
                   </div>
 
                   {/* Raw vs Normalized toggle */}
-                  <div
+                  <SlidingGroup
+                    indicatorClassName="bg-brand-peach/20"
                     role="group"
                     aria-label="Price display orientation"
-                    className="inline-flex border border-brand-border/35 bg-app-bg p-0.5 font-mono text-[11px]"
+                    className="inline-flex border border-brand-border/35 bg-app-bg p-0.5 font-mono text-xs"
                   >
                     <button
                       type="button"
+                      aria-pressed={priceMode === 'raw'}
                       onClick={() => {
                         setPriceMode('raw')
                       }}
-                      className={`px-2.5 py-1 transition-colors ${
+                      className={`min-h-touch px-2.5 py-1 transition-colors lg:min-h-control ${
                         priceMode === 'raw'
-                          ? 'bg-brand-peach/20 font-semibold text-brand-peach'
+                          ? 'font-semibold text-brand-peach'
                           : 'text-content-tertiary hover:text-content-primary'
                       }`}
                     >
@@ -680,24 +654,25 @@ export function OracleFeedDetailPage() {
                     </button>
                     <button
                       type="button"
+                      aria-pressed={priceMode === 'normalized'}
                       onClick={() => {
                         setPriceMode('normalized')
                       }}
-                      className={`px-2.5 py-1 transition-colors ${
+                      className={`min-h-touch px-2.5 py-1 transition-colors lg:min-h-control ${
                         priceMode === 'normalized'
-                          ? 'bg-brand-peach/20 font-semibold text-brand-peach'
+                          ? 'font-semibold text-brand-peach'
                           : 'text-content-tertiary hover:text-content-primary'
                       }`}
                     >
                       Normalized ({data.feed.symbol})
                     </button>
-                  </div>
+                  </SlidingGroup>
                 </div>
 
                 {/* Hex Feed ID + verification links */}
                 <div className="space-y-2 border-t border-brand-border/15 pt-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-content-tertiary">
+                    <span className="font-mono text-xs uppercase tracking-kicker text-content-tertiary">
                       Pyth Hermes Feed ID (bytes32)
                     </span>
                     <CopyButton
@@ -735,35 +710,35 @@ export function OracleFeedDetailPage() {
                 <dl className="grid grid-cols-1 gap-4 font-mono text-xs sm:grid-cols-2">
                   <div className="border border-brand-border/20 bg-app-bg/50 p-3">
                     <dt className="text-content-tertiary">PLXY Basket Share</dt>
-                    <dd className="mt-1 text-lg font-bold tabular-nums text-content-primary">
+                    <dd className="mt-1 text-xl font-bold tabular-nums text-content-primary">
                       {data.latest.effectiveShareBps != null
                         ? `${(data.latest.effectiveShareBps / 100).toFixed(2)}%`
                         : `${(data.feed.weightBps / 100).toFixed(1)}%`}
                     </dd>
-                    <p className="mt-0.5 text-[11px] text-content-tertiary">
+                    <dd className="mt-0.5 text-xs text-content-tertiary">
                       Target {(data.feed.weightBps / 100).toFixed(1)}%
                       {data.latest.contribution
                         ? ` · Contrib ${formatEightDec(data.latest.contribution)}`
                         : ''}
-                    </p>
+                    </dd>
                   </div>
 
                   <div className="border border-brand-border/20 bg-app-bg/50 p-3">
                     <dt className="text-content-tertiary">Basket Uncertainty Impact</dt>
                     <dd
-                      className={`mt-1 text-lg font-bold tabular-nums ${
-                        basketExceeded ? 'text-brand-orange' : 'text-positive'
+                      className={`mt-1 text-xl font-bold tabular-nums ${
+                        basketExceeded ? 'text-negative' : 'text-neutral-info'
                       }`}
                     >
                       {data.latest.basketImpactBps != null
                         ? formatBasketImpactBps(data.latest.basketImpactBps)
                         : '—'}
                     </dd>
-                    <p className="mt-0.5 text-[11px] text-content-tertiary">
+                    <dd className="mt-0.5 text-xs text-content-tertiary">
                       {data.latest.aggregateBasketUncertaintyBps != null
                         ? `Basket ±${data.latest.aggregateBasketUncertaintyBps.toFixed(1)} bps (${formatCapShare((data.latest.aggregateBasketUncertaintyBps / maxConfLimit) * 100)} of ±${String(maxConfLimit)} cap)`
                         : `Aggregate basket cap ±${String(maxConfLimit)} bps`}
-                    </p>
+                    </dd>
                   </div>
 
                   <div className="border border-brand-border/20 bg-app-bg/50 p-3">
@@ -781,8 +756,8 @@ export function OracleFeedDetailPage() {
                         className={
                           data.stats24h.maxConfidenceBps != null &&
                           data.stats24h.maxConfidenceBps >= maxConfLimit * 0.7
-                            ? 'text-brand-yellow'
-                            : 'text-positive'
+                            ? 'text-warning'
+                            : 'text-neutral-info'
                         }
                       >
                         {data.stats24h.maxConfidenceBps != null
@@ -790,13 +765,13 @@ export function OracleFeedDetailPage() {
                           : '—'}
                       </span>
                     </dd>
-                    <p className="mt-0.5 text-[11px] text-content-tertiary">
+                    <dd className="mt-0.5 text-xs text-content-tertiary">
                       Max basket impact{' '}
                       {data.stats24h.maxBasketImpactBps != null
                         ? formatBasketImpactBps(data.stats24h.maxBasketImpactBps)
                         : '—'}{' '}
                       · {String(data.stats24h.confidenceRejections24h)} conf rej (24h)
-                    </p>
+                    </dd>
                   </div>
 
                   <div className="border border-brand-border/20 bg-app-bg/50 p-3">
@@ -810,7 +785,7 @@ export function OracleFeedDetailPage() {
                         className={
                           data.stats24h.maxDriftSeconds != null &&
                           data.stats24h.maxDriftSeconds > data.thresholds.maxComponentDivergenceSeconds
-                            ? 'text-brand-orange'
+                            ? 'text-negative'
                             : 'text-content-secondary'
                         }
                       >
@@ -819,15 +794,15 @@ export function OracleFeedDetailPage() {
                           : '—'}
                       </span>
                     </dd>
-                    <p className="mt-0.5 text-[11px] text-content-tertiary">
+                    <dd className="mt-0.5 text-xs text-content-tertiary">
                       Oldest leg in {String(data.stats24h.laggingLegCount)}/
                       {String(data.stats24h.sampleCount)} samples · ≤
                       {String(data.thresholds.maxComponentDivergenceSeconds)}s spread cap
-                    </p>
+                    </dd>
                   </div>
                 </dl>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-border/15 pt-3 font-mono text-[11px] text-content-tertiary">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-border/15 pt-3 font-mono text-xs text-content-tertiary">
                   <span>
                     Exponent:{' '}
                     <strong className="text-content-secondary">
@@ -860,7 +835,7 @@ export function OracleFeedDetailPage() {
                     {priceMode === 'normalized' ? '; dashed line = base price' : ''})
                   </p>
                 </div>
-                <span className="font-mono text-[11px] text-content-tertiary">
+                <span className="font-mono text-xs text-content-tertiary">
                   24h range:{' '}
                   {priceMode === 'raw'
                     ? `${formatRawPythPrice(data.stats24h.minRawPrice, data.feed.exponent)} – ${formatRawPythPrice(data.stats24h.maxRawPrice, data.feed.exponent)}`
@@ -895,7 +870,7 @@ export function OracleFeedDetailPage() {
               </div>
 
               <div className="mt-4 grid gap-4 lg:grid-cols-12">
-                <dl className="grid min-w-0 grid-cols-1 gap-3 font-mono text-xs sm:grid-cols-2 lg:col-span-5">
+                <dl className="grid min-w-0 grid-cols-1 gap-3 font-mono text-xs sm:grid-cols-2 lg:col-span-6 xl:col-span-5">
                   <div>
                     <dt className="text-content-tertiary">Latest Update</dt>
                     <dd className="mt-0.5 text-content-primary">
@@ -909,7 +884,7 @@ export function OracleFeedDetailPage() {
                       ) : (
                         '—'
                       )}{' '}
-                      <span className="text-content-tertiary">
+                      <span className="wrap-anywhere text-content-tertiary">
                         ({data.latest.source ?? 'unknown'})
                       </span>
                     </dd>
@@ -986,10 +961,10 @@ export function OracleFeedDetailPage() {
                   </div>
                 </dl>
 
-                <div className="min-w-0 space-y-3 lg:col-span-7">
+                <div className="min-w-0 space-y-3 lg:col-span-6 xl:col-span-7">
                   {updateHex ? (
                     <div className="min-w-0 space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
                         <span className="text-content-tertiary">Signed Update Data (Hermes VAA)</span>
                         <CopyButton
                           value={updateHex}
@@ -997,7 +972,7 @@ export function OracleFeedDetailPage() {
                           ariaLabel="Copy signed Pyth VAA hex"
                         />
                       </div>
-                      <code className="block max-w-full truncate border border-brand-border/20 bg-app-bg px-2.5 py-1.5 font-mono text-[11px] text-content-secondary">
+                      <code className="block max-w-full truncate border border-brand-border/20 bg-app-bg px-2.5 py-1.5 font-mono text-xs text-content-secondary">
                         {updateHex}
                       </code>
                     </div>
@@ -1005,7 +980,7 @@ export function OracleFeedDetailPage() {
 
                   {castVerifyCommand && fullCastVerifyCommand ? (
                     <div className="min-w-0 space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
                         <span className="text-content-tertiary">
                           Independent Verification via Foundry <code className="text-content-secondary">cast</code>
                         </span>
@@ -1016,7 +991,7 @@ export function OracleFeedDetailPage() {
                         />
                       </div>
                       <code
-                        className="block max-w-full truncate border border-brand-border/20 bg-app-bg px-2.5 py-1.5 font-mono text-[11px] text-content-secondary"
+                        className="block max-w-full truncate border border-brand-border/20 bg-app-bg px-2.5 py-1.5 font-mono text-xs text-content-secondary"
                         title={castVerifyCommand}
                       >
                         {castVerifyCommand}
@@ -1024,7 +999,7 @@ export function OracleFeedDetailPage() {
                     </div>
                   ) : null}
 
-                  <p className="text-[11px] leading-relaxed text-content-tertiary">
+                  <p className="text-xs leading-relaxed text-content-tertiary">
                     Pyth does not publicly enumerate individual publisher quotes per feed; price
                     authenticity is verified cryptographically via Wormhole guardian signatures in
                     the signed payload above.
@@ -1054,25 +1029,25 @@ export function OracleFeedDetailPage() {
             <Panel>
               {data.recentUpdates.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[720px] text-left text-sm">
+                  <table className="w-full min-w-2xl text-left text-sm">
                     <caption className="sr-only">
                       Recent persisted Pyth updates for {data.feed.pythSymbol}
                     </caption>
                     <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                       <tr>
-                        <th scope="col" className="px-3 py-3.5">Update</th>
-                        <th scope="col" className="px-3 py-3.5">Publish Time</th>
-                        <th scope="col" className="px-3 py-3.5">Raw ({data.feed.feedSymbol})</th>
-                        <th scope="col" className="px-3 py-3.5">Normalized ({data.feed.symbol})</th>
+                        <th scope="col" className="px-3 py-3">Update</th>
+                        <th scope="col" className="px-3 py-3">Publish Time</th>
+                        <th scope="col" className="px-3 py-3 text-right">Raw ({data.feed.feedSymbol})</th>
+                        <th scope="col" className="px-3 py-3 text-right">Normalized ({data.feed.symbol})</th>
                         <th
                           scope="col"
-                          className="px-3 py-3.5"
+                          className="px-3 py-3"
                           title={`Pyth ± confidence interval and weighted contribution toward ±${String(maxConfLimit)} bps basket cap (narrower is tighter)`}
                         >
                           Uncertainty (±)
                         </th>
-                        <th scope="col" className="px-3 py-3.5">Drift</th>
-                        <th scope="col" className="px-3 py-3.5">On-Chain Tx</th>
+                        <th scope="col" className="px-3 py-3 text-right">Drift</th>
+                        <th scope="col" className="px-3 py-3">On-Chain Tx</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1091,17 +1066,17 @@ export function OracleFeedDetailPage() {
                               >
                                 #{upd.updateId}
                               </Link>
-                              <div className="max-w-[132px] truncate text-[11px] text-content-tertiary" title={upd.source}>
+                              <div className="max-w-32 truncate text-xs text-content-tertiary" title={upd.source}>
                                 {upd.source}
                               </div>
                             </td>
                             <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums text-content-secondary">
                               {formatTimeSecondsUtc(upd.publishTime)}
                             </td>
-                            <td className="whitespace-nowrap px-3 py-3 font-mono text-xs font-semibold tabular-nums text-content-primary">
+                            <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-xs font-semibold tabular-nums text-content-primary">
                               {formatRawPythPrice(upd.rawPrice, upd.exponent ?? data.feed.exponent)}
                             </td>
-                            <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums text-content-secondary">
+                            <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
                               {formatEightDec(upd.price)}
                             </td>
                             <td className="px-3 py-3">
@@ -1112,11 +1087,11 @@ export function OracleFeedDetailPage() {
                                 basketExceeded={basketExceeded}
                               />
                             </td>
-                            <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums">
+                            <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-xs tabular-nums">
                               <span
                                 className={
                                   driftExceeded
-                                    ? 'font-semibold text-brand-orange'
+                                    ? 'font-semibold text-negative'
                                     : 'text-content-secondary'
                                 }
                               >
@@ -1128,7 +1103,7 @@ export function OracleFeedDetailPage() {
                                 <div>
                                   <TxHashLink txHash={upd.settlementTxHash} />
                                   {upd.ordersSettledCount > 0 ? (
-                                    <div className="mt-0.5 text-[11px] text-content-tertiary">
+                                    <div className="mt-0.5 text-xs text-content-tertiary">
                                       {String(upd.ordersSettledCount)} order
                                       {upd.ordersSettledCount === 1 ? '' : 's'} settled
                                     </div>

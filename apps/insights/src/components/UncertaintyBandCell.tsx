@@ -35,23 +35,23 @@ export function UncertaintyBandCell({
   const formattedImpact = hasImpact ? formatBasketImpactBps(basketImpactBps) : null
 
   const valueColorClass = impactCapExceeded
-    ? 'font-semibold text-brand-orange'
+    ? 'font-semibold text-negative'
     : isFeedWide
-      ? 'font-semibold text-brand-yellow'
+      ? 'font-semibold text-warning'
       : 'font-semibold text-content-primary'
 
   const bandColorClass = impactCapExceeded
-    ? 'bg-brand-orange'
+    ? 'bg-negative'
     : isFeedWide
-      ? 'bg-brand-yellow'
-      : 'bg-positive'
+      ? 'bg-warning'
+      : 'bg-neutral-info'
 
   const trackBorderClass = impactCapExceeded
-    ? 'border-brand-orange/60'
+    ? 'border-negative/60'
     : 'border-brand-border/35'
 
   const sublineColorClass = impactCapExceeded
-    ? 'text-brand-orange'
+    ? 'text-negative'
     : 'text-content-tertiary'
 
   const meterLabel = formattedImpact
@@ -61,7 +61,7 @@ export function UncertaintyBandCell({
   return (
     <div className="font-mono text-xs tabular-nums">
       <div className="flex items-center gap-2">
-        <span className={`min-w-[9ch] whitespace-nowrap ${valueColorClass}`}>{formattedBps}</span>
+        <span className={`min-w-rate whitespace-nowrap ${valueColorClass}`}>{formattedBps}</span>
         {basketCapBps > 0 ? (
           <div
             role="meter"
@@ -90,7 +90,7 @@ export function UncertaintyBandCell({
         ) : null}
       </div>
       {formattedImpact ? (
-        <div className={`mt-0.5 whitespace-nowrap text-[11px] ${sublineColorClass}`}>
+        <div className={`mt-0.5 whitespace-nowrap text-xs ${sublineColorClass}`}>
           Basket: {formattedImpact}
         </div>
       ) : null}

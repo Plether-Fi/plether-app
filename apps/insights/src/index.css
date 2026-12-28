@@ -1,28 +1,40 @@
-@import "tailwindcss";
+@import "tailwindcss" source("./");
+@import "./tokens.css";
+@import "./interactions.css";
 
-@theme {
-  --color-app-bg: #250917;
-  --color-app-bg-deep: #19040f;
-  --color-surface-panel: #3b212d;
-  --color-surface-raised: #482937;
-  --color-content-primary: #fff5f9;
-  --color-content-secondary: #d8cbd0;
-  --color-content-tertiary: #aa98a0;
-  --color-positive: #00ff99;
-  --color-positive-dark: #00cc77;
-  --color-brand-orange: #ff572d;
-  --color-brand-peach: #ffab96;
-  --color-brand-yellow: #f7d977;
-  --color-brand-border: #ffab96;
-  --font-sans: 'Uncut Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+@utility insights-shell {
+  @apply mx-auto w-full max-w-7xl px-3 xs:px-4 sm:px-6 lg:px-8;
+}
+
+@utility selected-control {
+  background-color: var(--color-surface-raised);
+  color: var(--color-interactive);
+  border-color: color-mix(in srgb, var(--color-interactive) 60%, transparent);
+}
+
+@utility action-target {
+  @apply inline-flex items-center justify-center;
+}
+
+.action-target, .primary-action, main .insights-tabs > button {
+  @apply min-h-touch min-w-touch;
+  @variant lg { @apply min-h-control min-w-control; }
+}
+
+@utility primary-action {
+  background-color: var(--color-interactive);
+  color: var(--color-on-accent);
+  border-color: var(--color-interactive);
+  &:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-interactive) 90%, var(--color-content-primary));
+  }
 }
 
 :root {
   color-scheme: dark;
-  color: #fff5f9;
-  background: #250917;
-  font-family: 'Uncut Sans', ui-sans-serif, system-ui, sans-serif;
+  color: var(--color-content-primary);
+  background: var(--color-app-bg);
+  font-family: var(--font-sans);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -34,35 +46,36 @@
 }
 
 html {
-  min-width: 320px;
   min-height: 100%;
-  background: #250917;
+  background: var(--color-app-bg);
 }
 
 body {
-  min-width: 320px;
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0;
-  background-color: #250917;
+  /* Keep the same shell width as short placeholders give way to long pages.
+     Custom WebKit scrollbars can ignore scrollbar-gutter on overlay systems. */
+  overflow-y: scroll;
+  background-color: var(--color-app-bg);
 }
 
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: var(--space-8);
+  height: var(--space-8);
 }
 
 ::-webkit-scrollbar-track {
-  background: #19040f;
+  background: var(--color-app-bg-deep);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #ffab96;
-  border-radius: 4px;
+  background: var(--color-interactive);
+  border-radius: var(--radius-full);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #ffc0b0;
+  background: var(--color-content-primary);
 }
 
 .scrollbar-none {
@@ -81,23 +94,62 @@ input[type='search'] {
 }
 
 ::selection {
-  color: #250917;
-  background: #ffab96;
+  color: var(--color-on-accent);
+  background: var(--color-interactive);
 }
 
 :focus-visible:not([role='dialog']) {
-  outline: 2px solid #ffab96;
-  outline-offset: 3px;
+  outline: 2px solid var(--color-interactive);
+  outline-offset: var(--space-2);
 }
 
+:root[data-insights-theme='ivory'] .insights-header img,
+:root[data-insights-theme='ivory'] #privy-modal-content img[src$="/logomark.svg"] {
+  filter: brightness(0) saturate(100%) invert(17%) sepia(19%) saturate(1144%) hue-rotate(111deg);
+}
+
+.insights-layout main h1:not(.font-mono, .sr-only, .macro-desk h1) {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -.045em;
+}
+
+.insights-theme {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-header-action);
+  height: var(--size-header-action);
+  border: 1px solid color-mix(in srgb, var(--color-brand-border) 35%, transparent);
+  background: var(--color-app-bg);
+  color: var(--color-interactive);
+}
+.insights-theme:hover { border-color: currentColor; }
+/* The native clear button reserves space even when the search field is empty. */
+.insights-header input:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
+}
+.insights-theme svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
 #root {
   min-height: 100vh;
+}
+
+/* Keep the footer below the fold through both route and data loading. */
+.insights-layout main:has(.skeleton) {
+  min-height: 100dvh;
 }
 
 .skeleton {
   position: relative;
   overflow: hidden;
-  background: rgb(255 245 249 / 0.08);
+  background: color-mix(in srgb, var(--color-content-primary) 8%, transparent);
 }
 
 .skeleton::after {
@@ -105,7 +157,7 @@ input[type='search'] {
   inset: 0;
   content: '';
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgb(255 245 249 / 0.08), transparent);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-content-primary) 8%, transparent), transparent);
   animation: shimmer 1.5s infinite;
 }
 
@@ -117,7 +169,7 @@ input[type='search'] {
   display: block;
 }
 
-@media (min-width: 640px) {
+@media (width >= 40rem) {
   .activity-table-desktop {
     display: block;
   }
@@ -128,22 +180,22 @@ input[type='search'] {
 }
 
 .modal-backdrop-enter {
-  animation: modal-backdrop-fade 150ms ease-out both;
+  animation: modal-backdrop-fade 180ms ease-out both;
 }
 
 .modal-panel-enter {
-  animation: modal-panel-rise-mobile 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modal-panel-rise-mobile 220ms var(--insights-ease) both;
 }
 
-@media (min-width: 640px) {
+@media (width >= 40rem) {
   .modal-panel-enter {
-    animation: modal-panel-rise-desktop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: modal-panel-rise-desktop 200ms var(--insights-ease) both;
   }
 }
 
 @keyframes modal-backdrop-fade {
   from {
-    opacity: 0.4;
+    opacity: 0.01;
   }
   to {
     opacity: 1;
@@ -152,7 +204,7 @@ input[type='search'] {
 
 @keyframes modal-panel-rise-mobile {
   from {
-    opacity: 0.9;
+    opacity: 0.01;
     transform: translate3d(0, 16px, 0);
   }
   to {
@@ -163,8 +215,8 @@ input[type='search'] {
 
 @keyframes modal-panel-rise-desktop {
   from {
-    opacity: 0.9;
-    transform: translate3d(0, 6px, 0);
+    opacity: 0.01;
+    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
@@ -191,30 +243,30 @@ input[type='search'] {
 
 /* Keep Privy portals on Plether's palette, including the native wallet UI. */
 body {
-  --privy-border-radius-sm: 0px;
-  --privy-border-radius-md: 0px;
-  --privy-border-radius-mdlg: 0px;
-  --privy-border-radius-lg: 0px;
-  --privy-border-radius-full: 0px;
+  --privy-border-radius-sm: var(--radius-surface);
+  --privy-border-radius-md: var(--radius-surface);
+  --privy-border-radius-mdlg: var(--radius-surface);
+  --privy-border-radius-lg: var(--radius-surface);
+  --privy-border-radius-full: var(--radius-surface);
   --privy-color-background: var(--color-surface-panel);
-  --privy-color-background-2: #432936;
-  --privy-color-background-3: #523744;
-  --privy-color-foreground: #fff5f9;
-  --privy-color-foreground-2: #d8cbd0;
-  --privy-color-foreground-3: #baa5af;
-  --privy-color-foreground-4: rgba(255, 171, 150, 0.22);
-  --privy-color-foreground-accent: #fff;
-  --privy-color-accent: #ff572d;
-  --privy-color-accent-light: #ffab96;
-  --privy-color-accent-lightest: #61313b;
-  --privy-color-accent-dark: #e84a24;
-  --privy-color-accent-darkest: #ad371b;
-  --privy-color-icon-default: #d8cbd0;
-  --privy-color-icon-muted: #baa5af;
-  --privy-color-icon-success: #00cc77;
-  --privy-color-success: #00cc77;
-  --privy-color-error: #ffab96;
-  --privy-color-error-light: #61313b;
+  --privy-color-background-2: var(--color-surface-canvas);
+  --privy-color-background-3: var(--color-surface-raised);
+  --privy-color-foreground: var(--color-content-primary);
+  --privy-color-foreground-2: var(--color-content-secondary);
+  --privy-color-foreground-3: var(--color-content-tertiary);
+  --privy-color-foreground-4: color-mix(in srgb, var(--color-brand-border) 28%, transparent);
+  --privy-color-foreground-accent: var(--color-on-accent);
+  --privy-color-accent: var(--color-interactive);
+  --privy-color-accent-light: var(--color-interactive);
+  --privy-color-accent-lightest: var(--color-surface-raised);
+  --privy-color-accent-dark: var(--color-interactive);
+  --privy-color-accent-darkest: var(--color-content-primary);
+  --privy-color-icon-default: var(--color-content-secondary);
+  --privy-color-icon-muted: var(--color-content-tertiary);
+  --privy-color-icon-success: var(--color-positive);
+  --privy-color-success: var(--color-positive);
+  --privy-color-error: var(--color-negative);
+  --privy-color-error-light: color-mix(in srgb, var(--color-negative) 12%, var(--color-surface-panel));
 }
 
 /* Keep Privy and HeadlessUI dialog chrome aligned with Plether's shared Modal. */
@@ -223,7 +275,7 @@ body {
 [id^="headlessui-dialog-"] button:has(svg.lucide-check) {
   color: var(--privy-color-foreground-2);
   background: transparent;
-  border-radius: 0;
+  border-radius: var(--radius-surface);
   border: 1px solid var(--privy-color-foreground-4);
 }
 
@@ -243,7 +295,7 @@ body {
 #privy-modal-content {
   border: 1px solid color-mix(in oklab, var(--color-brand-border) 40%, transparent);
   box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
-  max-height: calc(100dvh - 2rem);
+  max-height: calc(100dvh - var(--space-32));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -253,4 +305,79 @@ body {
   background: color-mix(in oklab, var(--color-app-bg) 80%, transparent);
   -webkit-backdrop-filter: blur(var(--blur-sm, 8px));
   backdrop-filter: blur(var(--blur-sm, 8px));
+}
+
+/* One set of links, headings and cells for both live and published ranks.
+   Keep the return visible next to the wallet when the full table won't fit. */
+@media (width < 64rem) {
+  .standings, .standings tbody { display: block; }
+  .standings thead { @apply sr-only; }
+  .standings tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'rank badge'
+      'wallet return'
+      'handle days'
+      'outcome amount';
+    align-items: center;
+    gap: var(--space-6) var(--space-12);
+    padding: var(--space-12) var(--space-16);
+  }
+  .standings td { padding: 0; overflow-wrap: anywhere; }
+  .standings [data-field='rank'] { grid-area: rank; }
+  .standings [data-field='wallet'] a { @apply inline-flex min-h-touch items-center; }
+  .standings [data-field='rank']::before { content: 'Rank '; }
+  .standings [data-field='badge'] { grid-area: badge; text-align: right; }
+  .standings [data-field='wallet'] { grid-area: wallet; }
+  .standings [data-field='handle'] { grid-area: handle; }
+  .standings [data-field='return'] { grid-area: return; @apply text-sm; }
+  .standings [data-field='days'] { grid-area: days; }
+  .standings [data-field='days']::before { content: 'Active days '; }
+  .standings [data-field='outcome'] { grid-area: outcome; }
+  .standings [data-field='pnl'], .standings [data-field='explorer'] { grid-area: amount; }
+  .standings [data-field='pnl']::before { display: block; content: 'Net P&L '; @apply text-xs text-content-tertiary; }
+  .standings [data-field='return']::before {
+    display: block;
+    content: 'Weekly return';
+    @apply font-sans text-xs font-normal text-content-tertiary;
+  }
+  .standings [data-field='explorer'] a { @apply inline-flex min-h-touch items-center; }
+}
+
+/* Keep the primary metrics in view on phones. Both layouts use the same
+   semantic table cells, so wallet and transaction actions stay in sync. */
+@media (width < 40rem) {
+  .overview-activity, .overview-activity tbody { display: block; }
+  .overview-activity thead { @apply sr-only; }
+  .overview-activity tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: var(--space-4) var(--space-12);
+    padding: var(--space-12) var(--space-16);
+  }
+  .overview-trades tr { grid-template-areas: 'action age' 'tx amount' 'wallet pnl'; }
+  .overview-leaders tr { grid-template-areas: 'rank badge' 'wallet return' 'wallet days'; }
+  .overview-activity td { padding: 0; white-space: normal; overflow-wrap: anywhere; }
+  .overview-activity [data-field='age'] { grid-area: age; text-align: right; }
+  .overview-activity [data-field='tx'] { grid-area: tx; }
+  .overview-activity [data-field='action'] { grid-area: action; }
+  .overview-activity [data-field='wallet'] { grid-area: wallet; }
+  .overview-activity [data-field='amount'] { grid-area: amount; }
+  .overview-activity [data-field='pnl'] { grid-area: pnl; }
+  .overview-activity [data-field='rank'] { grid-area: rank; }
+  .overview-activity [data-field='badge'] { grid-area: badge; text-align: right; }
+  .overview-activity [data-field='return'] { grid-area: return; @apply text-sm; }
+  .overview-activity [data-field='days'] { grid-area: days; }
+  .overview-activity [data-field='days']::before { content: 'Active days '; }
+  .overview-activity [data-field='amount']::before { content: 'Amount'; }
+  .overview-activity [data-field='pnl']::before { content: 'PnL'; }
+  .overview-activity [data-field='return']::before { content: 'Weekly return'; }
+  .overview-activity :is([data-field='return'], [data-field='amount'], [data-field='pnl'])::before {
+    @apply block font-sans text-xs font-normal text-content-tertiary;
+  }
+  .overview-activity [data-field='tx'] a { @apply inline-flex min-h-touch items-center; }
+  .overview-activity [data-field='tx'] a::before { content: 'Tx'; @apply mr-2 text-content-tertiary; }
+  .overview-activity [data-field='wallet'] a { @apply min-h-touch content-center; }
 }

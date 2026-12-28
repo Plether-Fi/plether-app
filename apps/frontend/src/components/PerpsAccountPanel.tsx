@@ -1,4 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { formatUnits } from 'viem'
+import { PERPS_DECIMALS } from '../contracts/perpsConstants'
 import type { PerpsOrderHistoryRow, PerpsPendingOrder, PerpsPosition, PerpsTradeHistoryRow } from '../hooks'
 import { usePerpsTrading } from '../hooks'
 import { useLiveNowSeconds } from '../hooks/useLiveNowSeconds'
@@ -14,6 +16,7 @@ import { getExplorerTxUrl } from '../utils/explorer'
 import { getInsightsPositionUrl, getInsightsWalletUrl } from '../utils/insights'
 import { formatDisplayDxyPrice, formatPerpsNumber, formatPerpsPositionSize, formatPerpsSummaryAssets, formatPerpsAssets, formatSignedPerpsSummaryAssets, parsePerpsAssets, perpsSideLabel } from '../utils/perps'
 import { formatPercent } from '../utils/formatters'
+import { unformatQuantityInput } from '../utils/quantityInput'
 import { DOCS_LINKS } from '../config/docs'
 import { Alert, Button, FilterTabs, INFO_TOOLTIP_PANEL_CLASS_NAME, INFO_TOOLTIP_TRIGGER_CLASS_NAME, InsightsLinkButton, Input, Modal, ModalActions, ModalSection, TokenAmount, TokenLabel, Tooltip, TransactionHashLink, type TooltipDocsLink } from './ui'
 import type { PositionProtection } from '../contracts/positionProtection'
@@ -260,7 +263,7 @@ function ErrorState({ message, onRetry }: { message: string; onRetry?: () => voi
 }
 
 function isPositionMarginInput(value: string): boolean {
-  return /^\d*(?:[.,]\d{0,6})?$/.test(value.replaceAll(' ', ''))
+  return /^\d*(?:\.\d{0,6})?$/.test(value)
 }
 
 function AccountSummaryRow({ label, value }: { label: string; value: ReactNode }) {
@@ -905,6 +908,7 @@ function OpenPositionView({
           <div className="space-y-2">
             <Input
               label="Add margin"
+              formatQuantity
               inputMode="decimal"
               value={positionMarginAmount}
               disabled={positionMarginStatus === 'pending'}
@@ -912,7 +916,7 @@ function OpenPositionView({
               rightElement={<TokenLabel token={PERPS_SETTLEMENT_TOKEN_LABEL} />}
               error={isPositionMarginTooHigh ? 'Amount exceeds free USDG after accrued carry.' : undefined}
               onChange={(event) => {
-                const nextValue = event.target.value
+                const nextValue = unformatQuantityInput(event.target.value)
                 if (!isPositionMarginInput(nextValue)) return
                 setPositionMarginAmount(nextValue)
                 setPositionMarginError(undefined)
@@ -927,7 +931,7 @@ function OpenPositionView({
                   className="group cursor-pointer text-xs font-semibold text-brand-peach transition-colors enabled:hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-50"
                   disabled={fadRisk.marginShortfallAssets > positionMarginLimitRaw || positionMarginStatus === 'pending'}
                   onClick={() => {
-                    setPositionMarginAmount(formatPerpsAssets(fadRisk.marginShortfallAssets, 6))
+                    setPositionMarginAmount(formatUnits(fadRisk.marginShortfallAssets, PERPS_DECIMALS.ASSETS))
                     setPositionMarginError(undefined)
                   }}
                 >
@@ -941,7 +945,7 @@ function OpenPositionView({
                 className="group cursor-pointer text-xs font-semibold text-content-secondary transition-colors enabled:hover:text-brand-peach disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={positionMarginLimitRaw <= 0n || positionMarginStatus === 'pending'}
                 onClick={() => {
-                  setPositionMarginAmount(formatPerpsAssets(positionMarginLimitRaw, 6))
+                  setPositionMarginAmount(formatUnits(positionMarginLimitRaw, PERPS_DECIMALS.ASSETS))
                   setPositionMarginError(undefined)
                 }}
               >

@@ -1,0 +1,47 @@
+.fx-sandbox {
+  --lab-display: var(--font-display);
+  --lab-divider: color-mix(in srgb, var(--color-brand-border) 26%, transparent);
+  --lab-inset: var(--color-surface-canvas);
+  --lab-plot: color-mix(in srgb, var(--color-surface-panel), var(--color-app-bg));
+  --lab-rule: color-mix(in srgb, var(--color-brand-border) 48%, transparent);
+  --lab-on-accent: var(--color-on-accent);
+  --lab-loss: var(--color-negative);
+
+  /* Reserve predictable columns for quotes, percentages and scenario controls. */
+  --lab-chip-width: calc(16 * var(--spacing));
+  --lab-percent-width: calc(24 * var(--spacing));
+  --lab-field-width: calc(40 * var(--spacing));
+  --lab-rate-width: calc(40 * var(--spacing));
+  --lab-currency-height: calc(20 * var(--spacing));
+  --lab-control: var(--size-control);
+}
+:root[data-insights-theme='ivory'] .fx-sandbox {
+  --lab-unhedged: var(--color-chart-amber);
+}
+.lab-loss { color: var(--lab-loss, var(--color-brand-peach)); }
+
+@media (width < 64rem) {
+  .fx-sandbox { --lab-control: var(--size-touch); }
+  .lab { --lab-gutter: var(--space-16); }
+  .lab :is(button, select, summary) { min-height: var(--size-touch); min-width: var(--size-touch); }
+}
+@media (width >= 40rem) {
+  .fx-sandbox .lab-title-row { flex-wrap: nowrap; }
+  .fx-sandbox .lab-guided-actions { flex-shrink: 0; }
+}
+@media (width < 40rem) {
+  .fx-sandbox .lab-guided-actions { gap: var(--space-6); }
+  .fx-sandbox .lab-guided-actions .lab-button { justify-content: center; }
+}
+@media (width < 30rem) {
+  .fx-sandbox .lab:not(.lab-intro) .lab-title h1 {
+    font-size: var(--text-2xl);
+    line-height: var(--text-2xl--line-height);
+  }
+  .fx-sandbox .lab-title-row, .fx-sandbox .lab-guided-actions { gap: var(--space-4); }
+  .fx-sandbox .lab-title .lab-button {
+    font-size: var(--text-xs);
+    line-height: var(--text-xs--line-height);
+    padding-inline: var(--space-8);
+  }
+}

@@ -1,244 +1,117 @@
-import { useMemo, useState } from 'react'
-import {
-  buildShareCardSvg,
-  buildShareTweetUrl,
-  renderShareCardPng,
-  shareCardFilename,
-  svgToDataUrl,
-  type ShareCardData,
-} from '../utils/shareCard'
-import { Modal } from './Modal'
+import { useState } from 'react'
+import type { ShareCardData } from '../utils/shareCard'
+import type { ShareCardDialog } from './ShareCardDialog'
 
 export interface ShareCardOption {
   id: string
   label: string
   data: ShareCardData
+  imageOnly?: boolean
 }
 
-interface ShareCardModalProps {
-  cards: ShareCardOption[]
+type ShareCardModalProps = (
+  | { cards: ShareCardOption[]; loadMacroCards?: never }
+  | { cards?: never; loadMacroCards: () => Promise<ShareCardOption[]> }
+) & {
   initialCardId?: string
   triggerLabel?: string
+  triggerVariant?: 'primary' | 'secondary'
   shareUrl?: string
+  disabledReason?: string | null
+}
+
+interface ShareCardTriggerProps {
+  triggerLabel?: string
+  triggerVariant?: 'primary' | 'secondary'
+  loading?: boolean
+  onClick: () => void
+}
+
+function ShareCardTrigger({
+  triggerLabel = 'Share card', triggerVariant = 'primary', loading = false, onClick,
+}: ShareCardTriggerProps) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-busy={loading || undefined}
+      aria-disabled={loading || undefined}
+      onClick={loading ? undefined : onClick}
+      className={
+        triggerVariant === 'secondary'
+          ? 'action-target cursor-pointer items-center gap-2 whitespace-nowrap border border-brand-border/35 bg-app-bg/70 px-4 py-2 font-sans text-sm font-semibold leading-5 text-content-primary transition-colors hover:border-interactive hover:text-interactive focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
+          : 'inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border primary-action px-4 py-2 font-sans text-sm font-semibold leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
+      }
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 12 12"
+        className="size-4 shrink-0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <circle cx="9.25" cy="2.75" r="1.45" />
+        <circle cx="2.75" cy="6" r="1.45" />
+        <circle cx="9.25" cy="9.25" r="1.45" />
+        <path d="M4.05 5.35L7.95 3.4M4.05 6.65L7.95 8.6" />
+      </svg>
+      <span className="insights-label">{triggerLabel}</span>
+    </button>
+  )
+}
+
+interface Snapshot {
+  Dialog: typeof ShareCardDialog
+  cards: ShareCardOption[]
+  initialCardId?: string
+  open: boolean
 }
 
 export function ShareCardModal({
-  cards,
-  initialCardId,
-  triggerLabel = 'Share card',
-  shareUrl,
+  cards = [], loadMacroCards, initialCardId, triggerLabel, triggerVariant, shareUrl, disabledReason,
 }: ShareCardModalProps) {
-  const [isOpen, setIsOpen] = useState(false)
-  const [selectedId, setSelectedId] = useState<string>(initialCardId ?? cards.at(0)?.id ?? '')
-  const [busy, setBusy] = useState<'download' | 'copy' | null>(null)
-  const [feedback, setFeedback] = useState<string | null>(null)
+  const [snapshot, setSnapshot] = useState<Snapshot>()
+  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
 
-  const activeCard =
-    cards.find((card) => card.id === selectedId) ?? cards.at(0)
+  if (!cards.length && !loadMacroCards && !disabledReason && !snapshot?.open) return null
 
-  const svg = useMemo(
-    () => (isOpen && activeCard ? buildShareCardSvg(activeCard.data) : ''),
-    [isOpen, activeCard],
-  )
-  const previewSrc = useMemo(() => (svg ? svgToDataUrl(svg) : ''), [svg])
-
-  if (!activeCard) return null
-
-  const pageOrigin =
-    typeof window !== 'undefined' && window.location.origin.startsWith('http')
-      ? window.location.origin
-      : 'https://insights.plether.com'
-  const canonicalCardUrl = (() => {
-    if (activeCard.data.kind === 'liquidity_efficiency') {
-      return `${pageOrigin}/liquidity`
-    }
-    if (activeCard.data.kind === 'oracle_price') {
-      return activeCard.data.updateId
-        ? `${pageOrigin}/oracle/updates/${encodeURIComponent(activeCard.data.updateId)}`
-        : `${pageOrigin}/oracle`
-    }
-    const account = activeCard.data.account.toLowerCase()
-    if (activeCard.data.kind === 'trade' && activeCard.id.startsWith('trade-')) {
-      const tradeId = activeCard.id.slice('trade-'.length)
-      return `${pageOrigin}/wallets/${account}?trade=${encodeURIComponent(tradeId)}`
-    }
-    if (activeCard.data.kind === 'position') {
-      return `${pageOrigin}/wallets/${account}?card=position`
-    }
-    if (activeCard.data.kind === 'division') {
-      return `${pageOrigin}/divisions/wallets/${account}`
-    }
-    return `${pageOrigin}/wallets/${account}`
-  })()
-
-  const resolvedShareUrl = shareUrl ?? canonicalCardUrl
-  const tweetUrl = buildShareTweetUrl(activeCard.data, resolvedShareUrl)
-
-  function openModal() {
-    setSelectedId(initialCardId ?? cards.at(0)?.id ?? '')
-    setFeedback(null)
-    setIsOpen(true)
-  }
-
-  async function handleDownloadPng() {
-    if (!svg || !activeCard) return
-    setBusy('download')
-    setFeedback(null)
+  async function open() {
+    setStatus('loading')
     try {
-      const blob = await renderShareCardPng(svg)
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = shareCardFilename(activeCard.data)
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      URL.revokeObjectURL(url)
-      setFeedback('Downloaded high-res PNG (2400×1260)')
+      // Snapshot live data at the click, before the renderer and embedded fonts arrive.
+      const [{ ShareCardDialog }, frozenCards] = await Promise.all([
+        import('./ShareCardDialog'),
+        loadMacroCards ? loadMacroCards().catch(() => []) : structuredClone(cards),
+      ])
+      setSnapshot({ Dialog: ShareCardDialog, cards: frozenCards, initialCardId, open: true })
+      setStatus('idle')
     } catch {
-      setFeedback('Could not export PNG in this browser')
-    } finally {
-      setBusy(null)
+      setStatus('error')
     }
   }
 
-  async function handleCopyImage() {
-    if (!svg || !activeCard) return
-    setBusy('copy')
-    setFeedback(null)
-    try {
-      const blob = await renderShareCardPng(svg)
-      if (typeof ClipboardItem !== 'undefined' && 'clipboard' in navigator) {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
-        setFeedback('Copied PNG image to clipboard')
-      } else {
-        await handleDownloadPng()
-      }
-    } catch {
-      setFeedback('Clipboard image copy blocked — use Download PNG instead')
-    } finally {
-      setBusy(null)
-    }
+  if (status === 'error' && loadMacroCards && shareUrl) {
+    return <a className="md-btn" href={shareUrl} aria-label="Share from the release page">Share ↗</a>
   }
 
   return (
     <>
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        onClick={openModal}
-        className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border border-brand-orange bg-brand-orange px-3.5 py-2 font-sans text-sm font-semibold leading-5 text-content-primary transition-colors hover:bg-brand-orange/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach"
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 12 12"
-          className="h-3.5 w-3.5 shrink-0"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <circle cx="9.25" cy="2.75" r="1.45" />
-          <circle cx="2.75" cy="6" r="1.45" />
-          <circle cx="9.25" cy="9.25" r="1.45" />
-          <path d="M4.05 5.35L7.95 3.4M4.05 6.65L7.95 8.6" />
-        </svg>
-        <span>{triggerLabel}</span>
-      </button>
-
-      <Modal
-        isOpen={isOpen}
-        onClose={() => { setIsOpen(false) }}
-        title="Shareable social card"
-        subtitle="Export a verified 2400×1260 retina PNG for X, Discord, or Farcaster"
-        size="2xl"
-        busy={busy !== null}
-        footer={
-          <div className="space-y-3">
-            {feedback ? (
-              <p role="status" className="text-xs font-medium text-positive">
-                {feedback}
-              </p>
-            ) : null}
-            <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={() => {
-                    void handleCopyImage()
-                  }}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
-                >
-                  {busy === 'copy' ? 'Copying…' : 'Copy image'}
-                </button>
-                <a
-                  href={tweetUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 hover:border-brand-peach hover:bg-surface-panel hover:underline hover:underline-offset-4 sm:flex-none"
-                >
-                  Post on X ↗
-                </a>
-              </div>
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => {
-                  void handleDownloadPng()
-                }}
-                className="inline-flex min-h-11 w-full items-center justify-center border border-brand-peach bg-brand-peach px-4 py-2 text-base font-medium text-app-bg transition-all duration-200 enabled:hover:border-brand-orange enabled:hover:bg-brand-orange enabled:hover:text-content-primary enabled:hover:underline enabled:hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-              >
-                {busy === 'download' ? 'Exporting PNG…' : 'Download PNG'}
-              </button>
-            </div>
-          </div>
-        }
-      >
-        <div className="space-y-4 sm:space-y-5">
-          {cards.length > 1 ? (
-            <div
-              role="tablist"
-              aria-label="Choose share card type"
-              className="flex flex-wrap gap-1.5"
-            >
-              {cards.map((card) => {
-                const selected = card.id === activeCard.id
-                return (
-                  <button
-                    key={card.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => {
-                      setSelectedId(card.id)
-                      setFeedback(null)
-                    }}
-                    className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      selected
-                        ? 'border-brand-peach bg-brand-peach text-app-bg'
-                        : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
-                    }`}
-                  >
-                    {card.label}
-                  </button>
-                )
-              })}
-            </div>
-          ) : null}
-
-          <div className="overflow-hidden border border-brand-border/20 bg-app-bg-deep">
-            <img
-              src={previewSrc}
-              alt={`Preview of ${activeCard.label} share card`}
-              width={1200}
-              height={630}
-              className="block aspect-[1200/630] w-full"
-            />
-          </div>
-        </div>
-      </Modal>
+      <ShareCardTrigger triggerLabel={status === 'error' ? 'Retry share' : triggerLabel}
+        triggerVariant={triggerVariant} loading={status === 'loading'} onClick={() => { void open() }} />
+      {snapshot && (
+        <snapshot.Dialog
+          cards={snapshot.cards}
+          initialCardId={snapshot.initialCardId}
+          shareUrl={shareUrl}
+          disabledReason={disabledReason ?? (loadMacroCards && !snapshot.cards.length
+            ? 'Could not load this release. Close and try again or copy the event link.' : null)}
+          isOpen={snapshot.open}
+          onClose={() => { setSnapshot({ ...snapshot, open: false }) }}
+        />
+      )}
     </>
   )
 }

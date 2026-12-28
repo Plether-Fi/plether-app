@@ -1,3 +1,4 @@
+import { getInsightsAttribution } from './attribution'
 import {
   captureAnalyticsEvent,
   captureFrontendLog,
@@ -114,8 +115,10 @@ function failedMarginOperation(event: PerpsMarginLifecycleEvent): string | undef
 }
 
 export function trackPerpsPageViewed(properties?: PerpsAnalyticsProperties): void {
+  const attribution = getInsightsAttribution()
   captureAnalyticsEvent('perps page viewed', compactProperties({
     surface: 'perps',
+    ...(attribution ?? {}),
     ...properties,
   }))
 }
@@ -157,8 +160,13 @@ export function trackPerpsOrderLifecycle(
   event: PerpsOrderLifecycleEvent,
   properties?: PerpsAnalyticsProperties
 ): void {
+  const attribution =
+    event === 'commit_started' || event === 'executed'
+      ? getInsightsAttribution()
+      : null
   const compacted = compactProperties({
     surface: 'perps',
+    ...(attribution ?? {}),
     ...properties,
   })
   captureAnalyticsEvent(`perps order ${event}`, compacted)

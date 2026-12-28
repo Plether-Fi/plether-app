@@ -53,7 +53,7 @@ import Plether.Config
   , PerpsCandleReadMode (PerpsCandleReadsRollup)
   , PerpsCandleWriteMode (PerpsCandleWritesDual)
   )
-import Plether.Database (DbPool, newDbPool, withDb, destroyDbPool)
+import Plether.Database (DbPool, chartDbMaxConnections, newDbPool, withChartDb, withDb, destroyDbPool)
 import Plether.Insights.Competition
   ( CompetitionReleaseManifest (..)
   , july2026Competition
@@ -106,9 +106,11 @@ import Plether.Database.Candles
   , invalidateMarketVolumeFromBlock
   , lockBasketPriceDataset
   , markRollupCoverageIncomplete
+  , pendingReopeningGap
   , recomputeBasketCandleHierarchy
   , recoverBasketPriceCoverageGap
   , recoverLiveBasketPriceCoverageGap
+  , recoverReopenedBasketPriceCoverage
   , recomputeMarketVolumeHierarchy
   , recomputeMarketVolumeHierarchyBatch
   , beginRollupMaintenance
@@ -614,7 +616,11 @@ candleRollupSpec databaseUrl =
           (simpleHeaders beforeResponse)
           `shouldBe` [("X-Plether-Candle-Validated-At", BS8.pack $ show beforeGrace)]
 
-        cachedResponse <- currentCandleResponse cache pool config beforeGrace
+        -- A warm hit must still work when every chart checkout is occupied.
+        let holdCharts 0 action = action
+            holdCharts n action = withChartDb pool $ \_ -> holdCharts (n - 1) action
+        cachedResponse <- holdCharts chartDbMaxConnections $
+          currentCandleResponse cache pool config beforeGrace
         shouldBe (simpleStatus cachedResponse) status200
         let serverTimingValues =
               map snd $
@@ -1192,6 +1198,104 @@ candleRollupSpec databaseUrl =
           forM_ canonicalCandleIntervals $ \interval -> do
             coverage <- requireVolumeCoverage connection interval
             rcGeneration coverage `shouldBe` 8
+
+    it "publishes the first whole UTC day of volume on a canonical advance without a new trade" $
+      withCandleDatabase databaseUrl $ \pool ->
+        withDb pool $ \connection -> withTransaction connection $ do
+          let start = baseTime - 300
+              end = baseTime + 86_400
+              before = end - 60
+              daily = getRollupCoverage connection VolumeRollup Nothing (Just testChainId) (Just testRouter) 86_400
+              advance t = advanceMarketVolumeCoverage connection testChainId testRouter t 0
+          insertActivity connection "opening-day" (start + 5) 100 8 10 "Open"
+          insertActivity connection "first-full-day-a" (baseTime + 5) 101 2 10 "Open"
+          insertActivity connection "first-full-day-b" (baseTime + 65) 102 3 12 "Close"
+          _ <- backfillMarketVolume connection testChainId testRouter start before
+          forM_ (init canonicalCandleIntervals) $ \n ->
+            putVolumeCoverage connection n (alignUpForTest start n)
+              (alignDownForTest before n) (alignDownForTest before n) 7 True
+          advance (end - 1)
+          daily `shouldReturn` Nothing
+          requireStoredVolume connection 86_400 baseTime
+            `shouldReturn` StoredVolume baseTime 56 2 101 102 1 False
+
+          advance end
+          coverage <- requireVolumeCoverage connection 86_400
+          rcCoverageStart coverage `shouldBe` Just baseTime
+          rcCoverageEnd coverage `shouldBe` Just end
+          rcFinalizedThrough coverage `shouldBe` Just end
+          rcComplete coverage `shouldBe` True
+          requireStoredVolume connection 86_400 baseTime
+            `shouldReturn` StoredVolume baseTime 56 2 101 102 1 True
+          -- The first partial UTC day has no proof for the pre-router portion.
+          prior <- requireStoredVolume connection 86_400 (baseTime - 86_400)
+          svFinalized prior `shouldBe` False
+          advance end
+          daily `shouldReturn` Just coverage
+          forM_ canonicalCandleIntervals $ \n ->
+            (rcGeneration <$> requireVolumeCoverage connection n) `shouldReturn` 7
+
+    it "initializes only wholly covered volume intervals on an event-empty market" $
+      withCandleDatabase databaseUrl $ \pool ->
+        withDb pool $ \connection -> withTransaction connection $ do
+          let end = baseTime + 600
+              coverage n = getRollupCoverage connection VolumeRollup Nothing (Just testChainId) (Just testRouter) n
+          putVolumeCoverage connection 60 baseTime (baseTime + 60) (baseTime + 60) 3 True
+          advanceMarketVolumeCoverage connection testChainId "other-router" end 0
+          coverage 180 `shouldReturn` Nothing
+          advanceMarketVolumeCoverage connection testChainId testRouter end 0
+          forM_ [180, 300] $ \n -> do
+            row <- requireVolumeCoverage connection n
+            rcCoverageEnd row `shouldBe` Just (alignDownForTest end n)
+            rcFinalizedThrough row `shouldBe` rcCoverageEnd row
+            rcGeneration row `shouldBe` 3
+            storedVolumes connection n baseTime end `shouldReturn` []
+          coverage 900 `shouldReturn` Nothing
+
+    it "never bootstraps from disabled or stale volume proof, or over an interrupted repair" $
+      withCandleDatabase databaseUrl $ \pool ->
+        withDb pool $ \connection -> do
+          let end = baseTime + 900
+              advance = advanceMarketVolumeCoverage connection testChainId testRouter end 0
+              absent n = getRollupCoverage connection VolumeRollup Nothing (Just testChainId) (Just testRouter) n
+                `shouldReturn` Nothing
+          forM_ [(False, "v1"), (True, "old")] $ \(complete, version) ->
+            withRollback connection $ do
+              putVolumeCoverageVersion connection 60 baseTime end end 5 complete version
+              advance
+              absent 180
+          withRollback connection $ do
+            putVolumeCoverage connection 60 baseTime end end 5 True
+            putVolumeCoverage connection 180 baseTime end end 4 True
+            advance
+            absent 300
+          withRollback connection $ do
+            putVolumeCoverage connection 60 baseTime end end 5 True
+            putVolumeCoverage connection 180 baseTime end end 5 False
+            advance
+            (rcComplete <$> requireVolumeCoverage connection 180) `shouldReturn` False
+            absent 300
+
+    it "refuses to publish missing or inconsistent parent totals as verified volume" $
+      withCandleDatabase databaseUrl $ \pool ->
+        withDb pool $ \connection -> withTransaction connection $ do
+          let end = baseTime + 180
+              advance = advanceMarketVolumeCoverage connection testChainId testRouter end 0
+              parent = getRollupCoverage connection VolumeRollup Nothing (Just testChainId) (Just testRouter) 180
+          insertActivity connection "inconsistent-parent" (baseTime + 5) 100 2 10 "Open"
+          _ <- backfillMarketVolume connection testChainId testRouter baseTime end
+          putVolumeCoverage connection 60 baseTime end end 3 True
+          void $ execute connection
+            "UPDATE perps_market_volume_rollups SET trade_count=2 \
+            \WHERE chain_id=? AND release_router=? AND interval_seconds=180"
+            (testChainId, normalizedTestRouter)
+          advance
+          parent `shouldReturn` Nothing
+          void $ execute connection
+            "DELETE FROM perps_market_volume_rollups WHERE chain_id=? AND release_router=? AND interval_seconds=180"
+            (testChainId, normalizedTestRouter)
+          advance
+          parent `shouldReturn` Nothing
 
     it "serves price-led native pages while legacy compatibility remains volume-bounded" $
       withCandleDatabase databaseUrl $ \pool ->
@@ -1870,6 +1974,99 @@ candleRollupSpec databaseUrl =
           coverage <- requirePriceCoverage connection 60
           rcComplete coverage `shouldBe` False
           rcGeneration coverage `shouldBe` 18
+
+    it "publishes one reopening generation without changing signed prices, revisions or the mutable tail" $
+      withCandleDatabase databaseUrl $ \pool ->
+        withDb pool $ \connection -> do
+          (anchor, start, open, end) <- seedReopeningGap connection
+          let recover = withTransaction connection $
+                recoverReopenedBasketPriceCoverage connection testSeries anchor 18 start open end 120
+              observations = query connection
+                "SELECT to_jsonb(o)::text FROM perps_basket_observations o WHERE series_id=? ORDER BY observation_id"
+                (Only testSeries) :: IO [Only Text]
+              candles n = storedCandles connection n (alignDownForTest anchor n) (end + 300)
+          before <- observations
+          original <- mapM candles canonicalCandleIntervals
+          putVolumeCoverage connection 60 anchor end end 9 True
+          volume <- requireVolumeCoverage connection 60
+          recover `shouldReturn` PriceGapRecoveryResult anchor end 19
+          forM_ (zip canonicalCandleIntervals original) $ \(n, prior) -> do
+            row <- requirePriceCoverage connection n
+            rcComplete row `shouldBe` True
+            rcGeneration row `shouldBe` 19
+            rcLastError row `shouldBe` Nothing
+            rcCoverageEnd row `shouldBe` Just (alignDownForTest end n)
+            rcFinalizedThrough row `shouldBe` rcCoverageEnd row
+            candles n `shouldReturn`
+              [c {scFinalized = scBucketStart c + n <= end} | c <- prior]
+          observations `shouldReturn` before
+          legacySnapshotAt connection open `shouldReturn` [(99, latestSnapshotSource)]
+          requireVolumeCoverage connection 60 `shouldReturn` volume
+          pendingReopeningGap connection testSeries `shouldReturn` Nothing
+          recover `shouldThrow` (const True :: IOException -> Bool)
+          (rcGeneration <$> requirePriceCoverage connection 60) `shouldReturn` 19
+
+    it "rejects reopening gaps with missing live buckets, changed parents or closed-market activity" $
+      withCandleDatabase databaseUrl $ \pool ->
+        withDb pool $ \connection -> do
+          (anchor, start, open, end) <- seedReopeningGap connection
+          let reject mutation = withRollback connection $ do
+                _ <- mutation
+                recoverReopenedBasketPriceCoverage connection testSeries anchor 18 start open end 120
+                  `shouldThrow` (const True :: IOException -> Bool)
+              remove n = execute connection
+                "DELETE FROM perps_basket_candles WHERE series_id=? AND interval_seconds=? AND bucket_start=?"
+                (testSeries, n, alignDownForTest open n) `shouldReturn` 1
+          reject $ remove 60
+          -- The first 15-minute parent straddles the opening time.
+          reject $ remove 900
+          reject $ execute connection
+            "UPDATE perps_basket_candles SET sample_count=sample_count+1 \
+            \WHERE series_id=? AND interval_seconds=900 AND bucket_start=?"
+            (testSeries, alignDownForTest open 900) `shouldReturn` 1
+          reject $ insertObservation connection "inside-closure" start 145 latestSnapshotSource 100
+          reject $ insertBasketSnapshotWithSource connection (open - 60) 60 150 componentPayload latestSnapshotSource
+          reject $ execute connection
+            "DELETE FROM perps_basket_candles WHERE series_id=? AND interval_seconds=60 AND bucket_start=?"
+            (testSeries, anchor) `shouldReturn` 1
+
+    it "fences changed reopening evidence, malformed bounds, maintenance and the candle-admin lock" $
+      withCandleDatabase databaseUrl $ \pool ->
+        withDb pool $ \connection -> do
+          (anchor, start, open, end) <- seedReopeningGap connection
+          let recover = recoverReopenedBasketPriceCoverage connection testSeries anchor 18
+              reject action = withTransaction connection action `shouldThrow` (const True :: IOException -> Bool)
+              attempt = recover start open end 120
+          reject $ recover (anchor - 60) open end 120
+          reject $ recover (anchor + 360) open end 120
+          reject $ recover start (open + 1) end 120
+          reject $ recover start open open 120
+          reject $ recover start open end 121
+          withRollback connection $ do
+            void $ bumpRollupDatasetGeneration connection PriceRollup (Just testSeries) Nothing Nothing
+            pendingReopeningGap connection testSeries `shouldReturn` Just (anchor, 19)
+            attempt `shouldThrow` (const True :: IOException -> Bool)
+          withRollback connection $ do
+            execute connection
+              "UPDATE perps_rollup_coverage SET last_error='bounded_admin_repair', maintenance_from=?, maintenance_to=? \
+              \WHERE kind='price' AND series_id=? AND interval_seconds=900"
+              (start, end, testSeries) `shouldReturn` 1
+            attempt `shouldThrow` (const True :: IOException -> Bool)
+          withDb pool $ \holder -> withTransaction holder $ do
+            query_ holder "SELECT pg_try_advisory_xact_lock(4278619031)" `shouldReturn` [Only True]
+            reject attempt
+          pendingReopeningGap connection testSeries `shouldReturn` Just (anchor, 18)
+
+    it "rolls back all reopening publications when the proof expires before commit" $
+      withCandleDatabase databaseUrl $ \pool ->
+        withDb pool $ \connection -> do
+          (anchor, start, open, end) <- seedReopeningGap connection
+          let coverage = mapM (requirePriceCoverage connection) canonicalCandleIntervals
+          before <- coverage
+          withTransaction connection (recoverReopenedBasketPriceCoverage connection testSeries anchor 18 start open (end - 300) 120)
+            `shouldThrow` (\err -> "Reopening proof expired" `Text.isInfixOf` Text.pack (displayException (err :: IOException)))
+          coverage `shouldReturn` before
+          (scFinalized <$> requireStoredCandle connection 60 open) `shouldReturn` False
 
     it "invalidates complete coarser coverage despite a minute repair marker" $
       withCandleDatabase databaseUrl $ \pool ->
@@ -3076,6 +3273,34 @@ withCandleDatabase databaseUrl action =
     prepareCandleDatabase pool
     cleanupCandleRows pool
     action pool `finally` cleanupCandleRows pool
+
+-- Leave a signed minute just before closure and reopen one minute into a
+-- 15-minute bucket. The DB clock keeps the live tail and writer proof fresh.
+seedReopeningGap :: Connection -> IO (Integer, Integer, Integer, Integer)
+seedReopeningGap connection = withTransaction connection $ do
+  ensureCurrentBasketDefinition connection testSeries
+  [Only now] <- query_ connection "SELECT FLOOR(EXTRACT(EPOCH FROM NOW()))::BIGINT"
+  let end = alignDownForTest (now - 120) 60
+      open = alignDownForTest (end - 900) 900 + 60
+      start = open - 2 * 86_400
+      anchor = start - 60
+      inception = alignDownForTest (anchor - 2 * 86_400) 86_400
+  forM_ canonicalCandleIntervals $ \n ->
+    putPriceCoverage connection n inception (alignDownForTest anchor n)
+      (alignDownForTest (anchor - 120) n) 17 True
+  advanceBasketPriceCoverage connection testSeries (anchor + 301) 120
+  forM_ (anchor : [open, open + 60 .. end - 60]) $ \t ->
+    insertObservation connection ("reopening-" <> Text.pack (show t)) (t + 5) 120 latestSnapshotSource 100
+  insertObservation connection "another-signed-tick" (open + 5) 125 latestSnapshotSource 100
+  insertBasketSnapshotWithSource connection open 60 99 componentPayload latestSnapshotSource
+  _ <- backfillLegacyBasketSnapshots connection testSeries anchor end
+  void $ execute connection "UPDATE perps_basket_candles SET finalized=FALSE WHERE series_id=?" (Only testSeries)
+  insertObservation connection "historical" (now - 1) 121 historicalSnapshotSource 100
+  pendingReopeningGap connection testSeries `shouldReturn` Nothing
+  insertObservation connection "live" (now - 1) 122 latestSnapshotSource 100
+  recomputeBasketCandleHierarchy connection testSeries (now - 1) 120
+  pendingReopeningGap connection testSeries `shouldReturn` Just (anchor, 18)
+  pure (anchor, start, open, end)
 
 withRollback :: Connection -> IO a -> IO a
 withRollback connection action = do

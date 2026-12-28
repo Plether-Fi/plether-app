@@ -571,6 +571,81 @@ history responses across all seven intervals. Reload the public chart and
 verify rendering. An already-complete dataset rejects a repeated run without
 changing any data. If any check fails, do not bypass coverage validation.
 
+### Automatic recovery after weekends and holidays
+
+The dual-write basket worker checks once a minute for a minute-level
+`price_watermark_gap` and a fresh signed observation. A healthy dataset
+requires no extra RPC or Pyth requests. After the market reopens, allow
+one complete trading minute and two minutes for late data. A failed
+attempt times out after 45 seconds. Retries back off from one to 15 minutes.
+
+The worker checks the release, network, primary node, live engine mark and
+on-chain calendar at a single verified block. It combines touching holidays
+and Friday-to-Sunday freezes at 17:00 New York time, including daylight
+saving changes. Automatic recovery covers one continuous freeze within a
+seven-day gap, up to five minutes before closing and up to 24 hours after
+reopening. Close-only trading still requires live evidence.
+
+Sepolia can have an empty governance calendar even when the shared FX
+feeds close for a holiday. Only after verifying an empty Sepolia calendar
+and ruling out an ordinary weekend, the test worker checks the Arbitrum
+One release calendar using a separate public RPC client with no credentials.
+An unavailable or unconfirmed schedule prevents recovery. Mainnet always
+uses its own primary node. Each deployment verifies its own signed prices.
+
+All six authenticated histories must be empty during the freeze and contain
+every live minute. A fresh signed update must pass the on-chain parser.
+Under the maintenance and dataset locks, the worker checks all seven coverage
+rows and verifies elapsed candles against signed observations. It publishes
+the new coverage generation and finalization flags atomically. No prices or
+trades are inserted or changed. Separately, the canonical volume writer can
+publish a missing longer interval after its first complete aligned bucket,
+provided its totals and source blocks agree with verified minute coverage.
+
+Look for `basket_reopening_recovered`, a complete writer heartbeat with
+zero lag, and valid price and volume responses for current and historical
+requests at all seven intervals. Visible chart tabs retry temporary coverage
+failures together at 15, 30, 60 and then 120 seconds. Check both rendered
+series. If `basket_reopening_deferred` persists, inspect its reason, the
+calendar, provider freshness and signed observations before considering a
+manual repair. Keep strict coverage enabled on conflicting or missing evidence.
+
+### Manually recover a scheduled holiday gap after the market reopens
+
+Use the protected `recover-reopened-price-gap` action only for Arbitrum One
+when the minute coverage end is inside an on-chain holiday that ends at
+17:00 New York time on Friday. The weekend must end exactly 48 hours later
+at 17:00 on Sunday. The unverified closed span is limited to 72 hours and
+the observed live span to 24 hours. DST transitions fail this check.
+
+Check the minute coverage end, all seven price rows and the latest writer
+heartbeat before dispatch. Confirm that there is no competing deployment or
+repair. Use the existing protected candle administration workflow from master.
+Set the deadline to a Unix timestamp less than an hour ahead.
+
+```bash
+run_candle_admin mainnet recover-reopened-price-gap none \
+  -f from_timestamp=EXACT_MINUTE_COVERAGE_END \
+  -f to_timestamp=APPROVED_DEADLINE_EXCLUSIVE
+```
+
+The workflow checks the script digest at its exact commit and runs it on
+the pinned API image. It checks the calendar and a fresh engine mark against
+the primary node. It requires empty authenticated histories for all six FX
+feeds during the closure and an actual close for each feed in every elapsed
+live minute through the safe end. The transaction holds both maintenance and
+price dataset locks. It checks existing candles against observed prices at
+every elapsed interval, including Sunday's shortened daily candle when closed.
+It advances only the shared price coverage generation, bounds and finalization
+flags. It cannot fill missing prices. If any evidence disagrees, investigate
+the discrepancy and leave strict coverage enabled.
+
+Require the `basket_reopened_gap_recovered` event, a subsequent complete
+writer heartbeat and successful current and historical responses with valid
+price and volume coverage on every interval. Check the rendered price and
+directional volume studies. For changes to the recovery script, update its
+SHA-256 in the workflow and run the task identity and PostgreSQL tests.
+
 ### Operator-selected price-history target
 
 After the target/progress migration and target-capable basket worker are
@@ -1164,6 +1239,18 @@ within its 256 foreground slots. Historical pages, current candles (including
 identity checks) and compatibility history share this limit. A full bucket
 returns a non-cacheable 503 with retry guidance. Health checks and long polls
 retain their separate handling.
+
+Within each API process, chart reads can use up to 4 of the 16 foreground
+database connections. This leaves 12 available for orders, accounts and other
+foreground work. The separate background pool is unchanged. Cache hits and
+callers sharing an in-flight read use no extra connections. Refreshes and
+both history sources count against the same chart limit.
+
+When all four slots are busy, additional chart loads return `503 RATE_LIMITED`
+with `Cache-Control: no-store` and `Retry-After: 1` before joining the pool queue.
+Look for `api_chart_db_limit_exceeded` in the API logs. The warning is throttled
+to once per 10 seconds. Check foreground pool wait times and order latency
+alongside the warning before changing the limit.
 
 The frontend workflow deploys a private `plether-chart-limiter-<environment>`
 Worker before publishing Pages. The Cloudflare deploy token needs Workers

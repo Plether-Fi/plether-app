@@ -57,6 +57,7 @@ import {
   shortAddress,
 } from '../utils/format'
 import { deriveTradeBreakdown } from '../utils/tradeBreakdown'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 function unsigned(value: string | null | undefined): bigint | null {
   return value != null && /^\d+$/.test(value) ? BigInt(value) : null
@@ -72,7 +73,7 @@ function ExactPlxy({ value }: { value: bigint | null }) {
   return (
     <span className="whitespace-nowrap font-mono tabular-nums text-content-primary">
       <span>{whole}.{head}</span>
-      {tail ? <span className="text-[11px] opacity-40">{tail}</span> : null}
+      {tail ? <span className="text-xs text-content-tertiary">{tail}</span> : null}
       <span className="text-xs font-normal text-content-tertiary"> PLXY</span>
     </span>
   )
@@ -80,19 +81,16 @@ function ExactPlxy({ value }: { value: bigint | null }) {
 
 function activityTone(activityType: string): StatusTone {
   const lower = activityType.toLowerCase()
-  if (lower === 'open' || lower === 'add margin') return 'live'
-  if (lower === 'close') return 'unknown'
   if (lower === 'liquidated') return 'blocked'
-  if (lower === 'deposit') return 'ready'
-  if (lower === 'withdraw' || lower === 'cleaned up expired order') return 'degraded'
-  return 'unknown'
+  if (lower === 'cleaned up expired order') return 'degraded'
+  return 'info'
 }
 
 function DetailRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-brand-border/15 py-2.5 last:border-0">
+    <div className="flex items-baseline justify-between gap-2 border-b border-brand-border/15 py-2.5 last:border-0 sm:gap-4">
       <dt className="text-content-secondary">{label}</dt>
-      <dd className="min-w-0 text-right tabular-nums [overflow-wrap:anywhere]">{children}</dd>
+      <dd className="text-right tabular-nums wrap-anywhere">{children}</dd>
     </div>
   )
 }
@@ -221,6 +219,7 @@ export function TransactionPage() {
           ]}
         />
         <ErrorState
+          pageHeading
           title="Invalid transaction hash"
           message="Enter a complete 0x-prefixed 66-character Arbitrum transaction hash."
         />
@@ -282,9 +281,9 @@ export function TransactionPage() {
                 >
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-brand-peach/30 border-t-brand-peach" />
                 </div>
-                <p className="text-base font-semibold text-content-primary">
+                <h1 className="text-2xl text-content-primary sm:text-3xl">
                   Waiting for transaction to be indexed
-                </p>
+                </h1>
                 <p className="mx-auto mt-2 max-w-md text-sm text-content-secondary">
                   Transaction{' '}
                   <span className="font-mono text-content-primary">
@@ -308,9 +307,9 @@ export function TransactionPage() {
           ) : (
             <Panel className="p-6">
               <div className="px-5 py-14 text-center">
-                <p className="text-base font-semibold text-content-primary">
+                <h1 className="text-2xl text-content-primary sm:text-3xl">
                   No Plether Perps execution indexed for this transaction
-                </p>
+                </h1>
                 <p className="mx-auto mt-2 max-w-md text-sm text-content-secondary">
                   Transaction {shortAddress(normalizedHash)} was not found in the indexed Plether
                   Perps history on {chain.name}. It may belong to another contract or still be
@@ -328,6 +327,7 @@ export function TransactionPage() {
           )
         ) : (
           <ErrorState
+            pageHeading
             title="Unable to load transaction receipt"
             message={txQuery.error.message}
             onRetry={() => {
@@ -345,6 +345,7 @@ export function TransactionPage() {
         <div className="space-y-4">
           <PageBreadcrumbBar items={txCrumbs} />
           <EmptyState
+            pageHeading
             title="No execution events"
             message="This transaction does not contain any decoded Perps trade events."
           />
@@ -409,12 +410,12 @@ export function TransactionPage() {
           note={`Transaction ${shortAddress(normalizedHash)}`}
         />
 
-        <Panel className="space-y-4 p-5 sm:p-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+        <Panel className="space-y-4 p-4 sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
             {kindLabel}
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="break-all font-mono text-base font-semibold text-content-primary sm:text-lg">
+            <h1 className="break-all font-mono text-base font-semibold text-content-primary xl:text-xl">
               {normalizedHash}
             </h1>
             <CopyButton value={normalizedHash} ariaLabel={`Copy ${normalizedHash}`} />
@@ -429,7 +430,7 @@ export function TransactionPage() {
                     to={`/keepers/${executorAddress.toLowerCase()}`}
                     className="inline-flex items-center gap-2 text-brand-peach hover:underline"
                   >
-                    <AddressAvatar address={executorAddress} size={18} />
+                    <AddressAvatar address={executorAddress} />
                     {shortAddress(executorAddress)}
                   </Link>
                 ) : (
@@ -617,6 +618,15 @@ export function TransactionPage() {
   const positionHref = matchedPosition
     ? positionPath(selectedEvent.account, matchedPosition.positionId)
     : `/wallets/${selectedEvent.account.toLowerCase()}?tab=exposure`
+  const pageOrigin =
+    typeof window !== 'undefined' && window.location.origin.startsWith('http')
+      ? window.location.origin
+      : 'https://insights.plether.com'
+  const selectedLogIndex = extractLogIndex(selectedEvent.id)
+  const txShareUrl =
+    events.length > 1 && selectedLogIndex
+      ? `${pageOrigin}/tx/${normalizedHash}?log=${encodeURIComponent(selectedLogIndex)}`
+      : `${pageOrigin}/tx/${normalizedHash}`
 
   return (
     <div ref={receiptTopRef} className="space-y-6">
@@ -640,11 +650,11 @@ export function TransactionPage() {
         note={`Transaction ${shortAddress(normalizedHash)}`}
       />
 
-      <Panel className="p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 space-y-2">
+      <Panel className="p-4 sm:p-6">
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
+          <div className="min-w-0 max-w-full space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+              <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                 Transaction Breakdown
               </p>
               <StatusPill
@@ -655,9 +665,9 @@ export function TransactionPage() {
                 <span
                   className={`font-mono text-xs font-semibold uppercase ${
                     selectedEvent.side === 'long'
-                      ? 'text-positive'
+                      ? 'text-chart-blue'
                       : selectedEvent.side === 'short'
-                        ? 'text-brand-orange'
+                        ? 'text-chart-violet'
                         : 'text-content-tertiary'
                   }`}
                 >
@@ -666,17 +676,18 @@ export function TransactionPage() {
               ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="break-all font-mono text-base font-semibold text-content-primary sm:text-lg">
+              <h1 className="break-all font-mono text-base font-semibold text-content-primary xl:text-xl">
                 {normalizedHash}
               </h1>
               <CopyButton value={normalizedHash} ariaLabel={`Copy ${normalizedHash}`} />
               <ArbiscanButton kind="tx" value={normalizedHash} chainId={chainId} />
             </div>
           </div>
-          <div className="flex flex-col items-start gap-2 sm:items-end">
+          <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
             <div className="flex items-center gap-2">
               {isClose && selectedEvent.pnlAssets != null ? (
                 <ShareCardModal
+                  shareUrl={txShareUrl}
                   cards={[
                     {
                       id: `trade-${selectedEvent.id}`,
@@ -705,6 +716,7 @@ export function TransactionPage() {
                 />
               ) : selectedEvent.activityType === 'Open' ? (
                 <ShareCardModal
+                  shareUrl={txShareUrl}
                   cards={[
                     {
                       id: `open-${selectedEvent.id}`,
@@ -750,7 +762,6 @@ export function TransactionPage() {
                 discordUsername={
                   routeState?.traderLabel?.startsWith('@') ? routeState.traderLabel : undefined
                 }
-                avatarSize={18}
               />
             </div>
           </div>
@@ -814,7 +825,7 @@ export function TransactionPage() {
                   to={`/keepers/${executorAddress.toLowerCase()}`}
                   className="inline-flex items-center gap-2 text-brand-peach hover:underline"
                 >
-                  <AddressAvatar address={executorAddress} size={18} />
+                  <AddressAvatar address={executorAddress} />
                   {shortAddress(executorAddress)}
                 </Link>
               ) : (
@@ -830,13 +841,14 @@ export function TransactionPage() {
           <p className="text-xs font-medium text-content-secondary">
             Events in this transaction ({events.length})
           </p>
-          <div className="flex flex-wrap gap-2">
+          <SlidingGroup role="group" aria-label="Choose an event" className="flex flex-wrap gap-2">
             {events.map((ev, index) => {
               const evLog = extractLogIndex(ev.id)
               const active = ev.id === selectedEvent.id
               return (
                 <button
                   key={ev.id}
+                  aria-pressed={active}
                   type="button"
                   onClick={() => {
                     if (evLog) {
@@ -845,8 +857,8 @@ export function TransactionPage() {
                   }}
                   className={`cursor-pointer border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     active
-                      ? 'border-brand-orange bg-brand-orange text-content-primary'
-                      : 'border-brand-border/35 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                      ? 'border-transparent text-brand-peach'
+                      : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                   }`}
                 >
                   #{index + 1} {ev.activityType}
@@ -855,7 +867,7 @@ export function TransactionPage() {
                 </button>
               )
             })}
-          </div>
+          </SlidingGroup>
         </section>
       ) : null}
 
@@ -866,7 +878,7 @@ export function TransactionPage() {
       <Panel className="overflow-hidden">
         <div className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+            <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
               {isLiquidation ? 'Liquidated Exposure' : 'Executed Exposure'}
             </p>
             <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-content-primary sm:text-4xl">
@@ -933,7 +945,7 @@ export function TransactionPage() {
         </div>
 
         <dl className="grid grid-cols-1 divide-y divide-brand-border/15 border-t border-brand-border/20 bg-app-bg/35 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-          <div className="px-4 py-3.5 sm:px-6">
+          <div className="px-4 py-3 sm:px-6">
             <dt className="text-xs text-content-tertiary">
               {isClose
                 ? 'Quantity closed'
@@ -943,24 +955,24 @@ export function TransactionPage() {
                     ? 'Quantity liquidated'
                     : 'Quantity'}
             </dt>
-            <dd className="mt-1 font-mono text-lg font-bold tabular-nums text-content-primary">
+            <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
               {quantityDelta !== null ? formatPlxyQuantity(selectedEvent.sizeDelta) : 'Unavailable'}
             </dd>
-            <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+            <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
               {selectedEvent.side
                 ? `${selectedEvent.side.toUpperCase()} exposure${
                     liquidationEntryLev ? ` · ${liquidationEntryLev} entry lev` : ''
                   }`
                 : 'Position size delta'}
-            </p>
+            </dd>
           </div>
 
-          <div className="px-4 py-3.5 sm:px-6">
+          <div className="px-4 py-3 sm:px-6">
             {effectivePnlAssets != null ? (
               <>
                 <dt className="text-xs text-content-tertiary">Directional realized PnL</dt>
                 <dd
-                  className={`mt-1 font-mono text-lg font-bold tabular-nums ${
+                  className={`mt-1 font-mono text-xl font-bold tabular-nums ${
                     effectivePnlAssets.startsWith('-')
                       ? 'text-brand-orange'
                       : effectivePnlAssets === '0'
@@ -970,7 +982,7 @@ export function TransactionPage() {
                 >
                   {formatSignedAssets(effectivePnlAssets)}
                 </dd>
-                <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                   {isLiquidation
                     ? [
                         liquidationTotalCharge !== null
@@ -985,7 +997,7 @@ export function TransactionPage() {
                         .filter(Boolean)
                         .join(' · ') || 'Before carry & liquidation penalty'
                     : 'Before fees, VPI & adjustments'}
-                </p>
+                </dd>
               </>
             ) : (
               <>
@@ -993,9 +1005,9 @@ export function TransactionPage() {
                   {isLiquidation ? 'Position after liquidation' : 'Position after fill'}
                 </dt>
                 <dd
-                  className={`mt-1 font-mono text-lg font-bold ${
+                  className={`mt-1 font-mono text-xl font-bold ${
                     positionStatus === 'Open'
-                      ? 'text-positive'
+                      ? 'text-neutral-info'
                       : isLiquidation
                         ? 'text-brand-orange'
                         : 'text-content-primary'
@@ -1003,7 +1015,7 @@ export function TransactionPage() {
                 >
                   {positionStatus}
                 </dd>
-                <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+                <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                   {isLiquidation && liquidationReturnedFree !== null
                     ? `Returned to free balance: ${formatAssets(liquidationReturnedFree.toString())}`
                     : isLiquidation && selectedEvent.keeperBountyAssets
@@ -1011,7 +1023,7 @@ export function TransactionPage() {
                       : margin !== null
                         ? `Margin: ${formatAssets(margin.toString())}`
                         : 'Post-execution position state'}
-                </p>
+                </dd>
               </>
             )}
           </div>
@@ -1062,7 +1074,7 @@ export function TransactionPage() {
         <MarginActionBreakdownPanel event={selectedEvent} positionHref={positionHref} />
       ) : (
       <div className="grid gap-6 lg:grid-cols-12">
-        <Panel className="p-5 sm:p-6 lg:col-span-7">
+        <Panel className="p-4 sm:p-6 lg:col-span-7">
           <h2 className="text-base font-semibold text-content-primary">
             {isLiquidation
               ? 'Liquidation fee share & account settlement'
@@ -1100,7 +1112,7 @@ export function TransactionPage() {
         </Panel>
 
         <div className="space-y-6 lg:col-span-5">
-          <Panel className="p-5 sm:p-6">
+          <Panel className="p-4 sm:p-6">
             <h2 className="text-base font-semibold text-content-primary">Execution details</h2>
             <dl className="mt-3 text-sm">
               <DetailRow label="Action">
@@ -1151,8 +1163,8 @@ export function TransactionPage() {
                       <span
                         className={`ml-1.5 text-xs ${
                           liquidation.position.priceMoveBps < 0
-                            ? 'text-brand-orange'
-                            : 'text-positive'
+                            ? 'text-negative'
+                            : liquidation.position.priceMoveBps > 0 ? 'text-positive' : 'text-content-primary'
                         }`}
                       >
                         ({liquidation.position.priceMoveBps > 0 ? '+' : ''}
@@ -1246,7 +1258,7 @@ export function TransactionPage() {
             </dl>
           </Panel>
 
-          <Panel className="p-5 sm:p-6">
+          <Panel className="p-4 sm:p-6">
             <h2 className="text-base font-semibold text-content-primary">
               Position after execution
             </h2>
@@ -1268,7 +1280,7 @@ export function TransactionPage() {
                   {liquidationBadDebt !== null ? (
                     <DetailRow label="HousePool bad debt">
                       {liquidationBadDebt === 0n ? (
-                        <span className="font-mono text-positive">None (0.00 USDG)</span>
+                        <span className="font-mono text-content-primary">None (0.00 USDG)</span>
                       ) : (
                         <ExactUsdgAmount value={-liquidationBadDebt} signed tone="total" />
                       )}
@@ -1331,7 +1343,7 @@ export function TransactionPage() {
         <section aria-labelledby="tx-liq-batch-title" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 id="tx-liq-batch-title" className="text-lg font-semibold text-content-primary">
+              <h2 id="tx-liq-batch-title" className="text-xl font-semibold text-content-primary">
                 Liquidation batch manifest ({String(liquidationBatch.totalItems)} accounts evaluated)
               </h2>
               <p className="mt-0.5 text-xs text-content-tertiary">
@@ -1344,8 +1356,8 @@ export function TransactionPage() {
             />
           </div>
           <Panel className="overflow-x-auto">
-            <table className="w-full min-w-[620px] text-left text-xs">
-              <thead className="border-b border-brand-border/25 bg-app-bg/40 text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+            <table className="w-full min-w-xl text-left text-xs">
+              <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs uppercase tracking-label text-content-tertiary">
                 <tr>
                   <th scope="col" className="px-4 py-3">Index</th>
                   <th scope="col" className="px-4 py-3">Account</th>
@@ -1359,7 +1371,7 @@ export function TransactionPage() {
                   return (
                     <tr
                       key={`${String(item.index)}-${item.account}`}
-                      className={isCurrent ? 'bg-brand-orange/10' : 'hover:bg-app-bg/35'}
+                      className={isCurrent ? 'bg-brand-peach/10' : 'hover:bg-app-bg/35'}
                     >
                       <td className="px-4 py-2.5 font-mono text-content-secondary">
                         #{String(item.index + 1)}

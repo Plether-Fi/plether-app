@@ -5,6 +5,7 @@ import {
   type DegradedPositionRiskRecord,
   type LiquidityDegradedRiskResponse,
 } from '../api/liquidity'
+import { usePanelSlide } from '../hooks/usePanelSlide'
 import {
   formatCompactAssets,
   formatPrice,
@@ -15,6 +16,7 @@ import { ContractLink } from './ContractLink'
 import { StatusPill, type StatusTone } from './StatusPill'
 import { TraderIdentity } from './TraderIdentity'
 import { EmptyState, ErrorState, LoadingState, Panel } from './ui'
+import { SlidingGroup } from './SlidingGroup'
 
 type MonitorTab = 'triggers' | 'anchors'
 type TriggerSubFilter = 'risky' | 'triggers_now' | 'near'
@@ -198,10 +200,10 @@ function matchesDegradedFilter(pos: DegradedPositionRiskRecord, filter: Degraded
 function SideBadge({ side }: { side: 'long' | 'short' }) {
   return (
     <span
-      className={`inline-block border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+      className={`inline-block border px-1.5 py-0.5 text-2xs font-semibold uppercase ${
         side === 'long'
-          ? 'border-positive/45 bg-app-bg text-positive'
-          : 'border-brand-orange/50 bg-app-bg text-[#ff8a6b]'
+          ? 'border-chart-blue/45 bg-app-bg text-chart-blue'
+          : 'border-chart-violet/50 bg-app-bg text-chart-violet'
       }`}
     >
       {side}
@@ -246,7 +248,7 @@ function TablePaginationFooter({
             onClick={() => {
               onPageChange(1)
             }}
-            className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary"
+            className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary"
           >
             First
           </button>
@@ -257,7 +259,7 @@ function TablePaginationFooter({
           onClick={() => {
             onPageChange(currentPage - 1)
           }}
-          className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
+          className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
         >
           ← Prev
         </button>
@@ -267,7 +269,7 @@ function TablePaginationFooter({
           onClick={() => {
             onPageChange(currentPage + 1)
           }}
-          className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-[11px] font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
+          className="cursor-pointer border border-brand-border/30 bg-surface-panel px-2.5 py-1 text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40"
         >
           Next →
         </button>
@@ -284,6 +286,7 @@ export function DegradedModeRiskSection({
   onRetry,
 }: DegradedModeRiskSectionProps) {
   const [activeTab, setActiveTab] = useState<MonitorTab>('triggers')
+  const tabPanel = usePanelSlide(data ? ['triggers', 'anchors'].indexOf(activeTab) : -1, { resize: true })
   const [triggerFilter, setTriggerFilter] = useState<TriggerSubFilter>('risky')
   const [degradedFilter, setDegradedFilter] = useState<DegradedSubFilter>('all')
   const [anchorSideFilter, setAnchorSideFilter] = useState<SideFilter>('all')
@@ -435,7 +438,7 @@ export function DegradedModeRiskSection({
                   : `L scan: L ${formatBps(summary.longLiabilityCoverageBps, 1)} / S ${formatBps(summary.shortLiabilityCoverageBps, 1)}`
               }
             />
-            <span className="border border-brand-border/30 bg-app-bg px-2.5 py-0.5 font-mono text-[11px] tabular-nums text-content-secondary">
+            <span className="border border-brand-border/30 bg-app-bg px-2.5 py-0.5 font-mono text-xs tabular-nums text-content-secondary">
               {pool.livePriceSource === 'pyth_hermes' ? 'Live Pyth' : 'On-Chain Mark'}{' '}
               <strong className="text-content-primary">{formatPrice(pool.livePrice)}</strong>
               {pool.markDriftBps != null && pool.markDriftBps !== 0
@@ -465,7 +468,7 @@ export function DegradedModeRiskSection({
           {pool.degradedMode ? (
             <div
               role="alert"
-              className="border border-brand-orange/50 bg-brand-orange/10 px-5 py-3.5 text-xs leading-5 text-[#ff8a6b]"
+              className="border border-brand-orange/50 bg-brand-orange/10 px-5 py-3 text-xs leading-5 text-brand-orange"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <strong className="font-mono text-sm uppercase tracking-wider">
@@ -482,7 +485,7 @@ export function DegradedModeRiskSection({
                 Blocked: new opens/increases, new LP deposit requests, and LP epoch settlements.
                 Allowed: closes, liquidations, mark updates, unencumbered free-cash withdrawals,
                 pending LP deposit self-cancellations, and owner{' '}
-                <code className="font-mono text-[11px] text-content-primary">
+                <code className="font-mono text-xs text-content-primary">
                   recapitalizePool + clearDegradedMode()
                 </code>{' '}
                 once <span className="font-mono">E ≥ L</span>.
@@ -491,7 +494,7 @@ export function DegradedModeRiskSection({
           ) : summary.singleTriggerCount > 0 ? (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-2 border border-brand-orange/50 bg-brand-orange/10 px-5 py-3 text-xs text-[#ff8a6b]"
+              className="flex flex-wrap items-center justify-between gap-2 border border-brand-orange/50 bg-brand-orange/10 px-5 py-3 text-xs text-brand-orange"
             >
               <span className="font-mono font-semibold">
                 {String(summary.singleTriggerCount)} single position
@@ -543,12 +546,12 @@ export function DegradedModeRiskSection({
               {/* Left Focal Hero: Degraded Headroom (E - L) + E vs L / L+B Gauge */}
               <div className="space-y-3 lg:col-span-5 lg:border-r lg:border-brand-border/20 lg:pr-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                  <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                     {pool.degradedMode || headroomNum < 0
                       ? 'Recapitalization Shortfall (L − E)'
                       : 'Degraded Headroom (E − L)'}
                   </p>
-                  <span className="font-mono text-[11px] tabular-nums text-content-tertiary">
+                  <span className="font-mono text-xs tabular-nums text-content-tertiary">
                     Buffer B = {formatBps(pool.settlementBufferBps, 2)} (
                     {formatCompactAssets(pool.settlementBufferAssets)})
                   </span>
@@ -558,7 +561,7 @@ export function DegradedModeRiskSection({
                   <span
                     className={`font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
                       pool.degradedMode || headroomNum < 0
-                        ? 'text-[#ff8a6b]'
+                        ? 'text-brand-orange'
                         : pool.status === 'buffer_constrained'
                           ? 'text-brand-yellow'
                           : 'text-positive'
@@ -578,7 +581,7 @@ export function DegradedModeRiskSection({
 
                 {/* E vs L and L + B Gauge */}
                 <div className="space-y-1.5 pt-1">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-[11px] tabular-nums text-content-tertiary">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs tabular-nums text-content-tertiary">
                     <span>
                       E{' '}
                       <strong className="text-content-primary">
@@ -631,15 +634,15 @@ export function DegradedModeRiskSection({
                     ) : null}
                     {/* Vertical marker for Effective Solvency E */}
                     <div
-                      className={`absolute inset-y-0 w-0.5 ${
+                      className={`absolute inset-y-0 w-0.5 -translate-x-1/2 ${
                         eNum < lNum ? 'bg-brand-orange' : 'bg-content-primary'
                       }`}
-                      style={{ left: `calc(${effMarkerPct.toFixed(2)}% - 1px)` }}
+                      style={{ left: `${effMarkerPct.toFixed(2)}%` }}
                       title={`Effective Solvency E: ${formatCompactAssets(pool.effectiveSolvencyAssets)}`}
                     />
                   </div>
                   {/* Compact Gauge Legend */}
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-content-tertiary">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-2xs text-content-tertiary">
                     <span className="inline-flex items-center gap-1">
                       <span className="inline-block h-2 w-2 bg-brand-peach/75" aria-hidden="true" />
                       L
@@ -662,7 +665,7 @@ export function DegradedModeRiskSection({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-brand-border/15 pt-2.5 font-mono text-[11px] tabular-nums text-content-tertiary">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-brand-border/15 pt-2.5 font-mono text-xs tabular-nums text-content-tertiary">
                   <span>
                     Pool{' '}
                     <strong className="text-content-primary">
@@ -703,12 +706,12 @@ export function DegradedModeRiskSection({
 
                   <div className="space-y-1.5 font-mono text-xs tabular-nums">
                     <div className="flex items-center gap-3">
-                      <span className="w-12 shrink-0 text-[11px] font-semibold text-positive">
+                      <span className="w-12 shrink-0 text-xs font-semibold text-chart-blue">
                         LONG
                       </span>
                       <div className="h-2 flex-1 overflow-hidden border border-brand-border/20 bg-app-bg">
                         <div
-                          className="h-full bg-positive/75"
+                          className="h-full bg-chart-blue/75"
                           style={{ width: `${longSideWidthPct.toFixed(1)}%` }}
                         />
                       </div>
@@ -717,12 +720,12 @@ export function DegradedModeRiskSection({
                       </span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="w-12 shrink-0 text-[11px] font-semibold text-[#ff8a6b]">
+                      <span className="w-12 shrink-0 text-xs font-semibold text-chart-violet">
                         SHORT
                       </span>
                       <div className="h-2 flex-1 overflow-hidden border border-brand-border/20 bg-app-bg">
                         <div
-                          className="h-full bg-brand-orange/75"
+                          className="h-full bg-chart-violet/75"
                           style={{ width: `${shortSideWidthPct.toFixed(1)}%` }}
                         />
                       </div>
@@ -743,7 +746,7 @@ export function DegradedModeRiskSection({
                       <strong
                         className={
                           summary.collectiveExceedsHeadroom
-                            ? 'text-[#ff8a6b]'
+                            ? 'text-brand-orange'
                             : parseNum(summary.collectiveHeadroomConsumedAssets) > 0
                               ? 'text-brand-yellow'
                               : 'text-positive'
@@ -756,7 +759,7 @@ export function DegradedModeRiskSection({
                         <span
                           className={
                             summary.collectiveLongExceedsHeadroom
-                              ? 'font-semibold text-[#ff8a6b]'
+                              ? 'font-semibold text-brand-orange'
                               : 'text-content-secondary'
                           }
                         >
@@ -766,7 +769,7 @@ export function DegradedModeRiskSection({
                         <span
                           className={
                             summary.collectiveShortExceedsHeadroom
-                              ? 'font-semibold text-[#ff8a6b]'
+                              ? 'font-semibold text-brand-orange'
                               : 'text-content-secondary'
                           }
                         >
@@ -801,7 +804,8 @@ export function DegradedModeRiskSection({
             {/* Primary Tab Switcher + Sub-Filters + Search */}
             <div className="flex flex-col gap-3 border-t border-brand-border/20 bg-app-bg/40 px-4 py-3 sm:px-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div
+                <SlidingGroup
+                  indicatorClassName="border border-brand-peach/60 bg-brand-peach/15"
                   className="flex flex-wrap items-center gap-1.5"
                   role="tablist"
                   aria-label="Degraded mode risk views"
@@ -818,8 +822,8 @@ export function DegradedModeRiskSection({
                     }}
                     className={`border px-3 py-1.5 font-mono text-xs transition-colors ${
                       activeTab === 'triggers'
-                        ? 'border-brand-peach/60 bg-brand-peach/15 font-semibold text-brand-peach'
-                        : 'border-brand-border/25 bg-app-bg text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
+                        ? 'border-transparent font-semibold text-brand-peach'
+                        : 'border-brand-border/25 text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
                     }`}
                   >
                     {pool.degradedMode
@@ -838,13 +842,13 @@ export function DegradedModeRiskSection({
                     }}
                     className={`border px-3 py-1.5 font-mono text-xs transition-colors ${
                       activeTab === 'anchors'
-                        ? 'border-brand-peach/60 bg-brand-peach/15 font-semibold text-brand-peach'
-                        : 'border-brand-border/25 bg-app-bg text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
+                        ? 'border-transparent font-semibold text-brand-peach'
+                        : 'border-brand-border/25 text-content-secondary hover:border-brand-border/50 hover:text-content-primary'
                     }`}
                   >
                     Liability Anchors ({String(summary.anchorCount)})
                   </button>
-                </div>
+                </SlidingGroup>
 
                 <input
                   type="search"
@@ -855,7 +859,7 @@ export function DegradedModeRiskSection({
                   }}
                   placeholder="Filter wallet or @handle…"
                   aria-label="Filter degraded risk monitor by wallet or Discord handle"
-                  className="w-52 border border-brand-border/30 bg-app-bg px-2.5 py-1 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
+                  className="min-h-touch w-52 border border-brand-border/30 bg-app-bg px-2.5 py-1 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none lg:min-h-control"
                 />
               </div>
 
@@ -863,7 +867,12 @@ export function DegradedModeRiskSection({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 {activeTab === 'triggers' ? (
                   pool.degradedMode ? (
-                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                    <SlidingGroup
+                      role="group"
+                      aria-label="Recovery impact"
+                      indicatorClassName="border border-brand-peach/55 bg-brand-peach/15"
+                      className="flex flex-wrap items-center gap-1.5 font-mono text-xs"
+                    >
                       {(
                         [
                           { id: 'all', label: `All Open (${String(summary.totalOpenPositions)})` },
@@ -879,6 +888,7 @@ export function DegradedModeRiskSection({
                       ).map((opt) => (
                         <button
                           key={opt.id}
+                          aria-pressed={degradedFilter === opt.id}
                           type="button"
                           onClick={() => {
                             setDegradedFilter(opt.id)
@@ -886,16 +896,21 @@ export function DegradedModeRiskSection({
                           }}
                           className={`border px-2 py-0.5 transition-colors ${
                             degradedFilter === opt.id
-                              ? 'border-brand-peach/55 bg-brand-peach/15 font-semibold text-brand-peach'
-                              : 'border-brand-border/25 bg-app-bg text-content-secondary hover:text-content-primary'
+                              ? 'border-transparent font-semibold text-brand-peach'
+                              : 'border-brand-border/25 text-content-secondary hover:text-content-primary'
                           }`}
                         >
                           {opt.label}
                         </button>
                       ))}
-                    </div>
+                    </SlidingGroup>
                   ) : (
-                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                    <SlidingGroup
+                      role="group"
+                      aria-label="Trigger risk"
+                      indicatorClassName="border border-brand-peach/55 bg-brand-peach/15"
+                      className="flex flex-wrap items-center gap-1.5 font-mono text-xs"
+                    >
                       {(
                         [
                           { id: 'risky', label: `All Dangerous (${String(riskyCount)})` },
@@ -911,6 +926,7 @@ export function DegradedModeRiskSection({
                       ).map((opt) => (
                         <button
                           key={opt.id}
+                          aria-pressed={triggerFilter === opt.id}
                           type="button"
                           onClick={() => {
                             setTriggerFilter(opt.id)
@@ -918,17 +934,22 @@ export function DegradedModeRiskSection({
                           }}
                           className={`border px-2 py-0.5 transition-colors ${
                             triggerFilter === opt.id
-                              ? 'border-brand-peach/55 bg-brand-peach/15 font-semibold text-brand-peach'
-                              : 'border-brand-border/25 bg-app-bg text-content-secondary hover:text-content-primary'
+                              ? 'border-transparent font-semibold text-brand-peach'
+                              : 'border-brand-border/25 text-content-secondary hover:text-content-primary'
                           }`}
                         >
                           {opt.label}
                         </button>
                       ))}
-                    </div>
+                    </SlidingGroup>
                   )
                 ) : (
-                  <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                  <SlidingGroup
+                    role="group"
+                    aria-label="Position side"
+                    indicatorClassName="border border-brand-peach/55 bg-brand-peach/15"
+                    className="flex flex-wrap items-center gap-2 font-mono text-xs"
+                  >
                     {(
                       [
                         {
@@ -942,14 +963,15 @@ export function DegradedModeRiskSection({
                       <button
                         key={opt.id}
                         type="button"
+                        aria-pressed={anchorSideFilter === opt.id}
                         onClick={() => {
                           setAnchorSideFilter(opt.id)
                           setPage(1)
                         }}
                         className={`border px-2 py-0.5 transition-colors ${
                           anchorSideFilter === opt.id
-                            ? 'border-brand-peach/55 bg-brand-peach/15 font-semibold text-brand-peach'
-                            : 'border-brand-border/25 bg-app-bg text-content-secondary hover:text-content-primary'
+                            ? 'border-transparent font-semibold text-brand-peach'
+                            : 'border-brand-border/25 text-content-secondary hover:text-content-primary'
                         }`}
                       >
                         {opt.label}
@@ -967,10 +989,10 @@ export function DegradedModeRiskSection({
                       />
                       <span>Include &lt;10% of L ({String(summary.totalOpenPositions)} total)</span>
                     </label>
-                  </div>
+                  </SlidingGroup>
                 )}
 
-                <span className="font-mono text-[11px] tabular-nums text-content-tertiary">
+                <span className="font-mono text-xs tabular-nums text-content-tertiary">
                   Stress pass (±1% / ±2%): top {String(data.stressPassEvaluated)} by max profit
                 </span>
               </div>
@@ -980,6 +1002,7 @@ export function DegradedModeRiskSection({
             {activeTab === 'triggers' ? (
               <div
                 id="degraded-panel-triggers"
+                ref={tabPanel}
                 role="tabpanel"
                 aria-labelledby="degraded-tab-triggers"
               >
@@ -1009,7 +1032,7 @@ export function DegradedModeRiskSection({
                         <caption className="sr-only">
                           Open positions ranked by post-close and liquidation degraded-mode risk
                         </caption>
-                        <thead className="border-b border-brand-border/25 bg-app-bg/50 text-[11px] font-medium text-content-secondary">
+                        <thead className="border-b border-brand-border/25 bg-app-bg/50 text-xs font-medium text-content-secondary">
                           <tr>
                             <th scope="col" className="whitespace-nowrap py-2.5 pl-4 pr-2.5 sm:pl-5">
                               Account
@@ -1082,7 +1105,7 @@ export function DegradedModeRiskSection({
                                     {formatSizeCompact(pos.size)}
                                   </span>
                                 </div>
-                                <div className="mt-0.5 text-[10px] text-content-tertiary">
+                                <div className="mt-0.5 text-2xs text-content-tertiary">
                                   ${formatCellAssets(pos.notionalAssets)} not.
                                 </div>
                               </td>
@@ -1091,11 +1114,11 @@ export function DegradedModeRiskSection({
                                   {formatCellAssets(pos.marginAssets)}
                                 </div>
                                 <div
-                                  className={`text-[11px] font-semibold ${
+                                  className={`text-xs font-semibold ${
                                     pnlNum > 0
                                       ? 'text-positive'
                                       : pnlNum < 0
-                                        ? 'text-[#ff8a6b]'
+                                        ? 'text-brand-orange'
                                         : 'text-content-tertiary'
                                   }`}
                                 >
@@ -1109,7 +1132,7 @@ export function DegradedModeRiskSection({
                                     : '—'}
                                 </div>
                                 {deferredNum > 0 ? (
-                                  <div className="text-[10px] font-semibold text-[#ff8a6b]">
+                                  <div className="text-2xs font-semibold text-brand-orange">
                                     +{formatCellAssets(pos.deferredPayoutAssets)} def.
                                   </div>
                                 ) : null}
@@ -1118,7 +1141,7 @@ export function DegradedModeRiskSection({
                                 <div
                                   className={`font-semibold ${
                                     headroomAfterNum < 0
-                                      ? 'text-[#ff8a6b]'
+                                      ? 'text-brand-orange'
                                       : headroomAfterNum < bNum
                                         ? 'text-brand-yellow'
                                         : 'text-positive'
@@ -1129,7 +1152,7 @@ export function DegradedModeRiskSection({
                                     : '—'}
                                 </div>
                                 {pos.closePreviewValid ? (
-                                  <div className="text-[10px]">
+                                  <div className="text-2xs">
                                     {headroomDeltaNum >= 0 ? (
                                       <span className="text-positive">
                                         Improves ({formatCellSignedAssets(pos.headroomDeltaAssets)})
@@ -1138,7 +1161,7 @@ export function DegradedModeRiskSection({
                                       <span
                                         className={
                                           pos.shareOfHeadroomConsumedBps >= 10_000
-                                            ? 'font-semibold text-[#ff8a6b]'
+                                            ? 'font-semibold text-brand-orange'
                                             : pos.shareOfHeadroomConsumedBps >= 5_000
                                               ? 'text-brand-yellow'
                                               : 'text-content-tertiary'
@@ -1153,7 +1176,7 @@ export function DegradedModeRiskSection({
                               <td className="whitespace-nowrap py-2.5 pl-2.5 pr-4 text-right sm:pr-5">
                                 <div className="inline-flex flex-col items-end gap-0.5">
                                   <StatusPill tone={badge.tone} label={badge.label} />
-                                  <span className="font-mono text-[10px] tabular-nums text-content-tertiary">
+                                  <span className="font-mono text-2xs tabular-nums text-content-tertiary">
                                     {badge.detail
                                       ? `${actionLabel(pos.actionType)} · ${badge.detail}`
                                       : pos.liquidatableNow && pos.actionType === 'close'
@@ -1182,6 +1205,7 @@ export function DegradedModeRiskSection({
               /* Tab 2 Panel: Liability Anchors */
               <div
                 id="degraded-panel-anchors"
+                ref={tabPanel}
                 role="tabpanel"
                 aria-labelledby="degraded-tab-anchors"
               >
@@ -1203,7 +1227,7 @@ export function DegradedModeRiskSection({
                         <caption className="sr-only">
                           Open positions ranked by maxProfitAssets liability envelope
                         </caption>
-                        <thead className="border-b border-brand-border/25 bg-app-bg/50 text-[11px] font-medium text-content-secondary">
+                        <thead className="border-b border-brand-border/25 bg-app-bg/50 text-xs font-medium text-content-secondary">
                           <tr>
                             <th scope="col" className="whitespace-nowrap py-2.5 pl-4 pr-2.5 sm:pl-5">
                               Account
@@ -1252,7 +1276,7 @@ export function DegradedModeRiskSection({
                                 <div className="flex items-center gap-1.5">
                                   <SideBadge side={pos.side} />
                                   {pos.isLiabilityAnchor ? (
-                                    <span className="text-[10px] font-semibold text-brand-peach">
+                                    <span className="text-2xs font-semibold text-brand-peach">
                                       Anchor
                                     </span>
                                   ) : null}
@@ -1262,7 +1286,7 @@ export function DegradedModeRiskSection({
                                 <div className="font-semibold text-content-primary">
                                   {formatCellAssets(pos.maxProfitAssets)}
                                 </div>
-                                <div className="text-[10px] text-content-tertiary">
+                                <div className="text-2xs text-content-tertiary">
                                   {formatBps(pos.maxProfitShareOfLiabilityBps, 1)} of L
                                 </div>
                               </td>
@@ -1274,8 +1298,8 @@ export function DegradedModeRiskSection({
                                   <div
                                     className={
                                       pos.side === 'long'
-                                        ? 'h-full bg-positive/75'
-                                        : 'h-full bg-brand-orange/75'
+                                        ? 'h-full bg-chart-blue/75'
+                                        : 'h-full bg-chart-violet/75'
                                     }
                                     style={{ width: `${sideSharePct.toFixed(1)}%` }}
                                   />
@@ -1286,11 +1310,11 @@ export function DegradedModeRiskSection({
                                   {formatCellAssets(pos.marginAssets)}
                                 </div>
                                 <div
-                                  className={`text-[11px] font-semibold ${
+                                  className={`text-xs font-semibold ${
                                     pnlNum > 0
                                       ? 'text-positive'
                                       : pnlNum < 0
-                                        ? 'text-[#ff8a6b]'
+                                        ? 'text-brand-orange'
                                         : 'text-content-tertiary'
                                   }`}
                                 >
@@ -1302,7 +1326,7 @@ export function DegradedModeRiskSection({
                                   <span
                                     className={`font-semibold ${
                                       headroomAfterNum < 0
-                                        ? 'text-[#ff8a6b]'
+                                        ? 'text-brand-orange'
                                         : headroomAfterNum < bNum
                                           ? 'text-brand-yellow'
                                           : 'text-positive'
@@ -1316,11 +1340,11 @@ export function DegradedModeRiskSection({
                                     <StatusPill tone="live" label="Restores E ≥ L" />
                                   ) : pos.closePreviewValid ? (
                                     <span
-                                      className={`text-[10px] ${
+                                      className={`text-2xs ${
                                         headroomDeltaNum > 0
                                           ? 'text-positive'
                                           : headroomDeltaNum < 0
-                                            ? 'text-[#ff8a6b]'
+                                            ? 'text-brand-orange'
                                             : 'text-content-tertiary'
                                       }`}
                                     >

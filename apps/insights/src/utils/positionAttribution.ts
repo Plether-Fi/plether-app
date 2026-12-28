@@ -119,7 +119,7 @@ export function positionAttribution(data: PositionDetailResponse): PositionAttri
     const costs = [
       { label: 'Price difference / rounding', value: realized + unrealized - fx - fillImpact },
       { label: 'Execution fees', value: fees },
-      { label: vpi > 0n ? 'VPI rebate' : 'VPI charge', value: vpi },
+      { label: 'VPI', value: vpi },
       { label: 'Carry', value: carry },
       { label: 'Execution rewards', value: rewards },
       { label: 'Frozen spread', value: spread },

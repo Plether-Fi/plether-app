@@ -225,9 +225,9 @@ describe('shareCard SVG & social helpers', () => {
     expect(svg).toContain(`width="${String(SHARE_CARD_WIDTH)}"`)
     expect(svg).toContain(`height="${String(SHARE_CARD_HEIGHT)}"`)
     expect(svg).toContain('CLOSED LONG')
-    expect(svg).toContain('REALIZED PRICE PNL')
+    expect(svg).toContain('DIRECTIONAL REALIZED PNL')
     expect(svg).toContain('+1,250.40 USDG')
-    expect(svg).toContain('+18.40% ROI')
+    expect(svg).toContain('+18.40% ROI before costs')
     expect(svg).toContain('7.4x')
     expect(svg).toContain('Held 3h 42m')
     expect(svg).toContain('pos-0x1111:0 · Arbitrum Sepolia · v2.0.0')
@@ -240,7 +240,28 @@ describe('shareCard SVG & social helpers', () => {
     )
     expect(url).toContain('https://x.com/intent/tweet?')
     expect(url).toContain('Closed+LONG+PLXY-PERP+lifecycle')
+    expect(url).toContain('directional+PnL+before+costs')
     expect(url).toContain('7.4x+max+lev')
+
+    const liquidated = { ...lifecycleData, status: 'liquidated' } as const
+    expect(buildShareCardSvg(liquidated)).toContain('ESTIMATED LIQUIDATION PNL')
+    expect(buildShareTweetUrl(liquidated, 'https://insights.plether.com')).toContain('estimated+liquidation+PnL+before+costs')
+
+    const short = {
+      ...lifecycleData,
+      side: 'short',
+      status: 'open',
+      netPnlAssets: '536364',
+      roiBps: 225,
+      entryPrice: '92476000',
+      exitOrMarkPrice: '92520304',
+    } as const
+    for (const card of [buildShareCardSvg(short), buildOgCardSvg(short)]) {
+      expect(card).toContain('DIRECTIONAL PNL (INCL. UNREALIZED)')
+      expect(card).toContain('+2.25% ROI before costs')
+      expect(card).toContain('+0.54 USDG')
+      expect(card).toContain('1.07524 → 1.0748')
+    }
   })
 
   it('renders an Oracle Price Snapshot share card with a frameless 24h PLXY chart and high/low rail', () => {
@@ -580,6 +601,8 @@ describe('shareCard SVG & social helpers', () => {
       durationLabel: '1h',
     })
     expect(buildOgCardSvg(posCard)).toContain('LIQUIDATED SHORT')
+    expect(buildOgCardSvg(posCard)).toContain('ESTIMATED LIQUIDATION PNL')
+    expect(buildOgCardSvg(posCard)).toContain('-100.00% ROI before costs')
 
     expect(
       selectTxOgCardData({

@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import type { OracleUpdateDetailResponse } from '../../../insights/src/api/oracle'
 import { OracleUpdateDetailPage } from '../../../insights/src/pages/OracleUpdateDetailPage'
-import './InsightsPositionBreakdown.css'
+import { InsightsPreviewLayout } from './InsightsPreviewLayout'
 
 const ADMITTED_LIVE_UPDATE: OracleUpdateDetailResponse = {
   network: {
@@ -334,13 +334,11 @@ function OracleUpdateHarness({ data }: { data: OracleUpdateDetailResponse }) {
   return (
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[`/oracle/updates/${data.update.id}`]}>
-        <div className="min-h-screen bg-[#0d0a0c] p-4 text-[#f5efe9] sm:p-8">
-          <div className="mx-auto max-w-6xl">
-            <Routes>
-              <Route path="/oracle/updates/:id" element={<OracleUpdateDetailPage />} />
-            </Routes>
-          </div>
-        </div>
+        <InsightsPreviewLayout>
+          <Routes>
+            <Route path="/oracle/updates/:id" element={<OracleUpdateDetailPage />} />
+          </Routes>
+        </InsightsPreviewLayout>
       </MemoryRouter>
     </QueryClientProvider>
   )

@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { WalletConnectChainNotApprovedError } from '../../wallet/walletConnectSession'
 
 const switchChain = vi.hoisted(() => vi.fn())
 vi.mock('wagmi', () => ({ useSwitchChain: () => ({ switchChainAsync: switchChain, isPending: false }) }))
@@ -26,5 +27,15 @@ describe('switch to Arbitrum Sepolia', () => {
     expect(result.current.isSwitching).toBe(false)
     act(() => { result.current.clearSwitchError() })
     expect(result.current.switchError).toBeNull()
+  })
+
+  it('guides the user to reconnect when the WalletConnect session does not include the target network', async () => {
+    const wrapped = new Error('Switch chain failed', {
+      cause: new WalletConnectChainNotApprovedError(421614),
+    })
+    switchChain.mockRejectedValue(wrapped)
+    const { result } = renderHook(() => useSwitchToArbitrumSepolia())
+    await act(async () => { expect(await result.current.switchToArbitrumSepolia()).toBe(false) })
+    expect(result.current.switchError).toMatch(/WalletConnect session does not include .*disconnect and reconnect/i)
   })
 })

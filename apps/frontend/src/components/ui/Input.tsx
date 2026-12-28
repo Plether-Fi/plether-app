@@ -1,14 +1,36 @@
 import { type InputHTMLAttributes, type ReactNode, useId } from 'react'
+import { useQuantityInputFormat } from '../../hooks/useQuantityInputFormat'
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string
   error?: string
   rightElement?: ReactNode
+  formatQuantity?: boolean
 }
 
-export const Input = ({ ref, label, error, rightElement, className = '', ...props }: InputProps & { ref?: React.RefObject<HTMLInputElement | null> }) => {
+export const Input = ({
+  ref,
+  label,
+  error,
+  rightElement,
+  formatQuantity = false,
+  className = '',
+  value,
+  disabled,
+  inputMode,
+  onFocus,
+  onBlur,
+  ...props
+}: InputProps & { ref?: React.RefObject<HTMLInputElement | null> }) => {
   const generatedId = useId()
   const inputId = props.id ?? generatedId
+  const { displayValue, handleFocus, handleBlur } = useQuantityInputFormat({
+    enabled: formatQuantity,
+    value,
+    disabled,
+    onFocus,
+    onBlur,
+  })
 
   return (
     <div className="w-full">
@@ -31,6 +53,11 @@ export const Input = ({ ref, label, error, rightElement, className = '', ...prop
               ${className}
             `}
           {...props}
+          value={displayValue}
+          disabled={disabled}
+          inputMode={inputMode ?? (formatQuantity ? 'decimal' : undefined)}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
         />
         {rightElement && (
           <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center">

@@ -1,0 +1,415 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MacroHubPage } from '../../pages/MacroHubPage'
+import { MacroEventPage } from '../../pages/MacroEventPage'
+import type { MacroManifest, MacroSeriesSnapshot } from '../types'
+
+vi.mock('../../hooks/useProtocolContext', () => ({
+  useProtocolContext: () => ({ chainId: 42161 }),
+}))
+
+// Use the checked-in assets and freeze the comparison set as future prints arrive.
+const load = (path: string) => readFileSync(join('public', path), 'utf8')
+const manifest = JSON.parse(load('/macro/current.json')) as MacroManifest
+const cutoff = Date.parse('2026-12-27T00:00:00Z')
+
+function EventRoute() {
+  const { slug = '' } = useParams()
+  return <MacroEventPage slug={slug} />
+}
+
+function renderDesk(url: string, unavailable?: string) {
+  const mock = vi.fn(async (path: string) => {
+    if (path === unavailable) return new Response(null, { status: 503 })
+    if (path === '/macro/current.json') {
+      return new Response(JSON.stringify(manifest), { headers: { Date: new Date(cutoff).toUTCString() } })
+    }
+    if (!path.startsWith('/macro/assets/')) throw new Error('Unexpected request ' + path)
+    if (Object.values(manifest.seriesAssets).includes(path)) {
+      const series = JSON.parse(load(path)) as MacroSeriesSnapshot
+      series.releases = series.releases.filter(row => row.effectiveAt &&
+        Date.parse(row.effectiveAt) >= Date.parse('2026-04-01') && Date.parse(row.effectiveAt) < cutoff)
+      return new Response(JSON.stringify(series))
+    }
+    return new Response(load(path))
+  })
+  vi.stubGlobal('fetch', mock)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[url]}>
+        <Routes>
+          <Route path="/macro" element={<MacroHubPage />} />
+          <Route path="/macro/risk-scanner" element={<MacroHubPage view="risk" />} />
+          <Route path="/macro/:slug" element={<EventRoute />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return mock
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('Macro workspace with published PLXY data', () => {
+  it.each(['/macro', '/macro/risk-scanner'])('keeps Methodology with the publication details on %s', async path => {
+    renderDesk(path)
+    const link = await screen.findByRole('link', { name: 'Methodology & formulas' })
+    expect(link).toHaveAttribute('href', '/macro/methodology')
+    expect(link.closest('footer')).toBeInTheDocument()
+  })
+
+  it.each(manifest.catalysts)('expands the published $key brief in Events and its playbook', async ({ key, eventBrief }) => {
+    const name = 'About ' + (key === 'boj' ? 'BoJ' : key.toUpperCase())
+    const checkBrief = async () => {
+      const toggle = await screen.findByRole('button', { name, expanded: false })
+      const header = screen.getByRole('heading', { level: 1 }).closest('header')
+      expect(header).toContainElement(toggle)
+      fireEvent.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      const panel = document.getElementById(toggle.getAttribute('aria-controls')!)
+      expect(header).toContainElement(panel)
+      expect(panel).toBeVisible()
+      expect(panel).toContainElement(screen.getByText(eventBrief!.whatItMeasures, { exact: false }))
+      expect(panel).toHaveTextContent(eventBrief!.whyItMovesUsd)
+      expect(panel).toHaveTextContent(eventBrief!.whipsawDrivers)
+      fireEvent.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(panel).not.toBeVisible()
+    }
+
+    renderDesk('/macro?series=' + key)
+    await checkBrief()
+    expect(screen.getByText('Data coverage')).toBeVisible()
+    fireEvent.click(screen.getByRole('link', { name: /Event playbook/ }))
+    expect(await screen.findByText('Data and sources')).toBeVisible()
+    await checkBrief()
+  })
+
+  it('orders the tooltip by signed performance at the cursor while keeping release colors stable', async () => {
+    renderDesk('/macro?series=nfp&group=all')
+    const graph = await screen.findByRole('img', { name: /PLXY percentage change/ })
+    expect(graph.querySelector('linearGradient')).toBeNull()
+    const width = Number(graph.getAttribute('viewBox')?.split(' ')[2])
+    vi.spyOn(graph, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, width, 240))
+    const hover = (minute: number) => {
+      const clientX = 55 + (width - 55 - 60) * (minute + 2) / 17
+      fireEvent.pointerMove(graph, { clientX, pointerType: 'mouse' })
+      return [...document.querySelectorAll('.md-tooltip > div')].map(row => ({
+        date: row.firstElementChild?.textContent,
+        color: row.querySelector('i')?.style.backgroundColor,
+        value: row.lastElementChild?.textContent,
+      }))
+    }
+    const pre = hover(0)
+    expect(pre[0].date).toBe('4 Dec')
+    const first = hover(1)
+    expect(first.map(item => item.date)).toEqual([
+      '4 Sept', '6 Nov', '5 Jun', '3 Apr', '8 May', '2 Oct', '4 Dec', '2 Jul', '7 Aug',
+    ])
+    expect(first[0].value).toBe('+0.342%')
+    expect(first[8].value).toBe('−0.316%')
+    const later = hover(15)
+    expect(later[1].date).toBe('5 Jun')
+    expect(later[8].date).toBe('2 Jul')
+    for (const item of first) {
+      expect(item.color).toBeTruthy()
+      expect(later.find(row => row.date === item.date)?.color).toBe(item.color)
+    }
+    // Inspecting a path with a finger must not also move the window start.
+    const pointer = { clientX: 55 + (width - 55 - 60) * 10 / 17, pointerType: 'touch' }
+    fireEvent.pointerDown(graph, { ...pointer, clientX: 160 })
+    fireEvent.pointerMove(graph, pointer)
+    expect(document.querySelector('.md-tooltip')).toBeInTheDocument()
+    fireEvent.pointerUp(graph, pointer)
+    fireEvent.click(graph, pointer)
+    expect(document.querySelector('.md-tooltip')).toBeNull()
+    expect(screen.getByLabelText('Start minute')).toHaveValue('5')
+    fireEvent.pointerDown(graph, pointer)
+    fireEvent.pointerUp(graph, pointer)
+    fireEvent.click(graph, pointer)
+    expect(screen.getByLabelText('Start minute')).toHaveValue('8')
+  })
+
+  it('switches forecast groups and rebases without changing the table or losing the selected minute', async () => {
+    const mock = renderDesk('/macro?series=nfp&group=negative')
+    const paths = await screen.findByRole('img', { name: /pre-release close through \+15m for 4 releases/ })
+    expect(paths).toBeInTheDocument()
+    expect(screen.getByText('Pre-release', { selector: 'button' })).toHaveAttribute('aria-pressed', 'true')
+    const history = screen.getByRole('region', { name: 'Past releases' })
+    expect(history).toHaveTextContent('Small sample')
+    expect(history).toHaveTextContent('+0.024%')
+    expect(within(history).getAllByRole('button')[0]).toHaveAccessibleName(
+      'Replay 4 Dec 2026 NFP Forecast +90k Actual −6k Pre to +15m −0.368% +5m → +15m +0.024%',
+    )
+    expect(screen.getByRole('button', { name: 'Below forecast 4 releases' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Start minute' }), { target: { value: '6' } })
+    fireEvent.click(within(screen.getByRole('group', { name: 'Chart baseline' })).getByText('+6m'))
+    expect(paths).toHaveAccessibleName(/since \+6m through \+15m/)
+    expect(history).toHaveTextContent('+6m → +15m')
+    fireEvent.click(screen.getByRole('button', { name: 'All 9 releases' }))
+    expect(paths).toHaveAccessibleName(/for 9 releases/)
+    expect(screen.getByText(/Median size/)).toBeInTheDocument()
+    expect(mock).toHaveBeenCalledTimes(2)
+  })
+
+  it('ranks timed events, changes side and retains the exact custom scan through a replay', async () => {
+    const mock = renderDesk('/macro/risk-scanner')
+    const list = await screen.findByRole('group', { name: /Events ranked/ })
+    const ranked = () => within(list).getAllByRole('button')
+    expect(ranked()).toHaveLength(5)
+    expect(ranked()[0]).toHaveTextContent(/US Payrolls.*4 \/ 9/)
+    expect(mock).not.toHaveBeenCalledWith(manifest.seriesAssets.boj, expect.anything())
+    const exposure = screen.getByRole('group', { name: 'USD exposure' })
+    const indicator = exposure.querySelector('.insights-indicator')
+    expect(exposure).toHaveAttribute('data-direction', 'long')
+    expect(indicator).toHaveClass('bg-chart-blue/10', 'border-chart-blue/75')
+    expect(screen.getByRole('heading', { level: 1 }).querySelector('span')).toHaveClass('text-chart-blue')
+    fireEvent.click(screen.getByRole('button', { name: 'Short' }))
+    expect(exposure).toHaveAttribute('data-direction', 'short')
+    expect(exposure.querySelector('.insights-indicator')).toBe(indicator)
+    expect(indicator).toHaveClass('bg-chart-violet/10', 'border-chart-violet/75')
+    expect(screen.getByRole('heading', { level: 1 }).querySelector('span')).toHaveClass('text-chart-violet')
+    expect(ranked()[0]).toHaveTextContent(/Fed decision.*3 \/ 6/)
+    fireEvent.click(screen.getByRole('button', { name: '+60m' }))
+    fireEvent.change(screen.getByLabelText('Start minute'), { target: { value: '5' } })
+    fireEvent.change(screen.getByLabelText('Adverse move threshold'), { target: { value: '0.2' } })
+    fireEvent.click(within(list).getByRole('button', { name: /Fed decision/ }))
+    fireEvent.click(screen.getByRole('link', { name: 'See paths →' }))
+    expect(await screen.findByRole('img', { name: /since \+5m through \+60m for 6 releases/ })).toBeInTheDocument()
+    expect(screen.getByText(/Short USD · 0.20%/)).toHaveClass('text-chart-violet')
+    expect(screen.getByText(/First threshold hit/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Replay 9 Dec 2026 FOMC/ }))
+    expect(screen.getByRole('heading', { name: 'FOMC · 9 Dec 2026' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: /Back to risk scanner/ }))
+    expect(await screen.findByLabelText('Adverse move threshold')).toHaveValue('0.2')
+    expect(screen.getByLabelText('Start minute')).toHaveValue('5')
+    expect(screen.getByRole('button', { name: 'Short' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /Fed decision/ })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('link', { name: /^Replay 16 Sept 2026/ }))
+    expect(screen.getByRole('heading', { name: /FOMC · 16 Sept/ })).toBeInTheDocument()
+    expect(screen.getByRole('img')).toHaveAccessibleName(/since \+5m through \+60m/)
+  })
+
+  it('keeps long and short fixed as the December Fed path reverses', async () => {
+    renderDesk('/macro?series=fomc&replay=fomc-2026-12-09')
+    const list = await screen.findByRole('region', { name: 'Replay checkpoints' })
+    expect(screen.getByRole('button', { name: 'About FOMC', expanded: false })).toBeVisible()
+    expect(await within(list).findByText('1.0658')).toBeInTheDocument()
+    expect(within(list).getByText('Long USD')).toHaveClass('text-chart-blue')
+    expect(within(list).getByText('Short USD')).toHaveClass('text-chart-violet')
+    const first = within(list).getByRole('button', { name: /^\+15m/ })
+    const later = within(list).getByRole('button', { name: /^\+60m/ })
+    expect(first).toHaveTextContent(/\+0.423%.*−0.423%/)
+    expect(later).toHaveTextContent(/−0.068%.*\+0.068%/)
+    fireEvent.click(first)
+    expect(screen.getByRole('img')).toHaveAccessibleName(/through \+15m/)
+    fireEvent.click(later)
+    expect(screen.getByRole('img')).toHaveAccessibleName(/through \+60m/)
+    expect(screen.getByText('0.112% at +57m')).toBeInTheDocument()
+    expect(screen.getByText('0.423% at +15m')).toBeInTheDocument()
+  })
+
+  it('splits the replay at the plotted zero and follows the selected baseline, cursor and endpoint', async () => {
+    renderDesk('/macro?series=fomc&replay=fomc-2026-12-09&until=60')
+    const chart = await screen.findByRole('img', { name: /through \+60m for 1 release/ })
+    const stroke = chart.querySelector('linearGradient[id$="-stroke"]')!
+    const stops = stroke.querySelectorAll('stop')
+    expect(stops[1]).toHaveAttribute('stop-color', 'var(--color-positive-dark)')
+    expect(stops[2]).toHaveAttribute('stop-color', 'var(--color-brand-orange)')
+    const split = () => {
+      expect(stops[1].getAttribute('offset')).toBe(stops[2].getAttribute('offset'))
+      const top = Number(stroke.getAttribute('y1'))
+      const bottom = Number(stroke.getAttribute('y2'))
+      const threshold = top + Number(stops[1].getAttribute('offset')) * (bottom - top)
+      const zero = chart.querySelector('line[stroke-dasharray="4 4"]')!
+      expect(threshold).toBeCloseTo(Number(zero.getAttribute('y1')), 6)
+      return threshold
+    }
+    const initial = split()
+    expect(chart.querySelector('polyline')).toHaveAttribute('stroke', 'url(#' + stroke.id + ')')
+    expect(within(chart).getByText('−0.068%').parentElement).toHaveAttribute('fill', 'var(--color-brand-orange)')
+    fireEvent.keyDown(chart, { key: 'ArrowRight' })
+    expect(chart.querySelector('g[pointer-events="none"] circle')).toHaveAttribute('fill', 'var(--color-positive-dark)')
+    fireEvent.click(within(screen.getByRole('group', { name: 'Measure from' })).getByText('+5m'))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Chart baseline' })).getByText('+5m'))
+    expect(chart).toHaveAccessibleName(/since \+5m through \+60m/)
+    expect(split()).not.toBeCloseTo(initial)
+  })
+
+  it('flags missing scanner data and never ranks a failed series as zero risk', async () => {
+    renderDesk('/macro/risk-scanner', manifest.seriesAssets.cpi)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Unavailable series · CPI/)
+    const list = await screen.findByRole('group', { name: /Events ranked/ })
+    expect(within(list).getAllByRole('button')).toHaveLength(4)
+    expect(within(list).queryByRole('button', { name: /US CPI/ })).toBeNull()
+  })
+})
+
+describe('Event detail with published release snapshots', () => {
+  it('links all nine eligible payrolls from a single chart and keeps colors when filtering or sorting', async () => {
+    const mock = renderDesk('/macro/nfp-2027-01-08')
+    const plot = await screen.findByRole('img', { name: /pre-release close through \+15m for 9 releases/ })
+    expect(screen.getByText('December 2026 report')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Next CPI/ })).toHaveAttribute('href', '/macro/cpi-2027-01-13')
+    expect(screen.getByText('8 Jan 2027 · 13:30 UTC')).toBeInTheDocument()
+    const above = screen.getByRole('button', { name: /^Above forecast 5/ })
+    expect(above).toHaveTextContent('+0.146%')
+    fireEvent.click(above)
+    expect(screen.getByRole('region', { name: 'First five minutes' })).toHaveTextContent('5 releases · Reconstructed minute closes')
+    fireEvent.click(above)
+    expect(screen.getByRole('region', { name: 'First five minutes' })).toHaveTextContent('9 releases · Sampled minute closes')
+    const history = within(screen.getByRole('region', { name: 'Past releases' }))
+    const dates = () => history.getAllByRole('link').map(a => a.textContent)
+    expect(dates()).toHaveLength(9)
+    const color = () => history.getByRole('link', { name: /Replay 2 Jul/ }).querySelector('i')?.style.backgroundColor
+    const original = color()
+    expect(original).toBeTruthy()
+    const sort = history.getByRole('button', { name: /Sort by PLXY return/ })
+    fireEvent.click(sort)
+    expect(dates().at(0)).toBe('4 Sept')
+    fireEvent.click(sort)
+    expect(dates().at(0)).toBe('2 Jul')
+    fireEvent.click(sort)
+    expect(dates().at(0)).toBe('4 Dec')
+    const below = screen.getByRole('button', { name: /^Below forecast 4/ })
+    expect(below).toHaveTextContent(/0 up.*4 down.*Small sample/)
+    fireEvent.click(below)
+    expect(dates()).toEqual(['4 Dec', '2 Oct', '7 Aug', '2 Jul'])
+    expect(plot).toHaveAccessibleName(/for 4 releases/)
+    expect(color()).toEqual(original)
+    expect(screen.getByRole('region', { name: 'First five minutes' })).toHaveTextContent(/0\.453%.*0\.000%/)
+    fireEvent.keyDown(plot, { key: 'ArrowRight' })
+    const ranked = [...document.querySelectorAll('.md-tooltip > div')]
+    expect(ranked.map(node => node.firstElementChild?.textContent)).toEqual(['2 Oct', '4 Dec', '2 Jul', '7 Aug'])
+    expect(ranked[2].querySelector('i')?.style.backgroundColor).toEqual(original)
+    fireEvent.keyDown(plot, { key: 'Enter' })
+    expect(screen.getByLabelText('Start minute')).toHaveValue('1')
+    fireEvent.change(screen.getByLabelText('Start minute'), { target: { value: '5' } })
+    expect(below).toHaveTextContent(/3 up.*1 down/)
+    expect(history.getByRole('button', { name: /Sort by PLXY return/ })).toHaveTextContent('+5m → +15m')
+    expect(history.getByRole('row', { name: /Replay 4 Dec/ })).toHaveTextContent('+0.024%')
+    fireEvent.click(history.getByRole('button', { name: '5m risk' }))
+    expect(history.getByRole('row', { name: /Replay 4 Dec/ })).toHaveTextContent(/0\.392%.*0\.000%/)
+    expect(mock).toHaveBeenCalledTimes(2)
+    fireEvent.click(history.getByRole('link', { name: /Replay 4 Dec/ }))
+    expect(await screen.findByRole('heading', { name: 'PLXY replay' })).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Past releases' })).toHaveTextContent('Past releases · 8')
+    expect(screen.queryByRole('link', { name: /Replay 4 Dec/ })).not.toBeInTheDocument()
+  })
+
+  it('keeps Fed actions, overlays, presser data and fixed exposure aligned as the sign changes', async () => {
+    renderDesk('/macro/fomc-2026-12-09')
+    const history = within(await screen.findByRole('region', { name: 'Past releases' }))
+    expect(history.getAllByRole('link')).toHaveLength(5)
+    const active = document.querySelector('[data-layer="active-path"]')!
+    expect(active.getAttribute('stroke')).toMatch(/^url\(#.+-stroke\)$/)
+    expect(screen.getByText(/All 5 decisions matched forecasts/)).toBeInTheDocument()
+    const hikes = screen.getByRole('button', { name: /^Hikes/ })
+    fireEvent.click(hikes)
+    expect(history.getAllByRole('link')).toHaveLength(1)
+    expect(history.getByRole('link')).toHaveAttribute('href', '/macro/fomc-2026-09-16')
+    fireEvent.click(hikes)
+    fireEvent.click(history.getByRole('button', { name: /Compare 28 Oct/ }))
+    expect(document.querySelectorAll('[data-peer-slug]')).toHaveLength(1)
+    expect(document.querySelector('[data-peer-slug]')).toHaveAttribute('data-peer-slug', 'fomc-2026-10-28')
+    fireEvent.click(screen.getByRole('button', { name: 'Clear comparison' }))
+    expect(document.querySelectorAll('[data-peer-slug]')).toHaveLength(5)
+    fireEvent.click(screen.getByText('Leverage sensitivity'))
+    const exposure = within(screen.getByRole('columnheader', { name: 'Long USD' }).closest('table')!)
+    expect(exposure.getByRole('row', { name: /^\+15m/ })).toHaveTextContent(/\+0\.423%.*\+23\.9%.*−23\.9%/)
+    expect(exposure.getByRole('row', { name: /^\+60m/ })).toHaveTextContent(/−0\.068%.*−3\.8%.*\+3\.8%/)
+    fireEvent.click(screen.getByRole('button', { name: '150×' }))
+    expect(exposure.getByRole('row', { name: /^\+60m/ })).toHaveTextContent(/−0\.068%.*−11\..*%.*\+11\..*%/)
+    expect(screen.getByTestId('statement-presser-recap')).toHaveTextContent('Partial fade')
+  })
+
+  it('excludes overlaps and resets the complete CPI cohort', async () => {
+    renderDesk('/macro/cpi-2027-01-13')
+    const checkbox = await screen.findByRole('checkbox', { name: /Exclude overlaps/ })
+    const history = within(screen.getByRole('region', { name: 'Past releases' }))
+    expect(history.getAllByRole('link')).toHaveLength(9)
+    fireEvent.click(checkbox)
+    expect(history.getAllByRole('link')).toHaveLength(8)
+    expect(screen.getByRole('img')).toHaveAccessibleName(/for 8 releases/)
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(history.getAllByRole('link')).toHaveLength(9)
+  })
+
+  it('shares the full historical pattern for upcoming payrolls even when comparing a filtered subset', async () => {
+    renderDesk('/macro/nfp-2027-01-08')
+    fireEvent.click(await screen.findByRole('button', { name: /^Below forecast 4/ }))
+    expect(screen.getByRole('img')).toHaveAccessibleName(/for 4 releases/)
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    const preview = within(await screen.findByRole('dialog')).getByRole('img')
+    expect(preview).toHaveAccessibleName(/8 of 9.*USD rose on a beat or fell on a miss/i)
+    const svg = decodeURIComponent(preview.getAttribute('src')!)
+    expect(svg).toContain('>8 of 9</text>')
+    expect(svg).not.toMatch(/leverage|Scenario Matrix|localhost|INDICATIVE GROSS/i)
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('defaults to the reversal and keeps the selected horizon, preview and link in sync', async () => {
+    renderDesk('/macro/fomc-2026-12-09')
+    fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    const reversal = dialog.getByRole('tab', { name: 'Reversal', selected: true })
+    expect(dialog.getByRole('img')).toHaveAccessibleName(/PLXY at 15 min \+0.42%.*PLXY at 60 min −0.07%/)
+    fireEvent.keyDown(reversal, { key: 'End' })
+    expect(dialog.getByRole('img')).toHaveAccessibleName(/PLXY \+0.03% after 90 min/)
+    fireEvent.keyDown(dialog.getByRole('tab', { name: 'PLXY +90m', selected: true }), { key: 'ArrowLeft' })
+    expect(dialog.getByRole('img')).toHaveAccessibleName(/PLXY −0.07% after 60 min/)
+    const text = new URL(dialog.getByRole('link', { name: /Post on X/ }).getAttribute('href')!).searchParams.get('text')
+    expect(text).toContain('PLXY −0.07% after 60 min')
+    expect(text).not.toContain('90 min')
+    expect(decodeURIComponent(dialog.getByRole('link', { name: /Post on X/ }).getAttribute('href')!))
+      .toContain('/macro/fomc-2026-12-09?card=60m')
+  })
+
+  it('waits for Share to fetch the full release and still offers its link when unavailable', async () => {
+    const asset = manifest.events.find(e => e.slug === 'nfp-2027-01-08')!.assetPath
+    const fetches = renderDesk('/macro?series=nfp', asset)
+    const share = await screen.findByRole('button', { name: 'Share' })
+    expect(fetches.mock.calls.some(([path]) => path === asset)).toBe(false)
+    fireEvent.click(share)
+    expect(share).toHaveAttribute('aria-busy', 'true')
+    fireEvent.click(share)
+    const dialog = within(await screen.findByRole('dialog', { name: 'Share event' }))
+    expect(fetches.mock.calls.filter(([path]) => path === asset)).toHaveLength(1)
+    expect(dialog.getByRole('status')).toHaveTextContent('/macro/nfp-2027-01-08')
+    expect(dialog.getByRole('button', { name: 'Copy link' })).toBeVisible()
+    expect(dialog.queryByRole('button', { name: 'Download PNG' })).toBeNull()
+    fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
+    expect(share).not.toHaveAttribute('aria-busy')
+  })
+
+  it('reuses the selected replay snapshot when sharing from Events', async () => {
+    const fetches = renderDesk('/macro?series=nfp&replay=nfp-2026-12-04')
+    const share = await screen.findByRole('button', { name: 'Share' })
+    const asset = manifest.events.find(e => e.slug === 'nfp-2026-12-04')!.assetPath
+    fireEvent.click(share)
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(fetches.mock.calls.filter(([path]) => path === asset)).toHaveLength(1)
+    expect(dialog.getByRole('img')).toHaveAccessibleName(/96k.*fell against 6 of 6/)
+    fireEvent.click(dialog.getByRole('tab', { name: 'Forecast vs actual' }))
+    expect(dialog.getByRole('img')).toHaveAccessibleName(/Forecast \+90k.*First print −6k/)
+  })
+
+  it('opens the shared choice if available and restores it on reopen', async () => {
+    renderDesk('/macro/nfp-2026-12-04?card=move')
+    fireEvent.click(await screen.findByRole('button', { name: 'Share' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    const tab = dialog.getByRole('tab', { name: 'Surprise + PLXY', selected: true })
+    expect(dialog.getByRole('img')).toHaveAccessibleName(/96k below forecast.*PLXY −0.37%/)
+    fireEvent.keyDown(tab, { key: 'Home' })
+    expect(dialog.getByRole('img')).toHaveAccessibleName(/USD fell against 6 of 6/)
+    fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    expect(within(await screen.findByRole('dialog')).getByRole('tab', { name: 'Surprise + PLXY', selected: true })).toBeVisible()
+  })
+})

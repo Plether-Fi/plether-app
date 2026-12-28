@@ -36,14 +36,16 @@ import {
   resolvePublicRpcUrl,
   type ZeroArgReadResult,
 } from '../contracts/rpc'
+import { usePanelSlide } from '../hooks/usePanelSlide'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
 import { formatAssets, shortAddress } from '../utils/format'
+import { SlidingGroup } from '../components/SlidingGroup'
 
 type ContractTabId = 'overview' | 'read' | 'write' | 'logs' | 'events' | 'abi'
 type WriteMethodFilter = 'all' | 'user' | 'admin' | 'payable'
 
-const VALID_TABS = new Set<ContractTabId>(['overview', 'read', 'write', 'logs', 'events', 'abi'])
+const VALID_TABS: readonly ContractTabId[] = ['overview', 'read', 'write', 'logs', 'events', 'abi']
 
 const CATEGORY_LABEL: Record<ProtocolContractCategory, string> = {
   core: 'Core',
@@ -128,7 +130,7 @@ function AbiCoverageNotice({
         Generate complete public read/write methods, events, and custom errors from the pinned{' '}
         {releaseVersion ? `Core ${releaseVersion}` : 'Core'} release bundle or Foundry build output:
       </p>
-      <code className="mt-2 block overflow-x-auto border border-brand-border/20 bg-surface-panel px-2.5 py-1.5 font-mono text-[11px] text-brand-peach">
+      <code className="mt-2 block overflow-x-auto border border-brand-border/20 bg-surface-panel px-2.5 py-1.5 font-mono text-xs text-brand-peach">
         npm run contracts:generate-abis -- --bundle /path/to/perps-release.tar.gz
       </code>
     </div>
@@ -168,7 +170,8 @@ export function ContractDetailPage() {
   const publicClient = useMemo(() => getContractPublicClient(chain.chainId), [chain.chainId])
 
   const rawTab = (searchParams.get('tab') ?? 'overview').toLowerCase() as ContractTabId
-  const activeTab: ContractTabId = VALID_TABS.has(rawTab) ? rawTab : 'overview'
+  const activeTab: ContractTabId = VALID_TABS.includes(rawTab) ? rawTab : 'overview'
+  const tabPanel = usePanelSlide(contract ? VALID_TABS.indexOf(activeTab) : -1, { resize: true })
   const rawEventParam = searchParams.get('event')?.trim()
   const selectedLogEvent = rawEventParam && rawEventParam.length > 0 ? rawEventParam : 'all'
 
@@ -447,7 +450,7 @@ export function ContractDetailPage() {
                     void navigate(`/protocol/contracts/${nextKey}`)
                   }
                 }}
-                className="h-7 max-w-[240px] border border-brand-border/35 bg-app-bg px-2.5 font-mono text-xs text-content-primary focus:border-brand-peach focus:outline-none"
+                className="min-h-touch max-w-60 lg:min-h-control border border-brand-border/35 bg-app-bg px-2.5 font-mono text-xs text-content-primary focus:border-brand-peach focus:outline-none"
               >
                 {!contract ? <option value="">Jump to contract…</option> : null}
                 {manifest.contracts.map((item) => (
@@ -481,7 +484,7 @@ export function ContractDetailPage() {
         </Panel>
       ) : isEndpointMissing ? (
         <Panel className="p-6">
-          <h1 className="text-lg font-semibold">Protocol manifest unavailable</h1>
+          <h1 className="text-xl font-semibold">Protocol manifest unavailable</h1>
           <p className="mt-2 text-sm text-content-secondary">
             Connected backend does not serve{' '}
             <code className="font-mono text-xs">/api/insights/v1/protocol/manifest</code> yet.
@@ -506,14 +509,14 @@ export function ContractDetailPage() {
           <div className="flex flex-wrap gap-3 text-sm font-semibold">
             <Link
               to="/protocol#contracts"
-              className="border border-brand-orange bg-brand-orange px-3.5 py-1.5 text-content-primary hover:bg-brand-peach hover:text-app-bg"
+              className="border primary-action px-4 py-1.5"
             >
               Browse all {String(manifest.contracts.length)} verified contracts
             </Link>
             {isAddress(contractId) ? (
               <Link
                 to={`/wallets/${contractId.toLowerCase()}`}
-                className="border border-brand-border/35 px-3.5 py-1.5 text-content-secondary hover:border-brand-peach hover:text-brand-peach"
+                className="border border-brand-border/35 px-4 py-1.5 text-content-secondary hover:border-brand-peach hover:text-brand-peach"
               >
                 Inspect as Trading Account →
               </Link>
@@ -524,11 +527,11 @@ export function ContractDetailPage() {
         <>
           {/* Contract Header */}
           <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="flex min-w-0 items-start gap-3.5">
-              <AddressAvatar address={contract.address} size={44} className="mt-1 shrink-0" />
+            <div className="flex min-w-0 items-start gap-3">
+              <AddressAvatar address={contract.address} size="detail" className="mt-1 shrink-0" />
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
+                  <span className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                     {CATEGORY_LABEL[contract.category]} Contract
                   </span>
                   {badge ? <StatusPill tone={badge.tone} label={badge.label} /> : null}
@@ -549,7 +552,7 @@ export function ContractDetailPage() {
                     }
                   />
                 </div>
-                <h1 className="break-words text-2xl font-semibold tracking-tight sm:text-4xl">
+                <h1 className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">
                   {contract.name}
                 </h1>
                 <p className="max-w-3xl text-sm leading-6 text-content-secondary">
@@ -574,7 +577,7 @@ export function ContractDetailPage() {
                       href={github.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex h-6 items-center gap-1.5 border border-brand-border/35 bg-app-bg px-2 font-mono text-[11px] font-semibold text-content-secondary transition-colors hover:border-brand-peach/70 hover:bg-surface-panel hover:text-brand-peach"
+                      className="action-target gap-1.5 border border-brand-border/35 bg-app-bg px-2 font-mono text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/70 hover:bg-surface-panel hover:text-brand-peach"
                       title={`View ${github.path} in ${PROTOCOL_CORE_GITHUB_REPO}@${github.ref.slice(0, 8)}`}
                     >
                       <GitHubIcon />
@@ -589,7 +592,7 @@ export function ContractDetailPage() {
           {/* Summary Stat Strip */}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Panel className="p-4">
-              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+              <p className="font-mono text-xs uppercase tracking-label text-content-tertiary">
                 {manifest.network.settlementAssetSymbol} Balance
               </p>
               <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-content-primary">
@@ -597,13 +600,13 @@ export function ContractDetailPage() {
                   ? formatAssets(contract.usdgBalanceAssets)
                   : '—'}
               </p>
-              <p className="mt-1 font-mono text-[11px] text-content-tertiary">
+              <p className="mt-1 font-mono text-xs text-content-tertiary">
                 Manifest block #{Number(manifest.verifiedAtBlock).toLocaleString('en-US')}
               </p>
             </Panel>
 
             <Panel className="p-4">
-              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+              <p className="font-mono text-xs uppercase tracking-label text-content-tertiary">
                 Native ETH Balance
               </p>
               <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-content-primary">
@@ -613,13 +616,13 @@ export function ContractDetailPage() {
                     ? formatEthBalance(ethBalanceQuery.data)
                     : 'Unavailable'}
               </p>
-              <p className="mt-1 font-mono text-[11px] text-content-tertiary">
+              <p className="mt-1 font-mono text-xs text-content-tertiary">
                 Live via eth_getBalance
               </p>
             </Panel>
 
             <Panel className="p-4">
-              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+              <p className="font-mono text-xs uppercase tracking-label text-content-tertiary">
                 Public Interface
               </p>
               <p className="mt-1.5 font-mono text-sm font-semibold text-content-primary">
@@ -627,7 +630,7 @@ export function ContractDetailPage() {
                   ? `${String(inspected.readFunctions.length)} Read · ${String(inspected.writeFunctions.length)} Write`
                   : 'ABI pending'}
               </p>
-              <p className="mt-1 font-mono text-[11px] text-content-tertiary">
+              <p className="mt-1 font-mono text-xs text-content-tertiary">
                 {abi.length > 0
                   ? `${String(inspected.events.length)} Events · ${String(inspected.errors.length)} Custom Errors`
                   : 'Run contracts:generate-abis'}
@@ -635,7 +638,7 @@ export function ContractDetailPage() {
             </Panel>
 
             <Panel className="p-4">
-              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+              <p className="font-mono text-xs uppercase tracking-label text-content-tertiary">
                 Pinned Runtime Hash
               </p>
               <div className="mt-1.5 flex items-center gap-1.5 font-mono text-sm font-semibold text-content-primary">
@@ -647,7 +650,7 @@ export function ContractDetailPage() {
                   ariaLabel="Copy expected runtime code hash"
                 />
               </div>
-              <p className="mt-1 font-mono text-[11px] text-content-tertiary">
+              <p className="mt-1 font-mono text-xs text-content-tertiary">
                 {manifest.release.deploymentBlock
                   ? `Deployed blk #${Number(manifest.release.deploymentBlock).toLocaleString('en-US')}`
                   : `Core ${manifest.network.releaseVersion}`}
@@ -663,10 +666,11 @@ export function ContractDetailPage() {
 
           {/* Section Tabs */}
           <div className="border-b border-brand-border/25">
-            <nav
+            <SlidingGroup
+              as="nav"
               aria-label="Contract detail sections"
               role="tablist"
-              className="flex flex-wrap gap-1.5 pb-3"
+              className="grid grid-cols-2 gap-1.5 pb-3 xs:flex xs:flex-wrap"
             >
               {(
                 [
@@ -700,39 +704,39 @@ export function ContractDetailPage() {
                     onClick={() => {
                       setActiveTab(tab.id)
                     }}
-                    className={`border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                    className={`min-h-touch lg:min-h-control border px-2 py-2 text-xs font-semibold transition-colors sm:px-4 ${
                       active
-                        ? 'border-brand-orange bg-brand-orange text-content-primary'
-                        : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
+                        ? 'border-transparent text-brand-peach'
+                        : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
                     }`}
                   >
                     {tab.label}
                     {tab.count !== null ? (
-                      <span className="ml-1.5 font-mono opacity-80">{String(tab.count)}</span>
+                      <span className="ml-1.5 font-mono">{String(tab.count)}</span>
                     ) : null}
                   </button>
                 )
               })}
-            </nav>
+            </SlidingGroup>
           </div>
 
           {/* TAB 1: OVERVIEW & LIVE STATE */}
           {activeTab === 'overview' ? (
-            <div className="space-y-6">
+            <div ref={tabPanel} role="tabpanel" className="space-y-6">
               {/* Contract NatSpec Specification */}
               {contractDocs && (contractDocs.title || contractDocs.notice || contractDocs.details) ? (
                 <section aria-labelledby="contract-natspec-title" className="space-y-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 id="contract-natspec-title" className="text-lg font-semibold">
+                    <h2 id="contract-natspec-title" className="text-xl font-semibold">
                       Contract Specification
                     </h2>
-                    <span className="font-mono text-[11px] text-content-tertiary">
+                    <span className="font-mono text-xs text-content-tertiary">
                       NatSpec · Non-upgradeable
                     </span>
                   </div>
                   <Panel className="space-y-2.5 p-5">
                     {contractDocs.title ? (
-                      <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach">
+                      <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                         {contractDocs.title}
                       </p>
                     ) : null}
@@ -754,7 +758,7 @@ export function ContractDetailPage() {
               <section aria-labelledby="contract-live-state-title" className="space-y-3">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
-                    <h2 id="contract-live-state-title" className="text-lg font-semibold">
+                    <h2 id="contract-live-state-title" className="text-xl font-semibold">
                       Live On-Chain State{' '}
                       <span className="ml-1 font-mono text-xs font-normal text-content-tertiary">
                         ({String(zeroArgFunctions.length)} zero-arg getters)
@@ -765,7 +769,7 @@ export function ContractDetailPage() {
                       linked protocol address to jump to that contract.
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex w-full items-center gap-2 xs:w-auto">
                     {zeroArgFunctions.length > 4 ? (
                       <input
                         type="search"
@@ -775,7 +779,7 @@ export function ContractDetailPage() {
                         }}
                         placeholder="Filter getters…"
                         aria-label="Filter zero-arg getters"
-                        className="border border-brand-border/35 bg-surface-panel px-2.5 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
+                        className="min-h-touch lg:min-h-control min-w-0 flex-1 border border-brand-border/35 bg-surface-panel px-2.5 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
                       />
                     ) : null}
                     {zeroArgFunctions.length > 0 ? (
@@ -783,7 +787,7 @@ export function ContractDetailPage() {
                         type="button"
                         disabled={zeroArgQuery.isFetching}
                         onClick={() => void zeroArgQuery.refetch()}
-                        className="border border-brand-border/35 bg-surface-panel px-3 py-1.5 font-mono text-xs font-semibold text-content-secondary hover:border-brand-peach hover:text-brand-peach disabled:opacity-50"
+                        className="min-h-touch lg:min-h-control border border-brand-border/35 bg-surface-panel px-3 py-1.5 font-mono text-xs font-semibold text-content-secondary hover:border-brand-peach hover:text-brand-peach disabled:opacity-50"
                       >
                         {zeroArgQuery.isFetching ? 'Refreshing…' : 'Refresh state'}
                       </button>
@@ -820,22 +824,22 @@ export function ContractDetailPage() {
                         return (
                           <div
                             key={fn.id}
-                            className="grid gap-2 px-4 py-3.5 sm:grid-cols-[minmax(200px,280px)_1fr] sm:items-start"
+                            className="grid gap-2 px-4 py-3 sm:grid-cols-fields-wide sm:items-start lg:grid-cols-2 lg:gap-6"
                           >
                             <dt className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="break-all font-mono text-xs font-semibold text-content-primary">
                                   {fn.name}()
                                 </span>
-                                <span className="font-mono text-[10px] text-content-tertiary">
+                                <span className="font-mono text-2xs text-content-tertiary">
                                   {fn.selector}
                                 </span>
                               </div>
-                              <p className="mt-0.5 font-mono text-[10px] text-content-tertiary">
+                              <p className="mt-0.5 font-mono text-2xs text-content-tertiary">
                                 → {fn.outputs.map((o) => o.type).join(', ') || 'void'}
                               </p>
                               {getterNotice ? (
-                                <p className="mt-1 text-[11px] leading-4 text-content-tertiary">
+                                <p className="mt-1 text-xs leading-4 text-content-tertiary">
                                   {getterNotice}
                                 </p>
                               ) : null}
@@ -870,7 +874,7 @@ export function ContractDetailPage() {
                 <section aria-labelledby="contract-params-title" className="space-y-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div>
-                      <h2 id="contract-params-title" className="text-lg font-semibold">
+                      <h2 id="contract-params-title" className="text-xl font-semibold">
                         Protocol Risk Parameters ({String(ownedParameters.length)})
                       </h2>
                       <p className="mt-0.5 text-xs text-content-tertiary">
@@ -887,8 +891,8 @@ export function ContractDetailPage() {
                   </div>
                   <Panel>
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[640px] text-left text-xs">
-                        <thead className="border-b border-brand-border/25 bg-app-bg/40 text-[11px] uppercase tracking-[0.08em] text-content-tertiary">
+                      <table className="w-full min-w-2xl text-left text-xs">
+                        <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs uppercase tracking-label text-content-tertiary">
                           <tr>
                             <th scope="col" className="px-4 py-2.5">Parameter</th>
                             <th scope="col" className="px-4 py-2.5">Live Value</th>
@@ -901,7 +905,7 @@ export function ContractDetailPage() {
                             <tr key={param.key} className="hover:bg-app-bg/35">
                               <td className="px-4 py-3">
                                 <p className="font-semibold text-content-primary">{param.label}</p>
-                                <p className="mt-0.5 text-[11px] text-content-tertiary">
+                                <p className="mt-0.5 text-xs text-content-tertiary">
                                   {param.description}
                                 </p>
                               </td>
@@ -944,17 +948,17 @@ export function ContractDetailPage() {
 
               {/* Bytecode & Release Provenance */}
               <section aria-labelledby="contract-provenance-title" className="space-y-3">
-                <h2 id="contract-provenance-title" className="text-lg font-semibold">
+                <h2 id="contract-provenance-title" className="text-xl font-semibold">
                   Bytecode Verification &amp; Release Provenance
                 </h2>
                 <Panel className="p-5">
                   <dl className="divide-y divide-brand-border/15 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                       <dt className="text-content-secondary">Manifest contract key</dt>
-                      <dd className="font-mono font-semibold text-content-primary">
+                      <dd className="flex flex-wrap gap-x-2 gap-y-1 wrap-anywhere font-mono font-semibold text-content-primary">
                         {contract.key}
                         {abiQuery.entry?.artifactName ? (
-                          <span className="ml-2 font-normal text-content-tertiary">
+                          <span className="font-normal text-content-tertiary">
                             ({abiQuery.entry.artifactName})
                           </span>
                         ) : null}
@@ -1032,7 +1036,7 @@ export function ContractDetailPage() {
                             className="inline-flex items-center gap-1.5 text-brand-peach hover:underline"
                           >
                             <GitHubIcon />
-                            <span>{github.path} ↗</span>
+                            <span className="wrap-anywhere">{github.path}&nbsp;↗</span>
                           </a>
                         ) : (
                           <span className="text-content-tertiary">External / unmapped</span>
@@ -1073,10 +1077,10 @@ export function ContractDetailPage() {
 
           {/* TAB 2: READ CONTRACT */}
           {activeTab === 'read' ? (
-            <section aria-labelledby="read-contract-title" className="space-y-4">
+            <section ref={tabPanel} role="tabpanel" aria-labelledby="read-contract-title" className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <h2 id="read-contract-title" className="text-lg font-semibold">
+                  <h2 id="read-contract-title" className="text-xl font-semibold">
                     Read Contract ({String(inspected.readFunctions.length)})
                   </h2>
                   <p className="mt-0.5 text-xs text-content-tertiary">
@@ -1095,7 +1099,7 @@ export function ContractDetailPage() {
                     }}
                     placeholder="Filter method or 0x…"
                     aria-label="Filter read methods"
-                    className="w-full border border-brand-border/35 bg-surface-panel px-3 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none sm:w-64"
+                    className="min-h-touch lg:min-h-control w-full border border-brand-border/35 bg-surface-panel px-3 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none sm:w-64"
                   />
                   <button
                     type="button"
@@ -1104,7 +1108,7 @@ export function ContractDetailPage() {
                       for (const fn of filteredReadFunctions) next[fn.id] = true
                       setExpandedReadIds(next)
                     }}
-                    className="border border-brand-border/30 bg-surface-panel px-2.5 py-1.5 font-mono text-[11px] text-content-secondary hover:border-brand-peach hover:text-content-primary"
+                    className="min-h-touch lg:min-h-control border border-brand-border/30 bg-surface-panel px-2.5 py-1.5 font-mono text-xs text-content-secondary hover:border-brand-peach hover:text-content-primary"
                   >
                     Expand all
                   </button>
@@ -1113,7 +1117,7 @@ export function ContractDetailPage() {
                     onClick={() => {
                       setExpandedReadIds({})
                     }}
-                    className="border border-brand-border/30 bg-surface-panel px-2.5 py-1.5 font-mono text-[11px] text-content-secondary hover:border-brand-peach hover:text-content-primary"
+                    className="min-h-touch lg:min-h-control border border-brand-border/30 bg-surface-panel px-2.5 py-1.5 font-mono text-xs text-content-secondary hover:border-brand-peach hover:text-content-primary"
                   >
                     Collapse all
                   </button>
@@ -1121,11 +1125,11 @@ export function ContractDetailPage() {
               </div>
 
               {/* Optional call overrides */}
-              <Panel className="grid gap-3 p-3.5 sm:grid-cols-2">
+              <Panel className="grid gap-3 p-4 sm:grid-cols-2">
                 <div className="space-y-1">
                   <label
                     htmlFor="read-from-input"
-                    className="font-mono text-[11px] text-content-tertiary"
+                    className="font-mono text-xs text-content-tertiary"
                   >
                     Optional caller (<code className="font-mono">from</code>)
                   </label>
@@ -1138,16 +1142,16 @@ export function ContractDetailPage() {
                     }}
                     placeholder="0x… (defaults to zero address)"
                     spellCheck={false}
-                    className="w-full border border-brand-border/30 bg-app-bg px-2.5 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
+                    className="min-h-touch lg:min-h-control w-full border border-brand-border/30 bg-app-bg px-2.5 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
                   />
                   {parsedFrom.error ? (
-                    <p className="font-mono text-[11px] text-brand-orange">{parsedFrom.error}</p>
+                    <p className="font-mono text-xs text-brand-orange">{parsedFrom.error}</p>
                   ) : null}
                 </div>
                 <div className="space-y-1">
                   <label
                     htmlFor="read-block-input"
-                    className="font-mono text-[11px] text-content-tertiary"
+                    className="font-mono text-xs text-content-tertiary"
                   >
                     Optional block number (latest if empty)
                   </label>
@@ -1159,10 +1163,10 @@ export function ContractDetailPage() {
                       setSimBlockInput(e.target.value)
                     }}
                     placeholder={`latest (e.g. ${manifest.verifiedAtBlock})`}
-                    className="w-full border border-brand-border/30 bg-app-bg px-2.5 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
+                    className="min-h-touch lg:min-h-control w-full border border-brand-border/30 bg-app-bg px-2.5 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
                   />
                   {parsedBlock.error ? (
-                    <p className="font-mono text-[11px] text-brand-orange">{parsedBlock.error}</p>
+                    <p className="font-mono text-xs text-brand-orange">{parsedBlock.error}</p>
                   ) : null}
                 </div>
               </Panel>
@@ -1213,10 +1217,10 @@ export function ContractDetailPage() {
 
           {/* TAB 3: WRITE SIMULATOR & CALLDATA BUILDER */}
           {activeTab === 'write' ? (
-            <section aria-labelledby="write-sim-title" className="space-y-4">
+            <section ref={tabPanel} role="tabpanel" aria-labelledby="write-sim-title" className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <h2 id="write-sim-title" className="text-lg font-semibold">
+                  <h2 id="write-sim-title" className="text-xl font-semibold">
                     Write Simulator &amp; Calldata Builder (
                     {String(inspected.writeFunctions.length)})
                   </h2>
@@ -1255,7 +1259,7 @@ export function ContractDetailPage() {
                         onClick={() => {
                           setSimFromInput('0x0000000000000000000000000000000000000000')
                         }}
-                        className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 font-mono text-[10px] text-content-secondary hover:border-brand-peach hover:text-brand-peach"
+                        className="min-h-touch lg:min-h-control border border-brand-border/25 bg-app-bg px-2 py-1 font-mono text-xs text-content-secondary hover:border-brand-peach hover:text-brand-peach"
                       >
                         Zero addr
                       </button>
@@ -1264,7 +1268,7 @@ export function ContractDetailPage() {
                         onClick={() => {
                           setSimFromInput(contract.address)
                         }}
-                        className="border border-brand-border/25 bg-app-bg px-1.5 py-0.5 font-mono text-[10px] text-content-secondary hover:border-brand-peach hover:text-brand-peach"
+                        className="min-h-touch lg:min-h-control border border-brand-border/25 bg-app-bg px-2 py-1 font-mono text-xs text-content-secondary hover:border-brand-peach hover:text-brand-peach"
                       >
                         Self ({shortAddress(contract.address)})
                       </button>
@@ -1277,12 +1281,12 @@ export function ContractDetailPage() {
                     onChange={(e) => {
                       setSimFromInput(e.target.value)
                     }}
-                    placeholder="0x… caller address (trader, keeper, guardian, or owner)"
+                    placeholder="0x… caller address"
                     spellCheck={false}
-                    className="w-full border border-brand-border/35 bg-app-bg px-3 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
+                    className="min-h-touch lg:min-h-control w-full border border-brand-border/35 bg-app-bg px-3 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
                   />
                   {parsedFrom.error ? (
-                    <p className="font-mono text-[11px] text-brand-orange">{parsedFrom.error}</p>
+                    <p className="font-mono text-xs text-brand-orange">{parsedFrom.error}</p>
                   ) : null}
                 </div>
 
@@ -1301,17 +1305,17 @@ export function ContractDetailPage() {
                       setSimBlockInput(e.target.value)
                     }}
                     placeholder={`latest (e.g. ${manifest.verifiedAtBlock})`}
-                    className="w-full border border-brand-border/35 bg-app-bg px-3 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
+                    className="min-h-touch lg:min-h-control w-full border border-brand-border/35 bg-app-bg px-3 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none"
                   />
                   {parsedBlock.error ? (
-                    <p className="font-mono text-[11px] text-brand-orange">{parsedBlock.error}</p>
+                    <p className="font-mono text-xs text-brand-orange">{parsedBlock.error}</p>
                   ) : null}
                 </div>
               </Panel>
 
               {/* Filter & search bar */}
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Write method filters">
+                <SlidingGroup className="flex flex-wrap gap-1.5" role="group" aria-label="Write method filters">
                   {(
                     [
                       { id: 'all', label: 'All' },
@@ -1329,17 +1333,17 @@ export function ContractDetailPage() {
                         onClick={() => {
                           setWriteFilter(item.id)
                         }}
-                        className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        className={`min-h-touch lg:min-h-control border px-3 py-1.5 text-xs font-semibold transition-colors ${
                           active
-                            ? 'border-brand-orange bg-brand-orange text-content-primary'
-                            : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
+                            ? 'border-transparent text-brand-peach'
+                            : 'border-brand-border/30 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
                         }`}
                       >
                         {item.label}
                       </button>
                     )
                   })}
-                </div>
+                </SlidingGroup>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <input
@@ -1350,7 +1354,7 @@ export function ContractDetailPage() {
                     }}
                     placeholder="Filter method or 0x…"
                     aria-label="Filter write methods"
-                    className="w-full border border-brand-border/35 bg-surface-panel px-3 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none sm:w-64"
+                    className="min-h-touch lg:min-h-control w-full border border-brand-border/35 bg-surface-panel px-3 py-1.5 font-mono text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-peach focus:outline-none sm:w-64"
                   />
                   <button
                     type="button"
@@ -1359,7 +1363,7 @@ export function ContractDetailPage() {
                       for (const fn of filteredWriteFunctions) next[fn.id] = true
                       setExpandedWriteIds(next)
                     }}
-                    className="border border-brand-border/30 bg-surface-panel px-2.5 py-1.5 font-mono text-[11px] text-content-secondary hover:border-brand-peach hover:text-content-primary"
+                    className="min-h-touch lg:min-h-control border border-brand-border/30 bg-surface-panel px-2.5 py-1.5 font-mono text-xs text-content-secondary hover:border-brand-peach hover:text-content-primary"
                   >
                     Expand all
                   </button>
@@ -1368,7 +1372,7 @@ export function ContractDetailPage() {
                     onClick={() => {
                       setExpandedWriteIds({})
                     }}
-                    className="border border-brand-border/30 bg-surface-panel px-2.5 py-1.5 font-mono text-[11px] text-content-secondary hover:border-brand-peach hover:text-content-primary"
+                    className="min-h-touch lg:min-h-control border border-brand-border/30 bg-surface-panel px-2.5 py-1.5 font-mono text-xs text-content-secondary hover:border-brand-peach hover:text-content-primary"
                   >
                     Collapse all
                   </button>
@@ -1420,46 +1424,52 @@ export function ContractDetailPage() {
 
           {/* TAB 4: EVENT LOGS (INDEXED + RPC) */}
           {activeTab === 'logs' ? (
-            <ContractEventLogsPanel
-              key={contract.key}
-              contract={contract}
-              abi={abi}
-              events={inspected.events}
-              publicClient={publicClient}
-              selectedEventName={selectedLogEvent}
-              onSelectedEventNameChange={setSelectedLogEvent}
-            />
+            <div ref={tabPanel} role="tabpanel">
+              <ContractEventLogsPanel
+                key={contract.key}
+                contract={contract}
+                abi={abi}
+                events={inspected.events}
+                publicClient={publicClient}
+                selectedEventName={selectedLogEvent}
+                onSelectedEventNameChange={setSelectedLogEvent}
+              />
+            </div>
           ) : null}
 
           {/* TAB 5: DECLARED ABI EVENTS */}
           {activeTab === 'events' ? (
-            <ContractDeclaredEventsPanel
-              key={contract.key}
-              events={inspected.events}
-              eventDocs={contractDocs?.events}
-              onInspectEventLogs={setSelectedLogEvent}
-            />
+            <div ref={tabPanel} role="tabpanel">
+              <ContractDeclaredEventsPanel
+                key={contract.key}
+                events={inspected.events}
+                eventDocs={contractDocs?.events}
+                onInspectEventLogs={setSelectedLogEvent}
+              />
+            </div>
           ) : null}
 
           {/* TAB 6: ABI & SELECTORS */}
           {activeTab === 'abi' ? (
-            abi.length > 0 ? (
-              <ContractAbiPanel
-                key={contract.key}
-                contractName={contract.name}
-                abi={abi}
-                abiSha256={abiQuery.entry?.abiSha256 ?? null}
-                inspected={inspected}
-                docs={contractDocs}
-              />
-            ) : (
-              <Panel>
-                <EmptyState
-                  title={`ABI not yet bundled for ${contract.name}`}
-                  message="Run npm run contracts:generate-abis with the pinned plether-core release bundle or Foundry artifacts to include this contract's full JSON ABI and selector table."
+            <div ref={tabPanel} role="tabpanel">
+              {abi.length > 0 ? (
+                <ContractAbiPanel
+                  key={contract.key}
+                  contractName={contract.name}
+                  abi={abi}
+                  abiSha256={abiQuery.entry?.abiSha256 ?? null}
+                  inspected={inspected}
+                  docs={contractDocs}
                 />
-              </Panel>
-            )
+              ) : (
+                <Panel>
+                  <EmptyState
+                    title={`ABI not yet bundled for ${contract.name}`}
+                    message="Run npm run contracts:generate-abis with the pinned plether-core release bundle or Foundry artifacts to include this contract's full JSON ABI and selector table."
+                  />
+                </Panel>
+              )}
+            </div>
           ) : null}
         </>
       )}
