@@ -7,6 +7,8 @@ import {
   type LiquidityEfficiencyResponse,
   type PoolEfficiencyBucket,
 } from '../api/liquidity'
+import { chartInspection } from './chartInspection'
+import { useContainerWidth } from '../hooks/useContainerWidth'
 import { formatCompactAssets, formatSignedAssets } from '../utils/format'
 import { EmptyState, ErrorState, LoadingState, Panel } from './ui'
 import { SlidingGroup } from './SlidingGroup'
@@ -41,6 +43,15 @@ function formatBucketLabel(iso: string, window: EfficiencyWindow): string {
   return `${day} ${mon}`
 }
 
+// Keep edge timestamps legible when the available plot is narrow.
+function bucketTicks(count: number, plotWidth: number) {
+  if (count < 2) return [0]
+  // Three labels of up to 12 monospace characters plus two gutters.
+  return count > 2 && plotWidth >= 240
+    ? [0, Math.floor((count - 1) / 2), count - 1]
+    : [0, count - 1]
+}
+
 function TurnoverVolumeChart({
   buckets,
   window,
@@ -52,8 +63,8 @@ function TurnoverVolumeChart({
 }) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
 
+  const [chartRef, W] = useContainerWidth(600)
   const chart = useMemo(() => {
-    const W = 600
     const H = 224
     const padL = 52
     const padR = 54
@@ -100,7 +111,7 @@ function TurnoverVolumeChart({
     const avgY = avgTurn != null ? padT + plotH - (avgTurn / maxTurn) * plotH : null
 
     return { W, H, padL, padR, padT, padB, plotW, plotH, barW, maxVol, maxTurn, points, linePath, areaPath, avgY, avgTurn }
-  }, [buckets, avgTurnoverX100])
+  }, [buckets, avgTurnoverX100, W])
 
   const activeIdx = hoveredIdx != null && hoveredIdx < buckets.length ? hoveredIdx : buckets.length - 1
   const active = buckets.at(activeIdx)
@@ -112,62 +123,65 @@ function TurnoverVolumeChart({
         <h3 className="text-sm font-semibold text-content-primary">
           Pool Turnover (Vol / Pool) &amp; Volume
         </h3>
-        <p className="mt-0.5 text-[11px] text-content-tertiary">
+        <p className="mt-0.5 text-xs text-content-tertiary">
           {window === '7d'
             ? '6h traded volume bars · annualized daily turnover multiple (×/day)'
             : 'Daily traded volume bars · daily Volume / Pool TVL multiple (×/day)'}
         </p>
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-content-tertiary">
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-2xs text-content-tertiary">
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 bg-positive" /> Turnover (×/d)
+            <span className="h-2 w-2 bg-chart-blue" /> Turnover (×/d)
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 bg-brand-peach/45" /> Volume
+            <span className="h-2 w-2 bg-chart-accent/80" /> Volume
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-0.5 w-3 border-t border-dashed border-brand-peach" /> Period avg
+            <span className="h-0.5 w-3 border-t border-dashed border-chart-slate" /> Period avg
           </span>
         </div>
       </div>
 
       {active ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border border-brand-border/20 bg-app-bg/60 px-3 py-2 font-mono text-[11px] tabular-nums">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border border-brand-border/20 bg-app-bg/60 px-3 py-2 font-mono text-xs tabular-nums">
           <span className="whitespace-nowrap text-content-tertiary">
             {formatBucketLabel(active.bucketStart, window)} UTC
           </span>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 whitespace-nowrap">
-            <span className="font-semibold text-positive">
+            <span className="font-semibold text-chart-blue">
               {formatTurnoverX100(active.annualizedTurnoverDailyX100)}/d
             </span>
-            <span className="text-content-primary">
+            <span className="text-chart-accent">
               Vol {formatCompactAssets(active.volumeAssets)}
             </span>
             <span className="text-content-secondary">
               Pool {active.poolTvlAssets ? formatCompactAssets(active.poolTvlAssets) : '—'}
             </span>
             {active.takeRateBpsX100 != null ? (
-              <span className="text-brand-peach">
-                {formatTakeRateBpsX100(active.takeRateBpsX100)}
+              <span className="text-content-secondary">
+                Take rate {formatTakeRateBpsX100(active.takeRateBpsX100)}
               </span>
             ) : null}
           </div>
         </div>
       ) : null}
 
-      <div className="mt-auto pt-3">
+      <div ref={chartRef} className="mt-auto pt-3">
         <svg
           viewBox={`0 0 ${String(chart.W)} ${String(chart.H)}`}
-          className="h-auto w-full select-none"
-          role="img"
+          className="h-auto w-full cursor-crosshair touch-pan-y touch-pinch-zoom select-none font-mono text-2xs"
           aria-label="Pool turnover multiple and traded volume over time"
-          onMouseLeave={() => {
-            setHoveredIdx(null)
-          }}
+          {...chartInspection({
+            count: buckets.length, index: activeIdx, width: chart.W, select: setHoveredIdx,
+            xAt: i => chart.points[i].cx,
+            valueText: active
+              ? `${formatBucketLabel(active.bucketStart, window)} UTC, turnover ${formatTurnoverX100(active.annualizedTurnoverDailyX100)} per day, volume ${formatCompactAssets(active.volumeAssets)}`
+              : '',
+          })}
         >
           <defs>
             <linearGradient id="turnover-area-grad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-positive)" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="var(--color-positive)" stopOpacity="0.01" />
+              <stop offset="0%" stopColor="var(--color-chart-blue)" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="var(--color-chart-blue)" stopOpacity="0.01" />
             </linearGradient>
           </defs>
 
@@ -191,10 +205,7 @@ function TurnoverVolumeChart({
                   x={chart.padL - 8}
                   y={y + 3.5}
                   textAnchor="end"
-                  fill="var(--color-positive)"
-                  fillOpacity="0.85"
-                  fontFamily="ui-monospace, SFMono-Regular, monospace"
-                  fontSize="10"
+                  fill="var(--color-chart-blue)"
                 >
                   {turnLbl}
                 </text>
@@ -202,9 +213,7 @@ function TurnoverVolumeChart({
                   x={chart.W - chart.padR + 8}
                   y={y + 3.5}
                   textAnchor="start"
-                  fill="var(--color-content-tertiary)"
-                  fontFamily="ui-monospace, SFMono-Regular, monospace"
-                  fontSize="10"
+                  fill="var(--color-chart-accent)"
                 >
                   {volLbl}
                 </text>
@@ -220,17 +229,14 @@ function TurnoverVolumeChart({
                 y1={chart.avgY}
                 x2={chart.W - chart.padR}
                 y2={chart.avgY}
-                stroke="var(--color-chart-accent)"
-                strokeOpacity="0.45"
+                stroke="var(--color-chart-slate)"
                 strokeWidth="1"
                 strokeDasharray="4 4"
               />
               <text
                 x={chart.padL + 4}
                 y={Math.max(chart.padT + 10, chart.avgY - 4)}
-                fill="var(--color-chart-accent)"
-                fontFamily="ui-monospace, SFMono-Regular, monospace"
-                fontSize="9.5"
+                fill="var(--color-chart-slate)"
               >
                 Avg {chart.avgTurn >= 100 ? chart.avgTurn.toFixed(1) : chart.avgTurn.toFixed(2)}×
               </text>
@@ -246,7 +252,7 @@ function TurnoverVolumeChart({
               width={chart.barW}
               height={Math.max(0, pt.barH)}
               fill="var(--color-chart-accent)"
-              fillOpacity={i === activeIdx ? 0.62 : 0.28}
+              fillOpacity={i === activeIdx ? 1 : 0.8}
             />
           ))}
 
@@ -256,7 +262,7 @@ function TurnoverVolumeChart({
             <path
               d={chart.linePath}
               fill="none"
-              stroke="var(--color-positive)"
+              stroke="var(--color-chart-blue)"
               strokeWidth="2.2"
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -278,8 +284,8 @@ function TurnoverVolumeChart({
               />
               {activePt.turnY != null ? (
                 <>
-                  <circle cx={activePt.cx} cy={activePt.turnY} r="6" fill="var(--color-positive)" fillOpacity="0.24" />
-                  <circle cx={activePt.cx} cy={activePt.turnY} r="3.2" fill="var(--color-positive)" />
+                  <circle cx={activePt.cx} cy={activePt.turnY} r="6" fill="var(--color-chart-blue)" fillOpacity="0.24" />
+                  <circle cx={activePt.cx} cy={activePt.turnY} r="3.2" fill="var(--color-chart-blue)" />
                 </>
               ) : null}
             </g>
@@ -287,45 +293,23 @@ function TurnoverVolumeChart({
 
           {/* X-axis ticks (start, mid, end) */}
           {buckets.length > 0
-            ? [0, Math.floor((buckets.length - 1) / 2), buckets.length - 1]
-                .filter((v, idx, arr) => arr.indexOf(v) === idx)
+            ? bucketTicks(buckets.length, chart.plotW)
                 .map((idx) => {
                   const pt = chart.points.at(idx)
                   if (!pt) return null
                   return (
                     <text
                       key={idx}
-                      x={pt.cx}
+                      x={idx === 0 ? chart.padL : idx === buckets.length - 1 ? chart.W - chart.padR : pt.cx}
                       y={chart.H - 8}
                       textAnchor={idx === 0 ? 'start' : idx === buckets.length - 1 ? 'end' : 'middle'}
                       fill="var(--color-content-tertiary)"
-                      fontFamily="ui-monospace, SFMono-Regular, monospace"
-                      fontSize="10"
                     >
                       {formatBucketLabel(pt.bucket.bucketStart, window)}
                     </text>
                   )
                 })
             : null}
-
-          {/* Invisible hover columns */}
-          {chart.points.map((pt, i) => {
-            const colW = chart.plotW / Math.max(1, buckets.length)
-            return (
-              <rect
-                key={`hit-${pt.bucket.bucketStart}`}
-                x={chart.padL + i * colW}
-                y={chart.padT}
-                width={colW}
-                height={chart.plotH}
-                fill="transparent"
-                className="cursor-crosshair"
-                onMouseEnter={() => {
-                  setHoveredIdx(i)
-                }}
-              />
-            )
-          })}
         </svg>
       </div>
     </Panel>
@@ -341,8 +325,8 @@ function OpenInterestSkewChart({
 }) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
 
+  const [chartRef, W] = useContainerWidth(600)
   const chart = useMemo(() => {
-    const W = 600
     const H = 224
     const padL = 58
     const padR = 18
@@ -428,7 +412,7 @@ function OpenInterestSkewChart({
       juniorLinePath,
       juniorLinePts,
     }
-  }, [buckets])
+  }, [buckets, W])
 
   const activeIdx = hoveredIdx != null && hoveredIdx < buckets.length ? hoveredIdx : buckets.length - 1
   const active = buckets.at(activeIdx)
@@ -440,38 +424,38 @@ function OpenInterestSkewChart({
         <h3 className="text-sm font-semibold text-content-primary">
           Open Interest &amp; HousePool Skew
         </h3>
-        <p className="mt-0.5 text-[11px] text-content-tertiary">
+        <p className="mt-0.5 text-xs text-content-tertiary">
           Stacked Long + Short OI vs. HousePool TVL capacity &amp; |Net Skew| directional risk
         </p>
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-content-tertiary">
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-2xs text-content-tertiary">
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 bg-positive/80" /> Long
+            <span className="h-2 w-2 bg-chart-blue/80" /> Long
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 bg-brand-orange/80" /> Short
+            <span className="h-2 w-2 bg-chart-violet/80" /> Short
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-0.5 w-3 bg-brand-yellow" /> |Net Skew|
+            <span className="h-0.5 w-3 bg-chart-gold" /> |Net Skew|
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-0.5 w-3 border-t border-dashed border-brand-peach" /> Pool TVL
+            <span className="h-0.5 w-3 border-t border-dashed border-chart-accent" /> Pool TVL
           </span>
         </div>
       </div>
 
       {active ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border border-brand-border/20 bg-app-bg/60 px-3 py-2 font-mono text-[11px] tabular-nums">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border border-brand-border/20 bg-app-bg/60 px-3 py-2 font-mono text-xs tabular-nums">
           <span className="whitespace-nowrap text-content-tertiary">
             {formatBucketLabel(active.bucketEnd, window)} UTC
           </span>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 whitespace-nowrap">
-            <span className="text-positive">
+            <span className="text-chart-blue">
               L {formatCompactAssets(active.longOiAssets).replace(' USDG', '')}
             </span>
-            <span className="text-brand-orange">
+            <span className="text-chart-violet">
               S {formatCompactAssets(active.shortOiAssets).replace(' USDG', '')}
             </span>
-            <span className="font-semibold text-brand-yellow">
+            <span className="font-semibold text-chart-gold">
               Skew {formatSignedAssets(active.netSkewAssets).replace(' USDG', '')}
             </span>
             {active.grossOiToPoolBps != null ? (
@@ -483,15 +467,18 @@ function OpenInterestSkewChart({
         </div>
       ) : null}
 
-      <div className="mt-auto pt-3">
+      <div ref={chartRef} className="mt-auto pt-3">
         <svg
           viewBox={`0 0 ${String(chart.W)} ${String(chart.H)}`}
-          className="h-auto w-full select-none"
-          role="img"
+          className="h-auto w-full cursor-crosshair touch-pan-y touch-pinch-zoom select-none font-mono text-2xs"
           aria-label="Open interest and HousePool skew over time"
-          onMouseLeave={() => {
-            setHoveredIdx(null)
-          }}
+          {...chartInspection({
+            count: buckets.length, index: activeIdx, width: chart.W, select: setHoveredIdx,
+            xAt: i => chart.pts[i].x,
+            valueText: active
+              ? `${formatBucketLabel(active.bucketEnd, window)} UTC, long ${formatCompactAssets(active.longOiAssets)}, short ${formatCompactAssets(active.shortOiAssets)}, skew ${formatSignedAssets(active.netSkewAssets)}`
+              : '',
+          })}
         >
           {/* Horizontal gridlines + Y labels */}
           {[0, 0.5, 1].map((frac) => {
@@ -512,8 +499,6 @@ function OpenInterestSkewChart({
                   y={y + 3.5}
                   textAnchor="end"
                   fill="var(--color-content-tertiary)"
-                  fontFamily="ui-monospace, SFMono-Regular, monospace"
-                  fontSize="10"
                 >
                   {formatCompactDollars(chart.maxY * frac)}
                 </text>
@@ -523,10 +508,10 @@ function OpenInterestSkewChart({
 
           {/* Stacked Long + Short OI areas */}
           {chart.longAreaPath ? (
-            <path d={chart.longAreaPath} fill="var(--color-positive)" fillOpacity="0.22" />
+            <path d={chart.longAreaPath} fill="var(--color-chart-blue)" fillOpacity="0.22" />
           ) : null}
           {chart.shortAreaPath ? (
-            <path d={chart.shortAreaPath} fill="var(--color-brand-orange)" fillOpacity="0.24" />
+            <path d={chart.shortAreaPath} fill="var(--color-chart-violet)" fillOpacity="0.24" />
           ) : null}
           {chart.grossLinePath ? (
             <path
@@ -566,8 +551,6 @@ function OpenInterestSkewChart({
                   x={chart.padL + 4}
                   y={Math.max(chart.padT + 10, chart.poolLinePts[0].y - 5)}
                   fill="var(--color-chart-accent)"
-                  fontFamily="ui-monospace, SFMono-Regular, monospace"
-                  fontSize="9.5"
                 >
                   Pool TVL
                 </text>
@@ -608,8 +591,7 @@ function OpenInterestSkewChart({
 
           {/* X-axis ticks */}
           {buckets.length > 0
-            ? [0, Math.floor((buckets.length - 1) / 2), buckets.length - 1]
-                .filter((v, idx, arr) => arr.indexOf(v) === idx)
+            ? bucketTicks(buckets.length, chart.plotW)
                 .map((idx) => {
                   const pt = chart.pts.at(idx)
                   if (!pt) return null
@@ -620,33 +602,12 @@ function OpenInterestSkewChart({
                       y={chart.H - 8}
                       textAnchor={idx === 0 ? 'start' : idx === buckets.length - 1 ? 'end' : 'middle'}
                       fill="var(--color-content-tertiary)"
-                      fontFamily="ui-monospace, SFMono-Regular, monospace"
-                      fontSize="10"
                     >
                       {formatBucketLabel(pt.b.bucketEnd, window)}
                     </text>
                   )
                 })
             : null}
-
-          {/* Invisible hover columns */}
-          {chart.pts.map((pt, i) => {
-            const colW = chart.plotW / Math.max(1, buckets.length)
-            return (
-              <rect
-                key={`oi-hit-${pt.b.bucketEnd}`}
-                x={Math.max(chart.padL, pt.x - colW / 2)}
-                y={chart.padT}
-                width={colW}
-                height={chart.plotH}
-                fill="transparent"
-                className="cursor-crosshair"
-                onMouseEnter={() => {
-                  setHoveredIdx(i)
-                }}
-              />
-            )
-          })}
         </svg>
       </div>
     </Panel>
@@ -726,7 +687,7 @@ export function PoolEfficiencySection({
                 setWindow('7d')
               }}
               aria-pressed={window === '7d'}
-              className={`cursor-pointer px-2.5 py-1 font-semibold transition-colors ${
+              className={`min-h-touch min-w-touch cursor-pointer px-2.5 py-1 font-semibold transition-colors lg:min-h-control lg:min-w-control ${
                 window === '7d'
                   ? 'text-brand-peach'
                   : 'text-content-secondary hover:text-content-primary'
@@ -740,7 +701,7 @@ export function PoolEfficiencySection({
                 setWindow('30d')
               }}
               aria-pressed={window === '30d'}
-              className={`cursor-pointer px-2.5 py-1 font-semibold transition-colors ${
+              className={`min-h-touch min-w-touch cursor-pointer px-2.5 py-1 font-semibold transition-colors lg:min-h-control lg:min-w-control ${
                 window === '30d'
                   ? 'text-brand-peach'
                   : 'text-content-secondary hover:text-content-primary'
@@ -783,66 +744,66 @@ export function PoolEfficiencySection({
           {/* Unified Hairline Efficiency & Risk Strip */}
           <Panel>
             <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
-              <div className="px-4 py-3.5">
-                <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-brand-peach">
+              <div className="px-4 py-3">
+                <dt className="text-xs font-semibold uppercase tracking-label text-brand-detail">
                   24h Pool Turnover
                 </dt>
-                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-positive">
+                <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-chart-blue">
                   {formatTurnoverX100(summary.turnover24hX100)}
                 </dd>
-                <p className="mt-1 font-mono text-[11px] tabular-nums text-content-tertiary">
+                <dd className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
                   7d avg {formatTurnoverX100(summary.turnover7dAvgDailyX100)} · 30d{' '}
                   {formatTurnoverX100(summary.turnover30dAvgDailyX100)}
-                </p>
+                </dd>
               </div>
 
-              <div className="px-4 py-3.5">
-                <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-content-tertiary">
+              <div className="px-4 py-3">
+                <dt className="text-xs font-semibold uppercase tracking-label text-content-tertiary">
                   Gross OI / Pool
                 </dt>
                 <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-content-primary">
                   {formatPoolBpsPercent(summary.grossOiToPoolBps)}
                 </dd>
-                <p className="mt-1 font-mono text-[11px] tabular-nums text-content-tertiary">
+                <dd className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
                   {formatCompactAssets(summary.currentGrossOiAssets)} open
-                </p>
+                </dd>
               </div>
 
-              <div className="px-4 py-3.5">
-                <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-content-tertiary">
+              <div className="px-4 py-3">
+                <dt className="text-xs font-semibold uppercase tracking-label text-content-tertiary">
                   Net Skew / Pool
                 </dt>
                 <dd
                   className={`mt-1 font-mono text-2xl font-bold tabular-nums ${
                     netSkewSigned > 0n
-                      ? 'text-positive'
+                      ? 'text-chart-blue'
                       : netSkewSigned < 0n
-                        ? 'text-brand-orange'
+                        ? 'text-chart-violet'
                         : 'text-content-primary'
                   }`}
                 >
                   {formatPoolBpsPercent(summary.netSkewToPoolBps)}
                 </dd>
-                <p className="mt-1 font-mono text-[11px] tabular-nums text-content-tertiary">
+                <dd className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
                   {formatSignedAssets(summary.currentNetSkewAssets)} ({netSkewDirection})
-                </p>
+                </dd>
               </div>
 
-              <div className="px-4 py-3.5">
-                <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-content-tertiary">
+              <div className="px-4 py-3">
+                <dt className="text-xs font-semibold uppercase tracking-label text-content-tertiary">
                   Junior Skew Buffer
                 </dt>
                 <dd className={`mt-1 font-mono text-2xl font-bold tabular-nums ${juniorBufferTone}`}>
                   {formatPoolBpsPercent(summary.netSkewToJuniorBps)}
                 </dd>
-                <p className="mt-1 font-mono text-[11px] tabular-nums text-content-tertiary">
+                <dd className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
                   |Net skew| vs{' '}
                   {summary.juniorTvlAssets ? formatCompactAssets(summary.juniorTvlAssets) : 'Junior'}
-                </p>
+                </dd>
               </div>
 
-              <div className="px-4 py-3.5">
-                <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-content-tertiary">
+              <div className="px-4 py-3">
+                <dt className="text-xs font-semibold uppercase tracking-label text-content-tertiary">
                   7d LP Fee Velocity
                 </dt>
                 <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-brand-peach">
@@ -850,16 +811,16 @@ export function PoolEfficiencySection({
                     ? `${(summary.annualizedFeeYield7dBps / 100).toFixed(1)}%`
                     : '—'}
                 </dd>
-                <p className="mt-1 font-mono text-[11px] tabular-nums text-content-tertiary">
+                <dd className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
                   APR · {formatTakeRateBpsX100(summary.effectiveTakeRate7dBpsX100)} take-rate
-                </p>
+                </dd>
               </div>
             </dl>
           </Panel>
 
           {/* Paired Time-Series Charts */}
           {activeSeries.length > 0 ? (
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div key={window} className="grid gap-4 lg:grid-cols-2">
               <TurnoverVolumeChart
                 buckets={activeSeries}
                 window={window}

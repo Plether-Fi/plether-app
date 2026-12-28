@@ -1,0 +1,226 @@
+import { mkdir, writeFile } from 'node:fs/promises'
+import { parseArgs } from 'node:util'
+import { chromium } from 'playwright'
+import { createServer } from 'vite'
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    widths: { type: 'string', default: '320,390,768,1024,1440' },
+    themes: { type: 'string', default: 'plum,ivory' },
+    'local-api': { type: 'boolean' },
+    'error-state': { type: 'boolean' },
+  },
+})
+const widths = values.widths.split(',').map(Number)
+const themes = values.themes.split(',')
+const routes = positionals.length ? positionals : [
+  '/', '/divisions', '/results', '/methodology', '/sandbox', '/archive/september-2026/methodology', '/register', '/keepers', '/oracle',
+]
+if (widths.some(n => !Number.isInteger(n) || n < 320 || n > 4096) ||
+    themes.some(t => !['plum', 'ivory'].includes(t)) ||
+    routes.some(path => !/^\/(?!\/)/.test(path) || path.includes('\\')) ||
+    (values['local-api'] && values['error-state'])) throw new Error('Invalid review options. See the Insights frontend skill.')
+const mode = values['local-api'] ? 'api' : values['error-state'] ? 'error' : 'fixtures'
+const output = 'test-results/design/' + mode
+await mkdir(output, { recursive: true })
+
+// This runs in the rendered document. Overflow inside a table or tab scroller
+// is intentional. Check the surrounding frame and visible text independently.
+function inspect({ dashboard, requireKeeperRows }) {
+  const issues = []
+  const main = document.querySelector('main')
+  const bounds = node => node.getBoundingClientRect()
+  if (document.documentElement.scrollWidth > innerWidth || main.scrollWidth > main.clientWidth + 1)
+    issues.push('Page overflows horizontally')
+  for (const other of document.querySelectorAll('.insights-header > .insights-shell, footer > .insights-shell')) {
+    if (Math.abs(bounds(main).left - bounds(other).left) > 1 || Math.abs(bounds(main).right - bounds(other).right) > 1 ||
+        getComputedStyle(main).paddingInline !== getComputedStyle(other).paddingInline)
+      issues.push('Shell edges differ at ' + other.parentElement.tagName)
+  }
+  if (!main.innerText.trim() || main.querySelector('[aria-busy="true"]')) issues.push('Empty or loading page')
+  if (main.querySelectorAll('h1').length !== 1) issues.push('Expected one main heading')
+  if (main.querySelector('h1')?.innerText === 'Page not found') issues.push('Unknown route')
+  const visible = el => el.getClientRects().length && !el.closest('.sr-only, [aria-hidden=true]')
+  for (const node of document.querySelectorAll('main :is(h1,h2,h3,p,dd,dt,button), .insights-header a')) {
+    if (!visible(node) || node.closest('.truncate, .overflow-x-auto, .overflow-auto')) continue
+    const box = bounds(node)
+    if (box.left < -1 || box.right > innerWidth + 1 || node.scrollWidth > node.clientWidth + 2 && node.clientWidth)
+      issues.push('Check clipped text — ' + node.innerText.trim().slice(0, 60))
+  }
+  // Check real computed margins too. Tailwind can silently resolve a spacing
+  // utility against a different namespace when new theme keys are added.
+  const root = getComputedStyle(document.documentElement)
+  const unit = parseFloat(root.fontSize) * parseFloat(root.getPropertyValue('--spacing'))
+  if (!unit) issues.push('Missing spacing token')
+  const below = key => matchMedia('(width < ' + root.getPropertyValue('--breakpoint-' + key) + ')').matches
+  if (dashboard) {
+    const title = main.querySelector('h1')
+    const label = title?.previousElementSibling
+    const description = title?.nextElementSibling
+    const left = bounds(main).left + parseFloat(getComputedStyle(main).paddingLeft)
+    if (!label || !description || [label, title, description].some(node => Math.abs(bounds(node).left - left) > 1))
+      issues.push('9. Dashboard heading must start at the shell inset')
+    if (!title || parseFloat(getComputedStyle(title).fontSize) !== (below('sm') ? 28 : 32))
+      issues.push('9. Unexpected dashboard title size')
+    if (label && description && [bounds(title).top - bounds(label).bottom, bounds(description).top - bounds(title).bottom]
+      .some(gap => Math.abs(gap - unit * 3) > 1))
+      issues.push('9. Dashboard heading gaps must be three spacing units')
+  }
+  if (location.pathname.startsWith('/keepers')) {
+    const tables = main.querySelectorAll('table')
+    if (requireKeeperRows && (tables.length !== 2 || [...tables].some(table => !table.querySelector('tbody td'))))
+      issues.push('10. Missing keeper fixture rows')
+    for (const table of tables) {
+      for (const heading of table.querySelectorAll('th[scope=col]')) {
+        const numeric = /^(Executions|Share|Latency|ETH balance|Bount|Last active|Block)/.test(heading.innerText)
+        const column = table.querySelectorAll('tbody td:nth-child(' + (heading.cellIndex + 1) + ')')
+        const aligned = numeric ? ['right', 'end'] : ['left', 'start']
+        if ([heading, ...column].some(cell => !aligned.includes(getComputedStyle(cell).textAlign)))
+          issues.push('10. Keeper column alignment — ' + heading.innerText)
+      }
+    }
+  }
+  // These tables reflow on phones. A local scroll region would otherwise
+  // conceal the primary figures while the page itself still fits.
+  for (const table of main.querySelectorAll('.overview-activity, .wallet-activity, .standings')) {
+    if (!below(table.matches('.standings') ? 'lg' : 'sm')) continue
+    const region = table.parentElement
+    if (region.scrollWidth > region.clientWidth + 1)
+      issues.push('Mobile table requires horizontal scrolling — ' + table.caption?.innerText)
+  }
+  for (const stack of main.querySelectorAll('[class*="space-y-"]')) {
+    if (stack.children.length < 2 || !visible(stack)) continue
+    let step
+    let activeWidth = -1
+    for (const name of stack.classList) {
+      const match = name.match(/^(?:(\w+):)?space-y-([\d.]+)$/)
+      if (!match) continue
+      const minWidth = match[1] ? root.getPropertyValue('--breakpoint-' + match[1]) : '0rem'
+      if (parseFloat(minWidth) > activeWidth && matchMedia('(min-width: ' + minWidth + ')').matches) {
+        activeWidth = parseFloat(minWidth)
+        step = Number(match[2])
+      }
+    }
+    if (step === undefined) continue
+    const child = [...stack.children].find(el => visible(el) && el.nextElementSibling)
+    if (child && Math.abs(parseFloat(getComputedStyle(child).marginBlockEnd) - unit * step) > 1)
+      issues.push('Unexpected vertical gap in ' + stack.className)
+  }
+  for (const target of document.querySelectorAll('main :is(.primary-action, .action-target, button, [role=button], [role=slider], input[type=search]), .insights-header :is(input,button,a), nav.insights-shell a')) {
+    if (!visible(target)) continue
+    const box = bounds(target)
+    if (below('lg') && (box.width < 44 || box.height < 44))
+      issues.push('Small mobile target — ' + (target.getAttribute('aria-label') || target.innerText))
+  }
+  const controls = [...document.querySelectorAll('.insights-header :is(input,button)')].filter(visible)
+  for (const [i, control] of controls.entries()) {
+    const box = bounds(control)
+    if (i && box.left < bounds(controls[i - 1]).right) issues.push('Overlapping header controls')
+  }
+  return [...new Set(issues)]
+}
+
+// Exercise the real phone hit areas in addition to the unit tests for every index.
+async function checkTimeline(page, width, updateId) {
+  const slider = page.getByRole('slider', { name: 'Oracle health 24h slices' })
+  const inspectLink = page.getByRole('link', { name: /Inspect latest update/ })
+  if (await slider.count() !== 1 || await inspectLink.count() !== 1)
+    return ['4. Missing Oracle timeline or inspect action']
+  const issues = []
+  if (!await inspectLink.isVisible() || await inspectLink.getAttribute('href') !== '/oracle/updates/' + updateId)
+    issues.push('4. Inspect action must link to the current Oracle update')
+  const selected = () => slider.getAttribute('aria-valuenow')
+  await slider.press('Home')
+  if (await selected() !== '1') issues.push('4. Cannot reach first interval')
+  if (width < 1024) {
+    await page.getByRole('button', { name: /Next interval/ }).tap({ timeout: 3000 })
+    if (await selected() !== '2') issues.push('4. Next interval tap failed')
+    await page.getByRole('button', { name: /Previous interval/ }).tap({ timeout: 3000 })
+    if (await selected() !== '1') issues.push('4. Previous interval tap failed')
+  }
+  await slider.press('End')
+  if (await selected() !== '48') issues.push('4. Cannot reach last interval')
+  await slider.blur()
+  await page.evaluate(() => window.scrollTo(0, 0))
+  return issues
+}
+
+const server = await createServer({ server: { host: '127.0.0.1', port: 0, ws: false }, logLevel: 'error' })
+const results = []
+let browser
+try {
+  await server.listen()
+  const origin = new URL(server.resolvedUrls.local[0]).origin
+  const { fixtureDate, fixtureData } = await server.ssrLoadModule('/scripts/design-fixtures.mjs')
+  const { NAV_PILLARS } = await server.ssrLoadModule('/src/navigation/routes.ts')
+  const dashboards = NAV_PILLARS.filter(pillar => ['markets', 'liquidity', 'system'].includes(pillar.id))
+    .flatMap(pillar => pillar.tabs.map(tab => tab.to))
+  browser = await chromium.launch()
+  for (const [index, path] of routes.entries()) {
+    const url = new URL(path, origin)
+    if (url.origin !== origin) throw new Error('Use an Insights route')
+    const name = url.pathname.slice(1).replace(/[^a-z0-9-]+/gi, '-') || 'overview'
+    for (const theme of themes) {
+      const oracleFixture = mode === 'fixtures' && url.pathname === '/oracle'
+      const page = await browser.newPage({ reducedMotion: 'reduce', timezoneId: 'UTC', locale: 'en-US', hasTouch: oracleFixture })
+      const failures = new Set()
+      page.on('pageerror', error => failures.add(error.message))
+      await page.addInitScript(value => localStorage.setItem('plether.insights.theme.v1', value), theme)
+      if (mode === 'fixtures' && url.pathname !== '/sandbox') await page.clock.setFixedTime(new Date(fixtureDate))
+      await page.route('**/*', route => {
+        const request = route.request()
+        const target = new URL(request.url())
+        if (target.origin !== origin || !['GET', 'HEAD'].includes(request.method())) return route.abort()
+        if (!target.pathname.startsWith('/api/insights/v1/') || mode === 'api') return route.continue()
+        const data = mode === 'fixtures' ? fixtureData(target.pathname, url.pathname) : undefined
+        if (data !== undefined) return route.fulfill({ json: { data } })
+        if (mode !== 'error') failures.add('Missing fixture for ' + target.pathname)
+        return route.fulfill({ status: 404, json: { error: { message: 'Data unavailable' } } })
+      })
+      page.on('response', response => {
+        if (mode === 'api' && !response.ok() && response.url().includes('/api/insights/'))
+          failures.add('API responded with ' + response.status())
+      })
+      for (const width of widths) {
+        const file = `${output}/${index + 1}-${name}-${theme}-${width}.png`
+        await page.setViewportSize({ width, height: width < 640 ? 844 : 960 })
+        if (width === widths[0]) {
+          await page.goto(url.href, { waitUntil: 'networkidle' })
+          await page.locator('main').waitFor({ timeout: 10000 })
+          await page.locator('main [aria-busy=true]').first().waitFor({ state: 'hidden', timeout: 10000 })
+        }
+        await page.evaluate(async () => {
+          await document.fonts.ready
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        })
+        await page.screenshot({ path: file, fullPage: true, animations: 'disabled' })
+        const issues = await page.evaluate(inspect, {
+          dashboard: dashboards.includes(url.pathname),
+          requireKeeperRows: mode === 'fixtures' && url.pathname === '/keepers',
+        })
+        if (oracleFixture) {
+          try {
+            const { live } = fixtureData('/oracle/health', url.pathname)
+            issues.push(...await checkTimeline(page, width, live.latestUpdateId ?? 'latest'))
+          } catch (error) {
+            issues.push('4. Oracle interaction failed — ' + error.message)
+          }
+        }
+        issues.push(...failures)
+        if (new URL(page.url()).pathname !== url.pathname) issues.push('Unexpected redirect to ' + new URL(page.url()).pathname)
+        if (await page.locator('html').getAttribute('data-insights-theme') !== theme) issues.push('Incorrect theme')
+        if (issues.length) console.error(file, issues)
+        results.push({ path, theme, width, file, issues })
+      }
+      await page.close()
+    }
+  }
+  await writeFile(output + '/report.json', JSON.stringify(results, null, 2) + '\n')
+  const flagged = results.filter(result => result.issues.length)
+  console.log(`${results.length} renders in ${output}, ${flagged.length} flagged. Open the screenshots and inspect them before signing off.`)
+  if (flagged.length) process.exitCode = 1
+} finally {
+  await browser?.close()
+  await server.close()
+}

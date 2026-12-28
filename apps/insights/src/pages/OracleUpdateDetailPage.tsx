@@ -213,7 +213,7 @@ export function OracleUpdateDetailPage() {
               {data.navigation.previousId ? (
                 <Link
                   to={`/oracle/updates/${data.navigation.previousId}`}
-                  className="border border-brand-border/35 bg-surface-panel px-2 py-1 text-content-secondary transition-colors hover:border-brand-peach/60 hover:text-brand-peach"
+                  className="action-target border border-brand-border/35 bg-surface-panel px-2 py-1 text-content-secondary transition-colors hover:border-brand-peach/60 hover:text-brand-peach"
                 >
                   ← Prev #{data.navigation.previousId}
                 </Link>
@@ -227,19 +227,19 @@ export function OracleUpdateDetailPage() {
                 <>
                   <Link
                     to={`/oracle/updates/${data.navigation.nextId}`}
-                    className="border border-brand-border/35 bg-surface-panel px-2 py-1 text-content-secondary transition-colors hover:border-brand-peach/60 hover:text-brand-peach"
+                    className="action-target border border-brand-border/35 bg-surface-panel px-2 py-1 text-content-secondary transition-colors hover:border-brand-peach/60 hover:text-brand-peach"
                   >
                     Next #{data.navigation.nextId} →
                   </Link>
                   <Link
                     to="/oracle/updates/latest"
-                    className="border border-brand-peach/45 bg-brand-peach/10 px-2 py-1 font-semibold text-brand-peach transition-colors hover:bg-brand-peach/20"
+                    className="action-target border border-brand-peach/45 bg-brand-peach/10 px-2 py-1 font-semibold text-brand-peach transition-colors hover:bg-brand-peach/20"
                   >
                     Latest
                   </Link>
                 </>
               ) : (
-                <span className="border border-positive/40 bg-positive/10 px-2 py-1 font-semibold text-positive">
+                <span className="border border-neutral-info/40 bg-neutral-info/10 px-2 py-1 font-semibold text-neutral-info">
                   Latest update
                 </span>
               )}
@@ -261,6 +261,7 @@ export function OracleUpdateDetailPage() {
 
       {!isValid ? (
         <ErrorState
+          pageHeading
           title="Invalid oracle update ID"
           message={`"${id}" is not a valid oracle update payload ID. Use a positive integer ID or "latest".`}
         />
@@ -271,19 +272,20 @@ export function OracleUpdateDetailPage() {
       ) : isNotFound ? (
         <Panel className="p-6">
           <EmptyState
+            pageHeading
             title={`Oracle update #${id} was not found`}
             message="This payload ID does not exist in the admitted Pyth basket ledger on this network. Inspect the latest admitted update or return to Oracle Health."
           />
           <div className="mt-4 flex justify-center gap-3 font-mono text-xs">
             <Link
               to="/oracle/updates/latest"
-              className="border border-brand-peach/50 bg-brand-peach/15 px-3 py-1.5 font-semibold text-brand-peach hover:bg-brand-peach/25"
+              className="action-target border border-brand-peach/50 bg-brand-peach/15 px-3 py-1.5 font-semibold text-brand-peach hover:bg-brand-peach/25"
             >
               Open Latest Update →
             </Link>
             <Link
               to="/oracle"
-              className="border border-brand-border/35 px-3 py-1.5 text-content-secondary hover:text-content-primary"
+              className="action-target border border-brand-border/35 px-3 py-1.5 text-content-secondary hover:text-content-primary"
             >
               Oracle Health
             </Link>
@@ -291,6 +293,7 @@ export function OracleUpdateDetailPage() {
         </Panel>
       ) : detailQuery.isError ? (
         <ErrorState
+          pageHeading
           title="Unable to load oracle price update"
           message={detailQuery.error.message}
           onRetry={() => void detailQuery.refetch()}
@@ -300,14 +303,14 @@ export function OracleUpdateDetailPage() {
           <header className="flex flex-col items-start justify-between gap-4 sm:flex-row">
             <div className="min-w-0 space-y-3">
               <div className="flex flex-wrap items-center gap-2.5">
-                <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-brand-peach">
+                <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                   Oracle Price Update · Payload #{data.update.id}
                 </p>
                 <StatusPill
                   tone={statusTone(data.update.status)}
                   label={statusLabel(data.update.status)}
                 />
-                <span className="border border-brand-border/30 bg-surface-panel px-2 py-0.5 font-mono text-[11px] text-content-secondary">
+                <span className="border border-brand-border/30 bg-surface-panel px-2 py-0.5 font-mono text-xs text-content-secondary">
                   {sourceLabel(data.update.source)}
                 </span>
               </div>
@@ -322,7 +325,7 @@ export function OracleUpdateDetailPage() {
                       data.update.displayDeltaBps > 0
                         ? 'border-positive/40 bg-positive/10 text-positive'
                         : data.update.displayDeltaBps < 0
-                          ? 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
+                          ? 'border-negative/40 bg-negative/10 text-negative'
                           : 'border-brand-border/30 bg-surface-panel text-content-secondary'
                     }`}
                   >
@@ -366,7 +369,7 @@ export function OracleUpdateDetailPage() {
           <Panel className="overflow-hidden">
             <div className="grid gap-5 p-4 sm:p-6 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-6 lg:border-r lg:border-brand-border/20 lg:pr-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                   PLXY Display Mark
                 </p>
                 <div className="mt-1 flex flex-wrap items-center gap-3">
@@ -375,7 +378,7 @@ export function OracleUpdateDetailPage() {
                       (data.update.displayChange24hBps ?? data.update.displayDeltaBps ?? 0) > 0
                         ? 'text-positive'
                         : (data.update.displayChange24hBps ?? data.update.displayDeltaBps ?? 0) < 0
-                          ? 'text-brand-orange'
+                          ? 'text-negative'
                           : 'text-content-primary'
                     }`}
                   >
@@ -392,7 +395,7 @@ export function OracleUpdateDetailPage() {
                         data.update.displayChange24hBps > 0
                           ? 'border-positive/40 bg-positive/10 text-positive'
                           : data.update.displayChange24hBps < 0
-                            ? 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
+                            ? 'border-negative/40 bg-negative/10 text-negative'
                             : 'border-brand-border/30 bg-surface-panel text-content-secondary'
                       }`}
                     >
@@ -430,8 +433,8 @@ export function OracleUpdateDetailPage() {
                     <span
                       className={`font-semibold tabular-nums ${
                         data.update.spreadSeconds > data.thresholds.maxComponentDivergenceSeconds
-                          ? 'text-brand-orange'
-                          : 'text-positive'
+                          ? 'text-negative'
+                          : 'text-neutral-info'
                       }`}
                     >
                       {String(data.update.spreadSeconds)}s /{' '}
@@ -446,8 +449,8 @@ export function OracleUpdateDetailPage() {
                     <div
                       className={
                         data.update.spreadSeconds > data.thresholds.maxComponentDivergenceSeconds
-                          ? 'h-full bg-brand-orange'
-                          : 'h-full bg-brand-peach'
+                          ? 'h-full bg-negative'
+                          : 'h-full bg-neutral-info'
                       }
                       style={{
                         width: `${String(
@@ -478,14 +481,14 @@ export function OracleUpdateDetailPage() {
                       className={`mt-0.5 text-base font-bold tabular-nums ${
                         aggregateBasketUncertaintyBps != null
                           ? basketUncertaintyExceeded
-                            ? 'text-brand-orange'
+                            ? 'text-negative'
                             : basketUncertaintyElevated
-                              ? 'text-brand-yellow'
-                              : 'text-positive'
+                              ? 'text-warning'
+                              : 'text-neutral-info'
                           : data.update.maxComponentConfidenceBps != null &&
                               data.update.maxComponentConfidenceBps > maxConfLimit
-                            ? 'text-brand-orange'
-                            : 'text-positive'
+                            ? 'text-negative'
+                            : 'text-neutral-info'
                       }`}
                     >
                       {aggregateBasketUncertaintyBps != null
@@ -494,23 +497,23 @@ export function OracleUpdateDetailPage() {
                           ? `±${data.update.maxComponentConfidenceBps.toFixed(1)} bps`
                           : 'Unavailable'}
                     </dd>
-                    <p className="text-[11px] text-content-tertiary">
+                    <dd className="text-xs text-content-tertiary">
                       {aggregateBasketUncertaintyBps != null && maxConfLimit > 0
                         ? `${formatCapShare((aggregateBasketUncertaintyBps / maxConfLimit) * 100)} of ±${String(maxConfLimit)} bps basket cap`
                         : `Basket cap ±${String(maxConfLimit)} bps`}
                       {adverseMultText ? ` · ${adverseMultText}` : ''}
-                    </p>
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-content-tertiary">Orders Settled on Update</dt>
                     <dd className="mt-0.5 text-base font-bold tabular-nums text-content-primary">
                       {data.settledOrders.length.toLocaleString('en-US')}
                     </dd>
-                    <p className="text-[11px] text-content-tertiary">
+                    <dd className="text-xs text-content-tertiary">
                       {data.settledOrders.length > 0
                         ? `Matched on (${formatTimeSecondsUtc(data.update.minPublishTime)}–${formatTimeSecondsUtc(data.update.maxPublishTime)})`
                         : 'No orders finalized on this tick'}
-                    </p>
+                    </dd>
                   </div>
                 </dl>
               </div>
@@ -548,13 +551,13 @@ export function OracleUpdateDetailPage() {
                 </div>
 
                 <div className="mt-3 border border-brand-border/20 bg-surface-canvas/70 px-3 py-2.5 font-mono text-xs text-content-secondary">
-                  <div className="text-[11px] uppercase tracking-[0.12em] text-content-tertiary">
+                  <div className="text-xs uppercase tracking-kicker text-content-tertiary">
                     Immutable v1 Display Formula
                   </div>
                   <div className="mt-1 text-content-primary">
                     PLXY = {formatEightDec(data.update.displayPriceCap, 5)} −{' '}
                     {formatEightDec(data.update.basketPrice)} ={' '}
-                    <span className="font-semibold text-brand-peach">
+                    <span className="font-semibold text-content-primary">
                       {formatPrice(data.update.basketPrice)}
                     </span>
                   </div>
@@ -562,19 +565,19 @@ export function OracleUpdateDetailPage() {
 
                 <dl className="mt-3 grid grid-cols-2 gap-3 font-mono text-xs">
                   <div className="border border-brand-border/15 bg-surface-canvas/40 p-2.5">
-                    <dt className="text-[11px] text-content-tertiary">Stored raw basket</dt>
+                    <dt className="text-xs text-content-tertiary">Stored raw basket</dt>
                     <dd className="mt-0.5 font-semibold tabular-nums text-content-primary">
                       {formatEightDec(data.update.basketPrice)}
                     </dd>
                   </div>
                   <div className="border border-brand-border/15 bg-surface-canvas/40 p-2.5">
-                    <dt className="text-[11px] text-content-tertiary">Σ 6-FX contributions</dt>
+                    <dt className="text-xs text-content-tertiary">Σ 6-FX contributions</dt>
                     <dd className="mt-0.5 font-semibold tabular-nums text-content-primary">
                       {formatEightDec(data.update.reconstructedBasketPrice)}
                     </dd>
                   </div>
                   <div className="border border-brand-border/15 bg-surface-canvas/40 p-2.5">
-                    <dt className="text-[11px] text-content-tertiary">Previous PLXY</dt>
+                    <dt className="text-xs text-content-tertiary">Previous PLXY</dt>
                     <dd className="mt-0.5 font-semibold tabular-nums text-content-secondary">
                       {data.update.previousBasketPrice ? (
                         data.navigation.previousId ? (
@@ -590,7 +593,7 @@ export function OracleUpdateDetailPage() {
                     </dd>
                   </div>
                   <div className="border border-brand-border/15 bg-surface-canvas/40 p-2.5">
-                    <dt className="text-[11px] text-content-tertiary">Target weight sum</dt>
+                    <dt className="text-xs text-content-tertiary">Target weight sum</dt>
                     <dd className="mt-0.5 font-semibold tabular-nums text-content-secondary">
                       {(data.update.totalTargetWeightBps / 100).toFixed(2)}%
                     </dd>
@@ -617,13 +620,13 @@ export function OracleUpdateDetailPage() {
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span
                           aria-hidden="true"
-                          className={`inline-flex h-5 w-5 shrink-0 items-center justify-center border font-mono text-[11px] font-bold ${
+                          className={`inline-flex h-5 w-5 shrink-0 items-center justify-center border font-mono text-xs font-bold ${
                             check.status === 'passed'
                               ? 'border-positive/50 bg-positive/15 text-positive'
                               : check.status === 'warning'
-                                ? 'border-brand-yellow/55 bg-brand-yellow/15 text-brand-yellow'
+                                ? 'border-warning/55 bg-warning/15 text-warning'
                                 : check.status === 'failed'
-                                  ? 'border-brand-orange/60 bg-brand-orange/15 text-brand-orange'
+                                  ? 'border-negative/60 bg-negative/15 text-negative'
                                   : 'border-brand-border/35 text-content-tertiary'
                           }`}
                         >
@@ -633,7 +636,7 @@ export function OracleUpdateDetailPage() {
                           <div className="text-xs font-semibold text-content-primary">
                             {check.label}
                           </div>
-                          <div className="font-mono text-[11px] text-content-tertiary">
+                          <div className="font-mono text-xs text-content-tertiary">
                             {check.threshold}
                           </div>
                         </div>
@@ -672,27 +675,27 @@ export function OracleUpdateDetailPage() {
             <Panel>
               {data.components.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[980px] text-left text-sm">
+                  <table className="w-full min-w-5xl text-left text-sm">
                     <caption className="sr-only">
                       Signed Pyth FX component prices and weights for oracle update #{data.update.id}
                     </caption>
                     <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                       <tr>
-                        <th scope="col" className="px-4 py-3.5">Pair</th>
-                        <th scope="col" className="px-4 py-3.5">Pyth Feed</th>
-                        <th scope="col" className="px-4 py-3.5">Target / Eff Share</th>
-                        <th scope="col" className="px-4 py-3.5">Normalized FX</th>
-                        <th scope="col" className="px-4 py-3.5">vs Base</th>
-                        <th scope="col" className="px-4 py-3.5">Contribution</th>
+                        <th scope="col" className="px-4 py-3">Pair</th>
+                        <th scope="col" className="px-4 py-3">Pyth Feed</th>
+                        <th scope="col" className="px-4 py-3 text-right">Target / Eff Share</th>
+                        <th scope="col" className="px-4 py-3 text-right">Normalized FX</th>
+                        <th scope="col" className="px-4 py-3 text-right">vs Base</th>
+                        <th scope="col" className="px-4 py-3 text-right">Contribution</th>
                         <th
                           scope="col"
-                          className="px-4 py-3.5"
+                          className="px-4 py-3"
                           title={`Pyth ± confidence interval per feed and its weighted contribution toward the aggregate ±${String(maxConfLimit)} bps basket cap (narrower is tighter)`}
                         >
                           Uncertainty (±)
                         </th>
-                        <th scope="col" className="px-4 py-3.5">Publish Time</th>
-                        <th scope="col" className="px-4 py-3.5">Pyth Feed ID</th>
+                        <th scope="col" className="px-4 py-3">Publish Time</th>
+                        <th scope="col" className="px-4 py-3">Pyth Feed ID</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -706,7 +709,7 @@ export function OracleUpdateDetailPage() {
                             key={comp.feedId}
                             className="border-b border-brand-border/15 last:border-0"
                           >
-                            <td className="px-4 py-3.5">
+                            <td className="px-4 py-3">
                               <Link
                                 to={oracleFeedPath(comp.feedId)}
                                 className="flex items-center gap-2 font-mono text-xs font-semibold text-content-primary transition-colors hover:text-brand-peach"
@@ -719,44 +722,44 @@ export function OracleUpdateDetailPage() {
                                 <span>{comp.symbol}</span>
                               </Link>
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs text-content-secondary">
+                            <td className="px-4 py-3 font-mono text-xs text-content-secondary">
                               <div>
                                 {comp.feedSymbol}
                                 {comp.inverted ? ' (inv)' : ''}
                               </div>
-                              <div className="text-[11px] text-content-tertiary">
+                              <div className="text-xs text-content-tertiary">
                                 Raw: {formatRawPythPrice(comp.rawPrice, comp.exponent)}
                               </div>
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                            <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                               <div className="font-semibold text-content-primary">
                                 {comp.effectiveShareBps != null
                                   ? `${(comp.effectiveShareBps / 100).toFixed(2)}%`
                                   : '—'}
                               </div>
-                              <div className="text-[11px] text-content-tertiary">
+                              <div className="text-xs text-content-tertiary">
                                 Target:{' '}
                                 {comp.weightBps != null
                                   ? `${(comp.weightBps / 100).toFixed(1)}%`
                                   : '—'}
                               </div>
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                            <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                               <div className="font-semibold text-content-primary">
                                 {formatEightDec(comp.price)}
                               </div>
-                              <div className="text-[11px] text-content-tertiary">
+                              <div className="text-xs text-content-tertiary">
                                 Base: {formatEightDec(comp.basePrice)}
                               </div>
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs font-semibold tabular-nums">
+                            <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums">
                               <span
                                 className={
                                   comp.changeFromBaseBps != null
                                     ? comp.changeFromBaseBps > 0
                                       ? 'text-positive'
                                       : comp.changeFromBaseBps < 0
-                                        ? 'text-brand-orange'
+                                        ? 'text-negative'
                                         : 'text-content-secondary'
                                     : 'text-content-tertiary'
                                 }
@@ -764,10 +767,10 @@ export function OracleUpdateDetailPage() {
                                 {formatSignedPercentFromBps(comp.changeFromBaseBps)}
                               </span>
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-primary">
+                            <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-primary">
                               {formatEightDec(comp.contribution)}
                             </td>
-                            <td className="px-4 py-3.5">
+                            <td className="px-4 py-3">
                               <UncertaintyBandCell
                                 confidenceBps={comp.confidenceBps}
                                 basketImpactBps={computeComponentBasketImpactBps(
@@ -778,14 +781,14 @@ export function OracleUpdateDetailPage() {
                                 basketExceeded={basketUncertaintyExceeded}
                               />
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                            <td className="px-4 py-3 font-mono text-xs tabular-nums">
                               <div className="text-content-secondary">
                                 {formatTimeSecondsUtc(comp.publishTime)}
                               </div>
                               <div
-                                className={`text-[11px] ${
+                                className={`text-xs ${
                                   driftExceeded
-                                    ? 'font-semibold text-brand-orange'
+                                    ? 'font-semibold text-negative'
                                     : 'text-content-tertiary'
                                 }`}
                               >
@@ -794,7 +797,7 @@ export function OracleUpdateDetailPage() {
                                   : '—'}
                               </div>
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs">
+                            <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
                               <Link
                                 to={oracleFeedPath(comp.feedId)}
                                 title={`Inspect ${comp.feedSymbol} Pyth feed (${comp.feedId})`}
@@ -854,26 +857,26 @@ export function OracleUpdateDetailPage() {
                 {hasLiquidations ? (
                   <Panel>
                     <div className="border-b border-brand-border/20 bg-app-bg/40 px-4 py-2.5 flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach">
+                      <span className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                         On-chain Liquidations ({settledLiquidations.length})
                       </span>
                       <StatusPill tone="blocked" label="Permissionless liquidation" />
                     </div>
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[780px] text-left text-sm">
+                      <table className="w-full min-w-3xl text-left text-sm">
                         <caption className="sr-only">
                           Liquidations settled with oracle price update #{data.update.id}
                         </caption>
                         <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                           <tr>
-                            <th scope="col" className="px-4 py-3.5">Event</th>
-                            <th scope="col" className="px-4 py-3.5">Account</th>
-                            <th scope="col" className="px-4 py-3.5">Side</th>
-                            <th scope="col" className="px-4 py-3.5">Size Liquidated</th>
-                            <th scope="col" className="px-4 py-3.5">Liquidation Price</th>
-                            <th scope="col" className="px-4 py-3.5">Keeper Bounty</th>
-                            <th scope="col" className="px-4 py-3.5">Executed (UTC)</th>
-                            <th scope="col" className="px-4 py-3.5">Transaction</th>
+                            <th scope="col" className="px-4 py-3">Event</th>
+                            <th scope="col" className="px-4 py-3">Account</th>
+                            <th scope="col" className="px-4 py-3">Side</th>
+                            <th scope="col" className="px-4 py-3 text-right">Size Liquidated</th>
+                            <th scope="col" className="px-4 py-3 text-right">Liquidation Price</th>
+                            <th scope="col" className="px-4 py-3 text-right">Keeper Bounty</th>
+                            <th scope="col" className="px-4 py-3">Executed (UTC)</th>
+                            <th scope="col" className="px-4 py-3">Transaction</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -887,10 +890,10 @@ export function OracleUpdateDetailPage() {
                                 key={eventId}
                                 className="border-b border-brand-border/15 last:border-0"
                               >
-                                <td className="px-4 py-3.5">
+                                <td className="px-4 py-3">
                                   <StatusPill tone="blocked" label="Liquidated" />
                                 </td>
-                                <td className="px-4 py-3.5 font-mono text-xs">
+                                <td className="px-4 py-3 font-mono text-xs">
                                   <Link
                                     to={`/wallets/${liq.account.toLowerCase()}`}
                                     className="text-brand-peach hover:underline"
@@ -898,36 +901,36 @@ export function OracleUpdateDetailPage() {
                                     {shortAddress(liq.account)}
                                   </Link>
                                 </td>
-                                <td className="px-4 py-3.5 font-mono text-xs font-semibold uppercase">
+                                <td className="px-4 py-3 font-mono text-xs font-semibold uppercase">
                                   <span
                                     className={
                                       isLong
                                         ? 'text-positive'
                                         : isShort
-                                          ? 'text-brand-orange'
+                                          ? 'text-negative'
                                           : 'text-content-secondary'
                                     }
                                   >
                                     {liq.side ?? '—'}
                                   </span>
                                 </td>
-                                <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-primary">
+                                <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-primary">
                                   {liq.sizeDelta ? formatPlxyQuantity(liq.sizeDelta) : '—'}
                                 </td>
-                                <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-primary">
+                                <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-primary">
                                   {liq.liquidationPrice
                                     ? `${formatPrice(liq.liquidationPrice)} PLXY`
                                     : '—'}
                                 </td>
-                                <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-secondary">
+                                <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
                                   {liq.keeperBountyAssets
                                     ? formatAssets(liq.keeperBountyAssets)
                                     : '—'}
                                 </td>
-                                <td className="px-4 py-3.5 font-mono text-xs text-content-secondary">
+                                <td className="px-4 py-3 font-mono text-xs text-content-secondary">
                                   {formatUtcWithSeconds(liq.occurredAt)}
                                 </td>
-                                <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs">
+                                <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
                                   <TxHashLink txHash={liq.txHash} eventId={eventId} />
                                 </td>
                               </tr>
@@ -943,26 +946,26 @@ export function OracleUpdateDetailPage() {
                   <Panel>
                     {hasLiquidations ? (
                       <div className="border-b border-brand-border/20 bg-app-bg/40 px-4 py-2.5">
-                        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-peach">
+                        <span className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                           Orders Finalized ({data.settledOrders.length})
                         </span>
                       </div>
                     ) : null}
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[780px] text-left text-sm">
+                      <table className="w-full min-w-3xl text-left text-sm">
                         <caption className="sr-only">
                           Perps orders settled with oracle price update #{data.update.id}
                         </caption>
                         <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                           <tr>
-                            <th scope="col" className="px-4 py-3.5">Order</th>
-                            <th scope="col" className="px-4 py-3.5">Trader</th>
-                            <th scope="col" className="px-4 py-3.5">Side</th>
-                            <th scope="col" className="px-4 py-3.5">Status</th>
-                            <th scope="col" className="px-4 py-3.5">Execution Price</th>
-                            <th scope="col" className="px-4 py-3.5">Oracle Mark</th>
-                            <th scope="col" className="px-4 py-3.5">Finalized (UTC)</th>
-                            <th scope="col" className="px-4 py-3.5">Transaction</th>
+                            <th scope="col" className="px-4 py-3">Order</th>
+                            <th scope="col" className="px-4 py-3">Trader</th>
+                            <th scope="col" className="px-4 py-3">Side</th>
+                            <th scope="col" className="px-4 py-3">Status</th>
+                            <th scope="col" className="px-4 py-3 text-right">Execution Price</th>
+                            <th scope="col" className="px-4 py-3 text-right">Oracle Mark</th>
+                            <th scope="col" className="px-4 py-3">Finalized (UTC)</th>
+                            <th scope="col" className="px-4 py-3">Transaction</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -975,10 +978,10 @@ export function OracleUpdateDetailPage() {
                                 key={order.orderId}
                                 className="border-b border-brand-border/15 last:border-0"
                               >
-                                <td className="px-4 py-3.5 font-mono text-xs font-semibold text-content-primary">
+                                <td className="px-4 py-3 font-mono text-xs font-semibold text-content-primary">
                                   #{order.orderId}
                                 </td>
-                                <td className="px-4 py-3.5 font-mono text-xs">
+                                <td className="px-4 py-3 font-mono text-xs">
                                   {order.account ? (
                                     <Link
                                       to={`/wallets/${order.account}`}
@@ -990,41 +993,41 @@ export function OracleUpdateDetailPage() {
                                     <span className="text-content-tertiary">—</span>
                                   )}
                                 </td>
-                                <td className="px-4 py-3.5 font-mono text-xs font-semibold uppercase">
+                                <td className="px-4 py-3 font-mono text-xs font-semibold uppercase">
                                   <span
                                     className={
                                       isLong
                                         ? 'text-positive'
                                         : isShort
-                                          ? 'text-brand-orange'
+                                          ? 'text-negative'
                                           : 'text-content-secondary'
                                     }
                                   >
                                     {order.side ?? '—'}
                                   </span>
                                 </td>
-                                <td className="px-4 py-3.5">
+                                <td className="px-4 py-3">
                                   <StatusPill
                                     tone={order.status === 'Executed' ? 'live' : 'degraded'}
                                     label={order.status}
                                   />
                                 </td>
-                                <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-primary">
+                                <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-primary">
                                   {order.executionPrice
                                     ? `${formatPrice(order.executionPrice)} PLXY`
                                     : '—'}
                                 </td>
-                                <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-secondary">
+                                <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
                                   {order.executionOraclePrice
                                     ? `${formatPrice(order.executionOraclePrice)} PLXY`
                                     : '—'}
                                 </td>
-                                <td className="px-4 py-3.5 font-mono text-xs text-content-secondary">
+                                <td className="px-4 py-3 font-mono text-xs text-content-secondary">
                                   {order.terminalTimestamp
                                     ? formatUtcWithSeconds(order.terminalTimestamp)
                                     : '—'}
                                 </td>
-                                <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs">
+                                <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
                                   {order.txHash ? (
                                     <TxHashLink txHash={order.txHash} />
                                   ) : (

@@ -198,7 +198,7 @@ function LatencyDistributionGauge({
   return (
     <div className="space-y-2.5 border-t border-brand-border/20 pt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-content-secondary">
+        <p className="font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
           Protocol Latency Position ({benchmark.windowLabel} ·{' '}
           {benchmark.sampleCount.toLocaleString('en-US')} executed orders)
         </p>
@@ -214,7 +214,7 @@ function LatencyDistributionGauge({
       <div className="relative pb-6 pt-5">
         {/* Order callout pin above track */}
         <div
-          className="pointer-events-none absolute top-0 -translate-x-1/2 whitespace-nowrap font-mono text-[10px] font-semibold"
+          className="pointer-events-none absolute top-0 -translate-x-1/2 whitespace-nowrap font-mono text-2xs font-semibold"
           style={{ left: `${Math.max(8, Math.min(92, orderPos)).toFixed(2)}%` }}
         >
           <span className="border border-brand-border/40 bg-app-bg px-1.5 py-0.5 text-content-primary">
@@ -262,12 +262,12 @@ function LatencyDistributionGauge({
         {/* Highlighted marker dot for this order */}
         <div
           aria-hidden="true"
-          className={`absolute top-[18px] h-3.5 w-3.5 -translate-x-1/2 rounded-full border-2 border-app-bg shadow ${pinColor.split(' ')[0]}`}
+          className={`absolute top-pin-offset size-pin -translate-x-1/2 rounded-full border-2 border-app-bg shadow ${pinColor.split(' ')[0]}`}
           style={{ left: `${orderPos.toFixed(2)}%` }}
         />
 
         {/* Tick labels below track */}
-        <div className="relative mt-1.5 h-4 font-mono text-[10px] text-content-tertiary">
+        <div className="relative mt-1.5 h-4 font-mono text-2xs text-content-tertiary">
           <span className="absolute left-0">0s</span>
           {spacedTicks.map((tick) => (
             <span
@@ -282,7 +282,7 @@ function LatencyDistributionGauge({
       </div>
 
       {/* Benchmark percentile breakdown strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-content-tertiary">
+      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-content-tertiary">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
           {benchmark.minSeconds != null ? <span>min {String(benchmark.minSeconds)}s</span> : null}
           {benchmark.p25Seconds != null ? <span>p25 {String(benchmark.p25Seconds)}s</span> : null}
@@ -410,19 +410,19 @@ export function OrderTimingTimelinePanel({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+              <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                 Order Execution Timing
               </p>
-              <span className="border border-brand-border/35 bg-app-bg px-2 py-0.5 font-mono text-[11px] text-content-secondary">
+              <span className="border border-brand-border/35 bg-app-bg px-2 py-0.5 font-mono text-xs text-content-secondary">
                 Order #{selectedOrder.orderId}
               </span>
               {selectedOrder.side ? (
                 <span
-                  className={`font-mono text-[11px] font-semibold uppercase ${
+                  className={`font-mono text-xs font-semibold uppercase ${
                     selectedOrder.side === 'long'
-                      ? 'text-positive'
+                      ? 'text-chart-blue'
                       : selectedOrder.side === 'short'
-                        ? 'text-brand-orange'
+                        ? 'text-chart-violet'
                         : 'text-content-tertiary'
                   }`}
                 >
@@ -465,7 +465,7 @@ export function OrderTimingTimelinePanel({
         {/* Batch order selector pills (only when multiple orders exist and caller did not lock activeOrderId) */}
         {finalizedOrders.length > 1 && !activeOrderId ? (
           <SlidingGroup className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Select order timing">
-            <span className="mr-1 font-mono text-[11px] text-content-tertiary">Inspect order:</span>
+            <span className="mr-1 font-mono text-xs text-content-tertiary">Inspect order:</span>
             {finalizedOrders.slice(0, 12).map((order) => {
               const active = order.orderId === selectedOrder.orderId
               return (
@@ -476,7 +476,7 @@ export function OrderTimingTimelinePanel({
                   onClick={() => {
                     setManualOrderId(order.orderId)
                   }}
-                  className={`cursor-pointer border px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors ${
+                  className={`cursor-pointer border px-2 py-0.5 font-mono text-xs font-semibold transition-colors ${
                     active
                       ? 'border-transparent text-brand-peach'
                       : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/50 hover:text-content-primary'
@@ -493,21 +493,21 @@ export function OrderTimingTimelinePanel({
         {/* 3-Stage Connected Timeline */}
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-stretch">
           {/* Stage 1: Committed */}
-          <div className="flex min-w-0 flex-col justify-between border border-brand-border/25 bg-app-bg/60 p-3.5">
+          <div className="flex min-w-0 flex-col justify-between border border-brand-border/25 bg-app-bg/60 p-4 lg:p-3 xl:p-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-brand-peach/50 bg-brand-peach/15 font-mono text-[10px] font-bold text-brand-peach">
+                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-brand-peach/50 bg-brand-peach/15 font-mono text-2xs font-bold text-brand-peach">
                   1
                 </span>
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
+                <p className="font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
                   Order Committed
                 </p>
               </div>
-              <p className="mt-2 whitespace-nowrap font-mono text-[11px] font-semibold tabular-nums text-content-primary">
+              <p className="mt-2 whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-content-primary">
                 {commitAt ? formatUtcWithSeconds(commitAt) : 'Not recorded'}
               </p>
             </div>
-            <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-[11px] text-content-tertiary">
+            <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-xs text-content-tertiary">
               <div className="flex items-center justify-between gap-2">
                 <span>Block</span>
                 <span className="whitespace-nowrap tabular-nums text-content-secondary">
@@ -532,7 +532,7 @@ export function OrderTimingTimelinePanel({
           </div>
 
           {/* Connector 1 → 2 */}
-          <div className="flex flex-row items-center justify-center gap-2 lg:flex-col lg:px-1">
+          <div className="flex flex-row items-center justify-center gap-2 lg:w-20 lg:flex-col xl:w-auto xl:px-1">
             <span className="hidden h-px w-4 bg-brand-border/40 lg:block" aria-hidden="true" />
             <div className="flex flex-col items-center text-center">
               <span
@@ -544,11 +544,11 @@ export function OrderTimingTimelinePanel({
               >
                 {formatSignedDelta(commitToOracleSeconds)}
               </span>
-              <span className="mt-1 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.06em] text-content-tertiary">
+              <span className="mt-1 font-mono text-2xs uppercase tracking-label text-content-tertiary">
                 {oraclePublishedBeforeCommit ? 'Pre-commit feed' : 'Commit → Oracle'}
               </span>
               {latencyBenchmark?.p50CommitToOracleSeconds != null ? (
-                <span className="whitespace-nowrap font-mono text-[10px] tabular-nums text-content-tertiary">
+                <span className="whitespace-nowrap font-mono text-2xs tabular-nums text-content-tertiary">
                   p50 {formatSignedDelta(latencyBenchmark.p50CommitToOracleSeconds)}
                 </span>
               ) : null}
@@ -557,19 +557,19 @@ export function OrderTimingTimelinePanel({
           </div>
 
           {/* Stage 2: Oracle Published */}
-          <div className="flex min-w-0 flex-col justify-between border border-brand-border/25 bg-app-bg/60 p-3.5">
+          <div className="flex min-w-0 flex-col justify-between border border-brand-border/25 bg-app-bg/60 p-4 lg:p-3 xl:p-4">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-brand-yellow/50 bg-brand-yellow/15 font-mono text-[10px] font-bold text-brand-yellow">
+                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-brand-yellow/50 bg-brand-yellow/15 font-mono text-2xs font-bold text-brand-yellow">
                     2
                   </span>
-                  <p className="truncate font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
+                  <p className="font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
                     Oracle Published
                   </p>
                 </div>
                 <span
-                  className={`shrink-0 whitespace-nowrap border px-1.5 py-0.5 font-mono text-[10px] uppercase ${
+                  className={`shrink-0 whitespace-nowrap border px-1.5 py-0.5 font-mono text-2xs uppercase ${
                     oracleFrozen
                       ? 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
                       : 'border-positive/40 bg-positive/10 text-positive'
@@ -578,7 +578,7 @@ export function OrderTimingTimelinePanel({
                   {oracleFrozen ? 'Frozen' : 'Live'}
                 </span>
               </div>
-              <p className="mt-2 whitespace-nowrap font-mono text-[11px] font-semibold tabular-nums text-content-primary">
+              <p className="mt-2 whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-content-primary">
                 {oracleMax
                   ? oracleMin && oracleMin !== oracleMax
                     ? `${formatTimeSecondsUtc(oracleMin)} → ${formatTimeSecondsUtc(oracleMax)} UTC`
@@ -586,7 +586,7 @@ export function OrderTimingTimelinePanel({
                   : 'Not recorded'}
               </p>
             </div>
-            <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-[11px] text-content-tertiary">
+            <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-xs text-content-tertiary">
               <div className="flex items-center justify-between gap-2">
                 <span className="whitespace-nowrap">6-feed spread</span>
                 <span className="whitespace-nowrap tabular-nums text-content-secondary">
@@ -610,17 +610,17 @@ export function OrderTimingTimelinePanel({
           </div>
 
           {/* Connector 2 → 3 */}
-          <div className="flex flex-row items-center justify-center gap-2 lg:flex-col lg:px-1">
+          <div className="flex flex-row items-center justify-center gap-2 lg:w-20 lg:flex-col xl:w-auto xl:px-1">
             <span className="hidden h-px w-4 bg-brand-border/40 lg:block" aria-hidden="true" />
             <div className="flex flex-col items-center text-center">
               <span className="border border-brand-border/40 bg-app-bg px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-content-primary">
                 {formatSignedDelta(oracleToFinalizeSeconds)}
               </span>
-              <span className="mt-1 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.06em] text-content-tertiary">
+              <span className="mt-1 font-mono text-2xs uppercase tracking-label text-content-tertiary">
                 Oracle → Finalize
               </span>
               {latencyBenchmark?.p50OracleToFinalizeSeconds != null ? (
-                <span className="whitespace-nowrap font-mono text-[10px] tabular-nums text-content-tertiary">
+                <span className="whitespace-nowrap font-mono text-2xs tabular-nums text-content-tertiary">
                   p50 {formatSignedDelta(latencyBenchmark.p50OracleToFinalizeSeconds)}
                 </span>
               ) : null}
@@ -629,26 +629,26 @@ export function OrderTimingTimelinePanel({
           </div>
 
           {/* Stage 3: Finalized */}
-          <div className="flex min-w-0 flex-col justify-between border border-brand-border/25 bg-app-bg/60 p-3.5">
+          <div className="flex min-w-0 flex-col justify-between border border-brand-border/25 bg-app-bg/60 p-4 lg:p-3 xl:p-4">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-positive/50 bg-positive/15 font-mono text-[10px] font-bold text-positive">
+                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-positive/50 bg-positive/15 font-mono text-2xs font-bold text-positive">
                     3
                   </span>
-                  <p className="truncate font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-content-secondary">
+                  <p className="font-mono text-xs font-semibold uppercase tracking-label text-content-secondary">
                     Order Finalized
                   </p>
                 </div>
-                <span className="shrink-0 whitespace-nowrap font-mono text-[10px] uppercase text-content-tertiary">
+                <span className="shrink-0 whitespace-nowrap font-mono text-2xs uppercase text-content-tertiary">
                   {selectedOrder.terminalStatus}
                 </span>
               </div>
-              <p className="mt-2 whitespace-nowrap font-mono text-[11px] font-semibold tabular-nums text-content-primary">
+              <p className="mt-2 whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-content-primary">
                 {finalizedAt ? formatUtcWithSeconds(finalizedAt) : 'Not recorded'}
               </p>
             </div>
-            <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-[11px] text-content-tertiary">
+            <div className="mt-2.5 space-y-1 border-t border-brand-border/15 pt-2 font-mono text-xs text-content-tertiary">
               <div className="flex items-center justify-between gap-2">
                 <span>Block</span>
                 <span className="whitespace-nowrap tabular-nums text-content-secondary">
@@ -658,11 +658,11 @@ export function OrderTimingTimelinePanel({
               </div>
               {estimatedBlockMs ? (
                 <div
-                  className="flex items-center justify-between gap-2"
+                  className="flex items-baseline justify-between gap-2"
                   title="Estimated from Arbitrum's ~250ms block cadence (on-chain block.timestamp is 1s resolution)"
                 >
                   <span className="whitespace-nowrap">Cadence est.</span>
-                  <span className="whitespace-nowrap tabular-nums text-content-secondary">
+                  <span className="text-right tabular-nums text-content-secondary">
                     {estimatedBlockMs} (~250ms/blk)
                   </span>
                 </div>
@@ -686,7 +686,7 @@ export function OrderTimingTimelinePanel({
         {/* Phase Breakdown Bar */}
         {commitToOracleSharePct != null && oracleToFinalizeSharePct != null ? (
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
               <div className="flex flex-wrap items-center gap-4">
                 <span className="text-brand-yellow">
                   Commit → Oracle: {formatSignedDelta(commitToOracleSeconds)} (

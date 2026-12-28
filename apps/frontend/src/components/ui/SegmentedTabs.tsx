@@ -58,7 +58,7 @@ export function SegmentedTabs<T extends string = string>({
               className={[
                 'segmented-tab-button group relative min-h-10 cursor-pointer px-2 text-xs font-semibold uppercase tracking-wider focus-visible:outline-none motion-reduce:transition-none after:pointer-events-none after:absolute after:inset-0 after:z-20 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-current disabled:cursor-not-allowed disabled:opacity-50',
                 selected
-                  ? 'text-content-primary'
+                  ? 'text-app-bg'
                   : 'text-content-secondary enabled:hover:bg-[#3B212D]/60 enabled:hover:text-content-primary',
               ].join(' ')}
             >

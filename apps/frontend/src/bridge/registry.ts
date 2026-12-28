@@ -471,7 +471,7 @@ export function isValidSolanaAddress(value: string): boolean {
   const trimmed = value.trim()
   if (!SOLANA_ADDRESS_PATTERN.test(trimmed)) return false
   const decoded = decodeBase58Bytes(trimmed)
-  return decoded !== null && decoded.length === 32
+  return decoded?.length === 32
 }
 
 export function isValidTronAddress(value: string): boolean {

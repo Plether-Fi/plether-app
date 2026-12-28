@@ -328,4 +328,10 @@ describe('usePerpsMarket', () => {
 
     expect(result.current.volume24h).toBe('123')
   })
+
+  it('exposes immutable CAP_PRICE on raw market state for disconnected trade previews', () => {
+    const { result } = renderHook(() => usePerpsMarket())
+
+    expect(result.current.raw.capPrice).toBe(200_000_000n)
+  })
 })

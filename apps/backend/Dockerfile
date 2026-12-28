@@ -138,6 +138,7 @@ COPY --chown=10001:10001 apps/backend/config/migrations/insights-snapshot-deferr
 COPY --chown=10001:10001 apps/backend/config/migrations/insights-integrity-indexes-v2.sql /app/config/migrations/insights-integrity-indexes-v2.sql
 COPY --chown=10001:10001 apps/backend/scripts/recover-faucet-nonce.mjs /app/scripts/recover-faucet-nonce.mjs
 COPY --chown=10001:10001 apps/backend/scripts/recover-margin-funding-nonce.mjs /app/scripts/recover-margin-funding-nonce.mjs
+COPY --chown=10001:10001 apps/backend/scripts/recover-kernel-sponsorship.mjs /app/scripts/recover-kernel-sponsorship.mjs
 COPY --chown=10001:10001 apps/backend/config/migrations/testnet-margin-funding-v1.sql /app/config/migrations/testnet-margin-funding-v1.sql
 COPY --chown=10001:10001 apps/backend/config/migrations/testnet-faucet-nonce-recovery-v1.sql /app/config/migrations/testnet-faucet-nonce-recovery-v1.sql
 

@@ -217,6 +217,7 @@ describe('TreasuryPage', () => {
     renderPage()
 
     expect(screen.getByText(/Treasury Wallet & Revenue Ledger/i)).toBeInTheDocument()
+    expect(screen.getByText('Fees minus USDG close assistance')).toHaveRole('definition')
     expect(screen.getByText('15,420.00 USDG')).toBeInTheDocument()
     expect(screen.getAllByText('12,420.00 USDG').length).toBeGreaterThan(0)
     expect(screen.getByText('219,000.00 USDG')).toBeInTheDocument()

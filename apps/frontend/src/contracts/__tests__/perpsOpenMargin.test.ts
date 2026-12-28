@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createPublicClient, custom, encodeFunctionData, encodeFunctionResult, type Hex, type PublicClient } from 'viem'
+import { createPublicClient, custom, encodeAbiParameters, encodeFunctionData, encodeFunctionResult, keccak256, zeroAddress, type Hex, type PublicClient } from 'viem'
 import { PERPS_MAX_OPEN_QUOTER_ABI, PERPS_MAX_OPEN_QUOTER_BYTECODE } from '../generated/perpsMaxOpenQuoter'
 import { PERPS_ARBITRUM_SEPOLIA } from '../perpsAddresses'
 import { openPreviewLeverageBps, quotePerpsOpenMargin, type PerpsOpenMarginPreview } from '../perpsOpenMargin'
@@ -118,6 +118,45 @@ describe('single-RPC funded opening margin', () => {
     controller.abort()
     await expect(quotePerpsOpenMargin(client, { ...input, signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' })
     expect(readContract).toHaveBeenCalledOnce()
+  })
+
+  it('applies a clearinghouse balanceAssets slot-2 stateOverride when simulateFundedBalance is enabled and falls back if RPC rejects it', async () => {
+    const encoded = encodeFunctionResult({
+      abi: PERPS_MAX_OPEN_QUOTER_ABI, functionName: 'quoteOpenMargin', result: previewFixture,
+    })
+    const { client, request } = rpcClient(encoded)
+    const preview = await quotePerpsOpenMargin(client, {
+      ...input,
+      account: zeroAddress,
+      simulateFundedBalance: true,
+    })
+    expect(preview).toEqual(previewFixture)
+    expect(request).toHaveBeenCalledOnce()
+    const call = request.mock.calls[0]![0] as unknown as {
+      method: string
+      params: [unknown, string, Record<string, { stateDiff?: Record<string, Hex> }>]
+    }
+    const expectedSlot = keccak256(
+      encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], [zeroAddress, 2n])
+    )
+    const override = call.params[2]?.[PERPS_ARBITRUM_SEPOLIA.marginClearinghouse.toLowerCase()]
+      ?? call.params[2]?.[PERPS_ARBITRUM_SEPOLIA.marginClearinghouse]
+    expect(override?.stateDiff?.[expectedSlot]).toBeDefined()
+
+    const fallbackRequest = vi.fn()
+      .mockRejectedValueOnce(new Error('state override not supported'))
+      .mockResolvedValueOnce(encoded)
+    const fallbackClient = createPublicClient({
+      transport: custom({ request: fallbackRequest }, { retryCount: 0 }),
+    })
+    const fallbackPreview = await quotePerpsOpenMargin(fallbackClient, {
+      ...input,
+      account: zeroAddress,
+      simulateFundedBalance: true,
+    })
+    expect(fallbackPreview).toEqual(previewFixture)
+    expect(fallbackRequest).toHaveBeenCalledTimes(2)
+    expect((fallbackRequest.mock.calls[1]![0] as { params: unknown[] }).params[2]).toBeUndefined()
   })
 
   it('computes ceiling leverage bps from postSize and postEquityAssets', () => {

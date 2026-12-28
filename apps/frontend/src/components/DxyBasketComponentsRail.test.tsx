@@ -55,16 +55,16 @@ describe('DxyBasketComponentsRail', () => {
     expect(screen.queryByText('USD/JPY')).not.toBeInTheDocument()
     expect(screen.getByText('57.6%')).toBeInTheDocument()
     expect(screen.getByText('1.153')).toBeInTheDocument()
-    expect(screen.getByText('+0.18%')).toHaveAttribute('aria-label', '24 hour change +0.18%')
+    expect(screen.getByText('+0.18%')).toHaveTextContent('24 hour change +0.18%')
     expect(screen.queryByText('USD/JPY inv')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Price fresh')).toBeInTheDocument()
-    expect(screen.getByLabelText('Price stale')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Price fresh' })).toBeVisible()
+    expect(screen.getByRole('img', { name: 'Price stale' })).toBeVisible()
     expect(screen.getByText(
       'These six Pyth FX feeds form the basket behind PLXY. Percentages are reference coefficients, not live weights. Green means the foreign currency strengthened against USD, which pushes the displayed dollar-oriented PLXY price down. Component values are not execution quotes.'
     )).toBeVisible()
-    expect(screen.getByRole('link', {
-      name: `Read: ${DOCS_LINKS.direction.title}`,
-    })).toHaveAttribute('href', DOCS_LINKS.direction.href)
+    const basketLink = screen.getByRole('link', { name: `Read: ${DOCS_LINKS.direction.title}` })
+    expect(basketLink).toHaveTextContent(DOCS_LINKS.direction.title)
+    expect(basketLink).toHaveAttribute('href', DOCS_LINKS.direction.href)
 
     for (const card of screen.getAllByRole('listitem')) {
       expect(card).toHaveClass('snap-start')

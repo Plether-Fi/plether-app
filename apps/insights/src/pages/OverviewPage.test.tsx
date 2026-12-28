@@ -97,8 +97,11 @@ describe('OverviewPage (Executive Protocol Command Center)', () => {
   it('renders live command bar, deep links, and Divisions leaders without row copy buttons', () => {
     show()
     expect(screen.getByRole('heading', { name: /Plether Insights/i })).toBeInTheDocument()
-    expect(screen.getByText('#325,000,042')).toBeInTheDocument()
-    expect(screen.getByText('v2.0.0')).toBeInTheDocument()
+    // A ready Divisions snapshot and a healthy competition indexer cannot
+    // substitute for missing protocol observations.
+    const bar = within(screen.getByRole('region', { name: 'Live protocol command bar' }))
+    expect(bar.queryByText(/#325,000,042|#325,000,000|v2.0.0/)).not.toBeInTheDocument()
+    expect(bar.getByText('Telemetry unavailable')).toBeVisible()
 
     const table = screen.getByRole('table', { name: /Top live weekly Divisions traders/ })
     expect(within(table).getByText('@alice')).toBeInTheDocument()
@@ -108,6 +111,21 @@ describe('OverviewPage (Executive Protocol Command Center)', () => {
       `/wallets/${account(1).address}`,
     )
     expect(within(table).queryByRole('button', { name: /Copy/i })).not.toBeInTheDocument()
+  })
+
+  it('labels the pool fallback and pairs its block with its own observation time', () => {
+    solvencyQuery.mockReturnValue({
+      data: {
+        network: { chainId: 421614, releaseVersion: 'v2.1.0', settlementAssetSymbol: 'USDG' },
+        observedBlock: '332945119', observedAt: '2026-11-26T22:00:00Z',
+        solvency: {}, waterfall: {}, custodyAudit: {},
+      },
+    })
+    show()
+    const bar = within(screen.getByRole('region', { name: 'Live protocol command bar' }))
+    expect(bar.getByText('Pool block & release')).toBeVisible()
+    expect(bar.getByText('#332,945,119')).toBeVisible()
+    expect(bar.getByTitle(/26 Nov 2026, 22:00 UTC/)).toBeVisible()
   })
 
   it('hydrates all 4 command-center bands when protocol, oracle, solvency, treasury, and trade endpoints respond', () => {
@@ -322,6 +340,8 @@ describe('OverviewPage (Executive Protocol Command Center)', () => {
     expect(screen.getByText(/RPC 11 ms · DB 4 ms/)).toBeInTheDocument()
 
     // Band 2: Markets & Solvency
+    expect(screen.getByText('Keeper batch settlement')).toHaveRole('definition')
+    expect(screen.getByText('Audit reserves →').closest('dd')).toHaveRole('definition')
     expect(screen.getByText('176.32M USDG')).toBeInTheDocument()
     expect(screen.getByText('100.00K USDG')).toBeInTheDocument()
     expect(screen.getByText(/Long 75\.0%/)).toBeInTheDocument()
@@ -423,6 +443,29 @@ describe('OverviewPage (Executive Protocol Command Center)', () => {
     expect(screen.getByText('49.80K USDG')).toBeInTheDocument()
   })
 
+  it('labels a cached mark with its age and avoids a risk verdict when no positions were assessed', () => {
+    oracleQuery.mockReturnValue({
+      data: {
+        network: { chainId: ARBITRUM_ONE_CHAIN_ID },
+        overallStatus: 'stale',
+        regime: 'Unknown',
+        live: { basketPrice: '92651117', spreadSeconds: 0, ageSeconds: 52937 },
+        summary24h: { admittedUpdates: 6219, admissionRateBps: 5719 },
+        components: [],
+      },
+    })
+    fadRiskQuery.mockReturnValue({
+      data: { calendar: { secondsUntilNextFad: 32825 }, summary: { totalOpenPositions: 0, endangeredCount: 0 } },
+    })
+    show()
+    expect(screen.getByText('PLXY Mark')).toBeInTheDocument()
+    expect(screen.getAllByText('Stale')).toHaveLength(2)
+    expect(screen.getByText('14h 42m old')).toBeInTheDocument()
+    expect(screen.getByText('No positions assessed')).toBeInTheDocument()
+    expect(screen.queryByText('0 at risk')).not.toBeInTheDocument()
+    expect(screen.queryByText('None flagged in this scan')).not.toBeInTheDocument()
+  })
+
   it('shows explicit unavailable states instead of fake zeros when telemetry fails', () => {
     statusQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
     liveQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
@@ -432,5 +475,6 @@ describe('OverviewPage (Executive Protocol Command Center)', () => {
     expect(screen.getByText('Telemetry unavailable')).toBeInTheDocument()
     expect(screen.getAllByText('Unavailable').length).toBeGreaterThanOrEqual(4)
     expect(screen.getByText('Trade tape unavailable')).toBeInTheDocument()
+    expect(screen.queryByText('None flagged in this scan')).not.toBeInTheDocument()
   })
 })

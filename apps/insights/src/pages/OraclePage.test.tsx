@@ -195,6 +195,26 @@ afterEach(() => {
 })
 
 describe('OraclePage', () => {
+  it('marks a stale PLXY price with its age, even when the reported regime is unknown', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { enabled: false, refetchInterval: false } } })
+    client.setQueryData(['insights', 'oracle', 'health'], {
+      ...MOCK_ORACLE,
+      overallStatus: 'stale',
+      regime: 'Unknown',
+      live: { ...MOCK_ORACLE.live, ageSeconds: 53331 },
+    })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/oracle']}>
+          <OraclePage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByText('Stale · 14h 48m old')).toHaveClass('text-warning')
+    expect(screen.queryByText('PLXY Live Mark')).not.toBeInTheDocument()
+  })
+
   it('renders chronological oracle health blocks, value-rejection checklist, FX components, and rejections table', async () => {
     vi.stubGlobal(
       'fetch',
@@ -235,6 +255,7 @@ describe('OraclePage', () => {
     )
 
     expect(await screen.findByText('Oracle Update Health Timeline')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Inspect latest update/ })).toHaveClass('action-target')
     expect(screen.getByText('Value-Rejection & Admission Guard Checklist')).toBeInTheDocument()
     expect(screen.getByText('6-feed Pyth signature & completeness')).toBeInTheDocument()
     expect(screen.getByText('Component publish-time divergence')).toBeInTheDocument()
@@ -244,8 +265,18 @@ describe('OraclePage', () => {
     expect(screen.getByText('Basket: ±3.46 bps')).toBeInTheDocument()
     expect(screen.getByText('Component publish times exceeded 5s divergence policy')).toBeInTheDocument()
 
-    // Toggle 1h window and verify slice options update
+    const timeline = screen.getByRole('slider', { name: 'Oracle health 24h slices' })
+    expect(timeline).toHaveAttribute('aria-valuenow', '2')
+    fireEvent.keyDown(timeline, { key: 'ArrowLeft' })
+    expect(timeline).toHaveAttribute('aria-valuetext', expect.stringContaining('08:00–08:30 UTC · Healthy'))
+
+    // Changing the window resets inspection to its latest active slice.
     fireEvent.click(screen.getByRole('button', { name: '1h' }))
-    expect(screen.getByRole('listbox', { name: 'Oracle health 1h slices' })).toBeInTheDocument()
+    const shorter = screen.getByRole('slider', { name: 'Oracle health 1h slices' })
+    expect(shorter).toHaveAttribute('aria-valuetext', expect.stringContaining('08:58–09:00 UTC · Rejected'))
+    vi.spyOn(shorter, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 0, 100, 44))
+    fireEvent.pointerMove(shorter, { pointerType: 'mouse', clientX: 35 })
+    expect(shorter).toHaveAttribute('aria-valuenow', '1')
+    expect(screen.getByText('08:56–08:58 UTC')).toBeInTheDocument()
   })
 })

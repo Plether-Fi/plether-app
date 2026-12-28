@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { InsightsApiError } from './client'
 import type { OrderProtectionsPayload } from './execution'
 import type { LiquidityNetworkMeta } from './liquidity'
-import type { ApiErrorBody } from './types'
+import type { ApiErrorBody, TradeExecution } from './types'
 
 const API_ROOT = '/api/insights/v1'
 const PLXY_PRICE_CAP = 200_000_000
@@ -153,6 +153,7 @@ export interface PositionStepEvent {
   sizeDelta: string
   resultingSize: string
   resultingEntryPrice: string
+  resultingEntryCostAssets?: string
   marginDeltaAssets: string
   resultingMarginAssets: string
   resultingNotionalAssets: string
@@ -189,6 +190,14 @@ export interface WalletExposureResponse {
   positions: PositionLifecycleSummary[]
 }
 
+export interface PositionBasketSnapshot {
+  updateId: string | null
+  timestamp: number
+  basketPrice: string
+  /** Normalized contributions to the raw basket, scaled by 1e8. */
+  contributions: Record<string, string>
+}
+
 export interface PositionDetailResponse {
   network: LiquidityNetworkMeta
   account: string
@@ -204,6 +213,11 @@ export interface PositionDetailResponse {
   position: PositionLifecycleDetail
   priceSeries: PositionPricePoint[]
   events: PositionStepEvent[]
+  attribution?: {
+    fills: Partial<Record<string, { oracle: PositionBasketSnapshot; execution: TradeExecution | null }>>
+    samples: PositionBasketSnapshot[]
+    mark: PositionBasketSnapshot | null
+  }
   protections: PositionProtectionEvent[]
 }
 

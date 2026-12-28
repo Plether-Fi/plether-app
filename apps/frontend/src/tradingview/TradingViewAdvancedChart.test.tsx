@@ -1,6 +1,6 @@
 import { act, render, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PERPS_RELEASE } from '../contracts/perpsAddresses'
 import { TradingViewAdvancedChart } from './TradingViewAdvancedChart'
 import type { OrderMarker } from './orderMarkers'
@@ -49,12 +49,18 @@ function deferred() {
   return { promise, resolve, reject }
 }
 
+beforeEach(() => {
+  // happy-dom does not compute viewport intersections.
+  vi.stubGlobal('IntersectionObserver', undefined)
+})
+
 afterEach(() => {
   datafeedHarness.onVolumeCoverageChange = undefined
   datafeedHarness.barHigh = 1.0165
   datafeedHarness.barAvailable = true
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
   delete window.TradingView
 })
 
@@ -130,6 +136,40 @@ function installReadyFakeTradingView() {
 }
 
 describe('TradingViewAdvancedChart', () => {
+  it('starts the chart once near the viewport using the latest interval and price', async () => {
+    const disconnect = vi.fn()
+    const observe = vi.fn()
+    let reportIntersection!: (entries: { isIntersecting: boolean }[]) => void
+    vi.stubGlobal('IntersectionObserver', class {
+      observe = observe
+      disconnect = disconnect
+      constructor(callback: typeof reportIntersection) {
+        reportIntersection = callback
+      }
+    })
+    const { chart, widgetOptions } = installReadyFakeTradingView()
+    const client = new QueryClient()
+    const content = (interval: '1m' | '5m', liquidationPrice: number) => (
+      <QueryClientProvider client={client}>
+        <TradingViewAdvancedChart interval={interval} liquidationPrice={liquidationPrice} />
+      </QueryClientProvider>
+    )
+    const view = render(content('1m', 1.01))
+    expect(observe).toHaveBeenCalledOnce()
+    act(() => reportIntersection([{ isIntersecting: false }]))
+    view.rerender(content('5m', 1.02))
+    expect(datafeedHarness.onVolumeCoverageChange).toBeUndefined()
+    expect(widgetOptions()).toBeUndefined()
+
+    act(() => reportIntersection([{ isIntersecting: true }]))
+    await waitFor(() => expect(chart.createShape).toHaveBeenCalledWith(
+      { price: 1.02 }, expect.objectContaining({ text: 'Liquidation' })
+    ))
+    expect(widgetOptions()?.interval).toBe('5')
+    expect(disconnect).toHaveBeenCalledOnce()
+    expect(observe).toHaveBeenCalledOnce()
+  })
+
   it('waits for candle data and reanchors markers after more history loads', async () => {
     const { chart } = installReadyFakeTradingView()
     datafeedHarness.barAvailable = false
@@ -509,9 +549,9 @@ describe('TradingViewAdvancedChart', () => {
       'volume.volume.color.0': '#FFAB96',
       'volume.volume.color.1': '#FFAB96',
       'volume.volume.transparency': 20,
-      'volume.volume ma.color': '#FFAB96',
-      'volume.volume ma.transparency': 35,
-      'volume.volume ma.linewidth': 1,
+      'volume.volume ma:plot.color': '#FFAB96',
+      'volume.volume ma:plot.transparency': 35,
+      'volume.volume ma:plot.linewidth': 1,
     })
 
     await act(async () => {

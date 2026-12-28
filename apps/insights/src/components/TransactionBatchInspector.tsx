@@ -57,7 +57,7 @@ export function BatchFinalizationPanel({
     <section aria-labelledby="tx-batch-title" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 id="tx-batch-title" className="text-lg font-semibold text-content-primary">
+          <h2 id="tx-batch-title" className="text-xl font-semibold text-content-primary">
             {isBatch
               ? `Batch finalization manifest (${String(finalizedOrders.length)} orders)`
               : 'Order finalization manifest'}
@@ -84,7 +84,7 @@ export function BatchFinalizationPanel({
             <p className="mt-1 font-mono text-base font-semibold tabular-nums text-content-primary">
               {batchSummary.executedOrders}/{batchSummary.totalOrders} executed
             </p>
-            <p className="mt-1 font-mono text-[11px] text-content-secondary">
+            <p className="mt-1 font-mono text-xs text-content-secondary">
               {batchSummary.uniqueAccounts}{' '}
               {batchSummary.uniqueAccounts === 1 ? 'account' : 'accounts'} ·{' '}
               {batchSummary.failedOrExpiredOrders} expired/failed
@@ -98,7 +98,7 @@ export function BatchFinalizationPanel({
                 ? `${String(batchSummary.medianLatencySeconds)}s p50`
                 : '—'}
             </p>
-            <p className="mt-1 font-mono text-[11px] text-content-secondary">
+            <p className="mt-1 font-mono text-xs text-content-secondary">
               {batchSummary.minLatencySeconds != null && batchSummary.maxLatencySeconds != null
                 ? `min ${String(batchSummary.minLatencySeconds)}s · max ${String(batchSummary.maxLatencySeconds)}s`
                 : 'No commit timestamp recorded'}
@@ -117,7 +117,7 @@ export function BatchFinalizationPanel({
                 '—'
               )}
             </p>
-            <p className="mt-1 font-mono text-[11px] text-content-secondary">
+            <p className="mt-1 font-mono text-xs text-content-secondary">
               {batchSummary.oracleFrozen ? 'Oracle frozen' : 'Live mark'}
               {batchSummary.oracleSpreadSeconds != null
                 ? ` · ${String(batchSummary.oracleSpreadSeconds)}s feed spread`
@@ -130,7 +130,7 @@ export function BatchFinalizationPanel({
             <p className="mt-1 font-mono text-base font-semibold tabular-nums text-content-primary">
               {formatCompactAssets(batchSummary.totalVpiAssets)}
             </p>
-            <p className="mt-1 font-mono text-[11px] text-content-secondary">
+            <p className="mt-1 font-mono text-xs text-content-secondary">
               {batchSummary.oracleMaxPublishTime
                 ? `Oracle ${formatUtc(batchSummary.oracleMaxPublishTime)}`
                 : 'Protocol VPI across finalized orders'}
@@ -140,16 +140,16 @@ export function BatchFinalizationPanel({
       ) : null}
 
       <Panel className="overflow-x-auto">
-        <table className="w-full min-w-[860px] text-left text-xs">
-          <thead className="border-b border-brand-border/25 bg-app-bg/40 text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+        <table className="w-full min-w-4xl text-left text-xs">
+          <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs uppercase tracking-label text-content-tertiary">
             <tr>
               <th scope="col" className="px-4 py-3">Order</th>
               <th scope="col" className="px-4 py-3">Account</th>
               <th scope="col" className="px-4 py-3">Side</th>
               <th scope="col" className="px-4 py-3">Outcome</th>
               <th scope="col" className="px-4 py-3">Commit → Finalize</th>
-              <th scope="col" className="px-4 py-3">Exec / Oracle price</th>
-              <th scope="col" className="px-4 py-3">VPI</th>
+              <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">Exec / Oracle price</th>
+              <th scope="col" className="px-4 py-3 text-right">VPI</th>
               <th scope="col" className="px-4 py-3">Notes / Action</th>
             </tr>
           </thead>
@@ -161,12 +161,12 @@ export function BatchFinalizationPanel({
               return (
                 <tr
                   key={order.orderId}
-                  className={isSelected ? 'bg-brand-orange/10' : 'hover:bg-app-bg/35'}
+                  className={isSelected ? 'bg-brand-peach/10' : 'hover:bg-app-bg/35'}
                 >
                   <td className="px-4 py-3 font-mono font-semibold text-content-primary">
                     #{order.orderId}
                   </td>
-                  <td className="px-4 py-3 font-mono">
+                  <td className="whitespace-nowrap px-4 py-3 font-mono">
                     {order.account ? (
                       <Link
                         to={`/wallets/${order.account.toLowerCase()}`}
@@ -183,9 +183,9 @@ export function BatchFinalizationPanel({
                       <span
                         className={
                           order.side === 'long'
-                            ? 'text-positive'
+                            ? 'text-chart-blue'
                             : order.side === 'short'
-                              ? 'text-brand-orange'
+                              ? 'text-chart-violet'
                               : 'text-content-secondary'
                         }
                       >
@@ -209,16 +209,16 @@ export function BatchFinalizationPanel({
                         : ''}
                     </div>
                     {order.commitTxHash ? (
-                      <div className="mt-1 flex items-center gap-1.5 text-[11px] text-content-tertiary">
+                      <div className="mt-1 flex items-center gap-1.5 text-xs text-content-tertiary">
                         <span>Commit</span>
-                        <TxHashLink txHash={order.commitTxHash} className="text-[11px]" />
+                        <TxHashLink txHash={order.commitTxHash} className="text-xs" />
                       </div>
                     ) : null}
                   </td>
-                  <td className="px-4 py-3 font-mono tabular-nums">
+                  <td className="whitespace-nowrap px-4 py-3 text-right font-mono tabular-nums">
                     <div>{order.executionPrice ? formatPrice(order.executionPrice) : '—'}</div>
                     {order.oraclePrice ? (
-                      <div className="mt-0.5 text-[11px] text-content-tertiary">
+                      <div className="mt-0.5 text-xs text-content-tertiary">
                         Oracle{' '}
                         <OraclePriceLink
                           updateId={order.oracleUpdateId ?? batchSummary?.oracleUpdateId}
@@ -228,13 +228,13 @@ export function BatchFinalizationPanel({
                       </div>
                     ) : null}
                   </td>
-                  <td className="px-4 py-3 font-mono tabular-nums text-content-secondary">
+                  <td className="whitespace-nowrap px-4 py-3 text-right font-mono tabular-nums text-content-secondary">
                     {order.vpiAssets ? formatCompactAssets(order.vpiAssets) : '—'}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-2">
                       {reasonText && order.terminalStatus !== 'Executed' ? (
-                        <span className="font-mono text-[11px] text-brand-yellow">
+                        <span className="font-mono text-xs text-brand-yellow">
                           {reasonText}
                         </span>
                       ) : null}
@@ -249,7 +249,7 @@ export function BatchFinalizationPanel({
                               ? 'Currently inspecting this fill — click to jump to breakdown above'
                               : `Switch execution breakdown above to Order #${order.orderId}`
                           }
-                          className={`cursor-pointer border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                          className={`min-h-touch cursor-pointer whitespace-nowrap border px-2 py-0.5 text-xs font-semibold transition-colors lg:min-h-control ${
                             isSelected
                               ? 'selected-control'
                               : 'border-brand-border/35 text-brand-peach hover:border-brand-peach hover:bg-brand-peach/10'
@@ -286,7 +286,7 @@ export function TxLpSettlementPanel({ settlement }: { settlement: TxLpSettlement
     <section aria-labelledby="tx-lp-settlement-title" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 id="tx-lp-settlement-title" className="text-lg font-semibold text-content-primary">
+          <h2 id="tx-lp-settlement-title" className="text-xl font-semibold text-content-primary">
             LP Epoch Settlement (#{settlement.epoch.toLocaleString('en-US')})
           </h2>
           <p className="mt-0.5 text-xs text-content-tertiary">
@@ -315,7 +315,7 @@ export function TxLpSettlementPanel({ settlement }: { settlement: TxLpSettlement
                 label={settlement.status}
               />
               {settlement.confirmationDepth != null ? (
-                <span className="font-mono text-[11px] text-content-tertiary">
+                <span className="font-mono text-xs text-content-tertiary">
                   {String(settlement.confirmationDepth)} conf
                 </span>
               ) : null}
@@ -329,7 +329,7 @@ export function TxLpSettlementPanel({ settlement }: { settlement: TxLpSettlement
               {formatCompactAssets(settlement.seniorRedeemAssets)}
             </p>
             {settlement.netSeniorFlowAssets != null ? (
-              <p className="mt-1 font-mono text-[11px] text-content-secondary">
+              <p className="mt-1 font-mono text-xs text-content-secondary">
                 Net {formatSignedAssets(settlement.netSeniorFlowAssets)}
               </p>
             ) : null}
@@ -342,7 +342,7 @@ export function TxLpSettlementPanel({ settlement }: { settlement: TxLpSettlement
               {formatCompactAssets(settlement.juniorRedeemAssets)}
             </p>
             {settlement.netJuniorFlowAssets != null ? (
-              <p className="mt-1 font-mono text-[11px] text-content-secondary">
+              <p className="mt-1 font-mono text-xs text-content-secondary">
                 Net {formatSignedAssets(settlement.netJuniorFlowAssets)}
               </p>
             ) : null}
@@ -365,7 +365,7 @@ export function TxLpSettlementPanel({ settlement }: { settlement: TxLpSettlement
                   ? flags.join(' · ')
                   : 'Clean settlement'}
             </p>
-            <p className="mt-1 font-mono text-[11px] text-content-secondary">
+            <p className="mt-1 font-mono text-xs text-content-secondary">
               {flags.length > 0 ? flags.join(' · ') : 'Clean settlement'}
               {settlement.totalGrossFlowAssets != null
                 ? ` · ${formatCompactAssets(settlement.totalGrossFlowAssets)} gross`
@@ -378,7 +378,7 @@ export function TxLpSettlementPanel({ settlement }: { settlement: TxLpSettlement
         settlement.confirmedAt ||
         settlement.settlementLatencySeconds != null ||
         settlement.signerAddress ? (
-          <div className="grid gap-4 border-t border-brand-border/20 bg-app-bg/35 px-5 py-3.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 border-t border-brand-border/20 bg-app-bg/35 px-5 py-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <span className="text-content-tertiary">Settlement Keeper</span>
               <div className="mt-1 font-mono">
@@ -387,7 +387,7 @@ export function TxLpSettlementPanel({ settlement }: { settlement: TxLpSettlement
                     to={`/keepers/${settlement.signerAddress.toLowerCase()}`}
                     className="inline-flex items-center gap-1.5 text-brand-peach hover:underline"
                   >
-                    <AddressAvatar address={settlement.signerAddress} size={15} />
+                    <AddressAvatar address={settlement.signerAddress} size="compact" />
                     {shortAddress(settlement.signerAddress)}
                   </Link>
                 ) : (
@@ -437,43 +437,43 @@ export function TxLpSettlementPanel({ settlement }: { settlement: TxLpSettlement
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="border border-brand-border/25 bg-app-bg/60 p-3.5">
-              <p className="text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+            <div className="border border-brand-border/25 bg-app-bg/60 p-4">
+              <p className="text-xs uppercase tracking-label text-content-tertiary">
                 Total Pool TVL
               </p>
               <p className="mt-1 font-mono text-base font-bold tabular-nums text-content-primary">
                 {formatAssets(snap.totalPoolAssets)}
               </p>
-              <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+              <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                 {seniorSharePct && juniorSharePct
                   ? `${seniorSharePct} Sr / ${juniorSharePct} Jr`
                   : 'Combined Senior + Junior'}
               </p>
             </div>
-            <div className="border border-brand-border/25 bg-app-bg/60 p-3.5">
-              <p className="text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+            <div className="border border-brand-border/25 bg-app-bg/60 p-4">
+              <p className="text-xs uppercase tracking-label text-content-tertiary">
                 Senior Tranche TVL
               </p>
-              <p className="mt-1 font-mono text-base font-bold tabular-nums text-positive">
+              <p className="mt-1 font-mono text-base font-bold tabular-nums text-chart-gold">
                 {formatAssets(snap.seniorTotalAssets)}
               </p>
-              <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+              <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                 Share price {formatSharePriceWad(snap.seniorSharePriceWad)}
               </p>
             </div>
-            <div className="border border-brand-border/25 bg-app-bg/60 p-3.5">
-              <p className="text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+            <div className="border border-brand-border/25 bg-app-bg/60 p-4">
+              <p className="text-xs uppercase tracking-label text-content-tertiary">
                 Junior Tranche TVL
               </p>
-              <p className="mt-1 font-mono text-base font-bold tabular-nums text-brand-peach">
+              <p className="mt-1 font-mono text-base font-bold tabular-nums text-chart-accent">
                 {formatAssets(snap.juniorTotalAssets)}
               </p>
-              <p className="mt-0.5 font-mono text-[11px] text-content-tertiary">
+              <p className="mt-0.5 font-mono text-xs text-content-tertiary">
                 Share price {formatSharePriceWad(snap.juniorSharePriceWad)}
               </p>
             </div>
-            <div className="border border-brand-border/25 bg-app-bg/60 p-3.5">
-              <p className="text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+            <div className="border border-brand-border/25 bg-app-bg/60 p-4">
+              <p className="text-xs uppercase tracking-label text-content-tertiary">
                 Tranche Share Prices
               </p>
               <p className="mt-1 font-mono text-xs font-semibold tabular-nums text-content-primary">
@@ -503,7 +503,7 @@ export function ProtocolEventTracePanel({
   return (
     <section aria-labelledby="tx-protocol-events-title" className="space-y-3">
       <div>
-        <h2 id="tx-protocol-events-title" className="text-lg font-semibold text-content-primary">
+        <h2 id="tx-protocol-events-title" className="text-xl font-semibold text-content-primary">
           On-chain protocol event trace ({protocolEvents.length})
         </h2>
         <p className="mt-0.5 text-xs text-content-tertiary">
@@ -511,10 +511,10 @@ export function ProtocolEventTracePanel({
         </p>
       </div>
       <Panel className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-left text-xs">
-          <thead className="border-b border-brand-border/25 bg-app-bg/40 text-[11px] uppercase tracking-[0.1em] text-content-tertiary">
+        <table className="w-full min-w-3xl text-left text-xs">
+          <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs uppercase tracking-label text-content-tertiary">
             <tr>
-              <th scope="col" className="px-4 py-3">Log #</th>
+              <th scope="col" className="whitespace-nowrap px-4 py-3">Log #</th>
               <th scope="col" className="px-4 py-3">Event</th>
               <th scope="col" className="px-4 py-3">Contract</th>
               <th scope="col" className="px-4 py-3">Account</th>
@@ -530,7 +530,7 @@ export function ProtocolEventTracePanel({
                   <td className="px-4 py-3 font-mono text-content-tertiary">#{ev.logIndex}</td>
                   <td className="whitespace-nowrap px-4 py-3">
                     <span
-                      className={`inline-block border px-2 py-0.5 font-mono text-[11px] font-semibold ${eventBadgeClass(ev.eventName)}`}
+                      className={`inline-block border px-2 py-0.5 font-mono text-xs font-semibold ${eventBadgeClass(ev.eventName)}`}
                     >
                       {ev.eventName}
                     </span>
@@ -544,7 +544,7 @@ export function ProtocolEventTracePanel({
                       {shortAddress(ev.contractAddress)}
                     </Link>
                   </td>
-                  <td className="px-4 py-3 font-mono">
+                  <td className="whitespace-nowrap px-4 py-3 font-mono">
                     {ev.account ? (
                       <Link
                         to={`/wallets/${ev.account.toLowerCase()}`}
@@ -559,7 +559,7 @@ export function ProtocolEventTracePanel({
                   <td className="px-4 py-3 font-mono text-content-secondary">
                     {ev.orderId ? `#${ev.orderId}` : '—'}
                   </td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-content-secondary">
+                  <td className="px-4 py-3 font-mono text-xs text-content-secondary">
                     <div className="flex items-start justify-between gap-2">
                       <span className="break-all">{summarizeEventPayload(ev.data)}</span>
                       <button
@@ -567,13 +567,13 @@ export function ProtocolEventTracePanel({
                         onClick={() => {
                           setExpandedLog((prev) => (prev === ev.logIndex ? null : ev.logIndex))
                         }}
-                        className="shrink-0 text-[10px] font-semibold text-brand-peach hover:underline"
+                        className="min-h-touch min-w-touch shrink-0 text-xs font-semibold text-brand-peach hover:underline lg:min-h-control lg:min-w-control"
                       >
                         {isExpanded ? 'Hide JSON' : 'JSON'}
                       </button>
                     </div>
                     {isExpanded ? (
-                      <pre className="mt-2 max-h-48 overflow-auto border border-brand-border/20 bg-app-bg p-2.5 text-[11px] text-content-primary">
+                      <pre className="mt-2 max-h-48 overflow-auto border border-brand-border/20 bg-app-bg p-2.5 text-xs text-content-primary">
                         {JSON.stringify(ev.data, null, 2)}
                       </pre>
                     ) : null}

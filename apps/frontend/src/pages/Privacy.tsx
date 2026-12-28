@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Button } from '../components/ui'
+import { Button } from '../components/ui/Button'
 import { useSettingsStore } from '../stores/settingsStore'
 
 export function Privacy() {

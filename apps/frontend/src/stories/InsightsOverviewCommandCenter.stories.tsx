@@ -320,7 +320,7 @@ export const LiveHealthyProtocol: StoryObj = {
     const page = view.getByRole('main')
     const getColor = () => getComputedStyle(page).getPropertyValue('--color-app-bg')
     const plum = getColor()
-    const toggle = view.getByRole('button', { name: 'Switch to White theme' })
+    const toggle = view.getByRole('button', { name: 'Switch to Ivory theme' })
     await fireEvent.click(toggle)
     await expect(toggle).toHaveAccessibleName('Switch to Plum theme')
     await expect(getColor()).not.toBe(plum)

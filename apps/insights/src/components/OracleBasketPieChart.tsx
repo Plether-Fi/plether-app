@@ -167,7 +167,7 @@ export function OracleBasketPieChart({
     <div className="space-y-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-content-primary sm:text-lg">
+          <h2 className="text-base font-semibold text-content-primary sm:text-xl">
             PLXY Currency Basket Composition
           </h2>
           <p className="mt-0.5 text-xs text-content-tertiary">
@@ -179,7 +179,7 @@ export function OracleBasketPieChart({
 
         <SlidingGroup
           indicatorClassName="bg-brand-peach/20"
-          className="inline-flex flex-wrap border border-brand-border/35 bg-surface-canvas p-0.5 font-mono text-[11px]"
+          className="grid w-full grid-cols-2 border border-brand-border/35 bg-surface-canvas p-0.5 font-mono text-xs xs:inline-flex xs:w-auto"
           role="group"
           aria-label="Basket pie chart mode"
         >
@@ -190,7 +190,7 @@ export function OracleBasketPieChart({
             onClick={() => {
               setMode('value')
             }}
-            className={`px-2.5 py-1 transition-colors ${
+            className={`min-h-touch px-2.5 py-1 transition-colors sm:min-h-control ${
               activeMode === 'value'
                 ? 'font-semibold text-brand-peach'
                 : 'text-content-secondary hover:text-content-primary disabled:cursor-not-allowed disabled:opacity-40'
@@ -204,7 +204,7 @@ export function OracleBasketPieChart({
             onClick={() => {
               setMode('weight')
             }}
-            className={`px-2.5 py-1 transition-colors ${
+            className={`min-h-touch px-2.5 py-1 transition-colors sm:min-h-control ${
               activeMode === 'weight'
                 ? 'font-semibold text-brand-peach'
                 : 'text-content-secondary hover:text-content-primary'
@@ -215,8 +215,8 @@ export function OracleBasketPieChart({
         </SlidingGroup>
       </div>
 
-      <div className="grid items-center gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
-        <div className="mx-auto flex w-full max-w-[240px] flex-col items-center">
+      <div className="grid items-center gap-6 sm:grid-cols-[var(--spacing-chart-key)_minmax(0,1fr)]">
+        <div className="mx-auto flex w-full max-w-chart-key flex-col items-center">
           <div className="relative flex w-full items-center justify-center">
             <svg
               viewBox={`0 0 ${String(DONUT_VIEWBOX_SIZE)} ${String(DONUT_VIEWBOX_SIZE)}`}
@@ -286,11 +286,11 @@ export function OracleBasketPieChart({
               })}
             </svg>
 
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-[22%] text-center">
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-chart-inset text-center">
               {activeSlice ? (
                 <>
                   <span
-                    className="font-mono text-[11px] font-semibold leading-tight uppercase tracking-[0.1em]"
+                    className="font-mono text-xs font-semibold leading-tight uppercase tracking-label"
                     style={{ color: activeSlice.color }}
                   >
                     {activeSlice.symbol}
@@ -298,18 +298,18 @@ export function OracleBasketPieChart({
                   <span className="mt-0.5 font-mono text-xl font-bold leading-tight tabular-nums text-content-primary">
                     {formatBpsPercent(activeSlice.activeBps)}
                   </span>
-                  <span className="mt-0.5 font-mono text-[11px] leading-tight tabular-nums text-content-secondary">
+                  <span className="mt-0.5 font-mono text-xs leading-tight tabular-nums text-content-secondary">
                     {activeSlice.contributionNum != null
                       ? `${activeSlice.contributionNum.toFixed(5)} raw`
                       : `${(activeSlice.targetWeightBps / 100).toFixed(1)}% weight`}
                   </span>
                   {activeSlice.changeFromBaseBps != null ? (
                     <span
-                      className={`mt-0.5 font-mono text-[10px] font-semibold leading-tight tabular-nums ${
+                      className={`mt-0.5 font-mono text-2xs font-semibold leading-tight tabular-nums ${
                         activeSlice.changeFromBaseBps > 0
                           ? 'text-positive'
                           : activeSlice.changeFromBaseBps < 0
-                            ? 'text-brand-orange'
+                            ? 'text-negative'
                             : 'text-content-tertiary'
                       }`}
                     >
@@ -319,14 +319,14 @@ export function OracleBasketPieChart({
                 </>
               ) : (
                 <>
-                  <span className="font-mono text-[10px] leading-tight uppercase tracking-[0.12em] text-content-tertiary">
+                  <span className="font-mono text-2xs leading-tight uppercase tracking-kicker text-content-tertiary">
                     PLXY Mark
                   </span>
                   <span className="mt-0.5 font-mono text-xl font-bold leading-tight tabular-nums text-content-primary">
                     {displayMark}
                   </span>
                   {rawBasketNum != null ? (
-                    <span className="mt-0.5 font-mono text-[11px] leading-tight tabular-nums text-content-secondary">
+                    <span className="mt-0.5 font-mono text-xs leading-tight tabular-nums text-content-secondary">
                       {rawBasketNum.toFixed(5)} raw
                     </span>
                   ) : null}
@@ -335,7 +335,7 @@ export function OracleBasketPieChart({
             </div>
           </div>
 
-          <p className="mt-2.5 text-center font-mono text-[10px] uppercase tracking-[0.12em] text-brand-peach">
+          <p className="mt-2.5 text-center font-mono text-2xs uppercase tracking-kicker text-brand-detail">
             {activeMode === 'value' ? '6-FX Value Share' : '6-FX Target Wt'}
           </p>
         </div>
@@ -373,8 +373,8 @@ export function OracleBasketPieChart({
                       : 'border-brand-border/20 bg-surface-canvas/45 hover:border-brand-border/40'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                    <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <div className="flex min-w-0 items-center gap-1.5">
                       <span
                         className="h-2.5 w-2.5 shrink-0"
                         style={{ backgroundColor: slice.color }}
@@ -383,29 +383,29 @@ export function OracleBasketPieChart({
                       <span className="font-mono text-xs font-semibold text-content-primary">
                         {slice.symbol}
                       </span>
-                      <span className="font-mono text-[11px] text-content-tertiary">
+                      <span className="font-mono text-xs text-content-tertiary">
                         {slice.feedSymbol}
                         {slice.inverted ? ' (inv)' : ''}
                       </span>
                     </div>
 
-                    <div className="flex items-baseline gap-2.5 font-mono text-xs tabular-nums">
+                    <div className="flex items-baseline gap-1.5 font-mono text-xs tabular-nums">
                       <span className="font-semibold text-content-primary">
                         {formatBpsPercent(slice.activeBps)}
                       </span>
                       {activeMode === 'value' && driftFromTargetBps != null ? (
-                        <span className="text-[11px] text-content-tertiary">
+                        <span className="text-xs text-content-tertiary">
                           ({formatSignedBpsPercent(driftFromTargetBps)} vs target)
                         </span>
                       ) : slice.effectiveShareBps != null ? (
-                        <span className="text-[11px] text-content-tertiary">
+                        <span className="text-xs text-content-tertiary">
                           (eff {formatBpsPercent(slice.effectiveShareBps)})
                         </span>
                       ) : null}
                     </div>
                   </div>
 
-                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 font-mono text-[11px] tabular-nums text-content-tertiary">
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 font-mono text-xs tabular-nums text-content-tertiary">
                     <span>
                       Contribution:{' '}
                       <strong className="font-medium text-content-secondary">
@@ -418,7 +418,7 @@ export function OracleBasketPieChart({
                           ? slice.changeFromBaseBps > 0
                             ? 'text-positive'
                             : slice.changeFromBaseBps < 0
-                              ? 'text-brand-orange'
+                              ? 'text-negative'
                               : 'text-content-tertiary'
                           : 'text-content-tertiary'
                       }

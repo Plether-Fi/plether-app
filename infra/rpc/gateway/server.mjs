@@ -151,8 +151,35 @@ function validResponse(body, request) {
   return ids.size === 0
 }
 
+function diagnosticMethod(call) {
+  const method = call?.method
+  return READS.has(method) || WRITES.has(method) || MANAGED.has(method) || method === 'debug_traceCall'
+    ? method : 'unsupported'
+}
+
+// Scope counters to this request or probe, never the shared upstream config.
+// Count attempted JSON-RPC items, including failed transports and any extra
+// normalization lookup. Only the provider can confirm which attempts it billed.
+function meteredUpstream(upstream, diagnostic, role) {
+  const methods = {}
+  const total = `${role}_rpc_calls`
+  diagnostic[total] = 0
+  diagnostic[`${role}_method_counts`] = methods
+  return {
+    ...upstream,
+    onDispatch(request) {
+      for (const call of Array.isArray(request) ? request : [request]) {
+        const method = diagnosticMethod(call)
+        methods[method] = (methods[method] ?? 0) + 1
+        diagnostic[total]++
+      }
+    },
+  }
+}
+
 export async function upstreamCall(upstream, request, signal) {
   try {
+    if (!signal?.aborted) upstream.onDispatch?.(request)
     const response = await fetch(upstream.url, {
       method: 'POST', redirect: 'error', signal,
       headers: { 'content-type': 'application/json', ...(upstream.token ? { authorization: `Bearer ${upstream.token}` } : {}) },
@@ -236,13 +263,20 @@ export function createGateway(config, dependencies = {}) {
     if (probing) return
     probing = true
     const signal = AbortSignal.timeout(Math.min(timeoutMs, probeMs))
-    const checkpoints = { fetched: 0, reused: 0 }
+    const primaryCounts = { fetched: 0, reused: 0 }
+    const referenceCounts = { fetched: 0, reused: 0 }
+    const usage = { reference_is_backup: reference === config.backup }
+    const standby = meteredUpstream(config.backup, usage, 'backup')
+    const comparisonOrigin = usage.reference_is_backup ? standby : meteredUpstream(reference, usage, 'reference')
     let reason = 'checkpoint_failed'
     const recordProbe = () => log({ event: 'rpc_probe', primary_ready: state.primary,
       backup_ready: state.backup, primary_unhealthy: state.primary ? 0 : 1, reason,
-      checkpoint_fetches: checkpoints.fetched, checkpoint_reuses: checkpoints.reused })
-    const comparisonCheck = inspect(reference, config.chainId, signal)
-    const backupCheck = (reference === config.backup ? comparisonCheck : inspect(config.backup, config.chainId, signal)).then(
+      checkpoint_fetches: primaryCounts.fetched + referenceCounts.fetched,
+      checkpoint_reuses: primaryCounts.reused + referenceCounts.reused,
+      primary_checkpoint_fetches: primaryCounts.fetched, reference_checkpoint_fetches: referenceCounts.fetched,
+      ...usage })
+    const comparisonCheck = inspect(comparisonOrigin, config.chainId, signal)
+    const backupCheck = (usage.reference_is_backup ? comparisonCheck : inspect(standby, config.chainId, signal)).then(
       value => ({ status: 'fulfilled', value }), () => ({ status: 'rejected' }),
     )
     async function updateBackup() {
@@ -267,8 +301,8 @@ export function createGateway(config, dependencies = {}) {
           // Compare canonical hashes at common latest, safe and finalized heights.
           agrees = true
           reason = 'canonical_mismatch'
-          const primaryBlock = checkpointReader(config.primary, primary.value, signal, checkpoints)
-          const referenceBlock = checkpointReader(reference, comparison.value, signal, checkpoints)
+          const primaryBlock = checkpointReader(config.primary, primary.value, signal, primaryCounts)
+          const referenceBlock = checkpointReader(comparisonOrigin, comparison.value, signal, referenceCounts)
           for (const tag of ['latest', 'safe', 'finalized']) {
             const pb = primary.value[tag]
             const bb = comparison.value[tag]
@@ -347,9 +381,7 @@ export function createGateway(config, dependencies = {}) {
       const envelope = Array.isArray(body) ? body : [body]
       // Method names are allowlisted even for rejected requests. Untrusted
       // method strings and all parameters stay out of the diagnostic record.
-      diagnostic.methods = [...new Set(envelope.slice(0, 20).map(c =>
-        READS.has(c?.method) || WRITES.has(c?.method) || MANAGED.has(c?.method) || c?.method === 'debug_traceCall'
-          ? c.method : 'unsupported'))].sort()
+      diagnostic.methods = [...new Set(envelope.slice(0, 20).map(diagnosticMethod))].sort()
       diagnostic.batch_size = Math.min(envelope.length, 21)
       const validation = validateRequest(body)
       diagnostic.stage = 'admission'
@@ -370,7 +402,7 @@ export function createGateway(config, dependencies = {}) {
       const signal = AbortSignal.timeout(validation.calls.some(c => c.method === 'debug_traceTransaction') ? 20000 : timeoutMs)
       const relay = async selectedRole => {
         diagnostic.attempts.push(selectedRole)
-        const upstream = config[selectedRole]
+        const upstream = selectedRole === 'backup' ? meteredUpstream(config.backup, diagnostic, 'backup') : config.primary
         diagnostic.stage = validation.latestLogs ? 'normalization' : 'upstream'
         const request = validation.latestLogs ? await pinLatestLogRanges(body, upstream, signal) : body
         diagnostic.stage = 'upstream'

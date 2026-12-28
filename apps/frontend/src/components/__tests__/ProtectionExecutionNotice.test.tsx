@@ -39,7 +39,7 @@ describe('protection execution notice', () => {
     const view = render(<ProtectionExecutionNotice protection={protection} report={execution} />)
     expect(screen.getByText('Retry awaiting confirmation')).toBeInTheDocument()
     const pendingLink = screen.getByRole('link', { name: /View pending transaction/ })
-    expect(pendingLink).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(pendingLink).toHaveAttribute('rel', 'noopener')
     expect(pendingLink).toHaveTextContent('0xcdcd…cdcd')
     expect(screen.getByRole('button', { name: 'Copy tx hash' })).toBeInTheDocument()
     view.rerender(<ProtectionExecutionNotice protection={{ ...protection, linkedOrderId: 20n }} report={execution} />)

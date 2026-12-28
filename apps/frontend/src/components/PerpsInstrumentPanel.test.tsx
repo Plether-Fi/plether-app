@@ -16,6 +16,7 @@ describe('PerpsInstrumentPanel price details', () => {
           {
             label: 'PLXY Perp price',
             value: '1.0153',
+            freshness: 'fresh',
             hoverDetails: (
               <button type="button">EUR/USD basket component</button>
             ),
@@ -25,6 +26,7 @@ describe('PerpsInstrumentPanel price details', () => {
       />
     )
 
+    expect(screen.getByRole('img', { name: 'Oracle fresh' })).toBeVisible()
     const trigger = screen.getByRole('button', { name: 'PLXY Perp price basket components' })
     const railAction = screen.getByText('EUR/USD basket component').closest('button')
     const details = railAction?.closest('[aria-hidden]')
@@ -176,9 +178,9 @@ describe('PerpsInstrumentPanel directional limit', () => {
     expect(screen.getByText(
       'Position imbalance affects VPI. Payout backing also limits new positions.'
     )).toBeVisible()
-    const learnMoreLink = screen.getByRole('link', { name: 'Read: Virtual Price Impact' })
-    expect(learnMoreLink).toHaveTextContent('Learn more')
-    expect(learnMoreLink).toHaveAttribute(
+    const impactLink = screen.getByRole('link', { name: 'Read: Virtual Price Impact' })
+    expect(impactLink).toHaveTextContent('Virtual Price Impact')
+    expect(impactLink).toHaveAttribute(
       'href',
       'https://docs.plether.com/how-plether-works/trading-costs-fees-carry-and-vpi#virtual-price-impact'
     )
@@ -198,12 +200,12 @@ describe('PerpsInstrumentPanel directional limit', () => {
     fireEvent.focus(trigger)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
 
-    fireEvent.blur(trigger, { relatedTarget: learnMoreLink })
-    fireEvent.focus(learnMoreLink)
+    fireEvent.blur(trigger, { relatedTarget: impactLink })
+    fireEvent.focus(impactLink)
     act(() => { vi.advanceTimersByTime(300) })
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
 
-    fireEvent.blur(learnMoreLink)
+    fireEvent.blur(impactLink)
     act(() => { vi.advanceTimersByTime(300) })
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
   })

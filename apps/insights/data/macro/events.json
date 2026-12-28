@@ -1,0 +1,4776 @@
+{
+  "schemaVersion": 1,
+  "publicationId": "macro-2026-12-24-r1",
+  "manifestRevision": 1,
+  "asOf": "2026-12-24T12:30:00Z",
+  "network": "mainnet",
+  "features": {
+    "enabled": true,
+    "liveEnabled": true,
+    "exportsEnabled": true
+  },
+  "expectedBasket": {
+    "seriesId": "dxy-v1",
+    "configurationHash": "sha256:7a8c27411ae4bbc7f82a392ac7788d8d356ff4d05c43a50b4332d1446769ad4c",
+    "displayPriceCap": "200000000"
+  },
+  "events": [
+    {
+      "slug": "nfp-2027-01-08",
+      "catalyst": "nfp",
+      "referencePeriod": "2026-12",
+      "originalScheduledAt": "2027-01-08T13:30:00Z",
+      "effectiveAt": "2027-01-08T13:30:00Z",
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": "Includes annual revisions to seasonally adjusted household survey data per BLS schedule.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS January 2027 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2027/01_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": true,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": -6,
+          "sourceLabel": "BLS Employment Situation (Nov 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_12042026.htm",
+          "publishedAt": "2026-12-04T13:30:00Z",
+          "capturedAt": "2026-12-23T11:00:00Z"
+        },
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": {
+        "classifierVersion": "macro-classify-v1",
+        "calculationVersion": "macro-calc-v1",
+        "consensusCutoffAt": "2027-01-08T13:30:00Z",
+        "peers": [
+          {
+            "slug": "nfp-2026-12-04",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "sampled_history_only"
+            ]
+          },
+          {
+            "slug": "nfp-2026-11-06",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "nfp-2026-10-02",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "nfp-2026-09-04",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "nfp-2026-08-07",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "nfp-2026-07-02",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "nfp-2026-06-05",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "nfp-2026-05-08",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "nfp-2026-04-03",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "nfp-2026-03-06",
+            "contentRevision": 1,
+            "windowRevision": null,
+            "eligibleForPrice": false,
+            "eligibleForSurprise": false,
+            "eligibleForExcursion": false,
+            "exclusionReasons": [
+              "pre_price_coverage",
+              "missing_consensus_proof"
+            ]
+          },
+          {
+            "slug": "nfp-2026-02-06",
+            "contentRevision": 1,
+            "windowRevision": null,
+            "eligibleForPrice": false,
+            "eligibleForSurprise": false,
+            "eligibleForExcursion": false,
+            "exclusionReasons": [
+              "pre_price_coverage",
+              "missing_consensus_proof"
+            ]
+          },
+          {
+            "slug": "nfp-2026-01-09",
+            "contentRevision": 1,
+            "windowRevision": null,
+            "eligibleForPrice": false,
+            "eligibleForSurprise": false,
+            "eligibleForExcursion": false,
+            "exclusionReasons": [
+              "pre_price_coverage",
+              "missing_consensus_proof"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "slug": "cpi-2027-01-13",
+      "catalyst": "cpi",
+      "referencePeriod": "2026-12",
+      "originalScheduledAt": "2027-01-13T13:30:00Z",
+      "effectiveAt": "2027-01-13T13:30:00Z",
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS January 2027 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2027/01_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": true,
+      "overlappingReleases": [
+        "BLS Real Earnings (Dec 2026)"
+      ],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": -1,
+          "sourceLabel": "BLS Consumer Price Index (Nov 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_12102026.htm",
+          "publishedAt": "2026-12-10T13:30:00Z",
+          "capturedAt": "2026-12-23T11:00:00Z"
+        },
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": {
+        "classifierVersion": "macro-classify-v1",
+        "calculationVersion": "macro-calc-v1",
+        "consensusCutoffAt": "2027-01-13T13:30:00Z",
+        "peers": [
+          {
+            "slug": "cpi-2026-12-10",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": []
+          },
+          {
+            "slug": "cpi-2026-11-10",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "sampled_history_only"
+            ]
+          },
+          {
+            "slug": "cpi-2026-10-14",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "cpi-2026-09-11",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "cpi-2026-08-12",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "cpi-2026-07-14",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "cpi-2026-06-10",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "cpi-2026-05-12",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "cpi-2026-04-10",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "cpi-2026-03-11",
+            "contentRevision": 1,
+            "windowRevision": null,
+            "eligibleForPrice": false,
+            "eligibleForSurprise": false,
+            "eligibleForExcursion": false,
+            "exclusionReasons": [
+              "pre_price_coverage",
+              "missing_consensus_proof"
+            ]
+          },
+          {
+            "slug": "cpi-2026-02-13",
+            "contentRevision": 1,
+            "windowRevision": null,
+            "eligibleForPrice": false,
+            "eligibleForSurprise": false,
+            "eligibleForExcursion": false,
+            "exclusionReasons": [
+              "pre_price_coverage",
+              "missing_consensus_proof"
+            ]
+          },
+          {
+            "slug": "cpi-2026-01-13",
+            "contentRevision": 1,
+            "windowRevision": null,
+            "eligibleForPrice": false,
+            "eligibleForSurprise": false,
+            "eligibleForExcursion": false,
+            "exclusionReasons": [
+              "pre_price_coverage",
+              "missing_consensus_proof"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "slug": "nfp-2026-12-04",
+      "catalyst": "nfp",
+      "referencePeriod": "2026-11",
+      "originalScheduledAt": "2026-12-04T13:30:00Z",
+      "effectiveAt": "2026-12-04T13:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/12_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 165,
+          "sourceLabel": "BLS Employment Situation (Oct 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_11062026.htm",
+          "publishedAt": "2026-11-06T13:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": 90,
+          "sourceLabel": "Reuters Economists Poll (Nov 2026 NFP preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (monthly change, thousands)",
+          "vintageAt": "2026-12-03T18:00:00Z",
+          "lockedAt": "2026-12-04T13:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": -6,
+          "sourceLabel": "BLS Employment Situation (Nov 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_12042026.htm",
+          "publishedAt": "2026-12-04T13:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.0%",
+            "sourceLabel": "BLS Employment Situation (Nov 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_12042026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "Oct revised to +144k; Sep revised to +3k",
+            "sourceLabel": "BLS Employment Situation (Nov 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_12042026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "cpi-2026-12-10",
+      "catalyst": "cpi",
+      "referencePeriod": "2026-11",
+      "originalScheduledAt": "2026-12-10T13:30:00Z",
+      "effectiveAt": "2026-12-10T13:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/12_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [
+        "BLS Real Earnings (Nov 2026)"
+      ],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 4,
+          "sourceLabel": "BLS Consumer Price Index (Oct 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_11102026.htm",
+          "publishedAt": "2026-11-10T13:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": -1,
+          "sourceLabel": "Reuters Economists Poll (Nov 2026 CPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (all-items CPI-U m/m SA)",
+          "vintageAt": "2026-12-09T18:00:00Z",
+          "lockedAt": "2026-12-10T13:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": -1,
+          "sourceLabel": "BLS Consumer Price Index (Nov 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_12102026.htm",
+          "publishedAt": "2026-12-10T13:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "+0.2%",
+            "sourceLabel": "BLS Consumer Price Index (Nov 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_12102026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "+3.7%",
+            "sourceLabel": "BLS Consumer Price Index (Nov 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_12102026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "nfp-2026-11-06",
+      "catalyst": "nfp",
+      "referencePeriod": "2026-10",
+      "originalScheduledAt": "2026-11-06T13:30:00Z",
+      "effectiveAt": "2026-11-06T13:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/11_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 29,
+          "sourceLabel": "BLS Employment Situation (Sep 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_10022026.htm",
+          "publishedAt": "2026-10-02T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": 65,
+          "sourceLabel": "Reuters Economists Poll (Oct 2026 NFP preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (monthly change, thousands)",
+          "vintageAt": "2026-11-05T18:00:00Z",
+          "lockedAt": "2026-11-06T13:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 165,
+          "sourceLabel": "BLS Employment Situation (Oct 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_11062026.htm",
+          "publishedAt": "2026-11-06T13:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.1%",
+            "sourceLabel": "BLS Employment Situation (Oct 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_11062026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "Sep revised to +60k; Aug revised to +186k",
+            "sourceLabel": "BLS Employment Situation (Oct 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_11062026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "nfp-2026-10-02",
+      "catalyst": "nfp",
+      "referencePeriod": "2026-09",
+      "originalScheduledAt": "2026-10-02T12:30:00Z",
+      "effectiveAt": "2026-10-02T12:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/10_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 162,
+          "sourceLabel": "BLS Employment Situation (Aug 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_09042026.htm",
+          "publishedAt": "2026-09-04T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": 90,
+          "sourceLabel": "Reuters Economists Poll (Sep 2026 NFP preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (monthly change, thousands)",
+          "vintageAt": "2026-10-01T18:00:00Z",
+          "lockedAt": "2026-10-02T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 29,
+          "sourceLabel": "BLS Employment Situation (Sep 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_10022026.htm",
+          "publishedAt": "2026-10-02T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.2%",
+            "sourceLabel": "BLS Employment Situation (Sep 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_10022026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "Aug revised to +133k; Jul revised to -10k",
+            "sourceLabel": "BLS Employment Situation (Sep 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_10022026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "nfp-2026-09-04",
+      "catalyst": "nfp",
+      "referencePeriod": "2026-08",
+      "originalScheduledAt": "2026-09-04T12:30:00Z",
+      "effectiveAt": "2026-09-04T12:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/09_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": -23,
+          "sourceLabel": "BLS Employment Situation (Jul 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_08072026.htm",
+          "publishedAt": "2026-08-07T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": 56,
+          "sourceLabel": "Reuters Economists Poll (Aug 2026 NFP preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (monthly change, thousands)",
+          "vintageAt": "2026-09-03T18:00:00Z",
+          "lockedAt": "2026-09-04T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 162,
+          "sourceLabel": "BLS Employment Situation (Aug 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_09042026.htm",
+          "publishedAt": "2026-09-04T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.1%",
+            "sourceLabel": "BLS Employment Situation (Aug 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_09042026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "Jul revised to +21k; Jun revised to +31k",
+            "sourceLabel": "BLS Employment Situation (Aug 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_09042026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "nfp-2026-08-07",
+      "catalyst": "nfp",
+      "referencePeriod": "2026-07",
+      "originalScheduledAt": "2026-08-07T12:30:00Z",
+      "effectiveAt": "2026-08-07T12:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/08_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 57,
+          "sourceLabel": "BLS Employment Situation (Jun 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_07022026.htm",
+          "publishedAt": "2026-07-02T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": 80,
+          "sourceLabel": "Reuters Economists Poll (Jul 2026 NFP preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (monthly change, thousands)",
+          "vintageAt": "2026-08-06T18:00:00Z",
+          "lockedAt": "2026-08-07T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": -23,
+          "sourceLabel": "BLS Employment Situation (Jul 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_08072026.htm",
+          "publishedAt": "2026-08-07T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.1%",
+            "sourceLabel": "BLS Employment Situation (Jul 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_08072026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "Jun revised to +20k; May revised to +63k",
+            "sourceLabel": "BLS Employment Situation (Jul 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_08072026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "nfp-2026-07-02",
+      "catalyst": "nfp",
+      "referencePeriod": "2026-06",
+      "originalScheduledAt": "2026-07-02T12:30:00Z",
+      "effectiveAt": "2026-07-02T12:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": "Released Thursday ahead of U.S. Independence Day holiday.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/07_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 172,
+          "sourceLabel": "BLS Employment Situation (May 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_06052026.htm",
+          "publishedAt": "2026-06-05T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": 110,
+          "sourceLabel": "Reuters Economists Poll (Jun 2026 NFP preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (monthly change, thousands)",
+          "vintageAt": "2026-07-01T18:00:00Z",
+          "lockedAt": "2026-07-02T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 57,
+          "sourceLabel": "BLS Employment Situation (Jun 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_07022026.htm",
+          "publishedAt": "2026-07-02T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.2%",
+            "sourceLabel": "BLS Employment Situation (Jun 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_07022026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "May revised to +129k; Apr revised to +148k",
+            "sourceLabel": "BLS Employment Situation (Jun 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_07022026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "nfp-2026-06-05",
+      "catalyst": "nfp",
+      "referencePeriod": "2026-05",
+      "originalScheduledAt": "2026-06-05T12:30:00Z",
+      "effectiveAt": "2026-06-05T12:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/06_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 115,
+          "sourceLabel": "BLS Employment Situation (Apr 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_05082026.htm",
+          "publishedAt": "2026-05-08T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": 85,
+          "sourceLabel": "Reuters Economists Poll (May 2026 NFP preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (monthly change, thousands)",
+          "vintageAt": "2026-06-04T18:00:00Z",
+          "lockedAt": "2026-06-05T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 172,
+          "sourceLabel": "BLS Employment Situation (May 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_06052026.htm",
+          "publishedAt": "2026-06-05T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.3%",
+            "sourceLabel": "BLS Employment Situation (May 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_06052026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "Apr revised to +179k; Mar revised to +214k",
+            "sourceLabel": "BLS Employment Situation (May 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_06052026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "nfp-2026-05-08",
+      "catalyst": "nfp",
+      "referencePeriod": "2026-04",
+      "originalScheduledAt": "2026-05-08T12:30:00Z",
+      "effectiveAt": "2026-05-08T12:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/05_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 178,
+          "sourceLabel": "BLS Employment Situation (Mar 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_04032026.htm",
+          "publishedAt": "2026-04-03T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": 62,
+          "sourceLabel": "Reuters Economists Poll (Apr 2026 NFP preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (monthly change, thousands)",
+          "vintageAt": "2026-05-07T18:00:00Z",
+          "lockedAt": "2026-05-08T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 115,
+          "sourceLabel": "BLS Employment Situation (Apr 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_05082026.htm",
+          "publishedAt": "2026-05-08T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.3%",
+            "sourceLabel": "BLS Employment Situation (Apr 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_05082026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "Mar revised to +185k; Feb revised to -156k",
+            "sourceLabel": "BLS Employment Situation (Apr 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_05082026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "nfp-2026-04-03",
+      "catalyst": "nfp",
+      "referencePeriod": "2026-03",
+      "originalScheduledAt": "2026-04-03T12:30:00Z",
+      "effectiveAt": "2026-04-03T12:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/04_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": -92,
+          "sourceLabel": "BLS Employment Situation (Feb 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_03062026.htm",
+          "publishedAt": "2026-03-06T13:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": 60,
+          "sourceLabel": "Reuters Economists Poll (Mar 2026 NFP preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (monthly change, thousands)",
+          "vintageAt": "2026-04-02T18:00:00Z",
+          "lockedAt": "2026-04-03T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 178,
+          "sourceLabel": "BLS Employment Situation (Mar 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_04032026.htm",
+          "publishedAt": "2026-04-03T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Unemployment rate",
+            "value": "4.3%",
+            "sourceLabel": "BLS Employment Situation (Mar 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_04032026.htm"
+          },
+          {
+            "label": "Prior-month payroll revisions",
+            "value": "Feb revised to -133k; Jan revised to +160k",
+            "sourceLabel": "BLS Employment Situation (Mar 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/empsit_04032026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "nfp-2026-03-06",
+      "catalyst": "nfp",
+      "referencePeriod": "2026-02",
+      "originalScheduledAt": "2026-03-06T13:30:00Z",
+      "effectiveAt": "2026-03-06T13:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/03_sched.htm"
+      },
+      "checkedAt": "2026-12-23T11:00:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "nfp-2026-02-06",
+      "catalyst": "nfp",
+      "referencePeriod": "2026-01",
+      "originalScheduledAt": "2026-02-06T13:30:00Z",
+      "effectiveAt": "2026-02-06T13:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/02_sched.htm"
+      },
+      "checkedAt": "2026-12-23T11:00:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "nfp-2026-01-09",
+      "catalyst": "nfp",
+      "referencePeriod": "2025-12",
+      "originalScheduledAt": "2026-01-09T13:30:00Z",
+      "effectiveAt": "2026-01-09T13:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/01_sched.htm"
+      },
+      "checkedAt": "2026-12-23T11:00:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "cpi-2026-11-10",
+      "catalyst": "cpi",
+      "referencePeriod": "2026-10",
+      "originalScheduledAt": "2026-11-10T13:30:00Z",
+      "effectiveAt": "2026-11-10T13:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/11_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 6,
+          "sourceLabel": "BLS Consumer Price Index (Sep 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_10142026.htm",
+          "publishedAt": "2026-10-14T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": 3,
+          "sourceLabel": "Reuters Economists Poll (Oct 2026 CPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (all-items CPI-U m/m SA)",
+          "vintageAt": "2026-11-09T18:00:00Z",
+          "lockedAt": "2026-11-10T13:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 4,
+          "sourceLabel": "BLS Consumer Price Index (Oct 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_11102026.htm",
+          "publishedAt": "2026-11-10T13:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "+0.3%",
+            "sourceLabel": "BLS Consumer Price Index (Oct 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_11102026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "Omitted (Oct 2025 lapse in appropriations)",
+            "sourceLabel": "BLS Consumer Price Index (Oct 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_11102026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "cpi-2026-10-14",
+      "catalyst": "cpi",
+      "referencePeriod": "2026-09",
+      "originalScheduledAt": "2026-10-14T12:30:00Z",
+      "effectiveAt": "2026-10-14T12:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/10_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 4,
+          "sourceLabel": "BLS Consumer Price Index (Aug 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_09112026.htm",
+          "publishedAt": "2026-09-11T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": 6,
+          "sourceLabel": "Reuters Economists Poll (Sep 2026 CPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (all-items CPI-U m/m SA)",
+          "vintageAt": "2026-10-13T18:00:00Z",
+          "lockedAt": "2026-10-14T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 6,
+          "sourceLabel": "BLS Consumer Price Index (Sep 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_10142026.htm",
+          "publishedAt": "2026-10-14T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "+0.3%",
+            "sourceLabel": "BLS Consumer Price Index (Sep 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_10142026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "+3.7%",
+            "sourceLabel": "BLS Consumer Price Index (Sep 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_10142026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "cpi-2026-09-11",
+      "catalyst": "cpi",
+      "referencePeriod": "2026-08",
+      "originalScheduledAt": "2026-09-11T12:30:00Z",
+      "effectiveAt": "2026-09-11T12:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/09_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 1,
+          "sourceLabel": "BLS Consumer Price Index (Jul 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_08122026.htm",
+          "publishedAt": "2026-08-12T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": 4,
+          "sourceLabel": "Reuters Economists Poll (Aug 2026 CPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (all-items CPI-U m/m SA)",
+          "vintageAt": "2026-09-10T18:00:00Z",
+          "lockedAt": "2026-09-11T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 4,
+          "sourceLabel": "BLS Consumer Price Index (Aug 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_09112026.htm",
+          "publishedAt": "2026-09-11T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "+0.3%",
+            "sourceLabel": "BLS Consumer Price Index (Aug 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_09112026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "+3.4%",
+            "sourceLabel": "BLS Consumer Price Index (Aug 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_09112026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "cpi-2026-08-12",
+      "catalyst": "cpi",
+      "referencePeriod": "2026-07",
+      "originalScheduledAt": "2026-08-12T12:30:00Z",
+      "effectiveAt": "2026-08-12T12:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/08_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": -4,
+          "sourceLabel": "BLS Consumer Price Index (Jun 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_07142026.htm",
+          "publishedAt": "2026-07-14T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": 1,
+          "sourceLabel": "Reuters Economists Poll (Jul 2026 CPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (all-items CPI-U m/m SA)",
+          "vintageAt": "2026-08-11T18:00:00Z",
+          "lockedAt": "2026-08-12T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 1,
+          "sourceLabel": "BLS Consumer Price Index (Jul 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_08122026.htm",
+          "publishedAt": "2026-08-12T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "+0.2%",
+            "sourceLabel": "BLS Consumer Price Index (Jul 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_08122026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "+3.4%",
+            "sourceLabel": "BLS Consumer Price Index (Jul 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_08122026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "cpi-2026-07-14",
+      "catalyst": "cpi",
+      "referencePeriod": "2026-06",
+      "originalScheduledAt": "2026-07-14T12:30:00Z",
+      "effectiveAt": "2026-07-14T12:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/07_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 5,
+          "sourceLabel": "BLS Consumer Price Index (May 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_06102026.htm",
+          "publishedAt": "2026-06-10T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": -1,
+          "sourceLabel": "Reuters Economists Poll (Jun 2026 CPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (all-items CPI-U m/m SA)",
+          "vintageAt": "2026-07-13T18:00:00Z",
+          "lockedAt": "2026-07-14T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": -4,
+          "sourceLabel": "BLS Consumer Price Index (Jun 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_07142026.htm",
+          "publishedAt": "2026-07-14T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "0.0%",
+            "sourceLabel": "BLS Consumer Price Index (Jun 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_07142026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "+3.5%",
+            "sourceLabel": "BLS Consumer Price Index (Jun 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_07142026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "cpi-2026-06-10",
+      "catalyst": "cpi",
+      "referencePeriod": "2026-05",
+      "originalScheduledAt": "2026-06-10T12:30:00Z",
+      "effectiveAt": "2026-06-10T12:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/06_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 6,
+          "sourceLabel": "BLS Consumer Price Index (Apr 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_05122026.htm",
+          "publishedAt": "2026-05-12T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": 5,
+          "sourceLabel": "Reuters Economists Poll (May 2026 CPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (all-items CPI-U m/m SA)",
+          "vintageAt": "2026-06-09T18:00:00Z",
+          "lockedAt": "2026-06-10T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 5,
+          "sourceLabel": "BLS Consumer Price Index (May 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_06102026.htm",
+          "publishedAt": "2026-06-10T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "+0.2%",
+            "sourceLabel": "BLS Consumer Price Index (May 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_06102026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "+4.2%",
+            "sourceLabel": "BLS Consumer Price Index (May 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_06102026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "cpi-2026-05-12",
+      "catalyst": "cpi",
+      "referencePeriod": "2026-04",
+      "originalScheduledAt": "2026-05-12T12:30:00Z",
+      "effectiveAt": "2026-05-12T12:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/05_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 9,
+          "sourceLabel": "BLS Consumer Price Index (Mar 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_04102026.htm",
+          "publishedAt": "2026-04-10T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": 6,
+          "sourceLabel": "Reuters Economists Poll (Apr 2026 CPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (all-items CPI-U m/m SA)",
+          "vintageAt": "2026-05-11T18:00:00Z",
+          "lockedAt": "2026-05-12T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 6,
+          "sourceLabel": "BLS Consumer Price Index (Apr 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_05122026.htm",
+          "publishedAt": "2026-05-12T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "+0.4%",
+            "sourceLabel": "BLS Consumer Price Index (Apr 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_05122026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "+3.8%",
+            "sourceLabel": "BLS Consumer Price Index (Apr 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_05122026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "cpi-2026-04-10",
+      "catalyst": "cpi",
+      "referencePeriod": "2026-03",
+      "originalScheduledAt": "2026-04-10T12:30:00Z",
+      "effectiveAt": "2026-04-10T12:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/04_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:15:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 3,
+          "sourceLabel": "BLS Consumer Price Index (Feb 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_03112026.htm",
+          "publishedAt": "2026-03-11T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z"
+        },
+        "consensus": {
+          "scaledInt": 9,
+          "sourceLabel": "Reuters Economists Poll (Mar 2026 CPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "pollDefinition": "Reuters economists poll median (all-items CPI-U m/m SA)",
+          "vintageAt": "2026-04-09T18:00:00Z",
+          "lockedAt": "2026-04-10T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 9,
+          "sourceLabel": "BLS Consumer Price Index (Mar 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_04102026.htm",
+          "publishedAt": "2026-04-10T12:30:00Z",
+          "capturedAt": "2026-12-24T12:15:00Z",
+          "verifiedAt": "2026-12-24T12:15:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Core CPI-U (m/m SA)",
+            "value": "+0.2%",
+            "sourceLabel": "BLS Consumer Price Index (Mar 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_04102026.htm"
+          },
+          {
+            "label": "All-items 12-month (NSA)",
+            "value": "+3.3%",
+            "sourceLabel": "BLS Consumer Price Index (Mar 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/cpi_04102026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "cpi-2026-03-11",
+      "catalyst": "cpi",
+      "referencePeriod": "2026-02",
+      "originalScheduledAt": "2026-03-11T12:30:00Z",
+      "effectiveAt": "2026-03-11T12:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/03_sched.htm"
+      },
+      "checkedAt": "2026-12-23T11:00:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "cpi-2026-02-13",
+      "catalyst": "cpi",
+      "referencePeriod": "2026-01",
+      "originalScheduledAt": "2026-02-13T13:30:00Z",
+      "effectiveAt": "2026-02-13T13:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/02_sched.htm"
+      },
+      "checkedAt": "2026-12-23T11:00:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "cpi-2026-01-13",
+      "catalyst": "cpi",
+      "referencePeriod": "2025-12",
+      "originalScheduledAt": "2026-01-13T13:30:00Z",
+      "effectiveAt": "2026-01-13T13:30:00Z",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/01_sched.htm"
+      },
+      "checkedAt": "2026-12-23T11:00:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ppi-2027-01-14",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-12",
+      "originalScheduledAt": "2027-01-14T13:30:00Z",
+      "effectiveAt": "2027-01-14T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS January 2027 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2027/01_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": true,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": -1,
+          "sourceLabel": "BLS Producer Price Index (Nov 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_12152026.htm",
+          "publishedAt": "2026-12-15T13:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": {
+        "classifierVersion": "macro-classify-v1",
+        "calculationVersion": "macro-calc-v1",
+        "consensusCutoffAt": "2027-01-14T13:30:00Z",
+        "peers": [
+          {
+            "slug": "ppi-2026-12-15",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "sampled_history_only"
+            ]
+          },
+          {
+            "slug": "ppi-2026-11-13",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "sampled_history_only"
+            ]
+          },
+          {
+            "slug": "ppi-2026-10-15",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "ppi-2026-09-10",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "ppi-2026-08-13",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "ppi-2026-07-15",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "ppi-2026-06-11",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "ppi-2026-05-13",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "ppi-2026-04-14",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "ppi-2026-03-12",
+            "contentRevision": 1,
+            "windowRevision": null,
+            "eligibleForPrice": false,
+            "eligibleForSurprise": false,
+            "eligibleForExcursion": false,
+            "exclusionReasons": [
+              "pre_price_coverage",
+              "missing_consensus_proof"
+            ]
+          },
+          {
+            "slug": "ppi-2026-02-12",
+            "contentRevision": 1,
+            "windowRevision": null,
+            "eligibleForPrice": false,
+            "eligibleForSurprise": false,
+            "eligibleForExcursion": false,
+            "exclusionReasons": [
+              "pre_price_coverage",
+              "missing_consensus_proof"
+            ]
+          },
+          {
+            "slug": "ppi-2026-01-14",
+            "contentRevision": 1,
+            "windowRevision": null,
+            "eligibleForPrice": false,
+            "eligibleForSurprise": false,
+            "eligibleForExcursion": false,
+            "exclusionReasons": [
+              "pre_price_coverage",
+              "missing_consensus_proof"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "slug": "ppi-2027-02-12",
+      "catalyst": "ppi",
+      "referencePeriod": "2027-01",
+      "originalScheduledAt": "2027-02-12T13:30:00Z",
+      "effectiveAt": "2027-02-12T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS February 2027 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2027/02_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": true,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "fomc-2027-01-27",
+      "catalyst": "fomc",
+      "referencePeriod": "2027-01",
+      "originalScheduledAt": "2027-01-27T19:00:00Z",
+      "effectiveAt": "2027-01-27T19:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2027-01-27T19:30:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": "Statement at 19:00 UTC (14:00 EST); Chair press conference at 19:30 UTC (+30m).",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Federal Reserve FOMC Calendar",
+        "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": true,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 425,
+          "sourceLabel": "Federal Reserve FOMC Statement (Dec 2026)",
+          "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+          "publishedAt": "2026-12-09T19:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": {
+        "classifierVersion": "macro-classify-v1",
+        "calculationVersion": "macro-calc-v1",
+        "consensusCutoffAt": "2027-01-27T19:00:00Z",
+        "peers": [
+          {
+            "slug": "fomc-2026-12-09",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": []
+          },
+          {
+            "slug": "fomc-2026-10-28",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "fomc-2026-09-16",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "fomc-2026-07-29",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "fomc-2026-06-17",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "fomc-2026-04-29",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "fomc-2026-03-18",
+            "contentRevision": 1,
+            "windowRevision": null,
+            "eligibleForPrice": false,
+            "eligibleForSurprise": false,
+            "eligibleForExcursion": false,
+            "exclusionReasons": [
+              "pre_price_coverage",
+              "missing_consensus_proof"
+            ]
+          },
+          {
+            "slug": "fomc-2026-01-28",
+            "contentRevision": 1,
+            "windowRevision": null,
+            "eligibleForPrice": false,
+            "eligibleForSurprise": false,
+            "eligibleForExcursion": false,
+            "exclusionReasons": [
+              "pre_price_coverage",
+              "missing_consensus_proof"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "slug": "fomc-2027-03-17",
+      "catalyst": "fomc",
+      "referencePeriod": "2027-03",
+      "originalScheduledAt": "2027-03-17T18:00:00Z",
+      "effectiveAt": "2027-03-17T18:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2027-03-17T18:30:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": "Includes quarterly Summary of Economic Projections (SEP / dot plot). US EDT starts Mar 14, 2027.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Federal Reserve FOMC Calendar",
+        "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": true,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ecb-2027-02-04",
+      "catalyst": "ecb",
+      "referencePeriod": "2027-02",
+      "originalScheduledAt": "2027-02-04T13:15:00Z",
+      "effectiveAt": "2027-02-04T13:15:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2027-02-04T13:45:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": "Decision at 13:15 UTC (14:15 CET); President press conference at 13:45 UTC (+30m).",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "ECB Governing Council Calendar",
+        "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": true,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 275,
+          "sourceLabel": "ECB Governing Council Decision (Dec 2026)",
+          "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+          "publishedAt": "2026-12-17T13:15:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": {
+        "classifierVersion": "macro-classify-v1",
+        "calculationVersion": "macro-calc-v1",
+        "consensusCutoffAt": "2027-02-04T13:15:00Z",
+        "peers": [
+          {
+            "slug": "ecb-2026-12-17",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": []
+          },
+          {
+            "slug": "ecb-2026-10-29",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "ecb-2026-09-10",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "ecb-2026-07-23",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "ecb-2026-06-11",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "ecb-2026-04-30",
+            "contentRevision": 1,
+            "windowRevision": 1,
+            "eligibleForPrice": true,
+            "eligibleForSurprise": true,
+            "eligibleForExcursion": true,
+            "exclusionReasons": [
+              "reconstructed_closes_only"
+            ]
+          },
+          {
+            "slug": "ecb-2026-03-19",
+            "contentRevision": 1,
+            "windowRevision": null,
+            "eligibleForPrice": false,
+            "eligibleForSurprise": false,
+            "eligibleForExcursion": false,
+            "exclusionReasons": [
+              "pre_price_coverage",
+              "missing_consensus_proof"
+            ]
+          },
+          {
+            "slug": "ecb-2026-02-05",
+            "contentRevision": 1,
+            "windowRevision": null,
+            "eligibleForPrice": false,
+            "eligibleForSurprise": false,
+            "eligibleForExcursion": false,
+            "exclusionReasons": [
+              "pre_price_coverage",
+              "missing_consensus_proof"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "slug": "ecb-2027-03-18",
+      "catalyst": "ecb",
+      "referencePeriod": "2027-03",
+      "originalScheduledAt": "2027-03-18T13:15:00Z",
+      "effectiveAt": "2027-03-18T13:15:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2027-03-18T13:45:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": "Includes quarterly Eurosystem staff macroeconomic projections.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "ECB Governing Council Calendar",
+        "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": true,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "boj-2027-01-22",
+      "catalyst": "boj",
+      "referencePeriod": "2027-01",
+      "originalScheduledAt": "2027-01-22T03:00:00Z",
+      "effectiveAt": null,
+      "timingPrecision": "day_only",
+      "sessionWindow": {
+        "startAt": "2027-01-22T02:30:00Z",
+        "endAt": "2027-01-22T04:30:00Z",
+        "label": "Tokyo midday release window (11:30–13:30 JST)"
+      },
+      "pressConferenceWindow": {
+        "scheduledAt": "2027-01-22T06:30:00Z",
+        "startAt": "2027-01-22T06:14:00Z",
+        "endAt": "2027-01-22T07:30:00Z",
+        "label": "Governor press conference (15:30 JST)"
+      },
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": "Includes quarterly Outlook Report. Tokyo midday decision window (02:30–04:30 UTC); Governor press conference at 06:30 UTC.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Bank of Japan MPM Schedule",
+        "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": true,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 150,
+          "sourceLabel": "Bank of Japan MPM Statement (Dec 2026)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+          "publishedAt": "2026-12-18T03:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "activePressConferenceWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "boj-2027-03-18",
+      "catalyst": "boj",
+      "referencePeriod": "2027-03",
+      "originalScheduledAt": "2027-03-18T03:00:00Z",
+      "effectiveAt": null,
+      "timingPrecision": "day_only",
+      "sessionWindow": {
+        "startAt": "2027-03-18T02:30:00Z",
+        "endAt": "2027-03-18T04:30:00Z",
+        "label": "Tokyo midday release window (11:30–13:30 JST)"
+      },
+      "pressConferenceWindow": {
+        "scheduledAt": "2027-03-18T06:30:00Z",
+        "startAt": "2027-03-18T06:14:00Z",
+        "endAt": "2027-03-18T07:30:00Z",
+        "label": "Governor press conference (15:30 JST)"
+      },
+      "policyAction": null,
+      "schedulingStatus": "scheduled",
+      "scheduleNotice": "Tokyo midday decision window (02:30–04:30 UTC); Governor press conference at 06:30 UTC.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Bank of Japan MPM Schedule",
+        "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": true,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "activePressConferenceWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ppi-2026-12-15",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-11",
+      "originalScheduledAt": "2026-12-15T13:30:00Z",
+      "effectiveAt": "2026-12-15T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/12_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 3,
+          "sourceLabel": "BLS Producer Price Index (Oct 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_11132026.htm",
+          "publishedAt": "2026-11-13T13:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": -2,
+          "sourceLabel": "Reuters Economists Poll (Nov 2026 PPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "Reuters economists poll median (Final Demand PPI m/m SA)",
+          "vintageAt": "2026-12-14T18:00:00Z",
+          "lockedAt": "2026-12-15T13:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": -1,
+          "sourceLabel": "BLS Producer Price Index (Nov 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_12152026.htm",
+          "publishedAt": "2026-12-15T13:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Final demand 12-month (NSA)",
+            "value": "+5.7%",
+            "sourceLabel": "BLS Producer Price Index (Nov 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_12152026.htm"
+          },
+          {
+            "label": "Goods / Services (m/m SA)",
+            "value": "−1.4% / +0.5%",
+            "sourceLabel": "BLS Producer Price Index (Nov 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_12152026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ppi-2026-11-13",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-10",
+      "originalScheduledAt": "2026-11-13T13:30:00Z",
+      "effectiveAt": "2026-11-13T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/11_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 13,
+          "sourceLabel": "BLS Producer Price Index (Sep 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_10152026.htm",
+          "publishedAt": "2026-10-15T12:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 4,
+          "sourceLabel": "Reuters Economists Poll (Oct 2026 PPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "Reuters economists poll median (Final Demand PPI m/m SA)",
+          "vintageAt": "2026-11-12T18:00:00Z",
+          "lockedAt": "2026-11-13T13:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 3,
+          "sourceLabel": "BLS Producer Price Index (Oct 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_11132026.htm",
+          "publishedAt": "2026-11-13T13:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Final demand 12-month (NSA)",
+            "value": "+6.5%",
+            "sourceLabel": "BLS Producer Price Index (Oct 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_11132026.htm"
+          },
+          {
+            "label": "Prior-month revision",
+            "value": "Sep revised to +1.4%",
+            "sourceLabel": "BLS Producer Price Index (Oct 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_11132026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ppi-2026-10-15",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-09",
+      "originalScheduledAt": "2026-10-15T12:30:00Z",
+      "effectiveAt": "2026-10-15T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/10_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 4,
+          "sourceLabel": "BLS Producer Price Index (Aug 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_09102026.htm",
+          "publishedAt": "2026-09-10T12:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 5,
+          "sourceLabel": "Reuters Economists Poll (Sep 2026 PPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "Reuters economists poll median (Final Demand PPI m/m SA)",
+          "vintageAt": "2026-10-14T18:00:00Z",
+          "lockedAt": "2026-10-15T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 13,
+          "sourceLabel": "BLS Producer Price Index (Sep 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_10152026.htm",
+          "publishedAt": "2026-10-15T12:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Final demand energy (m/m SA)",
+            "value": "+10.8%",
+            "sourceLabel": "BLS Producer Price Index (Sep 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_10152026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ppi-2026-09-10",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-08",
+      "originalScheduledAt": "2026-09-10T12:30:00Z",
+      "effectiveAt": "2026-09-10T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/09_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 0,
+          "sourceLabel": "BLS Producer Price Index (Jul 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_08132026.htm",
+          "publishedAt": "2026-08-13T12:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 4,
+          "sourceLabel": "Reuters Economists Poll (Aug 2026 PPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "Reuters economists poll median (Final Demand PPI m/m SA)",
+          "vintageAt": "2026-09-09T18:00:00Z",
+          "lockedAt": "2026-09-10T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 4,
+          "sourceLabel": "BLS Producer Price Index (Aug 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_09102026.htm",
+          "publishedAt": "2026-09-10T12:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Final demand 12-month (NSA)",
+            "value": "+5.4%",
+            "sourceLabel": "BLS Producer Price Index (Aug 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_09102026.htm"
+          },
+          {
+            "label": "Goods / Services (m/m SA)",
+            "value": "+1.1% / +0.1%",
+            "sourceLabel": "BLS Producer Price Index (Aug 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_09102026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ppi-2026-08-13",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-07",
+      "originalScheduledAt": "2026-08-13T12:30:00Z",
+      "effectiveAt": "2026-08-13T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/08_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": -3,
+          "sourceLabel": "BLS Producer Price Index (Jun 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_07152026.htm",
+          "publishedAt": "2026-07-15T12:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 2,
+          "sourceLabel": "Reuters Economists Poll (Jul 2026 PPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "Reuters economists poll median (Final Demand PPI m/m SA)",
+          "vintageAt": "2026-08-12T18:00:00Z",
+          "lockedAt": "2026-08-13T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 0,
+          "sourceLabel": "BLS Producer Price Index (Jul 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_08132026.htm",
+          "publishedAt": "2026-08-13T12:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Prior-month revision",
+            "value": "Jun revised to −0.1%",
+            "sourceLabel": "BLS Producer Price Index (Jul 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_08132026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ppi-2026-07-15",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-06",
+      "originalScheduledAt": "2026-07-15T12:30:00Z",
+      "effectiveAt": "2026-07-15T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/07_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 11,
+          "sourceLabel": "BLS Producer Price Index (May 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_06112026.htm",
+          "publishedAt": "2026-06-11T12:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 0,
+          "sourceLabel": "Reuters Economists Poll (Jun 2026 PPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "Reuters economists poll median (Final Demand PPI m/m SA)",
+          "vintageAt": "2026-07-14T18:00:00Z",
+          "lockedAt": "2026-07-15T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": -3,
+          "sourceLabel": "BLS Producer Price Index (Jun 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_07152026.htm",
+          "publishedAt": "2026-07-15T12:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Final demand 12-month (NSA)",
+            "value": "+5.5%",
+            "sourceLabel": "BLS Producer Price Index (Jun 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_07152026.htm"
+          },
+          {
+            "label": "Final demand energy (m/m SA)",
+            "value": "−6.4%",
+            "sourceLabel": "BLS Producer Price Index (Jun 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_07152026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ppi-2026-06-11",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-05",
+      "originalScheduledAt": "2026-06-11T12:30:00Z",
+      "effectiveAt": "2026-06-11T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/06_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 14,
+          "sourceLabel": "BLS Producer Price Index (Apr 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_05132026.htm",
+          "publishedAt": "2026-05-13T12:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 6,
+          "sourceLabel": "Reuters Economists Poll (May 2026 PPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "Reuters economists poll median (Final Demand PPI m/m SA)",
+          "vintageAt": "2026-06-10T18:00:00Z",
+          "lockedAt": "2026-06-11T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 11,
+          "sourceLabel": "BLS Producer Price Index (May 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_06112026.htm",
+          "publishedAt": "2026-06-11T12:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Final demand 12-month (NSA)",
+            "value": "+6.5%",
+            "sourceLabel": "BLS Producer Price Index (May 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_06112026.htm"
+          },
+          {
+            "label": "Final demand goods (m/m SA)",
+            "value": "+2.8%",
+            "sourceLabel": "BLS Producer Price Index (May 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_06112026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ppi-2026-05-13",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-04",
+      "originalScheduledAt": "2026-05-13T12:30:00Z",
+      "effectiveAt": "2026-05-13T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/05_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 5,
+          "sourceLabel": "BLS Producer Price Index (Mar 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_04142026.htm",
+          "publishedAt": "2026-04-14T12:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 5,
+          "sourceLabel": "Reuters Economists Poll (Apr 2026 PPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "Reuters economists poll median (Final Demand PPI m/m SA)",
+          "vintageAt": "2026-05-12T18:00:00Z",
+          "lockedAt": "2026-05-13T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 14,
+          "sourceLabel": "BLS Producer Price Index (Apr 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_05132026.htm",
+          "publishedAt": "2026-05-13T12:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Notable move",
+            "value": "Largest monthly final-demand rise since Mar 2022",
+            "sourceLabel": "BLS Producer Price Index (Apr 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_05132026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ppi-2026-04-14",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-03",
+      "originalScheduledAt": "2026-04-14T12:30:00Z",
+      "effectiveAt": "2026-04-14T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/04_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 7,
+          "sourceLabel": "BLS Producer Price Index (Feb 2026 first print)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_03122026.htm",
+          "publishedAt": "2026-03-12T12:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 11,
+          "sourceLabel": "Reuters Economists Poll (Mar 2026 PPI preview)",
+          "sourceUrl": "https://www.reuters.com/markets/us/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "Reuters economists poll median (Final Demand PPI m/m SA)",
+          "vintageAt": "2026-04-13T18:00:00Z",
+          "lockedAt": "2026-04-14T12:30:00Z",
+          "expectationMethod": "economist_survey"
+        },
+        "firstActual": {
+          "scaledInt": 5,
+          "sourceLabel": "BLS Producer Price Index (Mar 2026)",
+          "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_04142026.htm",
+          "publishedAt": "2026-04-14T12:30:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Final demand 12-month (NSA)",
+            "value": "+4.0%",
+            "sourceLabel": "BLS Producer Price Index (Mar 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_04142026.htm"
+          },
+          {
+            "label": "Prior-month revision",
+            "value": "Feb revised to +0.5%",
+            "sourceLabel": "BLS Producer Price Index (Mar 2026)",
+            "sourceUrl": "https://www.bls.gov/news.release/archives/ppi_04142026.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ppi-2026-03-12",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-02",
+      "originalScheduledAt": "2026-03-12T12:30:00Z",
+      "effectiveAt": "2026-03-12T12:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/03_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ppi-2026-02-12",
+      "catalyst": "ppi",
+      "referencePeriod": "2026-01",
+      "originalScheduledAt": "2026-02-12T13:30:00Z",
+      "effectiveAt": "2026-02-12T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/02_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ppi-2026-01-14",
+      "catalyst": "ppi",
+      "referencePeriod": "2025-12",
+      "originalScheduledAt": "2026-01-14T13:30:00Z",
+      "effectiveAt": "2026-01-14T13:30:00Z",
+      "timingPrecision": "confirmed_minute",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "BLS 2026 Release Schedule",
+        "url": "https://www.bls.gov/schedule/2026/01_sched.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "fomc-2026-12-09",
+      "catalyst": "fomc",
+      "referencePeriod": "2026-12",
+      "originalScheduledAt": "2026-12-09T19:00:00Z",
+      "effectiveAt": "2026-12-09T19:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2026-12-09T19:30:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": "hike",
+      "schedulingStatus": "released",
+      "scheduleNotice": "Includes quarterly Summary of Economic Projections (SEP / dot plot).",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Federal Reserve FOMC Calendar",
+        "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 400,
+          "sourceLabel": "Federal Reserve FOMC Statement (2026-10-28T18:00:00Z)",
+          "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+          "publishedAt": "2026-10-28T18:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 425,
+          "sourceLabel": "CME FedWatch modal target (Dec 2026 FOMC)",
+          "sourceUrl": "https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "CME FedWatch 30-Day Fed Funds futures modal upper bound",
+          "vintageAt": "2026-12-09T17:00:00Z",
+          "lockedAt": "2026-12-09T19:00:00Z",
+          "expectationMethod": "cme_fedwatch"
+        },
+        "firstActual": {
+          "scaledInt": 425,
+          "sourceLabel": "Federal Reserve FOMC Statement (Dec 2026)",
+          "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+          "publishedAt": "2026-12-09T19:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Target range",
+            "value": "4.00%–4.25%",
+            "sourceLabel": "Federal Reserve FOMC Statement (Dec 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "FOMC vote",
+            "value": "12–0 unanimous",
+            "sourceLabel": "Federal Reserve FOMC Statement (Dec 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "Projections",
+            "value": "Quarterly SEP / dot plot",
+            "sourceLabel": "Federal Reserve FOMC Statement (Dec 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "fomc-2026-10-28",
+      "catalyst": "fomc",
+      "referencePeriod": "2026-10",
+      "originalScheduledAt": "2026-10-28T18:00:00Z",
+      "effectiveAt": "2026-10-28T18:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2026-10-28T18:30:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Federal Reserve FOMC Calendar",
+        "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 400,
+          "sourceLabel": "Federal Reserve FOMC Statement (2026-09-16T18:00:00Z)",
+          "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+          "publishedAt": "2026-09-16T18:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 400,
+          "sourceLabel": "CME FedWatch modal target (Oct 2026 FOMC)",
+          "sourceUrl": "https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "CME FedWatch 30-Day Fed Funds futures modal upper bound",
+          "vintageAt": "2026-10-28T16:00:00Z",
+          "lockedAt": "2026-10-28T18:00:00Z",
+          "expectationMethod": "cme_fedwatch"
+        },
+        "firstActual": {
+          "scaledInt": 400,
+          "sourceLabel": "Federal Reserve FOMC Statement (Oct 2026)",
+          "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+          "publishedAt": "2026-10-28T18:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Target range",
+            "value": "3.75%–4.00%",
+            "sourceLabel": "Federal Reserve FOMC Statement (Oct 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "FOMC vote",
+            "value": "10–2 (2 dissents)",
+            "sourceLabel": "Federal Reserve FOMC Statement (Oct 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "fomc-2026-09-16",
+      "catalyst": "fomc",
+      "referencePeriod": "2026-09",
+      "originalScheduledAt": "2026-09-16T18:00:00Z",
+      "effectiveAt": "2026-09-16T18:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2026-09-16T18:30:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": "hike",
+      "schedulingStatus": "released",
+      "scheduleNotice": "Includes quarterly Summary of Economic Projections (SEP / dot plot).",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Federal Reserve FOMC Calendar",
+        "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 375,
+          "sourceLabel": "Federal Reserve FOMC Statement (2026-07-29T18:00:00Z)",
+          "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+          "publishedAt": "2026-07-29T18:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 400,
+          "sourceLabel": "CME FedWatch modal target (Sep 2026 FOMC)",
+          "sourceUrl": "https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "CME FedWatch 30-Day Fed Funds futures modal upper bound",
+          "vintageAt": "2026-09-16T16:00:00Z",
+          "lockedAt": "2026-09-16T18:00:00Z",
+          "expectationMethod": "cme_fedwatch"
+        },
+        "firstActual": {
+          "scaledInt": 400,
+          "sourceLabel": "Federal Reserve FOMC Statement (Sep 2026)",
+          "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+          "publishedAt": "2026-09-16T18:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Target range",
+            "value": "3.75%–4.00%",
+            "sourceLabel": "Federal Reserve FOMC Statement (Sep 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "FOMC vote",
+            "value": "12–0 unanimous",
+            "sourceLabel": "Federal Reserve FOMC Statement (Sep 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "Projections",
+            "value": "Quarterly SEP / dot plot",
+            "sourceLabel": "Federal Reserve FOMC Statement (Sep 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "fomc-2026-07-29",
+      "catalyst": "fomc",
+      "referencePeriod": "2026-07",
+      "originalScheduledAt": "2026-07-29T18:00:00Z",
+      "effectiveAt": "2026-07-29T18:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2026-07-29T18:30:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Federal Reserve FOMC Calendar",
+        "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 375,
+          "sourceLabel": "Federal Reserve FOMC Statement (2026-06-17T18:00:00Z)",
+          "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+          "publishedAt": "2026-06-17T18:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 375,
+          "sourceLabel": "CME FedWatch modal target (Jul 2026 FOMC)",
+          "sourceUrl": "https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "CME FedWatch 30-Day Fed Funds futures modal upper bound",
+          "vintageAt": "2026-07-29T16:00:00Z",
+          "lockedAt": "2026-07-29T18:00:00Z",
+          "expectationMethod": "cme_fedwatch"
+        },
+        "firstActual": {
+          "scaledInt": 375,
+          "sourceLabel": "Federal Reserve FOMC Statement (Jul 2026)",
+          "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+          "publishedAt": "2026-07-29T18:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Target range",
+            "value": "3.50%–3.75%",
+            "sourceLabel": "Federal Reserve FOMC Statement (Jul 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "FOMC vote",
+            "value": "9–3 (3 dissents)",
+            "sourceLabel": "Federal Reserve FOMC Statement (Jul 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "fomc-2026-06-17",
+      "catalyst": "fomc",
+      "referencePeriod": "2026-06",
+      "originalScheduledAt": "2026-06-17T18:00:00Z",
+      "effectiveAt": "2026-06-17T18:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2026-06-17T18:30:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "scheduleNotice": "Includes quarterly Summary of Economic Projections (SEP / dot plot).",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Federal Reserve FOMC Calendar",
+        "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 375,
+          "sourceLabel": "Federal Reserve FOMC Statement (2026-04-29T18:00:00Z)",
+          "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+          "publishedAt": "2026-04-29T18:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 375,
+          "sourceLabel": "CME FedWatch modal target (Jun 2026 FOMC)",
+          "sourceUrl": "https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "CME FedWatch 30-Day Fed Funds futures modal upper bound",
+          "vintageAt": "2026-06-17T16:00:00Z",
+          "lockedAt": "2026-06-17T18:00:00Z",
+          "expectationMethod": "cme_fedwatch"
+        },
+        "firstActual": {
+          "scaledInt": 375,
+          "sourceLabel": "Federal Reserve FOMC Statement (Jun 2026)",
+          "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+          "publishedAt": "2026-06-17T18:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Target range",
+            "value": "3.50%–3.75%",
+            "sourceLabel": "Federal Reserve FOMC Statement (Jun 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "FOMC vote",
+            "value": "12–0 unanimous",
+            "sourceLabel": "Federal Reserve FOMC Statement (Jun 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "Projections",
+            "value": "Quarterly SEP / dot plot",
+            "sourceLabel": "Federal Reserve FOMC Statement (Jun 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "fomc-2026-04-29",
+      "catalyst": "fomc",
+      "referencePeriod": "2026-04",
+      "originalScheduledAt": "2026-04-29T18:00:00Z",
+      "effectiveAt": "2026-04-29T18:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2026-04-29T18:30:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Federal Reserve FOMC Calendar",
+        "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 375,
+          "sourceLabel": "Federal Reserve FOMC Statement (2026-03-18T18:00:00Z)",
+          "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+          "publishedAt": "2026-03-18T18:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 375,
+          "sourceLabel": "CME FedWatch modal target (Apr 2026 FOMC)",
+          "sourceUrl": "https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "CME FedWatch 30-Day Fed Funds futures modal upper bound",
+          "vintageAt": "2026-04-29T16:00:00Z",
+          "lockedAt": "2026-04-29T18:00:00Z",
+          "expectationMethod": "cme_fedwatch"
+        },
+        "firstActual": {
+          "scaledInt": 375,
+          "sourceLabel": "Federal Reserve FOMC Statement (Apr 2026)",
+          "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+          "publishedAt": "2026-04-29T18:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Target range",
+            "value": "3.50%–3.75%",
+            "sourceLabel": "Federal Reserve FOMC Statement (Apr 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          },
+          {
+            "label": "FOMC vote",
+            "value": "8–4 (4 dissents)",
+            "sourceLabel": "Federal Reserve FOMC Statement (Apr 2026)",
+            "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "fomc-2026-03-18",
+      "catalyst": "fomc",
+      "referencePeriod": "2026-03",
+      "originalScheduledAt": "2026-03-18T18:00:00Z",
+      "effectiveAt": "2026-03-18T18:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2026-03-18T18:30:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": "Includes quarterly Summary of Economic Projections (SEP / dot plot).",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Federal Reserve FOMC Calendar",
+        "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "fomc-2026-01-28",
+      "catalyst": "fomc",
+      "referencePeriod": "2026-01",
+      "originalScheduledAt": "2026-01-28T19:00:00Z",
+      "effectiveAt": "2026-01-28T19:00:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2026-01-28T19:30:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Federal Reserve FOMC Calendar",
+        "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ecb-2026-12-17",
+      "catalyst": "ecb",
+      "referencePeriod": "2026-12",
+      "originalScheduledAt": "2026-12-17T13:15:00Z",
+      "effectiveAt": "2026-12-17T13:15:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2026-12-17T13:45:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": "hike",
+      "schedulingStatus": "released",
+      "scheduleNotice": "Includes quarterly Eurosystem staff macroeconomic projections.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "ECB Governing Council Calendar",
+        "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 250,
+          "sourceLabel": "ECB Governing Council Decision (2026-10-29)",
+          "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+          "publishedAt": "2026-10-29T13:15:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 275,
+          "sourceLabel": "EUR OIS / Reuters modal (Dec 2026 ECB)",
+          "sourceUrl": "https://www.reuters.com/markets/europe/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "EUR OIS / Reuters modal deposit facility rate",
+          "vintageAt": "2026-12-17T11:15:00Z",
+          "lockedAt": "2026-12-17T13:15:00Z",
+          "expectationMethod": "ois_modal"
+        },
+        "firstActual": {
+          "scaledInt": 275,
+          "sourceLabel": "ECB Governing Council Decision (Dec 2026)",
+          "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+          "publishedAt": "2026-12-17T13:15:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "MRO rate",
+            "value": "2.90%",
+            "sourceLabel": "ECB Governing Council Decision (Dec 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          },
+          {
+            "label": "Projections",
+            "value": "Quarterly Eurosystem staff projections",
+            "sourceLabel": "ECB Governing Council Decision (Dec 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ecb-2026-10-29",
+      "catalyst": "ecb",
+      "referencePeriod": "2026-10",
+      "originalScheduledAt": "2026-10-29T13:15:00Z",
+      "effectiveAt": "2026-10-29T13:15:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2026-10-29T13:45:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "ECB Governing Council Calendar",
+        "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 250,
+          "sourceLabel": "ECB Governing Council Decision (2026-09-10)",
+          "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+          "publishedAt": "2026-09-10T12:15:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 250,
+          "sourceLabel": "EUR OIS / Reuters modal (Oct 2026 ECB)",
+          "sourceUrl": "https://www.reuters.com/markets/europe/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "EUR OIS / Reuters modal deposit facility rate",
+          "vintageAt": "2026-10-29T11:15:00Z",
+          "lockedAt": "2026-10-29T13:15:00Z",
+          "expectationMethod": "ois_modal"
+        },
+        "firstActual": {
+          "scaledInt": 250,
+          "sourceLabel": "ECB Governing Council Decision (Oct 2026)",
+          "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+          "publishedAt": "2026-10-29T13:15:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "MRO rate",
+            "value": "2.65%",
+            "sourceLabel": "ECB Governing Council Decision (Oct 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ecb-2026-09-10",
+      "catalyst": "ecb",
+      "referencePeriod": "2026-09",
+      "originalScheduledAt": "2026-09-10T12:15:00Z",
+      "effectiveAt": "2026-09-10T12:15:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2026-09-10T12:45:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": "hike",
+      "schedulingStatus": "released",
+      "scheduleNotice": "Includes quarterly Eurosystem staff macroeconomic projections.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "ECB Governing Council Calendar",
+        "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 225,
+          "sourceLabel": "ECB Governing Council Decision (2026-07-23)",
+          "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+          "publishedAt": "2026-07-23T12:15:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 250,
+          "sourceLabel": "EUR OIS / Reuters modal (Sep 2026 ECB)",
+          "sourceUrl": "https://www.reuters.com/markets/europe/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "EUR OIS / Reuters modal deposit facility rate",
+          "vintageAt": "2026-09-10T10:15:00Z",
+          "lockedAt": "2026-09-10T12:15:00Z",
+          "expectationMethod": "ois_modal"
+        },
+        "firstActual": {
+          "scaledInt": 250,
+          "sourceLabel": "ECB Governing Council Decision (Sep 2026)",
+          "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+          "publishedAt": "2026-09-10T12:15:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "MRO rate",
+            "value": "2.65%",
+            "sourceLabel": "ECB Governing Council Decision (Sep 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          },
+          {
+            "label": "Projections",
+            "value": "Quarterly Eurosystem staff projections",
+            "sourceLabel": "ECB Governing Council Decision (Sep 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ecb-2026-07-23",
+      "catalyst": "ecb",
+      "referencePeriod": "2026-07",
+      "originalScheduledAt": "2026-07-23T12:15:00Z",
+      "effectiveAt": "2026-07-23T12:15:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2026-07-23T12:45:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "ECB Governing Council Calendar",
+        "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 225,
+          "sourceLabel": "ECB Governing Council Decision (2026-06-11)",
+          "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+          "publishedAt": "2026-06-11T12:15:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 225,
+          "sourceLabel": "EUR OIS / Reuters modal (Jul 2026 ECB)",
+          "sourceUrl": "https://www.reuters.com/markets/europe/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "EUR OIS / Reuters modal deposit facility rate",
+          "vintageAt": "2026-07-23T10:15:00Z",
+          "lockedAt": "2026-07-23T12:15:00Z",
+          "expectationMethod": "ois_modal"
+        },
+        "firstActual": {
+          "scaledInt": 225,
+          "sourceLabel": "ECB Governing Council Decision (Jul 2026)",
+          "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+          "publishedAt": "2026-07-23T12:15:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "MRO rate",
+            "value": "2.40%",
+            "sourceLabel": "ECB Governing Council Decision (Jul 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ecb-2026-06-11",
+      "catalyst": "ecb",
+      "referencePeriod": "2026-06",
+      "originalScheduledAt": "2026-06-11T12:15:00Z",
+      "effectiveAt": "2026-06-11T12:15:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2026-06-11T12:45:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": "hike",
+      "schedulingStatus": "released",
+      "scheduleNotice": "Includes quarterly Eurosystem staff macroeconomic projections.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "ECB Governing Council Calendar",
+        "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 200,
+          "sourceLabel": "ECB Governing Council Decision (2026-04-30)",
+          "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+          "publishedAt": "2026-04-30T12:15:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 225,
+          "sourceLabel": "EUR OIS / Reuters modal (Jun 2026 ECB)",
+          "sourceUrl": "https://www.reuters.com/markets/europe/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "EUR OIS / Reuters modal deposit facility rate",
+          "vintageAt": "2026-06-11T10:15:00Z",
+          "lockedAt": "2026-06-11T12:15:00Z",
+          "expectationMethod": "ois_modal"
+        },
+        "firstActual": {
+          "scaledInt": 225,
+          "sourceLabel": "ECB Governing Council Decision (Jun 2026)",
+          "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+          "publishedAt": "2026-06-11T12:15:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "MRO rate",
+            "value": "2.40%",
+            "sourceLabel": "ECB Governing Council Decision (Jun 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          },
+          {
+            "label": "Projections",
+            "value": "Quarterly Eurosystem staff projections",
+            "sourceLabel": "ECB Governing Council Decision (Jun 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ecb-2026-04-30",
+      "catalyst": "ecb",
+      "referencePeriod": "2026-04",
+      "originalScheduledAt": "2026-04-30T12:15:00Z",
+      "effectiveAt": "2026-04-30T12:15:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2026-04-30T12:45:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "ECB Governing Council Calendar",
+        "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 200,
+          "sourceLabel": "ECB Governing Council Decision (2026-03-19)",
+          "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+          "publishedAt": "2026-03-19T13:15:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 200,
+          "sourceLabel": "EUR OIS / Reuters modal (Apr 2026 ECB)",
+          "sourceUrl": "https://www.reuters.com/markets/europe/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "EUR OIS / Reuters modal deposit facility rate",
+          "vintageAt": "2026-04-30T10:15:00Z",
+          "lockedAt": "2026-04-30T12:15:00Z",
+          "expectationMethod": "ois_modal"
+        },
+        "firstActual": {
+          "scaledInt": 200,
+          "sourceLabel": "ECB Governing Council Decision (Apr 2026)",
+          "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html",
+          "publishedAt": "2026-04-30T12:15:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "MRO rate",
+            "value": "2.15%",
+            "sourceLabel": "ECB Governing Council Decision (Apr 2026)",
+            "sourceUrl": "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ecb-2026-03-19",
+      "catalyst": "ecb",
+      "referencePeriod": "2026-03",
+      "originalScheduledAt": "2026-03-19T13:15:00Z",
+      "effectiveAt": "2026-03-19T13:15:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2026-03-19T13:45:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": "Includes quarterly Eurosystem staff macroeconomic projections.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "ECB Governing Council Calendar",
+        "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "ecb-2026-02-05",
+      "catalyst": "ecb",
+      "referencePeriod": "2026-02",
+      "originalScheduledAt": "2026-02-05T13:15:00Z",
+      "effectiveAt": "2026-02-05T13:15:00Z",
+      "timingPrecision": "confirmed_minute",
+      "markers": [
+        {
+          "offsetMinutes": 30,
+          "atIso": "2026-02-05T13:45:00Z",
+          "kind": "press_conference",
+          "label": "Presser (+30m)"
+        }
+      ],
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": null,
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "ECB Governing Council Calendar",
+        "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "boj-2026-12-18",
+      "catalyst": "boj",
+      "referencePeriod": "2026-12",
+      "originalScheduledAt": "2026-12-18T03:00:00Z",
+      "effectiveAt": null,
+      "timingPrecision": "day_only",
+      "sessionWindow": {
+        "startAt": "2026-12-18T02:30:00Z",
+        "endAt": "2026-12-18T04:30:00Z",
+        "label": "Tokyo midday release window (11:30–13:30 JST)"
+      },
+      "pressConferenceWindow": {
+        "scheduledAt": "2026-12-18T06:30:00Z",
+        "startAt": "2026-12-18T06:14:00Z",
+        "endAt": "2026-12-18T07:30:00Z",
+        "label": "Governor press conference (15:30 JST)"
+      },
+      "policyAction": "hike",
+      "schedulingStatus": "released",
+      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Bank of Japan MPM Schedule",
+        "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 125,
+          "sourceLabel": "Bank of Japan MPM Statement (2026-10-30)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+          "publishedAt": "2026-10-30T03:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 150,
+          "sourceLabel": "JPY OIS / Reuters modal (Dec 2026 BoJ)",
+          "sourceUrl": "https://www.reuters.com/markets/asia/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "JPY OIS / Reuters modal overnight call target rate (locked 02:00 UTC)",
+          "vintageAt": "2026-12-18T02:00:00Z",
+          "lockedAt": "2026-12-18T02:00:00Z",
+          "expectationMethod": "ois_modal"
+        },
+        "firstActual": {
+          "scaledInt": 150,
+          "sourceLabel": "Bank of Japan MPM Statement (Dec 2026)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+          "publishedAt": "2026-12-18T03:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Policy Board vote",
+            "value": "7–2 majority",
+            "sourceLabel": "Bank of Japan MPM Statement (Dec 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "activePressConferenceWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "boj-2026-10-30",
+      "catalyst": "boj",
+      "referencePeriod": "2026-10",
+      "originalScheduledAt": "2026-10-30T03:00:00Z",
+      "effectiveAt": null,
+      "timingPrecision": "day_only",
+      "sessionWindow": {
+        "startAt": "2026-10-30T02:30:00Z",
+        "endAt": "2026-10-30T04:30:00Z",
+        "label": "Tokyo midday release window (11:30–13:30 JST)"
+      },
+      "pressConferenceWindow": {
+        "scheduledAt": "2026-10-30T06:30:00Z",
+        "startAt": "2026-10-30T06:14:00Z",
+        "endAt": "2026-10-30T07:30:00Z",
+        "label": "Governor press conference (15:30 JST)"
+      },
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Bank of Japan MPM Schedule",
+        "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 125,
+          "sourceLabel": "Bank of Japan MPM Statement (2026-09-18)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+          "publishedAt": "2026-09-18T03:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 125,
+          "sourceLabel": "JPY OIS / Reuters modal (Oct 2026 BoJ)",
+          "sourceUrl": "https://www.reuters.com/markets/asia/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "JPY OIS / Reuters modal overnight call target rate (locked 02:00 UTC)",
+          "vintageAt": "2026-10-30T02:00:00Z",
+          "lockedAt": "2026-10-30T02:00:00Z",
+          "expectationMethod": "ois_modal"
+        },
+        "firstActual": {
+          "scaledInt": 125,
+          "sourceLabel": "Bank of Japan MPM Statement (Oct 2026)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+          "publishedAt": "2026-10-30T03:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Policy Board vote",
+            "value": "8–1 majority",
+            "sourceLabel": "Bank of Japan MPM Statement (Oct 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          },
+          {
+            "label": "Report",
+            "value": "Quarterly Outlook Report",
+            "sourceLabel": "Bank of Japan MPM Statement (Oct 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "activePressConferenceWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "boj-2026-09-18",
+      "catalyst": "boj",
+      "referencePeriod": "2026-09",
+      "originalScheduledAt": "2026-09-18T03:00:00Z",
+      "effectiveAt": null,
+      "timingPrecision": "day_only",
+      "sessionWindow": {
+        "startAt": "2026-09-18T02:30:00Z",
+        "endAt": "2026-09-18T04:30:00Z",
+        "label": "Tokyo midday release window (11:30–13:30 JST)"
+      },
+      "pressConferenceWindow": {
+        "scheduledAt": "2026-09-18T06:30:00Z",
+        "startAt": "2026-09-18T06:14:00Z",
+        "endAt": "2026-09-18T07:30:00Z",
+        "label": "Governor press conference (15:30 JST)"
+      },
+      "policyAction": "hike",
+      "schedulingStatus": "released",
+      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Bank of Japan MPM Schedule",
+        "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 100,
+          "sourceLabel": "Bank of Japan MPM Statement (2026-07-31)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+          "publishedAt": "2026-07-31T03:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 125,
+          "sourceLabel": "JPY OIS / Reuters modal (Sep 2026 BoJ)",
+          "sourceUrl": "https://www.reuters.com/markets/asia/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "JPY OIS / Reuters modal overnight call target rate (locked 02:00 UTC)",
+          "vintageAt": "2026-09-18T02:00:00Z",
+          "lockedAt": "2026-09-18T02:00:00Z",
+          "expectationMethod": "ois_modal"
+        },
+        "firstActual": {
+          "scaledInt": 125,
+          "sourceLabel": "Bank of Japan MPM Statement (Sep 2026)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+          "publishedAt": "2026-09-18T03:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Policy Board vote",
+            "value": "Majority hike (+25 bps)",
+            "sourceLabel": "Bank of Japan MPM Statement (Sep 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "activePressConferenceWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "boj-2026-07-31",
+      "catalyst": "boj",
+      "referencePeriod": "2026-07",
+      "originalScheduledAt": "2026-07-31T03:00:00Z",
+      "effectiveAt": null,
+      "timingPrecision": "day_only",
+      "sessionWindow": {
+        "startAt": "2026-07-31T02:30:00Z",
+        "endAt": "2026-07-31T04:30:00Z",
+        "label": "Tokyo midday release window (11:30–13:30 JST)"
+      },
+      "pressConferenceWindow": {
+        "scheduledAt": "2026-07-31T06:30:00Z",
+        "startAt": "2026-07-31T06:14:00Z",
+        "endAt": "2026-07-31T07:30:00Z",
+        "label": "Governor press conference (15:30 JST)"
+      },
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Bank of Japan MPM Schedule",
+        "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 100,
+          "sourceLabel": "Bank of Japan MPM Statement (2026-06-16)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+          "publishedAt": "2026-06-16T03:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 100,
+          "sourceLabel": "JPY OIS / Reuters modal (Jul 2026 BoJ)",
+          "sourceUrl": "https://www.reuters.com/markets/asia/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "JPY OIS / Reuters modal overnight call target rate (locked 02:00 UTC)",
+          "vintageAt": "2026-07-31T02:00:00Z",
+          "lockedAt": "2026-07-31T02:00:00Z",
+          "expectationMethod": "ois_modal"
+        },
+        "firstActual": {
+          "scaledInt": 100,
+          "sourceLabel": "Bank of Japan MPM Statement (Jul 2026)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+          "publishedAt": "2026-07-31T03:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Policy Board vote",
+            "value": "8–1 majority",
+            "sourceLabel": "Bank of Japan MPM Statement (Jul 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          },
+          {
+            "label": "Report",
+            "value": "Quarterly Outlook Report",
+            "sourceLabel": "Bank of Japan MPM Statement (Jul 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "activePressConferenceWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "boj-2026-06-16",
+      "catalyst": "boj",
+      "referencePeriod": "2026-06",
+      "originalScheduledAt": "2026-06-16T03:00:00Z",
+      "effectiveAt": null,
+      "timingPrecision": "day_only",
+      "sessionWindow": {
+        "startAt": "2026-06-16T02:30:00Z",
+        "endAt": "2026-06-16T04:30:00Z",
+        "label": "Tokyo midday release window (11:30–13:30 JST)"
+      },
+      "pressConferenceWindow": {
+        "scheduledAt": "2026-06-16T06:30:00Z",
+        "startAt": "2026-06-16T06:14:00Z",
+        "endAt": "2026-06-16T07:30:00Z",
+        "label": "Governor press conference (15:30 JST)"
+      },
+      "policyAction": "hike",
+      "schedulingStatus": "released",
+      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Bank of Japan MPM Schedule",
+        "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 75,
+          "sourceLabel": "Bank of Japan MPM Statement (2026-04-28)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+          "publishedAt": "2026-04-28T03:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 100,
+          "sourceLabel": "JPY OIS / Reuters modal (Jun 2026 BoJ)",
+          "sourceUrl": "https://www.reuters.com/markets/asia/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "JPY OIS / Reuters modal overnight call target rate (locked 02:00 UTC)",
+          "vintageAt": "2026-06-16T02:00:00Z",
+          "lockedAt": "2026-06-16T02:00:00Z",
+          "expectationMethod": "ois_modal"
+        },
+        "firstActual": {
+          "scaledInt": 100,
+          "sourceLabel": "Bank of Japan MPM Statement (Jun 2026)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+          "publishedAt": "2026-06-16T03:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Policy Board vote",
+            "value": "Majority hike (+25 bps)",
+            "sourceLabel": "Bank of Japan MPM Statement (Jun 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "activePressConferenceWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "boj-2026-04-28",
+      "catalyst": "boj",
+      "referencePeriod": "2026-04",
+      "originalScheduledAt": "2026-04-28T03:00:00Z",
+      "effectiveAt": null,
+      "timingPrecision": "day_only",
+      "sessionWindow": {
+        "startAt": "2026-04-28T02:30:00Z",
+        "endAt": "2026-04-28T04:30:00Z",
+        "label": "Tokyo midday release window (11:30–13:30 JST)"
+      },
+      "pressConferenceWindow": {
+        "scheduledAt": "2026-04-28T06:30:00Z",
+        "startAt": "2026-04-28T06:14:00Z",
+        "endAt": "2026-04-28T07:30:00Z",
+        "label": "Governor press conference (15:30 JST)"
+      },
+      "policyAction": "hold",
+      "schedulingStatus": "released",
+      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Bank of Japan MPM Schedule",
+        "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": {
+          "scaledInt": 75,
+          "sourceLabel": "Bank of Japan MPM Statement (2026-03-19)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+          "publishedAt": "2026-03-19T03:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z"
+        },
+        "consensus": {
+          "scaledInt": 75,
+          "sourceLabel": "JPY OIS / Reuters modal (Apr 2026 BoJ)",
+          "sourceUrl": "https://www.reuters.com/markets/asia/",
+          "publishedAt": null,
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "pollDefinition": "JPY OIS / Reuters modal overnight call target rate (locked 02:00 UTC)",
+          "vintageAt": "2026-04-28T02:00:00Z",
+          "lockedAt": "2026-04-28T02:00:00Z",
+          "expectationMethod": "ois_modal"
+        },
+        "firstActual": {
+          "scaledInt": 75,
+          "sourceLabel": "Bank of Japan MPM Statement (Apr 2026)",
+          "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm",
+          "publishedAt": "2026-04-28T03:00:00Z",
+          "capturedAt": "2026-12-24T12:30:00Z",
+          "verifiedAt": "2026-12-24T12:30:00Z"
+        },
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": [
+          {
+            "label": "Policy Board vote",
+            "value": "Split hold (hawkish dissents)",
+            "sourceLabel": "Bank of Japan MPM Statement (Apr 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          },
+          {
+            "label": "Report",
+            "value": "Quarterly Outlook Report",
+            "sourceLabel": "Bank of Japan MPM Statement (Apr 2026)",
+            "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmdeci/index.htm"
+          }
+        ]
+      },
+      "activeWindowRevision": 1,
+      "activePressConferenceWindowRevision": 1,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "boj-2026-03-19",
+      "catalyst": "boj",
+      "referencePeriod": "2026-03",
+      "originalScheduledAt": "2026-03-19T03:00:00Z",
+      "effectiveAt": null,
+      "timingPrecision": "day_only",
+      "sessionWindow": {
+        "startAt": "2026-03-19T02:30:00Z",
+        "endAt": "2026-03-19T04:30:00Z",
+        "label": "Tokyo midday release window (11:30–13:30 JST)"
+      },
+      "pressConferenceWindow": {
+        "scheduledAt": "2026-03-19T06:30:00Z",
+        "startAt": "2026-03-19T06:14:00Z",
+        "endAt": "2026-03-19T07:30:00Z",
+        "label": "Governor press conference (15:30 JST)"
+      },
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Bank of Japan MPM Schedule",
+        "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "activePressConferenceWindowRevision": null,
+      "frozenComparisonSet": null
+    },
+    {
+      "slug": "boj-2026-01-23",
+      "catalyst": "boj",
+      "referencePeriod": "2026-01",
+      "originalScheduledAt": "2026-01-23T03:00:00Z",
+      "effectiveAt": null,
+      "timingPrecision": "day_only",
+      "sessionWindow": {
+        "startAt": "2026-01-23T02:30:00Z",
+        "endAt": "2026-01-23T04:30:00Z",
+        "label": "Tokyo midday release window (11:30–13:30 JST)"
+      },
+      "pressConferenceWindow": {
+        "scheduledAt": "2026-01-23T06:30:00Z",
+        "startAt": "2026-01-23T06:14:00Z",
+        "endAt": "2026-01-23T07:30:00Z",
+        "label": "Governor press conference (15:30 JST)"
+      },
+      "policyAction": null,
+      "schedulingStatus": "released",
+      "scheduleNotice": "BoJ decisions publish at an unscheduled minute in the Tokyo midday window (02:30–04:30 UTC). Raw PLXY is shown for the decision session; the 06:30 UTC Governor press conference is tracked in its own relative window.",
+      "scheduleHistory": [],
+      "scheduleSource": {
+        "label": "Bank of Japan MPM Schedule",
+        "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm"
+      },
+      "checkedAt": "2026-12-24T12:30:00Z",
+      "contentRevision": 1,
+      "supersededRevision": null,
+      "published": true,
+      "network": "all",
+      "liveEnabled": false,
+      "overlappingReleases": [],
+      "values": {
+        "previousAsKnown": null,
+        "consensus": null,
+        "firstActual": null,
+        "revisions": [],
+        "corrections": [],
+        "secondaryContext": []
+      },
+      "activeWindowRevision": null,
+      "activePressConferenceWindowRevision": null,
+      "frozenComparisonSet": null
+    }
+  ]
+}

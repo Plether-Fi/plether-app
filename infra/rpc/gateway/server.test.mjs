@@ -155,6 +155,52 @@ test('managed receipts, bounded historical traces and old state use Alchemy with
   assert.equal(calls.length, before)
 })
 
+test('backup counters include each item in a mixed batch and one normalization call for all latest scans', async () => {
+  const f = await fixture({ sharedReference: true })
+  const body = [
+    { ...request('eth_getUserOperationReceipt', 1), params: [hash] },
+    latestLogs('0x100', 2), latestLogs('0x100', 3),
+    request('eth_blockNumber', 4), request('eth_call', 5), request('eth_call', 6),
+  ]
+  const before = calls.length
+  const response = await f.send(body)
+  await response.body.cancel()
+  assert.equal(response.status, 200)
+  const sent = calls.slice(before)
+  assert.deepEqual(sent.map(c => c.role), ['backup', 'backup'])
+  const diagnostic = f.logs.at(-1)
+  assert.equal(diagnostic.route_reason, 'managed_method')
+  assert.equal(diagnostic.batch_size, 6)
+  assert.equal(diagnostic.backup_rpc_calls, 7)
+  assert.deepEqual(diagnostic.backup_method_counts, {
+    eth_getUserOperationReceipt: 1, eth_getLogs: 2, eth_blockNumber: 2, eth_call: 2,
+  })
+  assert.equal(diagnostic.reference_method_counts, undefined)
+  assert.doesNotMatch(JSON.stringify(diagnostic), /0xaaaa|upstream-private-key|qualification-only-token/)
+})
+
+test('rejected backup scan counts only its head lookup and keeps overlapping requests separate', async () => {
+  const f = await fixture()
+  f.state.primary = false
+  f.upstream.backup.height = '0x1389'
+  let release
+  f.upstream.backup.blockNumberWait = new Promise(resolve => { release = resolve })
+  const started = new Promise(resolve => { f.upstream.backup.onBlockNumber = resolve })
+  const scan = f.send(latestLogs('0x1'))
+  try {
+    await bounded(started)
+    const other = await f.send(request('eth_chainId'))
+    await other.body.cancel()
+    assert.deepEqual(f.logs.at(-1).backup_method_counts, { eth_chainId: 1 })
+  } finally { release() }
+  const response = await scan
+  await response.body.cancel()
+  assert.equal(response.status, 400)
+  assert.equal(f.logs.at(-1).stage, 'normalization')
+  assert.equal(f.logs.at(-1).backup_rpc_calls, 1)
+  assert.deepEqual(f.logs.at(-1).backup_method_counts, { eth_blockNumber: 1 })
+})
+
 test('Alto latest log polls pin a fresh selected-upstream head without using probe height or mutating the request', async () => {
   const f = await fixture()
   f.state.primaryHeight = 0x100n
@@ -230,12 +276,15 @@ test('read fallback re-pins latest logs to the backup head; direct-primary reque
     ['primary', 'eth_blockNumber', undefined], ['primary', 'eth_getLogs', '0x120'],
     ['backup', 'eth_blockNumber', undefined], ['backup', 'eth_getLogs', '0x140'],
   ])
+  assert.equal(f.logs.at(-1).backup_rpc_calls, 2)
+  assert.deepEqual(f.logs.at(-1).backup_method_counts, { eth_blockNumber: 1, eth_getLogs: 1 })
   await response.body.cancel()
   f.state.primary = true
   const directBefore = calls.length
   const direct = await f.send(latestLogs(), '/primary')
   assert.equal(direct.status, 502)
   assert.deepEqual(calls.slice(directBefore).map(c => c.role), ['primary', 'primary'])
+  assert.equal(f.logs.at(-1).backup_rpc_calls, undefined)
   await direct.body.cancel()
 })
 
@@ -442,6 +491,7 @@ test('Alchemy backup outage does not prevent primary qualification against indep
   await f.probe()
   assert.equal(f.state.primary, true)
   assert.equal(f.state.backup, false)
+  assert.equal(f.logs.at(-1).backup_rpc_calls, 5)
   assert.equal((await f.send(request(), '/primary')).status, 200)
 })
 
@@ -465,7 +515,30 @@ test('shared reference qualifies primary and avoids duplicate standby probes', a
   assert.deepEqual(f.logs.at(-1), {
     event: 'rpc_probe', primary_ready: true, backup_ready: true, primary_unhealthy: 0,
     reason: 'ready', checkpoint_fetches: 0, checkpoint_reuses: 6,
+    primary_checkpoint_fetches: 0, reference_checkpoint_fetches: 0, reference_is_backup: true,
+    backup_rpc_calls: 5, backup_method_counts: { eth_chainId: 1, eth_syncing: 1, eth_getBlockByNumber: 3 },
   })
+})
+
+test('independent reference and backup are metered separately even when both sides need checkpoints', async () => {
+  const f = await fixture()
+  f.upstream.primary.blocks = { latest: { number: '0x104' }, safe: { number: '0x101' } }
+  f.upstream.reference.blocks = { latest: { number: '0x103' }, safe: { number: '0x102' } }
+  const before = calls.length
+  await f.probe()
+  const diagnostic = f.logs.at(-1)
+  assert.equal(diagnostic.reason, 'ready')
+  assert.equal(diagnostic.reference_is_backup, false)
+  assert.equal(diagnostic.checkpoint_fetches, 2)
+  assert.equal(diagnostic.primary_checkpoint_fetches, 1)
+  assert.equal(diagnostic.reference_checkpoint_fetches, 1)
+  for (const role of ['backup', 'reference']) {
+    const sent = calls.slice(before).filter(c => c.role === role)
+    assert.equal(diagnostic[`${role}_rpc_calls`], sent.length)
+    assert.deepEqual(diagnostic[`${role}_method_counts`], {
+      eth_chainId: 1, eth_syncing: 1, eth_getBlockByNumber: role === 'backup' ? 3 : 4,
+    })
+  }
 })
 
 test('a failed primary checkpoint query preserves the healthy shared backup', async () => {
@@ -492,6 +565,9 @@ test('unequal heads fetch only missing common heights and coalesce repeated chec
   assert.deepEqual(sent.filter(c => /^0x/.test(c.body.params[0])).map(c => [c.role, c.body.params[0]]), [['primary', '0x100']])
   assert.equal(f.logs.at(-1).checkpoint_fetches, 1)
   assert.equal(f.logs.at(-1).checkpoint_reuses, 5)
+  assert.equal(f.logs.at(-1).primary_checkpoint_fetches, 1)
+  assert.equal(f.logs.at(-1).reference_checkpoint_fetches, 0)
+  assert.equal(f.logs.at(-1).backup_rpc_calls, 5)
   // A previously fetched numeric checkpoint must also be refreshed next time.
   const next = calls.length
   await f.probe()
@@ -526,6 +602,11 @@ test('a higher reference head fetches the common block on reference, not the alr
   assert.equal(f.state.primary, true)
   const numeric = calls.slice(before).filter(c => /^0x/.test(c.body.params[0]))
   assert.deepEqual(numeric.map(c => [c.role, c.body.params[0]]), [['backup', '0x100']])
+  assert.equal(f.logs.at(-1).primary_checkpoint_fetches, 0)
+  assert.equal(f.logs.at(-1).reference_checkpoint_fetches, 1)
+  assert.equal(f.logs.at(-1).backup_rpc_calls, 6)
+  assert.equal(f.logs.at(-1).backup_method_counts.eth_getBlockByNumber, 4)
+  assert.equal(f.logs.at(-1).reference_rpc_calls, undefined)
   f.upstream.backup.blocks['0x100'] = { hash: `0x${'b'.repeat(64)}` }
   await f.probe()
   assert.equal(f.state.primary, false)
@@ -615,6 +696,7 @@ test('rejection diagnostics cover validation, authorization and malformed bodies
   assert.equal(f.logs.at(-1).rejection_reason, 'invalid_request')
   assert.deepEqual(f.logs.at(-1).methods, ['unsupported'])
   assert.equal(f.logs.at(-1).upstream, 'none')
+  assert.equal(f.logs.at(-1).backup_method_counts, undefined)
   const unauth = await f.send(request(), '/', secret)
   await unauth.body.cancel()
   assert.equal(f.logs.at(-1).rejection_reason, 'unauthorized')

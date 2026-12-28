@@ -86,8 +86,8 @@ export function RunwayChart({ result, metric }: { result: HistoryResult; metric:
         <svg viewBox={`0 0 ${String(width)} ${String(height)}`} width="100%" aria-hidden="true">
           <defs>
             <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
-              <stop stopColor="var(--color-positive)" stopOpacity="0.13" />
-              <stop offset="1" stopColor="var(--color-positive)" stopOpacity="0.005" />
+              <stop stopColor="var(--color-chart-blue)" stopOpacity="0.13" />
+              <stop offset="1" stopColor="var(--color-chart-blue)" stopOpacity="0.005" />
             </linearGradient>
           </defs>
           {axis.ticks.map((tick, i) => (
@@ -107,7 +107,7 @@ export function RunwayChart({ result, metric }: { result: HistoryResult; metric:
               fill={'url(#' + gradient + ')'} />
           )}
           <polyline points={plain.join(' ')} fill="none" stroke="var(--lab-plain)" strokeWidth={1.8} strokeDasharray="5 3" strokeLinejoin="round" />
-          <polyline points={covered.join(' ')} fill="none" stroke="var(--color-positive)" strokeWidth={2.2} strokeLinejoin="round" />
+          <polyline points={covered.join(' ')} fill="none" stroke="var(--color-chart-blue)" strokeWidth={2.2} strokeLinejoin="round" />
           {breach && (
             <line x1={x(breach.days)} x2={x(breach.days)} y1={top} y2={bottom} stroke="var(--color-brand-orange)" strokeWidth={2} strokeDasharray="4 3" />
           )}
@@ -119,7 +119,7 @@ export function RunwayChart({ result, metric }: { result: HistoryResult; metric:
             </g>
           )}
           <circle cx={currentX} cy={y(point.plain[metric])} r={4.5} fill="var(--lab-plain)" stroke="var(--color-surface-panel)" strokeWidth="1.5" />
-          {point.hedged && <circle cx={currentX} cy={y(point.hedged[metric])} r={4.5} fill="var(--color-positive)" stroke="var(--color-surface-panel)" strokeWidth="1.5" />}
+          {point.hedged && <circle cx={currentX} cy={y(point.hedged[metric])} r={4.5} fill="var(--color-chart-blue)" stroke="var(--color-surface-panel)" strokeWidth="1.5" />}
         </svg>
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-content-secondary">

@@ -1,0 +1,84 @@
+import { Link } from 'react-router-dom'
+import { formatReferencePeriod } from '../math'
+import { Move } from './Controls'
+import { dateLabel, symbol, tone } from './format'
+import { overlaps } from './analysis'
+import { breakdown, horizonLabel, reaction, type Horizon, type Observation, type Study } from './series'
+
+function basisPoints(value: number) {
+  const size = Math.abs(value)
+  const sign = value > 0 ? '+' : value < 0 ? '−' : ''
+  return sign + (size > 0 && size < 0.005 ? '<0.01' : size.toFixed(2))
+}
+
+function CurrencyMoves({ item, end }: { item: Observation; end: Horizon }) {
+  const data = breakdown(item, end)
+  if (!data) return <p className="md-note">No complete six-currency breakdown for this window.</p>
+  const { legs, higher, lower, total, differs } = data
+  const max = Math.max(0.001, ...legs.map(leg => Math.abs(leg.bp)))
+  return (
+    <section className="series-basket" aria-label="USD by currency">
+      <div className="md-between">
+        <h2>{higher === lower ? 'USD mixed' : 'USD ' + (higher > lower ? 'up' : 'down') +
+          ' vs ' + String(Math.max(higher, lower)) + ' of ' + String(legs.length)}</h2>
+        <span className="md-label">Contribution · bp</span>
+      </div>
+      <ul>
+        {legs.map(({ code, bp }) => (
+          <li key={code} className={'md-mono ' + tone(bp)}>
+            <span>{code}</span>
+            <div aria-hidden="true">
+              <i style={{ width: String(Math.abs(bp) / max * 50) + '%', [bp < 0 ? 'right' : 'left']: '50%' }} />
+            </div>
+            <strong>{basisPoints(bp)}</strong>
+          </li>
+        ))}
+      </ul>
+      <div className="series-basket-note md-label">
+        <span>Pyth minute closes</span>{differs ? <Move value={total} /> : <span>1 bp = 0.01%</span>}
+      </div>
+      {differs && <p className="md-label">The archived PLXY return uses different price samples.</p>}
+    </section>
+  )
+}
+
+export function SeriesDetail({ study, index, select }: {
+  study: Study
+  index: number
+  select: (i: number) => void
+}) {
+  const { items, end, catalyst } = study
+  const item = items[index]
+  const { row, date } = item
+  const value = reaction(item, end)
+  const links = overlaps(row).filter(label => !/^[a-z]+-\d{4}-\d{2}-\d{2}$/.test(label))
+  const policy = row.policyAction
+  const title = symbol(catalyst.key)
+  const evidence = end === 'Conference' ? row.context?.conference?.evidenceLabel : row.evidenceLabel
+  return (
+    <section className="series-inspect" aria-label="Selected release">
+      <header className="md-between">
+        <button type="button" className="series-step" aria-label="Previous release"
+          disabled={index === 0} onClick={() => { select(index - 1) }}><i className="md-chevron" /></button>
+        <Link className="series-replay" to={'/macro/' + row.slug} aria-label={'Replay ' + dateLabel(date, true) + ' ' + title}>
+          {dateLabel(date, true)}<span className="md-link">Replay →</span>
+        </Link>
+        <button type="button" className="series-step" aria-label="Next historical release"
+          disabled={index === items.length - 1} onClick={() => { select(index + 1) }}><i className="md-chevron" /></button>
+      </header>
+      <dl className="series-readout">
+        <div><dt>Actual</dt><dd>{row.firstActualText ?? '—'}</dd></div>
+        <div><dt>Forecast</dt><dd>{item.forecast == null ? '—' : row.consensusText}</dd></div>
+        <div><dt>PLXY · {end === 'Conference' ? '+60m' : horizonLabel(end)}</dt>
+          <dd>{value == null ? '—' : <Move value={value} />}</dd></div>
+      </dl>
+      <p className="md-label series-readout-note">
+        {policy ? <span className="capitalize">{policy}</span> : formatReferencePeriod(row.referencePeriod)}
+        {row.surprise.direction !== 'unclassified' && ' · ' + row.surprise.label}
+        {overlaps(row).length > 0 && <span className="md-warning" title={links.join(', ')}> · Overlap</span>}
+        {value != null && evidence && <span className="series-evidence">{evidence}</span>}
+      </p>
+      <CurrencyMoves item={item} end={end} />
+    </section>
+  )
+}

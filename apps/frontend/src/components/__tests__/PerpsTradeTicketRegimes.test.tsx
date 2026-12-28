@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { entryPoint09Address } from 'viem/account-abstraction'
 import { PerpsTradeTicket } from '../PerpsTradeTicket'
+import * as bridgeConfigHook from '../../hooks/useBridgeConfig'
+import type { BridgeRuntimeConfig } from '../../bridge/types'
 import { usePerpsUiStore } from '../../stores/perpsUiStore'
 import { DOCS_LINKS } from '../../config/docs'
 import type { ReadinessSnapshot } from '../../perps-aa/readiness'
@@ -11,6 +13,16 @@ import type { KernelActionQuote } from '../../perps-aa/kernelRuntime'
 import { PerpsAaRuntimeContext, type KernelPerpsAaSmartAccountRuntime } from '../../perps-aa/runtimeContext'
 
 const readinessFixture = vi.hoisted(() => ({ snapshot: undefined as ReadinessSnapshot | undefined }))
+const depositImports = vi.hoisted(() => ({ bridge: vi.fn(), transfer: vi.fn() }))
+vi.mock('../PerpsBridgeDepositTab', () => {
+  depositImports.bridge()
+  return { PerpsBridgeDepositTab: () => <div>Bridge funding form</div> }
+})
+vi.mock('../PerpsDepositAddressTab', () => {
+  depositImports.transfer()
+  return { PerpsDepositAddressTab: () => <div>Transfer funding form</div> }
+})
+
 vi.mock('../../perps-aa/readiness', async importOriginal => ({
   ...await importOriginal<typeof import('../../perps-aa/readiness')>(),
   useTradingReadiness: () => readinessFixture.snapshot,
@@ -363,6 +375,35 @@ describe('perps ticket oracle regime matrix', () => {
       status: 'success',
       result: closePreviewTuple(),
     }]
+  })
+
+  it('waits for the default deposit method and only imports each form when selected', async () => {
+    const config = vi.spyOn(bridgeConfigHook, 'useBridgeConfig').mockReturnValue({
+      buildEnabled: true, isEnabled: false, isLoading: true, config: undefined,
+    })
+    try {
+      const ticket = () => <PerpsTradeTicket enableLiveTrading autoDepositOnConnect settlementBalanceAssetsRaw={0n} />
+      const view = render(ticket())
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(depositImports.bridge).not.toHaveBeenCalled()
+      expect(depositImports.transfer).not.toHaveBeenCalled()
+
+      config.mockReturnValue({
+        buildEnabled: true, isEnabled: true, isLoading: false,
+        config: { enabled: true, depositAddressEnabled: true } as BridgeRuntimeConfig,
+      })
+      view.rerender(ticket())
+      expect(await screen.findByText('Bridge funding form')).toBeInTheDocument()
+      expect(depositImports.bridge).toHaveBeenCalledTimes(1)
+      expect(depositImports.transfer).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Transfer / CEX' }))
+      expect(await screen.findByText('Transfer funding form')).toBeInTheDocument()
+      expect(depositImports.transfer).toHaveBeenCalledTimes(1)
+      expect(screen.queryByText('Bridge funding form')).not.toBeInTheDocument()
+    } finally {
+      config.mockRestore()
+    }
   })
 
   it('shows a pause before entering an amount and disables review and deposit, then clears it on recovery', () => {
@@ -843,7 +884,7 @@ describe('perps ticket oracle regime matrix', () => {
       'https://insights.plether.com/wallets/0x5a71a4094ec81165ada48aa4c27da48ec27e0d6b/positions/42'
     )
     expect(insightsLink).toHaveAttribute('target', '_blank')
-    expect(insightsLink).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(insightsLink).toHaveAttribute('rel', 'noopener')
   })
 
   it('links to position details on Plether Insights for a partial close without inline close accounting', () => {
@@ -940,6 +981,12 @@ describe('perps ticket oracle regime matrix', () => {
     expect(indicator).toHaveClass('perps-direction-indicator-long')
   })
 
+  it('describes the preview price freshness to keyboard users', () => {
+    render(<PerpsTradeTicket enableLiveTrading={false} oracleFreshness="fresh" oracleFreshnessTooltip="updated 10s ago" />)
+    fireEvent.focus(screen.getByRole('img', { name: 'PLXY Perp price fresh' }))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('updated 10s ago')
+  })
+
   it('animates the preview container height and sliding slippage preset indicator', () => {
     vi.useFakeTimers()
     const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
@@ -968,6 +1015,8 @@ describe('perps ticket oracle regime matrix', () => {
 
       const slippageToggle = screen.getByRole('button', { name: /Max slippage/ })
       expect(slippageToggle).toHaveAttribute('aria-expanded', 'false')
+      expect(slippageToggle).toHaveAccessibleDescription('0.25%')
+      expect(slippageToggle.closest('dt')?.nextElementSibling?.tagName).toBe('DD')
 
       fireEvent.click(slippageToggle)
       expect(slippageToggle).toHaveAttribute('aria-expanded', 'true')
@@ -975,6 +1024,7 @@ describe('perps ticket oracle regime matrix', () => {
       expect(previewDetails?.style.overflow).toBe('hidden')
 
       const presetsGroup = screen.getByRole('group', { name: 'Max slippage presets' })
+      expect(presetsGroup.closest('dd')).toBeInTheDocument()
       const presetButtons = within(presetsGroup).getAllByRole('button')
       expect(presetButtons.map((button) => button.textContent)).toEqual(['0.25%', '0.5%', '1%'])
       expect(within(presetsGroup).queryByRole('button', { name: 'Infinity' })).not.toBeInTheDocument()
@@ -989,6 +1039,8 @@ describe('perps ticket oracle regime matrix', () => {
       const targetIndex = presetButtons.length - 1
       fireEvent.click(presetButtons[targetIndex])
       expect(presetButtons[targetIndex]).toHaveAttribute('aria-pressed', 'true')
+      expect(presetButtons[targetIndex]).toHaveClass('text-app-bg')
+      expect(slippageToggle).toHaveAccessibleDescription('1%')
       expect(indicator?.style.transform).toBe(`translate3d(${String(targetIndex * 100)}%, 0, 0)`)
 
       vi.advanceTimersByTime(300)

@@ -24,12 +24,14 @@ import { arbitrum, arbitrumSepolia } from 'wagmi/chains'
 import { config, walletChains } from '../config/wagmi'
 import { isSepoliaDeployment } from '../utils/deployment'
 import { WalletActionsContext, type WalletActions } from './useWalletActions'
+import { appId, clientId, selectionKey } from './walletConfig'
 import { loadWalletSelection, saveWalletSelection, selectedWallet, type WalletSelection } from './selection'
 import {
   createSigningGuard,
   EXPIRED_WALLET_SESSION_MESSAGE,
   isMissingPrivyAuthTokenError,
 } from './signingGuard'
+import { reconcileWalletConnectChain } from './walletConnectSession'
 import { EmailLoginOption } from './EmailLoginOption'
 import { isPasskeyOriginSupported } from './passkeyOrigin'
 import { WalletMfaSettings } from './WalletMfaSettings'
@@ -53,18 +55,16 @@ function optionalAccessTokenReader(value: unknown): (() => Promise<string | null
   return typeof value === 'function' ? (value as () => Promise<string | null>) : undefined
 }
 
-function publicId(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined
-}
-
-const appId = publicId(import.meta.env.VITE_PRIVY_APP_ID)
-const clientId = publicId(import.meta.env.VITE_PRIVY_CLIENT_ID)
-const selectionKey = `plether.privy.${appId ?? 'unconfigured'}.owner`
 const configuredChainId = Number(import.meta.env.VITE_DEFAULT_CHAIN_ID)
 const fallbackChainId = isSepoliaDeployment() ? arbitrumSepolia.id : arbitrum.id
 const defaultChain = walletChains.find(chain => chain.id === configuredChainId)
   ?? walletChains.find(chain => chain.id === fallbackChainId)
   ?? walletChains[0]
+const privySupportedChains = [
+  defaultChain,
+  ...walletChains.filter(chain => chain.id !== defaultChain.id),
+]
+const preferredChainIds = privySupportedChains.map(chain => chain.id)
 
 const privyConfig: PrivyClientConfig = {
   loginMethods: ['email', 'google', 'passkey'],
@@ -77,8 +77,13 @@ const privyConfig: PrivyClientConfig = {
     walletChainType: 'ethereum-only',
     walletList: ['metamask', 'coinbase_wallet', 'rainbow', 'detected_ethereum_wallets', 'wallet_connect'],
   },
-  supportedChains: [...walletChains],
-  defaultChain,
+  // Omit `defaultChain` while keeping the active deployment chain first in
+  // `supportedChains`. Privy still derives `defaultChain` from
+  // `supportedChains[0]` for embedded wallets without setting
+  // `shouldEnforceDefaultChainOnConnect`, which otherwise forces WalletConnect
+  // `EthereumProvider.chainId` onto an unapproved testnet/L2 chain and breaks
+  // `SignClient.isValidRequest` during offchain signing.
+  supportedChains: privySupportedChains,
   embeddedWallets: {
     ethereum: { createOnLogin: 'users-without-wallets' },
     showWalletUIs: false,
@@ -145,7 +150,7 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
   const { exportWallet } = useExportWallet()
   const { setWalletRecovery } = useSetWalletRecovery()
   const [selection, setSelection] = useState<WalletSelection>(() => loadWalletSelection(selectionKey))
-  const [signingGuard] = useState(() => createSigningGuard(selection))
+  const [signingGuard] = useState(() => createSigningGuard(selection, { preferredChainIds }))
   const [freshLoginAddress, setFreshLoginAddress] = useState<string | null>(null)
   const [verifiedTokenOwner, setVerifiedTokenOwner] = useState<string | null>(null)
   const [bridgeRevision, setBridgeRevision] = useState(0)
@@ -195,7 +200,7 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
   const isEmbeddedSelected = selectedOwnerWallet?.walletClientType === 'privy'
   const embeddedSessionAuthorized = !isEmbeddedSelected
     || authenticated
-    || (freshLoginAddress !== null && selectedOwnerWallet.address.toLowerCase() === freshLoginAddress.toLowerCase())
+    || selectedOwnerWallet.address.toLowerCase() === freshLoginAddress?.toLowerCase()
   const availableOwner = embeddedSessionAuthorized ? selectedOwnerWallet?.address : undefined
   const accessTokenReader = optionalAccessTokenReader(getAccessToken)
   const requiresTokenCheck =
@@ -331,12 +336,34 @@ function ConfiguredWalletProvider({ children }: { children: ReactNode }) {
     if (!connected) return
     pendingChainSwitchAddress.current = null
     if (connected.walletClientType === 'privy') return
-    if (parseConnectedChainId(connected.chainId) === defaultChain.id) return
-    if (typeof connected.switchChain === 'function') {
-      void connected.switchChain(defaultChain.id).catch(() => {
-        // Declined or unsupported auto-switch is non-fatal; WrongNetworkBanner offers manual retry.
-      })
+
+    const maybeSwitchToDefaultChain = async () => {
+      if (typeof connected.getEthereumProvider === 'function') {
+        try {
+          const provider = await connected.getEthereumProvider()
+          const wcState = reconcileWalletConnectChain(provider, connected.address, preferredChainIds)
+          // WalletConnect UniversalProvider updates its local defaultChain on
+          // wallet_switchEthereumChain even when the wallet does not emit a
+          // session_update for the new chain, which breaks subsequent SignClient
+          // requests (e.g. Terms personal_sign). Only auto-switch WalletConnect
+          // sessions that already approved the default chain; otherwise let the
+          // user sign on an approved chain and switch manually when needed.
+          if (wcState.wcProvider && wcState.approvedChainIds.length > 0 && !wcState.approvedChainIds.includes(defaultChain.id)) {
+            return
+          }
+        } catch {
+          // Proceed with standard auto-switch if provider inspection fails.
+        }
+      }
+      if (parseConnectedChainId(connected.chainId) === defaultChain.id) return
+      if (typeof connected.switchChain === 'function') {
+        await connected.switchChain(defaultChain.id)
+      }
     }
+
+    void maybeSwitchToDefaultChain().catch(() => {
+      // Declined or unsupported auto-switch is non-fatal; WrongNetworkBanner offers manual retry.
+    })
   }, [wallets])
   const onConnectionError = (code: string) => {
     if (headlessLogin.current === 'passkey') {

@@ -7,7 +7,7 @@ import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TreasuryRevenueChart } from '../components/TreasuryRevenueChart'
 import { TxHashLink } from '../components/TxHashLink'
-import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
+import { DashboardHeading, EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { arbiscanLinkKey, resolvePerpsChain } from '../utils/chain'
 import { formatAssets, formatCompactAssets, formatUtc, shortAddress } from '../utils/format'
@@ -20,13 +20,13 @@ function formatBpsRate(bps: number | null): string {
 function movementKindBadge(kind: string): { label: string; tone: StatusTone } {
   switch (kind) {
     case 'clearinghouse_withdraw':
-      return { label: 'Clearinghouse withdraw', tone: 'degraded' }
+      return { label: 'Clearinghouse withdraw', tone: 'info' }
     case 'clearinghouse_deposit':
-      return { label: 'Clearinghouse deposit', tone: 'live' }
+      return { label: 'Clearinghouse deposit', tone: 'info' }
     case 'usdg_transfer_in':
-      return { label: 'USDG in', tone: 'live' }
+      return { label: 'USDG in', tone: 'info' }
     case 'usdg_transfer_out':
-      return { label: 'USDG out', tone: 'degraded' }
+      return { label: 'USDG out', tone: 'info' }
     default:
       return { label: kind, tone: 'unknown' }
   }
@@ -36,24 +36,24 @@ function ProfitLedgerRow({ label, row }: { label: string; row: TreasuryWindowSum
   const surplusBig = BigInt(row.netUsdgSurplusAssets || '0')
   return (
     <tr className="border-b border-brand-border/15 last:border-0">
-      <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-xs font-semibold text-content-primary">{label}</td>
-      <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-xs tabular-nums text-content-secondary">
+      <td className="whitespace-nowrap px-2 py-3 font-mono text-xs font-semibold text-content-primary">{label}</td>
+      <td className="whitespace-nowrap px-2 py-3 font-mono text-xs tabular-nums text-content-secondary">
         {row.executedOrders.toLocaleString('en-US')}
       </td>
-      <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-xs tabular-nums text-content-secondary">
+      <td className="whitespace-nowrap px-2 py-3 font-mono text-xs tabular-nums text-content-secondary">
         {formatCompactAssets(row.volumeAssets)}
       </td>
-      <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-xs font-semibold tabular-nums text-positive">
+      <td className="whitespace-nowrap px-2 py-3 font-mono text-xs font-semibold tabular-nums text-content-primary">
         {formatAssets(row.executionFeeAssessedAssets)}
       </td>
-      <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-xs tabular-nums text-content-secondary">
+      <td className="whitespace-nowrap px-2 py-3 font-mono text-xs tabular-nums text-content-secondary">
         {row.effectiveFeeBps !== null ? `${row.effectiveFeeBps.toFixed(2)} bps` : '—'}
       </td>
-      <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-xs tabular-nums text-content-secondary">
+      <td className="whitespace-nowrap px-2 py-3 font-mono text-xs tabular-nums text-content-secondary">
         {formatAssets(row.closeAssistanceUsdgAssets)}
       </td>
       <td
-        className={`whitespace-nowrap px-2.5 py-2.5 font-mono text-xs font-semibold tabular-nums ${
+        className={`whitespace-nowrap px-2 py-3 font-mono text-xs font-semibold tabular-nums ${
           surplusBig > 0n
             ? 'text-positive'
             : surplusBig < 0n
@@ -63,7 +63,7 @@ function ProfitLedgerRow({ label, row }: { label: string; row: TreasuryWindowSum
       >
         {formatAssets(row.netUsdgSurplusAssets)}
       </td>
-      <td className="whitespace-nowrap px-2.5 py-2.5 text-right font-mono text-xs tabular-nums text-content-secondary">
+      <td className="whitespace-nowrap px-2 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
         {formatSponsoredEthWei(row.sponsoredGasSpentWei, 5)}
       </td>
     </tr>
@@ -83,7 +83,7 @@ function HoldingRow({
 }) {
   return (
     <div className="space-y-1.5 border border-brand-border/20 bg-app-bg p-3">
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-xs font-medium text-content-primary">{label}</span>
         <span className="font-mono text-xs font-semibold tabular-nums text-content-primary">
           {value}
@@ -92,13 +92,13 @@ function HoldingRow({
       {pct != null ? (
         <div className="h-1.5 w-full overflow-hidden bg-surface-panel">
           <div
-            className="h-full bg-brand-orange transition-all"
+            className="h-full bg-chart-accent transition-all"
             style={{ width: `${String(Math.min(100, Math.max(pct > 0 ? 1.5 : 0, pct)))}%` }}
           />
         </div>
       ) : null}
       {sublabel ? (
-        <p className="font-mono text-[11px] text-content-tertiary">{sublabel}</p>
+        <p className="font-mono text-xs text-content-tertiary">{sublabel}</p>
       ) : null}
     </div>
   )
@@ -196,25 +196,20 @@ export function TreasuryPage() {
       />
 
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-3xl space-y-2.5">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
-            Protocol Treasury &amp; Profit Overview
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-            Treasury Wallet &amp; Revenue Ledger
-          </h1>
-          <p className="text-sm leading-6 text-content-secondary">
-            Live balance sheet for{' '}
-            <Link
-              to="/protocol/contracts/cfdEngine?tab=read"
-              className="font-mono text-xs text-brand-peach hover:underline"
-            >
-              CfdEngine.protocolTreasury()
-            </Link>
-            , cumulative protocol execution fees, LP maintenance fee policy, gas sponsorship &amp;
-            close-assistance subsidies, and verifiable treasury cash flows.
-          </p>
-        </div>
+        <DashboardHeading
+          label="Protocol Treasury &amp; Profit Overview"
+          title="Treasury Wallet &amp; Revenue Ledger"
+        >
+          Live balance sheet for{' '}
+          <Link
+            to="/protocol/contracts/cfdEngine?tab=read"
+            className="font-mono text-xs text-brand-peach hover:underline"
+          >
+            CfdEngine.protocolTreasury()
+          </Link>
+          , cumulative protocol execution fees, LP maintenance fee policy, gas sponsorship &amp;
+          close-assistance subsidies, and verifiable treasury cash flows.
+        </DashboardHeading>
 
         {data?.treasury.address ? (
           <div className="border border-brand-border/30 bg-surface-panel px-4 py-3 text-xs">
@@ -244,7 +239,7 @@ export function TreasuryPage() {
                 Wallet explorer →
               </Link>
             </div>
-            <p className="mt-1 font-mono text-[11px] text-content-tertiary">
+            <p className="mt-1 font-mono text-xs text-content-tertiary">
               {data.treasury.isLocked && data.treasury.lockedUntil
                 ? `Governance locked until ${formatUtc(data.treasury.lockedUntil)}`
                 : 'No active governance treasury lock'}
@@ -291,10 +286,10 @@ export function TreasuryPage() {
           <>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                   Total Treasury Holdings
                 </p>
-                <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-positive sm:text-4xl">
+                <p className={`mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${data.holdings.totalUsdgAssets != null ? 'text-content-primary' : 'text-content-secondary'}`}>
                   {data.holdings.totalUsdgAssets != null
                     ? formatAssets(data.holdings.totalUsdgAssets)
                     : 'Unavailable'}
@@ -302,13 +297,13 @@ export function TreasuryPage() {
               </div>
               <div className="text-left font-mono sm:text-right">
                 <p className="text-xs text-content-tertiary">7d Annualized Fee Run-Rate</p>
-                <p className="mt-0.5 text-lg font-bold tabular-nums text-content-primary">
+                <p className="mt-0.5 text-xl font-bold tabular-nums text-content-primary">
                   {data.profitOverview.annualizedExecutionFeeRunRate7dAssets != null
                     ? formatAssets(data.profitOverview.annualizedExecutionFeeRunRate7dAssets)
                     : 'Unavailable'}
                 </p>
                 {win24 && win7 ? (
-                  <p className="text-[11px] tabular-nums text-content-tertiary">
+                  <p className="text-xs tabular-nums text-content-tertiary">
                     24h {formatCompactAssets(win24.executionFeeAssessedAssets)} · 7d{' '}
                     {formatCompactAssets(win7.executionFeeAssessedAssets)}
                   </p>
@@ -336,7 +331,7 @@ export function TreasuryPage() {
                     {lpPct > 0 ? <div style={{ width: `${String(lpPct)}%`, background: 'var(--color-chart-amber)' }} /> : null}
                     {walletPct > 0 ? <div style={{ width: `${String(walletPct)}%`, background: 'var(--color-chart-blue)' }} /> : null}
                   </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] tabular-nums text-content-tertiary">
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-content-tertiary">
                     <span className="inline-flex items-center gap-1.5">
                       <span className="h-2 w-2" style={{ background: 'var(--color-chart-mint)' }} />
                       Clearinghouse {chPct.toFixed(1)}%
@@ -362,29 +357,29 @@ export function TreasuryPage() {
                   <dd className="mt-1 text-base font-bold tabular-nums text-content-primary">
                     +{formatAssets(allTime.executionFeeAssessedAssets)}
                   </dd>
-                  <p className="mt-0.5 text-[11px] tabular-nums text-content-tertiary">
+                  <dd className="mt-0.5 text-xs tabular-nums text-content-tertiary">
                     {allTime.executedOrders.toLocaleString('en-US')} fills ·{' '}
                     {formatCompactAssets(allTime.volumeAssets)} order vol ·{' '}
                     {allTime.effectiveFeeBps !== null ? `${allTime.effectiveFeeBps.toFixed(2)} bps eff.` : '—'}
-                  </p>
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-content-tertiary">− Subsidies &amp; Sponsored Gas</dt>
-                  <dd className="mt-1 text-base font-bold tabular-nums text-brand-yellow">
+                  <dd className="mt-1 text-base font-bold tabular-nums text-neutral-info">
                     −{formatAssets(allTime.closeAssistanceUsdgAssets)}
                   </dd>
-                  <p className="mt-0.5 text-[11px] tabular-nums text-content-tertiary">
+                  <dd className="mt-0.5 text-xs tabular-nums text-content-tertiary">
                     + {formatSponsoredEthWei(allTime.sponsoredGasSpentWei, 4)} sponsored ETH
-                  </p>
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-content-tertiary">= Net USDG Surplus (all-time)</dt>
                   <dd className={`mt-1 text-base font-bold tabular-nums ${netSurplusClass}`}>
                     {formatAssets(allTime.netUsdgSurplusAssets)}
                   </dd>
-                  <p className="mt-0.5 text-[11px] text-content-tertiary">
+                  <dd className="mt-0.5 text-xs text-content-tertiary">
                     Fees minus USDG close assistance
-                  </p>
+                  </dd>
                 </div>
               </dl>
             ) : null}
@@ -398,7 +393,7 @@ export function TreasuryPage() {
         </Panel>
       ) : isEndpointMissing ? (
         <Panel className="p-6">
-          <h2 className="text-lg font-semibold">Treasury endpoint deployment pending</h2>
+          <h2 className="text-xl font-semibold">Treasury endpoint deployment pending</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-content-secondary">
             Connected backend does not serve{' '}
             <code className="font-mono text-xs">/api/insights/v1/treasury/overview</code> yet. Once
@@ -409,7 +404,7 @@ export function TreasuryPage() {
             <button
               type="button"
               onClick={() => { void query.refetch() }}
-              className="border border-brand-border/40 px-3.5 py-1.5 text-content-primary hover:border-brand-peach hover:text-brand-peach"
+              className="border border-brand-border/40 px-4 py-1.5 text-content-primary hover:border-brand-peach hover:text-brand-peach"
             >
               Recheck endpoint
             </button>
@@ -442,25 +437,25 @@ export function TreasuryPage() {
                   </p>
                 </div>
                 {allTime ? (
-                  <span className="font-mono text-[11px] text-content-tertiary">
+                  <span className="font-mono text-xs text-content-tertiary">
                     Direct CH credits: {formatAssets(allTime.executionFeeCreditedAssets)}
                   </span>
                 ) : null}
               </div>
 
               <div className="mt-4 overflow-x-auto border border-brand-border/20 bg-app-bg">
-                <table className="w-full text-left">
+                <table className="w-full text-right [&_tr>:first-child]:text-left">
                   <caption className="sr-only">Protocol revenue and subsidy windows</caption>
-                  <thead className="border-b border-brand-border/20 text-[11px] font-medium text-content-secondary">
+                  <thead className="border-b border-brand-border/20 text-xs font-medium text-content-secondary">
                     <tr>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2">Window</th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2">Fills</th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2">Order Volume</th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2">Exec Fees</th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2">Rate</th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2">Subsidies</th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2">Net USDG</th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2 text-right">Gas Paid</th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2">Window</th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2">Fills</th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2">Order Volume</th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2">Exec Fees</th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2">Rate</th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2">Subsidies</th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2">Net USDG</th>
+                      <th scope="col" className="whitespace-nowrap px-2 py-2 text-right">Gas Paid</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -472,22 +467,22 @@ export function TreasuryPage() {
                 </table>
               </div>
 
-              <div className="mt-4 space-y-1.5 border border-brand-border/20 bg-app-bg p-3.5 text-xs leading-5 text-content-secondary">
+              <div className="mt-4 space-y-1.5 border border-brand-border/20 bg-app-bg p-4 text-xs leading-5 text-content-secondary">
                 <p>
                   <strong className="text-content-primary">Accounting basis:</strong> Execution fees
                   are assessed on every executed open and close in{' '}
-                  <code className="font-mono text-[11px]">OrderFinalized</code> receipts and accrue
+                  <code className="font-mono text-xs">OrderFinalized</code> receipts and accrue
                   to the treasury inside{' '}
                   <Link
                     to="/protocol/contracts/marginClearinghouse"
-                    className="font-mono text-[11px] text-brand-peach hover:underline"
+                    className="font-mono text-xs text-brand-peach hover:underline"
                   >
                     MarginClearinghouse
                   </Link>{' '}
                   (or via{' '}
                   <Link
                     to="/protocol/contracts/housePool"
-                    className="font-mono text-[11px] text-brand-peach hover:underline"
+                    className="font-mono text-xs text-brand-peach hover:underline"
                   >
                     HousePool
                   </Link>{' '}
@@ -497,7 +492,7 @@ export function TreasuryPage() {
                   <strong className="text-content-primary">Honest cost separation:</strong>{' '}
                   Emergency close-assistance grants are USDG-denominated and subtracted directly into{' '}
                   <em>Net USDG</em>. Paymaster gas sponsorship is reported natively in{' '}
-                  <code className="font-mono text-[11px]">ETH</code> without a synthetic ETH/USDG
+                  <code className="font-mono text-xs">ETH</code> without a synthetic ETH/USDG
                   rate. Permissionless keeper bounties (
                   {allTime ? formatAssets(allTime.keeperBountyAssets) : '—'} execution /{' '}
                   {allTime ? formatAssets(allTime.liquidationKeeperBountyAssets) : '—'} liquidation)
@@ -634,9 +629,9 @@ export function TreasuryPage() {
             </Panel>
           </section>
 
-          <section aria-labelledby="treasury-audit-title" className="grid gap-4 lg:grid-cols-2">
+          <section aria-labelledby="treasury-audit-title" className="grid items-start gap-4 lg:grid-cols-2">
             <Panel className="p-5 sm:p-6">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-3 max-xs:flex-col max-xs:items-start max-xs:gap-2 [&>a]:shrink-0">
                 <div>
                   <h2 id="treasury-audit-title" className="text-base font-semibold">
                     Recent fee-generating fills
@@ -659,15 +654,15 @@ export function TreasuryPage() {
                 </div>
               ) : (
                 <div className="mt-4 overflow-x-auto border border-brand-border/20 bg-app-bg">
-                  <table className="w-full min-w-[520px] text-left">
+                  <table className="w-full min-w-lg text-left">
                     <caption className="sr-only">Recent protocol fee-generating trades</caption>
-                    <thead className="border-b border-brand-border/20 text-[11px] font-medium text-content-secondary">
+                    <thead className="border-b border-brand-border/20 text-xs font-medium text-content-secondary">
                       <tr>
-                        <th scope="col" className="px-3 py-2">Order</th>
-                        <th scope="col" className="px-3 py-2">Trader</th>
-                        <th scope="col" className="px-3 py-2">Volume</th>
-                        <th scope="col" className="px-3 py-2">Fee</th>
-                        <th scope="col" className="px-3 py-2 text-right">Tx</th>
+                        <th scope="col" className="px-2.5 py-2">Order</th>
+                        <th scope="col" className="px-2.5 py-2">Trader</th>
+                        <th scope="col" className="px-2.5 py-2 text-right">Volume</th>
+                        <th scope="col" className="px-2.5 py-2 text-right">Fee</th>
+                        <th scope="col" className="px-2.5 py-2 text-right">Tx</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -681,9 +676,9 @@ export function TreasuryPage() {
                             <span
                               className={
                                 row.side === 'Long'
-                                  ? 'text-positive'
+                                  ? 'text-chart-blue'
                                   : row.side === 'Short'
-                                    ? 'text-brand-orange'
+                                    ? 'text-chart-violet'
                                     : 'text-content-tertiary'
                               }
                             >
@@ -698,10 +693,10 @@ export function TreasuryPage() {
                               {shortAddress(row.account)}
                             </Link>
                           </td>
-                          <td className="whitespace-nowrap px-2.5 py-2 font-mono text-xs tabular-nums text-content-secondary">
+                          <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-xs tabular-nums text-content-secondary">
                             {formatCompactAssets(row.volumeAssets)}
                           </td>
-                          <td className="whitespace-nowrap px-2.5 py-2 font-mono text-xs font-semibold tabular-nums text-positive">
+                          <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-xs font-semibold tabular-nums text-content-primary">
                             {formatAssets(row.executionFeeAssets)}
                           </td>
                           <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-xs">
@@ -716,7 +711,7 @@ export function TreasuryPage() {
             </Panel>
 
             <Panel className="p-5 sm:p-6">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-3 max-xs:flex-col max-xs:items-start max-xs:gap-2 [&>a]:shrink-0">
                 <div>
                   <h2 className="text-base font-semibold">Treasury wallet movements</h2>
                   <p className="mt-0.5 text-xs text-content-tertiary">
@@ -742,14 +737,14 @@ export function TreasuryPage() {
                 </div>
               ) : (
                 <div className="mt-4 overflow-x-auto border border-brand-border/20 bg-app-bg">
-                  <table className="w-full min-w-[480px] text-left">
+                  <table className="w-full min-w-md text-left">
                     <caption className="sr-only">Treasury wallet transfers and withdrawals</caption>
-                    <thead className="border-b border-brand-border/20 text-[11px] font-medium text-content-secondary">
+                    <thead className="border-b border-brand-border/20 text-xs font-medium text-content-secondary">
                       <tr>
-                        <th scope="col" className="px-3 py-2">Type</th>
-                        <th scope="col" className="px-3 py-2">Amount</th>
-                        <th scope="col" className="px-3 py-2">Time (UTC)</th>
-                        <th scope="col" className="px-3 py-2 text-right">Tx</th>
+                        <th scope="col" className="px-2.5 py-2">Type</th>
+                        <th scope="col" className="px-2.5 py-2 text-right">Amount</th>
+                        <th scope="col" className="px-2.5 py-2">Time (UTC)</th>
+                        <th scope="col" className="px-2.5 py-2 text-right">Tx</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -760,10 +755,10 @@ export function TreasuryPage() {
                             key={`${mov.txHash}-${mov.kind}-${mov.blockNumber}`}
                             className="border-b border-brand-border/15 last:border-0"
                           >
-                            <td className="whitespace-nowrap px-2.5 py-2">
+                            <td className="whitespace-nowrap px-2 py-2">
                               <StatusPill tone={badge.tone} label={badge.label} />
                             </td>
-                            <td className="whitespace-nowrap px-2.5 py-2 font-mono text-xs font-semibold tabular-nums text-content-primary">
+                            <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-xs font-semibold tabular-nums text-content-primary">
                               {formatAssets(mov.amountAssets)}
                             </td>
                             <td className="whitespace-nowrap px-2.5 py-2 font-mono text-xs text-content-secondary">

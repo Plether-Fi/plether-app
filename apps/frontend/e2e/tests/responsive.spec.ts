@@ -106,6 +106,12 @@ async function expectPerpsLayout(page: Page, viewportWidth: number) {
 
   if (!instrumentBox || !tradeTicketBox || !chartBox || !accountBox) return
 
+  const skipChart = page.getByRole('link', { name: 'Skip to trading pane' })
+  await skipChart.focus()
+  await expect(skipChart).toBeInViewport()
+  await skipChart.press('Enter')
+  await expect(page.getByRole('region', { name: 'Trading pane', exact: true })).toBeFocused()
+
   const instrumentMetrics = instrument.locator('[data-perps-instrument-stat]')
   await expect(instrumentMetrics).toHaveCount(6)
 
@@ -132,13 +138,9 @@ async function expectPerpsLayout(page: Page, viewportWidth: number) {
   }
 
   if (viewportWidth < 1280) {
-    expect(instrumentBox.y + instrumentBox.height).toBeLessThanOrEqual(
-      tradeTicketBox.y
-    )
-    expect(tradeTicketBox.y + tradeTicketBox.height).toBeLessThanOrEqual(
-      chartBox.y
-    )
-    expect(chartBox.y + chartBox.height).toBeLessThanOrEqual(accountBox.y)
+    expect(instrumentBox.y + instrumentBox.height).toBeLessThanOrEqual(chartBox.y)
+    expect(chartBox.y + chartBox.height).toBeLessThanOrEqual(tradeTicketBox.y)
+    expect(tradeTicketBox.y + tradeTicketBox.height).toBeLessThanOrEqual(accountBox.y)
     return
   }
 

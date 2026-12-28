@@ -1,3 +1,11 @@
+import {
+  buildMacroMatrixCardSvg,
+  buildMacroOgScheduleSvg,
+  buildMacroRecapCardSvg,
+} from '../macro/macroCardSvg.js';
+import { buildMacroEventViewModel } from '../macro/viewModel.ts';
+import { macroShareOptions } from '../macro/shareStories.ts';
+
 export const OG_CARD_WIDTH = 1200;
 export const OG_CARD_HEIGHT = 630;
 
@@ -96,8 +104,10 @@ export function formatUsdgAssets(raw) {
   const value = BigInt(raw);
   const neg = value < 0n;
   const abs = neg ? -value : value;
-  const whole = abs / 1_000_000n;
-  const frac = (abs % 1_000_000n).toString().padStart(6, '0').slice(0, 2);
+  // Match formatAssets in the browser, including rounding up to the next whole USDG.
+  const cents = (abs + 5_000n) / 10_000n;
+  const whole = cents / 100n;
+  const frac = (cents % 100n).toString().padStart(2, '0');
   const formattedWhole = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return `${neg ? '−' : ''}${formattedWhole}.${frac} USDG`;
 }
@@ -130,7 +140,9 @@ function formatPrice18(raw) {
   if (/^\d+$/.test(trimmed)) {
     const units = BigInt(trimmed);
     if (units > 0n && units < 200_000_000n) {
-      return (Number(200_000_000n - units) / 1e8).toFixed(4);
+      return (Number(200_000_000n - units) / 1e8).toLocaleString('en-US', {
+        minimumFractionDigits: 4, maximumFractionDigits: 5,
+      });
     }
     const num = Number(units) / 1e18;
     return Number.isFinite(num) ? num.toFixed(4) : '—';
@@ -986,6 +998,9 @@ export function buildDefaultOgSvg() {
 
 export function buildOgCardSvg(data) {
   if (!data || data.kind === 'default') return buildDefaultOgSvg();
+  if (data.kind === 'macro_matrix') return buildMacroMatrixCardSvg(data);
+  if (data.kind === 'macro_recap') return buildMacroRecapCardSvg(data);
+  if (data.kind === 'macro_schedule') return buildMacroOgScheduleSvg(data);
 
   const networkTag = data.releaseVersion
     ? `${data.networkName} · ${data.releaseVersion}`
@@ -1108,7 +1123,7 @@ export function buildOgCardSvg(data) {
     const sideFg = data.side === 'short' ? '#ff572d' : '#00ff99';
     const roiText =
       data.roiBps != null && Number.isFinite(Number(data.roiBps))
-        ? `${Number(data.roiBps) > 0 ? '+' : ''}${(Number(data.roiBps) / 100).toFixed(2)}% ROI`
+        ? `${Number(data.roiBps) > 0 ? '+' : ''}${(Number(data.roiBps) / 100).toFixed(2)}% ROI before costs`
         : null;
     const subParts = [
       `${formatPrice18(data.entryPrice)} → ${data.exitOrMarkPrice ? formatPrice18(data.exitOrMarkPrice) : 'Open'}`,
@@ -1136,7 +1151,7 @@ export function buildOgCardSvg(data) {
     const body = `
       ${renderPill(60, 134, data.market || 'PLXY-PERP', '#3b212d', '#ffab9666', '#fff5f9')}
       ${renderPill(218, 134, sidePillText, `${sideFg}22`, `${sideFg}88`, sideFg)}
-      <text x="60" y="220" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">${data.status === 'open' ? 'NET PNL (INCL. UNREALIZED)' : 'POSITION LIFECYCLE NET PNL'}</text>
+      <text x="60" y="220" fill="#aa98a0" font-family="${SANS_FONT}" font-size="16" font-weight="700" letter-spacing="1.4">${data.status === 'open' ? 'DIRECTIONAL PNL (INCL. UNREALIZED)' : data.status === 'liquidated' ? 'ESTIMATED LIQUIDATION PNL' : 'DIRECTIONAL REALIZED PNL'}</text>
       <text x="60" y="304" fill="${color}" font-family="${MONO_FONT}" font-size="${String(pnlFontSize)}" font-weight="700">${escapeXml(netPnl.text)}</text>
       <text x="60" y="356" fill="#d8cbd0" font-family="${MONO_FONT}" font-size="22" font-weight="700">${escapeXml(subParts.join(' · '))}</text>
       ${renderMetricRibbon(stats, 412)}
@@ -2268,6 +2283,93 @@ export function selectOracleHealthOgCardData(healthPayload) {
     observedAt: data.live.latestPublishTime ?? data.observedAt ?? '',
     priceHistory24h: mapOraclePriceHistory24h(data.priceHistory24h),
     components,
+  };
+}
+
+export function selectMacroHubOgCardData(manifest, origin = 'https://insights.plether.com') {
+  if (!manifest) return null;
+  const nextEv = Array.isArray(manifest.events)
+    ? [...manifest.events]
+        .filter((e) => e.schedulingStatus === 'scheduled' && e.effectiveAt)
+        .sort((a, b) => Date.parse(a.effectiveAt) - Date.parse(b.effectiveAt))[0] ?? null
+    : null;
+  const networkName = manifest.network === 'sepolia' ? 'Arbitrum Sepolia' : 'Arbitrum One';
+  return {
+    kind: 'macro_schedule',
+    title: 'Plether Macro — USD Event Lab',
+    subtitle: 'Measured PLXY price paths & surprise reactions for US NFP and US CPI',
+    effectiveAt: nextEv?.effectiveAt ?? null,
+    evidenceLabel: 'Public read-only telemetry · Pyth FX basket (PLXY)',
+    canonicalUrl: `${origin}/macro`,
+    networkName,
+  };
+}
+
+export function selectMacroSeriesOgCardData(manifest, catalystKey, origin = 'https://insights.plether.com') {
+  const cat = Array.isArray(manifest?.catalysts)
+    ? manifest.catalysts.find((c) => c.key === catalystKey)
+    : null;
+  if (!cat) return null;
+  const nextEv = Array.isArray(manifest.events)
+    ? [...manifest.events]
+        .filter((e) => e.catalyst === catalystKey && e.schedulingStatus === 'scheduled' && e.effectiveAt)
+        .sort((a, b) => Date.parse(a.effectiveAt) - Date.parse(b.effectiveAt))[0] ?? null
+    : null;
+  const networkName = manifest.network === 'sepolia' ? 'Arbitrum Sepolia' : 'Arbitrum One';
+  return {
+    kind: 'macro_schedule',
+    title: cat.title,
+    subtitle: cat.seriesDefinition,
+    effectiveAt: nextEv?.effectiveAt ?? null,
+    evidenceLabel: `${cat.reporter} · ${cat.reportingUnit}`,
+    canonicalUrl: `${origin}/macro/${cat.key}`,
+    networkName,
+  };
+}
+
+export function selectMacroEventOgCardData(eventSnapshot, origin = 'https://insights.plether.com', cardId) {
+  if (!eventSnapshot?.event || !eventSnapshot?.catalyst) return null;
+  const { event, catalyst, archivedMetrics, cohort } = eventSnapshot;
+  const networkName = eventSnapshot.network === 'sepolia' ? 'Arbitrum Sepolia' : 'Arbitrum One';
+  // Cached link previews are pinned to the publication. Never fetch live prices
+  // or take a number supplied by the requester.
+  if (Array.isArray(eventSnapshot.peers) && Array.isArray(cohort?.scenarios) && event.values) {
+    const vm = buildMacroEventViewModel({ snapshot: eventSnapshot, nowMs: Date.parse(eventSnapshot.asOf) });
+    const options = macroShareOptions(vm, eventSnapshot, networkName, origin, cardId);
+    const selected = options.find(card => card.id === cardId) ?? options[0];
+    if (selected) return selected.data;
+  }
+  const details = {
+    slug: event.slug,
+    catalystKey: catalyst.key,
+    catalystTitle: catalyst.title,
+    referencePeriodLabel: event.referencePeriod,
+    effectiveAt: event.effectiveAt,
+    schedulingStatus: event.schedulingStatus,
+    contentRevision: event.contentRevision,
+    networkName,
+    canonicalUrl: `${origin}/macro/${event.slug}`,
+  };
+  // Older publishers sent a minimal snapshot with no comparison set.
+  for (const horizon of ['90m', '60m', '15m']) {
+    const checkpoint = archivedMetrics?.[`return${horizon}`];
+    if (checkpoint?.complete && Number.isFinite(checkpoint.returnPct)) {
+      return {
+        ...details,
+        kind: 'macro_recap',
+        horizon,
+        priceOnly: event.values?.firstActual == null,
+        returnPct: checkpoint.returnPct,
+      };
+    }
+  }
+
+  return {
+    ...details,
+    kind: 'macro_matrix',
+    medianAbs15mPct: cohort?.medianAbs15mPct,
+    eligiblePriceCount: cohort?.eligiblePriceCount,
+    sessionWindow: event.sessionWindow,
   };
 }
 

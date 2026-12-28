@@ -12,6 +12,7 @@ import {
   type WalletExposureResponse,
 } from '../api'
 import { WalletExposureSection } from '../components/WalletExposureSection'
+import { examplePosition } from '../test/positionAttribution'
 import { resolvePerpsChain } from '../utils/chain'
 import { PositionLifecyclePage } from './PositionLifecyclePage'
 
@@ -402,10 +403,21 @@ describe('WalletExposureSection', () => {
 
     // Switch chart from Net Exposure to Leverage
     fireEvent.click(screen.getByRole('button', { name: 'Leverage (×)' }))
-    expect(screen.getByRole('img', { name: /Wallet effective leverage over time/i })).toBeInTheDocument()
+    const exposure = screen.getByRole('slider', { name: /Wallet effective leverage over time/i })
+    fireEvent.keyDown(exposure, { key: 'Home' })
+    expect(exposure.getAttribute('aria-valuetext')).toContain('short')
+    expect(exposure.querySelector('path[stroke]')).toHaveAttribute('stroke', 'var(--color-chart-accent)')
+    expect(screen.getByText('Leverage').nextElementSibling).toHaveClass('text-chart-accent')
+    exposure.getBoundingClientRect = () => new DOMRect(30, 0, 360, 236)
+    fireEvent.pointerDown(exposure, { pointerType: 'touch', clientX: 100 })
+    expect(exposure.getAttribute('aria-valuetext')).toContain('flat, notional 0.00 USDG, leverage 0×')
+    fireEvent.keyDown(exposure, { key: 'End' })
+    expect(exposure.getAttribute('aria-valuetext')).toContain('long')
 
     // Filter positions table to Short only
     const table = screen.getByRole('table', { name: /Reconstructed Trading Account position lifecycles/i })
+    expect(within(table).getByRole('columnheader', { name: 'Directional PnL' })).toBeInTheDocument()
+    expect(screen.getByText(/ROI on peak margin exclude fees/)).toBeInTheDocument()
     expect(within(table).getAllByRole('link', { name: /Lifecycle →/i })).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: 'Short' }))
     expect(within(table).getAllByRole('link', { name: /Lifecycle →/i })).toHaveLength(1)
@@ -423,11 +435,41 @@ describe('PositionLifecyclePage', () => {
     )
   }
 
+  it('replays per-currency moves and links to the selected oracle without a separate share card', () => {
+    const data = examplePosition()
+    positionDetailQuery.mockReturnValue({ data })
+    show(`/wallets/${testAccount}/positions/pos-100-2`)
+    const slider = screen.getByRole('slider', { name: 'Replay currency contributions' })
+    expect(screen.getByRole('link', { name: /Explain P&L/ })).toHaveAttribute('href', '#currency-pnl')
+    expect(screen.getByText('VPI').parentElement).toHaveTextContent('Charge −4.00 USDG')
+    expect(screen.getByText('+124.50 USDG')).toBeInTheDocument()
+    expect(screen.getByText('+101.00 USDG')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Previous snapshot' }))
+    expect(screen.getByText('+39.75 USDG')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Oracle #1901/ })).toHaveAttribute('href', '/oracle/updates/1901')
+    expect(screen.queryByRole('button', { name: 'Share breakdown' })).not.toBeInTheDocument()
+    fireEvent.change(slider, { target: { value: '0' } })
+    expect(screen.getByText('−10.25 USDG')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Latest' }))
+    expect(screen.queryByRole('checkbox', { name: 'Exact amounts' })).not.toBeInTheDocument()
+    expect(screen.getByText('+101.00 USDG')).toBeInTheDocument()
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('+101.00 USDG'))
+    expect(screen.queryByRole('button', { name: 'Share breakdown' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Share card' })).toHaveLength(1)
+  })
+
   it('renders full open-to-close trajectory, MFE/MAE anatomy, protections, and timeline without $ prefixes', () => {
     const { container } = show()
+    expect(screen.getByText(/Breakdown unavailable/)).toBeInTheDocument()
 
     expect(screen.getByText(/PLXY-PERP/)).toBeInTheDocument()
     expect(screen.getByText(/Captured 77\.10% of peak MFE/)).toBeInTheDocument()
+    const performance = screen.getByText('PnL and ROI exclude fees, VPI and settlement adjustments.').parentElement
+    expect(performance).toHaveTextContent('Directional realized PnL')
+    expect(performance).toHaveTextContent('+320.00 USDG')
+    expect(performance).toHaveTextContent('+40.00% ROI on 800.00 USDG peak margin')
+    expect(screen.queryByText(/Net PnL/i)).not.toBeInTheDocument()
+    expect(screen.getByText('Rebate +0.80 USDG')).toHaveClass('text-positive')
     expect(screen.getByText(/#77 · ProtectionCreated/)).toBeInTheDocument()
     const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' })
     expect(within(breadcrumb).getByRole('link', { name: '@macro_fox' })).toHaveAttribute(
@@ -437,7 +479,10 @@ describe('PositionLifecyclePage', () => {
     expect(container.textContent).not.toContain('$')
 
     // Verify split green/orange gradient in Price & Levels mode (Short: orange above entry, green below)
-    const priceSvg = screen.getByRole('img', { name: /Position price trajectory chart/i })
+    const priceSvg = screen.getByRole('slider', { name: /Position price trajectory chart/i })
+    expect(screen.getByText('Open / Scale-in')).toBeInTheDocument()
+    expect(screen.getByText('Partial / Close')).toBeInTheDocument()
+    expect(screen.queryByText(/^(Add margin|Liquidated)$/)).not.toBeInTheDocument()
     const priceStops = Array.from(priceSvg.querySelectorAll('linearGradient stop')).map((s) =>
       s.getAttribute('stop-color'),
     )
@@ -445,9 +490,13 @@ describe('PositionLifecyclePage', () => {
     expect(priceStops).toContain('var(--color-positive-dark)')
 
     // Toggle chart modes cleanly
+    const eventKeys = /^(Open \/ Scale-in|Partial \/ Close|Add margin|Liquidated)$/
     fireEvent.click(screen.getByRole('button', { name: 'Unrealized PnL' }))
-    const pnlSvg = screen.getByRole('img', { name: /Position pnl trajectory chart/i })
-    expect(pnlSvg).toBeInTheDocument()
+    const pnlSvg = screen.getByRole('slider', { name: /Position pnl trajectory chart/i })
+    expect(screen.queryAllByText(eventKeys)).toHaveLength(0)
+    fireEvent.keyDown(pnlSvg, { key: 'Home' })
+    fireEvent.keyDown(pnlSvg, { key: 'ArrowRight' })
+    expect(pnlSvg.getAttribute('aria-valuetext')).toContain('unrealized P&L -105.00 USDG')
     const pnlStops = Array.from(pnlSvg.querySelectorAll('linearGradient stop')).map((s) =>
       s.getAttribute('stop-color'),
     )
@@ -455,11 +504,44 @@ describe('PositionLifecyclePage', () => {
     expect(pnlStops[pnlStops.length - 1]).toBe('var(--color-brand-orange)')
 
     fireEvent.click(screen.getByRole('button', { name: 'Leverage (×)' }))
-    expect(screen.getByRole('img', { name: /Position leverage trajectory chart/i })).toBeInTheDocument()
+    const leverage = screen.getByRole('slider', { name: /Position leverage trajectory chart/i })
+    expect(screen.queryAllByText(eventKeys)).toHaveLength(0)
+    fireEvent.keyDown(leverage, { key: 'Home' })
+    expect(screen.getByText('Lev').nextElementSibling).toHaveClass('text-chart-accent')
+    expect(leverage.querySelector('path[stroke]')).toHaveAttribute('stroke', 'var(--color-chart-accent)')
+    expect(leverage.querySelector('circle')).toHaveAttribute('fill', 'var(--color-chart-accent)')
 
     const timeline = screen.getByRole('table', { name: /Chronological position lifecycle events/i })
     expect(within(timeline).getByText('Open')).toBeInTheDocument()
     expect(within(timeline).getByText('Close')).toBeInTheDocument()
+  })
+
+  it('identifies unrealized PnL on an open position and keeps sub-cent costs separate', () => {
+    const position = { ...sampleDetail.position, ...sampleExposure.positions[0], totalVpiAssets: '245' }
+    positionDetailQuery.mockReturnValue({
+      data: { ...sampleDetail, position, events: [], priceSeries: [], protections: [] },
+      isLoading: false,
+      isError: false,
+    })
+
+    show(`/wallets/${testAccount}/positions/${position.positionId}`)
+    const performance = screen.getByText('Directional PnL (incl. unrealized)').parentElement
+    expect(performance).toHaveTextContent('+90.00 USDG')
+    expect(performance).toHaveTextContent('+5.45% ROI on 1.65K USDG peak margin')
+    expect(performance).toHaveTextContent(/PnL and ROI exclude fees/)
+    expect(screen.getByText('Net VPI').parentElement).toHaveTextContent('Charge −<0.01 USDG')
+  })
+
+  it('labels liquidation estimates and stops the replay before the unverified exit', () => {
+    const data = examplePosition()
+    data.position.status = 'liquidated'
+    data.events[1].activityType = 'Liquidated'
+    data.events[1].action = 'Liquidated'
+    positionDetailQuery.mockReturnValue({ data })
+    show()
+    expect(screen.getAllByText('Estimated liquidation PnL')).toHaveLength(2)
+    expect(screen.getByText(/Replay ends before liquidation/)).toBeInTheDocument()
+    expect(screen.queryByText('+101.00 USDG')).not.toBeInTheDocument()
   })
 
   it('fails closed cleanly when position lifecycle returns 404', () => {

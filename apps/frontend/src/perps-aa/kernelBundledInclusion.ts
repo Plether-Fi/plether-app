@@ -1,5 +1,5 @@
 import { isAddressEqual, parseAbiItem, parseEventLogs, toEventSelector, type PublicClient } from 'viem'
-import { type UserOperationReceipt } from 'viem/account-abstraction'
+import { entryPoint09Abi, type UserOperationReceipt } from 'viem/account-abstraction'
 import type { KernelOperationAttempt } from './kernelOperationJournal'
 
 const operationEvent = parseAbiItem('event UserOperationEvent(bytes32 indexed userOpHash, address indexed sender, address indexed paymaster, uint256 nonce, bool success, uint256 actualGasCost, uint256 actualGasUsed)')
@@ -29,6 +29,16 @@ export async function readKernelBundledInclusion(client: PublicClient, attempt: 
   for (let chunk = 0; chunk < maxChunks; chunk += 1) {
     const toBlock = head - BigInt(chunk) * MAX_LOG_RANGE_BLOCKS
     if (toBlock < 0n) break
+    // Keep the latest window fast. An older inclusion would have consumed
+    // this root nonce even if execution reverted. Recheck on every poll so a
+    // reorg can change the answer, and keep scanning if the read fails.
+    if (chunk === 1) {
+      const liveNonce = await client.readContract({
+        address: entryPoint, abi: entryPoint09Abi, functionName: 'getNonce',
+        args: [sender, 0n], blockNumber: head,
+      }).catch(() => undefined)
+      if (liveNonce !== undefined && liveNonce <= nonce) return undefined
+    }
     const fromBlock = toBlock >= MAX_LOG_RANGE_BLOCKS ? toBlock - (MAX_LOG_RANGE_BLOCKS - 1n) : 0n
     const candidates = await client.getLogs({
       address: entryPoint,

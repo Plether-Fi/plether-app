@@ -24,6 +24,7 @@ on:
           - repair
           - recover-closed-price-gap
           - recover-live-price-gap
+          - recover-reopened-price-gap
           - replay
           - finalizer-probe
       scope:
@@ -228,7 +229,7 @@ jobs:
                 exit 1
               fi
               ;;
-            estimate|migrate|set-history-target|status|recover-closed-price-gap|recover-live-price-gap|replay|finalizer-probe)
+            estimate|migrate|set-history-target|status|recover-closed-price-gap|recover-live-price-gap|recover-reopened-price-gap|replay|finalizer-probe)
               if [ "$SCOPE" != "none" ]; then
                 echo "::error title=Unexpected scope::Use none for $ACTION."
                 exit 1
@@ -307,7 +308,11 @@ jobs:
             exit 1
           fi
 
-          if [ "$ACTION" = "recover-closed-price-gap" ] || [ "$ACTION" = "recover-live-price-gap" ]; then
+          if [ "$ACTION" = "recover-reopened-price-gap" ] && [ "$TARGET_ENV" != "mainnet" ]; then
+            echo "::error::Reopened-market price recovery is restricted to mainnet."
+            exit 1
+          fi
+          if [ "$ACTION" = "recover-closed-price-gap" ] || [ "$ACTION" = "recover-live-price-gap" ] || [ "$ACTION" = "recover-reopened-price-gap" ]; then
             if { [ "$TARGET_ENV" != "sepolia" ] && [ "$TARGET_ENV" != "mainnet" ]; } || \
                [ "$CONFIRMATION" != "RUN ${ACTION^^} ON ${TARGET_ENV^^}" ]; then
               echo "::error title=Invalid price-gap recovery confirmation::The recovery requires its exact RUN confirmation phrase on SEPOLIA or MAINNET."
@@ -376,7 +381,7 @@ jobs:
           fi
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
@@ -459,7 +464,7 @@ jobs:
 
       - name: Require stable dual-write workers
         id: writers
-        if: inputs.action == 'backfill' || inputs.action == 'repair' || inputs.action == 'recover-closed-price-gap' || inputs.action == 'recover-live-price-gap' || inputs.action == 'replay' || inputs.action == 'finalizer-probe'
+        if: inputs.action == 'backfill' || inputs.action == 'repair' || inputs.action == 'recover-closed-price-gap' || inputs.action == 'recover-live-price-gap' || inputs.action == 'recover-reopened-price-gap' || inputs.action == 'replay' || inputs.action == 'finalizer-probe'
         env:
           ACTION: ${{ inputs.action }}
           AWS_PAGER: ''
@@ -2051,6 +2056,7 @@ jobs:
       - name: Build allowlisted command override
         id: command
         env:
+          GH_TOKEN: ${{ inputs.action == 'recover-reopened-price-gap' && github.token || '' }}
           ACTION: ${{ inputs.action }}
           SCOPE: ${{ inputs.scope }}
           FROM_TIMESTAMP: ${{ inputs.from_timestamp }}
@@ -2071,6 +2077,38 @@ jobs:
           umask 077
 
           overrides_file="$RUNNER_TEMP/candle-admin-overrides.json"
+          payload=""
+          script_sha256=""
+          loader=""
+          if [ "$ACTION" = "recover-reopened-price-gap" ]; then
+            if [[ "$TARGET_ENV" != "mainnet" || "$ECS_CONTAINER" != "plether-api" || "$SCOPE" != "none" ||
+                  ! "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ || -z "$HISTORY_REQUESTED_BY" || -z "$HISTORY_REQUEST_REFERENCE" ]]; then
+              echo "::error::Invalid reopened-market recovery target or audit identity."
+              exit 1
+            fi
+            reopened_script="$RUNNER_TEMP/recover-reopened-price-gap.mjs"
+            gh api "repos/$GITHUB_REPOSITORY/contents/apps/backend/scripts/recover-reopened-price-gap.mjs?ref=$GITHUB_SHA" \
+              --header 'Accept: application/vnd.github.raw+json' > "$reopened_script"
+            script_sha256=$(sha256sum < "$reopened_script" | cut -d ' ' -f1)
+            if [ "$script_sha256" != "0274fe7d371b7606bd8dd23fc31c17b9a55b2bffde127ece1aa454e832eccec7" ]; then
+              echo "::error::Reopened-market recovery source does not match the reviewed SHA-256."
+              exit 1
+            fi
+            echo "reopened_script_sha256=$script_sha256" >> "$GITHUB_OUTPUT"
+            # ECS measures the service-side serialization, which can be larger
+            # than the compact CLI input. Verify the same bytes after transport.
+            payload=$(gzip -n -9 -c < "$reopened_script" | base64 | tr -d '\n')
+            loader='
+              import { gunzipSync } from "node:zlib"
+              import { createHash } from "node:crypto"
+              const [payload, pin] = process.argv.splice(1, 2)
+              const source = gunzipSync(Buffer.from(payload, "base64"))
+              if (createHash("sha256").update(source).digest("hex") !== pin) {
+                throw Error("Recovery digest mismatch")
+              }
+              await import("data:text/javascript;base64," + source.toString("base64"))
+            '
+          fi
           effective_lock_timeout="$LOCK_TIMEOUT_MS"
           if [ -z "$effective_lock_timeout" ]; then
             if [ "$ACTION" = "migrate" ]; then
@@ -2079,7 +2117,10 @@ jobs:
               effective_lock_timeout=5000
             fi
           fi
-          jq -n \
+          jq -c -n -j \
+            --arg loader "$loader" \
+            --arg payload "$payload" \
+            --arg pin "$script_sha256" \
             --arg container "$ECS_CONTAINER" \
             --arg action "$ACTION" \
             --arg scope "$SCOPE" \
@@ -2143,6 +2184,12 @@ jobs:
                     {name: "EXPECTED_DATABASE_HOST", value: $expected_database_host}
                   ]
                 }]}
+              elif $action == "recover-reopened-price-gap" then
+                {containerOverrides: [{
+                  name: $container,
+                  command: ["node", "--input-type=module", "-e", $loader, $payload, $pin,
+                            $from, $to, $history_requested_by, $history_request_reference]
+                }]}
               elif $action == "recover-closed-price-gap" or $action == "recover-live-price-gap" then
                 {containerOverrides: [{
                   name: $container,
@@ -2167,6 +2214,15 @@ jobs:
               end
             ' > "$overrides_file"
 
+          override_bytes=$(wc -c < "$overrides_file")
+          if [[ "$ACTION" == "recover-reopened-price-gap" ]] && (( override_bytes > 6144 )); then
+            echo "::error::Compressed recovery exceeds the 6144-byte command budget."
+            exit 1
+          fi
+          if (( override_bytes > 8192 )); then
+            echo "::error::The serialized command exceeds the 8192-byte ECS override limit."
+            exit 1
+          fi
           echo "overrides_file=$overrides_file" >> "$GITHUB_OUTPUT"
           echo "Prepared the validated $ACTION command for $TARGET_ENV."
 
@@ -2844,8 +2900,9 @@ jobs:
           TO_TIMESTAMP: ${{ inputs.to_timestamp }}
           BOUNDARY: ${{ inputs.boundary }}
           HISTORY_START_TIMESTAMP: ${{ inputs.history_start_timestamp }}
-          PROTECTED_REQUESTED_BY: ${{ (inputs.action == 'set-history-target' || inputs.action == 'recover-closed-price-gap' || inputs.action == 'recover-live-price-gap') && github.actor || '' }}
-          PROTECTED_REQUEST_REFERENCE: ${{ (inputs.action == 'set-history-target' || inputs.action == 'recover-closed-price-gap' || inputs.action == 'recover-live-price-gap') && format('github:{0}:run:{1}', github.repository, github.run_id) || '' }}
+          PROTECTED_REQUESTED_BY: ${{ (inputs.action == 'set-history-target' || inputs.action == 'recover-closed-price-gap' || inputs.action == 'recover-live-price-gap' || inputs.action == 'recover-reopened-price-gap') && github.actor || '' }}
+          PROTECTED_REQUEST_REFERENCE: ${{ (inputs.action == 'set-history-target' || inputs.action == 'recover-closed-price-gap' || inputs.action == 'recover-live-price-gap' || inputs.action == 'recover-reopened-price-gap') && format('github:{0}:run:{1}', github.repository, github.run_id) || '' }}
+          RECOVERY_SCRIPT_SHA256: ${{ steps.command.outputs.reopened_script_sha256 }}
           SOURCE_TASK_DEFINITION: ${{ steps.resolved.outputs.source_task_definition }}
           TEMPORARY_TASK_DEFINITION: ${{ steps.resolved.outputs.task_definition }}
           TASK_ARN: ${{ steps.task.outputs.task_arn }}
@@ -2867,6 +2924,9 @@ jobs:
             printf -- '- Action: `%s`\n' "$ACTION"
             printf -- '- Environment: `%s`\n' "$TARGET_ENV"
             printf -- '- Workflow SHA: `%s`\n' "$GITHUB_SHA"
+            if [ "$ACTION" = "recover-reopened-price-gap" ]; then
+              printf -- '- Recovery script SHA-256: `%s`\n' "$RECOVERY_SCRIPT_SHA256"
+            fi
             printf -- '- Workflow run: `%s/actions/runs/%s`\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
             printf -- '- From timestamp: `%s`\n' "${FROM_TIMESTAMP:-not-applicable}"
             printf -- '- To timestamp: `%s`\n' "${TO_TIMESTAMP:-not-applicable}"
@@ -2934,7 +2994,7 @@ jobs:
             deadline=$((10#$TASK_STARTED_AT + 2700))
           elif [ "$ACTION" = "finalizer-probe" ]; then
             deadline=$((10#$TASK_STARTED_AT + 2400))
-          elif [ "$ACTION" = "recover-live-price-gap" ]; then
+          elif [ "$ACTION" = "recover-live-price-gap" ] || [ "$ACTION" = "recover-reopened-price-gap" ]; then
             deadline=$((10#$TASK_STARTED_AT + 900))
           else
             deadline=$((10#$TASK_STARTED_AT + 19800))
@@ -3415,6 +3475,7 @@ jobs:
             "$RUNNER_TEMP/candle-admin-registered-task-definition-tags.json" \
             "$RUNNER_TEMP/candle-admin-registration-attempted" \
             "$RUNNER_TEMP/candle-admin-overrides.json" \
+            "$RUNNER_TEMP/recover-reopened-price-gap.mjs" \
             "$RUNNER_TEMP/candle-admin-run-task.json" \
             "$RUNNER_TEMP/candle-admin-run-task-ambiguous" \
             "$RUNNER_TEMP/candle-admin-run-task-rejected" \

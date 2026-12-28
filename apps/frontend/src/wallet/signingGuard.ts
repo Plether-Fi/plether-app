@@ -1,5 +1,17 @@
 import type { EIP1193Provider } from '@privy-io/react-auth'
 import type { WalletSelection } from './selection'
+import {
+  getApprovedWalletConnectEvmChainIds,
+  getWalletConnectProvider,
+  isWalletConnectUnapprovedChainError,
+  parseRejectedWalletConnectChainId,
+  parseRpcChainIdParam,
+  pickApprovedWalletConnectChainId,
+  reconcileWalletConnectChain,
+  setWalletConnectActiveChain,
+  waitForWalletConnectApprovedChain,
+  WalletConnectChainNotApprovedError,
+} from './walletConnectSession'
 
 interface ProviderWallet {
   address: string
@@ -18,6 +30,20 @@ function requiresSelectedOwner(method: string): boolean {
     || method === 'wallet_revokePermissions'
     || method === 'wallet_switchEthereumChain'
     || method === 'wallet_addEthereumChain'
+}
+
+function isOffchainSignatureMethod(method: string): boolean {
+  return method === 'personal_sign'
+    || method === 'eth_sign'
+    || method === 'eth_signTypedData'
+    || method === 'eth_signTypedData_v3'
+    || method === 'eth_signTypedData_v4'
+}
+
+function isChainBoundTransactionMethod(method: string): boolean {
+  return method === 'eth_sendTransaction'
+    || method === 'eth_signTransaction'
+    || method === 'wallet_sendCalls'
 }
 
 export const EXPIRED_WALLET_SESSION_MESSAGE = 'Your wallet session expired. Please sign in again.'
@@ -40,6 +66,8 @@ export function isMissingPrivyAuthTokenError(error: unknown): boolean {
 
 export interface SigningGuardOptions {
   onAuthTokenMissing?: () => void
+  preferredChainIds?: readonly number[]
+  sessionUpdateTimeoutMs?: number
 }
 
 // A bridge connector can finish initializing after its owner was deselected.
@@ -51,6 +79,8 @@ export function createSigningGuard(initialOwner: WalletSelection, options?: Sign
   let ready = false
   let revision = 0
   let onAuthTokenMissing = options?.onAuthTokenMissing
+  const preferredChainIds = options?.preferredChainIds
+  const sessionUpdateTimeoutMs = options?.sessionUpdateTimeoutMs
 
   const assertSelected = (address: string) => {
     if (!ready || owner !== address.toLowerCase()) {
@@ -87,16 +117,135 @@ export function createSigningGuard(initialOwner: WalletSelection, options?: Sign
           if (property === 'getEthereumProvider') {
             return async () => {
               const provider = await target.getEthereumProvider()
+              reconcileWalletConnectChain(provider, address, preferredChainIds)
               return new Proxy(provider, {
                 get(providerTarget, providerProperty) {
                   if (providerProperty === 'request') {
                     return async (args: Parameters<EIP1193Provider['request']>[0]) => {
                       const requiresOwner = requiresSelectedOwner(args.method)
                       if (requiresOwner) assertSelected(address)
+
+                      if (args.method === 'wallet_switchEthereumChain') {
+                        const wcProvider = getWalletConnectProvider(providerTarget)
+                        const targetChainId = parseRpcChainIdParam(args.params)
+                        const approvedBefore = wcProvider
+                          ? getApprovedWalletConnectEvmChainIds(wcProvider.session, address)
+                          : []
+                        const previousApprovedChainId = wcProvider && approvedBefore.length > 0
+                          ? pickApprovedWalletConnectChainId(wcProvider, address, preferredChainIds)
+                          : undefined
+                        try {
+                          const result: unknown = await providerTarget.request(args)
+                          if (wcProvider && targetChainId !== undefined && approvedBefore.length > 0) {
+                            const approved = await waitForWalletConnectApprovedChain(
+                              wcProvider,
+                              targetChainId,
+                              address,
+                              sessionUpdateTimeoutMs,
+                            )
+                            if (!approved) {
+                              const fallbackChainId = previousApprovedChainId
+                                ?? pickApprovedWalletConnectChainId(wcProvider, address, preferredChainIds)
+                              if (fallbackChainId !== undefined) {
+                                setWalletConnectActiveChain(wcProvider, fallbackChainId)
+                              }
+                              throw new WalletConnectChainNotApprovedError(targetChainId)
+                            }
+                          }
+                          return result
+                        } catch (error) {
+                          if (wcProvider && previousApprovedChainId !== undefined) {
+                            const approvedNow = getApprovedWalletConnectEvmChainIds(wcProvider.session, address)
+                            if (
+                              approvedNow.length > 0 &&
+                              (typeof wcProvider.chainId !== 'number' || !approvedNow.includes(wcProvider.chainId))
+                            ) {
+                              setWalletConnectActiveChain(wcProvider, previousApprovedChainId)
+                            }
+                          }
+                          if (requiresOwner && wallet.walletClientType === 'privy' && isMissingPrivyAuthTokenError(error)) {
+                            onAuthTokenMissing?.()
+                            throw new Error(EXPIRED_WALLET_SESSION_MESSAGE, { cause: error })
+                          }
+                          throw error
+                        }
+                      }
+
+                      if (isChainBoundTransactionMethod(args.method)) {
+                        const wcProvider = getWalletConnectProvider(providerTarget)
+                        if (wcProvider) {
+                          const approvedChainIds = getApprovedWalletConnectEvmChainIds(wcProvider.session, address)
+                          if (
+                            approvedChainIds.length > 0 &&
+                            typeof wcProvider.chainId === 'number' &&
+                            !approvedChainIds.includes(wcProvider.chainId)
+                          ) {
+                            throw new WalletConnectChainNotApprovedError(wcProvider.chainId)
+                          }
+                        }
+                      }
+
+                      const isOffchainSignature = isOffchainSignatureMethod(args.method)
+                      const wcState = isOffchainSignature || args.method === 'wallet_addEthereumChain'
+                        ? reconcileWalletConnectChain(providerTarget, address, preferredChainIds)
+                        : undefined
+
                       try {
                         const result: unknown = await providerTarget.request(args)
+                        if (
+                          args.method === 'wallet_addEthereumChain' &&
+                          wcState?.wcProvider &&
+                          wcState.approvedChainIds.length > 0
+                        ) {
+                          const driftedChainId = typeof wcState.wcProvider.chainId === 'number'
+                            ? wcState.wcProvider.chainId
+                            : undefined
+                          if (
+                            driftedChainId !== undefined &&
+                            !getApprovedWalletConnectEvmChainIds(wcState.wcProvider.session, address).includes(driftedChainId)
+                          ) {
+                            const approved = await waitForWalletConnectApprovedChain(
+                              wcState.wcProvider,
+                              driftedChainId,
+                              address,
+                              sessionUpdateTimeoutMs,
+                            )
+                            if (!approved) {
+                              const fallbackChainId = wcState.activeChainId
+                                ?? pickApprovedWalletConnectChainId(wcState.wcProvider, address, preferredChainIds)
+                              if (fallbackChainId !== undefined) {
+                                setWalletConnectActiveChain(wcState.wcProvider, fallbackChainId)
+                              }
+                              throw new WalletConnectChainNotApprovedError(driftedChainId)
+                            }
+                          }
+                        }
                         return result
                       } catch (error) {
+                        if (isOffchainSignature && isWalletConnectUnapprovedChainError(error) && wcState?.wcProvider) {
+                          const rejectedChainId = parseRejectedWalletConnectChainId(error)
+                            ?? (typeof wcState.wcProvider.chainId === 'number' ? wcState.wcProvider.chainId : undefined)
+                          const fallbackChainId = pickApprovedWalletConnectChainId(
+                            wcState.wcProvider,
+                            address,
+                            preferredChainIds,
+                            rejectedChainId,
+                          )
+                          if (fallbackChainId !== undefined) {
+                            setWalletConnectActiveChain(wcState.wcProvider, fallbackChainId)
+                            if (wcState.wcProvider.chainId === fallbackChainId) {
+                              const retryResult: unknown = await providerTarget.request(args)
+                              return retryResult
+                            }
+                            if (typeof wcState.wcProvider.signer?.request === 'function') {
+                              const retryResult: unknown = await wcState.wcProvider.signer.request(
+                                args,
+                                `eip155:${String(fallbackChainId)}`,
+                              )
+                              return retryResult
+                            }
+                          }
+                        }
                         if (requiresOwner && wallet.walletClientType === 'privy' && isMissingPrivyAuthTokenError(error)) {
                           onAuthTokenMissing?.()
                           throw new Error(EXPIRED_WALLET_SESSION_MESSAGE, { cause: error })

@@ -14,7 +14,9 @@ import {
 } from '../stores/legalTermsGateStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useWalletActions } from '../wallet/useWalletActions'
+import { isWalletConnectUnapprovedChainError } from '../wallet/walletConnectSession'
 import { Alert, Button, Modal, ModalActions } from './ui'
+import { externalLinkRel } from '../utils/firstPartyLink'
 
 const LEGAL_PATHS = new Set(['/terms', '/privacy', '/risk'])
 
@@ -23,7 +25,7 @@ function ExternalLegalLink({ href, children }: { href: string; children: string 
     <a
       href={href}
       target="_blank"
-      rel="noopener noreferrer"
+      rel={externalLinkRel(href)}
       className="inline-flex items-baseline gap-0.5 text-brand-peach hover:text-content-primary"
     >
       <span className="underline underline-offset-4">{children}</span>
@@ -169,9 +171,11 @@ function WalletTermsAcceptanceDialog({
       setErrorMessage(
         isUserRejectedSignatureError(error)
           ? 'Signature was rejected in your wallet. Sign to confirm and stay connected, or click Decline to disconnect.'
-          : error instanceof Error
-            ? error.message
-            : 'Could not obtain a wallet signature. Try again or click Decline to disconnect.',
+          : isWalletConnectUnapprovedChainError(error)
+            ? 'Your wallet session does not support signing on the active network. Click Decline to disconnect, then reconnect your wallet and try again.'
+            : error instanceof Error
+              ? error.message
+              : 'Could not obtain a wallet signature. Try again or click Decline to disconnect.',
       )
       return
     }

@@ -101,6 +101,7 @@ vi.mock('@privy-io/react-auth/ui', () => ({
 vi.mock('../hooks', async () => import('../hooks/useSwitchToArbitrumSepolia'))
 
 import { config } from '../config/wagmi'
+import { DeferredWalletProvider } from './DeferredWalletProvider'
 import { WalletProvider } from './WalletProvider'
 import { useWalletActions } from './useWalletActions'
 import { ConnectButton } from '../components/wallet/ConnectButton'
@@ -236,6 +237,49 @@ beforeEach(() => {
 afterEach(() => { cleanup() })
 
 describe('WalletProvider and installed Privy/Wagmi bridge integration', () => {
+  it('keeps form input and the active signer in sync through deferred connection and disconnect', async () => {
+    const external = testWallet(0)
+    sdk.wallets = [external.wallet]
+    sessionStorage.setItem(selectionKey, 'disconnected')
+    render(
+      <DeferredWalletProvider queryClient={new QueryClient()}>
+        <MemoryRouter initialEntries={['/vaults']}>
+          <Probe /><ConnectButton /><input aria-label="Amount" />
+        </MemoryRouter>
+      </DeferredWalletProvider>
+    )
+    const amount = screen.getByRole('textbox', { name: 'Amount' })
+    fireEvent.change(amount, { target: { value: '12.3' } })
+    expect(sdk.events.size).toBe(0)
+    expect(actions.signerReady).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Wallet' }))
+    await waitFor(() => { expect(sdk.connect).toHaveBeenCalledTimes(1) })
+    await emit('connect', 'onSuccess', { wallet: external.wallet })
+    await expectConnected(external.account.address)
+    expect(screen.getByRole('button', { name: /^Open wallet account / })).toBeEnabled()
+    await act(async () => { await actions.disconnect() })
+    await expectDisconnected()
+    expect(screen.getByRole('textbox', { name: 'Amount' })).toBe(amount)
+    expect(amount).toHaveValue('12.3')
+    expect(sdk.connect).toHaveBeenCalledTimes(1)
+  })
+
+  it('loads a saved owner immediately and never requests the picker while restoring', async () => {
+    const embedded = testWallet(0, 'privy')
+    sdk.authenticated = true
+    sdk.user = { id: 'returning-user', linkedAccounts: [{ type: 'google_oauth' }] }
+    sdk.wallets = [embedded.wallet]
+    localStorage.setItem(selectionKey, embedded.account.address)
+    render(
+      <DeferredWalletProvider queryClient={new QueryClient()}>
+        <MemoryRouter><Probe /><ConnectButton /></MemoryRouter>
+      </DeferredWalletProvider>
+    )
+    expect(screen.getByRole('button', { name: 'Connecting…' })).toBeDisabled()
+    await expectConnected(embedded.account.address)
+    expect(sdk.connect).not.toHaveBeenCalled()
+  })
+
   it('keeps the header loading through SDK restoration and delayed signer connection without flashing Select Wallet', async () => {
     const embedded = testWallet(0, 'privy')
     let finishProvider!: (provider: typeof embedded.provider) => void
@@ -1162,5 +1206,103 @@ describe('WalletProvider and installed Privy/Wagmi bridge integration', () => {
     const message = 'Connected owner after switching network'
     const signature = await client.signMessage({ message })
     expect(await verifyMessage({ address: test.account.address, message, signature })).toBe(true)
+  })
+
+  it('heals a WalletConnect session stuck on unapproved Arbitrum Sepolia so offchain signing succeeds and manual switches fail safely', async () => {
+    const account = privateKeyToAccount(`0x${(9).toString(16).padStart(64, '0')}` as Hex)
+    const listeners = new Map<string, Set<(value: unknown) => void>>()
+    const approvedChains = new Set([1])
+    let universalChainId = 1
+
+    const wcProvider = {
+      isWalletConnect: true,
+      chainId: 421614,
+      session: {
+        namespaces: {
+          eip155: {
+            accounts: [`eip155:1:${account.address}`],
+            methods: ['personal_sign', 'wallet_switchEthereumChain'],
+          },
+        },
+      },
+      signer: {
+        rpcProviders: { eip155: { chainId: 1 } },
+        setDefaultChain(caipChain: string) {
+          const next = Number(caipChain.replace('eip155:', ''))
+          universalChainId = next
+          wcProvider.chainId = next
+          wcProvider.signer.rpcProviders.eip155.chainId = next
+          listeners.get('chainChanged')?.forEach(fn => { fn(`0x${next.toString(16)}`) })
+        },
+      },
+      on(event: string, fn: (value: unknown) => void) {
+        if (!listeners.has(event)) listeners.set(event, new Set())
+        listeners.get(event)!.add(fn)
+      },
+      removeListener(event: string, fn: (value: unknown) => void) {
+        listeners.get(event)?.delete(fn)
+      },
+    }
+
+    const request = vi.fn(async ({ method, params = [] }: { method: string; params?: readonly unknown[] }) => {
+      if (method === 'eth_chainId') return `0x${universalChainId.toString(16)}`
+      if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [account.address]
+      if (method === 'wallet_switchEthereumChain') {
+        const next = Number((params[0] as { chainId: string }).chainId)
+        // Reproduces @walletconnect/universal-provider handleSwitchChain mutating
+        // defaultChain even when the mobile wallet never sends session_update.
+        universalChainId = next
+        wcProvider.chainId = next
+        wcProvider.signer.rpcProviders.eip155.chainId = next
+        listeners.get('chainChanged')?.forEach(fn => { fn(`0x${next.toString(16)}`) })
+        return null
+      }
+      if (method === 'personal_sign') {
+        if (!approvedChains.has(wcProvider.chainId)) {
+          throw new Error(`Missing or invalid. request() chainId: eip155:${String(wcProvider.chainId)}`)
+        }
+        return account.signMessage({ message: { raw: params[0] as Hex } })
+      }
+      throw new Error(`Unsupported method: ${method}`)
+    })
+
+    const proxyProvider = {
+      walletProvider: wcProvider,
+      request,
+      on: wcProvider.on,
+      removeListener: wcProvider.removeListener,
+    }
+
+    const wallet = {
+      address: account.address,
+      chainId: 'eip155:1',
+      chainType: 'ethereum',
+      type: 'ethereum',
+      walletClientType: 'wallet_connect',
+      connectorType: 'wallet_connect_v2',
+      meta: { id: 'wallet_connect_v2', name: 'WalletConnect' },
+      getEthereumProvider: vi.fn(async () => proxyProvider),
+      disconnect: vi.fn(),
+    } as unknown as ConnectedWallet
+
+    sdk.wallets = [wallet]
+    mount(true)
+    await expectConnected(account.address)
+    expect(wcProvider.chainId).toBe(1)
+
+    const client = await getWalletClient(config)
+    const termsMessage = 'Plether Terms of Service Acceptance'
+    const signature = await client.signMessage({ message: termsMessage })
+    expect(await verifyMessage({ address: account.address, message: termsMessage, signature })).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Switch wallet network to Arbitrum Sepolia' }))
+    await waitFor(() => {
+      expect(screen.getByText(/WalletConnect session does not include Arbitrum Sepolia/i)).toBeInTheDocument()
+    })
+    expect(wcProvider.chainId).toBe(1)
+    expect(config.state.chainId).toBe(1)
+
+    const secondSignature = await (await getWalletClient(config)).signMessage({ message: 'Still signs cleanly after failed switch' })
+    expect(await verifyMessage({ address: account.address, message: 'Still signs cleanly after failed switch', signature: secondSignature })).toBe(true)
   })
 })

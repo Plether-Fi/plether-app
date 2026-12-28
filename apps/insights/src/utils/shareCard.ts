@@ -4,6 +4,15 @@ import { getOfficialBadgePaths } from '../divisions/badgeArtwork'
 import type { Tier } from '../divisions/rules'
 import { formatPlxyQuantity } from '../api/wallets'
 import { buildAddressAvatarInnerSvg } from './addressAvatar'
+import {
+  buildMacroMatrixCardSvg,
+  buildMacroRecapCardSvg,
+  macroCardText,
+} from '../macro/macroCardSvg.js'
+import type {
+  MacroMatrixCardPayload,
+  MacroRecapCardPayload,
+} from '../macro/viewModel.ts'
 import { formatAssets, formatCompactAssets, formatPrice, formatUtc, shortAddress } from './format'
 
 export const SHARE_CARD_WIDTH = 1200
@@ -233,6 +242,9 @@ export interface PartnershipLockupShareCardData {
   shareUrl?: string | null
 }
 
+export type MacroMatrixShareCardData = MacroMatrixCardPayload
+export type MacroRecapShareCardData = MacroRecapCardPayload
+
 export type ShareCardData =
   | TradeShareCardData
   | OpenTradeShareCardData
@@ -245,6 +257,8 @@ export type ShareCardData =
   | ProtocolTimelockShareCardData
   | TradingSummaryShareCardData
   | PartnershipLockupShareCardData
+  | MacroMatrixShareCardData
+  | MacroRecapShareCardData
 
 const TIER_COLORS: Record<string, { primary: string; secondary: string; glow: string }> = {
   iron: { primary: '#FFAB96', secondary: '#F2CF71', glow: '#FFAB96' },
@@ -1017,6 +1031,12 @@ function renderFrame(
 }
 
 export function buildShareCardSvg(data: ShareCardData): string {
+  if (data.kind === 'macro_matrix') {
+    return buildMacroMatrixCardSvg(data, renderEmbeddedFontStyle())
+  }
+  if (data.kind === 'macro_recap') {
+    return buildMacroRecapCardSvg(data, renderEmbeddedFontStyle())
+  }
   if (data.kind === 'trade') {
     const pnl = formatSignedUsdg(data.realizedPnlAssets)
     const color = toneHex(pnl.tone)
@@ -1106,7 +1126,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
     const sideFg = data.side === 'short' ? '#ff572d' : '#00ff99'
     const roiText =
       data.roiBps != null && Number.isFinite(data.roiBps)
-        ? `${data.roiBps > 0 ? '+' : ''}${(data.roiBps / 100).toFixed(2)}% ROI`
+        ? `${data.roiBps > 0 ? '+' : ''}${(data.roiBps / 100).toFixed(2)}% ROI before costs`
         : null
     const subParts: string[] = [
       `${formatPrice(data.entryPrice)} → ${data.exitOrMarkPrice ? formatPrice(data.exitOrMarkPrice) : 'Open'}`,
@@ -1134,7 +1154,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
     const body = `
       ${renderPill(60, 134, data.market, '#3b212d', '#ffab9666', '#fff5f9')}
       ${renderPill(218, 134, sidePillText, `${sideFg}22`, `${sideFg}88`, sideFg)}
-      <text x="60" y="220" fill="#aa98a0" font-family="${SHARE_SANS_FONT}" font-size="16" font-weight="600" letter-spacing="1.4">${data.status === 'open' ? 'NET PNL (INCL. UNREALIZED)' : 'POSITION LIFECYCLE NET PNL'}</text>
+      <text x="60" y="220" fill="#aa98a0" font-family="${SHARE_SANS_FONT}" font-size="16" font-weight="600" letter-spacing="1.4">${data.status === 'open' ? 'DIRECTIONAL PNL (INCL. UNREALIZED)' : data.status === 'liquidated' ? 'ESTIMATED LIQUIDATION PNL' : 'DIRECTIONAL REALIZED PNL'}</text>
       <text x="60" y="304" fill="${color}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${String(pnlFontSize)}" font-weight="800">${escapeXml(netPnl.text)}</text>
       <text x="60" y="356" fill="#d8cbd0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="22" font-weight="600">${escapeXml(subParts.join(' · '))}</text>
       ${renderMetricRibbon(stats, 412)}
@@ -1550,7 +1570,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
 
   if (data.kind === 'trading_summary') {
     const categoryColor = '#F2CF71'
-    const badgeLabel = (data.badgeLabel || 'WEEKLY TAPE').toUpperCase()
+    const badgeLabel = (data.badgeLabel?.trim() ? data.badgeLabel : 'WEEKLY TAPE').toUpperCase()
     const badDebtZero = !data.badDebtAssets || data.badDebtAssets === '0'
     const catPillW = pillWidth('TRADING SUMMARY')
     const badgePillX = 60 + catPillW + 12
@@ -1640,7 +1660,7 @@ export function buildShareCardSvg(data: ShareCardData): string {
 
   if (data.kind === 'partnership_lockup') {
     const categoryColor = '#3B82F6'
-    const badgeLabel = (data.badgeLabel || 'ECOSYSTEM').toUpperCase()
+    const badgeLabel = (data.badgeLabel?.trim() ? data.badgeLabel : 'ECOSYSTEM').toUpperCase()
     const catPillW = pillWidth('PARTNERSHIP')
     const badgePillX = 60 + catPillW + 12
 
@@ -1738,6 +1758,19 @@ export function svgToDataUrl(svg: string): string {
 }
 
 export function shareCardFilename(data: ShareCardData): string {
+  if ((data.kind === 'macro_matrix' || data.kind === 'macro_recap') && data.story) {
+    const safeSlug = data.slug.replace(/[^a-z0-9_-]/gi, '').toLowerCase()
+    const horizon = data.story.type === 'move' && data.kind === 'macro_recap' ? '-' + data.horizon : ''
+    return `plether-macro-${safeSlug}-r${String(data.contentRevision)}-${data.story.type}${horizon}.png`
+  }
+  if (data.kind === 'macro_matrix') {
+    const safeSlug = data.slug.replace(/[^a-z0-9_-]/gi, '').toLowerCase()
+    return `plether-macro-matrix-${safeSlug}-r${String(data.contentRevision)}.png`
+  }
+  if (data.kind === 'macro_recap') {
+    const safeSlug = data.slug.replace(/[^a-z0-9_-]/gi, '').toLowerCase()
+    return `plether-macro-recap-${safeSlug}-r${String(data.contentRevision)}-${data.horizon}.png`
+  }
   if (data.kind === 'liquidity_efficiency') {
     return 'plether-liquidity-efficiency.png'
   }
@@ -1762,7 +1795,9 @@ export function shareCardFilename(data: ShareCardData): string {
 
 export function buildShareTweetUrl(data: ShareCardData, pageUrl: string): string {
   let headline: string
-  if (data.kind === 'liquidity_efficiency') {
+  if (data.kind === 'macro_matrix' || data.kind === 'macro_recap') {
+    headline = macroCardText(data)
+  } else if (data.kind === 'liquidity_efficiency') {
     const turn24 = data.turnover24hX100 != null ? `${(data.turnover24hX100 / 100).toFixed(2)}x` : null
     const turn7 = data.turnover7dAvgDailyX100 != null ? `${(data.turnover7dAvgDailyX100 / 100).toFixed(2)}x/d` : null
     const oiPct = data.grossOiToPoolBps != null ? `${(data.grossOiToPoolBps / 100).toFixed(1)}%` : null
@@ -1791,7 +1826,7 @@ export function buildShareTweetUrl(data: ShareCardData, pageUrl: string): string
     const netPnl = formatSignedUsdg(data.netPnlAssets).text
     const stateLabel =
       data.status === 'open' ? 'Live' : data.status === 'liquidated' ? 'Liquidated' : 'Closed'
-    headline = `${stateLabel} ${data.side.toUpperCase()} ${data.market} lifecycle on Plether: ${netPnl} net PnL (${data.maxLeverageLabel} max lev, held ${data.durationLabel}).`
+    headline = `${stateLabel} ${data.side.toUpperCase()} ${data.market} lifecycle on Plether with ${netPnl} ${data.status === 'liquidated' ? 'estimated liquidation' : 'directional'} PnL before costs (${data.maxLeverageLabel} max lev, held ${data.durationLabel}).`
   } else if (data.kind === 'division') {
     const tierPart = data.tier ? `${data.tier} Division` : 'Plether Divisions'
     const rankPart = data.rank !== null ? `Rank #${String(data.rank)} ` : ''

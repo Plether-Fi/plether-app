@@ -108,6 +108,7 @@ function FreshnessIndicator({ stat }: { stat: PerpsInstrumentStat }) {
     <Tooltip title={`Oracle ${stat.freshness}`} content={stat.freshnessTooltip ?? `Oracle ${stat.freshness}`} position="bottom">
       <span
         className={`h-2 w-2 shrink-0 rounded-full bg-current ${freshnessToneClass(stat.freshness)}`}
+        role="img"
         aria-label={`Oracle ${stat.freshness}`}
         tabIndex={0}
       />
@@ -158,6 +159,7 @@ function InstrumentStatLabel({ stat }: { stat: PerpsInstrumentStat }) {
         >
           <span
             className={INFO_TOOLTIP_TRIGGER_CLASS_NAME}
+            role="img"
             aria-label={`${stat.label} details`}
             tabIndex={0}
           >
@@ -407,7 +409,7 @@ function HoverDetailsStat({
 
 function directionalBadgeClass(side: PerpsDirectionalLimitSide | undefined): string {
   if (side === 'long') return 'border-positive/40 bg-positive/10 text-positive'
-  if (side === 'short') return 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
+  if (side === 'short') return 'border-brand-orange/40 bg-brand-orange/10 text-brand-peach'
   return 'border-brand-border/30 bg-app-bg/30 text-content-secondary'
 }
 
@@ -628,7 +630,7 @@ function DirectionalLimitStat({
           ) : null}
 
           <div className="mt-4 flex flex-wrap items-start justify-between gap-2 border-t border-brand-border/20 pt-3 text-[11px] leading-4 text-content-secondary">
-            <p className="min-w-0 flex-1">
+            <p className="min-w-0 grow basis-48">
               {poolCapacity
                 ? 'Capacity at the latest mark, before VPI and fees. Your Max may be lower.'
                 : 'Position imbalance affects VPI. Payout backing also limits new positions.'}
@@ -638,7 +640,7 @@ function DirectionalLimitStat({
               title={DOCS_LINKS.virtualPriceImpact.title}
               className="shrink-0"
             >
-              Learn more
+              {DOCS_LINKS.virtualPriceImpact.title}
             </DocsLink>
           </div>
         </div>

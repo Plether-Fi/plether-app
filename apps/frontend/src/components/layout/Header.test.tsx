@@ -21,7 +21,7 @@ describe('Header', () => {
 
     const leaderboardLink = screen.getByRole('link', { name: 'Leaderboard' })
     expect(leaderboardLink).toHaveAttribute('target', '_blank')
-    expect(leaderboardLink).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(leaderboardLink).toHaveAttribute('rel', 'noopener')
 
     const icon = leaderboardLink.querySelector('.material-symbols-outlined')
     expect(icon).not.toBeNull()

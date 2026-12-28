@@ -63,7 +63,7 @@ function BreakdownWaterfall({ breakdown }: { breakdown: TradeBreakdown }) {
       aria-label="Execution reconciliation waterfall"
       className="mb-5 border border-brand-border/20 bg-app-bg/55 p-4"
     >
-      <div className="mb-3 flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold uppercase tracking-kicker text-content-tertiary">
         <span>Account change bridge</span>
         <span className="font-mono font-normal normal-case tracking-normal">0 baseline → net</span>
       </div>
@@ -86,19 +86,19 @@ function BreakdownWaterfall({ breakdown }: { breakdown: TradeBreakdown }) {
           return (
             <div
               key={`${step.label}-${step.isTotal ? 'total' : 'step'}`}
-              className={`grid grid-cols-[minmax(0,118px)_1fr_minmax(0,98px)] items-center gap-3 text-xs ${
+              className={`grid grid-cols-2 items-center gap-x-3 gap-y-1 text-xs xs:grid-cols-breakdown ${
                 step.isTotal ? 'border-t border-brand-border/25 pt-2 font-semibold' : ''
               }`}
             >
               <span
-                className={`truncate ${
+                className={`xs:truncate ${
                   step.isTotal ? 'text-content-primary' : 'text-content-secondary'
                 }`}
                 title={step.label}
               >
                 {step.label}
               </span>
-              <div className="relative h-3.5 bg-surface-panel/70">
+              <div className="relative order-last col-span-full h-4 bg-surface-panel/70 xs:order-none xs:col-auto">
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-y-0 w-px bg-brand-peach/35"
@@ -180,7 +180,7 @@ export function ExactUsdgAmount({
   return (
     <span className={`whitespace-nowrap font-mono tabular-nums ${primaryTone}`}>
       <span>{primary}</span>
-      {subCents ? <span className="text-[11px] text-content-tertiary">{subCents}</span> : null}
+      {subCents ? <span className="text-xs text-content-tertiary">{subCents}</span> : null}
       {unit ? <span className="text-xs font-normal text-content-tertiary">{unit}</span> : null}
     </span>
   )
@@ -232,7 +232,7 @@ export function TradeBreakdownDetails({ item, assetKind }: { item: WalletActivit
       <BreakdownWaterfall breakdown={breakdown} />
       <dl className="divide-y divide-brand-border/15">
         {breakdown.lines.map((line) => (
-          <div key={line.label} className="flex items-baseline justify-between gap-6 py-2.5">
+          <div key={line.label} className="flex items-baseline justify-between gap-2 sm:gap-6 py-2.5">
             <dt className={line.value === 0n ? 'text-content-tertiary' : 'text-content-secondary'}>
               {line.label}
             </dt>
@@ -241,7 +241,7 @@ export function TradeBreakdownDetails({ item, assetKind }: { item: WalletActivit
             </dd>
           </div>
         ))}
-        <div className="flex items-baseline justify-between gap-6 border-t border-brand-border/35 pt-3.5 pb-1 font-semibold">
+        <div className="flex items-baseline justify-between gap-2 sm:gap-6 border-t border-brand-border/35 pt-3 pb-1 font-semibold">
           <dt className="text-content-primary">Actual account change</dt>
           <dd className="text-right text-base">
             <ExactUsdgAmount value={breakdown.actual} signed tone="total" assetKind={assetKind} />
@@ -249,13 +249,13 @@ export function TradeBreakdownDetails({ item, assetKind }: { item: WalletActivit
         </div>
         {breakdown.claimChange !== 0n ? (
           <>
-            <div className="flex items-baseline justify-between gap-6 py-1.5 text-xs text-content-secondary">
+            <div className="flex items-baseline justify-between gap-2 sm:gap-6 py-1.5 text-xs text-content-secondary">
               <dt>{unitName} balance change</dt>
               <dd>
                 <ExactUsdgAmount value={breakdown.settlementChange} signed assetKind={assetKind} />
               </dd>
             </div>
-            <div className="flex items-baseline justify-between gap-6 py-1.5 text-xs text-content-secondary">
+            <div className="flex items-baseline justify-between gap-2 sm:gap-6 py-1.5 text-xs text-content-secondary">
               <dt>Trader claim change</dt>
               <dd>
                 <ExactUsdgAmount value={breakdown.claimChange} signed assetKind={assetKind} />

@@ -22,7 +22,7 @@ function CheckMark({ status }: { status: ProtectionCheckStatus | 'active' | 'tri
     return (
       <span
         aria-hidden="true"
-        className="inline-flex h-4 w-4 shrink-0 items-center justify-center border border-positive/55 bg-positive/15 font-mono text-[10px] font-bold text-positive"
+        className="inline-flex h-4 w-4 shrink-0 items-center justify-center border border-positive/55 bg-positive/15 font-mono text-2xs font-bold text-positive"
       >
         ✓
       </span>
@@ -32,7 +32,7 @@ function CheckMark({ status }: { status: ProtectionCheckStatus | 'active' | 'tri
     return (
       <span
         aria-hidden="true"
-        className="inline-flex h-4 w-4 shrink-0 items-center justify-center border border-brand-peach/55 bg-brand-peach/15 font-mono text-[10px] font-bold text-brand-peach"
+        className="inline-flex h-4 w-4 shrink-0 items-center justify-center border border-brand-peach/55 bg-brand-peach/15 font-mono text-2xs font-bold text-brand-peach"
       >
         ✓
       </span>
@@ -42,7 +42,7 @@ function CheckMark({ status }: { status: ProtectionCheckStatus | 'active' | 'tri
     return (
       <span
         aria-hidden="true"
-        className="inline-flex h-4 w-4 shrink-0 items-center justify-center border border-brand-orange/60 bg-brand-orange/15 font-mono text-[10px] font-bold text-brand-orange"
+        className="inline-flex h-4 w-4 shrink-0 items-center justify-center border border-brand-orange/60 bg-brand-orange/15 font-mono text-2xs font-bold text-brand-orange"
       >
         ✕
       </span>
@@ -51,7 +51,7 @@ function CheckMark({ status }: { status: ProtectionCheckStatus | 'active' | 'tri
   return (
     <span
       aria-hidden="true"
-      className="inline-flex h-4 w-4 shrink-0 items-center justify-center border border-dashed border-brand-border/40 font-mono text-[10px] text-content-tertiary"
+      className="inline-flex h-4 w-4 shrink-0 items-center justify-center border border-dashed border-brand-border/40 font-mono text-2xs text-content-tertiary"
     >
       ○
     </span>
@@ -108,10 +108,10 @@ function CheckRow({
           >
             {check.label}
           </p>
-          <p className="mt-0.5 text-[11px] leading-4 text-content-tertiary">{check.detail}</p>
+          <p className="mt-0.5 text-xs leading-4 text-content-tertiary">{check.detail}</p>
         </div>
       </div>
-      <div className="shrink-0 text-right font-mono text-[11px] tabular-nums">
+      <div className="shrink-0 text-right font-mono text-xs tabular-nums">
         {actualLabel && check.unit !== 'hash' ? (
           <div className="text-content-primary">{actualLabel}</div>
         ) : null}
@@ -200,7 +200,7 @@ export function OrderProtectionsInlineChecklist({
     >
       {v3Enforced > 0 ? (
         <span
-          className={`inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none ${
+          className={`inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-2xs font-semibold leading-none ${
             v3Failed
               ? 'border-brand-orange/50 bg-brand-orange/15 text-brand-orange'
               : 'border-positive/40 bg-positive/10 text-positive'
@@ -214,7 +214,7 @@ export function OrderProtectionsInlineChecklist({
       ) : null}
 
       <span
-        className={`inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[10px] leading-none ${
+        className={`inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-2xs leading-none ${
           tpPrice
             ? posActiveOrExecuted
               ? 'border-positive/40 bg-positive/10 text-positive'
@@ -227,7 +227,7 @@ export function OrderProtectionsInlineChecklist({
       </span>
 
       <span
-        className={`inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[10px] leading-none ${
+        className={`inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-2xs leading-none ${
           slPrice
             ? posActiveOrExecuted
               ? 'border-brand-peach/45 bg-brand-peach/10 text-brand-peach'
@@ -285,7 +285,7 @@ export function OrderProtectionsChecklistPanel({
     <Panel className="p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-brand-border/20 pb-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+          <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
             Order &amp; Position Protections Checklist
           </p>
           <p className="mt-1 text-xs text-content-secondary">
@@ -299,7 +299,7 @@ export function OrderProtectionsChecklistPanel({
             tone={positionProtection ? protectionLifecycleTone(positionProtection.status) : 'unknown'}
             label={posBadgeLabel}
           />
-          <span className="border border-brand-border/25 bg-app-bg/60 px-2 py-0.5 font-mono text-[10px] text-content-tertiary">
+          <span className="border border-brand-border/25 bg-app-bg/60 px-2 py-0.5 font-mono text-2xs text-content-tertiary">
             {sourceLabel}
           </span>
         </div>
@@ -312,20 +312,20 @@ export function OrderProtectionsChecklistPanel({
               V3 Execution Guardrails
             </h3>
             {summary.v3UnboundedCount > 0 ? (
-              <span className="font-mono text-[11px] text-content-tertiary">
+              <span className="font-mono text-xs text-content-tertiary">
                 {summary.v3EnforcedCount} enforced · {summary.v3UnboundedCount} unbounded
               </span>
             ) : null}
           </div>
 
           {coreChecks.length > 0 ? (
-            <ul className="border border-brand-border/20 bg-app-bg/45 px-3.5" aria-label="Core V3 execution protections">
+            <ul className="border border-brand-border/20 bg-app-bg/45 px-4" aria-label="Core V3 execution protections">
               {coreChecks.map((check) => (
                 <CheckRow key={check.key} check={check} side={side} />
               ))}
             </ul>
           ) : (
-            <p className="border border-brand-border/20 bg-app-bg/45 px-3.5 py-3 text-xs text-content-tertiary">
+            <p className="border border-brand-border/20 bg-app-bg/45 px-4 py-3 text-xs text-content-tertiary">
               No V3 intent bounds were indexed for this order.
             </p>
           )}
@@ -338,19 +338,19 @@ export function OrderProtectionsChecklistPanel({
                 onClick={() => {
                   setShowAllAccounting((prev) => !prev)
                 }}
-                className="flex w-full cursor-pointer items-center justify-between border border-brand-border/20 bg-surface-panel/60 px-3.5 py-2 text-left text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/40 hover:text-content-primary"
+                className="flex w-full cursor-pointer items-center justify-between border border-brand-border/20 bg-surface-panel/60 px-4 py-2 text-left text-xs font-semibold text-content-secondary transition-colors hover:border-brand-peach/40 hover:text-content-primary"
               >
                 <span>
                   Strict accounting bounds ({accountingChecks.length}{' '}
                   {hasEnforcedAccounting ? 'checked' : 'unbounded on web ticket'})
                 </span>
-                <span className="font-mono text-[11px] text-brand-peach">
+                <span className="font-mono text-xs text-brand-peach">
                   {showAllAccounting ? 'Hide −' : 'Inspect +'}
                 </span>
               </button>
               {showAllAccounting ? (
                 <ul
-                  className="border-x border-b border-brand-border/20 bg-app-bg/35 px-3.5"
+                  className="border-x border-b border-brand-border/20 bg-app-bg/35 px-4"
                   aria-label="Strict V3 accounting bounds"
                 >
                   {accountingChecks.map((check) => (
@@ -368,13 +368,13 @@ export function OrderProtectionsChecklistPanel({
               TP / SL Position Protections
             </h3>
             {positionProtection ? (
-              <span className="font-mono text-[11px] text-content-tertiary">
+              <span className="font-mono text-xs text-content-tertiary">
                 Protection #{positionProtection.protectionId}
               </span>
             ) : null}
           </div>
 
-          <div className="border border-brand-border/20 bg-app-bg/45 px-3.5">
+          <div className="border border-brand-border/20 bg-app-bg/45 px-4">
             <ul aria-label="Take Profit and Stop Loss checklist">
               <li className="flex items-start justify-between gap-3 border-b border-brand-border/15 py-3">
                 <div className="flex items-start gap-2.5">
@@ -389,7 +389,7 @@ export function OrderProtectionsChecklistPanel({
                     >
                       Take Profit (TP)
                     </p>
-                    <p className="mt-0.5 text-[11px] text-content-tertiary">
+                    <p className="mt-0.5 text-xs text-content-tertiary">
                       {positionProtection?.takeProfitTriggerPrice
                         ? `Triggers close at ${formatPrice(positionProtection.takeProfitTriggerPrice)} PLXY`
                         : 'No take-profit trigger attached to this open'}
@@ -421,7 +421,7 @@ export function OrderProtectionsChecklistPanel({
                     >
                       Stop Loss (SL)
                     </p>
-                    <p className="mt-0.5 text-[11px] text-content-tertiary">
+                    <p className="mt-0.5 text-xs text-content-tertiary">
                       {positionProtection?.stopLossTriggerPrice
                         ? `Triggers close at ${formatPrice(positionProtection.stopLossTriggerPrice)} PLXY`
                         : 'No stop-loss trigger attached to this open'}
@@ -442,7 +442,7 @@ export function OrderProtectionsChecklistPanel({
             </ul>
 
             {positionProtection ? (
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-brand-border/20 py-3 text-[11px]">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-brand-border/20 py-3 text-xs">
                 <div>
                   <dt className="text-content-tertiary">Triggered leg</dt>
                   <dd className="mt-0.5 font-mono text-content-primary">
@@ -511,7 +511,7 @@ export function ActivePositionProtectionStrip({
       aria-label="Active position TP/SL protections"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-content-tertiary">
+        <span className="text-xs font-semibold uppercase tracking-wider text-content-tertiary">
           Position TP / SL Checklist
         </span>
         {active ? (
@@ -520,7 +520,7 @@ export function ActivePositionProtectionStrip({
             label={`#${active.protectionId} · ${active.status}`}
           />
         ) : (
-          <span className="font-mono text-[11px] text-content-tertiary">No active TP/SL armed</span>
+          <span className="font-mono text-xs text-content-tertiary">No active TP/SL armed</span>
         )}
       </div>
       <div className="mt-2 flex flex-wrap gap-3 text-xs">

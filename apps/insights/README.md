@@ -175,13 +175,36 @@ wallet for future Divisions roles. Linking does not gate rankings or assign a
 role yet. Historical API and backend records are preserved. Divisions does not
 reuse competition cash-prize eligibility.
 
+## P&L by currency
+
+Open an individual PLXY position at `/wallets/:address/positions/:positionId`
+and select **Explain P&L**. The position detail API includes an optional
+`attribution` object with fills keyed by lifecycle event ID, up to 96 sampled
+Pyth updates, and the current mark for an open position. No additional browser
+requests are needed to replay the position.
+
+The backend matches each execution to its neutral price and oracle publication
+window. All six normalized components must reconstruct the basket. The replay
+multiplies each change in weighted raw price by the size held before the next
+fill, reversing the sign for longs because PLXY displays the cap minus the
+basket. Fill price differences appear separately. Margin additions do not
+change the exposure used for this calculation.
+
+The page distinguishes directional P&L from P&L after fill costs. The latter uses
+settlement and trader claim balance changes, subtracts commitment carry once,
+and includes unrealized P&L on remaining size. It covers executed orders only.
+Missing receipts leave net P&L unavailable. Pending settlement explanations and
+unexplained differences remain visible. Missing fill prices stop replay at the
+last verified point, including before a liquidation without a matching order.
+
 ## Insights themes
 
 Use the sun or moon at the top right of the header on any Insights page to
-switch between Plum (the default) and White. The setting is shared across
+switch between Plum (the default) and Ivory. The setting is shared across
 routes, dialogs and charts. The browser remembers it under
 `plether.insights.theme.v1`. Until a new choice is saved, the existing
-`plether.insights.hedge.theme.v1` preference is honored.
+`plether.insights.hedge.theme.v1` preference is honored. An existing `white`
+preference opens Ivory on the first paint. New choices use `plum` or `ivory`.
 
 ## FX Sandbox
 
@@ -307,6 +330,33 @@ node scripts/refresh-hedge-rates.mjs
 npm test -- src/hedge src/pages/FxSandboxPage.test.tsx
 ```
 
+## Macro category data
+
+The category views read the same published releases and price windows as the
+event pages. Optional currency attribution is stored in
+`data/macro/currency-moves.json`, keyed by release, window part and revision.
+Each entry includes the source window digest, reconstructed starting PLXY and
+six signed changes in 1e-8 display units. A missing or stale entry leaves the
+currency breakdown unavailable. The archived return stays intact.
+
+For new or revised price windows, run the following from `apps/insights` with
+`PYTH_API_KEY` set in the shell for the first command only. A single release
+can be refreshed with `npm run macro:currencies -- --slug cpi-2026-10-14`.
+
+```sh
+npm run macro:currencies
+npm run macro:build
+npm run macro:check -- --verify-built
+```
+
+Only the first command contacts Pyth. It fetches complete synchronized FX
+minute closes for the six dxy-v1 components and skips unchanged window
+digests. Reconstructed windows must reproduce every archived close exactly.
+Observed or sampled windows can have different price timestamps. Category
+views label their independent minute-close calculation separately. Review
+and commit the derived archive and rebuilt public snapshots together. Builds
+and browser requests need no Pyth credential.
+
 ## Local development
 
 ```sh
@@ -414,11 +464,26 @@ ID, secret, and callback are provisioned.
 
 ## Validation
 
+For frontend work, first read [DESIGN.md](DESIGN.md) and follow the
+[Insights frontend skill](.agents/skills/insights-frontend-design/SKILL.md).
+`npm run design:check` includes lint, all ten consistency checks and the
+Chromium screenshot review. Install Chromium with `npx playwright install chromium`
+if needed. Inspect the screenshots and cover any changed states outside the default matrix.
+
 ```sh
 npm test
-npm run lint
+npm run design:check
 npm run build
 ```
+
+### Lighthouse
+
+After building, start `npm run preview -- --host 127.0.0.1` with the same
+`VITE_API_PROXY_TARGET` as your development server. Open
+`http://127.0.0.1:4174/macro` in a clean Chrome profile and check that the
+release history and chart load. Run the Lighthouse desktop navigation audit.
+The development server serves uncompressed modules, source maps and hot
+reload code, so its score measures a different workload.
 
 ## Deployment
 
