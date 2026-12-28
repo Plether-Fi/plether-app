@@ -65,11 +65,6 @@ function SectionSubNav() {
             </Link>
           )
         })}
-        {pillar.id === 'macro' ? (
-          <Link to="/macro/methodology" className="action-target ml-auto shrink-0 py-2 text-xs font-semibold text-content-tertiary hover:text-interactive">
-            Methodology
-          </Link>
-        ) : null}
       </SlidingGroup>
     </div>
   )

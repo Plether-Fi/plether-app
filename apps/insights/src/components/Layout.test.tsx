@@ -203,6 +203,7 @@ describe('Layout unified navigation', () => {
     )
     expect(screen.getByRole('link', { name: 'Macro' })).toHaveAttribute('aria-current', 'page')
     const sections = screen.getByRole('navigation', { name: 'Macro sections' })
+    expect(within(sections).getAllByRole('link')).toHaveLength(2)
     expect(within(sections).getByRole('link', { name: 'Events' })).not.toHaveAttribute('aria-current')
     expect(within(sections).getByRole('link', { name: 'Risk scanner' })).toHaveAttribute('aria-current', 'page')
     fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }))

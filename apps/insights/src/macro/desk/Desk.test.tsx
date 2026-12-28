@@ -56,6 +56,13 @@ function renderDesk(url: string, unavailable?: string) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Macro workspace with published PLXY data', () => {
+  it.each(['/macro', '/macro/risk-scanner'])('keeps Methodology with the publication details on %s', async path => {
+    renderDesk(path)
+    const link = await screen.findByRole('link', { name: 'Methodology & formulas' })
+    expect(link).toHaveAttribute('href', '/macro/methodology')
+    expect(link.closest('footer')).toBeInTheDocument()
+  })
+
   it('orders the tooltip by signed performance at the cursor while keeping release colors stable', async () => {
     renderDesk('/macro?series=nfp&group=all')
     const graph = await screen.findByRole('img', { name: /PLXY percentage change/ })
