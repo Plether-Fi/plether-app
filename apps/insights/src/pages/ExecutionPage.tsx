@@ -21,6 +21,7 @@ import {
   OrderOutcomeProportionCard,
 } from '../components/ExecutionVisuals'
 import { OrderProtectionsInlineChecklist } from '../components/OrderProtectionsChecklist'
+import { ShareCardModal, type ShareCardOption } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
 import { EmptyState, ErrorState, LoadingState, Panel, Pnl } from '../components/ui'
@@ -129,6 +130,30 @@ export function ExecutionPage() {
       tradeFilter === 'all' ? true : row.activityType === tradeFilter,
     ) ?? []
 
+  const executionShareCards: ShareCardOption[] = quality
+    ? [
+        {
+          id: 'trading-summary-24h',
+          label: '24h Trading Summary',
+          data: {
+            kind: 'trading_summary',
+            networkName: chain.name,
+            releaseVersion,
+            badgeLabel: '24H TAPE',
+            periodLabel: '24H NOTIONAL VOLUME',
+            headlineMetricAssets: quality.volume24hAssets,
+            volume24hAssets: quality.volume24hAssets,
+            executedFills: cohort24h?.executedOrders ?? null,
+            medianLatencySeconds: quality.executionLatency.seconds.p50 ?? null,
+            activeTraders: cohort24h?.activeAccounts ?? null,
+            badDebtAssets: '0',
+            dailyActivitySeries: cohort24h?.timeline?.map((b) => b.executedOrders) ?? [],
+            observedAt: quality.observedAt,
+          },
+        },
+      ]
+    : []
+
   return (
     <div className="space-y-8">
       <DataFreshnessBanner
@@ -150,19 +175,24 @@ export function ExecutionPage() {
         }
       />
 
-      <header className="max-w-3xl space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
-          Trader Execution &amp; Market Forensics
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Order Reliability, Protections, Liquidations &amp; Trade Tape
-        </h1>
-        <p className="text-sm leading-6 text-content-secondary">
-          Protocol-wide execution telemetry beyond the main app’s price chart and trade ticket—
-          auditing canonical keeper fill/expiration cohorts, commit-to-execution latency, TP/SL
-          protection coverage, liquidation activity, and every executed fill across all Trading
-          Accounts.
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="max-w-3xl space-y-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
+            Trader Execution &amp; Market Forensics
+          </p>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            Order Reliability, Protections, Liquidations &amp; Trade Tape
+          </h1>
+          <p className="text-sm leading-6 text-content-secondary">
+            Protocol-wide execution telemetry beyond the main app’s price chart and trade ticket—
+            auditing canonical keeper fill/expiration cohorts, commit-to-execution latency, TP/SL
+            protection coverage, liquidation activity, and every executed fill across all Trading
+            Accounts.
+          </p>
+        </div>
+        {executionShareCards.length > 0 ? (
+          <ShareCardModal cards={executionShareCards} triggerLabel="Share summary" />
+        ) : null}
       </header>
 
       {awaitingDeploy ? (

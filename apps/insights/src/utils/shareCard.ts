@@ -176,6 +176,63 @@ export interface OraclePriceShareCardData {
   components?: OracleShareComponent[]
 }
 
+export interface ProtocolTimelockShareCardData {
+  kind: 'protocol_timelock'
+  networkName: string
+  releaseVersion?: string | null
+  phase: 'queued' | 'executed'
+  parameterName: string
+  oldValue: string
+  newValue: string
+  contractName: string
+  contractId?: string | null
+  delayLabel?: string | null
+  effectiveAt?: string | null
+  blockNumber?: string | null
+  txHash?: string | null
+  rationale?: string | null
+}
+
+export interface TradingSummaryShareCardData {
+  kind: 'trading_summary'
+  networkName: string
+  releaseVersion?: string | null
+  badgeLabel?: string | null
+  periodLabel: string
+  headlineMetricAssets?: string | null
+  headlineValueOverride?: string | null
+  deltaBps?: number | null
+  volume24hAssets?: string | null
+  peakOiAssets?: string | null
+  longOiAssets?: string | null
+  shortOiAssets?: string | null
+  executedFills?: number | null
+  medianLatencySeconds?: number | null
+  activeTraders?: number | null
+  badDebtAssets?: string | null
+  dailyActivitySeries?: (number | null)[]
+  observedAt?: string | null
+}
+
+export interface PartnershipLockupMetric {
+  label: string
+  value: string
+  accent?: string
+}
+
+export interface PartnershipLockupShareCardData {
+  kind: 'partnership_lockup'
+  networkName: string
+  releaseVersion?: string | null
+  badgeLabel?: string | null
+  partnerName: string
+  headline: string
+  subline?: string | null
+  proofPills?: string[]
+  metrics?: PartnershipLockupMetric[]
+  shareUrl?: string | null
+}
+
 export type ShareCardData =
   | TradeShareCardData
   | OpenTradeShareCardData
@@ -185,6 +242,9 @@ export type ShareCardData =
   | AccountShareCardData
   | LiquidityEfficiencyShareCardData
   | OraclePriceShareCardData
+  | ProtocolTimelockShareCardData
+  | TradingSummaryShareCardData
+  | PartnershipLockupShareCardData
 
 const TIER_COLORS: Record<string, { primary: string; secondary: string; glow: string }> = {
   iron: { primary: '#FFAB96', secondary: '#F2CF71', glow: '#FFAB96' },
@@ -807,6 +867,101 @@ function renderOracle24hChart(
   </g>`
 }
 
+function wrapCardLines(text: string, maxChars: number, maxLines: number): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return []
+  const lines: string[] = []
+  let current = ''
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word
+    if (candidate.length <= maxChars || !current) {
+      current = candidate
+    } else {
+      lines.push(current)
+      current = word
+      if (lines.length === maxLines - 1) break
+    }
+  }
+  const remainingIndex = words.length
+  if (lines.length < maxLines && current) {
+    lines.push(current)
+  }
+  if (lines.length === maxLines) {
+    const consumedWords = lines.join(' ').split(/\s+/).length
+    if (consumedWords < remainingIndex) {
+      const last = lines[maxLines - 1]
+      lines[maxLines - 1] = `${last.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`
+    }
+  }
+  return lines
+}
+
+function renderSummaryRightVisual(
+  series: (number | null)[] | undefined,
+  longOiRaw: string | null | undefined,
+  shortOiRaw: string | null | undefined,
+  accent: string,
+): string {
+  const boxX = 630
+  const boxW = 510
+  const validVals = (series ?? []).map((v) => (v != null && Number.isFinite(v) && v >= 0 ? v : 0))
+  const hasBars = validVals.length >= 2 && validVals.some((v) => v > 0)
+
+  let barsSvg = ''
+  if (hasBars) {
+    const bars = validVals.slice(-14)
+    const maxVal = Math.max(...bars, 1)
+    const chartY = 198
+    const chartH = 104
+    const gap = 8
+    const barW = Math.max(10, Math.floor((boxW - gap * (bars.length - 1)) / bars.length))
+    const totalBarsW = bars.length * barW + (bars.length - 1) * gap
+    const startX = boxX + (boxW - totalBarsW)
+    const rects = bars
+      .map((v, idx) => {
+        const h = Math.max(4, Math.round((v / maxVal) * chartH))
+        const x = startX + idx * (barW + gap)
+        const y = chartY + chartH - h
+        const isLast = idx === bars.length - 1
+        return `<rect x="${String(x)}" y="${String(y)}" width="${String(barW)}" height="${String(h)}" fill="${accent}" fill-opacity="${isLast ? '0.95' : '0.45'}" />`
+      })
+      .join('')
+    barsSvg = `
+      <text x="${String(boxX)}" y="182" fill="#aa98a0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" letter-spacing="1.2">RECENT ACTIVITY CADENCE</text>
+      <line x1="${String(boxX)}" y1="${String(chartY + chartH)}" x2="${String(boxX + boxW)}" y2="${String(chartY + chartH)}" stroke="#ffab96" stroke-opacity="0.22" stroke-width="1" />
+      ${rects}
+    `
+  }
+
+  const longMag = longOiRaw && /^\d+$/.test(longOiRaw) ? Number(BigInt(longOiRaw)) : 0
+  const shortMag = shortOiRaw && /^\d+$/.test(shortOiRaw) ? Number(BigInt(shortOiRaw)) : 0
+  const oiTotal = longMag + shortMag
+  const oiBarY = hasBars ? 344 : 254
+  let oiSvg = ''
+  if (oiTotal > 0) {
+    const longPct = (longMag / oiTotal) * 100
+    const shortPct = 100 - longPct
+    const longW = Math.max(8, Math.min(boxW - 8, Math.round((boxW * longPct) / 100)))
+    const shortW = Math.max(0, boxW - longW)
+    oiSvg = `
+      <text x="${String(boxX)}" y="${String(oiBarY - 12)}" fill="#00ff99" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700">LONG ${longPct.toFixed(0)}%</text>
+      <text x="${String(boxX + boxW)}" y="${String(oiBarY - 12)}" text-anchor="end" fill="#ff572d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700">SHORT ${shortPct.toFixed(0)}%</text>
+      <rect x="${String(boxX)}" y="${String(oiBarY)}" width="${String(boxW)}" height="12" fill="#1b0711" stroke="#ffab96" stroke-opacity="0.25" stroke-width="1" />
+      <rect x="${String(boxX)}" y="${String(oiBarY)}" width="${String(longW)}" height="12" fill="#00ff99" fill-opacity="0.85" />
+      <rect x="${String(boxX + longW)}" y="${String(oiBarY)}" width="${String(shortW)}" height="12" fill="#ff572d" fill-opacity="0.85" />
+    `
+  } else if (!hasBars) {
+    oiSvg = `
+      <rect x="${String(boxX)}" y="196" width="${String(boxW)}" height="156" fill="#3b212d" fill-opacity="0.32" stroke="${accent}" stroke-opacity="0.3" stroke-width="1.2" />
+      <text x="${String(boxX + 26)}" y="240" fill="#aa98a0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" letter-spacing="1.2">SOLVENCY INVARIANT</text>
+      <text x="${String(boxX + 26)}" y="286" fill="#00ff99" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="30" font-weight="800">0 BAD DEBT · 0 ADL</text>
+      <text x="${String(boxX + 26)}" y="324" fill="#d8cbd0" font-family="${SHARE_SANS_FONT}" font-size="16" font-weight="500">Every position bounded at entry by O(1) pool reserve gate</text>
+    `
+  }
+
+  return `<g data-chart="trading-summary">${barsSvg}${oiSvg}</g>`
+}
+
 function renderFrame(
   accentGlow: string,
   eyebrow: string,
@@ -817,6 +972,7 @@ function renderFrame(
   footerPrefix: string | null,
   bodySvg: string,
   footerSubLabel?: string,
+  topAccentBar?: string,
 ): string {
   const networkTag = releaseVersion ? `${networkName} · ${releaseVersion}` : networkName
   const footerRight = footerPrefix ? `${footerPrefix} · ${networkTag}` : networkTag
@@ -846,6 +1002,7 @@ function renderFrame(
   <rect width="${String(SHARE_CARD_WIDTH)}" height="${String(SHARE_CARD_HEIGHT)}" fill="url(#bg-grad)" />
   <rect width="${String(SHARE_CARD_WIDTH)}" height="${String(SHARE_CARD_HEIGHT)}" fill="url(#grid-lines)" />
   <rect width="${String(SHARE_CARD_WIDTH)}" height="${String(SHARE_CARD_HEIGHT)}" fill="url(#ambient-glow)" />
+  ${topAccentBar ? `<rect x="0" y="0" width="${String(SHARE_CARD_WIDTH)}" height="6" fill="${topAccentBar}" />` : ''}
 
   <g transform="translate(600, 315) scale(1.0345) translate(-600, -315)">
     ${renderBrandLockup()}
@@ -1311,6 +1468,239 @@ export function buildShareCardSvg(data: ShareCardData): string {
     )
   }
 
+  if (data.kind === 'protocol_timelock') {
+    const categoryColor = '#8B5CF6'
+    const isExecuted = data.phase === 'executed'
+    const statusColor = isExecuted ? '#00ff99' : '#f2cf71'
+    const statusLabel = isExecuted ? 'TIMELOCK EXECUTED' : 'TIMELOCK QUEUED'
+    const catPillW = pillWidth('PROTOCOL PARAM')
+    const statusPillX = 60 + catPillW + 12
+    const statusPillW = pillWidth(statusLabel)
+    const delayPillSvg = data.delayLabel
+      ? renderPill(
+          statusPillX + statusPillW + 12,
+          134,
+          data.delayLabel.toUpperCase(),
+          '#3b212d',
+          '#8B5CF666',
+          '#e9d5ff',
+        )
+      : ''
+
+    const oldFont = fitStatFontSize(data.oldValue, 430, 44)
+    const newFont = fitStatFontSize(data.newValue, 470, 48)
+    const rationaleText = data.rationale
+      ? wrapCardLines(data.rationale, 96, 1)[0]
+      : isExecuted
+        ? 'Verified live on-chain parameter update after public timelock delay.'
+        : 'Queued behind public timelock — verify calldata and bounds on Insights.'
+
+    const stats: RibbonItem[] = [
+      { label: 'Contract', value: data.contractName },
+      {
+        label: 'Phase',
+        value: isExecuted ? 'Live on-chain' : 'Queued',
+        accent: statusColor,
+        dotColor: statusColor,
+      },
+      {
+        label: isExecuted ? 'Executed (UTC)' : 'Earliest ETA (UTC)',
+        value: formatShareCardUtc(data.effectiveAt),
+      },
+      {
+        label: data.blockNumber ? 'Block' : 'Transaction',
+        value: data.blockNumber
+          ? `#${Number(data.blockNumber).toLocaleString('en-US')}`
+          : data.txHash
+            ? shortAddress(data.txHash)
+            : 'On-chain',
+      },
+    ]
+
+    const body = `
+      ${renderPill(60, 134, 'PROTOCOL PARAM', '#8B5CF628', '#8B5CF6AA', '#e9d5ff')}
+      ${renderPill(statusPillX, 134, statusLabel, `${statusColor}22`, `${statusColor}88`, statusColor)}
+      ${delayPillSvg}
+      <text x="60" y="214" fill="#aa98a0" font-family="${SHARE_SANS_FONT}" font-size="16" font-weight="600" letter-spacing="1.4">${escapeXml(data.parameterName.toUpperCase())}</text>
+      <rect x="60" y="232" width="460" height="106" fill="#3b212d" fill-opacity="0.34" stroke="#ffab96" stroke-opacity="0.22" stroke-width="1.2" />
+      <text x="84" y="262" fill="#aa98a0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" letter-spacing="1.2">${isExecuted ? 'PREVIOUS VALUE' : 'CURRENT VALUE'}</text>
+      <text x="84" y="314" fill="#d8cbd0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${String(oldFont)}" font-weight="700">${escapeXml(data.oldValue)}</text>
+      <path d="M548 285 H612 M598 271 L612 285 L598 299" fill="none" stroke="${categoryColor}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+      <rect x="640" y="232" width="500" height="106" fill="${statusColor}" fill-opacity="0.1" stroke="${statusColor}" stroke-opacity="0.65" stroke-width="1.5" />
+      <text x="664" y="262" fill="${statusColor}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" letter-spacing="1.2">${isExecuted ? 'LIVE VALUE' : 'PROPOSED VALUE'}</text>
+      <text x="664" y="314" fill="${statusColor}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${String(newFont)}" font-weight="800">${escapeXml(data.newValue)}</text>
+      <text x="60" y="378" fill="#d8cbd0" font-family="${SHARE_SANS_FONT}" font-size="18" font-weight="500">${escapeXml(rationaleText)}</text>
+      ${renderMetricRibbon(stats, 412)}
+    `
+
+    const footerPrefix = data.txHash ? `tx ${shortAddress(data.txHash)}` : null
+    return renderFrame(
+      categoryColor,
+      isExecuted ? 'Protocol Update Executed' : 'Protocol Timelock Queued',
+      data.networkName,
+      data.releaseVersion,
+      'Protocol Governance',
+      null,
+      footerPrefix,
+      body,
+      data.contractName,
+      categoryColor,
+    )
+  }
+
+  if (data.kind === 'trading_summary') {
+    const categoryColor = '#F2CF71'
+    const badgeLabel = (data.badgeLabel || 'WEEKLY TAPE').toUpperCase()
+    const badDebtZero = !data.badDebtAssets || data.badDebtAssets === '0'
+    const catPillW = pillWidth('TRADING SUMMARY')
+    const badgePillX = 60 + catPillW + 12
+    const badgePillW = pillWidth(badgeLabel)
+    const zeroAdlPillSvg = badDebtZero
+      ? renderPill(badgePillX + badgePillW + 12, 134, '0 BAD DEBT · 0 ADL', '#00ff9920', '#00ff9988', '#00ff99')
+      : ''
+
+    const heroText =
+      data.headlineValueOverride ??
+      (data.headlineMetricAssets ? formatCompactAssets(data.headlineMetricAssets) : 'Unavailable')
+    const heroFontSize = heroText.length <= 12 ? 68 : heroText.length <= 16 ? 56 : 44
+
+    const deltaBps =
+      data.deltaBps != null && Number.isFinite(data.deltaBps) ? data.deltaBps : null
+    const deltaColor = deltaBps != null && deltaBps < 0 ? '#ff572d' : '#00ff99'
+    const deltaText =
+      deltaBps != null
+        ? `${deltaBps > 0 ? '▲ ' : deltaBps < 0 ? '▼ ' : ''}${(Math.abs(deltaBps) / 100).toFixed(1)}% vs prior`
+        : null
+    const subParts = [
+      deltaText,
+      data.activeTraders != null ? `${data.activeTraders.toLocaleString('en-US')} active traders` : null,
+    ].filter((part): part is string => Boolean(part))
+    const subLine = wrapCardLines(
+      subParts.length > 0 ? subParts.join(' · ') : 'Verified Arbitrum One perps telemetry',
+      46,
+      1,
+    )[0]
+    const footerSub = data.observedAt
+      ? `Observed ${formatShareCardUtc(data.observedAt)} UTC`
+      : 'Execution & OI Forensics'
+
+    const latencyText =
+      data.medianLatencySeconds != null && Number.isFinite(data.medianLatencySeconds)
+        ? `${data.medianLatencySeconds < 10 ? data.medianLatencySeconds.toFixed(1) : Math.round(data.medianLatencySeconds).toString()}s p50`
+        : '—'
+    const stats: RibbonItem[] = [
+      {
+        label: data.peakOiAssets ? 'Peak / Gross OI' : '24h Volume',
+        value: data.peakOiAssets
+          ? formatCompactAssets(data.peakOiAssets)
+          : data.volume24hAssets
+            ? formatCompactAssets(data.volume24hAssets)
+            : '—',
+      },
+      {
+        label: 'Executed fills',
+        value: data.executedFills != null ? data.executedFills.toLocaleString('en-US') : '—',
+      },
+      {
+        label: 'Median latency',
+        value: latencyText,
+      },
+      {
+        label: 'Bad debt / ADL',
+        value: badDebtZero ? '0 USDG · 0 ADL' : formatCompactAssets(data.badDebtAssets ?? '0'),
+        accent: badDebtZero ? '#00ff99' : '#ff572d',
+        dotColor: badDebtZero ? '#00ff99' : '#ff572d',
+      },
+    ]
+
+    const body = `
+      ${renderPill(60, 134, 'TRADING SUMMARY', '#F2CF7128', '#F2CF71AA', '#F2CF71')}
+      ${renderPill(badgePillX, 134, badgeLabel, '#3b212d', '#ffab9666', '#fff5f9')}
+      ${zeroAdlPillSvg}
+      <text x="60" y="218" fill="#aa98a0" font-family="${SHARE_SANS_FONT}" font-size="16" font-weight="600" letter-spacing="1.4">${escapeXml(data.periodLabel.toUpperCase())}</text>
+      <text x="60" y="302" fill="${categoryColor}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="${String(heroFontSize)}" font-weight="800">${escapeXml(heroText)}</text>
+      <text x="60" y="354" fill="${deltaBps != null ? deltaColor : '#d8cbd0'}" font-family="${SHARE_SANS_FONT}" font-size="18" font-weight="600">${escapeXml(subLine)}</text>
+      ${renderSummaryRightVisual(data.dailyActivitySeries, data.longOiAssets, data.shortOiAssets, categoryColor)}
+      ${renderMetricRibbon(stats, 412)}
+    `
+
+    return renderFrame(
+      categoryColor,
+      'Protocol Trading Summary',
+      data.networkName,
+      data.releaseVersion,
+      'PLXY-PERP Tape',
+      null,
+      null,
+      body,
+      footerSub,
+      categoryColor,
+    )
+  }
+
+  if (data.kind === 'partnership_lockup') {
+    const categoryColor = '#3B82F6'
+    const badgeLabel = (data.badgeLabel || 'ECOSYSTEM').toUpperCase()
+    const catPillW = pillWidth('PARTNERSHIP')
+    const badgePillX = 60 + catPillW + 12
+
+    const lockupPartner = data.partnerName.trim().toUpperCase()
+    const lockupText = `PLETHER × ${lockupPartner}`
+    const lockupFont = lockupText.length <= 22 ? 56 : lockupText.length <= 30 ? 46 : 38
+    const headlineLines = wrapCardLines(data.headline, 62, 2)
+    const headlineSvg = headlineLines
+      .map(
+        (line, idx) =>
+          `<text x="60" y="${String(312 + idx * 36)}" fill="#fff5f9" font-family="${SHARE_SANS_FONT}" font-size="27" font-weight="700">${escapeXml(line)}</text>`,
+      )
+      .join('')
+    const sublineY = headlineLines.length > 1 ? 386 : 356
+    const sublineSvg = data.subline
+      ? `<text x="60" y="${String(sublineY)}" fill="#d8cbd0" font-family="${SHARE_SANS_FONT}" font-size="18" font-weight="500">${escapeXml(wrapCardLines(data.subline, 96, 1)[0] ?? '')}</text>`
+      : ''
+
+    const defaultMetrics: RibbonItem[] = [
+      { label: 'Network', value: data.networkName },
+      { label: 'Partner', value: data.partnerName, accent: '#93c5fd' },
+      { label: 'Settlement', value: 'USDG' },
+      { label: 'Security', value: 'Cantina Audited', accent: '#00ff99' },
+    ]
+    const metricsFromPills: RibbonItem[] =
+      data.proofPills && data.proofPills.length > 0
+        ? data.proofPills.slice(0, 4).map((pill, idx) => ({
+            label: idx === 0 ? 'Stack' : idx === 1 ? 'Verification' : idx === 2 ? 'Settlement' : 'Status',
+            value: pill,
+            accent: idx === 0 ? '#93c5fd' : undefined,
+          }))
+        : defaultMetrics
+    const stats: RibbonItem[] =
+      data.metrics && data.metrics.length > 0
+        ? data.metrics.slice(0, 4).map((m) => ({ label: m.label, value: m.value, accent: m.accent }))
+        : metricsFromPills
+
+    const body = `
+      ${renderPill(60, 134, 'PARTNERSHIP', '#3B82F628', '#3B82F6AA', '#93c5fd')}
+      ${renderPill(badgePillX, 134, badgeLabel, '#3b212d', '#ffab9666', '#fff5f9')}
+      <text x="60" y="252" fill="#fff5f9" font-family="${SHARE_SANS_FONT}" font-size="${String(lockupFont)}" font-weight="800" letter-spacing="-0.8">PLETHER <tspan fill="${categoryColor}">×</tspan> ${escapeXml(lockupPartner)}</text>
+      ${headlineSvg}
+      ${sublineSvg}
+      ${renderMetricRibbon(stats, 412)}
+    `
+
+    return renderFrame(
+      categoryColor,
+      'Ecosystem & Partnership',
+      data.networkName,
+      data.releaseVersion,
+      `Plether × ${data.partnerName}`,
+      null,
+      null,
+      body,
+      'Onchain Macro',
+      categoryColor,
+    )
+  }
+
   // Account overview card (distinct from Divisions card — centers life-long balance curve)
   const pnl = data.realizedPnlAssets ? formatSignedUsdg(data.realizedPnlAssets) : { text: 'Unavailable', tone: 'neutral' as const }
   const pnlColor = toneHex(pnl.tone)
@@ -1354,6 +1744,17 @@ export function shareCardFilename(data: ShareCardData): string {
   if (data.kind === 'oracle_price') {
     const suffix = data.updateId ? `update-${data.updateId.replace(/[^a-zA-Z0-9_-]/g, '')}` : 'live'
     return `plether-oracle-${suffix}.png`
+  }
+  if (data.kind === 'protocol_timelock') {
+    const safeParam = data.parameterName.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'param'
+    return `plether-protocol_timelock-${data.phase}-${safeParam}.png`
+  }
+  if (data.kind === 'trading_summary') {
+    return 'plether-trading_summary.png'
+  }
+  if (data.kind === 'partnership_lockup') {
+    const safePartner = data.partnerName.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'partner'
+    return `plether-partnership-${safePartner}.png`
   }
   const safeTrader = data.traderLabel.replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase() || shortAddress(data.account)
   return `plether-${data.kind}-${safeTrader}.png`
@@ -1406,6 +1807,27 @@ export function buildShareTweetUrl(data: ShareCardData, pageUrl: string): string
         : ''
     const updatePart = data.updateId ? ` (Update #${data.updateId})` : ''
     headline = `${data.market} Oracle Mark on Plether: ${formatPrice(data.basketPrice)} (${data.regime}${change24hPart}${deltaPart})${updatePart} — verified 6-currency Pyth FX basket.`
+  } else if (data.kind === 'protocol_timelock') {
+    const delayPart = data.delayLabel ? ` (${data.delayLabel})` : ''
+    headline =
+      data.phase === 'executed'
+        ? `Protocol update live on ${data.networkName}: ${data.parameterName} is now ${data.newValue} (was ${data.oldValue}) on ${data.contractName}.`
+        : `Protocol update queued${delayPart}: ${data.parameterName} ${data.oldValue} → ${data.newValue} on ${data.contractName}. Verify onchain.`
+  } else if (data.kind === 'trading_summary') {
+    const metric =
+      data.headlineValueOverride ??
+      (data.headlineMetricAssets ? formatCompactAssets(data.headlineMetricAssets) : null)
+    const parts = [
+      metric ? `${metric} ${data.periodLabel}` : null,
+      data.executedFills != null ? `${data.executedFills.toLocaleString('en-US')} fills` : null,
+      !data.badDebtAssets || data.badDebtAssets === '0' ? '0 bad debt / 0 ADL' : null,
+    ].filter((p): p is string => Boolean(p))
+    headline =
+      parts.length > 0
+        ? `Plether PLXY-PERP tape: ${parts.join(' · ')} on ${data.networkName}.`
+        : `Live PLXY-PERP execution & volume summary on ${data.networkName}.`
+  } else if (data.kind === 'partnership_lockup') {
+    headline = `Plether × ${data.partnerName}: ${data.headline}`
   } else {
     const pnl = data.realizedPnlAssets ? formatSignedUsdg(data.realizedPnlAssets).text : null
     headline = pnl

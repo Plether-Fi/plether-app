@@ -5,6 +5,7 @@ import {
   selectLiquidityEfficiencyOgCardData,
   selectOracleUpdateOgCardData,
   selectPositionLifecycleOgCardData,
+  selectTradingSummaryOgCardData,
   selectTxOgCardData,
 } from '../og/ogCardSvg.js'
 import { parseOgImageRoute, resolveRouteOgMeta } from '../og/ogMeta.js'
@@ -624,5 +625,126 @@ describe('shareCard SVG & social helpers', () => {
     expect(oracleOgSvg).toContain('>1.0559</text>')
     expect(oracleOgSvg).toContain('stroke="#00ff99" stroke-width="3.2"')
     expect(oracleOgSvg).not.toContain('6-FEED FX BASKET PRICES')
+  })
+
+  it('renders protocol_timelock (queued & executed), trading_summary, and partnership_lockup cards in both client and OG renderers', () => {
+    const txHash = `0x${'c'.repeat(64)}`
+    const timelockQueued = {
+      kind: 'protocol_timelock' as const,
+      networkName: 'Arbitrum One',
+      releaseVersion: 'v2.3.0',
+      phase: 'queued' as const,
+      parameterName: 'Execution Fee',
+      oldValue: '0.04%',
+      newValue: '0.02%',
+      contractName: 'CfdEngine',
+      contractId: 'cfdEngine',
+      delayLabel: '48h timelock',
+      effectiveAt: '2026-12-22T14:00:00Z',
+      rationale: 'Lower round-trip cost at 333x intraday.',
+    }
+    const timelockQueuedSvg = buildShareCardSvg(timelockQueued)
+    expect(timelockQueuedSvg).toContain('fill="#8B5CF6"')
+    expect(timelockQueuedSvg).toContain('PROTOCOL PARAM')
+    expect(timelockQueuedSvg).toContain('TIMELOCK QUEUED')
+    expect(timelockQueuedSvg).toContain('0.04%')
+    expect(timelockQueuedSvg).toContain('0.02%')
+    expect(timelockQueuedSvg).not.toContain('$')
+    expect(shareCardFilename(timelockQueued)).toBe('plether-protocol_timelock-queued-execution-fee.png')
+    expect(buildShareTweetUrl(timelockQueued, 'https://insights.plether.com/protocol')).toContain('Protocol+update+queued')
+
+    const timelockExecuted = {
+      ...timelockQueued,
+      phase: 'executed' as const,
+      blockNumber: '334120450',
+      txHash,
+    }
+    const timelockExecOg = buildOgCardSvg(timelockExecuted)
+    expect(timelockExecOg).toContain('TIMELOCK EXECUTED')
+    expect(timelockExecOg).toContain('LIVE VALUE')
+    expect(timelockExecOg).toContain('#334,120,450')
+    expect(buildShareTweetUrl(timelockExecuted, `https://insights.plether.com/tx/${txHash}`)).toContain('Protocol+update+live')
+
+    const summaryData = {
+      kind: 'trading_summary' as const,
+      networkName: 'Arbitrum One',
+      releaseVersion: 'v2.3.0',
+      badgeLabel: 'WEEKLY TAPE',
+      periodLabel: '7D NOTIONAL VOLUME',
+      headlineMetricAssets: '2450000000000',
+      deltaBps: 1840,
+      peakOiAssets: '420000000000',
+      longOiAssets: '231000000000',
+      shortOiAssets: '189000000000',
+      executedFills: 318,
+      medianLatencySeconds: 2.4,
+      activeTraders: 46,
+      badDebtAssets: '0',
+      dailyActivitySeries: [12, 24, 19, 38, 44, 51, 68],
+      observedAt: '2026-12-19T21:00:00Z',
+    }
+    const summarySvg = buildShareCardSvg(summaryData)
+    expect(summarySvg).toContain('fill="#F2CF71"')
+    expect(summarySvg).toContain('TRADING SUMMARY')
+    expect(summarySvg).toContain('0 BAD DEBT · 0 ADL')
+    expect(summarySvg).toContain('2.45M USDG')
+    expect(summarySvg).toContain('LONG 55%')
+    expect(summarySvg).toContain('SHORT 45%')
+    expect(summarySvg).not.toContain('$')
+    expect(shareCardFilename(summaryData)).toBe('plether-trading_summary.png')
+
+    expect(parseOgImageRoute('/og/execution.png')).toEqual({ kind: 'execution' })
+    expect(resolveRouteOgMeta(new URL('https://insights.plether.com/execution')).imageUrl).toBe(
+      'https://insights.plether.com/og/execution.png',
+    )
+    const ogSummary = selectTradingSummaryOgCardData(
+      {
+        data: {
+          network: { chainId: 42161, releaseVersion: 'v2.3.0' },
+          observedAt: '2026-12-19T21:00:00Z',
+          volume24hAssets: '500000000000',
+          orderReliability: [{ windowSeconds: 86400, executedOrders: 92, activeAccounts: 19 }],
+          executionLatency: { seconds: { p50: 2.5 } },
+        },
+      },
+      {
+        data: {
+          network: { chainId: 42161, releaseVersion: 'v2.3.0' },
+          summary: {
+            volume7dAssets: '2450000000000',
+            currentGrossOiAssets: '420000000000',
+            currentLongOiAssets: '231000000000',
+            currentShortOiAssets: '189000000000',
+          },
+        },
+      },
+    )
+    expect(ogSummary).toMatchObject({
+      kind: 'trading_summary',
+      networkName: 'Arbitrum One',
+      executedFills: 92,
+      activeTraders: 19,
+      medianLatencySeconds: 2.5,
+    })
+    expect(buildOgCardSvg(ogSummary)).toContain('2.45M USDG')
+
+    const partnershipData = {
+      kind: 'partnership_lockup' as const,
+      networkName: 'Arbitrum One',
+      releaseVersion: 'v2.3.0',
+      badgeLabel: '#POWEREDBYPYTH',
+      partnerName: 'Pyth & Co',
+      headline: 'Six Pyth FX Feeds Powering Up to 333x Onchain Dollar Perps',
+      subline: 'Atomic 6-currency oracle admission with live confidence telemetry.',
+      proofPills: ['Arbitrum One', '6 Pyth FX Feeds', 'USDG'],
+      shareUrl: 'https://insights.plether.com/oracle',
+    }
+    const partnerSvg = buildShareCardSvg(partnershipData)
+    expect(partnerSvg).toContain('fill="#3B82F6"')
+    expect(partnerSvg).toContain('PARTNERSHIP')
+    expect(partnerSvg).toContain('PYTH &amp; CO')
+    expect(partnerSvg).toContain('#POWEREDBYPYTH')
+    expect(shareCardFilename(partnershipData)).toBe('plether-partnership-pyth-co.png')
+    expect(buildOgCardSvg(partnershipData)).toContain('PYTH &amp; CO')
   })
 })

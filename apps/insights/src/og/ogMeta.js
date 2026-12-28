@@ -159,8 +159,8 @@ export function resolveRouteOgMeta(url) {
     return {
       title: 'Execution Quality & Trade Feed — Plether Insights',
       description: 'Order fill reliability, keeper execution latency percentiles, TP/SL protection metrics, and verified trade receipts.',
-      imageUrl: defaultImage,
-      imageAlt: 'Plether Insights — Execution Quality & Trade Feed',
+      imageUrl: `${origin}/og/execution.png`,
+      imageAlt: 'Plether Insights — Protocol Trading Summary & Execution Quality',
       canonicalUrl,
     };
   }
@@ -293,6 +293,9 @@ export function resolveRouteOgMeta(url) {
 export function parseOgImageRoute(pathname) {
   if (pathname === '/og/liquidity.png') {
     return { kind: 'liquidity' };
+  }
+  if (pathname === '/og/execution.png') {
+    return { kind: 'execution' };
   }
   if (pathname === '/og/oracle.png') {
     return { kind: 'oracle', updateId: null };

@@ -30,6 +30,7 @@ import { AddressAvatar } from '../components/AddressAvatar'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { OnchainEventTrace } from '../components/OnchainEventTrace'
 import { OraclePriceLink } from '../components/OraclePriceLink'
+import { ShareCardModal, type ShareCardOption } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
@@ -546,6 +547,40 @@ export function ProtocolPage() {
     ? data.parameters.filter((p) => p.status === 'live_only').length
     : 0
 
+  const protocolShareCards: ShareCardOption[] = useMemo(() => {
+    if (!data) return []
+    const drifted = data.parameters.filter(
+      (p) => p.status === 'drifted' && p.liveValue != null && p.manifestDefault != null,
+    )
+    const liveParams = data.parameters.filter((p) => p.liveValue != null)
+    const candidates = (drifted.length > 0 ? drifted : liveParams).slice(0, 4)
+    return candidates.map((param) => {
+      const oldVal =
+        param.manifestDefault != null
+          ? formatProtocolParamValue(param.manifestDefault, param.unit)
+          : formatProtocolParamValue(param.liveValue, param.unit)
+      const newVal = formatProtocolParamValue(param.liveValue, param.unit)
+      return {
+        id: `protocol-param-${param.key}`,
+        label: param.label,
+        data: {
+          kind: 'protocol_timelock',
+          networkName: chain.name,
+          releaseVersion: data.network.releaseVersion ?? ctx.releaseVersion,
+          phase: 'executed',
+          parameterName: param.label,
+          oldValue: oldVal,
+          newValue: newVal,
+          contractName: param.contract,
+          contractId: param.contract,
+          effectiveAt: data.observedAt,
+          blockNumber: data.verifiedAtBlock,
+          rationale: param.description,
+        },
+      }
+    })
+  }, [chain.name, ctx.releaseVersion, data])
+
   return (
     <div className="space-y-6 sm:space-y-8">
       <DataFreshnessBanner
@@ -573,7 +608,11 @@ export function ProtocolPage() {
           </p>
         </div>
 
-        {data?.settlementToken ? (
+        <div className="flex flex-wrap items-end gap-3">
+          {protocolShareCards.length > 0 ? (
+            <ShareCardModal cards={protocolShareCards} triggerLabel="Share param card" />
+          ) : null}
+          {data?.settlementToken ? (
           <div className="min-w-0 max-w-full border border-brand-border/30 bg-surface-panel px-3.5 py-2.5 text-xs sm:px-4">
             <p className="text-content-tertiary">Canonical settlement asset</p>
             <div className="mt-1 flex flex-wrap items-center gap-2 font-mono">
@@ -600,7 +639,8 @@ export function ProtocolPage() {
               ) : null}
             </div>
           </div>
-        ) : null}
+          ) : null}
+        </div>
       </header>
 
       {/* Compact Verification Verdict Ribbon — promotes Total Protocol TVL above the fold */}
