@@ -42,6 +42,8 @@ html {
 body {
   min-height: 100vh;
   min-height: 100dvh;
+  /* Keep the same content width as data fills a short route. */
+  overflow-y: scroll;
   background-color: #250917;
   font-family: 'Uncut Sans', ui-sans-serif, system-ui, sans-serif;
   /* Keep Privy portals on Plether's palette, including the native wallet UI. */

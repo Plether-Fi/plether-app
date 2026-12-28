@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from 'vite';
+import { defineConfig, loadEnv, runnerImport, type Plugin, type ProxyOptions, type ResolvedConfig } from 'vite';
 import react from '@vitejs/plugin-react-swc';
 import { visualizer } from 'rollup-plugin-visualizer';
 
@@ -171,6 +171,49 @@ function bridgeDevProxyPlugin(env: RuntimeEnv): Plugin {
   };
 }
 
+function publicPages(): Plugin {
+  let config: ResolvedConfig;
+  return {
+    name: 'plether-public-pages',
+    apply: 'build',
+    configResolved(resolved) { config = resolved; },
+    generateBundle: {
+      order: 'post',
+      async handler(_, bundle) {
+        if (!('index.html' in bundle)) return;
+        const index = bundle['index.html'];
+        if (index.type !== 'asset' || typeof index.source !== 'string') return;
+        // Use the same public settings and contract manifest as the client.
+        const { module } = await runnerImport<{ pages: Record<string, string> }>('./src/prerender.tsx', {
+          root: config.root,
+          mode: config.mode,
+          resolve: { alias: config.resolve.alias },
+          define: {
+            ...Object.fromEntries(Object.entries(config.env).filter(([key]) => key.startsWith('VITE_'))
+              .map(([key, value]) => [`import.meta.env.${key}`, JSON.stringify(value)])),
+            ...config.define,
+          },
+        });
+        for (const [route, markup] of Object.entries(module.pages)) {
+          this.emitFile({
+            type: 'asset',
+            fileName: `${route.slice(1)}.html`,
+            source: index.source.replace('<div id="root"></div>', () => `<div id="root" data-route="${route}">${markup}</div>`),
+          });
+        }
+        // Only the trading entry needs this chunk. Discover it while parsing
+        // HTML instead of waiting for the application bundle to execute.
+        const perps = Object.values(bundle).find((file) =>
+          file.type === 'chunk' && file.facadeModuleId?.endsWith('/src/pages/Perps.tsx'));
+        if (perps) {
+          index.source = index.source.replace('</head>',
+            `  <link rel="modulepreload" crossorigin href="${config.base}${perps.fileName}">\n  </head>`);
+        }
+      },
+    },
+  };
+}
+
 function buildCommit(env: RuntimeEnv): string {
   const envCommit = env.VITE_BUILD_COMMIT ?? env.CF_PAGES_COMMIT_SHA;
   if (envCommit) return envCommit.slice(0, 12);
@@ -220,18 +263,16 @@ export default defineConfig(({ mode }) => {
     'import.meta.env.VITE_BUILD_COMMIT': JSON.stringify(buildCommit(env)),
     'import.meta.env.VITE_DEV_API_PROXY_TARGET': JSON.stringify(env.VITE_API_PROXY_TARGET ?? DEFAULT_API_PROXY_TARGET),
   },
-  plugins:
-    env.ANALYZE === '1'
-      ? [
-          react(),
-          bridgeDevProxyPlugin(env),
-          visualizer({
-            filename: 'bundle-stats.html',
-            gzipSize: true,
-            brotliSize: true,
-          }),
-        ]
-      : [react(), bridgeDevProxyPlugin(env)],
+  plugins: [
+    react(),
+    bridgeDevProxyPlugin(env),
+    env.VITE_DEPLOYMENT_ENV === 'mainnet' && publicPages(),
+    env.ANALYZE === '1' && visualizer({
+      filename: 'bundle-stats.html',
+      gzipSize: true,
+      brotliSize: true,
+    }),
+  ],
   server: {
     // Playwright traces contain HTML snapshots. Treating those generated files
     // as app pages reloads other open tabs in the middle of authentication.

@@ -37,36 +37,33 @@ export interface UseBridgeConfigResult {
   isLoading: boolean
 }
 
-export function useBridgeConfig(options?: { forceBuildEnabled?: boolean }): UseBridgeConfigResult {
+export function useBridgeConfig(options?: { enabled?: boolean; forceBuildEnabled?: boolean }): UseBridgeConfigResult {
   const buildEnabled = options?.forceBuildEnabled ?? isBridgeDepositBuildEnabled()
-  const [config, setConfig] = useState<BridgeRuntimeConfig | undefined>(() =>
-    buildEnabled && cachedConfig && Date.now() - cachedConfig.fetchedAtMs < CONFIG_CACHE_TTL_MS
-      ? (cachedConfig.value ?? undefined)
+  const enabled = buildEnabled && (options?.enabled ?? true)
+  // Undefined means no result yet. A failed request resolves to null.
+  const [config, setConfig] = useState<BridgeRuntimeConfig | null | undefined>(() =>
+    enabled && cachedConfig && Date.now() - cachedConfig.fetchedAtMs < CONFIG_CACHE_TTL_MS
+      ? cachedConfig.value
       : undefined,
   )
-  const [isLoading, setIsLoading] = useState<boolean>(() =>
-    buildEnabled && !(cachedConfig && Date.now() - cachedConfig.fetchedAtMs < CONFIG_CACHE_TTL_MS),
-  )
+  if (!enabled && config !== undefined) setConfig(undefined)
 
   useEffect(() => {
-    if (!buildEnabled) return undefined
+    if (!enabled) return
     let cancelled = false
-    const isCancelled = () => cancelled
     void fetchBridgeConfigCached().then((loaded) => {
-      if (isCancelled()) return
-      setConfig(loaded ?? undefined)
-      setIsLoading(false)
+      if (!cancelled) setConfig(loaded)
     })
     return () => {
       cancelled = true
     }
-  }, [buildEnabled])
+  }, [enabled])
 
   return {
     buildEnabled,
-    config,
-    isEnabled: buildEnabled && config?.enabled === true,
-    isLoading: buildEnabled && isLoading,
+    config: config ?? undefined,
+    isEnabled: enabled && config?.enabled === true,
+    isLoading: enabled && config === undefined,
   }
 }
 

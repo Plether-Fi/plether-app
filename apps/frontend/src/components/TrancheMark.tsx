@@ -39,7 +39,7 @@ export function TrancheMark({ tranche, size = 'lg', showLabel = false }: { tranc
           opacity={senior ? 0.45 : 1}
         />
       </svg>
-      {showLabel && <span className="text-sm font-medium">{senior ? 'Senior' : 'Junior'}</span>}
+      {showLabel && <span className="text-sm font-medium text-brand-peach">{senior ? 'Senior' : 'Junior'}</span>}
     </div>
   )
 }

@@ -19,11 +19,11 @@ const variantStyles: Record<ButtonVariant, string> = {
   primary:
     'border border-positive bg-positive text-app-bg enabled:hover:border-[#00CC77] enabled:hover:bg-[#00CC77] enabled:hover:shadow-[0_0_18px_-4px_rgba(0,255,153,0.45)]',
   accent:
-    'border border-brand-peach bg-brand-peach text-app-bg enabled:hover:border-brand-orange enabled:hover:bg-brand-orange enabled:hover:text-content-primary enabled:hover:shadow-[0_0_18px_-4px_rgba(255,87,45,0.45)]',
+    'border border-brand-peach bg-brand-peach text-app-bg enabled:hover:border-brand-orange enabled:hover:bg-brand-orange enabled:hover:text-app-bg enabled:hover:shadow-[0_0_18px_-4px_rgba(255,87,45,0.45)]',
   secondary:
     'border border-brand-border/40 bg-app-bg text-content-primary enabled:hover:border-brand-peach enabled:hover:bg-surface-panel enabled:hover:shadow-[0_0_14px_-4px_rgba(255,171,150,0.28)]',
   danger:
-    'border border-brand-orange bg-brand-orange text-content-primary enabled:hover:border-[#E84A24] enabled:hover:bg-[#E84A24] enabled:hover:shadow-[0_0_18px_-4px_rgba(255,87,45,0.45)]',
+    'border border-brand-orange bg-brand-orange text-app-bg enabled:hover:border-[#E84A24] enabled:hover:bg-[#E84A24] enabled:hover:shadow-[0_0_18px_-4px_rgba(255,87,45,0.45)]',
   ghost:
     'border border-transparent bg-transparent text-content-secondary enabled:hover:border-brand-border/25 enabled:hover:bg-[#3B212D] enabled:hover:text-content-primary',
 }

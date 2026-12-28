@@ -28,7 +28,7 @@ export interface WalletActions {
 
 const unavailable = async () => { /* Connection is disabled without a Privy app. */ }
 
-export const WalletActionsContext = createContext<WalletActions>({
+export const unavailableWalletActions: WalletActions = {
   configured: false,
   ready: false,
   signerReady: false,
@@ -44,7 +44,9 @@ export const WalletActionsContext = createContext<WalletActions>({
   exportWallet: unavailable,
   setRecovery: unavailable,
   clearError: () => { /* No error outside the configured provider. */ },
-})
+}
+
+export const WalletActionsContext = createContext(unavailableWalletActions)
 
 export function useWalletActions() {
   return use(WalletActionsContext)

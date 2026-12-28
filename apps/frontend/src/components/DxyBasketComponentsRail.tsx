@@ -57,7 +57,7 @@ function componentWeight(component: BasketComponentPrice): string {
 
 function componentChangeClass(value: number): string {
   if (Math.abs(value) < 0.00005) return 'text-content-secondary/70'
-  return value > 0 ? 'text-positive/75' : 'text-brand-orange/75'
+  return value > 0 ? 'text-positive/75' : 'text-brand-orange'
 }
 
 function componentKey(component: BasketComponentPrice): string {
@@ -75,6 +75,7 @@ function ComponentFreshnessDot({ publishTime, nowSeconds }: { publishTime?: numb
     <Tooltip title={isFresh ? 'Price fresh' : 'Price stale'} content={tooltip} position="top">
       <span
         className={`h-2 w-2 shrink-0 rounded-full ${isFresh ? 'bg-positive' : 'bg-brand-orange'}`}
+        role="img"
         aria-label={isFresh ? 'Price fresh' : 'Price stale'}
         tabIndex={0}
       />
@@ -224,8 +225,8 @@ export function DxyBasketComponentsRail({
                     <span
                       className={`shrink-0 text-[11px] font-medium ${componentChangeClass(priceChange)}`}
                       title="24h change"
-                      aria-label={`24 hour change ${formatPercent(priceChange)}`}
                     >
+                      <span className="sr-only">24 hour change </span>
                       {formatPercent(priceChange)}
                     </span>
                   ) : null}
@@ -263,15 +264,15 @@ export function DxyBasketComponentsRail({
       </div>
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-2 border-t border-brand-border/20 pt-3 text-[11px] leading-4 text-content-secondary">
-        <p className="min-w-0 flex-1">
+        <p className="min-w-0 grow basis-64">
           These six Pyth FX feeds form the basket behind PLXY. Percentages are reference
           coefficients, not live weights. Green means the foreign currency strengthened against
           USD, which pushes the displayed dollar-oriented PLXY price down. Component values are
           not execution quotes.
         </p>
         {docsLink ? (
-          <DocsLink href={docsLink.href} title={docsLink.title} className="shrink-0">
-            Learn more
+          <DocsLink href={docsLink.href} title={docsLink.title}>
+            {docsLink.title}
           </DocsLink>
         ) : null}
       </div>

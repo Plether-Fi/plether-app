@@ -25,8 +25,8 @@ const ENABLED_CONFIG: BridgeRuntimeConfig = {
   quoteTtlMs: 30_000,
 }
 
-function Probe() {
-  const state = useBridgeConfig({ forceBuildEnabled: true })
+function Probe({ enabled = true, buildEnabled = true }: { enabled?: boolean; buildEnabled?: boolean }) {
+  const state = useBridgeConfig({ enabled, forceBuildEnabled: buildEnabled })
   return (
     <div>
       <span data-testid="enabled">{String(state.isEnabled)}</span>
@@ -40,6 +40,26 @@ describe('useBridgeConfig', () => {
   afterEach(() => {
     resetBridgeConfigCacheForTests()
     vi.restoreAllMocks()
+  })
+
+  it('only loads when both the caller and the build permit bridge deposits', async () => {
+    const getConfigSpy = vi.spyOn(bridgeClient, 'getConfig').mockResolvedValue(Result.ok(ENABLED_CONFIG))
+    const { rerender } = render(<Probe enabled={false} />)
+    expect(screen.getByTestId('loading')).toHaveTextContent('false')
+    rerender(<Probe buildEnabled={false} />)
+    expect(getConfigSpy).not.toHaveBeenCalled()
+
+    rerender(<Probe />)
+    expect(screen.getByTestId('loading')).toHaveTextContent('true')
+    await waitFor(() => expect(screen.getByTestId('enabled')).toHaveTextContent('true'))
+    expect(getConfigSpy).toHaveBeenCalledTimes(1)
+
+    rerender(<Probe enabled={false} />)
+    expect(screen.getByTestId('enabled')).toHaveTextContent('false')
+    expect(screen.getByTestId('deposit-address')).toHaveTextContent('false')
+    rerender(<Probe />)
+    await waitFor(() => expect(screen.getByTestId('enabled')).toHaveTextContent('true'))
+    expect(getConfigSpy).toHaveBeenCalledTimes(1)
   })
 
   it('loads runtime config cleanly under React StrictMode without aborting the shared fetch', async () => {
