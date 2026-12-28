@@ -1,0 +1,16 @@
+# Plether Insights
+
+> Public dashboards and data for Plether's PLXY dollar-index perpetuals on Arbitrum One.
+
+## Macro releases
+
+- [Upcoming economic releases and historical PLXY reactions](https://insights.plether.com/macro)
+- [Methodology for event windows, returns and data quality](https://insights.plether.com/macro/methodology)
+- [JSON catalog of release times, revisions and event data links](https://insights.plether.com/macro/current.json)
+
+## Protocol and markets
+
+- [PLXY mark, market status and recent activity](https://insights.plether.com/)
+- [Execution quality and recent trades](https://insights.plether.com/execution)
+- [Pool balances and settlement history](https://insights.plether.com/liquidity)
+- [Weekly Divisions rankings](https://insights.plether.com/divisions)

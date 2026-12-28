@@ -3,9 +3,7 @@ import { macroEventOptions, useMacroManifest } from '../../api/macro'
 import { ShareCardModal } from '../../components/ShareCardModal'
 import { useProtocolContext } from '../../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../../utils/chain'
-import { macroShareOptions } from '../shareStories'
 import type { MacroManifestEventSummary } from '../types'
-import { buildMacroEventViewModel } from '../viewModel'
 
 type Release = Pick<MacroManifestEventSummary, 'slug' | 'catalyst' | 'contentRevision' | 'activeWindowRevision'>
 
@@ -25,7 +23,12 @@ export function DeskShare({ release }: { release: Release }) {
     : isStaleData ? 'The release schedule could not be refreshed.' : null
 
   async function loadCards() {
-    const snapshot = await client.query(macroEventOptions(slug, summary?.assetPath))
+    if (disabledReason) return []
+    const [snapshot, { buildMacroEventViewModel }, { macroShareOptions }] = await Promise.all([
+      client.query(macroEventOptions(slug, summary?.assetPath)),
+      import('../viewModel'),
+      import('../shareStories'),
+    ])
     const { event } = snapshot
     if (event.catalyst !== release.catalyst || event.contentRevision !== release.contentRevision ||
         event.activeWindowRevision !== release.activeWindowRevision) return []

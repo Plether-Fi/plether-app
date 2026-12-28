@@ -1,7 +1,7 @@
 import { StatusPill, type StatusTone } from './StatusPill'
 import { formatUtc } from '../utils/format'
 
-const TRANSIENT_LOADING_PREFIXES = ['checking', 'loading']
+const TRANSIENT_LOADING_PREFIXES = ['checking', 'loading', 'reading', 'scanning', 'verifying']
 
 // The page observation can differ from the protocol head in the footer.
 // Keep it visible on healthy pages, reserving the full alert for exceptions.
@@ -14,6 +14,7 @@ export function DataFreshnessBanner({
   tone,
   statusLabel,
   note,
+  detailed = false,
 }: {
   networkName: string
   isTestnet?: boolean
@@ -23,12 +24,23 @@ export function DataFreshnessBanner({
   tone: StatusTone
   statusLabel: string
   note?: string | null
+  detailed?: boolean
 }) {
   if (
     tone === 'unknown' &&
     TRANSIENT_LOADING_PREFIXES.some((prefix) => statusLabel.trim().toLowerCase().startsWith(prefix))
   ) {
-    return null
+    // Reserve the observation area without displaying unconfirmed data.
+    if (detailed) {
+      return (
+        <div role="status" className="space-y-3 border border-brand-border/30 px-4 py-2.5">
+          <span className="sr-only">{statusLabel}</span>
+          <div className="skeleton h-6 w-2/3" />
+          <div className="skeleton h-4 w-1/3" />
+        </div>
+      )
+    }
+    return <div role="status" className="skeleton h-4 w-40"><span className="sr-only">{statusLabel}</span></div>
   }
 
   const formattedBlock =
@@ -36,7 +48,7 @@ export function DataFreshnessBanner({
       ? Number(blockNumber).toLocaleString('en-US')
       : null
 
-  if (tone === 'live' || tone === 'ready') {
+  if (!detailed && (tone === 'live' || tone === 'ready')) {
     return (
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-content-tertiary">
         <span>{networkName}{isTestnet ? ' · Testnet' : ''}</span>
@@ -56,7 +68,7 @@ export function DataFreshnessBanner({
 
   return (
     <div
-      className={`flex flex-wrap items-center justify-between gap-3 border px-4 py-2.5 text-xs text-content-secondary ${surfaceClass}`}
+      className={`flex gap-3 border px-4 py-2.5 text-xs text-content-secondary ${surfaceClass} ${detailed ? 'flex-col items-start' : 'flex-wrap items-center justify-between'}`}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
         <StatusPill tone={tone} label={statusLabel} />

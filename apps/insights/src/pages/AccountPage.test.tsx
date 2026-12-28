@@ -337,7 +337,7 @@ function renderAt(path: string) {
 }
 
 describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
-  it('renders live margin health, trades with transaction receipt links, protections, LP shares, and Divisions history', () => {
+  it('renders live margin health, trades with transaction receipt links, protections, LP shares, and Divisions history', async () => {
     renderAt(`/wallets/${testAccount}`)
     expect(screen.getByRole('heading', { name: '@alice_fx' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument()
@@ -354,7 +354,7 @@ describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
 
     // Open share card studio from header — Account Overview (with life-long balance chart) is primary, never duplicating Divisions Rank
     fireEvent.click(screen.getAllByRole('button', { name: 'Share card' })[0])
-    expect(screen.getByText('Shareable social card')).toBeInTheDocument()
+    expect(await screen.findByText('Shareable social card')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Account Overview' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tab', { name: 'Open Position' })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Divisions Rank' })).not.toBeInTheDocument()

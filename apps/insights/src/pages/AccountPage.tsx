@@ -605,11 +605,11 @@ function TradingAccountInspector({ address }: { address: string }) {
                   <dd className="mt-1 font-mono text-xl font-bold tabular-nums">
                     {perf ? <Pnl value={perf.realizedPnlAssets} /> : <span className="text-sm font-normal text-content-tertiary">Unavailable</span>}
                   </dd>
-                  <p className="mt-0.5 font-mono text-xs text-content-tertiary">
+                  <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {perf
                       ? `${String(perf.totalTrades)} fills (${String(perf.opensCount)} open / ${String(perf.closesCount)} close / ${String(perf.liquidationsCount)} liq)`
                       : 'Release-scoped realized PnL'}
-                  </p>
+                  </dd>
                 </div>
                 <div className="px-4 py-3 sm:px-6">
                   <dt className="text-xs text-content-tertiary">
@@ -618,11 +618,11 @@ function TradingAccountInspector({ address }: { address: string }) {
                   <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
                     {perf ? formatCompactAssets(perf.volumeAssets) : <span className="text-sm font-normal text-content-tertiary">Unavailable</span>}
                   </dd>
-                  <p className="mt-0.5 font-mono text-xs text-content-tertiary">
+                  <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {perf
                       ? `${String(perf.activeDays)} active day${perf.activeDays === 1 ? '' : 's'} · ${String(lpBalances.length)} attributed LP vault${lpBalances.length === 1 ? '' : 's'}${totalAttributedLpAssets && BigInt(totalAttributedLpAssets) > 0n ? ` (≈ ${formatCompactAssets(totalAttributedLpAssets)})` : ''}`
                       : 'Notional volume & LP vault holdings'}
-                  </p>
+                  </dd>
                 </div>
               </dl>
             </>

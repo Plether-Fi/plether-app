@@ -660,7 +660,7 @@ export function PoolSolvencySection({
                       audit.navBookCapMatchesEngine === false ? 'bg-brand-orange/[0.05]' : ''
                     }
                   >
-                    <div className="flex flex-col justify-between gap-3 px-5 py-3 sm:flex-row sm:items-center">
+                    <div className="flex flex-col justify-between gap-3 px-5 py-3 lg:flex-row lg:items-center">
                       <div className="flex min-w-0 items-start gap-3">
                         <span
                           className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center border font-mono text-xs font-bold ${
@@ -688,7 +688,7 @@ export function PoolSolvencySection({
                           </p>
                         </div>
                       </div>
-                      <div className="flex shrink-0 flex-wrap items-center gap-3 sm:justify-end">
+                      <div className="flex shrink-0 flex-wrap items-center gap-3 lg:justify-end">
                         <span className="font-mono text-xs tabular-nums text-content-tertiary">
                           Critical faults: {String(audit.criticalFaults.activeBits.length)} · Dep
                           errors: {String(audit.dependencyFailures.activeBits.length)}

@@ -18,7 +18,7 @@ import {
 } from '../api'
 import { DataFreshnessBanner } from '../components/DataFreshnessBanner'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
-import { DashboardHeading, EmptyState, Panel } from '../components/ui'
+import { DashboardHeading, EmptyState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
 import { formatUtc } from '../utils/format'
@@ -228,6 +228,7 @@ export function InfraPage() {
   return (
     <div className="space-y-6 sm:space-y-8">
       <DataFreshnessBanner
+        detailed
         networkName={chain.name}
         isTestnet={chain.isTestnet}
         releaseVersion={releaseVersion}
@@ -329,6 +330,7 @@ export function InfraPage() {
         </Panel>
       </section>
 
+      {infraQuery.isLoading && !data && <LoadingState />}
       {data && (
         <>
           <section aria-labelledby="aws-core-title" className="space-y-3">

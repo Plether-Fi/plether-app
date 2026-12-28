@@ -454,6 +454,15 @@ npm run design:check
 npm run build
 ```
 
+### Lighthouse
+
+After building, start `npm run preview -- --host 127.0.0.1` with the same
+`VITE_API_PROXY_TARGET` as your development server. Open
+`http://127.0.0.1:4174/macro` in a clean Chrome profile and check that the
+release history and chart load. Run the Lighthouse desktop navigation audit.
+The development server serves uncompressed modules, source maps and hot
+reload code, so its score measures a different workload.
+
 ## Deployment
 
 Insights deployment is manual-only. Pushes and merges to `master` do not publish

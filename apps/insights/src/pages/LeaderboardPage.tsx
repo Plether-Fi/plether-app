@@ -45,6 +45,10 @@ export function LeaderboardPage() {
   }
 
   const publication = query.data
+  // The live endpoint also determines whether this network has been archived.
+  // Avoid offering live registration while that decision is still pending.
+  if (liveQuery.isLoading) return <Panel><LoadingState /></Panel>
+
   const discontinued = liveQuery.data?.status === 'discontinued'
   const migratedTo = liveQuery.data?.migratedTo ?? 'https://insights.plether.com/divisions'
   const live = liveQuery.data?.status === 'ready' ? liveQuery.data : null
@@ -298,11 +302,7 @@ export function LeaderboardPage() {
           </div>
         </div>
 
-        {liveQuery.isLoading ? (
-          <Panel>
-            <LoadingState />
-          </Panel>
-        ) : liveQuery.isError ? (
+        {liveQuery.isError ? (
           <ErrorState
             title="Live rankings are unavailable"
             message={liveQuery.error.message}

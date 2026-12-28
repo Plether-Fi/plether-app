@@ -214,22 +214,22 @@ export function KeeperDetailPage() {
                   <dd className={`mt-1 font-mono text-xl font-bold tabular-nums ${latencyDisplay ? 'text-content-primary' : 'text-content-tertiary'}`}>
                     {latencyDisplay ?? 'Unavailable'}
                   </dd>
-                  <p className="mt-0.5 font-mono text-xs text-content-tertiary">
+                  <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {latency && latency.sampleCount > 0
                       ? `p99 ${latency.p99 != null ? `${String(latency.p99)}s` : '—'} · max ${latency.max != null ? `${String(latency.max)}s` : '—'} (${String(latency.sampleCount)} samples)`
                       : 'Commit or trigger → confirmation'}
-                  </p>
+                  </dd>
                 </div>
                 <div className="px-4 py-3 sm:px-6">
                   <dt className="text-xs text-content-tertiary">Bounties earned (24h)</dt>
                   <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
                     {formatCompactAssets(keeper.bountiesEarnedAssets)}
                   </dd>
-                  <p className="mt-0.5 font-mono text-xs text-content-tertiary">
+                  <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {keeper.lastActiveAt
                       ? `Last active ${formatUtc(keeper.lastActiveAt)}`
                       : 'No executions in last 24h'}
-                  </p>
+                  </dd>
                 </div>
               </dl>
             </Panel>

@@ -241,7 +241,7 @@ export function PoolPayoffCurveSection({
                 setShowPostFad((prev) => !prev)
               }}
               aria-pressed={showPostFad}
-              className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 font-mono text-xs transition-colors ${
+              className={`action-target gap-1.5 border px-2.5 py-1.5 font-mono text-xs transition-colors ${
                 showPostFad
                   ? 'border-chart-violet/60 bg-chart-violet/15 font-semibold text-chart-violet'
                   : 'border-brand-border/30 bg-surface-panel text-content-secondary hover:border-chart-violet/40 hover:text-content-primary'

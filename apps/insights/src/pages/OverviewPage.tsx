@@ -461,14 +461,14 @@ export function OverviewPage() {
                     <span className="text-sm font-normal text-content-tertiary">Unavailable</span>
                   )}
                 </dd>
-                <p className="mt-1 font-mono text-xs text-content-tertiary">
+                <dd className="mt-1 font-mono text-xs text-content-tertiary">
                   {volume7dAssets != null
                     ? `7d ${formatCompactAssets(volume7dAssets)}`
                     : 'Canonical perps volume'}
                   {efficiency?.summary.turnover24hX100 != null
                     ? ` · ${formatTurnoverX100(efficiency.summary.turnover24hX100)} Vol/Pool`
                     : ''}
-                </p>
+                </dd>
               </div>
 
               <div className="p-4 xl:px-5">
@@ -482,7 +482,7 @@ export function OverviewPage() {
                     <span className="text-sm font-normal text-content-tertiary">Unavailable</span>
                   )}
                 </dd>
-                <p className="mt-1 font-mono text-xs text-content-tertiary">
+                <dd className="mt-1 font-mono text-xs text-content-tertiary">
                   {exposure
                     ? `${exposure.summary.openPositionCount.toLocaleString('en-US')} open position${exposure.summary.openPositionCount === 1 ? '' : 's'}${
                         exposure.summary.avgLeverageX100 != null
@@ -492,7 +492,7 @@ export function OverviewPage() {
                     : efficiency?.summary.grossOiToPoolBps != null
                       ? `${formatPoolBpsPercent(efficiency.summary.grossOiToPoolBps)} of pool TVL`
                       : 'Active PLXY-PERP book'}
-                </p>
+                </dd>
               </div>
             </dl>
 
@@ -544,11 +544,11 @@ export function OverviewPage() {
                   <span className="text-xs font-normal text-content-tertiary">Unavailable</span>
                 )}
               </dd>
-              <p className="mt-0.5 font-mono text-xs text-content-tertiary">
+              <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                 {overview?.execution.orders24h != null
                   ? `${overview.execution.orders24h.toLocaleString('en-US')} orders`
                   : '24h cohort'}
-              </p>
+              </dd>
             </div>
 
             <div className="px-4 py-3 xl:px-5">
@@ -563,9 +563,9 @@ export function OverviewPage() {
                   </span>
                 ) : null}
               </dd>
-              <p className="mt-0.5 font-mono text-xs text-content-tertiary">
+              <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                 Keeper batch settlement
-              </p>
+              </dd>
             </div>
 
             <div className="px-4 py-3 xl:px-5">
@@ -589,11 +589,11 @@ export function OverviewPage() {
                 )}
               </dd>
               {fadSummary ? (
-                <p className="mt-0.5 font-mono text-xs text-content-tertiary">
+                <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                   {fadSummary.endangeredCount > 0
                     ? `${formatCompactAssets(fadSummary.totalEndangeredNotionalAssets)} notional`
                     : 'None flagged in this scan'}
-                </p>
+                </dd>
               ) : null}
             </div>
           </dl>
@@ -633,11 +633,11 @@ export function OverviewPage() {
                     <span className="text-sm font-normal text-content-tertiary">Unavailable</span>
                   )}
                 </dd>
-                <p className="mt-1 font-mono text-xs text-content-tertiary">
+                <dd className="mt-1 font-mono text-xs text-content-tertiary">
                   {efficiency?.summary.annualizedFeeYield7dBps != null
                     ? `7d fee APR ${formatBpsRate(efficiency.summary.annualizedFeeYield7dBps)}`
                     : 'Senior + Junior vaults'}
-                </p>
+                </dd>
               </div>
 
               <div className="p-4 xl:px-5">
@@ -653,7 +653,7 @@ export function OverviewPage() {
                     <span className="text-sm font-normal text-content-tertiary">Unavailable</span>
                   )}
                 </dd>
-                <p className="mt-1 font-mono text-xs">
+                <dd className="mt-1 font-mono text-xs">
                   {custodyBalanced === true ? (
                     <span className="text-positive">✓ Custody balanced</span>
                   ) : custodyBalanced === false ? (
@@ -661,7 +661,7 @@ export function OverviewPage() {
                   ) : (
                     <span className="text-content-tertiary">On-chain solvency lens</span>
                   )}
-                </p>
+                </dd>
               </div>
             </dl>
 
@@ -707,11 +707,11 @@ export function OverviewPage() {
                   <span className="text-xs font-normal text-content-tertiary">Unavailable</span>
                 )}
               </dd>
-              <p className="mt-0.5 font-mono text-xs text-content-tertiary">
+              <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                 {treasury?.profitOverview.window24h.effectiveFeeBps != null
                   ? `Eff. ${treasury.profitOverview.window24h.effectiveFeeBps.toFixed(2)} bps · orders`
                   : 'Order execution fees'}
-              </p>
+              </dd>
             </div>
 
             <div className="px-4 py-3 xl:px-5">
@@ -725,11 +725,11 @@ export function OverviewPage() {
                   <span className="text-xs font-normal text-content-tertiary">Unavailable</span>
                 )}
               </dd>
-              <p className="mt-0.5 text-xs">
+              <dd className="mt-0.5 text-xs">
                 <Link to="/treasury" className="font-mono text-brand-peach hover:underline">
                   Audit reserves →
                 </Link>
-              </p>
+              </dd>
             </div>
 
             <div className="px-4 py-3 xl:px-5">
@@ -762,13 +762,13 @@ export function OverviewPage() {
                   <span className="text-xs font-normal text-content-tertiary">Unavailable</span>
                 )}
               </dd>
-              <p className="mt-0.5 font-mono text-xs text-content-tertiary">
+              <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                 {degradedRisk
                   ? degradedRisk.pool.degradedMode
                     ? `Shortfall ${formatCompactAssets(degradedRisk.pool.recapitalizationShortfallAssets)}`
                     : `Headroom ${formatCompactAssets(degradedRisk.pool.headroomAssets)}`
                   : 'Close solvency monitor'}
-              </p>
+              </dd>
             </div>
           </dl>
         </Panel>

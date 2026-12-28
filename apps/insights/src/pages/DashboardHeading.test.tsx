@@ -14,12 +14,12 @@ afterEach(() => {
   window.history.replaceState(null, '', '/')
 })
 
-it.each(dashboards)('%s keeps the dashboard heading hierarchy before data arrives', path => {
+it.each(dashboards)('%s keeps the dashboard heading hierarchy before data arrives', async path => {
   window.history.replaceState(null, '', path)
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(null, { status: 503 }))))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   render(<QueryClientProvider client={client}><App /></QueryClientProvider>)
-  const title = within(screen.getByRole('main')).getByRole('heading', { level: 1 })
+  const title = await within(screen.getByRole('main')).findByRole('heading', { level: 1 })
   expect(title).toHaveClass('text-3xl', 'sm:text-4xl')
   expect(title.parentElement).toHaveClass('space-y-3')
   expect(title.previousElementSibling).toHaveClass('text-xs')

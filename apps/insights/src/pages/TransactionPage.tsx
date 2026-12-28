@@ -958,13 +958,13 @@ export function TransactionPage() {
             <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-content-primary">
               {quantityDelta !== null ? formatPlxyQuantity(selectedEvent.sizeDelta) : 'Unavailable'}
             </dd>
-            <p className="mt-0.5 font-mono text-xs text-content-tertiary">
+            <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
               {selectedEvent.side
                 ? `${selectedEvent.side.toUpperCase()} exposure${
                     liquidationEntryLev ? ` · ${liquidationEntryLev} entry lev` : ''
                   }`
                 : 'Position size delta'}
-            </p>
+            </dd>
           </div>
 
           <div className="px-4 py-3 sm:px-6">
@@ -982,7 +982,7 @@ export function TransactionPage() {
                 >
                   {formatSignedAssets(effectivePnlAssets)}
                 </dd>
-                <p className="mt-0.5 font-mono text-xs text-content-tertiary">
+                <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                   {isLiquidation
                     ? [
                         liquidationTotalCharge !== null
@@ -997,7 +997,7 @@ export function TransactionPage() {
                         .filter(Boolean)
                         .join(' · ') || 'Before carry & liquidation penalty'
                     : 'Before fees, VPI & adjustments'}
-                </p>
+                </dd>
               </>
             ) : (
               <>
@@ -1015,7 +1015,7 @@ export function TransactionPage() {
                 >
                   {positionStatus}
                 </dd>
-                <p className="mt-0.5 font-mono text-xs text-content-tertiary">
+                <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                   {isLiquidation && liquidationReturnedFree !== null
                     ? `Returned to free balance: ${formatAssets(liquidationReturnedFree.toString())}`
                     : isLiquidation && selectedEvent.keeperBountyAssets
@@ -1023,7 +1023,7 @@ export function TransactionPage() {
                       : margin !== null
                         ? `Margin: ${formatAssets(margin.toString())}`
                         : 'Post-execution position state'}
-                </p>
+                </dd>
               </>
             )}
           </div>

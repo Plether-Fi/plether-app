@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { useInsightsStatus, useOverview } from '../api'
+import { useOverview } from '../api/infra'
+import { useInsightsStatus } from '../api/queries'
 import { selectPrimaryMacroEvent, useMacroManifest } from '../api/macro'
 import { usePanelSlide } from '../hooks/usePanelSlide'
 import { usePresence } from '../hooks/usePresence'
@@ -156,11 +157,13 @@ function Header() {
             className="flex min-h-header-action min-w-header-action shrink-0 items-center gap-2.5 transition-opacity hover:opacity-90"
             aria-label="Plether Insights home"
           >
-            <img src="/logomark.svg" alt="" className="h-7 w-7 shrink-0" />
-            <img src="/logotype.svg" alt="Plether" className="hidden h-5 w-auto sm:block lg:max-xl:hidden" />
+            <img src="/logomark.svg" width="211" height="211" alt="" className="h-7 w-7 shrink-0" />
+            <img src="/logotype.svg" width="297" height="77" alt="Plether" className="hidden h-5 w-auto sm:block lg:max-xl:hidden" />
             <span className="insights-wordmark hidden items-center border-l border-brand-border/35 pl-2.5 xs:flex">
               <img
                 src="/insights-logotype.svg"
+                width="304"
+                height="77"
                 alt="Insights"
                 className="h-5 w-auto shrink-0"
               />

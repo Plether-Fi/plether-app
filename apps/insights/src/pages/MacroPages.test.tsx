@@ -322,7 +322,7 @@ describe('Plether Macro UI & Integration workflows', () => {
     fireEvent.click(replay)
     expect(await screen.findByRole('link', { name: /Full replay/ })).toHaveAttribute('href', '/macro/nfp-2026-12-04')
     expect(screen.getByRole('heading', { name: 'Replay checkpoints' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Back to release history' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to history for NFP' }))
     expect(screen.getByRole('heading', { name: /Past releases/ })).toBeInTheDocument()
     expect(screen.queryByText(/What is PLXY\?/i)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Trade on Plether/i })).toHaveAttribute(
@@ -431,7 +431,10 @@ describe('Plether Macro UI & Integration workflows', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Refresh prices' }))
     await act(async () => { await vi.advanceTimersByTimeAsync(100) })
     expect(unavailable).toHaveBeenCalledTimes(2)
-    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+      await vi.dynamicImportSettled()
+    })
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Download PNG' })).not.toBeInTheDocument()
   })
@@ -474,7 +477,10 @@ describe('Plether Macro UI & Integration workflows', () => {
     expect(screen.getByRole('link', { name: 'Replay 4 Dec 2026 NFP' })).toBeInTheDocument()
 
     // Open share modal while stale -> PNG export disabled, canonical link offered instead
-    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+      await vi.dynamicImportSettled()
+    })
     expect(screen.getByText(/Image export temporarily disabled/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Download PNG' })).not.toBeInTheDocument()
@@ -504,7 +510,7 @@ describe('Plether Macro UI & Integration workflows', () => {
       expect(screen.getByText(/Correction \(rev 1\)/i)).toBeInTheDocument()
     })
     fireEvent.click(screen.getByRole('button', { name: 'Share' }))
-    expect(screen.getByRole('dialog', { name: 'Share event' })).toBeVisible()
+    expect(await screen.findByRole('dialog', { name: 'Share event' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Download PNG' })).toBeInTheDocument()
     unmountEvent()
 
@@ -713,7 +719,7 @@ describe('Plether Macro UI & Integration workflows', () => {
 
     // Share modal exposes +90m Recap option
     fireEvent.click(screen.getByRole('button', { name: 'Share' }))
-    expect(screen.getByRole('tab', { name: 'PLXY +90m' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'PLXY +90m' })).toBeInTheDocument()
     unmountEvent()
 
     // Only show available periods. The reversal count tracks the same filtered meetings.
