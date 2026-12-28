@@ -32,7 +32,7 @@
 .md-print { grid-area: 1 / 2 / 3; display: grid; grid-template-columns: repeat(3, 1fr); align-self: center; }
 .md-print > div { min-width: clamp(calc(6 * var(--space-16)), 10.5cqw, calc(9 * var(--space-16))); border-left: 1px solid var(--md-rule); padding-left: clamp(var(--space-12), 2cqw, var(--space-28)); }
 .md-print dt, .md-early-risk dt, .md-checkpoint-strip dt { font-weight: 450; color: var(--md-sub); font-size: var(--text-xs); }
-.md-print dd, .md-early-risk dd, .md-checkpoint-strip > :not(.md-label) dd, .md-presser dd {
+.md-print dd, .md-early-risk dd:first-of-type, .md-checkpoint-strip > :not(.md-label) dd, .md-presser dd {
   font-size: clamp(var(--text-xl), 2.2cqw, var(--text-3xl));
   font-weight: 600;
   line-height: 1.24;
@@ -81,7 +81,7 @@ button.md-outcome[aria-pressed=true] > :first-child { color: var(--md-accent); }
 .md-early-risk { border-top: 1px solid var(--md-rule); }
 .md-early-risk dl, .md-presser dl { display: grid; grid-template-columns: repeat(2, 1fr); margin: var(--space-12) 0 var(--space-10); }
 .md-early-risk dl > div + div, .md-presser dl > div + div { padding-left: var(--space-16); border-left: 1px solid var(--md-rule); }
-.md-early-risk small { display: block; color: var(--md-muted); margin-top: var(--space-2); font-size: var(--text-xs); }
+.md-early-risk dd + dd { color: var(--md-muted); margin-top: var(--space-2); font-size: var(--text-xs); }
 .md-early-risk .md-label { font-size: var(--text-xs); }
 .md-release-plot { display: flex; flex-direction: column; justify-content: center; min-width: 0; scroll-margin-top: calc(5 * var(--space-16)); }
 .md-plot-title { min-height: var(--size-control); flex-wrap: wrap; }

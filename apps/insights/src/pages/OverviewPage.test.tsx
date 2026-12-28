@@ -340,6 +340,8 @@ describe('OverviewPage (Executive Protocol Command Center)', () => {
     expect(screen.getByText(/RPC 11 ms · DB 4 ms/)).toBeInTheDocument()
 
     // Band 2: Markets & Solvency
+    expect(screen.getByText('Keeper batch settlement')).toHaveRole('definition')
+    expect(screen.getByText('Audit reserves →').closest('dd')).toHaveRole('definition')
     expect(screen.getByText('176.32M USDG')).toBeInTheDocument()
     expect(screen.getByText('100.00K USDG')).toBeInTheDocument()
     expect(screen.getByText(/Long 75\.0%/)).toBeInTheDocument()

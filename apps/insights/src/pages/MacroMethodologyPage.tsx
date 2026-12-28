@@ -277,7 +277,7 @@ export function MacroMethodologyPage() {
       <div>
         <Link
           to="/macro"
-          className="inline-flex border border-brand-orange bg-brand-orange px-5 py-2.5 text-sm font-semibold text-content-primary transition-colors hover:bg-brand-peach hover:text-app-bg"
+          className="primary-action inline-flex items-center border px-5 py-2.5 text-sm font-semibold transition-colors"
         >
           Back to Plether Macro
         </Link>

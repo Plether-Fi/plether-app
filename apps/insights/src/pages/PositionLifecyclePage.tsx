@@ -294,10 +294,10 @@ export function PositionLifecyclePage() {
                 <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-neutral-info">
                   {formatCompactAssets(pos.peakNotionalAssets)}
                 </dd>
-                <p className="mt-0.5 font-mono text-xs text-content-tertiary">
+                <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                   {formatLeverageX100(pos.entryLeverageX100)} entry ·{' '}
                   {formatLeverageX100(pos.maxLeverageX100)} max · {formatPlxyQuantity(pos.peakSize)}
-                </p>
+                </dd>
               </div>
               <div className="px-4 py-3 sm:px-6">
                 <dt className="text-xs text-content-tertiary">Excursion (MFE / MAE)</dt>
@@ -306,11 +306,11 @@ export function PositionLifecyclePage() {
                   {formatCompactAssets(pos.mfePnlAssets).replace(' USDG', '')} /{' '}
                   {formatCompactAssets(pos.maePnlAssets)}
                 </dd>
-                <p className="mt-0.5 font-mono text-xs text-content-tertiary">
+                <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                   {pos.captureRatioBps != null
                     ? `Captured ${formatPositionBpsPercent(pos.captureRatioBps)} of peak MFE`
                     : `Peak ${formatPositionBpsPercent(pos.mfeBps, true)} / Worst ${formatPositionBpsPercent(pos.maeBps, true)}`}
-                </p>
+                </dd>
               </div>
             </dl>
           </Panel>

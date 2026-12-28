@@ -54,6 +54,9 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0;
+  /* Keep the same shell width as short placeholders give way to long pages.
+     Custom WebKit scrollbars can ignore scrollbar-gutter on overlay systems. */
+  overflow-y: scroll;
   background-color: var(--color-app-bg);
 }
 
@@ -136,6 +139,11 @@ input[type='search'] {
 }
 #root {
   min-height: 100vh;
+}
+
+/* Keep the footer below the fold through both route and data loading. */
+.insights-layout main:has(.skeleton) {
+  min-height: 100dvh;
 }
 
 .skeleton {

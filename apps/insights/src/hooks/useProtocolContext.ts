@@ -1,4 +1,5 @@
-import { useInsightsStatus, useOverview } from '../api'
+import { useOverview } from '../api/infra'
+import { useInsightsStatus } from '../api/queries'
 import { resolvePerpsChain } from '../utils/chain'
 
 export function useProtocolContext() {

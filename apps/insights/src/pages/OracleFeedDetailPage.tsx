@@ -715,12 +715,12 @@ export function OracleFeedDetailPage() {
                         ? `${(data.latest.effectiveShareBps / 100).toFixed(2)}%`
                         : `${(data.feed.weightBps / 100).toFixed(1)}%`}
                     </dd>
-                    <p className="mt-0.5 text-xs text-content-tertiary">
+                    <dd className="mt-0.5 text-xs text-content-tertiary">
                       Target {(data.feed.weightBps / 100).toFixed(1)}%
                       {data.latest.contribution
                         ? ` · Contrib ${formatEightDec(data.latest.contribution)}`
                         : ''}
-                    </p>
+                    </dd>
                   </div>
 
                   <div className="border border-brand-border/20 bg-app-bg/50 p-3">
@@ -734,11 +734,11 @@ export function OracleFeedDetailPage() {
                         ? formatBasketImpactBps(data.latest.basketImpactBps)
                         : '—'}
                     </dd>
-                    <p className="mt-0.5 text-xs text-content-tertiary">
+                    <dd className="mt-0.5 text-xs text-content-tertiary">
                       {data.latest.aggregateBasketUncertaintyBps != null
                         ? `Basket ±${data.latest.aggregateBasketUncertaintyBps.toFixed(1)} bps (${formatCapShare((data.latest.aggregateBasketUncertaintyBps / maxConfLimit) * 100)} of ±${String(maxConfLimit)} cap)`
                         : `Aggregate basket cap ±${String(maxConfLimit)} bps`}
-                    </p>
+                    </dd>
                   </div>
 
                   <div className="border border-brand-border/20 bg-app-bg/50 p-3">
@@ -765,13 +765,13 @@ export function OracleFeedDetailPage() {
                           : '—'}
                       </span>
                     </dd>
-                    <p className="mt-0.5 text-xs text-content-tertiary">
+                    <dd className="mt-0.5 text-xs text-content-tertiary">
                       Max basket impact{' '}
                       {data.stats24h.maxBasketImpactBps != null
                         ? formatBasketImpactBps(data.stats24h.maxBasketImpactBps)
                         : '—'}{' '}
                       · {String(data.stats24h.confidenceRejections24h)} conf rej (24h)
-                    </p>
+                    </dd>
                   </div>
 
                   <div className="border border-brand-border/20 bg-app-bg/50 p-3">
@@ -794,11 +794,11 @@ export function OracleFeedDetailPage() {
                           : '—'}
                       </span>
                     </dd>
-                    <p className="mt-0.5 text-xs text-content-tertiary">
+                    <dd className="mt-0.5 text-xs text-content-tertiary">
                       Oldest leg in {String(data.stats24h.laggingLegCount)}/
                       {String(data.stats24h.sampleCount)} samples · ≤
                       {String(data.thresholds.maxComponentDivergenceSeconds)}s spread cap
-                    </p>
+                    </dd>
                   </div>
                 </dl>
 

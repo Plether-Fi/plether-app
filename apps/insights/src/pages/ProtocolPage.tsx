@@ -852,44 +852,44 @@ export function ProtocolPage() {
                               {isLp ? (
                                 <div className="mt-2.5 space-y-0.5 border-t border-brand-border/15 pt-2 font-mono text-2xs tabular-nums text-content-tertiary">
                                   <div
-                                    className="flex justify-between gap-2"
+                                    className="flex items-center justify-between gap-2"
                                     title="Settled Senior & Junior LP liquidity held in HousePool (USDG.balanceOf)"
                                   >
                                     <Link
                                       to="/protocol/contracts/housePool"
-                                      className="transition-colors hover:text-brand-peach hover:underline"
+                                      className="action-target transition-colors hover:text-interactive hover:underline"
                                     >
                                       HousePool (settled)
                                     </Link>
-                                    <span className="text-content-secondary">
+                                    <span className="text-right text-content-secondary">
                                       {formatTvlAssetDisplay(data.tvl?.housePoolAssets)}
                                     </span>
                                   </div>
                                   <div
-                                    className="flex justify-between gap-2"
+                                    className="flex items-center justify-between gap-2"
                                     title="Pending deposits & claimable redemptions held directly in Senior Vault (USDG.balanceOf)"
                                   >
                                     <Link
                                       to="/protocol/contracts/seniorVault"
-                                      className="transition-colors hover:text-brand-peach hover:underline"
+                                      className="action-target transition-colors hover:text-interactive hover:underline"
                                     >
                                       Senior Vault (escrow)
                                     </Link>
-                                    <span className="text-content-secondary">
+                                    <span className="text-right text-content-secondary">
                                       {formatTvlAssetDisplay(data.tvl?.seniorVaultAssets)}
                                     </span>
                                   </div>
                                   <div
-                                    className="flex justify-between gap-2"
+                                    className="flex items-center justify-between gap-2"
                                     title="Pending deposits & claimable redemptions held directly in Junior Vault (USDG.balanceOf)"
                                   >
                                     <Link
                                       to="/protocol/contracts/juniorVault"
-                                      className="transition-colors hover:text-brand-peach hover:underline"
+                                      className="action-target transition-colors hover:text-interactive hover:underline"
                                     >
                                       Junior Vault (escrow)
                                     </Link>
-                                    <span className="text-content-secondary">
+                                    <span className="text-right text-content-secondary">
                                       {formatTvlAssetDisplay(data.tvl?.juniorVaultAssets)}
                                     </span>
                                   </div>

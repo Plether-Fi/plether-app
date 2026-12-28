@@ -497,23 +497,23 @@ export function OracleUpdateDetailPage() {
                           ? `±${data.update.maxComponentConfidenceBps.toFixed(1)} bps`
                           : 'Unavailable'}
                     </dd>
-                    <p className="text-xs text-content-tertiary">
+                    <dd className="text-xs text-content-tertiary">
                       {aggregateBasketUncertaintyBps != null && maxConfLimit > 0
                         ? `${formatCapShare((aggregateBasketUncertaintyBps / maxConfLimit) * 100)} of ±${String(maxConfLimit)} bps basket cap`
                         : `Basket cap ±${String(maxConfLimit)} bps`}
                       {adverseMultText ? ` · ${adverseMultText}` : ''}
-                    </p>
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-content-tertiary">Orders Settled on Update</dt>
                     <dd className="mt-0.5 text-base font-bold tabular-nums text-content-primary">
                       {data.settledOrders.length.toLocaleString('en-US')}
                     </dd>
-                    <p className="text-xs text-content-tertiary">
+                    <dd className="text-xs text-content-tertiary">
                       {data.settledOrders.length > 0
                         ? `Matched on (${formatTimeSecondsUtc(data.update.minPublishTime)}–${formatTimeSecondsUtc(data.update.maxPublishTime)})`
                         : 'No orders finalized on this tick'}
-                    </p>
+                    </dd>
                   </div>
                 </dl>
               </div>

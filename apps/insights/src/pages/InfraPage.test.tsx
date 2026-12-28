@@ -164,6 +164,15 @@ function renderPage() {
 }
 
 describe('InfraPage', () => {
+  it('reserves the health summary while loading and shows the worker count on arrival', () => {
+    infraQuery.mockReturnValueOnce({ data: undefined, isLoading: true, isError: false, error: null })
+    const view = renderPage()
+    expect(screen.getByRole('status')).toHaveTextContent('Checking AWS infrastructure')
+    expect(screen.queryByText(/All AWS & protocol services healthy/)).not.toBeInTheDocument()
+    view.rerender(<MemoryRouter><InfraPage /></MemoryRouter>)
+    expect(screen.getByText('All AWS & protocol services healthy (2/3 workers)')).toBeVisible()
+  })
+
   it('renders user action readiness, AWS core infra cards, ECS fleet matrix, and oracle status', () => {
     renderPage()
     expect(screen.getByRole('heading', { name: /AWS Stack, Keepers, Database, Alto & RPC Health/ })).toBeInTheDocument()
