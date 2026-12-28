@@ -723,7 +723,7 @@ describe('Plether Macro UI & Integration workflows', () => {
     const tab24 = periods.getByRole('button', { name: '24m' })
     expect(tab24).toHaveAttribute('aria-pressed', 'true')
     expect(periods.queryByRole('button', { name: '36m' })).toBeNull()
-    fireEvent.click(screen.getByText('About FOMC and the data'))
+    fireEvent.click(screen.getByText('Data and sources'))
     expect(screen.getByText(/Across 6 complete 90-minute windows/)).toBeVisible()
     fireEvent.click(tab12)
     expect(screen.getByText(/Across 4 complete 90-minute windows/)).toBeVisible()
@@ -1118,18 +1118,15 @@ describe('Plether Macro UI & Integration workflows', () => {
     expect(screen.getByText(/02:30–04:30 UTC/i)).toBeInTheDocument()
   })
 
-  it('shows a collapsible series brief, filters playbook charts, and hides redundant FOMC horizons', async () => {
+  it('falls back to the series definition, filters playbook charts, and hides redundant FOMC horizons', async () => {
     vi.setSystemTime(new Date('2026-12-23T12:00:00Z'))
 
     const baseBuilt = makeBuiltFixtures()
     installMacroFetchMock(baseBuilt)
     const { unmount: unmountHub } = renderWithQuery(<MacroHubPage />, ['/macro'])
     expect(await screen.findByRole('heading', { name: /Past releases/ })).toBeInTheDocument()
-    const briefToggle = screen.getByText('About US Payrolls (NFP)')
-    expect(briefToggle.closest('details')).not.toHaveAttribute('open')
-    fireEvent.click(briefToggle)
-    expect(briefToggle.closest('details')).toHaveAttribute('open')
-    expect(screen.getByText(/First reported SA monthly change in nonfarm payrolls/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'About NFP', expanded: false }))
+    expect(screen.getByText(/First reported SA monthly change in nonfarm payrolls/i)).toBeVisible()
     unmountHub()
 
     // 2. Upcoming playbook filters mini charts when Below consensus is selected & shows Awaiting consensus when consensus is null

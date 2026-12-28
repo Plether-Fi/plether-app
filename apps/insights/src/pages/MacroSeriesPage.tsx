@@ -6,6 +6,7 @@ import { SlidingGroup } from '../components/SlidingGroup'
 import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { formatUtc } from '../utils/format'
 import { overlaps } from '../macro/desk/analysis'
+import { EventBrief } from '../macro/EventBrief'
 import { Move, Segments } from '../macro/desk/Controls'
 import { dateLabel, eventTime, symbol } from '../macro/desk/format'
 import { changeParams, seriesLink, type ParamChanges } from '../macro/desk/selection'
@@ -123,8 +124,8 @@ function SeriesSources({ study }: { study: Study }) {
   return (
     <div className="md-sources md-event-sources">
       <details>
-        <summary>About {symbol(catalyst.key)} and the data</summary>
-        <p>{catalyst.seriesDefinition} {catalyst.consensusPolicy}</p>
+        <summary>Data and sources</summary>
+        <p>{catalyst.eventBrief && catalyst.seriesDefinition} {catalyst.consensusPolicy}</p>
         <p>Dates are publication dates in UTC. Actuals are the first published figures.
           {' '}{catalyst.key === 'boj'
             ? 'The Tokyo session compares its first and last minute closes. Its range uses the highest and lowest closes relative to the first. The exact decision minute is unknown. The press conference has a separate 60-minute window.'
@@ -180,6 +181,7 @@ function History({ snapshot, manifest, now, stale }: {
             <Segments label="PLXY window" value={end} options={study.horizons}
               onChange={value => { change({ end: String(value).toLowerCase() }) }} />
           </div>
+          <EventBrief catalyst={snapshot.catalyst} />
         </header>
         <div className="md-live-notices" role="status">
           {stale && <p>Refresh failed. Showing the last verified Macro snapshot.</p>}

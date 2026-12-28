@@ -35,6 +35,16 @@ function show(key: MacroCatalystKey, query = '', missing?: MacroCatalystKey) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Macro category history', () => {
+  it.each(manifest.catalysts)('keeps the published $key brief visible under the title without a toggle', async ({ key, eventBrief }) => {
+    show(key)
+    const header = (await screen.findByRole('heading', { level: 1 })).closest('header')!
+    expect(within(header).getByText(eventBrief!.whatItMeasures, { exact: false })).toBeVisible()
+    expect(header).toHaveTextContent(eventBrief!.whyItMovesUsd)
+    expect(header).toHaveTextContent(eventBrief!.whipsawDrivers)
+    expect(screen.queryByText(/^About /)).toBeNull()
+    expect(screen.getByText('Data and sources')).toBeVisible()
+  })
+
   it('finds equal CPI first prints independently of PLXY returns and keeps both currency baskets in date order', () => {
     const study = seriesStudy(snapshot('cpi'), new URLSearchParams())
     const [a, b] = comparePair(study.items, new URLSearchParams())!

@@ -95,9 +95,43 @@ p.md-warning { padding-block: var(--space-10); }
 .md-meta, .md-linked { display: flex; gap: var(--space-6) var(--space-16); flex-wrap: wrap; font-size: var(--text-sm); color: var(--md-muted); align-items: center; }
 .md-meta b { color: var(--md-sub); font-weight: 550; }
 .md-meta > span { white-space: nowrap; }
-.md-meta summary { cursor: pointer; font-size: var(--text-xs); }
-.md-meta details[open] { width: 100%; }
-.md-meta details p { margin-top: var(--space-6); color: var(--md-sub); }
+.md-meta { grid-column: 1; row-gap: var(--space-4); }
+.md-meta > a, .md-brief-actions :is(summary, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--md-target);
+  white-space: nowrap;
+}
+.md-brief-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4) var(--space-12); }
+.md-brief-actions :is(summary, button) { gap: var(--space-6); cursor: pointer; }
+.md-brief-actions summary { font-size: var(--text-xs); font-weight: 500; }
+.md-brief-actions summary::-webkit-details-marker { display: none; }
+.md-brief-actions button { color: var(--md-accent); font-weight: 600; }
+.md-brief-actions :is(summary, button):hover { text-decoration: underline; text-underline-offset: var(--space-4); }
+.md-brief-actions :is(summary, button)::after {
+  content: '';
+  width: var(--space-6);
+  height: var(--space-6);
+  margin-right: var(--space-2);
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.md-brief-actions :is([open] summary, [aria-expanded=true])::after { transform: translateY(1px) rotate(-135deg); }
+.md-brief-actions:has(details[open]) { flex-basis: 100%; }
+.md-brief-actions details[open] { width: 100%; }
+.md-brief-actions p { color: var(--md-sub); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.md-brief {
+  grid-column: 1 / -1;
+  max-width: var(--container-2xl);
+  color: var(--md-sub);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.md-brief > span { display: block; }
+.md-brief strong { color: var(--md-ink); font-weight: 600; }
 .md-filters, .md-filter-note, .md-linked { margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); border-bottom: 1px solid var(--md-rule); }
 .md-filters { display: flex; gap: clamp(var(--space-12), 2.4cqw, var(--space-24)); }
 .md-group-note, .md-group-compact { margin-left: auto; align-self: center; font-size: var(--text-xs); color: var(--md-muted); }
@@ -177,7 +211,7 @@ button.md-row:hover, .md-session-row:hover, button.md-scan-row:hover { backgroun
 .md-sources { border-top: 1px solid var(--md-rule); padding-block: var(--space-12); display: flex; flex-direction: row-reverse; flex-wrap: wrap; justify-content: space-between; gap: var(--space-12); }
 .md-sources .md-between { gap: var(--space-20); }
 .md-sources details { font-size: var(--text-sm); color: var(--md-sub); }
-.md-sources summary { width: fit-content; cursor: pointer; color: var(--md-muted); }
+.md-sources summary { width: fit-content; cursor: pointer; color: var(--md-muted); align-content: center; min-height: var(--md-target); }
 .md-sources p { margin-top: var(--space-8); }
 .md-session { padding-bottom: var(--space-20); }
 .md-session-time { padding: var(--space-16); margin-block: var(--space-12) var(--space-24); background: var(--md-fill); }
@@ -288,7 +322,8 @@ button.md-scan-row { min-height: calc(4 * var(--space-16)); }
   .macro-desk h1 { font-size: clamp(var(--text-xl), 5.6cqw, var(--text-2xl)); }
   .md-event-header { gap: var(--space-8); padding: var(--space-12) 0 var(--space-6); }
   .md-btn { font-size: var(--text-xs); padding-inline: var(--space-8); }
-  .md-meta { gap: var(--space-4) var(--space-12); font-size: var(--text-xs); }
+  .md-meta { gap: 0 var(--space-12); font-size: var(--text-xs); }
+  .md-brief { padding-block: var(--space-6); }
   .md-meta .md-link { color: var(--md-sub); }
   .md-meta > span[aria-label^="Time until"] { display: none; }
   .md-filters { gap: clamp(var(--space-12), 4.5cqw, var(--space-20)); }
@@ -338,6 +373,8 @@ button.md-scan-row { min-height: calc(4 * var(--space-16)); }
 }
 @container macro (width < 24rem) {
   .md-events, .md-scanner, .md-playbook { --pad: var(--space-10); }
+  .md-meta, .md-brief-actions { column-gap: var(--space-8); }
+  .md-brief-actions :is(summary, button) { gap: var(--space-4); }
   .md-filters { gap: var(--space-8); }
   .md-filters button { font-size: var(--text-xs); }
   .md-row, .md-check { grid-template-columns: 1fr .8fr 1.16fr 1.16fr; }

@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom'
 import { formatUtc } from '../utils/format'
 import { dateLabel, eventTime, eventTitle, symbol, timeLabel } from './desk/format'
 import { seriesLink } from './desk/selection'
+import { EventMeta } from './EventBrief'
 import { MacroCountdown } from './MacroCountdown'
-import { formatScaledValue } from './math'
+import { formatReferencePeriod, formatScaledValue } from './math'
 import type { MacroEventSnapshot, MacroManifestEventSummary } from './types'
 import type { MacroEventViewModel } from './viewModel'
 
@@ -61,7 +62,30 @@ export function EventHeader({ snapshot, vm, offset, onBoundary, unavailable }: {
   const sessionTime = !suspended && sessionWindow
   const action = snapshot.policyAction ?? event.policyAction
   const historical = vm.phase === 'recap'
-  const hasNote = !!vm.scheduleNotice || event.scheduleHistory.length > 0
+  const periodKind = catalyst.category === 'central_bank' ? 'meeting' : 'report'
+  const note = (!!vm.scheduleNotice || event.scheduleHistory.length > 0) && (
+    <>
+      {vm.scheduleNotice && <p>{vm.scheduleNotice}</p>}
+      {event.scheduleHistory.length > 0 && <p>Originally {formatUtc(event.originalScheduledAt)}</p>}
+    </>
+  )
+  const figures = (
+    <dl className="md-print">
+      <div>
+        <dt>Previous</dt>
+        <dd>{vm.previousText ?? '—'}</dd>
+      </div>
+      <div>
+        <dt>Forecast</dt>
+        <dd>{vm.consensusText ?? (historical ? '—' : <small>Pending</small>)}</dd>
+      </div>
+      <div>
+        <dt>Actual</dt>
+        <dd>{vm.firstActualText ?? (status === 'cancelled' || (historical && (!event.liveEnabled || !vm.awaitingOfficialResult))
+          ? '—' : <small>Pending</small>)}</dd>
+      </div>
+    </dl>
+  )
   return (
     <header className="md-release-head">
       <div className="md-release-title">
@@ -70,43 +94,24 @@ export function EventHeader({ snapshot, vm, offset, onBoundary, unavailable }: {
           {unavailable ? 'Release window' : phaseLabel(vm)}
         </span>
       </div>
-      <div className="md-release-time">
+      <EventMeta key={event.slug} catalyst={catalyst} figures={figures} note={note}
+        showNote={status === 'rescheduled' || suspended}>
         <strong>
           {hasTime ? <time dateTime={hasTime}>{dateLabel(hasTime, true)} · {timeLabel(hasTime)} UTC</time>
             : sessionTime
               ? dateLabel(sessionTime.startAt, true) + ' · ' + timeLabel(sessionTime.startAt) + '–' + timeLabel(sessionTime.endAt) + ' UTC'
               : suspended ? 'Originally ' + formatUtc(event.originalScheduledAt) : 'Time to be confirmed'}
         </strong>
+        {hasTime && <span className="md-local">Local · {localTime(hasTime)}</span>}
         {hasTime && !historical && (!unavailable || vm.phase === 'live_waiting') && (
           <MacroCountdown effectiveAt={hasTime} schedulingStatus={status} timingPrecision={event.timingPrecision}
             windowPostMinutes={catalyst.windowPostMinutes} serverClockOffsetMs={offset} onPhaseBoundary={onBoundary} compact />
         )}
-        <span>{vm.referencePeriodLabel} {catalyst.category === 'central_bank' ? 'meeting' : 'report'}</span>
-        {hasTime && <span className="md-local">Local · {localTime(hasTime)}</span>}
-        {hasNote && (
-          <details className="md-warning" open={status === 'rescheduled' || suspended}>
-            <summary>Schedule note</summary>
-            {vm.scheduleNotice && <p>{vm.scheduleNotice}</p>}
-            {event.scheduleHistory.length > 0 && <p>Originally {formatUtc(event.originalScheduledAt)}</p>}
-          </details>
-        )}
-      </div>
-
-      <dl className="md-print">
-        <div>
-          <dt>Previous</dt>
-          <dd>{vm.previousText ?? '—'}</dd>
-        </div>
-        <div>
-          <dt>Forecast</dt>
-          <dd>{vm.consensusText ?? (historical ? '—' : <small>Pending</small>)}</dd>
-        </div>
-        <div>
-          <dt>Actual</dt>
-          <dd>{vm.firstActualText ?? (status === 'cancelled' || (historical && (!event.liveEnabled || !vm.awaitingOfficialResult))
-            ? '—' : <small>Pending</small>)}</dd>
-        </div>
-      </dl>
+        <span className="md-period">
+          <span className="sr-only">{vm.referencePeriodLabel} {periodKind}</span>
+          <span aria-hidden="true">{formatReferencePeriod(event.referencePeriod, 'short')} <span className="md-period-kind">{periodKind}</span></span>
+        </span>
+      </EventMeta>
 
       {(action != null || vm.surprise.direction !== 'unclassified' || overlappingReleases.length > 0 ||
         event.values.secondaryContext.length > 0 || event.values.revisions.length > 0) && (
@@ -140,14 +145,8 @@ export function EventSources({ snapshot }: { snapshot: MacroEventSnapshot }) {
     <div className="md-sources md-event-sources">
       <a className="md-link" href={source.url} target="_blank" rel="noopener noreferrer">{source.label} ↗</a>
       <details>
-        <summary>About {symbol(catalyst.key)} and the data</summary>
-        <p>{brief?.whatItMeasures ?? catalyst.seriesDefinition}</p>
-        {brief && (
-          <>
-            <p>{brief.whyItMovesUsd} {brief.whipsawDrivers}</p>
-            {brief.companionReleases.length > 0 && <p>Released together · {brief.companionReleases.join(', ')}</p>}
-          </>
-        )}
+        <summary>Data and sources</summary>
+        {brief && brief.companionReleases.length > 0 && <p>Related releases · {brief.companionReleases.join(', ')}</p>}
         <p>{catalyst.consensusPolicy}</p>
         {consensus && (
           <p>Forecast · {consensus.pollDefinition}{' '}

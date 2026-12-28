@@ -25,11 +25,10 @@
 .md-release-title { gap: var(--space-6) var(--space-12); }
 .md-release-title > span { display: inline-flex; gap: var(--space-6); align-items: center; font-weight: 500; }
 .md-release-title > span::before { content: ''; width: var(--space-6); height: var(--space-6); border-radius: 50%; background: currentColor; }
-.md-release-time { grid-column: 1; }
+.md-release-time { grid-column: 1; gap: 0 var(--space-12); }
+.md-period, .md-local { white-space: nowrap; }
 .md-release-time strong { font-weight: 550; white-space: nowrap; }
-.md-release-time summary, .md-leverage summary { cursor: pointer; }
-.md-release-time details[open] { width: 100%; }
-.md-release-time details p { margin-top: var(--space-6); color: var(--md-sub); overflow-wrap: anywhere; }
+.md-leverage summary { cursor: pointer; }
 .md-print { grid-area: 1 / 2 / 3; display: grid; grid-template-columns: repeat(3, 1fr); align-self: center; }
 .md-print > div { min-width: clamp(calc(6 * var(--space-16)), 10.5cqw, calc(9 * var(--space-16))); border-left: 1px solid var(--md-rule); padding-left: clamp(var(--space-12), 2cqw, var(--space-28)); }
 .md-print dt, .md-early-risk dt, .md-checkpoint-strip dt { font-weight: 450; color: var(--md-sub); font-size: var(--text-xs); }
@@ -174,10 +173,10 @@ button.md-outcome[aria-pressed=true] > :first-child { color: var(--md-accent); }
   .md-release-nav > button svg { width: var(--space-16); height: var(--space-16); }
   .md-release-nav > button .insights-label { position: absolute; width: var(--hairline); height: var(--hairline); overflow: hidden; clip-path: inset(50%); }
   .md-release-title { gap: var(--space-6); justify-content: space-between; }
-  .md-release-time { font-size: var(--text-xs); gap: var(--space-6) var(--space-12); }
+  .md-release-time { font-size: var(--text-xs); row-gap: var(--space-4); }
+  .md-release-time .md-brief-actions { margin-block: calc(-1 * var(--space-6)); }
   .md-release-time .md-local, .md-table-extra { display: none; }
   .md-show-forecast .md-forecast { display: table-cell; }
-  .md-release-time summary { font-size: var(--text-xs); }
   .md-release-plot .md-wide { display: none; }
   .md-release-plot .md-narrow { display: inline-flex; }
   .md-release-plot .md-controls { margin-top: var(--space-6); }
@@ -203,6 +202,7 @@ button.md-outcome[aria-pressed=true] > :first-child { color: var(--md-accent); }
 @container macro (width < 28rem) {
   .md-release-nav .md-next span { display: none; }
   .md-release-head { padding-block: var(--space-12); }
+  .md-release-time { column-gap: var(--space-8); }
   .md-release-title > span { font-size: var(--text-xs); }
   .md-print dt { font-size: var(--text-xs); }
   .md-outcome em { display: block; margin-left: 0; }
@@ -228,5 +228,5 @@ button.md-outcome[aria-pressed=true] > :first-child { color: var(--md-accent); }
   .md-playbook table .md-mono, .md-playbook table :is(th, td), .md-priors .md-link { font-size: var(--text-xs); }
 }
 @container macro (width < 20rem) {
-  .md-show-forecast .md-forecast { display: none; }
+  .md-period-kind, .md-show-forecast .md-forecast { display: none; }
 }

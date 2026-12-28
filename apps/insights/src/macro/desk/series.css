@@ -33,7 +33,8 @@
   border-bottom: 1px solid var(--md-rule);
 }
 .series-heading > div:first-child { flex: 1 1 var(--container-sm); }
-.series-heading p { color: var(--md-sub); margin-top: var(--space-6); text-wrap: pretty; }
+.series-heading > .md-brief { flex-basis: 100%; }
+.series-heading > div > p { color: var(--md-sub); margin-top: var(--space-6); text-wrap: pretty; }
 .series-window { gap: var(--space-12); }
 .series-main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(var(--container-xs), 1fr); }
 .series-plots { min-width: 0; padding-bottom: 0; }
@@ -202,7 +203,7 @@
   .series-pair { padding-bottom: var(--space-8); }
   .series-heading { gap: var(--space-12); }
   .series-heading > div:first-child { flex-basis: 100%; }
-  .series-window { width: 100%; justify-content: space-between; gap: var(--space-6); }
+  .series-window { order: 1; width: 100%; justify-content: space-between; gap: var(--space-6); }
   .series-window button { padding-inline: var(--space-6); }
   .series-key h2, .series-plot .series-name { font-size: var(--text-sm); }
   .series-key > div { gap: var(--space-10); }

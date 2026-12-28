@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { macroSeriesOptions } from '../../api/macro'
 import { SlidingGroup } from '../../components/SlidingGroup'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui'
+import { EventMeta } from '../EventBrief'
 import { MacroCountdown } from '../MacroCountdown'
 import type { MacroCatalyst, MacroManifest } from '../types'
 import { adverse, GROUPS, groupPaths, releasePaths, type Group, type ReleasePath, type RiskSettings, type TimeWindow } from './analysis'
@@ -43,7 +44,8 @@ export function EventHeading({ entry, offset, live, replay, latest, onBack, onRe
           Replay<span className="md-extra">{dateLabel(latest.date)}</span>
         </button>
       ) : null}
-      <div className="md-meta">
+      <EventMeta catalyst={catalyst} note={!replay && next?.scheduleNotice && <p>{next.scheduleNotice}</p>}
+        showNote={next?.schedulingStatus === 'rescheduled'}>
         {replay ? (
           <>
             <span>Actual <b>{replay.row.firstActualText ?? '—'}</b></span>
@@ -64,15 +66,9 @@ export function EventHeading({ entry, offset, live, replay, latest, onBack, onRe
                 serverClockOffsetMs={offset} compact />
             )}
             {!!next.overlappingReleases?.length && <span className="md-warning" title={next.overlappingReleases.join(', ')}>Overlap</span>}
-            {next.scheduleNotice && (
-              <details className="md-warning" open={next.schedulingStatus === 'rescheduled'}>
-                <summary>Schedule note</summary>
-                <p>{next.scheduleNotice}</p>
-              </details>
-            )}
           </>
         ) : <span>Next release unscheduled</span>}
-      </div>
+      </EventMeta>
     </header>
   )
 }

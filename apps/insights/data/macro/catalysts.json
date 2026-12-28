@@ -38,9 +38,10 @@
       },
       "consensusPolicy": "Reuters poll of economists (median monthly payroll change), locked prior to release T. Missing pre-release proof leaves a release unclassified.",
       "eventBrief": {
-        "whatItMeasures": "Net monthly change in paid US jobs outside agriculture, published by the BLS as part of the Employment Situation report.",
-        "whyItMovesUsd": "Stronger hiring typically lifts US Treasury yields and trims Fed rate-cut pricing (supporting USD / PLXY); weaker prints tend to pull yields lower — though direction is never guaranteed.",
-        "whipsawDrivers": "Prior two-month payroll revisions, the unemployment rate, and average hourly earnings print at the same second and frequently reverse the first-minute headline spike.",
+        "whatItMeasures": "NFP tracks monthly changes in US jobs outside farming.",
+        "whyItMovesUsd": "A surprise can shift Fed rate expectations.",
+        "whipsawLead": "The dollar’s first move can reverse",
+        "whipsawDrivers": "if wages, unemployment or payroll revisions point the other way.",
         "companionReleases": [
           "Unemployment rate (U-3)",
           "Prior-month payroll revisions",
@@ -76,9 +77,10 @@
       },
       "consensusPolicy": "Reuters poll of economists (median seasonally adjusted monthly all-items CPI-U change), locked prior to release T. Core and YoY prints are displayed as sourced context only and never drive the headline row.",
       "eventBrief": {
-        "whatItMeasures": "Seasonally adjusted monthly percentage change in prices paid by US urban consumers across goods and services (all-items CPI-U).",
-        "whyItMovesUsd": "Hotter inflation tends to keep US rate expectations higher for longer (supporting USD / PLXY); cooler inflation tends to ease rate pressure — though pre-print positioning can invert the reaction.",
-        "whipsawDrivers": "Core CPI (ex-food & energy), 12-month headline/core rates, and shelter components print simultaneously and often drive follow-through or reversal after +1m.",
+        "whatItMeasures": "CPI tracks monthly price changes for US urban consumers.",
+        "whyItMovesUsd": "A surprise can shift Fed rate expectations.",
+        "whipsawLead": "Check core CPI and shelter costs.",
+        "whipsawDrivers": "They can tell a different story from the headline inflation rate.",
         "companionReleases": [
           "Core CPI (m/m, ex-food & energy)",
           "Headline CPI (y/y)",
@@ -114,9 +116,10 @@
       },
       "consensusPolicy": "Reuters poll of economists (median seasonally adjusted monthly Final Demand PPI change), locked prior to release T. Missing pre-release proof leaves a release unclassified.",
       "eventBrief": {
-        "whatItMeasures": "Seasonally adjusted monthly percentage change in wholesale prices received by domestic US producers across final-demand goods, services, and construction.",
-        "whyItMovesUsd": "Several PPI healthcare, airfare, and portfolio-management components feed directly into the Federal Reserve’s preferred PCE inflation gauge — hotter prints often lift US front-end yields and PLXY (USD).",
-        "whipsawDrivers": "Core PPI (ex-food, energy & trade services), prior-month revisions, and simultaneous ECB rate decisions on overlapping Thursdays frequently reverse the initial headline spike.",
+        "whatItMeasures": "PPI tracks the prices US producers receive for final goods and services.",
+        "whyItMovesUsd": "Some feed into PCE inflation.",
+        "whipsawLead": "Check the components and revisions.",
+        "whipsawDrivers": "Airfares and healthcare prices can diverge from the headline.",
         "companionReleases": [
           "Final demand 12-month (NSA)",
           "Final demand goods vs. services",
@@ -152,9 +155,10 @@
       },
       "consensusPolicy": "CME FedWatch 30-Day Fed Funds futures modal target upper bound locked prior to the 14:00 ET statement. Statement-vs-Presser reversal is tracked across the 90m window.",
       "eventBrief": {
-        "whatItMeasures": "The Federal Open Market Committee’s target range for the overnight federal funds rate (tracked by upper bound), released with its policy statement and quarterly Summary of Economic Projections (SEP).",
-        "whyItMovesUsd": "US policy rates anchor global dollar carry and Treasury yields. Even when the decision matches CME FedWatch pricing, shifts in the statement language, SEP dot plot, or Chair press conference drive sharp PLXY repricing.",
-        "whipsawDrivers": "Initial 14:00 ET statement moves frequently fade or fully reverse once the Chair press conference begins at T+30m (14:30 ET) and Q&A clarifies the forward rate path.",
+        "whatItMeasures": "Plether tracks the upper end of the Fed’s target rate range.",
+        "whyItMovesUsd": "The statement can shift expectations for future rates.",
+        "whipsawLead": "The first move can reverse",
+        "whipsawDrivers": "when the Fed chair discusses future rates at the press conference 30 minutes later.",
         "companionReleases": [
           "Policy statement & FOMC vote split",
           "Quarterly SEP dot plot (Mar/Jun/Sep/Dec)",
@@ -190,9 +194,10 @@
       },
       "consensusPolicy": "Pre-release EUR OIS / Reuters modal deposit facility rate locked prior to the 14:15 CET/CEST announcement. Note EUR/USD makes up 57.6% of PLXY (inverse USD polarity).",
       "eventBrief": {
-        "whatItMeasures": "The ECB Governing Council’s primary monetary policy steering rate — the deposit facility rate — alongside Eurosystem staff macroeconomic projections on quarterly meetings.",
-        "whyItMovesUsd": "EUR/USD carries a 57.6% weight in the PLXY USD basket with inverse polarity: a hawkish ECB hike or firmer Eurozone inflation outlook typically strengthens EUR and pushes PLXY lower (weaker USD), while dovish guidance lifts PLXY.",
-        "whipsawDrivers": "ECB decisions at 14:15 CEST (12:15 UTC) occasionally overlap US 08:30 ET (12:30 UTC) releases like US PPI, and the T+30m press conference frequently redirects the initial EUR move.",
+        "whatItMeasures": "The ECB sets the deposit facility rate.",
+        "whyItMovesUsd": "A stronger euro weighs on PLXY through its EUR/USD component.",
+        "whipsawLead": "Watch the press conference.",
+        "whipsawDrivers": "Guidance on future rates and nearby US releases can change the initial reaction.",
         "companionReleases": [
           "Main Refinancing Operations (MRO) rate",
           "Quarterly Eurosystem staff projections",
@@ -228,9 +233,10 @@
       },
       "consensusPolicy": "Pre-release JPY OIS / Reuters modal policy rate locked by 02:00 UTC before the Tokyo midday window. Decision charts display raw PLXY across 02:30–04:30 UTC without aligning to the largest price move; the 06:30 UTC Governor press conference is tracked in a separate relative window.",
       "eventBrief": {
-        "whatItMeasures": "The Bank of Japan Policy Board’s target for the uncollateralized overnight call rate, released after each two-day Monetary Policy Meeting (MPM), plus quarterly Outlook Reports (Jan/Apr/Jul/Oct).",
-        "whyItMovesUsd": "USD/JPY carries a 13.6% weight in PLXY with inverse yen polarity: a hawkish BoJ hike or upward inflation revision typically strengthens JPY (lowering USD/JPY and pulling PLXY down), while cautious guidance weakens JPY and lifts PLXY.",
-        "whipsawDrivers": "Because the BoJ does not publish at a fixed minute during the Tokyo midday window (11:30–13:30 JST), traders watch both the unscheduled statement drop and the separate 15:30 JST (06:30 UTC) Governor press conference.",
+        "whatItMeasures": "The Bank of Japan sets a target for the overnight call rate.",
+        "whyItMovesUsd": "A stronger yen weighs on PLXY.",
+        "whipsawLead": "The decision has no fixed release minute.",
+        "whipsawDrivers": "Compare the Tokyo session with the separate press conference.",
         "companionReleases": [
           "Policy Board vote split",
           "Quarterly Outlook Report (Jan/Apr/Jul/Oct)",

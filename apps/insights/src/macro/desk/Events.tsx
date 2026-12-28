@@ -54,7 +54,6 @@ export function Events({ manifest, calendar, offset }: {
     (!next && history.length > 0 && history.every(event => event.timingPrecision === 'day_only'))
   const replay = params.get('replay') ?? (!params.has('series') && primary?.kind === 'replay' &&
     primary.event.activeWindowRevision != null && primary.event.return15mPct != null ? primary.event.slug : undefined)
-  const brief = catalyst.eventBrief
   const coverage = manifest.coverageSummary[catalyst.key]
   return (
     <div className="md-events">
@@ -71,15 +70,13 @@ export function Events({ manifest, calendar, offset }: {
             {next && <Link className="md-link" to={'/macro/' + next.slug}>{live ? 'Follow live →' : 'Event playbook →'}</Link>}
             <Link className="md-link" to={'/macro/' + catalyst.key}>Full series history →</Link>
           </div>
-          <details>
-            <summary>About {catalyst.shortTitle}</summary>
-            <p>{brief?.whatItMeasures ?? catalyst.seriesDefinition}</p>
-            {brief && <p>{brief.whyItMovesUsd} {brief.whipsawDrivers}</p>}
-            {coverage && (
+          {coverage && (
+            <details>
+              <summary>Data coverage</summary>
               <p>{coverage.total} releases inventoried · {sessionOnly ? String(history.length) + ' session replays'
                 : String(coverage.price) + ' priced · ' + String(coverage.surprise) + ' classified surprises'}</p>
-            )}
-          </details>
+            </details>
+          )}
         </div>
       </section>
     </div>

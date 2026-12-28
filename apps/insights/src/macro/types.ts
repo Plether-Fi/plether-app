@@ -44,6 +44,7 @@ export interface MacroSourceLink {
 export interface MacroCatalystBrief {
   whatItMeasures: string
   whyItMovesUsd: string
+  whipsawLead?: string
   whipsawDrivers: string
   companionReleases: string[]
 }

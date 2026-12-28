@@ -63,6 +63,33 @@ describe('Macro workspace with published PLXY data', () => {
     expect(link.closest('footer')).toBeInTheDocument()
   })
 
+  it.each(manifest.catalysts)('expands the published $key brief in Events and its playbook', async ({ key, eventBrief }) => {
+    const name = 'About ' + (key === 'boj' ? 'BoJ' : key.toUpperCase())
+    const checkBrief = async () => {
+      const toggle = await screen.findByRole('button', { name, expanded: false })
+      const header = screen.getByRole('heading', { level: 1 }).closest('header')
+      expect(header).toContainElement(toggle)
+      fireEvent.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      const panel = document.getElementById(toggle.getAttribute('aria-controls')!)
+      expect(header).toContainElement(panel)
+      expect(panel).toBeVisible()
+      expect(panel).toContainElement(screen.getByText(eventBrief!.whatItMeasures, { exact: false }))
+      expect(panel).toHaveTextContent(eventBrief!.whyItMovesUsd)
+      expect(panel).toHaveTextContent(eventBrief!.whipsawDrivers)
+      fireEvent.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(panel).not.toBeVisible()
+    }
+
+    renderDesk('/macro?series=' + key)
+    await checkBrief()
+    expect(screen.getByText('Data coverage')).toBeVisible()
+    fireEvent.click(screen.getByRole('link', { name: /Event playbook/ }))
+    expect(await screen.findByText('Data and sources')).toBeVisible()
+    await checkBrief()
+  })
+
   it('orders the tooltip by signed performance at the cursor while keeping release colors stable', async () => {
     renderDesk('/macro?series=nfp&group=all')
     const graph = await screen.findByRole('img', { name: /PLXY percentage change/ })
@@ -167,6 +194,7 @@ describe('Macro workspace with published PLXY data', () => {
   it('keeps long and short fixed as the December Fed path reverses', async () => {
     renderDesk('/macro?series=fomc&replay=fomc-2026-12-09')
     const list = await screen.findByRole('region', { name: 'Replay checkpoints' })
+    expect(screen.getByRole('button', { name: 'About FOMC', expanded: false })).toBeVisible()
     expect(await within(list).findByText('1.0658')).toBeInTheDocument()
     expect(within(list).getByText('Long USD')).toHaveClass('text-chart-blue')
     expect(within(list).getByText('Short USD')).toHaveClass('text-chart-violet')

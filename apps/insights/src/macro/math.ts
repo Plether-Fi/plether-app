@@ -168,7 +168,7 @@ export function formatOrdinal(n: number): string {
   return `${String(n)}th`
 }
 
-export function formatReferencePeriod(period: string): string {
+export function formatReferencePeriod(period: string, style: 'long' | 'short' = 'long'): string {
   const match = /^(\d{4})-(\d{2})$/.exec(period)
   if (!match) return period
   const year = Number(match[1])
@@ -178,7 +178,8 @@ export function formatReferencePeriod(period: string): string {
     'July', 'August', 'September', 'October', 'November', 'December',
   ]
   const monthName = months[monthIdx]
-  return monthName ? `${monthName} ${String(year)}` : period
+  if (!monthName) return period
+  return (style === 'short' ? monthName.slice(0, 3) : monthName) + ' ' + String(year)
 }
 
 /**
