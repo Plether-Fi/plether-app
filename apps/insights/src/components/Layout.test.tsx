@@ -8,8 +8,8 @@ import { Layout } from './Layout'
 
 const overview = vi.hoisted(() => vi.fn())
 
-vi.mock('../api', () => ({
-  useOverview: overview,
+vi.mock('../api/infra', () => ({ useOverview: overview }))
+vi.mock('../api/queries', () => ({
   useInsightsStatus: () => ({
     data: {
       healthy: true,
@@ -39,6 +39,15 @@ function ProtocolPage() {
 }
 
 describe('Source and freshness', () => {
+  it('reserves the observation line while loading without showing a preliminary block', () => {
+    const props = { networkName: 'Arbitrum', blockNumber: 12345 }
+    const view = render(<DataFreshnessBanner {...props} tone="unknown" statusLabel="Scanning on-chain keepers" />)
+    expect(screen.getByRole('status')).toHaveTextContent('Scanning on-chain keepers')
+    expect(screen.queryByText(/Block/)).not.toBeInTheDocument()
+    view.rerender(<DataFreshnessBanner {...props} tone="live" statusLabel="Live" />)
+    expect(screen.getByText('Block 12,345')).toBeVisible()
+  })
+
   it('uses the protocol observation for the page and footer, including healthy pages', () => {
     render(<MemoryRouter initialEntries={['/keepers']}><Layout><ProtocolPage /></Layout></MemoryRouter>)
     const main = screen.getByRole('main')

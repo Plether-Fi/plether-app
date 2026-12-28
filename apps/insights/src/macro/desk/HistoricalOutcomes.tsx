@@ -104,7 +104,7 @@ export function EarlyRisk({ catalyst, paths, current, basis, window }: {
       <div>
         <dt>Against <span className={side === 'long' ? 'text-chart-blue' : 'text-chart-violet'}>{side} USD</span></dt>
         <dd>{worst == null ? '—' : percent(worst)}</dd>
-        {typical != null && <small>Median {percent(typical)}</small>}
+        {typical != null && <dd>Median {percent(typical)}</dd>}
       </div>
     )
   }

@@ -419,13 +419,13 @@ export function LiquidityEpochPage() {
                       ? `${formatCompactAssets(primaryTx.seniorDepositAssets).replace(/ USDG$/, '')} / ${formatCompactAssets(primaryTx.seniorRedeemAssets)}`
                       : 'Unavailable'}
                   </dd>
-                  <p className="mt-0.5 font-mono text-xs text-content-tertiary">
+                  <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {primaryTx
                       ? primaryTx.seniorBacklog
                         ? 'Senior backlog flagged'
                         : 'No senior backlog'
                       : 'Awaiting settlement receipt'}
-                  </p>
+                  </dd>
                 </div>
                 <div className="px-4 py-3 sm:px-6">
                   <dt className="text-xs text-content-tertiary">Junior Flows (Deposit / Redeem)</dt>
@@ -434,13 +434,13 @@ export function LiquidityEpochPage() {
                       ? `${formatCompactAssets(primaryTx.juniorDepositAssets).replace(/ USDG$/, '')} / ${formatCompactAssets(primaryTx.juniorRedeemAssets)}`
                       : 'Unavailable'}
                   </dd>
-                  <p className="mt-0.5 font-mono text-xs text-content-tertiary">
+                  <dd className="mt-0.5 font-mono text-xs text-content-tertiary">
                     {primaryTx
                       ? primaryTx.juniorBacklog
                         ? 'Junior backlog flagged'
                         : 'No junior backlog'
                       : 'Awaiting settlement receipt'}
-                  </p>
+                  </dd>
                 </div>
               </dl>
             </Panel>

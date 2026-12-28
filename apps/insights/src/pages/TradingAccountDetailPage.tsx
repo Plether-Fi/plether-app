@@ -488,11 +488,11 @@ export function TradingAccountDetailPage() {
                           ? `${sponsoredSharePct.toFixed(0)}% / ${ethSharePct.toFixed(0)}%`
                           : '—'}
                       </dd>
-                      <p className="text-xs text-content-tertiary">
+                      <dd className="text-xs text-content-tertiary">
                         Sponsored {summary.sponsoredCount.toLocaleString('en-US')} · ETH-paid{' '}
                         {summary.ethCount.toLocaleString('en-US')} ·{' '}
                         <span className="whitespace-nowrap">{formatSponsoredEthWei(summary.totalGasCostWei, 4)}</span>
-                      </p>
+                      </dd>
                     </div>
                     <div>
                       <dt className="text-content-tertiary">Execution &amp; Recovery</dt>
@@ -507,11 +507,11 @@ export function TradingAccountDetailPage() {
                       >
                         {formatBpsPercent(summary.successRateBps)}
                       </dd>
-                      <p className="text-xs text-content-tertiary">
+                      <dd className="text-xs text-content-tertiary">
                         {summary.includedSucceeded.toLocaleString('en-US')} ok ·{' '}
                         {summary.includedReverted.toLocaleString('en-US')} rev ·{' '}
                         {summary.cancellationsAccepted.toLocaleString('en-US')} ETH cancels
-                      </p>
+                      </dd>
                     </div>
                   </dl>
                 </div>

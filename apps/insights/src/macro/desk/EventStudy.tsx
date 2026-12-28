@@ -35,8 +35,8 @@ export function EventHeading({ entry, offset, live, replay, latest, onBack, onRe
       <h1>{replay ? symbol(catalyst.key) + ' · ' + dateLabel(replay.date, true) : title}</h1>
       <div className="md-event-actions">
         {replay ? (
-          <button type="button" className="md-btn" onClick={onBack} aria-label="Back to release history">
-            ← Back<span className="md-extra">to history</span>
+          <button type="button" className="md-btn" onClick={onBack} aria-label={'Back to history for ' + symbol(catalyst.key)}>
+            ← Back <span className="md-extra">to history</span>
           </button>
         ) : latest && onReplay ? (
           <button type="button" className="md-btn" onClick={() => { onReplay(latest); }}
@@ -44,7 +44,7 @@ export function EventHeading({ entry, offset, live, replay, latest, onBack, onRe
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6M10 8l6 4-6 4Z" />
             </svg>
-            Replay<span className="md-extra">{dateLabel(latest.date)}</span>
+            Replay <span className="md-extra">{dateLabel(latest.date)}</span>
           </button>
         ) : null}
         {release && <DeskShare key={release.slug} release={release} />}
@@ -98,10 +98,10 @@ function ForecastFilters({ paths, group, onSelect, presser }: {
   return (
     <SlidingGroup className="md-filters" indicatorClassName="md-filter-line" role="group" aria-label="Actual versus forecast">
       {groups.map(({ key, label, count }) => (
-        <button key={key} type="button" aria-pressed={group === key} onClick={() => { onSelect(key); }}
-          aria-label={label + ', ' + String(count) + (count === 1 ? ' release' : ' releases')}>
+        <button key={key} type="button" aria-pressed={group === key} onClick={() => { onSelect(key); }}>
           {label.replace(' forecast', '')}{label.endsWith(' forecast') && <span className="md-forecast-word"> forecast</span>}
-          <span className="md-n">{count}</span>
+          <span className="md-n"> {count}</span>
+          <span className="sr-only">{count === 1 ? ' release' : ' releases'}</span>
         </button>
       ))}
       <span className="md-group-note">
@@ -152,7 +152,7 @@ export function EventStudy({ entry, manifest, live, offset, requestedReplay }: {
   if (query.isError && !query.data) return (
     <ErrorState title="Release history unavailable" message={query.error.message} onRetry={() => void query.refetch()} />
   )
-  if (query.isLoading) return <LoadingState rows={6} />
+  if (query.isLoading) return <div className="min-h-dvh"><LoadingState rows={6} /></div>
 
   const paths = query.data ? releasePaths(query.data) : []
   const replay = paths.find(p => p.row.slug === requestedReplay)

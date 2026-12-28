@@ -111,22 +111,27 @@ export function PastReleases({ paths, window, risk, onReplay, onHighlight }: {
         const loss = adverse(path, window, risk?.side ?? 'long', risk?.limit)
         const other = overlaps(row)
         const full = move(path, 0, end)
-        const label = 'Replay ' + dateLabel(path.date, true) + ' ' + symbol(row.catalyst) + ', actual ' +
-          (row.firstActualText ?? 'unavailable') + ', forecast ' + (row.consensusText ?? 'unavailable') +
-          ', ' + percent(full, 3, true) + ' by ' + minute(end) + ', ' + last + ' ' +
-          (risk ? percent(loss.worst) : percent(start ? move(path, start, end) : -loss.worst, 3, true))
         return (
           <button type="button" className="md-row" key={row.slug}
-            aria-label={label} title={[row.evidenceLabel, ...other].join(' · ')}
+            title={[row.evidenceLabel, ...other].join(' · ')}
             onClick={() => { onReplay(path); }} onFocus={() => { onHighlight(row.slug); }} onBlur={() => { onHighlight(); }}
             onPointerEnter={() => { onHighlight(row.slug); }} onPointerLeave={() => { onHighlight(); }}>
             <span>
               {paths.length > 1 && <i className="md-dot" style={{ backgroundColor: pathColor(i) }} />}
-              {dateLabel(path.date, years.size > 1)}{other.length > 0 && '*'}
+              <span className="sr-only">Replay </span>
+              {dateLabel(path.date, years.size > 1)}
+              <span className="sr-only">{years.size === 1 && path.date.slice(0, 4)} {symbol(row.catalyst)}</span>
+              {other.length > 0 && '*'}
             </span>
-            <span className="md-mono md-extra md-muted">{row.consensusText ?? '—'}</span>
-            <span className="md-mono">{row.firstActualText ?? '—'}</span>
+            <span className="md-mono md-forecast-value md-muted">
+              <span className="sr-only">Forecast </span>{row.consensusText ?? <Unavailable />}
+            </span>
+            <span className="md-mono">
+              <span className="sr-only">Actual </span>{row.firstActualText ?? <Unavailable />}
+            </span>
+            <span className="sr-only">Pre to {minute(end)} </span>
             <Move value={full} />
+            <span className="sr-only">{last} </span>
             {risk ? (
               <span className={'md-mono ' + (loss.firstHit == null ? 'md-muted' : 'md-down')}>{percent(loss.worst)}</span>
             ) : <Move value={start ? move(path, start, end) : -loss.worst} />}
@@ -141,6 +146,10 @@ export function PastReleases({ paths, window, risk, onReplay, onHighlight }: {
       </p>
     </section>
   )
+}
+
+function Unavailable() {
+  return <><span aria-hidden="true">—</span><span className="sr-only">unavailable</span></>
 }
 
 export function Checkpoints({ path, window, presser, onEnd }: {

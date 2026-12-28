@@ -357,29 +357,29 @@ export function TreasuryPage() {
                   <dd className="mt-1 text-base font-bold tabular-nums text-content-primary">
                     +{formatAssets(allTime.executionFeeAssessedAssets)}
                   </dd>
-                  <p className="mt-0.5 text-xs tabular-nums text-content-tertiary">
+                  <dd className="mt-0.5 text-xs tabular-nums text-content-tertiary">
                     {allTime.executedOrders.toLocaleString('en-US')} fills ·{' '}
                     {formatCompactAssets(allTime.volumeAssets)} order vol ·{' '}
                     {allTime.effectiveFeeBps !== null ? `${allTime.effectiveFeeBps.toFixed(2)} bps eff.` : '—'}
-                  </p>
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-content-tertiary">− Subsidies &amp; Sponsored Gas</dt>
                   <dd className="mt-1 text-base font-bold tabular-nums text-neutral-info">
                     −{formatAssets(allTime.closeAssistanceUsdgAssets)}
                   </dd>
-                  <p className="mt-0.5 text-xs tabular-nums text-content-tertiary">
+                  <dd className="mt-0.5 text-xs tabular-nums text-content-tertiary">
                     + {formatSponsoredEthWei(allTime.sponsoredGasSpentWei, 4)} sponsored ETH
-                  </p>
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-content-tertiary">= Net USDG Surplus (all-time)</dt>
                   <dd className={`mt-1 text-base font-bold tabular-nums ${netSurplusClass}`}>
                     {formatAssets(allTime.netUsdgSurplusAssets)}
                   </dd>
-                  <p className="mt-0.5 text-xs text-content-tertiary">
+                  <dd className="mt-0.5 text-xs text-content-tertiary">
                     Fees minus USDG close assistance
-                  </p>
+                  </dd>
                 </div>
               </dl>
             ) : null}

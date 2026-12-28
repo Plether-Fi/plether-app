@@ -314,6 +314,7 @@ describe('LiquidityOpsPage (Stage 1 LP Ops)', () => {
     expect(within(auditTable).getByText('+0.2997%')).toBeInTheDocument()
     expect(screen.getByText('Epoch settlement continuity')).toBeInTheDocument()
     expect(screen.getByText('Pool Capital Efficiency & Open Interest')).toBeInTheDocument()
+    expect(screen.getByText(/^7d avg .* · 30d /)).toHaveRole('definition')
     expect(screen.getByText('254.2×')).toBeInTheDocument()
     expect(screen.getByText('78.0%')).toBeInTheDocument()
     expect(screen.getByText('60.0%')).toBeInTheDocument()

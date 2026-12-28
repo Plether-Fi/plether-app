@@ -751,10 +751,10 @@ export function PoolEfficiencySection({
                 <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-chart-blue">
                   {formatTurnoverX100(summary.turnover24hX100)}
                 </dd>
-                <p className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
+                <dd className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
                   7d avg {formatTurnoverX100(summary.turnover7dAvgDailyX100)} · 30d{' '}
                   {formatTurnoverX100(summary.turnover30dAvgDailyX100)}
-                </p>
+                </dd>
               </div>
 
               <div className="px-4 py-3">
@@ -764,9 +764,9 @@ export function PoolEfficiencySection({
                 <dd className="mt-1 font-mono text-2xl font-bold tabular-nums text-content-primary">
                   {formatPoolBpsPercent(summary.grossOiToPoolBps)}
                 </dd>
-                <p className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
+                <dd className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
                   {formatCompactAssets(summary.currentGrossOiAssets)} open
-                </p>
+                </dd>
               </div>
 
               <div className="px-4 py-3">
@@ -784,9 +784,9 @@ export function PoolEfficiencySection({
                 >
                   {formatPoolBpsPercent(summary.netSkewToPoolBps)}
                 </dd>
-                <p className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
+                <dd className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
                   {formatSignedAssets(summary.currentNetSkewAssets)} ({netSkewDirection})
-                </p>
+                </dd>
               </div>
 
               <div className="px-4 py-3">
@@ -796,10 +796,10 @@ export function PoolEfficiencySection({
                 <dd className={`mt-1 font-mono text-2xl font-bold tabular-nums ${juniorBufferTone}`}>
                   {formatPoolBpsPercent(summary.netSkewToJuniorBps)}
                 </dd>
-                <p className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
+                <dd className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
                   |Net skew| vs{' '}
                   {summary.juniorTvlAssets ? formatCompactAssets(summary.juniorTvlAssets) : 'Junior'}
-                </p>
+                </dd>
               </div>
 
               <div className="px-4 py-3">
@@ -811,9 +811,9 @@ export function PoolEfficiencySection({
                     ? `${(summary.annualizedFeeYield7dBps / 100).toFixed(1)}%`
                     : '—'}
                 </dd>
-                <p className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
+                <dd className="mt-1 font-mono text-xs tabular-nums text-content-tertiary">
                   APR · {formatTakeRateBpsX100(summary.effectiveTakeRate7dBpsX100)} take-rate
-                </p>
+                </dd>
               </div>
             </dl>
           </Panel>

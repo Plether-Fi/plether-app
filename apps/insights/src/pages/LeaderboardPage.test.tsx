@@ -22,6 +22,17 @@ beforeEach(() => {
 function show() { render(<MemoryRouter><LeaderboardPage /></MemoryRouter>) }
 
 describe('Divisions leaderboard', () => {
+  it('waits for network status before showing live controls or the archive', () => {
+    liveQuery.mockReturnValue({ isLoading: true })
+    const view = render(<MemoryRouter><LeaderboardPage /></MemoryRouter>)
+    expect(screen.getByLabelText('Loading')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Link Discord and wallet' })).not.toBeInTheDocument()
+    liveQuery.mockReturnValue({ data: { status: 'discontinued' }, isLoading: false })
+    view.rerender(<MemoryRouter><LeaderboardPage /></MemoryRouter>)
+    expect(screen.getByRole('heading', { name: /moved to Arbitrum One/ })).toBeVisible()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+  })
+
   it('shows total Discord registrations before rankings exist, independently of search', () => {
     statsQuery.mockReturnValue({ data: { registeredWallets: 1234 } })
     show()

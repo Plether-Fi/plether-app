@@ -264,15 +264,19 @@ const fallbackQueryClient = new QueryClient({
   },
 })
 
+export const macroManifestOptions = queryOptions({
+  queryKey: ['insights', 'macro', 'manifest'],
+  queryFn: ({ signal }) => getMacroManifest(signal),
+  staleTime: 15_000,
+})
+
 function useMacroManifestInternal(enabled: boolean) {
   const queryClient = useContext(QueryClientContext)
   const visible = usePageVisibility()
   return useQuery(
     {
-      queryKey: ['insights', 'macro', 'manifest'],
-      queryFn: ({ signal }) => getMacroManifest(signal),
+      ...macroManifestOptions,
       enabled: enabled && Boolean(queryClient),
-      staleTime: 15_000,
       placeholderData: keepPreviousData,
       refetchOnWindowFocus: true,
       refetchOnReconnect: true,
