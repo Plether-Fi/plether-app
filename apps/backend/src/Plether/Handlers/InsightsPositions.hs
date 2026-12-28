@@ -35,6 +35,7 @@ module Plether.Handlers.InsightsPositions
   , fetchOnChainMarketSides
   , reconcileGlobalMarketExposure
   , fetchWalletPositionActivity
+  , fetchPositionAttribution
   , getWalletExposureResponse
   , getWalletPositionDetailResponse
   , getMarketExposureResponse
@@ -78,7 +79,7 @@ import Plether.Ethereum.Contracts.CfdEngineAccountLens
   ( AccountLedgerSnapshot (..)
   , getAccountLedgerSnapshot
   )
-import Plether.Handlers.InsightsOracle (resolveOracleUpdateId)
+import Plether.Handlers.InsightsOracle (resolveOracleUpdateId, verifiedBasketContributions)
 import Plether.Handlers.InsightsOrderProtections
   ( OrderProtectionsBundle
   , buildOrderProtectionsForOrder
@@ -1452,13 +1453,14 @@ computeWalletPositionDetailResponse pool client cfg account targetId = do
           endTs = fromMaybe now (plClosedAt pos)
           interval = pickCandleIntervalSeconds (max 0 (endTs - startTs))
           openOrderIds = mapMaybe pseOrderId (filter (\ev -> pseRawActivityType ev == "Open") (plEvents pos))
-      (candles, protEvents, protBundle) <-
+      (candles, protEvents, protBundle, attribution) <-
         withDb pool $ \conn ->
           withReadSnapshot conn $ do
             cs <- fetchBasketCandlesForWindow conn now interval (startTs - interval) (endTs + interval) 1500
             pe <- fetchPositionProtectionEvents conn chainId book account (plOpenBlock pos) (plCloseBlock pos)
             pb <- fetchOrderProtectionsBundle conn chainId router book openOrderIds
-            pure (cs, pe, pb)
+            fx <- fetchPositionAttribution conn chainId router account pos mMarkTuple
+            pure (cs, pe, pb, fx)
       let (enriched, priceSeries) = enrichPositionWithCandles now mMarkRaw candles pos
           captureRatioBps =
             if plMfePnlAssets enriched > 0
@@ -1493,8 +1495,106 @@ computeWalletPositionDetailResponse pool client cfg account targetId = do
               , "position" .= positionDetailToJson now captureRatioBps enriched
               , "priceSeries" .= map positionPricePointToJson priceSeries
               , "events" .= map (positionStepEventToJson protBundle) (plEvents enriched)
+              , "attribution" .= attribution
               , "protections" .= map protectionEventToJson protEvents
               ]
+
+-- Only the requested lifecycle needs receipts and FX data. Keep these out
+-- of the wallet and market list queries, and never fetch one update per fill.
+fetchPositionAttribution
+  :: Connection -> Integer -> Text -> Text -> PositionLifecycle -> Maybe (Integer, Integer) -> IO Value
+fetchPositionAttribution conn chainId router account pos mark = do
+  let events = plEvents pos
+      orderIds = mapMaybe pseOrderId events
+      start = plOpenedAt pos
+      end = fromMaybe start (plClosedAt pos <|> (snd <$> mark))
+      stride = max 1 ((end - start + 95) `div` 96)
+  -- Some receipts store the maximum publication time as both bounds.
+  -- Match the neutral (pre-confidence) price as well, never the closest tick.
+  fills <- if null orderIds then pure [] else
+    query conn
+      "SELECT o.order_id, o.terminal_tx_hash, o.terminal_block_number, o.execution_price::text, \
+      \ jsonb_build_object('orderId', o.order_id::text, 'protocolVersion', 'v1.2.3', \
+      \   'status', CASE WHEN o.settlement_evidence_version = 1 THEN 'complete' ELSE 'pending' END, \
+      \   'receipt', o.receipt_economics, 'settlements', COALESCE(( \
+      \     SELECT jsonb_agg(e.data || jsonb_build_object('kind', e.event_name) ORDER BY e.log_index) \
+      \     FROM perps_events e WHERE e.chain_id = o.chain_id AND e.release_router = o.order_router \
+      \       AND e.tx_hash = o.terminal_tx_hash AND e.block_number = o.terminal_block_number \
+      \       AND e.account = o.account AND e.order_id = o.order_id \
+      \       AND e.event_name IN ('ActionChargeSettled', 'ActionRebateSettled', 'FrozenCloseSpreadSettled') \
+      \   ), '[]'::jsonb)), p.id, p.max_publish_time, p.basket_price, p.component_prices \
+      \FROM perps_orders o JOIN perps_pyth_update_payloads p \
+      \  ON p.max_publish_time = o.oracle_max_publish_time AND p.basket_price = o.execution_oracle_price \
+      \  AND o.oracle_min_publish_time IN (p.min_publish_time, p.max_publish_time) \
+      \WHERE o.chain_id = ? AND o.order_router = ? AND o.account = ? AND o.side = ? \
+      \  AND o.order_id IN ? AND o.terminal_status = 'Executed' AND o.terminal_tx_hash IS NOT NULL \
+      \  AND o.terminal_block_number IS NOT NULL AND p.component_prices IS NOT NULL"
+      (chainId, router, account, plSide pos, In orderIds)
+      :: IO [(Integer, Text, Integer, Maybe Text, Value, Integer, Integer, Integer, Value)]
+  -- One indexed seek per bucket, even for long positions. Samples are for
+  -- replay only and cannot substitute for either endpoint of a fill.
+  samples <- if null orderIds || end <= start then pure [] else
+    query conn
+      "SELECT p.id, p.max_publish_time, p.basket_price, p.component_prices \
+      \FROM generate_series(?::bigint, ?::bigint, ?::bigint) AS bucket(t) \
+      \CROSS JOIN LATERAL (SELECT id, max_publish_time, basket_price, component_prices \
+      \ FROM perps_pyth_update_payloads WHERE max_publish_time >= bucket.t \
+      \ AND max_publish_time < LEAST(bucket.t + ?, ?) AND basket_price IS NOT NULL AND component_prices IS NOT NULL \
+      \ ORDER BY max_publish_time DESC, id DESC LIMIT 1) p ORDER BY bucket.t"
+      (start + 1, end - 1, stride, stride, end)
+      :: IO [(Integer, Integer, Integer, Value)]
+  current <- case (plStatus pos, mark) of
+    ("open", Just (price, ts)) | ts >= start -> do
+      matches <- query conn
+        "SELECT id, component_prices FROM perps_pyth_update_payloads \
+        \WHERE max_publish_time = ? AND basket_price = ? AND component_prices IS NOT NULL LIMIT 2"
+        (ts, price) :: IO [(Integer, Value)]
+      case matches of
+        [(pid, components)] -> pure (snapshot (Just pid) ts price components)
+        [] -> do
+          -- The active observation ledger may be ahead of the payload cache.
+          -- Only use the very same mark, without inventing a publication link.
+          series <- getActiveBasketSeriesId conn ts
+          observations <- case series of
+            Just sid -> query conn
+              "SELECT component_prices FROM perps_basket_observations \
+              \WHERE series_id = ? AND publish_time = ? AND basket_price = ? LIMIT 2"
+              (sid, ts, price)
+            Nothing -> query conn
+              "SELECT component_prices FROM perps_basket_snapshots WHERE timestamp = ? AND basket_price = ? LIMIT 2"
+              (ts, price)
+          pure $ case observations of
+            [Only components] -> snapshot Nothing ts price components
+            _ -> Nothing
+        _ -> pure Nothing
+    _ -> pure Nothing
+  let byOrder = Map.fromListWith (++)
+        [ (oid, [(tx, block, executionPrice, execution, snapshot (Just pid) ts price components)])
+        | (oid, tx, block, executionPrice, execution, pid, ts, price, components) <- fills
+        ]
+      -- Reject ambiguous publications and mismatched terminal receipts.
+      fill ev = do
+        oid <- pseOrderId ev
+        [(tx, block, Just executionPrice, execution, Just oracle)] <- Map.lookup oid byOrder
+        price <- psePrice ev
+        if tx == pseTxHash ev && block == pseBlockNumber ev && executionPrice == T.pack (show price)
+          then Just (pseId ev, object ["oracle" .= oracle, "execution" .= execution])
+          else Nothing
+  pure $ object
+    [ "fills" .= Map.fromList (mapMaybe fill events)
+    , "samples" .= mapMaybe (\(pid, ts, price, components) -> snapshot (Just pid) ts price components) samples
+    , "mark" .= current
+    ]
+  where
+    snapshot :: Maybe Integer -> Integer -> Integer -> Value -> Maybe Value
+    snapshot pid ts price components = do
+      contributions <- verifiedBasketContributions price components
+      pure $ object
+        [ "updateId" .= (show <$> pid)
+        , "timestamp" .= ts
+        , "basketPrice" .= show price
+        , "contributions" .= Map.map show contributions
+        ]
 
 fetchWalletPositionActivity :: Connection -> Integer -> Text -> Text -> IO [PositionActivityRow]
 fetchWalletPositionActivity conn chainId router account =
@@ -1502,9 +1602,8 @@ fetchWalletPositionActivity conn chainId router account =
     conn
     "SELECT a.activity_type, a.order_id, a.side, a.price, a.size_delta, \
     \a.amount_assets, a.pnl_assets, \
-    \CASE WHEN COALESCE(o.receipt_economics->>'executionFeeAssets', a.data->>'executionFeeAssets') ~ '^-{0,1}[0-9]+$' \
-    \  THEN (COALESCE(o.receipt_economics->>'executionFeeAssets', a.data->>'executionFeeAssets'))::NUMERIC ELSE NULL END, \
-    \COALESCE(o.execution_vpi_assets, CASE WHEN a.data->>'vpiAssets' ~ '^-{0,1}[0-9]+$' THEN (a.data->>'vpiAssets')::NUMERIC ELSE NULL END), \
+    \CASE WHEN costs.fee ~ '^-{0,1}[0-9]+$' THEN costs.fee::NUMERIC END, \
+    \CASE WHEN costs.vpi ~ '^-{0,1}[0-9]+$' THEN costs.vpi::NUMERIC END, \
     \CASE WHEN a.data->>'keeperBountyAssets' ~ '^[0-9]+$' THEN (a.data->>'keeperBountyAssets')::NUMERIC ELSE NULL END, \
     \a.tx_hash, a.block_number, a.log_index, a.timestamp, execution.payload \
     \FROM perps_account_activity a \
@@ -1531,6 +1630,10 @@ fetchWalletPositionActivity conn chainId router account =
     \      )\
     \  ) candidate\
     \) execution ON a.order_id IS NULL AND a.activity_type IN ('Open', 'Close') \
+    \CROSS JOIN LATERAL (SELECT \
+    \  COALESCE(o.receipt_economics->>'executionFeeAssets', execution.payload->'receipt'->>'executionFeeAssets', a.data->>'executionFeeAssets') AS fee, \
+    \  COALESCE(o.receipt_economics->>'vpiAssets', execution.payload->'receipt'->>'vpiAssets', o.execution_vpi_assets::text, a.data->>'vpiAssets') AS vpi \
+    \) costs \
     \WHERE a.chain_id = ? AND a.release_router = ? AND a.account = ? \
     \  AND a.activity_type IN ('Open', 'Close', 'Liquidated', 'Add margin') \
     \ORDER BY a.block_number ASC, a.log_index ASC \
@@ -1805,6 +1908,7 @@ positionStepEventToJson protBundle PositionStepEvent {..} =
           , Just $ "sizeDelta" .= show pseSizeDelta
           , Just $ "resultingSize" .= show pseResultingSize
           , Just $ "resultingEntryPrice" .= show pseResultingEntryPrice
+          , Just $ "resultingEntryCostAssets" .= show pseResultingEntryCostAssets
           , Just $ "marginDeltaAssets" .= show pseMarginDeltaAssets
           , Just $ "resultingMarginAssets" .= show pseResultingMarginAssets
           , Just $ "resultingNotionalAssets" .= show pseResultingNotionalAssets

@@ -45,6 +45,7 @@ module Plether.Handlers.InsightsOracle
   , classifyOracleSliceStatus
   , computeComponentConfidenceBps
   , computeComponentContribution
+  , verifiedBasketContributions
   , computeEffectiveShareBps
   , computeChangeFromBaseBps
   , computeDisplayDeltaBps
@@ -55,7 +56,7 @@ module Plether.Handlers.InsightsOracle
 import Control.Applicative ((<|>))
 import Control.Concurrent.Async (Concurrently (..), runConcurrently)
 import Control.Exception (SomeAsyncException, SomeException, displayException, fromException, throwIO, try)
-import Control.Monad (filterM)
+import Control.Monad (filterM, guard)
 import Plether.Logging (field, logWarnEvery)
 import Data.Aeson (Value (..), object, (.=))
 import qualified Data.Aeson.Key as Key
@@ -2241,6 +2242,25 @@ parseComponentList (Array arr) = mapMaybe parseOne (toList arr)
           }
     parseOne _ = Nothing
 parseComponentList _ = []
+
+-- Currency attribution requires the complete canonical basket. A partial set
+-- of valid feeds is useful on the diagnostics page but cannot explain a fill.
+verifiedBasketContributions :: Integer -> Value -> Maybe (Map.Map Text Integer)
+verifiedBasketContributions price payload@(Array entries) = do
+  guard (price > 0 && price < basketDisplayPriceCap && length entries == length basketComponents)
+  let components = parseComponentList payload
+      byId = Map.fromList [(normalizeFeedId (pcFeedId c), c) | c <- components]
+  amounts <- traverse (contribution byId) basketComponents
+  guard (sum (map snd amounts) == price)
+  pure (Map.fromList amounts)
+  where
+    contribution byId BasketComponent {..} = do
+      c <- Map.lookup (normalizeFeedId bcFeedId) byId
+      guard (pcSymbol c == bcSymbol && pcInverted c == bcInverted)
+      guard (pcWeightBps c == Just (bcWeight `div` 100000000000000) && pcBasePrice c == Just bcBasePrice)
+      amount <- componentContributionMaybe c
+      pure (bcSymbol, amount)
+verifiedBasketContributions _ _ = Nothing
 
 componentToJson :: Maybe Integer -> Maybe Integer -> Maybe Integer -> ParsedComponent -> Value
 componentToJson mMinPub mConfLimit mTotalContribution comp@ParsedComponent {..} =

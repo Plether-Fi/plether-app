@@ -243,6 +243,10 @@ describe('shareCard SVG & social helpers', () => {
     expect(url).toContain('directional+PnL+before+costs')
     expect(url).toContain('7.4x+max+lev')
 
+    const liquidated = { ...lifecycleData, status: 'liquidated' } as const
+    expect(buildShareCardSvg(liquidated)).toContain('ESTIMATED LIQUIDATION PNL')
+    expect(buildShareTweetUrl(liquidated, 'https://insights.plether.com')).toContain('estimated+liquidation+PnL+before+costs')
+
     const short = {
       ...lifecycleData,
       side: 'short',
@@ -597,7 +601,7 @@ describe('shareCard SVG & social helpers', () => {
       durationLabel: '1h',
     })
     expect(buildOgCardSvg(posCard)).toContain('LIQUIDATED SHORT')
-    expect(buildOgCardSvg(posCard)).toContain('DIRECTIONAL REALIZED PNL')
+    expect(buildOgCardSvg(posCard)).toContain('ESTIMATED LIQUIDATION PNL')
     expect(buildOgCardSvg(posCard)).toContain('-100.00% ROI before costs')
 
     expect(

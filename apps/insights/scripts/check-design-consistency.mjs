@@ -3,7 +3,7 @@ import { startVitest } from 'vitest/node'
 // Keep this in DESIGN.md order. Shared suites run once, even when they exercise
 // multiple rules. A renamed, skipped or uncollected suite cannot silently pass.
 const checks = [
-  ['Position returns', 'PositionLifecyclePage', 'TransactionPage', 'shareCard'],
+  ['Position returns', 'PositionLifecyclePage', 'positionAttribution', 'TransactionPage', 'shareCard'],
   ['Charges and rebates', 'VpiImpact', 'AccountPage', 'ExecutionPage', 'PositionLifecyclePage', 'TransactionPage'],
   ['Selected trade direction', 'WalletBalanceChart'],
   ['Touch targets and timelines', 'IntervalTimeline', 'ExecutionVisuals', 'OraclePage', 'PoolSolvencySection', 'Desk', 'SeriesStudy'],

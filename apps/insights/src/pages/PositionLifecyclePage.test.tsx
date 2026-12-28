@@ -12,6 +12,7 @@ import {
   type WalletExposureResponse,
 } from '../api'
 import { WalletExposureSection } from '../components/WalletExposureSection'
+import { examplePosition } from '../test/positionAttribution'
 import { resolvePerpsChain } from '../utils/chain'
 import { PositionLifecyclePage } from './PositionLifecyclePage'
 
@@ -434,8 +435,32 @@ describe('PositionLifecyclePage', () => {
     )
   }
 
+  it('replays per-currency moves and links to the selected oracle without a separate share card', () => {
+    const data = examplePosition()
+    positionDetailQuery.mockReturnValue({ data })
+    show(`/wallets/${testAccount}/positions/pos-100-2`)
+    const slider = screen.getByRole('slider', { name: 'Replay currency contributions' })
+    expect(screen.getByRole('link', { name: /Explain P&L/ })).toHaveAttribute('href', '#currency-pnl')
+    expect(screen.getByText('VPI').parentElement).toHaveTextContent('Charge −4.00 USDG')
+    expect(screen.getByText('+124.50 USDG')).toBeInTheDocument()
+    expect(screen.getByText('+101.00 USDG')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Previous snapshot' }))
+    expect(screen.getByText('+39.75 USDG')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Oracle #1901/ })).toHaveAttribute('href', '/oracle/updates/1901')
+    expect(screen.queryByRole('button', { name: 'Share breakdown' })).not.toBeInTheDocument()
+    fireEvent.change(slider, { target: { value: '0' } })
+    expect(screen.getByText('−10.25 USDG')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Latest' }))
+    expect(screen.queryByRole('checkbox', { name: 'Exact amounts' })).not.toBeInTheDocument()
+    expect(screen.getByText('+101.00 USDG')).toBeInTheDocument()
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringContaining('+101.00 USDG'))
+    expect(screen.queryByRole('button', { name: 'Share breakdown' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Share card' })).toHaveLength(1)
+  })
+
   it('renders full open-to-close trajectory, MFE/MAE anatomy, protections, and timeline without $ prefixes', () => {
     const { container } = show()
+    expect(screen.getByText(/Breakdown unavailable/)).toBeInTheDocument()
 
     expect(screen.getByText(/PLXY-PERP/)).toBeInTheDocument()
     expect(screen.getByText(/Captured 77\.10% of peak MFE/)).toBeInTheDocument()
@@ -505,6 +530,18 @@ describe('PositionLifecyclePage', () => {
     expect(performance).toHaveTextContent('+5.45% ROI on 1.65K USDG peak margin')
     expect(performance).toHaveTextContent(/PnL and ROI exclude fees/)
     expect(screen.getByText('Net VPI').parentElement).toHaveTextContent('Charge −<0.01 USDG')
+  })
+
+  it('labels liquidation estimates and stops the replay before the unverified exit', () => {
+    const data = examplePosition()
+    data.position.status = 'liquidated'
+    data.events[1].activityType = 'Liquidated'
+    data.events[1].action = 'Liquidated'
+    positionDetailQuery.mockReturnValue({ data })
+    show()
+    expect(screen.getAllByText('Estimated liquidation PnL')).toHaveLength(2)
+    expect(screen.getByText(/Replay ends before liquidation/)).toBeInTheDocument()
+    expect(screen.queryByText('+101.00 USDG')).not.toBeInTheDocument()
   })
 
   it('fails closed cleanly when position lifecycle returns 404', () => {

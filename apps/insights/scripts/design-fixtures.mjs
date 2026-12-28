@@ -3,6 +3,7 @@
 import { publishWeek } from '../src/divisions/engine.ts'
 import { tradingWeek } from '../src/divisions/rules.ts'
 import { account, input } from '../src/test/divisions.ts'
+import { replayPosition } from '../src/test/positionAttribution.ts'
 
 export const fixtureDate = '2026-12-23T16:30:00Z'
 const observedAt = '2026-12-23T16:29:55Z'
@@ -25,7 +26,10 @@ let previous = null
 for (let week = 0; week < 10; week++) previous = publishWeek(input(week, accounts), previous)
 const publication = { ...previous, scoringRelease }
 
+const replay = replayPosition()
+const positionPath = `/wallets/${replay.account}/positions/${replay.position.positionId}`
 const common = {
+  [positionPath]: replay,
   '/status': { healthy: true, chainId: network.chainId, latestIndexedBlock: Number(headBlock), latestIndexedAt: observedAt },
   '/divisions/current': publication,
   '/divisions/registrations/session': {
@@ -156,6 +160,6 @@ export function fixtureData(pathname, routePath = '/') {
   if (endpoint === '/overview' && (routePath === '/macro' || routePath.startsWith('/macro/'))) {
     return overview[endpoint]
   }
-  const page = { '/': overview, '/keepers': keeperData, '/oracle': oracle }[routePath]
+  const page = { '/': overview, [positionPath]: overview, '/keepers': keeperData, '/oracle': oracle }[routePath]
   return common[endpoint] ?? page?.[endpoint]
 }

@@ -14,6 +14,7 @@ import { OraclePriceLink } from '../components/OraclePriceLink'
 import { PageBreadcrumbBar } from '../components/PageBreadcrumbBar'
 import { OrderProtectionsInlineChecklist } from '../components/OrderProtectionsChecklist'
 import { PositionLifecycleChart } from '../components/PositionLifecycleChart'
+import { PositionAttributionSection } from '../components/PositionAttributionSection'
 import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { TxHashLink } from '../components/TxHashLink'
@@ -250,7 +251,7 @@ export function PositionLifecyclePage() {
             <div className="flex flex-wrap items-baseline justify-between gap-4 p-4 sm:p-6">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
-                  {pos.status === 'open' ? 'Directional PnL (incl. unrealized)' : 'Directional realized PnL'}
+                  {pos.status === 'open' ? 'Directional PnL (incl. unrealized)' : pos.status === 'liquidated' ? 'Estimated liquidation PnL' : 'Directional realized PnL'}
                 </p>
                 <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
                   <Pnl value={pos.netPnlAssets} />
@@ -263,6 +264,11 @@ export function PositionLifecyclePage() {
                 <p className="mt-1 text-xs text-content-secondary">
                   {pos.roiBps != null ? 'PnL and ROI exclude' : 'PnL excludes'} fees, VPI and settlement adjustments.
                 </p>
+                {data.attribution && (
+                  <a href="#currency-pnl" className="action-target text-sm font-semibold text-interactive underline underline-offset-4 hover:text-content-primary">
+                    Explain P&amp;L ↓
+                  </a>
+                )}
               </div>
 
               <div className="text-left font-mono sm:text-right">
@@ -323,6 +329,8 @@ export function PositionLifecyclePage() {
             protections={data.protections}
           />
 
+          <PositionAttributionSection key={pos.positionId} data={data} />
+
           {/* Side-by-side Context Panels: Excursion & Risk Anatomy + Economics & Protections */}
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel className="p-4 sm:p-6">
@@ -358,7 +366,7 @@ export function PositionLifecyclePage() {
 
                 <div className="border border-brand-border/25 bg-app-bg p-3">
                   <p className="text-2xs font-semibold uppercase tracking-wider text-content-tertiary">
-                    {pos.status === 'open' ? 'Current PnL' : 'Exit PnL'}
+                    {pos.status === 'open' ? 'Current PnL' : pos.status === 'liquidated' ? 'Estimated exit' : 'Exit PnL'}
                   </p>
                   <p className="mt-1 font-mono text-sm font-semibold">
                     <Pnl value={pos.netPnlAssets} />
@@ -422,7 +430,9 @@ export function PositionLifecyclePage() {
                   </dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-2 py-2">
-                  <dt className="text-content-secondary">Directional realized PnL</dt>
+                  <dt className="text-content-secondary">
+                    {pos.status === 'liquidated' ? 'Estimated liquidation PnL' : 'Directional realized PnL'}
+                  </dt>
                   <dd className="font-mono font-semibold">
                     <Pnl value={pos.realizedPnlAssets} />
                   </dd>
