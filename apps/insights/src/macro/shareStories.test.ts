@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildOgCardSvg, selectMacroEventOgCardData } from '../og/ogCardSvg.js'
+import { ARBITRUM_ONE_CHAIN_ID, ARBITRUM_SEPOLIA_CHAIN_ID, resolvePerpsChain } from '../utils/chain'
 import { buildShareTweetUrl, shareCardFilename } from '../utils/shareCard'
 import { buildMacroMatrixCardSvg, buildMacroRecapCardSvg, macroCardText } from './macroCardSvg.js'
 import { isMacroCardId, macroShareOptions } from './shareStories'
@@ -11,9 +12,11 @@ import { buildMacroEventViewModel } from './viewModel'
 const load = <T>(path: string) => JSON.parse(readFileSync(join('public', path), 'utf8')) as T
 const manifest = load<MacroManifest>('/macro/current.json')
 const event = (slug: string) => load<MacroEventSnapshot>(manifest.events.find(row => row.slug === slug)!.assetPath)
-const origin = 'https://insights.plether.com'
+const sepolia = manifest.network === 'sepolia'
+const origin = sepolia ? 'https://insights.sepolia.plether.com' : 'https://insights.plether.com'
+const chain = resolvePerpsChain(sepolia ? ARBITRUM_SEPOLIA_CHAIN_ID : ARBITRUM_ONE_CHAIN_ID)
 const options = (snapshot: MacroEventSnapshot, nowMs = Date.parse(snapshot.asOf)) =>
-  macroShareOptions(buildMacroEventViewModel({ snapshot, nowMs }), snapshot, 'Arbitrum One', origin)
+  macroShareOptions(buildMacroEventViewModel({ snapshot, nowMs }), snapshot, chain.name, origin)
 
 describe('Macro share stories', () => {
   it('uses the same frozen inputs for every published release, selected image, link preview and X caption', () => {
@@ -28,7 +31,7 @@ describe('Macro share stories', () => {
       expect(new Set(choices.map(c => shareCardFilename(c.data))).size).toBe(choices.length)
       expect(new Set(choices.map(c => c.id)).size).toBe(choices.length)
       const published = JSON.parse(JSON.stringify(snapshot))
-      expect(selectMacroEventOgCardData(published)?.canonicalUrl).toBe(choices[0].data.canonicalUrl)
+      expect(selectMacroEventOgCardData(published, origin)?.canonicalUrl).toBe(choices[0].data.canonicalUrl)
       for (const { id, data } of choices) {
         expect(isMacroCardId(id)).toBe(true)
         expect(data.canonicalUrl).toBe(origin + '/macro/' + summary.slug + '?card=' + id)
@@ -38,6 +41,7 @@ describe('Macro share stories', () => {
         expect(params.get('url')).toBe(data.canonicalUrl)
         const svg = data.kind === 'macro_matrix' ? buildMacroMatrixCardSvg(data) : buildMacroRecapCardSvg(data)
         expect(svg).toBe(buildOgCardSvg(selectMacroEventOgCardData(published, origin, id)))
+        expect(svg.includes('Sepolia')).toBe(sepolia)
         expect(svg).not.toMatch(/NaN|undefined|Infinity|localhost/)
       }
     }
@@ -112,12 +116,12 @@ describe('Macro share stories', () => {
     const vm = buildMacroEventViewModel({ snapshot, nowMs })
     snapshot.archivedMetrics = null
     snapshot.reactionContext = undefined
-    const live = (through: number) => macroShareOptions({ ...vm, finalizedThroughSec: through }, snapshot, 'Arbitrum One', origin)
+    const live = (through: number) => macroShareOptions({ ...vm, finalizedThroughSec: through }, snapshot, chain.name, origin)
     expect(live(nowMs / 1000 - 1).map(card => card.id)).toEqual(['print'])
     expect(live(nowMs / 1000).map(card => card.id)).toEqual(['move', 'print'])
     expect(live(nowMs / 1000)[0]).toMatchObject({ imageOnly: true, data: { canonicalUrl: origin + '/macro/nfp-2026-12-04' } })
     expect(live(nowMs / 1000)[1].imageOnly).toBe(false)
-    expect(macroShareOptions({ ...vm, exportDisabledReason: 'Stale' }, snapshot, 'Arbitrum One', origin)).toEqual([])
+    expect(macroShareOptions({ ...vm, exportDisabledReason: 'Stale' }, snapshot, chain.name, origin)).toEqual([])
     const late = event('nfp-2026-12-04')
     late.event.values.consensus!.vintageAt = late.event.effectiveAt!
     const unclassified = options(late)
