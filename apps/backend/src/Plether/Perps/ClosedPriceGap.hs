@@ -1,9 +1,12 @@
 module Plether.Perps.ClosedPriceGap
   ( validateClosedPriceGapEvidence
   , withinWeeklyFxClosure
+  , planReopening
+  , validateReopeningHistory
   ) where
 
 import Control.Monad (unless, when)
+import Data.List (sortOn)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Time.Calendar (fromGregorian, toGregorian)
@@ -11,6 +14,41 @@ import Data.Time.Calendar.WeekDate (toWeekDate)
 import Data.Time.Clock (UTCTime (..), utctDay, utctDayTime)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime, utcTimeToPOSIXSeconds)
 import Plether.Pyth.Basket (basketComponents)
+import Plether.Perps.MarketCalendar
+  ( MarketClosure, UpcomingMarketWindow (..), buildUpcomingMarketWindows )
+
+-- Only actual freezes count. The close-only shoulders still require prices.
+-- Compute Friday and Sunday independently (the weekend can be 47 or 49 hours).
+-- Governance holidays can touch or overlap a weekend on either side.
+planReopening :: [MarketClosure] -> Integer -> Integer -> Either Text (Integer, Integer)
+planReopening closures anchor end = do
+  unless (anchor >= 0 && anchor < end && end - anchor <= 7 * secondsPerDay
+          && mod anchor 60 == 0 && mod end 60 == 0) $
+    Left "Invalid or oversized reopening range"
+  let windows = sortOn fst
+        [ (max anchor $ umwFreezeStartsAt w, umwFreezeEndsAt w)
+        | w <- buildUpcomingMarketWindows anchor closures 0 7
+        , umwFreezeEndsAt w > anchor, umwFreezeStartsAt w < end ]
+      merge (a,b) ((c,d):rest) | c <= b = merge (a, max b d) rest
+      merge w rest = w:rest
+  case foldr merge [] windows of
+    [(start,open)]
+      | start - anchor <= 300, mod start 60 == 0, mod open 60 == 0
+      , open < end, end - open <= secondsPerDay -> Right (start,open)
+    _ -> Left "Expected one completed market freeze followed by live minutes"
+
+-- No carry-forward. Even one component tick in the proposed closed interval
+-- invalidates the plan. A short pre-close tail must be fully witnessed too.
+validateReopeningHistory :: Integer -> Integer -> Integer -> Integer -> [[Integer]] -> Either Text ()
+validateReopeningHistory anchor start open end histories = do
+  unless (anchor >= 0 && anchor <= start && start < open && open < end
+          && start - anchor <= 300 && end - open <= secondsPerDay
+          && end - anchor <= 7 * secondsPerDay
+          && all (\t -> mod t 60 == 0) [anchor,start,open,end]) $
+    Left "Invalid reopening history bounds"
+  let expected = [anchor,anchor+60 .. start-60] ++ [open,open+60 .. end-60]
+  unless (length histories == length basketComponents && all (== expected) histories) $
+    Left "Expected six exact histories with no updates during the freeze"
 
 -- | Validate the negative evidence used by the one-shot Sepolia recovery.
 -- The authenticated history endpoint must report no component observations in

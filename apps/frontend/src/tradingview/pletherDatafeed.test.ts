@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import {
   apiQueryKeys,
+  PlethApiError,
   type PerpsBasketCandle,
   type PerpsBasketCandlePage,
   type PerpsBasketCurrentCandle,
@@ -877,6 +878,283 @@ describe('Plether TradingView datafeed', () => {
       feed.destroy()
       fetchSpy.mockRestore()
     }
+  })
+
+  describe('automatic candle coverage recovery', () => {
+    const price = {} as TradingViewSymbolInfo
+    const volume = { ticker: PLXY_DIRECTIONAL_VOLUME_SYMBOL } as TradingViewSymbolInfo
+    const params = { from: 0, to: 65_000, countBack: 1, firstDataRequest: false }
+    const incomplete = 'Network error: Candle rollup page failed strict coverage validation: price coverage is incomplete'
+
+    it('keeps both symbols pending through a 503 and shares the delayed retry', async () => {
+      vi.useFakeTimers()
+      const fetchSpy = vi.spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(Response.json({
+          error: { code: 'NETWORK_ERROR', message: incomplete },
+        }, { status: 503 }))
+        .mockImplementation(async () => Response.json({
+          data: candlePage(90_000, [rawCandle(64_920)]),
+          meta: { blockNumber: 1, cached: false, chainId: 421_614 },
+        }))
+      const feed = new PletherDxyDatafeed()
+      const onPrice = vi.fn()
+      const onVolume = vi.fn()
+      const onError = vi.fn()
+      try {
+        feed.getBars(price, '1', params, onPrice, onError)
+        feed.getBars(volume, '1', params, onVolume, onError)
+        await vi.advanceTimersByTimeAsync(14_999)
+        expect(fetchSpy).toHaveBeenCalledOnce()
+        expect(onPrice).not.toHaveBeenCalled()
+        expect(onVolume).not.toHaveBeenCalled()
+        expect(onError).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(2)
+        expect(fetchSpy).toHaveBeenCalledTimes(2)
+        expect(fetchSpy.mock.calls[1]?.[1]?.cache).toBe('no-cache')
+        expect(onPrice).toHaveBeenCalledExactlyOnceWith(
+          [expect.objectContaining({ close: 1.01 })], { noData: false }
+        )
+        expect(onVolume).toHaveBeenCalledExactlyOnceWith(
+          [expect.objectContaining({ close: 0.75 })], { noData: false }
+        )
+        expect(onError).not.toHaveBeenCalled()
+      } finally {
+        feed.destroy()
+        fetchSpy.mockRestore()
+        vi.useRealTimers()
+      }
+    })
+
+    it('keeps initial loads alive without subscriptions, caps probes and wakes on reconnect', async () => {
+      vi.useFakeTimers()
+      const getCandlePage = vi.fn().mockRejectedValue(new PlethApiError('NETWORK_ERROR', incomplete, 503))
+      const getCurrentCandle = vi.fn(async () => currentCandle())
+      const feed = new PletherDxyDatafeed({ dataSource: dataSource({ getCandlePage, getCurrentCandle }) })
+      const onResult = vi.fn()
+      const onError = vi.fn()
+      try {
+        feed.getBars(price, '1', { ...params, firstDataRequest: true }, onResult, onError)
+        for (const [index, delay] of [15_000, 30_000, 60_000, 120_000].entries()) {
+          await vi.advanceTimersByTimeAsync(delay - 1)
+          expect(getCandlePage).toHaveBeenCalledTimes(index + 1)
+          expect(onError).not.toHaveBeenCalled()
+          await vi.advanceTimersByTimeAsync(1)
+        }
+        await vi.advanceTimersByTimeAsync(120_000 * 30)
+        expect(getCandlePage).toHaveBeenCalledTimes(35)
+        expect(getCurrentCandle).toHaveBeenCalledOnce()
+        expect(onResult).not.toHaveBeenCalled()
+        expect(onError).not.toHaveBeenCalled()
+        getCandlePage.mockResolvedValue(candlePage(90_000, [rawCandle(64_920)]))
+        window.dispatchEvent(new Event('online'))
+        await vi.advanceTimersByTimeAsync(1)
+        expect(onResult).toHaveBeenCalledOnce()
+        window.dispatchEvent(new Event('online'))
+        await vi.advanceTimersByTimeAsync(600_000)
+        expect(getCandlePage).toHaveBeenCalledTimes(36)
+        expect(onError).not.toHaveBeenCalled()
+      } finally {
+        feed.destroy()
+        vi.useRealTimers()
+      }
+    })
+
+    it.each([true, false])('keeps the original exclusive end across a weekend and refreshes only the initial range (firstDataRequest=%s)', async (firstDataRequest) => {
+      vi.useFakeTimers()
+      const friday = Date.parse('2026-01-02T22:00:00Z') / 1000
+      const sunday = Date.parse('2026-01-04T22:05:00Z') / 1000
+      const fridayCursor = candlePageCursorForRequest(friday, 60)
+      const sundayCursor = candlePageCursorForRequest(sunday, 60)
+      vi.setSystemTime(friday * 1000)
+      const getCandlePage = vi.fn(async (_interval: number, cursor: number) => {
+        if (Date.now() < sunday * 1000) throw new PlethApiError('NETWORK_ERROR', incomplete, 503)
+        const end = cursor === fridayCursor ? friday : sunday
+        return candlePage(cursor, [rawCandle(end - 60), rawCandle(end)], {
+          coverageEnd: sunday + 60,
+          finalizedThrough: sunday + 60,
+        })
+      })
+      const onPrice = vi.fn()
+      const onVolume = vi.fn()
+      const onError = vi.fn()
+      const onHistoryGap = vi.fn()
+      const feed = new PletherDxyDatafeed({ dataSource: dataSource({ getCandlePage }), onHistoryGap })
+      const load = (to: number) => {
+        feed.getBars(price, '1', { ...params, to, firstDataRequest }, onPrice, onError)
+        feed.getBars(volume, '1', { ...params, to, firstDataRequest }, onVolume, onError)
+      }
+      // Simulate TradingView resetData requesting the current visible range.
+      onHistoryGap.mockImplementation(() => load(sunday))
+      try {
+        load(friday)
+        await vi.advanceTimersByTimeAsync(1)
+        vi.setSystemTime(sunday * 1000)
+        window.dispatchEvent(new Event('online'))
+        await vi.advanceTimersByTimeAsync(10)
+        expect(onHistoryGap).toHaveBeenCalledTimes(firstDataRequest ? 1 : 0)
+        expect(getCandlePage.mock.calls.filter(([, cursor]) => cursor === sundayCursor))
+          .toHaveLength(firstDataRequest ? 2 : 0)
+        for (const result of [onPrice, onVolume]) {
+          expect(result).toHaveBeenCalledTimes(firstDataRequest ? 2 : 1)
+          expect(result).toHaveBeenNthCalledWith(1,
+            [expect.objectContaining({ time: (friday - 60) * 1000 })], { noData: false }
+          )
+          if (firstDataRequest) {
+            expect(result).toHaveBeenNthCalledWith(2,
+              [expect.objectContaining({ time: (sunday - 60) * 1000 })], { noData: false }
+            )
+          }
+        }
+        expect(onError).not.toHaveBeenCalled()
+      } finally {
+        feed.destroy()
+        vi.useRealTimers()
+      }
+    })
+
+    it('reports an identity failure immediately if coverage recovery exposes it', async () => {
+      vi.useFakeTimers()
+      const getCandlePage = vi.fn()
+        .mockRejectedValueOnce(new PlethApiError('NETWORK_ERROR', incomplete, 503))
+        .mockResolvedValue(candlePage(90_000, [rawCandle(64_920)], { seriesId: '' }))
+      const feed = new PletherDxyDatafeed({ dataSource: dataSource({ getCandlePage }) })
+      const onResult = vi.fn()
+      const onError = vi.fn()
+      try {
+        feed.getBars(volume, '1', params, onResult, onError)
+        await vi.advanceTimersByTimeAsync(300_000)
+        expect(getCandlePage).toHaveBeenCalledTimes(2)
+        expect(onResult).not.toHaveBeenCalled()
+        expect(onError).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/identity/))
+      } finally {
+        feed.destroy()
+        vi.useRealTimers()
+      }
+    })
+
+    it.each([
+      new PlethApiError('NETWORK_ERROR', 'Network error: Active basket definition identity is unavailable', 503),
+      new PlethApiError('NETWORK_ERROR', 'Network error: Candle rollup page failed strict coverage validation: dataset generation is unavailable', 503),
+      new PlethApiError('INTERNAL_ERROR', 'Service unavailable', 503),
+      new PlethApiError('NETWORK_ERROR', incomplete, 400),
+    ])('immediately propagates unrelated failures ($status $message)', async (error) => {
+      const getCandlePage = vi.fn().mockRejectedValue(error)
+      const feed = new PletherDxyDatafeed({ dataSource: dataSource({ getCandlePage }) })
+      try {
+        const bars = new Promise((resolve, reject) => {
+          feed.getBars(price, '1', params, resolve, reject)
+        })
+        await expect(bars).rejects.toEqual(error.message)
+        expect(getCandlePage).toHaveBeenCalledOnce()
+      } finally {
+        feed.destroy()
+      }
+    })
+
+    it('pauses retries while hidden and cancels outstanding waits on destroy', async () => {
+      vi.useFakeTimers()
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+      const getCandlePage = vi.fn().mockRejectedValue(new PlethApiError('NETWORK_ERROR', incomplete, 503))
+      const feed = new PletherDxyDatafeed({ dataSource: dataSource({ getCandlePage }) })
+      const onResult = vi.fn()
+      const onError = vi.fn()
+      try {
+        feed.getBars(volume, '1', params, onResult, onError)
+        await vi.advanceTimersByTimeAsync(1_000)
+        visibility.mockReturnValue('hidden')
+        document.dispatchEvent(new Event('visibilitychange'))
+        await vi.advanceTimersByTimeAsync(30_000)
+        expect(getCandlePage).toHaveBeenCalledOnce()
+        visibility.mockReturnValue('visible')
+        document.dispatchEvent(new Event('visibilitychange'))
+        await vi.advanceTimersByTimeAsync(1)
+        expect(getCandlePage).toHaveBeenCalledTimes(2)
+        feed.destroy()
+        await vi.advanceTimersByTimeAsync(600_000)
+        expect(getCandlePage).toHaveBeenCalledTimes(2)
+        expect(onResult).not.toHaveBeenCalled()
+        expect(onError).not.toHaveBeenCalled()
+      } finally {
+        feed.destroy()
+        visibility.mockRestore()
+        vi.useRealTimers()
+      }
+    })
+
+    it('reloads a previously unavailable study from the price subscription alone', async () => {
+      vi.useFakeTimers()
+      const getCandlePage = vi.fn()
+        .mockResolvedValueOnce(candlePage(90_000, [], {
+          volumeCoverageStart: null,
+          volumeCoverageEnd: null,
+          volumeFinalizedThrough: null,
+          volumeCoverageComplete: false,
+        }))
+        .mockResolvedValue(candlePage(90_000, [rawCandle(64_920)]))
+      const onVolume = vi.fn()
+      const onError = vi.fn()
+      const onHistoryGap = vi.fn()
+      const feed = new PletherDxyDatafeed({ dataSource: dataSource({ getCandlePage }), onHistoryGap })
+      onHistoryGap.mockImplementation(() => feed.getBars(volume, '1', params, onVolume, onError))
+      try {
+        feed.getBars(volume, '1', params, onVolume, onError)
+        await vi.advanceTimersByTimeAsync(1)
+        expect(onVolume).toHaveBeenCalledExactlyOnceWith([], { noData: true })
+        expect(getCandlePage).toHaveBeenCalledOnce()
+        feed.subscribeBars(price, '1', vi.fn(), 'price', vi.fn())
+        await vi.advanceTimersByTimeAsync(30_000)
+        expect(onHistoryGap).toHaveBeenCalledExactlyOnceWith(60)
+        expect(getCandlePage).toHaveBeenCalledTimes(2)
+        expect(onVolume).toHaveBeenLastCalledWith(
+          [expect.objectContaining({ close: 0.75 })], { noData: false }
+        )
+        expect(onError).not.toHaveBeenCalled()
+      } finally {
+        feed.destroy()
+        vi.useRealTimers()
+      }
+    })
+
+    it.each(['price', 'volume'])('refreshes history once when live %s coverage returns with no new candle', async (kind) => {
+      vi.useFakeTimers()
+      const getCurrentCandle = vi.fn(async () => currentCandle())
+      if (kind === 'price') {
+        getCurrentCandle.mockRejectedValueOnce(new PlethApiError(
+          'NETWORK_ERROR',
+          'Network error: Current candle rollup failed strict validation: coverage watermark is stale for the configured lateness tolerance',
+          503
+        ))
+      } else {
+        getCurrentCandle.mockResolvedValueOnce(currentCandle(60, {
+          volumeCoverageComplete: false,
+          volumeCoverageStart: null,
+          volumeCoverageEnd: null,
+          volumeFinalizedThrough: null,
+        }))
+      }
+      const onHistoryGap = vi.fn()
+      const onReset = vi.fn()
+      const onTick = vi.fn()
+      const feed = new PletherDxyDatafeed({
+        dataSource: dataSource({ getCurrentCandle }),
+        onHistoryGap,
+      })
+      try {
+        // A price subscription alone must be sufficient when the study has
+        // already received noData for the unavailable volume series.
+        feed.subscribeBars(price, '1', onTick, 'price', onReset)
+        await vi.advanceTimersByTimeAsync(kind === 'price' ? 14_999 : 4_999)
+        expect(getCurrentCandle).toHaveBeenCalledOnce()
+        expect(onHistoryGap).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(30_000)
+        expect(onHistoryGap).toHaveBeenCalledExactlyOnceWith(60)
+        expect(onReset).toHaveBeenCalledOnce()
+        expect(onTick).not.toHaveBeenCalled()
+      } finally {
+        feed.destroy()
+        vi.useRealTimers()
+      }
+    })
   })
 
   it('clamps a future TradingView range to the local current fixed page', async () => {
