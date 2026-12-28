@@ -93,12 +93,12 @@ export function LabHeader({ latest, goal, changeGoal, reset, onExport, guide }: 
         <div className={'flex items-center gap-2' + (guide ? ' lab-guided-actions' : '')}>
           {guide && <button type="button" className="lab-button" onClick={guide.run}><span className="insights-label">{guide.label}</span></button>}
           <button type="button" className="lab-button" onClick={reset} aria-label="Reset">
-            <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7a6 6 0 1 1 1 4M2 2v5h5" /></svg>
+            <svg className="size-4" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7a6 6 0 1 1 1 4M2 2v5h5" /></svg>
             <span className="insights-label lab-reset-text">Reset</span>
           </button>
           <button type="button" disabled={!onExport} className="lab-button lab-export" aria-label="Export CSV" title="Export CSV"
             onClick={onExport}>
-            <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6l4 4 4-4M2 11v3h12v-3" /></svg>
+            <svg className="size-4" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6l4 4 4-4M2 11v3h12v-3" /></svg>
             <span className="lab-export-text insights-label">Export CSV</span>
           </button>
         </div>
@@ -127,7 +127,7 @@ export function LabHeader({ latest, goal, changeGoal, reset, onExport, guide }: 
 export function PrivateNote() {
   return (
     <p className="lab-private">
-      <svg width="13" height="14" viewBox="0 0 14 16" aria-hidden="true"><rect x="2" y="6" width="10" height="8" rx="1" /><path d="M4 6V4a3 3 0 0 1 6 0v2M7 9v2" /></svg>
+      <svg className="size-4" viewBox="0 0 14 16" aria-hidden="true"><rect x="2" y="6" width="10" height="8" rx="1" /><path d="M4 6V4a3 3 0 0 1 6 0v2M7 9v2" /></svg>
       Financial inputs stay in this tab
     </p>
   )

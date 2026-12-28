@@ -29,6 +29,7 @@ import {
 } from '../utils/format'
 
 const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const
+const metricGrid = 'grid grid-cols-1 gap-px bg-brand-border/15 sm:grid-cols-2 [&>div]:row-span-2 [&>div]:grid [&>div]:grid-rows-subgrid [&>div]:bg-surface-panel'
 
 function formatWeekAssets(raw: string, isMockUsdc: boolean): string {
   const formatted = formatAssets(raw)
@@ -56,13 +57,13 @@ function FxSessionStrip({
   }
   return (
     <div className="space-y-1.5">
-      <div className="flex flex-wrap items-center gap-1" aria-label={`Active FX sessions: ${String(activeDays)} of 5`}>
+      <div className="grid max-w-fit grid-cols-5 gap-1" aria-label={`Active FX sessions: ${String(activeDays)} of 5`}>
         {WEEKDAY_LABELS.map((day, index) => {
           const active = weekdays[index]
           return (
             <span
               key={day}
-              className={`border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+              className={`whitespace-nowrap border px-1 py-0.5 text-center font-mono text-2xs font-semibold uppercase lg:max-xl:px-0.5 ${
                 active
                   ? 'border-positive/50 bg-positive/15 text-positive'
                   : 'border-brand-border/25 bg-app-bg text-content-tertiary'
@@ -73,7 +74,7 @@ function FxSessionStrip({
           )
         })}
       </div>
-      <p className="font-mono text-[11px] text-content-tertiary">{String(activeDays)} / 5 sessions</p>
+      <p className="font-mono text-xs text-content-tertiary">{String(activeDays)} / 5 sessions</p>
     </div>
   )
 }
@@ -83,7 +84,7 @@ function LoadingInlineBadge({ label }: { label: string }) {
     <span
       role="status"
       aria-live="polite"
-      className="inline-flex items-center gap-1.5 border border-brand-peach/35 bg-brand-peach/10 px-2 py-0.5 font-mono text-[11px] font-medium text-brand-peach"
+      className="inline-flex items-center gap-1.5 border border-brand-peach/35 bg-brand-peach/10 px-2 py-0.5 font-mono text-xs font-medium text-brand-peach"
     >
       <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-peach" aria-hidden="true" />
       {label}
@@ -143,14 +144,14 @@ function CutoffContextBlock({
           <span className="text-xs font-semibold uppercase tracking-wider text-content-tertiary">
             {mode === 'live' ? 'Live equity accounting bridge' : 'Audited cutoff equity bridge'}
           </span>
-          <span className="font-mono text-[11px] text-content-tertiary">
+          <span className="font-mono text-xs text-content-tertiary">
             #{Number(context.baselineBlock).toLocaleString('en-US')} → #
             {Number(context.cutoffBlock).toLocaleString('en-US')}
           </span>
         </div>
 
         {bridge ? (
-          <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 sm:divide-y-0">
+          <dl className={metricGrid}>
             <Metric label="Starting equity (baseline)">
               {formatWeekAssets(bridge.startingEquityAssets, isMockUsdc)}
             </Metric>
@@ -220,7 +221,7 @@ function CutoffContextBlock({
 
         {snap ? (
           <>
-            <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 sm:divide-y-0">
+            <dl className={metricGrid}>
               <Metric label="Settlement balance">
                 {formatWeekAssets(snap.settlementBalanceAssets, isMockUsdc)}
               </Metric>
@@ -230,7 +231,7 @@ function CutoffContextBlock({
               {pos ? (
                 <>
                   <Metric label="Position size">
-                    <span className={pos.side === 'short' ? 'text-brand-orange' : 'text-positive'}>
+                    <span className={pos.side === 'short' ? 'text-chart-violet' : 'text-chart-blue'}>
                       {pos.side.toUpperCase()}
                     </span>{' '}
                     · {formatPlxyQuantity(pos.size)}
@@ -257,7 +258,7 @@ function CutoffContextBlock({
                 </>
               )}
             </dl>
-            <div className="border-t border-brand-border/15 bg-app-bg/40 px-5 py-2.5 font-mono text-[11px] text-content-tertiary">
+            <div className="border-t border-brand-border/15 bg-app-bg/40 px-5 py-2.5 font-mono text-xs text-content-tertiary">
               Exact on-chain CfdEngineAccountLens state at block #
               {Number(context.cutoffBlock).toLocaleString('en-US')} ({formatUtc(context.cutoffAt)})
             </div>
@@ -373,7 +374,7 @@ function TraderDetails({ address }: { address: string }) {
       <header className="flex flex-col items-start justify-between gap-5 border border-brand-border/25 bg-surface-panel p-5 sm:flex-row sm:p-6">
         <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-peach">
+            <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
               Plether Divisions · Trader
             </p>
             {isAnyLoading ? (
@@ -393,8 +394,8 @@ function TraderDetails({ address }: { address: string }) {
             ) : null}
           </div>
 
-          <div className="flex items-center gap-3.5">
-            <AddressAvatar address={address} size={44} />
+          <div className="flex items-center gap-3">
+            <AddressAvatar address={address} size="detail" />
             <h1 className="break-all text-3xl font-semibold sm:text-4xl">{traderLabel}</h1>
           </div>
 
@@ -406,7 +407,7 @@ function TraderDetails({ address }: { address: string }) {
             <ArbiscanButton kind="address" value={address} />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          <div className="flex flex-wrap items-center gap-2.5 pt-1 max-xs:[&_a]:w-full max-xs:[&_a]:justify-center [&_a]:min-h-touch lg:[&_a]:min-h-control">
             <Link
               to={`/wallets/${address}`}
               className="inline-flex items-center gap-1.5 border primary-action px-4 py-2 text-xs font-semibold transition-colors"
@@ -415,18 +416,18 @@ function TraderDetails({ address }: { address: string }) {
             </Link>
             <Link
               to={`/wallets/${address}?tab=exposure`}
-              className="inline-flex items-center gap-1.5 border border-brand-border/45 bg-app-bg px-3.5 py-2 text-xs font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/10"
+              className="inline-flex items-center gap-1.5 border border-brand-border/45 bg-app-bg px-4 py-2 text-xs font-semibold text-brand-peach transition-colors hover:border-brand-peach hover:bg-brand-peach/10"
             >
               Market Exposure &amp; Lifecycles →
             </Link>
           </div>
         </div>
 
-        <div className="flex flex-col items-start gap-3 sm:items-end">
+        <div className="flex flex-wrap items-center justify-between gap-3 max-sm:w-full sm:flex-col sm:items-end">
           {shareCards.length > 0 ? (
             <ShareCardModal cards={shareCards} />
           ) : null}
-          <div className="space-y-1 sm:text-right">
+          <div className="space-y-1 text-right">
             <p className="text-xs text-content-tertiary">Current badge</p>
             <CurrentBadge
               tier={awarded?.tier}
@@ -492,7 +493,7 @@ function TraderDetails({ address }: { address: string }) {
               </p>
             ) : null}
             <Panel>
-              <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 lg:grid-cols-4 lg:divide-y-0">
+              <dl className={`${metricGrid} lg:grid-cols-4`}>
                 <Metric label="Weekly rank">
                   {current.rank != null ? (
                     <>
@@ -515,7 +516,7 @@ function TraderDetails({ address }: { address: string }) {
                         <span className="text-brand-peach">
                           Tracking {liveProjection.projectedTier}
                         </span>
-                        <p className="font-mono text-[11px] font-normal text-content-tertiary">
+                        <p className="font-mono text-xs font-normal text-content-tertiary">
                           {liveProjection.percentileAmongProfitable != null
                             ? `Top ${liveProjection.percentileAmongProfitable.toFixed(1)}% of ${String(liveProjection.profitableCount)} profitable`
                             : null}
@@ -528,7 +529,7 @@ function TraderDetails({ address }: { address: string }) {
                       <div className="space-y-0.5">
                         <span className="text-content-secondary">Below profit cutoff</span>
                         {liveProjection.bpsBehindNextTier != null ? (
-                          <p className="font-mono text-[11px] font-normal text-content-tertiary">
+                          <p className="font-mono text-xs font-normal text-content-tertiary">
                             +{(liveProjection.bpsBehindNextTier / 100).toFixed(2)}% to reach profit
                           </p>
                         ) : null}
@@ -609,7 +610,7 @@ function TraderDetails({ address }: { address: string }) {
               </p>
             ) : null}
             <Panel>
-              <dl className="grid grid-cols-1 divide-y divide-brand-border/15 sm:grid-cols-2 lg:grid-cols-5 lg:divide-y-0">
+              <dl className={`${metricGrid} sm:max-lg:[&>div:last-child]:col-span-2 lg:grid-cols-5`}>
                 <Metric label="Final rank">
                   {awarded.rank != null ? (
                     <>
@@ -686,9 +687,9 @@ function TraderDetails({ address }: { address: string }) {
             </p>
           </div>
           <Panel className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left text-sm">
+            <table className="w-full text-left text-sm max-lg:block lg:min-w-2xl">
               <caption className="sr-only">Historical published Divisions weekly results</caption>
-              <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary">
+              <thead className="border-b border-brand-border/25 bg-app-bg/40 text-xs font-medium text-content-secondary max-lg:sr-only">
                 <tr>
                   <th scope="col" className="px-4 py-3">Week</th>
                   <th scope="col" className="px-4 py-3">Rank</th>
@@ -699,38 +700,42 @@ function TraderDetails({ address }: { address: string }) {
                   <th scope="col" className="px-4 py-3 text-right">Active days</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-lg:block">
                 {history.map((week) => (
                   <tr
                     key={week.weekStart}
-                    className="border-b border-brand-border/15 last:border-0 hover:bg-app-bg/35"
+                    className="border-b border-brand-border/15 last:border-0 hover:bg-app-bg/35 max-lg:grid max-lg:grid-cols-2 max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-2 max-lg:px-4 max-lg:pb-4 max-lg:[&>td]:p-0"
                   >
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-content-secondary">
                       <Link
                         to={`/results?week=${String(week.weekStart)}`}
-                        className="text-brand-peach hover:underline"
+                        className="inline-flex items-center text-brand-peach hover:underline max-lg:min-h-touch"
                       >
                         {week.weekClosesAt ? formatUtc(week.weekClosesAt).slice(0, 11) : `Week ${String(week.weekStart)}`}
                       </Link>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold">
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold max-lg:text-right">
+                      <span className="font-sans font-normal text-content-tertiary lg:hidden" aria-hidden="true">Rank </span>
                       {week.rank != null ? `#${String(week.rank)}` : '—'}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 font-semibold capitalize">
                       {week.tier ?? '—'}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-xs capitalize text-content-secondary">
+                    <td className="whitespace-nowrap px-4 py-3 text-xs capitalize text-content-secondary max-lg:text-right">
                       {week.movement ?? (week.qualifying ? 'Held' : 'Non-qualifying')}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums">
+                    <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums max-lg:text-left max-lg:text-sm">
+                      <span className="block font-sans text-xs font-normal text-content-tertiary lg:hidden" aria-hidden="true">Return</span>
                       {week.weeklyPnlAssets && week.adjustedEquityAssets
                         ? formatReturn(week.weeklyPnlAssets, week.adjustedEquityAssets)
                         : '—'}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums">
+                    <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums max-lg:text-sm">
+                      <span className="block font-sans text-xs font-normal text-content-tertiary lg:hidden" aria-hidden="true">Net P&amp;L</span>
                       {week.weeklyPnlAssets ? <Pnl value={week.weeklyPnlAssets} /> : '—'}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
+                    <td className="col-span-2 whitespace-nowrap px-4 py-3 text-right font-mono text-xs tabular-nums text-content-secondary max-lg:flex max-lg:justify-between">
+                      <span className="font-sans lg:hidden" aria-hidden="true">Active days</span>
                       {week.activeDays != null ? `${String(week.activeDays)} / 5` : '—'}
                     </td>
                   </tr>

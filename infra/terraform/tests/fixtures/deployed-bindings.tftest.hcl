@@ -228,6 +228,8 @@ run "prepare_dormant_kernel_bindings_for_api_and_reconciler" {
       && local.kernel_aa_secrets[0].name == "AA_SECURITY_RPC_URL"
       && contains(local.kernel_aa_reconciler_environment, { name = "AA_KERNEL_MAX_SAFE_LAG_SECONDS", value = var.aa_reconciler_max_safe_lag_seconds })
       && contains(local.kernel_aa_reconciler_environment, { name = "AA_KERNEL_RECONCILER_BATCH_BLOCKS", value = "2000" })
+      && !contains([for entry in local.kernel_aa_reconciler_environment : entry.name], "AA_KERNEL_RECONCILER_IDLE_POLL_SECONDS")
+      && length(aws_cloudwatch_metric_alarm.aa_reconciler_scan) == 0
     )
     error_message = "The reconciler receives the current paymaster anchor and independent RPC without signing access."
   }
@@ -239,6 +241,8 @@ run "activate_public_kernel_v4_sponsorship_and_eth_fallback" {
   variables {
     alto_desired_count                 = 1
     aa_reconciler_desired_count        = 1
+    aa_reconciler_poll_seconds         = "2"
+    aa_reconciler_idle_poll_seconds    = "10"
     aa_kernel_public_admission         = true
     aa_kernel_canary_owners            = []
     enable_kernel_aa_eth               = true
@@ -285,6 +289,58 @@ run "activate_public_kernel_v4_sponsorship_and_eth_fallback" {
     )
     error_message = "Active Kernel v4 public sponsorship + ETH fallback must enable KMS signing, omit canary owners, and monitor keeper liveness."
   }
+
+  assert {
+    condition = (
+      contains(local.kernel_aa_reconciler_environment, { name = "AA_KERNEL_RECONCILER_POLL_SECONDS", value = "2" })
+      && contains(local.kernel_aa_reconciler_environment, { name = "AA_KERNEL_RECONCILER_IDLE_POLL_SECONDS", value = "10" })
+      && contains(local.kernel_aa_reconciler_environment, { name = "AA_KERNEL_RECONCILER_FAILURE_PAUSE_SECONDS", value = "60" })
+      && !contains([for entry in local.kernel_aa_environment : entry.name], "AA_KERNEL_RECONCILER_IDLE_POLL_SECONDS")
+    )
+    error_message = "Only the reconciler should receive the idle interval, preserving active polling and failure pauses."
+  }
+
+  assert {
+    condition = (
+      aws_cloudwatch_log_metric_filter.aa_reconciler_scan["issuance-paused"].metric_transformation[0].value == "$.issuance_paused"
+      && aws_cloudwatch_log_metric_filter.aa_reconciler_scan["verification-age"].metric_transformation[0].value == "$.last_success_age_seconds"
+      && aws_cloudwatch_log_metric_filter.aa_reconciler_scan["verification-age"].pattern == "{ $.container_name = \"plether-aa-reconciler\" && $.event = \"kernel_aa_reconciliation_scan\" && $.last_success_age_seconds >= 0 }"
+      && aws_cloudwatch_metric_alarm.aa_reconciler_scan["issuance-paused"].threshold == 1
+      && aws_cloudwatch_metric_alarm.aa_reconciler_scan["issuance-paused"].treat_missing_data == "ignore"
+      && aws_cloudwatch_metric_alarm.aa_reconciler_scan["verification-age"].threshold == 90
+      && aws_cloudwatch_metric_alarm.aa_reconciler_scan["verification-age"].period == 60
+      && aws_cloudwatch_metric_alarm.aa_reconciler_scan["verification-age"].treat_missing_data == "breaching"
+    )
+    error_message = "Idle polling requires separate alerts for durable pauses and stale or missing verification samples."
+  }
+}
+
+run "reject_idle_poll_faster_than_active" {
+  command = plan
+
+  variables {
+    aa_reconciler_poll_seconds      = "2"
+    aa_reconciler_idle_poll_seconds = "1"
+  }
+  expect_failures = [var.aa_reconciler_idle_poll_seconds]
+}
+
+run "reject_idle_poll_above_sixty_seconds" {
+  command = plan
+
+  variables {
+    aa_reconciler_idle_poll_seconds = "61"
+  }
+  expect_failures = [var.aa_reconciler_idle_poll_seconds]
+}
+
+run "reject_noncanonical_idle_poll" {
+  command = plan
+
+  variables {
+    aa_reconciler_idle_poll_seconds = "010"
+  }
+  expect_failures = [var.aa_reconciler_idle_poll_seconds]
 }
 
 run "accept_kernel_profile_at_minimum_safe_lag" {

@@ -14,7 +14,7 @@ export function MacroMethodologyPage() {
       />
 
       <header>
-        <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-brand-peach">
+        <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
           Plether Macro · Methodology &amp; Calculation Rules
         </p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-content-primary sm:text-4xl">

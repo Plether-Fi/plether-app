@@ -125,8 +125,8 @@ function macroDevAdapterPlugin(): Plugin {
 
         let liveEffectiveAt: string | null = event.effectiveAt
         let windowBoundsOverride: { windowStart: number; windowEnd: number; effectiveAt: string | null } | null = null
-        let windowStartSec = Number.NaN
-        let windowEndSec = Number.NaN
+        let windowStartSec: number
+        let windowEndSec: number
 
         if (windowPart === 'press_conference' && event.pressConferenceWindow) {
           windowStartSec = Math.floor(Date.parse(event.pressConferenceWindow.startAt) / 1000)

@@ -28,7 +28,7 @@ export function EvidenceNote({
       {isPriceStale ? (
         <div
           role="status"
-          className="border border-brand-yellow/45 bg-brand-yellow/10 px-4 py-3 text-xs leading-5 text-brand-yellow"
+          className="border border-brand-yellow/45 bg-brand-yellow/10 px-4 py-3 text-xs leading-5 text-warning"
         >
           <strong>Price delayed.</strong> Latest valid bucket start{' '}
           <span className="font-mono">
@@ -55,14 +55,14 @@ export function EvidenceNote({
 
       <div className="border border-brand-border/20 bg-app-bg/45 px-4 py-3 text-xs leading-5 text-content-secondary">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono font-semibold text-brand-peach">{evidenceLabel}</span>
-          <Link to="/macro/methodology" className="font-mono text-brand-peach hover:underline">
+          <span className="font-mono font-semibold text-interactive">{evidenceLabel}</span>
+          <Link to="/macro/methodology" className="font-mono text-interactive hover:underline">
             Methodology &amp; formulas →
           </Link>
         </div>
         {disclosure ? <p className="mt-1 text-content-tertiary">{disclosure}</p> : null}
         {newestIso || finalizedIso ? (
-          <p className="mt-1 font-mono text-[11px] text-content-tertiary">
+          <p className="mt-1 font-mono text-xs text-content-tertiary">
             {newestIso ? `Latest bucket start: ${formatUtcWithSeconds(newestIso)}` : null}
             {newestIso && finalizedIso ? ' · ' : null}
             {finalizedIso ? `Finalized through: ${formatUtcWithSeconds(finalizedIso)}` : null}

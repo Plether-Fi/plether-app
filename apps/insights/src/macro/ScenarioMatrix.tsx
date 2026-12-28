@@ -29,8 +29,8 @@ function topAccentClass(direction: MacroScenarioRow['direction']): string {
 }
 
 function signedColorClass(val: number | null): string {
-  if (val == null || val === 0) return 'text-brand-yellow'
-  return val > 0 ? 'text-positive' : 'text-brand-orange'
+  if (val == null || val === 0) return 'text-warning'
+  return val > 0 ? 'text-positive' : 'text-negative'
 }
 
 function dotFillHex(val: number): string {
@@ -140,9 +140,9 @@ function ScenarioDotStrip({
           )
         })}
       </svg>
-      <div className="flex items-center justify-between font-mono text-[10px] text-content-tertiary">
+      <div className="flex items-center justify-between font-mono text-2xs text-content-tertiary">
         <span>−{maxAbsScale.toFixed(2)}%</span>
-        <span className="text-brand-yellow/80">0%</span>
+        <span className="text-warning/80">0%</span>
         <span>+{maxAbsScale.toFixed(2)}%</span>
       </div>
     </div>
@@ -163,14 +163,14 @@ function DirectionHitBar({ row }: { row: MacroScenarioRow }) {
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-2 text-xs">
         <span className="text-content-secondary">{row.summaryText}</span>
-        <span className="shrink-0 font-mono text-[11px] tabular-nums text-content-tertiary">
+        <span className="shrink-0 font-mono text-xs tabular-nums text-content-tertiary">
           <span className="text-positive">{String(row.usdUpCount)}↑</span>
           {' · '}
-          <span className="text-brand-orange">{String(row.usdDownCount)}↓</span>
+          <span className="text-negative">{String(row.usdDownCount)}↓</span>
           {row.usdFlatCount > 0 ? (
             <>
               {' · '}
-              <span className="text-brand-yellow">{String(row.usdFlatCount)}→</span>
+              <span className="text-warning">{String(row.usdFlatCount)}→</span>
             </>
           ) : null}
         </span>
@@ -228,17 +228,17 @@ export function ScenarioMatrix({
     <Panel className="overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-brand-border/20 px-5 py-4">
         <div>
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-peach">
+          <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-interactive">
             Historical Scenario Matrix
           </p>
-          <h2 className="mt-0.5 text-lg font-semibold text-content-primary">
+          <h2 className="mt-0.5 text-base font-semibold text-content-primary">
             When the release surprised, how did PLXY react?
           </h2>
           {definitionNote ? (
             <p className="mt-1 text-xs text-content-secondary">{definitionNote}</p>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-content-tertiary">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-content-tertiary">
           <span>
             Eligible: <strong className="text-content-primary">{String(cohort.eligibleSurpriseCount)}</strong>/{String(cohort.totalPriors)} classified
           </span>
@@ -252,7 +252,7 @@ export function ScenarioMatrix({
               onClick={() => {
                 onSelectDirection(null)
               }}
-              className="ml-1 border border-brand-peach/50 bg-app-bg px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-peach hover:bg-brand-peach hover:text-app-bg"
+              className="action-target ml-1 border border-brand-peach/50 bg-app-bg px-2 py-0.5 font-mono text-xs font-semibold text-interactive hover:bg-brand-peach hover:text-app-bg"
             >
               Reset filter
             </button>
@@ -263,7 +263,7 @@ export function ScenarioMatrix({
       {hasSecondaryFilters ? (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-border/20 bg-app-bg/35 px-5 py-2.5 text-xs">
           {showPolicyActionFilter && onSelectPolicyAction ? (
-            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
               <span className="text-content-tertiary">Decision:</span>
               {(
                 [
@@ -283,10 +283,10 @@ export function ScenarioMatrix({
                     onClick={() => {
                       onSelectPolicyAction(opt.value)
                     }}
-                    className={`border px-2.5 py-0.5 font-semibold transition-colors ${
+                    className={`action-target border px-2.5 py-0.5 font-semibold transition-colors ${
                       active
-                        ? 'border-brand-peach bg-brand-peach text-app-bg'
-                        : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach hover:text-brand-peach'
+                        ? 'border-interactive bg-interactive text-on-accent'
+                        : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-interactive hover:text-interactive'
                     }`}
                   >
                     {opt.label}
@@ -307,10 +307,10 @@ export function ScenarioMatrix({
               onClick={() => {
                 onToggleExcludeOverlaps(!excludeOverlaps)
               }}
-              className={`inline-flex items-center gap-2 border px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors ${
+              className={`action-target gap-2 border px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
                 excludeOverlaps
-                  ? 'border-brand-yellow bg-brand-yellow/15 text-brand-yellow'
-                  : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-brand-peach hover:text-brand-peach'
+                  ? 'border-brand-yellow bg-brand-yellow/15 text-warning'
+                  : 'border-brand-border/30 bg-app-bg text-content-secondary hover:border-interactive hover:text-interactive'
               }`}
             >
               <span
@@ -339,7 +339,7 @@ export function ScenarioMatrix({
               data-verified-match={isVerifiedMatch ? 'true' : undefined}
               className={`flex flex-col justify-between transition-colors ${
                 isVerifiedMatch
-                  ? 'bg-brand-orange/12'
+                  ? 'bg-interactive/10'
                   : isSelected
                     ? 'bg-surface-raised/75'
                     : 'bg-surface-panel'
@@ -357,22 +357,22 @@ export function ScenarioMatrix({
                         onClick={() => {
                           onSelectDirection(isSelected ? null : row.direction)
                         }}
-                        className="text-left text-base font-semibold text-content-primary underline-offset-4 hover:text-brand-peach hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-peach"
+                        className="action-target text-left text-base font-semibold text-content-primary underline-offset-4 hover:text-interactive hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-interactive"
                       >
                         {row.label}
                       </button>
                       {isVerifiedMatch ? (
-                        <span className="ml-2 inline-block border border-positive/50 bg-positive/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-positive">
+                        <span className="ml-2 inline-block border border-positive/50 bg-positive/15 px-1.5 py-0.5 font-mono text-2xs font-semibold text-positive">
                           Matched release
                         </span>
                       ) : null}
                     </div>
-                    <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px]">
+                    <div className="flex shrink-0 items-center gap-1.5 font-mono text-xs">
                       <span className="border border-brand-border/25 bg-app-bg px-2 py-0.5 text-content-secondary">
                         n = {String(row.eligibleReturnCount)}
                       </span>
                       {row.smallSample ? (
-                        <span className="text-[10px] font-semibold text-brand-yellow">
+                        <span className="text-2xs font-semibold text-warning">
                           Small sample
                         </span>
                       ) : null}
@@ -380,7 +380,7 @@ export function ScenarioMatrix({
                   </div>
 
                   {row.eligibleReturnCount === 0 ? (
-                    <div className="border border-brand-border/15 bg-app-bg/45 px-3.5 py-6 text-center font-mono text-xs text-content-tertiary">
+                    <div className="border border-brand-border/15 bg-app-bg/45 px-3 py-6 text-center font-mono text-xs text-content-tertiary">
                       No matching history
                     </div>
                   ) : (
@@ -395,7 +395,7 @@ export function ScenarioMatrix({
                         /* n = 1..4: Clean inline per-release table (zero "See individual rows", zero duplication) */
                         <div className="overflow-x-auto">
                           <table className="w-full text-left font-mono text-xs">
-                            <thead className="border-b border-brand-border/20 text-[10px] uppercase tracking-[0.08em] text-content-tertiary">
+                            <thead className="border-b border-brand-border/20 text-2xs uppercase tracking-label text-content-tertiary">
                               <tr>
                                 <th scope="col" className="pb-1.5 pr-2 font-medium">Date</th>
                                 <th scope="col" className="pb-1.5 pr-2 text-right font-medium">+15m</th>
@@ -408,7 +408,7 @@ export function ScenarioMatrix({
                                   <td className="py-1.5 pr-2">
                                     <Link
                                       to={`/macro/${item.slug}`}
-                                      className="text-content-secondary underline-offset-2 hover:text-brand-peach hover:underline"
+                                      className="text-content-secondary underline-offset-2 hover:text-interactive hover:underline"
                                     >
                                       {item.effectiveAt ? item.effectiveAt.slice(0, 10) : item.slug}
                                     </Link>
@@ -418,7 +418,7 @@ export function ScenarioMatrix({
                                   >
                                     {formatSignedPct(item.return15mPct)}
                                   </td>
-                                  <td className="py-1.5 text-right tabular-nums text-[11px] text-content-tertiary">
+                                  <td className="py-1.5 text-right tabular-nums text-xs text-content-tertiary">
                                     {item.downsideLongUsdPct != null && item.upsideShortUsdPct != null
                                       ? `↓${formatUnsignedPct(item.downsideLongUsdPct)} / ↑${formatUnsignedPct(item.upsideShortUsdPct)}`
                                       : '—'}
@@ -431,8 +431,8 @@ export function ScenarioMatrix({
                       ) : (
                         /* n >= 5: Headline median + range + median 5m adverse + date links */
                         <div className="space-y-3">
-                          <div className="border border-brand-border/20 bg-app-bg/55 px-3.5 py-2.5">
-                            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-content-tertiary">
+                          <div className="border border-brand-border/20 bg-app-bg/55 px-3 py-2.5">
+                            <p className="font-mono text-2xs uppercase tracking-label text-content-tertiary">
                               Median +15m PLXY
                             </p>
                             <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-2 font-mono">
@@ -440,7 +440,7 @@ export function ScenarioMatrix({
                                 {formatSignedPct(row.median15mPct)}
                               </span>
                               {row.min15mPct != null && row.max15mPct != null ? (
-                                <span className="text-[11px] tabular-nums text-content-tertiary">
+                                <span className="text-xs tabular-nums text-content-tertiary">
                                   {formatSignedPct(row.min15mPct)} to {formatSignedPct(row.max15mPct)}
                                 </span>
                               ) : null}
@@ -449,7 +449,7 @@ export function ScenarioMatrix({
 
                           <div className="grid grid-cols-2 gap-px border border-brand-border/20 bg-brand-border/20 font-mono text-xs">
                             <div className="bg-app-bg/55 px-3 py-2">
-                              <p className="text-[10px] uppercase tracking-[0.08em] text-content-tertiary">
+                              <p className="text-2xs uppercase tracking-label text-content-tertiary">
                                 5m Long Adverse
                               </p>
                               <p className="mt-0.5 font-semibold tabular-nums text-content-primary">
@@ -459,7 +459,7 @@ export function ScenarioMatrix({
                               </p>
                             </div>
                             <div className="bg-app-bg/55 px-3 py-2">
-                              <p className="text-[10px] uppercase tracking-[0.08em] text-content-tertiary">
+                              <p className="text-2xs uppercase tracking-label text-content-tertiary">
                                 5m Short Adverse
                               </p>
                               <p className="mt-0.5 font-semibold tabular-nums text-content-primary">
@@ -475,7 +475,7 @@ export function ScenarioMatrix({
                               <Link
                                 key={item.slug}
                                 to={`/macro/${item.slug}`}
-                                className="border border-brand-border/20 bg-app-bg/55 px-2 py-0.5 font-mono text-[11px] text-content-secondary hover:border-brand-peach hover:text-brand-peach"
+                                className="border border-brand-border/20 bg-app-bg/55 px-2 py-0.5 font-mono text-xs text-content-secondary hover:border-interactive hover:text-interactive"
                               >
                                 {item.effectiveAt ? item.effectiveAt.slice(0, 10) : item.slug}
                               </Link>
@@ -492,7 +492,7 @@ export function ScenarioMatrix({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-border/20 bg-app-bg/40 px-5 py-3 text-[11px] text-content-tertiary">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-border/20 bg-app-bg/40 px-5 py-3 text-xs text-content-tertiary">
         <span className="font-mono">
           Cohort: {dateRangeLabel} · 5m basis: <strong className="text-content-secondary">{cohort.rangeBasisLabel}</strong> · ↓ Long adverse / ↑ Short adverse
         </span>

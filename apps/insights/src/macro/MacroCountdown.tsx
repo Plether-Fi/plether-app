@@ -64,14 +64,14 @@ export function MacroCountdown({
 
   if (schedulingStatus === 'cancelled') {
     return (
-      <span className="font-mono text-xs font-semibold text-brand-orange">
+      <span className="font-mono text-xs font-semibold text-negative">
         Release cancelled
       </span>
     )
   }
   if (schedulingStatus === 'delayed') {
     return (
-      <span className="font-mono text-xs font-semibold text-brand-yellow">
+      <span className="font-mono text-xs font-semibold text-warning">
         Timer suspended · awaiting verified time
       </span>
     )
@@ -79,20 +79,20 @@ export function MacroCountdown({
   if (!effectiveAt || !validTime) {
     if (timingPrecision === 'day_only') {
       return (
-        <span className="font-mono text-xs font-semibold text-brand-yellow">
+        <span className="font-mono text-xs font-semibold text-warning">
           {sessionWindowLabel ?? 'Tokyo session window'}
         </span>
       )
     }
     if (timingPrecision === 'tentative') {
       return (
-        <span className="font-mono text-xs font-semibold text-brand-yellow">
+        <span className="font-mono text-xs font-semibold text-warning">
           Tentative · time unconfirmed
         </span>
       )
     }
     return (
-      <span className="font-mono text-xs font-semibold text-brand-yellow">
+      <span className="font-mono text-xs font-semibold text-warning">
         Timer suspended · awaiting verified time
       </span>
     )
@@ -125,8 +125,8 @@ export function MacroCountdown({
         <span
           className={
             compact
-              ? 'font-mono text-xs font-semibold tabular-nums text-brand-peach'
-              : 'font-mono text-lg font-bold tabular-nums text-brand-peach sm:text-xl'
+              ? 'font-mono text-xs font-semibold tabular-nums text-interactive'
+              : 'font-mono text-base font-bold tabular-nums text-interactive sm:text-xl'
           }
           aria-label={`Time until release: ${countdown}`}
         >
@@ -150,7 +150,7 @@ export function MacroCountdown({
           className={
             compact
               ? 'font-mono text-xs font-semibold tabular-nums text-positive'
-              : 'font-mono text-lg font-bold tabular-nums text-positive sm:text-xl'
+              : 'font-mono text-base font-bold tabular-nums text-positive sm:text-xl'
           }
         >
           LIVE · T+{String(mins)}m {String(secs).padStart(2, '0')}s

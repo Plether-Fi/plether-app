@@ -111,19 +111,19 @@ export function StatementPresserSeriesPanel({
       <div data-testid="statement-presser-series-stats">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-brand-border/20 px-5 py-4">
         <div>
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-peach">
+          <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-interactive">
             Statement vs. Press Conference History
           </p>
           <h2 className="mt-0.5 text-base font-semibold text-content-primary">
             How often does the {catalystShortTitle} press conference reverse the statement?
           </h2>
         </div>
-        <div className="flex items-center gap-2 font-mono text-[11px]">
+        <div className="flex items-center gap-2 font-mono text-xs">
           <span className="border border-brand-border/25 bg-app-bg px-2 py-0.5 text-content-secondary">
             n = {String(stats.eligibleCount)} complete 90m
           </span>
           {stats.smallSample ? (
-            <span className="font-semibold text-brand-yellow">Small sample</span>
+            <span className="font-semibold text-warning">Small sample</span>
           ) : null}
         </div>
       </div>
@@ -136,11 +136,11 @@ export function StatementPresserSeriesPanel({
         <div className="space-y-4 p-5">
           <dl className="grid grid-cols-1 gap-px border border-brand-border/20 bg-brand-border/20 sm:grid-cols-2">
             <div className="bg-app-bg/65 px-4 py-3">
-              <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-content-tertiary">
+              <dt className="font-mono text-2xs uppercase tracking-kicker text-content-tertiary">
                 Full Reversal Rate (Directional Statements)
               </dt>
               <dd className="mt-1 flex flex-wrap items-baseline gap-2 font-mono">
-                <span className="text-2xl font-bold tabular-nums text-brand-peach">
+                <span className="text-2xl font-bold tabular-nums text-interactive">
                   {stats.fullReversalPct != null
                     ? `${stats.fullReversalPct.toFixed(0)}%`
                     : `${String(stats.fullReversalCount)} of ${String(stats.directionalStatementCount)}`}
@@ -156,11 +156,11 @@ export function StatementPresserSeriesPanel({
             </div>
 
             <div className="bg-app-bg/65 px-4 py-3">
-              <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-content-tertiary">
+              <dt className="font-mono text-2xs uppercase tracking-kicker text-content-tertiary">
                 Opposite Presser Move (Full Reversal + Fade)
               </dt>
               <dd className="mt-1 flex flex-wrap items-baseline gap-2 font-mono">
-                <span className="text-2xl font-bold tabular-nums text-brand-yellow">
+                <span className="text-2xl font-bold tabular-nums text-warning">
                   {stats.anyOppositePresserPct != null
                     ? `${stats.anyOppositePresserPct.toFixed(0)}%`
                     : `${String(oppositeCount)} of ${String(stats.directionalStatementCount)}`}
@@ -187,7 +187,7 @@ export function StatementPresserSeriesPanel({
                   />
                 ))}
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[11px]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-xs">
               {breakdown.map((item) => (
                 <span key={item.key} className="inline-flex items-center gap-1.5 text-content-secondary">
                   <span className={`inline-block h-2 w-2 ${item.barClass}`} aria-hidden="true" />
@@ -199,7 +199,7 @@ export function StatementPresserSeriesPanel({
             </div>
           </div>
 
-          <p className="text-[11px] text-content-tertiary">
+          <p className="text-xs text-content-tertiary">
             Moves below {noiseFloorLabel} (5 bps) are treated as flat. Full reversal and partial fade
             require the +30m → +90m press-conference leg itself to move opposite to the initial +15m
             statement reaction.

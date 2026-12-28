@@ -46,8 +46,8 @@ const PAD_BOTTOM = 34
 const SELECTED_CONTROL = 'selected-control shadow-[inset_0_-2px_0_currentColor]'
 const SENIOR_COLOR = 'var(--color-chart-gold)'
 const JUNIOR_COLOR = 'var(--color-chart-accent)'
-const DEPOSIT_MARKER_COLOR = 'var(--color-chart-gold)'
-const REDEEM_MARKER_COLOR = 'var(--color-brand-orange)'
+const DEPOSIT_MARKER_COLOR = 'var(--color-chart-blue)'
+const REDEEM_MARKER_COLOR = 'var(--color-chart-violet)'
 
 function parseAssetUnits(raw: string): number {
   const num = Number(raw)
@@ -139,7 +139,7 @@ function SummaryMetric({ label, className = 'text-content-secondary', children }
 
 function SnapshotDetails({ point }: { point: LpPositionValuePoint }) {
   return (
-    <span className="flex flex-wrap justify-between gap-x-2 max-sm:text-[11px] max-sm:leading-4">
+    <span className="flex flex-wrap justify-between gap-x-2 max-sm:text-xs max-sm:leading-4">
       <span>Block {Number(point.blockNumber).toLocaleString('en-US')}</span>{' '}
       <span>{formatUtc(new Date(point.timestamp * 1000).toISOString())}</span>
     </span>
@@ -563,7 +563,7 @@ export function LpPositionValueChart({
                   {valueGeometry.delta.deltaText}
                   {valueGeometry.delta.pctText ? ` (${valueGeometry.delta.pctText})` : ''}
                 </span>
-                <span className="whitespace-nowrap text-[11px] text-content-tertiary">
+                <span className="whitespace-nowrap text-xs text-content-tertiary">
                   if held {rangeLabel}
                 </span>
               </span>
@@ -582,7 +582,7 @@ export function LpPositionValueChart({
               </span>
             ) : null}
             {fetching && !loading ? (
-              <span className="font-mono text-[11px] text-content-tertiary">Updating…</span>
+              <span className="font-mono text-xs text-content-tertiary">Updating…</span>
             ) : null}
           </div>
 
@@ -590,7 +590,7 @@ export function LpPositionValueChart({
           <p
             className={`mt-2 grid content-start gap-x-4 gap-y-1 text-xs text-content-tertiary
               sm:mt-1 sm:flex sm:min-h-9 sm:flex-wrap sm:items-baseline @3xl:min-h-4
-              ${mode === 'value' ? 'max-sm:min-h-19' : ''}`}
+              ${mode === 'value' ? 'max-sm:min-h-readout' : ''}`}
           >
             {mode === 'value' ? (
               activeValuePoint ? (
@@ -727,7 +727,7 @@ export function LpPositionValueChart({
                 setMode('value')
                 setHoveredIndex(null)
               }}
-              className={`cursor-pointer px-2.5 py-1 max-sm:min-h-9 text-xs font-semibold transition-colors ${
+              className={`cursor-pointer px-2.5 py-1 max-sm:min-h-touch text-xs font-semibold transition-colors ${
                 mode === 'value'
                   ? 'text-brand-peach'
                   : 'text-content-secondary hover:text-content-primary'
@@ -742,7 +742,7 @@ export function LpPositionValueChart({
                 setMode('price')
                 setHoveredIndex(null)
               }}
-              className={`cursor-pointer px-2.5 py-1 max-sm:min-h-9 text-xs font-semibold transition-colors ${
+              className={`cursor-pointer px-2.5 py-1 max-sm:min-h-touch text-xs font-semibold transition-colors ${
                 mode === 'price'
                   ? 'text-brand-peach'
                   : 'text-content-secondary hover:text-content-primary'
@@ -769,7 +769,7 @@ export function LpPositionValueChart({
                     onRangeChange(item.id)
                     setHoveredIndex(null)
                   }}
-                  className={`cursor-pointer px-3 py-1 max-sm:min-h-9 font-mono text-xs font-semibold transition-colors ${
+                  className={`cursor-pointer px-3 py-1 max-sm:min-h-touch font-mono text-xs font-semibold transition-colors ${
                     active
                       ? 'text-brand-peach'
                       : 'text-content-secondary hover:text-content-primary'
@@ -844,7 +844,7 @@ export function LpPositionValueChart({
                   x={valueGeometry.plotRight + 10}
                   y={tick.y + 3.5}
                   textAnchor="start"
-                  className="fill-content-tertiary font-mono text-[11px]"
+                  className="fill-content-tertiary font-mono text-xs"
                 >
                   {formatCompactAssets(tick.rawAssets)}
                 </text>
@@ -1024,7 +1024,7 @@ export function LpPositionValueChart({
             )}
           </svg>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-content-tertiary">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-content-tertiary">
             <span>
               Mark-to-market value of current attributed shares ({singleTrancheLabel}) priced at each
               hourly <code className="font-mono">convertToAssets</code> snapshot (not historical
@@ -1057,19 +1057,19 @@ export function LpPositionValueChart({
                   </>
                 ) : null}
                 {valueGeometry.hasDepositMarkers ? (
-                  <span className="inline-flex items-center gap-1.5 text-chart-gold">
+                  <span className="inline-flex items-center gap-1.5 text-chart-blue">
                     <span
                       aria-hidden="true"
-                      className="inline-block h-2 w-2 rotate-45 border border-chart-gold bg-app-bg"
+                      className="inline-block h-2 w-2 rotate-45 border border-chart-blue bg-app-bg"
                     />
                     {firstEvent && !firstEvent.isRedeem ? eventLabel : 'Deposit event'}
                   </span>
                 ) : null}
                 {valueGeometry.hasRedeemMarkers ? (
-                  <span className="inline-flex items-center gap-1.5 text-brand-orange">
+                  <span className="inline-flex items-center gap-1.5 text-chart-violet">
                     <span
                       aria-hidden="true"
-                      className="inline-block h-2 w-2 rotate-45 border border-brand-orange bg-app-bg"
+                      className="inline-block h-2 w-2 rotate-45 border border-chart-violet bg-app-bg"
                     />
                     {firstEvent?.isRedeem ? eventLabel : 'Redeem event'}
                   </span>
@@ -1130,7 +1130,7 @@ export function LpPositionValueChart({
                   x={priceGeometry.plotRight + 10}
                   y={tick.y + 3.5}
                   textAnchor="start"
-                  className="fill-content-tertiary font-mono text-[11px]"
+                  className="fill-content-tertiary font-mono text-xs"
                 >
                   {tick.label}
                 </text>
@@ -1210,7 +1210,7 @@ export function LpPositionValueChart({
             ) : null}
           </svg>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-content-tertiary">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-content-tertiary">
             <span>
               {useReturnScale
                 ? `Indexed percentage change from ${rangeLabel} window start (canonical convertToAssets).`
@@ -1232,7 +1232,7 @@ export function LpPositionValueChart({
                   indicatorClassName={SELECTED_CONTROL}
                   role="group"
                   aria-label="Share price Y-axis scale"
-                  className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 font-mono text-[11px]"
+                  className="inline-flex border border-brand-border/30 bg-app-bg p-0.5 font-mono text-xs"
                 >
                   <button
                     type="button"
@@ -1240,7 +1240,7 @@ export function LpPositionValueChart({
                     onClick={() => {
                       setPriceScale('return')
                     }}
-                    className={`cursor-pointer px-2 py-0.5 max-sm:min-h-9 font-semibold transition-colors ${
+                    className={`cursor-pointer px-2 py-0.5 max-sm:min-h-touch font-semibold transition-colors ${
                       priceScale === 'return'
                         ? 'text-brand-peach'
                         : 'text-content-secondary hover:text-content-primary'
@@ -1254,7 +1254,7 @@ export function LpPositionValueChart({
                     onClick={() => {
                       setPriceScale('price')
                     }}
-                    className={`cursor-pointer px-2 py-0.5 max-sm:min-h-9 font-semibold transition-colors ${
+                    className={`cursor-pointer px-2 py-0.5 max-sm:min-h-touch font-semibold transition-colors ${
                       priceScale === 'price'
                         ? 'text-brand-peach'
                         : 'text-content-secondary hover:text-content-primary'

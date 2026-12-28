@@ -1,76 +1,32 @@
-@import "tailwindcss";
+@import "tailwindcss" source("./");
+@import "./tokens.css";
 @import "./interactions.css";
 
-@theme static {
-  --color-app-bg: #200b18;
-  --color-app-bg-deep: #190812;
-  --color-surface-canvas: #24101d;
-  --color-surface-panel: #311827;
-  --color-surface-raised: #4a2336;
-  --color-content-primary: #fff5f9;
-  --color-content-secondary: #e0cfd7;
-  --color-content-tertiary: #c4a9b5;
-  --color-positive: #7ef6bf;
-  --color-positive-dark: #34d399;
-  --color-negative: #ff9aab;
-  --color-brand-orange: #ff8a6b;
-  --color-brand-peach: #ffb79b;
-  --color-brand-yellow: #f7d977;
-  --color-brand-border: #ffab96;
-  --color-on-accent: #35141e;
-  --color-chart-accent: #ffb79b;
-  --color-chart-blue: #7cc4fa;
-  --color-chart-violet: #c4b5fd;
-  --color-chart-amber: #ffb78b;
-  --color-chart-mint: #6ee7b7;
-  --color-chart-gold: #fcd34d;
-  --color-chart-rose: #fb8fa0;
-  --color-chart-slate: #a4bbc8;
-  --font-display: Georgia, 'Times New Roman', serif;
-  --font-sans: 'Uncut Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-}
-
-:root[data-insights-theme='white'] {
-  color-scheme: light;
-  --color-app-bg: #f2f1e9;
-  --color-app-bg-deep: #e5e6db;
-  --color-surface-canvas: #f3f3eb;
-  --color-surface-panel: #fffef9;
-  --color-surface-raised: #e6f3eb;
-  --color-content-primary: #152f28;
-  --color-content-secondary: #43584e;
-  --color-content-tertiary: #506359;
-  --color-positive: #006043;
-  --color-positive-dark: #006043;
-  --color-negative: #982f28;
-  --color-brand-orange: #963d22;
-  --color-brand-peach: #156250;
-  --color-brand-yellow: #784300;
-  --color-brand-border: #5d746e;
-  --color-on-accent: #fffdf6;
-  --color-chart-accent: #385e87;
-  --color-chart-blue: #145d91;
-  --color-chart-violet: #65408f;
-  --color-chart-amber: #97462b;
-  --color-chart-mint: #007052;
-  --color-chart-gold: #835800;
-  --color-chart-rose: #a42355;
-  --color-chart-slate: #465e73;
+@utility insights-shell {
+  @apply mx-auto w-full max-w-7xl px-3 xs:px-4 sm:px-6 lg:px-8;
 }
 
 @utility selected-control {
   background-color: var(--color-surface-raised);
-  color: var(--color-brand-peach);
-  border-color: color-mix(in srgb, var(--color-brand-peach) 60%, transparent);
+  color: var(--color-interactive);
+  border-color: color-mix(in srgb, var(--color-interactive) 60%, transparent);
+}
+
+@utility action-target {
+  @apply inline-flex items-center justify-center;
+}
+
+.action-target, .primary-action, main .insights-tabs > button {
+  @apply min-h-touch min-w-touch;
+  @variant lg { @apply min-h-control min-w-control; }
 }
 
 @utility primary-action {
-  background-color: var(--color-brand-peach);
+  background-color: var(--color-interactive);
   color: var(--color-on-accent);
-  border-color: var(--color-brand-peach);
+  border-color: var(--color-interactive);
   &:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--color-brand-peach) 90%, var(--color-content-primary));
+    background-color: color-mix(in srgb, var(--color-interactive) 90%, var(--color-content-primary));
   }
 }
 
@@ -78,7 +34,7 @@
   color-scheme: dark;
   color: var(--color-content-primary);
   background: var(--color-app-bg);
-  font-family: 'Uncut Sans', ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -90,13 +46,11 @@
 }
 
 html {
-  min-width: min(320px, 100%);
   min-height: 100%;
   background: var(--color-app-bg);
 }
 
 body {
-  min-width: min(320px, 100%);
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0;
@@ -104,8 +58,8 @@ body {
 }
 
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: var(--space-8);
+  height: var(--space-8);
 }
 
 ::-webkit-scrollbar-track {
@@ -113,8 +67,8 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-brand-peach);
-  border-radius: 4px;
+  background: var(--color-interactive);
+  border-radius: var(--radius-full);
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -138,16 +92,16 @@ input[type='search'] {
 
 ::selection {
   color: var(--color-on-accent);
-  background: var(--color-brand-peach);
+  background: var(--color-interactive);
 }
 
 :focus-visible:not([role='dialog']) {
-  outline: 2px solid var(--color-brand-peach);
-  outline-offset: 3px;
+  outline: 2px solid var(--color-interactive);
+  outline-offset: var(--space-2);
 }
 
-:root[data-insights-theme='white'] .insights-header img,
-:root[data-insights-theme='white'] #privy-modal-content img[src$="/logomark.svg"] {
+:root[data-insights-theme='ivory'] .insights-header img,
+:root[data-insights-theme='ivory'] #privy-modal-content img[src$="/logomark.svg"] {
   filter: brightness(0) saturate(100%) invert(17%) sepia(19%) saturate(1144%) hue-rotate(111deg);
 }
 
@@ -162,16 +116,11 @@ input[type='search'] {
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: var(--size-header-action);
+  height: var(--size-header-action);
   border: 1px solid color-mix(in srgb, var(--color-brand-border) 35%, transparent);
   background: var(--color-app-bg);
-  color: var(--color-brand-peach);
-}
-.insights-theme::before {
-  content: '';
-  position: absolute;
-  inset: -5px;
+  color: var(--color-interactive);
 }
 .insights-theme:hover { border-color: currentColor; }
 /* The native clear button reserves space even when the search field is empty. */
@@ -185,14 +134,6 @@ input[type='search'] {
   stroke-linejoin: round;
   stroke-linecap: round;
 }
-@media (max-width: 383px) {
-  .insights-header .insights-wordmark img { height: 16px; }
-  .insights-header input { padding-inline: 8px; }
-}
-@media (max-width: 359px) {
-  .insights-header .insights-wordmark { display: none; }
-}
-
 #root {
   min-height: 100vh;
 }
@@ -220,7 +161,7 @@ input[type='search'] {
   display: block;
 }
 
-@media (min-width: 640px) {
+@media (width >= 40rem) {
   .activity-table-desktop {
     display: block;
   }
@@ -238,7 +179,7 @@ input[type='search'] {
   animation: modal-panel-rise-mobile 220ms var(--insights-ease) both;
 }
 
-@media (min-width: 640px) {
+@media (width >= 40rem) {
   .modal-panel-enter {
     animation: modal-panel-rise-desktop 200ms var(--insights-ease) both;
   }
@@ -294,11 +235,11 @@ input[type='search'] {
 
 /* Keep Privy portals on Plether's palette, including the native wallet UI. */
 body {
-  --privy-border-radius-sm: 0px;
-  --privy-border-radius-md: 0px;
-  --privy-border-radius-mdlg: 0px;
-  --privy-border-radius-lg: 0px;
-  --privy-border-radius-full: 0px;
+  --privy-border-radius-sm: var(--radius-surface);
+  --privy-border-radius-md: var(--radius-surface);
+  --privy-border-radius-mdlg: var(--radius-surface);
+  --privy-border-radius-lg: var(--radius-surface);
+  --privy-border-radius-full: var(--radius-surface);
   --privy-color-background: var(--color-surface-panel);
   --privy-color-background-2: var(--color-surface-canvas);
   --privy-color-background-3: var(--color-surface-raised);
@@ -307,10 +248,10 @@ body {
   --privy-color-foreground-3: var(--color-content-tertiary);
   --privy-color-foreground-4: color-mix(in srgb, var(--color-brand-border) 28%, transparent);
   --privy-color-foreground-accent: var(--color-on-accent);
-  --privy-color-accent: var(--color-brand-peach);
-  --privy-color-accent-light: var(--color-brand-peach);
+  --privy-color-accent: var(--color-interactive);
+  --privy-color-accent-light: var(--color-interactive);
   --privy-color-accent-lightest: var(--color-surface-raised);
-  --privy-color-accent-dark: var(--color-brand-peach);
+  --privy-color-accent-dark: var(--color-interactive);
   --privy-color-accent-darkest: var(--color-content-primary);
   --privy-color-icon-default: var(--color-content-secondary);
   --privy-color-icon-muted: var(--color-content-tertiary);
@@ -326,7 +267,7 @@ body {
 [id^="headlessui-dialog-"] button:has(svg.lucide-check) {
   color: var(--privy-color-foreground-2);
   background: transparent;
-  border-radius: 0;
+  border-radius: var(--radius-surface);
   border: 1px solid var(--privy-color-foreground-4);
 }
 
@@ -346,7 +287,7 @@ body {
 #privy-modal-content {
   border: 1px solid color-mix(in oklab, var(--color-brand-border) 40%, transparent);
   box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
-  max-height: calc(100dvh - 2rem);
+  max-height: calc(100dvh - var(--space-32));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -356,4 +297,79 @@ body {
   background: color-mix(in oklab, var(--color-app-bg) 80%, transparent);
   -webkit-backdrop-filter: blur(var(--blur-sm, 8px));
   backdrop-filter: blur(var(--blur-sm, 8px));
+}
+
+/* One set of links, headings and cells for both live and published ranks.
+   Keep the return visible next to the wallet when the full table won't fit. */
+@media (width < 64rem) {
+  .standings, .standings tbody { display: block; }
+  .standings thead { @apply sr-only; }
+  .standings tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'rank badge'
+      'wallet return'
+      'handle days'
+      'outcome amount';
+    align-items: center;
+    gap: var(--space-6) var(--space-12);
+    padding: var(--space-12) var(--space-16);
+  }
+  .standings td { padding: 0; overflow-wrap: anywhere; }
+  .standings [data-field='rank'] { grid-area: rank; }
+  .standings [data-field='wallet'] a { @apply inline-flex min-h-touch items-center; }
+  .standings [data-field='rank']::before { content: 'Rank '; }
+  .standings [data-field='badge'] { grid-area: badge; text-align: right; }
+  .standings [data-field='wallet'] { grid-area: wallet; }
+  .standings [data-field='handle'] { grid-area: handle; }
+  .standings [data-field='return'] { grid-area: return; @apply text-sm; }
+  .standings [data-field='days'] { grid-area: days; }
+  .standings [data-field='days']::before { content: 'Active days '; }
+  .standings [data-field='outcome'] { grid-area: outcome; }
+  .standings [data-field='pnl'], .standings [data-field='explorer'] { grid-area: amount; }
+  .standings [data-field='pnl']::before { display: block; content: 'Net P&L '; @apply text-xs text-content-tertiary; }
+  .standings [data-field='return']::before {
+    display: block;
+    content: 'Weekly return';
+    @apply font-sans text-xs font-normal text-content-tertiary;
+  }
+  .standings [data-field='explorer'] a { @apply inline-flex min-h-touch items-center; }
+}
+
+/* Keep the primary metrics in view on phones. Both layouts use the same
+   semantic table cells, so wallet and transaction actions stay in sync. */
+@media (width < 40rem) {
+  .overview-activity, .overview-activity tbody { display: block; }
+  .overview-activity thead { @apply sr-only; }
+  .overview-activity tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: var(--space-4) var(--space-12);
+    padding: var(--space-12) var(--space-16);
+  }
+  .overview-trades tr { grid-template-areas: 'action age' 'tx amount' 'wallet pnl'; }
+  .overview-leaders tr { grid-template-areas: 'rank badge' 'wallet return' 'wallet days'; }
+  .overview-activity td { padding: 0; white-space: normal; overflow-wrap: anywhere; }
+  .overview-activity [data-field='age'] { grid-area: age; text-align: right; }
+  .overview-activity [data-field='tx'] { grid-area: tx; }
+  .overview-activity [data-field='action'] { grid-area: action; }
+  .overview-activity [data-field='wallet'] { grid-area: wallet; }
+  .overview-activity [data-field='amount'] { grid-area: amount; }
+  .overview-activity [data-field='pnl'] { grid-area: pnl; }
+  .overview-activity [data-field='rank'] { grid-area: rank; }
+  .overview-activity [data-field='badge'] { grid-area: badge; text-align: right; }
+  .overview-activity [data-field='return'] { grid-area: return; @apply text-sm; }
+  .overview-activity [data-field='days'] { grid-area: days; }
+  .overview-activity [data-field='days']::before { content: 'Active days '; }
+  .overview-activity [data-field='amount']::before { content: 'Amount'; }
+  .overview-activity [data-field='pnl']::before { content: 'PnL'; }
+  .overview-activity [data-field='return']::before { content: 'Weekly return'; }
+  .overview-activity :is([data-field='return'], [data-field='amount'], [data-field='pnl'])::before {
+    @apply block font-sans text-xs font-normal text-content-tertiary;
+  }
+  .overview-activity [data-field='tx'] a { @apply inline-flex min-h-touch items-center; }
+  .overview-activity [data-field='tx'] a::before { content: 'Tx'; @apply mr-2 text-content-tertiary; }
+  .overview-activity [data-field='wallet'] a { @apply min-h-touch content-center; }
 }

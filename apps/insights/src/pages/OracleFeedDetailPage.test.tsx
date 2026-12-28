@@ -160,11 +160,11 @@ const MOCK_FEED_DETAIL: OracleFeedDetailResponse = {
 }
 
 describe('OracleFeedDetailPage', () => {
-  it('renders Pyth feed identity, raw/normalized toggle, charts, proof verifier, and recent updates', () => {
+  function renderFeed(data: OracleFeedDetailResponse) {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { enabled: false, retry: false } },
     })
-    queryClient.setQueryData(['insights', 'oracle', 'feed', JPY_FEED_ID], MOCK_FEED_DETAIL)
+    queryClient.setQueryData(['insights', 'oracle', 'feed', JPY_FEED_ID], data)
 
     render(
       <QueryClientProvider client={queryClient}>
@@ -175,6 +175,45 @@ describe('OracleFeedDetailPage', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
+  }
+
+  it('keeps persisted prices neutral when the feed has no freshness policy', () => {
+    renderFeed({
+      ...MOCK_FEED_DETAIL,
+      latest: { ...MOCK_FEED_DETAIL.latest, ageSeconds: 53331 },
+      thresholds: { ...MOCK_FEED_DETAIL.thresholds, orderStalenessLimitSeconds: null },
+    })
+
+    expect(screen.getByText('Persisted · 14h 48m old')).toHaveClass('text-neutral-info')
+    expect(screen.getByText('±0.3 bps uncertainty')).toHaveClass('text-neutral-info')
+    expect(screen.getByText('+0.42% (24h)')).toHaveClass('text-positive')
+  })
+
+  it('uses the order staleness limit to flag stale feeds', () => {
+    renderFeed({
+      ...MOCK_FEED_DETAIL,
+      latest: { ...MOCK_FEED_DETAIL.latest, ageSeconds: 16 },
+    })
+
+    expect(screen.getByText('Stale · 16s old')).toHaveClass('text-warning')
+  })
+
+  it('steps through the same spot and uncertainty readings by touch and keyboard', () => {
+    renderFeed(MOCK_FEED_DETAIL)
+    const chart = screen.getByRole('slider', { name: /spot price and uncertainty chart/i })
+    chart.getBoundingClientRect = () => new DOMRect(30, 0, 360, 260)
+    fireEvent.pointerDown(chart, { pointerType: 'touch', clientX: 35 })
+    expect(chart.getAttribute('aria-valuetext')).toContain('USD/JPY 161.736, ±0.3 bps')
+    fireEvent.pointerMove(chart, { pointerType: 'touch', clientX: 210 })
+    expect(chart.getAttribute('aria-valuetext')).toContain('USD/JPY 161.320, ±0.9 bps')
+    fireEvent.keyDown(chart, { key: 'End' })
+    expect(chart.getAttribute('aria-valuetext')).toContain('USD/JPY 161.059, ±0.3 bps')
+    fireEvent.keyDown(chart, { key: 'ArrowLeft' })
+    expect(chart.getAttribute('aria-valuetext')).toContain('USD/JPY 161.320, ±0.9 bps')
+  })
+
+  it('renders Pyth feed identity, raw/normalized toggle, charts, proof verifier, and recent updates', () => {
+    renderFeed(MOCK_FEED_DETAIL)
 
     expect(screen.getByText('Pyth FX Feed · FX.USD/JPY')).toBeInTheDocument()
     expect(screen.getByText('Inverted → JPY/USD')).toBeInTheDocument()

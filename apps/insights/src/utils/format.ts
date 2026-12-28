@@ -5,7 +5,7 @@ const ADDRESS_PATTERN = /^0x[a-fA-F0-9]{40}$/
 const TX_HASH_PATTERN = /^0x[a-fA-F0-9]{64}$/
 const X_USERNAME_PATTERN = /^[A-Za-z0-9_]{1,15}$/
 
-function parseUnits(value: string): bigint | null {
+export function parseUnits(value: string): bigint | null {
   if (!/^-?\d+$/.test(value)) return null
   try {
     return BigInt(value)

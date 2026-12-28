@@ -42,19 +42,19 @@ function compactEvidenceLabel(row: MacroSeriesReleaseRow): string {
 function returnToneClass(val: number | null): string {
   if (val == null) return 'text-content-tertiary'
   if (val > 0) return 'text-positive'
-  if (val < 0) return 'text-brand-orange'
+  if (val < 0) return 'text-negative'
   return 'text-content-primary'
 }
 
 function policyActionBadgeClass(action: MacroPolicyAction): string {
   if (action === 'hike') return 'border-positive/40 bg-positive/10 text-positive'
-  if (action === 'cut') return 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
+  if (action === 'cut') return 'border-brand-orange/40 bg-brand-orange/10 text-negative'
   return 'border-brand-border/30 bg-app-bg text-content-secondary'
 }
 
 function reversalBadgeClass(outcome: MacroStatementPresserOutcome): string {
-  if (outcome === 'full_reversal') return 'border-brand-orange/50 bg-brand-orange/15 text-brand-peach'
-  if (outcome === 'fade') return 'border-brand-yellow/45 bg-brand-yellow/10 text-brand-yellow'
+  if (outcome === 'full_reversal') return 'border-brand-orange/50 bg-brand-orange/15 text-interactive'
+  if (outcome === 'fade') return 'border-brand-yellow/45 bg-brand-yellow/10 text-warning'
   if (outcome === 'continuation') return 'border-positive/40 bg-positive/10 text-positive'
   if (outcome === 'pre_presser_reversal') return 'border-brand-border/40 bg-surface-raised text-content-secondary'
   return 'border-brand-border/25 bg-app-bg text-content-tertiary'
@@ -88,7 +88,7 @@ export function ReleaseTable({
             onClick={() => {
               onSelectSlug(null)
             }}
-            className="border border-brand-peach/50 bg-app-bg px-2.5 py-1 font-mono text-xs font-semibold text-brand-peach hover:bg-brand-peach hover:text-app-bg"
+            className="action-target border border-brand-peach/50 bg-app-bg px-2.5 py-1 font-mono text-xs font-semibold text-interactive hover:bg-brand-peach hover:text-app-bg"
           >
             Reset chart selection
           </button>
@@ -99,7 +99,7 @@ export function ReleaseTable({
       <div className="hidden overflow-x-auto sm:block">
         <table className="w-full text-left text-xs">
           <caption className="sr-only">{caption}</caption>
-          <thead className="border-b border-brand-border/20 bg-app-bg/50 font-mono text-[11px] uppercase tracking-[0.08em] text-content-tertiary">
+          <thead className="border-b border-brand-border/20 bg-app-bg/50 font-mono text-xs uppercase tracking-label text-content-tertiary">
             <tr>
               <th scope="col" className="px-4 py-3">Date (UTC)</th>
               <th scope="col" className="px-3 py-3">Period</th>
@@ -130,20 +130,20 @@ export function ReleaseTable({
               return (
                 <tr
                   key={row.slug}
-                  className={isSelected ? 'bg-brand-orange/15' : 'hover:bg-app-bg/35'}
+                  className={isSelected ? 'bg-interactive/15' : 'hover:bg-app-bg/35'}
                 >
                   <td className="whitespace-nowrap px-4 py-3 font-mono font-semibold">
                     <div className="flex items-center gap-1.5">
                       <Link
                         to={`/macro/${row.slug}`}
-                        className="text-brand-peach hover:underline"
+                        className="text-interactive hover:underline"
                       >
                         {row.effectiveAt ? row.effectiveAt.slice(0, 10) : row.originalScheduledAt.slice(0, 10)}
                       </Link>
                       {row.overlappingReleases.length > 0 ? (
                         <span
                           title={`Overlaps: ${row.overlappingReleases.join(', ')}`}
-                          className="border border-brand-yellow/40 bg-brand-yellow/10 px-1 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.06em] text-brand-yellow"
+                          className="border border-brand-yellow/40 bg-brand-yellow/10 px-1 py-0.5 font-mono text-2xs font-semibold uppercase tracking-label text-warning"
                         >
                           Overlap
                         </span>
@@ -166,7 +166,7 @@ export function ReleaseTable({
                     <td className="whitespace-nowrap px-3 py-3">
                       {row.policyAction ? (
                         <span
-                          className={`inline-block border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${policyActionBadgeClass(row.policyAction)}`}
+                          className={`inline-block border px-1.5 py-0.5 font-mono text-2xs font-semibold uppercase tracking-label ${policyActionBadgeClass(row.policyAction)}`}
                         >
                           {row.policyAction}
                         </span>
@@ -202,7 +202,7 @@ export function ReleaseTable({
                     <td className="whitespace-nowrap px-3 py-3">
                       {reversal && reversal.outcome !== 'insufficient_data' ? (
                         <span
-                          className={`inline-block border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${reversalBadgeClass(reversal.outcome)}`}
+                          className={`inline-block border px-1.5 py-0.5 font-mono text-2xs font-semibold ${reversalBadgeClass(reversal.outcome)}`}
                         >
                           {formatStatementPresserOutcomeLabel(reversal.outcome)}
                         </span>
@@ -227,16 +227,16 @@ export function ReleaseTable({
                         onClick={() => {
                           onSelectSlug(isSelected ? null : row.slug)
                         }}
-                        className={`border px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors ${
+                        className={`action-target border px-2 py-0.5 font-mono text-xs font-semibold transition-colors ${
                           isSelected
-                            ? 'border-brand-peach bg-brand-peach text-app-bg'
-                            : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-brand-peach hover:text-brand-peach'
+                            ? 'border-interactive bg-interactive text-on-accent'
+                            : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-interactive hover:text-interactive'
                         }`}
                       >
                         {isSelected ? 'Isolated' : 'Isolate'}
                       </button>
                     ) : (
-                      <span className="font-mono text-[11px] text-content-tertiary">—</span>
+                      <span className="font-mono text-xs text-content-tertiary">—</span>
                     )}
                   </td>
                 </tr>
@@ -256,18 +256,18 @@ export function ReleaseTable({
           return (
             <div
               key={row.slug}
-              className={`space-y-2 p-4 ${isSelected ? 'bg-brand-orange/15' : ''}`}
+              className={`space-y-2 p-4 ${isSelected ? 'bg-interactive/15' : ''}`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Link
                     to={`/macro/${row.slug}`}
-                    className="font-mono text-sm font-semibold text-brand-peach hover:underline"
+                    className="font-mono text-sm font-semibold text-interactive hover:underline"
                   >
                     {row.effectiveAt ? row.effectiveAt.slice(0, 10) : row.originalScheduledAt.slice(0, 10)} · {formatReferencePeriod(row.referencePeriod)}
                   </Link>
                   {row.overlappingReleases.length > 0 ? (
-                    <span className="border border-brand-yellow/40 bg-brand-yellow/10 px-1 py-0.5 font-mono text-[9px] font-semibold uppercase text-brand-yellow">
+                    <span className="border border-brand-yellow/40 bg-brand-yellow/10 px-1 py-0.5 font-mono text-2xs font-semibold uppercase text-warning">
                       Overlap
                     </span>
                   ) : null}
@@ -279,7 +279,7 @@ export function ReleaseTable({
                     onClick={() => {
                       onSelectSlug(isSelected ? null : row.slug)
                     }}
-                    className="border border-brand-border/35 bg-app-bg px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-peach"
+                    className="action-target border border-brand-border/35 bg-app-bg px-2 py-0.5 font-mono text-xs font-semibold text-interactive"
                   >
                     {isSelected ? 'Reset' : 'Isolate'}
                   </button>
@@ -287,13 +287,13 @@ export function ReleaseTable({
               </div>
               <div className="grid grid-cols-3 gap-2 font-mono text-xs">
                 <div>
-                  <span className="block text-[10px] text-content-tertiary">Actual / Est</span>
+                  <span className="block text-2xs text-content-tertiary">Actual / Est</span>
                   <span className="font-semibold text-content-primary">
                     {row.firstActualText ?? '—'} / {row.consensusText ?? '—'}
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[10px] text-content-tertiary">
+                  <span className="block text-2xs text-content-tertiary">
                     +15m / {use90m ? '+90m' : '+60m'}
                   </span>
                   <span className={`font-semibold ${returnToneClass(row.return15mPct)}`}>
@@ -305,11 +305,11 @@ export function ReleaseTable({
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[10px] text-content-tertiary">1st 5m</span>
+                  <span className="block text-2xs text-content-tertiary">1st 5m</span>
                   <span className="text-content-primary">{formatUnsignedPct(row.first5mRangePct)}</span>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-content-secondary">
                     {row.surprise.direction === 'unclassified'
@@ -322,14 +322,14 @@ export function ReleaseTable({
                   </span>
                   {showPolicyAction && row.policyAction ? (
                     <span
-                      className={`border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${policyActionBadgeClass(row.policyAction)}`}
+                      className={`border px-1.5 py-0.5 font-mono text-2xs font-semibold uppercase ${policyActionBadgeClass(row.policyAction)}`}
                     >
                       {row.policyAction}
                     </span>
                   ) : null}
                   {showReversalColumn && reversal && reversal.outcome !== 'insufficient_data' ? (
                     <span
-                      className={`border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${reversalBadgeClass(reversal.outcome)}`}
+                      className={`border px-1.5 py-0.5 font-mono text-2xs font-semibold ${reversalBadgeClass(reversal.outcome)}`}
                     >
                       {formatStatementPresserOutcomeLabel(reversal.outcome)}
                     </span>

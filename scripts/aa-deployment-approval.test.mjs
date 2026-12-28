@@ -287,8 +287,19 @@ test('backend reconciler topology enforces the attested Kernel profile and runti
     readFileSync(new URL('apps/backend/test/fixtures/kernel-deployment.json', root), 'utf8'),
   )
   const {maxLogRangeBlocks} = JSON.parse(readFileSync(new URL('config/rpc-log-range-policy.json', root), 'utf8'))
-  for (const [batch, lag, policyMax, profileOverrides, accepted] of [
+  for (const [batch, lag, policyMax, profileOverrides, accepted, idleValues = []] of [
     ['2000', maximum, maxLogRangeBlocks, {}, true],
+    ['2000', maximum, maxLogRangeBlocks, {}, true, ['2']],
+    ['2000', maximum, maxLogRangeBlocks, {}, true, ['5']],
+    ['2000', maximum, maxLogRangeBlocks, {}, true, ['10']],
+    ['2000', maximum, maxLogRangeBlocks, {}, true, ['60']],
+    ['2000', maximum, maxLogRangeBlocks, {}, false, ['1']],
+    ['2000', maximum, maxLogRangeBlocks, {}, false, ['61']],
+    ['2000', maximum, maxLogRangeBlocks, {}, false, ['010']],
+    ['2000', maximum, maxLogRangeBlocks, {}, false, ['10\n']],
+    ['2000', maximum, maxLogRangeBlocks, {}, false, ['']],
+    ['2000', maximum, maxLogRangeBlocks, {}, false, [null]],
+    ['2000', maximum, maxLogRangeBlocks, {}, false, ['10', '10']],
     ['2000', minimum, maxLogRangeBlocks, {}, true],
     ['2001', maximum, maxLogRangeBlocks, {}, false],
     ['1800', maximum, 1000, {}, false],
@@ -303,15 +314,16 @@ test('backend reconciler topology enforces the attested Kernel profile and runti
       environment: Object.entries({
         HOME: '/tmp', TMPDIR: '/tmp', PERPS_CHAIN_ID: '421614',
         AA_KERNEL_PROFILE_JSON: JSON.stringify({...profile, ...profileOverrides}), AA_KERNEL_SPONSORSHIP_JSON: '',
-        AA_KERNEL_MAX_SAFE_LAG_SECONDS: String(lag), AA_KERNEL_RECONCILER_POLL_SECONDS: '10',
+        AA_KERNEL_MAX_SAFE_LAG_SECONDS: String(lag), AA_KERNEL_RECONCILER_POLL_SECONDS: '2',
         AA_KERNEL_RECONCILER_BATCH_BLOCKS: batch, AA_KERNEL_RECONCILER_FAILURE_PAUSE_SECONDS: '60',
       }).map(([name, value]) => ({name, value})),
       secrets: ['AA_SECURITY_RPC_URL', 'DATABASE_URL', 'PERPS_RPC_URL'].map(name => ({name})),
     }
+    fixture.environment.push(...idleValues.map(value => ({name: 'AA_KERNEL_RECONCILER_IDLE_POLL_SECONDS', value})))
     const result = spawnSync('jq', ['-e', '--arg', 'desired_count', '0', '--arg', 'expected_chain_id', '421614', '--argjson', 'max_log_range', String(policyMax),
       policy + ' kernel_configuration(.; envmap(.))'], {input: JSON.stringify(fixture), encoding: 'utf8'})
     assert.ifError(result.error)
-    assert.equal(result.status === 0, accepted, JSON.stringify([batch, lag, policyMax, profileOverrides, result.stderr]))
+    assert.equal(result.status === 0, accepted, JSON.stringify([batch, lag, policyMax, profileOverrides, idleValues, result.stderr]))
   }
 })
 

@@ -71,7 +71,7 @@ export function TreasuryForm({ setup, onChange, hedge }: Props) {
         </span>}
       </button>
       <div className="lab-pad lab-fields space-y-4">
-        <h2 className="hidden text-lg font-semibold sm:block">Your treasury</h2>
+        <h2 className="hidden text-xl font-semibold sm:block">Your treasury</h2>
         <div>
           <div className="lab-label">USD holdings</div>
           <div className="lab-field">

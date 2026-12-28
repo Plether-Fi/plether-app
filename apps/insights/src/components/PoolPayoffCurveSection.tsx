@@ -221,7 +221,7 @@ export function PoolPayoffCurveSection({
     <section aria-labelledby={headingId} className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-peach">
+          <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
             LP Stress Test
           </p>
           <h2 id={headingId} className="mt-1 text-xl font-semibold">
@@ -229,12 +229,12 @@ export function PoolPayoffCurveSection({
           </h2>
           <p className="mt-1 text-xs text-content-tertiary">
             LP pool PnL if open positions settled across hypothetical{' '}
-            <code className="font-mono text-[11px]">PLXY</code> prices.
+            <code className="font-mono text-xs">PLXY</code> prices.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {curve && curve.positionCount > 0 ? (
+        {curve && curve.positionCount > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -253,39 +253,38 @@ export function PoolPayoffCurveSection({
               />
               Post-FAD
               {curve.sweptAtFadCount > 0 ? (
-                <span className="text-[10px]">
+                <span className="text-2xs">
                   ({String(curve.sweptAtFadCount)} swept)
                 </span>
               ) : null}
             </button>
-          ) : null}
-
-          <SlidingGroup
-            indicatorClassName="bg-brand-peach/20"
-            className="inline-flex border border-brand-border/30 bg-surface-panel p-0.5 font-mono text-xs"
-            role="group"
-            aria-label="Payoff curve price range"
-          >
-            {RANGE_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => {
-                  setRange(opt.id)
-                  setSelection(null)
-                }}
-                aria-pressed={range === opt.id}
-                className={`px-2.5 py-1 transition-colors ${
-                  range === opt.id
-                    ? 'font-semibold text-brand-peach'
-                    : 'text-content-secondary hover:text-content-primary'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </SlidingGroup>
-        </div>
+            <SlidingGroup
+              indicatorClassName="bg-brand-peach/20"
+              className="inline-flex border border-brand-border/30 bg-surface-panel p-0.5 font-mono text-xs"
+              role="group"
+              aria-label="Payoff curve price range"
+            >
+              {RANGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setRange(opt.id)
+                    setSelection(null)
+                  }}
+                  aria-pressed={range === opt.id}
+                  className={`px-2.5 py-1 transition-colors ${
+                    range === opt.id
+                      ? 'font-semibold text-brand-peach'
+                      : 'text-content-secondary hover:text-content-primary'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </SlidingGroup>
+          </div>
+        ) : null}
       </div>
 
       {isLoading ? (
@@ -308,18 +307,18 @@ export function PoolPayoffCurveSection({
       ) : curve.positionCount === 0 ? (
         <Panel className="p-6">
           <EmptyState
-            title="No open positions — flat LP exposure"
-            message="When traders hold open PLXY positions, this chart plots bounded LP payoff across mark prices."
+            title="LP payoff unavailable"
+            message="The FAD scan returned no positions to model. The pool may still have exposure."
           />
         </Panel>
       ) : (
         <Panel className="overflow-hidden">
           {/* Band 1: Unified Scenario Readout + Shock Presets */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-brand-border/20 bg-app-bg/45 px-5 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-brand-border/20 bg-app-bg/45 px-5 py-3">
             <div className="space-y-1">
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono tabular-nums">
                 <span className="inline-flex items-baseline gap-1.5">
-                  <span className="text-[11px] uppercase tracking-wider text-content-tertiary">
+                  <span className="text-xs uppercase tracking-wider text-content-tertiary">
                     PLXY
                   </span>
                   <strong className="text-base font-bold text-content-primary">
@@ -343,7 +342,7 @@ export function PoolPayoffCurveSection({
                 </span>
 
                 <span className="inline-flex items-baseline gap-1.5">
-                  <span className="text-[11px] uppercase tracking-wider text-content-tertiary">
+                  <span className="text-xs uppercase tracking-wider text-content-tertiary">
                     LP PnL
                   </span>
                   <strong
@@ -412,7 +411,7 @@ export function PoolPayoffCurveSection({
                     onClick={() => {
                       handleShockPreset(preset.pct)
                     }}
-                    className={`border px-2 py-0.5 text-[11px] transition-colors ${
+                    className={`border px-2 py-0.5 text-xs transition-colors ${
                       isActive
                         ? 'border-transparent font-semibold text-brand-peach'
                         : 'border-brand-border/25 text-content-secondary hover:text-content-primary'
@@ -647,8 +646,8 @@ export function PoolPayoffCurveSection({
           </div>
 
           {/* Band 3: Compact Legend + Worst-Case Anchor */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-border/20 bg-app-bg/30 px-5 py-2.5 font-mono text-[11px] text-content-tertiary tabular-nums">
-            <div className="flex flex-wrap items-center gap-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-border/20 bg-app-bg/30 px-5 py-2.5 font-mono text-xs text-content-tertiary tabular-nums">
+            <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block h-0.5 w-3 bg-positive" aria-hidden="true" />
                 LP Profit

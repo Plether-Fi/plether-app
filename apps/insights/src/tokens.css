@@ -1,0 +1,172 @@
+@theme static {
+  /* Fluent 2 web. A single unit feeds utility classes and CSS aliases. */
+  --spacing: 0.25rem;
+  --hairline: 1px;
+
+  --breakpoint-*: initial;
+  --breakpoint-xs: 30rem;
+  --breakpoint-sm: 40rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 85.375rem;
+  --breakpoint-2xl: 120rem;
+
+  --text-*: initial;
+  --text-2xs: 0.625rem;
+  --text-2xs--line-height: 0.875rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.375rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.625rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 1.75rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl: 2rem;
+  --text-4xl--line-height: 2.5rem;
+  --text-5xl: 2.5rem;
+  --text-5xl--line-height: 3.25rem;
+
+  --tracking-label: 0.08em;
+  --tracking-kicker: 0.14em;
+  --radius-*: initial;
+  --radius-surface: 0;
+  --radius-full: calc(infinity * 1px);
+  --size-control: var(--space-36);
+  --size-touch: calc(var(--spacing) * 11);
+  --size-header-action: var(--size-touch);
+  --spacing-touch: var(--size-touch);
+  --spacing-control: var(--size-control);
+  --spacing-header-action: var(--size-header-action);
+  --spacing-modal-height: calc(100dvh - var(--space-32));
+  --spacing-modal-mobile: 92dvh;
+  --spacing-safe-bottom: calc(var(--space-16) + env(safe-area-inset-bottom));
+  --spacing-abi: calc(var(--spacing) * 120);
+  --spacing-wallet-option: min(19.5rem, calc(100vw - 2 * var(--space-32)));
+  --spacing-tier: calc(var(--size-control) * 2);
+  --spacing-rate: 9ch;
+  --spacing-readout: calc(4 * var(--text-xs--line-height) + 3 * var(--space-4));
+  --size-pin: calc(var(--space-10) + 2 * var(--space-2));
+  --spacing-pin: var(--size-pin);
+  --spacing-pin-offset: calc(var(--space-20) - var(--space-2));
+  --spacing-chart-inset: 22%;
+  --spacing-chart-key: calc(var(--spacing) * 60);
+
+  /* Content measures, shared by tables, dialogs, prose and the shell. */
+  --container-*: initial;
+  --container-xs: 20rem;
+  --container-sm: 24rem;
+  --container-md: 28rem;
+  --container-lg: 32rem;
+  --container-xl: 36rem;
+  --container-2xl: 42rem;
+  --container-3xl: 48rem;
+  --container-4xl: 56rem;
+  --container-5xl: 64rem;
+  --container-7xl: 80rem;
+  --grid-template-columns-fields: minmax(0, 14rem) minmax(0, 1fr);
+  --grid-template-columns-fields-wide: minmax(0, 18rem) minmax(0, 1fr);
+  --grid-template-columns-breakdown: minmax(0, 7.5rem) 1fr minmax(0, 6.5rem);
+
+  /* Plum. Keep action, editorial, status and series colors independent. */
+  --color-app-bg: #200b18;
+  --color-app-bg-deep: #190812;
+  --color-surface-canvas: #291423;
+  --color-surface-panel: #381f30;
+  --color-surface-raised: #4b2d42;
+  --color-brand-border: #b6a2b9;
+  --color-content-primary: #fff5f9;
+  --color-content-secondary: #e4d7e3;
+  --color-content-tertiary: #c9b5c8;
+  --color-interactive: #ffb79b;
+  --color-on-accent: #35141e;
+  --color-brand-detail: #efb69f;
+  --color-neutral-info: #cbbce5;
+  --color-positive: #77e7b5;
+  --color-positive-dark: #34d399;
+  --color-negative: #ff97ad;
+  --color-warning: #ffda65;
+
+  /* Existing utilities inherit these roles in both themes. */
+  --color-brand-peach: var(--color-interactive);
+  --color-brand-yellow: var(--color-warning);
+  --color-brand-orange: var(--color-negative);
+
+  --color-chart-accent: #ffb79b;
+  --color-chart-blue: #83caff;
+  --color-chart-violet: #cfadff;
+  --color-chart-amber: #ffab73;
+  --color-chart-mint: #6ee7b7;
+  --color-chart-gold: #f2d578;
+  --color-chart-rose: #fb8fa0;
+  --color-chart-slate: #adbfce;
+  --color-chart-cyan: #6eddeb;
+  --color-chart-lime: #badb8a;
+  /* Match the trading ticket on Plum. Ivory needs darker control fills. */
+  --color-trade-green: #00ff99;
+  --color-trade-orange: #ff572d;
+  --font-display: Georgia, 'Times New Roman', serif;
+  --font-sans: 'Uncut Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root[data-insights-theme='ivory'] {
+  color-scheme: light;
+  --color-app-bg: #efeee6;
+  --color-app-bg-deep: #e2e1d8;
+  --color-surface-canvas: #f7f5ed;
+  --color-surface-panel: #fffef9;
+  --color-surface-raised: #dceced;
+  --color-brand-border: #657079;
+  --color-content-primary: #152f28;
+  --color-content-secondary: #394b55;
+  --color-content-tertiary: #52616d;
+  --color-interactive: #00636b;
+  --color-on-accent: #fffdf6;
+  --color-brand-detail: #914625;
+  --color-neutral-info: #465a75;
+  --color-positive: #00663e;
+  --color-positive-dark: #005733;
+  --color-negative: #ac2547;
+  --color-warning: #7e4800;
+  --color-chart-accent: #94502f;
+  --color-chart-blue: #175f93;
+  --color-chart-violet: #734395;
+  --color-chart-amber: #a24916;
+  --color-chart-mint: #007052;
+  --color-chart-gold: #805c03;
+  --color-chart-rose: #a42355;
+  --color-chart-slate: #465e73;
+  --color-chart-cyan: #0c7185;
+  --color-chart-lime: #496720;
+  --color-trade-green: var(--color-positive);
+  --color-trade-orange: var(--color-negative);
+}
+
+@media (width >= 64rem) {
+  :root { --size-header-action: var(--size-control); }
+}
+
+/* Keep px-named CSS aliases outside @theme. Tailwind reserves --space-N
+   for space-x-N / space-y-N, where N counts four-pixel steps. */
+:root {
+  --space-2: calc(var(--spacing) * 0.5);
+  --space-4: calc(var(--spacing) * 1);
+  --space-6: calc(var(--spacing) * 1.5);
+  --space-8: calc(var(--spacing) * 2);
+  --space-10: calc(var(--spacing) * 2.5);
+  --space-12: calc(var(--spacing) * 3);
+  --space-16: calc(var(--spacing) * 4);
+  --space-20: calc(var(--spacing) * 5);
+  --space-24: calc(var(--spacing) * 6);
+  --space-28: calc(var(--spacing) * 7);
+  --space-32: calc(var(--spacing) * 8);
+  --space-36: calc(var(--spacing) * 9);
+  --space-40: calc(var(--spacing) * 10);
+  --space-48: calc(var(--spacing) * 12);
+  --space-52: calc(var(--spacing) * 13);
+  --space-56: calc(var(--spacing) * 14);
+}

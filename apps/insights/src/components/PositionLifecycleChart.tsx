@@ -8,6 +8,7 @@ import {
   type PositionProtectionEvent,
   type PositionStepEvent,
 } from '../api/positions'
+import { chartInspection } from './chartInspection'
 import { useContainerWidth } from '../hooks/useContainerWidth'
 import {
   formatCompactAssets,
@@ -15,7 +16,8 @@ import {
   formatSignedAssets,
   formatUtc,
 } from '../utils/format'
-import { EmptyState, Panel } from './ui'
+import { ChartTimeAxis } from './ChartTimeAxis'
+import { EmptyState, Panel, Pnl } from './ui'
 import { SlidingGroup } from './SlidingGroup'
 import { ThresholdGradient } from './ThresholdGradient'
 
@@ -33,38 +35,25 @@ const HEIGHT = 260
 const PAD_LEFT = 12
 const PAD_RIGHT = 74
 const PAD_TOP = 18
-const PAD_BOTTOM = 28
+const PAD_BOTTOM = 34
 
 function parseUsdg(raw: string): number {
   const n = Number(raw)
   return Number.isFinite(n) ? n / 1_000_000 : 0
 }
 
-function shortTime(unixSeconds: number, showDate: boolean): string {
-  const d = new Date(unixSeconds * 1000)
-  if (showDate) {
-    return d.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-      timeZone: 'UTC',
-    })
-  }
-  return d.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'UTC',
-  })
+const eventKeys = {
+  open: { label: 'Open / Scale-in', color: 'var(--color-chart-violet)' },
+  margin: { label: 'Add margin', color: 'var(--color-chart-gold)' },
+  close: { label: 'Partial / Close', color: 'var(--color-chart-accent)' },
+  liquidation: { label: 'Liquidated', color: 'var(--color-negative)' },
 }
 
-function actionDotColor(action: string): string {
-  if (action === 'Open' || action === 'Scale-in') return 'var(--color-positive-dark)'
-  if (action === 'Add margin') return 'var(--color-chart-gold)'
-  if (action === 'Liquidated') return 'var(--color-brand-orange)'
-  return 'var(--color-chart-accent)'
+function eventKey(action: string) {
+  if (action === 'Open' || action === 'Scale-in') return eventKeys.open
+  if (action === 'Add margin') return eventKeys.margin
+  if (action === 'Liquidated') return eventKeys.liquidation
+  return eventKeys.close
 }
 
 function extractProtectionLevels(protections: PositionProtectionEvent[]): {
@@ -101,9 +90,8 @@ export function PositionLifecycleChart({
 }: PositionLifecycleChartProps) {
   const [mode, setMode] = useState<LifecycleChartMode>('price')
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
-  const [chartBoxRef, measuredWidth] = useContainerWidth(DEFAULT_WIDTH)
+  const [chartBoxRef, chartWidth] = useContainerWidth(DEFAULT_WIDTH)
   const gradBaseId = useId().replace(/:/g, '')
-  const chartWidth = Math.max(320, measuredWidth)
 
   const plotW = chartWidth - PAD_LEFT - PAD_RIGHT
   const plotH = HEIGHT - PAD_TOP - PAD_BOTTOM
@@ -141,7 +129,6 @@ export function PositionLifecycleChart({
     const minTs = series[0].timestamp
     const maxTs = series[series.length - 1].timestamp
     const spanTs = Math.max(1, maxTs - minTs)
-    const showDate = spanTs >= 18 * 3600
 
     const xOf = (ts: number) =>
       series.length === 1
@@ -244,14 +231,14 @@ export function PositionLifecycleChart({
             ev,
             x: xOf(ev.timestamp),
             y: yOf(finalDisp),
-            color: actionDotColor(ev.action),
+            key: eventKey(ev.action),
           }
         })
         .filter((d): d is NonNullable<typeof d> => d !== null)
 
-      const refLinesRaw: { y: number; label: string; color: string; dashed?: boolean }[] = []
+      const refLines: { y: number; label: string; color: string; dashed?: boolean }[] = []
       if (entryDisplay != null) {
-        refLinesRaw.push({
+        refLines.push({
           y: yOf(entryDisplay),
           label: `Entry ${entryDisplay.toFixed(4)}`,
           color: 'var(--color-chart-accent)',
@@ -259,7 +246,7 @@ export function PositionLifecycleChart({
         })
       }
       if (liqPlotVal != null) {
-        refLinesRaw.push({
+        refLines.push({
           y: yOf(liqPlotVal),
           label: `Liq ${liqPlotVal.toFixed(4)}`,
           color: 'var(--color-brand-orange)',
@@ -267,7 +254,7 @@ export function PositionLifecycleChart({
         })
       }
       if (tpPlotVal != null) {
-        refLinesRaw.push({
+        refLines.push({
           y: yOf(tpPlotVal),
           label: `TP ${tpPlotVal.toFixed(4)}`,
           color: 'var(--color-positive-dark)',
@@ -275,24 +262,12 @@ export function PositionLifecycleChart({
         })
       }
       if (slPlotVal != null) {
-        refLinesRaw.push({
+        refLines.push({
           y: yOf(slPlotVal),
           label: `SL ${slPlotVal.toFixed(4)}`,
           color: 'var(--color-chart-gold)',
           dashed: true,
         })
-      }
-
-      // De-collide left-aligned reference text labels vertically (min 13px spacing)
-      // while preserving exact dashed line positions.
-      const sortedRef = [...refLinesRaw].sort((a, b) => a.y - b.y)
-      const refLines: { y: number; labelY: number; label: string; color: string; dashed?: boolean }[] = []
-      let prevLabelY = PAD_TOP - 4
-      for (const rl of sortedRef) {
-        const desiredY = Math.max(PAD_TOP + 10, rl.y - 4)
-        const labelY = Math.min(PAD_TOP + plotH - 2, Math.max(desiredY, prevLabelY + 13))
-        prevLabelY = labelY
-        refLines.push({ ...rl, labelY })
       }
 
       const yTicks = [0, 0.5, 1].map((frac) => {
@@ -319,7 +294,6 @@ export function PositionLifecycleChart({
         eventDots,
         refLines,
         yTicks,
-        showDate,
         zeroY: null as number | null,
         splitBaselineY: entryY,
       }
@@ -368,7 +342,6 @@ export function PositionLifecycleChart({
         eventDots: [],
         refLines: [],
         yTicks,
-        showDate,
         zeroY,
         splitBaselineY: zeroY,
       }
@@ -404,7 +377,6 @@ export function PositionLifecycleChart({
       eventDots: [],
       refLines: [],
       yTicks,
-      showDate,
       zeroY: yOf(0),
       splitBaselineY: null as number | null,
     }
@@ -418,10 +390,10 @@ export function PositionLifecycleChart({
   const activeLiqBuf = classifyLiquidationBuffer(activePt?.distanceToLiquidationBps)
 
   return (
-    <Panel className="p-5 sm:p-6">
+    <Panel className="p-4 sm:p-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
+          <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
             Position Price Path &amp; Risk Trajectory
           </p>
           <p className="mt-1 text-xs text-content-tertiary">
@@ -433,7 +405,7 @@ export function PositionLifecycleChart({
           </p>
         </div>
 
-        <SlidingGroup className="flex items-center gap-1" role="group" aria-label="Position chart view">
+        <SlidingGroup className="flex items-stretch gap-1 sm:shrink-0" role="group" aria-label="Position chart view">
           {(
             [
               ['price', 'Price & Levels'],
@@ -449,7 +421,7 @@ export function PositionLifecycleChart({
                 setMode(id)
                 setHoveredIdx(null)
               }}
-              className={`border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`min-h-touch border px-3 py-1.5 text-xs font-semibold transition-colors lg:min-h-control ${
                 mode === id
                   ? 'border-transparent text-brand-peach'
                   : 'border-brand-border/35 text-content-secondary hover:border-brand-peach/60 hover:text-content-primary'
@@ -471,11 +443,11 @@ export function PositionLifecycleChart({
       ) : (
         <div className="mt-4 space-y-3">
           {/* Calm single-line readout bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border border-brand-border/20 bg-app-bg px-3.5 py-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 border border-brand-border/20 bg-app-bg px-4 py-2 text-xs">
             <span className="font-mono text-content-tertiary">
               {formatUtc(activePt.occurredAt)}
             </span>
-            <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono tabular-nums">
               <span>
                 <span className="text-content-tertiary">Mark </span>
                 <span className="font-semibold text-content-primary">
@@ -484,19 +456,11 @@ export function PositionLifecycleChart({
               </span>
               <span>
                 <span className="text-content-tertiary">uPnL </span>
-                <span
-                  className={
-                    parseUsdg(activePt.unrealizedPnlAssets) >= 0
-                      ? 'font-semibold text-positive'
-                      : 'font-semibold text-brand-orange'
-                  }
-                >
-                  {formatSignedAssets(activePt.unrealizedPnlAssets)}
-                </span>
+                <Pnl value={activePt.unrealizedPnlAssets} className="font-semibold" />
               </span>
               <span>
                 <span className="text-content-tertiary">Lev </span>
-                <span className="font-semibold text-brand-peach">
+                <span className="font-semibold text-chart-accent">
                   {formatLeverageX100(activePt.leverageX100)}
                 </span>
               </span>
@@ -514,26 +478,37 @@ export function PositionLifecycleChart({
 
               const strokeGradId = `${gradBaseId}-stroke`
               const fillGradId = `${gradBaseId}-fill`
+              const activePnl = parseUsdg(activePt.unrealizedPnlAssets)
               const activeDotColor =
-                mode === 'leverage'
+                mode === 'leverage' || activePnl === 0
                   ? 'var(--color-chart-accent)'
-                  : parseUsdg(activePt.unrealizedPnlAssets) < 0
-                    ? 'var(--color-brand-orange)'
-                    : 'var(--color-positive-dark)'
+                  : activePnl < 0 ? 'var(--color-negative)' : 'var(--color-positive-dark)'
 
               return (
                 <svg
                   viewBox={`0 0 ${String(chartWidth)} ${String(HEIGHT)}`}
                   style={{ height: `${String(HEIGHT)}px` }}
-                  className="block w-full overflow-visible"
-                  role="img"
+                  className="block w-full cursor-crosshair touch-pan-y touch-pinch-zoom select-none overflow-visible"
                   aria-label={`Position ${mode} trajectory chart`}
-                  onMouseLeave={() => { setHoveredIdx(null) }}
+                  {...chartInspection({
+                    count: series.length, index: activeIdx, width: chartWidth, select: setHoveredIdx,
+                    xAt: i => chart.coords[i].x,
+                    valueText: `${formatUtc(activePt.occurredAt)}, mark ${formatPrice(activePt.rawPrice)}, unrealized P&L ${formatSignedAssets(activePt.unrealizedPnlAssets)}, leverage ${formatLeverageX100(activePt.leverageX100)}`,
+                  })}
                 >
                   {hasSplit && (
                     <ThresholdGradient id={gradBaseId} top={PAD_TOP} bottom={PAD_TOP + plotH} baseline={splitY}
                       inverted={mode === 'price' && position.side === 'short'} />
                   )}
+
+                  <ChartTimeAxis
+                    start={chart.coords[0].pt.timestamp}
+                    end={chart.coords[chart.coords.length - 1].pt.timestamp}
+                    left={PAD_LEFT}
+                    right={PAD_LEFT + plotW}
+                    top={PAD_TOP}
+                    bottom={PAD_TOP + plotH}
+                  />
                   {/* Subtle Y gridlines */}
                   {chart.yTicks.map((tick, i) => (
                     <g key={`yt-${String(i)}`}>
@@ -549,7 +524,7 @@ export function PositionLifecycleChart({
                       <text
                         x={chartWidth - PAD_RIGHT + 8}
                         y={tick.y + 3}
-                        className="fill-content-tertiary font-mono text-[10px]"
+                        className="fill-content-tertiary font-mono text-2xs"
                       >
                         {tick.label}
                       </text>
@@ -571,26 +546,17 @@ export function PositionLifecycleChart({
 
                   {/* Reference price levels (Entry / Liq / TP / SL) */}
                   {chart.refLines.map((rl) => (
-                    <g key={rl.label}>
-                      <line
-                        x1={PAD_LEFT}
-                        y1={rl.y}
-                        x2={chartWidth - PAD_RIGHT}
-                        y2={rl.y}
-                        stroke={rl.color}
-                        strokeOpacity={0.65}
-                        strokeDasharray={rl.dashed ? '5 4' : undefined}
-                        strokeWidth={1.25}
-                      />
-                      <text
-                        x={PAD_LEFT + 6}
-                        y={rl.labelY}
-                        fill={rl.color}
-                        className="font-mono text-[10px] font-semibold"
-                      >
-                        {rl.label}
-                      </text>
-                    </g>
+                    <line
+                      key={rl.label}
+                      x1={PAD_LEFT}
+                      y1={rl.y}
+                      x2={chartWidth - PAD_RIGHT}
+                      y2={rl.y}
+                      stroke={rl.color}
+                      strokeOpacity={0.65}
+                      strokeDasharray={rl.dashed ? '5 4' : undefined}
+                      strokeWidth={1.25}
+                    />
                   ))}
 
                   {/* High/Low candle band */}
@@ -619,7 +585,7 @@ export function PositionLifecycleChart({
                         cx={dot.x}
                         cy={dot.y}
                         r={5.5}
-                        fill={dot.color}
+                        fill={dot.key.color}
                         stroke="var(--color-app-bg)"
                         strokeWidth={1.75}
                       >
@@ -630,7 +596,7 @@ export function PositionLifecycleChart({
                     </g>
                   ))}
 
-                  {/* Active crosshair & hover columns */}
+                  {/* Active crosshair */}
                   {chart.coords[activeIdx] ? (
                     <g>
                       <line
@@ -652,62 +618,32 @@ export function PositionLifecycleChart({
                       />
                     </g>
                   ) : null}
-
-                  {chart.coords.map((c, idx) => (
-                    <rect
-                      key={`hit-${String(idx)}`}
-                      x={c.x - Math.max(4, plotW / Math.max(chart.coords.length * 2, 1))}
-                      y={PAD_TOP}
-                      width={Math.max(8, plotW / Math.max(chart.coords.length, 1))}
-                      height={plotH}
-                      fill="transparent"
-                      className="cursor-crosshair"
-                      onMouseEnter={() => { setHoveredIdx(idx) }}
-                    />
-                  ))}
-
-                  {/* X-axis timestamps */}
-                  {[0, Math.floor((chart.coords.length - 1) / 2), chart.coords.length - 1]
-                    .filter((idx, i, arr) => arr.indexOf(idx) === i && idx >= 0 && idx < chart.coords.length)
-                    .map((idx) => {
-                      const c = chart.coords[idx]
-                      return (
-                        <text
-                          key={`xt-${String(idx)}`}
-                          x={c.x}
-                          y={HEIGHT - 8}
-                          textAnchor={idx === 0 ? 'start' : idx === chart.coords.length - 1 ? 'end' : 'middle'}
-                          className="fill-content-tertiary font-mono text-[10px]"
-                        >
-                          {shortTime(c.pt.timestamp, chart.showDate)}
-                        </text>
-                      )
-                    })}
                 </svg>
               )
             })()}
           </div>
 
-          {/* Clean compact legend */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-content-tertiary">
-            <div className="flex flex-wrap items-center gap-4">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full bg-positive" />
-                Open / Scale-in
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full bg-brand-yellow" />
-                Add margin
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full bg-brand-peach" />
-                Partial / Close
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full bg-brand-orange" />
-                Liquidated
-              </span>
+          {chart.refLines.length > 0 ? (
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 font-mono text-xs">
+              {chart.refLines.map((level) => (
+                <span key={level.label} className="inline-flex items-center gap-1.5" style={{ color: level.color }}>
+                  <span className="w-4 border-t border-dashed" />
+                  {level.label}
+                </span>
+              ))}
             </div>
+          ) : null}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-content-tertiary">
+            {chart.eventDots.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                {Object.values(eventKeys).filter(key => chart.eventDots.some(dot => dot.key === key)).map(key => (
+                  <span key={key.label} className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: key.color }} />
+                    {key.label}
+                  </span>
+                ))}
+              </div>
+            )}
             <span className="font-mono">
               Peak notional {formatCompactAssets(position.peakNotionalAssets)}
             </span>

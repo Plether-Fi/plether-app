@@ -34,7 +34,7 @@ export function InsightsThemeProvider({ initial, children }: { initial?: Insight
   }, [theme])
 
   function toggle() {
-    const next = theme === 'plum' ? 'white' : 'plum'
+    const next = theme === 'plum' ? 'ivory' : 'plum'
     setTheme(next)
     if (initial === undefined) saveTheme(next)
   }
@@ -46,10 +46,10 @@ export function ThemeToggle() {
   const context = useContext(ThemeContext)
   if (!context) return null
   const { theme, toggle } = context
-  const label = theme === 'plum' ? 'Switch to White theme' : 'Switch to Plum theme'
+  const label = theme === 'plum' ? 'Switch to Ivory theme' : 'Switch to Plum theme'
   return (
     <button type="button" className="insights-theme" aria-label={label} title={label} onClick={toggle}>
-      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      <svg className="size-5" viewBox="0 0 20 20" aria-hidden="true">
         {theme === 'plum' ? (
           <>
             <circle cx="10" cy="10" r="3.6" />

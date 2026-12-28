@@ -9,6 +9,14 @@ interface LoginOption {
   icon?: 'google'
 }
 
+// Rendered inside the Privy portal, where vendor styles override utility classes.
+const optionStyle = {
+  display: 'flex', alignItems: 'center', gap: 'var(--space-12)', width: '100%', minHeight: 'var(--space-56)',
+  padding: 'var(--space-12) var(--space-16)', border: '1px solid color-mix(in srgb, var(--color-brand-border) 40%, transparent)',
+  borderRadius: 'var(--privy-border-radius-md)', background: 'var(--color-app-bg)', color: 'var(--color-content-primary)',
+  textAlign: 'left', fontSize: 'var(--text-base)', lineHeight: 'var(--text-base--line-height)', fontWeight: 500,
+} as const
+
 export function EmailLoginOption({ onClick, label = 'Log in with Email', options = [] }: {
   onClick: () => void
   label?: string
@@ -39,19 +47,16 @@ export function EmailLoginOption({ onClick, label = 'Log in with Email', options
   const localhostUrl = localhostPasskeyUrl()
   const passkeyDisabled = (option: LoginOption) => pending || option.disabled === true || (option.kind !== undefined && !passkeySupported)
   return (
-    <span className="ph-no-capture ph-no-record" style={{ display: 'block', width: 'min(312px, calc(100vw - 64px))' }}>
+    <span className="ph-no-capture ph-no-record" style={{ display: 'block', width: 'var(--spacing-wallet-option)' }}>
       <button
         type="button"
         disabled={pending}
         onClick={() => { setError(null); onClick() }}
         style={{
-          display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 56,
-          padding: '14px 16px', border: '1px solid color-mix(in srgb, var(--color-brand-border) 40%, transparent)',
-          borderRadius: 'var(--privy-border-radius-md)', background: 'var(--color-app-bg)', color: 'var(--color-content-primary)',
-          textAlign: 'left', fontSize: 16, fontWeight: 500, cursor: 'pointer',
+          ...optionStyle, cursor: 'pointer',
         }}
       >
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+        <svg className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
           <rect x="3" y="5" width="18" height="14" rx="2" />
           <path d="m3 6 9 7 9-7" />
         </svg>
@@ -59,25 +64,22 @@ export function EmailLoginOption({ onClick, label = 'Log in with Email', options
       </button>
       {options.map(option => (
         <button key={option.label} type="button" onClick={() => { void selectOption(option) }} disabled={passkeyDisabled(option)}
-          style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 56, marginTop: 8,
-            padding: '14px 16px', border: '1px solid color-mix(in srgb, var(--color-brand-border) 40%, transparent)',
-            borderRadius: 'var(--privy-border-radius-md)', background: 'var(--color-app-bg)', color: 'var(--color-content-primary)',
-            textAlign: 'left', fontSize: 16, fontWeight: 500, cursor: passkeyDisabled(option) ? 'default' : 'pointer',
+          style={{ ...optionStyle, marginTop: 'var(--space-8)', cursor: passkeyDisabled(option) ? 'default' : 'pointer',
             opacity: passkeyDisabled(option) ? 0.65 : 1 }}>
-          {option.icon === 'google' ? <img src="/google.svg" alt="" aria-hidden="true" width="24" height="24" /> : null}
+          {option.icon === 'google' ? <img src="/google.svg" alt="" aria-hidden="true" className="size-6" /> : null}
           {option.label}
         </button>
       ))}
-      {error ? <span role="alert" style={{ display: 'block', marginTop: 12, padding: 12,
+      {error ? <span role="alert" style={{ display: 'block', marginTop: 'var(--space-12)', padding: 'var(--space-12)',
         border: '1px solid color-mix(in srgb, var(--color-negative) 50%, transparent)', background: 'color-mix(in srgb, var(--color-negative) 10%, transparent)',
-        color: 'var(--color-negative)', fontSize: 14, lineHeight: 1.5 }}>{error}</span> : null}
+        color: 'var(--color-negative)', fontSize: 'var(--text-sm)', lineHeight: 'var(--text-sm--line-height)' }}>{error}</span> : null}
       {hasPasskey && !passkeySupported ? (
-        <span style={{ display: 'block', marginTop: 10, color: 'var(--color-content-secondary)', fontSize: 12, lineHeight: 1.5 }}>
+        <span style={{ display: 'block', marginTop: 'var(--space-10)', color: 'var(--color-content-secondary)', fontSize: 'var(--text-xs)', lineHeight: 'var(--text-xs--line-height)' }}>
           Passkeys need an HTTPS domain or localhost.{localhostUrl ? <> <a href={localhostUrl}
               style={{ color: 'var(--color-content-primary)', textDecoration: 'underline' }}>Open localhost to use passkeys</a>.</> : null}
         </span>
       ) : null}
-      <span style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0 4px', color: 'var(--color-content-secondary)', fontSize: 11 }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-12)', margin: 'var(--space-20) 0 var(--space-4)', color: 'var(--color-content-secondary)', fontSize: 'var(--text-xs)', lineHeight: 'var(--text-xs--line-height)' }}>
         <span style={{ height: 1, flex: 1, background: 'var(--privy-color-foreground-4)' }} />
         OR CONNECT A WALLET
         <span style={{ height: 1, flex: 1, background: 'var(--privy-color-foreground-4)' }} />

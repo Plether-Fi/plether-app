@@ -1,0 +1,24 @@
+@reference "../index.css";
+
+/* The same cells retain their column headers for assistive technology.
+   On phones each wallet record becomes two columns of labeled values. */
+@variant max-sm {
+  .wallet-activity, .wallet-activity tbody { display: block; }
+  .wallet-activity thead { @apply sr-only; }
+  .wallet-activity tbody tr {
+    @apply grid grid-cols-2 items-start gap-x-3 gap-y-2 px-4 py-3;
+  }
+  .wallet-activity td { @apply p-0 whitespace-normal wrap-anywhere; }
+  .wallet-activity td[data-label]::before {
+    content: attr(data-label);
+    @apply mb-1 block font-sans text-xs font-normal text-content-tertiary;
+  }
+  /* Align the link's text with adjacent numbers while keeping a 44px hit area. */
+  .wallet-activity [data-field='sender'] a { @apply -my-3 min-h-touch content-center; }
+  .wallet-activity [data-field='receipt'] a { @apply -my-3 inline-flex min-h-touch items-center; }
+  .wallet-activity [data-field='time'] { @apply self-center text-balance; }
+  .wallet-activity [data-field='tx'] { @apply text-right; }
+  .wallet-activity [data-field='tx'] a { @apply inline-flex min-h-touch items-center; }
+  .wallet-activity [data-field='protections'] { @apply order-last col-span-full; }
+  .wallet-activity [data-field='position'] { @apply col-span-full; }
+}

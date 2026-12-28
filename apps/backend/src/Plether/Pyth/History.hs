@@ -36,6 +36,7 @@ import Data.Aeson
   , (.:?)
   )
 import Data.Aeson.Types (Parser)
+import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Base16 as B16
 import qualified Data.ByteString.Lazy as LBS
 import Data.List (sortOn)
@@ -300,7 +301,10 @@ instance FromJSON TradingViewHistoryResponse where
     status <- v .: "s"
     case status :: Text of
       "ok" -> TradingViewHistoryOk <$> v .: "t" <*> v .: "c"
-      "no_data" -> pure TradingViewHistoryNoData
+      "no_data"
+        | KM.member "t" v || KM.member "c" v ->
+            fail "Pyth Pro no_data response contains conflicting history"
+        | otherwise -> pure TradingViewHistoryNoData
       _ -> do
         message <- v .:? "errmsg"
         fail $
@@ -630,9 +634,8 @@ pythHistoryRequestUrl historyUrl component =
     <> "/history"
 
 -- | Fetch the authenticated one-minute publication history for every basket
--- feed without carrying closes forward or manufacturing basket samples. The
--- recovery caller uses an empty timestamp list as negative evidence only; any
--- returned component update keeps strict coverage disabled.
+-- feed without carrying closes forward or manufacturing basket samples.
+-- Recovery requires silence during freezes and actual ticks in live minutes.
 fetchBasketHistoryActivity
   :: Manager
   -> Text
@@ -652,11 +655,12 @@ fetchBasketHistoryActivity manager historyUrl apiKey windowStart windowEndExclus
             component
             windowStart
             windowEndExclusive
-        pure $
-          BasketHistoryActivity (bcFeedSymbol component)
-            . map fst
-            . filter (\(timestamp, _) -> timestamp >= windowStart)
-            <$> result
+        pure $ do
+          closes <- result
+          unless (all ((> 0) . snd) closes) $
+            Left "Invalid Pyth component close in recovery history"
+          pure $ BasketHistoryActivity (bcFeedSymbol component)
+            [t | (t, _) <- closes, t >= windowStart]
       )
       basketComponents
   pure $ sequence results

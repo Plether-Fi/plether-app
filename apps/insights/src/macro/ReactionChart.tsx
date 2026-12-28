@@ -346,18 +346,18 @@ export function ReactionChart({
       {compact && isolatedPeerSlug ? (
         <div className="md-between md-comparison-label">
           <span>Comparing with <b>{peerName}</b></span>
-          <button type="button" className="md-link" onClick={onClearIsolation}>Clear comparison</button>
+          <button type="button" className="action-target md-link" onClick={onClearIsolation}>Clear comparison</button>
         </div>
       ) : isolatedPeerSlug ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border border-brand-peach/40 bg-brand-orange/10 px-3 py-1.5 text-xs">
-          <span className="font-mono text-brand-peach">
+        <div className="flex flex-wrap items-center justify-between gap-2 border border-interactive/40 bg-interactive/10 px-3 py-1.5 text-xs">
+          <span className="font-mono text-interactive">
             Isolating release: <strong>{isolatedPeerSlug}</strong>
           </span>
           {onClearIsolation ? (
             <button
               type="button"
               onClick={onClearIsolation}
-              className="border border-brand-peach/50 bg-app-bg px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-peach hover:bg-brand-peach hover:text-app-bg"
+              className="action-target border border-brand-peach/50 bg-app-bg px-2 py-0.5 font-mono text-xs font-semibold text-interactive hover:bg-brand-peach hover:text-app-bg"
             >
               Show all paths
             </button>
@@ -677,7 +677,7 @@ export function ReactionChart({
             </div>
           ) : (
             <div
-              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-brand-border/15 bg-surface-panel/70 px-3.5 py-2 font-mono text-[11px]"
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-brand-border/15 bg-surface-panel/70 px-3 py-2 font-mono text-xs"
               aria-live="off"
             >
               {activeTip ? (
@@ -709,7 +709,7 @@ export function ReactionChart({
                           activeTip.returnPct > 0
                             ? 'font-semibold text-positive'
                             : activeTip.returnPct < 0
-                              ? 'font-semibold text-brand-orange'
+                              ? 'font-semibold text-negative'
                               : 'text-content-primary'
                         }
                       >

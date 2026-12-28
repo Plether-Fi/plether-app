@@ -1,13 +1,13 @@
 import { Link } from 'react-router-dom'
 import { shortAddress } from '../utils/format'
 import { CopyButton } from './ActionButtons'
-import { AddressAvatar } from './AddressAvatar'
+import { AddressAvatar, type AvatarSize } from './AddressAvatar'
 
 export interface TraderIdentityProps {
   address: string
   discordUsername?: string | null
   to?: string
-  avatarSize?: number
+  avatarSize?: AvatarSize
   showCopy?: boolean
   className?: string
 }
@@ -20,7 +20,7 @@ export function TraderIdentity({
   address,
   discordUsername,
   to,
-  avatarSize = 20,
+  avatarSize = 'row',
   showCopy = false,
   className = '',
 }: TraderIdentityProps) {
@@ -43,7 +43,7 @@ export function TraderIdentity({
           {handle ?? shortAddress(address)}
         </Link>
         {handle ? (
-          <span className="block truncate font-mono text-[11px] text-content-tertiary">
+          <span className="block truncate font-mono text-xs text-content-tertiary">
             {shortAddress(address)}
           </span>
         ) : null}

@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { InsightsApiError } from '../api/client'
+import { ARBITRUM_ONE_CHAIN_ID, ARBITRUM_SEPOLIA_CHAIN_ID } from '../utils/chain'
 import { CompetitionArchivePage as LeaderboardPage } from './CompetitionArchivePage'
 
 const apiMocks = vi.hoisted(() => ({
@@ -10,7 +12,7 @@ const apiMocks = vi.hoisted(() => ({
   useLeaderboard: vi.fn(),
 }))
 
-vi.mock('../api', () => apiMocks)
+vi.mock('../api', async () => ({ ...apiMocks, InsightsApiError: (await import('../api/client')).InsightsApiError }))
 vi.mock('../hooks/useUtcNow', () => ({ useUtcNow: () => Date.parse('2026-09-18T12:00:00Z') }))
 
 beforeEach(() => {
@@ -56,6 +58,22 @@ beforeEach(() => {
 })
 
 describe('CompetitionArchivePage', () => {
+  it('links to Sepolia when the September archive is missing on mainnet', () => {
+    apiMocks.useArchivedCompetition.mockReturnValue({ isError: true, error: new InsightsApiError('Unknown competition', 404) })
+    apiMocks.useInsightsStatus.mockReturnValue({ data: { chainId: ARBITRUM_ONE_CHAIN_ID } })
+    render(<MemoryRouter><LeaderboardPage /></MemoryRouter>)
+    expect(screen.getByRole('link', { name: /View Sepolia leaderboard/ })).toHaveAttribute('href', 'https://insights.sepolia.plether.com/archive/september-2026')
+    expect(screen.getByRole('link', { name: 'Archived competition rules' })).toHaveAttribute('href', '/archive/september-2026/methodology')
+  })
+
+  it.each([[ARBITRUM_SEPOLIA_CHAIN_ID, 404], [ARBITRUM_ONE_CHAIN_ID, 503]])('preserves the error on chain %s for status %s', (chainId, status) => {
+    apiMocks.useArchivedCompetition.mockReturnValue({ isError: true, error: new InsightsApiError('Archive unavailable', status) })
+    apiMocks.useInsightsStatus.mockReturnValue({ data: { chainId } })
+    render(<MemoryRouter><LeaderboardPage /></MemoryRouter>)
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /View Sepolia/ })).not.toBeInTheDocument()
+  })
+
   const trader = {
     address: '0x1111111111111111111111111111111111111111',
     displayName: 'Alice', rank: 1, pnl: '0', roiBps: 0, volume: '0',

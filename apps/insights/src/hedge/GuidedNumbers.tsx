@@ -121,7 +121,7 @@ export function GuidedNumbers({ profile, lesson, personalized, apply, restore }:
       <div className="guide-form-actions">
         <button ref={trigger} type="button" className="lab-button lab-export" aria-expanded={open}
           aria-controls={id} onClick={() => { setOpen(!open); }}>
-          <svg width="15" height="15" viewBox="0 0 18 18" aria-hidden="true">
+          <svg className="size-4" viewBox="0 0 18 18" aria-hidden="true">
             <path d="m3 11 9.5-9.5 4 4L7 15l-5 1zM10.5 3.5l4 4"/>
           </svg>
           <span className="insights-label">{personalized ? 'Edit my numbers' : 'Use my numbers'}</span>

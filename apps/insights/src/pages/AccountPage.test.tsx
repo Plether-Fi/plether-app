@@ -344,6 +344,7 @@ describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
     expect(screen.getByRole('navigation', { name: 'Account views' })).toBeInTheDocument()
     expect(screen.queryByText('Live Divisions standing')).not.toBeInTheDocument()
     expect(screen.getByText('LONG · 500.00 PLXY')).toBeInTheDocument()
+    expect(screen.getByText(/^Directional realized PnL \(/).parentElement).toHaveTextContent('+420.00 USDG')
     expect(screen.getByText('Wallet balance history')).toBeInTheDocument()
     expect(screen.getByLabelText('Collateral allocation')).toBeInTheDocument()
     expect(screen.getByText('20.0% locked')).toBeInTheDocument()
@@ -362,6 +363,10 @@ describe('AccountPage (Stage 3 Public Trading Account Inspector)', () => {
     // Switch to Trades tab and verify tx hash link navigates directly to receipt breakdown
     fireEvent.click(screen.getByRole('tab', { name: /^Trades\b/i }))
     const tradeTable = screen.getByRole('table', { name: /Trading Account activity/i })
+    expect(screen.getByText(/Directional realized PnL excludes fees, VPI and adjustments/)).toBeInTheDocument()
+    expect(within(tradeTable).getByText('Charge −1.20 USDG')).toHaveClass('text-negative')
+    expect(screen.getByRole('tab', { name: /^Overview/i })).toHaveClass('hover:border-interactive/50')
+    expect(screen.getByRole('button', { name: 'Closes' })).toHaveClass('hover:border-interactive/50')
     expect(within(tradeTable).queryByRole('link', { name: 'View breakdown' })).not.toBeInTheDocument()
     const txLink = within(tradeTable).getByRole('link', { name: '0x1111…1111' })
     expect(txLink).toHaveAttribute('href', `/tx/0x${'1'.repeat(64)}?log=0`)

@@ -25,6 +25,8 @@ module Plether.Database.Candles
   , advanceBasketPriceCoverage
   , recoverBasketPriceCoverageGap
   , recoverLiveBasketPriceCoverageGap
+  , recoverReopenedBasketPriceCoverage
+  , pendingReopeningGap
   , advanceMarketVolumeCoverage
   , invalidateMarketVolumeFromBlock
   , getActiveBasketSeriesId
@@ -67,6 +69,7 @@ import Database.PostgreSQL.Simple
   , executeMany
   , query
   )
+import Database.PostgreSQL.Simple.Types (PGArray (..))
 import Database.PostgreSQL.Simple.FromRow (FromRow (..), field)
 import Plether.Database.CandleHistory
   ( defaultCandleMarketId
@@ -1068,8 +1071,8 @@ recomputeBasketCandleHierarchy conn seriesId publishTime latenessSeconds = do
 -- A successful latest-source poll is an explicit watermark: it proves there
 -- were no missing source updates up to checkedThrough, including weekends. A
 -- short polling gap can extend complete coverage, but a large unchecked gap is
--- never silently bridged; it disables reads until an admin repair republishes
--- the range.
+-- never silently bridged. Strict reads need either verified reopening evidence
+-- or a protected repair before the dataset can be republished.
 advanceBasketPriceCoverage :: Connection -> Text -> Integer -> Integer -> IO ()
 advanceBasketPriceCoverage conn seriesId checkedThrough latenessSeconds = do
   -- Watermarks are writes to the immutable series just as observations are.
@@ -1093,7 +1096,7 @@ advanceBasketPriceCoverage conn seriesId checkedThrough latenessSeconds = do
         _ -> False
       -- Once every published interval is already disabled, later polls cannot
       -- prove the missing range. Preserve that actionable state and its dataset
-      -- identity until an administrator republishes coverage. Check the whole
+      -- identity until verified recovery republishes coverage. Check the whole
       -- dataset: a missing/incomplete minute anchor must not leave a complete
       -- coarser interval readable.
       alreadyIncomplete =
@@ -1277,23 +1280,7 @@ recoverLiveBasketPriceCoverageGap conn seriesId expectedEnd historyEnd recoverBe
           [Only now] | now < recoverBefore && historyEnd <= now && now - historyEnd <= 240 -> pure ()
           _ -> fail "Live price recovery evidence expired before publication"
   checkDeadline
-  rows <- forM canonicalCandleIntervals $ \interval -> do
-    found <- getRollupCoverage conn PriceRollup (Just seriesId) Nothing Nothing interval
-    case found of
-      Just row
-        | not (rcComplete row)
-        , rcCoverageEnd row == Just (alignDown expectedEnd interval)
-        , rcLastError row == Just "price_watermark_gap"
-        , rcDerivationVersion row == currentDerivationVersion
-        , rcMaintenanceFrom row == Nothing
-        , rcMaintenanceTo row == Nothing -> pure row
-      _ -> fail "Live price recovery coverage identity changed or is not a watermark gap"
-  let generations = Set.fromList $ map rcGeneration rows
-  generation <- case Set.toList generations of
-    [old] -> do
-      assertGenerationCapacity conn PriceRollup (Just seriesId) Nothing Nothing
-      pure $ old + 1
-    _ -> fail "Live price recovery requires one shared generation"
+  generation <- nextPriceGapGeneration conn seriesId expectedEnd
   -- Never overwrite a recorded price, including a lower-priority historical
   -- sample. Canonical backfill prefers observed minute OHLC over snapshots.
   _ <- executeMany conn
@@ -1306,6 +1293,33 @@ recoverLiveBasketPriceCoverageGap conn seriesId expectedEnd historyEnd recoverBe
   unless (count == (historyEnd - expectedEnd) `div` 60) $
     fail "Live price recovery failed to rebuild every verified minute"
   checkDeadline
+  publishRecoveredPrices conn seriesId historyEnd generation lateness
+  checkDeadline
+  pure $ PriceGapRecoveryResult expectedEnd historyEnd generation
+
+-- Call only under the dataset lock, after rechecking the immutable definition.
+nextPriceGapGeneration :: Connection -> Text -> Integer -> IO Integer
+nextPriceGapGeneration conn seriesId expectedEnd = do
+  rows <- forM canonicalCandleIntervals $ \interval -> do
+    found <- getRollupCoverage conn PriceRollup (Just seriesId) Nothing Nothing interval
+    case found of
+      Just row
+        | not (rcComplete row)
+        , rcCoverageEnd row == Just (alignDown expectedEnd interval)
+        , rcLastError row == Just "price_watermark_gap"
+        , rcDerivationVersion row == currentDerivationVersion
+        , rcMaintenanceFrom row == Nothing
+        , rcMaintenanceTo row == Nothing -> pure row
+      _ -> fail "Live price recovery coverage identity changed or is not a watermark gap"
+  let generations = Set.fromList $ map rcGeneration rows
+  case Set.toList generations of
+    [old] | old > 0 -> do
+      assertGenerationCapacity conn PriceRollup (Just seriesId) Nothing Nothing
+      pure $ old + 1
+    _ -> fail "Live price recovery requires one shared generation"
+
+publishRecoveredPrices :: Connection -> Text -> Integer -> Integer -> Integer -> IO ()
+publishRecoveredPrices conn seriesId historyEnd generation lateness = do
   restored <- execute conn
     "UPDATE perps_rollup_coverage SET generation = ?, complete = TRUE, last_error = NULL, \
     \updated_at = NOW() WHERE kind = 'price' AND series_id = ? AND chain_id = 0 \
@@ -1322,8 +1336,81 @@ recoverLiveBasketPriceCoverageGap conn seriesId expectedEnd historyEnd recoverBe
                    && rcLastError row == Nothing
                    && rcCoverageEnd row == Just (alignDown historyEnd interval)) published) $
       fail "Live price recovery did not publish complete advanced coverage"
-  checkDeadline
-  pure $ PriceGapRecoveryResult expectedEnd historyEnd generation
+
+-- This cheap candidate check keeps normal trading and closed weekends off the
+-- recovery RPC/history path. A stale or historical payload cannot trigger it.
+pendingReopeningGap :: Connection -> Text -> IO (Maybe (Integer, Integer))
+pendingReopeningGap conn seriesId = do
+  rows <- query conn
+    "SELECT coverage_end, generation FROM perps_rollup_coverage c \
+    \WHERE kind = 'price' AND series_id = ? AND chain_id = 0 AND release_router = '' \
+    \AND interval_seconds = 60 AND NOT complete AND last_error = 'price_watermark_gap' \
+    \AND maintenance_from IS NULL AND maintenance_to IS NULL \
+    \AND coverage_end BETWEEN EXTRACT(EPOCH FROM NOW()) - 604800 AND EXTRACT(EPOCH FROM NOW()) \
+    \AND EXISTS (SELECT 1 FROM perps_basket_observations o WHERE o.series_id = c.series_id \
+    \ AND source_priority = 100 AND source = 'backend_hermes_latest_v2' \
+    \ AND publish_time BETWEEN EXTRACT(EPOCH FROM NOW()) - 20 AND EXTRACT(EPOCH FROM NOW()))"
+    (Only seriesId)
+  pure $ case rows of
+    [candidate] -> Just candidate
+    _ -> Nothing
+
+-- The caller has verified the pinned market calendar, authenticated history
+-- and signed latest update outside the transaction. Recheck the same generation,
+-- all finalized observed candles (including partial trading days), and every
+-- absence under the admin and dataset locks. Never manufacture a price.
+recoverReopenedBasketPriceCoverage
+  :: Connection -> Text -> Integer -> Integer -> Integer -> Integer -> Integer -> Integer
+  -> IO PriceGapRecoveryResult
+recoverReopenedBasketPriceCoverage conn seriesId anchor expectedGeneration start open end lateness = do
+  unless (anchor >= 0 && anchor <= start && start < open && open < end
+          && start - anchor <= 300 && end - open <= 86400 && end - anchor <= 604800
+          && all (\t -> mod t 60 == 0) [anchor,start,open,end] && lateness >= 0 && lateness <= 120) $
+    fail "Invalid reopening bounds"
+  _ <- execute_ conn "SET LOCAL lock_timeout = '1s'"
+  _ <- execute_ conn "SET LOCAL statement_timeout = '15s'"
+  -- Same exclusion as plether-candle-admin, released even on rollback.
+  locked <- query conn "SELECT pg_try_advisory_xact_lock(?)" (Only (4_278_619_031 :: Integer))
+  unless (locked == [Only True]) $ fail "Candle maintenance in progress"
+  ensureCurrentBasketDefinition conn seriesId
+  lockBasketPriceDataset conn seriesId
+  candidate <- pendingReopeningGap conn seriesId
+  unless (candidate == Just (anchor, expectedGeneration)) $ fail "Price writer or gap changed"
+  generation <- nextPriceGapGeneration conn seriesId anchor
+  unless (generation == expectedGeneration + 1) $ fail "Reopening generation changed"
+  -- The expected rows include every elapsed live minute and every elapsed
+  -- parent containing those minutes. Missing rows and empty aggregates fail.
+  [Only valid] <- query conn
+    "WITH input AS (SELECT ?::text AS series, ?::bigint AS anchor, ?::bigint AS closed, \
+    \ ?::bigint AS opened, ?::bigint AS terminal), buckets AS (\
+    \ SELECT series, width, t FROM input CROSS JOIN unnest(?::bigint[]) width \
+    \ CROSS JOIN LATERAL generate_series(anchor/width*width, terminal-width, width) t \
+    \ WHERE (anchor < closed AND t < closed) OR t+width > opened) \
+    \SELECT NOT EXISTS (SELECT FROM perps_basket_snapshots, input \
+    \ WHERE timestamp >= closed AND timestamp < opened) \
+    \AND NOT EXISTS (SELECT FROM perps_basket_observations, input WHERE series_id = series \
+    \ AND publish_time >= closed AND publish_time < opened) \
+    \AND NOT EXISTS (SELECT FROM perps_basket_candles, input WHERE series_id = series \
+    \ AND bucket_start >= closed AND bucket_start + interval_seconds <= opened) \
+    \AND NOT EXISTS (SELECT FROM perps_rollup_coverage, input WHERE kind = 'price' AND series_id = series \
+    \ AND (coverage_start IS NULL OR finalized_through IS NULL OR coverage_start >= finalized_through \
+    \ OR finalized_through > coverage_end)) \
+    \AND NOT EXISTS (SELECT FROM buckets b LEFT JOIN perps_basket_candles c \
+    \ ON c.series_id = b.series AND c.interval_seconds = b.width AND c.bucket_start = b.t \
+    \ WHERE c.quality IS DISTINCT FROM 'observed' OR \
+    \ (raw_open_price,raw_high_price,raw_low_price,raw_close_price,sample_count,first_observation_time,last_observation_time) \
+    \ IS DISTINCT FROM (SELECT ROW(\
+    \ (array_agg(basket_price ORDER BY publish_time,observation_id))[1], MAX(basket_price), MIN(basket_price), \
+    \ (array_agg(basket_price ORDER BY publish_time DESC,observation_id DESC))[1], \
+    \ COUNT(*)::int, MIN(publish_time), MAX(publish_time)) \
+    \ FROM perps_basket_observations WHERE series_id = b.series AND source_priority = 100 \
+    \ AND publish_time >= b.t AND publish_time < b.t+b.width))"
+    (seriesId,anchor,start,open,end,PGArray canonicalCandleIntervals)
+  unless valid $ fail "Reopening evidence disagrees with stored observations or candles"
+  publishRecoveredPrices conn seriesId end generation lateness
+  [Only age] <- query conn "SELECT FLOOR(EXTRACT(EPOCH FROM clock_timestamp()))::BIGINT - ?" (Only end)
+  unless (age >= (120 :: Integer) && age <= 240) $ fail "Reopening proof expired"
+  pure $ PriceGapRecoveryResult anchor end generation
 
 recomputeMarketVolumeHierarchy :: Connection -> Integer -> Text -> Integer -> Integer -> IO ()
 recomputeMarketVolumeHierarchy conn chainId releaseRouter timestamp latenessSeconds =
@@ -1375,6 +1462,70 @@ advanceMarketVolumeCoverage conn chainId releaseRouter indexedThrough latenessSe
     advanceExistingCoverage
       conn VolumeRollup Nothing (Just chainId) (Just router) interval
       indexedThrough (alignDown indexedThrough interval) latenessSeconds
+  initializeMissingVolumeIntervals conn chainId router indexedThrough latenessSeconds
+
+-- A short initial backfill cannot publish a parent until the first whole
+-- aligned bucket closes. The canonical append and dataset lock above also
+-- protect this first publication. Never replace a reorg or maintenance row.
+initializeMissingVolumeIntervals :: Connection -> Integer -> Text -> Integer -> Integer -> IO ()
+initializeMissingVolumeIntervals conn chainId router indexedThrough latenessSeconds = do
+  rows <- query conn
+    "SELECT interval_seconds, coverage_start, coverage_end, finalized_through, generation, \
+    \ complete AND derivation_version = ? AND last_error IS NULL \
+    \ AND maintenance_from IS NULL AND maintenance_to IS NULL \
+    \ AND coverage_end IS NOT NULL AND coverage_end <= ? \
+    \ AND finalized_through IS NOT NULL AND finalized_through <= EXTRACT(EPOCH FROM NOW()) - ? \
+    \FROM perps_rollup_coverage WHERE kind = 'volume' AND series_id = '' \
+    \AND chain_id = ? AND release_router = ? ORDER BY interval_seconds"
+    (currentDerivationVersion, indexedThrough, max 0 latenessSeconds, chainId, router)
+    :: IO [(Integer, Maybe Integer, Maybe Integer, Maybe Integer, Integer, Bool)]
+  case rows of
+    (60, Just start, Just end, Just finalized, generation, True) : _
+      | length rows < length canonicalCandleIntervals
+      , start < finalized && finalized <= end
+      , generation > 0 && generation < generationRadix -> do
+          let bounds n = (alignDown (start + n - 1) n, alignDown end n, alignDown finalized n)
+              agrees (n, lo, hi, through, gen, healthy) =
+                healthy && gen == generation && ((,,) <$> lo <*> hi <*> through) == Just (bounds n)
+              present = [n | (n, _, _, _, _, _) <- rows]
+          when (all agrees rows) $
+            forM_ (drop 1 canonicalCandleIntervals) $ \interval -> do
+              let (lo, hi, through) = bounds interval
+              when (interval `notElem` present && lo < through) $
+                publishVolumeParent interval lo hi through generation
+    _ -> pure ()
+ where
+  -- Sparse minutes prove zero only inside the trusted minute envelope.
+  -- Compare both directions so an absent, orphaned or incorrect nonzero
+  -- parent never becomes a trusted zero or a trusted trade. This scan runs
+  -- only for absent intervals that have a whole finalized bucket.
+  publishVolumeParent interval lo hi through generation = do
+    inserted <- execute conn
+      "WITH input AS (SELECT ?::bigint AS chain_id, ?::text AS router, ?::bigint AS width, \
+      \ ?::bigint AS lo, ?::bigint AS hi, ?::bigint AS through), expected AS (\
+      \ SELECT m.bucket_start / i.width * i.width AS bucket_start, \
+      \ SUM(m.volume_numerator) AS volume, SUM(m.trade_count) AS trades, \
+      \ MIN(m.first_source_block) AS first_block, MAX(m.last_source_block) AS last_block, \
+      \ BOOL_AND(m.finalized OR m.bucket_start >= i.through) AS valid \
+      \ FROM input i JOIN perps_market_volume_rollups m ON m.chain_id = i.chain_id \
+      \ AND m.release_router = i.router AND m.interval_seconds = 60 \
+      \ AND m.bucket_start >= i.lo AND m.bucket_start < i.hi \
+      \ GROUP BY m.bucket_start / i.width, i.width), actual AS (\
+      \ SELECT p.* FROM input i JOIN perps_market_volume_rollups p ON p.chain_id = i.chain_id \
+      \ AND p.release_router = i.router AND p.interval_seconds = i.width \
+      \ AND p.bucket_start >= i.lo AND p.bucket_start < i.hi) \
+      \INSERT INTO perps_rollup_coverage (kind, series_id, chain_id, release_router, interval_seconds, \
+      \ coverage_start, coverage_end, finalized_through, generation, complete, derivation_version) \
+      \SELECT 'volume', '', chain_id, router, width, lo, hi, through, ?, TRUE, ? FROM input \
+      \WHERE NOT EXISTS (SELECT 1 FROM expected e FULL JOIN actual a USING (bucket_start) \
+      \ WHERE (e.volume, e.trades, e.first_block, e.last_block, e.valid) IS DISTINCT FROM \
+      \ (a.volume_numerator, a.trade_count, a.first_source_block, a.last_source_block, TRUE)) \
+      \ON CONFLICT DO NOTHING"
+      (chainId, router, interval, lo, hi, through, generation, currentDerivationVersion)
+    -- A first publication changes this interval's packed volume generation
+    -- from zero to the shared generation without invalidating existing pages.
+    when (inserted == 1) $
+      finalizeAdvancedRows conn VolumeRollup Nothing (Just chainId) (Just router) interval lo through
 
 -- A reorg can remove the only trade in a bucket. Delete every rollup whose
 -- source-block bounds cross the rewind, while preserving rows proven to come

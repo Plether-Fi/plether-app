@@ -95,6 +95,7 @@ describe('Discord registration', () => {
     api.getDivisionsRegistrationSession.mockRejectedValue(new InsightsApiError('Not found', 404))
     render(<MemoryRouter><DivisionsRegistrationPage /></MemoryRouter>)
     expect(await screen.findByRole('heading', { name: 'Discord linking has moved to Arbitrum One mainnet' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Registration progress')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Link on Mainnet/ })).toHaveAttribute('href', 'https://insights.plether.com/register')
   })
 

@@ -179,14 +179,14 @@ export function ShareCardModal({
         onClick={openModal}
         className={
           triggerVariant === 'secondary'
-            ? 'inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border border-brand-border/35 bg-app-bg/70 px-3.5 py-2 font-sans text-sm font-semibold leading-5 text-content-primary transition-colors hover:border-brand-peach hover:text-brand-peach focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach'
-            : 'inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border primary-action px-3.5 py-2 font-sans text-sm font-semibold leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-peach'
+            ? 'action-target cursor-pointer items-center gap-2 whitespace-nowrap border border-brand-border/35 bg-app-bg/70 px-4 py-2 font-sans text-sm font-semibold leading-5 text-content-primary transition-colors hover:border-interactive hover:text-interactive focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
+            : 'inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border primary-action px-4 py-2 font-sans text-sm font-semibold leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
         }
       >
         <svg
           aria-hidden="true"
           viewBox="0 0 12 12"
-          className="h-3.5 w-3.5 shrink-0"
+          className="size-4 shrink-0"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.5"
@@ -209,7 +209,7 @@ export function ShareCardModal({
         title={isMacro ? 'Share event' : 'Shareable social card'}
         headerActions={isMacro && (
           <button type="button" aria-label="Close" disabled={busy !== null}
-            className="-my-2 inline-flex size-10 items-center justify-center text-content-secondary hover:text-content-primary"
+            className="-my-2 inline-flex size-touch items-center justify-center text-content-secondary hover:text-content-primary"
             onClick={() => { setIsOpen(false); }}>
             <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
               <path d="M2 2l12 12M14 2 2 14" />
@@ -232,7 +232,7 @@ export function ShareCardModal({
             ) : null}
             <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
               <div className={isMacro
-                ? 'flex gap-2 text-sm max-sm:[&>*]:whitespace-nowrap max-sm:[&>*]:px-1 max-sm:[&>*]:text-[13px]'
+                ? 'flex gap-2 text-sm max-sm:[&>*]:whitespace-nowrap max-sm:[&>*]:px-1 max-sm:[&>*]:text-xs'
                 : 'flex flex-wrap items-center gap-2.5'}>
                 {!disabledReason && activeCard ? (
                   <button
@@ -241,7 +241,7 @@ export function ShareCardModal({
                     onClick={() => {
                       void handleCopyImage()
                     }}
-                    className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+                    className="inline-flex min-h-touch flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
                   >
                     <span className="insights-label">{busy === 'copy' ? 'Copying…' : 'Copy image'}</span>
                   </button>
@@ -253,7 +253,7 @@ export function ShareCardModal({
                     onClick={() => {
                       void handleCopyCanonicalLink()
                     }}
-                    className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+                    className="inline-flex min-h-touch flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 enabled:hover:border-brand-peach enabled:hover:bg-surface-panel disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
                   >
                     <span className="insights-label">{busy === 'link' ? 'Copying…' : 'Copy link'}</span>
                   </button>
@@ -263,7 +263,7 @@ export function ShareCardModal({
                     href={tweetUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-11 flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 hover:border-brand-peach hover:bg-surface-panel sm:flex-none"
+                    className="inline-flex min-h-touch flex-1 items-center justify-center border border-brand-border/40 bg-app-bg px-4 py-2 text-base font-medium text-content-primary transition-all duration-200 hover:border-brand-peach hover:bg-surface-panel sm:flex-none"
                   >
                     <span className="insights-label mr-1">Post on X</span> ↗
                   </a>
@@ -276,7 +276,7 @@ export function ShareCardModal({
                   onClick={() => {
                     void handleDownloadPng()
                   }}
-                  className="inline-flex min-h-11 w-full items-center justify-center border primary-action px-4 py-2 text-base font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                  className="inline-flex min-h-touch w-full items-center justify-center border primary-action px-4 py-2 text-base font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                 >
                   <span className="insights-label">{busy === 'download' ? 'Exporting PNG…' : 'Download PNG'}</span>
                 </button>

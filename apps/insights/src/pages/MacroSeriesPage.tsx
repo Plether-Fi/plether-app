@@ -215,7 +215,7 @@ export function MacroSeriesPage({ catalystKey }: MacroSeriesPageProps) {
       />
 
       <header className="space-y-2">
-        <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-brand-peach">
+        <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-interactive">
           {catalyst.reporter} · {catalyst.currency}
         </p>
         <h1 className="text-2xl font-bold tracking-tight text-content-primary sm:text-3xl">
@@ -228,7 +228,7 @@ export function MacroSeriesPage({ catalystKey }: MacroSeriesPageProps) {
             href={catalyst.archiveUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-mono text-xs text-brand-peach hover:underline"
+            className="font-mono text-xs text-interactive hover:underline"
           >
             Official {catalyst.reporter} archive{'\u00A0↗'}
           </a>
@@ -238,7 +238,7 @@ export function MacroSeriesPage({ catalystKey }: MacroSeriesPageProps) {
       {nextScheduled ? (
         <Panel className="flex flex-wrap items-center justify-between gap-4 border-brand-peach/40 p-5">
           <div className="space-y-1">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-peach">
+            <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-interactive">
               Next Confirmed Release · {formatReferencePeriod(nextScheduled.referencePeriod)}
             </p>
             <p className="font-mono text-sm font-semibold text-content-primary">
@@ -256,7 +256,7 @@ export function MacroSeriesPage({ catalystKey }: MacroSeriesPageProps) {
             />
             <Link
               to={`/macro/${nextScheduled.slug}`}
-              className="border border-brand-peach bg-brand-peach px-3.5 py-2 text-xs font-semibold text-app-bg transition-colors hover:border-content-primary hover:bg-content-primary hover:text-app-bg"
+              className="border border-brand-peach bg-brand-peach px-3 py-2 text-xs font-semibold text-app-bg transition-colors hover:border-content-primary hover:bg-content-primary hover:text-app-bg"
             >
               Open playbook →
             </Link>
@@ -272,7 +272,7 @@ export function MacroSeriesPage({ catalystKey }: MacroSeriesPageProps) {
         >
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
+              <span className="font-mono text-xs font-semibold uppercase tracking-kicker text-content-tertiary">
                 Historical window
               </span>
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Cohort history horizon">
@@ -299,16 +299,16 @@ export function MacroSeriesPage({ catalystKey }: MacroSeriesPageProps) {
                         setHorizonOverride(opt.key)
                         setIsolatedSlug(null)
                       }}
-                      className={`border px-3 py-1 font-mono text-xs font-semibold transition-colors ${
+                      className={`action-target gap-1 border px-3 py-1 font-mono text-xs font-semibold transition-colors ${
                         active
-                          ? 'border-brand-peach bg-brand-peach text-app-bg'
+                          ? 'border-interactive bg-interactive text-on-accent'
                           : available
-                            ? 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-brand-peach hover:text-brand-peach'
+                            ? 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-interactive hover:text-interactive'
                             : 'cursor-not-allowed border-brand-border/15 bg-app-bg/40 text-content-tertiary/60'
                       }`}
                     >
                       <span>{opt.label}</span>{' '}
-                      <span className="text-[10px] opacity-80">
+                      <span className="text-2xs opacity-80">
                         {available ? `(${countLabel})` : '(No deeper data)'}
                       </span>
                     </button>
@@ -319,7 +319,7 @@ export function MacroSeriesPage({ catalystKey }: MacroSeriesPageProps) {
 
             {isCentralBank ? (
               <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs" role="group" aria-label="Filter series by policy action">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
+                <span className="text-xs font-semibold uppercase tracking-kicker text-content-tertiary">
                   Decision
                 </span>
                 {(
@@ -340,10 +340,10 @@ export function MacroSeriesPage({ catalystKey }: MacroSeriesPageProps) {
                         setPolicyActionFilter(opt.value)
                         setIsolatedSlug(null)
                       }}
-                      className={`border px-2.5 py-1 font-semibold transition-colors ${
+                      className={`action-target border px-2.5 py-1 font-semibold transition-colors ${
                         active
-                          ? 'border-brand-peach bg-brand-peach text-app-bg'
-                          : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-brand-peach hover:text-brand-peach'
+                          ? 'border-interactive bg-interactive text-on-accent'
+                          : 'border-brand-border/35 bg-app-bg text-content-secondary hover:border-interactive hover:text-interactive'
                       }`}
                     >
                       {opt.label}
@@ -353,7 +353,7 @@ export function MacroSeriesPage({ catalystKey }: MacroSeriesPageProps) {
               </div>
             ) : null}
           </div>
-          <span className="font-mono text-[11px] text-content-tertiary">
+          <span className="font-mono text-xs text-content-tertiary">
             {activeCohort.dateRange
               ? `${activeCohort.dateRange.start.slice(0, 10)} → ${activeCohort.dateRange.end.slice(0, 10)}`
               : 'No priced releases in horizon'}

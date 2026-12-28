@@ -555,7 +555,7 @@ describe('Plether Macro UI & Integration workflows', () => {
       const out: MacroMinuteCandle[] = []
       for (let off = -15; off <= 90; off += 1) {
         const ts = tSec + (off - 1) * 60
-        let pct = 0
+        let pct: number
         if (off <= 0) pct = 0
         else if (off <= 15) pct = (shape.r15 * off) / 15
         else if (off <= 30) pct = shape.r15 + ((shape.r30 - shape.r15) * (off - 15)) / 15

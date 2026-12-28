@@ -50,6 +50,16 @@ jobs:
         env:
           FAUCET_NODE_PACKAGE: ${{ github.workspace }}/apps/backend/oracle-worker/package.json
           FAUCET_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/faucet_test
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: apps/backend/protection-worker
+      - name: Verify Kernel outage recovery and scope locking
+        run: node --test apps/backend/scripts/recover-kernel-sponsorship*.test.mjs
+        env:
+          KERNEL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/faucet_test
+      - name: Verify reopened market candle recovery and rollback
+        run: node --test apps/backend/scripts/recover-reopened-price-gap.pg.test.mjs
+        env:
+          CANDLE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/faucet_test
 
   infrastructure:
     name: Infrastructure policy tests
@@ -71,8 +81,8 @@ jobs:
         with:
           node-version: '26'
 
-      - name: Test Sepolia workers-only deployment scope
-        run: node --test scripts/backend-workers-scope.test.mjs
+      - name: Test backend deployment scopes and AA approval policies
+        run: node --test scripts/backend-workers-scope.test.mjs scripts/aa-deployment-approval.test.mjs scripts/alchemy-budget.test.mjs
 
       - name: Reject Blockscout runtime dependencies
         working-directory: .

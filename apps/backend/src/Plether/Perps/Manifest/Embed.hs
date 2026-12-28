@@ -5,7 +5,7 @@
 -- sentinels only; they are never written back to the release document.
 module Plether.Perps.Manifest.Embed
   ( manifestText, manifestInteger, manifestSettlementText, manifestIsDeployed
-  , manifestRawJson
+  , manifestRawJson, mainnetCalendarEngine
   , settlementTokenField, releaseIsDeployed
   ) where
 
@@ -31,11 +31,29 @@ manifestRoot = do
     _ -> do
       inRepository <- doesFileExist defaultRepoPath
       makeAbsolute $ if inRepository then defaultRepoPath else defaultDockerPath
+  loadRelease path
+
+loadRelease :: FilePath -> Q Value
+loadRelease path = do
   addDependentFile path
   decoded <- runIO $ eitherDecodeFileStrict' path
   root <- either fail pure decoded
   _ <- either fail pure $ releaseIsDeployed root
   pure root
+
+-- Only used to check the shared FX calendar on a test deployment which
+-- has no governance holidays. Never change the selected release identity.
+mainnetCalendarEngine :: Q Exp
+mainnetCalendarEngine = do
+  let path = "config/perps/arbitrum-one-v2.3.0.json"
+  local <- runIO $ doesFileExist path
+  root <- loadRelease =<< runIO (makeAbsolute $ if local then path else "../../" <> path)
+  deployed <- either fail pure $ releaseIsDeployed root
+  chain <- either fail pure $ fieldAt root ["network", "chainId"]
+  unless (deployed && chain == Number 42161) $ fail "Invalid FX calendar release"
+  case fieldAt root ["contracts", "cfdEngine", "address"] of
+    Right (String address) -> lift $ T.unpack address
+    _ -> fail "Missing FX calendar engine"
 
 fieldAt :: Value -> [String] -> Either String Value
 fieldAt value [] = Right value

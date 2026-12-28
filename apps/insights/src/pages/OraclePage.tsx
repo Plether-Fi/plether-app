@@ -13,7 +13,7 @@ import { OraclePriceLink } from '../components/OraclePriceLink'
 import { ShareCardModal } from '../components/ShareCardModal'
 import { StatusPill, type StatusTone } from '../components/StatusPill'
 import { UncertaintyBandCell } from '../components/UncertaintyBandCell'
-import { EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
+import { DashboardHeading, EmptyState, ErrorState, LoadingState, Panel } from '../components/ui'
 import { useProtocolContext } from '../hooks/useProtocolContext'
 import { resolvePerpsChain } from '../utils/chain'
 import {
@@ -24,7 +24,8 @@ import { formatPrice, formatUtc, formatUtcWithSeconds } from '../utils/format'
 
 function overallTone(status: string | undefined): StatusTone {
   if (status === 'healthy') return 'live'
-  if (status === 'stale' || status === 'degraded') return 'degraded'
+  if (status === 'stale') return 'stale'
+  if (status === 'degraded') return 'degraded'
   if (status === 'frozen') return 'blocked'
   return 'unknown'
 }
@@ -86,6 +87,13 @@ export function OraclePage() {
         ? `Oracle ${data.overallStatus} · ${data.regime} regime`
         : 'Loading oracle telemetry'
 
+  const markLabel = bannerTone === 'stale' ? 'Stale' : data?.regime ?? 'Unknown'
+  const markTone: StatusTone = markLabel === 'Frozen'
+    ? 'blocked'
+    : bannerTone === 'live' && markLabel !== 'Live'
+      ? 'unknown'
+      : bannerTone
+
   const maxConfLimit = data?.thresholds.maxConfidenceRatioBps ?? 50
   const aggregateBasketUncertaintyBps = data
     ? computeAggregateBasketUncertaintyBps(data.components)
@@ -114,11 +122,11 @@ export function OraclePage() {
               market: 'PLXY',
               basketPrice: data.live.basketPrice,
               updateId: data.live.latestUpdateId ?? null,
-              regime: data.regime,
+              regime: markLabel,
               statusTone:
-                data.regime === 'Live'
+                markTone === 'live'
                   ? ('positive' as const)
-                  : data.regime === 'Frozen'
+                  : markTone === 'blocked'
                     ? ('negative' as const)
                     : ('warning' as const),
               maxConfidenceBps: maxObservedConfidenceBps,
@@ -156,30 +164,25 @@ export function OraclePage() {
       />
 
       <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-peach">
-            Oracle Admission &amp; Rejection Health
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-            Pyth FX Basket &amp; Value-Guard Telemetry
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm text-content-secondary">
-            Live verification of the 6-currency Pyth Hermes basket feeding{' '}
-            <Link
-              to="/protocol/contracts/pletherOracle"
-              className="font-mono text-xs text-brand-peach hover:underline"
-            >
-              PletherOracle
-            </Link>
-            , chronological admission health blocks, and every value-rejection guard enforced before
-            prices enter execution.
-          </p>
-        </div>
+        <DashboardHeading
+          label="Oracle Admission &amp; Rejection Health"
+          title="Pyth FX Basket &amp; Value-Guard Telemetry"
+        >
+          Live verification of the 6-currency Pyth Hermes basket feeding{' '}
+          <Link
+            to="/protocol/contracts/pletherOracle"
+            className="font-mono text-xs text-brand-peach hover:underline"
+          >
+            PletherOracle
+          </Link>
+          , chronological admission health blocks, and every value-rejection guard enforced before
+          prices enter execution.
+        </DashboardHeading>
         <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
           {oracleShareCards.length > 0 ? <ShareCardModal cards={oracleShareCards} /> : null}
           <Link
             to={`/oracle/updates/${data?.live.latestUpdateId ?? 'latest'}`}
-            className="border border-brand-peach/50 bg-brand-peach/15 px-3.5 py-2 font-mono leading-5 text-brand-peach transition-colors hover:bg-brand-peach/25"
+            className="action-target border border-brand-peach/50 bg-brand-peach/15 px-4 py-2 font-mono leading-5 text-brand-peach transition-colors hover:bg-brand-peach/25"
           >
             Inspect latest update →
           </Link>
@@ -210,22 +213,17 @@ export function OraclePage() {
               {/* Left: Live PLXY Mark + 6-FX Feed Heartbeat Strip */}
               <div className="space-y-3 lg:col-span-6 lg:border-r lg:border-brand-border/20 lg:pr-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-peach">
-                    PLXY Live Mark
+                  <p className="text-xs font-semibold uppercase tracking-kicker text-brand-detail">
+                    {markTone === 'live' ? 'PLXY Live Mark' : 'PLXY Mark'}
                   </p>
                   <StatusPill
-                    tone={
-                      data.regime === 'Live'
-                        ? 'live'
-                        : data.regime === 'Frozen'
-                          ? 'blocked'
-                          : 'degraded'
-                    }
+                    tone={markTone}
                     label={
                       data.live.ageSeconds != null
-                        ? `${data.regime} · ${String(data.live.ageSeconds)}s old`
-                        : data.regime
+                        ? `${markLabel} · ${formatDurationCompact(data.live.ageSeconds)} old`
+                        : markLabel
                     }
+                    title={data.live.ageSeconds == null ? undefined : `${String(data.live.ageSeconds)}s old`}
                   />
                 </div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -235,11 +233,7 @@ export function OraclePage() {
                       allowLatestFallback
                       preserveColor
                       className={`font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${
-                        data.regime === 'Live'
-                          ? 'text-positive'
-                          : data.regime === 'Frozen'
-                            ? 'text-brand-orange'
-                            : 'text-content-primary'
+                        markTone === 'blocked' ? 'text-negative' : 'text-content-primary'
                       }`}
                     >
                       {formatPrice(data.live.basketPrice)}
@@ -260,21 +254,21 @@ export function OraclePage() {
                 </div>
                 {data.components.length > 0 ? (
                   <div
-                    className="grid grid-cols-3 gap-1.5 sm:grid-cols-6"
+                    className="grid grid-cols-2 gap-1.5 xs:grid-cols-3 sm:grid-cols-6 lg:grid-cols-3 xl:grid-cols-6"
                     aria-label="6-feed FX component status"
                   >
                     {data.components.map((comp) => {
                       const dotClass = comp.confidenceExceeded
-                        ? 'bg-brand-orange'
+                        ? 'bg-negative'
                         : comp.driftFromMinSeconds != null &&
                             comp.driftFromMinSeconds > data.thresholds.maxComponentDivergenceSeconds
-                          ? 'bg-brand-yellow'
+                          ? 'bg-warning'
                           : 'bg-positive'
                       return (
                         <Link
                           key={comp.feedId}
                           to={`/oracle/updates/${data.live.latestUpdateId ?? 'latest'}`}
-                          className="inline-flex items-center justify-center gap-1 border border-brand-border/25 bg-app-bg px-1.5 py-1 font-mono text-[11px] text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary"
+                          className="action-target gap-1 border border-brand-border/25 bg-app-bg px-1.5 py-1 font-mono text-xs text-content-secondary transition-colors hover:border-brand-peach/50 hover:text-content-primary"
                         >
                           <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} />
                           <span className="font-semibold text-content-primary">
@@ -293,14 +287,18 @@ export function OraclePage() {
               </div>
 
               {/* Right: Policy Headroom Gauges */}
-              <div className="space-y-3.5 lg:col-span-6">
+              <div className="space-y-3 lg:col-span-6">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs">
                     <span className="text-content-tertiary">24h Admission Rate</span>
                     <span className="tabular-nums">
                       <strong
                         className={
-                          data.summary24h.rejectedUpdates > 0 ? 'text-brand-yellow' : 'text-positive'
+                          data.summary24h.rejectedUpdates > 0
+                            ? 'text-warning'
+                            : data.summary24h.admittedUpdates > 0
+                              ? 'text-positive'
+                              : 'text-neutral-info'
                         }
                       >
                         {formatRateBps(data.summary24h.admissionRateBps)}
@@ -314,13 +312,14 @@ export function OraclePage() {
                   <div className="flex h-2 w-full overflow-hidden border border-brand-border/20 bg-app-bg">
                     {(() => {
                       const total = data.summary24h.admittedUpdates + data.summary24h.rejectedUpdates
-                      const okPct = total > 0 ? (data.summary24h.admittedUpdates / total) * 100 : 100
+                      if (total === 0) return null
+                      const okPct = (data.summary24h.admittedUpdates / total) * 100
                       return (
                         <>
                           <div className="bg-positive" style={{ width: `${String(okPct)}%` }} />
                           {data.summary24h.rejectedUpdates > 0 ? (
                             <div
-                              className="bg-brand-orange"
+                              className="bg-negative"
                               style={{ width: `${String(Math.max(1, 100 - okPct))}%` }}
                             />
                           ) : null}
@@ -328,7 +327,7 @@ export function OraclePage() {
                       )
                     })()}
                   </div>
-                  <div className="flex flex-wrap justify-between gap-2 font-mono text-[11px] text-content-tertiary">
+                  <div className="flex flex-wrap justify-between gap-2 font-mono text-xs text-content-tertiary">
                     <span>
                       {data.summary24h.latestAdmittedUpdates.toLocaleString('en-US')} latest ·{' '}
                       {data.summary24h.revealAdmittedUpdates.toLocaleString('en-US')} reveal
@@ -361,8 +360,8 @@ export function OraclePage() {
                       className={
                         data.summary24h.maxSpreadSeconds != null &&
                         data.summary24h.maxSpreadSeconds > data.thresholds.maxComponentDivergenceSeconds
-                          ? 'h-full bg-brand-orange'
-                          : 'h-full bg-brand-peach'
+                          ? 'h-full bg-negative'
+                          : 'h-full bg-neutral-info'
                       }
                       style={{
                         width: `${String(
@@ -389,7 +388,7 @@ export function OraclePage() {
             {data.live.onChainMarkPrice || data.live.openPolicy || data.live.closePolicy ? (
               <div className="mt-5 grid gap-4 border-t border-brand-border/20 pt-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-brand-border/15">
                 <div className="sm:pr-4">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-content-tertiary">
+                  <p className="font-mono text-2xs uppercase tracking-wider text-content-tertiary">
                     On-Chain Mark vs. Hermes
                   </p>
                   <p className="mt-1 font-mono text-xs font-semibold tabular-nums text-content-primary">
@@ -408,7 +407,7 @@ export function OraclePage() {
                       return (
                         <span
                           className={`ml-2 font-normal ${
-                            diffBps > 20 ? 'text-brand-yellow' : 'text-positive'
+                            diffBps > 20 ? 'text-warning' : 'text-neutral-info'
                           }`}
                         >
                           ({diffBps.toFixed(1)} bps drift)
@@ -416,7 +415,7 @@ export function OraclePage() {
                       )
                     })()}
                   </p>
-                  <p className="mt-0.5 font-mono text-[10px] text-content-tertiary">
+                  <p className="mt-0.5 font-mono text-2xs text-content-tertiary">
                     {data.live.onChainMarkTime
                       ? `Cached ${formatUtc(data.live.onChainMarkTime)}`
                       : 'CfdEngine cached mark'}
@@ -424,7 +423,7 @@ export function OraclePage() {
                 </div>
 
                 <div className="sm:px-4">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-content-tertiary">
+                  <p className="font-mono text-2xs uppercase tracking-wider text-content-tertiary">
                     Open Order Policy
                   </p>
                   <p className="mt-1 font-mono text-xs font-semibold text-content-primary">
@@ -434,7 +433,7 @@ export function OraclePage() {
                         : `Open allowed · ≤${String(data.live.openPolicy.maxStalenessSeconds)}s`
                       : '—'}
                   </p>
-                  <p className="mt-0.5 font-mono text-[10px] text-content-tertiary">
+                  <p className="mt-0.5 font-mono text-2xs text-content-tertiary">
                     {data.live.openPolicy
                       ? `FAD: ${data.live.openPolicy.isFadWindow ? 'Yes' : 'No'} · Stored mark: ${data.live.openPolicy.requireStoredMark ? 'Req' : 'Opt'}`
                       : 'PletherOracle.getOrderPolicy(open)'}
@@ -442,7 +441,7 @@ export function OraclePage() {
                 </div>
 
                 <div className="sm:pl-4">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-content-tertiary">
+                  <p className="font-mono text-2xs uppercase tracking-wider text-content-tertiary">
                     Close Order Policy
                   </p>
                   <p className="mt-1 font-mono text-xs font-semibold text-content-primary">
@@ -450,7 +449,7 @@ export function OraclePage() {
                       ? `Close allowed · ≤${String(data.live.closePolicy.maxStalenessSeconds)}s`
                       : '—'}
                   </p>
-                  <p className="mt-0.5 font-mono text-[10px] text-content-tertiary">
+                  <p className="mt-0.5 font-mono text-2xs text-content-tertiary">
                     {data.live.closePolicy
                       ? `Frozen: ${data.live.closePolicy.oracleFrozen ? 'Yes' : 'No'} · Any stored mark: ${data.live.closePolicy.allowAnyStoredMark ? 'Yes' : 'No'}`
                       : 'PletherOracle.getOrderPolicy(close)'}
@@ -476,11 +475,11 @@ export function OraclePage() {
                   </h2>
                   <p className="mt-1 text-xs text-content-tertiary">
                     Derived from on-chain{' '}
-                    <code className="font-mono text-[11px]">MarketCalendarLib</code> (17:00 New York{' '}
+                    <code className="font-mono text-xs">MarketCalendarLib</code> (17:00 New York{' '}
                     {fadData.calendar.isNewYorkDst ? 'EDT · 21:00 UTC' : 'EST · 22:00 UTC'}) plus{' '}
                     <Link
                       to="/protocol/contracts/cfdEngine?tab=read"
-                      className="font-mono text-[11px] text-brand-peach hover:underline"
+                      className="font-mono text-xs text-brand-peach hover:underline"
                     >
                       CfdEngine.marketClosures[]
                     </Link>
@@ -508,7 +507,7 @@ export function OraclePage() {
                   {fadData.summary.endangeredCount > 0 ? (
                     <Link
                       to="/execution#fad-watchlist"
-                      className="border border-brand-orange/45 bg-brand-orange/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-orange transition-colors hover:bg-brand-orange/25"
+                      className="action-target border border-negative/45 bg-negative/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-negative transition-colors hover:bg-negative/25"
                     >
                       {String(fadData.summary.endangeredCount)} endangered at FAD →
                     </Link>
@@ -526,7 +525,7 @@ export function OraclePage() {
               <Panel className="overflow-hidden">
                 <div className="grid gap-5 border-b border-brand-border/20 p-5 lg:grid-cols-12 lg:items-center">
                   <div className="space-y-1.5 lg:col-span-5 lg:border-r lg:border-brand-border/20 lg:pr-6">
-                    <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-peach">
+                    <p className="font-mono text-xs font-semibold uppercase tracking-kicker text-brand-detail">
                       Next FAD Start ({formatRateBps(fadData.thresholds.fadMarginBps)} Margin)
                     </p>
                     <p className="font-mono text-xl font-bold tabular-nums text-content-primary sm:text-2xl">
@@ -561,7 +560,7 @@ export function OraclePage() {
                     </div>
                     <div className="flex flex-wrap items-baseline justify-between gap-2 py-2">
                       <dt className="text-content-tertiary">Next Market Reopen</dt>
-                      <dd className="tabular-nums text-positive">
+                      <dd className="tabular-nums text-content-primary">
                         <strong>
                           {fadData.calendar.nextReopenAtUtc
                             ? formatUtc(fadData.calendar.nextReopenAtUtc)
@@ -582,11 +581,11 @@ export function OraclePage() {
 
                 {fadData.calendar.upcomingWindows.length > 0 ? (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[680px] text-left text-xs">
+                    <table className="w-full min-w-2xl text-left text-xs">
                       <caption className="sr-only">
                         Upcoming 14-day FX freeze and FAD schedule
                       </caption>
-                      <thead className="border-b border-brand-border/20 bg-app-bg/40 font-mono text-[11px] text-content-secondary">
+                      <thead className="border-b border-brand-border/20 bg-app-bg/40 font-mono text-xs text-content-secondary">
                         <tr>
                           <th scope="col" className="py-2.5 pl-5 pr-3">Window</th>
                           <th scope="col" className="px-3 py-2.5">FAD Starts</th>
@@ -600,9 +599,9 @@ export function OraclePage() {
                           <tr key={`${win.kind}-${String(win.fadStartsAt)}`}>
                             <td className="py-2.5 pl-5 pr-3">
                               <span
-                                className={`mr-2 inline-block border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                className={`mr-2 inline-block border px-1.5 py-0.5 text-2xs font-semibold uppercase ${
                                   win.kind === 'scheduled_closure'
-                                    ? 'border-brand-yellow/45 bg-brand-yellow/10 text-brand-yellow'
+                                    ? 'border-warning/45 bg-warning/10 text-warning'
                                     : 'border-brand-border/30 bg-app-bg text-content-secondary'
                                 }`}
                               >
@@ -610,13 +609,13 @@ export function OraclePage() {
                               </span>
                               <span className="font-sans text-content-primary">{win.label}</span>
                             </td>
-                            <td className="px-3 py-2.5 text-brand-peach">
+                            <td className="px-3 py-2.5 text-content-primary">
                               {formatUtc(win.fadStartsAtUtc)}
                             </td>
                             <td className="px-3 py-2.5 text-content-primary">
                               {formatUtc(win.freezeStartsAtUtc)}
                             </td>
-                            <td className="px-3 py-2.5 text-positive">
+                            <td className="px-3 py-2.5 text-content-primary">
                               {formatUtc(win.freezeEndsAtUtc)}
                             </td>
                             <td className="py-2.5 pl-3 pr-5 text-right text-content-secondary">
@@ -654,7 +653,7 @@ export function OraclePage() {
                 {data.admissionChecks.map((check) => (
                   <li
                     key={check.key}
-                    className="flex flex-col justify-between gap-3 px-5 py-3.5 sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-3 px-5 py-3 sm:flex-row sm:items-center"
                   >
                     <div className="flex min-w-0 items-start gap-3">
                       <span
@@ -663,9 +662,9 @@ export function OraclePage() {
                           check.status === 'passed'
                             ? 'border-positive/50 bg-positive/15 text-positive'
                             : check.status === 'warning'
-                              ? 'border-brand-yellow/55 bg-brand-yellow/15 text-brand-yellow'
+                              ? 'border-warning/55 bg-warning/15 text-warning'
                               : check.status === 'failed'
-                                ? 'border-brand-orange/60 bg-brand-orange/15 text-brand-orange'
+                                ? 'border-negative/60 bg-negative/15 text-negative'
                                 : 'border-brand-border/35 text-content-tertiary'
                         }`}
                       >
@@ -678,25 +677,25 @@ export function OraclePage() {
                           </span>
                           <StatusPill tone={checkTone(check.status)} label={check.status} />
                         </div>
-                        <p className="mt-0.5 text-xs text-content-tertiary">{check.description}</p>
+                        <p className="mt-0.5 wrap-anywhere text-xs text-content-tertiary">{check.description}</p>
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-6 pl-8 font-mono text-xs sm:pl-0">
-                      <div className="text-right">
+                    <div className="flex shrink-0 items-center justify-between gap-3 pl-8 font-mono text-xs sm:gap-6 sm:pl-0">
+                      <div className="sm:text-right">
                         <div className="text-content-primary">{check.currentValue}</div>
-                        <div className="text-[11px] text-content-tertiary">{check.threshold}</div>
+                        <div className="text-xs text-content-tertiary">{check.threshold}</div>
                       </div>
-                      <div className="min-w-[84px] text-right">
+                      <div className="shrink-0 text-right sm:min-w-24">
                         <div
                           className={
                             check.rejections24h > 0
-                              ? 'font-semibold text-brand-orange'
+                              ? 'font-semibold text-negative'
                               : 'text-content-tertiary'
                           }
                         >
                           {check.rejections24h.toLocaleString('en-US')} rej
                         </div>
-                        <div className="text-[11px] text-content-tertiary">24h</div>
+                        <div className="text-xs text-content-tertiary">24h</div>
                       </div>
                     </div>
                   </li>
@@ -734,23 +733,23 @@ export function OraclePage() {
             <Panel>
               {data.components.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[780px] text-left text-sm">
+                  <table className="w-full min-w-3xl text-left text-sm">
                     <caption className="sr-only">Six-feed Pyth FX basket component metrics</caption>
                     <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                       <tr>
-                        <th scope="col" className="px-4 py-3.5">Pair</th>
-                        <th scope="col" className="px-4 py-3.5">Pyth Feed</th>
-                        <th scope="col" className="px-4 py-3.5">Weight</th>
-                        <th scope="col" className="px-4 py-3.5">Normalized FX</th>
+                        <th scope="col" className="px-4 py-3">Pair</th>
+                        <th scope="col" className="px-4 py-3">Pyth Feed</th>
+                        <th scope="col" className="px-4 py-3 text-right">Weight</th>
+                        <th scope="col" className="px-4 py-3 text-right">Normalized FX</th>
                         <th
                           scope="col"
-                          className="px-4 py-3.5"
+                          className="px-4 py-3"
                           title={`Pyth ± confidence interval per feed and its weighted contribution toward the aggregate ±${String(maxConfLimit)} bps basket cap (narrower is tighter)`}
                         >
                           Uncertainty (±)
                         </th>
-                        <th scope="col" className="px-4 py-3.5">Publish Drift</th>
-                        <th scope="col" className="px-4 py-3.5">Status</th>
+                        <th scope="col" className="px-4 py-3 text-right">Publish Drift</th>
+                        <th scope="col" className="px-4 py-3">Status</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -763,10 +762,10 @@ export function OraclePage() {
                             key={comp.feedId}
                             className="border-b border-brand-border/15 last:border-0"
                           >
-                            <td className="px-4 py-3.5 font-mono text-xs font-semibold text-content-primary">
+                            <td className="px-4 py-3 font-mono text-xs font-semibold text-content-primary">
                               {comp.symbol}
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs text-content-secondary">
+                            <td className="px-4 py-3 font-mono text-xs text-content-secondary">
                               <Link
                                 to={oracleFeedPath(comp.feedId)}
                                 title={`Inspect ${comp.feedSymbol} Pyth feed (${comp.feedId})`}
@@ -776,15 +775,15 @@ export function OraclePage() {
                                 {comp.inverted ? ' (inv)' : ''}
                               </Link>
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                            <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                               {comp.weightBps != null
                                 ? `${(comp.weightBps / 100).toFixed(1)}%`
                                 : '—'}
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-primary">
+                            <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-primary">
                               {formatNormalizedFxPrice(comp.price)}
                             </td>
-                            <td className="px-4 py-3.5">
+                            <td className="px-4 py-3">
                               <UncertaintyBandCell
                                 confidenceBps={comp.confidenceBps}
                                 basketImpactBps={computeComponentBasketImpactBps(
@@ -795,10 +794,10 @@ export function OraclePage() {
                                 basketExceeded={basketUncertaintyExceeded}
                               />
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                            <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                               <span
                                 className={
-                                  driftExceeded ? 'font-semibold text-brand-orange' : 'text-content-secondary'
+                                  driftExceeded ? 'font-semibold text-negative' : 'text-content-secondary'
                                 }
                               >
                                 {comp.driftFromMinSeconds != null
@@ -806,7 +805,7 @@ export function OraclePage() {
                                   : '—'}
                               </span>
                             </td>
-                            <td className="px-4 py-3.5">
+                            <td className="px-4 py-3">
                               <StatusPill
                                 tone={comp.confidenceExceeded || driftExceeded ? 'blocked' : 'live'}
                                 label={
@@ -852,17 +851,17 @@ export function OraclePage() {
 
               <Panel>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[740px] text-left text-sm">
+                  <table className="w-full min-w-3xl text-left text-sm">
                     <caption className="sr-only">Recent admitted Pyth basket oracle updates</caption>
                     <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                       <tr>
-                        <th scope="col" className="px-4 py-3.5">Payload</th>
-                        <th scope="col" className="px-4 py-3.5">Published (UTC)</th>
-                        <th scope="col" className="px-4 py-3.5">PLXY Mark</th>
-                        <th scope="col" className="px-4 py-3.5">Spread / Lag</th>
-                        <th scope="col" className="px-4 py-3.5">Source</th>
-                        <th scope="col" className="px-4 py-3.5">Orders Settled</th>
-                        <th scope="col" className="px-4 py-3.5 text-right">Detail</th>
+                        <th scope="col" className="px-4 py-3">Payload</th>
+                        <th scope="col" className="px-4 py-3">Published (UTC)</th>
+                        <th scope="col" className="px-4 py-3 text-right">PLXY Mark</th>
+                        <th scope="col" className="px-4 py-3 text-right">Spread / Lag</th>
+                        <th scope="col" className="px-4 py-3">Source</th>
+                        <th scope="col" className="px-4 py-3 text-right">Orders Settled</th>
+                        <th scope="col" className="px-4 py-3 text-right">Detail</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -871,7 +870,7 @@ export function OraclePage() {
                           key={upd.id}
                           className="border-b border-brand-border/15 last:border-0"
                         >
-                          <td className="px-4 py-3.5 font-mono text-xs font-semibold">
+                          <td className="px-4 py-3 font-mono text-xs font-semibold">
                             <Link
                               to={`/oracle/updates/${upd.id}`}
                               className="text-brand-peach hover:underline"
@@ -879,10 +878,10 @@ export function OraclePage() {
                               #{upd.id}
                             </Link>
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs text-content-secondary">
+                          <td className="px-4 py-3 font-mono text-xs text-content-secondary">
                             {formatUtcWithSeconds(upd.maxPublishTime)}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs font-semibold tabular-nums text-content-primary">
+                          <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums text-content-primary">
                             {upd.basketPrice ? (
                               <OraclePriceLink updateId={upd.id}>
                                 {formatPrice(upd.basketPrice)} PLXY
@@ -891,11 +890,11 @@ export function OraclePage() {
                               '—'
                             )}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-secondary">
+                          <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
                             <span
                               className={
                                 upd.spreadSeconds >= data.thresholds.maxComponentDivergenceSeconds - 1
-                                  ? 'font-semibold text-brand-yellow'
+                                  ? 'font-semibold text-warning'
                                   : ''
                               }
                             >
@@ -904,19 +903,19 @@ export function OraclePage() {
                             {' · '}
                             {String(upd.lagSeconds)}s lag
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs text-content-tertiary">
+                          <td className="px-4 py-3 font-mono text-xs text-content-tertiary">
                             {upd.source === 'backend_hermes_latest_v2' ? 'Latest v2' : upd.source}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums">
+                          <td className="px-4 py-3 text-right font-mono text-xs tabular-nums">
                             {upd.ordersSettledCount > 0 ? (
-                              <span className="font-semibold text-positive">
+                              <span className="font-semibold text-content-primary">
                                 {upd.ordersSettledCount.toLocaleString('en-US')}
                               </span>
                             ) : (
                               <span className="text-content-tertiary">0</span>
                             )}
                           </td>
-                          <td className="px-4 py-3.5 text-right font-mono text-xs">
+                          <td className="px-4 py-3 text-right font-mono text-xs">
                             <Link
                               to={`/oracle/updates/${upd.id}`}
                               className="font-semibold text-brand-peach hover:underline"
@@ -949,10 +948,10 @@ export function OraclePage() {
                   {data.rejectionBreakdown.map((item) => (
                     <span
                       key={`${item.reasonCode}-${item.outcome}`}
-                      className={`border px-2 py-0.5 font-mono text-[11px] ${
+                      className={`border px-2 py-0.5 font-mono text-xs ${
                         item.outcome === 'rejected'
-                          ? 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
-                          : 'border-brand-yellow/40 bg-brand-yellow/10 text-brand-yellow'
+                          ? 'border-negative/40 bg-negative/10 text-negative'
+                          : 'border-warning/40 bg-warning/10 text-warning'
                       }`}
                     >
                       {formatReasonLabel(item.reasonCode)}: {item.count24h}
@@ -965,28 +964,28 @@ export function OraclePage() {
             <Panel>
               {data.recentRejections.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[760px] text-left text-sm">
+                  <table className="w-full min-w-3xl text-left text-sm">
                     <caption className="sr-only">Recent rejected and stale oracle update checks</caption>
                     <thead className="border-b border-brand-border/25 text-xs text-content-tertiary">
                       <tr>
-                        <th scope="col" className="px-4 py-3.5">Time (UTC)</th>
-                        <th scope="col" className="px-4 py-3.5">Route</th>
-                        <th scope="col" className="px-4 py-3.5">Outcome</th>
-                        <th scope="col" className="px-4 py-3.5">Guard Reason</th>
-                        <th scope="col" className="px-4 py-3.5">Spread / Age</th>
-                        <th scope="col" className="px-4 py-3.5">Detail</th>
+                        <th scope="col" className="px-4 py-3">Time (UTC)</th>
+                        <th scope="col" className="px-4 py-3">Route</th>
+                        <th scope="col" className="px-4 py-3">Outcome</th>
+                        <th scope="col" className="px-4 py-3">Guard Reason</th>
+                        <th scope="col" className="px-4 py-3 text-right">Spread / Age</th>
+                        <th scope="col" className="px-4 py-3">Detail</th>
                       </tr>
                     </thead>
                     <tbody>
                       {data.recentRejections.map((ev) => (
                         <tr key={ev.id} className="border-b border-brand-border/15 last:border-0">
-                          <td className="px-4 py-3.5 text-xs text-content-secondary">
+                          <td className="px-4 py-3 text-xs text-content-secondary">
                             {formatUtc(ev.occurredAt)}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs uppercase text-content-secondary">
+                          <td className="px-4 py-3 font-mono text-xs uppercase text-content-secondary">
                             {ev.route}
                           </td>
-                          <td className="px-4 py-3.5">
+                          <td className="px-4 py-3">
                             <StatusPill
                               tone={ev.outcome === 'rejected' ? 'blocked' : 'degraded'}
                               label={
@@ -994,15 +993,15 @@ export function OraclePage() {
                               }
                             />
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs text-content-primary">
+                          <td className="px-4 py-3 font-mono text-xs text-content-primary">
                             {formatReasonLabel(ev.reasonCode)}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-content-secondary">
+                          <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-content-secondary">
                             {ev.spreadSeconds != null || ev.ageSeconds != null
                               ? `${ev.spreadSeconds != null ? `${String(ev.spreadSeconds)}s spread` : '—'} · ${ev.ageSeconds != null ? `${String(ev.ageSeconds)}s age` : '—'}`
                               : '—'}
                           </td>
-                          <td className="px-4 py-3.5 text-xs text-content-secondary">{ev.detail}</td>
+                          <td className="px-4 py-3 text-xs text-content-secondary">{ev.detail}</td>
                         </tr>
                       ))}
                     </tbody>

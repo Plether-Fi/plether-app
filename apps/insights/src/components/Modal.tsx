@@ -192,7 +192,7 @@ export function Modal({
 
       <div
         ref={modalRef}
-        className={`${exiting ? 'modal-panel-exit' : 'modal-panel-enter'} relative flex max-h-[92dvh] w-full ${sizeStyles[size]} flex-col overflow-hidden border-t border-brand-border/40 bg-surface-panel text-content-primary shadow-2xl shadow-black/50 focus:outline-none sm:max-h-[calc(100dvh-2rem)] sm:border`}
+        className={`${exiting ? 'modal-panel-exit' : 'modal-panel-enter'} relative flex max-h-modal-mobile w-full ${sizeStyles[size]} flex-col overflow-hidden border-t border-brand-border/40 bg-surface-panel text-content-primary shadow-2xl shadow-black/50 focus:outline-none sm:max-h-modal-height sm:border`}
         role={exiting ? undefined : 'dialog'}
         aria-modal={isOpen || undefined}
         aria-busy={busy || undefined}
@@ -211,7 +211,7 @@ export function Modal({
               >
                 <div className="min-w-0 flex-1">
                   {title ? (
-                    <h2 id={titleId} className="text-lg font-semibold leading-6 text-content-primary">
+                    <h2 id={titleId} className="text-xl font-semibold leading-6 text-content-primary">
                       {title}
                     </h2>
                   ) : null}
@@ -247,7 +247,7 @@ export function Modal({
         </div>
 
         {footer ? (
-          <div className="shrink-0 border-t border-brand-border/25 bg-surface-panel px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+          <div className="shrink-0 border-t border-brand-border/25 bg-surface-panel px-4 pt-4 pb-safe-bottom sm:px-6 sm:py-4">
             {footer}
           </div>
         ) : null}
